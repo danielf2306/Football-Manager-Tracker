@@ -46,6 +46,7 @@ interface Match {
   oppda: number;
   shot_conversion: number;
   scorers: { name: string; goals: number }[];
+  player_stats?: { player_id: number; name: string; goals: number; assists: number }[];
 }
 
 export default function App() {
@@ -565,6 +566,47 @@ export default function App() {
                       />
                     </div>
                   </div>
+
+                  {editingMatch.player_stats && editingMatch.player_stats.length > 0 && (
+                    <div className="space-y-4 pt-4 border-t border-slate-100">
+                      <h3 className="text-lg font-semibold text-slate-800">Player Stats</h3>
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        {editingMatch.player_stats.map((stat, index) => (
+                          <div key={stat.player_id} className="flex items-center gap-4 bg-slate-50 p-3 rounded-md border border-slate-200">
+                            <span className="flex-1 font-medium text-slate-700">{stat.name}</span>
+                            <div className="flex items-center gap-2">
+                              <label className="text-xs text-slate-500">Goals</label>
+                              <input
+                                type="number"
+                                min="0"
+                                className="w-16 border border-slate-300 rounded-md px-2 py-1 text-sm focus:ring-2 focus:ring-emerald-500 outline-none"
+                                value={stat.goals}
+                                onChange={(e) => {
+                                  const newStats = [...(editingMatch.player_stats || [])];
+                                  newStats[index].goals = Number(e.target.value);
+                                  setEditingMatch({...editingMatch, player_stats: newStats});
+                                }}
+                              />
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <label className="text-xs text-slate-500">Assists</label>
+                              <input
+                                type="number"
+                                min="0"
+                                className="w-16 border border-slate-300 rounded-md px-2 py-1 text-sm focus:ring-2 focus:ring-emerald-500 outline-none"
+                                value={stat.assists}
+                                onChange={(e) => {
+                                  const newStats = [...(editingMatch.player_stats || [])];
+                                  newStats[index].assists = Number(e.target.value);
+                                  setEditingMatch({...editingMatch, player_stats: newStats});
+                                }}
+                              />
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
 
                   <div className="flex justify-between pt-4 border-t border-slate-100">
                     <Button 

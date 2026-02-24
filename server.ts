@@ -213,10 +213,11 @@ app.get('/api/seasons/:id/stats', (req, res) => {
   const lastMatch = allMatches.length > 0 ? allMatches[allMatches.length - 1] : null;
   
   const matchesWithScorers = allMatches.map((match: any) => {
-    const scorers = allMatchPlayerStats
-      .filter((mps: any) => mps.match_id === match.id && mps.goals > 0)
-      .map((mps: any) => ({ name: mps.name, goals: mps.goals }));
-    return { ...match, scorers };
+    const player_stats = allMatchPlayerStats
+      .filter((mps: any) => mps.match_id === match.id)
+      .map((mps: any) => ({ player_id: mps.player_id, name: mps.name, goals: mps.goals, assists: mps.assists }));
+    const scorers = player_stats.filter((p: any) => p.goals > 0);
+    return { ...match, scorers, player_stats };
   });
 
   const lastMatchScorers = lastMatch ? matchesWithScorers[matchesWithScorers.length - 1].scorers : [];
@@ -277,14 +278,27 @@ app.delete('/api/seasons/:id/stats', (req, res) => {
 // Update a specific match
 app.put('/api/matches/:id', (req, res) => {
   const matchId = req.params.id;
-  const { opponent, competition, match_date, goals_for, goals_against, possession, xg, oppda, shot_conversion } = req.body;
+  const { opponent, competition, match_date, goals_for, goals_against, possession, xg, oppda, shot_conversion, player_stats } = req.body;
   
   try {
-    db.prepare(`
-      UPDATE matches 
-      SET opponent = ?, competition = ?, match_date = ?, goals_for = ?, goals_against = ?, possession = ?, xg = ?, oppda = ?, shot_conversion = ?
-      WHERE id = ?
-    `).run(opponent, competition, match_date, goals_for, goals_against, possession, xg, oppda, shot_conversion, matchId);
+    db.transaction(() => {
+      db.prepare(`
+        UPDATE matches 
+        SET opponent = ?, competition = ?, match_date = ?, goals_for = ?, goals_against = ?, possession = ?, xg = ?, oppda = ?, shot_conversion = ?
+        WHERE id = ?
+      `).run(opponent, competition, match_date, goals_for, goals_against, possession, xg, oppda, shot_conversion, matchId);
+      
+      if (player_stats && Array.isArray(player_stats)) {
+        const updatePlayerStat = db.prepare(`
+          UPDATE match_player_stats 
+          SET goals = ?, assists = ?
+          WHERE match_id = ? AND player_id = ?
+        `);
+        for (const stat of player_stats) {
+          updatePlayerStat.run(stat.goals, stat.assists, matchId, stat.player_id);
+        }
+      }
+    })();
     
     res.json({ success: true });
   } catch (error) {
