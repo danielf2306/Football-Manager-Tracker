@@ -287,7 +287,12 @@ app.post('/api/upload-stats', async (req, res) => {
       { text: `Extract Football Manager match statistics from the provided input.
       Return the data in JSON format matching the schema.
       The competition must be one of: 'מוקדמות ליגת האלופות', 'ליגת האלופות', 'גביע הטוטו', 'אלוף האלופים', 'ליגת העל', 'גביע המדינה'.
-      CRITICAL: For player names, extract ONLY the last name. Remove any first name initials and dots (e.g., if the image shows 'M. Jaber' or 'מ. ג'אבר', extract ONLY 'Jaber' or 'ג'אבר'). Do not translate or transliterate them. Keep the exact spelling of the last name as it appears in the image to avoid duplicates.
+      CRITICAL INSTRUCTIONS FOR PLAYER NAMES:
+      1. Extract ONLY the last name (or the main recognizable name).
+      2. Remove any first name initials and dots (e.g., 'M. Jaber' -> 'Jaber', 'מ. ג'אבר' -> 'ג'אבר').
+      3. DO NOT GUESS OR AUTOCORRECT NAMES. Read the letters exactly as they appear in the image.
+      4. For example, if you see 'Gonstad', output 'Gonstad' (NOT 'Gorostidi'). If you see 'Gannon Doak', output 'Gannon Doak' (NOT 'Ganon').
+      5. Pay extreme attention to the exact spelling in the image to avoid creating duplicate players with slightly different spellings.
       ${text ? `Additional Context: "${text}"` : ''}` }
     ];
 
