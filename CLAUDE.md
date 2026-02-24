@@ -4,7 +4,7 @@ This file provides guidance for AI assistants working in this repository.
 
 ## Project Overview
 
-**FM Stats Tracker** is a full-stack Football Manager statistics tracking application. It uses Google Gemini AI to extract match and player stats from Football Manager screenshots via OCR, and stores them in a local SQLite database. The app provides season-level aggregations, player leaderboards, streaks, and visual analytics.
+**FM Stats Tracker** is a full-stack Football Manager statistics tracking application. It uses Claude AI (Anthropic) to extract match and player stats from Football Manager screenshots via OCR, and stores them in a local SQLite database. The app provides season-level aggregations, player leaderboards, streaks, and visual analytics.
 
 ## Tech Stack
 
@@ -13,7 +13,7 @@ This file provides guidance for AI assistants working in this repository.
 | Frontend | React 19, TypeScript, Vite 6, Tailwind CSS 4 |
 | Backend | Express 4, Node.js, TypeScript (via tsx) |
 | Database | SQLite (better-sqlite3) |
-| AI/OCR | Google Gemini (`gemini-2.5-flash-preview-05-20`) |
+| AI/OCR | Anthropic Claude (`claude-sonnet-4-6`) |
 | Charts | Recharts |
 | Animations | Motion (Framer Motion successor) |
 | Icons | Lucide React |
@@ -24,7 +24,7 @@ This file provides guidance for AI assistants working in this repository.
 ```
 Football-Manager-Tracker/
 ├── index.html              # Vite HTML entry point
-├── server.ts               # Express backend (API routes, DB access, Gemini integration)
+├── server.ts               # Express backend (API routes, DB access, Claude AI integration)
 ├── vite.config.ts          # Vite + Tailwind + HMR config
 ├── tsconfig.json           # TypeScript config (ESNext, react-jsx, path alias @/)
 ├── package.json            # Scripts and dependencies
@@ -48,7 +48,7 @@ Football-Manager-Tracker/
 
 1. Copy `.env.example` to `.env.local` and populate:
    ```
-   GEMINI_API_KEY=<your_google_gemini_api_key>
+   ANTHROPIC_API_KEY=<your_anthropic_api_key>
    APP_URL=<app_url_if_needed>
    ```
 
@@ -90,9 +90,9 @@ Single Express server file handling:
   - `DELETE /api/seasons/:id/stats` - Delete all matches for a season/competition
   - `PUT /api/matches/:id` - Update match fields
   - `DELETE /api/matches/:id` - Delete a match
-  - `POST /api/upload-stats` - OCR image(s) via Gemini and persist stats
+  - `POST /api/upload-stats` - OCR image(s) via Claude and persist stats
   - `PUT /api/players/:id` - Rename a player
-- **Gemini OCR pipeline**: Processes base64-encoded images using structured JSON output schema
+- **Claude OCR pipeline**: Processes base64-encoded images using tool use for structured JSON output
 - **Stat calculations**: Win/loss streaks, clean sheet streaks, player scoring/assist streaks
 - **Vite dev middleware**: Injected in development for HMR passthrough
 
@@ -142,8 +142,8 @@ match_player_stats (id, match_id, player_id, goals, assists)
 
 - All API handlers use `try/catch` and return `{ error: string }` with an appropriate HTTP status on failure.
 - Use `better-sqlite3` **prepared statements** for any parameterised queries to prevent SQL injection.
-- The Gemini model to use is currently `gemini-2.5-flash-preview-05-20`. Update only after confirming backward compatibility with the structured JSON schema.
-- Gemini calls use `responseMimeType: "application/json"` with an explicit `responseSchema` — keep the schema in sync with how `server.ts` parses the response.
+- The Claude model to use is currently `claude-sonnet-4-6`. Update only after confirming backward compatibility with the tool input schema.
+- Claude calls use tool use (`tool_choice: { type: 'tool', name: 'extract_match_stats' }`) for reliable structured JSON output — keep the `input_schema` in sync with how `server.ts` parses the response.
 
 ### Competition Names
 
@@ -166,7 +166,7 @@ The app recognises Hebrew competition names. When working with competition filte
 
 | Variable | Required | Description |
 |---|---|---|
-| `GEMINI_API_KEY` | Yes | Google Gemini API key for OCR |
+| `ANTHROPIC_API_KEY` | Yes | Anthropic API key for Claude AI OCR |
 | `APP_URL` | No | Public URL of the app (for self-referential links) |
 | `DB_PATH` | No | Path to SQLite file (default: `fm_stats.db`) |
 | `DISABLE_HMR` | No | Set to `true` to disable Vite HMR (e.g. in cloud envs) |
@@ -178,4 +178,4 @@ The app recognises Hebrew competition names. When working with competition filte
 3. **No ORM** — all queries are raw SQL strings. Be careful with column names and escaping.
 4. **`match_date` migration guard** — `src/db.ts` dynamically adds the column on startup; do not add it to the `CREATE TABLE` statement without removing the guard.
 5. **Single-file frontend** — `src/App.tsx` is intentionally a monolithic component. Extract sub-components only when they are clearly reusable (e.g., into `src/components/ui/`).
-6. **Vite defines `GEMINI_API_KEY`** — The key is exposed to the browser bundle via `vite.config.ts` `define`. Do not add other secrets here.
+6. **`ANTHROPIC_API_KEY` is server-side only** — The key is used only in `server.ts` and is never exposed to the browser bundle via `vite.config.ts`.

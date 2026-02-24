@@ -1092,7 +1092,7 @@ export default function App() {
               Upload Match Stats
             </h2>
             <p className="text-sm text-emerald-700 mt-1">
-              Upload a screenshot from Football Manager or describe your stats naturally. Gemini will extract and update them automatically.
+              Upload a screenshot from Football Manager or describe your stats naturally. Claude will extract and update them automatically.
             </p>
           </div>
           <CardContent className="p-6">
