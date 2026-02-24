@@ -65,4 +65,13 @@ try {
   }
 }
 
+// Add position column to players if it doesn't exist
+try {
+  db.prepare('ALTER TABLE players ADD COLUMN position TEXT').run();
+} catch (e: any) {
+  if (!e.message.includes('duplicate column name')) {
+    console.error('Error adding position column:', e);
+  }
+}
+
 export default db;

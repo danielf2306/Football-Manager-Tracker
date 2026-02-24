@@ -3,7 +3,19 @@ import { Upload, Plus, Trophy, Activity, Target, Users, ChevronDown, ChevronUp, 
 import { Button } from './components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from './components/ui/card';
 import { motion, AnimatePresence } from 'motion/react';
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer } from 'recharts';
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer, PieChart, Pie, Cell, Legend } from 'recharts';
+
+const POSITION_COLORS: Record<string, string> = {
+  'Defender': '#3b82f6',
+  'Midfielder': '#f59e0b',
+  'Attacker': '#10b981',
+};
+
+const POSITION_LABELS: Record<string, string> = {
+  'Defender': 'הגנה',
+  'Midfielder': 'קישור',
+  'Attacker': 'התקפה',
+};
 
 interface Season {
   id: number;
@@ -24,6 +36,7 @@ interface PlayerStat {
   goals: number;
   assists: number;
   matches_played: number;
+  position?: string | null;
 }
 
 interface Streaks {
@@ -66,12 +79,17 @@ export default function App() {
   const [showAllScorers, setShowAllScorers] = useState(false);
   const [showAllAssisters, setShowAllAssisters] = useState(false);
   
-  // New state for editing matches and monthly summary
+  // State for editing matches and monthly summary
   const [editingMatch, setEditingMatch] = useState<Match | null>(null);
   const [showMonthlySummary, setShowMonthlySummary] = useState(false);
   const [summaryMonth, setSummaryMonth] = useState<string>('');
   const [summaryStartMonth, setSummaryStartMonth] = useState<string>('');
   const [summaryEndMonth, setSummaryEndMonth] = useState<string>('');
+
+  // State for player card
+  const [selectedPlayerCard, setSelectedPlayerCard] = useState<PlayerStat | null>(null);
+  const [isEditingPlayerName, setIsEditingPlayerName] = useState(false);
+  const [editingPlayerName, setEditingPlayerName] = useState('');
 
   const competitions = ['All', 'מוקדמות ליגת האלופות', 'ליגת האלופות', 'גביע הטוטו', 'אלוף האלופים', 'ליגת העל', 'גביע המדינה'];
 
@@ -350,6 +368,95 @@ export default function App() {
   };
 
   const monthlySummary = getMonthlySummary(summaryStartMonth || summaryMonth, summaryEndMonth);
+
+  const handlePlayerClick = (player: PlayerStat) => {
+    setSelectedPlayerCard(player);
+    setEditingPlayerName(player.name);
+    setIsEditingPlayerName(false);
+  };
+
+  const handleUpdatePlayerName = async () => {
+    if (!selectedPlayerCard || !editingPlayerName.trim()) return;
+    try {
+      const res = await fetch(`/api/players/${selectedPlayerCard.id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: editingPlayerName, position: selectedPlayerCard.position }),
+      });
+      if (res.ok) {
+        const updatedPlayer = { ...selectedPlayerCard, name: editingPlayerName };
+        setPlayerStats(prev => prev.map(p => p.id === selectedPlayerCard.id ? updatedPlayer : p));
+        setSelectedPlayerCard(updatedPlayer);
+        setIsEditingPlayerName(false);
+      }
+    } catch (error) {
+      console.error('Error updating player name:', error);
+    }
+  };
+
+  const handleUpdatePlayerPosition = async (position: string) => {
+    if (!selectedPlayerCard) return;
+    try {
+      const res = await fetch(`/api/players/${selectedPlayerCard.id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: selectedPlayerCard.name, position: position || null }),
+      });
+      if (res.ok) {
+        const updatedPlayer = { ...selectedPlayerCard, position: position || null };
+        setPlayerStats(prev => prev.map(p => p.id === selectedPlayerCard.id ? updatedPlayer : p));
+        setSelectedPlayerCard(updatedPlayer);
+      }
+    } catch (error) {
+      console.error('Error updating player position:', error);
+    }
+  };
+
+  const getPlayerMatchHistory = (playerId: number) => {
+    return matches
+      .filter(m => m.player_stats?.some(ps => ps.player_id === playerId))
+      .map(m => {
+        const stat = m.player_stats?.find(ps => ps.player_id === playerId);
+        return {
+          match_id: m.id,
+          match_date: m.match_date,
+          opponent: m.opponent,
+          competition: m.competition,
+          goals_for: m.goals_for,
+          goals_against: m.goals_against,
+          goals: stat?.goals || 0,
+          assists: stat?.assists || 0,
+        };
+      });
+  };
+
+  const selectedPlayerHistory = selectedPlayerCard ? getPlayerMatchHistory(selectedPlayerCard.id) : [];
+  const selectedPlayerTotalGoals = selectedPlayerHistory.reduce((acc, m) => acc + m.goals, 0);
+  const selectedPlayerTotalAssists = selectedPlayerHistory.reduce((acc, m) => acc + m.assists, 0);
+
+  const positionGoalsData = (() => {
+    const grouped: Record<string, number> = { 'Defender': 0, 'Midfielder': 0, 'Attacker': 0 };
+    playerStats.forEach(p => {
+      if (p.position && grouped[p.position] !== undefined) {
+        grouped[p.position] += p.goals;
+      }
+    });
+    return Object.entries(grouped)
+      .filter(([, v]) => v > 0)
+      .map(([name, value]) => ({ name, value }));
+  })();
+
+  const positionAssistsData = (() => {
+    const grouped: Record<string, number> = { 'Defender': 0, 'Midfielder': 0, 'Attacker': 0 };
+    playerStats.forEach(p => {
+      if (p.position && grouped[p.position] !== undefined) {
+        grouped[p.position] += p.assists;
+      }
+    });
+    return Object.entries(grouped)
+      .filter(([, v]) => v > 0)
+      .map(([name, value]) => ({ name, value }));
+  })();
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 font-sans pb-12">
@@ -732,6 +839,142 @@ export default function App() {
           )}
         </AnimatePresence>
 
+        {/* Player Card Modal */}
+        <AnimatePresence>
+          {selectedPlayerCard && (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4"
+              onClick={() => setSelectedPlayerCard(null)}
+            >
+              <motion.div
+                initial={{ scale: 0.95, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                exit={{ scale: 0.95, opacity: 0 }}
+                className="bg-white rounded-xl shadow-xl p-6 w-full max-w-2xl max-h-[90vh] overflow-y-auto"
+                onClick={e => e.stopPropagation()}
+              >
+                {/* Header */}
+                <div className="flex justify-between items-start mb-6">
+                  <div className="flex-1 min-w-0">
+                    {isEditingPlayerName ? (
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <input
+                          type="text"
+                          className="text-2xl font-bold border-b-2 border-emerald-500 outline-none bg-transparent min-w-0 flex-1"
+                          value={editingPlayerName}
+                          onChange={e => setEditingPlayerName(e.target.value)}
+                          autoFocus
+                          onKeyDown={e => {
+                            if (e.key === 'Enter') handleUpdatePlayerName();
+                            if (e.key === 'Escape') {
+                              setIsEditingPlayerName(false);
+                              setEditingPlayerName(selectedPlayerCard.name);
+                            }
+                          }}
+                        />
+                        <Button size="sm" onClick={handleUpdatePlayerName} className="bg-emerald-600 hover:bg-emerald-700">Save</Button>
+                        <Button size="sm" variant="ghost" onClick={() => {
+                          setIsEditingPlayerName(false);
+                          setEditingPlayerName(selectedPlayerCard.name);
+                        }}>Cancel</Button>
+                      </div>
+                    ) : (
+                      <div className="flex items-center gap-2">
+                        <h2 className="text-2xl font-bold text-slate-800 truncate">{selectedPlayerCard.name}</h2>
+                        <button
+                          onClick={() => setIsEditingPlayerName(true)}
+                          className="text-slate-400 hover:text-emerald-600 transition-colors flex-shrink-0"
+                          title="Edit name"
+                        >
+                          <Edit2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    )}
+                    <div className="mt-3 flex items-center gap-2">
+                      <label className="text-sm text-slate-500">עמדה:</label>
+                      <select
+                        className="text-sm border border-slate-200 rounded-md px-2 py-1 focus:ring-2 focus:ring-emerald-500 outline-none"
+                        value={selectedPlayerCard.position || ''}
+                        onChange={e => handleUpdatePlayerPosition(e.target.value)}
+                      >
+                        <option value="">לא הוגדרה</option>
+                        <option value="Defender">הגנה</option>
+                        <option value="Midfielder">קישור</option>
+                        <option value="Attacker">התקפה</option>
+                      </select>
+                    </div>
+                  </div>
+                  <Button variant="ghost" size="sm" onClick={() => setSelectedPlayerCard(null)} className="flex-shrink-0">
+                    <X className="w-5 h-5" />
+                  </Button>
+                </div>
+
+                {/* Season Stats Grid (all competitions) */}
+                <div className="grid grid-cols-3 gap-4 mb-6">
+                  <div className="bg-emerald-50 rounded-xl p-4 text-center border border-emerald-100">
+                    <p className="text-xs font-semibold text-emerald-600 uppercase tracking-wider mb-1">שערים</p>
+                    <p className="text-3xl font-bold text-emerald-700">{selectedPlayerTotalGoals}</p>
+                    <p className="text-xs text-emerald-500 mt-1">
+                      {selectedPlayerHistory.length > 0 ? (selectedPlayerTotalGoals / selectedPlayerHistory.length).toFixed(2) : '0.00'}/משחק
+                    </p>
+                  </div>
+                  <div className="bg-blue-50 rounded-xl p-4 text-center border border-blue-100">
+                    <p className="text-xs font-semibold text-blue-600 uppercase tracking-wider mb-1">בישולים</p>
+                    <p className="text-3xl font-bold text-blue-700">{selectedPlayerTotalAssists}</p>
+                    <p className="text-xs text-blue-500 mt-1">
+                      {selectedPlayerHistory.length > 0 ? (selectedPlayerTotalAssists / selectedPlayerHistory.length).toFixed(2) : '0.00'}/משחק
+                    </p>
+                  </div>
+                  <div className="bg-slate-50 rounded-xl p-4 text-center border border-slate-200">
+                    <p className="text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1">הופעות</p>
+                    <p className="text-3xl font-bold text-slate-700">{selectedPlayerHistory.length}</p>
+                    <p className="text-xs text-slate-500 mt-1">משחקים</p>
+                  </div>
+                </div>
+
+                {/* Match History */}
+                <div>
+                  <h3 className="text-base font-semibold text-slate-700 mb-3">היסטוריית משחקים</h3>
+                  {selectedPlayerHistory.length > 0 ? (
+                    <div className="divide-y divide-slate-100 rounded-xl border border-slate-100 max-h-72 overflow-y-auto">
+                      {selectedPlayerHistory.map(match => (
+                        <div key={match.match_id} className="flex items-center justify-between p-3 hover:bg-slate-50 transition-colors">
+                          <div className="flex items-center gap-3 min-w-0 flex-1">
+                            <span className="text-xs text-slate-400 w-20 flex-shrink-0">
+                              {match.match_date ? new Date(match.match_date + 'T00:00:00').toLocaleDateString('en-GB') : 'Unknown'}
+                            </span>
+                            <span className="text-sm font-medium text-slate-700 truncate">{match.opponent}</span>
+                            <span className="text-xs text-slate-400 flex-shrink-0 hidden sm:block">
+                              {match.goals_for}-{match.goals_against}
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-2 flex-shrink-0">
+                            {match.goals > 0 && (
+                              <span className="text-xs font-semibold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-100">
+                                {match.goals} {match.goals === 1 ? 'שער' : 'שערים'}
+                              </span>
+                            )}
+                            {match.assists > 0 && (
+                              <span className="text-xs font-semibold text-blue-600 bg-blue-50 px-2 py-0.5 rounded-full border border-blue-100">
+                                {match.assists} {match.assists === 1 ? 'בישול' : 'בישולים'}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-sm text-slate-400 text-center py-6">אין נתוני משחקים</p>
+                  )}
+                </div>
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
         {/* Last Match Widget - Moved to Top */}
         <Card className="shadow-sm border-slate-200 bg-white">
           <CardHeader className="pb-3 border-b border-slate-100">
@@ -908,7 +1151,12 @@ export default function App() {
                         <div key={player.id} className="flex items-center justify-between p-4 hover:bg-slate-50 transition-colors">
                           <div className="flex items-center gap-3">
                             <span className="text-slate-400 font-mono text-sm w-4">{index + 1}.</span>
-                            <span className="font-medium text-slate-900">{player.name}</span>
+                            <button
+                              className="font-medium text-slate-900 hover:text-emerald-600 hover:underline transition-colors text-left"
+                              onClick={() => handlePlayerClick(player)}
+                            >
+                              {player.name}
+                            </button>
                           </div>
                           <div className="flex items-center gap-4">
                             <span className="text-sm text-slate-500">{player.matches_played} apps</span>
@@ -957,7 +1205,12 @@ export default function App() {
                         <div key={player.id} className="flex items-center justify-between p-4 hover:bg-slate-50 transition-colors">
                           <div className="flex items-center gap-3">
                             <span className="text-slate-400 font-mono text-sm w-4">{index + 1}.</span>
-                            <span className="font-medium text-slate-900">{player.name}</span>
+                            <button
+                              className="font-medium text-slate-900 hover:text-emerald-600 hover:underline transition-colors text-left"
+                              onClick={() => handlePlayerClick(player)}
+                            >
+                              {player.name}
+                            </button>
                           </div>
                           <div className="flex items-center gap-4">
                             <span className="text-sm text-slate-500">{player.matches_played} apps</span>
@@ -1003,7 +1256,7 @@ export default function App() {
                         <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
                         <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fill: '#64748b', fontSize: 12 }} />
                         <YAxis axisLine={false} tickLine={false} tick={{ fill: '#64748b', fontSize: 12 }} />
-                        <RechartsTooltip 
+                        <RechartsTooltip
                           cursor={{fill: '#f1f5f9'}}
                           contentStyle={{ borderRadius: '8px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }}
                         />
@@ -1012,6 +1265,88 @@ export default function App() {
                       </BarChart>
                     </ResponsiveContainer>
                   </div>
+                </CardContent>
+              </Card>
+            )}
+
+            {/* Position Pie Charts */}
+            {playerStats.length > 0 && (
+              <Card className="shadow-sm border-slate-200">
+                <CardHeader>
+                  <CardTitle className="text-lg flex items-center gap-2">
+                    <Users className="w-5 h-5 text-emerald-600" />
+                    פילוח שערים ובישולים לפי עמדה
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  {positionGoalsData.length === 0 && positionAssistsData.length === 0 ? (
+                    <div className="text-center py-8 text-slate-400">
+                      <Users className="w-10 h-10 mx-auto mb-3 opacity-20" />
+                      <p className="text-sm">לחץ על שם שחקן כדי לפתוח את הכרטיס ולהגדיר עמדה</p>
+                      <p className="text-xs mt-1 opacity-70">לאחר הגדרת עמדות יוצגו כאן תרשימי עוגה</p>
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                      {positionGoalsData.length > 0 && (
+                        <div>
+                          <p className="text-sm font-semibold text-center text-slate-600 mb-2">שערים לפי עמדה</p>
+                          <div className="h-56">
+                            <ResponsiveContainer width="100%" height="100%">
+                              <PieChart>
+                                <Pie
+                                  data={positionGoalsData}
+                                  cx="50%"
+                                  cy="50%"
+                                  innerRadius={45}
+                                  outerRadius={75}
+                                  dataKey="value"
+                                  paddingAngle={3}
+                                >
+                                  {positionGoalsData.map((entry) => (
+                                    <Cell key={entry.name} fill={POSITION_COLORS[entry.name] || '#94a3b8'} />
+                                  ))}
+                                </Pie>
+                                <RechartsTooltip
+                                  formatter={(value, name) => [value, POSITION_LABELS[name as string] || name]}
+                                  contentStyle={{ borderRadius: '8px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }}
+                                />
+                                <Legend formatter={(value) => POSITION_LABELS[value as string] || value} />
+                              </PieChart>
+                            </ResponsiveContainer>
+                          </div>
+                        </div>
+                      )}
+                      {positionAssistsData.length > 0 && (
+                        <div>
+                          <p className="text-sm font-semibold text-center text-slate-600 mb-2">בישולים לפי עמדה</p>
+                          <div className="h-56">
+                            <ResponsiveContainer width="100%" height="100%">
+                              <PieChart>
+                                <Pie
+                                  data={positionAssistsData}
+                                  cx="50%"
+                                  cy="50%"
+                                  innerRadius={45}
+                                  outerRadius={75}
+                                  dataKey="value"
+                                  paddingAngle={3}
+                                >
+                                  {positionAssistsData.map((entry) => (
+                                    <Cell key={entry.name} fill={POSITION_COLORS[entry.name] || '#94a3b8'} />
+                                  ))}
+                                </Pie>
+                                <RechartsTooltip
+                                  formatter={(value, name) => [value, POSITION_LABELS[name as string] || name]}
+                                  contentStyle={{ borderRadius: '8px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }}
+                                />
+                                <Legend formatter={(value) => POSITION_LABELS[value as string] || value} />
+                              </PieChart>
+                            </ResponsiveContainer>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </CardContent>
               </Card>
             )}
