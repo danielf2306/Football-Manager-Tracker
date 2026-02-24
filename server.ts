@@ -54,7 +54,7 @@ app.get('/api/seasons/:id/stats', (req, res) => {
 
   
   let mpsQuery = `
-    SELECT mps.*, p.name, m.competition
+    SELECT mps.*, p.name, p.position, m.competition
     FROM match_player_stats mps
     JOIN players p ON mps.player_id = p.id
     JOIN matches m ON mps.match_id = m.id
@@ -98,7 +98,7 @@ app.get('/api/seasons/:id/stats', (req, res) => {
   const playerTotalsMap = new Map();
   matchPlayerStats.forEach((mps: any) => {
     if (!playerTotalsMap.has(mps.player_id)) {
-      playerTotalsMap.set(mps.player_id, { id: mps.player_id, name: mps.name, goals: 0, assists: 0, matches_played: 0 });
+      playerTotalsMap.set(mps.player_id, { id: mps.player_id, name: mps.name, position: mps.position || null, goals: 0, assists: 0, matches_played: 0 });
     }
     const p = playerTotalsMap.get(mps.player_id);
     p.goals += mps.goals;
@@ -461,15 +461,15 @@ app.post('/api/upload-stats', async (req, res) => {
   }
 });
 
-// Update player name
+// Update player name and/or position
 app.put('/api/players/:id', (req, res) => {
   const playerId = req.params.id;
-  const { name } = req.body;
-  
+  const { name, position } = req.body;
+
   if (!name) return res.status(400).json({ error: 'Name is required' });
-  
+
   try {
-    db.prepare('UPDATE players SET name = ? WHERE id = ?').run(name, playerId);
+    db.prepare('UPDATE players SET name = ?, position = ? WHERE id = ?').run(name, position || null, playerId);
     res.json({ success: true });
   } catch (error) {
     console.error('Error updating player:', error);
