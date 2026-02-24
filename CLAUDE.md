@@ -10,10 +10,10 @@ This file provides guidance for AI assistants working in this repository.
 
 | Layer | Technology |
 |---|---|
-| Frontend | React 19, TypeScript, Vite 6, Tailwind CSS 4 |
+| Frontend | React 19, TypeScript (ES2022 target), Vite 6, Tailwind CSS 4 |
 | Backend | Express 4, Node.js, TypeScript (via tsx) |
 | Database | SQLite (better-sqlite3) |
-| AI/OCR | Anthropic Claude (`claude-sonnet-4-6`) |
+| AI/OCR | Anthropic Claude (`claude-sonnet-4-6`) via `@anthropic-ai/sdk` |
 | Charts | Recharts |
 | Animations | Motion (Framer Motion successor) |
 | Icons | Lucide React |
@@ -26,7 +26,7 @@ Football-Manager-Tracker/
 ├── index.html              # Vite HTML entry point
 ├── server.ts               # Express backend (API routes, DB access, Claude AI integration)
 ├── vite.config.ts          # Vite + Tailwind + HMR config
-├── tsconfig.json           # TypeScript config (ESNext, react-jsx, path alias @/)
+├── tsconfig.json           # TypeScript config (ES2022 target, react-jsx, path alias @/)
 ├── package.json            # Scripts and dependencies
 ├── metadata.json           # Google AI Studio app metadata
 ├── .env.example            # Required environment variable template
@@ -68,6 +68,7 @@ Football-Manager-Tracker/
 | Script | Command | Purpose |
 |---|---|---|
 | `dev` | `tsx server.ts` | Start full-stack dev server (port 3000) |
+| `start` | `tsx server.ts` | Alias for `dev` (used in production-like environments) |
 | `build` | `vite build` | Production bundle to `/dist` |
 | `preview` | `vite preview` | Preview production build |
 | `lint` | `tsc --noEmit` | TypeScript type check (no test runner yet) |
@@ -90,7 +91,7 @@ Single Express server file handling:
   - `DELETE /api/seasons/:id/stats` - Delete all matches for a season/competition
   - `PUT /api/matches/:id` - Update match fields
   - `DELETE /api/matches/:id` - Delete a match
-  - `POST /api/upload-stats` - OCR image(s) via Claude and persist stats
+  - `POST /api/upload-stats` - OCR image(s) and/or text via Claude and persist stats
   - `PUT /api/players/:id` - Rename a player
 - **Claude OCR pipeline**: Processes base64-encoded images using tool use for structured JSON output
 - **Stat calculations**: Win/loss streaks, clean sheet streaks, player scoring/assist streaks
@@ -98,7 +99,7 @@ Single Express server file handling:
 
 ### Frontend (`src/App.tsx`)
 
-A single large React component (~1,200 lines) with all UI logic:
+A single large React component (~1,205 lines) with all UI logic:
 - React hooks (`useState`, `useEffect`) for all state — no external state management library
 - `fetch()` for all API calls
 - Views: season list → season stats (matches, players, charts, streaks)
@@ -126,7 +127,7 @@ match_player_stats (id, match_id, player_id, goals, assists)
 
 ### TypeScript
 
-- Strict mode is **not** enabled (`strict: false` in tsconfig). Avoid introducing `any` types unnecessarily.
+- Strict mode is **not** enabled (`strict` is absent in tsconfig, defaulting to `false`). Avoid introducing `any` types unnecessarily.
 - Path alias `@/` maps to the **project root** (not `src/`). Use `@/src/...` for src imports.
 - All source files use `.tsx`/`.ts` extensions.
 - No `noEmit`-bypassing — type check with `npm run lint` before committing.
@@ -154,22 +155,25 @@ The app recognises Hebrew competition names. When working with competition filte
 - `גביע הטוטו` (toto cup)
 - `ליגת האלופות` (Champions League)
 - `מוקדמות ליגת האלופות` (CL qualifiers)
-- `אלוף האלופות` (Super Cup)
+- `אלוף האלופים` (Super Cup)
 
-### Image Upload
+### Image Upload / Stat Entry
 
+- The `POST /api/upload-stats` body accepts `{ seasonId, text?, images? }`. At least one of `text` or `images` is required.
 - Frontend compresses images to **≤1600×1600px** at **80% JPEG quality** before sending.
 - Up to **4 images** can be submitted per request.
-- Images are base64-encoded and sent in the `POST /api/upload-stats` body alongside season/competition fields.
+- Images are base64-encoded (data URL format) and included in the `images` array.
+- `text` can be used for manual stat input or as additional context alongside images.
+- The OCR prompt includes strict instructions against "autocorrecting" fictional player names — Claude must transcribe exactly what it reads.
 
 ## Environment Variables
 
-| Variable | Required | Description |
-|---|---|---|
-| `ANTHROPIC_API_KEY` | Yes | Anthropic API key for Claude AI OCR |
-| `APP_URL` | No | Public URL of the app (for self-referential links) |
-| `DB_PATH` | No | Path to SQLite file (default: `fm_stats.db`) |
-| `DISABLE_HMR` | No | Set to `true` to disable Vite HMR (e.g. in cloud envs) |
+| Variable | Required | In `.env.example` | Description |
+|---|---|---|---|
+| `ANTHROPIC_API_KEY` | Yes | Yes | Anthropic API key for Claude AI OCR |
+| `APP_URL` | No | Yes | Public URL of the app (injected automatically in AI Studio / Cloud Run) |
+| `DB_PATH` | No | No | Custom path to SQLite file (default: `fm_stats.db` in cwd). Creates parent dirs if needed. |
+| `DISABLE_HMR` | No | No | Set to `true` to disable Vite HMR (e.g. in cloud environments where file-watching causes flicker) |
 
 ## Common Gotchas
 
