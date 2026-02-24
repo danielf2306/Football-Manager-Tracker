@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Upload, Plus, Trophy, Activity, Target, Users, ChevronDown, ChevronUp, Image as ImageIcon, X, Flame, Shield, Calendar } from 'lucide-react';
+import { Upload, Plus, Trophy, Activity, Target, Users, ChevronDown, ChevronUp, Image as ImageIcon, X, Flame, Shield, Calendar, Trash2 } from 'lucide-react';
 import { Button } from './components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from './components/ui/card';
 import { motion, AnimatePresence } from 'motion/react';
@@ -189,6 +189,33 @@ export default function App() {
     }
   };
 
+  const handleDeleteData = async () => {
+    if (!selectedSeason) return;
+    
+    const confirmMessage = selectedCompetition === 'All' 
+      ? `Are you sure you want to delete ALL matches for the season "${selectedSeason.name}"? This cannot be undone.`
+      : `Are you sure you want to delete all matches for "${selectedCompetition}" in the season "${selectedSeason.name}"? This cannot be undone.`;
+      
+    if (!window.confirm(confirmMessage)) return;
+
+    try {
+      const res = await fetch(`/api/seasons/${selectedSeason.id}/stats?competition=${encodeURIComponent(selectedCompetition)}`, {
+        method: 'DELETE',
+      });
+      
+      if (res.ok) {
+        fetchSeasonStats(selectedSeason.id, selectedCompetition);
+        alert('Data deleted successfully.');
+      } else {
+        console.error('Failed to delete data');
+        alert('Failed to delete data. Please try again.');
+      }
+    } catch (error) {
+      console.error('Error deleting data:', error);
+      alert('Error deleting data. Please try again.');
+    }
+  };
+
   const topScorers = [...playerStats].sort((a, b) => b.goals - a.goals).filter(p => p.goals > 0);
   const topAssisters = [...playerStats].sort((a, b) => b.assists - a.assists).filter(p => p.assists > 0);
 
@@ -242,6 +269,16 @@ export default function App() {
               onClick={() => setIsCreatingSeason(true)}
             >
               <Plus className="w-4 h-4 mr-1" /> New Season
+            </Button>
+            <Button 
+              variant="outline" 
+              size="sm" 
+              className="bg-transparent border-rose-500/50 text-rose-100 hover:bg-rose-500 hover:text-white"
+              onClick={handleDeleteData}
+              disabled={!selectedSeason}
+              title="Delete Data"
+            >
+              <Trash2 className="w-4 h-4" />
             </Button>
           </div>
         </div>

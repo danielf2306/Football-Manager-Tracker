@@ -49,6 +49,10 @@ app.get('/api/seasons/:id/stats', (req, res) => {
   
   const matches = db.prepare(matchesQuery).all(...matchParams);
   
+  // ... rest of the stats calculation ...
+  // (We'll just insert the DELETE endpoint right before the POST /api/upload-stats)
+
+  
   let mpsQuery = `
     SELECT mps.*, p.name, m.competition
     FROM match_player_stats mps
@@ -231,6 +235,41 @@ app.get('/api/seasons/:id/stats', (req, res) => {
   });
 });
 
+// Delete matches for a specific season and competition
+app.delete('/api/seasons/:id/stats', (req, res) => {
+  const seasonId = req.params.id;
+  const competition = req.query.competition as string;
+  
+  try {
+    db.transaction(() => {
+      let matchesQuery = 'SELECT id FROM matches WHERE season_id = ?';
+      let matchParams: any[] = [seasonId];
+      
+      if (competition && competition !== 'All') {
+        matchesQuery += ' AND competition = ?';
+        matchParams.push(competition);
+      }
+      
+      const matchesToDelete = db.prepare(matchesQuery).all(...matchParams) as { id: number }[];
+      const matchIds = matchesToDelete.map(m => m.id);
+      
+      if (matchIds.length > 0) {
+        // Delete player stats for these matches
+        const placeholders = matchIds.map(() => '?').join(',');
+        db.prepare(`DELETE FROM match_player_stats WHERE match_id IN (${placeholders})`).run(...matchIds);
+        
+        // Delete the matches
+        db.prepare(`DELETE FROM matches WHERE id IN (${placeholders})`).run(...matchIds);
+      }
+    })();
+    
+    res.json({ success: true, deletedCount: 1 }); // We just return success
+  } catch (error) {
+    console.error('Error deleting matches:', error);
+    res.status(500).json({ error: 'Failed to delete matches' });
+  }
+});
+
 // Process natural language input and images with Gemini to extract stats
 app.post('/api/upload-stats', async (req, res) => {
   const { seasonId, text, images } = req.body;
@@ -248,6 +287,7 @@ app.post('/api/upload-stats', async (req, res) => {
       { text: `Extract Football Manager match statistics from the provided input.
       Return the data in JSON format matching the schema.
       The competition must be one of: 'מוקדמות ליגת האלופות', 'ליגת האלופות', 'גביע הטוטו', 'אלוף האלופים', 'ליגת העל', 'גביע המדינה'.
+      CRITICAL: Ensure player names are extracted EXACTLY as they appear in the image. Do not translate or transliterate them. If the game is in Hebrew, keep the names in Hebrew exactly as written. Pay close attention to spelling to avoid duplicates.
       ${text ? `Additional Context: "${text}"` : ''}` }
     ];
 
