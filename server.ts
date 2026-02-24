@@ -287,12 +287,17 @@ app.post('/api/upload-stats', async (req, res) => {
       { text: `Extract Football Manager match statistics from the provided input.
       Return the data in JSON format matching the schema.
       The competition must be one of: 'מוקדמות ליגת האלופות', 'ליגת האלופות', 'גביע הטוטו', 'אלוף האלופים', 'ליגת העל', 'גביע המדינה'.
-      CRITICAL INSTRUCTIONS FOR PLAYER NAMES:
-      1. Extract ONLY the last name (or the main recognizable name).
-      2. Remove any first name initials and dots (e.g., 'M. Jaber' -> 'Jaber', 'מ. ג'אבר' -> 'ג'אבר').
-      3. DO NOT GUESS OR AUTOCORRECT NAMES. Read the letters exactly as they appear in the image.
-      4. For example, if you see 'Gonstad', output 'Gonstad' (NOT 'Gorostidi'). If you see 'Gannon Doak', output 'Gannon Doak' (NOT 'Ganon').
-      5. Pay extreme attention to the exact spelling in the image to avoid creating duplicate players with slightly different spellings.
+      
+      CRITICAL INSTRUCTIONS FOR PLAYER NAMES (OCR ACCURACY IS PARAMOUNT):
+      1. You are acting as a high-precision OCR engine. Read the letters EXACTLY as they appear in the image pixel by pixel.
+      2. DO NOT use language models to "guess", "autocorrect", or "fix" names based on real-world football players. This is a video game with regens (fictional players).
+      3. For example, if the pixels say 'Faingezicht', output 'Faingezicht' (NOT 'Faingslicht').
+      4. If the pixels say 'Alajbegovic', output 'Alajbegovic' (NOT 'Alshagbevic').
+      5. If the pixels say 'Gonstad', output 'Gonstad' (NOT 'Gorostidi').
+      6. If the pixels say 'Gannon Doak', output 'Gannon Doak' (NOT 'Ganon').
+      7. Extract ONLY the last name (or the main recognizable name). Remove any first name initials and dots (e.g., 'M. Jaber' -> 'Jaber').
+      8. Pay extreme attention to the exact spelling to avoid creating duplicate players in the database.
+      
       ${text ? `Additional Context: "${text}"` : ''}` }
     ];
 
@@ -311,7 +316,7 @@ app.post('/api/upload-stats', async (req, res) => {
     }
 
     const response = await ai.models.generateContent({
-      model: 'gemini-2.5-flash',
+      model: 'gemini-3.1-pro-preview',
       contents: { parts },
       config: {
         responseMimeType: 'application/json',
