@@ -155,11 +155,15 @@ export default function App() {
         setUploadText('');
         setUploadImages([]);
         fetchSeasonStats(selectedSeason.id, selectedCompetition);
+        alert('Data uploaded successfully!');
       } else {
-        console.error('Failed to upload stats');
+        const errorData = await res.json().catch(() => ({}));
+        console.error('Failed to upload stats:', errorData);
+        alert(`Failed to upload stats: ${errorData.error || 'Unknown error'}`);
       }
-    } catch (error) {
+    } catch (error: any) {
       console.error('Error uploading stats:', error);
+      alert(`Error uploading stats: ${error.message || 'Please try again.'}`);
     } finally {
       setIsUploading(false);
     }
