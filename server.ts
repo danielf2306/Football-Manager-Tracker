@@ -351,6 +351,8 @@ app.post('/api/upload-stats', async (req, res) => {
       6. If the pixels say 'Gannon Doak', output 'Gannon Doak' (NOT 'Ganon').
       7. Extract ONLY the last name (or the main recognizable name). Remove any first name initials and dots (e.g., 'M. Jaber' -> 'Jaber').
       8. Pay extreme attention to the exact spelling to avoid creating duplicate players in the database.
+      9. SPECIFIC FIXES: 'assadi' MUST NOT be 'assad', 'elisha' MUST NOT be 'elish', 'tsofin' MUST NOT be 'trofin'.
+      10. Make sure the total number of goals assigned to players exactly matches the goals_for value. If Maccabi Haifa scored 3 goals, there must be exactly 3 goals distributed among the players.
       
       ${text ? `Additional Context: "${text}"` : ''}` }
     ];
@@ -450,6 +452,22 @@ app.post('/api/upload-stats', async (req, res) => {
   } catch (error: any) {
     console.error('Error processing stats:', error);
     res.status(500).json({ error: `Failed to process stats: ${error.message || 'Unknown error'}` });
+  }
+});
+
+// Update player name
+app.put('/api/players/:id', (req, res) => {
+  const playerId = req.params.id;
+  const { name } = req.body;
+  
+  if (!name) return res.status(400).json({ error: 'Name is required' });
+  
+  try {
+    db.prepare('UPDATE players SET name = ? WHERE id = ?').run(name, playerId);
+    res.json({ success: true });
+  } catch (error) {
+    console.error('Error updating player:', error);
+    res.status(500).json({ error: 'Failed to update player' });
   }
 });
 
