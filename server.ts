@@ -6,6 +6,16 @@ import Anthropic from '@anthropic-ai/sdk';
 const app = express();
 const PORT = 3000;
 
+// Map FM position abbreviation to category
+function mapFmPosition(fmPos: string): string | null {
+  const pos = fmPos.toUpperCase().trim().replace(/[()]/g, '').replace(/\s+/g, '');
+  if (pos === 'GK') return 'Goalkeeper';
+  if (['CB', 'LB', 'RB', 'LWB', 'RWB', 'WB', 'DC', 'DL', 'DR', 'SW'].includes(pos)) return 'Defender';
+  if (['CDM', 'DM', 'CM', 'CAM', 'AM', 'LM', 'RM', 'MC', 'ML', 'MR', 'AMC', 'AML', 'AMR'].includes(pos)) return 'Midfielder';
+  if (['LW', 'RW', 'ST', 'CF', 'SS', 'FW', 'SC', 'STC'].includes(pos)) return 'Attacker';
+  return null;
+}
+
 app.use(express.json({ limit: '50mb' }));
 
 // Initialize Anthropic
@@ -353,6 +363,8 @@ app.post('/api/upload-stats', async (req, res) => {
       8. Pay extreme attention to the exact spelling to avoid creating duplicate players in the database.
       9. SPECIFIC FIXES: 'assadi' MUST NOT be 'assad', 'elisha' MUST NOT be 'elish', 'tsofin' MUST NOT be 'trofin'.
       10. Make sure the total number of goals assigned to players exactly matches the goals_for value. If Maccabi Haifa scored 3 goals, there must be exactly 3 goals distributed among the players.
+      11. Extract ALL players visible in the match stats (starters and substitutes), not just goalscorers or assisters. Set goals=0 and assists=0 for players who did not score or assist.
+      12. For each player, extract their position abbreviation exactly as shown (e.g. GK, CB, LB, RB, LWB, RWB, CDM, DM, CM, CAM, LM, RM, LW, RW, ST, CF). Omit if not visible.
 
       ${text ? `Additional Context: "${text}"` : ''}`;
 
@@ -394,12 +406,14 @@ app.post('/api/upload-stats', async (req, res) => {
             shot_conversion: { type: 'number', description: 'Shot conversion rate percentage' },
             players: {
               type: 'array',
+              description: 'ALL players visible in the match stats (starters + substitutes)',
               items: {
                 type: 'object',
                 properties: {
-                  name: { type: 'string', description: "Player's full name" },
-                  goals: { type: 'integer', description: 'Goals scored by this player in this match' },
-                  assists: { type: 'integer', description: 'Assists by this player in this match' }
+                  name: { type: 'string', description: "Player's last name" },
+                  position: { type: 'string', description: "FM position abbreviation (GK, CB, LB, RB, LWB, RWB, CDM, DM, CM, CAM, LM, RM, LW, RW, ST, CF). Omit if not visible." },
+                  goals: { type: 'integer', description: 'Goals scored in this match (0 if none)' },
+                  assists: { type: 'integer', description: 'Assists in this match (0 if none)' }
                 },
                 required: ['name']
               }
@@ -438,6 +452,7 @@ app.post('/api/upload-stats', async (req, res) => {
 
       const insertPlayer = db.prepare('INSERT OR IGNORE INTO players (name) VALUES (?)');
       const getPlayerId = db.prepare('SELECT id FROM players WHERE name = ?');
+      const updatePlayerPosition = db.prepare('UPDATE players SET position = ? WHERE id = ? AND position IS NULL');
       const insertMatchPlayer = db.prepare(`
         INSERT INTO match_player_stats (match_id, player_id, goals, assists)
         VALUES (?, ?, ?, ?)
@@ -445,11 +460,15 @@ app.post('/api/upload-stats', async (req, res) => {
 
       if (data.players && Array.isArray(data.players)) {
         for (const player of data.players) {
-          if (player.goals > 0 || player.assists > 0) {
-            insertPlayer.run(player.name);
-            const { id: playerId } = getPlayerId.get(player.name) as { id: number };
-            insertMatchPlayer.run(matchId, playerId, player.goals || 0, player.assists || 0);
+          if (!player.name) continue;
+          insertPlayer.run(player.name);
+          const { id: playerId } = getPlayerId.get(player.name) as { id: number };
+          // Save position detected from screenshot (only if not already set manually)
+          if (player.position) {
+            const mapped = mapFmPosition(player.position);
+            if (mapped) updatePlayerPosition.run(mapped, playerId);
           }
+          insertMatchPlayer.run(matchId, playerId, player.goals || 0, player.assists || 0);
         }
       }
     })();
