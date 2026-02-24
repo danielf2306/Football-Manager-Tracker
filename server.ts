@@ -1,7 +1,7 @@
 import express from 'express';
 import { createServer as createViteServer } from 'vite';
 import db from './src/db.ts';
-import { GoogleGenAI, Type } from '@google/genai';
+import { GoogleGenAI, Type, ThinkingLevel } from '@google/genai';
 
 const app = express();
 const PORT = 3000;
@@ -373,6 +373,7 @@ app.post('/api/upload-stats', async (req, res) => {
       model: 'gemini-3-flash-preview',
       contents: { parts },
       config: {
+        thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
         responseMimeType: 'application/json',
         responseSchema: {
           type: Type.OBJECT,
