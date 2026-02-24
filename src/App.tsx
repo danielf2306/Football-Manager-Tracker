@@ -113,18 +113,20 @@ export default function App() {
         body: JSON.stringify({ name: newSeasonName }),
       });
       
+      const responseText = await res.text();
       let responseData;
       try {
-        responseData = await res.json();
+        responseData = JSON.parse(responseText);
       } catch (e) {
-        throw new Error(`Server error: ${res.status}`);
+        console.error('Failed to parse response:', responseText);
+        throw new Error(`Server error: ${res.status}. Response: ${responseText.substring(0, 50)}...`);
       }
 
       if (!res.ok) {
         throw new Error(responseData.error || `Server error: ${res.status}`);
       }
       
-      setSeasons([...seasons, responseData]);
+      setSeasons([responseData, ...seasons]);
       setSelectedSeason(responseData);
       setNewSeasonName('');
       setIsCreatingSeason(false);
