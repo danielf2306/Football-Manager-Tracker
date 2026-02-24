@@ -1,0 +1,47 @@
+import Database from 'better-sqlite3';
+import path from 'path';
+import fs from 'fs';
+
+const dbPath = path.resolve(process.cwd(), 'fm_stats.db');
+const db = new Database(dbPath);
+
+// Initialize database schema
+db.exec(`
+  CREATE TABLE IF NOT EXISTS seasons (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+  );
+
+  CREATE TABLE IF NOT EXISTS players (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL UNIQUE
+  );
+
+  CREATE TABLE IF NOT EXISTS matches (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    season_id INTEGER NOT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    opponent TEXT NOT NULL,
+    competition TEXT NOT NULL,
+    goals_for INTEGER DEFAULT 0,
+    goals_against INTEGER DEFAULT 0,
+    possession REAL DEFAULT 0,
+    xg REAL DEFAULT 0,
+    oppda REAL DEFAULT 0,
+    shot_conversion REAL DEFAULT 0,
+    FOREIGN KEY (season_id) REFERENCES seasons (id)
+  );
+
+  CREATE TABLE IF NOT EXISTS match_player_stats (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    match_id INTEGER NOT NULL,
+    player_id INTEGER NOT NULL,
+    goals INTEGER DEFAULT 0,
+    assists INTEGER DEFAULT 0,
+    FOREIGN KEY (match_id) REFERENCES matches (id),
+    FOREIGN KEY (player_id) REFERENCES players (id)
+  );
+`);
+
+export default db;

@@ -1,0 +1,5 @@
+{
+  "name": "FM Stats Tracker",
+  "description": "Football Manager season stats tracker with Gemini integration",
+  "requestFramePermissions": []
+}

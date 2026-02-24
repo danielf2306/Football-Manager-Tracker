@@ -1,0 +1,363 @@
+import express from 'express';
+import { createServer as createViteServer } from 'vite';
+import db from './src/db.ts';
+import { GoogleGenAI, Type } from '@google/genai';
+
+const app = express();
+const PORT = 3000;
+
+app.use(express.json({ limit: '50mb' }));
+
+// Initialize Gemini
+const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY || '' });
+
+// --- API Routes ---
+
+// Get all seasons
+app.get('/api/seasons', (req, res) => {
+  const seasons = db.prepare('SELECT * FROM seasons ORDER BY created_at DESC').all();
+  res.json(seasons);
+});
+
+// Create a new season
+app.post('/api/seasons', (req, res) => {
+  const { name } = req.body;
+  if (!name) return res.status(400).json({ error: 'Name is required' });
+  
+  try {
+    const result = db.prepare('INSERT INTO seasons (name) VALUES (?)').run(name);
+    res.json({ id: result.lastInsertRowid, name });
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to create season' });
+  }
+});
+
+// Get stats for a specific season
+app.get('/api/seasons/:id/stats', (req, res) => {
+  const seasonId = req.params.id;
+  const competition = req.query.competition as string;
+  
+  let matchesQuery = 'SELECT * FROM matches WHERE season_id = ?';
+  let matchParams: any[] = [seasonId];
+  
+  if (competition && competition !== 'All') {
+    matchesQuery += ' AND competition = ?';
+    matchParams.push(competition);
+  }
+  matchesQuery += ' ORDER BY id ASC';
+  
+  const matches = db.prepare(matchesQuery).all(...matchParams);
+  
+  let mpsQuery = `
+    SELECT mps.*, p.name, m.competition
+    FROM match_player_stats mps
+    JOIN players p ON mps.player_id = p.id
+    JOIN matches m ON mps.match_id = m.id
+    WHERE m.season_id = ?
+  `;
+  let mpsParams: any[] = [seasonId];
+  
+  if (competition && competition !== 'All') {
+    mpsQuery += ' AND m.competition = ?';
+    mpsParams.push(competition);
+  }
+  mpsQuery += ' ORDER BY m.id ASC';
+  
+  const matchPlayerStats = db.prepare(mpsQuery).all(...mpsParams);
+
+  // Calculate overall team stats
+  let totalPossession = 0, totalXg = 0, totalOppda = 0, totalShotConv = 0;
+  let goalsFor = 0, goalsAgainst = 0;
+  
+  matches.forEach((m: any) => {
+    totalPossession += m.possession;
+    totalXg += m.xg;
+    totalOppda += m.oppda;
+    totalShotConv += m.shot_conversion;
+    goalsFor += m.goals_for;
+    goalsAgainst += m.goals_against;
+  });
+
+  const matchCount = matches.length;
+  const teamStats = matchCount > 0 ? {
+    average_possession: (totalPossession / matchCount).toFixed(1),
+    xg: (totalXg / matchCount).toFixed(2),
+    oppda: (totalOppda / matchCount).toFixed(2),
+    shot_conversion: (totalShotConv / matchCount).toFixed(1),
+    goals_for: goalsFor,
+    goals_against: goalsAgainst,
+    matches_played: matchCount
+  } : null;
+
+  // Calculate player totals
+  const playerTotalsMap = new Map();
+  matchPlayerStats.forEach((mps: any) => {
+    if (!playerTotalsMap.has(mps.player_id)) {
+      playerTotalsMap.set(mps.player_id, { id: mps.player_id, name: mps.name, goals: 0, assists: 0, matches_played: 0 });
+    }
+    const p = playerTotalsMap.get(mps.player_id);
+    p.goals += mps.goals;
+    p.assists += mps.assists;
+    p.matches_played += 1;
+  });
+  const playerStats = Array.from(playerTotalsMap.values());
+
+  // Fetch all matches for streaks
+  const allMatches = db.prepare('SELECT * FROM matches WHERE season_id = ? ORDER BY id ASC').all(seasonId);
+  const allMatchPlayerStats = db.prepare(`
+    SELECT mps.*, p.name, m.competition
+    FROM match_player_stats mps
+    JOIN players p ON mps.player_id = p.id
+    JOIN matches m ON mps.match_id = m.id
+    WHERE m.season_id = ?
+    ORDER BY m.id ASC
+  `).all(seasonId);
+
+  // Calculate Streaks
+  let overallWinStreak = 0;
+  let currentOverallWinStreak = 0;
+  let leagueWinStreak = 0;
+  let currentLeagueWinStreak = 0;
+  let cleanSheetStreak = 0;
+  let currentCleanSheetStreak = 0;
+
+  allMatches.forEach((m: any) => {
+    if (m.goals_for > m.goals_against) {
+      currentOverallWinStreak++;
+      overallWinStreak = Math.max(overallWinStreak, currentOverallWinStreak);
+    } else {
+      currentOverallWinStreak = 0;
+    }
+
+    if (m.competition === 'ליגת העל') {
+      if (m.goals_for > m.goals_against) {
+        currentLeagueWinStreak++;
+        leagueWinStreak = Math.max(leagueWinStreak, currentLeagueWinStreak);
+      } else {
+        currentLeagueWinStreak = 0;
+      }
+    }
+
+    if (m.goals_against === 0) {
+      currentCleanSheetStreak++;
+      cleanSheetStreak = Math.max(cleanSheetStreak, currentCleanSheetStreak);
+    } else {
+      currentCleanSheetStreak = 0;
+    }
+  });
+
+  // Player Streaks
+  const playerScoringStreaks = new Map();
+  const playerAssistStreaks = new Map();
+  const allPlayerTotalsMap = new Map();
+
+  allMatchPlayerStats.forEach((mps: any) => {
+    if (!allPlayerTotalsMap.has(mps.player_id)) {
+      allPlayerTotalsMap.set(mps.player_id, { id: mps.player_id, name: mps.name });
+    }
+  });
+
+  allMatches.forEach((m: any) => {
+    const playersInMatch = allMatchPlayerStats.filter((mps: any) => mps.match_id === m.id);
+    
+    allPlayerTotalsMap.forEach((_, playerId) => {
+      const stat = playersInMatch.find((mps: any) => mps.player_id === playerId);
+      if (!playerScoringStreaks.has(playerId)) {
+        playerScoringStreaks.set(playerId, { currentMatches: 0, currentGoals: 0, maxMatches: 0, maxGoals: 0, name: allPlayerTotalsMap.get(playerId).name });
+      }
+      const streak = playerScoringStreaks.get(playerId);
+      
+      if (stat && stat.goals > 0) {
+        streak.currentMatches++;
+        streak.currentGoals += stat.goals;
+        if (streak.currentMatches > streak.maxMatches) {
+          streak.maxMatches = streak.currentMatches;
+          streak.maxGoals = streak.currentGoals;
+        }
+      } else {
+        streak.currentMatches = 0;
+        streak.currentGoals = 0;
+      }
+    });
+
+    allPlayerTotalsMap.forEach((_, playerId) => {
+      const stat = playersInMatch.find((mps: any) => mps.player_id === playerId);
+      if (!playerAssistStreaks.has(playerId)) {
+        playerAssistStreaks.set(playerId, { currentMatches: 0, currentAssists: 0, maxMatches: 0, maxAssists: 0, name: allPlayerTotalsMap.get(playerId).name });
+      }
+      const streak = playerAssistStreaks.get(playerId);
+      
+      if (stat && stat.assists > 0) {
+        streak.currentMatches++;
+        streak.currentAssists += stat.assists;
+        if (streak.currentMatches > streak.maxMatches) {
+          streak.maxMatches = streak.currentMatches;
+          streak.maxAssists = streak.currentAssists;
+        }
+      } else {
+        streak.currentMatches = 0;
+        streak.currentAssists = 0;
+      }
+    });
+  });
+
+  const topScoringStreak = Array.from(playerScoringStreaks.values()).sort((a: any, b: any) => b.maxMatches - a.maxMatches)[0] || null;
+  const topAssistStreak = Array.from(playerAssistStreaks.values()).sort((a: any, b: any) => b.maxMatches - a.maxMatches)[0] || null;
+
+  // Last Match
+  const lastMatch = allMatches.length > 0 ? allMatches[allMatches.length - 1] : null;
+  let lastMatchScorers = [];
+  if (lastMatch) {
+    lastMatchScorers = allMatchPlayerStats
+      .filter((mps: any) => mps.match_id === lastMatch.id && mps.goals > 0)
+      .map((mps: any) => ({ name: mps.name, goals: mps.goals }));
+  }
+
+  res.json({
+    teamStats,
+    playerStats,
+    streaks: {
+      overallWinStreak: currentOverallWinStreak > 0 ? currentOverallWinStreak : overallWinStreak,
+      leagueWinStreak: currentLeagueWinStreak > 0 ? currentLeagueWinStreak : leagueWinStreak,
+      cleanSheetStreak: currentCleanSheetStreak > 0 ? currentCleanSheetStreak : cleanSheetStreak,
+      topScoringStreak,
+      topAssistStreak
+    },
+    lastMatch: lastMatch ? {
+      ...lastMatch,
+      scorers: lastMatchScorers
+    } : null
+  });
+});
+
+// Process natural language input and images with Gemini to extract stats
+app.post('/api/upload-stats', async (req, res) => {
+  const { seasonId, text, image } = req.body;
+  
+  if (!seasonId) {
+    return res.status(400).json({ error: 'seasonId is required' });
+  }
+
+  if (!text && !image) {
+    return res.status(400).json({ error: 'text or image is required' });
+  }
+
+  try {
+    const parts: any[] = [
+      { text: `Extract Football Manager match statistics from the provided input.
+      Return the data in JSON format matching the schema.
+      The competition must be one of: 'מוקדמות ליגת האלופות', 'ליגת האלופות', 'גביע הטוטו', 'אלוף האלופים', 'ליגת העל', 'גביע המדינה'.
+      ${text ? `Additional Context: "${text}"` : ''}` }
+    ];
+
+    if (image) {
+      const match = image.match(/^data:(image\/\w+);base64,(.+)$/);
+      if (match) {
+        parts.push({
+          inlineData: {
+            mimeType: match[1],
+            data: match[2]
+          }
+        });
+      }
+    }
+
+    const response = await ai.models.generateContent({
+      model: 'gemini-2.5-flash',
+      contents: { parts },
+      config: {
+        responseMimeType: 'application/json',
+        responseSchema: {
+          type: Type.OBJECT,
+          properties: {
+            opponent: { type: Type.STRING, description: "Opponent team name" },
+            competition: { type: Type.STRING, description: "One of: 'מוקדמות ליגת האלופות', 'ליגת האלופות', 'גביע הטוטו', 'אלוף האלופים', 'ליגת העל', 'גביע המדינה'" },
+            goals_for: { type: Type.INTEGER, description: "Goals scored by Maccabi Haifa" },
+            goals_against: { type: Type.INTEGER, description: "Goals scored by the opponent" },
+            possession: { type: Type.NUMBER, description: "Possession percentage (e.g., 55.5)" },
+            xg: { type: Type.NUMBER, description: "Expected goals (xG)" },
+            oppda: { type: Type.NUMBER, description: "Passes Per Defensive Action (OPPDA)" },
+            shot_conversion: { type: Type.NUMBER, description: "Shot conversion rate percentage" },
+            players: {
+              type: Type.ARRAY,
+              items: {
+                type: Type.OBJECT,
+                properties: {
+                  name: { type: Type.STRING, description: "Player's full name" },
+                  goals: { type: Type.INTEGER, description: "Goals scored by this player in this match" },
+                  assists: { type: Type.INTEGER, description: "Assists by this player in this match" }
+                },
+                required: ["name"]
+              }
+            }
+          },
+          required: ["opponent", "competition", "goals_for", "goals_against"]
+        }
+      }
+    });
+
+    const data = JSON.parse(response.text || '{}');
+    
+    db.transaction(() => {
+      const insertMatch = db.prepare(`
+        INSERT INTO matches (season_id, opponent, competition, goals_for, goals_against, possession, xg, oppda, shot_conversion)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `);
+      
+      const matchResult = insertMatch.run(
+        seasonId,
+        data.opponent || 'Unknown',
+        data.competition || 'ליגת העל',
+        data.goals_for || 0,
+        data.goals_against || 0,
+        data.possession || 0,
+        data.xg || 0,
+        data.oppda || 0,
+        data.shot_conversion || 0
+      );
+      
+      const matchId = matchResult.lastInsertRowid;
+
+      const insertPlayer = db.prepare('INSERT OR IGNORE INTO players (name) VALUES (?)');
+      const getPlayerId = db.prepare('SELECT id FROM players WHERE name = ?');
+      const insertMatchPlayer = db.prepare(`
+        INSERT INTO match_player_stats (match_id, player_id, goals, assists)
+        VALUES (?, ?, ?, ?)
+      `);
+
+      if (data.players && Array.isArray(data.players)) {
+        for (const player of data.players) {
+          if (player.goals > 0 || player.assists > 0) {
+            insertPlayer.run(player.name);
+            const { id: playerId } = getPlayerId.get(player.name) as { id: number };
+            insertMatchPlayer.run(matchId, playerId, player.goals || 0, player.assists || 0);
+          }
+        }
+      }
+    })();
+
+    res.json({ success: true, data });
+  } catch (error) {
+    console.error('Error processing stats:', error);
+    res.status(500).json({ error: 'Failed to process stats' });
+  }
+});
+
+// Vite middleware setup
+async function startServer() {
+  if (process.env.NODE_ENV !== 'production') {
+    const vite = await createViteServer({
+      server: { middlewareMode: true },
+      appType: 'spa',
+    });
+    app.use(vite.middlewares);
+  } else {
+    app.use(express.static('dist'));
+  }
+
+  app.listen(PORT, '0.0.0.0', () => {
+    console.log(`Server running on http://localhost:${PORT}`);
+  });
+}
+
+startServer();

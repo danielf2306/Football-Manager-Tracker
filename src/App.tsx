@@ -1,0 +1,664 @@
+import React, { useState, useEffect } from 'react';
+import { Upload, Plus, Trophy, Activity, Target, Users, ChevronDown, ChevronUp, Image as ImageIcon, X, Flame, Shield, Calendar } from 'lucide-react';
+import { Button } from './components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from './components/ui/card';
+import { motion, AnimatePresence } from 'motion/react';
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer } from 'recharts';
+
+interface Season {
+  id: number;
+  name: string;
+  created_at: string;
+}
+
+interface TeamStats {
+  average_possession: number;
+  shot_conversion: number;
+  xg: number;
+  oppda: number;
+}
+
+interface PlayerStat {
+  id: number;
+  name: string;
+  goals: number;
+  assists: number;
+  matches_played: number;
+}
+
+interface Streaks {
+  overallWinStreak: number;
+  leagueWinStreak: number;
+  cleanSheetStreak: number;
+  topScoringStreak: { name: string; maxMatches: number; maxGoals: number } | null;
+  topAssistStreak: { name: string; maxMatches: number; maxAssists: number } | null;
+}
+
+interface LastMatch {
+  opponent: string;
+  competition: string;
+  goals_for: number;
+  goals_against: number;
+  possession: number;
+  xg: number;
+  oppda: number;
+  scorers: { name: string; goals: number }[];
+}
+
+export default function App() {
+  const [seasons, setSeasons] = useState<Season[]>([]);
+  const [selectedSeason, setSelectedSeason] = useState<Season | null>(null);
+  const [selectedCompetition, setSelectedCompetition] = useState<string>('All');
+  const [teamStats, setTeamStats] = useState<TeamStats | null>(null);
+  const [playerStats, setPlayerStats] = useState<PlayerStat[]>([]);
+  const [streaks, setStreaks] = useState<Streaks | null>(null);
+  const [lastMatch, setLastMatch] = useState<LastMatch | null>(null);
+  const [isUploading, setIsUploading] = useState(false);
+  const [uploadText, setUploadText] = useState('');
+  const [uploadImage, setUploadImage] = useState<string | null>(null);
+  const [newSeasonName, setNewSeasonName] = useState('');
+  const [isCreatingSeason, setIsCreatingSeason] = useState(false);
+  const [showAllScorers, setShowAllScorers] = useState(false);
+  const [showAllAssisters, setShowAllAssisters] = useState(false);
+
+  const competitions = ['All', 'מוקדמות ליגת האלופות', 'ליגת האלופות', 'גביע הטוטו', 'אלוף האלופים', 'ליגת העל', 'גביע המדינה'];
+
+  useEffect(() => {
+    fetchSeasons();
+  }, []);
+
+  useEffect(() => {
+    if (selectedSeason) {
+      fetchSeasonStats(selectedSeason.id, selectedCompetition);
+    }
+  }, [selectedSeason, selectedCompetition]);
+
+  const fetchSeasons = async () => {
+    try {
+      const res = await fetch('/api/seasons');
+      const data = await res.json();
+      setSeasons(data);
+      if (data.length > 0 && !selectedSeason) {
+        setSelectedSeason(data[0]);
+      }
+    } catch (error) {
+      console.error('Failed to fetch seasons:', error);
+    }
+  };
+
+  const fetchSeasonStats = async (seasonId: number, competition: string = 'All') => {
+    try {
+      const res = await fetch(`/api/seasons/${seasonId}/stats?competition=${encodeURIComponent(competition)}`);
+      const data = await res.json();
+      setTeamStats(data.teamStats);
+      setPlayerStats(data.playerStats);
+      setStreaks(data.streaks);
+      setLastMatch(data.lastMatch);
+    } catch (error) {
+      console.error('Failed to fetch stats:', error);
+    }
+  };
+
+  const handleCreateSeason = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newSeasonName.trim()) return;
+
+    try {
+      const res = await fetch('/api/seasons', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: newSeasonName }),
+      });
+      const newSeason = await res.json();
+      setSeasons([newSeason, ...seasons]);
+      setSelectedSeason(newSeason);
+      setNewSeasonName('');
+      setIsCreatingSeason(false);
+    } catch (error) {
+      console.error('Failed to create season:', error);
+    }
+  };
+
+  const handleUploadStats = async () => {
+    if (!selectedSeason || (!uploadText.trim() && !uploadImage)) return;
+
+    setIsUploading(true);
+    try {
+      const res = await fetch('/api/upload-stats', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          seasonId: selectedSeason.id,
+          text: uploadText,
+          image: uploadImage,
+        }),
+      });
+      
+      if (res.ok) {
+        setUploadText('');
+        setUploadImage(null);
+        fetchSeasonStats(selectedSeason.id);
+      } else {
+        console.error('Failed to upload stats');
+      }
+    } catch (error) {
+      console.error('Error uploading stats:', error);
+    } finally {
+      setIsUploading(false);
+    }
+  };
+
+  const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        setUploadImage(reader.result as string);
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
+  const topScorers = [...playerStats].sort((a, b) => b.goals - a.goals).filter(p => p.goals > 0);
+  const topAssisters = [...playerStats].sort((a, b) => b.assists - a.assists).filter(p => p.assists > 0);
+
+  const displayedScorers = showAllScorers ? topScorers : topScorers.slice(0, 5);
+  const displayedAssisters = showAllAssisters ? topAssisters : topAssisters.slice(0, 5);
+
+  const getLastName = (fullName: string) => {
+    const parts = fullName.trim().split(' ');
+    return parts.length > 1 ? parts[parts.length - 1] : fullName;
+  };
+
+  return (
+    <div className="min-h-screen bg-slate-50 text-slate-900 font-sans pb-12">
+      <header className="bg-emerald-700 text-white sticky top-0 z-10 shadow-md">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <img 
+              src="https://upload.wikimedia.org/wikipedia/en/5/5a/Maccabi_Haifa_FC_logo.svg" 
+              alt="Maccabi Haifa Logo" 
+              className="w-8 h-8 object-contain bg-white rounded-full p-0.5"
+            />
+            <h1 className="text-xl font-bold tracking-tight">Maccabi Haifa FM Stats</h1>
+          </div>
+          
+          <div className="flex items-center gap-4">
+            <select
+              className="bg-emerald-800 border-none text-white text-sm rounded-md py-1.5 pl-3 pr-8 focus:ring-2 focus:ring-white/20"
+              value={selectedCompetition}
+              onChange={(e) => setSelectedCompetition(e.target.value)}
+            >
+              {competitions.map(comp => (
+                <option key={comp} value={comp}>{comp === 'All' ? 'כל המפעלים' : comp}</option>
+              ))}
+            </select>
+            <select
+              className="bg-emerald-800 border-none text-white text-sm rounded-md py-1.5 pl-3 pr-8 focus:ring-2 focus:ring-white/20"
+              value={selectedSeason?.id || ''}
+              onChange={(e) => {
+                const season = seasons.find(s => s.id === Number(e.target.value));
+                if (season) setSelectedSeason(season);
+              }}
+            >
+              {seasons.map(season => (
+                <option key={season.id} value={season.id}>{season.name}</option>
+              ))}
+            </select>
+            <Button 
+              variant="outline" 
+              size="sm" 
+              className="bg-transparent border-white/20 text-white hover:bg-white/10 hover:text-white"
+              onClick={() => setIsCreatingSeason(true)}
+            >
+              <Plus className="w-4 h-4 mr-1" /> New Season
+            </Button>
+          </div>
+        </div>
+      </header>
+
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+        
+        {/* Create Season Modal/Dialog */}
+        <AnimatePresence>
+          {isCreatingSeason && (
+            <motion.div 
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4"
+            >
+              <motion.div 
+                initial={{ scale: 0.95, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                exit={{ scale: 0.95, opacity: 0 }}
+                className="bg-white rounded-xl shadow-xl p-6 w-full max-w-md"
+              >
+                <h2 className="text-xl font-bold mb-4">Create New Season</h2>
+                <form onSubmit={handleCreateSeason}>
+                  <input
+                    type="text"
+                    placeholder="e.g., 2024/25 Season"
+                    className="w-full border border-slate-300 rounded-md px-3 py-2 mb-4 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                    value={newSeasonName}
+                    onChange={(e) => setNewSeasonName(e.target.value)}
+                    autoFocus
+                  />
+                  <div className="flex justify-end gap-2">
+                    <Button type="button" variant="ghost" onClick={() => setIsCreatingSeason(false)}>Cancel</Button>
+                    <Button type="submit" disabled={!newSeasonName.trim()}>Create</Button>
+                  </div>
+                </form>
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* Last Match Widget - Moved to Top */}
+        <Card className="shadow-sm border-slate-200 bg-white">
+          <CardHeader className="pb-3 border-b border-slate-100">
+            <CardTitle className="text-lg flex items-center gap-2">
+              <Calendar className="w-5 h-5 text-emerald-600" />
+              Last Match
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="p-6">
+            {lastMatch ? (
+              <div className="space-y-6">
+                <div className="text-center">
+                  <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">{lastMatch.competition}</p>
+                  <div className="flex items-center justify-center gap-4">
+                    <div className="text-right flex-1">
+                      <p className="font-bold text-lg text-slate-900">Maccabi Haifa</p>
+                    </div>
+                    <div className="bg-emerald-100 text-emerald-800 font-bold text-2xl px-4 py-2 rounded-lg">
+                      {lastMatch.goals_for} - {lastMatch.goals_against}
+                    </div>
+                    <div className="text-left flex-1">
+                      <p className="font-bold text-lg text-slate-900">{lastMatch.opponent}</p>
+                    </div>
+                  </div>
+                </div>
+
+                {lastMatch.scorers && lastMatch.scorers.length > 0 && (
+                  <div className="bg-slate-50 rounded-lg p-3 text-sm">
+                    <p className="text-slate-500 font-medium mb-1 flex items-center gap-1">
+                      <Target className="w-3 h-3" /> Goalscorers
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      {lastMatch.scorers.map((scorer, idx) => (
+                        <span key={idx} className="bg-white border border-slate-200 px-2 py-1 rounded text-slate-700 font-medium">
+                          {getLastName(scorer.name)} {scorer.goals > 1 ? `(${scorer.goals})` : ''}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-3 pt-2 border-t border-slate-100">
+                  <div className="text-center">
+                    <p className="text-xs text-slate-500">Possession</p>
+                    <p className="font-semibold text-slate-800">{lastMatch.possession}%</p>
+                  </div>
+                  <div className="text-center">
+                    <p className="text-xs text-slate-500">xG</p>
+                    <p className="font-semibold text-slate-800">{lastMatch.xg}</p>
+                  </div>
+                  <div className="text-center">
+                    <p className="text-xs text-slate-500">OPPDA</p>
+                    <p className="font-semibold text-slate-800">{lastMatch.oppda}</p>
+                  </div>
+                  <div className="text-center">
+                    <p className="text-xs text-slate-500">Shot Conv.</p>
+                    <p className="font-semibold text-slate-800">{lastMatch.shot_conversion}%</p>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div className="text-center text-slate-500 py-4">
+                No matches recorded yet.
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        <div className="grid lg:grid-cols-3 gap-8">
+          
+          <div className="lg:col-span-2 space-y-8">
+            {/* Team Stats Grid */}
+            <div>
+              <h2 className="text-xl font-bold mb-4 flex items-center gap-2 text-slate-800">
+                <Activity className="w-5 h-5 text-emerald-600" />
+                Advanced Team Metrics (Season Avg)
+              </h2>
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                <StatCard 
+                  title="Avg Possession" 
+                  value={teamStats?.average_possession ? `${teamStats.average_possession}%` : '-'} 
+                  icon={<Users className="w-4 h-4 text-blue-500" />}
+                  trend="higher is better"
+                />
+                <StatCard 
+                  title="Shot Conversion" 
+                  value={teamStats?.shot_conversion ? `${teamStats.shot_conversion}%` : '-'} 
+                  icon={<Target className="w-4 h-4 text-emerald-500" />}
+                  trend="higher is better"
+                />
+                <StatCard 
+                  title="Expected Goals (xG)" 
+                  value={teamStats?.xg ? teamStats.xg : '-'} 
+                  icon={<Trophy className="w-4 h-4 text-amber-500" />}
+                  trend="higher is better"
+                />
+                <StatCard 
+                  title="OPPDA" 
+                  value={teamStats?.oppda ? teamStats.oppda : '-'} 
+                  icon={<Activity className="w-4 h-4 text-rose-500" />}
+                  trend="lower is better"
+                  subtitle="Passes Per Defensive Action"
+                />
+              </div>
+            </div>
+
+            {/* Player Stats Section */}
+            <div className="grid md:grid-cols-2 gap-8">
+              {/* Top Scorers */}
+              <Card className="shadow-sm border-slate-200">
+                <CardHeader className="pb-3 border-b border-slate-100">
+                  <CardTitle className="text-lg flex items-center justify-between">
+                    <span className="flex items-center gap-2">
+                      <Target className="w-5 h-5 text-emerald-600" />
+                      Top Scorers
+                    </span>
+                    <span className="text-sm font-normal text-slate-500 bg-slate-100 px-2 py-1 rounded-full">
+                      {topScorers.length} Players
+                    </span>
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="p-0">
+                  {topScorers.length > 0 ? (
+                    <div className="divide-y divide-slate-100">
+                      {displayedScorers.map((player, index) => (
+                        <div key={player.id} className="flex items-center justify-between p-4 hover:bg-slate-50 transition-colors">
+                          <div className="flex items-center gap-3">
+                            <span className="text-slate-400 font-mono text-sm w-4">{index + 1}.</span>
+                            <span className="font-medium text-slate-900">{player.name}</span>
+                          </div>
+                          <div className="flex items-center gap-4">
+                            <span className="text-sm text-slate-500">{player.matches_played} apps</span>
+                            <span className="font-bold text-lg text-emerald-600 w-8 text-right">{player.goals}</span>
+                          </div>
+                        </div>
+                      ))}
+                      {topScorers.length > 5 && (
+                        <button 
+                          onClick={() => setShowAllScorers(!showAllScorers)}
+                          className="w-full p-3 text-sm text-emerald-600 font-medium hover:bg-emerald-50 transition-colors flex items-center justify-center gap-1"
+                        >
+                          {showAllScorers ? (
+                            <><ChevronUp className="w-4 h-4" /> Show Less</>
+                          ) : (
+                            <><ChevronDown className="w-4 h-4" /> View All {topScorers.length} Scorers</>
+                          )}
+                        </button>
+                      )}
+                    </div>
+                  ) : (
+                    <div className="p-8 text-center text-slate-500">
+                      No goalscorers recorded yet.
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+
+              {/* Top Assisters */}
+              <Card className="shadow-sm border-slate-200">
+                <CardHeader className="pb-3 border-b border-slate-100">
+                  <CardTitle className="text-lg flex items-center justify-between">
+                    <span className="flex items-center gap-2">
+                      <Users className="w-5 h-5 text-blue-600" />
+                      Top Assisters
+                    </span>
+                    <span className="text-sm font-normal text-slate-500 bg-slate-100 px-2 py-1 rounded-full">
+                      {topAssisters.length} Players
+                    </span>
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="p-0">
+                  {topAssisters.length > 0 ? (
+                    <div className="divide-y divide-slate-100">
+                      {displayedAssisters.map((player, index) => (
+                        <div key={player.id} className="flex items-center justify-between p-4 hover:bg-slate-50 transition-colors">
+                          <div className="flex items-center gap-3">
+                            <span className="text-slate-400 font-mono text-sm w-4">{index + 1}.</span>
+                            <span className="font-medium text-slate-900">{player.name}</span>
+                          </div>
+                          <div className="flex items-center gap-4">
+                            <span className="text-sm text-slate-500">{player.matches_played} apps</span>
+                            <span className="font-bold text-lg text-blue-600 w-8 text-right">{player.assists}</span>
+                          </div>
+                        </div>
+                      ))}
+                      {topAssisters.length > 5 && (
+                        <button 
+                          onClick={() => setShowAllAssisters(!showAllAssisters)}
+                          className="w-full p-3 text-sm text-emerald-600 font-medium hover:bg-emerald-50 transition-colors flex items-center justify-center gap-1"
+                        >
+                          {showAllAssisters ? (
+                            <><ChevronUp className="w-4 h-4" /> Show Less</>
+                          ) : (
+                            <><ChevronDown className="w-4 h-4" /> View All {topAssisters.length} Assisters</>
+                          )}
+                        </button>
+                      )}
+                    </div>
+                  ) : (
+                    <div className="p-8 text-center text-slate-500">
+                      No assists recorded yet.
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            </div>
+            
+            {/* Chart Section */}
+            {playerStats.length > 0 && (
+              <Card className="shadow-sm border-slate-200">
+                <CardHeader>
+                  <CardTitle className="text-lg">Goal Contributions (Goals + Assists)</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="h-80 w-full">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <BarChart
+                        data={[...playerStats].sort((a,b) => (b.goals + b.assists) - (a.goals + a.assists)).slice(0, 10)}
+                        margin={{ top: 20, right: 30, left: 20, bottom: 5 }}
+                      >
+                        <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
+                        <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fill: '#64748b', fontSize: 12 }} />
+                        <YAxis axisLine={false} tickLine={false} tick={{ fill: '#64748b', fontSize: 12 }} />
+                        <RechartsTooltip 
+                          cursor={{fill: '#f1f5f9'}}
+                          contentStyle={{ borderRadius: '8px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }}
+                        />
+                        <Bar dataKey="goals" stackId="a" fill="#10b981" name="Goals" radius={[0, 0, 4, 4]} />
+                        <Bar dataKey="assists" stackId="a" fill="#3b82f6" name="Assists" radius={[4, 4, 0, 0]} />
+                      </BarChart>
+                    </ResponsiveContainer>
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+          </div>
+
+          <div className="space-y-8">
+            {/* Streaks Widget */}
+            <Card className="shadow-sm border-slate-200 bg-white">
+              <CardHeader className="pb-3 border-b border-slate-100">
+                <CardTitle className="text-lg flex items-center gap-2">
+                  <Flame className="w-5 h-5 text-orange-500" />
+                  Active Streaks
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="p-0">
+                <div className="divide-y divide-slate-100">
+                  <StreakItem 
+                    label="Overall Win Streak" 
+                    value={streaks?.overallWinStreak || 0} 
+                    suffix="Matches"
+                    icon={<Trophy className="w-4 h-4 text-amber-500" />}
+                  />
+                  <StreakItem 
+                    label="League Win Streak" 
+                    value={streaks?.leagueWinStreak || 0} 
+                    suffix="Matches"
+                    icon={<Trophy className="w-4 h-4 text-emerald-500" />}
+                  />
+                  <StreakItem 
+                    label="Clean Sheets" 
+                    value={streaks?.cleanSheetStreak || 0} 
+                    suffix="Matches"
+                    icon={<Shield className="w-4 h-4 text-blue-500" />}
+                  />
+                  
+                  {streaks?.topScoringStreak && streaks.topScoringStreak.maxMatches > 0 && (
+                    <div className="p-4 flex items-center justify-between hover:bg-slate-50 transition-colors">
+                      <div className="flex items-center gap-3">
+                        <div className="p-2 bg-rose-50 rounded-lg"><Target className="w-4 h-4 text-rose-500" /></div>
+                        <div>
+                          <p className="text-sm font-medium text-slate-900">Scoring Streak</p>
+                          <p className="text-xs text-slate-500">{streaks.topScoringStreak.name}</p>
+                        </div>
+                      </div>
+                      <div className="text-right">
+                        <p className="font-bold text-slate-900">{streaks.topScoringStreak.maxMatches} <span className="text-xs font-normal text-slate-500">Matches</span></p>
+                        <p className="text-xs font-medium text-emerald-600">{streaks.topScoringStreak.maxGoals} Goals</p>
+                      </div>
+                    </div>
+                  )}
+
+                  {streaks?.topAssistStreak && streaks.topAssistStreak.maxMatches > 0 && (
+                    <div className="p-4 flex items-center justify-between hover:bg-slate-50 transition-colors">
+                      <div className="flex items-center gap-3">
+                        <div className="p-2 bg-blue-50 rounded-lg"><Users className="w-4 h-4 text-blue-500" /></div>
+                        <div>
+                          <p className="text-sm font-medium text-slate-900">Assist Streak</p>
+                          <p className="text-xs text-slate-500">{streaks.topAssistStreak.name}</p>
+                        </div>
+                      </div>
+                      <div className="text-right">
+                        <p className="font-bold text-slate-900">{streaks.topAssistStreak.maxMatches} <span className="text-xs font-normal text-slate-500">Matches</span></p>
+                        <p className="text-xs font-medium text-blue-600">{streaks.topAssistStreak.maxAssists} Assists</p>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+        </div>
+
+        {/* Upload Section at the bottom */}
+        <Card className="border-emerald-100 shadow-sm overflow-hidden mt-12">
+          <div className="bg-emerald-50/50 p-6 border-b border-emerald-100">
+            <h2 className="text-lg font-semibold text-emerald-900 flex items-center gap-2">
+              <Upload className="w-5 h-5 text-emerald-600" />
+              Upload Match Stats
+            </h2>
+            <p className="text-sm text-emerald-700 mt-1">
+              Upload a screenshot from Football Manager or describe your stats naturally. Gemini will extract and update them automatically.
+            </p>
+          </div>
+          <CardContent className="p-6">
+            <div className="space-y-4">
+              {uploadImage ? (
+                <div className="relative inline-block">
+                  <img src={uploadImage} alt="Uploaded stats" className="max-h-48 rounded-md border border-slate-200" />
+                  <button 
+                    onClick={() => setUploadImage(null)}
+                    className="absolute -top-2 -right-2 bg-white rounded-full p-1 shadow-md border border-slate-200 hover:bg-slate-50 text-slate-600"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+              ) : (
+                <div className="flex items-center justify-center w-full">
+                  <label className="flex flex-col items-center justify-center w-full h-32 border-2 border-slate-300 border-dashed rounded-lg cursor-pointer bg-slate-50 hover:bg-slate-100 transition-colors">
+                    <div className="flex flex-col items-center justify-center pt-5 pb-6">
+                      <ImageIcon className="w-8 h-8 mb-3 text-slate-400" />
+                      <p className="mb-2 text-sm text-slate-500"><span className="font-semibold">Click to upload screenshot</span> or drag and drop</p>
+                      <p className="text-xs text-slate-400">PNG, JPG up to 10MB</p>
+                    </div>
+                    <input type="file" className="hidden" accept="image/*" onChange={handleImageUpload} />
+                  </label>
+                </div>
+              )}
+              
+              <textarea
+                className="w-full h-24 border border-slate-200 rounded-lg p-3 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent resize-none"
+                placeholder="Or paste match stats here... e.g., 'Won 3-1 against Hapoel Tel Aviv in Ligat Ha'Al. Goals: David (2), Pierrot. Possession 60%...'"
+                value={uploadText}
+                onChange={(e) => setUploadText(e.target.value)}
+              />
+            </div>
+            <div className="mt-4 flex justify-end">
+              <Button 
+                onClick={handleUploadStats} 
+                disabled={isUploading || (!uploadText.trim() && !uploadImage) || !selectedSeason}
+                className="bg-emerald-600 hover:bg-emerald-700 text-white"
+              >
+                {isUploading ? (
+                  <span className="flex items-center gap-2">
+                    <svg className="animate-spin h-4 w-4 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                    </svg>
+                    Processing...
+                  </span>
+                ) : (
+                  'Process & Update Stats'
+                )}
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+
+      </main>
+    </div>
+  );
+}
+
+function StatCard({ title, value, icon, subtitle, trend }: { title: string, value: string | number, icon: React.ReactNode, subtitle?: string, trend?: string }) {
+  return (
+    <Card className="shadow-sm border-slate-200 hover:shadow-md transition-shadow">
+      <CardContent className="p-5">
+        <div className="flex justify-between items-start mb-4">
+          <p className="text-sm font-medium text-slate-500">{title}</p>
+          <div className="p-2 bg-slate-50 rounded-lg">
+            {icon}
+          </div>
+        </div>
+        <div className="flex items-baseline gap-2">
+          <h3 className="text-2xl font-bold text-slate-900">{value}</h3>
+        </div>
+        {subtitle && <p className="text-xs text-slate-400 mt-1">{subtitle}</p>}
+      </CardContent>
+    </Card>
+  );
+}
+
+function StreakItem({ label, value, suffix, icon }: { label: string, value: number, suffix: string, icon: React.ReactNode }) {
+  return (
+    <div className="p-4 flex items-center justify-between hover:bg-slate-50 transition-colors">
+      <div className="flex items-center gap-3">
+        <div className="p-2 bg-slate-50 rounded-lg">
+          {icon}
+        </div>
+        <p className="text-sm font-medium text-slate-900">{label}</p>
+      </div>
+      <p className="font-bold text-slate-900">
+        {value} <span className="text-xs font-normal text-slate-500">{suffix}</span>
+      </p>
+    </div>
+  );
+}
