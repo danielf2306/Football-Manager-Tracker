@@ -6,12 +6,14 @@ import { motion, AnimatePresence } from 'motion/react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer, PieChart, Pie, Cell, Legend } from 'recharts';
 
 const POSITION_COLORS: Record<string, string> = {
+  'Goalkeeper': '#8b5cf6',
   'Defender': '#3b82f6',
   'Midfielder': '#f59e0b',
   'Attacker': '#10b981',
 };
 
 const POSITION_LABELS: Record<string, string> = {
+  'Goalkeeper': 'שוער',
   'Defender': 'הגנה',
   'Midfielder': 'קישור',
   'Attacker': 'התקפה',
@@ -78,6 +80,7 @@ export default function App() {
   const [isCreatingSeason, setIsCreatingSeason] = useState(false);
   const [showAllScorers, setShowAllScorers] = useState(false);
   const [showAllAssisters, setShowAllAssisters] = useState(false);
+  const [showAllAppearances, setShowAllAppearances] = useState(false);
   
   // State for editing matches and monthly summary
   const [editingMatch, setEditingMatch] = useState<Match | null>(null);
@@ -435,7 +438,7 @@ export default function App() {
   const selectedPlayerTotalAssists = selectedPlayerHistory.reduce((acc, m) => acc + m.assists, 0);
 
   const positionGoalsData = (() => {
-    const grouped: Record<string, number> = { 'Defender': 0, 'Midfielder': 0, 'Attacker': 0 };
+    const grouped: Record<string, number> = { 'Goalkeeper': 0, 'Defender': 0, 'Midfielder': 0, 'Attacker': 0 };
     playerStats.forEach(p => {
       if (p.position && grouped[p.position] !== undefined) {
         grouped[p.position] += p.goals;
@@ -447,7 +450,7 @@ export default function App() {
   })();
 
   const positionAssistsData = (() => {
-    const grouped: Record<string, number> = { 'Defender': 0, 'Midfielder': 0, 'Attacker': 0 };
+    const grouped: Record<string, number> = { 'Goalkeeper': 0, 'Defender': 0, 'Midfielder': 0, 'Attacker': 0 };
     playerStats.forEach(p => {
       if (p.position && grouped[p.position] !== undefined) {
         grouped[p.position] += p.assists;
@@ -901,6 +904,7 @@ export default function App() {
                         onChange={e => handleUpdatePlayerPosition(e.target.value)}
                       >
                         <option value="">לא הוגדרה</option>
+                        <option value="Goalkeeper">שוער</option>
                         <option value="Defender">הגנה</option>
                         <option value="Midfielder">קישור</option>
                         <option value="Attacker">התקפה</option>
@@ -1240,6 +1244,84 @@ export default function App() {
               </Card>
             </div>
             
+            {/* Player Appearances Section */}
+            {playerStats.length > 0 && (() => {
+              const sortedByApps = [...playerStats].sort((a, b) => b.matches_played - a.matches_played);
+              const displayedApps = showAllAppearances ? sortedByApps : sortedByApps.slice(0, 8);
+              return (
+                <Card className="shadow-sm border-slate-200">
+                  <CardHeader className="pb-3 border-b border-slate-100">
+                    <CardTitle className="text-lg flex items-center justify-between">
+                      <span className="flex items-center gap-2">
+                        <Users className="w-5 h-5 text-emerald-600" />
+                        הופעות שחקנים
+                      </span>
+                      <span className="text-sm font-normal text-slate-500 bg-slate-100 px-2 py-1 rounded-full">
+                        {sortedByApps.length} שחקנים
+                      </span>
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent className="p-0">
+                    <div className="divide-y divide-slate-100">
+                      {displayedApps.map((player, index) => {
+                        const posColor = player.position ? POSITION_COLORS[player.position] : '#94a3b8';
+                        const posLabel = player.position ? POSITION_LABELS[player.position] : null;
+                        return (
+                          <div key={player.id} className="flex items-center justify-between px-4 py-3 hover:bg-slate-50 transition-colors">
+                            <div className="flex items-center gap-3 min-w-0">
+                              <span className="text-slate-400 font-mono text-sm w-5 flex-shrink-0">{index + 1}.</span>
+                              {posLabel && (
+                                <span
+                                  className="text-xs font-semibold px-1.5 py-0.5 rounded flex-shrink-0"
+                                  style={{ backgroundColor: posColor + '22', color: posColor }}
+                                >
+                                  {posLabel}
+                                </span>
+                              )}
+                              <button
+                                className="font-medium text-slate-900 hover:text-emerald-600 hover:underline transition-colors text-left truncate"
+                                onClick={() => handlePlayerClick(player)}
+                              >
+                                {player.name}
+                              </button>
+                            </div>
+                            <div className="flex items-center gap-4 flex-shrink-0">
+                              {player.goals > 0 && (
+                                <span className="text-xs font-semibold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-100">
+                                  {player.goals} שערים
+                                </span>
+                              )}
+                              {player.assists > 0 && (
+                                <span className="text-xs font-semibold text-blue-600 bg-blue-50 px-2 py-0.5 rounded-full border border-blue-100">
+                                  {player.assists} בישולים
+                                </span>
+                              )}
+                              <div className="text-right w-16">
+                                <span className="font-bold text-lg text-slate-700">{player.matches_played}</span>
+                                <span className="text-xs text-slate-400 ml-1">הופ'</span>
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                    {sortedByApps.length > 8 && (
+                      <button
+                        onClick={() => setShowAllAppearances(!showAllAppearances)}
+                        className="w-full p-3 text-sm text-emerald-600 font-medium hover:bg-emerald-50 transition-colors flex items-center justify-center gap-1"
+                      >
+                        {showAllAppearances ? (
+                          <><ChevronUp className="w-4 h-4" /> הצג פחות</>
+                        ) : (
+                          <><ChevronDown className="w-4 h-4" /> הצג את כל {sortedByApps.length} השחקנים</>
+                        )}
+                      </button>
+                    )}
+                  </CardContent>
+                </Card>
+              );
+            })()}
+
             {/* Chart Section */}
             {playerStats.length > 0 && (
               <Card className="shadow-sm border-slate-200">
