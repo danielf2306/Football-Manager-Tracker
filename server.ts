@@ -209,14 +209,17 @@ app.get('/api/seasons/:id/stats', (req, res) => {
   const topScoringStreak = Array.from(playerScoringStreaks.values()).sort((a: any, b: any) => b.maxMatches - a.maxMatches)[0] || null;
   const topAssistStreak = Array.from(playerAssistStreaks.values()).sort((a: any, b: any) => b.maxMatches - a.maxMatches)[0] || null;
 
-  // Last Match
+  // Last Match and All Matches
   const lastMatch = allMatches.length > 0 ? allMatches[allMatches.length - 1] : null;
-  let lastMatchScorers = [];
-  if (lastMatch) {
-    lastMatchScorers = allMatchPlayerStats
-      .filter((mps: any) => mps.match_id === lastMatch.id && mps.goals > 0)
+  
+  const matchesWithScorers = allMatches.map((match: any) => {
+    const scorers = allMatchPlayerStats
+      .filter((mps: any) => mps.match_id === match.id && mps.goals > 0)
       .map((mps: any) => ({ name: mps.name, goals: mps.goals }));
-  }
+    return { ...match, scorers };
+  });
+
+  const lastMatchScorers = lastMatch ? matchesWithScorers[matchesWithScorers.length - 1].scorers : [];
 
   res.json({
     teamStats,
@@ -231,7 +234,8 @@ app.get('/api/seasons/:id/stats', (req, res) => {
     lastMatch: lastMatch ? {
       ...lastMatch,
       scorers: lastMatchScorers
-    } : null
+    } : null,
+    matches: matchesWithScorers
   });
 });
 
@@ -267,6 +271,42 @@ app.delete('/api/seasons/:id/stats', (req, res) => {
   } catch (error) {
     console.error('Error deleting matches:', error);
     res.status(500).json({ error: 'Failed to delete matches' });
+  }
+});
+
+// Update a specific match
+app.put('/api/matches/:id', (req, res) => {
+  const matchId = req.params.id;
+  const { opponent, competition, match_date, goals_for, goals_against, possession, xg, oppda, shot_conversion } = req.body;
+  
+  try {
+    db.prepare(`
+      UPDATE matches 
+      SET opponent = ?, competition = ?, match_date = ?, goals_for = ?, goals_against = ?, possession = ?, xg = ?, oppda = ?, shot_conversion = ?
+      WHERE id = ?
+    `).run(opponent, competition, match_date, goals_for, goals_against, possession, xg, oppda, shot_conversion, matchId);
+    
+    res.json({ success: true });
+  } catch (error) {
+    console.error('Error updating match:', error);
+    res.status(500).json({ error: 'Failed to update match' });
+  }
+});
+
+// Delete a specific match
+app.delete('/api/matches/:id', (req, res) => {
+  const matchId = req.params.id;
+  
+  try {
+    db.transaction(() => {
+      db.prepare('DELETE FROM match_player_stats WHERE match_id = ?').run(matchId);
+      db.prepare('DELETE FROM matches WHERE id = ?').run(matchId);
+    })();
+    
+    res.json({ success: true });
+  } catch (error) {
+    console.error('Error deleting match:', error);
+    res.status(500).json({ error: 'Failed to delete match' });
   }
 });
 
@@ -325,6 +365,7 @@ app.post('/api/upload-stats', async (req, res) => {
           properties: {
             opponent: { type: Type.STRING, description: "Opponent team name" },
             competition: { type: Type.STRING, description: "One of: 'מוקדמות ליגת האלופות', 'ליגת האלופות', 'גביע הטוטו', 'אלוף האלופים', 'ליגת העל', 'גביע המדינה'" },
+            match_date: { type: Type.STRING, description: "Date of the match in YYYY-MM-DD format if visible, otherwise omit" },
             goals_for: { type: Type.INTEGER, description: "Goals scored by Maccabi Haifa" },
             goals_against: { type: Type.INTEGER, description: "Goals scored by the opponent" },
             possession: { type: Type.NUMBER, description: "Possession percentage (e.g., 55.5)" },
@@ -353,14 +394,15 @@ app.post('/api/upload-stats', async (req, res) => {
     
     db.transaction(() => {
       const insertMatch = db.prepare(`
-        INSERT INTO matches (season_id, opponent, competition, goals_for, goals_against, possession, xg, oppda, shot_conversion)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        INSERT INTO matches (season_id, opponent, competition, match_date, goals_for, goals_against, possession, xg, oppda, shot_conversion)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `);
       
       const matchResult = insertMatch.run(
         seasonId,
         data.opponent || 'Unknown',
         data.competition || 'ליגת העל',
+        data.match_date || new Date().toISOString().split('T')[0],
         data.goals_for || 0,
         data.goals_against || 0,
         data.possession || 0,

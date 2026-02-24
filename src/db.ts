@@ -55,4 +55,14 @@ db.exec(`
   );
 `);
 
+// Add match_date column if it doesn't exist
+try {
+  db.prepare('ALTER TABLE matches ADD COLUMN match_date TEXT').run();
+} catch (e: any) {
+  // Ignore error if column already exists
+  if (!e.message.includes('duplicate column name')) {
+    console.error('Error adding match_date column:', e);
+  }
+}
+
 export default db;

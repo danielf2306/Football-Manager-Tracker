@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Upload, Plus, Trophy, Activity, Target, Users, ChevronDown, ChevronUp, Image as ImageIcon, X, Flame, Shield, Calendar, Trash2 } from 'lucide-react';
+import { Upload, Plus, Trophy, Activity, Target, Users, ChevronDown, ChevronUp, Image as ImageIcon, X, Flame, Shield, Calendar, Trash2, Edit2 } from 'lucide-react';
 import { Button } from './components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from './components/ui/card';
 import { motion, AnimatePresence } from 'motion/react';
@@ -34,14 +34,17 @@ interface Streaks {
   topAssistStreak: { name: string; maxMatches: number; maxAssists: number } | null;
 }
 
-interface LastMatch {
+interface Match {
+  id: number;
   opponent: string;
   competition: string;
+  match_date: string;
   goals_for: number;
   goals_against: number;
   possession: number;
   xg: number;
   oppda: number;
+  shot_conversion: number;
   scorers: { name: string; goals: number }[];
 }
 
@@ -52,7 +55,8 @@ export default function App() {
   const [teamStats, setTeamStats] = useState<TeamStats | null>(null);
   const [playerStats, setPlayerStats] = useState<PlayerStat[]>([]);
   const [streaks, setStreaks] = useState<Streaks | null>(null);
-  const [lastMatch, setLastMatch] = useState<LastMatch | null>(null);
+  const [lastMatch, setLastMatch] = useState<Match | null>(null);
+  const [matches, setMatches] = useState<Match[]>([]);
   const [isUploading, setIsUploading] = useState(false);
   const [uploadText, setUploadText] = useState('');
   const [uploadImages, setUploadImages] = useState<string[]>([]);
@@ -60,6 +64,13 @@ export default function App() {
   const [isCreatingSeason, setIsCreatingSeason] = useState(false);
   const [showAllScorers, setShowAllScorers] = useState(false);
   const [showAllAssisters, setShowAllAssisters] = useState(false);
+  
+  // New state for editing matches and monthly summary
+  const [editingMatch, setEditingMatch] = useState<Match | null>(null);
+  const [showMonthlySummary, setShowMonthlySummary] = useState(false);
+  const [summaryMonth, setSummaryMonth] = useState<string>('');
+  const [summaryStartMonth, setSummaryStartMonth] = useState<string>('');
+  const [summaryEndMonth, setSummaryEndMonth] = useState<string>('');
 
   const competitions = ['All', 'מוקדמות ליגת האלופות', 'ליגת האלופות', 'גביע הטוטו', 'אלוף האלופים', 'ליגת העל', 'גביע המדינה'];
 
@@ -94,6 +105,7 @@ export default function App() {
       setPlayerStats(data.playerStats);
       setStreaks(data.streaks);
       setLastMatch(data.lastMatch);
+      setMatches(data.matches || []);
     } catch (error) {
       console.error('Failed to fetch stats:', error);
     }
@@ -179,7 +191,7 @@ export default function App() {
       }
 
       const filesToProcess = files.slice(0, remainingSlots);
-      const promises = filesToProcess.map(file => {
+      const promises = filesToProcess.map((file: File) => {
         return new Promise<string>((resolve) => {
           const reader = new FileReader();
           reader.onloadend = () => resolve(reader.result as string);
@@ -220,6 +232,51 @@ export default function App() {
     }
   };
 
+  const handleUpdateMatch = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingMatch) return;
+
+    try {
+      const res = await fetch(`/api/matches/${editingMatch.id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(editingMatch),
+      });
+
+      if (res.ok) {
+        setEditingMatch(null);
+        if (selectedSeason) fetchSeasonStats(selectedSeason.id, selectedCompetition);
+        alert('Match updated successfully!');
+      } else {
+        alert('Failed to update match.');
+      }
+    } catch (error) {
+      console.error('Error updating match:', error);
+      alert('Error updating match.');
+    }
+  };
+
+  const handleDeleteMatch = async (matchId: number) => {
+    if (!window.confirm('Are you sure you want to delete this match?')) return;
+
+    try {
+      const res = await fetch(`/api/matches/${matchId}`, {
+        method: 'DELETE',
+      });
+
+      if (res.ok) {
+        setEditingMatch(null);
+        if (selectedSeason) fetchSeasonStats(selectedSeason.id, selectedCompetition);
+        alert('Match deleted successfully!');
+      } else {
+        alert('Failed to delete match.');
+      }
+    } catch (error) {
+      console.error('Error deleting match:', error);
+      alert('Error deleting match.');
+    }
+  };
+
   const topScorers = [...playerStats].sort((a, b) => b.goals - a.goals).filter(p => p.goals > 0);
   const topAssisters = [...playerStats].sort((a, b) => b.assists - a.assists).filter(p => p.assists > 0);
 
@@ -231,16 +288,41 @@ export default function App() {
     return parts.length > 1 ? parts[parts.length - 1] : fullName;
   };
 
+  const getMonthlySummary = (startMonth: string, endMonth: string) => {
+    if (!startMonth) return null;
+    
+    const filteredMatches = matches.filter(m => {
+      if (!m.match_date) return false;
+      const matchMonth = m.match_date.substring(0, 7); // YYYY-MM
+      if (endMonth) {
+        return matchMonth >= startMonth && matchMonth <= endMonth;
+      }
+      return matchMonth === startMonth;
+    });
+
+    if (filteredMatches.length === 0) return null;
+
+    const stats = {
+      matches: filteredMatches.length,
+      wins: filteredMatches.filter(m => m.goals_for > m.goals_against).length,
+      draws: filteredMatches.filter(m => m.goals_for === m.goals_against).length,
+      losses: filteredMatches.filter(m => m.goals_for < m.goals_against).length,
+      goalsFor: filteredMatches.reduce((acc, m) => acc + m.goals_for, 0),
+      goalsAgainst: filteredMatches.reduce((acc, m) => acc + m.goals_against, 0),
+      avgPossession: (filteredMatches.reduce((acc, m) => acc + m.possession, 0) / filteredMatches.length).toFixed(1),
+      avgXg: (filteredMatches.reduce((acc, m) => acc + m.xg, 0) / filteredMatches.length).toFixed(2),
+    };
+
+    return stats;
+  };
+
+  const monthlySummary = getMonthlySummary(summaryStartMonth || summaryMonth, summaryEndMonth);
+
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 font-sans pb-12">
       <header className="bg-emerald-700 text-white sticky top-0 z-10 shadow-md">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <img 
-              src="https://upload.wikimedia.org/wikipedia/en/5/5a/Maccabi_Haifa_FC_logo.svg" 
-              alt="Maccabi Haifa Logo" 
-              className="w-8 h-8 object-contain bg-white rounded-full p-0.5"
-            />
             <h1 className="text-xl font-bold tracking-tight">Maccabi Haifa FM Stats</h1>
           </div>
           
@@ -266,6 +348,14 @@ export default function App() {
                 <option key={season.id} value={season.id}>{season.name}</option>
               ))}
             </select>
+            <Button 
+              variant="outline" 
+              size="sm" 
+              className="bg-transparent border-white/20 text-white hover:bg-white/10 hover:text-white"
+              onClick={() => setShowMonthlySummary(true)}
+            >
+              <Calendar className="w-4 h-4 mr-1" /> Monthly Summary
+            </Button>
             <Button 
               variant="outline" 
               size="sm" 
@@ -320,6 +410,249 @@ export default function App() {
                     <Button type="submit">Create</Button>
                   </div>
                 </form>
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* Edit Match Modal */}
+        <AnimatePresence>
+          {editingMatch && (
+            <motion.div 
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4"
+            >
+              <motion.div 
+                initial={{ scale: 0.95, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                exit={{ scale: 0.95, opacity: 0 }}
+                className="bg-white rounded-xl shadow-xl p-6 w-full max-w-2xl max-h-[90vh] overflow-y-auto"
+              >
+                <div className="flex justify-between items-center mb-6">
+                  <h2 className="text-2xl font-bold text-slate-800">Edit Match Details</h2>
+                  <Button variant="ghost" size="sm" onClick={() => setEditingMatch(null)}>
+                    <X className="w-5 h-5" />
+                  </Button>
+                </div>
+                
+                <form onSubmit={handleUpdateMatch} className="space-y-6">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <label className="text-sm font-semibold text-slate-600">Opponent</label>
+                      <input
+                        type="text"
+                        className="w-full border border-slate-300 rounded-md px-3 py-2 focus:ring-2 focus:ring-emerald-500 outline-none"
+                        value={editingMatch.opponent}
+                        onChange={(e) => setEditingMatch({...editingMatch, opponent: e.target.value})}
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <label className="text-sm font-semibold text-slate-600">Competition</label>
+                      <select
+                        className="w-full border border-slate-300 rounded-md px-3 py-2 focus:ring-2 focus:ring-emerald-500 outline-none"
+                        value={editingMatch.competition}
+                        onChange={(e) => setEditingMatch({...editingMatch, competition: e.target.value})}
+                      >
+                        {competitions.filter(c => c !== 'All').map(comp => (
+                          <option key={comp} value={comp}>{comp}</option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="space-y-2">
+                      <label className="text-sm font-semibold text-slate-600">Match Date</label>
+                      <input
+                        type="date"
+                        className="w-full border border-slate-300 rounded-md px-3 py-2 focus:ring-2 focus:ring-emerald-500 outline-none"
+                        value={editingMatch.match_date || ''}
+                        onChange={(e) => setEditingMatch({...editingMatch, match_date: e.target.value})}
+                      />
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      <div className="space-y-2">
+                        <label className="text-sm font-semibold text-slate-600">Goals For</label>
+                        <input
+                          type="number"
+                          className="w-full border border-slate-300 rounded-md px-3 py-2 focus:ring-2 focus:ring-emerald-500 outline-none"
+                          value={editingMatch.goals_for}
+                          onChange={(e) => setEditingMatch({...editingMatch, goals_for: Number(e.target.value)})}
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <label className="text-sm font-semibold text-slate-600">Goals Against</label>
+                        <input
+                          type="number"
+                          className="w-full border border-slate-300 rounded-md px-3 py-2 focus:ring-2 focus:ring-emerald-500 outline-none"
+                          value={editingMatch.goals_against}
+                          onChange={(e) => setEditingMatch({...editingMatch, goals_against: Number(e.target.value)})}
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                    <div className="space-y-2">
+                      <label className="text-sm font-semibold text-slate-600">Possession %</label>
+                      <input
+                        type="number"
+                        step="0.1"
+                        className="w-full border border-slate-300 rounded-md px-3 py-2 focus:ring-2 focus:ring-emerald-500 outline-none"
+                        value={editingMatch.possession}
+                        onChange={(e) => setEditingMatch({...editingMatch, possession: Number(e.target.value)})}
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <label className="text-sm font-semibold text-slate-600">xG</label>
+                      <input
+                        type="number"
+                        step="0.01"
+                        className="w-full border border-slate-300 rounded-md px-3 py-2 focus:ring-2 focus:ring-emerald-500 outline-none"
+                        value={editingMatch.xg}
+                        onChange={(e) => setEditingMatch({...editingMatch, xg: Number(e.target.value)})}
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <label className="text-sm font-semibold text-slate-600">OPPDA</label>
+                      <input
+                        type="number"
+                        step="0.01"
+                        className="w-full border border-slate-300 rounded-md px-3 py-2 focus:ring-2 focus:ring-emerald-500 outline-none"
+                        value={editingMatch.oppda}
+                        onChange={(e) => setEditingMatch({...editingMatch, oppda: Number(e.target.value)})}
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <label className="text-sm font-semibold text-slate-600">Shot Conv. %</label>
+                      <input
+                        type="number"
+                        step="0.1"
+                        className="w-full border border-slate-300 rounded-md px-3 py-2 focus:ring-2 focus:ring-emerald-500 outline-none"
+                        value={editingMatch.shot_conversion}
+                        onChange={(e) => setEditingMatch({...editingMatch, shot_conversion: Number(e.target.value)})}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="flex justify-between pt-4 border-t border-slate-100">
+                    <Button 
+                      type="button" 
+                      variant="outline" 
+                      className="text-rose-600 border-rose-200 hover:bg-rose-50"
+                      onClick={() => handleDeleteMatch(editingMatch.id)}
+                    >
+                      <Trash2 className="w-4 h-4 mr-2" /> Delete Match
+                    </Button>
+                    <div className="flex gap-2">
+                      <Button type="button" variant="ghost" onClick={() => setEditingMatch(null)}>Cancel</Button>
+                      <Button type="submit" className="bg-emerald-600 hover:bg-emerald-700">Save Changes</Button>
+                    </div>
+                  </div>
+                </form>
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* Monthly Summary Modal */}
+        <AnimatePresence>
+          {showMonthlySummary && (
+            <motion.div 
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4"
+            >
+              <motion.div 
+                initial={{ scale: 0.95, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                exit={{ scale: 0.95, opacity: 0 }}
+                className="bg-white rounded-xl shadow-xl p-6 w-full max-w-2xl"
+              >
+                <div className="flex justify-between items-center mb-6">
+                  <h2 className="text-2xl font-bold text-slate-800">Monthly Summary</h2>
+                  <Button variant="ghost" size="sm" onClick={() => {
+                    setShowMonthlySummary(false);
+                    setSummaryMonth('');
+                    setSummaryStartMonth('');
+                    setSummaryEndMonth('');
+                  }}>
+                    <X className="w-5 h-5" />
+                  </Button>
+                </div>
+
+                <div className="space-y-6">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <label className="text-sm font-semibold text-slate-600">Single Month or Start Month</label>
+                      <input
+                        type="month"
+                        className="w-full border border-slate-300 rounded-md px-3 py-2 focus:ring-2 focus:ring-emerald-500 outline-none"
+                        value={summaryStartMonth || summaryMonth}
+                        onChange={(e) => {
+                          setSummaryStartMonth(e.target.value);
+                          setSummaryMonth(e.target.value);
+                        }}
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <label className="text-sm font-semibold text-slate-600">End Month (Optional for Range)</label>
+                      <input
+                        type="month"
+                        className="w-full border border-slate-300 rounded-md px-3 py-2 focus:ring-2 focus:ring-emerald-500 outline-none"
+                        value={summaryEndMonth}
+                        onChange={(e) => setSummaryEndMonth(e.target.value)}
+                      />
+                    </div>
+                  </div>
+
+                  {monthlySummary ? (
+                    <div className="bg-slate-50 rounded-xl p-6 border border-slate-100 space-y-6">
+                      <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-center">
+                        <div className="bg-white p-3 rounded-lg shadow-sm">
+                          <p className="text-xs text-slate-500 uppercase font-bold">Matches</p>
+                          <p className="text-2xl font-bold text-slate-900">{monthlySummary.matches}</p>
+                        </div>
+                        <div className="bg-emerald-50 p-3 rounded-lg shadow-sm border border-emerald-100">
+                          <p className="text-xs text-emerald-600 uppercase font-bold">Wins</p>
+                          <p className="text-2xl font-bold text-emerald-700">{monthlySummary.wins}</p>
+                        </div>
+                        <div className="bg-slate-100 p-3 rounded-lg shadow-sm">
+                          <p className="text-xs text-slate-500 uppercase font-bold">Draws</p>
+                          <p className="text-2xl font-bold text-slate-700">{monthlySummary.draws}</p>
+                        </div>
+                        <div className="bg-rose-50 p-3 rounded-lg shadow-sm border border-rose-100">
+                          <p className="text-xs text-rose-600 uppercase font-bold">Losses</p>
+                          <p className="text-2xl font-bold text-rose-700">{monthlySummary.losses}</p>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-4">
+                        <div className="bg-white p-4 rounded-lg shadow-sm border border-slate-100 flex justify-between items-center">
+                          <span className="text-slate-600 font-medium">Goals For</span>
+                          <span className="text-xl font-bold text-emerald-600">{monthlySummary.goalsFor}</span>
+                        </div>
+                        <div className="bg-white p-4 rounded-lg shadow-sm border border-slate-100 flex justify-between items-center">
+                          <span className="text-slate-600 font-medium">Goals Against</span>
+                          <span className="text-xl font-bold text-rose-600">{monthlySummary.goalsAgainst}</span>
+                        </div>
+                        <div className="bg-white p-4 rounded-lg shadow-sm border border-slate-100 flex justify-between items-center">
+                          <span className="text-slate-600 font-medium">Avg Possession</span>
+                          <span className="text-xl font-bold text-blue-600">{monthlySummary.avgPossession}%</span>
+                        </div>
+                        <div className="bg-white p-4 rounded-lg shadow-sm border border-slate-100 flex justify-between items-center">
+                          <span className="text-slate-600 font-medium">Avg xG</span>
+                          <span className="text-xl font-bold text-amber-600">{monthlySummary.avgXg}</span>
+                        </div>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="text-center py-12 text-slate-400 bg-slate-50 rounded-xl border border-dashed border-slate-200">
+                      <Calendar className="w-12 h-12 mx-auto mb-2 opacity-20" />
+                      <p>Select a month to see the summary</p>
+                    </div>
+                  )}
+                </div>
               </motion.div>
             </motion.div>
           )}
@@ -387,6 +720,54 @@ export default function App() {
               </div>
             ) : (
               <div className="text-center text-slate-500 py-4">
+                No matches recorded yet.
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        {/* Matches List */}
+        <Card className="shadow-sm border-slate-200 bg-white">
+          <CardHeader className="pb-3 border-b border-slate-100">
+            <CardTitle className="text-lg flex items-center gap-2">
+              <Calendar className="w-5 h-5 text-emerald-600" />
+              Matches
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="p-0">
+            {matches.length > 0 ? (
+              <div className="divide-y divide-slate-100 max-h-96 overflow-y-auto">
+                {matches.slice().reverse().map((match) => (
+                  <div 
+                    key={match.id} 
+                    className="p-4 hover:bg-slate-50 cursor-pointer transition-colors flex items-center justify-between group"
+                    onClick={() => setEditingMatch(match)}
+                  >
+                    <div className="flex items-center gap-4 flex-1">
+                      <div className="w-24 text-sm text-slate-500 font-medium">
+                        {match.match_date ? new Date(match.match_date).toLocaleDateString('en-GB') : 'Unknown Date'}
+                      </div>
+                      <div className="w-24 text-xs font-semibold text-slate-400 uppercase tracking-wider">
+                        {match.competition}
+                      </div>
+                      <div className="flex items-center gap-3 flex-1 justify-center">
+                        <span className="font-bold text-slate-900 w-32 text-right">Maccabi Haifa</span>
+                        <span className="bg-slate-100 text-slate-800 font-bold px-3 py-1 rounded">
+                          {match.goals_for} - {match.goals_against}
+                        </span>
+                        <span className="font-bold text-slate-900 w-32 text-left">{match.opponent}</span>
+                      </div>
+                    </div>
+                    <div className="opacity-0 group-hover:opacity-100 transition-opacity">
+                      <Button variant="ghost" size="sm" className="text-slate-400 hover:text-emerald-600">
+                        <Edit2 className="w-4 h-4" />
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="text-center text-slate-500 py-8">
                 No matches recorded yet.
               </div>
             )}
