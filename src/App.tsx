@@ -55,7 +55,7 @@ export default function App() {
   const [lastMatch, setLastMatch] = useState<LastMatch | null>(null);
   const [isUploading, setIsUploading] = useState(false);
   const [uploadText, setUploadText] = useState('');
-  const [uploadImage, setUploadImage] = useState<string | null>(null);
+  const [uploadImages, setUploadImages] = useState<string[]>([]);
   const [newSeasonName, setNewSeasonName] = useState('');
   const [isCreatingSeason, setIsCreatingSeason] = useState(false);
   const [showAllScorers, setShowAllScorers] = useState(false);
@@ -101,7 +101,10 @@ export default function App() {
 
   const handleCreateSeason = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newSeasonName.trim()) return;
+    if (!newSeasonName.trim()) {
+      alert('Please enter a season name');
+      return;
+    }
 
     try {
       const res = await fetch('/api/seasons', {
@@ -110,17 +113,18 @@ export default function App() {
         body: JSON.stringify({ name: newSeasonName }),
       });
       const newSeason = await res.json();
-      setSeasons([newSeason, ...seasons]);
+      setSeasons([...seasons, newSeason]);
       setSelectedSeason(newSeason);
       setNewSeasonName('');
       setIsCreatingSeason(false);
     } catch (error) {
       console.error('Failed to create season:', error);
+      alert('Failed to create season. Please try again.');
     }
   };
 
   const handleUploadStats = async () => {
-    if (!selectedSeason || (!uploadText.trim() && !uploadImage)) return;
+    if (!selectedSeason || (!uploadText.trim() && uploadImages.length === 0)) return;
 
     setIsUploading(true);
     try {
@@ -130,14 +134,14 @@ export default function App() {
         body: JSON.stringify({
           seasonId: selectedSeason.id,
           text: uploadText,
-          image: uploadImage,
+          images: uploadImages,
         }),
       });
       
       if (res.ok) {
         setUploadText('');
-        setUploadImage(null);
-        fetchSeasonStats(selectedSeason.id);
+        setUploadImages([]);
+        fetchSeasonStats(selectedSeason.id, selectedCompetition);
       } else {
         console.error('Failed to upload stats');
       }
@@ -149,13 +153,22 @@ export default function App() {
   };
 
   const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        setUploadImage(reader.result as string);
-      };
-      reader.readAsDataURL(file);
+    const files = Array.from(e.target.files || []);
+    if (files.length > 0) {
+      const newImages: string[] = [];
+      let loaded = 0;
+      
+      files.slice(0, 4 - uploadImages.length).forEach(file => {
+        const reader = new FileReader();
+        reader.onloadend = () => {
+          newImages.push(reader.result as string);
+          loaded++;
+          if (loaded === Math.min(files.length, 4 - uploadImages.length)) {
+            setUploadImages(prev => [...prev, ...newImages].slice(0, 4));
+          }
+        };
+        reader.readAsDataURL(file);
+      });
     }
   };
 
@@ -246,7 +259,7 @@ export default function App() {
                   />
                   <div className="flex justify-end gap-2">
                     <Button type="button" variant="ghost" onClick={() => setIsCreatingSeason(false)}>Cancel</Button>
-                    <Button type="submit" disabled={!newSeasonName.trim()}>Create</Button>
+                    <Button type="submit">Create</Button>
                   </div>
                 </form>
               </motion.div>
@@ -571,25 +584,37 @@ export default function App() {
           </div>
           <CardContent className="p-6">
             <div className="space-y-4">
-              {uploadImage ? (
-                <div className="relative inline-block">
-                  <img src={uploadImage} alt="Uploaded stats" className="max-h-48 rounded-md border border-slate-200" />
-                  <button 
-                    onClick={() => setUploadImage(null)}
-                    className="absolute -top-2 -right-2 bg-white rounded-full p-1 shadow-md border border-slate-200 hover:bg-slate-50 text-slate-600"
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
+              {uploadImages.length > 0 ? (
+                <div className="flex flex-wrap gap-4">
+                  {uploadImages.map((img, idx) => (
+                    <div key={idx} className="relative inline-block">
+                      <img src={img} alt={`Uploaded stats ${idx + 1}`} className="max-h-48 rounded-md border border-slate-200" />
+                      <button 
+                        onClick={() => setUploadImages(prev => prev.filter((_, i) => i !== idx))}
+                        className="absolute -top-2 -right-2 bg-white rounded-full p-1 shadow-md border border-slate-200 hover:bg-slate-50 text-slate-600"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
+                    </div>
+                  ))}
+                  {uploadImages.length < 4 && (
+                    <div className="flex items-center justify-center w-32 h-32">
+                      <label className="flex flex-col items-center justify-center w-full h-full border-2 border-slate-300 border-dashed rounded-lg cursor-pointer bg-slate-50 hover:bg-slate-100 transition-colors">
+                        <Plus className="w-6 h-6 text-slate-400" />
+                        <input type="file" className="hidden" accept="image/*" multiple onChange={handleImageUpload} />
+                      </label>
+                    </div>
+                  )}
                 </div>
               ) : (
                 <div className="flex items-center justify-center w-full">
                   <label className="flex flex-col items-center justify-center w-full h-32 border-2 border-slate-300 border-dashed rounded-lg cursor-pointer bg-slate-50 hover:bg-slate-100 transition-colors">
                     <div className="flex flex-col items-center justify-center pt-5 pb-6">
                       <ImageIcon className="w-8 h-8 mb-3 text-slate-400" />
-                      <p className="mb-2 text-sm text-slate-500"><span className="font-semibold">Click to upload screenshot</span> or drag and drop</p>
+                      <p className="mb-2 text-sm text-slate-500"><span className="font-semibold">Click to upload up to 4 screenshots</span> or drag and drop</p>
                       <p className="text-xs text-slate-400">PNG, JPG up to 10MB</p>
                     </div>
-                    <input type="file" className="hidden" accept="image/*" onChange={handleImageUpload} />
+                    <input type="file" className="hidden" accept="image/*" multiple onChange={handleImageUpload} />
                   </label>
                 </div>
               )}
@@ -601,10 +626,13 @@ export default function App() {
                 onChange={(e) => setUploadText(e.target.value)}
               />
             </div>
-            <div className="mt-4 flex justify-end">
+            <div className="mt-4 flex flex-col items-end">
+              {!selectedSeason && (
+                <p className="text-sm text-rose-500 mb-2">Please create and select a season first before uploading stats.</p>
+              )}
               <Button 
                 onClick={handleUploadStats} 
-                disabled={isUploading || (!uploadText.trim() && !uploadImage) || !selectedSeason}
+                disabled={isUploading || (!uploadText.trim() && uploadImages.length === 0) || !selectedSeason}
                 className="bg-emerald-600 hover:bg-emerald-700 text-white"
               >
                 {isUploading ? (

@@ -232,14 +232,14 @@ app.get('/api/seasons/:id/stats', (req, res) => {
 
 // Process natural language input and images with Gemini to extract stats
 app.post('/api/upload-stats', async (req, res) => {
-  const { seasonId, text, image } = req.body;
+  const { seasonId, text, images } = req.body;
   
   if (!seasonId) {
     return res.status(400).json({ error: 'seasonId is required' });
   }
 
-  if (!text && !image) {
-    return res.status(400).json({ error: 'text or image is required' });
+  if (!text && (!images || images.length === 0)) {
+    return res.status(400).json({ error: 'text or images are required' });
   }
 
   try {
@@ -250,15 +250,17 @@ app.post('/api/upload-stats', async (req, res) => {
       ${text ? `Additional Context: "${text}"` : ''}` }
     ];
 
-    if (image) {
-      const match = image.match(/^data:(image\/\w+);base64,(.+)$/);
-      if (match) {
-        parts.push({
-          inlineData: {
-            mimeType: match[1],
-            data: match[2]
-          }
-        });
+    if (images && images.length > 0) {
+      for (const img of images) {
+        const match = img.match(/^data:(image\/\w+);base64,(.+)$/);
+        if (match) {
+          parts.push({
+            inlineData: {
+              mimeType: match[1],
+              data: match[2]
+            }
+          });
+        }
       }
     }
 
