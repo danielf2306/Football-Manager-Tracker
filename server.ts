@@ -1,15 +1,15 @@
 import express from 'express';
 import { createServer as createViteServer } from 'vite';
 import db from './src/db.ts';
-import { GoogleGenAI, Type, ThinkingLevel } from '@google/genai';
+import Anthropic from '@anthropic-ai/sdk';
 
 const app = express();
 const PORT = 3000;
 
 app.use(express.json({ limit: '50mb' }));
 
-// Initialize Gemini
-const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY || '' });
+// Initialize Anthropic
+const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY || '' });
 
 // --- API Routes ---
 
@@ -324,10 +324,10 @@ app.delete('/api/matches/:id', (req, res) => {
   }
 });
 
-// Process natural language input and images with Gemini to extract stats
+// Process natural language input and images with Claude to extract stats
 app.post('/api/upload-stats', async (req, res) => {
   const { seasonId, text, images } = req.body;
-  
+
   if (!seasonId) {
     return res.status(400).json({ error: 'seasonId is required' });
   }
@@ -337,11 +337,11 @@ app.post('/api/upload-stats', async (req, res) => {
   }
 
   try {
-    const parts: any[] = [
-      { text: `Extract Football Manager match statistics from the provided input.
-      Return the data in JSON format matching the schema.
+    const contentParts: Anthropic.MessageParam['content'] = [];
+
+    const promptText = `Extract Football Manager match statistics from the provided input.
       The competition must be one of: 'מוקדמות ליגת האלופות', 'ליגת האלופות', 'גביע הטוטו', 'אלוף האלופים', 'ליגת העל', 'גביע המדינה'.
-      
+
       CRITICAL INSTRUCTIONS FOR PLAYER NAMES (OCR ACCURACY IS PARAMOUNT):
       1. You are acting as a high-precision OCR engine. Read the letters EXACTLY as they appear in the image pixel by pixel.
       2. DO NOT use language models to "guess", "autocorrect", or "fix" names based on real-world football players. This is a video game with regens (fictional players).
@@ -353,17 +353,20 @@ app.post('/api/upload-stats', async (req, res) => {
       8. Pay extreme attention to the exact spelling to avoid creating duplicate players in the database.
       9. SPECIFIC FIXES: 'assadi' MUST NOT be 'assad', 'elisha' MUST NOT be 'elish', 'tsofin' MUST NOT be 'trofin'.
       10. Make sure the total number of goals assigned to players exactly matches the goals_for value. If Maccabi Haifa scored 3 goals, there must be exactly 3 goals distributed among the players.
-      
-      ${text ? `Additional Context: "${text}"` : ''}` }
-    ];
+
+      ${text ? `Additional Context: "${text}"` : ''}`;
+
+    contentParts.push({ type: 'text', text: promptText });
 
     if (images && images.length > 0) {
       for (const img of images) {
         const match = img.match(/^data:(image\/\w+);base64,(.+)$/);
         if (match) {
-          parts.push({
-            inlineData: {
-              mimeType: match[1],
+          contentParts.push({
+            type: 'image',
+            source: {
+              type: 'base64',
+              media_type: match[1] as 'image/jpeg' | 'image/png' | 'image/gif' | 'image/webp',
               data: match[2]
             }
           });
@@ -371,43 +374,46 @@ app.post('/api/upload-stats', async (req, res) => {
       }
     }
 
-    const response = await ai.models.generateContent({
-      model: 'gemini-3-flash-preview',
-      contents: { parts },
-      config: {
-        thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
-        responseMimeType: 'application/json',
-        responseSchema: {
-          type: Type.OBJECT,
+    const response = await anthropic.messages.create({
+      model: 'claude-sonnet-4-6',
+      max_tokens: 1024,
+      tools: [{
+        name: 'extract_match_stats',
+        description: 'Extract Football Manager match statistics from the input',
+        input_schema: {
+          type: 'object',
           properties: {
-            opponent: { type: Type.STRING, description: "Opponent team name" },
-            competition: { type: Type.STRING, description: "One of: 'מוקדמות ליגת האלופות', 'ליגת האלופות', 'גביע הטוטו', 'אלוף האלופים', 'ליגת העל', 'גביע המדינה'" },
-            match_date: { type: Type.STRING, description: "Date of the match in YYYY-MM-DD format if visible, otherwise omit" },
-            goals_for: { type: Type.INTEGER, description: "Goals scored by Maccabi Haifa" },
-            goals_against: { type: Type.INTEGER, description: "Goals scored by the opponent" },
-            possession: { type: Type.NUMBER, description: "Possession percentage (e.g., 55.5)" },
-            xg: { type: Type.NUMBER, description: "Expected goals (xG)" },
-            oppda: { type: Type.NUMBER, description: "Passes Per Defensive Action (OPPDA)" },
-            shot_conversion: { type: Type.NUMBER, description: "Shot conversion rate percentage" },
+            opponent: { type: 'string', description: 'Opponent team name' },
+            competition: { type: 'string', description: "One of: 'מוקדמות ליגת האלופות', 'ליגת האלופות', 'גביע הטוטו', 'אלוף האלופים', 'ליגת העל', 'גביע המדינה'" },
+            match_date: { type: 'string', description: 'Date of the match in YYYY-MM-DD format if visible, otherwise omit' },
+            goals_for: { type: 'integer', description: 'Goals scored by Maccabi Haifa' },
+            goals_against: { type: 'integer', description: 'Goals scored by the opponent' },
+            possession: { type: 'number', description: 'Possession percentage (e.g., 55.5)' },
+            xg: { type: 'number', description: 'Expected goals (xG)' },
+            oppda: { type: 'number', description: 'Passes Per Defensive Action (OPPDA)' },
+            shot_conversion: { type: 'number', description: 'Shot conversion rate percentage' },
             players: {
-              type: Type.ARRAY,
+              type: 'array',
               items: {
-                type: Type.OBJECT,
+                type: 'object',
                 properties: {
-                  name: { type: Type.STRING, description: "Player's full name" },
-                  goals: { type: Type.INTEGER, description: "Goals scored by this player in this match" },
-                  assists: { type: Type.INTEGER, description: "Assists by this player in this match" }
+                  name: { type: 'string', description: "Player's full name" },
+                  goals: { type: 'integer', description: 'Goals scored by this player in this match' },
+                  assists: { type: 'integer', description: 'Assists by this player in this match' }
                 },
-                required: ["name"]
+                required: ['name']
               }
             }
           },
-          required: ["opponent", "competition", "goals_for", "goals_against"]
+          required: ['opponent', 'competition', 'goals_for', 'goals_against']
         }
-      }
+      }],
+      tool_choice: { type: 'tool', name: 'extract_match_stats' },
+      messages: [{ role: 'user', content: contentParts }]
     });
 
-    const data = JSON.parse(response.text || '{}');
+    const toolUse = response.content.find((c): c is Anthropic.ToolUseBlock => c.type === 'tool_use');
+    const data = toolUse ? toolUse.input as any : {};
     
     db.transaction(() => {
       const insertMatch = db.prepare(`
