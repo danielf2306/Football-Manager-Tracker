@@ -390,9 +390,9 @@ app.post('/api/upload-stats', async (req, res) => {
     })();
 
     res.json({ success: true, data });
-  } catch (error) {
+  } catch (error: any) {
     console.error('Error processing stats:', error);
-    res.status(500).json({ error: 'Failed to process stats' });
+    res.status(500).json({ error: `Failed to process stats: ${error.message || 'Unknown error'}` });
   }
 });
 
