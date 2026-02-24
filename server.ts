@@ -226,9 +226,9 @@ app.get('/api/seasons/:id/stats', (req, res) => {
     teamStats,
     playerStats,
     streaks: {
-      overallWinStreak: currentOverallWinStreak > 0 ? currentOverallWinStreak : overallWinStreak,
-      leagueWinStreak: currentLeagueWinStreak > 0 ? currentLeagueWinStreak : leagueWinStreak,
-      cleanSheetStreak: currentCleanSheetStreak > 0 ? currentCleanSheetStreak : cleanSheetStreak,
+      overallWinStreak: currentOverallWinStreak,
+      leagueWinStreak: currentLeagueWinStreak,
+      cleanSheetStreak: currentCleanSheetStreak,
       topScoringStreak,
       topAssistStreak
     },
