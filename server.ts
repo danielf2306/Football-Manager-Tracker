@@ -27,8 +27,9 @@ app.post('/api/seasons', (req, res) => {
   try {
     const result = db.prepare('INSERT INTO seasons (name) VALUES (?)').run(name);
     res.json({ id: result.lastInsertRowid, name });
-  } catch (error) {
-    res.status(500).json({ error: 'Failed to create season' });
+  } catch (error: any) {
+    console.error('Error creating season in DB:', error);
+    res.status(500).json({ error: `Failed to create season: ${error.message}` });
   }
 });
 

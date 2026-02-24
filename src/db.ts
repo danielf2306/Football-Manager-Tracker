@@ -2,7 +2,18 @@ import Database from 'better-sqlite3';
 import path from 'path';
 import fs from 'fs';
 
-const dbPath = path.resolve(process.cwd(), 'fm_stats.db');
+// Use DB_PATH environment variable if available (useful for Render persistent disks),
+// otherwise default to fm_stats.db in the current directory.
+const dbPath = process.env.DB_PATH || path.resolve(process.cwd(), 'fm_stats.db');
+
+// Ensure the directory exists if using a custom path
+if (process.env.DB_PATH) {
+  const dir = path.dirname(dbPath);
+  if (!fs.existsSync(dir)) {
+    fs.mkdirSync(dir, { recursive: true });
+  }
+}
+
 const db = new Database(dbPath);
 
 // Initialize database schema

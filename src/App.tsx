@@ -112,14 +112,25 @@ export default function App() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ name: newSeasonName }),
       });
-      const newSeason = await res.json();
-      setSeasons([...seasons, newSeason]);
-      setSelectedSeason(newSeason);
+      
+      let responseData;
+      try {
+        responseData = await res.json();
+      } catch (e) {
+        throw new Error(`Server error: ${res.status}`);
+      }
+
+      if (!res.ok) {
+        throw new Error(responseData.error || `Server error: ${res.status}`);
+      }
+      
+      setSeasons([...seasons, responseData]);
+      setSelectedSeason(responseData);
       setNewSeasonName('');
       setIsCreatingSeason(false);
-    } catch (error) {
+    } catch (error: any) {
       console.error('Failed to create season:', error);
-      alert('Failed to create season. Please try again.');
+      alert(`Failed to create season: ${error.message || 'Please try again.'}`);
     }
   };
 
@@ -155,19 +166,23 @@ export default function App() {
   const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []);
     if (files.length > 0) {
-      const newImages: string[] = [];
-      let loaded = 0;
-      
-      files.slice(0, 4 - uploadImages.length).forEach(file => {
-        const reader = new FileReader();
-        reader.onloadend = () => {
-          newImages.push(reader.result as string);
-          loaded++;
-          if (loaded === Math.min(files.length, 4 - uploadImages.length)) {
-            setUploadImages(prev => [...prev, ...newImages].slice(0, 4));
-          }
-        };
-        reader.readAsDataURL(file);
+      const remainingSlots = 4 - uploadImages.length;
+      if (remainingSlots <= 0) {
+        alert('You can only upload up to 4 images.');
+        return;
+      }
+
+      const filesToProcess = files.slice(0, remainingSlots);
+      const promises = filesToProcess.map(file => {
+        return new Promise<string>((resolve) => {
+          const reader = new FileReader();
+          reader.onloadend = () => resolve(reader.result as string);
+          reader.readAsDataURL(file);
+        });
+      });
+
+      Promise.all(promises).then(newImages => {
+        setUploadImages(prev => [...prev, ...newImages]);
       });
     }
   };
