@@ -4544,14 +4544,14 @@ export default function App() {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4"
+              className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-2 sm:p-4"
               onClick={() => setStatDrillDown(null)}
             >
               <motion.div
                 initial={{ scale: 0.9, opacity: 0 }}
                 animate={{ scale: 1, opacity: 1 }}
                 exit={{ scale: 0.9, opacity: 0 }}
-                className="bg-[#12121c] rounded-2xl border border-gray-800 w-full max-w-lg max-h-[80vh] overflow-hidden shadow-2xl"
+                className="bg-[#12121c] rounded-2xl border border-gray-800 w-full max-w-lg max-h-[85vh] overflow-hidden shadow-2xl"
                 onClick={e => e.stopPropagation()}
               >
                 <div className="px-5 py-4 border-b border-gray-800 flex items-center justify-between">
@@ -4564,12 +4564,12 @@ export default function App() {
                   </button>
                 </div>
                 <div className="overflow-y-auto max-h-[calc(80vh-60px)]">
-                  <table className="w-full text-sm">
+                  <table className="w-full text-sm table-fixed">
                     <thead className="sticky top-0 bg-[#12121c]">
                       <tr className="border-b border-gray-800">
-                        <th className="text-left px-4 py-2 text-gray-400 font-medium">Opponent</th>
-                        <th className="text-left px-2 py-2 text-gray-400 font-medium">Comp</th>
-                        <th className="text-right px-4 py-2 text-gray-400 font-medium">Value</th>
+                        <th className="text-left px-3 py-2 text-gray-400 font-medium w-[35%]">Opponent</th>
+                        <th className="text-left px-2 py-2 text-gray-400 font-medium w-[40%]">Competition</th>
+                        <th className="text-right px-3 py-2 text-gray-400 font-medium w-[25%]">Value</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-gray-800/60">
@@ -4623,14 +4623,14 @@ export default function App() {
                         const resultColor = m.goals_for > m.goals_against ? 'text-emerald-400' : m.goals_for < m.goals_against ? 'text-rose-400' : 'text-gray-400';
                         return (
                           <tr key={m.id} className="hover:bg-gray-800/40 transition-colors">
-                            <td className="px-4 py-2.5">
-                              <span className="text-white">{m.opponent}</span>
-                              <span className={`ml-2 text-xs font-semibold ${resultColor}`}>
+                            <td className="px-3 py-2.5">
+                              <span className="text-white text-xs sm:text-sm">{m.opponent}</span>
+                              <span className={`ml-1.5 text-[10px] sm:text-xs font-semibold ${resultColor}`}>
                                 {m.goals_for}-{m.goals_against}
                               </span>
                             </td>
-                            <td className="px-2 py-2.5 text-xs text-gray-500 max-w-[80px] truncate">{m.competition}</td>
-                            <td className="px-4 py-2.5 text-right font-semibold text-white">{displayValue}</td>
+                            <td className="px-2 py-2.5 text-[10px] sm:text-xs text-gray-500">{m.competition}</td>
+                            <td className="px-3 py-2.5 text-right font-semibold text-white text-xs sm:text-sm">{displayValue}</td>
                           </tr>
                         );
                       })}
