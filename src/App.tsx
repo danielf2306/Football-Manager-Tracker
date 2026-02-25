@@ -3,7 +3,7 @@ import { Upload, Plus, Trophy, Activity, Target, Users, ChevronDown, ChevronUp, 
 import { Button } from './components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from './components/ui/card';
 import { motion, AnimatePresence } from 'motion/react';
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer, PieChart, Pie, Cell, Legend } from 'recharts';
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer, PieChart, Pie, Cell, Legend, ReferenceLine } from 'recharts';
 
 const POSITION_COLORS: Record<string, string> = {
   'Goalkeeper': '#8b5cf6',
@@ -1738,6 +1738,85 @@ export default function App() {
             </div>
           </div>
         )}
+
+        {/* Momentum Chart - Last 10 Matches */}
+        {matches.length > 0 && (() => {
+          const momentumData = matches.slice(-10).map(m => ({
+            opponent: m.opponent.length > 10 ? m.opponent.slice(0, 9) + '…' : m.opponent,
+            fullOpponent: m.opponent,
+            diff: m.goals_for - m.goals_against,
+            result: m.goals_for > m.goals_against ? 'W' : m.goals_for < m.goals_against ? 'L' : 'D',
+            score: `${m.goals_for}-${m.goals_against}`,
+            goals_for: m.goals_for,
+            goals_against: m.goals_against,
+            competition: m.competition,
+            match_date: m.match_date,
+          }));
+          return (
+            <div className="bg-[#12121c] rounded-2xl border border-gray-800 overflow-hidden shadow-lg shadow-black/30">
+              <div className="px-5 py-3 border-b border-gray-800 flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <TrendingUp className="w-5 h-5" style={{ color: theme.primary }} />
+                  <h2 className="text-lg font-bold text-white">Momentum</h2>
+                </div>
+                <span className="text-xs text-gray-500">Last {momentumData.length} matches</span>
+              </div>
+              <div className="p-4">
+                <div className="h-52">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={momentumData} margin={{ top: 10, right: 10, left: -20, bottom: 5 }}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="#1e1e30" vertical={false} />
+                      <XAxis
+                        dataKey="opponent"
+                        tick={{ fill: '#6b7280', fontSize: 11 }}
+                        axisLine={{ stroke: '#374151' }}
+                        tickLine={false}
+                      />
+                      <YAxis
+                        tick={{ fill: '#6b7280', fontSize: 11 }}
+                        axisLine={false}
+                        tickLine={false}
+                        allowDecimals={false}
+                      />
+                      <ReferenceLine y={0} stroke="#374151" strokeWidth={1.5} />
+                      <RechartsTooltip
+                        contentStyle={{ backgroundColor: '#1a1a2e', border: '1px solid #374151', borderRadius: '12px', padding: '10px 14px' }}
+                        labelStyle={{ color: '#fff', fontWeight: 600, marginBottom: 4 }}
+                        formatter={(_: any, __: any, props: any) => {
+                          const d = props.payload;
+                          const color = d.result === 'W' ? '#34d399' : d.result === 'L' ? '#fb7185' : '#9ca3af';
+                          return [`${d.score} (${d.result === 'W' ? 'Win' : d.result === 'L' ? 'Loss' : 'Draw'})`, ''];
+                        }}
+                        labelFormatter={(label: string, payload: any[]) => {
+                          if (payload && payload[0]) {
+                            const d = payload[0].payload;
+                            return `${d.fullOpponent}`;
+                          }
+                          return label;
+                        }}
+                        cursor={{ fill: 'rgba(255,255,255,0.03)' }}
+                      />
+                      <Bar dataKey="diff" radius={[4, 4, 0, 0]} maxBarSize={40}>
+                        {momentumData.map((entry, index) => (
+                          <Cell
+                            key={index}
+                            fill={entry.result === 'W' ? '#34d399' : entry.result === 'L' ? '#fb7185' : '#6b7280'}
+                            fillOpacity={0.85}
+                          />
+                        ))}
+                      </Bar>
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+                <div className="flex items-center justify-center gap-4 mt-2">
+                  <div className="flex items-center gap-1.5"><div className="w-2.5 h-2.5 rounded-full bg-emerald-400" /><span className="text-xs text-gray-500">Win</span></div>
+                  <div className="flex items-center gap-1.5"><div className="w-2.5 h-2.5 rounded-full bg-gray-500" /><span className="text-xs text-gray-500">Draw</span></div>
+                  <div className="flex items-center gap-1.5"><div className="w-2.5 h-2.5 rounded-full bg-rose-400" /><span className="text-xs text-gray-500">Loss</span></div>
+                </div>
+              </div>
+            </div>
+          );
+        })()}
 
         {/* Last Match Widget */}
         <div className="bg-[#12121c] rounded-2xl border border-gray-800 overflow-hidden shadow-lg shadow-black/30">
