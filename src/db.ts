@@ -59,6 +59,24 @@ db.exec(`
     FOREIGN KEY (match_id) REFERENCES matches (id),
     FOREIGN KEY (player_id) REFERENCES players (id)
   );
+
+  CREATE TABLE IF NOT EXISTS season_competitions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    season_id INTEGER NOT NULL,
+    competition TEXT NOT NULL,
+    FOREIGN KEY (season_id) REFERENCES seasons (id),
+    UNIQUE(season_id, competition)
+  );
+
+  CREATE TABLE IF NOT EXISTS season_trophies (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    season_id INTEGER NOT NULL,
+    competition TEXT NOT NULL,
+    result TEXT NOT NULL,
+    details TEXT,
+    FOREIGN KEY (season_id) REFERENCES seasons (id),
+    UNIQUE(season_id, competition)
+  );
 `);
 
 // Migration guards - each column added safely if it doesn't already exist

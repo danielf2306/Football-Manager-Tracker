@@ -79,6 +79,73 @@ const TEAM_ENGLISH_NAMES: Record<string, string> = {
   'סקציה נס ציונה': 'Sektzia Nes Tziona',
 };
 
+const KNOWN_COMPETITIONS = ['ליגת העל', 'גביע המדינה', 'גביע הטוטו', 'אלוף האלופים', 'ליגת האלופות', 'מוקדמות ליגת האלופות'];
+
+function CompetitionEditor({ initial, onSave, onCancel, theme }: { initial: string[]; onSave: (comps: string[]) => void; onCancel: () => void; theme: { primary: string } }) {
+  const [selected, setSelected] = useState<string[]>(initial);
+  const [custom, setCustom] = useState('');
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap gap-2">
+        {KNOWN_COMPETITIONS.map(comp => (
+          <button
+            key={comp}
+            className={cn(
+              "px-3 py-1.5 rounded-lg text-xs font-medium transition-colors border",
+              selected.includes(comp)
+                ? "bg-emerald-500/20 border-emerald-500/50 text-emerald-400"
+                : "bg-gray-800/50 border-gray-700/30 text-gray-400 hover:bg-gray-700/50 hover:text-white"
+            )}
+            onClick={() => setSelected(prev => prev.includes(comp) ? prev.filter(c => c !== comp) : [...prev, comp])}
+          >
+            {comp}
+          </button>
+        ))}
+      </div>
+      <div className="flex items-center gap-2">
+        <input
+          type="text"
+          placeholder="Add custom competition..."
+          className="flex-1 border border-gray-600 bg-[#0f0f1a] text-white rounded-md px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500 placeholder-gray-500"
+          value={custom}
+          onChange={(e) => setCustom(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && custom.trim() && !selected.includes(custom.trim())) {
+              setSelected(prev => [...prev, custom.trim()]);
+              setCustom('');
+            }
+          }}
+        />
+        <Button variant="ghost" size="sm" className="text-emerald-400 hover:text-emerald-300 px-2" onClick={() => {
+          if (custom.trim() && !selected.includes(custom.trim())) {
+            setSelected(prev => [...prev, custom.trim()]);
+            setCustom('');
+          }
+        }}>
+          <Plus className="w-4 h-4" />
+        </Button>
+      </div>
+      {selected.filter(c => !KNOWN_COMPETITIONS.includes(c)).length > 0 && (
+        <div className="flex flex-wrap gap-1">
+          {selected.filter(c => !KNOWN_COMPETITIONS.includes(c)).map(c => (
+            <span key={c} className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-emerald-500/20 border border-emerald-500/50 text-emerald-400 text-xs">
+              {c}
+              <button onClick={() => setSelected(prev => prev.filter(x => x !== c))} className="hover:text-white">
+                <X className="w-3 h-3" />
+              </button>
+            </span>
+          ))}
+        </div>
+      )}
+      <div className="flex justify-end gap-2 pt-2">
+        <Button variant="ghost" onClick={onCancel}>Cancel</Button>
+        <Button onClick={() => onSave(selected)} style={{ backgroundColor: theme.primary }}>Save</Button>
+      </div>
+    </div>
+  );
+}
+
 interface TeamStats {
   average_possession: number;
   shot_conversion: number;
@@ -232,6 +299,19 @@ export default function App() {
   // Per-player per-competition card suspension data
   const [playerCardsByCompetition, setPlayerCardsByCompetition] = useState<Record<number, Record<string, { yellows: number; reds: number; threshold: number; suspended: number }>>>({});
 
+  // Season competitions & trophies
+  const [newSeasonCompetitions, setNewSeasonCompetitions] = useState<string[]>([]);
+  const [newCustomCompetition, setNewCustomCompetition] = useState('');
+  const [seasonCompetitions, setSeasonCompetitions] = useState<{ id: number; season_id: number; competition: string }[]>([]);
+  const [seasonTrophies, setSeasonTrophies] = useState<{ id: number; season_id: number; competition: string; result: string; details?: string }[]>([]);
+  const [showSeasonSummary, setShowSeasonSummary] = useState(false);
+  const [seasonSummaryData, setSeasonSummaryData] = useState<any>(null);
+  const [showTrophyForm, setShowTrophyForm] = useState(false);
+  const [trophyCompetition, setTrophyCompetition] = useState('');
+  const [trophyResult, setTrophyResult] = useState('');
+  const [trophyDetails, setTrophyDetails] = useState('');
+  const [showCompetitionSetup, setShowCompetitionSetup] = useState(false);
+
   const theme = getTeamTheme(selectedSeason?.team_name, selectedSeason?.team_color);
   const competitions = ['All', 'מוקדמות ליגת האלופות', 'ליגת האלופות', 'גביע הטוטו', 'אלוף האלופים', 'ליגת העל', 'גביע המדינה'];
 
@@ -273,6 +353,8 @@ export default function App() {
       setSelectedGoalPeriod(null);
       setHasGoalTimingData(data.hasGoalTimingData || false);
       setPlayerCardsByCompetition(data.playerCardsByCompetition || {});
+      setSeasonCompetitions(data.seasonCompetitions || []);
+      setSeasonTrophies(data.seasonTrophies || []);
     } catch (error) {
       console.error('Failed to fetch stats:', error);
     }
@@ -311,12 +393,85 @@ export default function App() {
       
       setSeasons([responseData, ...seasons]);
       setSelectedSeason(responseData);
+
+      // Save competitions if any were selected
+      if (newSeasonCompetitions.length > 0) {
+        try {
+          await fetch(`/api/seasons/${responseData.id}/competitions`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ competitions: newSeasonCompetitions }),
+          });
+        } catch (e) {
+          console.error('Failed to save competitions:', e);
+        }
+      }
+
       setNewSeasonName('');
       setNewSeasonTeam('');
+      setNewSeasonCompetitions([]);
+      setNewCustomCompetition('');
       setIsCreatingSeason(false);
     } catch (error: any) {
       console.error('Failed to create season:', error);
       alert(`Failed to create season: ${error.message || 'Please try again.'}`);
+    }
+  };
+
+  const handleSaveCompetitions = async (comps: string[]) => {
+    if (!selectedSeason) return;
+    try {
+      const res = await fetch(`/api/seasons/${selectedSeason.id}/competitions`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ competitions: comps }),
+      });
+      const data = await res.json();
+      setSeasonCompetitions(data);
+      setShowCompetitionSetup(false);
+    } catch (e) {
+      console.error('Failed to save competitions:', e);
+    }
+  };
+
+  const handleSaveTrophy = async () => {
+    if (!selectedSeason || !trophyCompetition || !trophyResult) return;
+    try {
+      const res = await fetch(`/api/seasons/${selectedSeason.id}/trophies`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ competition: trophyCompetition, result: trophyResult, details: trophyDetails || null }),
+      });
+      const data = await res.json();
+      setSeasonTrophies(data);
+      setShowTrophyForm(false);
+      setTrophyCompetition('');
+      setTrophyResult('');
+      setTrophyDetails('');
+    } catch (e) {
+      console.error('Failed to save trophy:', e);
+    }
+  };
+
+  const handleDeleteTrophy = async (trophyId: number) => {
+    if (!selectedSeason) return;
+    try {
+      await fetch(`/api/seasons/${selectedSeason.id}/trophies/${trophyId}`, { method: 'DELETE' });
+      setSeasonTrophies(prev => prev.filter(t => t.id !== trophyId));
+    } catch (e) {
+      console.error('Failed to delete trophy:', e);
+    }
+  };
+
+  const fetchSeasonSummary = async () => {
+    if (!selectedSeason) return;
+    try {
+      const res = await fetch(`/api/seasons/${selectedSeason.id}/summary`);
+      const data = await res.json();
+      setSeasonSummaryData(data);
+      setShowSeasonSummary(true);
+    } catch (e) {
+      console.error('Failed to fetch season summary:', e);
     }
   };
 
@@ -927,6 +1082,14 @@ export default function App() {
             <Button
               variant="outline"
               size="sm"
+              className="bg-transparent border-amber-400/50 text-amber-100 hover:bg-amber-500/20 hover:text-white hidden md:flex"
+              onClick={fetchSeasonSummary}
+            >
+              <Award className="w-4 h-4 mr-1" /> Season Review
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
               className="bg-transparent border-white/30 text-white hover:bg-white/10 hover:text-white p-1.5 sm:px-3"
               onClick={() => setIsCreatingSeason(true)}
             >
@@ -960,8 +1123,8 @@ export default function App() {
       </header>
 
       <main className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6 space-y-4 sm:space-y-6">
-        {/* Mobile-only Summary button */}
-        <div className="md:hidden">
+        {/* Mobile-only Summary buttons */}
+        <div className="md:hidden space-y-2">
           <Button
             variant="outline"
             size="sm"
@@ -969,6 +1132,14 @@ export default function App() {
             onClick={() => setShowMonthlySummary(true)}
           >
             <Calendar className="w-4 h-4 mr-2" /> Monthly Summary
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            className="w-full bg-[#12121c] border-amber-400/30 text-amber-200 hover:bg-amber-500/10 hover:text-white"
+            onClick={fetchSeasonSummary}
+          >
+            <Award className="w-4 h-4 mr-2" /> Season Review
           </Button>
         </div>
         
@@ -1034,8 +1205,78 @@ export default function App() {
                       </div>
                     )}
                   </div>
+                  {/* Competition Selection */}
+                  <div>
+                    <label className="block text-sm font-medium text-gray-400 mb-2">
+                      Competitions this season <span className="text-gray-500 font-normal">(select all that apply)</span>
+                    </label>
+                    <div className="flex flex-wrap gap-2">
+                      {['ליגת העל', 'גביע המדינה', 'גביע הטוטו', 'אלוף האלופים', 'ליגת האלופות', 'מוקדמות ליגת האלופות'].map(comp => (
+                        <button
+                          key={comp}
+                          type="button"
+                          className={cn(
+                            "px-3 py-1.5 rounded-lg text-xs font-medium transition-colors border",
+                            newSeasonCompetitions.includes(comp)
+                              ? "bg-emerald-500/20 border-emerald-500/50 text-emerald-400"
+                              : "bg-gray-800/50 border-gray-700/30 text-gray-400 hover:bg-gray-700/50 hover:text-white"
+                          )}
+                          onClick={() => setNewSeasonCompetitions(prev =>
+                            prev.includes(comp) ? prev.filter(c => c !== comp) : [...prev, comp]
+                          )}
+                        >
+                          {comp}
+                        </button>
+                      ))}
+                    </div>
+                    {/* Custom competition */}
+                    <div className="mt-2 flex items-center gap-2">
+                      <input
+                        type="text"
+                        placeholder="Add custom competition..."
+                        className="flex-1 border border-gray-600 bg-[#0f0f1a] text-white rounded-md px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500 placeholder-gray-500"
+                        value={newCustomCompetition}
+                        onChange={(e) => setNewCustomCompetition(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            if (newCustomCompetition.trim() && !newSeasonCompetitions.includes(newCustomCompetition.trim())) {
+                              setNewSeasonCompetitions(prev => [...prev, newCustomCompetition.trim()]);
+                              setNewCustomCompetition('');
+                            }
+                          }
+                        }}
+                      />
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="text-emerald-400 hover:text-emerald-300 px-2"
+                        onClick={() => {
+                          if (newCustomCompetition.trim() && !newSeasonCompetitions.includes(newCustomCompetition.trim())) {
+                            setNewSeasonCompetitions(prev => [...prev, newCustomCompetition.trim()]);
+                            setNewCustomCompetition('');
+                          }
+                        }}
+                      >
+                        <Plus className="w-4 h-4" />
+                      </Button>
+                    </div>
+                    {newSeasonCompetitions.filter(c => !['ליגת העל', 'גביע המדינה', 'גביע הטוטו', 'אלוף האלופים', 'ליגת האלופות', 'מוקדמות ליגת האלופות'].includes(c)).length > 0 && (
+                      <div className="mt-2 flex flex-wrap gap-1">
+                        {newSeasonCompetitions.filter(c => !['ליגת העל', 'גביע המדינה', 'גביע הטוטו', 'אלוף האלופים', 'ליגת האלופות', 'מוקדמות ליגת האלופות'].includes(c)).map(c => (
+                          <span key={c} className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-emerald-500/20 border border-emerald-500/50 text-emerald-400 text-xs">
+                            {c}
+                            <button type="button" onClick={() => setNewSeasonCompetitions(prev => prev.filter(x => x !== c))} className="hover:text-white">
+                              <X className="w-3 h-3" />
+                            </button>
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
                   <div className="flex justify-end gap-2 pt-2">
-                    <Button type="button" variant="ghost" onClick={() => { setIsCreatingSeason(false); setNewSeasonTeam(''); setNewSeasonColor('#059669'); }}>Cancel</Button>
+                    <Button type="button" variant="ghost" onClick={() => { setIsCreatingSeason(false); setNewSeasonTeam(''); setNewSeasonColor('#059669'); setNewSeasonCompetitions([]); setNewCustomCompetition(''); }}>Cancel</Button>
                     <Button
                       type="submit"
                       style={{
@@ -1966,6 +2207,325 @@ export default function App() {
               </motion.div>
             </motion.div>
           )}
+        </AnimatePresence>
+
+        {/* Season Review Summary Modal */}
+        <AnimatePresence>
+          {showSeasonSummary && seasonSummaryData && (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-2 sm:p-4"
+            >
+              <motion.div
+                initial={{ scale: 0.95, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                exit={{ scale: 0.95, opacity: 0 }}
+                className="bg-[#1a1a2e] border border-gray-700/50 rounded-xl shadow-2xl shadow-black/50 p-4 sm:p-6 w-full max-w-3xl max-h-[90vh] overflow-y-auto"
+              >
+                <div className="flex justify-between items-center mb-6">
+                  <h2 className="text-xl sm:text-2xl font-bold text-white flex items-center gap-2">
+                    <Award className="w-5 h-5 text-amber-400" /> Season Review
+                  </h2>
+                  <Button variant="ghost" size="sm" onClick={() => setShowSeasonSummary(false)}>
+                    <X className="w-5 h-5" />
+                  </Button>
+                </div>
+
+                {/* Trophies Section */}
+                <div className="mb-6">
+                  <div className="flex items-center justify-between mb-3">
+                    <h3 className="text-base font-bold text-amber-400 flex items-center gap-2">
+                      <Trophy className="w-4 h-4" /> Trophies & Results
+                    </h3>
+                    <Button variant="ghost" size="sm" className="text-emerald-400 hover:text-emerald-300 text-xs" onClick={() => setShowTrophyForm(true)}>
+                      <Plus className="w-3.5 h-3.5 mr-1" /> Add Result
+                    </Button>
+                  </div>
+                  {seasonTrophies.length > 0 ? (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      {seasonTrophies.map(t => (
+                        <div key={t.id} className={cn(
+                          "flex items-center gap-3 p-3 rounded-lg border",
+                          t.result === 'winner' ? "bg-amber-500/10 border-amber-500/30" :
+                          t.result === 'runner-up' ? "bg-gray-400/10 border-gray-400/30" :
+                          "bg-[#0f0f1a] border-gray-800/50"
+                        )}>
+                          <div className="text-2xl">
+                            {t.result === 'winner' ? '🏆' : t.result === 'runner-up' ? '🥈' : t.result === 'semi-final' ? '4️⃣' : t.result === 'quarter-final' ? '8️⃣' : '📋'}
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <div className="text-sm font-bold text-white truncate">{t.competition}</div>
+                            <div className="text-xs text-gray-400 capitalize">{t.result.replace(/-/g, ' ')}</div>
+                            {t.details && <div className="text-xs text-gray-500 mt-0.5 truncate">{t.details}</div>}
+                          </div>
+                          <button onClick={() => handleDeleteTrophy(t.id)} className="text-gray-600 hover:text-red-400 transition-colors flex-shrink-0">
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="text-center py-6 text-gray-500 bg-[#0f0f1a] rounded-xl border border-dashed border-gray-700/50">
+                      <Trophy className="w-8 h-8 mx-auto mb-2 opacity-20" />
+                      <p className="text-sm">No results added yet</p>
+                      <p className="text-xs text-gray-600 mt-1">Click "Add Result" to record your competition finishes</p>
+                    </div>
+                  )}
+                </div>
+
+                {/* Best Players Awards */}
+                {seasonSummaryData.current && (
+                  <div className="mb-6">
+                    <h3 className="text-base font-bold text-white mb-3 flex items-center gap-2">
+                      <Star className="w-4 h-4 text-amber-400" /> Season Awards
+                    </h3>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                      {seasonSummaryData.current.topScorer && (
+                        <div className="bg-[#0f0f1a] border border-gray-800/50 rounded-lg p-3 text-center">
+                          <div className="text-amber-400 text-xs font-bold mb-1">Top Scorer</div>
+                          <div className="text-base font-bold text-white truncate cursor-pointer hover:text-emerald-400 transition-colors" onClick={() => { setShowSeasonSummary(false); navigateToPlayer(seasonSummaryData.current.topScorer.name); }}>
+                            {seasonSummaryData.current.topScorer.name}
+                          </div>
+                          <div className="text-lg font-bold mt-1" style={{ color: theme.primary }}>{seasonSummaryData.current.topScorer.goals} goals</div>
+                        </div>
+                      )}
+                      {seasonSummaryData.current.topAssister && (
+                        <div className="bg-[#0f0f1a] border border-gray-800/50 rounded-lg p-3 text-center">
+                          <div className="text-blue-400 text-xs font-bold mb-1">Top Assister</div>
+                          <div className="text-base font-bold text-white truncate cursor-pointer hover:text-emerald-400 transition-colors" onClick={() => { setShowSeasonSummary(false); navigateToPlayer(seasonSummaryData.current.topAssister.name); }}>
+                            {seasonSummaryData.current.topAssister.name}
+                          </div>
+                          <div className="text-lg font-bold text-blue-400 mt-1">{seasonSummaryData.current.topAssister.assists} assists</div>
+                        </div>
+                      )}
+                      {seasonSummaryData.current.topRated && (
+                        <div className="bg-[#0f0f1a] border border-gray-800/50 rounded-lg p-3 text-center">
+                          <div className="text-purple-400 text-xs font-bold mb-1">Highest Avg Rating</div>
+                          <div className="text-base font-bold text-white truncate cursor-pointer hover:text-emerald-400 transition-colors" onClick={() => { setShowSeasonSummary(false); navigateToPlayer(seasonSummaryData.current.topRated.name); }}>
+                            {seasonSummaryData.current.topRated.name}
+                          </div>
+                          <div className="text-lg font-bold text-purple-400 mt-1">{seasonSummaryData.current.topRated.avgRating}</div>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {/* Season Stats */}
+                {seasonSummaryData.current && (
+                  <div className="mb-6">
+                    <h3 className="text-base font-bold text-white mb-3 flex items-center gap-2">
+                      <Activity className="w-4 h-4" style={{ color: theme.primary }} /> Season Overview
+                    </h3>
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                      {[
+                        { label: 'Matches', value: seasonSummaryData.current.totalMatches },
+                        { label: 'Wins', value: seasonSummaryData.current.wins, color: 'text-emerald-400' },
+                        { label: 'Draws', value: seasonSummaryData.current.draws, color: 'text-gray-400' },
+                        { label: 'Losses', value: seasonSummaryData.current.losses, color: 'text-red-400' },
+                        { label: 'Goals For', value: seasonSummaryData.current.goalsFor },
+                        { label: 'Goals Against', value: seasonSummaryData.current.goalsAgainst },
+                        { label: 'Clean Sheets', value: seasonSummaryData.current.cleanSheets },
+                        { label: 'Win Rate', value: `${seasonSummaryData.current.winRate.toFixed(1)}%` },
+                      ].map(stat => (
+                        <div key={stat.label} className="bg-[#0f0f1a] border border-gray-800/50 rounded-lg p-2.5 text-center">
+                          <div className="text-[10px] text-gray-500 uppercase tracking-wider">{stat.label}</div>
+                          <div className={cn("text-lg font-bold", stat.color || 'text-white')}>{stat.value}</div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Comparison to Previous Season */}
+                {seasonSummaryData.previous && (
+                  <div className="mb-6">
+                    <h3 className="text-base font-bold text-white mb-3 flex items-center gap-2">
+                      <TrendingUp className="w-4 h-4" style={{ color: theme.primary }} /> vs. Previous Season ({seasonSummaryData.previous.season.name})
+                    </h3>
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                      {(() => {
+                        const curr = seasonSummaryData.current;
+                        const prev = seasonSummaryData.previous.data;
+                        const comparisons = [
+                          { label: 'Win Rate', curr: `${curr.winRate.toFixed(1)}%`, prev: `${prev.winRate.toFixed(1)}%`, diff: curr.winRate - prev.winRate, suffix: '%' },
+                          { label: 'Goals/Match', curr: curr.totalMatches > 0 ? (curr.goalsFor / curr.totalMatches).toFixed(2) : '0', prev: prev.totalMatches > 0 ? (prev.goalsFor / prev.totalMatches).toFixed(2) : '0', diff: (curr.totalMatches > 0 ? curr.goalsFor / curr.totalMatches : 0) - (prev.totalMatches > 0 ? prev.goalsFor / prev.totalMatches : 0) },
+                          { label: 'Conceded/Match', curr: curr.totalMatches > 0 ? (curr.goalsAgainst / curr.totalMatches).toFixed(2) : '0', prev: prev.totalMatches > 0 ? (prev.goalsAgainst / prev.totalMatches).toFixed(2) : '0', diff: (curr.totalMatches > 0 ? curr.goalsAgainst / curr.totalMatches : 0) - (prev.totalMatches > 0 ? prev.goalsAgainst / prev.totalMatches : 0), invert: true },
+                          { label: 'Avg Possession', curr: `${curr.avgPossession.toFixed(1)}%`, prev: `${prev.avgPossession.toFixed(1)}%`, diff: curr.avgPossession - prev.avgPossession },
+                          { label: 'Avg xG', curr: curr.avgXg.toFixed(2), prev: prev.avgXg.toFixed(2), diff: curr.avgXg - prev.avgXg },
+                          { label: 'Clean Sheets', curr: curr.cleanSheets, prev: prev.cleanSheets, diff: curr.cleanSheets - prev.cleanSheets },
+                        ];
+                        return comparisons.map(c => (
+                          <div key={c.label} className="bg-[#0f0f1a] border border-gray-800/50 rounded-lg p-2.5">
+                            <div className="text-[10px] text-gray-500 uppercase tracking-wider mb-1">{c.label}</div>
+                            <div className="flex items-baseline justify-between">
+                              <span className="text-sm font-bold text-white">{c.curr}</span>
+                              <span className={cn("text-xs font-bold",
+                                (c.invert ? c.diff < 0 : c.diff > 0) ? 'text-emerald-400' :
+                                (c.invert ? c.diff > 0 : c.diff < 0) ? 'text-red-400' : 'text-gray-500'
+                              )}>
+                                {c.diff > 0 ? '+' : ''}{typeof c.diff === 'number' ? c.diff.toFixed(1) : c.diff}
+                              </span>
+                            </div>
+                            <div className="text-[10px] text-gray-600 mt-0.5">prev: {c.prev}</div>
+                          </div>
+                        ));
+                      })()}
+                    </div>
+                  </div>
+                )}
+
+                {!seasonSummaryData.previous && (
+                  <div className="mb-6 text-center py-4 text-gray-500 bg-[#0f0f1a] rounded-xl border border-dashed border-gray-700/50">
+                    <TrendingUp className="w-8 h-8 mx-auto mb-2 opacity-20" />
+                    <p className="text-sm">No previous season found for comparison</p>
+                    <p className="text-xs text-gray-600 mt-1">Comparison will be available when there are multiple seasons with the same team</p>
+                  </div>
+                )}
+
+                {/* Competitions Setup */}
+                <div>
+                  <div className="flex items-center justify-between mb-3">
+                    <h3 className="text-base font-bold text-white flex items-center gap-2">
+                      <Swords className="w-4 h-4" style={{ color: theme.primary }} /> Season Competitions
+                    </h3>
+                    <Button variant="ghost" size="sm" className="text-emerald-400 hover:text-emerald-300 text-xs" onClick={() => setShowCompetitionSetup(true)}>
+                      <Edit2 className="w-3.5 h-3.5 mr-1" /> Edit
+                    </Button>
+                  </div>
+                  {seasonCompetitions.length > 0 ? (
+                    <div className="flex flex-wrap gap-2">
+                      {seasonCompetitions.map(c => (
+                        <span key={c.id} className="px-3 py-1.5 rounded-lg text-xs font-medium bg-gray-800/50 border border-gray-700/30 text-gray-300">
+                          {c.competition}
+                        </span>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="text-center py-4 text-gray-500 bg-[#0f0f1a] rounded-xl border border-dashed border-gray-700/50">
+                      <p className="text-sm">No competitions defined</p>
+                      <p className="text-xs text-gray-600 mt-1">Click "Edit" to set which competitions you're in this season</p>
+                    </div>
+                  )}
+                </div>
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* Trophy Form Modal */}
+        <AnimatePresence>
+          {showTrophyForm && (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="fixed inset-0 bg-black/70 z-[60] flex items-center justify-center p-2 sm:p-4"
+            >
+              <motion.div
+                initial={{ scale: 0.95, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                exit={{ scale: 0.95, opacity: 0 }}
+                className="bg-[#1a1a2e] border border-gray-700/50 rounded-xl shadow-2xl shadow-black/50 p-6 w-full max-w-sm"
+              >
+                <h3 className="text-lg font-bold text-white mb-4 flex items-center gap-2">
+                  <Trophy className="w-5 h-5 text-amber-400" /> Add Competition Result
+                </h3>
+                <div className="space-y-3">
+                  <div>
+                    <label className="block text-sm font-medium text-gray-400 mb-1">Competition</label>
+                    <select
+                      className="w-full border border-gray-600 bg-[#0f0f1a] text-white rounded-md px-3 py-2 text-sm focus:ring-2 focus:ring-emerald-500 outline-none"
+                      value={trophyCompetition}
+                      onChange={(e) => setTrophyCompetition(e.target.value)}
+                    >
+                      <option value="">Select competition...</option>
+                      {(seasonCompetitions.length > 0
+                        ? seasonCompetitions.map(c => c.competition)
+                        : ['ליגת העל', 'גביע המדינה', 'גביע הטוטו', 'אלוף האלופים', 'ליגת האלופות', 'מוקדמות ליגת האלופות']
+                      ).map(comp => (
+                        <option key={comp} value={comp}>{comp}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-400 mb-1">Result</label>
+                    <select
+                      className="w-full border border-gray-600 bg-[#0f0f1a] text-white rounded-md px-3 py-2 text-sm focus:ring-2 focus:ring-emerald-500 outline-none"
+                      value={trophyResult}
+                      onChange={(e) => setTrophyResult(e.target.value)}
+                    >
+                      <option value="">Select result...</option>
+                      <option value="winner">Winner</option>
+                      <option value="runner-up">Runner Up</option>
+                      <option value="semi-final">Semi Final</option>
+                      <option value="quarter-final">Quarter Final</option>
+                      <option value="round-of-16">Round of 16</option>
+                      <option value="group-stage">Group Stage</option>
+                      <option value="qualifying-round">Qualifying Round</option>
+                      <option value="other">Other</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-400 mb-1">
+                      Details <span className="text-gray-500 font-normal">(optional)</span>
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="e.g., 1st place, 85 points"
+                      className="w-full border border-gray-600 bg-[#0f0f1a] text-white rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 placeholder-gray-500"
+                      value={trophyDetails}
+                      onChange={(e) => setTrophyDetails(e.target.value)}
+                    />
+                  </div>
+                  <div className="flex justify-end gap-2 pt-2">
+                    <Button variant="ghost" onClick={() => { setShowTrophyForm(false); setTrophyCompetition(''); setTrophyResult(''); setTrophyDetails(''); }}>Cancel</Button>
+                    <Button
+                      onClick={handleSaveTrophy}
+                      disabled={!trophyCompetition || !trophyResult}
+                      style={{ backgroundColor: theme.primary }}
+                    >
+                      Save
+                    </Button>
+                  </div>
+                </div>
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* Competition Setup Modal */}
+        <AnimatePresence>
+          {showCompetitionSetup && (() => {
+            const editComps = seasonCompetitions.map(c => c.competition);
+            return (
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                className="fixed inset-0 bg-black/70 z-[60] flex items-center justify-center p-2 sm:p-4"
+              >
+                <motion.div
+                  initial={{ scale: 0.95, opacity: 0 }}
+                  animate={{ scale: 1, opacity: 1 }}
+                  exit={{ scale: 0.95, opacity: 0 }}
+                  className="bg-[#1a1a2e] border border-gray-700/50 rounded-xl shadow-2xl shadow-black/50 p-6 w-full max-w-md"
+                >
+                  <h3 className="text-lg font-bold text-white mb-4 flex items-center gap-2">
+                    <Swords className="w-5 h-5" style={{ color: theme.primary }} /> Edit Competitions
+                  </h3>
+                  <CompetitionEditor
+                    initial={editComps}
+                    onSave={handleSaveCompetitions}
+                    onCancel={() => setShowCompetitionSetup(false)}
+                    theme={theme}
+                  />
+                </motion.div>
+              </motion.div>
+            );
+          })()}
         </AnimatePresence>
 
         {/* Player Card Modal */}

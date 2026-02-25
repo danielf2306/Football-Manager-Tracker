@@ -412,6 +412,8 @@ app.get('/api/seasons/:id/stats', (req, res) => {
     goalTimingDetails,
     hasGoalTimingData: goalEvents.length > 0,
     playerCardsByCompetition,
+    seasonCompetitions: db.prepare('SELECT * FROM season_competitions WHERE season_id = ?').all(seasonId),
+    seasonTrophies: db.prepare('SELECT * FROM season_trophies WHERE season_id = ?').all(seasonId),
   });
 });
 
@@ -939,6 +941,156 @@ app.post('/api/upload-stats', async (req, res) => {
   } catch (error: any) {
     console.error('Error processing stats:', error);
     res.status(500).json({ error: `Failed to process stats: ${error.message || 'Unknown error'}` });
+  }
+});
+
+// Season competitions CRUD
+app.get('/api/seasons/:id/competitions', (req, res) => {
+  try {
+    const comps = db.prepare('SELECT * FROM season_competitions WHERE season_id = ?').all(req.params.id);
+    res.json(comps);
+  } catch (error: any) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+app.post('/api/seasons/:id/competitions', (req, res) => {
+  const { competitions } = req.body;
+  if (!Array.isArray(competitions)) return res.status(400).json({ error: 'competitions must be an array' });
+
+  try {
+    db.transaction(() => {
+      db.prepare('DELETE FROM season_competitions WHERE season_id = ?').run(req.params.id);
+      const insert = db.prepare('INSERT INTO season_competitions (season_id, competition) VALUES (?, ?)');
+      for (const comp of competitions) {
+        if (comp && typeof comp === 'string') {
+          insert.run(req.params.id, comp);
+        }
+      }
+    })();
+    const comps = db.prepare('SELECT * FROM season_competitions WHERE season_id = ?').all(req.params.id);
+    res.json(comps);
+  } catch (error: any) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Season trophies CRUD
+app.get('/api/seasons/:id/trophies', (req, res) => {
+  try {
+    const trophies = db.prepare('SELECT * FROM season_trophies WHERE season_id = ?').all(req.params.id);
+    res.json(trophies);
+  } catch (error: any) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+app.post('/api/seasons/:id/trophies', (req, res) => {
+  const { competition, result, details } = req.body;
+  if (!competition || !result) return res.status(400).json({ error: 'competition and result are required' });
+
+  try {
+    db.prepare(
+      'INSERT INTO season_trophies (season_id, competition, result, details) VALUES (?, ?, ?, ?) ON CONFLICT(season_id, competition) DO UPDATE SET result = excluded.result, details = excluded.details'
+    ).run(req.params.id, competition, result, details || null);
+    const trophies = db.prepare('SELECT * FROM season_trophies WHERE season_id = ?').all(req.params.id);
+    res.json(trophies);
+  } catch (error: any) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+app.delete('/api/seasons/:id/trophies/:trophyId', (req, res) => {
+  try {
+    db.prepare('DELETE FROM season_trophies WHERE id = ? AND season_id = ?').run(req.params.trophyId, req.params.id);
+    res.json({ success: true });
+  } catch (error: any) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Get season summary with comparison to previous season
+app.get('/api/seasons/:id/summary', (req, res) => {
+  const seasonId = req.params.id;
+
+  try {
+    const season = db.prepare('SELECT * FROM seasons WHERE id = ?').get(seasonId) as any;
+    if (!season) return res.status(404).json({ error: 'Season not found' });
+
+    // Get previous season for the same team
+    const prevSeason = db.prepare(
+      'SELECT * FROM seasons WHERE team_name = ? AND id < ? ORDER BY id DESC LIMIT 1'
+    ).get(season.team_name, seasonId) as any;
+
+    const getSeasonData = (sid: number) => {
+      const matches = db.prepare('SELECT * FROM matches WHERE season_id = ?').all(sid) as any[];
+      const mps = db.prepare(
+        `SELECT mps.*, p.name, p.position FROM match_player_stats mps
+         JOIN players p ON mps.player_id = p.id
+         JOIN matches m ON mps.match_id = m.id
+         WHERE m.season_id = ?`
+      ).all(sid) as any[];
+
+      const totalMatches = matches.length;
+      const wins = matches.filter((m: any) => m.goals_for > m.goals_against).length;
+      const draws = matches.filter((m: any) => m.goals_for === m.goals_against).length;
+      const losses = matches.filter((m: any) => m.goals_for < m.goals_against).length;
+      const goalsFor = matches.reduce((acc: number, m: any) => acc + m.goals_for, 0);
+      const goalsAgainst = matches.reduce((acc: number, m: any) => acc + m.goals_against, 0);
+      const cleanSheets = matches.filter((m: any) => m.goals_against === 0).length;
+      const avgPossession = totalMatches > 0 ? matches.reduce((acc: number, m: any) => acc + m.possession, 0) / totalMatches : 0;
+      const avgXg = totalMatches > 0 ? matches.reduce((acc: number, m: any) => acc + m.xg, 0) / totalMatches : 0;
+      const winRate = totalMatches > 0 ? (wins / totalMatches) * 100 : 0;
+
+      // Player aggregations
+      const playerMap: Record<string, { goals: number; assists: number; totalRating: number; ratedMatches: number; matches: number; name: string }> = {};
+      mps.forEach((s: any) => {
+        if (!playerMap[s.name]) playerMap[s.name] = { goals: 0, assists: 0, totalRating: 0, ratedMatches: 0, matches: 0, name: s.name };
+        playerMap[s.name].goals += s.goals;
+        playerMap[s.name].assists += s.assists;
+        playerMap[s.name].matches += 1;
+        if (s.rating > 0) {
+          playerMap[s.name].totalRating += s.rating;
+          playerMap[s.name].ratedMatches += 1;
+        }
+      });
+
+      const players = Object.values(playerMap);
+      const topScorer = players.length > 0 ? players.reduce((best, p) => p.goals > best.goals ? p : best, players[0]) : null;
+      const topAssister = players.length > 0 ? players.reduce((best, p) => p.assists > best.assists ? p : best, players[0]) : null;
+      const topRated = players.filter(p => p.ratedMatches >= 3).length > 0
+        ? players.filter(p => p.ratedMatches >= 3).reduce((best, p) => {
+            const avgR = p.totalRating / p.ratedMatches;
+            const bestR = best.totalRating / best.ratedMatches;
+            return avgR > bestR ? p : best;
+          })
+        : null;
+
+      return {
+        totalMatches, wins, draws, losses, goalsFor, goalsAgainst, cleanSheets,
+        avgPossession, avgXg, winRate,
+        topScorer: topScorer && topScorer.goals > 0 ? { name: topScorer.name, goals: topScorer.goals } : null,
+        topAssister: topAssister && topAssister.assists > 0 ? { name: topAssister.name, assists: topAssister.assists } : null,
+        topRated: topRated ? { name: topRated.name, avgRating: Number((topRated.totalRating / topRated.ratedMatches).toFixed(2)) } : null,
+      };
+    };
+
+    const current = getSeasonData(Number(seasonId));
+    const previous = prevSeason ? getSeasonData(prevSeason.id) : null;
+
+    const trophies = db.prepare('SELECT * FROM season_trophies WHERE season_id = ?').all(seasonId);
+    const competitions = db.prepare('SELECT * FROM season_competitions WHERE season_id = ?').all(seasonId);
+
+    res.json({
+      season,
+      current,
+      previous: previous ? { season: prevSeason, data: previous } : null,
+      trophies,
+      competitions,
+    });
+  } catch (error: any) {
+    console.error('Error getting season summary:', error);
+    res.status(500).json({ error: error.message });
   }
 });
 
