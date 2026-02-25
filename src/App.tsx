@@ -106,6 +106,7 @@ interface Match {
   shot_conversion: number;
   scorers: { name: string; goals: number }[];
   player_stats?: { player_id: number; name: string; goals: number; assists: number; rating?: number; yellow_cards?: number; red_cards?: number }[];
+  goal_events?: { player_name: string; minute: number; is_own_goal: boolean; is_penalty: boolean }[];
 }
 
 export default function App() {
@@ -1396,11 +1397,14 @@ export default function App() {
                       <Target className="w-3 h-3" /> Goalscorers
                     </p>
                     <div className="flex flex-wrap gap-2">
-                      {lastMatch.scorers.map((scorer, idx) => (
-                        <span key={idx} className="bg-emerald-500/10 border border-emerald-500/20 px-2 py-1 rounded text-emerald-400 font-medium text-xs">
-                          {getLastName(scorer.name)} {scorer.goals > 1 ? `(${scorer.goals})` : ''}
-                        </span>
-                      ))}
+                      {lastMatch.scorers.map((scorer, idx) => {
+                        const penCount = lastMatch.goal_events?.filter(ge => ge.player_name === scorer.name && ge.is_penalty).length || 0;
+                        return (
+                          <span key={idx} className="bg-emerald-500/10 border border-emerald-500/20 px-2 py-1 rounded text-emerald-400 font-medium text-xs">
+                            {getLastName(scorer.name)} {scorer.goals > 1 ? `(${scorer.goals})` : ''}{penCount > 0 ? ` (${penCount === scorer.goals ? 'pen' : penCount + ' pen'})` : ''}
+                          </span>
+                        );
+                      })}
                     </div>
                   </div>
                 )}
@@ -1513,13 +1517,16 @@ export default function App() {
                           {match.player_stats && match.player_stats.length > 0 && (
                             <div className="flex flex-wrap gap-1 mt-2 pt-2 border-t border-gray-800">
                               <span className="text-xs text-gray-500 mr-1">Players:</span>
-                              {match.player_stats.map(ps => (
-                                <span key={ps.player_id} className="text-xs bg-gray-800/50 border border-gray-700/50 px-2 py-0.5 rounded text-gray-300">
-                                  {ps.name}
-                                  {ps.goals > 0 && <span className="text-emerald-400 font-bold ml-1">⚽{ps.goals}</span>}
-                                  {ps.assists > 0 && <span className="text-blue-400 font-bold ml-1">🅰{ps.assists}</span>}
-                                </span>
-                              ))}
+                              {match.player_stats.map(ps => {
+                                const penGoals = match.goal_events?.filter(ge => ge.player_name === ps.name && ge.is_penalty).length || 0;
+                                return (
+                                  <span key={ps.player_id} className="text-xs bg-gray-800/50 border border-gray-700/50 px-2 py-0.5 rounded text-gray-300">
+                                    {ps.name}
+                                    {ps.goals > 0 && <span className="text-emerald-400 font-bold ml-1">⚽{ps.goals}{penGoals > 0 ? <span className="text-amber-400 font-normal ml-0.5">({penGoals}P)</span> : ''}</span>}
+                                    {ps.assists > 0 && <span className="text-blue-400 font-bold ml-1">🅰{ps.assists}</span>}
+                                  </span>
+                                );
+                              })}
                             </div>
                           )}
                         </div>
@@ -1592,15 +1599,14 @@ export default function App() {
                     <div className="divide-y divide-gray-800/80">
                       {displayedScorers.map((player, index) => (
                         <div key={player.id} className="flex items-center justify-between px-4 py-3 hover:bg-gray-800/40 transition-colors">
-                          <div className="flex items-center gap-3">
+                          <div className="flex items-center gap-3 min-w-0">
                             {index < 3 ? (
                               <Award className={`w-4 h-4 flex-shrink-0 ${index === 0 ? 'text-yellow-400' : index === 1 ? 'text-gray-400' : 'text-amber-600'}`} />
                             ) : (
-                              <span className="text-gray-600 font-mono text-sm w-4 text-center">{index + 1}</span>
+                              <span className="text-gray-600 font-mono text-sm w-4 text-center flex-shrink-0">{index + 1}</span>
                             )}
                             <button
-                              className="font-medium text-gray-200 hover:underline transition-colors text-left"
-                              style={{ ['--tw-text-opacity' as string]: 1 }}
+                              className="text-sm font-medium text-gray-200 hover:underline transition-colors text-left truncate"
                               onMouseEnter={e => (e.currentTarget.style.color = theme.primary)}
                               onMouseLeave={e => (e.currentTarget.style.color = '')}
                               onClick={() => handlePlayerClick(player)}
@@ -1608,7 +1614,7 @@ export default function App() {
                               {player.name}
                             </button>
                           </div>
-                          <div className="flex items-center gap-3">
+                          <div className="flex items-center gap-3 flex-shrink-0">
                             <span className="text-xs text-gray-600">{player.matches_played} apps</span>
                             <span className="font-bold text-lg text-emerald-400 w-8 text-right">{player.goals}</span>
                           </div>
@@ -1652,14 +1658,14 @@ export default function App() {
                     <div className="divide-y divide-gray-800/80">
                       {displayedAssisters.map((player, index) => (
                         <div key={player.id} className="flex items-center justify-between px-4 py-3 hover:bg-gray-800/40 transition-colors">
-                          <div className="flex items-center gap-3">
+                          <div className="flex items-center gap-3 min-w-0">
                             {index < 3 ? (
                               <Award className={`w-4 h-4 flex-shrink-0 ${index === 0 ? 'text-yellow-400' : index === 1 ? 'text-gray-400' : 'text-amber-600'}`} />
                             ) : (
-                              <span className="text-gray-600 font-mono text-sm w-4 text-center">{index + 1}</span>
+                              <span className="text-gray-600 font-mono text-sm w-4 text-center flex-shrink-0">{index + 1}</span>
                             )}
                             <button
-                              className="font-medium text-gray-200 hover:underline transition-colors text-left"
+                              className="text-sm font-medium text-gray-200 hover:underline transition-colors text-left truncate"
                               onMouseEnter={e => (e.currentTarget.style.color = theme.primary)}
                               onMouseLeave={e => (e.currentTarget.style.color = '')}
                               onClick={() => handlePlayerClick(player)}
@@ -1667,7 +1673,7 @@ export default function App() {
                               {player.name}
                             </button>
                           </div>
-                          <div className="flex items-center gap-3">
+                          <div className="flex items-center gap-3 flex-shrink-0">
                             <span className="text-xs text-gray-600">{player.matches_played} apps</span>
                             <span className="font-bold text-lg text-blue-400 w-8 text-right">{player.assists}</span>
                           </div>

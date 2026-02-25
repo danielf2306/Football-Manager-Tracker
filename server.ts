@@ -265,6 +265,16 @@ app.get('/api/seasons/:id/stats', (req, res) => {
 
   const lastMatch = allMatches.length > 0 ? allMatches[allMatches.length - 1] : null;
 
+  // Fetch all goal events for the season (for penalty indicators)
+  const allGoalEvents = db.prepare(`
+    SELECT mg.match_id, mg.player_id, mg.minute, mg.is_own_goal, mg.is_penalty, p.name as player_name
+    FROM match_goals mg
+    JOIN matches m ON mg.match_id = m.id
+    LEFT JOIN players p ON mg.player_id = p.id
+    WHERE m.season_id = ?
+    ORDER BY mg.minute ASC
+  `).all(seasonId);
+
   const matchesWithScorers = allMatches.map((match: any) => {
     const player_stats = allMatchPlayerStats
       .filter((mps: any) => mps.match_id === match.id)
@@ -278,7 +288,15 @@ app.get('/api/seasons/:id/stats', (req, res) => {
         red_cards: mps.red_cards || 0,
       }));
     const scorers = player_stats.filter((p: any) => p.goals > 0);
-    return { ...match, scorers, player_stats };
+    const goal_events = (allGoalEvents as any[])
+      .filter((ge: any) => ge.match_id === match.id)
+      .map((ge: any) => ({
+        player_name: ge.player_name,
+        minute: ge.minute,
+        is_own_goal: !!ge.is_own_goal,
+        is_penalty: !!ge.is_penalty,
+      }));
+    return { ...match, scorers, player_stats, goal_events };
   });
 
   const lastMatchData = lastMatch ? matchesWithScorers[matchesWithScorers.length - 1] : null;
@@ -504,14 +522,23 @@ app.post('/api/upload-stats', async (req, res) => {
       5. If a player name from the KNOWN PLAYERS list appears in the screenshot, use the EXACT spelling from the known list. Do not re-OCR it differently.
       6. Extract ONLY the surname/main name. Remove first-name initials (e.g., 'M. Jaber' → 'Jaber').
       7. The total goals assigned to players MUST equal goals_for exactly. The total assists SHOULD NOT exceed goals_for.
-      8. Extract ALL players from "${teamName}" visible in the match stats (starters AND substitutes).
-         Set goals=0 and assists=0 for players who didn't score/assist.
+      8. Extract ONLY players from "${teamName}" who ACTUALLY PLAYED in the match (starters + substitutes who came on).
+         Do NOT include unused substitutes (bench players who never entered the match).
+         In Football Manager, unused subs typically have NO rating (shown as "-" or blank), while players who played have a numeric rating (e.g., 6.5, 7.2).
+         If a player has no rating/dash rating AND 0 goals, 0 assists, no cards — they likely did NOT play. Skip them.
+         Set goals=0 and assists=0 for players who played but didn't score/assist.
       9. DO NOT include any players from the opponent team. If you are unsure which team a player belongs to, check against the KNOWN PLAYERS list. If the player is NOT in the known list AND you cannot determine their team, skip them.
       10. For each player, extract their FM position abbreviation exactly as shown (GK, CB, LB, RB, LWB, RWB, CDM, DM, CM, CAM, LM, RM, LW, RW, ST, CF).
       11. If a player's match rating is visible (a decimal number like 7.45 or 6.89), extract it. Set to 0 if not visible.
       12. If a player received a yellow card (yellow card icon), set yellow_cards=1. Red card → red_cards=1.
       13. If goal events with minutes are visible in a match report (e.g., "Smith 23'", "Jones 67'"), extract them in goal_events.
           Each entry in goal_events represents ONE goal (if a player scored twice, add two entries).
+      14. PENALTY DETECTION: In Football Manager, penalties are shown with distinctive icons:
+          - A SCORED penalty shows a goal/ball icon with a CHECKMARK (✓/✔) inside or next to it.
+          - A MISSED penalty shows a goal/ball icon with an X (✗/✘) inside or next to it.
+          If you see either of these icons next to a player's name or goal event, mark is_penalty=true in the goal_event.
+          For MISSED penalties: still add them to goal_events with is_penalty=true AND is_penalty_missed=true. They do NOT count as goals.
+          The total goals_for should NOT include missed penalties.
 
       ${text ? `Additional Context: "${text}"` : ''}`;
 
@@ -553,7 +580,7 @@ app.post('/api/upload-stats', async (req, res) => {
             shot_conversion: { type: 'number', description: 'Shot conversion rate percentage' },
             players: {
               type: 'array',
-              description: `ONLY players from ${teamName} (starters + substitutes). NEVER include opponent players. If unsure which team a player belongs to, check against known player names or skip them.`,
+              description: `ONLY players from ${teamName} who ACTUALLY PLAYED (starters + used substitutes who came on). Do NOT include unused bench players who never entered the match — they typically have no rating (dash or blank). NEVER include opponent players. If unsure which team a player belongs to, check against known player names or skip them.`,
               items: {
                 type: 'object',
                 properties: {
@@ -570,13 +597,15 @@ app.post('/api/upload-stats', async (req, res) => {
             },
             goal_events: {
               type: 'array',
-              description: 'Individual goal events with minutes if visible in match report. One entry per goal.',
+              description: 'Individual goal events with minutes if visible in match report. One entry per goal. Also include missed penalties with is_penalty_missed=true.',
               items: {
                 type: 'object',
                 properties: {
                   player_name: { type: 'string', description: "Scorer's name (null for own goals by opponent)" },
                   minute: { type: 'integer', description: 'Minute the goal was scored' },
                   is_own_goal: { type: 'boolean', description: 'True if own goal by the opponent (beneficial to us)' },
+                  is_penalty: { type: 'boolean', description: 'True if this goal was scored from a penalty (goal icon with checkmark)' },
+                  is_penalty_missed: { type: 'boolean', description: 'True if this was a MISSED penalty (goal icon with X). Does not count as a goal.' },
                 },
               },
             },
@@ -660,16 +689,18 @@ app.post('/api/upload-stats', async (req, res) => {
       // Insert goal events if present
       if (data.goal_events && Array.isArray(data.goal_events)) {
         const insertGoal = db.prepare(`
-          INSERT INTO match_goals (match_id, player_id, minute, is_own_goal)
-          VALUES (?, ?, ?, ?)
+          INSERT INTO match_goals (match_id, player_id, minute, is_own_goal, is_penalty)
+          VALUES (?, ?, ?, ?, ?)
         `);
         for (const event of data.goal_events) {
+          // Skip missed penalties — they are not actual goals
+          if (event.is_penalty_missed) continue;
           let playerId: number | null = null;
           if (event.player_name && !event.is_own_goal) {
             const playerRow = getPlayerId.get(event.player_name) as { id: number } | undefined;
             if (playerRow) playerId = playerRow.id;
           }
-          insertGoal.run(matchId, playerId, event.minute || null, event.is_own_goal ? 1 : 0);
+          insertGoal.run(matchId, playerId, event.minute || null, event.is_own_goal ? 1 : 0, event.is_penalty ? 1 : 0);
         }
       }
     })();
