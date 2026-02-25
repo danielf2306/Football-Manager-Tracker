@@ -1,6 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { Upload, Plus, Trophy, Activity, Target, Users, ChevronDown, ChevronUp, Image as ImageIcon, X, Flame, Shield, Calendar, Trash2, Edit2, Star, Swords, TrendingUp, Award, Zap, Timer, Camera, RefreshCw } from 'lucide-react';
 import { Button } from './components/ui/button';
+import { cn } from './lib/utils';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from './components/ui/card';
 import { motion, AnimatePresence } from 'motion/react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer, PieChart, Pie, Cell, Legend, ReferenceLine } from 'recharts';
@@ -587,6 +588,23 @@ export default function App() {
   };
 
   const monthlySummary = getMonthlySummary(summaryStartMonth || summaryMonth, summaryEndMonth);
+
+  // Compute available months from match data for the summary dropdowns
+  const availableMonths = useMemo(() => {
+    const monthSet = new Set<string>();
+    matches.forEach(m => {
+      if (m.match_date) {
+        monthSet.add(m.match_date.substring(0, 7)); // YYYY-MM
+      }
+    });
+    return Array.from(monthSet).sort();
+  }, [matches]);
+
+  const formatMonthLabel = (ym: string) => {
+    const [year, month] = ym.split('-');
+    const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    return `${monthNames[parseInt(month, 10) - 1]} ${year}`;
+  };
 
   const navigateToPlayer = (playerName: string) => {
     const player = playerStats.find(p => p.name === playerName);
@@ -1447,11 +1465,52 @@ export default function App() {
                 </div>
 
                 <div className="space-y-6">
+                  {/* Quick select: Full Season / individual months */}
+                  <div className="flex flex-wrap gap-2 mb-2">
+                    <button
+                      className={cn(
+                        "px-3 py-1.5 rounded-lg text-sm font-medium transition-colors border",
+                        summaryStartMonth === availableMonths[0] && summaryEndMonth === availableMonths[availableMonths.length - 1]
+                          ? "bg-emerald-500/20 border-emerald-500/50 text-emerald-400"
+                          : "bg-gray-800/50 border-gray-700/30 text-gray-400 hover:bg-gray-700/50 hover:text-white"
+                      )}
+                      onClick={() => {
+                        if (availableMonths.length > 0) {
+                          setSummaryStartMonth(availableMonths[0]);
+                          setSummaryMonth(availableMonths[0]);
+                          setSummaryEndMonth(availableMonths[availableMonths.length - 1]);
+                          setSummaryExpandedMatchId(null);
+                        }
+                      }}
+                    >
+                      Full Season
+                    </button>
+                    {availableMonths.map(m => (
+                      <button
+                        key={m}
+                        className={cn(
+                          "px-3 py-1.5 rounded-lg text-sm font-medium transition-colors border",
+                          (summaryStartMonth === m && !summaryEndMonth) || (summaryMonth === m && !summaryEndMonth)
+                            ? "bg-emerald-500/20 border-emerald-500/50 text-emerald-400"
+                            : "bg-gray-800/50 border-gray-700/30 text-gray-400 hover:bg-gray-700/50 hover:text-white"
+                        )}
+                        onClick={() => {
+                          setSummaryStartMonth(m);
+                          setSummaryMonth(m);
+                          setSummaryEndMonth('');
+                          setSummaryExpandedMatchId(null);
+                        }}
+                      >
+                        {formatMonthLabel(m)}
+                      </button>
+                    ))}
+                  </div>
+
+                  {/* Range selectors */}
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div className="space-y-2">
-                      <label className="text-sm font-semibold text-gray-400">Single Month or Start Month</label>
-                      <input
-                        type="month"
+                      <label className="text-sm font-semibold text-gray-400">Start Month</label>
+                      <select
                         className="w-full border border-gray-600 bg-[#0f0f1a] text-white rounded-md px-3 py-2 focus:ring-2 focus:ring-emerald-500 outline-none"
                         value={summaryStartMonth || summaryMonth}
                         onChange={(e) => {
@@ -1459,16 +1518,25 @@ export default function App() {
                           setSummaryMonth(e.target.value);
                           setSummaryExpandedMatchId(null);
                         }}
-                      />
+                      >
+                        <option value="">Select month...</option>
+                        {availableMonths.map(m => (
+                          <option key={m} value={m}>{formatMonthLabel(m)}</option>
+                        ))}
+                      </select>
                     </div>
                     <div className="space-y-2">
                       <label className="text-sm font-semibold text-gray-400">End Month (Optional for Range)</label>
-                      <input
-                        type="month"
+                      <select
                         className="w-full border border-gray-600 bg-[#0f0f1a] text-white rounded-md px-3 py-2 focus:ring-2 focus:ring-emerald-500 outline-none"
                         value={summaryEndMonth}
                         onChange={(e) => { setSummaryEndMonth(e.target.value); setSummaryExpandedMatchId(null); }}
-                      />
+                      >
+                        <option value="">—</option>
+                        {availableMonths.filter(m => m >= (summaryStartMonth || summaryMonth || '')).map(m => (
+                          <option key={m} value={m}>{formatMonthLabel(m)}</option>
+                        ))}
+                      </select>
                     </div>
                   </div>
 
