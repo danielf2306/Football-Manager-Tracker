@@ -136,6 +136,9 @@ export default function App() {
   const [isEditingPlayerName, setIsEditingPlayerName] = useState(false);
   const [editingPlayerName, setEditingPlayerName] = useState('');
 
+  // State for image lightbox
+  const [lightboxImage, setLightboxImage] = useState<string | null>(null);
+
   const theme = getTeamTheme(selectedSeason?.team_name, selectedSeason?.team_color);
   const competitions = ['All', 'מוקדמות ליגת האלופות', 'ליגת האלופות', 'גביע הטוטו', 'אלוף האלופים', 'ליגת העל', 'גביע המדינה'];
 
@@ -512,19 +515,19 @@ export default function App() {
   return (
     <div className="min-h-screen bg-[#0a0a0f] text-gray-100 font-sans pb-12">
       <header className="text-white sticky top-0 z-10 shadow-lg shadow-black/40 transition-colors duration-500 border-b border-white/10" style={{ backgroundColor: theme.primary }}>
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="p-1.5 bg-white/15 rounded-lg">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-14 sm:h-16 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <div className="p-1.5 bg-white/15 rounded-lg hidden sm:block">
               <Trophy className="w-5 h-5 flex-shrink-0" />
             </div>
-            <h1 className="text-lg font-bold tracking-tight truncate">
+            <h1 className="text-sm sm:text-lg font-bold tracking-tight truncate">
               {selectedSeason?.team_name ? `${selectedSeason.team_name} FM Stats` : 'FM Stats Tracker'}
             </h1>
           </div>
 
-          <div className="flex items-center gap-2 flex-shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 flex-shrink-0">
             <select
-              className="border-none text-white text-sm rounded-md py-1.5 pl-3 pr-8 focus:ring-2 focus:ring-white/20 hidden sm:block"
+              className="border-none text-white text-xs sm:text-sm rounded-md py-1 sm:py-1.5 pl-2 sm:pl-3 pr-6 sm:pr-8 focus:ring-2 focus:ring-white/20 hidden sm:block max-w-[160px]"
               style={{ backgroundColor: theme.primary + 'cc' }}
               value={selectedCompetition}
               onChange={(e) => setSelectedCompetition(e.target.value)}
@@ -534,7 +537,7 @@ export default function App() {
               ))}
             </select>
             <select
-              className="border-none text-white text-sm rounded-md py-1.5 pl-3 pr-8 focus:ring-2 focus:ring-white/20"
+              className="border-none text-white text-xs sm:text-sm rounded-md py-1 sm:py-1.5 pl-2 sm:pl-3 pr-6 sm:pr-8 focus:ring-2 focus:ring-white/20 max-w-[120px] sm:max-w-none"
               style={{ backgroundColor: theme.primary + 'cc' }}
               value={selectedSeason?.id || ''}
               onChange={(e) => {
@@ -557,7 +560,7 @@ export default function App() {
             <Button
               variant="outline"
               size="sm"
-              className="bg-transparent border-white/30 text-white hover:bg-white/10 hover:text-white"
+              className="bg-transparent border-white/30 text-white hover:bg-white/10 hover:text-white p-1.5 sm:px-3"
               onClick={() => setIsCreatingSeason(true)}
             >
               <Plus className="w-4 h-4" /> <span className="hidden sm:inline ml-1">New Season</span>
@@ -565,7 +568,7 @@ export default function App() {
             <Button
               variant="outline"
               size="sm"
-              className="bg-transparent border-rose-400/50 text-rose-100 hover:bg-rose-500 hover:text-white"
+              className="bg-transparent border-rose-400/50 text-rose-100 hover:bg-rose-500 hover:text-white p-1.5 sm:px-3"
               onClick={handleDeleteData}
               disabled={!selectedSeason}
               title="Delete Data"
@@ -574,9 +577,33 @@ export default function App() {
             </Button>
           </div>
         </div>
+        {/* Mobile competition filter - shown below header on small screens */}
+        <div className="sm:hidden px-3 pb-2">
+          <select
+            className="w-full border-none text-white text-xs rounded-md py-1.5 pl-2 pr-6 focus:ring-2 focus:ring-white/20"
+            style={{ backgroundColor: theme.primary + 'cc' }}
+            value={selectedCompetition}
+            onChange={(e) => setSelectedCompetition(e.target.value)}
+          >
+            {competitions.map(comp => (
+              <option key={comp} value={comp}>{comp === 'All' ? 'All Competitions' : comp}</option>
+            ))}
+          </select>
+        </div>
       </header>
 
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+      <main className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6 space-y-4 sm:space-y-6">
+        {/* Mobile-only Summary button */}
+        <div className="md:hidden">
+          <Button
+            variant="outline"
+            size="sm"
+            className="w-full bg-[#12121c] border-gray-700 text-gray-300 hover:bg-gray-800 hover:text-white"
+            onClick={() => setShowMonthlySummary(true)}
+          >
+            <Calendar className="w-4 h-4 mr-2" /> Monthly Summary
+          </Button>
+        </div>
         
         {/* Create Season Modal/Dialog */}
         <AnimatePresence>
@@ -585,7 +612,7 @@ export default function App() {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4"
+              className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-2 sm:p-4"
             >
               <motion.div 
                 initial={{ scale: 0.95, opacity: 0 }}
@@ -666,7 +693,7 @@ export default function App() {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4"
+              className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-2 sm:p-4"
             >
               <motion.div 
                 initial={{ scale: 0.95, opacity: 0 }}
@@ -846,7 +873,7 @@ export default function App() {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4"
+              className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-2 sm:p-4"
             >
               <motion.div 
                 initial={{ scale: 0.95, opacity: 0 }}
@@ -950,7 +977,7 @@ export default function App() {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4"
+              className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-2 sm:p-4"
               onClick={() => setSelectedPlayerCard(null)}
             >
               <motion.div
@@ -1018,27 +1045,27 @@ export default function App() {
                 </div>
 
                 {/* Season Stats Grid (all competitions) */}
-                <div className="grid grid-cols-3 gap-4 mb-6">
-                  <div className="bg-emerald-500/10 rounded-xl p-4 text-center border border-emerald-500/20">
+                <div className="grid grid-cols-3 gap-2 sm:gap-4 mb-4 sm:mb-6">
+                  <div className="bg-emerald-500/10 rounded-xl p-2.5 sm:p-4 text-center border border-emerald-500/20">
                     <Target className="w-4 h-4 text-emerald-400 mx-auto mb-1" />
-                    <p className="text-xs font-semibold text-emerald-400 uppercase tracking-wider mb-1">Goals</p>
-                    <p className="text-3xl font-bold text-emerald-400">{selectedPlayerTotalGoals}</p>
+                    <p className="text-[10px] sm:text-xs font-semibold text-emerald-400 uppercase tracking-wider mb-1">Goals</p>
+                    <p className="text-2xl sm:text-3xl font-bold text-emerald-400">{selectedPlayerTotalGoals}</p>
                     <p className="text-xs text-emerald-500/70 mt-1">
                       {selectedPlayerHistory.length > 0 ? (selectedPlayerTotalGoals / selectedPlayerHistory.length).toFixed(2) : '0.00'}/match
                     </p>
                   </div>
-                  <div className="bg-blue-500/10 rounded-xl p-4 text-center border border-blue-500/20">
+                  <div className="bg-blue-500/10 rounded-xl p-2.5 sm:p-4 text-center border border-blue-500/20">
                     <TrendingUp className="w-4 h-4 text-blue-400 mx-auto mb-1" />
-                    <p className="text-xs font-semibold text-blue-400 uppercase tracking-wider mb-1">Assists</p>
-                    <p className="text-3xl font-bold text-blue-400">{selectedPlayerTotalAssists}</p>
+                    <p className="text-[10px] sm:text-xs font-semibold text-blue-400 uppercase tracking-wider mb-1">Assists</p>
+                    <p className="text-2xl sm:text-3xl font-bold text-blue-400">{selectedPlayerTotalAssists}</p>
                     <p className="text-xs text-blue-500/70 mt-1">
                       {selectedPlayerHistory.length > 0 ? (selectedPlayerTotalAssists / selectedPlayerHistory.length).toFixed(2) : '0.00'}/match
                     </p>
                   </div>
-                  <div className="bg-gray-800/50 rounded-xl p-4 text-center border border-gray-700/30">
+                  <div className="bg-gray-800/50 rounded-xl p-2.5 sm:p-4 text-center border border-gray-700/30">
                     <Swords className="w-4 h-4 text-gray-400 mx-auto mb-1" />
-                    <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1">Apps</p>
-                    <p className="text-3xl font-bold text-white">{selectedPlayerHistory.length}</p>
+                    <p className="text-[10px] sm:text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1">Apps</p>
+                    <p className="text-2xl sm:text-3xl font-bold text-white">{selectedPlayerHistory.length}</p>
                     <p className="text-xs text-gray-500 mt-1">matches</p>
                   </div>
                 </div>
@@ -1089,20 +1116,20 @@ export default function App() {
             <Swords className="w-5 h-5" style={{ color: theme.primary }} />
             <h2 className="text-lg font-bold text-white">Last Match</h2>
           </div>
-          <div className="p-6">
+          <div className="p-4 sm:p-6">
             {lastMatch ? (
-              <div className="space-y-5">
+              <div className="space-y-4 sm:space-y-5">
                 <div className="text-center">
-                  <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-3">{lastMatch.competition}</p>
-                  <div className="flex items-center justify-center gap-4">
-                    <div className="text-right flex-1">
-                      <p className="font-bold text-lg text-white">{selectedSeason?.team_name || 'Home'}</p>
+                  <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2 sm:mb-3">{lastMatch.competition}</p>
+                  <div className="flex items-center justify-center gap-2 sm:gap-4">
+                    <div className="text-right flex-1 min-w-0">
+                      <p className="font-bold text-sm sm:text-lg text-white truncate">{selectedSeason?.team_name || 'Home'}</p>
                     </div>
-                    <div className="font-bold text-3xl px-5 py-2 rounded-xl" style={{ backgroundColor: theme.primary + '25', color: theme.primary, border: `1px solid ${theme.primary}40` }}>
+                    <div className="font-bold text-2xl sm:text-3xl px-3 sm:px-5 py-1.5 sm:py-2 rounded-xl flex-shrink-0" style={{ backgroundColor: theme.primary + '25', color: theme.primary, border: `1px solid ${theme.primary}40` }}>
                       {lastMatch.goals_for} - {lastMatch.goals_against}
                     </div>
-                    <div className="text-left flex-1">
-                      <p className="font-bold text-lg text-white">{lastMatch.opponent}</p>
+                    <div className="text-left flex-1 min-w-0">
+                      <p className="font-bold text-sm sm:text-lg text-white truncate">{lastMatch.opponent}</p>
                     </div>
                   </div>
                 </div>
@@ -1166,25 +1193,25 @@ export default function App() {
                   return (
                     <div key={match.id} className="transition-colors">
                       <div
-                        className="px-4 py-3 hover:bg-gray-800/40 cursor-pointer flex items-center justify-between group"
+                        className="px-3 sm:px-4 py-2.5 sm:py-3 hover:bg-gray-800/40 cursor-pointer flex items-center justify-between group"
                         onClick={() => setExpandedMatchId(isExpanded ? null : match.id)}
                       >
-                        <div className="flex items-center gap-3 flex-1 min-w-0">
-                          <span className={`text-xs font-bold px-2 py-0.5 rounded border flex-shrink-0 ${resultColor}`}>{result}</span>
-                          <div className="text-xs text-gray-500 w-20 flex-shrink-0">
+                        <div className="flex items-center gap-2 sm:gap-3 flex-1 min-w-0">
+                          <span className={`text-xs font-bold px-1.5 sm:px-2 py-0.5 rounded border flex-shrink-0 ${resultColor}`}>{result}</span>
+                          <div className="text-xs text-gray-500 w-16 sm:w-20 flex-shrink-0 hidden sm:block">
                             {match.match_date ? new Date(match.match_date + 'T00:00:00').toLocaleDateString('en-GB') : '—'}
                           </div>
-                          <div className="flex items-center gap-2 flex-1 justify-center">
-                            <span className="font-bold text-sm" style={{ color: theme.primary }}>{match.goals_for} – {match.goals_against}</span>
+                          <div className="flex items-center gap-1.5 sm:gap-2 flex-1 min-w-0">
+                            <span className="font-bold text-sm flex-shrink-0" style={{ color: theme.primary }}>{match.goals_for}–{match.goals_against}</span>
                             <span className="text-sm text-gray-300 truncate">{match.opponent}</span>
                           </div>
                           <span className="text-xs text-gray-600 flex-shrink-0 hidden sm:block">{match.competition}</span>
                         </div>
-                        <div className="flex items-center gap-1 flex-shrink-0 ml-2">
+                        <div className="flex items-center gap-1 flex-shrink-0 ml-1">
                           {isExpanded ? <ChevronUp className="w-4 h-4 text-gray-500" /> : <ChevronDown className="w-4 h-4 text-gray-500" />}
                           <Button
                             variant="ghost" size="sm"
-                            className="opacity-0 group-hover:opacity-100 transition-opacity text-gray-500 hover:text-white"
+                            className="opacity-0 group-hover:opacity-100 transition-opacity text-gray-500 hover:text-white hidden sm:flex"
                             onClick={(e) => { e.stopPropagation(); setEditingMatch(match); }}
                             title="Edit match"
                           >
@@ -1195,8 +1222,21 @@ export default function App() {
 
                       {/* Expandable stats panel */}
                       {isExpanded && (
-                        <div className="bg-[#0f0f1a] border-t border-gray-800 px-4 py-4">
-                          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-3">
+                        <div className="bg-[#0f0f1a] border-t border-gray-800 px-3 sm:px-4 py-3 sm:py-4">
+                          {/* Mobile: show date + competition + edit button */}
+                          <div className="flex items-center justify-between sm:hidden mb-3 pb-2 border-b border-gray-800">
+                            <div className="text-xs text-gray-500">
+                              {match.match_date ? new Date(match.match_date + 'T00:00:00').toLocaleDateString('en-GB') : '—'} · {match.competition}
+                            </div>
+                            <Button
+                              variant="ghost" size="sm"
+                              className="text-gray-500 hover:text-white p-1"
+                              onClick={(e) => { e.stopPropagation(); setEditingMatch(match); }}
+                            >
+                              <Edit2 className="w-4 h-4" />
+                            </Button>
+                          </div>
+                          <div className="grid grid-cols-2 md:grid-cols-4 gap-2 sm:gap-4 mb-3">
                             <div className="text-center bg-gray-800/30 rounded-lg p-2">
                               <p className="text-xs text-gray-500 mb-0.5 flex items-center justify-center gap-1"><Timer className="w-3 h-3" /> Possession</p>
                               <p className="font-semibold text-white">{match.possession}%</p>
@@ -1431,19 +1471,19 @@ export default function App() {
                                 {player.name}
                               </button>
                             </div>
-                            <div className="flex items-center gap-3 flex-shrink-0">
+                            <div className="flex items-center gap-2 sm:gap-3 flex-shrink-0">
                               {player.goals > 0 && (
-                                <span className="text-xs font-semibold text-emerald-400 bg-emerald-500/15 px-2 py-0.5 rounded-full border border-emerald-500/20">
+                                <span className="text-xs font-semibold text-emerald-400 bg-emerald-500/15 px-2 py-0.5 rounded-full border border-emerald-500/20 hidden sm:inline">
                                   {player.goals} {player.goals === 1 ? 'goal' : 'goals'}
                                 </span>
                               )}
                               {player.assists > 0 && (
-                                <span className="text-xs font-semibold text-blue-400 bg-blue-500/15 px-2 py-0.5 rounded-full border border-blue-500/20">
+                                <span className="text-xs font-semibold text-blue-400 bg-blue-500/15 px-2 py-0.5 rounded-full border border-blue-500/20 hidden sm:inline">
                                   {player.assists} {player.assists === 1 ? 'assist' : 'assists'}
                                 </span>
                               )}
-                              <div className="text-right w-16">
-                                <span className="font-bold text-lg text-white">{player.matches_played}</span>
+                              <div className="text-right w-14 sm:w-16">
+                                <span className="font-bold text-base sm:text-lg text-white">{player.matches_played}</span>
                                 <span className="text-xs text-gray-500 ml-1">apps</span>
                               </div>
                             </div>
@@ -1701,22 +1741,27 @@ export default function App() {
 
         {/* Upload Section at the bottom */}
         <div className="bg-[#12121c] rounded-2xl border border-gray-800 overflow-hidden shadow-lg shadow-black/30 mt-6">
-          <div className="p-5 border-b border-gray-800" style={{ backgroundColor: theme.primary + '10' }}>
-            <h2 className="text-lg font-bold text-white flex items-center gap-2">
+          <div className="p-4 sm:p-5 border-b border-gray-800" style={{ backgroundColor: theme.primary + '10' }}>
+            <h2 className="text-base sm:text-lg font-bold text-white flex items-center gap-2">
               <Upload className="w-5 h-5" style={{ color: theme.primary }} />
               Upload Match Stats
             </h2>
-            <p className="text-sm text-gray-400 mt-1">
-              Upload a screenshot from Football Manager or describe your stats naturally. Claude will extract and update them automatically.
+            <p className="text-xs sm:text-sm text-gray-400 mt-1">
+              Upload a screenshot or describe your stats. Claude will extract them automatically.
             </p>
           </div>
-          <div className="p-5">
+          <div className="p-4 sm:p-5">
             <div className="space-y-4">
               {uploadImages.length > 0 ? (
                 <div className="flex flex-wrap gap-4">
                   {uploadImages.map((img, idx) => (
                     <div key={idx} className="relative inline-block">
-                      <img src={img} alt={`Uploaded stats ${idx + 1}`} className="max-h-48 rounded-md border border-gray-700" />
+                      <img
+                        src={img}
+                        alt={`Uploaded stats ${idx + 1}`}
+                        className="max-h-32 sm:max-h-48 rounded-md border border-gray-700 cursor-pointer hover:opacity-80 transition-opacity"
+                        onClick={(e) => { e.stopPropagation(); setLightboxImage(img); }}
+                      />
                       <button
                         onClick={() => setUploadImages(prev => prev.filter((_, i) => i !== idx))}
                         className="absolute -top-2 -right-2 bg-gray-800 rounded-full p-1 shadow-md border border-gray-600 hover:bg-gray-700 text-gray-300"
@@ -1726,7 +1771,7 @@ export default function App() {
                     </div>
                   ))}
                   {uploadImages.length < 4 && (
-                    <div className="flex items-center justify-center w-32 h-32">
+                    <div className="flex items-center justify-center w-24 h-24 sm:w-32 sm:h-32">
                       <label className="flex flex-col items-center justify-center w-full h-full border-2 border-gray-700 border-dashed rounded-lg cursor-pointer bg-[#0f0f1a] hover:bg-gray-800/50 transition-colors">
                         <Plus className="w-6 h-6 text-gray-500" />
                         <input type="file" className="hidden" accept="image/*" multiple onChange={handleImageUpload} />
@@ -1779,6 +1824,39 @@ export default function App() {
             </div>
           </div>
         </div>
+
+        {/* Image Lightbox Modal */}
+        <AnimatePresence>
+          {lightboxImage && (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="fixed inset-0 bg-black/80 z-[60] flex items-center justify-center p-2 sm:p-4 cursor-pointer"
+              onClick={() => setLightboxImage(null)}
+            >
+              <motion.div
+                initial={{ scale: 0.9, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                exit={{ scale: 0.9, opacity: 0 }}
+                className="relative max-w-full max-h-full"
+                onClick={e => e.stopPropagation()}
+              >
+                <img
+                  src={lightboxImage}
+                  alt="Full size preview"
+                  className="max-w-[95vw] max-h-[90vh] rounded-lg shadow-2xl object-contain"
+                />
+                <button
+                  onClick={() => setLightboxImage(null)}
+                  className="absolute -top-3 -right-3 bg-gray-800 hover:bg-gray-700 rounded-full p-2 shadow-lg border border-gray-600 text-gray-300 transition-colors"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>
 
       </main>
     </div>
