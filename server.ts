@@ -77,6 +77,11 @@ app.get('/api/seasons/:id/stats', (req, res) => {
   let goalsFor = 0, goalsAgainst = 0;
   let totalYellowCards = 0, totalRedCards = 0;
   let totalShotsOnTarget = 0, totalShots = 0;
+  let totalPenaltiesWon = 0, totalPenaltiesScored = 0;
+  let totalCorners = 0, totalFouls = 0;
+  let totalCrossesCompleted = 0, totalCrossesTotal = 0;
+  let totalClearCutChances = 0, totalPassAccuracy = 0;
+  let totalWoodwork = 0, totalFinalThirdPasses = 0, totalOffsides = 0;
 
   matches.forEach((m: any) => {
     totalPossession += m.possession;
@@ -87,6 +92,17 @@ app.get('/api/seasons/:id/stats', (req, res) => {
     goalsAgainst += m.goals_against;
     totalShotsOnTarget += (m.shots_on_target || 0);
     totalShots += (m.total_shots || 0);
+    totalPenaltiesWon += (m.penalties_won || 0);
+    totalPenaltiesScored += (m.penalties_scored || 0);
+    totalCorners += (m.corners || 0);
+    totalFouls += (m.fouls || 0);
+    totalCrossesCompleted += (m.crosses_completed || 0);
+    totalCrossesTotal += (m.crosses_total || 0);
+    totalClearCutChances += (m.clear_cut_chances || 0);
+    totalPassAccuracy += (m.pass_accuracy || 0);
+    totalWoodwork += (m.woodwork || 0);
+    totalFinalThirdPasses += (m.final_third_passes || 0);
+    totalOffsides += (m.offsides || 0);
   });
 
   matchPlayerStats.forEach((mps: any) => {
@@ -108,6 +124,18 @@ app.get('/api/seasons/:id/stats', (req, res) => {
     shots_on_target_pct: totalShots > 0 ? ((totalShotsOnTarget / totalShots) * 100).toFixed(1) : null,
     total_shots_on_target: totalShotsOnTarget,
     total_shots: totalShots,
+    penalties_scored: totalPenaltiesScored,
+    penalties_won: totalPenaltiesWon,
+    avg_corners: (totalCorners / matchCount).toFixed(1),
+    avg_fouls: (totalFouls / matchCount).toFixed(1),
+    crossing_accuracy: totalCrossesTotal > 0 ? ((totalCrossesCompleted / totalCrossesTotal) * 100).toFixed(1) : null,
+    total_crosses_completed: totalCrossesCompleted,
+    total_crosses_total: totalCrossesTotal,
+    avg_clear_cut_chances: (totalClearCutChances / matchCount).toFixed(1),
+    avg_pass_accuracy: (totalPassAccuracy / matchCount).toFixed(1),
+    avg_woodwork: (totalWoodwork / matchCount).toFixed(1),
+    avg_final_third_passes: (totalFinalThirdPasses / matchCount).toFixed(1),
+    avg_offsides: (totalOffsides / matchCount).toFixed(1),
   } : null;
 
   // Calculate player totals
@@ -386,18 +414,24 @@ app.delete('/api/seasons/:id/stats', (req, res) => {
 // Update a specific match
 app.put('/api/matches/:id', (req, res) => {
   const matchId = req.params.id;
-  const { opponent, competition, match_date, goals_for, goals_against, possession, xg, oppda, shot_conversion, shots_on_target, total_shots, player_stats } = req.body;
+  const { opponent, competition, match_date, goals_for, goals_against, possession, xg, oppda, shot_conversion, shots_on_target, total_shots, penalties_won, penalties_scored, corners, fouls, crosses_completed, crosses_total, clear_cut_chances, pass_accuracy, woodwork, final_third_passes, offsides, player_stats } = req.body;
 
   try {
     db.transaction(() => {
       db.prepare(`
         UPDATE matches
         SET opponent = ?, competition = ?, match_date = ?, goals_for = ?, goals_against = ?,
-            possession = ?, xg = ?, oppda = ?, shot_conversion = ?, shots_on_target = ?, total_shots = ?
+            possession = ?, xg = ?, oppda = ?, shot_conversion = ?, shots_on_target = ?, total_shots = ?,
+            penalties_won = ?, penalties_scored = ?, corners = ?, fouls = ?, crosses_completed = ?,
+            crosses_total = ?, clear_cut_chances = ?, pass_accuracy = ?, woodwork = ?, final_third_passes = ?, offsides = ?
         WHERE id = ?
       `).run(opponent, competition, match_date, Number(goals_for) || 0, Number(goals_against) || 0,
         Number(possession) || 0, Number(xg) || 0, Number(oppda) || 0, Number(shot_conversion) || 0,
-        Number(shots_on_target) || 0, Number(total_shots) || 0, matchId);
+        Number(shots_on_target) || 0, Number(total_shots) || 0,
+        Number(penalties_won) || 0, Number(penalties_scored) || 0, Number(corners) || 0, Number(fouls) || 0,
+        Number(crosses_completed) || 0, Number(crosses_total) || 0, Number(clear_cut_chances) || 0,
+        Number(pass_accuracy) || 0, Number(woodwork) || 0, Number(final_third_passes) || 0, Number(offsides) || 0,
+        matchId);
 
       if (player_stats && Array.isArray(player_stats)) {
         const updateStat = db.prepare(`
@@ -513,6 +547,7 @@ app.post('/api/upload-stats', async (req, res) => {
 
       CRITICAL INSTRUCTIONS FOR PLAYER NAMES (OCR ACCURACY IS PARAMOUNT):
       1. You are a high-precision OCR engine. Read every character EXACTLY as it appears — pixel by pixel.
+         DO NOT transpose, swap, insert, or omit letters. Read LEFT to RIGHT, one character at a time.
       2. DO NOT autocorrect, guess, or fix names based on real-world footballers. This is Football Manager — a video game with fictional regen players whose names are NOT real.
       3. DIACRITICS — these are CRITICAL, they change the identity of a player:
          - 'č' is NOT 'c' — look for the háček (ˇ) above the letter
@@ -532,9 +567,22 @@ app.post('/api/upload-stats', async (req, res) => {
          - 'rn' vs 'm': If two vertical strokes are connected at the top, it's 'm'. If there's a gap, it's 'rn'.
          - 'cl' vs 'd': Look carefully at whether the vertical stroke is connected to a 'c' shape.
          - 'vv' vs 'w': Check the bottom — 'w' has a single bottom point, 'vv' has two.
-      5. If a player name from the KNOWN PLAYERS list appears in the screenshot, use the EXACT spelling from the known list. Do not re-OCR it differently.
+         - 'f' vs 't': 'f' descends below the baseline and curves, 't' does not descend and has a flat cross.
+         - 'h' vs 'b': 'h' has the bump on the right side, 'b' has the bump on the right but with a closed loop.
+         - DO NOT swap adjacent letters. Read each letter in the EXACT order they appear left to right.
+      5. KNOWN PLAYERS MATCHING (HIGHEST PRIORITY):
+         If a name in the screenshot looks SIMILAR to a name from the KNOWN PLAYERS list (even if a few characters seem different), use the EXACT known spelling.
+         For example: if "Shtaifman" is in the known list and you read "Shatlfman" or "Shtaifman" — always output "Shtaifman".
+         Apply fuzzy matching: if 70%+ of the characters match a known player, use the known spelling.
+         This overrides your own OCR reading — the known list is the ground truth for previously seen players.
       6. Extract ONLY the surname/main name. Remove first-name initials (e.g., 'M. Jaber' → 'Jaber').
-      7. The total goals assigned to players MUST equal goals_for exactly. The total assists SHOULD NOT exceed goals_for.
+      7. GOAL ATTRIBUTION IS CRITICAL — DO NOT GUESS:
+         - The SUM of all players' goals MUST EXACTLY equal goals_for. No more, no less.
+         - ONLY assign goals to a player if you can CLEARLY see in the screenshot that they scored (goal icon, goal event, or explicit stat showing goals > 0).
+         - If a player's individual stat shows 0 goals or no goal indicator, set goals=0. Do NOT assume they scored.
+         - The total assists SHOULD NOT exceed goals_for.
+         - If the player stats section shows individual goal counts (e.g., "Goals: 1" next to a player), use those exact numbers.
+         - NEVER infer or guess goal scorers. Only assign goals based on what is explicitly shown in the screenshot.
       8. CRITICAL — ONLY extract players who ACTUALLY PLAYED in the match:
          - Players who PLAYED have a NUMERIC rating (e.g., 6.5, 7.2, 8.1) displayed next to their name.
          - Players who DID NOT PLAY have NO rating — shown as "-", "—", blank, or simply no number.
@@ -607,6 +655,17 @@ app.post('/api/upload-stats', async (req, res) => {
             shot_conversion: { type: 'number', description: 'Shot conversion rate percentage' },
             shots_on_target: { type: 'integer', description: 'Number of shots on target by our team' },
             total_shots: { type: 'integer', description: 'Total number of shots by our team' },
+            penalties_won: { type: 'integer', description: 'Number of penalties won/awarded to our team in this match' },
+            penalties_scored: { type: 'integer', description: 'Number of penalties scored (converted) by our team' },
+            corners: { type: 'integer', description: 'Number of corners won by our team' },
+            fouls: { type: 'integer', description: 'Number of fouls committed by our team' },
+            crosses_completed: { type: 'integer', description: 'Number of successful/completed crosses by our team' },
+            crosses_total: { type: 'integer', description: 'Total number of crosses attempted by our team' },
+            clear_cut_chances: { type: 'integer', description: 'Number of clear-cut chances (CCC) created by our team' },
+            pass_accuracy: { type: 'number', description: 'Pass accuracy/completion percentage for our team (e.g., 82.5)' },
+            woodwork: { type: 'integer', description: 'Number of times our team hit the woodwork (post/crossbar)' },
+            final_third_passes: { type: 'integer', description: 'Number of passes into the final third by our team' },
+            offsides: { type: 'integer', description: 'Number of offsides called against our team' },
             players: {
               type: 'array',
               description: `ONLY players from ${teamName} who ACTUALLY PLAYED (starters + used substitutes who came on). Do NOT include unused bench players who never entered the match — they typically have no rating (dash or blank). NEVER include opponent players. If unsure which team a player belongs to, check against known player names or skip them.`,
@@ -653,8 +712,8 @@ app.post('/api/upload-stats', async (req, res) => {
 
     db.transaction(() => {
       const insertMatch = db.prepare(`
-        INSERT INTO matches (season_id, opponent, competition, match_date, goals_for, goals_against, possession, xg, oppda, shot_conversion, shots_on_target, total_shots)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        INSERT INTO matches (season_id, opponent, competition, match_date, goals_for, goals_against, possession, xg, oppda, shot_conversion, shots_on_target, total_shots, penalties_won, penalties_scored, corners, fouls, crosses_completed, crosses_total, clear_cut_chances, pass_accuracy, woodwork, final_third_passes, offsides)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `);
 
       const matchResult = insertMatch.run(
@@ -669,7 +728,18 @@ app.post('/api/upload-stats', async (req, res) => {
         data.oppda || 0,
         data.shot_conversion || 0,
         data.shots_on_target || 0,
-        data.total_shots || 0
+        data.total_shots || 0,
+        data.penalties_won || 0,
+        data.penalties_scored || 0,
+        data.corners || 0,
+        data.fouls || 0,
+        data.crosses_completed || 0,
+        data.crosses_total || 0,
+        data.clear_cut_chances || 0,
+        data.pass_accuracy || 0,
+        data.woodwork || 0,
+        data.final_third_passes || 0,
+        data.offsides || 0
       );
 
       const matchId = matchResult.lastInsertRowid;
