@@ -1695,75 +1695,6 @@ export default function App() {
                 </div>
               </div>
             </div>
-            
-            {/* Player Appearances Section */}
-            {playerStats.length > 0 && (() => {
-              const sortedByApps = [...playerStats].sort((a, b) => b.matches_played - a.matches_played);
-              const displayedApps = showAllAppearances ? sortedByApps : sortedByApps.slice(0, 8);
-              return (
-                <div className="bg-[#12121c] rounded-2xl border border-gray-800 overflow-hidden shadow-lg shadow-black/30">
-                  <div className="px-5 py-3 border-b border-gray-800 flex items-center justify-between">
-                    <span className="flex items-center gap-2">
-                      <Users className="w-5 h-5" style={{ color: theme.primary }} />
-                      <h3 className="text-lg font-bold text-white">Player Appearances</h3>
-                    </span>
-                    <span className="text-xs font-normal text-gray-500 bg-gray-800 px-2 py-1 rounded-full">
-                      {sortedByApps.length}
-                    </span>
-                  </div>
-                  <div>
-                    <div className="divide-y divide-gray-800/80">
-                      {displayedApps.map((player, index) => {
-                        return (
-                          <div key={player.id} className="flex items-center justify-between px-4 py-3 hover:bg-gray-800/40 transition-colors">
-                            <div className="flex items-center gap-3 min-w-0">
-                              <span className="text-gray-600 font-mono text-sm w-5 flex-shrink-0">{index + 1}.</span>
-                              <button
-                                className="font-medium text-gray-200 hover:underline transition-colors text-left truncate"
-                                onMouseEnter={e => (e.currentTarget.style.color = theme.primary)}
-                                onMouseLeave={e => (e.currentTarget.style.color = '')}
-                                onClick={() => handlePlayerClick(player)}
-                              >
-                                {player.name}
-                              </button>
-                            </div>
-                            <div className="flex items-center gap-2 sm:gap-3 flex-shrink-0">
-                              {player.goals > 0 && (
-                                <span className="text-xs font-semibold text-emerald-400 bg-emerald-500/15 px-2 py-0.5 rounded-full border border-emerald-500/20 hidden sm:inline">
-                                  {player.goals} {player.goals === 1 ? 'goal' : 'goals'}
-                                </span>
-                              )}
-                              {player.assists > 0 && (
-                                <span className="text-xs font-semibold text-blue-400 bg-blue-500/15 px-2 py-0.5 rounded-full border border-blue-500/20 hidden sm:inline">
-                                  {player.assists} {player.assists === 1 ? 'assist' : 'assists'}
-                                </span>
-                              )}
-                              <div className="text-right w-14 sm:w-16">
-                                <span className="font-bold text-base sm:text-lg text-white">{player.matches_played}</span>
-                                <span className="text-xs text-gray-500 ml-1">apps</span>
-                              </div>
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                    {sortedByApps.length > 8 && (
-                      <button
-                        onClick={() => setShowAllAppearances(!showAllAppearances)}
-                        className="w-full p-3 text-sm font-medium hover:bg-gray-800/40 transition-colors flex items-center justify-center gap-1"
-                        style={{ color: theme.primary }}
-                      >
-                        {showAllAppearances ? (
-                          <><ChevronUp className="w-4 h-4" /> Show Less</>
-                        ) : (
-                          <><ChevronDown className="w-4 h-4" /> Show All {sortedByApps.length} Players</>
-                        )}
-                      </button>
-                    )}
-                  </div>
-                </div>
-              );
-            })()}
 
             {/* Player Ratings Table */}
             {playerStats.some(p => p.avg_rating && p.avg_rating > 0) && (() => {
@@ -2037,6 +1968,76 @@ export default function App() {
             </div>
           </div>
         </div>
+
+
+        {/* Player Appearances Section */}
+        {playerStats.length > 0 && (() => {
+          const sortedByApps = [...playerStats].sort((a, b) => b.matches_played - a.matches_played);
+          const displayedApps = showAllAppearances ? sortedByApps : sortedByApps.slice(0, 8);
+          return (
+            <div className="bg-[#12121c] rounded-2xl border border-gray-800 overflow-hidden shadow-lg shadow-black/30 mt-6">
+              <div className="px-5 py-3 border-b border-gray-800 flex items-center justify-between">
+                <span className="flex items-center gap-2">
+                  <Users className="w-5 h-5" style={{ color: theme.primary }} />
+                  <h3 className="text-lg font-bold text-white">Player Appearances</h3>
+                </span>
+                <span className="text-xs font-normal text-gray-500 bg-gray-800 px-2 py-1 rounded-full">
+                  {sortedByApps.length}
+                </span>
+              </div>
+              <div>
+                <div className="divide-y divide-gray-800/80">
+                  {displayedApps.map((player, index) => {
+                    return (
+                      <div key={player.id} className="flex items-center justify-between px-4 py-3 hover:bg-gray-800/40 transition-colors">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <span className="text-gray-600 font-mono text-sm w-5 flex-shrink-0">{index + 1}.</span>
+                          <button
+                            className="font-medium text-gray-200 hover:underline transition-colors text-left truncate"
+                            onMouseEnter={e => (e.currentTarget.style.color = theme.primary)}
+                            onMouseLeave={e => (e.currentTarget.style.color = '')}
+                            onClick={() => handlePlayerClick(player)}
+                          >
+                            {player.name}
+                          </button>
+                        </div>
+                        <div className="flex items-center gap-2 sm:gap-3 flex-shrink-0">
+                          {player.goals > 0 && (
+                            <span className="text-xs font-semibold text-emerald-400 bg-emerald-500/15 px-2 py-0.5 rounded-full border border-emerald-500/20 hidden sm:inline">
+                              {player.goals} {player.goals === 1 ? 'goal' : 'goals'}
+                            </span>
+                          )}
+                          {player.assists > 0 && (
+                            <span className="text-xs font-semibold text-blue-400 bg-blue-500/15 px-2 py-0.5 rounded-full border border-blue-500/20 hidden sm:inline">
+                              {player.assists} {player.assists === 1 ? 'assist' : 'assists'}
+                            </span>
+                          )}
+                          <div className="text-right w-14 sm:w-16">
+                            <span className="font-bold text-base sm:text-lg text-white">{player.matches_played}</span>
+                            <span className="text-xs text-gray-500 ml-1">apps</span>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+                {sortedByApps.length > 8 && (
+                  <button
+                    onClick={() => setShowAllAppearances(!showAllAppearances)}
+                    className="w-full p-3 text-sm font-medium hover:bg-gray-800/40 transition-colors flex items-center justify-center gap-1"
+                    style={{ color: theme.primary }}
+                  >
+                    {showAllAppearances ? (
+                      <><ChevronUp className="w-4 h-4" /> Show Less</>
+                    ) : (
+                      <><ChevronDown className="w-4 h-4" /> Show All {sortedByApps.length} Players</>
+                    )}
+                  </button>
+                )}
+              </div>
+            </div>
+          );
+        })()}
 
         {/* Upload Section at the bottom */}
         <div className="bg-[#12121c] rounded-2xl border border-gray-800 overflow-hidden shadow-lg shadow-black/30 mt-6">
