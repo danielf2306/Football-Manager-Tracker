@@ -66,6 +66,7 @@ const migrations = [
   { sql: 'ALTER TABLE matches ADD COLUMN match_date TEXT', label: 'match_date' },
   { sql: 'ALTER TABLE players ADD COLUMN position TEXT', label: 'position' },
   { sql: 'ALTER TABLE seasons ADD COLUMN team_name TEXT', label: 'team_name' },
+  { sql: 'ALTER TABLE seasons ADD COLUMN team_color TEXT', label: 'team_color' },
   { sql: 'ALTER TABLE match_player_stats ADD COLUMN rating REAL DEFAULT 0', label: 'rating' },
   { sql: 'ALTER TABLE match_player_stats ADD COLUMN yellow_cards INTEGER DEFAULT 0', label: 'yellow_cards' },
   { sql: 'ALTER TABLE match_player_stats ADD COLUMN red_cards INTEGER DEFAULT 0', label: 'red_cards' },

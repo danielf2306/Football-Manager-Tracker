@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Upload, Plus, Trophy, Activity, Target, Users, ChevronDown, ChevronUp, Image as ImageIcon, X, Flame, Shield, Calendar, Trash2, Edit2, Star } from 'lucide-react';
+import { Upload, Plus, Trophy, Activity, Target, Users, ChevronDown, ChevronUp, Image as ImageIcon, X, Flame, Shield, Calendar, Trash2, Edit2, Star, Swords, TrendingUp, Award, Zap, Timer } from 'lucide-react';
 import { Button } from './components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from './components/ui/card';
 import { motion, AnimatePresence } from 'motion/react';
@@ -23,6 +23,7 @@ interface Season {
   id: number;
   name: string;
   team_name?: string | null;
+  team_color?: string | null;
   created_at: string;
 }
 
@@ -51,9 +52,11 @@ const TEAM_THEMES: Record<string, TeamTheme> = {
 
 const DEFAULT_THEME: TeamTheme = { primary: '#059669', light: '#d1fae5', name_he: '' };
 
-function getTeamTheme(teamName?: string | null): TeamTheme {
+function getTeamTheme(teamName?: string | null, teamColor?: string | null): TeamTheme {
   if (!teamName) return DEFAULT_THEME;
-  return TEAM_THEMES[teamName] || DEFAULT_THEME;
+  if (TEAM_THEMES[teamName]) return TEAM_THEMES[teamName];
+  if (teamColor) return { primary: teamColor, light: teamColor + '22', name_he: teamName };
+  return DEFAULT_THEME;
 }
 
 const ISRAELI_TEAMS = Object.keys(TEAM_THEMES);
@@ -114,6 +117,7 @@ export default function App() {
   const [uploadImages, setUploadImages] = useState<string[]>([]);
   const [newSeasonName, setNewSeasonName] = useState('');
   const [newSeasonTeam, setNewSeasonTeam] = useState('');
+  const [newSeasonColor, setNewSeasonColor] = useState('#059669');
   const [isCreatingSeason, setIsCreatingSeason] = useState(false);
   const [showAllScorers, setShowAllScorers] = useState(false);
   const [showAllAssisters, setShowAllAssisters] = useState(false);
@@ -132,7 +136,7 @@ export default function App() {
   const [isEditingPlayerName, setIsEditingPlayerName] = useState(false);
   const [editingPlayerName, setEditingPlayerName] = useState('');
 
-  const theme = getTeamTheme(selectedSeason?.team_name);
+  const theme = getTeamTheme(selectedSeason?.team_name, selectedSeason?.team_color);
   const competitions = ['All', 'מוקדמות ליגת האלופות', 'ליגת האלופות', 'גביע הטוטו', 'אלוף האלופים', 'ליגת העל', 'גביע המדינה'];
 
   useEffect(() => {
@@ -183,7 +187,11 @@ export default function App() {
       const res = await fetch('/api/seasons', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: newSeasonName, team_name: newSeasonTeam || null }),
+        body: JSON.stringify({
+          name: newSeasonName,
+          team_name: newSeasonTeam || null,
+          team_color: (newSeasonTeam && !TEAM_THEMES[newSeasonTeam]) ? newSeasonColor : null,
+        }),
       });
       
       const responseText = await res.text();
@@ -502,11 +510,13 @@ export default function App() {
   })();
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 font-sans pb-12">
-      <header className="text-white sticky top-0 z-10 shadow-md transition-colors duration-500" style={{ backgroundColor: theme.primary }}>
+    <div className="min-h-screen bg-[#0a0a0f] text-gray-100 font-sans pb-12">
+      <header className="text-white sticky top-0 z-10 shadow-lg shadow-black/40 transition-colors duration-500 border-b border-white/10" style={{ backgroundColor: theme.primary }}>
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
-            <Trophy className="w-5 h-5 flex-shrink-0 opacity-80" />
+            <div className="p-1.5 bg-white/15 rounded-lg">
+              <Trophy className="w-5 h-5 flex-shrink-0" />
+            </div>
             <h1 className="text-lg font-bold tracking-tight truncate">
               {selectedSeason?.team_name ? `${selectedSeason.team_name} FM Stats` : 'FM Stats Tracker'}
             </h1>
@@ -566,7 +576,7 @@ export default function App() {
         </div>
       </header>
 
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
         
         {/* Create Season Modal/Dialog */}
         <AnimatePresence>
@@ -581,16 +591,16 @@ export default function App() {
                 initial={{ scale: 0.95, opacity: 0 }}
                 animate={{ scale: 1, opacity: 1 }}
                 exit={{ scale: 0.95, opacity: 0 }}
-                className="bg-white rounded-xl shadow-xl p-6 w-full max-w-md"
+                className="bg-[#1a1a2e] border border-gray-700/50 rounded-xl shadow-2xl shadow-black/50 p-6 w-full max-w-md"
               >
-                <h2 className="text-xl font-bold mb-4">Create New Season</h2>
+                <h2 className="text-xl font-bold mb-4 text-white">Create New Season</h2>
                 <form onSubmit={handleCreateSeason} className="space-y-4">
                   <div>
-                    <label className="block text-sm font-medium text-slate-600 mb-1">Season Name</label>
+                    <label className="block text-sm font-medium text-gray-400 mb-1">Season Name</label>
                     <input
                       type="text"
                       placeholder="e.g., 2024/25 Season"
-                      className="w-full border border-slate-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                      className="w-full border border-gray-600 bg-[#0f0f1a] text-white rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500 placeholder-gray-500"
                       value={newSeasonName}
                       onChange={(e) => setNewSeasonName(e.target.value)}
                       autoFocus
@@ -598,29 +608,48 @@ export default function App() {
                     />
                   </div>
                   <div>
-                    <label className="block text-sm font-medium text-slate-600 mb-1">
-                      Which team are you managing? <span className="text-slate-400 font-normal">(optional)</span>
+                    <label className="block text-sm font-medium text-gray-400 mb-1">
+                      Which team are you managing? <span className="text-gray-500 font-normal">(optional)</span>
                     </label>
-                    <select
-                      className="w-full border border-slate-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                    <input
+                      type="text"
+                      placeholder="e.g., מכבי חיפה or any team name"
+                      className="w-full border border-gray-600 bg-[#0f0f1a] text-white rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500 placeholder-gray-500"
                       value={newSeasonTeam}
                       onChange={(e) => setNewSeasonTeam(e.target.value)}
-                    >
-                      <option value="">Select team...</option>
-                      {ISRAELI_TEAMS.map(team => (
-                        <option key={team} value={team}>{team}</option>
-                      ))}
-                    </select>
-                    {newSeasonTeam && (
-                      <div className="mt-2 flex items-center gap-2 text-sm text-slate-600">
-                        <div className="w-4 h-4 rounded-full" style={{ backgroundColor: getTeamTheme(newSeasonTeam).primary }} />
-                        Site colors will match {newSeasonTeam}
+                    />
+                    {newSeasonTeam && TEAM_THEMES[newSeasonTeam] && (
+                      <div className="mt-2 flex items-center gap-2 text-sm text-gray-400">
+                        <div className="w-4 h-4 rounded-full border border-gray-600" style={{ backgroundColor: TEAM_THEMES[newSeasonTeam].primary }} />
+                        Team recognized — site colors will update automatically
+                      </div>
+                    )}
+                    {newSeasonTeam && !TEAM_THEMES[newSeasonTeam] && (
+                      <div className="mt-3 flex items-center gap-3">
+                        <label className="text-sm text-gray-400 font-medium whitespace-nowrap">Pick team color:</label>
+                        <input
+                          type="color"
+                          value={newSeasonColor}
+                          onChange={(e) => setNewSeasonColor(e.target.value)}
+                          className="w-10 h-9 rounded cursor-pointer border border-gray-600 p-0.5 bg-[#0f0f1a]"
+                        />
+                        <div className="flex items-center gap-2 text-sm text-gray-500">
+                          <div className="w-4 h-4 rounded-full border border-gray-600 flex-shrink-0" style={{ backgroundColor: newSeasonColor }} />
+                          <span className="font-mono">{newSeasonColor.toUpperCase()}</span>
+                        </div>
                       </div>
                     )}
                   </div>
                   <div className="flex justify-end gap-2 pt-2">
-                    <Button type="button" variant="ghost" onClick={() => { setIsCreatingSeason(false); setNewSeasonTeam(''); }}>Cancel</Button>
-                    <Button type="submit" style={{ backgroundColor: newSeasonTeam ? getTeamTheme(newSeasonTeam).primary : undefined }}>
+                    <Button type="button" variant="ghost" onClick={() => { setIsCreatingSeason(false); setNewSeasonTeam(''); setNewSeasonColor('#059669'); }}>Cancel</Button>
+                    <Button
+                      type="submit"
+                      style={{
+                        backgroundColor: newSeasonTeam
+                          ? (TEAM_THEMES[newSeasonTeam]?.primary ?? newSeasonColor)
+                          : undefined
+                      }}
+                    >
                       Create Season
                     </Button>
                   </div>
@@ -643,10 +672,10 @@ export default function App() {
                 initial={{ scale: 0.95, opacity: 0 }}
                 animate={{ scale: 1, opacity: 1 }}
                 exit={{ scale: 0.95, opacity: 0 }}
-                className="bg-white rounded-xl shadow-xl p-6 w-full max-w-2xl max-h-[90vh] overflow-y-auto"
+                className="bg-[#1a1a2e] border border-gray-700/50 rounded-xl shadow-2xl shadow-black/50 p-6 w-full max-w-2xl max-h-[90vh] overflow-y-auto"
               >
                 <div className="flex justify-between items-center mb-6">
-                  <h2 className="text-2xl font-bold text-slate-800">Edit Match Details</h2>
+                  <h2 className="text-2xl font-bold text-white flex items-center gap-2"><Edit2 className="w-5 h-5" style={{ color: theme.primary }} /> Edit Match Details</h2>
                   <Button variant="ghost" size="sm" onClick={() => setEditingMatch(null)}>
                     <X className="w-5 h-5" />
                   </Button>
@@ -655,18 +684,18 @@ export default function App() {
                 <form onSubmit={handleUpdateMatch} className="space-y-6">
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div className="space-y-2">
-                      <label className="text-sm font-semibold text-slate-600">Opponent</label>
+                      <label className="text-sm font-semibold text-gray-400">Opponent</label>
                       <input
                         type="text"
-                        className="w-full border border-slate-300 rounded-md px-3 py-2 focus:ring-2 focus:ring-emerald-500 outline-none"
+                        className="w-full border border-gray-600 bg-[#0f0f1a] text-white rounded-md px-3 py-2 focus:ring-2 focus:ring-emerald-500 outline-none"
                         value={editingMatch.opponent}
                         onChange={(e) => setEditingMatch({...editingMatch, opponent: e.target.value})}
                       />
                     </div>
                     <div className="space-y-2">
-                      <label className="text-sm font-semibold text-slate-600">Competition</label>
+                      <label className="text-sm font-semibold text-gray-400">Competition</label>
                       <select
-                        className="w-full border border-slate-300 rounded-md px-3 py-2 focus:ring-2 focus:ring-emerald-500 outline-none"
+                        className="w-full border border-gray-600 bg-[#0f0f1a] text-white rounded-md px-3 py-2 focus:ring-2 focus:ring-emerald-500 outline-none"
                         value={editingMatch.competition}
                         onChange={(e) => setEditingMatch({...editingMatch, competition: e.target.value})}
                       >
@@ -676,29 +705,29 @@ export default function App() {
                       </select>
                     </div>
                     <div className="space-y-2">
-                      <label className="text-sm font-semibold text-slate-600">Match Date</label>
+                      <label className="text-sm font-semibold text-gray-400">Match Date</label>
                       <input
                         type="date"
-                        className="w-full border border-slate-300 rounded-md px-3 py-2 focus:ring-2 focus:ring-emerald-500 outline-none"
+                        className="w-full border border-gray-600 bg-[#0f0f1a] text-white rounded-md px-3 py-2 focus:ring-2 focus:ring-emerald-500 outline-none"
                         value={editingMatch.match_date || ''}
                         onChange={(e) => setEditingMatch({...editingMatch, match_date: e.target.value})}
                       />
                     </div>
                     <div className="grid grid-cols-2 gap-2">
                       <div className="space-y-2">
-                        <label className="text-sm font-semibold text-slate-600">Goals For</label>
+                        <label className="text-sm font-semibold text-gray-400">Goals For</label>
                         <input
                           type="number"
-                          className="w-full border border-slate-300 rounded-md px-3 py-2 focus:ring-2 focus:ring-emerald-500 outline-none"
+                          className="w-full border border-gray-600 bg-[#0f0f1a] text-white rounded-md px-3 py-2 focus:ring-2 focus:ring-emerald-500 outline-none"
                           value={editingMatch.goals_for}
                           onChange={(e) => setEditingMatch({...editingMatch, goals_for: Number(e.target.value)})}
                         />
                       </div>
                       <div className="space-y-2">
-                        <label className="text-sm font-semibold text-slate-600">Goals Against</label>
+                        <label className="text-sm font-semibold text-gray-400">Goals Against</label>
                         <input
                           type="number"
-                          className="w-full border border-slate-300 rounded-md px-3 py-2 focus:ring-2 focus:ring-emerald-500 outline-none"
+                          className="w-full border border-gray-600 bg-[#0f0f1a] text-white rounded-md px-3 py-2 focus:ring-2 focus:ring-emerald-500 outline-none"
                           value={editingMatch.goals_against}
                           onChange={(e) => setEditingMatch({...editingMatch, goals_against: Number(e.target.value)})}
                         />
@@ -708,41 +737,41 @@ export default function App() {
 
                   <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                     <div className="space-y-2">
-                      <label className="text-sm font-semibold text-slate-600">Possession %</label>
+                      <label className="text-sm font-semibold text-gray-400">Possession %</label>
                       <input
                         type="number"
                         step="0.1"
-                        className="w-full border border-slate-300 rounded-md px-3 py-2 focus:ring-2 focus:ring-emerald-500 outline-none"
+                        className="w-full border border-gray-600 bg-[#0f0f1a] text-white rounded-md px-3 py-2 focus:ring-2 focus:ring-emerald-500 outline-none"
                         value={editingMatch.possession}
                         onChange={(e) => setEditingMatch({...editingMatch, possession: Number(e.target.value)})}
                       />
                     </div>
                     <div className="space-y-2">
-                      <label className="text-sm font-semibold text-slate-600">xG</label>
+                      <label className="text-sm font-semibold text-gray-400">xG</label>
                       <input
                         type="number"
                         step="0.01"
-                        className="w-full border border-slate-300 rounded-md px-3 py-2 focus:ring-2 focus:ring-emerald-500 outline-none"
+                        className="w-full border border-gray-600 bg-[#0f0f1a] text-white rounded-md px-3 py-2 focus:ring-2 focus:ring-emerald-500 outline-none"
                         value={editingMatch.xg}
                         onChange={(e) => setEditingMatch({...editingMatch, xg: Number(e.target.value)})}
                       />
                     </div>
                     <div className="space-y-2">
-                      <label className="text-sm font-semibold text-slate-600">OPPDA</label>
+                      <label className="text-sm font-semibold text-gray-400">OPPDA</label>
                       <input
                         type="number"
                         step="0.01"
-                        className="w-full border border-slate-300 rounded-md px-3 py-2 focus:ring-2 focus:ring-emerald-500 outline-none"
+                        className="w-full border border-gray-600 bg-[#0f0f1a] text-white rounded-md px-3 py-2 focus:ring-2 focus:ring-emerald-500 outline-none"
                         value={editingMatch.oppda}
                         onChange={(e) => setEditingMatch({...editingMatch, oppda: Number(e.target.value)})}
                       />
                     </div>
                     <div className="space-y-2">
-                      <label className="text-sm font-semibold text-slate-600">Shot Conv. %</label>
+                      <label className="text-sm font-semibold text-gray-400">Shot Conv. %</label>
                       <input
                         type="number"
                         step="0.1"
-                        className="w-full border border-slate-300 rounded-md px-3 py-2 focus:ring-2 focus:ring-emerald-500 outline-none"
+                        className="w-full border border-gray-600 bg-[#0f0f1a] text-white rounded-md px-3 py-2 focus:ring-2 focus:ring-emerald-500 outline-none"
                         value={editingMatch.shot_conversion}
                         onChange={(e) => setEditingMatch({...editingMatch, shot_conversion: Number(e.target.value)})}
                       />
@@ -750,18 +779,18 @@ export default function App() {
                   </div>
 
                   {editingMatch.player_stats && editingMatch.player_stats.length > 0 && (
-                    <div className="space-y-4 pt-4 border-t border-slate-100">
-                      <h3 className="text-lg font-semibold text-slate-800">Player Stats</h3>
+                    <div className="space-y-4 pt-4 border-t border-gray-700/50">
+                      <h3 className="text-lg font-semibold text-white flex items-center gap-2"><Users className="w-4 h-4" style={{ color: theme.primary }} /> Player Stats</h3>
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         {editingMatch.player_stats.map((stat, index) => (
-                          <div key={stat.player_id} className="flex items-center gap-4 bg-slate-50 p-3 rounded-md border border-slate-200">
-                            <span className="flex-1 font-medium text-slate-700">{stat.name}</span>
+                          <div key={stat.player_id} className="flex items-center gap-4 bg-[#0f0f1a] p-3 rounded-md border border-gray-700/50">
+                            <span className="flex-1 font-medium text-gray-200">{stat.name}</span>
                             <div className="flex items-center gap-2">
-                              <label className="text-xs text-slate-500">Goals</label>
+                              <label className="text-xs text-gray-500">Goals</label>
                               <input
                                 type="number"
                                 min="0"
-                                className="w-16 border border-slate-300 rounded-md px-2 py-1 text-sm focus:ring-2 focus:ring-emerald-500 outline-none"
+                                className="w-16 border border-gray-600 bg-[#0f0f1a] text-white rounded-md px-2 py-1 text-sm focus:ring-2 focus:ring-emerald-500 outline-none"
                                 value={stat.goals}
                                 onChange={(e) => {
                                   const newStats = [...(editingMatch.player_stats || [])];
@@ -771,11 +800,11 @@ export default function App() {
                               />
                             </div>
                             <div className="flex items-center gap-2">
-                              <label className="text-xs text-slate-500">Assists</label>
+                              <label className="text-xs text-gray-500">Assists</label>
                               <input
                                 type="number"
                                 min="0"
-                                className="w-16 border border-slate-300 rounded-md px-2 py-1 text-sm focus:ring-2 focus:ring-emerald-500 outline-none"
+                                className="w-16 border border-gray-600 bg-[#0f0f1a] text-white rounded-md px-2 py-1 text-sm focus:ring-2 focus:ring-emerald-500 outline-none"
                                 value={stat.assists}
                                 onChange={(e) => {
                                   const newStats = [...(editingMatch.player_stats || [])];
@@ -790,11 +819,11 @@ export default function App() {
                     </div>
                   )}
 
-                  <div className="flex justify-between pt-4 border-t border-slate-100">
-                    <Button 
-                      type="button" 
-                      variant="outline" 
-                      className="text-rose-600 border-rose-200 hover:bg-rose-50"
+                  <div className="flex justify-between pt-4 border-t border-gray-700/50">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="text-rose-400 border-rose-500/30 hover:bg-rose-500/10"
                       onClick={() => handleDeleteMatch(editingMatch.id)}
                     >
                       <Trash2 className="w-4 h-4 mr-2" /> Delete Match
@@ -823,10 +852,10 @@ export default function App() {
                 initial={{ scale: 0.95, opacity: 0 }}
                 animate={{ scale: 1, opacity: 1 }}
                 exit={{ scale: 0.95, opacity: 0 }}
-                className="bg-white rounded-xl shadow-xl p-6 w-full max-w-2xl"
+                className="bg-[#1a1a2e] border border-gray-700/50 rounded-xl shadow-2xl shadow-black/50 p-6 w-full max-w-2xl"
               >
                 <div className="flex justify-between items-center mb-6">
-                  <h2 className="text-2xl font-bold text-slate-800">Monthly Summary</h2>
+                  <h2 className="text-2xl font-bold text-white flex items-center gap-2"><Calendar className="w-5 h-5" style={{ color: theme.primary }} /> Monthly Summary</h2>
                   <Button variant="ghost" size="sm" onClick={() => {
                     setShowMonthlySummary(false);
                     setSummaryMonth('');
@@ -840,10 +869,10 @@ export default function App() {
                 <div className="space-y-6">
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div className="space-y-2">
-                      <label className="text-sm font-semibold text-slate-600">Single Month or Start Month</label>
+                      <label className="text-sm font-semibold text-gray-400">Single Month or Start Month</label>
                       <input
                         type="month"
-                        className="w-full border border-slate-300 rounded-md px-3 py-2 focus:ring-2 focus:ring-emerald-500 outline-none"
+                        className="w-full border border-gray-600 bg-[#0f0f1a] text-white rounded-md px-3 py-2 focus:ring-2 focus:ring-emerald-500 outline-none"
                         value={summaryStartMonth || summaryMonth}
                         onChange={(e) => {
                           setSummaryStartMonth(e.target.value);
@@ -852,10 +881,10 @@ export default function App() {
                       />
                     </div>
                     <div className="space-y-2">
-                      <label className="text-sm font-semibold text-slate-600">End Month (Optional for Range)</label>
+                      <label className="text-sm font-semibold text-gray-400">End Month (Optional for Range)</label>
                       <input
                         type="month"
-                        className="w-full border border-slate-300 rounded-md px-3 py-2 focus:ring-2 focus:ring-emerald-500 outline-none"
+                        className="w-full border border-gray-600 bg-[#0f0f1a] text-white rounded-md px-3 py-2 focus:ring-2 focus:ring-emerald-500 outline-none"
                         value={summaryEndMonth}
                         onChange={(e) => setSummaryEndMonth(e.target.value)}
                       />
@@ -863,47 +892,47 @@ export default function App() {
                   </div>
 
                   {monthlySummary ? (
-                    <div className="bg-slate-50 rounded-xl p-6 border border-slate-100 space-y-6">
+                    <div className="bg-[#0f0f1a] rounded-xl p-6 border border-gray-700/50 space-y-6">
                       <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-center">
-                        <div className="bg-white p-3 rounded-lg shadow-sm">
-                          <p className="text-xs text-slate-500 uppercase font-bold">Matches</p>
-                          <p className="text-2xl font-bold text-slate-900">{monthlySummary.matches}</p>
+                        <div className="bg-gray-800/50 p-3 rounded-lg border border-gray-700/30">
+                          <p className="text-xs text-gray-400 uppercase font-bold">Matches</p>
+                          <p className="text-2xl font-bold text-white">{monthlySummary.matches}</p>
                         </div>
-                        <div className="bg-emerald-50 p-3 rounded-lg shadow-sm border border-emerald-100">
-                          <p className="text-xs text-emerald-600 uppercase font-bold">Wins</p>
-                          <p className="text-2xl font-bold text-emerald-700">{monthlySummary.wins}</p>
+                        <div className="bg-emerald-500/10 p-3 rounded-lg border border-emerald-500/20">
+                          <p className="text-xs text-emerald-400 uppercase font-bold">Wins</p>
+                          <p className="text-2xl font-bold text-emerald-400">{monthlySummary.wins}</p>
                         </div>
-                        <div className="bg-slate-100 p-3 rounded-lg shadow-sm">
-                          <p className="text-xs text-slate-500 uppercase font-bold">Draws</p>
-                          <p className="text-2xl font-bold text-slate-700">{monthlySummary.draws}</p>
+                        <div className="bg-gray-800/50 p-3 rounded-lg border border-gray-700/30">
+                          <p className="text-xs text-gray-400 uppercase font-bold">Draws</p>
+                          <p className="text-2xl font-bold text-gray-300">{monthlySummary.draws}</p>
                         </div>
-                        <div className="bg-rose-50 p-3 rounded-lg shadow-sm border border-rose-100">
-                          <p className="text-xs text-rose-600 uppercase font-bold">Losses</p>
-                          <p className="text-2xl font-bold text-rose-700">{monthlySummary.losses}</p>
+                        <div className="bg-rose-500/10 p-3 rounded-lg border border-rose-500/20">
+                          <p className="text-xs text-rose-400 uppercase font-bold">Losses</p>
+                          <p className="text-2xl font-bold text-rose-400">{monthlySummary.losses}</p>
                         </div>
                       </div>
 
                       <div className="grid grid-cols-2 gap-4">
-                        <div className="bg-white p-4 rounded-lg shadow-sm border border-slate-100 flex justify-between items-center">
-                          <span className="text-slate-600 font-medium">Goals For</span>
-                          <span className="text-xl font-bold text-emerald-600">{monthlySummary.goalsFor}</span>
+                        <div className="bg-gray-800/50 p-4 rounded-lg border border-gray-700/30 flex justify-between items-center">
+                          <span className="text-gray-400 font-medium">Goals For</span>
+                          <span className="text-xl font-bold text-emerald-400">{monthlySummary.goalsFor}</span>
                         </div>
-                        <div className="bg-white p-4 rounded-lg shadow-sm border border-slate-100 flex justify-between items-center">
-                          <span className="text-slate-600 font-medium">Goals Against</span>
-                          <span className="text-xl font-bold text-rose-600">{monthlySummary.goalsAgainst}</span>
+                        <div className="bg-gray-800/50 p-4 rounded-lg border border-gray-700/30 flex justify-between items-center">
+                          <span className="text-gray-400 font-medium">Goals Against</span>
+                          <span className="text-xl font-bold text-rose-400">{monthlySummary.goalsAgainst}</span>
                         </div>
-                        <div className="bg-white p-4 rounded-lg shadow-sm border border-slate-100 flex justify-between items-center">
-                          <span className="text-slate-600 font-medium">Avg Possession</span>
-                          <span className="text-xl font-bold text-blue-600">{monthlySummary.avgPossession}%</span>
+                        <div className="bg-gray-800/50 p-4 rounded-lg border border-gray-700/30 flex justify-between items-center">
+                          <span className="text-gray-400 font-medium">Avg Possession</span>
+                          <span className="text-xl font-bold text-blue-400">{monthlySummary.avgPossession}%</span>
                         </div>
-                        <div className="bg-white p-4 rounded-lg shadow-sm border border-slate-100 flex justify-between items-center">
-                          <span className="text-slate-600 font-medium">Avg xG</span>
-                          <span className="text-xl font-bold text-amber-600">{monthlySummary.avgXg}</span>
+                        <div className="bg-gray-800/50 p-4 rounded-lg border border-gray-700/30 flex justify-between items-center">
+                          <span className="text-gray-400 font-medium">Avg xG</span>
+                          <span className="text-xl font-bold text-amber-400">{monthlySummary.avgXg}</span>
                         </div>
                       </div>
                     </div>
                   ) : (
-                    <div className="text-center py-12 text-slate-400 bg-slate-50 rounded-xl border border-dashed border-slate-200">
+                    <div className="text-center py-12 text-gray-500 bg-[#0f0f1a] rounded-xl border border-dashed border-gray-700/50">
                       <Calendar className="w-12 h-12 mx-auto mb-2 opacity-20" />
                       <p>Select a month to see the summary</p>
                     </div>
@@ -928,7 +957,7 @@ export default function App() {
                 initial={{ scale: 0.95, opacity: 0 }}
                 animate={{ scale: 1, opacity: 1 }}
                 exit={{ scale: 0.95, opacity: 0 }}
-                className="bg-white rounded-xl shadow-xl p-6 w-full max-w-2xl max-h-[90vh] overflow-y-auto"
+                className="bg-[#1a1a2e] border border-gray-700/50 rounded-xl shadow-2xl shadow-black/50 p-6 w-full max-w-2xl max-h-[90vh] overflow-y-auto"
                 onClick={e => e.stopPropagation()}
               >
                 {/* Header */}
@@ -938,7 +967,7 @@ export default function App() {
                       <div className="flex items-center gap-2 flex-wrap">
                         <input
                           type="text"
-                          className="text-2xl font-bold border-b-2 border-emerald-500 outline-none bg-transparent min-w-0 flex-1"
+                          className="text-2xl font-bold border-b-2 border-emerald-500 outline-none bg-transparent text-white min-w-0 flex-1"
                           value={editingPlayerName}
                           onChange={e => setEditingPlayerName(e.target.value)}
                           autoFocus
@@ -958,10 +987,10 @@ export default function App() {
                       </div>
                     ) : (
                       <div className="flex items-center gap-2">
-                        <h2 className="text-2xl font-bold text-slate-800 truncate">{selectedPlayerCard.name}</h2>
+                        <h2 className="text-2xl font-bold text-white truncate">{selectedPlayerCard.name}</h2>
                         <button
                           onClick={() => setIsEditingPlayerName(true)}
-                          className="text-slate-400 hover:text-emerald-600 transition-colors flex-shrink-0"
+                          className="text-gray-500 hover:text-emerald-400 transition-colors flex-shrink-0"
                           title="Edit name"
                         >
                           <Edit2 className="w-4 h-4" />
@@ -969,9 +998,9 @@ export default function App() {
                       </div>
                     )}
                     <div className="mt-3 flex items-center gap-2">
-                      <label className="text-sm text-slate-500">Position:</label>
+                      <label className="text-sm text-gray-500">Position:</label>
                       <select
-                        className="text-sm border border-slate-200 rounded-md px-2 py-1 focus:ring-2 focus:ring-emerald-500 outline-none"
+                        className="text-sm border border-gray-600 bg-[#0f0f1a] text-white rounded-md px-2 py-1 focus:ring-2 focus:ring-emerald-500 outline-none"
                         value={selectedPlayerCard.position || ''}
                         onChange={e => handleUpdatePlayerPosition(e.target.value)}
                       >
@@ -990,51 +1019,54 @@ export default function App() {
 
                 {/* Season Stats Grid (all competitions) */}
                 <div className="grid grid-cols-3 gap-4 mb-6">
-                  <div className="bg-emerald-50 rounded-xl p-4 text-center border border-emerald-100">
-                    <p className="text-xs font-semibold text-emerald-600 uppercase tracking-wider mb-1">Goals</p>
-                    <p className="text-3xl font-bold text-emerald-700">{selectedPlayerTotalGoals}</p>
-                    <p className="text-xs text-emerald-500 mt-1">
+                  <div className="bg-emerald-500/10 rounded-xl p-4 text-center border border-emerald-500/20">
+                    <Target className="w-4 h-4 text-emerald-400 mx-auto mb-1" />
+                    <p className="text-xs font-semibold text-emerald-400 uppercase tracking-wider mb-1">Goals</p>
+                    <p className="text-3xl font-bold text-emerald-400">{selectedPlayerTotalGoals}</p>
+                    <p className="text-xs text-emerald-500/70 mt-1">
                       {selectedPlayerHistory.length > 0 ? (selectedPlayerTotalGoals / selectedPlayerHistory.length).toFixed(2) : '0.00'}/match
                     </p>
                   </div>
-                  <div className="bg-blue-50 rounded-xl p-4 text-center border border-blue-100">
-                    <p className="text-xs font-semibold text-blue-600 uppercase tracking-wider mb-1">Assists</p>
-                    <p className="text-3xl font-bold text-blue-700">{selectedPlayerTotalAssists}</p>
-                    <p className="text-xs text-blue-500 mt-1">
+                  <div className="bg-blue-500/10 rounded-xl p-4 text-center border border-blue-500/20">
+                    <TrendingUp className="w-4 h-4 text-blue-400 mx-auto mb-1" />
+                    <p className="text-xs font-semibold text-blue-400 uppercase tracking-wider mb-1">Assists</p>
+                    <p className="text-3xl font-bold text-blue-400">{selectedPlayerTotalAssists}</p>
+                    <p className="text-xs text-blue-500/70 mt-1">
                       {selectedPlayerHistory.length > 0 ? (selectedPlayerTotalAssists / selectedPlayerHistory.length).toFixed(2) : '0.00'}/match
                     </p>
                   </div>
-                  <div className="bg-slate-50 rounded-xl p-4 text-center border border-slate-200">
-                    <p className="text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1">Apps</p>
-                    <p className="text-3xl font-bold text-slate-700">{selectedPlayerHistory.length}</p>
-                    <p className="text-xs text-slate-500 mt-1">matches</p>
+                  <div className="bg-gray-800/50 rounded-xl p-4 text-center border border-gray-700/30">
+                    <Swords className="w-4 h-4 text-gray-400 mx-auto mb-1" />
+                    <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1">Apps</p>
+                    <p className="text-3xl font-bold text-white">{selectedPlayerHistory.length}</p>
+                    <p className="text-xs text-gray-500 mt-1">matches</p>
                   </div>
                 </div>
 
                 {/* Match History */}
                 <div>
-                  <h3 className="text-base font-semibold text-slate-700 mb-3">Match History</h3>
+                  <h3 className="text-base font-semibold text-white mb-3 flex items-center gap-2"><Swords className="w-4 h-4" style={{ color: theme.primary }} /> Match History</h3>
                   {selectedPlayerHistory.length > 0 ? (
-                    <div className="divide-y divide-slate-100 rounded-xl border border-slate-100 max-h-72 overflow-y-auto">
+                    <div className="divide-y divide-gray-700/50 rounded-xl border border-gray-700/50 max-h-72 overflow-y-auto bg-[#0f0f1a]">
                       {selectedPlayerHistory.map(match => (
-                        <div key={match.match_id} className="flex items-center justify-between p-3 hover:bg-slate-50 transition-colors">
+                        <div key={match.match_id} className="flex items-center justify-between p-3 hover:bg-gray-800/50 transition-colors">
                           <div className="flex items-center gap-3 min-w-0 flex-1">
-                            <span className="text-xs text-slate-400 w-20 flex-shrink-0">
+                            <span className="text-xs text-gray-500 w-20 flex-shrink-0">
                               {match.match_date ? new Date(match.match_date + 'T00:00:00').toLocaleDateString('en-GB') : 'Unknown'}
                             </span>
-                            <span className="text-sm font-medium text-slate-700 truncate">{match.opponent}</span>
-                            <span className="text-xs text-slate-400 flex-shrink-0 hidden sm:block">
+                            <span className="text-sm font-medium text-gray-200 truncate">{match.opponent}</span>
+                            <span className="text-xs text-gray-500 flex-shrink-0 hidden sm:block">
                               {match.goals_for}-{match.goals_against}
                             </span>
                           </div>
                           <div className="flex items-center gap-2 flex-shrink-0">
                             {match.goals > 0 && (
-                              <span className="text-xs font-semibold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-100">
+                              <span className="text-xs font-semibold text-emerald-400 bg-emerald-500/15 px-2 py-0.5 rounded-full border border-emerald-500/20">
                                 {match.goals} {match.goals === 1 ? 'goal' : 'goals'}
                               </span>
                             )}
                             {match.assists > 0 && (
-                              <span className="text-xs font-semibold text-blue-600 bg-blue-50 px-2 py-0.5 rounded-full border border-blue-100">
+                              <span className="text-xs font-semibold text-blue-400 bg-blue-500/15 px-2 py-0.5 rounded-full border border-blue-500/20">
                                 {match.assists} {match.assists === 1 ? 'assist' : 'assists'}
                               </span>
                             )}
@@ -1043,7 +1075,7 @@ export default function App() {
                       ))}
                     </div>
                   ) : (
-                    <p className="text-sm text-slate-400 text-center py-6">No match data available</p>
+                    <p className="text-sm text-gray-500 text-center py-6">No match data available</p>
                   )}
                 </div>
               </motion.div>
@@ -1051,40 +1083,38 @@ export default function App() {
           )}
         </AnimatePresence>
 
-        {/* Last Match Widget - Moved to Top */}
-        <Card className="shadow-sm border-slate-200 bg-white">
-          <CardHeader className="pb-3 border-b border-slate-100">
-            <CardTitle className="text-lg flex items-center gap-2">
-              <Calendar className="w-5 h-5 text-emerald-600" />
-              Last Match
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="p-6">
+        {/* Last Match Widget */}
+        <div className="bg-[#12121c] rounded-2xl border border-gray-800 overflow-hidden shadow-lg shadow-black/30">
+          <div className="px-5 py-3 border-b border-gray-800 flex items-center gap-2">
+            <Swords className="w-5 h-5" style={{ color: theme.primary }} />
+            <h2 className="text-lg font-bold text-white">Last Match</h2>
+          </div>
+          <div className="p-6">
             {lastMatch ? (
-              <div className="space-y-6">
+              <div className="space-y-5">
                 <div className="text-center">
-                  <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">{lastMatch.competition}</p>
+                  <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-3">{lastMatch.competition}</p>
                   <div className="flex items-center justify-center gap-4">
                     <div className="text-right flex-1">
-                      <p className="font-bold text-lg text-slate-900">{selectedSeason?.team_name || 'Home'}</p>
+                      <p className="font-bold text-lg text-white">{selectedSeason?.team_name || 'Home'}</p>
                     </div>
-                    <div className="bg-emerald-100 text-emerald-800 font-bold text-2xl px-4 py-2 rounded-lg">
+                    <div className="font-bold text-3xl px-5 py-2 rounded-xl" style={{ backgroundColor: theme.primary + '25', color: theme.primary, border: `1px solid ${theme.primary}40` }}>
                       {lastMatch.goals_for} - {lastMatch.goals_against}
                     </div>
                     <div className="text-left flex-1">
-                      <p className="font-bold text-lg text-slate-900">{lastMatch.opponent}</p>
+                      <p className="font-bold text-lg text-white">{lastMatch.opponent}</p>
                     </div>
                   </div>
                 </div>
 
                 {lastMatch.scorers && lastMatch.scorers.length > 0 && (
-                  <div className="bg-slate-50 rounded-lg p-3 text-sm">
-                    <p className="text-slate-500 font-medium mb-1 flex items-center gap-1">
+                  <div className="bg-[#0f0f1a] rounded-lg p-3 text-sm border border-gray-800">
+                    <p className="text-gray-500 font-medium mb-2 flex items-center gap-1">
                       <Target className="w-3 h-3" /> Goalscorers
                     </p>
                     <div className="flex flex-wrap gap-2">
                       {lastMatch.scorers.map((scorer, idx) => (
-                        <span key={idx} className="bg-white border border-slate-200 px-2 py-1 rounded text-slate-700 font-medium">
+                        <span key={idx} className="bg-emerald-500/10 border border-emerald-500/20 px-2 py-1 rounded text-emerald-400 font-medium text-xs">
                           {getLastName(scorer.name)} {scorer.goals > 1 ? `(${scorer.goals})` : ''}
                         </span>
                       ))}
@@ -1092,70 +1122,69 @@ export default function App() {
                   </div>
                 )}
 
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-3 pt-2 border-t border-slate-100">
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-3 pt-3 border-t border-gray-800">
                   <div className="text-center">
-                    <p className="text-xs text-slate-500">Possession</p>
-                    <p className="font-semibold text-slate-800">{lastMatch.possession}%</p>
+                    <p className="text-xs text-gray-500 flex items-center justify-center gap-1"><Timer className="w-3 h-3" /> Possession</p>
+                    <p className="font-semibold text-white">{lastMatch.possession}%</p>
                   </div>
                   <div className="text-center">
-                    <p className="text-xs text-slate-500">xG</p>
-                    <p className="font-semibold text-slate-800">{lastMatch.xg}</p>
+                    <p className="text-xs text-gray-500 flex items-center justify-center gap-1"><TrendingUp className="w-3 h-3" /> xG</p>
+                    <p className="font-semibold text-white">{lastMatch.xg}</p>
                   </div>
                   <div className="text-center">
-                    <p className="text-xs text-slate-500">OPPDA</p>
-                    <p className="font-semibold text-slate-800">{lastMatch.oppda}</p>
+                    <p className="text-xs text-gray-500 flex items-center justify-center gap-1"><Activity className="w-3 h-3" /> OPPDA</p>
+                    <p className="font-semibold text-white">{lastMatch.oppda}</p>
                   </div>
                   <div className="text-center">
-                    <p className="text-xs text-slate-500">Shot Conv.</p>
-                    <p className="font-semibold text-slate-800">{lastMatch.shot_conversion}%</p>
+                    <p className="text-xs text-gray-500 flex items-center justify-center gap-1"><Zap className="w-3 h-3" /> Shot Conv.</p>
+                    <p className="font-semibold text-white">{lastMatch.shot_conversion}%</p>
                   </div>
                 </div>
               </div>
             ) : (
-              <div className="text-center text-slate-500 py-4">
+              <div className="text-center text-gray-500 py-4">
                 No matches recorded yet.
               </div>
             )}
-          </CardContent>
-        </Card>
+          </div>
+        </div>
 
         {/* Matches List */}
-        <Card className="shadow-sm border-slate-200 bg-white">
-          <CardHeader className="pb-3 border-b border-slate-100">
-            <CardTitle className="text-lg flex items-center gap-2">
-              <Calendar className="w-5 h-5 text-emerald-600" />
-              Matches
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="p-0">
+        <div className="bg-[#12121c] rounded-2xl border border-gray-800 overflow-hidden shadow-lg shadow-black/30">
+          <div className="px-5 py-3 border-b border-gray-800 flex items-center gap-2">
+            <Calendar className="w-5 h-5" style={{ color: theme.primary }} />
+            <h2 className="text-lg font-bold text-white">Matches</h2>
+            <span className="text-xs text-gray-500 bg-gray-800 px-2 py-0.5 rounded-full ml-auto">{matches.length} played</span>
+          </div>
+          <div className="p-0">
             {matches.length > 0 ? (
-              <div className="divide-y divide-slate-100 max-h-[600px] overflow-y-auto">
+              <div className="divide-y divide-gray-800/80 max-h-[600px] overflow-y-auto">
                 {matches.slice().reverse().map((match) => {
                   const isExpanded = expandedMatchId === match.id;
                   const result = match.goals_for > match.goals_against ? 'W' : match.goals_for < match.goals_against ? 'L' : 'D';
-                  const resultColor = result === 'W' ? 'text-emerald-600 bg-emerald-50' : result === 'L' ? 'text-rose-600 bg-rose-50' : 'text-slate-600 bg-slate-100';
+                  const resultColor = result === 'W' ? 'text-emerald-400 bg-emerald-500/15 border-emerald-500/20' : result === 'L' ? 'text-rose-400 bg-rose-500/15 border-rose-500/20' : 'text-gray-400 bg-gray-700/50 border-gray-600/30';
                   return (
                     <div key={match.id} className="transition-colors">
                       <div
-                        className="p-4 hover:bg-slate-50 cursor-pointer flex items-center justify-between group"
+                        className="px-4 py-3 hover:bg-gray-800/40 cursor-pointer flex items-center justify-between group"
                         onClick={() => setExpandedMatchId(isExpanded ? null : match.id)}
                       >
                         <div className="flex items-center gap-3 flex-1 min-w-0">
-                          <span className={`text-xs font-bold px-2 py-0.5 rounded flex-shrink-0 ${resultColor}`}>{result}</span>
-                          <div className="text-xs text-slate-400 w-20 flex-shrink-0">
+                          <span className={`text-xs font-bold px-2 py-0.5 rounded border flex-shrink-0 ${resultColor}`}>{result}</span>
+                          <div className="text-xs text-gray-500 w-20 flex-shrink-0">
                             {match.match_date ? new Date(match.match_date + 'T00:00:00').toLocaleDateString('en-GB') : '—'}
                           </div>
                           <div className="flex items-center gap-2 flex-1 justify-center">
-                            <span className="font-bold text-slate-900 text-sm" style={{ color: theme.primary }}>{match.goals_for} – {match.goals_against}</span>
-                            <span className="text-sm text-slate-600 truncate">{match.opponent}</span>
+                            <span className="font-bold text-sm" style={{ color: theme.primary }}>{match.goals_for} – {match.goals_against}</span>
+                            <span className="text-sm text-gray-300 truncate">{match.opponent}</span>
                           </div>
-                          <span className="text-xs text-slate-400 flex-shrink-0 hidden sm:block">{match.competition}</span>
+                          <span className="text-xs text-gray-600 flex-shrink-0 hidden sm:block">{match.competition}</span>
                         </div>
                         <div className="flex items-center gap-1 flex-shrink-0 ml-2">
-                          {isExpanded ? <ChevronUp className="w-4 h-4 text-slate-400" /> : <ChevronDown className="w-4 h-4 text-slate-400" />}
+                          {isExpanded ? <ChevronUp className="w-4 h-4 text-gray-500" /> : <ChevronDown className="w-4 h-4 text-gray-500" />}
                           <Button
                             variant="ghost" size="sm"
-                            className="opacity-0 group-hover:opacity-100 transition-opacity text-slate-400 hover:text-emerald-600"
+                            className="opacity-0 group-hover:opacity-100 transition-opacity text-gray-500 hover:text-white"
                             onClick={(e) => { e.stopPropagation(); setEditingMatch(match); }}
                             title="Edit match"
                           >
@@ -1166,33 +1195,33 @@ export default function App() {
 
                       {/* Expandable stats panel */}
                       {isExpanded && (
-                        <div className="bg-slate-50 border-t border-slate-100 px-4 py-4">
+                        <div className="bg-[#0f0f1a] border-t border-gray-800 px-4 py-4">
                           <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-3">
-                            <div className="text-center">
-                              <p className="text-xs text-slate-500 mb-0.5">Possession</p>
-                              <p className="font-semibold text-slate-800">{match.possession}%</p>
+                            <div className="text-center bg-gray-800/30 rounded-lg p-2">
+                              <p className="text-xs text-gray-500 mb-0.5 flex items-center justify-center gap-1"><Timer className="w-3 h-3" /> Possession</p>
+                              <p className="font-semibold text-white">{match.possession}%</p>
                             </div>
-                            <div className="text-center">
-                              <p className="text-xs text-slate-500 mb-0.5">xG</p>
-                              <p className="font-semibold text-slate-800">{match.xg}</p>
+                            <div className="text-center bg-gray-800/30 rounded-lg p-2">
+                              <p className="text-xs text-gray-500 mb-0.5 flex items-center justify-center gap-1"><TrendingUp className="w-3 h-3" /> xG</p>
+                              <p className="font-semibold text-white">{match.xg}</p>
                             </div>
-                            <div className="text-center">
-                              <p className="text-xs text-slate-500 mb-0.5">OPPDA</p>
-                              <p className="font-semibold text-slate-800">{match.oppda}</p>
+                            <div className="text-center bg-gray-800/30 rounded-lg p-2">
+                              <p className="text-xs text-gray-500 mb-0.5 flex items-center justify-center gap-1"><Activity className="w-3 h-3" /> OPPDA</p>
+                              <p className="font-semibold text-white">{match.oppda}</p>
                             </div>
-                            <div className="text-center">
-                              <p className="text-xs text-slate-500 mb-0.5">Shot Conv.</p>
-                              <p className="font-semibold text-slate-800">{match.shot_conversion}%</p>
+                            <div className="text-center bg-gray-800/30 rounded-lg p-2">
+                              <p className="text-xs text-gray-500 mb-0.5 flex items-center justify-center gap-1"><Zap className="w-3 h-3" /> Shot Conv.</p>
+                              <p className="font-semibold text-white">{match.shot_conversion}%</p>
                             </div>
                           </div>
                           {match.player_stats && match.player_stats.length > 0 && (
-                            <div className="flex flex-wrap gap-1 mt-2 pt-2 border-t border-slate-200">
-                              <span className="text-xs text-slate-400 mr-1">Players:</span>
+                            <div className="flex flex-wrap gap-1 mt-2 pt-2 border-t border-gray-800">
+                              <span className="text-xs text-gray-500 mr-1">Players:</span>
                               {match.player_stats.map(ps => (
-                                <span key={ps.player_id} className="text-xs bg-white border border-slate-200 px-2 py-0.5 rounded text-slate-700">
+                                <span key={ps.player_id} className="text-xs bg-gray-800/50 border border-gray-700/50 px-2 py-0.5 rounded text-gray-300">
                                   {ps.name}
-                                  {ps.goals > 0 && <span className="text-emerald-600 font-bold ml-1">⚽{ps.goals}</span>}
-                                  {ps.assists > 0 && <span className="text-blue-600 font-bold ml-1">🅰{ps.assists}</span>}
+                                  {ps.goals > 0 && <span className="text-emerald-400 font-bold ml-1">⚽{ps.goals}</span>}
+                                  {ps.assists > 0 && <span className="text-blue-400 font-bold ml-1">🅰{ps.assists}</span>}
                                 </span>
                               ))}
                             </div>
@@ -1204,20 +1233,20 @@ export default function App() {
                 })}
               </div>
             ) : (
-              <div className="text-center text-slate-500 py-8">
+              <div className="text-center text-gray-500 py-8">
                 No matches recorded yet.
               </div>
             )}
-          </CardContent>
-        </Card>
+          </div>
+        </div>
 
-        <div className="grid lg:grid-cols-3 gap-8">
-          
-          <div className="lg:col-span-2 space-y-8">
+        <div className="grid lg:grid-cols-3 gap-6">
+
+          <div className="lg:col-span-2 space-y-6">
             {/* Team Stats Grid */}
             <div>
-              <h2 className="text-xl font-bold mb-4 flex items-center gap-2 text-slate-800">
-                <Activity className="w-5 h-5 text-emerald-600" />
+              <h2 className="text-xl font-bold mb-4 flex items-center gap-2 text-white">
+                <Activity className="w-5 h-5" style={{ color: theme.primary }} />
                 Advanced Team Metrics (Season Avg)
               </h2>
               <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
@@ -1250,44 +1279,50 @@ export default function App() {
             </div>
 
             {/* Player Stats Section */}
-            <div className="grid md:grid-cols-2 gap-8">
+            <div className="grid md:grid-cols-2 gap-6">
               {/* Top Scorers */}
-              <Card className="shadow-sm border-slate-200">
-                <CardHeader className="pb-3 border-b border-slate-100">
-                  <CardTitle className="text-lg flex items-center justify-between">
-                    <span className="flex items-center gap-2">
-                      <Target className="w-5 h-5 text-emerald-600" />
-                      Top Scorers
-                    </span>
-                    <span className="text-sm font-normal text-slate-500 bg-slate-100 px-2 py-1 rounded-full">
-                      {topScorers.length} Players
-                    </span>
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className="p-0">
+              <div className="bg-[#12121c] rounded-2xl border border-gray-800 overflow-hidden shadow-lg shadow-black/30">
+                <div className="px-5 py-3 border-b border-gray-800 flex items-center justify-between">
+                  <span className="flex items-center gap-2">
+                    <Target className="w-5 h-5 text-emerald-400" />
+                    <h3 className="text-lg font-bold text-white">Top Scorers</h3>
+                  </span>
+                  <span className="text-xs font-normal text-gray-500 bg-gray-800 px-2 py-1 rounded-full">
+                    {topScorers.length}
+                  </span>
+                </div>
+                <div>
                   {topScorers.length > 0 ? (
-                    <div className="divide-y divide-slate-100">
+                    <div className="divide-y divide-gray-800/80">
                       {displayedScorers.map((player, index) => (
-                        <div key={player.id} className="flex items-center justify-between p-4 hover:bg-slate-50 transition-colors">
+                        <div key={player.id} className="flex items-center justify-between px-4 py-3 hover:bg-gray-800/40 transition-colors">
                           <div className="flex items-center gap-3">
-                            <span className="text-slate-400 font-mono text-sm w-4">{index + 1}.</span>
+                            {index < 3 ? (
+                              <Award className={`w-4 h-4 flex-shrink-0 ${index === 0 ? 'text-yellow-400' : index === 1 ? 'text-gray-400' : 'text-amber-600'}`} />
+                            ) : (
+                              <span className="text-gray-600 font-mono text-sm w-4 text-center">{index + 1}</span>
+                            )}
                             <button
-                              className="font-medium text-slate-900 hover:text-emerald-600 hover:underline transition-colors text-left"
+                              className="font-medium text-gray-200 hover:underline transition-colors text-left"
+                              style={{ ['--tw-text-opacity' as string]: 1 }}
+                              onMouseEnter={e => (e.currentTarget.style.color = theme.primary)}
+                              onMouseLeave={e => (e.currentTarget.style.color = '')}
                               onClick={() => handlePlayerClick(player)}
                             >
                               {player.name}
                             </button>
                           </div>
-                          <div className="flex items-center gap-4">
-                            <span className="text-sm text-slate-500">{player.matches_played} apps</span>
-                            <span className="font-bold text-lg text-emerald-600 w-8 text-right">{player.goals}</span>
+                          <div className="flex items-center gap-3">
+                            <span className="text-xs text-gray-600">{player.matches_played} apps</span>
+                            <span className="font-bold text-lg text-emerald-400 w-8 text-right">{player.goals}</span>
                           </div>
                         </div>
                       ))}
                       {topScorers.length > 5 && (
-                        <button 
+                        <button
                           onClick={() => setShowAllScorers(!showAllScorers)}
-                          className="w-full p-3 text-sm text-emerald-600 font-medium hover:bg-emerald-50 transition-colors flex items-center justify-center gap-1"
+                          className="w-full p-3 text-sm font-medium hover:bg-gray-800/40 transition-colors flex items-center justify-center gap-1"
+                          style={{ color: theme.primary }}
                         >
                           {showAllScorers ? (
                             <><ChevronUp className="w-4 h-4" /> Show Less</>
@@ -1298,50 +1333,55 @@ export default function App() {
                       )}
                     </div>
                   ) : (
-                    <div className="p-8 text-center text-slate-500">
+                    <div className="p-8 text-center text-gray-500">
                       No goalscorers recorded yet.
                     </div>
                   )}
-                </CardContent>
-              </Card>
+                </div>
+              </div>
 
               {/* Top Assisters */}
-              <Card className="shadow-sm border-slate-200">
-                <CardHeader className="pb-3 border-b border-slate-100">
-                  <CardTitle className="text-lg flex items-center justify-between">
-                    <span className="flex items-center gap-2">
-                      <Users className="w-5 h-5 text-blue-600" />
-                      Top Assisters
-                    </span>
-                    <span className="text-sm font-normal text-slate-500 bg-slate-100 px-2 py-1 rounded-full">
-                      {topAssisters.length} Players
-                    </span>
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className="p-0">
+              <div className="bg-[#12121c] rounded-2xl border border-gray-800 overflow-hidden shadow-lg shadow-black/30">
+                <div className="px-5 py-3 border-b border-gray-800 flex items-center justify-between">
+                  <span className="flex items-center gap-2">
+                    <TrendingUp className="w-5 h-5 text-blue-400" />
+                    <h3 className="text-lg font-bold text-white">Top Assisters</h3>
+                  </span>
+                  <span className="text-xs font-normal text-gray-500 bg-gray-800 px-2 py-1 rounded-full">
+                    {topAssisters.length}
+                  </span>
+                </div>
+                <div>
                   {topAssisters.length > 0 ? (
-                    <div className="divide-y divide-slate-100">
+                    <div className="divide-y divide-gray-800/80">
                       {displayedAssisters.map((player, index) => (
-                        <div key={player.id} className="flex items-center justify-between p-4 hover:bg-slate-50 transition-colors">
+                        <div key={player.id} className="flex items-center justify-between px-4 py-3 hover:bg-gray-800/40 transition-colors">
                           <div className="flex items-center gap-3">
-                            <span className="text-slate-400 font-mono text-sm w-4">{index + 1}.</span>
+                            {index < 3 ? (
+                              <Award className={`w-4 h-4 flex-shrink-0 ${index === 0 ? 'text-yellow-400' : index === 1 ? 'text-gray-400' : 'text-amber-600'}`} />
+                            ) : (
+                              <span className="text-gray-600 font-mono text-sm w-4 text-center">{index + 1}</span>
+                            )}
                             <button
-                              className="font-medium text-slate-900 hover:text-emerald-600 hover:underline transition-colors text-left"
+                              className="font-medium text-gray-200 hover:underline transition-colors text-left"
+                              onMouseEnter={e => (e.currentTarget.style.color = theme.primary)}
+                              onMouseLeave={e => (e.currentTarget.style.color = '')}
                               onClick={() => handlePlayerClick(player)}
                             >
                               {player.name}
                             </button>
                           </div>
-                          <div className="flex items-center gap-4">
-                            <span className="text-sm text-slate-500">{player.matches_played} apps</span>
-                            <span className="font-bold text-lg text-blue-600 w-8 text-right">{player.assists}</span>
+                          <div className="flex items-center gap-3">
+                            <span className="text-xs text-gray-600">{player.matches_played} apps</span>
+                            <span className="font-bold text-lg text-blue-400 w-8 text-right">{player.assists}</span>
                           </div>
                         </div>
                       ))}
                       {topAssisters.length > 5 && (
-                        <button 
+                        <button
                           onClick={() => setShowAllAssisters(!showAllAssisters)}
-                          className="w-full p-3 text-sm text-emerald-600 font-medium hover:bg-emerald-50 transition-colors flex items-center justify-center gap-1"
+                          className="w-full p-3 text-sm font-medium hover:bg-gray-800/40 transition-colors flex items-center justify-center gap-1"
+                          style={{ color: theme.primary }}
                         >
                           {showAllAssisters ? (
                             <><ChevronUp className="w-4 h-4" /> Show Less</>
@@ -1352,12 +1392,12 @@ export default function App() {
                       )}
                     </div>
                   ) : (
-                    <div className="p-8 text-center text-slate-500">
+                    <div className="p-8 text-center text-gray-500">
                       No assists recorded yet.
                     </div>
                   )}
-                </CardContent>
-              </Card>
+                </div>
+              </div>
             </div>
             
             {/* Player Appearances Section */}
@@ -1365,46 +1405,46 @@ export default function App() {
               const sortedByApps = [...playerStats].sort((a, b) => b.matches_played - a.matches_played);
               const displayedApps = showAllAppearances ? sortedByApps : sortedByApps.slice(0, 8);
               return (
-                <Card className="shadow-sm border-slate-200">
-                  <CardHeader className="pb-3 border-b border-slate-100">
-                    <CardTitle className="text-lg flex items-center justify-between">
-                      <span className="flex items-center gap-2">
-                        <Users className="w-5 h-5 text-emerald-600" />
-                        Player Appearances
-                      </span>
-                      <span className="text-sm font-normal text-slate-500 bg-slate-100 px-2 py-1 rounded-full">
-                        {sortedByApps.length} Players
-                      </span>
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent className="p-0">
-                    <div className="divide-y divide-slate-100">
+                <div className="bg-[#12121c] rounded-2xl border border-gray-800 overflow-hidden shadow-lg shadow-black/30">
+                  <div className="px-5 py-3 border-b border-gray-800 flex items-center justify-between">
+                    <span className="flex items-center gap-2">
+                      <Users className="w-5 h-5" style={{ color: theme.primary }} />
+                      <h3 className="text-lg font-bold text-white">Player Appearances</h3>
+                    </span>
+                    <span className="text-xs font-normal text-gray-500 bg-gray-800 px-2 py-1 rounded-full">
+                      {sortedByApps.length}
+                    </span>
+                  </div>
+                  <div>
+                    <div className="divide-y divide-gray-800/80">
                       {displayedApps.map((player, index) => {
                         return (
-                          <div key={player.id} className="flex items-center justify-between px-4 py-3 hover:bg-slate-50 transition-colors">
+                          <div key={player.id} className="flex items-center justify-between px-4 py-3 hover:bg-gray-800/40 transition-colors">
                             <div className="flex items-center gap-3 min-w-0">
-                              <span className="text-slate-400 font-mono text-sm w-5 flex-shrink-0">{index + 1}.</span>
+                              <span className="text-gray-600 font-mono text-sm w-5 flex-shrink-0">{index + 1}.</span>
                               <button
-                                className="font-medium text-slate-900 hover:text-emerald-600 hover:underline transition-colors text-left truncate"
+                                className="font-medium text-gray-200 hover:underline transition-colors text-left truncate"
+                                onMouseEnter={e => (e.currentTarget.style.color = theme.primary)}
+                                onMouseLeave={e => (e.currentTarget.style.color = '')}
                                 onClick={() => handlePlayerClick(player)}
                               >
                                 {player.name}
                               </button>
                             </div>
-                            <div className="flex items-center gap-4 flex-shrink-0">
+                            <div className="flex items-center gap-3 flex-shrink-0">
                               {player.goals > 0 && (
-                                <span className="text-xs font-semibold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-100">
+                                <span className="text-xs font-semibold text-emerald-400 bg-emerald-500/15 px-2 py-0.5 rounded-full border border-emerald-500/20">
                                   {player.goals} {player.goals === 1 ? 'goal' : 'goals'}
                                 </span>
                               )}
                               {player.assists > 0 && (
-                                <span className="text-xs font-semibold text-blue-600 bg-blue-50 px-2 py-0.5 rounded-full border border-blue-100">
+                                <span className="text-xs font-semibold text-blue-400 bg-blue-500/15 px-2 py-0.5 rounded-full border border-blue-500/20">
                                   {player.assists} {player.assists === 1 ? 'assist' : 'assists'}
                                 </span>
                               )}
                               <div className="text-right w-16">
-                                <span className="font-bold text-lg text-slate-700">{player.matches_played}</span>
-                                <span className="text-xs text-slate-400 ml-1">apps</span>
+                                <span className="font-bold text-lg text-white">{player.matches_played}</span>
+                                <span className="text-xs text-gray-500 ml-1">apps</span>
                               </div>
                             </div>
                           </div>
@@ -1414,7 +1454,8 @@ export default function App() {
                     {sortedByApps.length > 8 && (
                       <button
                         onClick={() => setShowAllAppearances(!showAllAppearances)}
-                        className="w-full p-3 text-sm text-emerald-600 font-medium hover:bg-emerald-50 transition-colors flex items-center justify-center gap-1"
+                        className="w-full p-3 text-sm font-medium hover:bg-gray-800/40 transition-colors flex items-center justify-center gap-1"
+                        style={{ color: theme.primary }}
                       >
                         {showAllAppearances ? (
                           <><ChevronUp className="w-4 h-4" /> Show Less</>
@@ -1423,8 +1464,8 @@ export default function App() {
                         )}
                       </button>
                     )}
-                  </CardContent>
-                </Card>
+                  </div>
+                </div>
               );
             })()}
 
@@ -1434,37 +1475,41 @@ export default function App() {
                 .filter(p => p.avg_rating && p.avg_rating > 0)
                 .sort((a, b) => (b.avg_rating || 0) - (a.avg_rating || 0));
               return (
-                <Card className="shadow-sm border-slate-200">
-                  <CardHeader className="pb-3 border-b border-slate-100">
-                    <CardTitle className="text-lg flex items-center justify-between">
-                      <span className="flex items-center gap-2">
-                        <Star className="w-5 h-5 text-amber-500" />
-                        Player Ratings
-                      </span>
-                      <span className="text-sm font-normal text-slate-500 bg-slate-100 px-2 py-1 rounded-full">
-                        {ratedPlayers.length} rated
-                      </span>
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent className="p-0">
-                    <div className="divide-y divide-slate-100">
+                <div className="bg-[#12121c] rounded-2xl border border-gray-800 overflow-hidden shadow-lg shadow-black/30">
+                  <div className="px-5 py-3 border-b border-gray-800 flex items-center justify-between">
+                    <span className="flex items-center gap-2">
+                      <Star className="w-5 h-5 text-amber-400" />
+                      <h3 className="text-lg font-bold text-white">Player Ratings</h3>
+                    </span>
+                    <span className="text-xs font-normal text-gray-500 bg-gray-800 px-2 py-1 rounded-full">
+                      {ratedPlayers.length} rated
+                    </span>
+                  </div>
+                  <div>
+                    <div className="divide-y divide-gray-800/80">
                       {ratedPlayers.map((player, index) => {
                         const rating = player.avg_rating || 0;
-                        const ratingColor = rating >= 7.0 ? 'text-emerald-600' : rating >= 6.0 ? 'text-amber-600' : 'text-rose-500';
-                        const ratingBg = rating >= 7.0 ? 'bg-emerald-50 border-emerald-100' : rating >= 6.0 ? 'bg-amber-50 border-amber-100' : 'bg-rose-50 border-rose-100';
+                        const ratingColor = rating >= 7.0 ? 'text-emerald-400' : rating >= 6.0 ? 'text-amber-400' : 'text-rose-400';
+                        const ratingBg = rating >= 7.0 ? 'bg-emerald-500/15 border-emerald-500/20' : rating >= 6.0 ? 'bg-amber-500/15 border-amber-500/20' : 'bg-rose-500/15 border-rose-500/20';
                         return (
-                          <div key={player.id} className="flex items-center justify-between px-4 py-3 hover:bg-slate-50 transition-colors">
+                          <div key={player.id} className="flex items-center justify-between px-4 py-3 hover:bg-gray-800/40 transition-colors">
                             <div className="flex items-center gap-3">
-                              <span className="text-slate-400 font-mono text-sm w-5">{index + 1}.</span>
+                              {index < 3 ? (
+                                <Award className={`w-4 h-4 flex-shrink-0 ${index === 0 ? 'text-yellow-400' : index === 1 ? 'text-gray-400' : 'text-amber-600'}`} />
+                              ) : (
+                                <span className="text-gray-600 font-mono text-sm w-4 text-center">{index + 1}</span>
+                              )}
                               <button
-                                className="font-medium text-slate-900 hover:text-emerald-600 hover:underline transition-colors text-left"
+                                className="font-medium text-gray-200 hover:underline transition-colors text-left"
+                                onMouseEnter={e => (e.currentTarget.style.color = theme.primary)}
+                                onMouseLeave={e => (e.currentTarget.style.color = '')}
                                 onClick={() => handlePlayerClick(player)}
                               >
                                 {player.name}
                               </button>
                             </div>
-                            <div className="flex items-center gap-4">
-                              <span className="text-xs text-slate-500">{player.matches_played} apps</span>
+                            <div className="flex items-center gap-3">
+                              <span className="text-xs text-gray-600">{player.matches_played} apps</span>
                               <span className={`font-bold text-lg px-3 py-0.5 rounded-lg border ${ratingColor} ${ratingBg}`}>
                                 {rating.toFixed(2)}
                               </span>
@@ -1473,52 +1518,51 @@ export default function App() {
                         );
                       })}
                     </div>
-                  </CardContent>
-                </Card>
+                  </div>
+                </div>
               );
             })()}
 
             {/* Chart Section */}
             {playerStats.length > 0 && (
-              <Card className="shadow-sm border-slate-200">
-                <CardHeader>
-                  <CardTitle className="text-lg">Goal Contributions (Goals + Assists)</CardTitle>
-                </CardHeader>
-                <CardContent>
+              <div className="bg-[#12121c] rounded-2xl border border-gray-800 overflow-hidden shadow-lg shadow-black/30">
+                <div className="px-5 py-3 border-b border-gray-800 flex items-center gap-2">
+                  <Activity className="w-5 h-5" style={{ color: theme.primary }} />
+                  <h3 className="text-lg font-bold text-white">Goal Contributions</h3>
+                </div>
+                <div className="p-5">
                   <div className="h-80 w-full">
                     <ResponsiveContainer width="100%" height="100%">
                       <BarChart
                         data={[...playerStats].sort((a,b) => (b.goals + b.assists) - (a.goals + a.assists)).slice(0, 10)}
                         margin={{ top: 20, right: 30, left: 20, bottom: 5 }}
                       >
-                        <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
-                        <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fill: '#64748b', fontSize: 12 }} />
-                        <YAxis axisLine={false} tickLine={false} tick={{ fill: '#64748b', fontSize: 12 }} />
+                        <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#1e1e2e" />
+                        <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fill: '#6b7280', fontSize: 12 }} />
+                        <YAxis axisLine={false} tickLine={false} tick={{ fill: '#6b7280', fontSize: 12 }} />
                         <RechartsTooltip
-                          cursor={{fill: '#f1f5f9'}}
-                          contentStyle={{ borderRadius: '8px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }}
+                          cursor={{fill: '#1a1a2e'}}
+                          contentStyle={{ borderRadius: '8px', border: '1px solid #374151', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.3)', backgroundColor: '#1a1a2e', color: '#e5e7eb' }}
                         />
                         <Bar dataKey="goals" stackId="a" fill="#10b981" name="Goals" radius={[0, 0, 4, 4]} />
                         <Bar dataKey="assists" stackId="a" fill="#3b82f6" name="Assists" radius={[4, 4, 0, 0]} />
                       </BarChart>
                     </ResponsiveContainer>
                   </div>
-                </CardContent>
-              </Card>
+                </div>
+              </div>
             )}
 
             {/* Position Pie Charts */}
             {playerStats.length > 0 && (
-              <Card className="shadow-sm border-slate-200">
-                <CardHeader>
-                  <CardTitle className="text-lg flex items-center gap-2">
-                    <Users className="w-5 h-5 text-emerald-600" />
-                    Goals & Assists by Position
-                  </CardTitle>
-                </CardHeader>
-                <CardContent>
+              <div className="bg-[#12121c] rounded-2xl border border-gray-800 overflow-hidden shadow-lg shadow-black/30">
+                <div className="px-5 py-3 border-b border-gray-800 flex items-center gap-2">
+                  <Users className="w-5 h-5" style={{ color: theme.primary }} />
+                  <h3 className="text-lg font-bold text-white">Goals & Assists by Position</h3>
+                </div>
+                <div className="p-5">
                   {positionGoalsData.length === 0 && positionAssistsData.length === 0 ? (
-                    <div className="text-center py-8 text-slate-400">
+                    <div className="text-center py-8 text-gray-500">
                       <Users className="w-10 h-10 mx-auto mb-3 opacity-20" />
                       <p className="text-sm">Click a player's name to open their card and set their position</p>
                       <p className="text-xs mt-1 opacity-70">Position charts will appear once positions are assigned</p>
@@ -1527,7 +1571,7 @@ export default function App() {
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                       {positionGoalsData.length > 0 && (
                         <div>
-                          <p className="text-sm font-semibold text-center text-slate-600 mb-2">Goals by Position</p>
+                          <p className="text-sm font-semibold text-center text-gray-400 mb-2">Goals by Position</p>
                           <div className="h-56">
                             <ResponsiveContainer width="100%" height="100%">
                               <PieChart>
@@ -1546,7 +1590,7 @@ export default function App() {
                                 </Pie>
                                 <RechartsTooltip
                                   formatter={(value, name) => [value, POSITION_LABELS[name as string] || name]}
-                                  contentStyle={{ borderRadius: '8px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }}
+                                  contentStyle={{ borderRadius: '8px', border: '1px solid #374151', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.3)', backgroundColor: '#1a1a2e', color: '#e5e7eb' }}
                                 />
                                 <Legend formatter={(value) => POSITION_LABELS[value as string] || value} />
                               </PieChart>
@@ -1556,7 +1600,7 @@ export default function App() {
                       )}
                       {positionAssistsData.length > 0 && (
                         <div>
-                          <p className="text-sm font-semibold text-center text-slate-600 mb-2">Assists by Position</p>
+                          <p className="text-sm font-semibold text-center text-gray-400 mb-2">Assists by Position</p>
                           <div className="h-56">
                             <ResponsiveContainer width="100%" height="100%">
                               <PieChart>
@@ -1575,7 +1619,7 @@ export default function App() {
                                 </Pie>
                                 <RechartsTooltip
                                   formatter={(value, name) => [value, POSITION_LABELS[name as string] || name]}
-                                  contentStyle={{ borderRadius: '8px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }}
+                                  contentStyle={{ borderRadius: '8px', border: '1px solid #374151', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.3)', backgroundColor: '#1a1a2e', color: '#e5e7eb' }}
                                 />
                                 <Legend formatter={(value) => POSITION_LABELS[value as string] || value} />
                               </PieChart>
@@ -1585,22 +1629,20 @@ export default function App() {
                       )}
                     </div>
                   )}
-                </CardContent>
-              </Card>
+                </div>
+              </div>
             )}
           </div>
 
-          <div className="space-y-8">
+          <div className="space-y-6">
             {/* Streaks Widget */}
-            <Card className="shadow-sm border-slate-200 bg-white">
-              <CardHeader className="pb-3 border-b border-slate-100">
-                <CardTitle className="text-lg flex items-center gap-2">
-                  <Flame className="w-5 h-5 text-orange-500" />
-                  Active Streaks
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="p-0">
-                <div className="divide-y divide-slate-100">
+            <div className="bg-[#12121c] rounded-2xl border border-gray-800 overflow-hidden shadow-lg shadow-black/30">
+              <div className="px-5 py-3 border-b border-gray-800 flex items-center gap-2">
+                <Flame className="w-5 h-5 text-orange-400" />
+                <h3 className="text-lg font-bold text-white">Active Streaks</h3>
+              </div>
+              <div className="p-0">
+                <div className="divide-y divide-gray-800/80">
                   <StreakItem 
                     label="Overall Win Streak" 
                     value={streaks?.overallWinStreak || 0} 
@@ -1621,63 +1663,63 @@ export default function App() {
                   />
                   
                   {streaks?.topScoringStreak && streaks.topScoringStreak.maxMatches > 0 && (
-                    <div className="p-4 flex items-center justify-between hover:bg-slate-50 transition-colors">
+                    <div className="p-4 flex items-center justify-between hover:bg-gray-800/40 transition-colors">
                       <div className="flex items-center gap-3">
-                        <div className="p-2 bg-rose-50 rounded-lg"><Target className="w-4 h-4 text-rose-500" /></div>
+                        <div className="p-2 bg-rose-500/15 rounded-lg"><Target className="w-4 h-4 text-rose-400" /></div>
                         <div>
-                          <p className="text-sm font-medium text-slate-900">Scoring Streak</p>
-                          <p className="text-xs text-slate-500">{streaks.topScoringStreak.name}</p>
+                          <p className="text-sm font-medium text-white">Scoring Streak</p>
+                          <p className="text-xs text-gray-500">{streaks.topScoringStreak.name}</p>
                         </div>
                       </div>
                       <div className="text-right">
-                        <p className="font-bold text-slate-900">{streaks.topScoringStreak.maxMatches} <span className="text-xs font-normal text-slate-500">Matches</span></p>
-                        <p className="text-xs font-medium text-emerald-600">{streaks.topScoringStreak.maxGoals} Goals</p>
+                        <p className="font-bold text-white">{streaks.topScoringStreak.maxMatches} <span className="text-xs font-normal text-gray-500">Matches</span></p>
+                        <p className="text-xs font-medium text-emerald-400">{streaks.topScoringStreak.maxGoals} Goals</p>
                       </div>
                     </div>
                   )}
 
                   {streaks?.topAssistStreak && streaks.topAssistStreak.maxMatches > 0 && (
-                    <div className="p-4 flex items-center justify-between hover:bg-slate-50 transition-colors">
+                    <div className="p-4 flex items-center justify-between hover:bg-gray-800/40 transition-colors">
                       <div className="flex items-center gap-3">
-                        <div className="p-2 bg-blue-50 rounded-lg"><Users className="w-4 h-4 text-blue-500" /></div>
+                        <div className="p-2 bg-blue-500/15 rounded-lg"><Users className="w-4 h-4 text-blue-400" /></div>
                         <div>
-                          <p className="text-sm font-medium text-slate-900">Assist Streak</p>
-                          <p className="text-xs text-slate-500">{streaks.topAssistStreak.name}</p>
+                          <p className="text-sm font-medium text-white">Assist Streak</p>
+                          <p className="text-xs text-gray-500">{streaks.topAssistStreak.name}</p>
                         </div>
                       </div>
                       <div className="text-right">
-                        <p className="font-bold text-slate-900">{streaks.topAssistStreak.maxMatches} <span className="text-xs font-normal text-slate-500">Matches</span></p>
-                        <p className="text-xs font-medium text-blue-600">{streaks.topAssistStreak.maxAssists} Assists</p>
+                        <p className="font-bold text-white">{streaks.topAssistStreak.maxMatches} <span className="text-xs font-normal text-gray-500">Matches</span></p>
+                        <p className="text-xs font-medium text-blue-400">{streaks.topAssistStreak.maxAssists} Assists</p>
                       </div>
                     </div>
                   )}
                 </div>
-              </CardContent>
-            </Card>
+              </div>
+            </div>
           </div>
         </div>
 
         {/* Upload Section at the bottom */}
-        <Card className="border-emerald-100 shadow-sm overflow-hidden mt-12">
-          <div className="bg-emerald-50/50 p-6 border-b border-emerald-100">
-            <h2 className="text-lg font-semibold text-emerald-900 flex items-center gap-2">
-              <Upload className="w-5 h-5 text-emerald-600" />
+        <div className="bg-[#12121c] rounded-2xl border border-gray-800 overflow-hidden shadow-lg shadow-black/30 mt-6">
+          <div className="p-5 border-b border-gray-800" style={{ backgroundColor: theme.primary + '10' }}>
+            <h2 className="text-lg font-bold text-white flex items-center gap-2">
+              <Upload className="w-5 h-5" style={{ color: theme.primary }} />
               Upload Match Stats
             </h2>
-            <p className="text-sm text-emerald-700 mt-1">
+            <p className="text-sm text-gray-400 mt-1">
               Upload a screenshot from Football Manager or describe your stats naturally. Claude will extract and update them automatically.
             </p>
           </div>
-          <CardContent className="p-6">
+          <div className="p-5">
             <div className="space-y-4">
               {uploadImages.length > 0 ? (
                 <div className="flex flex-wrap gap-4">
                   {uploadImages.map((img, idx) => (
                     <div key={idx} className="relative inline-block">
-                      <img src={img} alt={`Uploaded stats ${idx + 1}`} className="max-h-48 rounded-md border border-slate-200" />
-                      <button 
+                      <img src={img} alt={`Uploaded stats ${idx + 1}`} className="max-h-48 rounded-md border border-gray-700" />
+                      <button
                         onClick={() => setUploadImages(prev => prev.filter((_, i) => i !== idx))}
-                        className="absolute -top-2 -right-2 bg-white rounded-full p-1 shadow-md border border-slate-200 hover:bg-slate-50 text-slate-600"
+                        className="absolute -top-2 -right-2 bg-gray-800 rounded-full p-1 shadow-md border border-gray-600 hover:bg-gray-700 text-gray-300"
                       >
                         <X className="w-4 h-4" />
                       </button>
@@ -1685,8 +1727,8 @@ export default function App() {
                   ))}
                   {uploadImages.length < 4 && (
                     <div className="flex items-center justify-center w-32 h-32">
-                      <label className="flex flex-col items-center justify-center w-full h-full border-2 border-slate-300 border-dashed rounded-lg cursor-pointer bg-slate-50 hover:bg-slate-100 transition-colors">
-                        <Plus className="w-6 h-6 text-slate-400" />
+                      <label className="flex flex-col items-center justify-center w-full h-full border-2 border-gray-700 border-dashed rounded-lg cursor-pointer bg-[#0f0f1a] hover:bg-gray-800/50 transition-colors">
+                        <Plus className="w-6 h-6 text-gray-500" />
                         <input type="file" className="hidden" accept="image/*" multiple onChange={handleImageUpload} />
                       </label>
                     </div>
@@ -1694,19 +1736,19 @@ export default function App() {
                 </div>
               ) : (
                 <div className="flex items-center justify-center w-full">
-                  <label className="flex flex-col items-center justify-center w-full h-32 border-2 border-slate-300 border-dashed rounded-lg cursor-pointer bg-slate-50 hover:bg-slate-100 transition-colors">
+                  <label className="flex flex-col items-center justify-center w-full h-32 border-2 border-gray-700 border-dashed rounded-lg cursor-pointer bg-[#0f0f1a] hover:bg-gray-800/50 transition-colors">
                     <div className="flex flex-col items-center justify-center pt-5 pb-6">
-                      <ImageIcon className="w-8 h-8 mb-3 text-slate-400" />
-                      <p className="mb-2 text-sm text-slate-500"><span className="font-semibold">Click to upload up to 4 screenshots</span> or drag and drop</p>
-                      <p className="text-xs text-slate-400">PNG, JPG up to 10MB</p>
+                      <ImageIcon className="w-8 h-8 mb-3 text-gray-500" />
+                      <p className="mb-2 text-sm text-gray-400"><span className="font-semibold">Click to upload up to 4 screenshots</span> or drag and drop</p>
+                      <p className="text-xs text-gray-600">PNG, JPG up to 10MB</p>
                     </div>
                     <input type="file" className="hidden" accept="image/*" multiple onChange={handleImageUpload} />
                   </label>
                 </div>
               )}
-              
+
               <textarea
-                className="w-full h-24 border border-slate-200 rounded-lg p-3 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent resize-none"
+                className="w-full h-24 border border-gray-700 bg-[#0f0f1a] text-white rounded-lg p-3 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent resize-none placeholder-gray-500"
                 placeholder="Or paste match stats here... e.g., 'Won 3-1 against Hapoel Tel Aviv in Ligat Ha'Al. Goals: David (2), Pierrot. Possession 60%...'"
                 value={uploadText}
                 onChange={(e) => setUploadText(e.target.value)}
@@ -1714,12 +1756,13 @@ export default function App() {
             </div>
             <div className="mt-4 flex flex-col items-end">
               {!selectedSeason && (
-                <p className="text-sm text-rose-500 mb-2">Please create and select a season first before uploading stats.</p>
+                <p className="text-sm text-rose-400 mb-2">Please create and select a season first before uploading stats.</p>
               )}
-              <Button 
-                onClick={handleUploadStats} 
+              <Button
+                onClick={handleUploadStats}
                 disabled={isUploading || (!uploadText.trim() && uploadImages.length === 0) || !selectedSeason}
-                className="bg-emerald-600 hover:bg-emerald-700 text-white"
+                className="text-white"
+                style={{ backgroundColor: theme.primary }}
               >
                 {isUploading ? (
                   <span className="flex items-center gap-2">
@@ -1734,8 +1777,8 @@ export default function App() {
                 )}
               </Button>
             </div>
-          </CardContent>
-        </Card>
+          </div>
+        </div>
 
       </main>
     </div>
@@ -1744,34 +1787,32 @@ export default function App() {
 
 function StatCard({ title, value, icon, subtitle, trend }: { title: string, value: string | number, icon: React.ReactNode, subtitle?: string, trend?: string }) {
   return (
-    <Card className="shadow-sm border-slate-200 hover:shadow-md transition-shadow">
-      <CardContent className="p-5">
-        <div className="flex justify-between items-start mb-4">
-          <p className="text-sm font-medium text-slate-500">{title}</p>
-          <div className="p-2 bg-slate-50 rounded-lg">
-            {icon}
-          </div>
+    <div className="bg-[#12121c] rounded-xl border border-gray-800 hover:border-gray-700 transition-colors shadow-lg shadow-black/20 p-5">
+      <div className="flex justify-between items-start mb-4">
+        <p className="text-sm font-medium text-gray-400">{title}</p>
+        <div className="p-2 bg-gray-800/50 rounded-lg">
+          {icon}
         </div>
-        <div className="flex items-baseline gap-2">
-          <h3 className="text-2xl font-bold text-slate-900">{value}</h3>
-        </div>
-        {subtitle && <p className="text-xs text-slate-400 mt-1">{subtitle}</p>}
-      </CardContent>
-    </Card>
+      </div>
+      <div className="flex items-baseline gap-2">
+        <h3 className="text-2xl font-bold text-white">{value}</h3>
+      </div>
+      {subtitle && <p className="text-xs text-gray-500 mt-1">{subtitle}</p>}
+    </div>
   );
 }
 
 function StreakItem({ label, value, suffix, icon }: { label: string, value: number, suffix: string, icon: React.ReactNode }) {
   return (
-    <div className="p-4 flex items-center justify-between hover:bg-slate-50 transition-colors">
+    <div className="p-4 flex items-center justify-between hover:bg-gray-800/40 transition-colors">
       <div className="flex items-center gap-3">
-        <div className="p-2 bg-slate-50 rounded-lg">
+        <div className="p-2 bg-gray-800/50 rounded-lg">
           {icon}
         </div>
-        <p className="text-sm font-medium text-slate-900">{label}</p>
+        <p className="text-sm font-medium text-white">{label}</p>
       </div>
-      <p className="font-bold text-slate-900">
-        {value} <span className="text-xs font-normal text-slate-500">{suffix}</span>
+      <p className="font-bold text-white">
+        {value} <span className="text-xs font-normal text-gray-500">{suffix}</span>
       </p>
     </div>
   );
