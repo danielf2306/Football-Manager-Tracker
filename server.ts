@@ -552,17 +552,20 @@ app.post('/api/upload-stats', async (req, res) => {
           - A player's NAME HIGHLIGHTED/COLORED IN YELLOW text → yellow_cards=1 (FM sometimes highlights the name itself in yellow instead of showing a card icon)
           - A player's NAME HIGHLIGHTED/COLORED IN RED text → red_cards=1 (FM sometimes highlights the name itself in red)
           - If the name text color is different from other players (yellow or red tint), that player received a card.
-      13. If goal events with minutes are visible in a match report (e.g., "Smith 23'", "Jones 67'"), extract them in goal_events.
-          Each entry in goal_events represents ONE goal (if a player scored twice, add two entries).
-      14. PENALTY DETECTION (CRITICAL — look carefully for these specific icons):
-          In Football Manager, penalty kicks are indicated by a GOAL/NET icon with a symbol inside it:
-          - SCORED PENALTY: A goal/net icon with a ✓ (checkmark / V shape) INSIDE the goal icon. This means the penalty was converted into a goal.
-            → Mark the goal_event with is_penalty=true. This goal IS counted in goals_for.
-          - MISSED PENALTY: A goal/net icon with a ✗ (X shape / cross) INSIDE the goal icon. This means the penalty was missed/saved.
-            → Add a goal_event with is_penalty=true AND is_penalty_missed=true. This does NOT count as a goal.
-          These icons appear in the match event timeline next to the player who took the penalty.
-          Look for any small goal/net shaped icon — if it has a V/checkmark inside → scored pen. If it has an X/cross inside → missed pen.
-          Regular goals do NOT have this goal-with-symbol icon — they use a plain football/ball icon instead.
+      13. GOAL EVENTS — extract all goals visible in the match event timeline:
+          In Football Manager, the match timeline shows events with icons next to player names and minutes.
+          GOAL TYPES — identify each goal event by its icon:
+          a) REGULAR GOAL: marked with a FOOTBALL/BALL icon (⚽). Extract as a normal goal_event (is_penalty=false).
+          b) SCORED PENALTY: marked with a small GOAL/NET icon that has a CHECKMARK or V-shape (✓) drawn inside it.
+             → Extract as goal_event with is_penalty=true. Counts as a goal (included in goals_for).
+          c) MISSED PENALTY: marked with a small GOAL/NET icon that has an X or CROSS (✗) drawn inside it.
+             → Extract as goal_event with is_penalty=true AND is_penalty_missed=true. Does NOT count as a goal.
+          Rules:
+          - Each event = ONE goal_event entry. If a player scored twice, add two entries.
+          - Own goals by the opponent (beneficial to us) → is_own_goal=true, player_name=null.
+          - Do NOT skip any goal events. ALL goals in the timeline must be extracted.
+          - is_penalty is ONLY true when you see the specific goal/net icon with a mark inside.
+            If you are unsure whether it's a penalty, default to is_penalty=false (regular goal).
 
       ${text ? `Additional Context: "${text}"` : ''}`;
 
