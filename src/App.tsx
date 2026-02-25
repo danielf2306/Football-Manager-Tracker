@@ -1873,8 +1873,7 @@ export default function App() {
             const result = m.goals_for > m.goals_against ? 'W' : m.goals_for < m.goals_against ? 'L' : 'D';
             const rawDiff = m.goals_for - m.goals_against;
             return {
-            opponent: m.opponent.length > 10 ? m.opponent.slice(0, 9) + '…' : m.opponent,
-            fullOpponent: m.opponent,
+            opponent: m.opponent,
             diff: result === 'D' ? -0.4 : rawDiff,
             result,
             score: `${m.goals_for}-${m.goals_against}`,
@@ -1894,15 +1893,26 @@ export default function App() {
                 <span className="text-xs text-gray-500">Last {momentumData.length} matches</span>
               </div>
               <div className="p-4">
-                <div className="h-36">
+                <div className="h-48">
                   <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={momentumData} margin={{ top: 10, right: 10, left: -20, bottom: 5 }}>
+                    <BarChart data={momentumData} margin={{ top: 10, right: 10, left: -20, bottom: 30 }}>
                       <CartesianGrid strokeDasharray="3 3" stroke="#1e1e30" vertical={false} />
                       <XAxis
                         dataKey="opponent"
-                        tick={{ fill: '#6b7280', fontSize: 11 }}
+                        tick={(props: any) => {
+                          const { x, y, payload } = props;
+                          const words = (payload.value as string).split(' ');
+                          return (
+                            <text x={x} y={y + 8} textAnchor="middle" fill="#6b7280" fontSize={10}>
+                              {words.map((word: string, i: number) => (
+                                <tspan x={x} dy={i === 0 ? 0 : 12} key={i}>{word}</tspan>
+                              ))}
+                            </text>
+                          );
+                        }}
                         axisLine={{ stroke: '#374151' }}
                         tickLine={false}
+                        interval={0}
                       />
                       <YAxis
                         tick={{ fill: '#6b7280', fontSize: 11 }}
@@ -1919,13 +1929,7 @@ export default function App() {
                           const color = d.result === 'W' ? '#34d399' : d.result === 'L' ? '#fb7185' : '#9ca3af';
                           return [`${d.score} (${d.result === 'W' ? 'Win' : d.result === 'L' ? 'Loss' : 'Draw'})`, ''];
                         }}
-                        labelFormatter={(label: string, payload: any[]) => {
-                          if (payload && payload[0]) {
-                            const d = payload[0].payload;
-                            return `${d.fullOpponent}`;
-                          }
-                          return label;
-                        }}
+                        labelFormatter={(label: string) => label}
                         cursor={{ fill: 'rgba(255,255,255,0.03)' }}
                       />
                       <Bar dataKey="diff" radius={[4, 4, 0, 0]} maxBarSize={40}>
