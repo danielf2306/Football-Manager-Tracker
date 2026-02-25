@@ -178,6 +178,8 @@ export default function App() {
   const [statDrillDown, setStatDrillDown] = useState<{ title: string; key: string } | null>(null);
   const [showGoalContribDetails, setShowGoalContribDetails] = useState(false);
   const [showLastMatchAdvanced, setShowLastMatchAdvanced] = useState(false);
+  const [addingGoalForPlayer, setAddingGoalForPlayer] = useState<{ index: number; name: string } | null>(null);
+  const [newGoalMinute, setNewGoalMinute] = useState('');
   const [showAllRatings, setShowAllRatings] = useState(false);
   
   // State for editing matches and monthly summary
@@ -1105,38 +1107,89 @@ export default function App() {
                       <h3 className="text-lg font-semibold text-white flex items-center gap-2"><Users className="w-4 h-4" style={{ color: theme.primary }} /> Player Stats</h3>
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         {editingMatch.player_stats.map((stat, index) => (
-                          <div key={stat.player_id} className="flex items-center gap-4 bg-[#0f0f1a] p-3 rounded-md border border-gray-700/50">
-                            <span className="flex-1 font-medium text-gray-200">{stat.name}</span>
-                            <div className="flex items-center gap-2">
-                              <label className="text-xs text-gray-500">Goals</label>
-                              <input
-                                type="number"
-                                min="0"
-                                className="w-16 border border-gray-600 bg-[#0f0f1a] text-white rounded-md px-2 py-1 text-sm focus:ring-2 focus:ring-emerald-500 outline-none"
-                                value={stat.goals}
-                                onFocus={(e) => e.target.select()}
-                                onChange={(e) => {
-                                  const newStats = [...(editingMatch.player_stats || [])];
-                                  newStats[index] = { ...newStats[index], goals: e.target.value as any };
-                                  setEditingMatch({...editingMatch, player_stats: newStats});
-                                }}
-                              />
+                          <div key={stat.player_id} className="bg-[#0f0f1a] p-3 rounded-md border border-gray-700/50">
+                            <div className="flex items-center gap-4">
+                              <span className="flex-1 font-medium text-gray-200">{stat.name}</span>
+                              <div className="flex items-center gap-2">
+                                <label className="text-xs text-gray-500">Goals</label>
+                                <span className="text-white font-semibold text-sm w-6 text-center">{stat.goals}</span>
+                                <button
+                                  type="button"
+                                  className="w-6 h-6 rounded bg-emerald-600/20 border border-emerald-600/40 text-emerald-400 flex items-center justify-center hover:bg-emerald-600/30 transition-colors"
+                                  onClick={() => { setAddingGoalForPlayer({ index, name: stat.name }); setNewGoalMinute(''); }}
+                                  title="Add goal"
+                                >
+                                  <Plus className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+                              <div className="flex items-center gap-2">
+                                <label className="text-xs text-gray-500">Assists</label>
+                                <input
+                                  type="number"
+                                  min="0"
+                                  className="w-16 border border-gray-600 bg-[#0f0f1a] text-white rounded-md px-2 py-1 text-sm focus:ring-2 focus:ring-emerald-500 outline-none"
+                                  value={stat.assists}
+                                  onFocus={(e) => e.target.select()}
+                                  onChange={(e) => {
+                                    const newStats = [...(editingMatch.player_stats || [])];
+                                    newStats[index] = { ...newStats[index], assists: e.target.value as any };
+                                    setEditingMatch({...editingMatch, player_stats: newStats});
+                                  }}
+                                />
+                              </div>
                             </div>
-                            <div className="flex items-center gap-2">
-                              <label className="text-xs text-gray-500">Assists</label>
-                              <input
-                                type="number"
-                                min="0"
-                                className="w-16 border border-gray-600 bg-[#0f0f1a] text-white rounded-md px-2 py-1 text-sm focus:ring-2 focus:ring-emerald-500 outline-none"
-                                value={stat.assists}
-                                onFocus={(e) => e.target.select()}
-                                onChange={(e) => {
-                                  const newStats = [...(editingMatch.player_stats || [])];
-                                  newStats[index] = { ...newStats[index], assists: e.target.value as any };
-                                  setEditingMatch({...editingMatch, player_stats: newStats});
-                                }}
-                              />
-                            </div>
+                            {addingGoalForPlayer?.index === index && (
+                              <div className="flex items-center gap-2 mt-2 pt-2 border-t border-gray-700/30">
+                                <span className="text-xs text-gray-400">Minute:</span>
+                                <input
+                                  type="number"
+                                  min="1"
+                                  max="120"
+                                  autoFocus
+                                  className="w-16 border border-gray-600 bg-[#0f0f1a] text-white rounded-md px-2 py-1 text-sm focus:ring-2 focus:ring-emerald-500 outline-none"
+                                  value={newGoalMinute}
+                                  onChange={(e) => setNewGoalMinute(e.target.value)}
+                                  onKeyDown={(e) => {
+                                    if (e.key === 'Enter' && newGoalMinute) {
+                                      const minute = Number(newGoalMinute) || 0;
+                                      const newEvent = { player_name: addingGoalForPlayer.name, minute, is_own_goal: false, is_penalty: false };
+                                      const newGoalEvents = [...(editingMatch.goal_events || []), newEvent];
+                                      const newStats = [...(editingMatch.player_stats || [])];
+                                      newStats[addingGoalForPlayer.index] = { ...newStats[addingGoalForPlayer.index], goals: (Number(newStats[addingGoalForPlayer.index].goals) || 0) + 1 };
+                                      setEditingMatch({ ...editingMatch, goal_events: newGoalEvents, player_stats: newStats });
+                                      setAddingGoalForPlayer(null);
+                                      setNewGoalMinute('');
+                                    } else if (e.key === 'Escape') {
+                                      setAddingGoalForPlayer(null);
+                                    }
+                                  }}
+                                />
+                                <button
+                                  type="button"
+                                  className="px-2 py-1 rounded bg-emerald-600 text-white text-xs font-medium hover:bg-emerald-700 transition-colors disabled:opacity-40"
+                                  disabled={!newGoalMinute}
+                                  onClick={() => {
+                                    const minute = Number(newGoalMinute) || 0;
+                                    const newEvent = { player_name: addingGoalForPlayer.name, minute, is_own_goal: false, is_penalty: false };
+                                    const newGoalEvents = [...(editingMatch.goal_events || []), newEvent];
+                                    const newStats = [...(editingMatch.player_stats || [])];
+                                    newStats[addingGoalForPlayer.index] = { ...newStats[addingGoalForPlayer.index], goals: (Number(newStats[addingGoalForPlayer.index].goals) || 0) + 1 };
+                                    setEditingMatch({ ...editingMatch, goal_events: newGoalEvents, player_stats: newStats });
+                                    setAddingGoalForPlayer(null);
+                                    setNewGoalMinute('');
+                                  }}
+                                >
+                                  Add
+                                </button>
+                                <button
+                                  type="button"
+                                  className="px-2 py-1 rounded text-gray-400 text-xs hover:text-white transition-colors"
+                                  onClick={() => setAddingGoalForPlayer(null)}
+                                >
+                                  Cancel
+                                </button>
+                              </div>
+                            )}
                           </div>
                         ))}
                       </div>
@@ -1148,8 +1201,21 @@ export default function App() {
                       <h3 className="text-lg font-semibold text-white flex items-center gap-2"><Target className="w-4 h-4" style={{ color: theme.primary }} /> Goal Events</h3>
                       <div className="space-y-2">
                         {editingMatch.goal_events.map((ge, index) => (
-                          <div key={ge.id || index} className="flex items-center gap-3 bg-[#0f0f1a] p-3 rounded-md border border-gray-700/50">
-                            <span className="text-xs text-gray-500 font-mono w-8 flex-shrink-0">{ge.minute ? `${ge.minute}'` : '-'}</span>
+                          <div key={ge.id || `new-${index}`} className="flex items-center gap-3 bg-[#0f0f1a] p-3 rounded-md border border-gray-700/50">
+                            <input
+                              type="number"
+                              min="1"
+                              max="120"
+                              className="w-14 border border-gray-600 bg-[#0f0f1a] text-gray-300 rounded px-1.5 py-0.5 text-xs font-mono text-center focus:ring-1 focus:ring-emerald-500 outline-none"
+                              value={ge.minute || ''}
+                              placeholder="-"
+                              onFocus={(e) => e.target.select()}
+                              onChange={(e) => {
+                                const newEvents = [...(editingMatch.goal_events || [])];
+                                newEvents[index] = { ...newEvents[index], minute: Number(e.target.value) || 0 };
+                                setEditingMatch({...editingMatch, goal_events: newEvents});
+                              }}
+                            />
                             <span className="flex-1 font-medium text-gray-200 text-sm">
                               {ge.is_own_goal ? <>{ge.player_name || 'Unknown'} <span className="text-rose-400 text-xs">(o.g.)</span></> : (ge.player_name || 'Unknown')}
                             </span>
@@ -1168,6 +1234,25 @@ export default function App() {
                             >
                               {ge.is_penalty ? 'Penalty' : 'Open Play'}
                             </button>
+                            {!ge.is_own_goal && (
+                              <button
+                                type="button"
+                                className="text-gray-600 hover:text-rose-400 transition-colors"
+                                title="Remove goal"
+                                onClick={() => {
+                                  const event = (editingMatch.goal_events || [])[index];
+                                  const newEvents = (editingMatch.goal_events || []).filter((_, i) => i !== index);
+                                  const newStats = [...(editingMatch.player_stats || [])];
+                                  const pIdx = newStats.findIndex(ps => ps.name === event.player_name);
+                                  if (pIdx !== -1) {
+                                    newStats[pIdx] = { ...newStats[pIdx], goals: Math.max(0, (Number(newStats[pIdx].goals) || 0) - 1) };
+                                  }
+                                  setEditingMatch({ ...editingMatch, goal_events: newEvents, player_stats: newStats });
+                                }}
+                              >
+                                <X className="w-4 h-4" />
+                              </button>
+                            )}
                           </div>
                         ))}
                       </div>
@@ -1842,7 +1927,7 @@ export default function App() {
                             </div>
                             <div className="text-center bg-gray-800/30 rounded-lg p-2">
                               <p className="text-xs text-gray-500 mb-0.5 flex items-center justify-center gap-1"><Zap className="w-3 h-3" /> Shot Conv.</p>
-                              <p className="font-semibold text-white">{match.shot_conversion}%</p>
+                              <p className="font-semibold text-white">{match.total_shots > 0 ? ((match.goals_for / match.total_shots) * 100).toFixed(1) : '0'}%</p>
                             </div>
                           </div>
                           {match.player_stats && match.player_stats.length > 0 && (
