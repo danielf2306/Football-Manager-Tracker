@@ -180,6 +180,7 @@ export default function App() {
   // State for editing matches and monthly summary
   const [editingMatch, setEditingMatch] = useState<Match | null>(null);
   const [expandedMatchId, setExpandedMatchId] = useState<number | null>(null);
+  const [showAllMatches, setShowAllMatches] = useState(false);
   const [showMonthlySummary, setShowMonthlySummary] = useState(false);
   const [summaryMonth, setSummaryMonth] = useState<string>('');
   const [summaryStartMonth, setSummaryStartMonth] = useState<string>('');
@@ -239,6 +240,7 @@ export default function App() {
       setStreaks(data.streaks);
       setLastMatch(data.lastMatch);
       setMatches(data.matches || []);
+      setShowAllMatches(false);
       setGoalTiming(data.goalTiming || null);
       setHasGoalTimingData(data.hasGoalTimingData || false);
       setPlayerCardsByCompetition(data.playerCardsByCompetition || {});
@@ -1728,7 +1730,11 @@ export default function App() {
           <div className="p-0">
             {matches.length > 0 ? (
               <div className="divide-y divide-gray-800/80 max-h-[600px] overflow-y-auto">
-                {matches.slice().reverse().map((match) => {
+                {(() => {
+                  const reversed = matches.slice().reverse();
+                  const displayedMatches = showAllMatches ? reversed : reversed.slice(0, 5);
+                  return displayedMatches;
+                })().map((match) => {
                   const isExpanded = expandedMatchId === match.id;
                   const result = match.goals_for > match.goals_against ? 'W' : match.goals_for < match.goals_against ? 'L' : 'D';
                   const resultColor = result === 'W' ? 'text-emerald-400 bg-emerald-500/15 border-emerald-500/20' : result === 'L' ? 'text-rose-400 bg-rose-500/15 border-rose-500/20' : 'text-gray-400 bg-gray-700/50 border-gray-600/30';
@@ -1816,6 +1822,18 @@ export default function App() {
                     </div>
                   );
                 })}
+                {matches.length > 5 && (
+                  <button
+                    className="w-full py-2.5 text-sm font-medium text-gray-400 hover:text-white hover:bg-gray-800/40 transition-colors flex items-center justify-center gap-1.5"
+                    onClick={() => setShowAllMatches(!showAllMatches)}
+                  >
+                    {showAllMatches ? (
+                      <><ChevronUp className="w-4 h-4" /> Show Last 5</>
+                    ) : (
+                      <><ChevronDown className="w-4 h-4" /> Show All {matches.length} Matches</>
+                    )}
+                  </button>
+                )}
               </div>
             ) : (
               <div className="text-center text-gray-500 py-8">
