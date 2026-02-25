@@ -301,7 +301,7 @@ app.get('/api/seasons/:id/stats', (req, res) => {
 
   // Fetch all goal events for the season (for penalty indicators)
   const allGoalEvents = db.prepare(`
-    SELECT mg.match_id, mg.player_id, mg.minute, mg.is_own_goal, mg.is_penalty, p.name as player_name
+    SELECT mg.id as goal_id, mg.match_id, mg.player_id, mg.minute, mg.is_own_goal, mg.is_penalty, p.name as player_name
     FROM match_goals mg
     JOIN matches m ON mg.match_id = m.id
     LEFT JOIN players p ON mg.player_id = p.id
@@ -325,6 +325,7 @@ app.get('/api/seasons/:id/stats', (req, res) => {
     const goal_events = (allGoalEvents as any[])
       .filter((ge: any) => ge.match_id === match.id)
       .map((ge: any) => ({
+        id: ge.goal_id,
         player_name: ge.player_name,
         minute: ge.minute,
         is_own_goal: !!ge.is_own_goal,
@@ -414,7 +415,7 @@ app.delete('/api/seasons/:id/stats', (req, res) => {
 // Update a specific match
 app.put('/api/matches/:id', (req, res) => {
   const matchId = req.params.id;
-  const { opponent, competition, match_date, goals_for, goals_against, possession, xg, oppda, shot_conversion, shots_on_target, total_shots, penalties_won, penalties_scored, corners, fouls, crosses_completed, crosses_total, clear_cut_chances, pass_accuracy, woodwork, final_third_passes, offsides, player_stats } = req.body;
+  const { opponent, competition, match_date, goals_for, goals_against, possession, xg, oppda, shot_conversion, shots_on_target, total_shots, penalties_won, penalties_scored, corners, fouls, crosses_completed, crosses_total, clear_cut_chances, pass_accuracy, woodwork, final_third_passes, offsides, player_stats, goal_events } = req.body;
 
   try {
     db.transaction(() => {
@@ -449,6 +450,15 @@ app.put('/api/matches/:id', (req, res) => {
             matchId,
             stat.player_id
           );
+        }
+      }
+
+      if (goal_events && Array.isArray(goal_events)) {
+        const updateGoal = db.prepare('UPDATE match_goals SET is_penalty = ? WHERE id = ?');
+        for (const ge of goal_events) {
+          if (ge.id) {
+            updateGoal.run(ge.is_penalty ? 1 : 0, ge.id);
+          }
         }
       }
     })();
