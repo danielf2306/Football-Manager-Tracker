@@ -3915,11 +3915,9 @@ export default function App() {
                                   outerRadius={75}
                                   dataKey="value"
                                   paddingAngle={3}
-                                  cursor="pointer"
-                                  onClick={(data) => setSelectedPositionChart(prev => prev?.position === data.name && prev?.type === 'goals' ? null : { position: data.name, type: 'goals' })}
                                 >
                                   {positionGoalsData.map((entry) => (
-                                    <Cell key={entry.name} fill={POSITION_COLORS[entry.name] || '#94a3b8'} stroke={selectedPositionChart?.position === entry.name && selectedPositionChart?.type === 'goals' ? '#ffffff' : 'none'} strokeWidth={selectedPositionChart?.position === entry.name && selectedPositionChart?.type === 'goals' ? 2 : 0} />
+                                    <Cell key={entry.name} fill={POSITION_COLORS[entry.name] || '#94a3b8'} stroke={selectedPositionChart?.position === entry.name && selectedPositionChart?.type === 'goals' ? '#ffffff' : 'none'} strokeWidth={selectedPositionChart?.position === entry.name && selectedPositionChart?.type === 'goals' ? 2 : 0} cursor="pointer" onClick={() => setSelectedPositionChart(prev => prev?.position === entry.name && prev?.type === 'goals' ? null : { position: entry.name, type: 'goals' })} />
                                   ))}
                                 </Pie>
                                 <RechartsTooltip
@@ -3972,11 +3970,9 @@ export default function App() {
                                   outerRadius={75}
                                   dataKey="value"
                                   paddingAngle={3}
-                                  cursor="pointer"
-                                  onClick={(data) => setSelectedPositionChart(prev => prev?.position === data.name && prev?.type === 'assists' ? null : { position: data.name, type: 'assists' })}
                                 >
                                   {positionAssistsData.map((entry) => (
-                                    <Cell key={entry.name} fill={POSITION_COLORS[entry.name] || '#94a3b8'} stroke={selectedPositionChart?.position === entry.name && selectedPositionChart?.type === 'assists' ? '#ffffff' : 'none'} strokeWidth={selectedPositionChart?.position === entry.name && selectedPositionChart?.type === 'assists' ? 2 : 0} />
+                                    <Cell key={entry.name} fill={POSITION_COLORS[entry.name] || '#94a3b8'} stroke={selectedPositionChart?.position === entry.name && selectedPositionChart?.type === 'assists' ? '#ffffff' : 'none'} strokeWidth={selectedPositionChart?.position === entry.name && selectedPositionChart?.type === 'assists' ? 2 : 0} cursor="pointer" onClick={() => setSelectedPositionChart(prev => prev?.position === entry.name && prev?.type === 'assists' ? null : { position: entry.name, type: 'assists' })} />
                                   ))}
                                 </Pie>
                                 <RechartsTooltip
