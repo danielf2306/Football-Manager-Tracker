@@ -224,6 +224,7 @@ export default function App() {
   const [goalTimingDetails, setGoalTimingDetails] = useState<Record<string, { player_name: string; minute: number; opponent: string; match_date: string; score: string; is_penalty: boolean }[]> | null>(null);
   const [selectedGoalPeriod, setSelectedGoalPeriod] = useState<string | null>(null);
   const [hasGoalTimingData, setHasGoalTimingData] = useState(false);
+  const [selectedPositionChart, setSelectedPositionChart] = useState<{ position: string; type: 'goals' | 'assists' } | null>(null);
 
   // Per-player per-competition card suspension data
   const [playerCardsByCompetition, setPlayerCardsByCompetition] = useState<Record<number, Record<string, { yellows: number; reds: number; threshold: number; suspended: number }>>>({});
@@ -2703,9 +2704,11 @@ export default function App() {
                                   outerRadius={75}
                                   dataKey="value"
                                   paddingAngle={3}
+                                  cursor="pointer"
+                                  onClick={(data) => setSelectedPositionChart(prev => prev?.position === data.name && prev?.type === 'goals' ? null : { position: data.name, type: 'goals' })}
                                 >
                                   {positionGoalsData.map((entry) => (
-                                    <Cell key={entry.name} fill={POSITION_COLORS[entry.name] || '#94a3b8'} />
+                                    <Cell key={entry.name} fill={POSITION_COLORS[entry.name] || '#94a3b8'} stroke={selectedPositionChart?.position === entry.name && selectedPositionChart?.type === 'goals' ? '#ffffff' : 'none'} strokeWidth={selectedPositionChart?.position === entry.name && selectedPositionChart?.type === 'goals' ? 2 : 0} />
                                   ))}
                                 </Pie>
                                 <RechartsTooltip
@@ -2716,6 +2719,32 @@ export default function App() {
                               </PieChart>
                             </ResponsiveContainer>
                           </div>
+                          {selectedPositionChart?.type === 'goals' && (() => {
+                            const pos = selectedPositionChart.position;
+                            const players = playerStats
+                              .filter(p => p.position === pos && p.goals > 0)
+                              .sort((a, b) => b.goals - a.goals);
+                            return (
+                              <div className="mt-3 bg-[#1a1a2e] rounded-xl border border-gray-700/50 overflow-hidden">
+                                <div className="px-3 py-2 border-b border-gray-700/50 flex items-center justify-between">
+                                  <span className="text-xs font-semibold text-gray-300">
+                                    <span style={{ color: POSITION_COLORS[pos] }}>{POSITION_LABELS[pos] || pos}</span> — Scorers
+                                  </span>
+                                  <button onClick={() => setSelectedPositionChart(null)} className="text-gray-500 hover:text-gray-300 text-xs">✕</button>
+                                </div>
+                                <div className="max-h-40 overflow-y-auto">
+                                  {players.map((p, i) => (
+                                    <div key={p.id} className="px-3 py-1.5 flex items-center justify-between text-xs border-b border-gray-800/50 last:border-0 hover:bg-white/5">
+                                      <span className="text-gray-300">
+                                        <span className="text-gray-500 w-5 inline-block">{i + 1}.</span> {p.name}
+                                      </span>
+                                      <span className="font-bold" style={{ color: POSITION_COLORS[pos] }}>{p.goals}</span>
+                                    </div>
+                                  ))}
+                                </div>
+                              </div>
+                            );
+                          })()}
                         </div>
                       )}
                       {positionAssistsData.length > 0 && (
@@ -2732,9 +2761,11 @@ export default function App() {
                                   outerRadius={75}
                                   dataKey="value"
                                   paddingAngle={3}
+                                  cursor="pointer"
+                                  onClick={(data) => setSelectedPositionChart(prev => prev?.position === data.name && prev?.type === 'assists' ? null : { position: data.name, type: 'assists' })}
                                 >
                                   {positionAssistsData.map((entry) => (
-                                    <Cell key={entry.name} fill={POSITION_COLORS[entry.name] || '#94a3b8'} />
+                                    <Cell key={entry.name} fill={POSITION_COLORS[entry.name] || '#94a3b8'} stroke={selectedPositionChart?.position === entry.name && selectedPositionChart?.type === 'assists' ? '#ffffff' : 'none'} strokeWidth={selectedPositionChart?.position === entry.name && selectedPositionChart?.type === 'assists' ? 2 : 0} />
                                   ))}
                                 </Pie>
                                 <RechartsTooltip
@@ -2745,6 +2776,32 @@ export default function App() {
                               </PieChart>
                             </ResponsiveContainer>
                           </div>
+                          {selectedPositionChart?.type === 'assists' && (() => {
+                            const pos = selectedPositionChart.position;
+                            const players = playerStats
+                              .filter(p => p.position === pos && p.assists > 0)
+                              .sort((a, b) => b.assists - a.assists);
+                            return (
+                              <div className="mt-3 bg-[#1a1a2e] rounded-xl border border-gray-700/50 overflow-hidden">
+                                <div className="px-3 py-2 border-b border-gray-700/50 flex items-center justify-between">
+                                  <span className="text-xs font-semibold text-gray-300">
+                                    <span style={{ color: POSITION_COLORS[pos] }}>{POSITION_LABELS[pos] || pos}</span> — Assisters
+                                  </span>
+                                  <button onClick={() => setSelectedPositionChart(null)} className="text-gray-500 hover:text-gray-300 text-xs">✕</button>
+                                </div>
+                                <div className="max-h-40 overflow-y-auto">
+                                  {players.map((p, i) => (
+                                    <div key={p.id} className="px-3 py-1.5 flex items-center justify-between text-xs border-b border-gray-800/50 last:border-0 hover:bg-white/5">
+                                      <span className="text-gray-300">
+                                        <span className="text-gray-500 w-5 inline-block">{i + 1}.</span> {p.name}
+                                      </span>
+                                      <span className="font-bold" style={{ color: POSITION_COLORS[pos] }}>{p.assists}</span>
+                                    </div>
+                                  ))}
+                                </div>
+                              </div>
+                            );
+                          })()}
                         </div>
                       )}
                     </div>
