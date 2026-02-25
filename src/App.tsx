@@ -176,6 +176,7 @@ export default function App() {
   const [showAllAssisters, setShowAllAssisters] = useState(false);
   const [showAllAppearances, setShowAllAppearances] = useState(false);
   const [statDrillDown, setStatDrillDown] = useState<{ title: string; key: string } | null>(null);
+  const [showGoalContribDetails, setShowGoalContribDetails] = useState(false);
   const [showLastMatchAdvanced, setShowLastMatchAdvanced] = useState(false);
   const [showAllRatings, setShowAllRatings] = useState(false);
   
@@ -2169,34 +2170,100 @@ export default function App() {
             })()}
 
             {/* Chart Section */}
-            {playerStats.some(p => p.goals > 0 || p.assists > 0) && (
+            {playerStats.some(p => p.goals > 0 || p.assists > 0) && (() => {
+              const allContributors = [...playerStats].filter(p => p.goals > 0 || p.assists > 0).sort((a,b) => (b.goals + b.assists) - (a.goals + a.assists));
+              const chartData = allContributors.filter(p => (p.goals + p.assists) >= 10);
+              return (
               <div className="bg-[#12121c] rounded-2xl border border-gray-800 overflow-hidden shadow-lg shadow-black/30">
                 <div className="px-5 py-3 border-b border-gray-800 flex items-center gap-2">
                   <Activity className="w-5 h-5" style={{ color: theme.primary }} />
                   <h3 className="text-lg font-bold text-white">Goal Contributions</h3>
                 </div>
                 <div className="p-5">
-                  <div className="h-[420px] w-full">
-                    <ResponsiveContainer width="100%" height="100%">
-                      <BarChart
-                        data={[...playerStats].filter(p => p.goals > 0 || p.assists > 0).sort((a,b) => (b.goals + b.assists) - (a.goals + a.assists)).slice(0, 15)}
-                        margin={{ top: 20, right: 30, left: 20, bottom: 60 }}
-                      >
-                        <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#1e1e2e" />
-                        <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fill: '#6b7280', fontSize: 11, dy: 8 }} angle={-35} textAnchor="end" interval={0} />
-                        <YAxis axisLine={false} tickLine={false} tick={{ fill: '#6b7280', fontSize: 12 }} />
-                        <RechartsTooltip
-                          cursor={{fill: '#1a1a2e'}}
-                          contentStyle={{ borderRadius: '8px', border: '1px solid #4b5563', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.3)', backgroundColor: '#2d2d3f', color: '#ffffff' }} labelStyle={{ color: '#ffffff' }} itemStyle={{ color: '#ffffff' }}
-                        />
-                        <Bar dataKey="goals" stackId="a" fill="#10b981" name="Goals" radius={[0, 0, 4, 4]} />
-                        <Bar dataKey="assists" stackId="a" fill="#3b82f6" name="Assists" radius={[4, 4, 0, 0]} />
-                      </BarChart>
-                    </ResponsiveContainer>
+                  {chartData.length > 0 ? (
+                    <div className="h-[420px] w-full">
+                      <ResponsiveContainer width="100%" height="100%">
+                        <BarChart
+                          data={chartData}
+                          margin={{ top: 20, right: 30, left: 20, bottom: 60 }}
+                        >
+                          <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#1e1e2e" />
+                          <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fill: '#6b7280', fontSize: 11, dy: 8 }} angle={-35} textAnchor="end" interval={0} />
+                          <YAxis axisLine={false} tickLine={false} tick={{ fill: '#6b7280', fontSize: 12 }} />
+                          <RechartsTooltip
+                            cursor={{fill: '#1a1a2e'}}
+                            contentStyle={{ borderRadius: '8px', border: '1px solid #4b5563', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.3)', backgroundColor: '#2d2d3f', color: '#ffffff' }} labelStyle={{ color: '#ffffff' }} itemStyle={{ color: '#ffffff' }}
+                          />
+                          <Bar dataKey="goals" stackId="a" fill="#10b981" name="Goals" radius={[0, 0, 4, 4]} />
+                          <Bar dataKey="assists" stackId="a" fill="#3b82f6" name="Assists" radius={[4, 4, 0, 0]} />
+                        </BarChart>
+                      </ResponsiveContainer>
+                    </div>
+                  ) : (
+                    <p className="text-center text-sm text-gray-500 py-6">No player has reached 10 goal contributions yet</p>
+                  )}
+                  <div className="flex justify-center pt-3">
+                    <button
+                      onClick={() => setShowGoalContribDetails(true)}
+                      className="text-sm font-medium px-4 py-2 rounded-lg border border-gray-700 text-gray-300 hover:bg-gray-800 transition-colors"
+                    >
+                      View All Contributors ({allContributors.length})
+                    </button>
                   </div>
                 </div>
+
+                {showGoalContribDetails && (
+                  <motion.div
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0 }}
+                    className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4"
+                    onClick={() => setShowGoalContribDetails(false)}
+                  >
+                    <motion.div
+                      initial={{ scale: 0.9, opacity: 0 }}
+                      animate={{ scale: 1, opacity: 1 }}
+                      exit={{ scale: 0.9, opacity: 0 }}
+                      className="bg-[#12121c] rounded-2xl border border-gray-800 w-full max-w-md max-h-[80vh] overflow-hidden shadow-2xl"
+                      onClick={e => e.stopPropagation()}
+                    >
+                      <div className="px-5 py-4 border-b border-gray-800 flex items-center justify-between">
+                        <span className="flex items-center gap-2">
+                          <Activity className="w-5 h-5" style={{ color: theme.primary }} />
+                          <h3 className="text-lg font-bold text-white">All Goal Contributors</h3>
+                        </span>
+                        <button onClick={() => setShowGoalContribDetails(false)} className="text-gray-400 hover:text-white transition-colors">
+                          <X className="w-5 h-5" />
+                        </button>
+                      </div>
+                      <div className="overflow-y-auto max-h-[calc(80vh-60px)]">
+                        <table className="w-full text-sm">
+                          <thead className="sticky top-0 bg-[#12121c]">
+                            <tr className="border-b border-gray-800">
+                              <th className="text-left px-4 py-2 text-gray-400 font-medium">Player</th>
+                              <th className="text-center px-2 py-2 text-emerald-400 font-medium">Goals</th>
+                              <th className="text-center px-2 py-2 text-blue-400 font-medium">Assists</th>
+                              <th className="text-center px-4 py-2 text-gray-400 font-medium">Total</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-gray-800/60">
+                            {allContributors.map((p) => (
+                              <tr key={p.name} className="hover:bg-gray-800/30">
+                                <td className="px-4 py-2.5 text-gray-200 font-medium">{p.name}</td>
+                                <td className="px-2 py-2.5 text-center text-emerald-400">{p.goals}</td>
+                                <td className="px-2 py-2.5 text-center text-blue-400">{p.assists}</td>
+                                <td className="px-4 py-2.5 text-center text-white font-semibold">{p.goals + p.assists}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </motion.div>
+                  </motion.div>
+                )}
               </div>
-            )}
+              );
+            })()}
 
             {/* Position Pie Charts */}
             {playerStats.length > 0 && (
