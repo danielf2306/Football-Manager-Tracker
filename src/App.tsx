@@ -200,6 +200,7 @@ export default function App() {
   // State for editing matches and monthly summary
   const [editingMatch, setEditingMatch] = useState<Match | null>(null);
   const [expandedMatchId, setExpandedMatchId] = useState<number | null>(null);
+  const [advancedStatsMatchId, setAdvancedStatsMatchId] = useState<number | null>(null);
   const [showAllMatches, setShowAllMatches] = useState(false);
   const [showMonthlySummary, setShowMonthlySummary] = useState(false);
   const [summaryMonth, setSummaryMonth] = useState<string>('');
@@ -992,12 +993,10 @@ export default function App() {
                     <div className="space-y-2">
                       <label className="text-sm font-semibold text-gray-400">Shot Conv. %</label>
                       <input
-                        type="number"
-                        step="0.1"
-                        className="w-full border border-gray-600 bg-[#0f0f1a] text-white rounded-md px-3 py-2 focus:ring-2 focus:ring-emerald-500 outline-none"
-                        value={editingMatch.shot_conversion}
-                        onFocus={(e) => e.target.select()}
-                        onChange={(e) => setEditingMatch({...editingMatch, shot_conversion: e.target.value as any})}
+                        type="text"
+                        readOnly
+                        className="w-full border border-gray-600 bg-[#0f0f1a] text-gray-400 rounded-md px-3 py-2 outline-none cursor-not-allowed"
+                        value={editingMatch.total_shots > 0 ? ((editingMatch.goals_for / editingMatch.total_shots) * 100).toFixed(1) + '%' : '0%'}
                       />
                     </div>
                   </div>
@@ -1874,8 +1873,7 @@ export default function App() {
             const result = m.goals_for > m.goals_against ? 'W' : m.goals_for < m.goals_against ? 'L' : 'D';
             const rawDiff = m.goals_for - m.goals_against;
             return {
-            opponent: m.opponent.length > 10 ? m.opponent.slice(0, 9) + '…' : m.opponent,
-            fullOpponent: m.opponent,
+            opponent: m.opponent,
             diff: result === 'D' ? -0.4 : rawDiff,
             result,
             score: `${m.goals_for}-${m.goals_against}`,
@@ -1895,15 +1893,26 @@ export default function App() {
                 <span className="text-xs text-gray-500">Last {momentumData.length} matches</span>
               </div>
               <div className="p-4">
-                <div className="h-36">
+                <div className="h-48">
                   <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={momentumData} margin={{ top: 10, right: 10, left: -20, bottom: 5 }}>
+                    <BarChart data={momentumData} margin={{ top: 10, right: 10, left: -20, bottom: 30 }}>
                       <CartesianGrid strokeDasharray="3 3" stroke="#1e1e30" vertical={false} />
                       <XAxis
                         dataKey="opponent"
-                        tick={{ fill: '#6b7280', fontSize: 11 }}
+                        tick={(props: any) => {
+                          const { x, y, payload } = props;
+                          const words = (payload.value as string).split(' ');
+                          return (
+                            <text x={x} y={y + 8} textAnchor="middle" fill="#6b7280" fontSize={10}>
+                              {words.map((word: string, i: number) => (
+                                <tspan x={x} dy={i === 0 ? 0 : 12} key={i}>{word}</tspan>
+                              ))}
+                            </text>
+                          );
+                        }}
                         axisLine={{ stroke: '#374151' }}
                         tickLine={false}
+                        interval={0}
                       />
                       <YAxis
                         tick={{ fill: '#6b7280', fontSize: 11 }}
@@ -1920,13 +1929,7 @@ export default function App() {
                           const color = d.result === 'W' ? '#34d399' : d.result === 'L' ? '#fb7185' : '#9ca3af';
                           return [`${d.score} (${d.result === 'W' ? 'Win' : d.result === 'L' ? 'Loss' : 'Draw'})`, ''];
                         }}
-                        labelFormatter={(label: string, payload: any[]) => {
-                          if (payload && payload[0]) {
-                            const d = payload[0].payload;
-                            return `${d.fullOpponent}`;
-                          }
-                          return label;
-                        }}
+                        labelFormatter={(label: string) => label}
                         cursor={{ fill: 'rgba(255,255,255,0.03)' }}
                       />
                       <Bar dataKey="diff" radius={[4, 4, 0, 0]} maxBarSize={40}>
@@ -2156,6 +2159,61 @@ export default function App() {
                               <p className="font-semibold text-white">{match.total_shots > 0 ? ((match.goals_for / match.total_shots) * 100).toFixed(1) : '0'}%</p>
                             </div>
                           </div>
+
+                          <button
+                            onClick={(e) => { e.stopPropagation(); setAdvancedStatsMatchId(advancedStatsMatchId === match.id ? null : match.id); }}
+                            className="w-full text-xs font-medium hover:bg-gray-800/40 transition-colors flex items-center justify-center gap-1 py-1.5 rounded-lg"
+                            style={{ color: theme.primary }}
+                          >
+                            {advancedStatsMatchId === match.id ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
+                            {advancedStatsMatchId === match.id ? 'Hide' : 'Show'} Advanced Stats
+                          </button>
+
+                          {advancedStatsMatchId === match.id && (
+                            <div className="grid grid-cols-2 md:grid-cols-4 gap-2 sm:gap-3 pt-2 border-t border-gray-800">
+                              <div className="text-center">
+                                <p className="text-xs text-gray-500">Shots on Target</p>
+                                <p className="font-semibold text-white text-sm">{match.shots_on_target || 0}/{match.total_shots || 0}</p>
+                              </div>
+                              <div className="text-center">
+                                <p className="text-xs text-gray-500">Penalties</p>
+                                <p className="font-semibold text-white text-sm">{match.penalties_scored || 0}/{match.penalties_won || 0}</p>
+                              </div>
+                              <div className="text-center">
+                                <p className="text-xs text-gray-500">Corners</p>
+                                <p className="font-semibold text-white text-sm">{match.corners || 0}</p>
+                              </div>
+                              <div className="text-center">
+                                <p className="text-xs text-gray-500">Fouls</p>
+                                <p className="font-semibold text-white text-sm">{match.fouls || 0}</p>
+                              </div>
+                              <div className="text-center">
+                                <p className="text-xs text-gray-500">Crossing</p>
+                                <p className="font-semibold text-white text-sm">{match.crosses_total > 0 ? `${((match.crosses_completed / match.crosses_total) * 100).toFixed(1)}%` : '-'}</p>
+                              </div>
+                              <div className="text-center">
+                                <p className="text-xs text-gray-500">Clear Cut Chances</p>
+                                <p className="font-semibold text-white text-sm">{match.clear_cut_chances || 0}</p>
+                              </div>
+                              <div className="text-center">
+                                <p className="text-xs text-gray-500">Pass Accuracy</p>
+                                <p className="font-semibold text-white text-sm">{match.pass_accuracy ? `${match.pass_accuracy}%` : '-'}</p>
+                              </div>
+                              <div className="text-center">
+                                <p className="text-xs text-gray-500">Woodwork</p>
+                                <p className="font-semibold text-white text-sm">{match.woodwork || 0}</p>
+                              </div>
+                              <div className="text-center">
+                                <p className="text-xs text-gray-500">Final Third Passes</p>
+                                <p className="font-semibold text-white text-sm">{match.final_third_passes || 0}</p>
+                              </div>
+                              <div className="text-center">
+                                <p className="text-xs text-gray-500">Offsides</p>
+                                <p className="font-semibold text-white text-sm">{match.offsides || 0}</p>
+                              </div>
+                            </div>
+                          )}
+
                           {match.player_stats && match.player_stats.length > 0 && (
                             <div className="flex flex-wrap gap-1 mt-2 pt-2 border-t border-gray-800">
                               <span className="text-xs text-gray-500 mr-1">Players:</span>
