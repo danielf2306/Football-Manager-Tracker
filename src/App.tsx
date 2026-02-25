@@ -1976,6 +1976,7 @@ export default function App() {
                   value={teamStats?.total_own_goals ?? 0}
                   icon={<Swords className="w-4 h-4 text-rose-400" />}
                   trend="total (opponent o.g.)"
+                  onClick={() => setStatDrillDown({ title: 'Own Goals', key: 'own_goals' })}
                 />
               </div>
             </div>
@@ -2795,6 +2796,8 @@ export default function App() {
                           displayValue = String(m.final_third_passes || 0);
                         } else if (key === 'offsides') {
                           displayValue = String(m.offsides || 0);
+                        } else if (key === 'own_goals') {
+                          displayValue = String(m.own_goals || 0);
                         } else if (key === 'yellow_cards') {
                           const yc = (m.player_stats || []).reduce((s, p) => s + (p.yellow_cards || 0), 0);
                           displayValue = String(yc);
