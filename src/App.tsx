@@ -88,6 +88,9 @@ interface TeamStats {
   matches_played?: number;
   total_yellow_cards?: number;
   total_red_cards?: number;
+  shots_on_target_pct?: string | null;
+  total_shots_on_target?: number;
+  total_shots?: number;
 }
 
 interface PlayerStat {
@@ -121,6 +124,8 @@ interface Match {
   xg: number;
   oppda: number;
   shot_conversion: number;
+  shots_on_target: number;
+  total_shots: number;
   scorers: { name: string; goals: number }[];
   player_stats?: { player_id: number; name: string; goals: number; assists: number; rating?: number; yellow_cards?: number; red_cards?: number }[];
   goal_events?: { player_name: string; minute: number; is_own_goal: boolean; is_penalty: boolean }[];
@@ -1596,28 +1601,35 @@ export default function App() {
                 <Activity className="w-5 h-5" style={{ color: theme.primary }} />
                 Advanced Team Metrics (Season Avg)
               </h2>
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                <StatCard 
-                  title="Avg Possession" 
-                  value={teamStats?.average_possession ? `${teamStats.average_possession}%` : '-'} 
+              <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
+                <StatCard
+                  title="Avg Possession"
+                  value={teamStats?.average_possession ? `${teamStats.average_possession}%` : '-'}
                   icon={<Users className="w-4 h-4 text-blue-500" />}
                   trend="higher is better"
                 />
-                <StatCard 
-                  title="Shot Conversion" 
-                  value={teamStats?.shot_conversion ? `${teamStats.shot_conversion}%` : '-'} 
+                <StatCard
+                  title="Shot Conversion"
+                  value={teamStats?.shot_conversion ? `${teamStats.shot_conversion}%` : '-'}
                   icon={<Target className="w-4 h-4 text-emerald-500" />}
                   trend="higher is better"
                 />
-                <StatCard 
-                  title="Expected Goals (xG)" 
-                  value={teamStats?.xg ? teamStats.xg : '-'} 
+                <StatCard
+                  title="Shots on Target"
+                  value={teamStats?.shots_on_target_pct ? `${teamStats.shots_on_target_pct}%` : '-'}
+                  icon={<Target className="w-4 h-4 text-cyan-500" />}
+                  trend="higher is better"
+                  subtitle={teamStats?.total_shots ? `${teamStats.total_shots_on_target || 0}/${teamStats.total_shots} total` : undefined}
+                />
+                <StatCard
+                  title="Expected Goals (xG)"
+                  value={teamStats?.xg ? teamStats.xg : '-'}
                   icon={<Trophy className="w-4 h-4 text-amber-500" />}
                   trend="higher is better"
                 />
-                <StatCard 
-                  title="OPPDA" 
-                  value={teamStats?.oppda ? teamStats.oppda : '-'} 
+                <StatCard
+                  title="OPPDA"
+                  value={teamStats?.oppda ? teamStats.oppda : '-'}
                   icon={<Activity className="w-4 h-4 text-rose-500" />}
                   trend="lower is better"
                   subtitle="Passes Per Defensive Action"
@@ -1830,14 +1842,14 @@ export default function App() {
                     <ResponsiveContainer width="100%" height="100%">
                       <BarChart
                         data={[...playerStats].filter(p => p.goals > 0 || p.assists > 0).sort((a,b) => (b.goals + b.assists) - (a.goals + a.assists)).slice(0, 15)}
-                        margin={{ top: 20, right: 30, left: 20, bottom: 40 }}
+                        margin={{ top: 20, right: 30, left: 20, bottom: 60 }}
                       >
                         <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#1e1e2e" />
-                        <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fill: '#6b7280', fontSize: 11 }} angle={-35} textAnchor="end" interval={0} />
+                        <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fill: '#6b7280', fontSize: 11, dy: 8 }} angle={-35} textAnchor="end" interval={0} />
                         <YAxis axisLine={false} tickLine={false} tick={{ fill: '#6b7280', fontSize: 12 }} />
                         <RechartsTooltip
                           cursor={{fill: '#1a1a2e'}}
-                          contentStyle={{ borderRadius: '8px', border: '1px solid #374151', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.3)', backgroundColor: '#1a1a2e', color: '#e5e7eb' }}
+                          contentStyle={{ borderRadius: '8px', border: '1px solid #4b5563', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.3)', backgroundColor: '#2d2d3f', color: '#f3f4f6' }}
                         />
                         <Bar dataKey="goals" stackId="a" fill="#10b981" name="Goals" radius={[0, 0, 4, 4]} />
                         <Bar dataKey="assists" stackId="a" fill="#3b82f6" name="Assists" radius={[4, 4, 0, 0]} />
@@ -1885,7 +1897,7 @@ export default function App() {
                                 </Pie>
                                 <RechartsTooltip
                                   formatter={(value, name) => [value, POSITION_LABELS[name as string] || name]}
-                                  contentStyle={{ borderRadius: '8px', border: '1px solid #374151', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.3)', backgroundColor: '#1a1a2e', color: '#e5e7eb' }}
+                                  contentStyle={{ borderRadius: '8px', border: '1px solid #4b5563', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.3)', backgroundColor: '#2d2d3f', color: '#f3f4f6' }}
                                 />
                                 <Legend formatter={(value) => POSITION_LABELS[value as string] || value} />
                               </PieChart>
@@ -1914,7 +1926,7 @@ export default function App() {
                                 </Pie>
                                 <RechartsTooltip
                                   formatter={(value, name) => [value, POSITION_LABELS[name as string] || name]}
-                                  contentStyle={{ borderRadius: '8px', border: '1px solid #374151', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.3)', backgroundColor: '#1a1a2e', color: '#e5e7eb' }}
+                                  contentStyle={{ borderRadius: '8px', border: '1px solid #4b5563', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.3)', backgroundColor: '#2d2d3f', color: '#f3f4f6' }}
                                 />
                                 <Legend formatter={(value) => POSITION_LABELS[value as string] || value} />
                               </PieChart>
@@ -1953,19 +1965,19 @@ export default function App() {
                         />
                         <RechartsTooltip
                           formatter={(value) => [`${value} goals`, 'Goals']}
-                          contentStyle={{ borderRadius: '8px', border: '1px solid #374151', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.3)', backgroundColor: '#1a1a2e', color: '#e5e7eb' }}
+                          contentStyle={{ borderRadius: '8px', border: '1px solid #4b5563', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.3)', backgroundColor: '#2d2d3f', color: '#f3f4f6' }}
                         />
                         <Bar dataKey="goals" radius={[6, 6, 0, 0]}>
                           {goalTimingChartData.map((entry, i) => (
-                            <Cell key={entry.period} fill={i < 4 ? theme.primary : `${theme.primary}cc`} />
+                            <Cell key={entry.period} fill={i < 4 ? '#10b981' : '#e5e7eb'} />
                           ))}
                         </Bar>
                       </BarChart>
                     </ResponsiveContainer>
                   </div>
                   <div className="flex justify-center gap-4 mt-2 text-[10px] text-gray-500">
-                    <span className="flex items-center gap-1"><div className="w-3 h-2 rounded-sm" style={{ backgroundColor: theme.primary }} /> 1st Half</span>
-                    <span className="flex items-center gap-1"><div className="w-3 h-2 rounded-sm" style={{ backgroundColor: `${theme.primary}cc` }} /> 2nd Half</span>
+                    <span className="flex items-center gap-1"><div className="w-3 h-2 rounded-sm bg-emerald-500" /> 1st Half</span>
+                    <span className="flex items-center gap-1"><div className="w-3 h-2 rounded-sm bg-gray-200" /> 2nd Half</span>
                   </div>
                 </div>
               </div>
