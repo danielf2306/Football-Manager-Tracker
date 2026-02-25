@@ -146,7 +146,7 @@ export default function App() {
 
   // State for player card match editing
   const [editingPlayerMatchId, setEditingPlayerMatchId] = useState<number | null>(null);
-  const [editingPlayerMatchStats, setEditingPlayerMatchStats] = useState<{ goals: number; assists: number; rating: number; yellow_cards: number; red_cards: number }>({ goals: 0, assists: 0, rating: 0, yellow_cards: 0, red_cards: 0 });
+  const [editingPlayerMatchStats, setEditingPlayerMatchStats] = useState<{ goals: string; assists: string; rating: string; yellow_cards: string; red_cards: string }>({ goals: '0', assists: '0', rating: '0', yellow_cards: '0', red_cards: '0' });
 
   // Goal timing data
   const [goalTiming, setGoalTiming] = useState<Record<string, number> | null>(null);
@@ -256,10 +256,18 @@ export default function App() {
       });
       
       if (res.ok) {
+        const result = await res.json();
         setUploadText('');
         setUploadImages([]);
         fetchSeasonStats(selectedSeason.id, selectedCompetition);
-        alert('Data uploaded successfully!');
+
+        // Check for players without positions and alert the user
+        const unpositioned = result.playersWithoutPosition || [];
+        if (unpositioned.length > 0) {
+          alert(`Data uploaded successfully!\n\n⚠️ The following players have no position assigned:\n${unpositioned.map((n: string) => `• ${n}`).join('\n')}\n\nClick on a player's name to open their card and set their position.`);
+        } else {
+          alert('Data uploaded successfully!');
+        }
       } else {
         const errorData = await res.json().catch(() => ({}));
         console.error('Failed to upload stats:', errorData);
@@ -487,10 +495,17 @@ export default function App() {
 
   const handleUpdatePlayerMatchStats = async (matchId: number, playerId: number) => {
     try {
+      const payload = {
+        goals: Number(editingPlayerMatchStats.goals) || 0,
+        assists: Number(editingPlayerMatchStats.assists) || 0,
+        rating: Number(editingPlayerMatchStats.rating) || 0,
+        yellow_cards: Number(editingPlayerMatchStats.yellow_cards) || 0,
+        red_cards: Number(editingPlayerMatchStats.red_cards) || 0,
+      };
       const res = await fetch(`/api/matches/${matchId}/players/${playerId}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(editingPlayerMatchStats),
+        body: JSON.stringify(payload),
       });
       if (res.ok) {
         setEditingPlayerMatchId(null);
@@ -812,7 +827,7 @@ export default function App() {
                           type="number"
                           className="w-full border border-gray-600 bg-[#0f0f1a] text-white rounded-md px-3 py-2 focus:ring-2 focus:ring-emerald-500 outline-none"
                           value={editingMatch.goals_for}
-                          onChange={(e) => setEditingMatch({...editingMatch, goals_for: Number(e.target.value)})}
+                          onChange={(e) => setEditingMatch({...editingMatch, goals_for: e.target.value as any})}
                         />
                       </div>
                       <div className="space-y-2">
@@ -821,7 +836,7 @@ export default function App() {
                           type="number"
                           className="w-full border border-gray-600 bg-[#0f0f1a] text-white rounded-md px-3 py-2 focus:ring-2 focus:ring-emerald-500 outline-none"
                           value={editingMatch.goals_against}
-                          onChange={(e) => setEditingMatch({...editingMatch, goals_against: Number(e.target.value)})}
+                          onChange={(e) => setEditingMatch({...editingMatch, goals_against: e.target.value as any})}
                         />
                       </div>
                     </div>
@@ -835,7 +850,7 @@ export default function App() {
                         step="0.1"
                         className="w-full border border-gray-600 bg-[#0f0f1a] text-white rounded-md px-3 py-2 focus:ring-2 focus:ring-emerald-500 outline-none"
                         value={editingMatch.possession}
-                        onChange={(e) => setEditingMatch({...editingMatch, possession: Number(e.target.value)})}
+                        onChange={(e) => setEditingMatch({...editingMatch, possession: e.target.value as any})}
                       />
                     </div>
                     <div className="space-y-2">
@@ -845,7 +860,7 @@ export default function App() {
                         step="0.01"
                         className="w-full border border-gray-600 bg-[#0f0f1a] text-white rounded-md px-3 py-2 focus:ring-2 focus:ring-emerald-500 outline-none"
                         value={editingMatch.xg}
-                        onChange={(e) => setEditingMatch({...editingMatch, xg: Number(e.target.value)})}
+                        onChange={(e) => setEditingMatch({...editingMatch, xg: e.target.value as any})}
                       />
                     </div>
                     <div className="space-y-2">
@@ -855,7 +870,7 @@ export default function App() {
                         step="0.01"
                         className="w-full border border-gray-600 bg-[#0f0f1a] text-white rounded-md px-3 py-2 focus:ring-2 focus:ring-emerald-500 outline-none"
                         value={editingMatch.oppda}
-                        onChange={(e) => setEditingMatch({...editingMatch, oppda: Number(e.target.value)})}
+                        onChange={(e) => setEditingMatch({...editingMatch, oppda: e.target.value as any})}
                       />
                     </div>
                     <div className="space-y-2">
@@ -865,7 +880,7 @@ export default function App() {
                         step="0.1"
                         className="w-full border border-gray-600 bg-[#0f0f1a] text-white rounded-md px-3 py-2 focus:ring-2 focus:ring-emerald-500 outline-none"
                         value={editingMatch.shot_conversion}
-                        onChange={(e) => setEditingMatch({...editingMatch, shot_conversion: Number(e.target.value)})}
+                        onChange={(e) => setEditingMatch({...editingMatch, shot_conversion: e.target.value as any})}
                       />
                     </div>
                   </div>
@@ -886,7 +901,7 @@ export default function App() {
                                 value={stat.goals}
                                 onChange={(e) => {
                                   const newStats = [...(editingMatch.player_stats || [])];
-                                  newStats[index].goals = Number(e.target.value);
+                                  newStats[index] = { ...newStats[index], goals: e.target.value as any };
                                   setEditingMatch({...editingMatch, player_stats: newStats});
                                 }}
                               />
@@ -900,7 +915,7 @@ export default function App() {
                                 value={stat.assists}
                                 onChange={(e) => {
                                   const newStats = [...(editingMatch.player_stats || [])];
-                                  newStats[index].assists = Number(e.target.value);
+                                  newStats[index] = { ...newStats[index], assists: e.target.value as any };
                                   setEditingMatch({...editingMatch, player_stats: newStats});
                                 }}
                               />
@@ -1081,7 +1096,7 @@ export default function App() {
                       <div className="flex items-center gap-2">
                         <h2 className="text-2xl font-bold text-white truncate">{selectedPlayerCard.name}</h2>
                         <button
-                          onClick={() => setIsEditingPlayerName(true)}
+                          onClick={() => { setIsEditingPlayerName(true); setEditingPlayerName(selectedPlayerCard.name); }}
                           className="text-gray-500 hover:text-emerald-400 transition-colors flex-shrink-0"
                           title="Edit name"
                         >
@@ -1243,11 +1258,11 @@ export default function App() {
                                     } else {
                                       setEditingPlayerMatchId(match.match_id);
                                       setEditingPlayerMatchStats({
-                                        goals: match.goals,
-                                        assists: match.assists,
-                                        rating: match.rating,
-                                        yellow_cards: match.yellow_cards,
-                                        red_cards: match.red_cards,
+                                        goals: String(match.goals),
+                                        assists: String(match.assists),
+                                        rating: String(match.rating),
+                                        yellow_cards: String(match.yellow_cards),
+                                        red_cards: String(match.red_cards),
                                       });
                                     }
                                   }}
@@ -1266,35 +1281,35 @@ export default function App() {
                                     <label className="text-[10px] text-gray-500 block mb-0.5">Goals</label>
                                     <input type="number" min="0" className="w-full bg-[#0f0f1a] border border-gray-600 rounded px-2 py-1 text-sm text-white focus:ring-1 focus:ring-emerald-500 outline-none"
                                       value={editingPlayerMatchStats.goals}
-                                      onChange={e => setEditingPlayerMatchStats(prev => ({ ...prev, goals: Number(e.target.value) }))}
+                                      onChange={e => setEditingPlayerMatchStats(prev => ({ ...prev, goals: e.target.value }))}
                                     />
                                   </div>
                                   <div>
                                     <label className="text-[10px] text-gray-500 block mb-0.5">Assists</label>
                                     <input type="number" min="0" className="w-full bg-[#0f0f1a] border border-gray-600 rounded px-2 py-1 text-sm text-white focus:ring-1 focus:ring-emerald-500 outline-none"
                                       value={editingPlayerMatchStats.assists}
-                                      onChange={e => setEditingPlayerMatchStats(prev => ({ ...prev, assists: Number(e.target.value) }))}
+                                      onChange={e => setEditingPlayerMatchStats(prev => ({ ...prev, assists: e.target.value }))}
                                     />
                                   </div>
                                   <div>
                                     <label className="text-[10px] text-gray-500 block mb-0.5">Rating</label>
                                     <input type="number" min="0" max="10" step="0.1" className="w-full bg-[#0f0f1a] border border-gray-600 rounded px-2 py-1 text-sm text-white focus:ring-1 focus:ring-emerald-500 outline-none"
                                       value={editingPlayerMatchStats.rating}
-                                      onChange={e => setEditingPlayerMatchStats(prev => ({ ...prev, rating: Number(e.target.value) }))}
+                                      onChange={e => setEditingPlayerMatchStats(prev => ({ ...prev, rating: e.target.value }))}
                                     />
                                   </div>
                                   <div>
                                     <label className="text-[10px] text-yellow-400 block mb-0.5">Yellow</label>
                                     <input type="number" min="0" className="w-full bg-[#0f0f1a] border border-gray-600 rounded px-2 py-1 text-sm text-white focus:ring-1 focus:ring-emerald-500 outline-none"
                                       value={editingPlayerMatchStats.yellow_cards}
-                                      onChange={e => setEditingPlayerMatchStats(prev => ({ ...prev, yellow_cards: Number(e.target.value) }))}
+                                      onChange={e => setEditingPlayerMatchStats(prev => ({ ...prev, yellow_cards: e.target.value }))}
                                     />
                                   </div>
                                   <div>
                                     <label className="text-[10px] text-rose-400 block mb-0.5">Red</label>
                                     <input type="number" min="0" className="w-full bg-[#0f0f1a] border border-gray-600 rounded px-2 py-1 text-sm text-white focus:ring-1 focus:ring-emerald-500 outline-none"
                                       value={editingPlayerMatchStats.red_cards}
-                                      onChange={e => setEditingPlayerMatchStats(prev => ({ ...prev, red_cards: Number(e.target.value) }))}
+                                      onChange={e => setEditingPlayerMatchStats(prev => ({ ...prev, red_cards: e.target.value }))}
                                     />
                                   </div>
                                 </div>
