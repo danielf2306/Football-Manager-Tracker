@@ -6,7 +6,6 @@ import Anthropic from '@anthropic-ai/sdk';
 const app = express();
 const PORT = 3000;
 
-// Map FM position abbreviation to category
 function mapFmPosition(fmPos: string): string | null {
   const pos = fmPos.toUpperCase().trim().replace(/[()]/g, '').replace(/\s+/g, '');
   if (pos === 'GK') return 'Goalkeeper';
@@ -18,10 +17,7 @@ function mapFmPosition(fmPos: string): string | null {
 
 app.use(express.json({ limit: '50mb' }));
 
-// Initialize Anthropic
 const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY || '' });
-
-// --- API Routes ---
 
 // Get all seasons
 app.get('/api/seasons', (req, res) => {
@@ -31,12 +27,12 @@ app.get('/api/seasons', (req, res) => {
 
 // Create a new season
 app.post('/api/seasons', (req, res) => {
-  const { name } = req.body;
+  const { name, team_name } = req.body;
   if (!name) return res.status(400).json({ error: 'Name is required' });
-  
+
   try {
-    const result = db.prepare('INSERT INTO seasons (name) VALUES (?)').run(name);
-    res.json({ id: result.lastInsertRowid, name });
+    const result = db.prepare('INSERT INTO seasons (name, team_name) VALUES (?, ?)').run(name, team_name || null);
+    res.json({ id: result.lastInsertRowid, name, team_name: team_name || null });
   } catch (error: any) {
     console.error('Error creating season in DB:', error);
     res.status(500).json({ error: `Failed to create season: ${error.message}` });
@@ -47,22 +43,18 @@ app.post('/api/seasons', (req, res) => {
 app.get('/api/seasons/:id/stats', (req, res) => {
   const seasonId = req.params.id;
   const competition = req.query.competition as string;
-  
+
   let matchesQuery = 'SELECT * FROM matches WHERE season_id = ?';
   let matchParams: any[] = [seasonId];
-  
+
   if (competition && competition !== 'All') {
     matchesQuery += ' AND competition = ?';
     matchParams.push(competition);
   }
   matchesQuery += ' ORDER BY id ASC';
-  
-  const matches = db.prepare(matchesQuery).all(...matchParams);
-  
-  // ... rest of the stats calculation ...
-  // (We'll just insert the DELETE endpoint right before the POST /api/upload-stats)
 
-  
+  const matches = db.prepare(matchesQuery).all(...matchParams);
+
   let mpsQuery = `
     SELECT mps.*, p.name, p.position, m.competition
     FROM match_player_stats mps
@@ -71,19 +63,20 @@ app.get('/api/seasons/:id/stats', (req, res) => {
     WHERE m.season_id = ?
   `;
   let mpsParams: any[] = [seasonId];
-  
+
   if (competition && competition !== 'All') {
     mpsQuery += ' AND m.competition = ?';
     mpsParams.push(competition);
   }
   mpsQuery += ' ORDER BY m.id ASC';
-  
+
   const matchPlayerStats = db.prepare(mpsQuery).all(...mpsParams);
 
   // Calculate overall team stats
   let totalPossession = 0, totalXg = 0, totalOppda = 0, totalShotConv = 0;
   let goalsFor = 0, goalsAgainst = 0;
-  
+  let totalYellowCards = 0, totalRedCards = 0;
+
   matches.forEach((m: any) => {
     totalPossession += m.possession;
     totalXg += m.xg;
@@ -91,6 +84,11 @@ app.get('/api/seasons/:id/stats', (req, res) => {
     totalShotConv += m.shot_conversion;
     goalsFor += m.goals_for;
     goalsAgainst += m.goals_against;
+  });
+
+  matchPlayerStats.forEach((mps: any) => {
+    totalYellowCards += (mps.yellow_cards || 0);
+    totalRedCards += (mps.red_cards || 0);
   });
 
   const matchCount = matches.length;
@@ -101,26 +99,49 @@ app.get('/api/seasons/:id/stats', (req, res) => {
     shot_conversion: (totalShotConv / matchCount).toFixed(1),
     goals_for: goalsFor,
     goals_against: goalsAgainst,
-    matches_played: matchCount
+    matches_played: matchCount,
+    total_yellow_cards: totalYellowCards,
+    total_red_cards: totalRedCards,
   } : null;
 
   // Calculate player totals
   const playerTotalsMap = new Map();
   matchPlayerStats.forEach((mps: any) => {
     if (!playerTotalsMap.has(mps.player_id)) {
-      playerTotalsMap.set(mps.player_id, { id: mps.player_id, name: mps.name, position: mps.position || null, goals: 0, assists: 0, matches_played: 0 });
+      playerTotalsMap.set(mps.player_id, {
+        id: mps.player_id,
+        name: mps.name,
+        position: mps.position || null,
+        goals: 0,
+        assists: 0,
+        matches_played: 0,
+        total_rating: 0,
+        rated_matches: 0,
+        yellow_cards: 0,
+        red_cards: 0,
+      });
     }
     const p = playerTotalsMap.get(mps.player_id);
     p.goals += mps.goals;
     p.assists += mps.assists;
     p.matches_played += 1;
+    if (mps.rating && mps.rating > 0) {
+      p.total_rating += mps.rating;
+      p.rated_matches += 1;
+    }
+    p.yellow_cards += (mps.yellow_cards || 0);
+    p.red_cards += (mps.red_cards || 0);
   });
-  const playerStats = Array.from(playerTotalsMap.values());
 
-  // Fetch all matches for streaks
+  const playerStats = Array.from(playerTotalsMap.values()).map((p: any) => ({
+    ...p,
+    avg_rating: p.rated_matches > 0 ? parseFloat((p.total_rating / p.rated_matches).toFixed(2)) : null,
+  }));
+
+  // Fetch all matches for streaks (unfiltered)
   const allMatches = db.prepare('SELECT * FROM matches WHERE season_id = ? ORDER BY id ASC').all(seasonId);
   const allMatchPlayerStats = db.prepare(`
-    SELECT mps.*, p.name, m.competition
+    SELECT mps.*, p.name, p.position, m.competition
     FROM match_player_stats mps
     JOIN players p ON mps.player_id = p.id
     JOIN matches m ON mps.match_id = m.id
@@ -128,13 +149,41 @@ app.get('/api/seasons/:id/stats', (req, res) => {
     ORDER BY m.id ASC
   `).all(seasonId);
 
+  // Goal timing data
+  let goalTimingQuery = `
+    SELECT mg.minute, mg.is_own_goal
+    FROM match_goals mg
+    JOIN matches m ON mg.match_id = m.id
+    WHERE m.season_id = ?
+  `;
+  let goalTimingParams: any[] = [seasonId];
+  if (competition && competition !== 'All') {
+    goalTimingQuery += ' AND m.competition = ?';
+    goalTimingParams.push(competition);
+  }
+  const goalEvents = db.prepare(goalTimingQuery).all(...goalTimingParams);
+
+  const goalTiming = {
+    '0-15': 0, '16-30': 0, '31-45': 0, '45+': 0,
+    '46-60': 0, '61-75': 0, '76-90': 0, '90+': 0,
+  };
+  goalEvents.forEach((g: any) => {
+    if (g.is_own_goal) return; // Don't count opposition own goals in our timing
+    const min = g.minute || 0;
+    if (min <= 15) goalTiming['0-15']++;
+    else if (min <= 30) goalTiming['16-30']++;
+    else if (min <= 45) goalTiming['31-45']++;
+    else if (min <= 46) goalTiming['45+']++;
+    else if (min <= 60) goalTiming['46-60']++;
+    else if (min <= 75) goalTiming['61-75']++;
+    else if (min <= 90) goalTiming['76-90']++;
+    else goalTiming['90+']++;
+  });
+
   // Calculate Streaks
-  let overallWinStreak = 0;
-  let currentOverallWinStreak = 0;
-  let leagueWinStreak = 0;
-  let currentLeagueWinStreak = 0;
-  let cleanSheetStreak = 0;
-  let currentCleanSheetStreak = 0;
+  let overallWinStreak = 0, currentOverallWinStreak = 0;
+  let leagueWinStreak = 0, currentLeagueWinStreak = 0;
+  let cleanSheetStreak = 0, currentCleanSheetStreak = 0;
 
   allMatches.forEach((m: any) => {
     if (m.goals_for > m.goals_against) {
@@ -143,7 +192,6 @@ app.get('/api/seasons/:id/stats', (req, res) => {
     } else {
       currentOverallWinStreak = 0;
     }
-
     if (m.competition === 'ליגת העל') {
       if (m.goals_for > m.goals_against) {
         currentLeagueWinStreak++;
@@ -152,7 +200,6 @@ app.get('/api/seasons/:id/stats', (req, res) => {
         currentLeagueWinStreak = 0;
       }
     }
-
     if (m.goals_against === 0) {
       currentCleanSheetStreak++;
       cleanSheetStreak = Math.max(cleanSheetStreak, currentCleanSheetStreak);
@@ -161,7 +208,7 @@ app.get('/api/seasons/:id/stats', (req, res) => {
     }
   });
 
-  // Player Streaks
+  // Player streaks
   const playerScoringStreaks = new Map();
   const playerAssistStreaks = new Map();
   const allPlayerTotalsMap = new Map();
@@ -174,14 +221,12 @@ app.get('/api/seasons/:id/stats', (req, res) => {
 
   allMatches.forEach((m: any) => {
     const playersInMatch = allMatchPlayerStats.filter((mps: any) => mps.match_id === m.id);
-    
     allPlayerTotalsMap.forEach((_, playerId) => {
       const stat = playersInMatch.find((mps: any) => mps.player_id === playerId);
       if (!playerScoringStreaks.has(playerId)) {
         playerScoringStreaks.set(playerId, { currentMatches: 0, currentGoals: 0, maxMatches: 0, maxGoals: 0, name: allPlayerTotalsMap.get(playerId).name });
       }
       const streak = playerScoringStreaks.get(playerId);
-      
       if (stat && stat.goals > 0) {
         streak.currentMatches++;
         streak.currentGoals += stat.goals;
@@ -201,7 +246,6 @@ app.get('/api/seasons/:id/stats', (req, res) => {
         playerAssistStreaks.set(playerId, { currentMatches: 0, currentAssists: 0, maxMatches: 0, maxAssists: 0, name: allPlayerTotalsMap.get(playerId).name });
       }
       const streak = playerAssistStreaks.get(playerId);
-      
       if (stat && stat.assists > 0) {
         streak.currentMatches++;
         streak.currentAssists += stat.assists;
@@ -219,18 +263,25 @@ app.get('/api/seasons/:id/stats', (req, res) => {
   const topScoringStreak = Array.from(playerScoringStreaks.values()).sort((a: any, b: any) => b.maxMatches - a.maxMatches)[0] || null;
   const topAssistStreak = Array.from(playerAssistStreaks.values()).sort((a: any, b: any) => b.maxMatches - a.maxMatches)[0] || null;
 
-  // Last Match and All Matches
   const lastMatch = allMatches.length > 0 ? allMatches[allMatches.length - 1] : null;
-  
+
   const matchesWithScorers = allMatches.map((match: any) => {
     const player_stats = allMatchPlayerStats
       .filter((mps: any) => mps.match_id === match.id)
-      .map((mps: any) => ({ player_id: mps.player_id, name: mps.name, goals: mps.goals, assists: mps.assists }));
+      .map((mps: any) => ({
+        player_id: mps.player_id,
+        name: mps.name,
+        goals: mps.goals,
+        assists: mps.assists,
+        rating: mps.rating || 0,
+        yellow_cards: mps.yellow_cards || 0,
+        red_cards: mps.red_cards || 0,
+      }));
     const scorers = player_stats.filter((p: any) => p.goals > 0);
     return { ...match, scorers, player_stats };
   });
 
-  const lastMatchScorers = lastMatch ? matchesWithScorers[matchesWithScorers.length - 1].scorers : [];
+  const lastMatchData = lastMatch ? matchesWithScorers[matchesWithScorers.length - 1] : null;
 
   res.json({
     teamStats,
@@ -240,13 +291,12 @@ app.get('/api/seasons/:id/stats', (req, res) => {
       leagueWinStreak: currentLeagueWinStreak,
       cleanSheetStreak: currentCleanSheetStreak,
       topScoringStreak,
-      topAssistStreak
+      topAssistStreak,
     },
-    lastMatch: lastMatch ? {
-      ...lastMatch,
-      scorers: lastMatchScorers
-    } : null,
-    matches: matchesWithScorers
+    lastMatch: lastMatchData,
+    matches: matchesWithScorers,
+    goalTiming,
+    hasGoalTimingData: goalEvents.length > 0,
   });
 });
 
@@ -254,31 +304,25 @@ app.get('/api/seasons/:id/stats', (req, res) => {
 app.delete('/api/seasons/:id/stats', (req, res) => {
   const seasonId = req.params.id;
   const competition = req.query.competition as string;
-  
+
   try {
     db.transaction(() => {
       let matchesQuery = 'SELECT id FROM matches WHERE season_id = ?';
       let matchParams: any[] = [seasonId];
-      
       if (competition && competition !== 'All') {
         matchesQuery += ' AND competition = ?';
         matchParams.push(competition);
       }
-      
       const matchesToDelete = db.prepare(matchesQuery).all(...matchParams) as { id: number }[];
       const matchIds = matchesToDelete.map(m => m.id);
-      
       if (matchIds.length > 0) {
-        // Delete player stats for these matches
         const placeholders = matchIds.map(() => '?').join(',');
+        db.prepare(`DELETE FROM match_goals WHERE match_id IN (${placeholders})`).run(...matchIds);
         db.prepare(`DELETE FROM match_player_stats WHERE match_id IN (${placeholders})`).run(...matchIds);
-        
-        // Delete the matches
         db.prepare(`DELETE FROM matches WHERE id IN (${placeholders})`).run(...matchIds);
       }
     })();
-    
-    res.json({ success: true, deletedCount: 1 }); // We just return success
+    res.json({ success: true });
   } catch (error) {
     console.error('Error deleting matches:', error);
     res.status(500).json({ error: 'Failed to delete matches' });
@@ -289,27 +333,36 @@ app.delete('/api/seasons/:id/stats', (req, res) => {
 app.put('/api/matches/:id', (req, res) => {
   const matchId = req.params.id;
   const { opponent, competition, match_date, goals_for, goals_against, possession, xg, oppda, shot_conversion, player_stats } = req.body;
-  
+
   try {
     db.transaction(() => {
       db.prepare(`
-        UPDATE matches 
-        SET opponent = ?, competition = ?, match_date = ?, goals_for = ?, goals_against = ?, possession = ?, xg = ?, oppda = ?, shot_conversion = ?
+        UPDATE matches
+        SET opponent = ?, competition = ?, match_date = ?, goals_for = ?, goals_against = ?,
+            possession = ?, xg = ?, oppda = ?, shot_conversion = ?
         WHERE id = ?
-      `).run(opponent, competition, match_date, goals_for, goals_against, possession, xg, oppda, shot_conversion, matchId);
-      
+      `).run(opponent, competition, match_date, Number(goals_for) || 0, Number(goals_against) || 0,
+        Number(possession) || 0, Number(xg) || 0, Number(oppda) || 0, Number(shot_conversion) || 0, matchId);
+
       if (player_stats && Array.isArray(player_stats)) {
-        const updatePlayerStat = db.prepare(`
-          UPDATE match_player_stats 
-          SET goals = ?, assists = ?
+        const updateStat = db.prepare(`
+          UPDATE match_player_stats
+          SET goals = ?, assists = ?, rating = ?, yellow_cards = ?, red_cards = ?
           WHERE match_id = ? AND player_id = ?
         `);
         for (const stat of player_stats) {
-          updatePlayerStat.run(stat.goals, stat.assists, matchId, stat.player_id);
+          updateStat.run(
+            Number(stat.goals) || 0,
+            Number(stat.assists) || 0,
+            Number(stat.rating) || 0,
+            Number(stat.yellow_cards) || 0,
+            Number(stat.red_cards) || 0,
+            matchId,
+            stat.player_id
+          );
         }
       }
     })();
-    
     res.json({ success: true });
   } catch (error) {
     console.error('Error updating match:', error);
@@ -317,16 +370,41 @@ app.put('/api/matches/:id', (req, res) => {
   }
 });
 
+// Update a single player's stats in a match (for player card editing)
+app.put('/api/matches/:matchId/players/:playerId', (req, res) => {
+  const { matchId, playerId } = req.params;
+  const { goals, assists, rating, yellow_cards, red_cards } = req.body;
+
+  try {
+    db.prepare(`
+      UPDATE match_player_stats
+      SET goals = ?, assists = ?, rating = ?, yellow_cards = ?, red_cards = ?
+      WHERE match_id = ? AND player_id = ?
+    `).run(
+      Number(goals) || 0,
+      Number(assists) || 0,
+      Number(rating) || 0,
+      Number(yellow_cards) || 0,
+      Number(red_cards) || 0,
+      matchId,
+      playerId
+    );
+    res.json({ success: true });
+  } catch (error) {
+    console.error('Error updating player match stat:', error);
+    res.status(500).json({ error: 'Failed to update player stat' });
+  }
+});
+
 // Delete a specific match
 app.delete('/api/matches/:id', (req, res) => {
   const matchId = req.params.id;
-  
   try {
     db.transaction(() => {
+      db.prepare('DELETE FROM match_goals WHERE match_id = ?').run(matchId);
       db.prepare('DELETE FROM match_player_stats WHERE match_id = ?').run(matchId);
       db.prepare('DELETE FROM matches WHERE id = ?').run(matchId);
     })();
-    
     res.json({ success: true });
   } catch (error) {
     console.error('Error deleting match:', error);
@@ -338,33 +416,46 @@ app.delete('/api/matches/:id', (req, res) => {
 app.post('/api/upload-stats', async (req, res) => {
   const { seasonId, text, images } = req.body;
 
-  if (!seasonId) {
-    return res.status(400).json({ error: 'seasonId is required' });
-  }
+  if (!seasonId) return res.status(400).json({ error: 'seasonId is required' });
+  if (!text && (!images || images.length === 0)) return res.status(400).json({ error: 'text or images are required' });
 
-  if (!text && (!images || images.length === 0)) {
-    return res.status(400).json({ error: 'text or images are required' });
-  }
+  // Get the season's team name for better Claude prompting
+  const season = db.prepare('SELECT * FROM seasons WHERE id = ?').get(seasonId) as any;
+  const teamName = season?.team_name || 'the managed team';
 
   try {
     const contentParts: Anthropic.MessageParam['content'] = [];
 
-    const promptText = `Extract Football Manager match statistics from the provided input.
+    const promptText = `Extract Football Manager match statistics from the provided input for the team: "${teamName}".
       The competition must be one of: 'מוקדמות ליגת האלופות', 'ליגת האלופות', 'גביע הטוטו', 'אלוף האלופים', 'ליגת העל', 'גביע המדינה'.
 
+      ============================================================
+      CRITICAL: ONLY extract players from "${teamName}".
+      DO NOT include ANY players from the opponent team.
+      If two team lineups are visible, ONLY use players from "${teamName}"'s lineup.
+      ============================================================
+
       CRITICAL INSTRUCTIONS FOR PLAYER NAMES (OCR ACCURACY IS PARAMOUNT):
-      1. You are acting as a high-precision OCR engine. Read the letters EXACTLY as they appear in the image pixel by pixel.
-      2. DO NOT use language models to "guess", "autocorrect", or "fix" names based on real-world football players. This is a video game with regens (fictional players).
-      3. For example, if the pixels say 'Faingezicht', output 'Faingezicht' (NOT 'Faingslicht').
-      4. If the pixels say 'Alajbegovic', output 'Alajbegovic' (NOT 'Alshagbevic').
-      5. If the pixels say 'Gonstad', output 'Gonstad' (NOT 'Gorostidi').
-      6. If the pixels say 'Gannon Doak', output 'Gannon Doak' (NOT 'Ganon').
-      7. Extract ONLY the last name (or the main recognizable name). Remove any first name initials and dots (e.g., 'M. Jaber' -> 'Jaber').
-      8. Pay extreme attention to the exact spelling to avoid creating duplicate players in the database.
-      9. SPECIFIC FIXES: 'assadi' MUST NOT be 'assad', 'elisha' MUST NOT be 'elish', 'tsofin' MUST NOT be 'trofin'.
-      10. Make sure the total number of goals assigned to players exactly matches the goals_for value. If Maccabi Haifa scored 3 goals, there must be exactly 3 goals distributed among the players.
-      11. Extract ALL players visible in the match stats (starters and substitutes), not just goalscorers or assisters. Set goals=0 and assists=0 for players who did not score or assist.
-      12. For each player, extract their position abbreviation exactly as shown (e.g. GK, CB, LB, RB, LWB, RWB, CDM, DM, CM, CAM, LM, RM, LW, RW, ST, CF). Omit if not visible.
+      1. You are acting as a high-precision OCR engine. Read every character EXACTLY as it appears — pixel by pixel.
+      2. DO NOT autocorrect, guess, or fix names based on real-world footballers. This is a video game with fictional regen players.
+      3. Special characters: The letter 'č' is NOT 'c'. The letter 'š' is NOT 's'. The letter 'ž' is NOT 'z'. These diacritics are real parts of the name.
+      4. Letter confusion: Lowercase 'l' (el) can look like uppercase 'I' (eye) or the digit '1'. Read the context carefully.
+         - If surrounded by lowercase letters, it's likely lowercase 'l'
+         - 'rn' combination can look like 'm' — check carefully
+      5. Name examples to be precise about:
+         - 'Alajbegovic' NOT 'Alshagbevic'
+         - 'Faingezicht' NOT 'Faingslicht'
+         - 'Gonstad' NOT 'Gorostidi'
+         - 'Pierrot' NOT 'Pierott'
+      6. Extract ONLY the surname/main name. Remove first-name initials (e.g., 'M. Jaber' → 'Jaber').
+      7. The total goals assigned to players MUST equal goals_for exactly.
+      8. Extract ALL players from "${teamName}" visible in the match stats (starters AND substitutes).
+         Set goals=0 and assists=0 for players who didn't score/assist.
+      9. For each player, extract their FM position abbreviation exactly as shown (GK, CB, LB, RB, LWB, RWB, CDM, DM, CM, CAM, LM, RM, LW, RW, ST, CF).
+      10. If a player's match rating is visible (a decimal number like 7.45 or 6.89), extract it. Set to 0 if not visible.
+      11. If a player received a yellow card (yellow card icon), set yellow_cards=1. Red card → red_cards=1.
+      12. If goal events with minutes are visible in a match report (e.g., "Smith 23'", "Jones 67'"), extract them in goal_events.
+          Each entry in goal_events represents ONE goal (if a player scored twice, add two entries).
 
       ${text ? `Additional Context: "${text}"` : ''}`;
 
@@ -379,8 +470,8 @@ app.post('/api/upload-stats', async (req, res) => {
             source: {
               type: 'base64',
               media_type: match[1] as 'image/jpeg' | 'image/png' | 'image/gif' | 'image/webp',
-              data: match[2]
-            }
+              data: match[2],
+            },
           });
         }
       }
@@ -388,7 +479,7 @@ app.post('/api/upload-stats', async (req, res) => {
 
     const response = await anthropic.messages.create({
       model: 'claude-sonnet-4-6',
-      max_tokens: 1024,
+      max_tokens: 4096,
       tools: [{
         name: 'extract_match_stats',
         description: 'Extract Football Manager match statistics from the input',
@@ -397,44 +488,61 @@ app.post('/api/upload-stats', async (req, res) => {
           properties: {
             opponent: { type: 'string', description: 'Opponent team name' },
             competition: { type: 'string', description: "One of: 'מוקדמות ליגת האלופות', 'ליגת האלופות', 'גביע הטוטו', 'אלוף האלופים', 'ליגת העל', 'גביע המדינה'" },
-            match_date: { type: 'string', description: 'Date of the match in YYYY-MM-DD format if visible, otherwise omit' },
-            goals_for: { type: 'integer', description: 'Goals scored by Maccabi Haifa' },
+            match_date: { type: 'string', description: 'Match date in YYYY-MM-DD format if visible, otherwise omit' },
+            goals_for: { type: 'integer', description: `Goals scored by ${teamName}` },
             goals_against: { type: 'integer', description: 'Goals scored by the opponent' },
-            possession: { type: 'number', description: 'Possession percentage (e.g., 55.5)' },
+            possession: { type: 'number', description: 'Possession percentage' },
             xg: { type: 'number', description: 'Expected goals (xG)' },
             oppda: { type: 'number', description: 'Passes Per Defensive Action (OPPDA)' },
             shot_conversion: { type: 'number', description: 'Shot conversion rate percentage' },
             players: {
               type: 'array',
-              description: 'ALL players visible in the match stats (starters + substitutes)',
+              description: `ALL players from ${teamName} visible in the match (starters + substitutes). Do NOT include opponent players.`,
               items: {
                 type: 'object',
                 properties: {
-                  name: { type: 'string', description: "Player's last name" },
-                  position: { type: 'string', description: "FM position abbreviation (GK, CB, LB, RB, LWB, RWB, CDM, DM, CM, CAM, LM, RM, LW, RW, ST, CF). Omit if not visible." },
+                  name: { type: 'string', description: "Player surname/name — transcribe exactly as shown, no autocorrect" },
+                  position: { type: 'string', description: 'FM position abbreviation (GK, CB, LB, RB, LWB, RWB, CDM, DM, CM, CAM, LM, RM, LW, RW, ST, CF). Omit if not visible.' },
                   goals: { type: 'integer', description: 'Goals scored in this match (0 if none)' },
-                  assists: { type: 'integer', description: 'Assists in this match (0 if none)' }
+                  assists: { type: 'integer', description: 'Assists in this match (0 if none)' },
+                  rating: { type: 'number', description: 'Player match rating (e.g. 7.45). Set to 0 if not visible.' },
+                  yellow_cards: { type: 'integer', description: 'Yellow cards received (0 or 1)' },
+                  red_cards: { type: 'integer', description: 'Red cards received (0 or 1)' },
                 },
-                required: ['name']
-              }
-            }
+                required: ['name'],
+              },
+            },
+            goal_events: {
+              type: 'array',
+              description: 'Individual goal events with minutes if visible in match report. One entry per goal.',
+              items: {
+                type: 'object',
+                properties: {
+                  player_name: { type: 'string', description: "Scorer's name (null for own goals by opponent)" },
+                  minute: { type: 'integer', description: 'Minute the goal was scored' },
+                  is_own_goal: { type: 'boolean', description: 'True if own goal by the opponent (beneficial to us)' },
+                },
+              },
+            },
           },
-          required: ['opponent', 'competition', 'goals_for', 'goals_against']
-        }
+          required: ['opponent', 'competition', 'goals_for', 'goals_against'],
+        },
       }],
       tool_choice: { type: 'tool', name: 'extract_match_stats' },
-      messages: [{ role: 'user', content: contentParts }]
+      messages: [{ role: 'user', content: contentParts }],
     });
 
     const toolUse = response.content.find((c): c is Anthropic.ToolUseBlock => c.type === 'tool_use');
     const data = toolUse ? toolUse.input as any : {};
-    
+
+    const playersWithoutPosition: string[] = [];
+
     db.transaction(() => {
       const insertMatch = db.prepare(`
         INSERT INTO matches (season_id, opponent, competition, match_date, goals_for, goals_against, possession, xg, oppda, shot_conversion)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `);
-      
+
       const matchResult = insertMatch.run(
         seasonId,
         data.opponent || 'Unknown',
@@ -447,33 +555,70 @@ app.post('/api/upload-stats', async (req, res) => {
         data.oppda || 0,
         data.shot_conversion || 0
       );
-      
+
       const matchId = matchResult.lastInsertRowid;
 
       const insertPlayer = db.prepare('INSERT OR IGNORE INTO players (name) VALUES (?)');
       const getPlayerId = db.prepare('SELECT id FROM players WHERE name = ?');
       const updatePlayerPosition = db.prepare('UPDATE players SET position = ? WHERE id = ? AND position IS NULL');
       const insertMatchPlayer = db.prepare(`
-        INSERT INTO match_player_stats (match_id, player_id, goals, assists)
-        VALUES (?, ?, ?, ?)
+        INSERT INTO match_player_stats (match_id, player_id, goals, assists, rating, yellow_cards, red_cards)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
       `);
 
       if (data.players && Array.isArray(data.players)) {
         for (const player of data.players) {
           if (!player.name) continue;
           insertPlayer.run(player.name);
-          const { id: playerId } = getPlayerId.get(player.name) as { id: number };
-          // Save position detected from screenshot (only if not already set manually)
+          const row = getPlayerId.get(player.name) as { id: number };
+          if (!row) continue;
+          const playerId = row.id;
+
+          let finalPosition: string | null = null;
           if (player.position) {
             const mapped = mapFmPosition(player.position);
-            if (mapped) updatePlayerPosition.run(mapped, playerId);
+            if (mapped) {
+              finalPosition = mapped;
+              updatePlayerPosition.run(mapped, playerId);
+            }
           }
-          insertMatchPlayer.run(matchId, playerId, player.goals || 0, player.assists || 0);
+
+          // Check if this player has a position in DB
+          const playerRow = db.prepare('SELECT position FROM players WHERE id = ?').get(playerId) as any;
+          if (!playerRow?.position && !finalPosition) {
+            playersWithoutPosition.push(player.name);
+          }
+
+          insertMatchPlayer.run(
+            matchId,
+            playerId,
+            player.goals || 0,
+            player.assists || 0,
+            player.rating || 0,
+            player.yellow_cards || 0,
+            player.red_cards || 0
+          );
+        }
+      }
+
+      // Insert goal events if present
+      if (data.goal_events && Array.isArray(data.goal_events)) {
+        const insertGoal = db.prepare(`
+          INSERT INTO match_goals (match_id, player_id, minute, is_own_goal)
+          VALUES (?, ?, ?, ?)
+        `);
+        for (const event of data.goal_events) {
+          let playerId: number | null = null;
+          if (event.player_name && !event.is_own_goal) {
+            const playerRow = getPlayerId.get(event.player_name) as { id: number } | undefined;
+            if (playerRow) playerId = playerRow.id;
+          }
+          insertGoal.run(matchId, playerId, event.minute || null, event.is_own_goal ? 1 : 0);
         }
       }
     })();
 
-    res.json({ success: true, data });
+    res.json({ success: true, data, playersWithoutPosition });
   } catch (error: any) {
     console.error('Error processing stats:', error);
     res.status(500).json({ error: `Failed to process stats: ${error.message || 'Unknown error'}` });
