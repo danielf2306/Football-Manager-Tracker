@@ -456,14 +456,35 @@ app.post('/api/upload-stats', async (req, res) => {
   try {
     const contentParts: Anthropic.MessageParam['content'] = [];
 
+    // Get existing player names from DB for this season to help Claude identify the right team
+    const existingPlayers = db.prepare(`
+      SELECT DISTINCT p.name FROM players p
+      JOIN match_player_stats mps ON p.id = mps.player_id
+      JOIN matches m ON mps.match_id = m.id
+      WHERE m.season_id = ?
+    `).all(seasonId) as { name: string }[];
+    const knownPlayerNames = existingPlayers.map(p => p.name);
+    const knownPlayersHint = knownPlayerNames.length > 0
+      ? `\n\n      KNOWN PLAYERS FROM PREVIOUS MATCHES OF "${teamName}" (use these to identify which team is ours):\n      [${knownPlayerNames.join(', ')}]\n      If you recognize any of these names in the screenshot, they belong to "${teamName}". Use this to determine which side is "${teamName}" and which is the opponent.`
+      : '';
+
     const promptText = `Extract Football Manager match statistics from the provided input for the team: "${teamName}".
       The competition must be one of: 'מוקדמות ליגת האלופות', 'ליגת האלופות', 'גביע הטוטו', 'אלוף האלופים', 'ליגת העל', 'גביע המדינה'.
 
       ============================================================
-      CRITICAL: ONLY extract players from "${teamName}".
-      DO NOT include ANY players from the opponent team.
-      If two team lineups are visible, ONLY use players from "${teamName}"'s lineup.
+      CRITICAL TEAM IDENTIFICATION RULES:
+      1. ONLY extract players from "${teamName}" — NEVER from the opponent.
+      2. In Football Manager screenshots, the match result usually shows two teams.
+         Look carefully at team names, logos, or headers to determine which side is "${teamName}".
+      3. If two player lineups/stat columns are visible, determine which column belongs to "${teamName}"
+         by matching the team name header or by recognizing known player names (listed below).
+      4. The opponent is the OTHER team — do NOT mix players from both teams.
+      5. If the screenshot shows "${teamName}" on the LEFT, only extract left-side players.
+         If "${teamName}" is on the RIGHT, only extract right-side players.
+      6. goals_for = goals scored by "${teamName}", goals_against = goals scored by the opponent.
+         Make sure you assign the correct score to the correct team.
       ============================================================
+      ${knownPlayersHint}
 
       CRITICAL INSTRUCTIONS FOR PLAYER NAMES (OCR ACCURACY IS PARAMOUNT):
       1. You are acting as a high-precision OCR engine. Read every character EXACTLY as it appears — pixel by pixel.
@@ -478,7 +499,7 @@ app.post('/api/upload-stats', async (req, res) => {
          - 'Gonstad' NOT 'Gorostidi'
          - 'Pierrot' NOT 'Pierott'
       6. Extract ONLY the surname/main name. Remove first-name initials (e.g., 'M. Jaber' → 'Jaber').
-      7. The total goals assigned to players MUST equal goals_for exactly.
+      7. The total goals assigned to players MUST equal goals_for exactly. The total assists SHOULD NOT exceed goals_for.
       8. Extract ALL players from "${teamName}" visible in the match stats (starters AND substitutes).
          Set goals=0 and assists=0 for players who didn't score/assist.
       9. For each player, extract their FM position abbreviation exactly as shown (GK, CB, LB, RB, LWB, RWB, CDM, DM, CM, CAM, LM, RM, LW, RW, ST, CF).
