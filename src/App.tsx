@@ -1849,7 +1849,7 @@ export default function App() {
                         <YAxis axisLine={false} tickLine={false} tick={{ fill: '#6b7280', fontSize: 12 }} />
                         <RechartsTooltip
                           cursor={{fill: '#1a1a2e'}}
-                          contentStyle={{ borderRadius: '8px', border: '1px solid #4b5563', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.3)', backgroundColor: '#2d2d3f', color: '#f3f4f6' }}
+                          contentStyle={{ borderRadius: '8px', border: '1px solid #4b5563', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.3)', backgroundColor: '#2d2d3f', color: '#ffffff' }} labelStyle={{ color: '#ffffff' }} itemStyle={{ color: '#ffffff' }}
                         />
                         <Bar dataKey="goals" stackId="a" fill="#10b981" name="Goals" radius={[0, 0, 4, 4]} />
                         <Bar dataKey="assists" stackId="a" fill="#3b82f6" name="Assists" radius={[4, 4, 0, 0]} />
@@ -1897,7 +1897,7 @@ export default function App() {
                                 </Pie>
                                 <RechartsTooltip
                                   formatter={(value, name) => [value, POSITION_LABELS[name as string] || name]}
-                                  contentStyle={{ borderRadius: '8px', border: '1px solid #4b5563', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.3)', backgroundColor: '#2d2d3f', color: '#f3f4f6' }}
+                                  contentStyle={{ borderRadius: '8px', border: '1px solid #4b5563', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.3)', backgroundColor: '#2d2d3f', color: '#ffffff' }} labelStyle={{ color: '#ffffff' }} itemStyle={{ color: '#ffffff' }}
                                 />
                                 <Legend formatter={(value) => POSITION_LABELS[value as string] || value} />
                               </PieChart>
@@ -1926,7 +1926,7 @@ export default function App() {
                                 </Pie>
                                 <RechartsTooltip
                                   formatter={(value, name) => [value, POSITION_LABELS[name as string] || name]}
-                                  contentStyle={{ borderRadius: '8px', border: '1px solid #4b5563', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.3)', backgroundColor: '#2d2d3f', color: '#f3f4f6' }}
+                                  contentStyle={{ borderRadius: '8px', border: '1px solid #4b5563', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.3)', backgroundColor: '#2d2d3f', color: '#ffffff' }} labelStyle={{ color: '#ffffff' }} itemStyle={{ color: '#ffffff' }}
                                 />
                                 <Legend formatter={(value) => POSITION_LABELS[value as string] || value} />
                               </PieChart>
@@ -1965,7 +1965,7 @@ export default function App() {
                         />
                         <RechartsTooltip
                           formatter={(value) => [`${value} goals`, 'Goals']}
-                          contentStyle={{ borderRadius: '8px', border: '1px solid #4b5563', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.3)', backgroundColor: '#2d2d3f', color: '#f3f4f6' }}
+                          contentStyle={{ borderRadius: '8px', border: '1px solid #4b5563', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.3)', backgroundColor: '#2d2d3f', color: '#ffffff' }} labelStyle={{ color: '#ffffff' }} itemStyle={{ color: '#ffffff' }}
                         />
                         <Bar dataKey="goals" radius={[6, 6, 0, 0]}>
                           {goalTimingChartData.map((entry, i) => (
