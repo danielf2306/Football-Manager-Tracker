@@ -326,8 +326,6 @@ app.get('/api/seasons/:id/stats', (req, res) => {
   const topScoringStreak = Array.from(playerScoringStreaks.values()).sort((a: any, b: any) => b.maxMatches - a.maxMatches)[0] || null;
   const topAssistStreak = Array.from(playerAssistStreaks.values()).sort((a: any, b: any) => b.maxMatches - a.maxMatches)[0] || null;
 
-  const lastMatch = allMatches.length > 0 ? allMatches[allMatches.length - 1] : null;
-
   // Fetch all goal events for the season (for penalty indicators)
   const allGoalEvents = db.prepare(`
     SELECT mg.id as goal_id, mg.match_id, mg.player_id, mg.minute, mg.is_own_goal, mg.is_penalty, mg.og_player_name, p.name as player_name
@@ -338,7 +336,8 @@ app.get('/api/seasons/:id/stats', (req, res) => {
     ORDER BY mg.minute ASC
   `).all(seasonId);
 
-  const matchesWithScorers = allMatches.map((match: any) => {
+  // Build match details from FILTERED matches (respects competition filter)
+  const matchesWithScorers = matches.map((match: any) => {
     const player_stats = allMatchPlayerStats
       .filter((mps: any) => mps.match_id === match.id)
       .map((mps: any) => ({
@@ -363,7 +362,7 @@ app.get('/api/seasons/:id/stats', (req, res) => {
     return { ...match, scorers, player_stats, goal_events };
   });
 
-  const lastMatchData = lastMatch ? matchesWithScorers[matchesWithScorers.length - 1] : null;
+  const lastMatchData = matchesWithScorers.length > 0 ? matchesWithScorers[matchesWithScorers.length - 1] : null;
 
   // Calculate per-player per-competition card accumulation for suspension tracking
   const suspensionRules: Record<string, number> = {
