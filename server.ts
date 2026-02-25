@@ -76,6 +76,7 @@ app.get('/api/seasons/:id/stats', (req, res) => {
   let totalPossession = 0, totalXg = 0, totalOppda = 0, totalShotConv = 0;
   let goalsFor = 0, goalsAgainst = 0;
   let totalYellowCards = 0, totalRedCards = 0;
+  let totalShotsOnTarget = 0, totalShots = 0;
 
   matches.forEach((m: any) => {
     totalPossession += m.possession;
@@ -84,6 +85,8 @@ app.get('/api/seasons/:id/stats', (req, res) => {
     totalShotConv += m.shot_conversion;
     goalsFor += m.goals_for;
     goalsAgainst += m.goals_against;
+    totalShotsOnTarget += (m.shots_on_target || 0);
+    totalShots += (m.total_shots || 0);
   });
 
   matchPlayerStats.forEach((mps: any) => {
@@ -102,6 +105,9 @@ app.get('/api/seasons/:id/stats', (req, res) => {
     matches_played: matchCount,
     total_yellow_cards: totalYellowCards,
     total_red_cards: totalRedCards,
+    shots_on_target_pct: totalShots > 0 ? ((totalShotsOnTarget / totalShots) * 100).toFixed(1) : null,
+    total_shots_on_target: totalShotsOnTarget,
+    total_shots: totalShots,
   } : null;
 
   // Calculate player totals
@@ -380,17 +386,18 @@ app.delete('/api/seasons/:id/stats', (req, res) => {
 // Update a specific match
 app.put('/api/matches/:id', (req, res) => {
   const matchId = req.params.id;
-  const { opponent, competition, match_date, goals_for, goals_against, possession, xg, oppda, shot_conversion, player_stats } = req.body;
+  const { opponent, competition, match_date, goals_for, goals_against, possession, xg, oppda, shot_conversion, shots_on_target, total_shots, player_stats } = req.body;
 
   try {
     db.transaction(() => {
       db.prepare(`
         UPDATE matches
         SET opponent = ?, competition = ?, match_date = ?, goals_for = ?, goals_against = ?,
-            possession = ?, xg = ?, oppda = ?, shot_conversion = ?
+            possession = ?, xg = ?, oppda = ?, shot_conversion = ?, shots_on_target = ?, total_shots = ?
         WHERE id = ?
       `).run(opponent, competition, match_date, Number(goals_for) || 0, Number(goals_against) || 0,
-        Number(possession) || 0, Number(xg) || 0, Number(oppda) || 0, Number(shot_conversion) || 0, matchId);
+        Number(possession) || 0, Number(xg) || 0, Number(oppda) || 0, Number(shot_conversion) || 0,
+        Number(shots_on_target) || 0, Number(total_shots) || 0, matchId);
 
       if (player_stats && Array.isArray(player_stats)) {
         const updateStat = db.prepare(`
@@ -592,6 +599,8 @@ app.post('/api/upload-stats', async (req, res) => {
             xg: { type: 'number', description: 'Expected goals (xG)' },
             oppda: { type: 'number', description: 'Passes Per Defensive Action (OPPDA)' },
             shot_conversion: { type: 'number', description: 'Shot conversion rate percentage' },
+            shots_on_target: { type: 'integer', description: 'Number of shots on target by our team' },
+            total_shots: { type: 'integer', description: 'Total number of shots by our team' },
             players: {
               type: 'array',
               description: `ONLY players from ${teamName} who ACTUALLY PLAYED (starters + used substitutes who came on). Do NOT include unused bench players who never entered the match — they typically have no rating (dash or blank). NEVER include opponent players. If unsure which team a player belongs to, check against known player names or skip them.`,
@@ -638,8 +647,8 @@ app.post('/api/upload-stats', async (req, res) => {
 
     db.transaction(() => {
       const insertMatch = db.prepare(`
-        INSERT INTO matches (season_id, opponent, competition, match_date, goals_for, goals_against, possession, xg, oppda, shot_conversion)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        INSERT INTO matches (season_id, opponent, competition, match_date, goals_for, goals_against, possession, xg, oppda, shot_conversion, shots_on_target, total_shots)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `);
 
       const matchResult = insertMatch.run(
@@ -652,7 +661,9 @@ app.post('/api/upload-stats', async (req, res) => {
         data.possession || 0,
         data.xg || 0,
         data.oppda || 0,
-        data.shot_conversion || 0
+        data.shot_conversion || 0,
+        data.shots_on_target || 0,
+        data.total_shots || 0
       );
 
       const matchId = matchResult.lastInsertRowid;
