@@ -890,6 +890,7 @@ export default function App() {
                           type="number"
                           className="w-full border border-gray-600 bg-[#0f0f1a] text-white rounded-md px-3 py-2 focus:ring-2 focus:ring-emerald-500 outline-none"
                           value={editingMatch.goals_for}
+                          onFocus={(e) => e.target.select()}
                           onChange={(e) => setEditingMatch({...editingMatch, goals_for: e.target.value as any})}
                         />
                       </div>
@@ -899,6 +900,7 @@ export default function App() {
                           type="number"
                           className="w-full border border-gray-600 bg-[#0f0f1a] text-white rounded-md px-3 py-2 focus:ring-2 focus:ring-emerald-500 outline-none"
                           value={editingMatch.goals_against}
+                          onFocus={(e) => e.target.select()}
                           onChange={(e) => setEditingMatch({...editingMatch, goals_against: e.target.value as any})}
                         />
                       </div>
@@ -913,6 +915,7 @@ export default function App() {
                         step="0.1"
                         className="w-full border border-gray-600 bg-[#0f0f1a] text-white rounded-md px-3 py-2 focus:ring-2 focus:ring-emerald-500 outline-none"
                         value={editingMatch.possession}
+                        onFocus={(e) => e.target.select()}
                         onChange={(e) => setEditingMatch({...editingMatch, possession: e.target.value as any})}
                       />
                     </div>
@@ -923,6 +926,7 @@ export default function App() {
                         step="0.01"
                         className="w-full border border-gray-600 bg-[#0f0f1a] text-white rounded-md px-3 py-2 focus:ring-2 focus:ring-emerald-500 outline-none"
                         value={editingMatch.xg}
+                        onFocus={(e) => e.target.select()}
                         onChange={(e) => setEditingMatch({...editingMatch, xg: e.target.value as any})}
                       />
                     </div>
@@ -933,6 +937,7 @@ export default function App() {
                         step="0.01"
                         className="w-full border border-gray-600 bg-[#0f0f1a] text-white rounded-md px-3 py-2 focus:ring-2 focus:ring-emerald-500 outline-none"
                         value={editingMatch.oppda}
+                        onFocus={(e) => e.target.select()}
                         onChange={(e) => setEditingMatch({...editingMatch, oppda: e.target.value as any})}
                       />
                     </div>
@@ -943,6 +948,7 @@ export default function App() {
                         step="0.1"
                         className="w-full border border-gray-600 bg-[#0f0f1a] text-white rounded-md px-3 py-2 focus:ring-2 focus:ring-emerald-500 outline-none"
                         value={editingMatch.shot_conversion}
+                        onFocus={(e) => e.target.select()}
                         onChange={(e) => setEditingMatch({...editingMatch, shot_conversion: e.target.value as any})}
                       />
                     </div>
@@ -957,6 +963,7 @@ export default function App() {
                           type="number" min="0"
                           className="w-full border border-gray-600 bg-[#0f0f1a] text-white rounded-md px-3 py-2 focus:ring-2 focus:ring-emerald-500 outline-none"
                           value={editingMatch.shots_on_target || 0}
+                          onFocus={(e) => e.target.select()}
                           onChange={(e) => setEditingMatch({...editingMatch, shots_on_target: e.target.value as any})}
                         />
                       </div>
@@ -966,6 +973,7 @@ export default function App() {
                           type="number" min="0"
                           className="w-full border border-gray-600 bg-[#0f0f1a] text-white rounded-md px-3 py-2 focus:ring-2 focus:ring-emerald-500 outline-none"
                           value={editingMatch.total_shots || 0}
+                          onFocus={(e) => e.target.select()}
                           onChange={(e) => setEditingMatch({...editingMatch, total_shots: e.target.value as any})}
                         />
                       </div>
@@ -975,6 +983,7 @@ export default function App() {
                           type="number" min="0"
                           className="w-full border border-gray-600 bg-[#0f0f1a] text-white rounded-md px-3 py-2 focus:ring-2 focus:ring-emerald-500 outline-none"
                           value={editingMatch.penalties_won || 0}
+                          onFocus={(e) => e.target.select()}
                           onChange={(e) => setEditingMatch({...editingMatch, penalties_won: e.target.value as any})}
                         />
                       </div>
@@ -984,6 +993,7 @@ export default function App() {
                           type="number" min="0"
                           className="w-full border border-gray-600 bg-[#0f0f1a] text-white rounded-md px-3 py-2 focus:ring-2 focus:ring-emerald-500 outline-none"
                           value={editingMatch.penalties_scored || 0}
+                          onFocus={(e) => e.target.select()}
                           onChange={(e) => setEditingMatch({...editingMatch, penalties_scored: e.target.value as any})}
                         />
                       </div>
@@ -993,6 +1003,7 @@ export default function App() {
                           type="number" min="0"
                           className="w-full border border-gray-600 bg-[#0f0f1a] text-white rounded-md px-3 py-2 focus:ring-2 focus:ring-emerald-500 outline-none"
                           value={editingMatch.corners || 0}
+                          onFocus={(e) => e.target.select()}
                           onChange={(e) => setEditingMatch({...editingMatch, corners: e.target.value as any})}
                         />
                       </div>
@@ -1002,6 +1013,7 @@ export default function App() {
                           type="number" min="0"
                           className="w-full border border-gray-600 bg-[#0f0f1a] text-white rounded-md px-3 py-2 focus:ring-2 focus:ring-emerald-500 outline-none"
                           value={editingMatch.fouls || 0}
+                          onFocus={(e) => e.target.select()}
                           onChange={(e) => setEditingMatch({...editingMatch, fouls: e.target.value as any})}
                         />
                       </div>
@@ -1011,6 +1023,7 @@ export default function App() {
                           type="number" min="0"
                           className="w-full border border-gray-600 bg-[#0f0f1a] text-white rounded-md px-3 py-2 focus:ring-2 focus:ring-emerald-500 outline-none"
                           value={editingMatch.crosses_completed || 0}
+                          onFocus={(e) => e.target.select()}
                           onChange={(e) => setEditingMatch({...editingMatch, crosses_completed: e.target.value as any})}
                         />
                       </div>
@@ -1020,6 +1033,7 @@ export default function App() {
                           type="number" min="0"
                           className="w-full border border-gray-600 bg-[#0f0f1a] text-white rounded-md px-3 py-2 focus:ring-2 focus:ring-emerald-500 outline-none"
                           value={editingMatch.crosses_total || 0}
+                          onFocus={(e) => e.target.select()}
                           onChange={(e) => setEditingMatch({...editingMatch, crosses_total: e.target.value as any})}
                         />
                       </div>
@@ -1029,6 +1043,7 @@ export default function App() {
                           type="number" min="0"
                           className="w-full border border-gray-600 bg-[#0f0f1a] text-white rounded-md px-3 py-2 focus:ring-2 focus:ring-emerald-500 outline-none"
                           value={editingMatch.clear_cut_chances || 0}
+                          onFocus={(e) => e.target.select()}
                           onChange={(e) => setEditingMatch({...editingMatch, clear_cut_chances: e.target.value as any})}
                         />
                       </div>
@@ -1038,6 +1053,7 @@ export default function App() {
                           type="number" step="0.1" min="0" max="100"
                           className="w-full border border-gray-600 bg-[#0f0f1a] text-white rounded-md px-3 py-2 focus:ring-2 focus:ring-emerald-500 outline-none"
                           value={editingMatch.pass_accuracy || 0}
+                          onFocus={(e) => e.target.select()}
                           onChange={(e) => setEditingMatch({...editingMatch, pass_accuracy: e.target.value as any})}
                         />
                       </div>
@@ -1047,6 +1063,7 @@ export default function App() {
                           type="number" min="0"
                           className="w-full border border-gray-600 bg-[#0f0f1a] text-white rounded-md px-3 py-2 focus:ring-2 focus:ring-emerald-500 outline-none"
                           value={editingMatch.woodwork || 0}
+                          onFocus={(e) => e.target.select()}
                           onChange={(e) => setEditingMatch({...editingMatch, woodwork: e.target.value as any})}
                         />
                       </div>
@@ -1056,6 +1073,7 @@ export default function App() {
                           type="number" min="0"
                           className="w-full border border-gray-600 bg-[#0f0f1a] text-white rounded-md px-3 py-2 focus:ring-2 focus:ring-emerald-500 outline-none"
                           value={editingMatch.final_third_passes || 0}
+                          onFocus={(e) => e.target.select()}
                           onChange={(e) => setEditingMatch({...editingMatch, final_third_passes: e.target.value as any})}
                         />
                       </div>
@@ -1065,6 +1083,7 @@ export default function App() {
                           type="number" min="0"
                           className="w-full border border-gray-600 bg-[#0f0f1a] text-white rounded-md px-3 py-2 focus:ring-2 focus:ring-emerald-500 outline-none"
                           value={editingMatch.offsides || 0}
+                          onFocus={(e) => e.target.select()}
                           onChange={(e) => setEditingMatch({...editingMatch, offsides: e.target.value as any})}
                         />
                       </div>
@@ -1074,6 +1093,7 @@ export default function App() {
                           type="number" min="0"
                           className="w-full border border-gray-600 bg-[#0f0f1a] text-white rounded-md px-3 py-2 focus:ring-2 focus:ring-emerald-500 outline-none"
                           value={editingMatch.own_goals || 0}
+                          onFocus={(e) => e.target.select()}
                           onChange={(e) => setEditingMatch({...editingMatch, own_goals: e.target.value as any})}
                         />
                       </div>
@@ -1094,6 +1114,7 @@ export default function App() {
                                 min="0"
                                 className="w-16 border border-gray-600 bg-[#0f0f1a] text-white rounded-md px-2 py-1 text-sm focus:ring-2 focus:ring-emerald-500 outline-none"
                                 value={stat.goals}
+                                onFocus={(e) => e.target.select()}
                                 onChange={(e) => {
                                   const newStats = [...(editingMatch.player_stats || [])];
                                   newStats[index] = { ...newStats[index], goals: e.target.value as any };
@@ -1108,6 +1129,7 @@ export default function App() {
                                 min="0"
                                 className="w-16 border border-gray-600 bg-[#0f0f1a] text-white rounded-md px-2 py-1 text-sm focus:ring-2 focus:ring-emerald-500 outline-none"
                                 value={stat.assists}
+                                onFocus={(e) => e.target.select()}
                                 onChange={(e) => {
                                   const newStats = [...(editingMatch.player_stats || [])];
                                   newStats[index] = { ...newStats[index], assists: e.target.value as any };
@@ -1507,6 +1529,7 @@ export default function App() {
                                     <label className="text-[10px] text-gray-500 block mb-0.5">Goals</label>
                                     <input type="number" min="0" className="w-full bg-[#0f0f1a] border border-gray-600 rounded px-2 py-1 text-sm text-white focus:ring-1 focus:ring-emerald-500 outline-none"
                                       value={editingPlayerMatchStats.goals}
+                                      onFocus={(e) => e.target.select()}
                                       onChange={e => setEditingPlayerMatchStats(prev => ({ ...prev, goals: e.target.value }))}
                                     />
                                   </div>
@@ -1514,6 +1537,7 @@ export default function App() {
                                     <label className="text-[10px] text-gray-500 block mb-0.5">Assists</label>
                                     <input type="number" min="0" className="w-full bg-[#0f0f1a] border border-gray-600 rounded px-2 py-1 text-sm text-white focus:ring-1 focus:ring-emerald-500 outline-none"
                                       value={editingPlayerMatchStats.assists}
+                                      onFocus={(e) => e.target.select()}
                                       onChange={e => setEditingPlayerMatchStats(prev => ({ ...prev, assists: e.target.value }))}
                                     />
                                   </div>
@@ -1521,6 +1545,7 @@ export default function App() {
                                     <label className="text-[10px] text-gray-500 block mb-0.5">Rating</label>
                                     <input type="number" min="0" max="10" step="0.1" className="w-full bg-[#0f0f1a] border border-gray-600 rounded px-2 py-1 text-sm text-white focus:ring-1 focus:ring-emerald-500 outline-none"
                                       value={editingPlayerMatchStats.rating}
+                                      onFocus={(e) => e.target.select()}
                                       onChange={e => setEditingPlayerMatchStats(prev => ({ ...prev, rating: e.target.value }))}
                                     />
                                   </div>
@@ -1528,6 +1553,7 @@ export default function App() {
                                     <label className="text-[10px] text-yellow-400 block mb-0.5">Yellow</label>
                                     <input type="number" min="0" className="w-full bg-[#0f0f1a] border border-gray-600 rounded px-2 py-1 text-sm text-white focus:ring-1 focus:ring-emerald-500 outline-none"
                                       value={editingPlayerMatchStats.yellow_cards}
+                                      onFocus={(e) => e.target.select()}
                                       onChange={e => setEditingPlayerMatchStats(prev => ({ ...prev, yellow_cards: e.target.value }))}
                                     />
                                   </div>
@@ -1535,6 +1561,7 @@ export default function App() {
                                     <label className="text-[10px] text-rose-400 block mb-0.5">Red</label>
                                     <input type="number" min="0" className="w-full bg-[#0f0f1a] border border-gray-600 rounded px-2 py-1 text-sm text-white focus:ring-1 focus:ring-emerald-500 outline-none"
                                       value={editingPlayerMatchStats.red_cards}
+                                      onFocus={(e) => e.target.select()}
                                       onChange={e => setEditingPlayerMatchStats(prev => ({ ...prev, red_cards: e.target.value }))}
                                     />
                                   </div>

@@ -455,6 +455,21 @@ app.put('/api/matches/:id', (req, res) => {
           SET goals = ?, assists = ?, rating = ?, yellow_cards = ?, red_cards = ?
           WHERE match_id = ? AND player_id = ?
         `);
+        const countPlayerGoals = db.prepare(
+          'SELECT COUNT(*) as cnt FROM match_goals WHERE match_id = ? AND player_id = ? AND is_own_goal = 0'
+        );
+        const countNullGoals = db.prepare(
+          'SELECT COUNT(*) as cnt FROM match_goals WHERE match_id = ? AND player_id IS NULL AND is_own_goal = 0'
+        );
+        const claimNullGoals = db.prepare(
+          'UPDATE match_goals SET player_id = ? WHERE id IN (SELECT id FROM match_goals WHERE match_id = ? AND player_id IS NULL AND is_own_goal = 0 ORDER BY id ASC LIMIT ?)'
+        );
+        const insertGoalEvent = db.prepare(
+          'INSERT INTO match_goals (match_id, player_id, minute, is_own_goal, is_penalty) VALUES (?, ?, NULL, 0, 0)'
+        );
+        const deleteExcessGoals = db.prepare(
+          'DELETE FROM match_goals WHERE id IN (SELECT id FROM match_goals WHERE match_id = ? AND player_id = ? AND is_own_goal = 0 ORDER BY id DESC LIMIT ?)'
+        );
         for (const stat of player_stats) {
           updateStat.run(
             Number(stat.goals) || 0,
@@ -465,6 +480,19 @@ app.put('/api/matches/:id', (req, res) => {
             matchId,
             stat.player_id
           );
+          const newGoalCount = Number(stat.goals) || 0;
+          const existing = (countPlayerGoals.get(matchId, stat.player_id) as { cnt: number }).cnt;
+          if (newGoalCount > existing) {
+            const needed = newGoalCount - existing;
+            const nullAvailable = (countNullGoals.get(matchId) as { cnt: number }).cnt;
+            const toClaim = Math.min(nullAvailable, needed);
+            if (toClaim > 0) claimNullGoals.run(stat.player_id, matchId, toClaim);
+            for (let i = existing + toClaim; i < newGoalCount; i++) {
+              insertGoalEvent.run(matchId, stat.player_id);
+            }
+          } else if (newGoalCount < existing) {
+            deleteExcessGoals.run(matchId, stat.player_id, existing - newGoalCount);
+          }
         }
       }
 
@@ -490,19 +518,49 @@ app.put('/api/matches/:matchId/players/:playerId', (req, res) => {
   const { goals, assists, rating, yellow_cards, red_cards } = req.body;
 
   try {
-    db.prepare(`
-      UPDATE match_player_stats
-      SET goals = ?, assists = ?, rating = ?, yellow_cards = ?, red_cards = ?
-      WHERE match_id = ? AND player_id = ?
-    `).run(
-      Number(goals) || 0,
-      Number(assists) || 0,
-      Number(rating) || 0,
-      Number(yellow_cards) || 0,
-      Number(red_cards) || 0,
-      matchId,
-      playerId
-    );
+    db.transaction(() => {
+      db.prepare(`
+        UPDATE match_player_stats
+        SET goals = ?, assists = ?, rating = ?, yellow_cards = ?, red_cards = ?
+        WHERE match_id = ? AND player_id = ?
+      `).run(
+        Number(goals) || 0,
+        Number(assists) || 0,
+        Number(rating) || 0,
+        Number(yellow_cards) || 0,
+        Number(red_cards) || 0,
+        matchId,
+        playerId
+      );
+
+      const newGoalCount = Number(goals) || 0;
+      const existing = (db.prepare(
+        'SELECT COUNT(*) as cnt FROM match_goals WHERE match_id = ? AND player_id = ? AND is_own_goal = 0'
+      ).get(matchId, playerId) as { cnt: number }).cnt;
+
+      if (newGoalCount > existing) {
+        const needed = newGoalCount - existing;
+        const nullAvailable = (db.prepare(
+          'SELECT COUNT(*) as cnt FROM match_goals WHERE match_id = ? AND player_id IS NULL AND is_own_goal = 0'
+        ).get(matchId) as { cnt: number }).cnt;
+        const toClaim = Math.min(nullAvailable, needed);
+        if (toClaim > 0) {
+          db.prepare(
+            'UPDATE match_goals SET player_id = ? WHERE id IN (SELECT id FROM match_goals WHERE match_id = ? AND player_id IS NULL AND is_own_goal = 0 ORDER BY id ASC LIMIT ?)'
+          ).run(playerId, matchId, toClaim);
+        }
+        const insertGoal = db.prepare(
+          'INSERT INTO match_goals (match_id, player_id, minute, is_own_goal, is_penalty) VALUES (?, ?, NULL, 0, 0)'
+        );
+        for (let i = existing + toClaim; i < newGoalCount; i++) {
+          insertGoal.run(matchId, playerId);
+        }
+      } else if (newGoalCount < existing) {
+        db.prepare(
+          'DELETE FROM match_goals WHERE id IN (SELECT id FROM match_goals WHERE match_id = ? AND player_id = ? AND is_own_goal = 0 ORDER BY id DESC LIMIT ?)'
+        ).run(matchId, playerId, existing - newGoalCount);
+      }
+    })();
     res.json({ success: true });
   } catch (error) {
     console.error('Error updating player match stat:', error);
