@@ -554,12 +554,15 @@ app.post('/api/upload-stats', async (req, res) => {
           - If the name text color is different from other players (yellow or red tint), that player received a card.
       13. If goal events with minutes are visible in a match report (e.g., "Smith 23'", "Jones 67'"), extract them in goal_events.
           Each entry in goal_events represents ONE goal (if a player scored twice, add two entries).
-      14. PENALTY DETECTION: In Football Manager, penalties are shown with distinctive icons:
-          - A SCORED penalty shows a goal/ball icon with a CHECKMARK (✓/✔) inside or next to it.
-          - A MISSED penalty shows a goal/ball icon with an X (✗/✘) inside or next to it.
-          If you see either of these icons next to a player's name or goal event, mark is_penalty=true in the goal_event.
-          For MISSED penalties: still add them to goal_events with is_penalty=true AND is_penalty_missed=true. They do NOT count as goals.
-          The total goals_for should NOT include missed penalties.
+      14. PENALTY DETECTION (CRITICAL — look carefully for these specific icons):
+          In Football Manager, penalty kicks are indicated by a GOAL/NET icon with a symbol inside it:
+          - SCORED PENALTY: A goal/net icon with a ✓ (checkmark / V shape) INSIDE the goal icon. This means the penalty was converted into a goal.
+            → Mark the goal_event with is_penalty=true. This goal IS counted in goals_for.
+          - MISSED PENALTY: A goal/net icon with a ✗ (X shape / cross) INSIDE the goal icon. This means the penalty was missed/saved.
+            → Add a goal_event with is_penalty=true AND is_penalty_missed=true. This does NOT count as a goal.
+          These icons appear in the match event timeline next to the player who took the penalty.
+          Look for any small goal/net shaped icon — if it has a V/checkmark inside → scored pen. If it has an X/cross inside → missed pen.
+          Regular goals do NOT have this goal-with-symbol icon — they use a plain football/ball icon instead.
 
       ${text ? `Additional Context: "${text}"` : ''}`;
 
