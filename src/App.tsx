@@ -337,13 +337,25 @@ export default function App() {
         setUploadImages([]);
         fetchSeasonStats(selectedSeason.id, selectedCompetition);
 
+        // Build success message with match details
+        const matchCount = result.matchesInserted || 1;
+        const insertedMatches = result.insertedMatches || [];
+        let successMsg = matchCount === 1
+          ? 'Data uploaded successfully!'
+          : `${matchCount} matches uploaded successfully!`;
+
+        if (insertedMatches.length > 0) {
+          const matchDetails = insertedMatches.map((m: any) => `• ${m.opponent} ${m.score} (${m.competition})`).join('\n');
+          successMsg += `\n\n${matchDetails}`;
+        }
+
         // Check for players without positions and alert the user
         const unpositioned = result.playersWithoutPosition || [];
         if (unpositioned.length > 0) {
-          alert(`Data uploaded successfully!\n\n⚠️ The following players have no position assigned:\n${unpositioned.map((n: string) => `• ${n}`).join('\n')}\n\nClick on a player's name to open their card and set their position.`);
-        } else {
-          alert('Data uploaded successfully!');
+          successMsg += `\n\n⚠️ The following players have no position assigned:\n${unpositioned.map((n: string) => `• ${n}`).join('\n')}\n\nClick on a player's name to open their card and set their position.`;
         }
+
+        alert(successMsg);
       } else {
         const errorData = await res.json().catch(() => ({}));
         console.error('Failed to upload stats:', errorData);
@@ -360,9 +372,9 @@ export default function App() {
   const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []);
     if (files.length > 0) {
-      const remainingSlots = 4 - uploadImages.length;
+      const remainingSlots = 20 - uploadImages.length;
       if (remainingSlots <= 0) {
-        alert('You can only upload up to 4 images.');
+        alert('You can only upload up to 20 images.');
         return;
       }
 
@@ -3006,7 +3018,7 @@ export default function App() {
                       </button>
                     </div>
                   ))}
-                  {uploadImages.length < 4 && (
+                  {uploadImages.length < 20 && (
                     <div className="flex items-center justify-center w-24 h-24 sm:w-32 sm:h-32 gap-1">
                       <label className="flex flex-col items-center justify-center w-full h-full border-2 border-gray-700 border-dashed rounded-lg cursor-pointer bg-[#0f0f1a] hover:bg-gray-800/50 transition-colors">
                         <Plus className="w-5 h-5 text-gray-500" />

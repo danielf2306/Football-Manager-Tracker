@@ -611,7 +611,15 @@ app.post('/api/upload-stats', async (req, res) => {
       : '';
 
     const promptText = `Extract Football Manager match statistics from the provided input for the team: "${teamName}".
-      The competition must be one of: 'מוקדמות ליגת האלופות', 'ליגת האלופות', 'גביע הטוטו', 'אלוף האלופים', 'ליגת העל', 'גביע המדינה'.
+      The input may contain ONE or MULTIPLE matches. Extract ALL matches you can find.
+      Each match must be a separate entry in the "matches" array.
+
+      MULTIPLE MATCH DETECTION:
+      - If multiple screenshots show different opponents, scores, or dates — these are SEPARATE matches.
+      - If screenshots show the same match from different views (e.g., match result + player ratings) — these belong to the SAME match, merge them into one entry.
+      - Pay careful attention to which COMPETITION each match belongs to. Different matches may be from different competitions.
+
+      The competition for each match must be one of: 'מוקדמות ליגת האלופות', 'ליגת האלופות', 'גביע הטוטו', 'אלוף האלופים', 'ליגת העל', 'גביע המדינה'.
 
       ============================================================
       CRITICAL TEAM IDENTIFICATION RULES:
@@ -720,70 +728,82 @@ app.post('/api/upload-stats', async (req, res) => {
       }
     }
 
+    const matchSchema = {
+      type: 'object' as const,
+      properties: {
+        opponent: { type: 'string' as const, description: 'Opponent team name' },
+        competition: { type: 'string' as const, description: "One of: 'מוקדמות ליגת האלופות', 'ליגת האלופות', 'גביע הטוטו', 'אלוף האלופים', 'ליגת העל', 'גביע המדינה'" },
+        match_date: { type: 'string' as const, description: 'Match date in YYYY-MM-DD format if visible, otherwise omit' },
+        goals_for: { type: 'integer' as const, description: `Goals scored by ${teamName}` },
+        goals_against: { type: 'integer' as const, description: 'Goals scored by the opponent' },
+        possession: { type: 'number' as const, description: 'Possession percentage' },
+        xg: { type: 'number' as const, description: 'Expected goals (xG)' },
+        oppda: { type: 'number' as const, description: 'Passes Per Defensive Action (OPPDA)' },
+        shot_conversion: { type: 'number' as const, description: 'Shot conversion rate percentage' },
+        shots_on_target: { type: 'integer' as const, description: 'Number of shots on target by our team' },
+        total_shots: { type: 'integer' as const, description: 'Total number of shots by our team' },
+        penalties_won: { type: 'integer' as const, description: 'Number of penalties won/awarded to our team in this match' },
+        penalties_scored: { type: 'integer' as const, description: 'Number of penalties scored (converted) by our team' },
+        corners: { type: 'integer' as const, description: 'Number of corners won by our team' },
+        fouls: { type: 'integer' as const, description: 'Number of fouls committed by our team' },
+        crosses_completed: { type: 'integer' as const, description: 'Number of successful/completed crosses by our team' },
+        crosses_total: { type: 'integer' as const, description: 'Total number of crosses attempted by our team' },
+        clear_cut_chances: { type: 'integer' as const, description: 'Number of clear-cut chances (CCC) created by our team' },
+        pass_accuracy: { type: 'number' as const, description: 'Pass accuracy/completion percentage for our team (e.g., 82.5)' },
+        woodwork: { type: 'integer' as const, description: 'Number of times our team hit the woodwork (post/crossbar)' },
+        final_third_passes: { type: 'integer' as const, description: 'Number of passes into the final third by our team' },
+        offsides: { type: 'integer' as const, description: 'Number of offsides called against our team' },
+        players: {
+          type: 'array' as const,
+          description: `ONLY players from ${teamName} who ACTUALLY PLAYED (starters + used substitutes who came on). Do NOT include unused bench players who never entered the match — they typically have no rating (dash or blank). NEVER include opponent players. If unsure which team a player belongs to, check against known player names or skip them.`,
+          items: {
+            type: 'object' as const,
+            properties: {
+              name: { type: 'string' as const, description: "Player surname/name — transcribe exactly as shown, no autocorrect" },
+              position: { type: 'string' as const, description: 'FM position abbreviation (GK, CB, LB, RB, LWB, RWB, CDM, DM, CM, CAM, LM, RM, LW, RW, ST, CF). Omit if not visible.' },
+              goals: { type: 'integer' as const, description: 'Goals scored in this match (0 if none)' },
+              assists: { type: 'integer' as const, description: 'Assists in this match (0 if none)' },
+              rating: { type: 'number' as const, description: 'Player match rating (e.g. 7.45). Set to 0 if not visible.' },
+              yellow_cards: { type: 'integer' as const, description: 'Yellow cards received (0 or 1)' },
+              red_cards: { type: 'integer' as const, description: 'Red cards received (0 or 1)' },
+            },
+            required: ['name', 'goals', 'assists', 'yellow_cards', 'red_cards'],
+          },
+        },
+        goal_events: {
+          type: 'array' as const,
+          description: 'Individual goal events with minutes if visible in match report. One entry per goal. Also include missed penalties with is_penalty_missed=true.',
+          items: {
+            type: 'object' as const,
+            properties: {
+              player_name: { type: 'string' as const, description: "Scorer's name" },
+              minute: { type: 'integer' as const, description: 'Minute the goal was scored' },
+              is_own_goal: { type: 'boolean' as const, description: 'Always set to false. Own goals are not extracted — they are tracked manually.' },
+              is_penalty: { type: 'boolean' as const, description: 'True if this goal was scored from a penalty (goal icon with checkmark)' },
+              is_penalty_missed: { type: 'boolean' as const, description: 'True if this was a MISSED penalty (goal icon with X). Does not count as a goal.' },
+            },
+          },
+        },
+      },
+      required: ['opponent', 'competition', 'goals_for', 'goals_against'],
+    };
+
     const response = await anthropic.messages.create({
       model: 'claude-sonnet-4-6',
-      max_tokens: 4096,
+      max_tokens: 16384,
       tools: [{
         name: 'extract_match_stats',
-        description: 'Extract Football Manager match statistics from the input',
+        description: 'Extract Football Manager match statistics from the input. Returns an array of matches — one entry per match found.',
         input_schema: {
           type: 'object',
           properties: {
-            opponent: { type: 'string', description: 'Opponent team name' },
-            competition: { type: 'string', description: "One of: 'מוקדמות ליגת האלופות', 'ליגת האלופות', 'גביע הטוטו', 'אלוף האלופים', 'ליגת העל', 'גביע המדינה'" },
-            match_date: { type: 'string', description: 'Match date in YYYY-MM-DD format if visible, otherwise omit' },
-            goals_for: { type: 'integer', description: `Goals scored by ${teamName}` },
-            goals_against: { type: 'integer', description: 'Goals scored by the opponent' },
-            possession: { type: 'number', description: 'Possession percentage' },
-            xg: { type: 'number', description: 'Expected goals (xG)' },
-            oppda: { type: 'number', description: 'Passes Per Defensive Action (OPPDA)' },
-            shot_conversion: { type: 'number', description: 'Shot conversion rate percentage' },
-            shots_on_target: { type: 'integer', description: 'Number of shots on target by our team' },
-            total_shots: { type: 'integer', description: 'Total number of shots by our team' },
-            penalties_won: { type: 'integer', description: 'Number of penalties won/awarded to our team in this match' },
-            penalties_scored: { type: 'integer', description: 'Number of penalties scored (converted) by our team' },
-            corners: { type: 'integer', description: 'Number of corners won by our team' },
-            fouls: { type: 'integer', description: 'Number of fouls committed by our team' },
-            crosses_completed: { type: 'integer', description: 'Number of successful/completed crosses by our team' },
-            crosses_total: { type: 'integer', description: 'Total number of crosses attempted by our team' },
-            clear_cut_chances: { type: 'integer', description: 'Number of clear-cut chances (CCC) created by our team' },
-            pass_accuracy: { type: 'number', description: 'Pass accuracy/completion percentage for our team (e.g., 82.5)' },
-            woodwork: { type: 'integer', description: 'Number of times our team hit the woodwork (post/crossbar)' },
-            final_third_passes: { type: 'integer', description: 'Number of passes into the final third by our team' },
-            offsides: { type: 'integer', description: 'Number of offsides called against our team' },
-            players: {
+            matches: {
               type: 'array',
-              description: `ONLY players from ${teamName} who ACTUALLY PLAYED (starters + used substitutes who came on). Do NOT include unused bench players who never entered the match — they typically have no rating (dash or blank). NEVER include opponent players. If unsure which team a player belongs to, check against known player names or skip them.`,
-              items: {
-                type: 'object',
-                properties: {
-                  name: { type: 'string', description: "Player surname/name — transcribe exactly as shown, no autocorrect" },
-                  position: { type: 'string', description: 'FM position abbreviation (GK, CB, LB, RB, LWB, RWB, CDM, DM, CM, CAM, LM, RM, LW, RW, ST, CF). Omit if not visible.' },
-                  goals: { type: 'integer', description: 'Goals scored in this match (0 if none)' },
-                  assists: { type: 'integer', description: 'Assists in this match (0 if none)' },
-                  rating: { type: 'number', description: 'Player match rating (e.g. 7.45). Set to 0 if not visible.' },
-                  yellow_cards: { type: 'integer', description: 'Yellow cards received (0 or 1)' },
-                  red_cards: { type: 'integer', description: 'Red cards received (0 or 1)' },
-                },
-                required: ['name', 'goals', 'assists', 'yellow_cards', 'red_cards'],
-              },
-            },
-            goal_events: {
-              type: 'array',
-              description: 'Individual goal events with minutes if visible in match report. One entry per goal. Also include missed penalties with is_penalty_missed=true.',
-              items: {
-                type: 'object',
-                properties: {
-                  player_name: { type: 'string', description: "Scorer's name" },
-                  minute: { type: 'integer', description: 'Minute the goal was scored' },
-                  is_own_goal: { type: 'boolean', description: 'Always set to false. Own goals are not extracted — they are tracked manually.' },
-                  is_penalty: { type: 'boolean', description: 'True if this goal was scored from a penalty (goal icon with checkmark)' },
-                  is_penalty_missed: { type: 'boolean', description: 'True if this was a MISSED penalty (goal icon with X). Does not count as a goal.' },
-                },
-              },
+              description: 'Array of match objects. One entry per match detected in the input. If only one match is found, still return it as a single-element array.',
+              items: matchSchema,
             },
           },
-          required: ['opponent', 'competition', 'goals_for', 'goals_against'],
+          required: ['matches'],
         },
       }],
       tool_choice: { type: 'tool', name: 'extract_match_stats' },
@@ -791,49 +811,21 @@ app.post('/api/upload-stats', async (req, res) => {
     });
 
     const toolUse = response.content.find((c): c is Anthropic.ToolUseBlock => c.type === 'tool_use');
-    const data = toolUse ? toolUse.input as any : {};
+    const rawData = toolUse ? toolUse.input as any : {};
+
+    // Support both new multi-match format and legacy single-match format
+    const matchesArray: any[] = Array.isArray(rawData.matches) && rawData.matches.length > 0
+      ? rawData.matches
+      : [rawData];
 
     const playersWithoutPosition: string[] = [];
-
-    // Count own goals from goal_events
-    const ownGoalsCount = (data.goal_events && Array.isArray(data.goal_events))
-      ? data.goal_events.filter((e: any) => e.is_own_goal && !e.is_penalty_missed).length
-      : 0;
+    const insertedMatches: { opponent: string; competition: string; score: string }[] = [];
 
     db.transaction(() => {
       const insertMatch = db.prepare(`
         INSERT INTO matches (season_id, opponent, competition, match_date, goals_for, goals_against, possession, xg, oppda, shot_conversion, shots_on_target, total_shots, penalties_won, penalties_scored, corners, fouls, crosses_completed, crosses_total, clear_cut_chances, pass_accuracy, woodwork, final_third_passes, offsides, own_goals)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `);
-
-      const matchResult = insertMatch.run(
-        seasonId,
-        data.opponent || 'Unknown',
-        data.competition || 'ליגת העל',
-        data.match_date || new Date().toISOString().split('T')[0],
-        data.goals_for || 0,
-        data.goals_against || 0,
-        data.possession || 0,
-        data.xg || 0,
-        data.oppda || 0,
-        data.shot_conversion || 0,
-        data.shots_on_target || 0,
-        data.total_shots || 0,
-        data.penalties_won || 0,
-        data.penalties_scored || 0,
-        data.corners || 0,
-        data.fouls || 0,
-        data.crosses_completed || 0,
-        data.crosses_total || 0,
-        data.clear_cut_chances || 0,
-        data.pass_accuracy || 0,
-        data.woodwork || 0,
-        data.final_third_passes || 0,
-        data.offsides || 0,
-        ownGoalsCount
-      );
-
-      const matchId = matchResult.lastInsertRowid;
 
       const insertPlayer = db.prepare('INSERT OR IGNORE INTO players (name) VALUES (?)');
       const getPlayerId = db.prepare('SELECT id FROM players WHERE name = ?');
@@ -842,66 +834,108 @@ app.post('/api/upload-stats', async (req, res) => {
         INSERT INTO match_player_stats (match_id, player_id, goals, assists, rating, yellow_cards, red_cards)
         VALUES (?, ?, ?, ?, ?, ?, ?)
       `);
+      const insertGoal = db.prepare(`
+        INSERT INTO match_goals (match_id, player_id, minute, is_own_goal, is_penalty, og_player_name)
+        VALUES (?, ?, ?, ?, ?, ?)
+      `);
 
-      if (data.players && Array.isArray(data.players)) {
-        for (const player of data.players) {
-          if (!player.name) continue;
-          insertPlayer.run(player.name);
-          const row = getPlayerId.get(player.name) as { id: number };
-          if (!row) continue;
-          const playerId = row.id;
+      for (const data of matchesArray) {
+        // Count own goals from goal_events
+        const ownGoalsCount = (data.goal_events && Array.isArray(data.goal_events))
+          ? data.goal_events.filter((e: any) => e.is_own_goal && !e.is_penalty_missed).length
+          : 0;
 
-          let finalPosition: string | null = null;
-          if (player.position) {
-            const mapped = mapFmPosition(player.position);
-            if (mapped) {
-              finalPosition = mapped;
-              updatePlayerPosition.run(mapped, playerId);
+        const matchResult = insertMatch.run(
+          seasonId,
+          data.opponent || 'Unknown',
+          data.competition || 'ליגת העל',
+          data.match_date || new Date().toISOString().split('T')[0],
+          data.goals_for || 0,
+          data.goals_against || 0,
+          data.possession || 0,
+          data.xg || 0,
+          data.oppda || 0,
+          data.shot_conversion || 0,
+          data.shots_on_target || 0,
+          data.total_shots || 0,
+          data.penalties_won || 0,
+          data.penalties_scored || 0,
+          data.corners || 0,
+          data.fouls || 0,
+          data.crosses_completed || 0,
+          data.crosses_total || 0,
+          data.clear_cut_chances || 0,
+          data.pass_accuracy || 0,
+          data.woodwork || 0,
+          data.final_third_passes || 0,
+          data.offsides || 0,
+          ownGoalsCount
+        );
+
+        const matchId = matchResult.lastInsertRowid;
+
+        insertedMatches.push({
+          opponent: data.opponent || 'Unknown',
+          competition: data.competition || 'ליגת העל',
+          score: `${data.goals_for || 0}-${data.goals_against || 0}`,
+        });
+
+        if (data.players && Array.isArray(data.players)) {
+          for (const player of data.players) {
+            if (!player.name) continue;
+            insertPlayer.run(player.name);
+            const row = getPlayerId.get(player.name) as { id: number };
+            if (!row) continue;
+            const playerId = row.id;
+
+            let finalPosition: string | null = null;
+            if (player.position) {
+              const mapped = mapFmPosition(player.position);
+              if (mapped) {
+                finalPosition = mapped;
+                updatePlayerPosition.run(mapped, playerId);
+              }
             }
-          }
 
-          // Check if this player has a position in DB
-          const playerRow = db.prepare('SELECT position FROM players WHERE id = ?').get(playerId) as any;
-          if (!playerRow?.position && !finalPosition) {
-            playersWithoutPosition.push(player.name);
-          }
+            // Check if this player has a position in DB
+            const playerRow = db.prepare('SELECT position FROM players WHERE id = ?').get(playerId) as any;
+            if (!playerRow?.position && !finalPosition) {
+              playersWithoutPosition.push(player.name);
+            }
 
-          insertMatchPlayer.run(
-            matchId,
-            playerId,
-            player.goals || 0,
-            player.assists || 0,
-            player.rating || 0,
-            player.yellow_cards || 0,
-            player.red_cards || 0
-          );
+            insertMatchPlayer.run(
+              matchId,
+              playerId,
+              player.goals || 0,
+              player.assists || 0,
+              player.rating || 0,
+              player.yellow_cards || 0,
+              player.red_cards || 0
+            );
+          }
         }
-      }
 
-      // Insert goal events if present
-      if (data.goal_events && Array.isArray(data.goal_events)) {
-        const insertGoal = db.prepare(`
-          INSERT INTO match_goals (match_id, player_id, minute, is_own_goal, is_penalty, og_player_name)
-          VALUES (?, ?, ?, ?, ?, ?)
-        `);
-        for (const event of data.goal_events) {
-          // Skip missed penalties — they are not actual goals
-          if (event.is_penalty_missed) continue;
-          let playerId: number | null = null;
-          let ogPlayerName: string | null = null;
-          if (event.is_own_goal) {
-            // Own goal — store the opponent player name but do NOT create a player record
-            ogPlayerName = event.player_name || null;
-          } else if (event.player_name) {
-            const playerRow = getPlayerId.get(event.player_name) as { id: number } | undefined;
-            if (playerRow) playerId = playerRow.id;
+        // Insert goal events if present
+        if (data.goal_events && Array.isArray(data.goal_events)) {
+          for (const event of data.goal_events) {
+            // Skip missed penalties — they are not actual goals
+            if (event.is_penalty_missed) continue;
+            let playerId: number | null = null;
+            let ogPlayerName: string | null = null;
+            if (event.is_own_goal) {
+              // Own goal — store the opponent player name but do NOT create a player record
+              ogPlayerName = event.player_name || null;
+            } else if (event.player_name) {
+              const playerRow = getPlayerId.get(event.player_name) as { id: number } | undefined;
+              if (playerRow) playerId = playerRow.id;
+            }
+            insertGoal.run(matchId, playerId, event.minute || null, event.is_own_goal ? 1 : 0, event.is_penalty ? 1 : 0, ogPlayerName);
           }
-          insertGoal.run(matchId, playerId, event.minute || null, event.is_own_goal ? 1 : 0, event.is_penalty ? 1 : 0, ogPlayerName);
         }
       }
     })();
 
-    res.json({ success: true, data, playersWithoutPosition });
+    res.json({ success: true, matchesInserted: insertedMatches.length, insertedMatches, playersWithoutPosition });
   } catch (error: any) {
     console.error('Error processing stats:', error);
     res.status(500).json({ error: `Failed to process stats: ${error.message || 'Unknown error'}` });
