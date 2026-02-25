@@ -518,6 +518,101 @@ export default function App() {
     return parts.length > 1 ? parts[parts.length - 1] : fullName;
   };
 
+  const COMPETITION_QUALITY: Record<string, number> = {
+    'ליגת האלופות': 1,
+    'מוקדמות ליגת האלופות': 0.75,
+    'ליגת העל': 0.5,
+    'גביע הטוטו': 0.25,
+    'גביע המדינה': 0,
+    'אלוף האלופים': 0.5,
+  };
+
+  const getMatchRating = (m: Match): number => {
+    // 1. Goals: 0.2 per goal scored
+    const goalScore = m.goals_for * 0.2;
+
+    // 2. Competition quality
+    const compScore = COMPETITION_QUALITY[m.competition] ?? 0.25;
+
+    // 3. Advanced stats composite (normalized to ~0-1 range each, then averaged)
+    const advancedFactors: number[] = [];
+    // Possession: 60%+ is great → normalize 0-100 to 0-1
+    if (m.possession > 0) advancedFactors.push(Math.min(m.possession / 70, 1));
+    // xG: 2.0+ is great → normalize
+    if (m.xg > 0) advancedFactors.push(Math.min(m.xg / 2.5, 1));
+    // OPPDA: higher is better pressing → normalize (30+ is great)
+    if (m.oppda > 0) advancedFactors.push(Math.min(m.oppda / 40, 1));
+    // Shot conversion: higher is better
+    if (m.total_shots > 0) {
+      const conv = (m.goals_for / m.total_shots) * 100;
+      advancedFactors.push(Math.min(conv / 25, 1));
+    }
+    // Pass accuracy
+    if (m.pass_accuracy > 0) advancedFactors.push(Math.min(m.pass_accuracy / 90, 1));
+    // Clear cut chances: 4+ is great
+    if (m.clear_cut_chances > 0) advancedFactors.push(Math.min(m.clear_cut_chances / 5, 1));
+
+    const advancedScore = advancedFactors.length > 0
+      ? (advancedFactors.reduce((a, b) => a + b, 0) / advancedFactors.length)
+      : 0;
+
+    // Result bonus: win = 0.5, draw = 0, loss = -0.3
+    const resultBonus = m.goals_for > m.goals_against ? 0.5 : m.goals_for === m.goals_against ? 0 : -0.3;
+
+    // Goal difference bonus: 0.1 per goal diff (capped)
+    const gdBonus = Math.min((m.goals_for - m.goals_against) * 0.1, 0.5);
+
+    return goalScore + compScore + advancedScore + resultBonus + gdBonus;
+  };
+
+  const getBestAndWorstMatches = (matchList: Match[]) => {
+    if (matchList.length === 0) return { best: null, worst: null };
+    let best = matchList[0];
+    let worst = matchList[0];
+    let bestRating = getMatchRating(best);
+    let worstRating = bestRating;
+    for (const m of matchList) {
+      const r = getMatchRating(m);
+      if (r > bestRating) { best = m; bestRating = r; }
+      if (r < worstRating) { worst = m; worstRating = r; }
+    }
+    return { best, worst, bestRating, worstRating };
+  };
+
+  const getPlayerOfTheMonth = (matchList: Match[]) => {
+    if (matchList.length === 0) return null;
+    const playerMap: Record<string, { goals: number; assists: number; avgRating: number; ratingCount: number; matches: number }> = {};
+    matchList.forEach(m => {
+      m.player_stats?.forEach(ps => {
+        if (!playerMap[ps.name]) playerMap[ps.name] = { goals: 0, assists: 0, avgRating: 0, ratingCount: 0, matches: 0 };
+        playerMap[ps.name].goals += ps.goals;
+        playerMap[ps.name].assists += ps.assists;
+        playerMap[ps.name].matches += 1;
+        if (ps.rating && ps.rating > 0) {
+          playerMap[ps.name].avgRating += ps.rating;
+          playerMap[ps.name].ratingCount += 1;
+        }
+      });
+    });
+    // Score: goals * 3 + assists * 2 + avg_rating_bonus
+    let bestPlayer: string | null = null;
+    let bestScore = -Infinity;
+    for (const [name, stats] of Object.entries(playerMap)) {
+      const avgRating = stats.ratingCount > 0 ? stats.avgRating / stats.ratingCount : 0;
+      const score = stats.goals * 3 + stats.assists * 2 + (avgRating > 0 ? avgRating / 10 : 0);
+      if (score > bestScore) { bestScore = score; bestPlayer = name; }
+    }
+    if (!bestPlayer) return null;
+    const p = playerMap[bestPlayer];
+    return {
+      name: bestPlayer,
+      goals: p.goals,
+      assists: p.assists,
+      avgRating: p.ratingCount > 0 ? (p.avgRating / p.ratingCount).toFixed(2) : null,
+      matches: p.matches,
+    };
+  };
+
   const getMonthlySummary = (startMonth: string, endMonth: string) => {
     if (!startMonth) return null;
 
@@ -582,6 +677,8 @@ export default function App() {
       topScorers,
       topAssisters,
       matchList: filteredMatches.sort((a, b) => (a.match_date || '').localeCompare(b.match_date || '')),
+      ...getBestAndWorstMatches(filteredMatches),
+      playerOfTheMonth: getPlayerOfTheMonth(filteredMatches),
     };
 
     return stats;
@@ -1682,6 +1779,82 @@ export default function App() {
                         </div>
                       )}
 
+                      {/* Best Match, Worst Match, Player of the Month */}
+                      {(monthlySummary.best || monthlySummary.playerOfTheMonth) && (
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                          {monthlySummary.best && (
+                            <div className="bg-emerald-500/5 rounded-lg border border-emerald-500/20 p-4">
+                              <div className="flex items-center gap-2 mb-3">
+                                <Trophy className="w-4 h-4 text-emerald-400" />
+                                <p className="text-xs font-semibold text-emerald-400 uppercase tracking-wider">Best Match</p>
+                              </div>
+                              <div className="text-center space-y-1">
+                                <p className="text-lg font-bold text-white">{monthlySummary.best.goals_for}–{monthlySummary.best.goals_against}</p>
+                                <p className="text-sm text-gray-300">{monthlySummary.best.opponent}</p>
+                                <p className="text-xs text-gray-500">{monthlySummary.best.competition}</p>
+                                {monthlySummary.best.match_date && (
+                                  <p className="text-xs text-gray-600">{new Date(monthlySummary.best.match_date + 'T00:00:00').toLocaleDateString('en-GB')}</p>
+                                )}
+                                <div className="flex justify-center gap-3 pt-1 text-xs text-gray-500">
+                                  <span>{monthlySummary.best.possession}% pos</span>
+                                  <span>{monthlySummary.best.xg} xG</span>
+                                </div>
+                                {monthlySummary.best.scorers && monthlySummary.best.scorers.length > 0 && (
+                                  <div className="flex flex-wrap justify-center gap-1 pt-1">
+                                    {monthlySummary.best.scorers.map((s, i) => (
+                                      <span key={i} className="text-xs text-emerald-400">{getLastName(s.name)}{s.goals > 1 ? ` (${s.goals})` : ''}</span>
+                                    ))}
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+                          )}
+                          {monthlySummary.worst && monthlySummary.matchList.length > 1 && (
+                            <div className="bg-rose-500/5 rounded-lg border border-rose-500/20 p-4">
+                              <div className="flex items-center gap-2 mb-3">
+                                <TrendingUp className="w-4 h-4 text-rose-400 rotate-180" />
+                                <p className="text-xs font-semibold text-rose-400 uppercase tracking-wider">Worst Match</p>
+                              </div>
+                              <div className="text-center space-y-1">
+                                <p className="text-lg font-bold text-white">{monthlySummary.worst.goals_for}–{monthlySummary.worst.goals_against}</p>
+                                <p className="text-sm text-gray-300">{monthlySummary.worst.opponent}</p>
+                                <p className="text-xs text-gray-500">{monthlySummary.worst.competition}</p>
+                                {monthlySummary.worst.match_date && (
+                                  <p className="text-xs text-gray-600">{new Date(monthlySummary.worst.match_date + 'T00:00:00').toLocaleDateString('en-GB')}</p>
+                                )}
+                                <div className="flex justify-center gap-3 pt-1 text-xs text-gray-500">
+                                  <span>{monthlySummary.worst.possession}% pos</span>
+                                  <span>{monthlySummary.worst.xg} xG</span>
+                                </div>
+                              </div>
+                            </div>
+                          )}
+                          {monthlySummary.playerOfTheMonth && (
+                            <div className="bg-amber-500/5 rounded-lg border border-amber-500/20 p-4">
+                              <div className="flex items-center gap-2 mb-3">
+                                <Star className="w-4 h-4 text-amber-400" />
+                                <p className="text-xs font-semibold text-amber-400 uppercase tracking-wider">Player of the Month</p>
+                              </div>
+                              <div className="text-center space-y-1">
+                                <p className="text-lg font-bold text-white cursor-pointer hover:underline" onClick={() => navigateToPlayer(monthlySummary.playerOfTheMonth!.name)}>{monthlySummary.playerOfTheMonth.name}</p>
+                                <div className="flex justify-center gap-3 text-sm">
+                                  {monthlySummary.playerOfTheMonth.goals > 0 && (
+                                    <span className="text-emerald-400 font-semibold">{monthlySummary.playerOfTheMonth.goals} goals</span>
+                                  )}
+                                  {monthlySummary.playerOfTheMonth.assists > 0 && (
+                                    <span className="text-blue-400 font-semibold">{monthlySummary.playerOfTheMonth.assists} assists</span>
+                                  )}
+                                </div>
+                                {monthlySummary.playerOfTheMonth.avgRating && (
+                                  <p className="text-xs text-gray-500">Avg Rating: <span className="text-amber-400 font-semibold">{monthlySummary.playerOfTheMonth.avgRating}</span></p>
+                                )}
+                                <p className="text-xs text-gray-600">{monthlySummary.playerOfTheMonth.matches} matches</p>
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      )}
+
                       {/* Match List */}
                       <div>
                         <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">All Matches</p>
@@ -2284,6 +2457,74 @@ export default function App() {
                   <div className="flex items-center gap-1.5"><div className="w-2.5 h-2.5 rounded-full bg-gray-500" /><span className="text-xs text-gray-500">Draw</span></div>
                   <div className="flex items-center gap-1.5"><div className="w-2.5 h-2.5 rounded-full bg-rose-400" /><span className="text-xs text-gray-500">Loss</span></div>
                 </div>
+              </div>
+            </div>
+          );
+        })()}
+
+        {/* Best Match of the Season/Competition */}
+        {matches.length > 0 && (() => {
+          const { best } = getBestAndWorstMatches(matches);
+          if (!best) return null;
+          const result = best.goals_for > best.goals_against ? 'W' : best.goals_for < best.goals_against ? 'L' : 'D';
+          const resultColor = result === 'W' ? 'text-emerald-400 bg-emerald-500/15 border-emerald-500/30' : result === 'L' ? 'text-rose-400 bg-rose-500/15 border-rose-500/30' : 'text-gray-400 bg-gray-700/50 border-gray-600/30';
+          return (
+            <div className="bg-[#12121c] rounded-2xl border border-gray-800 overflow-hidden shadow-lg shadow-black/30">
+              <div className="px-5 py-3 border-b border-gray-800 flex items-center gap-2">
+                <Trophy className="w-5 h-5" style={{ color: theme.primary }} />
+                <h2 className="text-lg font-bold text-white">
+                  {selectedCompetition === 'All' ? 'Best Match of the Season' : `Best Match — ${selectedCompetition}`}
+                </h2>
+              </div>
+              <div className="p-4 sm:p-6">
+                <div className="flex flex-col sm:flex-row items-center gap-4 sm:gap-6">
+                  <div className="flex items-center gap-3 sm:gap-4 flex-1 min-w-0">
+                    <span className={`text-sm font-bold px-2 py-1 rounded border flex-shrink-0 ${resultColor}`}>{result}</span>
+                    <div className="text-center sm:text-left">
+                      <div className="flex items-center gap-2">
+                        <span className="text-2xl font-bold" style={{ color: theme.primary }}>{best.goals_for}–{best.goals_against}</span>
+                        <span className="text-lg font-semibold text-white">vs {best.opponent}</span>
+                      </div>
+                      <div className="flex items-center gap-3 text-xs text-gray-500 mt-1">
+                        <span>{best.competition}</span>
+                        {best.match_date && <span>{new Date(best.match_date + 'T00:00:00').toLocaleDateString('en-GB')}</span>}
+                      </div>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-4 text-sm text-gray-400">
+                    <div className="text-center">
+                      <p className="text-xs text-gray-500">Possession</p>
+                      <p className="font-semibold text-white">{best.possession}%</p>
+                    </div>
+                    <div className="text-center">
+                      <p className="text-xs text-gray-500">xG</p>
+                      <p className="font-semibold text-white">{best.xg}</p>
+                    </div>
+                    <div className="text-center">
+                      <p className="text-xs text-gray-500">OPPDA</p>
+                      <p className="font-semibold text-white">{best.oppda}</p>
+                    </div>
+                    {best.total_shots > 0 && (
+                      <div className="text-center">
+                        <p className="text-xs text-gray-500">Shot Conv.</p>
+                        <p className="font-semibold text-white">{((best.goals_for / best.total_shots) * 100).toFixed(1)}%</p>
+                      </div>
+                    )}
+                  </div>
+                </div>
+                {best.scorers && best.scorers.length > 0 && (
+                  <div className="mt-3 pt-3 border-t border-gray-800 flex flex-wrap gap-2">
+                    <span className="text-xs text-gray-500 self-center">Scorers:</span>
+                    {best.scorers.map((scorer, idx) => {
+                      const penCount = best.goal_events?.filter(ge => ge.player_name === scorer.name && ge.is_penalty).length || 0;
+                      return (
+                        <span key={idx} className="bg-emerald-500/10 border border-emerald-500/20 px-2 py-1 rounded text-emerald-400 font-medium text-xs cursor-pointer hover:bg-emerald-500/20 transition-colors" onClick={() => navigateToPlayer(scorer.name)}>
+                          {getLastName(scorer.name)} {scorer.goals > 1 ? `(${scorer.goals})` : ''}{penCount > 0 ? ` (${penCount === scorer.goals ? 'pen' : penCount + ' pen'})` : ''}
+                        </span>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
             </div>
           );
