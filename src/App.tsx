@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Upload, Plus, Trophy, Activity, Target, Users, ChevronDown, ChevronUp, Image as ImageIcon, X, Flame, Shield, Calendar, Trash2, Edit2, Star, Swords, TrendingUp, Award, Zap, Timer, Camera } from 'lucide-react';
+import { Upload, Plus, Trophy, Activity, Target, Users, ChevronDown, ChevronUp, Image as ImageIcon, X, Flame, Shield, Calendar, Trash2, Edit2, Star, Swords, TrendingUp, Award, Zap, Timer, Camera, RefreshCw } from 'lucide-react';
 import { Button } from './components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from './components/ui/card';
 import { motion, AnimatePresence } from 'motion/react';
@@ -179,6 +179,7 @@ export default function App() {
   const [lastMatch, setLastMatch] = useState<Match | null>(null);
   const [matches, setMatches] = useState<Match[]>([]);
   const [isUploading, setIsUploading] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
   const [uploadText, setUploadText] = useState('');
   const [uploadImages, setUploadImages] = useState<string[]>([]);
   const [newSeasonName, setNewSeasonName] = useState('');
@@ -322,6 +323,7 @@ export default function App() {
     if (!selectedSeason || (!uploadText.trim() && uploadImages.length === 0)) return;
 
     setIsUploading(true);
+    setUploadError(null);
     try {
       const res = await fetch('/api/upload-stats', {
         method: 'POST',
@@ -332,11 +334,12 @@ export default function App() {
           images: uploadImages,
         }),
       });
-      
+
       if (res.ok) {
         const result = await res.json();
         setUploadText('');
         setUploadImages([]);
+        setUploadError(null);
         fetchSeasonStats(selectedSeason.id, selectedCompetition);
 
         // Build success message with match details
@@ -359,13 +362,17 @@ export default function App() {
 
         alert(successMsg);
       } else {
-        const errorData = await res.json().catch(() => ({}));
-        console.error('Failed to upload stats:', errorData);
-        alert(`Failed to upload stats: ${errorData.error || 'Unknown error'}`);
+        const errorText = await res.text().catch(() => '');
+        const isOverloaded = res.status === 529 || errorText.includes('overloaded');
+        const errorMsg = isOverloaded
+          ? 'Claude AI is currently overloaded. Please try again.'
+          : `Failed to upload stats: ${errorText || 'Unknown error'}`;
+        console.error('Failed to upload stats:', errorText);
+        setUploadError(errorMsg);
       }
     } catch (error: any) {
       console.error('Error uploading stats:', error);
-      alert(`Error uploading stats: ${error.message || 'Please try again.'}`);
+      setUploadError(`Error uploading stats: ${error.message || 'Please try again.'}`);
     } finally {
       setIsUploading(false);
     }
@@ -3349,9 +3356,24 @@ export default function App() {
                 }}
               />
             </div>
-            <div className="mt-4 flex flex-col items-end">
+            <div className="mt-4 flex flex-col items-end gap-2">
               {!selectedSeason && (
-                <p className="text-sm text-rose-400 mb-2">Please create and select a season first before uploading stats.</p>
+                <p className="text-sm text-rose-400">Please create and select a season first before uploading stats.</p>
+              )}
+              {uploadError && (
+                <div className="w-full bg-rose-500/10 border border-rose-500/30 rounded-lg p-3 flex items-center justify-between gap-3">
+                  <p className="text-sm text-rose-400 flex-1">{uploadError}</p>
+                  <Button
+                    onClick={() => { setUploadError(null); handleUploadStats(); }}
+                    disabled={isUploading}
+                    className="text-white flex-shrink-0"
+                    style={{ backgroundColor: '#ef4444' }}
+                    size="sm"
+                  >
+                    <RefreshCw className="w-4 h-4 mr-1" />
+                    Retry
+                  </Button>
+                </div>
               )}
               <Button
                 onClick={handleUploadStats}
