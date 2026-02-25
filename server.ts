@@ -81,7 +81,7 @@ app.get('/api/seasons/:id/stats', (req, res) => {
   let totalCorners = 0, totalFouls = 0;
   let totalCrossesCompleted = 0, totalCrossesTotal = 0;
   let totalClearCutChances = 0, totalPassAccuracy = 0;
-  let totalWoodwork = 0, totalFinalThirdPasses = 0, totalOffsides = 0;
+  let totalWoodwork = 0, totalFinalThirdPasses = 0, totalOffsides = 0, totalOwnGoals = 0;
 
   matches.forEach((m: any) => {
     totalPossession += m.possession;
@@ -103,6 +103,7 @@ app.get('/api/seasons/:id/stats', (req, res) => {
     totalWoodwork += (m.woodwork || 0);
     totalFinalThirdPasses += (m.final_third_passes || 0);
     totalOffsides += (m.offsides || 0);
+    totalOwnGoals += (m.own_goals || 0);
   });
 
   matchPlayerStats.forEach((mps: any) => {
@@ -136,6 +137,7 @@ app.get('/api/seasons/:id/stats', (req, res) => {
     avg_woodwork: (totalWoodwork / matchCount).toFixed(1),
     avg_final_third_passes: (totalFinalThirdPasses / matchCount).toFixed(1),
     avg_offsides: (totalOffsides / matchCount).toFixed(1),
+    total_own_goals: totalOwnGoals,
   } : null;
 
   // Calculate player totals
@@ -185,7 +187,7 @@ app.get('/api/seasons/:id/stats', (req, res) => {
 
   // Goal timing data
   let goalTimingQuery = `
-    SELECT mg.minute, mg.is_own_goal, mg.is_penalty, p.name as player_name, m.opponent, m.match_date, m.goals_for, m.goals_against
+    SELECT mg.minute, mg.is_own_goal, mg.is_penalty, mg.og_player_name, p.name as player_name, m.opponent, m.match_date, m.goals_for, m.goals_against
     FROM match_goals mg
     JOIN matches m ON mg.match_id = m.id
     LEFT JOIN players p ON mg.player_id = p.id
@@ -311,7 +313,7 @@ app.get('/api/seasons/:id/stats', (req, res) => {
 
   // Fetch all goal events for the season (for penalty indicators)
   const allGoalEvents = db.prepare(`
-    SELECT mg.id as goal_id, mg.match_id, mg.player_id, mg.minute, mg.is_own_goal, mg.is_penalty, p.name as player_name
+    SELECT mg.id as goal_id, mg.match_id, mg.player_id, mg.minute, mg.is_own_goal, mg.is_penalty, mg.og_player_name, p.name as player_name
     FROM match_goals mg
     JOIN matches m ON mg.match_id = m.id
     LEFT JOIN players p ON mg.player_id = p.id
@@ -336,7 +338,7 @@ app.get('/api/seasons/:id/stats', (req, res) => {
       .filter((ge: any) => ge.match_id === match.id)
       .map((ge: any) => ({
         id: ge.goal_id,
-        player_name: ge.player_name,
+        player_name: ge.is_own_goal ? (ge.og_player_name || 'o.g.') : ge.player_name,
         minute: ge.minute,
         is_own_goal: !!ge.is_own_goal,
         is_penalty: !!ge.is_penalty,
@@ -426,7 +428,7 @@ app.delete('/api/seasons/:id/stats', (req, res) => {
 // Update a specific match
 app.put('/api/matches/:id', (req, res) => {
   const matchId = req.params.id;
-  const { opponent, competition, match_date, goals_for, goals_against, possession, xg, oppda, shot_conversion, shots_on_target, total_shots, penalties_won, penalties_scored, corners, fouls, crosses_completed, crosses_total, clear_cut_chances, pass_accuracy, woodwork, final_third_passes, offsides, player_stats, goal_events } = req.body;
+  const { opponent, competition, match_date, goals_for, goals_against, possession, xg, oppda, shot_conversion, shots_on_target, total_shots, penalties_won, penalties_scored, corners, fouls, crosses_completed, crosses_total, clear_cut_chances, pass_accuracy, woodwork, final_third_passes, offsides, own_goals, player_stats, goal_events } = req.body;
 
   try {
     db.transaction(() => {
@@ -435,7 +437,8 @@ app.put('/api/matches/:id', (req, res) => {
         SET opponent = ?, competition = ?, match_date = ?, goals_for = ?, goals_against = ?,
             possession = ?, xg = ?, oppda = ?, shot_conversion = ?, shots_on_target = ?, total_shots = ?,
             penalties_won = ?, penalties_scored = ?, corners = ?, fouls = ?, crosses_completed = ?,
-            crosses_total = ?, clear_cut_chances = ?, pass_accuracy = ?, woodwork = ?, final_third_passes = ?, offsides = ?
+            crosses_total = ?, clear_cut_chances = ?, pass_accuracy = ?, woodwork = ?, final_third_passes = ?, offsides = ?,
+            own_goals = ?
         WHERE id = ?
       `).run(opponent, competition, match_date, Number(goals_for) || 0, Number(goals_against) || 0,
         Number(possession) || 0, Number(xg) || 0, Number(oppda) || 0, Number(shot_conversion) || 0,
@@ -443,6 +446,7 @@ app.put('/api/matches/:id', (req, res) => {
         Number(penalties_won) || 0, Number(penalties_scored) || 0, Number(corners) || 0, Number(fouls) || 0,
         Number(crosses_completed) || 0, Number(crosses_total) || 0, Number(clear_cut_chances) || 0,
         Number(pass_accuracy) || 0, Number(woodwork) || 0, Number(final_third_passes) || 0, Number(offsides) || 0,
+        Number(own_goals) || 0,
         matchId);
 
       if (player_stats && Array.isArray(player_stats)) {
@@ -631,7 +635,8 @@ app.post('/api/upload-stats', async (req, res) => {
              → Extract as goal_event with is_penalty=true AND is_penalty_missed=true. Does NOT count as a goal.
           Rules:
           - Each event = ONE goal_event entry. If a player scored twice, add two entries.
-          - Own goals by the opponent (beneficial to us) → is_own_goal=true, player_name=null.
+          - Own goals by the opponent (beneficial to us) → is_own_goal=true. Set player_name to the opponent player's name as shown (e.g., "Name o.g. 34'" → player_name="Name").
+            The own-goal scorer is an OPPONENT player — do NOT add them to the players array. Only set is_own_goal=true in goal_events.
           - Do NOT skip any goal events. ALL goals in the timeline must be extracted.
           - is_penalty is ONLY true when you see the specific goal/net icon with a mark inside.
             If you are unsure whether it's a penalty, default to is_penalty=false (regular goal).
@@ -710,7 +715,7 @@ app.post('/api/upload-stats', async (req, res) => {
               items: {
                 type: 'object',
                 properties: {
-                  player_name: { type: 'string', description: "Scorer's name (null for own goals by opponent)" },
+                  player_name: { type: 'string', description: "Scorer's name. For own goals, use the opponent player's name as shown (do NOT set to null)." },
                   minute: { type: 'integer', description: 'Minute the goal was scored' },
                   is_own_goal: { type: 'boolean', description: 'True if own goal by the opponent (beneficial to us)' },
                   is_penalty: { type: 'boolean', description: 'True if this goal was scored from a penalty (goal icon with checkmark)' },
@@ -731,10 +736,15 @@ app.post('/api/upload-stats', async (req, res) => {
 
     const playersWithoutPosition: string[] = [];
 
+    // Count own goals from goal_events
+    const ownGoalsCount = (data.goal_events && Array.isArray(data.goal_events))
+      ? data.goal_events.filter((e: any) => e.is_own_goal && !e.is_penalty_missed).length
+      : 0;
+
     db.transaction(() => {
       const insertMatch = db.prepare(`
-        INSERT INTO matches (season_id, opponent, competition, match_date, goals_for, goals_against, possession, xg, oppda, shot_conversion, shots_on_target, total_shots, penalties_won, penalties_scored, corners, fouls, crosses_completed, crosses_total, clear_cut_chances, pass_accuracy, woodwork, final_third_passes, offsides)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        INSERT INTO matches (season_id, opponent, competition, match_date, goals_for, goals_against, possession, xg, oppda, shot_conversion, shots_on_target, total_shots, penalties_won, penalties_scored, corners, fouls, crosses_completed, crosses_total, clear_cut_chances, pass_accuracy, woodwork, final_third_passes, offsides, own_goals)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `);
 
       const matchResult = insertMatch.run(
@@ -760,7 +770,8 @@ app.post('/api/upload-stats', async (req, res) => {
         data.pass_accuracy || 0,
         data.woodwork || 0,
         data.final_third_passes || 0,
-        data.offsides || 0
+        data.offsides || 0,
+        ownGoalsCount
       );
 
       const matchId = matchResult.lastInsertRowid;
@@ -811,18 +822,22 @@ app.post('/api/upload-stats', async (req, res) => {
       // Insert goal events if present
       if (data.goal_events && Array.isArray(data.goal_events)) {
         const insertGoal = db.prepare(`
-          INSERT INTO match_goals (match_id, player_id, minute, is_own_goal, is_penalty)
-          VALUES (?, ?, ?, ?, ?)
+          INSERT INTO match_goals (match_id, player_id, minute, is_own_goal, is_penalty, og_player_name)
+          VALUES (?, ?, ?, ?, ?, ?)
         `);
         for (const event of data.goal_events) {
           // Skip missed penalties — they are not actual goals
           if (event.is_penalty_missed) continue;
           let playerId: number | null = null;
-          if (event.player_name && !event.is_own_goal) {
+          let ogPlayerName: string | null = null;
+          if (event.is_own_goal) {
+            // Own goal — store the opponent player name but do NOT create a player record
+            ogPlayerName = event.player_name || null;
+          } else if (event.player_name) {
             const playerRow = getPlayerId.get(event.player_name) as { id: number } | undefined;
             if (playerRow) playerId = playerRow.id;
           }
-          insertGoal.run(matchId, playerId, event.minute || null, event.is_own_goal ? 1 : 0, event.is_penalty ? 1 : 0);
+          insertGoal.run(matchId, playerId, event.minute || null, event.is_own_goal ? 1 : 0, event.is_penalty ? 1 : 0, ogPlayerName);
         }
       }
     })();

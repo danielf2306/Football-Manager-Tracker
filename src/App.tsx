@@ -103,6 +103,7 @@ interface TeamStats {
   avg_woodwork?: string;
   avg_final_third_passes?: string;
   avg_offsides?: string;
+  total_own_goals?: number;
 }
 
 interface PlayerStat {
@@ -149,6 +150,7 @@ interface Match {
   woodwork: number;
   final_third_passes: number;
   offsides: number;
+  own_goals: number;
   scorers: { name: string; goals: number }[];
   player_stats?: { player_id: number; name: string; goals: number; assists: number; rating?: number; yellow_cards?: number; red_cards?: number }[];
   goal_events?: { id?: number; player_name: string; minute: number; is_own_goal: boolean; is_penalty: boolean }[];
@@ -1065,6 +1067,15 @@ export default function App() {
                           onChange={(e) => setEditingMatch({...editingMatch, offsides: e.target.value as any})}
                         />
                       </div>
+                      <div className="space-y-2">
+                        <label className="text-sm font-semibold text-gray-400">Own Goals</label>
+                        <input
+                          type="number" min="0"
+                          className="w-full border border-gray-600 bg-[#0f0f1a] text-white rounded-md px-3 py-2 focus:ring-2 focus:ring-emerald-500 outline-none"
+                          value={editingMatch.own_goals || 0}
+                          onChange={(e) => setEditingMatch({...editingMatch, own_goals: e.target.value as any})}
+                        />
+                      </div>
                     </div>
                   </div>
 
@@ -1117,7 +1128,7 @@ export default function App() {
                           <div key={ge.id || index} className="flex items-center gap-3 bg-[#0f0f1a] p-3 rounded-md border border-gray-700/50">
                             <span className="text-xs text-gray-500 font-mono w-8 flex-shrink-0">{ge.minute ? `${ge.minute}'` : '-'}</span>
                             <span className="flex-1 font-medium text-gray-200 text-sm">
-                              {ge.is_own_goal ? 'Own Goal' : (ge.player_name || 'Unknown')}
+                              {ge.is_own_goal ? <>{ge.player_name || 'Unknown'} <span className="text-rose-400 text-xs">(o.g.)</span></> : (ge.player_name || 'Unknown')}
                             </span>
                             <button
                               type="button"
@@ -1959,6 +1970,12 @@ export default function App() {
                   trend="per match"
                   subtitle="lower is better"
                   onClick={() => setStatDrillDown({ title: 'Offsides', key: 'offsides' })}
+                />
+                <StatCard
+                  title="Own Goals"
+                  value={teamStats?.total_own_goals ?? 0}
+                  icon={<Swords className="w-4 h-4 text-rose-400" />}
+                  trend="total (opponent o.g.)"
                 />
               </div>
             </div>
