@@ -200,6 +200,7 @@ export default function App() {
   // State for editing matches and monthly summary
   const [editingMatch, setEditingMatch] = useState<Match | null>(null);
   const [expandedMatchId, setExpandedMatchId] = useState<number | null>(null);
+  const [advancedStatsMatchId, setAdvancedStatsMatchId] = useState<number | null>(null);
   const [showAllMatches, setShowAllMatches] = useState(false);
   const [showMonthlySummary, setShowMonthlySummary] = useState(false);
   const [summaryMonth, setSummaryMonth] = useState<string>('');
@@ -992,12 +993,10 @@ export default function App() {
                     <div className="space-y-2">
                       <label className="text-sm font-semibold text-gray-400">Shot Conv. %</label>
                       <input
-                        type="number"
-                        step="0.1"
-                        className="w-full border border-gray-600 bg-[#0f0f1a] text-white rounded-md px-3 py-2 focus:ring-2 focus:ring-emerald-500 outline-none"
-                        value={editingMatch.shot_conversion}
-                        onFocus={(e) => e.target.select()}
-                        onChange={(e) => setEditingMatch({...editingMatch, shot_conversion: e.target.value as any})}
+                        type="text"
+                        readOnly
+                        className="w-full border border-gray-600 bg-[#0f0f1a] text-gray-400 rounded-md px-3 py-2 outline-none cursor-not-allowed"
+                        value={editingMatch.total_shots > 0 ? ((editingMatch.goals_for / editingMatch.total_shots) * 100).toFixed(1) + '%' : '0%'}
                       />
                     </div>
                   </div>
@@ -2156,6 +2155,61 @@ export default function App() {
                               <p className="font-semibold text-white">{match.total_shots > 0 ? ((match.goals_for / match.total_shots) * 100).toFixed(1) : '0'}%</p>
                             </div>
                           </div>
+
+                          <button
+                            onClick={(e) => { e.stopPropagation(); setAdvancedStatsMatchId(advancedStatsMatchId === match.id ? null : match.id); }}
+                            className="w-full text-xs font-medium hover:bg-gray-800/40 transition-colors flex items-center justify-center gap-1 py-1.5 rounded-lg"
+                            style={{ color: theme.primary }}
+                          >
+                            {advancedStatsMatchId === match.id ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
+                            {advancedStatsMatchId === match.id ? 'Hide' : 'Show'} Advanced Stats
+                          </button>
+
+                          {advancedStatsMatchId === match.id && (
+                            <div className="grid grid-cols-2 md:grid-cols-4 gap-2 sm:gap-3 pt-2 border-t border-gray-800">
+                              <div className="text-center">
+                                <p className="text-xs text-gray-500">Shots on Target</p>
+                                <p className="font-semibold text-white text-sm">{match.shots_on_target || 0}/{match.total_shots || 0}</p>
+                              </div>
+                              <div className="text-center">
+                                <p className="text-xs text-gray-500">Penalties</p>
+                                <p className="font-semibold text-white text-sm">{match.penalties_scored || 0}/{match.penalties_won || 0}</p>
+                              </div>
+                              <div className="text-center">
+                                <p className="text-xs text-gray-500">Corners</p>
+                                <p className="font-semibold text-white text-sm">{match.corners || 0}</p>
+                              </div>
+                              <div className="text-center">
+                                <p className="text-xs text-gray-500">Fouls</p>
+                                <p className="font-semibold text-white text-sm">{match.fouls || 0}</p>
+                              </div>
+                              <div className="text-center">
+                                <p className="text-xs text-gray-500">Crossing</p>
+                                <p className="font-semibold text-white text-sm">{match.crosses_total > 0 ? `${((match.crosses_completed / match.crosses_total) * 100).toFixed(1)}%` : '-'}</p>
+                              </div>
+                              <div className="text-center">
+                                <p className="text-xs text-gray-500">Clear Cut Chances</p>
+                                <p className="font-semibold text-white text-sm">{match.clear_cut_chances || 0}</p>
+                              </div>
+                              <div className="text-center">
+                                <p className="text-xs text-gray-500">Pass Accuracy</p>
+                                <p className="font-semibold text-white text-sm">{match.pass_accuracy ? `${match.pass_accuracy}%` : '-'}</p>
+                              </div>
+                              <div className="text-center">
+                                <p className="text-xs text-gray-500">Woodwork</p>
+                                <p className="font-semibold text-white text-sm">{match.woodwork || 0}</p>
+                              </div>
+                              <div className="text-center">
+                                <p className="text-xs text-gray-500">Final Third Passes</p>
+                                <p className="font-semibold text-white text-sm">{match.final_third_passes || 0}</p>
+                              </div>
+                              <div className="text-center">
+                                <p className="text-xs text-gray-500">Offsides</p>
+                                <p className="font-semibold text-white text-sm">{match.offsides || 0}</p>
+                              </div>
+                            </div>
+                          )}
+
                           {match.player_stats && match.player_stats.length > 0 && (
                             <div className="flex flex-wrap gap-1 mt-2 pt-2 border-t border-gray-800">
                               <span className="text-xs text-gray-500 mr-1">Players:</span>
