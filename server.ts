@@ -514,23 +514,37 @@ app.post('/api/upload-stats', async (req, res) => {
          - 'ć' is NOT 'c' — look for the acute accent (´) above the letter
          - 'ñ' is NOT 'n', 'ö' is NOT 'o', 'ü' is NOT 'u', 'é' is NOT 'e'
          - If a player's name was previously recorded with a diacritic, ALWAYS use that exact spelling
-      4. LETTER CONFUSION — pay extreme attention to these:
-         - lowercase 'l' (el) vs uppercase 'I' (eye) vs digit '1': Context matters. In player names within a word, it's almost always 'l'. At the start of a name, 'I' is more likely.
-         - 'rn' vs 'm': Zoom in mentally. If two vertical strokes are connected at the top, it's 'm'. If there's a gap, it's 'rn'.
+      4. LETTER CONFUSION — pay EXTREME attention to these (this is the #1 source of errors):
+         - *** 'i' vs 'l' (MOST CRITICAL): These look nearly identical in many fonts. ***
+           * lowercase 'l' (el) is usually slightly taller and has no dot/tittle above it.
+           * lowercase 'i' is shorter and HAS a dot/tittle above it.
+           * Look VERY carefully for the dot above the letter. If there IS a dot → 'i'. If there is NO dot → 'l'.
+           * In the MIDDLE of a word: check the dot. "Filipović" has an 'i', "Elmas" has an 'l'.
+           * When in doubt and the player is in the KNOWN PLAYERS list, use the exact known spelling.
+         - uppercase 'I' (eye) vs lowercase 'l' (el) vs digit '1': At the start of a name, capital 'I' is common (e.g., "Ibrahim"). In the middle of a name, 'l' is more likely.
+         - 'rn' vs 'm': If two vertical strokes are connected at the top, it's 'm'. If there's a gap, it's 'rn'.
          - 'cl' vs 'd': Look carefully at whether the vertical stroke is connected to a 'c' shape.
          - 'vv' vs 'w': Check the bottom — 'w' has a single bottom point, 'vv' has two.
       5. If a player name from the KNOWN PLAYERS list appears in the screenshot, use the EXACT spelling from the known list. Do not re-OCR it differently.
       6. Extract ONLY the surname/main name. Remove first-name initials (e.g., 'M. Jaber' → 'Jaber').
       7. The total goals assigned to players MUST equal goals_for exactly. The total assists SHOULD NOT exceed goals_for.
-      8. Extract ONLY players from "${teamName}" who ACTUALLY PLAYED in the match (starters + substitutes who came on).
-         Do NOT include unused substitutes (bench players who never entered the match).
-         In Football Manager, unused subs typically have NO rating (shown as "-" or blank), while players who played have a numeric rating (e.g., 6.5, 7.2).
-         If a player has no rating/dash rating AND 0 goals, 0 assists, no cards — they likely did NOT play. Skip them.
+      8. CRITICAL — ONLY extract players who ACTUALLY PLAYED in the match:
+         - Players who PLAYED have a NUMERIC rating (e.g., 6.5, 7.2, 8.1) displayed next to their name.
+         - Players who DID NOT PLAY have NO rating — shown as "-", "—", blank, or simply no number.
+         - A player WITHOUT a numeric rating did NOT enter the pitch. Do NOT include them at all.
+         - The ONLY exception: if a player has 0 rating but scored a goal, assisted, or got a card, include them.
+         - This applies to both starters and substitutes. If a sub has no rating, they never came on — skip them.
+         - In Football Manager, the squad list shows ALL players (starting XI + bench), but only those who played get a rating.
          Set goals=0 and assists=0 for players who played but didn't score/assist.
       9. DO NOT include any players from the opponent team. If you are unsure which team a player belongs to, check against the KNOWN PLAYERS list. If the player is NOT in the known list AND you cannot determine their team, skip them.
       10. For each player, extract their FM position abbreviation exactly as shown (GK, CB, LB, RB, LWB, RWB, CDM, DM, CM, CAM, LM, RM, LW, RW, ST, CF).
       11. If a player's match rating is visible (a decimal number like 7.45 or 6.89), extract it. Set to 0 if not visible.
-      12. If a player received a yellow card (yellow card icon), set yellow_cards=1. Red card → red_cards=1.
+      12. CARD DETECTION — look for ALL of these indicators:
+          - A yellow card icon next to a player's name → yellow_cards=1
+          - A red card icon next to a player's name → red_cards=1
+          - A player's NAME HIGHLIGHTED/COLORED IN YELLOW text → yellow_cards=1 (FM sometimes highlights the name itself in yellow instead of showing a card icon)
+          - A player's NAME HIGHLIGHTED/COLORED IN RED text → red_cards=1 (FM sometimes highlights the name itself in red)
+          - If the name text color is different from other players (yellow or red tint), that player received a card.
       13. If goal events with minutes are visible in a match report (e.g., "Smith 23'", "Jones 67'"), extract them in goal_events.
           Each entry in goal_events represents ONE goal (if a player scored twice, add two entries).
       14. PENALTY DETECTION: In Football Manager, penalties are shown with distinctive icons:
