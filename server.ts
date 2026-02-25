@@ -115,7 +115,7 @@ app.get('/api/seasons/:id/stats', (req, res) => {
     average_possession: (totalPossession / matchCount).toFixed(1),
     xg: (totalXg / matchCount).toFixed(2),
     oppda: (totalOppda / matchCount).toFixed(2),
-    shot_conversion: (totalShotConv / matchCount).toFixed(1),
+    shot_conversion: totalShots > 0 ? ((goalsFor / totalShots) * 100).toFixed(1) : '0.0',
     goals_for: goalsFor,
     goals_against: goalsAgainst,
     matches_played: matchCount,
