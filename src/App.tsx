@@ -1870,17 +1870,21 @@ export default function App() {
 
         {/* Momentum Chart - Last 10 Matches */}
         {matches.length > 0 && (() => {
-          const momentumData = matches.slice(-10).map(m => ({
+          const momentumData = matches.slice(-10).map(m => {
+            const result = m.goals_for > m.goals_against ? 'W' : m.goals_for < m.goals_against ? 'L' : 'D';
+            const rawDiff = m.goals_for - m.goals_against;
+            return {
             opponent: m.opponent.length > 10 ? m.opponent.slice(0, 9) + '…' : m.opponent,
             fullOpponent: m.opponent,
-            diff: m.goals_for - m.goals_against,
-            result: m.goals_for > m.goals_against ? 'W' : m.goals_for < m.goals_against ? 'L' : 'D',
+            diff: result === 'D' ? -0.4 : rawDiff,
+            result,
             score: `${m.goals_for}-${m.goals_against}`,
             goals_for: m.goals_for,
             goals_against: m.goals_against,
             competition: m.competition,
             match_date: m.match_date,
-          }));
+          };
+          });
           return (
             <div className="bg-[#12121c] rounded-2xl border border-gray-800 overflow-hidden shadow-lg shadow-black/30">
               <div className="px-5 py-3 border-b border-gray-800 flex items-center justify-between">
@@ -1891,7 +1895,7 @@ export default function App() {
                 <span className="text-xs text-gray-500">Last {momentumData.length} matches</span>
               </div>
               <div className="p-4">
-                <div className="h-52">
+                <div className="h-36">
                   <ResponsiveContainer width="100%" height="100%">
                     <BarChart data={momentumData} margin={{ top: 10, right: 10, left: -20, bottom: 5 }}>
                       <CartesianGrid strokeDasharray="3 3" stroke="#1e1e30" vertical={false} />
