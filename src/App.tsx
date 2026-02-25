@@ -195,6 +195,7 @@ export default function App() {
   const [newGoalMinute, setNewGoalMinute] = useState('');
   const [streakDetail, setStreakDetail] = useState<{ title: string; matches: StreakMatch[]; playerName?: string; statKey?: 'goals' | 'assists' } | null>(null);
   const [showAllRatings, setShowAllRatings] = useState(false);
+  const [addingCardType, setAddingCardType] = useState<'yellow' | 'red' | null>(null);
   
   // State for editing matches and monthly summary
   const [editingMatch, setEditingMatch] = useState<Match | null>(null);
@@ -524,10 +525,16 @@ export default function App() {
 
   const monthlySummary = getMonthlySummary(summaryStartMonth || summaryMonth, summaryEndMonth);
 
+  const navigateToPlayer = (playerName: string) => {
+    const player = playerStats.find(p => p.name === playerName);
+    if (player) handlePlayerClick(player);
+  };
+
   const handlePlayerClick = (player: PlayerStat) => {
     setSelectedPlayerCard(player);
     setEditingPlayerName(player.name);
     setIsEditingPlayerName(false);
+    setAddingCardType(null);
   };
 
   const handleUpdatePlayerName = async () => {
@@ -590,6 +597,31 @@ export default function App() {
     } catch (error) {
       console.error('Error updating player match stats:', error);
       alert('Error updating player stats.');
+    }
+  };
+
+  const handleToggleCardForMatch = async (matchId: number, playerId: number, cardType: 'yellow' | 'red', currentValue: number) => {
+    try {
+      const match = matches.find(m => m.id === matchId);
+      const stat = match?.player_stats?.find(ps => ps.player_id === playerId);
+      if (!stat) return;
+      const payload = {
+        goals: stat.goals,
+        assists: stat.assists,
+        rating: stat.rating || 0,
+        yellow_cards: cardType === 'yellow' ? (currentValue > 0 ? 0 : 1) : (stat.yellow_cards || 0),
+        red_cards: cardType === 'red' ? (currentValue > 0 ? 0 : 1) : (stat.red_cards || 0),
+      };
+      const res = await fetch(`/api/matches/${matchId}/players/${playerId}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      if (res.ok) {
+        if (selectedSeason) fetchSeasonStats(selectedSeason.id, selectedCompetition);
+      }
+    } catch (error) {
+      console.error('Error toggling card:', error);
     }
   };
 
@@ -1530,17 +1562,82 @@ export default function App() {
                 </div>
                 {/* Cards row */}
                 <div className="grid grid-cols-2 gap-2 sm:gap-3 mb-4 sm:mb-6">
-                  <div className="bg-yellow-500/10 rounded-xl p-2 sm:p-3 text-center border border-yellow-500/20 flex items-center justify-center gap-2">
-                    <div className="w-4 h-5 sm:w-5 sm:h-6 rounded-sm bg-yellow-400 flex-shrink-0" />
-                    <span className="text-lg sm:text-xl font-bold text-yellow-400">{selectedPlayerTotalYellows}</span>
-                    <span className="text-[10px] sm:text-xs text-yellow-500/70 uppercase font-semibold">Yellow</span>
+                  <div className="bg-yellow-500/10 rounded-xl p-2 sm:p-3 border border-yellow-500/20">
+                    <div className="flex items-center justify-center gap-2">
+                      <div className="w-4 h-5 sm:w-5 sm:h-6 rounded-sm bg-yellow-400 flex-shrink-0" />
+                      <span className="text-lg sm:text-xl font-bold text-yellow-400">{selectedPlayerTotalYellows}</span>
+                      <span className="text-[10px] sm:text-xs text-yellow-500/70 uppercase font-semibold">Yellow</span>
+                      <button
+                        type="button"
+                        className="w-5 h-5 rounded-full bg-yellow-400/20 border border-yellow-400/40 text-yellow-400 flex items-center justify-center hover:bg-yellow-400/30 transition-colors ml-1"
+                        onClick={() => setAddingCardType(addingCardType === 'yellow' ? null : 'yellow')}
+                        title="Add yellow card"
+                      >
+                        <Plus className="w-3 h-3" />
+                      </button>
+                    </div>
                   </div>
-                  <div className="bg-rose-500/10 rounded-xl p-2 sm:p-3 text-center border border-rose-500/20 flex items-center justify-center gap-2">
-                    <div className="w-4 h-5 sm:w-5 sm:h-6 rounded-sm bg-rose-500 flex-shrink-0" />
-                    <span className="text-lg sm:text-xl font-bold text-rose-400">{selectedPlayerTotalReds}</span>
-                    <span className="text-[10px] sm:text-xs text-rose-500/70 uppercase font-semibold">Red</span>
+                  <div className="bg-rose-500/10 rounded-xl p-2 sm:p-3 border border-rose-500/20">
+                    <div className="flex items-center justify-center gap-2">
+                      <div className="w-4 h-5 sm:w-5 sm:h-6 rounded-sm bg-rose-500 flex-shrink-0" />
+                      <span className="text-lg sm:text-xl font-bold text-rose-400">{selectedPlayerTotalReds}</span>
+                      <span className="text-[10px] sm:text-xs text-rose-500/70 uppercase font-semibold">Red</span>
+                      <button
+                        type="button"
+                        className="w-5 h-5 rounded-full bg-rose-500/20 border border-rose-500/40 text-rose-400 flex items-center justify-center hover:bg-rose-500/30 transition-colors ml-1"
+                        onClick={() => setAddingCardType(addingCardType === 'red' ? null : 'red')}
+                        title="Add red card"
+                      >
+                        <Plus className="w-3 h-3" />
+                      </button>
+                    </div>
                   </div>
                 </div>
+                {/* Card match picker */}
+                {addingCardType && selectedPlayerCard && (
+                  <div className="mb-4 sm:mb-6 rounded-xl border border-gray-700/50 bg-[#0f0f1a] overflow-hidden">
+                    <div className="px-3 py-2 border-b border-gray-700/30 flex items-center justify-between">
+                      <span className="text-xs font-semibold text-gray-300 flex items-center gap-2">
+                        <div className={`w-3 h-4 rounded-sm ${addingCardType === 'yellow' ? 'bg-yellow-400' : 'bg-rose-500'}`} />
+                        Select match to add {addingCardType} card
+                      </span>
+                      <button onClick={() => setAddingCardType(null)} className="text-gray-500 hover:text-white transition-colors">
+                        <X className="w-4 h-4" />
+                      </button>
+                    </div>
+                    <div className="max-h-48 overflow-y-auto divide-y divide-gray-700/30">
+                      {selectedPlayerHistory.map(match => {
+                        const hasCard = addingCardType === 'yellow' ? match.yellow_cards > 0 : match.red_cards > 0;
+                        return (
+                          <button
+                            key={match.match_id}
+                            type="button"
+                            className={`w-full flex items-center justify-between px-3 py-2 text-left transition-colors ${hasCard ? 'bg-gray-800/60' : 'hover:bg-gray-800/40'}`}
+                            onClick={() => {
+                              handleToggleCardForMatch(
+                                match.match_id,
+                                selectedPlayerCard.id,
+                                addingCardType,
+                                addingCardType === 'yellow' ? match.yellow_cards : match.red_cards
+                              );
+                            }}
+                          >
+                            <div className="flex items-center gap-2 min-w-0">
+                              <span className="text-xs text-gray-500 w-16 flex-shrink-0">
+                                {match.match_date ? new Date(match.match_date + 'T00:00:00').toLocaleDateString('en-GB') : '—'}
+                              </span>
+                              <span className="text-sm text-gray-200 truncate">{match.opponent}</span>
+                              <span className="text-xs text-gray-500 flex-shrink-0">{match.goals_for}-{match.goals_against}</span>
+                            </div>
+                            {hasCard && (
+                              <div className={`w-3.5 h-5 rounded-sm flex-shrink-0 ${addingCardType === 'yellow' ? 'bg-yellow-400' : 'bg-rose-500'}`} />
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
 
                 {/* Suspension Tracker per Competition */}
                 {Object.keys(selectedPlayerCards).length > 0 && (
@@ -1883,7 +1980,7 @@ export default function App() {
                       {lastMatch.scorers.map((scorer, idx) => {
                         const penCount = lastMatch.goal_events?.filter(ge => ge.player_name === scorer.name && ge.is_penalty).length || 0;
                         return (
-                          <span key={idx} className="bg-emerald-500/10 border border-emerald-500/20 px-2 py-1 rounded text-emerald-400 font-medium text-xs">
+                          <span key={idx} className="bg-emerald-500/10 border border-emerald-500/20 px-2 py-1 rounded text-emerald-400 font-medium text-xs cursor-pointer hover:bg-emerald-500/20 transition-colors" onClick={() => navigateToPlayer(scorer.name)}>
                             {getLastName(scorer.name)} {scorer.goals > 1 ? `(${scorer.goals})` : ''}{penCount > 0 ? ` (${penCount === scorer.goals ? 'pen' : penCount + ' pen'})` : ''}
                           </span>
                         );
@@ -2061,7 +2158,7 @@ export default function App() {
                               {match.player_stats.map(ps => {
                                 const penGoals = match.goal_events?.filter(ge => ge.player_name === ps.name && ge.is_penalty).length || 0;
                                 return (
-                                  <span key={ps.player_id} className="text-xs bg-gray-800/50 border border-gray-700/50 px-2 py-0.5 rounded text-gray-300">
+                                  <span key={ps.player_id} className="text-xs bg-gray-800/50 border border-gray-700/50 px-2 py-0.5 rounded text-gray-300 cursor-pointer hover:bg-gray-700/50 transition-colors" onClick={() => navigateToPlayer(ps.name)}>
                                     {ps.name}
                                     {ps.goals > 0 && <span className="text-emerald-400 font-bold ml-1">⚽{ps.goals}{penGoals > 0 ? <span className="text-amber-400 font-normal ml-0.5">({penGoals}P)</span> : ''}</span>}
                                     {ps.assists > 0 && <span className="text-blue-400 font-bold ml-1">🅰{ps.assists}</span>}
@@ -2486,7 +2583,7 @@ export default function App() {
                           <tbody className="divide-y divide-gray-800/60">
                             {allContributors.map((p) => (
                               <tr key={p.name} className="hover:bg-gray-800/30">
-                                <td className="px-4 py-2.5 text-gray-200 font-medium">{p.name}</td>
+                                <td className="px-4 py-2.5 text-gray-200 font-medium cursor-pointer hover:text-emerald-400 transition-colors" onClick={() => navigateToPlayer(p.name)}>{p.name}</td>
                                 <td className="px-2 py-2.5 text-center text-emerald-400">{p.goals}</td>
                                 <td className="px-2 py-2.5 text-center text-blue-400">{p.assists}</td>
                                 <td className="px-4 py-2.5 text-center text-white font-semibold">{p.goals + p.assists}</td>
@@ -2648,7 +2745,7 @@ export default function App() {
                             {goalTimingDetails[selectedGoalPeriod].map((g, i) => (
                               <div key={i} className="flex items-center gap-3 bg-[#0f0f1a] px-3 py-2 rounded-lg border border-gray-800/50 text-sm">
                                 <span className="text-xs font-mono font-bold text-amber-400 w-8 flex-shrink-0">{g.minute}'</span>
-                                <span className="font-semibold text-white flex-1 truncate">
+                                <span className="font-semibold text-white flex-1 truncate cursor-pointer hover:text-emerald-400 transition-colors" onClick={() => navigateToPlayer(g.player_name)}>
                                   {g.player_name}
                                   {g.is_penalty && <span className="text-amber-400 text-xs font-normal ml-1">(P)</span>}
                                 </span>
@@ -2710,7 +2807,7 @@ export default function App() {
                         <div className="p-2 bg-rose-500/15 rounded-lg"><Target className="w-4 h-4 text-rose-400" /></div>
                         <div>
                           <p className="text-sm font-medium text-white">Scoring Streak</p>
-                          <p className="text-xs text-gray-500">{streaks.topScoringStreak.name}</p>
+                          <p className="text-xs text-gray-500 hover:text-emerald-400 cursor-pointer transition-colors" onClick={(e) => { e.stopPropagation(); navigateToPlayer(streaks.topScoringStreak!.name); }}>{streaks.topScoringStreak.name}</p>
                         </div>
                       </div>
                       <div className="flex items-center gap-2">
@@ -2732,7 +2829,7 @@ export default function App() {
                         <div className="p-2 bg-blue-500/15 rounded-lg"><Users className="w-4 h-4 text-blue-400" /></div>
                         <div>
                           <p className="text-sm font-medium text-white">Assist Streak</p>
-                          <p className="text-xs text-gray-500">{streaks.topAssistStreak.name}</p>
+                          <p className="text-xs text-gray-500 hover:text-blue-400 cursor-pointer transition-colors" onClick={(e) => { e.stopPropagation(); navigateToPlayer(streaks.topAssistStreak!.name); }}>{streaks.topAssistStreak.name}</p>
                         </div>
                       </div>
                       <div className="flex items-center gap-2">
@@ -3076,7 +3173,7 @@ export default function App() {
                       {streakDetail.title}
                     </h3>
                     {streakDetail.playerName && (
-                      <p className="text-sm text-gray-400 mt-0.5">{streakDetail.playerName}</p>
+                      <p className="text-sm text-gray-400 mt-0.5 cursor-pointer hover:text-emerald-400 transition-colors" onClick={() => { navigateToPlayer(streakDetail.playerName!); setStreakDetail(null); }}>{streakDetail.playerName}</p>
                     )}
                   </div>
                   <button onClick={() => setStreakDetail(null)} className="text-gray-500 hover:text-white transition-colors">
