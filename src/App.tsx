@@ -1832,8 +1832,8 @@ export default function App() {
               const allRatedPlayers = [...playerStats]
                 .filter(p => p.avg_rating && p.avg_rating > 0)
                 .sort((a, b) => (b.avg_rating || 0) - (a.avg_rating || 0));
-              const featuredPlayers = allRatedPlayers.filter(p => (p.avg_rating || 0) >= 7.2 && p.matches_played >= 5);
-              const otherPlayers = allRatedPlayers.filter(p => !((p.avg_rating || 0) >= 7.2 && p.matches_played >= 5));
+              const featuredPlayers = allRatedPlayers.slice(0, 5);
+              const otherPlayers = allRatedPlayers.slice(5);
               const renderRatingRow = (player: PlayerStat, index: number) => {
                 const rating = player.avg_rating || 0;
                 const ratingColor = rating >= 7.0 ? 'text-emerald-400' : rating >= 6.0 ? 'text-amber-400' : 'text-rose-400';
@@ -1872,19 +1872,13 @@ export default function App() {
                       <h3 className="text-lg font-bold text-white">Player Ratings</h3>
                     </span>
                     <span className="text-xs font-normal text-gray-500 bg-gray-800 px-2 py-1 rounded-full">
-                      {featuredPlayers.length} featured · {allRatedPlayers.length} total
+                      {allRatedPlayers.length} total
                     </span>
                   </div>
                   <div>
-                    {featuredPlayers.length > 0 ? (
-                      <div className="divide-y divide-gray-800/80">
-                        {featuredPlayers.map((player, index) => renderRatingRow(player, index))}
-                      </div>
-                    ) : (
-                      <div className="p-6 text-center text-gray-500 text-sm">
-                        No players with avg rating ≥ 7.20 and 5+ appearances yet.
-                      </div>
-                    )}
+                    <div className="divide-y divide-gray-800/80">
+                      {featuredPlayers.map((player, index) => renderRatingRow(player, index))}
+                    </div>
                     {otherPlayers.length > 0 && (
                       <button
                         onClick={() => setShowAllRatings(true)}
@@ -2122,7 +2116,7 @@ export default function App() {
         {/* Player Appearances Section */}
         {playerStats.length > 0 && (() => {
           const sortedByApps = [...playerStats].sort((a, b) => b.matches_played - a.matches_played);
-          const displayedApps = showAllAppearances ? sortedByApps : sortedByApps.slice(0, 8);
+          const displayedApps = sortedByApps.slice(0, 5);
           return (
             <div className="bg-[#12121c] rounded-2xl border border-gray-800 overflow-hidden shadow-lg shadow-black/30 mt-6">
               <div className="px-5 py-3 border-b border-gray-800 flex items-center justify-between">
@@ -2170,17 +2164,13 @@ export default function App() {
                     );
                   })}
                 </div>
-                {sortedByApps.length > 8 && (
+                {sortedByApps.length > 5 && (
                   <button
-                    onClick={() => setShowAllAppearances(!showAllAppearances)}
-                    className="w-full p-3 text-sm font-medium hover:bg-gray-800/40 transition-colors flex items-center justify-center gap-1"
+                    onClick={() => setShowAllAppearances(true)}
+                    className="w-full p-3 text-sm font-medium hover:bg-gray-800/40 transition-colors flex items-center justify-center gap-1 border-t border-gray-800"
                     style={{ color: theme.primary }}
                   >
-                    {showAllAppearances ? (
-                      <><ChevronUp className="w-4 h-4" /> Show Less</>
-                    ) : (
-                      <><ChevronDown className="w-4 h-4" /> Show All {sortedByApps.length} Players</>
-                    )}
+                    <ChevronDown className="w-4 h-4" /> View All {sortedByApps.length} Players
                   </button>
                 )}
               </div>
@@ -2246,6 +2236,14 @@ export default function App() {
                 placeholder="Or paste match stats here... e.g., 'Won 3-1 against Hapoel Tel Aviv in Ligat Ha'Al. Goals: David (2), Pierrot. Possession 60%...'"
                 value={uploadText}
                 onChange={(e) => setUploadText(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && !e.shiftKey) {
+                    e.preventDefault();
+                    if (!isUploading && (uploadText.trim() || uploadImages.length > 0) && selectedSeason) {
+                      handleUploadStats();
+                    }
+                  }
+                }}
               />
             </div>
             <div className="mt-4 flex flex-col items-end">
@@ -2331,6 +2329,73 @@ export default function App() {
                         </div>
                       );
                     });
+                  })()}
+                </div>
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* All Player Appearances Modal */}
+        <AnimatePresence>
+          {showAllAppearances && (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4"
+              onClick={() => setShowAllAppearances(false)}
+            >
+              <motion.div
+                initial={{ scale: 0.9, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                exit={{ scale: 0.9, opacity: 0 }}
+                className="bg-[#12121c] rounded-2xl border border-gray-800 w-full max-w-lg max-h-[80vh] overflow-hidden shadow-2xl"
+                onClick={e => e.stopPropagation()}
+              >
+                <div className="px-5 py-4 border-b border-gray-800 flex items-center justify-between">
+                  <span className="flex items-center gap-2">
+                    <Users className="w-5 h-5" style={{ color: theme.primary }} />
+                    <h3 className="text-lg font-bold text-white">All Player Appearances</h3>
+                  </span>
+                  <button onClick={() => setShowAllAppearances(false)} className="text-gray-400 hover:text-white transition-colors">
+                    <X className="w-5 h-5" />
+                  </button>
+                </div>
+                <div className="overflow-y-auto max-h-[calc(80vh-60px)] divide-y divide-gray-800/80">
+                  {(() => {
+                    const allByApps = [...playerStats].sort((a, b) => b.matches_played - a.matches_played);
+                    return allByApps.map((player, index) => (
+                      <div key={player.id} className="flex items-center justify-between px-4 py-3 hover:bg-gray-800/40 transition-colors">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <span className="text-gray-600 font-mono text-sm w-5 text-center flex-shrink-0">{index + 1}</span>
+                          <button
+                            className="text-sm font-medium text-gray-200 hover:underline transition-colors text-left truncate"
+                            onMouseEnter={e => (e.currentTarget.style.color = theme.primary)}
+                            onMouseLeave={e => (e.currentTarget.style.color = '')}
+                            onClick={() => { handlePlayerClick(player); setShowAllAppearances(false); }}
+                          >
+                            {player.name}
+                          </button>
+                        </div>
+                        <div className="flex items-center gap-2 sm:gap-3 flex-shrink-0">
+                          {player.goals > 0 && (
+                            <span className="text-xs font-semibold text-emerald-400 bg-emerald-500/15 px-2 py-0.5 rounded-full border border-emerald-500/20">
+                              {player.goals}G
+                            </span>
+                          )}
+                          {player.assists > 0 && (
+                            <span className="text-xs font-semibold text-blue-400 bg-blue-500/15 px-2 py-0.5 rounded-full border border-blue-500/20">
+                              {player.assists}A
+                            </span>
+                          )}
+                          <div className="text-right w-14">
+                            <span className="font-bold text-base text-white">{player.matches_played}</span>
+                            <span className="text-xs text-gray-500 ml-1">apps</span>
+                          </div>
+                        </div>
+                      </div>
+                    ));
                   })()}
                 </div>
               </motion.div>
