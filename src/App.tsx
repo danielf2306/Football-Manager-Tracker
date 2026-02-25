@@ -939,6 +939,129 @@ export default function App() {
                     </div>
                   </div>
 
+                  <div className="space-y-3 pt-4 border-t border-gray-700/50">
+                    <h3 className="text-lg font-semibold text-white flex items-center gap-2"><Activity className="w-4 h-4" style={{ color: theme.primary }} /> Advanced Stats</h3>
+                    <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                      <div className="space-y-2">
+                        <label className="text-sm font-semibold text-gray-400">Shots on Target</label>
+                        <input
+                          type="number" min="0"
+                          className="w-full border border-gray-600 bg-[#0f0f1a] text-white rounded-md px-3 py-2 focus:ring-2 focus:ring-emerald-500 outline-none"
+                          value={editingMatch.shots_on_target || 0}
+                          onChange={(e) => setEditingMatch({...editingMatch, shots_on_target: e.target.value as any})}
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <label className="text-sm font-semibold text-gray-400">Total Shots</label>
+                        <input
+                          type="number" min="0"
+                          className="w-full border border-gray-600 bg-[#0f0f1a] text-white rounded-md px-3 py-2 focus:ring-2 focus:ring-emerald-500 outline-none"
+                          value={editingMatch.total_shots || 0}
+                          onChange={(e) => setEditingMatch({...editingMatch, total_shots: e.target.value as any})}
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <label className="text-sm font-semibold text-gray-400">Penalties Won</label>
+                        <input
+                          type="number" min="0"
+                          className="w-full border border-gray-600 bg-[#0f0f1a] text-white rounded-md px-3 py-2 focus:ring-2 focus:ring-emerald-500 outline-none"
+                          value={editingMatch.penalties_won || 0}
+                          onChange={(e) => setEditingMatch({...editingMatch, penalties_won: e.target.value as any})}
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <label className="text-sm font-semibold text-gray-400">Penalties Scored</label>
+                        <input
+                          type="number" min="0"
+                          className="w-full border border-gray-600 bg-[#0f0f1a] text-white rounded-md px-3 py-2 focus:ring-2 focus:ring-emerald-500 outline-none"
+                          value={editingMatch.penalties_scored || 0}
+                          onChange={(e) => setEditingMatch({...editingMatch, penalties_scored: e.target.value as any})}
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <label className="text-sm font-semibold text-gray-400">Corners</label>
+                        <input
+                          type="number" min="0"
+                          className="w-full border border-gray-600 bg-[#0f0f1a] text-white rounded-md px-3 py-2 focus:ring-2 focus:ring-emerald-500 outline-none"
+                          value={editingMatch.corners || 0}
+                          onChange={(e) => setEditingMatch({...editingMatch, corners: e.target.value as any})}
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <label className="text-sm font-semibold text-gray-400">Fouls</label>
+                        <input
+                          type="number" min="0"
+                          className="w-full border border-gray-600 bg-[#0f0f1a] text-white rounded-md px-3 py-2 focus:ring-2 focus:ring-emerald-500 outline-none"
+                          value={editingMatch.fouls || 0}
+                          onChange={(e) => setEditingMatch({...editingMatch, fouls: e.target.value as any})}
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <label className="text-sm font-semibold text-gray-400">Crosses Completed</label>
+                        <input
+                          type="number" min="0"
+                          className="w-full border border-gray-600 bg-[#0f0f1a] text-white rounded-md px-3 py-2 focus:ring-2 focus:ring-emerald-500 outline-none"
+                          value={editingMatch.crosses_completed || 0}
+                          onChange={(e) => setEditingMatch({...editingMatch, crosses_completed: e.target.value as any})}
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <label className="text-sm font-semibold text-gray-400">Crosses Total</label>
+                        <input
+                          type="number" min="0"
+                          className="w-full border border-gray-600 bg-[#0f0f1a] text-white rounded-md px-3 py-2 focus:ring-2 focus:ring-emerald-500 outline-none"
+                          value={editingMatch.crosses_total || 0}
+                          onChange={(e) => setEditingMatch({...editingMatch, crosses_total: e.target.value as any})}
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <label className="text-sm font-semibold text-gray-400">Clear Cut Chances</label>
+                        <input
+                          type="number" min="0"
+                          className="w-full border border-gray-600 bg-[#0f0f1a] text-white rounded-md px-3 py-2 focus:ring-2 focus:ring-emerald-500 outline-none"
+                          value={editingMatch.clear_cut_chances || 0}
+                          onChange={(e) => setEditingMatch({...editingMatch, clear_cut_chances: e.target.value as any})}
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <label className="text-sm font-semibold text-gray-400">Pass Accuracy %</label>
+                        <input
+                          type="number" step="0.1" min="0" max="100"
+                          className="w-full border border-gray-600 bg-[#0f0f1a] text-white rounded-md px-3 py-2 focus:ring-2 focus:ring-emerald-500 outline-none"
+                          value={editingMatch.pass_accuracy || 0}
+                          onChange={(e) => setEditingMatch({...editingMatch, pass_accuracy: e.target.value as any})}
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <label className="text-sm font-semibold text-gray-400">Woodwork</label>
+                        <input
+                          type="number" min="0"
+                          className="w-full border border-gray-600 bg-[#0f0f1a] text-white rounded-md px-3 py-2 focus:ring-2 focus:ring-emerald-500 outline-none"
+                          value={editingMatch.woodwork || 0}
+                          onChange={(e) => setEditingMatch({...editingMatch, woodwork: e.target.value as any})}
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <label className="text-sm font-semibold text-gray-400">Final 3rd Passes</label>
+                        <input
+                          type="number" min="0"
+                          className="w-full border border-gray-600 bg-[#0f0f1a] text-white rounded-md px-3 py-2 focus:ring-2 focus:ring-emerald-500 outline-none"
+                          value={editingMatch.final_third_passes || 0}
+                          onChange={(e) => setEditingMatch({...editingMatch, final_third_passes: e.target.value as any})}
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <label className="text-sm font-semibold text-gray-400">Offsides</label>
+                        <input
+                          type="number" min="0"
+                          className="w-full border border-gray-600 bg-[#0f0f1a] text-white rounded-md px-3 py-2 focus:ring-2 focus:ring-emerald-500 outline-none"
+                          value={editingMatch.offsides || 0}
+                          onChange={(e) => setEditingMatch({...editingMatch, offsides: e.target.value as any})}
+                        />
+                      </div>
+                    </div>
+                  </div>
+
                   {editingMatch.player_stats && editingMatch.player_stats.length > 0 && (
                     <div className="space-y-4 pt-4 border-t border-gray-700/50">
                       <h3 className="text-lg font-semibold text-white flex items-center gap-2"><Users className="w-4 h-4" style={{ color: theme.primary }} /> Player Stats</h3>
