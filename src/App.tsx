@@ -1122,8 +1122,8 @@ export default function App() {
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         {editingMatch.player_stats.map((stat, index) => (
                           <div key={stat.player_id} className="bg-[#0f0f1a] p-3 rounded-md border border-gray-700/50">
-                            <div className="flex items-center gap-4">
-                              <span className="flex-1 font-medium text-gray-200">{stat.name}</span>
+                            <div className="flex items-center gap-3 flex-wrap">
+                              <span className="flex-1 font-medium text-gray-200 min-w-[80px]">{stat.name}</span>
                               <div className="flex items-center gap-2">
                                 <label className="text-xs text-gray-500">Goals</label>
                                 <span className="text-white font-semibold text-sm w-6 text-center">{stat.goals}</span>
@@ -1147,6 +1147,38 @@ export default function App() {
                                   onChange={(e) => {
                                     const newStats = [...(editingMatch.player_stats || [])];
                                     newStats[index] = { ...newStats[index], assists: e.target.value as any };
+                                    setEditingMatch({...editingMatch, player_stats: newStats});
+                                  }}
+                                />
+                              </div>
+                              <div className="flex items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  title="Yellow card"
+                                  className={`w-5 h-7 rounded-sm transition-all ${
+                                    (stat.yellow_cards || 0) > 0
+                                      ? 'bg-yellow-400 shadow-md shadow-yellow-400/30'
+                                      : 'bg-yellow-400/20 border border-yellow-400/30 hover:bg-yellow-400/40'
+                                  }`}
+                                  onClick={() => {
+                                    const newStats = [...(editingMatch.player_stats || [])];
+                                    const current = Number(stat.yellow_cards) || 0;
+                                    newStats[index] = { ...newStats[index], yellow_cards: current > 0 ? 0 : 1 };
+                                    setEditingMatch({...editingMatch, player_stats: newStats});
+                                  }}
+                                />
+                                <button
+                                  type="button"
+                                  title="Red card"
+                                  className={`w-5 h-7 rounded-sm transition-all ${
+                                    (stat.red_cards || 0) > 0
+                                      ? 'bg-rose-500 shadow-md shadow-rose-500/30'
+                                      : 'bg-rose-500/20 border border-rose-500/30 hover:bg-rose-500/40'
+                                  }`}
+                                  onClick={() => {
+                                    const newStats = [...(editingMatch.player_stats || [])];
+                                    const current = Number(stat.red_cards) || 0;
+                                    newStats[index] = { ...newStats[index], red_cards: current > 0 ? 0 : 1 };
                                     setEditingMatch({...editingMatch, player_stats: newStats});
                                   }}
                                 />
