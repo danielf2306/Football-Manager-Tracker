@@ -446,6 +446,30 @@ app.delete('/api/seasons/:id/stats', (req, res) => {
   }
 });
 
+// Delete an entire season and all related data
+app.delete('/api/seasons/:id', (req, res) => {
+  const seasonId = req.params.id;
+
+  try {
+    db.transaction(() => {
+      const matchIds = (db.prepare('SELECT id FROM matches WHERE season_id = ?').all(seasonId) as { id: number }[]).map(m => m.id);
+      if (matchIds.length > 0) {
+        const placeholders = matchIds.map(() => '?').join(',');
+        db.prepare(`DELETE FROM match_goals WHERE match_id IN (${placeholders})`).run(...matchIds);
+        db.prepare(`DELETE FROM match_player_stats WHERE match_id IN (${placeholders})`).run(...matchIds);
+        db.prepare(`DELETE FROM matches WHERE id IN (${placeholders})`).run(...matchIds);
+      }
+      db.prepare('DELETE FROM season_competitions WHERE season_id = ?').run(seasonId);
+      db.prepare('DELETE FROM season_trophies WHERE season_id = ?').run(seasonId);
+      db.prepare('DELETE FROM seasons WHERE id = ?').run(seasonId);
+    })();
+    res.json({ success: true });
+  } catch (error) {
+    console.error('Error deleting season:', error);
+    res.status(500).json({ error: 'Failed to delete season' });
+  }
+});
+
 // Update a specific match
 app.put('/api/matches/:id', (req, res) => {
   const matchId = req.params.id;

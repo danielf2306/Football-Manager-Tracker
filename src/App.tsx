@@ -660,6 +660,27 @@ export default function App() {
     }
   };
 
+  const handleDeleteSeason = async () => {
+    if (!selectedSeason) return;
+    if (!window.confirm(`Are you sure you want to delete the entire season "${selectedSeason.name}" and all its data? This cannot be undone.`)) return;
+
+    try {
+      const res = await fetch(`/api/seasons/${selectedSeason.id}`, { method: 'DELETE' });
+      if (res.ok) {
+        const remaining = seasons.filter(s => s.id !== selectedSeason.id);
+        setSeasons(remaining);
+        setSelectedSeason(remaining.length > 0 ? remaining[0] : null);
+        setMatches([]);
+        setPlayerStats([]);
+      } else {
+        alert('Failed to delete season. Please try again.');
+      }
+    } catch (error) {
+      console.error('Error deleting season:', error);
+      alert('Error deleting season. Please try again.');
+    }
+  };
+
   const handleUpdateMatch = async (e?: React.FormEvent | React.MouseEvent) => {
     if (e) e.preventDefault();
     if (!editingMatch) return;
@@ -1184,8 +1205,17 @@ export default function App() {
           >
             <Award className="w-4 h-4 mr-2" /> Season Review
           </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            className="w-full bg-[#12121c] border-rose-500/30 text-rose-300 hover:bg-rose-500/10 hover:text-white"
+            onClick={handleDeleteSeason}
+            disabled={!selectedSeason}
+          >
+            <Trash2 className="w-4 h-4 mr-2" /> Delete Season
+          </Button>
         </div>
-        
+
         {/* Create Season Modal/Dialog */}
         <AnimatePresence>
           {isCreatingSeason && (
