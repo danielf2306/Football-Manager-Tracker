@@ -1237,6 +1237,27 @@ export default function App() {
                               <span className="flex-1 font-medium text-gray-200 min-w-[80px]">{stat.name}</span>
                               <div className="flex items-center gap-2">
                                 <label className="text-xs text-gray-500">Goals</label>
+                                <button
+                                  type="button"
+                                  className="w-6 h-6 rounded bg-rose-600/20 border border-rose-600/40 text-rose-400 flex items-center justify-center hover:bg-rose-600/30 transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
+                                  disabled={(Number(stat.goals) || 0) === 0}
+                                  onClick={() => {
+                                    const currentGoals = Number(stat.goals) || 0;
+                                    if (currentGoals <= 0) return;
+                                    const newStats = [...(editingMatch.player_stats || [])];
+                                    newStats[index] = { ...newStats[index], goals: currentGoals - 1 };
+                                    // Remove the last goal event for this player
+                                    const newGoalEvents = [...(editingMatch.goal_events || [])];
+                                    const lastEventIdx = newGoalEvents.map((ge, i) => ({ ge, i })).filter(({ ge }) => ge.player_name === stat.name && !ge.is_own_goal).pop();
+                                    if (lastEventIdx !== undefined) {
+                                      newGoalEvents.splice(lastEventIdx.i, 1);
+                                    }
+                                    setEditingMatch({ ...editingMatch, player_stats: newStats, goal_events: newGoalEvents });
+                                  }}
+                                  title="Remove goal"
+                                >
+                                  <span className="text-sm font-bold leading-none">−</span>
+                                </button>
                                 <span className="text-white font-semibold text-sm w-6 text-center">{stat.goals}</span>
                                 <button
                                   type="button"
