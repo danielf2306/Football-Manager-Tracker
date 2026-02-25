@@ -3,7 +3,7 @@ import { Upload, Plus, Trophy, Activity, Target, Users, ChevronDown, ChevronUp, 
 import { Button } from './components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from './components/ui/card';
 import { motion, AnimatePresence } from 'motion/react';
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer, PieChart, Pie, Cell, Legend } from 'recharts';
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer, PieChart, Pie, Cell, Legend, ReferenceLine } from 'recharts';
 
 const POSITION_COLORS: Record<string, string> = {
   'Goalkeeper': '#8b5cf6',
@@ -118,12 +118,25 @@ interface PlayerStat {
   red_cards?: number;
 }
 
+interface StreakMatch {
+  opponent: string;
+  match_date: string;
+  competition: string;
+  goals_for: number;
+  goals_against: number;
+  goals?: number;
+  assists?: number;
+}
+
 interface Streaks {
   overallWinStreak: number;
+  overallWinStreakMatches: StreakMatch[];
   leagueWinStreak: number;
+  leagueWinStreakMatches: StreakMatch[];
   cleanSheetStreak: number;
-  topScoringStreak: { name: string; maxMatches: number; maxGoals: number } | null;
-  topAssistStreak: { name: string; maxMatches: number; maxAssists: number } | null;
+  cleanSheetStreakMatches: StreakMatch[];
+  topScoringStreak: { name: string; maxMatches: number; maxGoals: number; matches: StreakMatch[] } | null;
+  topAssistStreak: { name: string; maxMatches: number; maxAssists: number; matches: StreakMatch[] } | null;
 }
 
 interface Match {
@@ -180,6 +193,7 @@ export default function App() {
   const [showLastMatchAdvanced, setShowLastMatchAdvanced] = useState(false);
   const [addingGoalForPlayer, setAddingGoalForPlayer] = useState<{ index: number; name: string } | null>(null);
   const [newGoalMinute, setNewGoalMinute] = useState('');
+  const [streakDetail, setStreakDetail] = useState<{ title: string; matches: StreakMatch[]; playerName?: string; statKey?: 'goals' | 'assists' } | null>(null);
   const [showAllRatings, setShowAllRatings] = useState(false);
   
   // State for editing matches and monthly summary
@@ -1108,8 +1122,8 @@ export default function App() {
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         {editingMatch.player_stats.map((stat, index) => (
                           <div key={stat.player_id} className="bg-[#0f0f1a] p-3 rounded-md border border-gray-700/50">
-                            <div className="flex items-center gap-4">
-                              <span className="flex-1 font-medium text-gray-200">{stat.name}</span>
+                            <div className="flex items-center gap-3 flex-wrap">
+                              <span className="flex-1 font-medium text-gray-200 min-w-[80px]">{stat.name}</span>
                               <div className="flex items-center gap-2">
                                 <label className="text-xs text-gray-500">Goals</label>
                                 <span className="text-white font-semibold text-sm w-6 text-center">{stat.goals}</span>
@@ -1133,6 +1147,38 @@ export default function App() {
                                   onChange={(e) => {
                                     const newStats = [...(editingMatch.player_stats || [])];
                                     newStats[index] = { ...newStats[index], assists: e.target.value as any };
+                                    setEditingMatch({...editingMatch, player_stats: newStats});
+                                  }}
+                                />
+                              </div>
+                              <div className="flex items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  title="Yellow card"
+                                  className={`w-5 h-7 rounded-sm transition-all ${
+                                    (stat.yellow_cards || 0) > 0
+                                      ? 'bg-yellow-400 shadow-md shadow-yellow-400/30'
+                                      : 'bg-yellow-400/20 border border-yellow-400/30 hover:bg-yellow-400/40'
+                                  }`}
+                                  onClick={() => {
+                                    const newStats = [...(editingMatch.player_stats || [])];
+                                    const current = Number(stat.yellow_cards) || 0;
+                                    newStats[index] = { ...newStats[index], yellow_cards: current > 0 ? 0 : 1 };
+                                    setEditingMatch({...editingMatch, player_stats: newStats});
+                                  }}
+                                />
+                                <button
+                                  type="button"
+                                  title="Red card"
+                                  className={`w-5 h-7 rounded-sm transition-all ${
+                                    (stat.red_cards || 0) > 0
+                                      ? 'bg-rose-500 shadow-md shadow-rose-500/30'
+                                      : 'bg-rose-500/20 border border-rose-500/30 hover:bg-rose-500/40'
+                                  }`}
+                                  onClick={() => {
+                                    const newStats = [...(editingMatch.player_stats || [])];
+                                    const current = Number(stat.red_cards) || 0;
+                                    newStats[index] = { ...newStats[index], red_cards: current > 0 ? 0 : 1 };
                                     setEditingMatch({...editingMatch, player_stats: newStats});
                                   }}
                                 />
@@ -1724,6 +1770,85 @@ export default function App() {
             </div>
           </div>
         )}
+
+        {/* Momentum Chart - Last 10 Matches */}
+        {matches.length > 0 && (() => {
+          const momentumData = matches.slice(-10).map(m => ({
+            opponent: m.opponent.length > 10 ? m.opponent.slice(0, 9) + '…' : m.opponent,
+            fullOpponent: m.opponent,
+            diff: m.goals_for - m.goals_against,
+            result: m.goals_for > m.goals_against ? 'W' : m.goals_for < m.goals_against ? 'L' : 'D',
+            score: `${m.goals_for}-${m.goals_against}`,
+            goals_for: m.goals_for,
+            goals_against: m.goals_against,
+            competition: m.competition,
+            match_date: m.match_date,
+          }));
+          return (
+            <div className="bg-[#12121c] rounded-2xl border border-gray-800 overflow-hidden shadow-lg shadow-black/30">
+              <div className="px-5 py-3 border-b border-gray-800 flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <TrendingUp className="w-5 h-5" style={{ color: theme.primary }} />
+                  <h2 className="text-lg font-bold text-white">Momentum</h2>
+                </div>
+                <span className="text-xs text-gray-500">Last {momentumData.length} matches</span>
+              </div>
+              <div className="p-4">
+                <div className="h-52">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={momentumData} margin={{ top: 10, right: 10, left: -20, bottom: 5 }}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="#1e1e30" vertical={false} />
+                      <XAxis
+                        dataKey="opponent"
+                        tick={{ fill: '#6b7280', fontSize: 11 }}
+                        axisLine={{ stroke: '#374151' }}
+                        tickLine={false}
+                      />
+                      <YAxis
+                        tick={{ fill: '#6b7280', fontSize: 11 }}
+                        axisLine={false}
+                        tickLine={false}
+                        allowDecimals={false}
+                      />
+                      <ReferenceLine y={0} stroke="#374151" strokeWidth={1.5} />
+                      <RechartsTooltip
+                        contentStyle={{ backgroundColor: '#1a1a2e', border: '1px solid #374151', borderRadius: '12px', padding: '10px 14px' }}
+                        labelStyle={{ color: '#fff', fontWeight: 600, marginBottom: 4 }}
+                        formatter={(_: any, __: any, props: any) => {
+                          const d = props.payload;
+                          const color = d.result === 'W' ? '#34d399' : d.result === 'L' ? '#fb7185' : '#9ca3af';
+                          return [`${d.score} (${d.result === 'W' ? 'Win' : d.result === 'L' ? 'Loss' : 'Draw'})`, ''];
+                        }}
+                        labelFormatter={(label: string, payload: any[]) => {
+                          if (payload && payload[0]) {
+                            const d = payload[0].payload;
+                            return `${d.fullOpponent}`;
+                          }
+                          return label;
+                        }}
+                        cursor={{ fill: 'rgba(255,255,255,0.03)' }}
+                      />
+                      <Bar dataKey="diff" radius={[4, 4, 0, 0]} maxBarSize={40}>
+                        {momentumData.map((entry, index) => (
+                          <Cell
+                            key={index}
+                            fill={entry.result === 'W' ? '#34d399' : entry.result === 'L' ? '#fb7185' : '#6b7280'}
+                            fillOpacity={0.85}
+                          />
+                        ))}
+                      </Bar>
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+                <div className="flex items-center justify-center gap-4 mt-2">
+                  <div className="flex items-center gap-1.5"><div className="w-2.5 h-2.5 rounded-full bg-emerald-400" /><span className="text-xs text-gray-500">Win</span></div>
+                  <div className="flex items-center gap-1.5"><div className="w-2.5 h-2.5 rounded-full bg-gray-500" /><span className="text-xs text-gray-500">Draw</span></div>
+                  <div className="flex items-center gap-1.5"><div className="w-2.5 h-2.5 rounded-full bg-rose-400" /><span className="text-xs text-gray-500">Loss</span></div>
+                </div>
+              </div>
+            </div>
+          );
+        })()}
 
         {/* Last Match Widget */}
         <div className="bg-[#12121c] rounded-2xl border border-gray-800 overflow-hidden shadow-lg shadow-black/30">
@@ -2554,27 +2679,33 @@ export default function App() {
               </div>
               <div className="p-0">
                 <div className="divide-y divide-gray-800/80">
-                  <StreakItem 
-                    label="Overall Win Streak" 
-                    value={streaks?.overallWinStreak || 0} 
+                  <StreakItem
+                    label="Overall Win Streak"
+                    value={streaks?.overallWinStreak || 0}
                     suffix="Matches"
                     icon={<Trophy className="w-4 h-4 text-amber-500" />}
+                    onClick={streaks && streaks.overallWinStreak > 0 ? () => setStreakDetail({ title: 'Overall Win Streak', matches: streaks.overallWinStreakMatches }) : undefined}
                   />
-                  <StreakItem 
-                    label="League Win Streak" 
-                    value={streaks?.leagueWinStreak || 0} 
+                  <StreakItem
+                    label="League Win Streak"
+                    value={streaks?.leagueWinStreak || 0}
                     suffix="Matches"
                     icon={<Trophy className="w-4 h-4 text-emerald-500" />}
+                    onClick={streaks && streaks.leagueWinStreak > 0 ? () => setStreakDetail({ title: 'League Win Streak', matches: streaks.leagueWinStreakMatches }) : undefined}
                   />
-                  <StreakItem 
-                    label="Clean Sheets" 
-                    value={streaks?.cleanSheetStreak || 0} 
+                  <StreakItem
+                    label="Clean Sheets"
+                    value={streaks?.cleanSheetStreak || 0}
                     suffix="Matches"
                     icon={<Shield className="w-4 h-4 text-blue-500" />}
+                    onClick={streaks && streaks.cleanSheetStreak > 0 ? () => setStreakDetail({ title: 'Clean Sheet Streak', matches: streaks.cleanSheetStreakMatches }) : undefined}
                   />
-                  
+
                   {streaks?.topScoringStreak && streaks.topScoringStreak.maxMatches > 0 && (
-                    <div className="p-4 flex items-center justify-between hover:bg-gray-800/40 transition-colors">
+                    <div
+                      className="p-4 flex items-center justify-between hover:bg-gray-800/40 transition-colors cursor-pointer"
+                      onClick={() => setStreakDetail({ title: 'Scoring Streak', matches: streaks.topScoringStreak!.matches, playerName: streaks.topScoringStreak!.name, statKey: 'goals' })}
+                    >
                       <div className="flex items-center gap-3">
                         <div className="p-2 bg-rose-500/15 rounded-lg"><Target className="w-4 h-4 text-rose-400" /></div>
                         <div>
@@ -2582,15 +2713,21 @@ export default function App() {
                           <p className="text-xs text-gray-500">{streaks.topScoringStreak.name}</p>
                         </div>
                       </div>
-                      <div className="text-right">
-                        <p className="font-bold text-white">{streaks.topScoringStreak.maxMatches} <span className="text-xs font-normal text-gray-500">Matches</span></p>
-                        <p className="text-xs font-medium text-emerald-400">{streaks.topScoringStreak.maxGoals} Goals</p>
+                      <div className="flex items-center gap-2">
+                        <div className="text-right">
+                          <p className="font-bold text-white">{streaks.topScoringStreak.maxMatches} <span className="text-xs font-normal text-gray-500">Matches</span></p>
+                          <p className="text-xs font-medium text-emerald-400">{streaks.topScoringStreak.maxGoals} Goals</p>
+                        </div>
+                        <ChevronDown className="w-3.5 h-3.5 text-gray-600" />
                       </div>
                     </div>
                   )}
 
                   {streaks?.topAssistStreak && streaks.topAssistStreak.maxMatches > 0 && (
-                    <div className="p-4 flex items-center justify-between hover:bg-gray-800/40 transition-colors">
+                    <div
+                      className="p-4 flex items-center justify-between hover:bg-gray-800/40 transition-colors cursor-pointer"
+                      onClick={() => setStreakDetail({ title: 'Assist Streak', matches: streaks.topAssistStreak!.matches, playerName: streaks.topAssistStreak!.name, statKey: 'assists' })}
+                    >
                       <div className="flex items-center gap-3">
                         <div className="p-2 bg-blue-500/15 rounded-lg"><Users className="w-4 h-4 text-blue-400" /></div>
                         <div>
@@ -2598,9 +2735,12 @@ export default function App() {
                           <p className="text-xs text-gray-500">{streaks.topAssistStreak.name}</p>
                         </div>
                       </div>
-                      <div className="text-right">
-                        <p className="font-bold text-white">{streaks.topAssistStreak.maxMatches} <span className="text-xs font-normal text-gray-500">Matches</span></p>
-                        <p className="text-xs font-medium text-blue-400">{streaks.topAssistStreak.maxAssists} Assists</p>
+                      <div className="flex items-center gap-2">
+                        <div className="text-right">
+                          <p className="font-bold text-white">{streaks.topAssistStreak.maxMatches} <span className="text-xs font-normal text-gray-500">Matches</span></p>
+                          <p className="text-xs font-medium text-blue-400">{streaks.topAssistStreak.maxAssists} Assists</p>
+                        </div>
+                        <ChevronDown className="w-3.5 h-3.5 text-gray-600" />
                       </div>
                     </div>
                   )}
@@ -2914,6 +3054,66 @@ export default function App() {
 
         {/* Stat Drill-Down Modal */}
         <AnimatePresence>
+          {streakDetail && (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4"
+              onClick={() => setStreakDetail(null)}
+            >
+              <motion.div
+                initial={{ scale: 0.9, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                exit={{ scale: 0.9, opacity: 0 }}
+                className="bg-[#12121c] rounded-2xl border border-gray-800 shadow-2xl max-w-lg w-full max-h-[80vh] overflow-hidden"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className="px-5 py-4 border-b border-gray-800 flex items-center justify-between">
+                  <div>
+                    <h3 className="text-lg font-bold text-white flex items-center gap-2">
+                      <Flame className="w-5 h-5 text-orange-400" />
+                      {streakDetail.title}
+                    </h3>
+                    {streakDetail.playerName && (
+                      <p className="text-sm text-gray-400 mt-0.5">{streakDetail.playerName}</p>
+                    )}
+                  </div>
+                  <button onClick={() => setStreakDetail(null)} className="text-gray-500 hover:text-white transition-colors">
+                    <X className="w-5 h-5" />
+                  </button>
+                </div>
+                <div className="overflow-y-auto max-h-[60vh] divide-y divide-gray-800/50">
+                  {streakDetail.matches.map((m, i) => (
+                    <div key={i} className="px-5 py-3 flex items-center justify-between hover:bg-gray-800/30 transition-colors">
+                      <div className="flex-1 min-w-0">
+                        <p className="text-sm font-medium text-white truncate">vs {m.opponent}</p>
+                        <div className="flex items-center gap-2 mt-0.5">
+                          {m.match_date && <span className="text-xs text-gray-500">{m.match_date}</span>}
+                          <span className="text-xs text-gray-600">{m.competition}</span>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-3 flex-shrink-0">
+                        {streakDetail.statKey === 'goals' && m.goals != null && (
+                          <span className="text-xs font-semibold text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded">{m.goals} {m.goals === 1 ? 'goal' : 'goals'}</span>
+                        )}
+                        {streakDetail.statKey === 'assists' && m.assists != null && (
+                          <span className="text-xs font-semibold text-blue-400 bg-blue-500/10 px-2 py-0.5 rounded">{m.assists} {m.assists === 1 ? 'assist' : 'assists'}</span>
+                        )}
+                        <span className={`text-sm font-bold ${m.goals_for > m.goals_against ? 'text-emerald-400' : m.goals_for < m.goals_against ? 'text-rose-400' : 'text-gray-400'}`}>
+                          {m.goals_for}-{m.goals_against}
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                <div className="px-5 py-3 border-t border-gray-800 text-center">
+                  <span className="text-sm text-gray-400">{streakDetail.matches.length} {streakDetail.matches.length === 1 ? 'match' : 'matches'}</span>
+                </div>
+              </motion.div>
+            </motion.div>
+          )}
+
           {statDrillDown && (
             <motion.div
               initial={{ opacity: 0 }}
@@ -3075,18 +3275,21 @@ function StatCard({ title, value, icon, subtitle, trend, onClick }: { title: str
   );
 }
 
-function StreakItem({ label, value, suffix, icon }: { label: string, value: number, suffix: string, icon: React.ReactNode }) {
+function StreakItem({ label, value, suffix, icon, onClick }: { label: string, value: number, suffix: string, icon: React.ReactNode, onClick?: () => void }) {
   return (
-    <div className="p-4 flex items-center justify-between hover:bg-gray-800/40 transition-colors">
+    <div className={`p-4 flex items-center justify-between hover:bg-gray-800/40 transition-colors ${onClick ? 'cursor-pointer' : ''}`} onClick={onClick}>
       <div className="flex items-center gap-3">
         <div className="p-2 bg-gray-800/50 rounded-lg">
           {icon}
         </div>
         <p className="text-sm font-medium text-white">{label}</p>
       </div>
-      <p className="font-bold text-white">
-        {value} <span className="text-xs font-normal text-gray-500">{suffix}</span>
-      </p>
+      <div className="flex items-center gap-2">
+        <p className="font-bold text-white">
+          {value} <span className="text-xs font-normal text-gray-500">{suffix}</span>
+        </p>
+        {onClick && <ChevronDown className="w-3.5 h-3.5 text-gray-600" />}
+      </div>
     </div>
   );
 }

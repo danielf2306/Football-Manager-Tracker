@@ -230,27 +230,37 @@ app.get('/api/seasons/:id/stats', (req, res) => {
   let overallWinStreak = 0, currentOverallWinStreak = 0;
   let leagueWinStreak = 0, currentLeagueWinStreak = 0;
   let cleanSheetStreak = 0, currentCleanSheetStreak = 0;
+  let currentOverallWinStreakMatches: any[] = [];
+  let currentLeagueWinStreakMatches: any[] = [];
+  let currentCleanSheetStreakMatches: any[] = [];
 
   allMatches.forEach((m: any) => {
+    const matchInfo = { opponent: m.opponent, match_date: m.match_date, competition: m.competition, goals_for: m.goals_for, goals_against: m.goals_against };
     if (m.goals_for > m.goals_against) {
       currentOverallWinStreak++;
+      currentOverallWinStreakMatches.push(matchInfo);
       overallWinStreak = Math.max(overallWinStreak, currentOverallWinStreak);
     } else {
       currentOverallWinStreak = 0;
+      currentOverallWinStreakMatches = [];
     }
     if (m.competition === 'ליגת העל') {
       if (m.goals_for > m.goals_against) {
         currentLeagueWinStreak++;
+        currentLeagueWinStreakMatches.push(matchInfo);
         leagueWinStreak = Math.max(leagueWinStreak, currentLeagueWinStreak);
       } else {
         currentLeagueWinStreak = 0;
+        currentLeagueWinStreakMatches = [];
       }
     }
     if (m.goals_against === 0) {
       currentCleanSheetStreak++;
+      currentCleanSheetStreakMatches.push(matchInfo);
       cleanSheetStreak = Math.max(cleanSheetStreak, currentCleanSheetStreak);
     } else {
       currentCleanSheetStreak = 0;
+      currentCleanSheetStreakMatches = [];
     }
   });
 
@@ -267,41 +277,48 @@ app.get('/api/seasons/:id/stats', (req, res) => {
 
   allMatches.forEach((m: any) => {
     const playersInMatch = allMatchPlayerStats.filter((mps: any) => mps.match_id === m.id);
+    const matchInfo = { opponent: m.opponent, match_date: m.match_date, competition: m.competition, goals_for: m.goals_for, goals_against: m.goals_against };
     allPlayerTotalsMap.forEach((_, playerId) => {
       const stat = playersInMatch.find((mps: any) => mps.player_id === playerId);
       if (!playerScoringStreaks.has(playerId)) {
-        playerScoringStreaks.set(playerId, { currentMatches: 0, currentGoals: 0, maxMatches: 0, maxGoals: 0, name: allPlayerTotalsMap.get(playerId).name });
+        playerScoringStreaks.set(playerId, { currentMatches: 0, currentGoals: 0, maxMatches: 0, maxGoals: 0, name: allPlayerTotalsMap.get(playerId).name, currentMatchList: [] as any[], maxMatchList: [] as any[] });
       }
       const streak = playerScoringStreaks.get(playerId);
       if (stat && stat.goals > 0) {
         streak.currentMatches++;
         streak.currentGoals += stat.goals;
+        streak.currentMatchList.push({ ...matchInfo, goals: stat.goals });
         if (streak.currentMatches > streak.maxMatches) {
           streak.maxMatches = streak.currentMatches;
           streak.maxGoals = streak.currentGoals;
+          streak.maxMatchList = [...streak.currentMatchList];
         }
       } else {
         streak.currentMatches = 0;
         streak.currentGoals = 0;
+        streak.currentMatchList = [];
       }
     });
 
     allPlayerTotalsMap.forEach((_, playerId) => {
       const stat = playersInMatch.find((mps: any) => mps.player_id === playerId);
       if (!playerAssistStreaks.has(playerId)) {
-        playerAssistStreaks.set(playerId, { currentMatches: 0, currentAssists: 0, maxMatches: 0, maxAssists: 0, name: allPlayerTotalsMap.get(playerId).name });
+        playerAssistStreaks.set(playerId, { currentMatches: 0, currentAssists: 0, maxMatches: 0, maxAssists: 0, name: allPlayerTotalsMap.get(playerId).name, currentMatchList: [] as any[], maxMatchList: [] as any[] });
       }
       const streak = playerAssistStreaks.get(playerId);
       if (stat && stat.assists > 0) {
         streak.currentMatches++;
         streak.currentAssists += stat.assists;
+        streak.currentMatchList.push({ ...matchInfo, assists: stat.assists });
         if (streak.currentMatches > streak.maxMatches) {
           streak.maxMatches = streak.currentMatches;
           streak.maxAssists = streak.currentAssists;
+          streak.maxMatchList = [...streak.currentMatchList];
         }
       } else {
         streak.currentMatches = 0;
         streak.currentAssists = 0;
+        streak.currentMatchList = [];
       }
     });
   });
@@ -382,10 +399,13 @@ app.get('/api/seasons/:id/stats', (req, res) => {
     playerStats,
     streaks: {
       overallWinStreak: currentOverallWinStreak,
+      overallWinStreakMatches: currentOverallWinStreakMatches,
       leagueWinStreak: currentLeagueWinStreak,
+      leagueWinStreakMatches: currentLeagueWinStreakMatches,
       cleanSheetStreak: currentCleanSheetStreak,
-      topScoringStreak,
-      topAssistStreak,
+      cleanSheetStreakMatches: currentCleanSheetStreakMatches,
+      topScoringStreak: topScoringStreak ? { ...topScoringStreak, matches: topScoringStreak.maxMatchList || [] } : null,
+      topAssistStreak: topAssistStreak ? { ...topAssistStreak, matches: topAssistStreak.maxMatchList || [] } : null,
     },
     lastMatch: lastMatchData,
     matches: matchesWithScorers,
