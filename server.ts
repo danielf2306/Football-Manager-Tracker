@@ -27,12 +27,12 @@ app.get('/api/seasons', (req, res) => {
 
 // Create a new season
 app.post('/api/seasons', (req, res) => {
-  const { name, team_name } = req.body;
+  const { name, team_name, team_color } = req.body;
   if (!name) return res.status(400).json({ error: 'Name is required' });
 
   try {
-    const result = db.prepare('INSERT INTO seasons (name, team_name) VALUES (?, ?)').run(name, team_name || null);
-    res.json({ id: result.lastInsertRowid, name, team_name: team_name || null });
+    const result = db.prepare('INSERT INTO seasons (name, team_name, team_color) VALUES (?, ?, ?)').run(name, team_name || null, team_color || null);
+    res.json({ id: result.lastInsertRowid, name, team_name: team_name || null, team_color: team_color || null });
   } catch (error: any) {
     console.error('Error creating season in DB:', error);
     res.status(500).json({ error: `Failed to create season: ${error.message}` });

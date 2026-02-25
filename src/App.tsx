@@ -23,6 +23,7 @@ interface Season {
   id: number;
   name: string;
   team_name?: string | null;
+  team_color?: string | null;
   created_at: string;
 }
 
@@ -51,9 +52,11 @@ const TEAM_THEMES: Record<string, TeamTheme> = {
 
 const DEFAULT_THEME: TeamTheme = { primary: '#059669', light: '#d1fae5', name_he: '' };
 
-function getTeamTheme(teamName?: string | null): TeamTheme {
+function getTeamTheme(teamName?: string | null, teamColor?: string | null): TeamTheme {
   if (!teamName) return DEFAULT_THEME;
-  return TEAM_THEMES[teamName] || DEFAULT_THEME;
+  if (TEAM_THEMES[teamName]) return TEAM_THEMES[teamName];
+  if (teamColor) return { primary: teamColor, light: teamColor + '22', name_he: teamName };
+  return DEFAULT_THEME;
 }
 
 const ISRAELI_TEAMS = Object.keys(TEAM_THEMES);
@@ -114,6 +117,7 @@ export default function App() {
   const [uploadImages, setUploadImages] = useState<string[]>([]);
   const [newSeasonName, setNewSeasonName] = useState('');
   const [newSeasonTeam, setNewSeasonTeam] = useState('');
+  const [newSeasonColor, setNewSeasonColor] = useState('#059669');
   const [isCreatingSeason, setIsCreatingSeason] = useState(false);
   const [showAllScorers, setShowAllScorers] = useState(false);
   const [showAllAssisters, setShowAllAssisters] = useState(false);
@@ -132,7 +136,7 @@ export default function App() {
   const [isEditingPlayerName, setIsEditingPlayerName] = useState(false);
   const [editingPlayerName, setEditingPlayerName] = useState('');
 
-  const theme = getTeamTheme(selectedSeason?.team_name);
+  const theme = getTeamTheme(selectedSeason?.team_name, selectedSeason?.team_color);
   const competitions = ['All', 'מוקדמות ליגת האלופות', 'ליגת האלופות', 'גביע הטוטו', 'אלוף האלופים', 'ליגת העל', 'גביע המדינה'];
 
   useEffect(() => {
@@ -183,7 +187,11 @@ export default function App() {
       const res = await fetch('/api/seasons', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: newSeasonName, team_name: newSeasonTeam || null }),
+        body: JSON.stringify({
+          name: newSeasonName,
+          team_name: newSeasonTeam || null,
+          team_color: (newSeasonTeam && !TEAM_THEMES[newSeasonTeam]) ? newSeasonColor : null,
+        }),
       });
       
       const responseText = await res.text();
@@ -601,26 +609,45 @@ export default function App() {
                     <label className="block text-sm font-medium text-slate-600 mb-1">
                       Which team are you managing? <span className="text-slate-400 font-normal">(optional)</span>
                     </label>
-                    <select
+                    <input
+                      type="text"
+                      placeholder="e.g., מכבי חיפה or any team name"
                       className="w-full border border-slate-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500"
                       value={newSeasonTeam}
                       onChange={(e) => setNewSeasonTeam(e.target.value)}
-                    >
-                      <option value="">Select team...</option>
-                      {ISRAELI_TEAMS.map(team => (
-                        <option key={team} value={team}>{team}</option>
-                      ))}
-                    </select>
-                    {newSeasonTeam && (
+                    />
+                    {newSeasonTeam && TEAM_THEMES[newSeasonTeam] && (
                       <div className="mt-2 flex items-center gap-2 text-sm text-slate-600">
-                        <div className="w-4 h-4 rounded-full" style={{ backgroundColor: getTeamTheme(newSeasonTeam).primary }} />
-                        Site colors will match {newSeasonTeam}
+                        <div className="w-4 h-4 rounded-full border border-slate-200" style={{ backgroundColor: TEAM_THEMES[newSeasonTeam].primary }} />
+                        Team recognized — site colors will update automatically
+                      </div>
+                    )}
+                    {newSeasonTeam && !TEAM_THEMES[newSeasonTeam] && (
+                      <div className="mt-3 flex items-center gap-3">
+                        <label className="text-sm text-slate-600 font-medium whitespace-nowrap">Pick team color:</label>
+                        <input
+                          type="color"
+                          value={newSeasonColor}
+                          onChange={(e) => setNewSeasonColor(e.target.value)}
+                          className="w-10 h-9 rounded cursor-pointer border border-slate-300 p-0.5 bg-white"
+                        />
+                        <div className="flex items-center gap-2 text-sm text-slate-500">
+                          <div className="w-4 h-4 rounded-full border border-slate-200 flex-shrink-0" style={{ backgroundColor: newSeasonColor }} />
+                          <span className="font-mono">{newSeasonColor.toUpperCase()}</span>
+                        </div>
                       </div>
                     )}
                   </div>
                   <div className="flex justify-end gap-2 pt-2">
-                    <Button type="button" variant="ghost" onClick={() => { setIsCreatingSeason(false); setNewSeasonTeam(''); }}>Cancel</Button>
-                    <Button type="submit" style={{ backgroundColor: newSeasonTeam ? getTeamTheme(newSeasonTeam).primary : undefined }}>
+                    <Button type="button" variant="ghost" onClick={() => { setIsCreatingSeason(false); setNewSeasonTeam(''); setNewSeasonColor('#059669'); }}>Cancel</Button>
+                    <Button
+                      type="submit"
+                      style={{
+                        backgroundColor: newSeasonTeam
+                          ? (TEAM_THEMES[newSeasonTeam]?.primary ?? newSeasonColor)
+                          : undefined
+                      }}
+                    >
                       Create Season
                     </Button>
                   </div>
