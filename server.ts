@@ -635,9 +635,8 @@ app.post('/api/upload-stats', async (req, res) => {
              → Extract as goal_event with is_penalty=true AND is_penalty_missed=true. Does NOT count as a goal.
           Rules:
           - Each event = ONE goal_event entry. If a player scored twice, add two entries.
-          - Own goals by the opponent (beneficial to us) → is_own_goal=true. Set player_name to the opponent player's name as shown (e.g., "Name o.g. 34'" → player_name="Name").
-            The own-goal scorer is an OPPONENT player — do NOT add them to the players array. Only set is_own_goal=true in goal_events.
-          - Do NOT skip any goal events. ALL goals in the timeline must be extracted.
+          - IGNORE own goals completely. Do NOT extract any own goal events (marked with "o.g." in the timeline). Own goals are tracked separately and added manually. Set is_own_goal=false for all goal events.
+          - Do NOT skip any regular (non-own-goal) events. ALL regular goals in the timeline must be extracted.
           - is_penalty is ONLY true when you see the specific goal/net icon with a mark inside.
             If you are unsure whether it's a penalty, default to is_penalty=false (regular goal).
 
@@ -715,9 +714,9 @@ app.post('/api/upload-stats', async (req, res) => {
               items: {
                 type: 'object',
                 properties: {
-                  player_name: { type: 'string', description: "Scorer's name. For own goals, use the opponent player's name as shown (do NOT set to null)." },
+                  player_name: { type: 'string', description: "Scorer's name" },
                   minute: { type: 'integer', description: 'Minute the goal was scored' },
-                  is_own_goal: { type: 'boolean', description: 'True if own goal by the opponent (beneficial to us)' },
+                  is_own_goal: { type: 'boolean', description: 'Always set to false. Own goals are not extracted — they are tracked manually.' },
                   is_penalty: { type: 'boolean', description: 'True if this goal was scored from a penalty (goal icon with checkmark)' },
                   is_penalty_missed: { type: 'boolean', description: 'True if this was a MISSED penalty (goal icon with X). Does not count as a goal.' },
                 },
