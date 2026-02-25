@@ -1842,7 +1842,7 @@ export default function App() {
                             </div>
                             <div className="text-center bg-gray-800/30 rounded-lg p-2">
                               <p className="text-xs text-gray-500 mb-0.5 flex items-center justify-center gap-1"><Zap className="w-3 h-3" /> Shot Conv.</p>
-                              <p className="font-semibold text-white">{match.shot_conversion}%</p>
+                              <p className="font-semibold text-white">{match.total_shots > 0 ? ((match.goals_for / match.total_shots) * 100).toFixed(1) : '0'}%</p>
                             </div>
                           </div>
                           {match.player_stats && match.player_stats.length > 0 && (
