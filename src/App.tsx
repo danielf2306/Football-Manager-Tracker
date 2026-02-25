@@ -200,6 +200,8 @@ export default function App() {
 
   // Goal timing data
   const [goalTiming, setGoalTiming] = useState<Record<string, number> | null>(null);
+  const [goalTimingDetails, setGoalTimingDetails] = useState<Record<string, { player_name: string; minute: number; opponent: string; match_date: string; score: string; is_penalty: boolean }[]> | null>(null);
+  const [selectedGoalPeriod, setSelectedGoalPeriod] = useState<string | null>(null);
   const [hasGoalTimingData, setHasGoalTimingData] = useState(false);
 
   // Per-player per-competition card suspension data
@@ -242,6 +244,8 @@ export default function App() {
       setMatches(data.matches || []);
       setShowAllMatches(false);
       setGoalTiming(data.goalTiming || null);
+      setGoalTimingDetails(data.goalTimingDetails || null);
+      setSelectedGoalPeriod(null);
       setHasGoalTimingData(data.hasGoalTimingData || false);
       setPlayerCardsByCompetition(data.playerCardsByCompetition || {});
     } catch (error) {
@@ -2283,9 +2287,14 @@ export default function App() {
                           formatter={(value) => [`${value} goals`, 'Goals']}
                           contentStyle={{ borderRadius: '8px', border: '1px solid #4b5563', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.3)', backgroundColor: '#2d2d3f', color: '#ffffff' }} labelStyle={{ color: '#ffffff' }} itemStyle={{ color: '#ffffff' }}
                         />
-                        <Bar dataKey="goals" radius={[6, 6, 0, 0]}>
+                        <Bar dataKey="goals" radius={[6, 6, 0, 0]} cursor="pointer" onClick={(_: any, index: number) => {
+                          const period = goalTimingChartData[index]?.period;
+                          if (period && goalTimingDetails?.[period]?.length) {
+                            setSelectedGoalPeriod(selectedGoalPeriod === period ? null : period);
+                          }
+                        }}>
                           {goalTimingChartData.map((entry, i) => (
-                            <Cell key={entry.period} fill={i < 4 ? '#10b981' : '#e5e7eb'} />
+                            <Cell key={entry.period} fill={selectedGoalPeriod === entry.period ? '#f59e0b' : (i < 4 ? '#10b981' : '#e5e7eb')} />
                           ))}
                         </Bar>
                       </BarChart>
@@ -2295,6 +2304,45 @@ export default function App() {
                     <span className="flex items-center gap-1"><div className="w-3 h-2 rounded-sm bg-emerald-500" /> 1st Half</span>
                     <span className="flex items-center gap-1"><div className="w-3 h-2 rounded-sm bg-gray-200" /> 2nd Half</span>
                   </div>
+                  <AnimatePresence>
+                    {selectedGoalPeriod && goalTimingDetails?.[selectedGoalPeriod] && (
+                      <motion.div
+                        initial={{ height: 0, opacity: 0 }}
+                        animate={{ height: 'auto', opacity: 1 }}
+                        exit={{ height: 0, opacity: 0 }}
+                        className="overflow-hidden"
+                      >
+                        <div className="mt-4 border-t border-gray-800 pt-4">
+                          <div className="flex items-center justify-between mb-3">
+                            <h4 className="text-sm font-bold text-white flex items-center gap-2">
+                              <Target className="w-3.5 h-3.5" style={{ color: theme.primary }} />
+                              Goals in {selectedGoalPeriod}'
+                            </h4>
+                            <button onClick={() => setSelectedGoalPeriod(null)} className="text-xs text-gray-500 hover:text-white transition-colors">
+                              <X className="w-4 h-4" />
+                            </button>
+                          </div>
+                          <div className="space-y-1.5 max-h-48 overflow-y-auto">
+                            {goalTimingDetails[selectedGoalPeriod].map((g, i) => (
+                              <div key={i} className="flex items-center gap-3 bg-[#0f0f1a] px-3 py-2 rounded-lg border border-gray-800/50 text-sm">
+                                <span className="text-xs font-mono font-bold text-amber-400 w-8 flex-shrink-0">{g.minute}'</span>
+                                <span className="font-semibold text-white flex-1 truncate">
+                                  {g.player_name}
+                                  {g.is_penalty && <span className="text-amber-400 text-xs font-normal ml-1">(P)</span>}
+                                </span>
+                                <span className="text-xs text-gray-400 truncate max-w-[140px]">
+                                  vs {g.opponent} ({g.score})
+                                </span>
+                                <span className="text-xs text-gray-600 flex-shrink-0">
+                                  {g.match_date ? new Date(g.match_date + 'T00:00:00').toLocaleDateString('en-GB') : ''}
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
                 </div>
               </div>
             )}

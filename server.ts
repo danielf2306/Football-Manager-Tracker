@@ -185,9 +185,10 @@ app.get('/api/seasons/:id/stats', (req, res) => {
 
   // Goal timing data
   let goalTimingQuery = `
-    SELECT mg.minute, mg.is_own_goal
+    SELECT mg.minute, mg.is_own_goal, mg.is_penalty, p.name as player_name, m.opponent, m.match_date, m.goals_for, m.goals_against
     FROM match_goals mg
     JOIN matches m ON mg.match_id = m.id
+    LEFT JOIN players p ON mg.player_id = p.id
     WHERE m.season_id = ?
   `;
   let goalTimingParams: any[] = [seasonId];
@@ -195,23 +196,32 @@ app.get('/api/seasons/:id/stats', (req, res) => {
     goalTimingQuery += ' AND m.competition = ?';
     goalTimingParams.push(competition);
   }
+  goalTimingQuery += ' ORDER BY mg.minute ASC';
   const goalEvents = db.prepare(goalTimingQuery).all(...goalTimingParams);
 
   const goalTiming = {
     '0-15': 0, '15-30': 0, '30-45': 0, '45+': 0,
     '45-60': 0, '60-75': 0, '75-90': 0, '90+': 0,
   };
+  const goalTimingDetails: Record<string, { player_name: string; minute: number; opponent: string; match_date: string; score: string; is_penalty: boolean }[]> = {
+    '0-15': [], '15-30': [], '30-45': [], '45+': [],
+    '45-60': [], '60-75': [], '75-90': [], '90+': [],
+  };
   goalEvents.forEach((g: any) => {
     if (g.is_own_goal) return; // Don't count opposition own goals in our timing
     const min = g.minute || 0;
-    if (min <= 15) goalTiming['0-15']++;
-    else if (min <= 30) goalTiming['15-30']++;
-    else if (min <= 45) goalTiming['30-45']++;
-    else if (min <= 48) goalTiming['45+']++;
-    else if (min <= 60) goalTiming['45-60']++;
-    else if (min <= 75) goalTiming['60-75']++;
-    else if (min <= 90) goalTiming['75-90']++;
-    else goalTiming['90+']++;
+    const detail = { player_name: g.player_name || 'Unknown', minute: min, opponent: g.opponent, match_date: g.match_date, score: `${g.goals_for}-${g.goals_against}`, is_penalty: !!g.is_penalty };
+    let period: string;
+    if (min <= 15) period = '0-15';
+    else if (min <= 30) period = '15-30';
+    else if (min <= 45) period = '30-45';
+    else if (min <= 48) period = '45+';
+    else if (min <= 60) period = '45-60';
+    else if (min <= 75) period = '60-75';
+    else if (min <= 90) period = '75-90';
+    else period = '90+';
+    goalTiming[period]++;
+    goalTimingDetails[period].push(detail);
   });
 
   // Calculate Streaks
@@ -378,6 +388,7 @@ app.get('/api/seasons/:id/stats', (req, res) => {
     lastMatch: lastMatchData,
     matches: matchesWithScorers,
     goalTiming,
+    goalTimingDetails,
     hasGoalTimingData: goalEvents.length > 0,
     playerCardsByCompetition,
   });
