@@ -224,6 +224,8 @@ export default function App() {
   const [goalTimingDetails, setGoalTimingDetails] = useState<Record<string, { player_name: string; minute: number; opponent: string; match_date: string; score: string; is_penalty: boolean }[]> | null>(null);
   const [selectedGoalPeriod, setSelectedGoalPeriod] = useState<string | null>(null);
   const [hasGoalTimingData, setHasGoalTimingData] = useState(false);
+  const [selectedPositionChart, setSelectedPositionChart] = useState<{ position: string; type: 'goals' | 'assists' } | null>(null);
+  const [summaryExpandedMatchId, setSummaryExpandedMatchId] = useState<number | null>(null);
 
   // Per-player per-competition card suspension data
   const [playerCardsByCompetition, setPlayerCardsByCompetition] = useState<Record<number, Record<string, { yellows: number; reds: number; threshold: number; suspended: number }>>>({});
@@ -510,7 +512,7 @@ export default function App() {
 
   const getMonthlySummary = (startMonth: string, endMonth: string) => {
     if (!startMonth) return null;
-    
+
     const filteredMatches = matches.filter(m => {
       if (!m.match_date) return false;
       const matchMonth = m.match_date.substring(0, 7); // YYYY-MM
@@ -522,15 +524,56 @@ export default function App() {
 
     if (filteredMatches.length === 0) return null;
 
+    const len = filteredMatches.length;
+    const cleanSheets = filteredMatches.filter(m => m.goals_against === 0).length;
+    const totalShots = filteredMatches.reduce((acc, m) => acc + (m.total_shots || 0), 0);
+    const shotsOnTarget = filteredMatches.reduce((acc, m) => acc + (m.shots_on_target || 0), 0);
+
+    // Top scorers/assisters from match player_stats
+    const playerMap: Record<string, { goals: number; assists: number }> = {};
+    filteredMatches.forEach(m => {
+      m.player_stats?.forEach(ps => {
+        if (!playerMap[ps.name]) playerMap[ps.name] = { goals: 0, assists: 0 };
+        playerMap[ps.name].goals += ps.goals;
+        playerMap[ps.name].assists += ps.assists;
+      });
+    });
+    const topScorers = Object.entries(playerMap)
+      .filter(([, v]) => v.goals > 0)
+      .sort((a, b) => b[1].goals - a[1].goals)
+      .slice(0, 5)
+      .map(([name, v]) => ({ name, goals: v.goals }));
+    const topAssisters = Object.entries(playerMap)
+      .filter(([, v]) => v.assists > 0)
+      .sort((a, b) => b[1].assists - a[1].assists)
+      .slice(0, 5)
+      .map(([name, v]) => ({ name, assists: v.assists }));
+
     const stats = {
-      matches: filteredMatches.length,
+      matches: len,
       wins: filteredMatches.filter(m => m.goals_for > m.goals_against).length,
       draws: filteredMatches.filter(m => m.goals_for === m.goals_against).length,
       losses: filteredMatches.filter(m => m.goals_for < m.goals_against).length,
       goalsFor: filteredMatches.reduce((acc, m) => acc + m.goals_for, 0),
       goalsAgainst: filteredMatches.reduce((acc, m) => acc + m.goals_against, 0),
-      avgPossession: (filteredMatches.reduce((acc, m) => acc + m.possession, 0) / filteredMatches.length).toFixed(1),
-      avgXg: (filteredMatches.reduce((acc, m) => acc + m.xg, 0) / filteredMatches.length).toFixed(2),
+      avgPossession: (filteredMatches.reduce((acc, m) => acc + m.possession, 0) / len).toFixed(1),
+      avgXg: (filteredMatches.reduce((acc, m) => acc + m.xg, 0) / len).toFixed(2),
+      cleanSheets,
+      avgOppda: (filteredMatches.reduce((acc, m) => acc + m.oppda, 0) / len).toFixed(2),
+      avgShotConversion: totalShots > 0 ? ((filteredMatches.reduce((acc, m) => acc + m.goals_for, 0) / totalShots) * 100).toFixed(1) : '0',
+      shotsOnTarget,
+      totalShots,
+      avgPassAccuracy: (filteredMatches.reduce((acc, m) => acc + (m.pass_accuracy || 0), 0) / len).toFixed(1),
+      totalCorners: filteredMatches.reduce((acc, m) => acc + (m.corners || 0), 0),
+      totalFouls: filteredMatches.reduce((acc, m) => acc + (m.fouls || 0), 0),
+      totalClearCutChances: filteredMatches.reduce((acc, m) => acc + (m.clear_cut_chances || 0), 0),
+      totalWoodwork: filteredMatches.reduce((acc, m) => acc + (m.woodwork || 0), 0),
+      totalOffsides: filteredMatches.reduce((acc, m) => acc + (m.offsides || 0), 0),
+      totalPenaltiesWon: filteredMatches.reduce((acc, m) => acc + (m.penalties_won || 0), 0),
+      totalPenaltiesScored: filteredMatches.reduce((acc, m) => acc + (m.penalties_scored || 0), 0),
+      topScorers,
+      topAssisters,
+      matchList: filteredMatches.sort((a, b) => (a.match_date || '').localeCompare(b.match_date || '')),
     };
 
     return stats;
@@ -1381,7 +1424,7 @@ export default function App() {
                 initial={{ scale: 0.95, opacity: 0 }}
                 animate={{ scale: 1, opacity: 1 }}
                 exit={{ scale: 0.95, opacity: 0 }}
-                className="bg-[#1a1a2e] border border-gray-700/50 rounded-xl shadow-2xl shadow-black/50 p-6 w-full max-w-2xl"
+                className="bg-[#1a1a2e] border border-gray-700/50 rounded-xl shadow-2xl shadow-black/50 p-6 w-full max-w-3xl max-h-[90vh] overflow-y-auto"
               >
                 <div className="flex justify-between items-center mb-6">
                   <h2 className="text-2xl font-bold text-white flex items-center gap-2"><Calendar className="w-5 h-5" style={{ color: theme.primary }} /> Monthly Summary</h2>
@@ -1390,6 +1433,7 @@ export default function App() {
                     setSummaryMonth('');
                     setSummaryStartMonth('');
                     setSummaryEndMonth('');
+                    setSummaryExpandedMatchId(null);
                   }}>
                     <X className="w-5 h-5" />
                   </Button>
@@ -1406,6 +1450,7 @@ export default function App() {
                         onChange={(e) => {
                           setSummaryStartMonth(e.target.value);
                           setSummaryMonth(e.target.value);
+                          setSummaryExpandedMatchId(null);
                         }}
                       />
                     </div>
@@ -1415,14 +1460,15 @@ export default function App() {
                         type="month"
                         className="w-full border border-gray-600 bg-[#0f0f1a] text-white rounded-md px-3 py-2 focus:ring-2 focus:ring-emerald-500 outline-none"
                         value={summaryEndMonth}
-                        onChange={(e) => setSummaryEndMonth(e.target.value)}
+                        onChange={(e) => { setSummaryEndMonth(e.target.value); setSummaryExpandedMatchId(null); }}
                       />
                     </div>
                   </div>
 
                   {monthlySummary ? (
-                    <div className="bg-[#0f0f1a] rounded-xl p-6 border border-gray-700/50 space-y-6">
-                      <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-center">
+                    <div className="bg-[#0f0f1a] rounded-xl p-4 sm:p-6 border border-gray-700/50 space-y-6">
+                      {/* W/D/L */}
+                      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-center">
                         <div className="bg-gray-800/50 p-3 rounded-lg border border-gray-700/30">
                           <p className="text-xs text-gray-400 uppercase font-bold">Matches</p>
                           <p className="text-2xl font-bold text-white">{monthlySummary.matches}</p>
@@ -1441,22 +1487,203 @@ export default function App() {
                         </div>
                       </div>
 
-                      <div className="grid grid-cols-2 gap-4">
-                        <div className="bg-gray-800/50 p-4 rounded-lg border border-gray-700/30 flex justify-between items-center">
-                          <span className="text-gray-400 font-medium">Goals For</span>
-                          <span className="text-xl font-bold text-emerald-400">{monthlySummary.goalsFor}</span>
+                      {/* Core stats */}
+                      <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+                        <div className="bg-gray-800/50 p-3 rounded-lg border border-gray-700/30 flex justify-between items-center">
+                          <span className="text-gray-400 text-sm">Goals For</span>
+                          <span className="text-lg font-bold text-emerald-400">{monthlySummary.goalsFor}</span>
                         </div>
-                        <div className="bg-gray-800/50 p-4 rounded-lg border border-gray-700/30 flex justify-between items-center">
-                          <span className="text-gray-400 font-medium">Goals Against</span>
-                          <span className="text-xl font-bold text-rose-400">{monthlySummary.goalsAgainst}</span>
+                        <div className="bg-gray-800/50 p-3 rounded-lg border border-gray-700/30 flex justify-between items-center">
+                          <span className="text-gray-400 text-sm">Goals Against</span>
+                          <span className="text-lg font-bold text-rose-400">{monthlySummary.goalsAgainst}</span>
                         </div>
-                        <div className="bg-gray-800/50 p-4 rounded-lg border border-gray-700/30 flex justify-between items-center">
-                          <span className="text-gray-400 font-medium">Avg Possession</span>
-                          <span className="text-xl font-bold text-blue-400">{monthlySummary.avgPossession}%</span>
+                        <div className="bg-gray-800/50 p-3 rounded-lg border border-gray-700/30 flex justify-between items-center">
+                          <span className="text-gray-400 text-sm">Clean Sheets</span>
+                          <span className="text-lg font-bold text-blue-400">{monthlySummary.cleanSheets}</span>
                         </div>
-                        <div className="bg-gray-800/50 p-4 rounded-lg border border-gray-700/30 flex justify-between items-center">
-                          <span className="text-gray-400 font-medium">Avg xG</span>
-                          <span className="text-xl font-bold text-amber-400">{monthlySummary.avgXg}</span>
+                        <div className="bg-gray-800/50 p-3 rounded-lg border border-gray-700/30 flex justify-between items-center">
+                          <span className="text-gray-400 text-sm">Avg Possession</span>
+                          <span className="text-lg font-bold text-blue-400">{monthlySummary.avgPossession}%</span>
+                        </div>
+                        <div className="bg-gray-800/50 p-3 rounded-lg border border-gray-700/30 flex justify-between items-center">
+                          <span className="text-gray-400 text-sm">Avg xG</span>
+                          <span className="text-lg font-bold text-amber-400">{monthlySummary.avgXg}</span>
+                        </div>
+                        <div className="bg-gray-800/50 p-3 rounded-lg border border-gray-700/30 flex justify-between items-center">
+                          <span className="text-gray-400 text-sm">Avg OPPDA</span>
+                          <span className="text-lg font-bold text-purple-400">{monthlySummary.avgOppda}</span>
+                        </div>
+                      </div>
+
+                      {/* Advanced stats */}
+                      <div>
+                        <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">Advanced Stats</p>
+                        <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
+                          <div className="bg-gray-800/30 p-2 rounded-lg text-center">
+                            <p className="text-xs text-gray-500">Shot Conv.</p>
+                            <p className="font-semibold text-white text-sm">{monthlySummary.avgShotConversion}%</p>
+                          </div>
+                          <div className="bg-gray-800/30 p-2 rounded-lg text-center">
+                            <p className="text-xs text-gray-500">Shots on Target</p>
+                            <p className="font-semibold text-white text-sm">{monthlySummary.shotsOnTarget}/{monthlySummary.totalShots}</p>
+                          </div>
+                          <div className="bg-gray-800/30 p-2 rounded-lg text-center">
+                            <p className="text-xs text-gray-500">Pass Accuracy</p>
+                            <p className="font-semibold text-white text-sm">{monthlySummary.avgPassAccuracy}%</p>
+                          </div>
+                          <div className="bg-gray-800/30 p-2 rounded-lg text-center">
+                            <p className="text-xs text-gray-500">Clear Cut Chances</p>
+                            <p className="font-semibold text-white text-sm">{monthlySummary.totalClearCutChances}</p>
+                          </div>
+                          <div className="bg-gray-800/30 p-2 rounded-lg text-center">
+                            <p className="text-xs text-gray-500">Penalties</p>
+                            <p className="font-semibold text-white text-sm">{monthlySummary.totalPenaltiesScored}/{monthlySummary.totalPenaltiesWon}</p>
+                          </div>
+                          <div className="bg-gray-800/30 p-2 rounded-lg text-center">
+                            <p className="text-xs text-gray-500">Corners</p>
+                            <p className="font-semibold text-white text-sm">{monthlySummary.totalCorners}</p>
+                          </div>
+                          <div className="bg-gray-800/30 p-2 rounded-lg text-center">
+                            <p className="text-xs text-gray-500">Fouls</p>
+                            <p className="font-semibold text-white text-sm">{monthlySummary.totalFouls}</p>
+                          </div>
+                          <div className="bg-gray-800/30 p-2 rounded-lg text-center">
+                            <p className="text-xs text-gray-500">Woodwork</p>
+                            <p className="font-semibold text-white text-sm">{monthlySummary.totalWoodwork}</p>
+                          </div>
+                          <div className="bg-gray-800/30 p-2 rounded-lg text-center">
+                            <p className="text-xs text-gray-500">Offsides</p>
+                            <p className="font-semibold text-white text-sm">{monthlySummary.totalOffsides}</p>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Top Scorers & Assisters */}
+                      {(monthlySummary.topScorers.length > 0 || monthlySummary.topAssisters.length > 0) && (
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                          {monthlySummary.topScorers.length > 0 && (
+                            <div className="bg-gray-800/30 rounded-lg border border-gray-700/30 overflow-hidden">
+                              <p className="text-xs font-semibold text-gray-400 uppercase px-3 py-2 border-b border-gray-700/30">Top Scorers</p>
+                              {monthlySummary.topScorers.map((s, i) => (
+                                <div key={s.name} className="px-3 py-1.5 flex items-center justify-between text-sm border-b border-gray-800/50 last:border-0 hover:bg-white/5 cursor-pointer" onClick={() => navigateToPlayer(s.name)}>
+                                  <span className="text-gray-300"><span className="text-gray-500 w-5 inline-block">{i + 1}.</span> {s.name}</span>
+                                  <span className="font-bold text-emerald-400">{s.goals}</span>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                          {monthlySummary.topAssisters.length > 0 && (
+                            <div className="bg-gray-800/30 rounded-lg border border-gray-700/30 overflow-hidden">
+                              <p className="text-xs font-semibold text-gray-400 uppercase px-3 py-2 border-b border-gray-700/30">Top Assisters</p>
+                              {monthlySummary.topAssisters.map((s, i) => (
+                                <div key={s.name} className="px-3 py-1.5 flex items-center justify-between text-sm border-b border-gray-800/50 last:border-0 hover:bg-white/5 cursor-pointer" onClick={() => navigateToPlayer(s.name)}>
+                                  <span className="text-gray-300"><span className="text-gray-500 w-5 inline-block">{i + 1}.</span> {s.name}</span>
+                                  <span className="font-bold text-blue-400">{s.assists}</span>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      )}
+
+                      {/* Match List */}
+                      <div>
+                        <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">All Matches</p>
+                        <div className="bg-gray-800/20 rounded-lg border border-gray-700/30 divide-y divide-gray-800/80">
+                          {monthlySummary.matchList.map(match => {
+                            const result = match.goals_for > match.goals_against ? 'W' : match.goals_for < match.goals_against ? 'L' : 'D';
+                            const resultColor = result === 'W' ? 'text-emerald-400 bg-emerald-500/15 border-emerald-500/20' : result === 'L' ? 'text-rose-400 bg-rose-500/15 border-rose-500/20' : 'text-gray-400 bg-gray-700/50 border-gray-600/30';
+                            const isExpanded = summaryExpandedMatchId === match.id;
+                            return (
+                              <div key={match.id}>
+                                <div
+                                  className="px-3 py-2 hover:bg-gray-800/40 cursor-pointer flex items-center justify-between"
+                                  onClick={() => setSummaryExpandedMatchId(isExpanded ? null : match.id)}
+                                >
+                                  <div className="flex items-center gap-2 flex-1 min-w-0">
+                                    <span className={`text-xs font-bold px-1.5 py-0.5 rounded border flex-shrink-0 ${resultColor}`}>{result}</span>
+                                    <span className="text-xs text-gray-500 w-16 flex-shrink-0">{match.match_date ? new Date(match.match_date + 'T00:00:00').toLocaleDateString('en-GB') : '—'}</span>
+                                    <span className="font-bold text-sm flex-shrink-0" style={{ color: theme.primary }}>{match.goals_for}–{match.goals_against}</span>
+                                    <span className="text-sm text-gray-300 truncate">{match.opponent}</span>
+                                    <span className="text-xs text-gray-600 flex-shrink-0 hidden sm:block">{match.competition}</span>
+                                  </div>
+                                  {isExpanded ? <ChevronUp className="w-4 h-4 text-gray-500 flex-shrink-0" /> : <ChevronDown className="w-4 h-4 text-gray-500 flex-shrink-0" />}
+                                </div>
+                                {isExpanded && (
+                                  <div className="bg-[#0d0d18] px-3 py-3 space-y-3">
+                                    <div className="sm:hidden text-xs text-gray-500 mb-1">{match.competition}</div>
+                                    <div className="grid grid-cols-2 md:grid-cols-4 gap-2 text-center">
+                                      <div className="bg-gray-800/30 rounded-lg p-2">
+                                        <p className="text-xs text-gray-500">Possession</p>
+                                        <p className="font-semibold text-white text-sm">{match.possession}%</p>
+                                      </div>
+                                      <div className="bg-gray-800/30 rounded-lg p-2">
+                                        <p className="text-xs text-gray-500">xG</p>
+                                        <p className="font-semibold text-white text-sm">{match.xg}</p>
+                                      </div>
+                                      <div className="bg-gray-800/30 rounded-lg p-2">
+                                        <p className="text-xs text-gray-500">OPPDA</p>
+                                        <p className="font-semibold text-white text-sm">{match.oppda}</p>
+                                      </div>
+                                      <div className="bg-gray-800/30 rounded-lg p-2">
+                                        <p className="text-xs text-gray-500">Shot Conv.</p>
+                                        <p className="font-semibold text-white text-sm">{match.total_shots > 0 ? ((match.goals_for / match.total_shots) * 100).toFixed(1) : '0'}%</p>
+                                      </div>
+                                    </div>
+                                    <div className="grid grid-cols-2 md:grid-cols-4 gap-2 text-center">
+                                      <div className="text-center">
+                                        <p className="text-xs text-gray-500">Shots on Target</p>
+                                        <p className="font-semibold text-white text-sm">{match.shots_on_target || 0}/{match.total_shots || 0}</p>
+                                      </div>
+                                      <div className="text-center">
+                                        <p className="text-xs text-gray-500">Penalties</p>
+                                        <p className="font-semibold text-white text-sm">{match.penalties_scored || 0}/{match.penalties_won || 0}</p>
+                                      </div>
+                                      <div className="text-center">
+                                        <p className="text-xs text-gray-500">Corners</p>
+                                        <p className="font-semibold text-white text-sm">{match.corners || 0}</p>
+                                      </div>
+                                      <div className="text-center">
+                                        <p className="text-xs text-gray-500">Fouls</p>
+                                        <p className="font-semibold text-white text-sm">{match.fouls || 0}</p>
+                                      </div>
+                                      <div className="text-center">
+                                        <p className="text-xs text-gray-500">Crossing</p>
+                                        <p className="font-semibold text-white text-sm">{match.crosses_total > 0 ? `${((match.crosses_completed / match.crosses_total) * 100).toFixed(1)}%` : '-'}</p>
+                                      </div>
+                                      <div className="text-center">
+                                        <p className="text-xs text-gray-500">Clear Cut Chances</p>
+                                        <p className="font-semibold text-white text-sm">{match.clear_cut_chances || 0}</p>
+                                      </div>
+                                      <div className="text-center">
+                                        <p className="text-xs text-gray-500">Pass Accuracy</p>
+                                        <p className="font-semibold text-white text-sm">{match.pass_accuracy ? `${match.pass_accuracy}%` : '-'}</p>
+                                      </div>
+                                      <div className="text-center">
+                                        <p className="text-xs text-gray-500">Woodwork</p>
+                                        <p className="font-semibold text-white text-sm">{match.woodwork || 0}</p>
+                                      </div>
+                                    </div>
+                                    {match.player_stats && match.player_stats.length > 0 && (
+                                      <div className="flex flex-wrap gap-1 pt-2 border-t border-gray-800">
+                                        <span className="text-xs text-gray-500 mr-1">Players:</span>
+                                        {match.player_stats.map(ps => {
+                                          const penGoals = match.goal_events?.filter(ge => ge.player_name === ps.name && ge.is_penalty).length || 0;
+                                          return (
+                                            <span key={ps.player_id} className="text-xs bg-gray-800/50 border border-gray-700/50 px-2 py-0.5 rounded text-gray-300 cursor-pointer hover:bg-gray-700/50 transition-colors" onClick={() => navigateToPlayer(ps.name)}>
+                                              {ps.name}
+                                              {ps.goals > 0 && <span className="text-emerald-400 font-bold ml-1">⚽{ps.goals}{penGoals > 0 ? <span className="text-amber-400 font-normal ml-0.5">({penGoals}P)</span> : ''}</span>}
+                                              {ps.assists > 0 && <span className="text-blue-400 font-bold ml-1">🅰{ps.assists}</span>}
+                                            </span>
+                                          );
+                                        })}
+                                      </div>
+                                    )}
+                                  </div>
+                                )}
+                              </div>
+                            );
+                          })}
                         </div>
                       </div>
                     </div>
@@ -2703,9 +2930,11 @@ export default function App() {
                                   outerRadius={75}
                                   dataKey="value"
                                   paddingAngle={3}
+                                  cursor="pointer"
+                                  onClick={(data) => setSelectedPositionChart(prev => prev?.position === data.name && prev?.type === 'goals' ? null : { position: data.name, type: 'goals' })}
                                 >
                                   {positionGoalsData.map((entry) => (
-                                    <Cell key={entry.name} fill={POSITION_COLORS[entry.name] || '#94a3b8'} />
+                                    <Cell key={entry.name} fill={POSITION_COLORS[entry.name] || '#94a3b8'} stroke={selectedPositionChart?.position === entry.name && selectedPositionChart?.type === 'goals' ? '#ffffff' : 'none'} strokeWidth={selectedPositionChart?.position === entry.name && selectedPositionChart?.type === 'goals' ? 2 : 0} />
                                   ))}
                                 </Pie>
                                 <RechartsTooltip
@@ -2716,6 +2945,32 @@ export default function App() {
                               </PieChart>
                             </ResponsiveContainer>
                           </div>
+                          {selectedPositionChart?.type === 'goals' && (() => {
+                            const pos = selectedPositionChart.position;
+                            const players = playerStats
+                              .filter(p => p.position === pos && p.goals > 0)
+                              .sort((a, b) => b.goals - a.goals);
+                            return (
+                              <div className="mt-3 bg-[#1a1a2e] rounded-xl border border-gray-700/50 overflow-hidden">
+                                <div className="px-3 py-2 border-b border-gray-700/50 flex items-center justify-between">
+                                  <span className="text-xs font-semibold text-gray-300">
+                                    <span style={{ color: POSITION_COLORS[pos] }}>{POSITION_LABELS[pos] || pos}</span> — Scorers
+                                  </span>
+                                  <button onClick={() => setSelectedPositionChart(null)} className="text-gray-500 hover:text-gray-300 text-xs">✕</button>
+                                </div>
+                                <div className="max-h-40 overflow-y-auto">
+                                  {players.map((p, i) => (
+                                    <div key={p.id} className="px-3 py-1.5 flex items-center justify-between text-xs border-b border-gray-800/50 last:border-0 hover:bg-white/5">
+                                      <span className="text-gray-300">
+                                        <span className="text-gray-500 w-5 inline-block">{i + 1}.</span> {p.name}
+                                      </span>
+                                      <span className="font-bold" style={{ color: POSITION_COLORS[pos] }}>{p.goals}</span>
+                                    </div>
+                                  ))}
+                                </div>
+                              </div>
+                            );
+                          })()}
                         </div>
                       )}
                       {positionAssistsData.length > 0 && (
@@ -2732,9 +2987,11 @@ export default function App() {
                                   outerRadius={75}
                                   dataKey="value"
                                   paddingAngle={3}
+                                  cursor="pointer"
+                                  onClick={(data) => setSelectedPositionChart(prev => prev?.position === data.name && prev?.type === 'assists' ? null : { position: data.name, type: 'assists' })}
                                 >
                                   {positionAssistsData.map((entry) => (
-                                    <Cell key={entry.name} fill={POSITION_COLORS[entry.name] || '#94a3b8'} />
+                                    <Cell key={entry.name} fill={POSITION_COLORS[entry.name] || '#94a3b8'} stroke={selectedPositionChart?.position === entry.name && selectedPositionChart?.type === 'assists' ? '#ffffff' : 'none'} strokeWidth={selectedPositionChart?.position === entry.name && selectedPositionChart?.type === 'assists' ? 2 : 0} />
                                   ))}
                                 </Pie>
                                 <RechartsTooltip
@@ -2745,6 +3002,32 @@ export default function App() {
                               </PieChart>
                             </ResponsiveContainer>
                           </div>
+                          {selectedPositionChart?.type === 'assists' && (() => {
+                            const pos = selectedPositionChart.position;
+                            const players = playerStats
+                              .filter(p => p.position === pos && p.assists > 0)
+                              .sort((a, b) => b.assists - a.assists);
+                            return (
+                              <div className="mt-3 bg-[#1a1a2e] rounded-xl border border-gray-700/50 overflow-hidden">
+                                <div className="px-3 py-2 border-b border-gray-700/50 flex items-center justify-between">
+                                  <span className="text-xs font-semibold text-gray-300">
+                                    <span style={{ color: POSITION_COLORS[pos] }}>{POSITION_LABELS[pos] || pos}</span> — Assisters
+                                  </span>
+                                  <button onClick={() => setSelectedPositionChart(null)} className="text-gray-500 hover:text-gray-300 text-xs">✕</button>
+                                </div>
+                                <div className="max-h-40 overflow-y-auto">
+                                  {players.map((p, i) => (
+                                    <div key={p.id} className="px-3 py-1.5 flex items-center justify-between text-xs border-b border-gray-800/50 last:border-0 hover:bg-white/5">
+                                      <span className="text-gray-300">
+                                        <span className="text-gray-500 w-5 inline-block">{i + 1}.</span> {p.name}
+                                      </span>
+                                      <span className="font-bold" style={{ color: POSITION_COLORS[pos] }}>{p.assists}</span>
+                                    </div>
+                                  ))}
+                                </div>
+                              </div>
+                            );
+                          })()}
                         </div>
                       )}
                     </div>
