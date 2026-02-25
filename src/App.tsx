@@ -151,7 +151,7 @@ interface Match {
   offsides: number;
   scorers: { name: string; goals: number }[];
   player_stats?: { player_id: number; name: string; goals: number; assists: number; rating?: number; yellow_cards?: number; red_cards?: number }[];
-  goal_events?: { player_name: string; minute: number; is_own_goal: boolean; is_penalty: boolean }[];
+  goal_events?: { id?: number; player_name: string; minute: number; is_own_goal: boolean; is_penalty: boolean }[];
 }
 
 export default function App() {
@@ -1097,6 +1097,37 @@ export default function App() {
                                 }}
                               />
                             </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {editingMatch.goal_events && editingMatch.goal_events.length > 0 && (
+                    <div className="space-y-4 pt-4 border-t border-gray-700/50">
+                      <h3 className="text-lg font-semibold text-white flex items-center gap-2"><Target className="w-4 h-4" style={{ color: theme.primary }} /> Goal Events</h3>
+                      <div className="space-y-2">
+                        {editingMatch.goal_events.map((ge, index) => (
+                          <div key={ge.id || index} className="flex items-center gap-3 bg-[#0f0f1a] p-3 rounded-md border border-gray-700/50">
+                            <span className="text-xs text-gray-500 font-mono w-8 flex-shrink-0">{ge.minute ? `${ge.minute}'` : '-'}</span>
+                            <span className="flex-1 font-medium text-gray-200 text-sm">
+                              {ge.is_own_goal ? 'Own Goal' : (ge.player_name || 'Unknown')}
+                            </span>
+                            <button
+                              type="button"
+                              className={`px-3 py-1 rounded-md text-xs font-semibold border transition-colors ${
+                                ge.is_penalty
+                                  ? 'bg-amber-500/20 border-amber-500/40 text-amber-400'
+                                  : 'bg-gray-800/50 border-gray-700 text-gray-500 hover:border-gray-600'
+                              }`}
+                              onClick={() => {
+                                const newEvents = [...(editingMatch.goal_events || [])];
+                                newEvents[index] = { ...newEvents[index], is_penalty: !newEvents[index].is_penalty };
+                                setEditingMatch({...editingMatch, goal_events: newEvents});
+                              }}
+                            >
+                              {ge.is_penalty ? 'Penalty' : 'Open Play'}
+                            </button>
                           </div>
                         ))}
                       </div>
