@@ -3379,16 +3379,17 @@ export default function App() {
                   <Timer className="w-5 h-5" style={{ color: theme.primary }} />
                   <h3 className="text-lg font-bold text-white">Goals by Time Period</h3>
                 </div>
-                <div className="p-5">
-                  <div className="h-64">
+                <div className="p-3 sm:p-5">
+                  <div className="h-52 sm:h-64">
                     <ResponsiveContainer width="100%" height="100%">
-                      <BarChart data={goalTimingChartData} barSize={28}>
+                      <BarChart data={goalTimingChartData} barSize={window.innerWidth < 640 ? 18 : 28}>
                         <CartesianGrid strokeDasharray="3 3" stroke="#1e1e30" />
                         <XAxis
                           dataKey="period"
-                          tick={{ fill: '#9ca3af', fontSize: 11 }}
+                          tick={{ fill: '#9ca3af', fontSize: window.innerWidth < 640 ? 8 : 11 }}
                           axisLine={{ stroke: '#374151' }}
                           tickLine={false}
+                          interval={0}
                         />
                         <YAxis
                           tick={{ fill: '#9ca3af', fontSize: 11 }}
@@ -3437,13 +3438,13 @@ export default function App() {
                           </div>
                           <div className="space-y-1.5 max-h-48 overflow-y-auto">
                             {goalTimingDetails[selectedGoalPeriod].map((g, i) => (
-                              <div key={i} className="flex items-center gap-3 bg-[#0f0f1a] px-3 py-2 rounded-lg border border-gray-800/50 text-sm">
-                                <span className="text-xs font-mono font-bold text-amber-400 w-8 flex-shrink-0">{g.minute}'</span>
+                              <div key={i} className="flex items-center gap-2 sm:gap-3 bg-[#0f0f1a] px-2 sm:px-3 py-2 rounded-lg border border-gray-800/50 text-xs sm:text-sm">
+                                <span className="text-[10px] sm:text-xs font-mono font-bold text-amber-400 w-7 sm:w-8 flex-shrink-0">{g.minute}'</span>
                                 <span className="font-semibold text-white flex-1 truncate cursor-pointer hover:text-emerald-400 transition-colors" onClick={() => navigateToPlayer(g.player_name)}>
                                   {g.player_name}
-                                  {g.is_penalty && <span className="text-amber-400 text-xs font-normal ml-1">(P)</span>}
+                                  {g.is_penalty && <span className="text-amber-400 text-[10px] sm:text-xs font-normal ml-1">(P)</span>}
                                 </span>
-                                <span className="text-xs text-gray-400 truncate max-w-[140px]">
+                                <span className="text-[10px] sm:text-xs text-gray-400 truncate max-w-[100px] sm:max-w-[140px]">
                                   vs {g.opponent} ({g.score})
                                 </span>
                                 <span className="text-xs text-gray-600 flex-shrink-0">
