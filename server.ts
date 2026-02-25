@@ -678,12 +678,14 @@ app.post('/api/upload-stats', async (req, res) => {
       9. DO NOT include any players from the opponent team. If you are unsure which team a player belongs to, check against the KNOWN PLAYERS list. If the player is NOT in the known list AND you cannot determine their team, skip them.
       10. For each player, extract their FM position abbreviation exactly as shown (GK, CB, LB, RB, LWB, RWB, CDM, DM, CM, CAM, LM, RM, LW, RW, ST, CF).
       11. If a player's match rating is visible (a decimal number like 7.45 or 6.89), extract it. Set to 0 if not visible.
-      12. CARD DETECTION — look for ALL of these indicators:
+      12. CARD DETECTION — THIS IS CRITICAL, DO NOT SKIP:
+          You MUST check EVERY player for cards. For each player, explicitly examine their name color and look for card icons.
           - A yellow card icon next to a player's name → yellow_cards=1
           - A red card icon next to a player's name → red_cards=1
-          - A player's NAME HIGHLIGHTED/COLORED IN YELLOW text → yellow_cards=1 (FM sometimes highlights the name itself in yellow instead of showing a card icon)
-          - A player's NAME HIGHLIGHTED/COLORED IN RED text → red_cards=1 (FM sometimes highlights the name itself in red)
-          - If the name text color is different from other players (yellow or red tint), that player received a card.
+          - *** MOST IMPORTANT ***: In Football Manager, a player who received a yellow card will have their NAME TEXT DISPLAYED IN YELLOW/GOLDEN COLOR instead of white. Compare each player's name color to the others — if a name appears in yellow/golden text, that player received a yellow card (yellow_cards=1).
+          - Similarly, a player whose NAME TEXT IS RED received a red card (red_cards=1).
+          - If no card indicator is found for a player, explicitly set yellow_cards=0 and red_cards=0.
+          - NEVER omit yellow_cards or red_cards fields — they are REQUIRED for every player.
       13. GOAL EVENTS — extract all goals visible in the match event timeline:
           In Football Manager, the match timeline shows events with icons next to player names and minutes.
           GOAL TYPES — identify each goal event by its icon:
@@ -764,7 +766,7 @@ app.post('/api/upload-stats', async (req, res) => {
                   yellow_cards: { type: 'integer', description: 'Yellow cards received (0 or 1)' },
                   red_cards: { type: 'integer', description: 'Red cards received (0 or 1)' },
                 },
-                required: ['name'],
+                required: ['name', 'goals', 'assists', 'yellow_cards', 'red_cards'],
               },
             },
             goal_events: {
