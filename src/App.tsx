@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Upload, Plus, Trophy, Activity, Target, Users, ChevronDown, ChevronUp, Image as ImageIcon, X, Flame, Shield, Calendar, Trash2, Edit2, Star, Swords, TrendingUp, Award, Zap, Timer } from 'lucide-react';
+import { Upload, Plus, Trophy, Activity, Target, Users, ChevronDown, ChevronUp, Image as ImageIcon, X, Flame, Shield, Calendar, Trash2, Edit2, Star, Swords, TrendingUp, Award, Zap, Timer, Camera } from 'lucide-react';
 import { Button } from './components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from './components/ui/card';
 import { motion, AnimatePresence } from 'motion/react';
@@ -2529,23 +2529,34 @@ export default function App() {
                     </div>
                   ))}
                   {uploadImages.length < 4 && (
-                    <div className="flex items-center justify-center w-24 h-24 sm:w-32 sm:h-32">
+                    <div className="flex items-center justify-center w-24 h-24 sm:w-32 sm:h-32 gap-1">
                       <label className="flex flex-col items-center justify-center w-full h-full border-2 border-gray-700 border-dashed rounded-lg cursor-pointer bg-[#0f0f1a] hover:bg-gray-800/50 transition-colors">
-                        <Plus className="w-6 h-6 text-gray-500" />
+                        <Plus className="w-5 h-5 text-gray-500" />
+                        <span className="text-[10px] text-gray-600 mt-0.5">Gallery</span>
                         <input type="file" className="hidden" accept="image/*" multiple onChange={handleImageUpload} />
+                      </label>
+                      <label className="flex flex-col items-center justify-center w-full h-full border-2 border-gray-700 border-dashed rounded-lg cursor-pointer bg-[#0f0f1a] hover:bg-gray-800/50 transition-colors">
+                        <Camera className="w-5 h-5 text-gray-500" />
+                        <span className="text-[10px] text-gray-600 mt-0.5">Camera</span>
+                        <input type="file" className="hidden" accept="image/*" capture="environment" onChange={handleImageUpload} />
                       </label>
                     </div>
                   )}
                 </div>
               ) : (
-                <div className="flex items-center justify-center w-full">
-                  <label className="flex flex-col items-center justify-center w-full h-32 border-2 border-gray-700 border-dashed rounded-lg cursor-pointer bg-[#0f0f1a] hover:bg-gray-800/50 transition-colors">
+                <div className="flex items-center justify-center w-full gap-3">
+                  <label className="flex flex-col items-center justify-center flex-1 h-32 border-2 border-gray-700 border-dashed rounded-lg cursor-pointer bg-[#0f0f1a] hover:bg-gray-800/50 transition-colors">
                     <div className="flex flex-col items-center justify-center pt-5 pb-6">
                       <ImageIcon className="w-8 h-8 mb-3 text-gray-500" />
-                      <p className="mb-2 text-sm text-gray-400"><span className="font-semibold">Click to upload up to 4 screenshots</span> or drag and drop</p>
+                      <p className="mb-2 text-sm text-gray-400"><span className="font-semibold">Upload screenshots</span></p>
                       <p className="text-xs text-gray-600">PNG, JPG up to 10MB</p>
                     </div>
                     <input type="file" className="hidden" accept="image/*" multiple onChange={handleImageUpload} />
+                  </label>
+                  <label className="flex flex-col items-center justify-center w-28 h-32 border-2 border-gray-700 border-dashed rounded-lg cursor-pointer bg-[#0f0f1a] hover:bg-gray-800/50 transition-colors">
+                    <Camera className="w-8 h-8 mb-2 text-gray-500" />
+                    <p className="text-sm text-gray-400 font-semibold">Camera</p>
+                    <input type="file" className="hidden" accept="image/*" capture="environment" onChange={handleImageUpload} />
                   </label>
                 </div>
               )}
