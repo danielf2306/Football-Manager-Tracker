@@ -118,12 +118,25 @@ interface PlayerStat {
   red_cards?: number;
 }
 
+interface StreakMatch {
+  opponent: string;
+  match_date: string;
+  competition: string;
+  goals_for: number;
+  goals_against: number;
+  goals?: number;
+  assists?: number;
+}
+
 interface Streaks {
   overallWinStreak: number;
+  overallWinStreakMatches: StreakMatch[];
   leagueWinStreak: number;
+  leagueWinStreakMatches: StreakMatch[];
   cleanSheetStreak: number;
-  topScoringStreak: { name: string; maxMatches: number; maxGoals: number } | null;
-  topAssistStreak: { name: string; maxMatches: number; maxAssists: number } | null;
+  cleanSheetStreakMatches: StreakMatch[];
+  topScoringStreak: { name: string; maxMatches: number; maxGoals: number; matches: StreakMatch[] } | null;
+  topAssistStreak: { name: string; maxMatches: number; maxAssists: number; matches: StreakMatch[] } | null;
 }
 
 interface Match {
@@ -180,6 +193,7 @@ export default function App() {
   const [showLastMatchAdvanced, setShowLastMatchAdvanced] = useState(false);
   const [addingGoalForPlayer, setAddingGoalForPlayer] = useState<{ index: number; name: string } | null>(null);
   const [newGoalMinute, setNewGoalMinute] = useState('');
+  const [streakDetail, setStreakDetail] = useState<{ title: string; matches: StreakMatch[]; playerName?: string; statKey?: 'goals' | 'assists' } | null>(null);
   const [showAllRatings, setShowAllRatings] = useState(false);
   
   // State for editing matches and monthly summary
@@ -2554,27 +2568,33 @@ export default function App() {
               </div>
               <div className="p-0">
                 <div className="divide-y divide-gray-800/80">
-                  <StreakItem 
-                    label="Overall Win Streak" 
-                    value={streaks?.overallWinStreak || 0} 
+                  <StreakItem
+                    label="Overall Win Streak"
+                    value={streaks?.overallWinStreak || 0}
                     suffix="Matches"
                     icon={<Trophy className="w-4 h-4 text-amber-500" />}
+                    onClick={streaks && streaks.overallWinStreak > 0 ? () => setStreakDetail({ title: 'Overall Win Streak', matches: streaks.overallWinStreakMatches }) : undefined}
                   />
-                  <StreakItem 
-                    label="League Win Streak" 
-                    value={streaks?.leagueWinStreak || 0} 
+                  <StreakItem
+                    label="League Win Streak"
+                    value={streaks?.leagueWinStreak || 0}
                     suffix="Matches"
                     icon={<Trophy className="w-4 h-4 text-emerald-500" />}
+                    onClick={streaks && streaks.leagueWinStreak > 0 ? () => setStreakDetail({ title: 'League Win Streak', matches: streaks.leagueWinStreakMatches }) : undefined}
                   />
-                  <StreakItem 
-                    label="Clean Sheets" 
-                    value={streaks?.cleanSheetStreak || 0} 
+                  <StreakItem
+                    label="Clean Sheets"
+                    value={streaks?.cleanSheetStreak || 0}
                     suffix="Matches"
                     icon={<Shield className="w-4 h-4 text-blue-500" />}
+                    onClick={streaks && streaks.cleanSheetStreak > 0 ? () => setStreakDetail({ title: 'Clean Sheet Streak', matches: streaks.cleanSheetStreakMatches }) : undefined}
                   />
-                  
+
                   {streaks?.topScoringStreak && streaks.topScoringStreak.maxMatches > 0 && (
-                    <div className="p-4 flex items-center justify-between hover:bg-gray-800/40 transition-colors">
+                    <div
+                      className="p-4 flex items-center justify-between hover:bg-gray-800/40 transition-colors cursor-pointer"
+                      onClick={() => setStreakDetail({ title: 'Scoring Streak', matches: streaks.topScoringStreak!.matches, playerName: streaks.topScoringStreak!.name, statKey: 'goals' })}
+                    >
                       <div className="flex items-center gap-3">
                         <div className="p-2 bg-rose-500/15 rounded-lg"><Target className="w-4 h-4 text-rose-400" /></div>
                         <div>
@@ -2582,15 +2602,21 @@ export default function App() {
                           <p className="text-xs text-gray-500">{streaks.topScoringStreak.name}</p>
                         </div>
                       </div>
-                      <div className="text-right">
-                        <p className="font-bold text-white">{streaks.topScoringStreak.maxMatches} <span className="text-xs font-normal text-gray-500">Matches</span></p>
-                        <p className="text-xs font-medium text-emerald-400">{streaks.topScoringStreak.maxGoals} Goals</p>
+                      <div className="flex items-center gap-2">
+                        <div className="text-right">
+                          <p className="font-bold text-white">{streaks.topScoringStreak.maxMatches} <span className="text-xs font-normal text-gray-500">Matches</span></p>
+                          <p className="text-xs font-medium text-emerald-400">{streaks.topScoringStreak.maxGoals} Goals</p>
+                        </div>
+                        <ChevronDown className="w-3.5 h-3.5 text-gray-600" />
                       </div>
                     </div>
                   )}
 
                   {streaks?.topAssistStreak && streaks.topAssistStreak.maxMatches > 0 && (
-                    <div className="p-4 flex items-center justify-between hover:bg-gray-800/40 transition-colors">
+                    <div
+                      className="p-4 flex items-center justify-between hover:bg-gray-800/40 transition-colors cursor-pointer"
+                      onClick={() => setStreakDetail({ title: 'Assist Streak', matches: streaks.topAssistStreak!.matches, playerName: streaks.topAssistStreak!.name, statKey: 'assists' })}
+                    >
                       <div className="flex items-center gap-3">
                         <div className="p-2 bg-blue-500/15 rounded-lg"><Users className="w-4 h-4 text-blue-400" /></div>
                         <div>
@@ -2598,9 +2624,12 @@ export default function App() {
                           <p className="text-xs text-gray-500">{streaks.topAssistStreak.name}</p>
                         </div>
                       </div>
-                      <div className="text-right">
-                        <p className="font-bold text-white">{streaks.topAssistStreak.maxMatches} <span className="text-xs font-normal text-gray-500">Matches</span></p>
-                        <p className="text-xs font-medium text-blue-400">{streaks.topAssistStreak.maxAssists} Assists</p>
+                      <div className="flex items-center gap-2">
+                        <div className="text-right">
+                          <p className="font-bold text-white">{streaks.topAssistStreak.maxMatches} <span className="text-xs font-normal text-gray-500">Matches</span></p>
+                          <p className="text-xs font-medium text-blue-400">{streaks.topAssistStreak.maxAssists} Assists</p>
+                        </div>
+                        <ChevronDown className="w-3.5 h-3.5 text-gray-600" />
                       </div>
                     </div>
                   )}
@@ -2914,6 +2943,66 @@ export default function App() {
 
         {/* Stat Drill-Down Modal */}
         <AnimatePresence>
+          {streakDetail && (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4"
+              onClick={() => setStreakDetail(null)}
+            >
+              <motion.div
+                initial={{ scale: 0.9, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                exit={{ scale: 0.9, opacity: 0 }}
+                className="bg-[#12121c] rounded-2xl border border-gray-800 shadow-2xl max-w-lg w-full max-h-[80vh] overflow-hidden"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className="px-5 py-4 border-b border-gray-800 flex items-center justify-between">
+                  <div>
+                    <h3 className="text-lg font-bold text-white flex items-center gap-2">
+                      <Flame className="w-5 h-5 text-orange-400" />
+                      {streakDetail.title}
+                    </h3>
+                    {streakDetail.playerName && (
+                      <p className="text-sm text-gray-400 mt-0.5">{streakDetail.playerName}</p>
+                    )}
+                  </div>
+                  <button onClick={() => setStreakDetail(null)} className="text-gray-500 hover:text-white transition-colors">
+                    <X className="w-5 h-5" />
+                  </button>
+                </div>
+                <div className="overflow-y-auto max-h-[60vh] divide-y divide-gray-800/50">
+                  {streakDetail.matches.map((m, i) => (
+                    <div key={i} className="px-5 py-3 flex items-center justify-between hover:bg-gray-800/30 transition-colors">
+                      <div className="flex-1 min-w-0">
+                        <p className="text-sm font-medium text-white truncate">vs {m.opponent}</p>
+                        <div className="flex items-center gap-2 mt-0.5">
+                          {m.match_date && <span className="text-xs text-gray-500">{m.match_date}</span>}
+                          <span className="text-xs text-gray-600">{m.competition}</span>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-3 flex-shrink-0">
+                        {streakDetail.statKey === 'goals' && m.goals != null && (
+                          <span className="text-xs font-semibold text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded">{m.goals} {m.goals === 1 ? 'goal' : 'goals'}</span>
+                        )}
+                        {streakDetail.statKey === 'assists' && m.assists != null && (
+                          <span className="text-xs font-semibold text-blue-400 bg-blue-500/10 px-2 py-0.5 rounded">{m.assists} {m.assists === 1 ? 'assist' : 'assists'}</span>
+                        )}
+                        <span className={`text-sm font-bold ${m.goals_for > m.goals_against ? 'text-emerald-400' : m.goals_for < m.goals_against ? 'text-rose-400' : 'text-gray-400'}`}>
+                          {m.goals_for}-{m.goals_against}
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                <div className="px-5 py-3 border-t border-gray-800 text-center">
+                  <span className="text-sm text-gray-400">{streakDetail.matches.length} {streakDetail.matches.length === 1 ? 'match' : 'matches'}</span>
+                </div>
+              </motion.div>
+            </motion.div>
+          )}
+
           {statDrillDown && (
             <motion.div
               initial={{ opacity: 0 }}
@@ -3075,18 +3164,21 @@ function StatCard({ title, value, icon, subtitle, trend, onClick }: { title: str
   );
 }
 
-function StreakItem({ label, value, suffix, icon }: { label: string, value: number, suffix: string, icon: React.ReactNode }) {
+function StreakItem({ label, value, suffix, icon, onClick }: { label: string, value: number, suffix: string, icon: React.ReactNode, onClick?: () => void }) {
   return (
-    <div className="p-4 flex items-center justify-between hover:bg-gray-800/40 transition-colors">
+    <div className={`p-4 flex items-center justify-between hover:bg-gray-800/40 transition-colors ${onClick ? 'cursor-pointer' : ''}`} onClick={onClick}>
       <div className="flex items-center gap-3">
         <div className="p-2 bg-gray-800/50 rounded-lg">
           {icon}
         </div>
         <p className="text-sm font-medium text-white">{label}</p>
       </div>
-      <p className="font-bold text-white">
-        {value} <span className="text-xs font-normal text-gray-500">{suffix}</span>
-      </p>
+      <div className="flex items-center gap-2">
+        <p className="font-bold text-white">
+          {value} <span className="text-xs font-normal text-gray-500">{suffix}</span>
+        </p>
+        {onClick && <ChevronDown className="w-3.5 h-3.5 text-gray-600" />}
+      </div>
     </div>
   );
 }
