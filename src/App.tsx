@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Upload, Plus, Trophy, Activity, Target, Users, ChevronDown, ChevronUp, Image as ImageIcon, X, Flame, Shield, Calendar, Trash2, Edit2 } from 'lucide-react';
+import { Upload, Plus, Trophy, Activity, Target, Users, ChevronDown, ChevronUp, Image as ImageIcon, X, Flame, Shield, Calendar, Trash2, Edit2, Star } from 'lucide-react';
 import { Button } from './components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from './components/ui/card';
 import { motion, AnimatePresence } from 'motion/react';
@@ -13,17 +13,50 @@ const POSITION_COLORS: Record<string, string> = {
 };
 
 const POSITION_LABELS: Record<string, string> = {
-  'Goalkeeper': 'שוער',
-  'Defender': 'הגנה',
-  'Midfielder': 'קישור',
-  'Attacker': 'התקפה',
+  'Goalkeeper': 'GK',
+  'Defender': 'DEF',
+  'Midfielder': 'MID',
+  'Attacker': 'ATT',
 };
 
 interface Season {
   id: number;
   name: string;
+  team_name?: string | null;
   created_at: string;
 }
+
+interface TeamTheme {
+  primary: string;
+  light: string;
+  name_he: string;
+}
+
+const TEAM_THEMES: Record<string, TeamTheme> = {
+  'מכבי חיפה':        { primary: '#006633', light: '#e6f4ec', name_he: 'מכבי חיפה' },
+  'מכבי תל אביב':     { primary: '#0057A8', light: '#e6f0fa', name_he: 'מכבי תל אביב' },
+  'הפועל תל אביב':    { primary: '#DC2626', light: '#fef2f2', name_he: 'הפועל תל אביב' },
+  "בית\"ר ירושלים":   { primary: '#92400E', light: '#fef9ee', name_he: "בית\"ר ירושלים" },
+  'הפועל באר שבע':    { primary: '#DC2626', light: '#fef2f2', name_he: 'הפועל באר שבע' },
+  'מכבי פתח תקווה':   { primary: '#B45309', light: '#fffbeb', name_he: 'מכבי פתח תקווה' },
+  'הפועל חיפה':       { primary: '#DC2626', light: '#fef2f2', name_he: 'הפועל חיפה' },
+  'בני יהודה':        { primary: '#B45309', light: '#fffbeb', name_he: 'בני יהודה' },
+  'מכבי נתניה':       { primary: '#1D4ED8', light: '#eff6ff', name_he: 'מכבי נתניה' },
+  'אירוני קרית שמונה': { primary: '#1D4ED8', light: '#eff6ff', name_he: 'אירוני קרית שמונה' },
+  'הפועל ירושלים':    { primary: '#DC2626', light: '#fef2f2', name_he: 'הפועל ירושלים' },
+  'הפועל חדרה':       { primary: '#DC2626', light: '#fef2f2', name_he: 'הפועל חדרה' },
+  'FC אשדוד':         { primary: '#7C3AED', light: '#f5f3ff', name_he: 'FC אשדוד' },
+  'סקציה נס ציונה':   { primary: '#DC2626', light: '#fef2f2', name_he: 'סקציה נס ציונה' },
+};
+
+const DEFAULT_THEME: TeamTheme = { primary: '#059669', light: '#d1fae5', name_he: '' };
+
+function getTeamTheme(teamName?: string | null): TeamTheme {
+  if (!teamName) return DEFAULT_THEME;
+  return TEAM_THEMES[teamName] || DEFAULT_THEME;
+}
+
+const ISRAELI_TEAMS = Object.keys(TEAM_THEMES);
 
 interface TeamStats {
   average_possession: number;
@@ -39,6 +72,9 @@ interface PlayerStat {
   assists: number;
   matches_played: number;
   position?: string | null;
+  avg_rating?: number | null;
+  yellow_cards?: number;
+  red_cards?: number;
 }
 
 interface Streaks {
@@ -77,6 +113,7 @@ export default function App() {
   const [uploadText, setUploadText] = useState('');
   const [uploadImages, setUploadImages] = useState<string[]>([]);
   const [newSeasonName, setNewSeasonName] = useState('');
+  const [newSeasonTeam, setNewSeasonTeam] = useState('');
   const [isCreatingSeason, setIsCreatingSeason] = useState(false);
   const [showAllScorers, setShowAllScorers] = useState(false);
   const [showAllAssisters, setShowAllAssisters] = useState(false);
@@ -84,6 +121,7 @@ export default function App() {
   
   // State for editing matches and monthly summary
   const [editingMatch, setEditingMatch] = useState<Match | null>(null);
+  const [expandedMatchId, setExpandedMatchId] = useState<number | null>(null);
   const [showMonthlySummary, setShowMonthlySummary] = useState(false);
   const [summaryMonth, setSummaryMonth] = useState<string>('');
   const [summaryStartMonth, setSummaryStartMonth] = useState<string>('');
@@ -94,6 +132,7 @@ export default function App() {
   const [isEditingPlayerName, setIsEditingPlayerName] = useState(false);
   const [editingPlayerName, setEditingPlayerName] = useState('');
 
+  const theme = getTeamTheme(selectedSeason?.team_name);
   const competitions = ['All', 'מוקדמות ליגת האלופות', 'ליגת האלופות', 'גביע הטוטו', 'אלוף האלופים', 'ליגת העל', 'גביע המדינה'];
 
   useEffect(() => {
@@ -144,7 +183,7 @@ export default function App() {
       const res = await fetch('/api/seasons', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: newSeasonName }),
+        body: JSON.stringify({ name: newSeasonName, team_name: newSeasonTeam || null }),
       });
       
       const responseText = await res.text();
@@ -163,6 +202,7 @@ export default function App() {
       setSeasons([responseData, ...seasons]);
       setSelectedSeason(responseData);
       setNewSeasonName('');
+      setNewSeasonTeam('');
       setIsCreatingSeason(false);
     } catch (error: any) {
       console.error('Failed to create season:', error);
@@ -463,24 +503,29 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 font-sans pb-12">
-      <header className="bg-emerald-700 text-white sticky top-0 z-10 shadow-md">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <h1 className="text-xl font-bold tracking-tight">Maccabi Haifa FM Stats</h1>
+      <header className="text-white sticky top-0 z-10 shadow-md transition-colors duration-500" style={{ backgroundColor: theme.primary }}>
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <Trophy className="w-5 h-5 flex-shrink-0 opacity-80" />
+            <h1 className="text-lg font-bold tracking-tight truncate">
+              {selectedSeason?.team_name ? `${selectedSeason.team_name} FM Stats` : 'FM Stats Tracker'}
+            </h1>
           </div>
-          
-          <div className="flex items-center gap-4">
+
+          <div className="flex items-center gap-2 flex-shrink-0">
             <select
-              className="bg-emerald-800 border-none text-white text-sm rounded-md py-1.5 pl-3 pr-8 focus:ring-2 focus:ring-white/20"
+              className="border-none text-white text-sm rounded-md py-1.5 pl-3 pr-8 focus:ring-2 focus:ring-white/20 hidden sm:block"
+              style={{ backgroundColor: theme.primary + 'cc' }}
               value={selectedCompetition}
               onChange={(e) => setSelectedCompetition(e.target.value)}
             >
               {competitions.map(comp => (
-                <option key={comp} value={comp}>{comp === 'All' ? 'כל המפעלים' : comp}</option>
+                <option key={comp} value={comp}>{comp === 'All' ? 'All Competitions' : comp}</option>
               ))}
             </select>
             <select
-              className="bg-emerald-800 border-none text-white text-sm rounded-md py-1.5 pl-3 pr-8 focus:ring-2 focus:ring-white/20"
+              className="border-none text-white text-sm rounded-md py-1.5 pl-3 pr-8 focus:ring-2 focus:ring-white/20"
+              style={{ backgroundColor: theme.primary + 'cc' }}
               value={selectedSeason?.id || ''}
               onChange={(e) => {
                 const season = seasons.find(s => s.id === Number(e.target.value));
@@ -491,26 +536,26 @@ export default function App() {
                 <option key={season.id} value={season.id}>{season.name}</option>
               ))}
             </select>
-            <Button 
-              variant="outline" 
-              size="sm" 
-              className="bg-transparent border-white/20 text-white hover:bg-white/10 hover:text-white"
+            <Button
+              variant="outline"
+              size="sm"
+              className="bg-transparent border-white/30 text-white hover:bg-white/10 hover:text-white hidden md:flex"
               onClick={() => setShowMonthlySummary(true)}
             >
-              <Calendar className="w-4 h-4 mr-1" /> Monthly Summary
+              <Calendar className="w-4 h-4 mr-1" /> Summary
             </Button>
-            <Button 
-              variant="outline" 
-              size="sm" 
-              className="bg-transparent border-white/20 text-white hover:bg-white/10 hover:text-white"
+            <Button
+              variant="outline"
+              size="sm"
+              className="bg-transparent border-white/30 text-white hover:bg-white/10 hover:text-white"
               onClick={() => setIsCreatingSeason(true)}
             >
-              <Plus className="w-4 h-4 mr-1" /> New Season
+              <Plus className="w-4 h-4" /> <span className="hidden sm:inline ml-1">New Season</span>
             </Button>
-            <Button 
-              variant="outline" 
-              size="sm" 
-              className="bg-transparent border-rose-500/50 text-rose-100 hover:bg-rose-500 hover:text-white"
+            <Button
+              variant="outline"
+              size="sm"
+              className="bg-transparent border-rose-400/50 text-rose-100 hover:bg-rose-500 hover:text-white"
               onClick={handleDeleteData}
               disabled={!selectedSeason}
               title="Delete Data"
@@ -539,18 +584,45 @@ export default function App() {
                 className="bg-white rounded-xl shadow-xl p-6 w-full max-w-md"
               >
                 <h2 className="text-xl font-bold mb-4">Create New Season</h2>
-                <form onSubmit={handleCreateSeason}>
-                  <input
-                    type="text"
-                    placeholder="e.g., 2024/25 Season"
-                    className="w-full border border-slate-300 rounded-md px-3 py-2 mb-4 focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                    value={newSeasonName}
-                    onChange={(e) => setNewSeasonName(e.target.value)}
-                    autoFocus
-                  />
-                  <div className="flex justify-end gap-2">
-                    <Button type="button" variant="ghost" onClick={() => setIsCreatingSeason(false)}>Cancel</Button>
-                    <Button type="submit">Create</Button>
+                <form onSubmit={handleCreateSeason} className="space-y-4">
+                  <div>
+                    <label className="block text-sm font-medium text-slate-600 mb-1">Season Name</label>
+                    <input
+                      type="text"
+                      placeholder="e.g., 2024/25 Season"
+                      className="w-full border border-slate-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                      value={newSeasonName}
+                      onChange={(e) => setNewSeasonName(e.target.value)}
+                      autoFocus
+                      required
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-slate-600 mb-1">
+                      Which team are you managing? <span className="text-slate-400 font-normal">(optional)</span>
+                    </label>
+                    <select
+                      className="w-full border border-slate-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                      value={newSeasonTeam}
+                      onChange={(e) => setNewSeasonTeam(e.target.value)}
+                    >
+                      <option value="">Select team...</option>
+                      {ISRAELI_TEAMS.map(team => (
+                        <option key={team} value={team}>{team}</option>
+                      ))}
+                    </select>
+                    {newSeasonTeam && (
+                      <div className="mt-2 flex items-center gap-2 text-sm text-slate-600">
+                        <div className="w-4 h-4 rounded-full" style={{ backgroundColor: getTeamTheme(newSeasonTeam).primary }} />
+                        Site colors will match {newSeasonTeam}
+                      </div>
+                    )}
+                  </div>
+                  <div className="flex justify-end gap-2 pt-2">
+                    <Button type="button" variant="ghost" onClick={() => { setIsCreatingSeason(false); setNewSeasonTeam(''); }}>Cancel</Button>
+                    <Button type="submit" style={{ backgroundColor: newSeasonTeam ? getTeamTheme(newSeasonTeam).primary : undefined }}>
+                      Create Season
+                    </Button>
                   </div>
                 </form>
               </motion.div>
@@ -897,17 +969,17 @@ export default function App() {
                       </div>
                     )}
                     <div className="mt-3 flex items-center gap-2">
-                      <label className="text-sm text-slate-500">עמדה:</label>
+                      <label className="text-sm text-slate-500">Position:</label>
                       <select
                         className="text-sm border border-slate-200 rounded-md px-2 py-1 focus:ring-2 focus:ring-emerald-500 outline-none"
                         value={selectedPlayerCard.position || ''}
                         onChange={e => handleUpdatePlayerPosition(e.target.value)}
                       >
-                        <option value="">לא הוגדרה</option>
-                        <option value="Goalkeeper">שוער</option>
-                        <option value="Defender">הגנה</option>
-                        <option value="Midfielder">קישור</option>
-                        <option value="Attacker">התקפה</option>
+                        <option value="">Not set</option>
+                        <option value="Goalkeeper">Goalkeeper</option>
+                        <option value="Defender">Defender</option>
+                        <option value="Midfielder">Midfielder</option>
+                        <option value="Attacker">Attacker</option>
                       </select>
                     </div>
                   </div>
@@ -919,29 +991,29 @@ export default function App() {
                 {/* Season Stats Grid (all competitions) */}
                 <div className="grid grid-cols-3 gap-4 mb-6">
                   <div className="bg-emerald-50 rounded-xl p-4 text-center border border-emerald-100">
-                    <p className="text-xs font-semibold text-emerald-600 uppercase tracking-wider mb-1">שערים</p>
+                    <p className="text-xs font-semibold text-emerald-600 uppercase tracking-wider mb-1">Goals</p>
                     <p className="text-3xl font-bold text-emerald-700">{selectedPlayerTotalGoals}</p>
                     <p className="text-xs text-emerald-500 mt-1">
-                      {selectedPlayerHistory.length > 0 ? (selectedPlayerTotalGoals / selectedPlayerHistory.length).toFixed(2) : '0.00'}/משחק
+                      {selectedPlayerHistory.length > 0 ? (selectedPlayerTotalGoals / selectedPlayerHistory.length).toFixed(2) : '0.00'}/match
                     </p>
                   </div>
                   <div className="bg-blue-50 rounded-xl p-4 text-center border border-blue-100">
-                    <p className="text-xs font-semibold text-blue-600 uppercase tracking-wider mb-1">בישולים</p>
+                    <p className="text-xs font-semibold text-blue-600 uppercase tracking-wider mb-1">Assists</p>
                     <p className="text-3xl font-bold text-blue-700">{selectedPlayerTotalAssists}</p>
                     <p className="text-xs text-blue-500 mt-1">
-                      {selectedPlayerHistory.length > 0 ? (selectedPlayerTotalAssists / selectedPlayerHistory.length).toFixed(2) : '0.00'}/משחק
+                      {selectedPlayerHistory.length > 0 ? (selectedPlayerTotalAssists / selectedPlayerHistory.length).toFixed(2) : '0.00'}/match
                     </p>
                   </div>
                   <div className="bg-slate-50 rounded-xl p-4 text-center border border-slate-200">
-                    <p className="text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1">הופעות</p>
+                    <p className="text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1">Apps</p>
                     <p className="text-3xl font-bold text-slate-700">{selectedPlayerHistory.length}</p>
-                    <p className="text-xs text-slate-500 mt-1">משחקים</p>
+                    <p className="text-xs text-slate-500 mt-1">matches</p>
                   </div>
                 </div>
 
                 {/* Match History */}
                 <div>
-                  <h3 className="text-base font-semibold text-slate-700 mb-3">היסטוריית משחקים</h3>
+                  <h3 className="text-base font-semibold text-slate-700 mb-3">Match History</h3>
                   {selectedPlayerHistory.length > 0 ? (
                     <div className="divide-y divide-slate-100 rounded-xl border border-slate-100 max-h-72 overflow-y-auto">
                       {selectedPlayerHistory.map(match => (
@@ -958,12 +1030,12 @@ export default function App() {
                           <div className="flex items-center gap-2 flex-shrink-0">
                             {match.goals > 0 && (
                               <span className="text-xs font-semibold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-100">
-                                {match.goals} {match.goals === 1 ? 'שער' : 'שערים'}
+                                {match.goals} {match.goals === 1 ? 'goal' : 'goals'}
                               </span>
                             )}
                             {match.assists > 0 && (
                               <span className="text-xs font-semibold text-blue-600 bg-blue-50 px-2 py-0.5 rounded-full border border-blue-100">
-                                {match.assists} {match.assists === 1 ? 'בישול' : 'בישולים'}
+                                {match.assists} {match.assists === 1 ? 'assist' : 'assists'}
                               </span>
                             )}
                           </div>
@@ -971,7 +1043,7 @@ export default function App() {
                       ))}
                     </div>
                   ) : (
-                    <p className="text-sm text-slate-400 text-center py-6">אין נתוני משחקים</p>
+                    <p className="text-sm text-slate-400 text-center py-6">No match data available</p>
                   )}
                 </div>
               </motion.div>
@@ -994,7 +1066,7 @@ export default function App() {
                   <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">{lastMatch.competition}</p>
                   <div className="flex items-center justify-center gap-4">
                     <div className="text-right flex-1">
-                      <p className="font-bold text-lg text-slate-900">Maccabi Haifa</p>
+                      <p className="font-bold text-lg text-slate-900">{selectedSeason?.team_name || 'Home'}</p>
                     </div>
                     <div className="bg-emerald-100 text-emerald-800 font-bold text-2xl px-4 py-2 rounded-lg">
                       {lastMatch.goals_for} - {lastMatch.goals_against}
@@ -1057,35 +1129,79 @@ export default function App() {
           </CardHeader>
           <CardContent className="p-0">
             {matches.length > 0 ? (
-              <div className="divide-y divide-slate-100 max-h-96 overflow-y-auto">
-                {matches.slice().reverse().map((match) => (
-                  <div 
-                    key={match.id} 
-                    className="p-4 hover:bg-slate-50 cursor-pointer transition-colors flex items-center justify-between group"
-                    onClick={() => setEditingMatch(match)}
-                  >
-                    <div className="flex items-center gap-4 flex-1">
-                      <div className="w-24 text-sm text-slate-500 font-medium">
-                        {match.match_date ? new Date(match.match_date).toLocaleDateString('en-GB') : 'Unknown Date'}
+              <div className="divide-y divide-slate-100 max-h-[600px] overflow-y-auto">
+                {matches.slice().reverse().map((match) => {
+                  const isExpanded = expandedMatchId === match.id;
+                  const result = match.goals_for > match.goals_against ? 'W' : match.goals_for < match.goals_against ? 'L' : 'D';
+                  const resultColor = result === 'W' ? 'text-emerald-600 bg-emerald-50' : result === 'L' ? 'text-rose-600 bg-rose-50' : 'text-slate-600 bg-slate-100';
+                  return (
+                    <div key={match.id} className="transition-colors">
+                      <div
+                        className="p-4 hover:bg-slate-50 cursor-pointer flex items-center justify-between group"
+                        onClick={() => setExpandedMatchId(isExpanded ? null : match.id)}
+                      >
+                        <div className="flex items-center gap-3 flex-1 min-w-0">
+                          <span className={`text-xs font-bold px-2 py-0.5 rounded flex-shrink-0 ${resultColor}`}>{result}</span>
+                          <div className="text-xs text-slate-400 w-20 flex-shrink-0">
+                            {match.match_date ? new Date(match.match_date + 'T00:00:00').toLocaleDateString('en-GB') : '—'}
+                          </div>
+                          <div className="flex items-center gap-2 flex-1 justify-center">
+                            <span className="font-bold text-slate-900 text-sm" style={{ color: theme.primary }}>{match.goals_for} – {match.goals_against}</span>
+                            <span className="text-sm text-slate-600 truncate">{match.opponent}</span>
+                          </div>
+                          <span className="text-xs text-slate-400 flex-shrink-0 hidden sm:block">{match.competition}</span>
+                        </div>
+                        <div className="flex items-center gap-1 flex-shrink-0 ml-2">
+                          {isExpanded ? <ChevronUp className="w-4 h-4 text-slate-400" /> : <ChevronDown className="w-4 h-4 text-slate-400" />}
+                          <Button
+                            variant="ghost" size="sm"
+                            className="opacity-0 group-hover:opacity-100 transition-opacity text-slate-400 hover:text-emerald-600"
+                            onClick={(e) => { e.stopPropagation(); setEditingMatch(match); }}
+                            title="Edit match"
+                          >
+                            <Edit2 className="w-4 h-4" />
+                          </Button>
+                        </div>
                       </div>
-                      <div className="w-24 text-xs font-semibold text-slate-400 uppercase tracking-wider">
-                        {match.competition}
-                      </div>
-                      <div className="flex items-center gap-3 flex-1 justify-center">
-                        <span className="font-bold text-slate-900 w-32 text-right">Maccabi Haifa</span>
-                        <span className="bg-slate-100 text-slate-800 font-bold px-3 py-1 rounded">
-                          {match.goals_for} - {match.goals_against}
-                        </span>
-                        <span className="font-bold text-slate-900 w-32 text-left">{match.opponent}</span>
-                      </div>
+
+                      {/* Expandable stats panel */}
+                      {isExpanded && (
+                        <div className="bg-slate-50 border-t border-slate-100 px-4 py-4">
+                          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-3">
+                            <div className="text-center">
+                              <p className="text-xs text-slate-500 mb-0.5">Possession</p>
+                              <p className="font-semibold text-slate-800">{match.possession}%</p>
+                            </div>
+                            <div className="text-center">
+                              <p className="text-xs text-slate-500 mb-0.5">xG</p>
+                              <p className="font-semibold text-slate-800">{match.xg}</p>
+                            </div>
+                            <div className="text-center">
+                              <p className="text-xs text-slate-500 mb-0.5">OPPDA</p>
+                              <p className="font-semibold text-slate-800">{match.oppda}</p>
+                            </div>
+                            <div className="text-center">
+                              <p className="text-xs text-slate-500 mb-0.5">Shot Conv.</p>
+                              <p className="font-semibold text-slate-800">{match.shot_conversion}%</p>
+                            </div>
+                          </div>
+                          {match.player_stats && match.player_stats.length > 0 && (
+                            <div className="flex flex-wrap gap-1 mt-2 pt-2 border-t border-slate-200">
+                              <span className="text-xs text-slate-400 mr-1">Players:</span>
+                              {match.player_stats.map(ps => (
+                                <span key={ps.player_id} className="text-xs bg-white border border-slate-200 px-2 py-0.5 rounded text-slate-700">
+                                  {ps.name}
+                                  {ps.goals > 0 && <span className="text-emerald-600 font-bold ml-1">⚽{ps.goals}</span>}
+                                  {ps.assists > 0 && <span className="text-blue-600 font-bold ml-1">🅰{ps.assists}</span>}
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      )}
                     </div>
-                    <div className="opacity-0 group-hover:opacity-100 transition-opacity">
-                      <Button variant="ghost" size="sm" className="text-slate-400 hover:text-emerald-600">
-                        <Edit2 className="w-4 h-4" />
-                      </Button>
-                    </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             ) : (
               <div className="text-center text-slate-500 py-8">
@@ -1254,30 +1370,20 @@ export default function App() {
                     <CardTitle className="text-lg flex items-center justify-between">
                       <span className="flex items-center gap-2">
                         <Users className="w-5 h-5 text-emerald-600" />
-                        הופעות שחקנים
+                        Player Appearances
                       </span>
                       <span className="text-sm font-normal text-slate-500 bg-slate-100 px-2 py-1 rounded-full">
-                        {sortedByApps.length} שחקנים
+                        {sortedByApps.length} Players
                       </span>
                     </CardTitle>
                   </CardHeader>
                   <CardContent className="p-0">
                     <div className="divide-y divide-slate-100">
                       {displayedApps.map((player, index) => {
-                        const posColor = player.position ? POSITION_COLORS[player.position] : '#94a3b8';
-                        const posLabel = player.position ? POSITION_LABELS[player.position] : null;
                         return (
                           <div key={player.id} className="flex items-center justify-between px-4 py-3 hover:bg-slate-50 transition-colors">
                             <div className="flex items-center gap-3 min-w-0">
                               <span className="text-slate-400 font-mono text-sm w-5 flex-shrink-0">{index + 1}.</span>
-                              {posLabel && (
-                                <span
-                                  className="text-xs font-semibold px-1.5 py-0.5 rounded flex-shrink-0"
-                                  style={{ backgroundColor: posColor + '22', color: posColor }}
-                                >
-                                  {posLabel}
-                                </span>
-                              )}
                               <button
                                 className="font-medium text-slate-900 hover:text-emerald-600 hover:underline transition-colors text-left truncate"
                                 onClick={() => handlePlayerClick(player)}
@@ -1288,17 +1394,17 @@ export default function App() {
                             <div className="flex items-center gap-4 flex-shrink-0">
                               {player.goals > 0 && (
                                 <span className="text-xs font-semibold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-100">
-                                  {player.goals} שערים
+                                  {player.goals} {player.goals === 1 ? 'goal' : 'goals'}
                                 </span>
                               )}
                               {player.assists > 0 && (
                                 <span className="text-xs font-semibold text-blue-600 bg-blue-50 px-2 py-0.5 rounded-full border border-blue-100">
-                                  {player.assists} בישולים
+                                  {player.assists} {player.assists === 1 ? 'assist' : 'assists'}
                                 </span>
                               )}
                               <div className="text-right w-16">
                                 <span className="font-bold text-lg text-slate-700">{player.matches_played}</span>
-                                <span className="text-xs text-slate-400 ml-1">הופ'</span>
+                                <span className="text-xs text-slate-400 ml-1">apps</span>
                               </div>
                             </div>
                           </div>
@@ -1311,12 +1417,62 @@ export default function App() {
                         className="w-full p-3 text-sm text-emerald-600 font-medium hover:bg-emerald-50 transition-colors flex items-center justify-center gap-1"
                       >
                         {showAllAppearances ? (
-                          <><ChevronUp className="w-4 h-4" /> הצג פחות</>
+                          <><ChevronUp className="w-4 h-4" /> Show Less</>
                         ) : (
-                          <><ChevronDown className="w-4 h-4" /> הצג את כל {sortedByApps.length} השחקנים</>
+                          <><ChevronDown className="w-4 h-4" /> Show All {sortedByApps.length} Players</>
                         )}
                       </button>
                     )}
+                  </CardContent>
+                </Card>
+              );
+            })()}
+
+            {/* Player Ratings Table */}
+            {playerStats.some(p => p.avg_rating && p.avg_rating > 0) && (() => {
+              const ratedPlayers = [...playerStats]
+                .filter(p => p.avg_rating && p.avg_rating > 0)
+                .sort((a, b) => (b.avg_rating || 0) - (a.avg_rating || 0));
+              return (
+                <Card className="shadow-sm border-slate-200">
+                  <CardHeader className="pb-3 border-b border-slate-100">
+                    <CardTitle className="text-lg flex items-center justify-between">
+                      <span className="flex items-center gap-2">
+                        <Star className="w-5 h-5 text-amber-500" />
+                        Player Ratings
+                      </span>
+                      <span className="text-sm font-normal text-slate-500 bg-slate-100 px-2 py-1 rounded-full">
+                        {ratedPlayers.length} rated
+                      </span>
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent className="p-0">
+                    <div className="divide-y divide-slate-100">
+                      {ratedPlayers.map((player, index) => {
+                        const rating = player.avg_rating || 0;
+                        const ratingColor = rating >= 7.0 ? 'text-emerald-600' : rating >= 6.0 ? 'text-amber-600' : 'text-rose-500';
+                        const ratingBg = rating >= 7.0 ? 'bg-emerald-50 border-emerald-100' : rating >= 6.0 ? 'bg-amber-50 border-amber-100' : 'bg-rose-50 border-rose-100';
+                        return (
+                          <div key={player.id} className="flex items-center justify-between px-4 py-3 hover:bg-slate-50 transition-colors">
+                            <div className="flex items-center gap-3">
+                              <span className="text-slate-400 font-mono text-sm w-5">{index + 1}.</span>
+                              <button
+                                className="font-medium text-slate-900 hover:text-emerald-600 hover:underline transition-colors text-left"
+                                onClick={() => handlePlayerClick(player)}
+                              >
+                                {player.name}
+                              </button>
+                            </div>
+                            <div className="flex items-center gap-4">
+                              <span className="text-xs text-slate-500">{player.matches_played} apps</span>
+                              <span className={`font-bold text-lg px-3 py-0.5 rounded-lg border ${ratingColor} ${ratingBg}`}>
+                                {rating.toFixed(2)}
+                              </span>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
                   </CardContent>
                 </Card>
               );
@@ -1357,21 +1513,21 @@ export default function App() {
                 <CardHeader>
                   <CardTitle className="text-lg flex items-center gap-2">
                     <Users className="w-5 h-5 text-emerald-600" />
-                    פילוח שערים ובישולים לפי עמדה
+                    Goals & Assists by Position
                   </CardTitle>
                 </CardHeader>
                 <CardContent>
                   {positionGoalsData.length === 0 && positionAssistsData.length === 0 ? (
                     <div className="text-center py-8 text-slate-400">
                       <Users className="w-10 h-10 mx-auto mb-3 opacity-20" />
-                      <p className="text-sm">לחץ על שם שחקן כדי לפתוח את הכרטיס ולהגדיר עמדה</p>
-                      <p className="text-xs mt-1 opacity-70">לאחר הגדרת עמדות יוצגו כאן תרשימי עוגה</p>
+                      <p className="text-sm">Click a player's name to open their card and set their position</p>
+                      <p className="text-xs mt-1 opacity-70">Position charts will appear once positions are assigned</p>
                     </div>
                   ) : (
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                       {positionGoalsData.length > 0 && (
                         <div>
-                          <p className="text-sm font-semibold text-center text-slate-600 mb-2">שערים לפי עמדה</p>
+                          <p className="text-sm font-semibold text-center text-slate-600 mb-2">Goals by Position</p>
                           <div className="h-56">
                             <ResponsiveContainer width="100%" height="100%">
                               <PieChart>
@@ -1400,7 +1556,7 @@ export default function App() {
                       )}
                       {positionAssistsData.length > 0 && (
                         <div>
-                          <p className="text-sm font-semibold text-center text-slate-600 mb-2">בישולים לפי עמדה</p>
+                          <p className="text-sm font-semibold text-center text-slate-600 mb-2">Assists by Position</p>
                           <div className="h-56">
                             <ResponsiveContainer width="100%" height="100%">
                               <PieChart>

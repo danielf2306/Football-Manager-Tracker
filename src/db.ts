@@ -2,11 +2,8 @@ import Database from 'better-sqlite3';
 import path from 'path';
 import fs from 'fs';
 
-// Use DB_PATH environment variable if available (useful for Render persistent disks),
-// otherwise default to fm_stats.db in the current directory.
 const dbPath = process.env.DB_PATH || path.resolve(process.cwd(), 'fm_stats.db');
 
-// Ensure the directory exists if using a custom path
 if (process.env.DB_PATH) {
   const dir = path.dirname(dbPath);
   if (!fs.existsSync(dir)) {
@@ -16,7 +13,6 @@ if (process.env.DB_PATH) {
 
 const db = new Database(dbPath);
 
-// Initialize database schema
 db.exec(`
   CREATE TABLE IF NOT EXISTS seasons (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -53,24 +49,35 @@ db.exec(`
     FOREIGN KEY (match_id) REFERENCES matches (id),
     FOREIGN KEY (player_id) REFERENCES players (id)
   );
+
+  CREATE TABLE IF NOT EXISTS match_goals (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    match_id INTEGER NOT NULL,
+    player_id INTEGER,
+    minute INTEGER,
+    is_own_goal INTEGER DEFAULT 0,
+    FOREIGN KEY (match_id) REFERENCES matches (id),
+    FOREIGN KEY (player_id) REFERENCES players (id)
+  );
 `);
 
-// Add match_date column if it doesn't exist
-try {
-  db.prepare('ALTER TABLE matches ADD COLUMN match_date TEXT').run();
-} catch (e: any) {
-  // Ignore error if column already exists
-  if (!e.message.includes('duplicate column name')) {
-    console.error('Error adding match_date column:', e);
-  }
-}
+// Migration guards - each column added safely if it doesn't already exist
+const migrations = [
+  { sql: 'ALTER TABLE matches ADD COLUMN match_date TEXT', label: 'match_date' },
+  { sql: 'ALTER TABLE players ADD COLUMN position TEXT', label: 'position' },
+  { sql: 'ALTER TABLE seasons ADD COLUMN team_name TEXT', label: 'team_name' },
+  { sql: 'ALTER TABLE match_player_stats ADD COLUMN rating REAL DEFAULT 0', label: 'rating' },
+  { sql: 'ALTER TABLE match_player_stats ADD COLUMN yellow_cards INTEGER DEFAULT 0', label: 'yellow_cards' },
+  { sql: 'ALTER TABLE match_player_stats ADD COLUMN red_cards INTEGER DEFAULT 0', label: 'red_cards' },
+];
 
-// Add position column to players if it doesn't exist
-try {
-  db.prepare('ALTER TABLE players ADD COLUMN position TEXT').run();
-} catch (e: any) {
-  if (!e.message.includes('duplicate column name')) {
-    console.error('Error adding position column:', e);
+for (const migration of migrations) {
+  try {
+    db.prepare(migration.sql).run();
+  } catch (e: any) {
+    if (!e.message.includes('duplicate column name')) {
+      console.error(`Error running migration (${migration.label}):`, e);
+    }
   }
 }
 
