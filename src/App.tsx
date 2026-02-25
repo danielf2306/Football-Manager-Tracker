@@ -81,12 +81,55 @@ const TEAM_ENGLISH_NAMES: Record<string, string> = {
 
 const KNOWN_COMPETITIONS = ['ליגת העל', 'גביע המדינה', 'גביע הטוטו', 'אלוף האלופים', 'ליגת האלופות', 'מוקדמות ליגת האלופות'];
 
-function CompetitionEditor({ initial, onSave, onCancel, theme }: { initial: string[]; onSave: (comps: string[]) => void; onCancel: () => void; theme: { primary: string } }) {
+function CompetitionEditor({ initial, onSave, onCancel, theme, seasons, currentSeasonId }: {
+  initial: string[];
+  onSave: (comps: string[]) => void;
+  onCancel: () => void;
+  theme: { primary: string };
+  seasons?: { id: number; name: string }[];
+  currentSeasonId?: number;
+}) {
   const [selected, setSelected] = useState<string[]>(initial);
   const [custom, setCustom] = useState('');
 
+  const copyFromSeason = async (seasonId: number) => {
+    try {
+      const res = await fetch(`/api/seasons/${seasonId}/competitions`);
+      const comps = await res.json();
+      const compNames: string[] = comps.map((c: any) => c.competition);
+      if (compNames.length === 0) {
+        alert('No competitions found in that season');
+        return;
+      }
+      setSelected(prev => {
+        const merged = [...prev];
+        compNames.forEach((c: string) => { if (!merged.includes(c)) merged.push(c); });
+        return merged;
+      });
+    } catch (e) {
+      console.error('Failed to copy competitions:', e);
+    }
+  };
+
+  const otherSeasons = seasons?.filter(s => s.id !== currentSeasonId) || [];
+
   return (
     <div className="space-y-4">
+      {otherSeasons.length > 0 && (
+        <div>
+          <label className="block text-xs font-medium text-gray-500 mb-1">Copy from another season</label>
+          <select
+            className="w-full border border-gray-600 bg-[#0f0f1a] text-white rounded-md px-3 py-1.5 text-xs focus:ring-2 focus:ring-emerald-500 outline-none"
+            value=""
+            onChange={(e) => { if (e.target.value) copyFromSeason(Number(e.target.value)); }}
+          >
+            <option value="">Select season to copy from...</option>
+            {otherSeasons.map(s => (
+              <option key={s.id} value={s.id}>{s.name}</option>
+            ))}
+          </select>
+        </div>
+      )}
       <div className="flex flex-wrap gap-2">
         {KNOWN_COMPETITIONS.map(comp => (
           <button
@@ -2521,6 +2564,8 @@ export default function App() {
                     onSave={handleSaveCompetitions}
                     onCancel={() => setShowCompetitionSetup(false)}
                     theme={theme}
+                    seasons={seasons}
+                    currentSeasonId={selectedSeason?.id}
                   />
                 </motion.div>
               </motion.div>
@@ -2960,20 +3005,25 @@ export default function App() {
                 </div>
                 <span className="text-xs text-gray-500">Last {momentumData.length} matches</span>
               </div>
-              <div className="p-4">
+              <div className="p-2 sm:p-4">
                 <div className="h-48">
                   <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={momentumData} margin={{ top: 10, right: 10, left: -20, bottom: 30 }}>
+                    <BarChart data={momentumData} margin={{ top: 10, right: 5, left: -25, bottom: 30 }}>
                       <CartesianGrid strokeDasharray="3 3" stroke="#1e1e30" vertical={false} />
                       <XAxis
                         dataKey="opponent"
                         tick={(props: any) => {
                           const { x, y, payload } = props;
-                          const words = (payload.value as string).split(' ');
+                          const name = payload.value as string;
+                          const isMobile = window.innerWidth < 640;
+                          const maxChars = isMobile ? 6 : 12;
+                          const truncated = name.length > maxChars ? name.substring(0, maxChars) + '..' : name;
+                          const words = truncated.split(' ');
+                          const fs = isMobile ? 7 : 10;
                           return (
-                            <text x={x} y={y + 8} textAnchor="middle" fill="#6b7280" fontSize={10}>
+                            <text x={x} y={y + 8} textAnchor="middle" fill="#6b7280" fontSize={fs}>
                               {words.map((word: string, i: number) => (
-                                <tspan x={x} dy={i === 0 ? 0 : 12} key={i}>{word}</tspan>
+                                <tspan x={x} dy={i === 0 ? 0 : fs + 2} key={i}>{word}</tspan>
                               ))}
                             </text>
                           );
@@ -2990,14 +3040,22 @@ export default function App() {
                       />
                       <ReferenceLine y={0} stroke="#374151" strokeWidth={1.5} />
                       <RechartsTooltip
-                        contentStyle={{ backgroundColor: '#1a1a2e', border: '1px solid #374151', borderRadius: '12px', padding: '10px 14px' }}
+                        contentStyle={{ backgroundColor: '#1a1a2e', border: '1px solid #374151', borderRadius: '12px', padding: '10px 14px', maxWidth: '220px' }}
                         labelStyle={{ color: '#fff', fontWeight: 600, marginBottom: 4 }}
-                        formatter={(_: any, __: any, props: any) => {
-                          const d = props.payload;
-                          const color = d.result === 'W' ? '#34d399' : d.result === 'L' ? '#fb7185' : '#9ca3af';
-                          return [`${d.score} (${d.result === 'W' ? 'Win' : d.result === 'L' ? 'Loss' : 'Draw'})`, ''];
+                        content={({ active, payload }: any) => {
+                          if (!active || !payload?.[0]) return null;
+                          const d = payload[0].payload;
+                          const resultColor = d.result === 'W' ? '#34d399' : d.result === 'L' ? '#fb7185' : '#9ca3af';
+                          const resultText = d.result === 'W' ? 'Win' : d.result === 'L' ? 'Loss' : 'Draw';
+                          return (
+                            <div style={{ backgroundColor: '#1a1a2e', border: '1px solid #374151', borderRadius: '12px', padding: '10px 14px' }}>
+                              <div style={{ color: '#fff', fontWeight: 600, marginBottom: 4 }}>{d.opponent}</div>
+                              <div style={{ color: resultColor, fontWeight: 600, fontSize: 14 }}>{d.score} ({resultText})</div>
+                              <div style={{ color: '#9ca3af', fontSize: 11, marginTop: 4, whiteSpace: 'normal', wordBreak: 'break-word' }}>{d.competition}</div>
+                              {d.match_date && <div style={{ color: '#6b7280', fontSize: 10, marginTop: 2 }}>{new Date(d.match_date + 'T00:00:00').toLocaleDateString('en-GB')}</div>}
+                            </div>
+                          );
                         }}
-                        labelFormatter={(label: string) => label}
                         cursor={{ fill: 'rgba(255,255,255,0.03)' }}
                       />
                       <Bar dataKey="diff" radius={[4, 4, 0, 0]} maxBarSize={40}>
@@ -4486,14 +4544,14 @@ export default function App() {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4"
+              className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-2 sm:p-4"
               onClick={() => setStatDrillDown(null)}
             >
               <motion.div
                 initial={{ scale: 0.9, opacity: 0 }}
                 animate={{ scale: 1, opacity: 1 }}
                 exit={{ scale: 0.9, opacity: 0 }}
-                className="bg-[#12121c] rounded-2xl border border-gray-800 w-full max-w-lg max-h-[80vh] overflow-hidden shadow-2xl"
+                className="bg-[#12121c] rounded-2xl border border-gray-800 w-full max-w-lg max-h-[85vh] overflow-hidden shadow-2xl"
                 onClick={e => e.stopPropagation()}
               >
                 <div className="px-5 py-4 border-b border-gray-800 flex items-center justify-between">
@@ -4506,12 +4564,12 @@ export default function App() {
                   </button>
                 </div>
                 <div className="overflow-y-auto max-h-[calc(80vh-60px)]">
-                  <table className="w-full text-sm">
+                  <table className="w-full text-sm table-fixed">
                     <thead className="sticky top-0 bg-[#12121c]">
                       <tr className="border-b border-gray-800">
-                        <th className="text-left px-4 py-2 text-gray-400 font-medium">Opponent</th>
-                        <th className="text-left px-2 py-2 text-gray-400 font-medium">Comp</th>
-                        <th className="text-right px-4 py-2 text-gray-400 font-medium">Value</th>
+                        <th className="text-left px-3 py-2 text-gray-400 font-medium w-[35%]">Opponent</th>
+                        <th className="text-left px-2 py-2 text-gray-400 font-medium w-[40%]">Competition</th>
+                        <th className="text-right px-3 py-2 text-gray-400 font-medium w-[25%]">Value</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-gray-800/60">
@@ -4565,14 +4623,14 @@ export default function App() {
                         const resultColor = m.goals_for > m.goals_against ? 'text-emerald-400' : m.goals_for < m.goals_against ? 'text-rose-400' : 'text-gray-400';
                         return (
                           <tr key={m.id} className="hover:bg-gray-800/40 transition-colors">
-                            <td className="px-4 py-2.5">
-                              <span className="text-white">{m.opponent}</span>
-                              <span className={`ml-2 text-xs font-semibold ${resultColor}`}>
+                            <td className="px-3 py-2.5">
+                              <span className="text-white text-xs sm:text-sm">{m.opponent}</span>
+                              <span className={`ml-1.5 text-[10px] sm:text-xs font-semibold ${resultColor}`}>
                                 {m.goals_for}-{m.goals_against}
                               </span>
                             </td>
-                            <td className="px-2 py-2.5 text-xs text-gray-500 max-w-[80px] truncate">{m.competition}</td>
-                            <td className="px-4 py-2.5 text-right font-semibold text-white">{displayValue}</td>
+                            <td className="px-2 py-2.5 text-[10px] sm:text-xs text-gray-500">{m.competition}</td>
+                            <td className="px-3 py-2.5 text-right font-semibold text-white text-xs sm:text-sm">{displayValue}</td>
                           </tr>
                         );
                       })}
