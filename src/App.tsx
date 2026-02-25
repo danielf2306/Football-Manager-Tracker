@@ -2516,7 +2516,7 @@ export default function App() {
               const allRatedPlayers = [...playerStats]
                 .filter(p => p.avg_rating && p.avg_rating > 0)
                 .sort((a, b) => (b.avg_rating || 0) - (a.avg_rating || 0));
-              const featuredPlayers = allRatedPlayers.filter(p => p.matches_played >= 10 && (p.avg_rating || 0) >= 7.2).slice(0, 5);
+              const featuredPlayers = allRatedPlayers.filter(p => p.matches_played >= 10 && (p.avg_rating || 0) >= 7.1).slice(0, 5);
               const otherPlayers = allRatedPlayers.filter(p => !featuredPlayers.includes(p));
               const renderRatingRow = (player: PlayerStat, index: number) => {
                 const rating = player.avg_rating || 0;
