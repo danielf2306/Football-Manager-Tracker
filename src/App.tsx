@@ -174,6 +174,7 @@ export default function App() {
   const [showAllAssisters, setShowAllAssisters] = useState(false);
   const [showAllAppearances, setShowAllAppearances] = useState(false);
   const [statDrillDown, setStatDrillDown] = useState<{ title: string; key: string } | null>(null);
+  const [showLastMatchAdvanced, setShowLastMatchAdvanced] = useState(false);
   const [showAllRatings, setShowAllRatings] = useState(false);
   
   // State for editing matches and monthly summary
@@ -1497,9 +1498,63 @@ export default function App() {
                   </div>
                   <div className="text-center">
                     <p className="text-xs text-gray-500 flex items-center justify-center gap-1"><Zap className="w-3 h-3" /> Shot Conv.</p>
-                    <p className="font-semibold text-white">{lastMatch.shot_conversion}%</p>
+                    <p className="font-semibold text-white">{lastMatch.total_shots > 0 ? ((lastMatch.goals_for / lastMatch.total_shots) * 100).toFixed(1) : '0'}%</p>
                   </div>
                 </div>
+
+                <button
+                  onClick={() => setShowLastMatchAdvanced(!showLastMatchAdvanced)}
+                  className="w-full text-sm font-medium hover:bg-gray-800/40 transition-colors flex items-center justify-center gap-1 py-2 rounded-lg"
+                  style={{ color: theme.primary }}
+                >
+                  {showLastMatchAdvanced ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+                  {showLastMatchAdvanced ? 'Hide' : 'Show'} Advanced Stats
+                </button>
+
+                {showLastMatchAdvanced && (
+                  <div className="grid grid-cols-2 md:grid-cols-4 gap-3 pt-2 border-t border-gray-800">
+                    <div className="text-center">
+                      <p className="text-xs text-gray-500">Shots on Target</p>
+                      <p className="font-semibold text-white">{lastMatch.shots_on_target || 0}/{lastMatch.total_shots || 0}</p>
+                    </div>
+                    <div className="text-center">
+                      <p className="text-xs text-gray-500">Penalties</p>
+                      <p className="font-semibold text-white">{lastMatch.penalties_scored || 0}/{lastMatch.penalties_won || 0}</p>
+                    </div>
+                    <div className="text-center">
+                      <p className="text-xs text-gray-500">Corners</p>
+                      <p className="font-semibold text-white">{lastMatch.corners || 0}</p>
+                    </div>
+                    <div className="text-center">
+                      <p className="text-xs text-gray-500">Fouls</p>
+                      <p className="font-semibold text-white">{lastMatch.fouls || 0}</p>
+                    </div>
+                    <div className="text-center">
+                      <p className="text-xs text-gray-500">Crossing</p>
+                      <p className="font-semibold text-white">{lastMatch.crosses_total > 0 ? `${((lastMatch.crosses_completed / lastMatch.crosses_total) * 100).toFixed(1)}%` : '-'}</p>
+                    </div>
+                    <div className="text-center">
+                      <p className="text-xs text-gray-500">Clear Cut Chances</p>
+                      <p className="font-semibold text-white">{lastMatch.clear_cut_chances || 0}</p>
+                    </div>
+                    <div className="text-center">
+                      <p className="text-xs text-gray-500">Pass Accuracy</p>
+                      <p className="font-semibold text-white">{lastMatch.pass_accuracy ? `${lastMatch.pass_accuracy}%` : '-'}</p>
+                    </div>
+                    <div className="text-center">
+                      <p className="text-xs text-gray-500">Woodwork</p>
+                      <p className="font-semibold text-white">{lastMatch.woodwork || 0}</p>
+                    </div>
+                    <div className="text-center">
+                      <p className="text-xs text-gray-500">Final Third Passes</p>
+                      <p className="font-semibold text-white">{lastMatch.final_third_passes || 0}</p>
+                    </div>
+                    <div className="text-center">
+                      <p className="text-xs text-gray-500">Offsides</p>
+                      <p className="font-semibold text-white">{lastMatch.offsides || 0}</p>
+                    </div>
+                  </div>
+                )}
               </div>
             ) : (
               <div className="text-center text-gray-500 py-4">
