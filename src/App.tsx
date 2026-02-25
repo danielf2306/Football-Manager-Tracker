@@ -91,6 +91,18 @@ interface TeamStats {
   shots_on_target_pct?: string | null;
   total_shots_on_target?: number;
   total_shots?: number;
+  penalties_scored?: number;
+  penalties_won?: number;
+  avg_corners?: string;
+  avg_fouls?: string;
+  crossing_accuracy?: string | null;
+  total_crosses_completed?: number;
+  total_crosses_total?: number;
+  avg_clear_cut_chances?: string;
+  avg_pass_accuracy?: string;
+  avg_woodwork?: string;
+  avg_final_third_passes?: string;
+  avg_offsides?: string;
 }
 
 interface PlayerStat {
@@ -1115,8 +1127,8 @@ export default function App() {
                             }
                           }}
                         />
-                        <Button size="sm" onClick={handleUpdatePlayerName} className="bg-emerald-600 hover:bg-emerald-700">Save</Button>
-                        <Button size="sm" variant="ghost" onClick={() => {
+                        <Button type="button" size="sm" onClick={handleUpdatePlayerName} className="bg-emerald-600 hover:bg-emerald-700">Save</Button>
+                        <Button type="button" size="sm" variant="ghost" onClick={() => {
                           setIsEditingPlayerName(false);
                           setEditingPlayerName(selectedPlayerCard.name);
                         }}>Cancel</Button>
@@ -1633,6 +1645,63 @@ export default function App() {
                   icon={<Activity className="w-4 h-4 text-rose-500" />}
                   trend="lower is better"
                   subtitle="Passes Per Defensive Action"
+                />
+                <StatCard
+                  title="Penalties"
+                  value={teamStats?.penalties_won != null ? `${teamStats.penalties_scored || 0}/${teamStats.penalties_won}` : '-'}
+                  icon={<Target className="w-4 h-4 text-green-400" />}
+                  trend="scored / won"
+                />
+                <StatCard
+                  title="Avg Corners"
+                  value={teamStats?.avg_corners || '-'}
+                  icon={<Flame className="w-4 h-4 text-yellow-400" />}
+                  trend="per match"
+                />
+                <StatCard
+                  title="Avg Fouls"
+                  value={teamStats?.avg_fouls || '-'}
+                  icon={<Shield className="w-4 h-4 text-red-400" />}
+                  trend="per match"
+                  subtitle="lower is better"
+                />
+                <StatCard
+                  title="Crossing Accuracy"
+                  value={teamStats?.crossing_accuracy ? `${teamStats.crossing_accuracy}%` : '-'}
+                  icon={<TrendingUp className="w-4 h-4 text-indigo-400" />}
+                  trend="higher is better"
+                  subtitle={teamStats?.total_crosses_total ? `${teamStats.total_crosses_completed || 0}/${teamStats.total_crosses_total} total` : undefined}
+                />
+                <StatCard
+                  title="Clear Cut Chances"
+                  value={teamStats?.avg_clear_cut_chances || '-'}
+                  icon={<Zap className="w-4 h-4 text-orange-400" />}
+                  trend="per match"
+                />
+                <StatCard
+                  title="Pass Accuracy"
+                  value={teamStats?.avg_pass_accuracy ? `${teamStats.avg_pass_accuracy}%` : '-'}
+                  icon={<Activity className="w-4 h-4 text-teal-400" />}
+                  trend="higher is better"
+                />
+                <StatCard
+                  title="Avg Woodwork"
+                  value={teamStats?.avg_woodwork || '-'}
+                  icon={<Target className="w-4 h-4 text-amber-300" />}
+                  trend="per match"
+                />
+                <StatCard
+                  title="Final Third Passes"
+                  value={teamStats?.avg_final_third_passes || '-'}
+                  icon={<TrendingUp className="w-4 h-4 text-purple-400" />}
+                  trend="per match avg"
+                />
+                <StatCard
+                  title="Avg Offsides"
+                  value={teamStats?.avg_offsides || '-'}
+                  icon={<Shield className="w-4 h-4 text-gray-400" />}
+                  trend="per match"
+                  subtitle="lower is better"
                 />
               </div>
             </div>
