@@ -487,25 +487,30 @@ app.post('/api/upload-stats', async (req, res) => {
       ${knownPlayersHint}
 
       CRITICAL INSTRUCTIONS FOR PLAYER NAMES (OCR ACCURACY IS PARAMOUNT):
-      1. You are acting as a high-precision OCR engine. Read every character EXACTLY as it appears — pixel by pixel.
-      2. DO NOT autocorrect, guess, or fix names based on real-world footballers. This is a video game with fictional regen players.
-      3. Special characters: The letter 'č' is NOT 'c'. The letter 'š' is NOT 's'. The letter 'ž' is NOT 'z'. These diacritics are real parts of the name.
-      4. Letter confusion: Lowercase 'l' (el) can look like uppercase 'I' (eye) or the digit '1'. Read the context carefully.
-         - If surrounded by lowercase letters, it's likely lowercase 'l'
-         - 'rn' combination can look like 'm' — check carefully
-      5. Name examples to be precise about:
-         - 'Alajbegovic' NOT 'Alshagbevic'
-         - 'Faingezicht' NOT 'Faingslicht'
-         - 'Gonstad' NOT 'Gorostidi'
-         - 'Pierrot' NOT 'Pierott'
+      1. You are a high-precision OCR engine. Read every character EXACTLY as it appears — pixel by pixel.
+      2. DO NOT autocorrect, guess, or fix names based on real-world footballers. This is Football Manager — a video game with fictional regen players whose names are NOT real.
+      3. DIACRITICS — these are CRITICAL, they change the identity of a player:
+         - 'č' is NOT 'c' — look for the háček (ˇ) above the letter
+         - 'š' is NOT 's' — look for the háček (ˇ) above the letter
+         - 'ž' is NOT 'z' — look for the háček (ˇ) above the letter
+         - 'ć' is NOT 'c' — look for the acute accent (´) above the letter
+         - 'ñ' is NOT 'n', 'ö' is NOT 'o', 'ü' is NOT 'u', 'é' is NOT 'e'
+         - If a player's name was previously recorded with a diacritic, ALWAYS use that exact spelling
+      4. LETTER CONFUSION — pay extreme attention to these:
+         - lowercase 'l' (el) vs uppercase 'I' (eye) vs digit '1': Context matters. In player names within a word, it's almost always 'l'. At the start of a name, 'I' is more likely.
+         - 'rn' vs 'm': Zoom in mentally. If two vertical strokes are connected at the top, it's 'm'. If there's a gap, it's 'rn'.
+         - 'cl' vs 'd': Look carefully at whether the vertical stroke is connected to a 'c' shape.
+         - 'vv' vs 'w': Check the bottom — 'w' has a single bottom point, 'vv' has two.
+      5. If a player name from the KNOWN PLAYERS list appears in the screenshot, use the EXACT spelling from the known list. Do not re-OCR it differently.
       6. Extract ONLY the surname/main name. Remove first-name initials (e.g., 'M. Jaber' → 'Jaber').
       7. The total goals assigned to players MUST equal goals_for exactly. The total assists SHOULD NOT exceed goals_for.
       8. Extract ALL players from "${teamName}" visible in the match stats (starters AND substitutes).
          Set goals=0 and assists=0 for players who didn't score/assist.
-      9. For each player, extract their FM position abbreviation exactly as shown (GK, CB, LB, RB, LWB, RWB, CDM, DM, CM, CAM, LM, RM, LW, RW, ST, CF).
-      10. If a player's match rating is visible (a decimal number like 7.45 or 6.89), extract it. Set to 0 if not visible.
-      11. If a player received a yellow card (yellow card icon), set yellow_cards=1. Red card → red_cards=1.
-      12. If goal events with minutes are visible in a match report (e.g., "Smith 23'", "Jones 67'"), extract them in goal_events.
+      9. DO NOT include any players from the opponent team. If you are unsure which team a player belongs to, check against the KNOWN PLAYERS list. If the player is NOT in the known list AND you cannot determine their team, skip them.
+      10. For each player, extract their FM position abbreviation exactly as shown (GK, CB, LB, RB, LWB, RWB, CDM, DM, CM, CAM, LM, RM, LW, RW, ST, CF).
+      11. If a player's match rating is visible (a decimal number like 7.45 or 6.89), extract it. Set to 0 if not visible.
+      12. If a player received a yellow card (yellow card icon), set yellow_cards=1. Red card → red_cards=1.
+      13. If goal events with minutes are visible in a match report (e.g., "Smith 23'", "Jones 67'"), extract them in goal_events.
           Each entry in goal_events represents ONE goal (if a player scored twice, add two entries).
 
       ${text ? `Additional Context: "${text}"` : ''}`;
@@ -548,7 +553,7 @@ app.post('/api/upload-stats', async (req, res) => {
             shot_conversion: { type: 'number', description: 'Shot conversion rate percentage' },
             players: {
               type: 'array',
-              description: `ALL players from ${teamName} visible in the match (starters + substitutes). Do NOT include opponent players.`,
+              description: `ONLY players from ${teamName} (starters + substitutes). NEVER include opponent players. If unsure which team a player belongs to, check against known player names or skip them.`,
               items: {
                 type: 'object',
                 properties: {
