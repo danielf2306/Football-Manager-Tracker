@@ -138,6 +138,17 @@ interface Match {
   shot_conversion: number;
   shots_on_target: number;
   total_shots: number;
+  penalties_won: number;
+  penalties_scored: number;
+  corners: number;
+  fouls: number;
+  crosses_completed: number;
+  crosses_total: number;
+  clear_cut_chances: number;
+  pass_accuracy: number;
+  woodwork: number;
+  final_third_passes: number;
+  offsides: number;
   scorers: { name: string; goals: number }[];
   player_stats?: { player_id: number; name: string; goals: number; assists: number; rating?: number; yellow_cards?: number; red_cards?: number }[];
   goal_events?: { player_name: string; minute: number; is_own_goal: boolean; is_penalty: boolean }[];
@@ -162,6 +173,7 @@ export default function App() {
   const [showAllScorers, setShowAllScorers] = useState(false);
   const [showAllAssisters, setShowAllAssisters] = useState(false);
   const [showAllAppearances, setShowAllAppearances] = useState(false);
+  const [statDrillDown, setStatDrillDown] = useState<{ title: string; key: string } | null>(null);
   const [showAllRatings, setShowAllRatings] = useState(false);
   
   // State for editing matches and monthly summary
@@ -1388,7 +1400,7 @@ export default function App() {
         {/* Season Totals Strip */}
         {matches.length > 0 && (
           <div className="grid grid-cols-3 sm:grid-cols-6 gap-2 sm:gap-3">
-            <div className="bg-[#12121c] rounded-xl border border-gray-800 p-3 sm:p-4 text-center">
+            <div className="bg-[#12121c] rounded-xl border border-gray-800 p-3 sm:p-4 text-center cursor-pointer hover:border-gray-700 transition-colors" onClick={() => setStatDrillDown({ title: 'Match Results', key: 'result' })}>
               <p className="text-[10px] sm:text-xs text-gray-400 font-semibold uppercase mb-1">Record</p>
               <p className="text-lg sm:text-xl font-bold">
                 <span className="text-emerald-400">{seasonWins}</span>
@@ -1399,26 +1411,26 @@ export default function App() {
                 <span className="text-gray-500">L</span>
               </p>
             </div>
-            <div className="bg-[#12121c] rounded-xl border border-gray-800 p-3 sm:p-4 text-center">
+            <div className="bg-[#12121c] rounded-xl border border-gray-800 p-3 sm:p-4 text-center cursor-pointer hover:border-gray-700 transition-colors" onClick={() => setStatDrillDown({ title: 'Goals For', key: 'goals_for' })}>
               <p className="text-[10px] sm:text-xs text-emerald-400 font-semibold uppercase mb-1">Goals For</p>
               <p className="text-xl sm:text-2xl font-bold text-emerald-400">{seasonTotalGoalsFor}</p>
             </div>
-            <div className="bg-[#12121c] rounded-xl border border-gray-800 p-3 sm:p-4 text-center">
+            <div className="bg-[#12121c] rounded-xl border border-gray-800 p-3 sm:p-4 text-center cursor-pointer hover:border-gray-700 transition-colors" onClick={() => setStatDrillDown({ title: 'Goals Against', key: 'goals_against' })}>
               <p className="text-[10px] sm:text-xs text-rose-400 font-semibold uppercase mb-1">Goals Against</p>
               <p className="text-xl sm:text-2xl font-bold text-rose-400">{seasonTotalGoalsAgainst}</p>
             </div>
-            <div className="bg-[#12121c] rounded-xl border border-gray-800 p-3 sm:p-4 text-center">
+            <div className="bg-[#12121c] rounded-xl border border-gray-800 p-3 sm:p-4 text-center cursor-pointer hover:border-gray-700 transition-colors" onClick={() => setStatDrillDown({ title: 'Goals For', key: 'goals_for' })}>
               <p className="text-[10px] sm:text-xs text-blue-400 font-semibold uppercase mb-1">Assists</p>
               <p className="text-xl sm:text-2xl font-bold text-blue-400">{seasonTotalAssists}</p>
             </div>
-            <div className="bg-[#12121c] rounded-xl border border-gray-800 p-3 sm:p-4 text-center">
+            <div className="bg-[#12121c] rounded-xl border border-gray-800 p-3 sm:p-4 text-center cursor-pointer hover:border-gray-700 transition-colors" onClick={() => setStatDrillDown({ title: 'Yellow Cards', key: 'yellow_cards' })}>
               <div className="flex items-center justify-center gap-1.5 mb-1">
                 <div className="w-3 h-4 rounded-sm bg-yellow-400" />
                 <p className="text-[10px] sm:text-xs text-yellow-400 font-semibold uppercase">Yellow</p>
               </div>
               <p className="text-xl sm:text-2xl font-bold text-yellow-400">{seasonTotalYellowCards}</p>
             </div>
-            <div className="bg-[#12121c] rounded-xl border border-gray-800 p-3 sm:p-4 text-center">
+            <div className="bg-[#12121c] rounded-xl border border-gray-800 p-3 sm:p-4 text-center cursor-pointer hover:border-gray-700 transition-colors" onClick={() => setStatDrillDown({ title: 'Red Cards', key: 'red_cards' })}>
               <div className="flex items-center justify-center gap-1.5 mb-1">
                 <div className="w-3 h-4 rounded-sm bg-rose-500" />
                 <p className="text-[10px] sm:text-xs text-rose-400 font-semibold uppercase">Red</p>
@@ -1619,12 +1631,14 @@ export default function App() {
                   value={teamStats?.average_possession ? `${teamStats.average_possession}%` : '-'}
                   icon={<Users className="w-4 h-4 text-blue-500" />}
                   trend="higher is better"
+                  onClick={() => setStatDrillDown({ title: 'Possession', key: 'possession' })}
                 />
                 <StatCard
                   title="Shot Conversion"
                   value={teamStats?.shot_conversion ? `${teamStats.shot_conversion}%` : '-'}
                   icon={<Target className="w-4 h-4 text-emerald-500" />}
                   trend="higher is better"
+                  onClick={() => setStatDrillDown({ title: 'Shot Conversion', key: 'shot_conversion' })}
                 />
                 <StatCard
                   title="Shots on Target"
@@ -1632,12 +1646,14 @@ export default function App() {
                   icon={<Target className="w-4 h-4 text-cyan-500" />}
                   trend="higher is better"
                   subtitle={teamStats?.total_shots ? `${teamStats.total_shots_on_target || 0}/${teamStats.total_shots} total` : undefined}
+                  onClick={() => setStatDrillDown({ title: 'Shots on Target', key: 'shots_on_target' })}
                 />
                 <StatCard
                   title="Expected Goals (xG)"
                   value={teamStats?.xg ? teamStats.xg : '-'}
                   icon={<Trophy className="w-4 h-4 text-amber-500" />}
                   trend="higher is better"
+                  onClick={() => setStatDrillDown({ title: 'Expected Goals (xG)', key: 'xg' })}
                 />
                 <StatCard
                   title="OPPDA"
@@ -1645,18 +1661,21 @@ export default function App() {
                   icon={<Activity className="w-4 h-4 text-rose-500" />}
                   trend="lower is better"
                   subtitle="Passes Per Defensive Action"
+                  onClick={() => setStatDrillDown({ title: 'OPPDA', key: 'oppda' })}
                 />
                 <StatCard
                   title="Penalties"
                   value={teamStats?.penalties_won != null ? `${teamStats.penalties_scored || 0}/${teamStats.penalties_won}` : '-'}
                   icon={<Target className="w-4 h-4 text-green-400" />}
                   trend="scored / won"
+                  onClick={() => setStatDrillDown({ title: 'Penalties', key: 'penalties' })}
                 />
                 <StatCard
                   title="Avg Corners"
                   value={teamStats?.avg_corners || '-'}
                   icon={<Flame className="w-4 h-4 text-yellow-400" />}
                   trend="per match"
+                  onClick={() => setStatDrillDown({ title: 'Corners', key: 'corners' })}
                 />
                 <StatCard
                   title="Avg Fouls"
@@ -1664,6 +1683,7 @@ export default function App() {
                   icon={<Shield className="w-4 h-4 text-red-400" />}
                   trend="per match"
                   subtitle="lower is better"
+                  onClick={() => setStatDrillDown({ title: 'Fouls', key: 'fouls' })}
                 />
                 <StatCard
                   title="Crossing Accuracy"
@@ -1671,30 +1691,35 @@ export default function App() {
                   icon={<TrendingUp className="w-4 h-4 text-indigo-400" />}
                   trend="higher is better"
                   subtitle={teamStats?.total_crosses_total ? `${teamStats.total_crosses_completed || 0}/${teamStats.total_crosses_total} total` : undefined}
+                  onClick={() => setStatDrillDown({ title: 'Crossing Accuracy', key: 'crossing' })}
                 />
                 <StatCard
                   title="Clear Cut Chances"
                   value={teamStats?.avg_clear_cut_chances || '-'}
                   icon={<Zap className="w-4 h-4 text-orange-400" />}
                   trend="per match"
+                  onClick={() => setStatDrillDown({ title: 'Clear Cut Chances', key: 'clear_cut_chances' })}
                 />
                 <StatCard
                   title="Pass Accuracy"
                   value={teamStats?.avg_pass_accuracy ? `${teamStats.avg_pass_accuracy}%` : '-'}
                   icon={<Activity className="w-4 h-4 text-teal-400" />}
                   trend="higher is better"
+                  onClick={() => setStatDrillDown({ title: 'Pass Accuracy', key: 'pass_accuracy' })}
                 />
                 <StatCard
                   title="Avg Woodwork"
                   value={teamStats?.avg_woodwork || '-'}
                   icon={<Target className="w-4 h-4 text-amber-300" />}
                   trend="per match"
+                  onClick={() => setStatDrillDown({ title: 'Woodwork', key: 'woodwork' })}
                 />
                 <StatCard
                   title="Final Third Passes"
                   value={teamStats?.avg_final_third_passes || '-'}
                   icon={<TrendingUp className="w-4 h-4 text-purple-400" />}
                   trend="per match avg"
+                  onClick={() => setStatDrillDown({ title: 'Final Third Passes', key: 'final_third_passes' })}
                 />
                 <StatCard
                   title="Avg Offsides"
@@ -1702,6 +1727,7 @@ export default function App() {
                   icon={<Shield className="w-4 h-4 text-gray-400" />}
                   trend="per match"
                   subtitle="lower is better"
+                  onClick={() => setStatDrillDown({ title: 'Offsides', key: 'offsides' })}
                 />
               </div>
             </div>
@@ -1832,8 +1858,8 @@ export default function App() {
               const allRatedPlayers = [...playerStats]
                 .filter(p => p.avg_rating && p.avg_rating > 0)
                 .sort((a, b) => (b.avg_rating || 0) - (a.avg_rating || 0));
-              const featuredPlayers = allRatedPlayers.slice(0, 5);
-              const otherPlayers = allRatedPlayers.slice(5);
+              const featuredPlayers = allRatedPlayers.filter(p => p.matches_played >= 10 && (p.avg_rating || 0) >= 7.2).slice(0, 5);
+              const otherPlayers = allRatedPlayers.filter(p => !featuredPlayers.includes(p));
               const renderRatingRow = (player: PlayerStat, index: number) => {
                 const rating = player.avg_rating || 0;
                 const ratingColor = rating >= 7.0 ? 'text-emerald-400' : rating >= 6.0 ? 'text-amber-400' : 'text-rose-400';
@@ -2403,6 +2429,109 @@ export default function App() {
           )}
         </AnimatePresence>
 
+        {/* Stat Drill-Down Modal */}
+        <AnimatePresence>
+          {statDrillDown && (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4"
+              onClick={() => setStatDrillDown(null)}
+            >
+              <motion.div
+                initial={{ scale: 0.9, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                exit={{ scale: 0.9, opacity: 0 }}
+                className="bg-[#12121c] rounded-2xl border border-gray-800 w-full max-w-lg max-h-[80vh] overflow-hidden shadow-2xl"
+                onClick={e => e.stopPropagation()}
+              >
+                <div className="px-5 py-4 border-b border-gray-800 flex items-center justify-between">
+                  <span className="flex items-center gap-2">
+                    <Activity className="w-5 h-5" style={{ color: theme.primary }} />
+                    <h3 className="text-lg font-bold text-white">{statDrillDown.title} — Per Match</h3>
+                  </span>
+                  <button onClick={() => setStatDrillDown(null)} className="text-gray-400 hover:text-white transition-colors">
+                    <X className="w-5 h-5" />
+                  </button>
+                </div>
+                <div className="overflow-y-auto max-h-[calc(80vh-60px)]">
+                  <table className="w-full text-sm">
+                    <thead className="sticky top-0 bg-[#12121c]">
+                      <tr className="border-b border-gray-800">
+                        <th className="text-left px-4 py-2 text-gray-400 font-medium">Opponent</th>
+                        <th className="text-left px-2 py-2 text-gray-400 font-medium">Comp</th>
+                        <th className="text-right px-4 py-2 text-gray-400 font-medium">Value</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-gray-800/60">
+                      {matches.map((m) => {
+                        const key = statDrillDown.key;
+                        let displayValue: string = '-';
+                        if (key === 'result') {
+                          const r = m.goals_for > m.goals_against ? 'W' : m.goals_for < m.goals_against ? 'L' : 'D';
+                          displayValue = `${r} ${m.goals_for}-${m.goals_against}`;
+                        } else if (key === 'goals_for') {
+                          displayValue = String(m.goals_for);
+                        } else if (key === 'goals_against') {
+                          displayValue = String(m.goals_against);
+                        } else if (key === 'possession') {
+                          displayValue = `${m.possession}%`;
+                        } else if (key === 'shot_conversion') {
+                          displayValue = m.total_shots > 0 ? `${((m.goals_for / m.total_shots) * 100).toFixed(1)}%` : '-';
+                        } else if (key === 'shots_on_target') {
+                          displayValue = `${m.shots_on_target || 0}/${m.total_shots || 0}`;
+                        } else if (key === 'xg') {
+                          displayValue = String(m.xg || 0);
+                        } else if (key === 'oppda') {
+                          displayValue = String(m.oppda || 0);
+                        } else if (key === 'penalties') {
+                          displayValue = `${m.penalties_scored || 0}/${m.penalties_won || 0}`;
+                        } else if (key === 'corners') {
+                          displayValue = String(m.corners || 0);
+                        } else if (key === 'fouls') {
+                          displayValue = String(m.fouls || 0);
+                        } else if (key === 'crossing') {
+                          displayValue = m.crosses_total > 0 ? `${((m.crosses_completed / m.crosses_total) * 100).toFixed(1)}% (${m.crosses_completed}/${m.crosses_total})` : '-';
+                        } else if (key === 'clear_cut_chances') {
+                          displayValue = String(m.clear_cut_chances || 0);
+                        } else if (key === 'pass_accuracy') {
+                          displayValue = m.pass_accuracy ? `${m.pass_accuracy}%` : '-';
+                        } else if (key === 'woodwork') {
+                          displayValue = String(m.woodwork || 0);
+                        } else if (key === 'final_third_passes') {
+                          displayValue = String(m.final_third_passes || 0);
+                        } else if (key === 'offsides') {
+                          displayValue = String(m.offsides || 0);
+                        } else if (key === 'yellow_cards') {
+                          const yc = (m.player_stats || []).reduce((s, p) => s + (p.yellow_cards || 0), 0);
+                          displayValue = String(yc);
+                        } else if (key === 'red_cards') {
+                          const rc = (m.player_stats || []).reduce((s, p) => s + (p.red_cards || 0), 0);
+                          displayValue = String(rc);
+                        }
+                        const resultColor = m.goals_for > m.goals_against ? 'text-emerald-400' : m.goals_for < m.goals_against ? 'text-rose-400' : 'text-gray-400';
+                        return (
+                          <tr key={m.id} className="hover:bg-gray-800/40 transition-colors">
+                            <td className="px-4 py-2.5">
+                              <span className="text-white">{m.opponent}</span>
+                              <span className={`ml-2 text-xs font-semibold ${resultColor}`}>
+                                {m.goals_for}-{m.goals_against}
+                              </span>
+                            </td>
+                            <td className="px-2 py-2.5 text-xs text-gray-500 max-w-[80px] truncate">{m.competition}</td>
+                            <td className="px-4 py-2.5 text-right font-semibold text-white">{displayValue}</td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
         {/* Image Lightbox Modal */}
         <AnimatePresence>
           {lightboxImage && (
@@ -2441,9 +2570,12 @@ export default function App() {
   );
 }
 
-function StatCard({ title, value, icon, subtitle, trend }: { title: string, value: string | number, icon: React.ReactNode, subtitle?: string, trend?: string }) {
+function StatCard({ title, value, icon, subtitle, trend, onClick }: { title: string, value: string | number, icon: React.ReactNode, subtitle?: string, trend?: string, onClick?: () => void }) {
   return (
-    <div className="bg-[#12121c] rounded-xl border border-gray-800 hover:border-gray-700 transition-colors shadow-lg shadow-black/20 p-5">
+    <div
+      className={`bg-[#12121c] rounded-xl border border-gray-800 hover:border-gray-700 transition-colors shadow-lg shadow-black/20 p-5 ${onClick ? 'cursor-pointer' : ''}`}
+      onClick={onClick}
+    >
       <div className="flex justify-between items-start mb-4">
         <p className="text-sm font-medium text-gray-400">{title}</p>
         <div className="p-2 bg-gray-800/50 rounded-lg">
