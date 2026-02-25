@@ -66,6 +66,11 @@ interface TeamStats {
   shot_conversion: number;
   xg: number;
   oppda: number;
+  goals_for?: number;
+  goals_against?: number;
+  matches_played?: number;
+  total_yellow_cards?: number;
+  total_red_cards?: number;
 }
 
 interface PlayerStat {
@@ -100,7 +105,7 @@ interface Match {
   oppda: number;
   shot_conversion: number;
   scorers: { name: string; goals: number }[];
-  player_stats?: { player_id: number; name: string; goals: number; assists: number }[];
+  player_stats?: { player_id: number; name: string; goals: number; assists: number; rating?: number; yellow_cards?: number; red_cards?: number }[];
 }
 
 export default function App() {
@@ -138,6 +143,10 @@ export default function App() {
 
   // State for image lightbox
   const [lightboxImage, setLightboxImage] = useState<string | null>(null);
+
+  // State for player card match editing
+  const [editingPlayerMatchId, setEditingPlayerMatchId] = useState<number | null>(null);
+  const [editingPlayerMatchStats, setEditingPlayerMatchStats] = useState<{ goals: number; assists: number; rating: number; yellow_cards: number; red_cards: number }>({ goals: 0, assists: 0, rating: 0, yellow_cards: 0, red_cards: 0 });
 
   const theme = getTeamTheme(selectedSeason?.team_name, selectedSeason?.team_color);
   const competitions = ['All', 'מוקדמות ליגת האלופות', 'ליגת האלופות', 'גביע הטוטו', 'אלוף האלופים', 'ליגת העל', 'גביע המדינה'];
@@ -466,6 +475,25 @@ export default function App() {
     }
   };
 
+  const handleUpdatePlayerMatchStats = async (matchId: number, playerId: number) => {
+    try {
+      const res = await fetch(`/api/matches/${matchId}/players/${playerId}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(editingPlayerMatchStats),
+      });
+      if (res.ok) {
+        setEditingPlayerMatchId(null);
+        if (selectedSeason) fetchSeasonStats(selectedSeason.id, selectedCompetition);
+      } else {
+        alert('Failed to update player stats.');
+      }
+    } catch (error) {
+      console.error('Error updating player match stats:', error);
+      alert('Error updating player stats.');
+    }
+  };
+
   const getPlayerMatchHistory = (playerId: number) => {
     return matches
       .filter(m => m.player_stats?.some(ps => ps.player_id === playerId))
@@ -480,6 +508,9 @@ export default function App() {
           goals_against: m.goals_against,
           goals: stat?.goals || 0,
           assists: stat?.assists || 0,
+          rating: stat?.rating || 0,
+          yellow_cards: stat?.yellow_cards || 0,
+          red_cards: stat?.red_cards || 0,
         };
       });
   };
@@ -487,6 +518,15 @@ export default function App() {
   const selectedPlayerHistory = selectedPlayerCard ? getPlayerMatchHistory(selectedPlayerCard.id) : [];
   const selectedPlayerTotalGoals = selectedPlayerHistory.reduce((acc, m) => acc + m.goals, 0);
   const selectedPlayerTotalAssists = selectedPlayerHistory.reduce((acc, m) => acc + m.assists, 0);
+  const selectedPlayerTotalYellows = selectedPlayerHistory.reduce((acc, m) => acc + m.yellow_cards, 0);
+  const selectedPlayerTotalReds = selectedPlayerHistory.reduce((acc, m) => acc + m.red_cards, 0);
+
+  // Season-wide totals
+  const seasonTotalGoalsFor = matches.reduce((acc, m) => acc + m.goals_for, 0);
+  const seasonTotalGoalsAgainst = matches.reduce((acc, m) => acc + m.goals_against, 0);
+  const seasonTotalAssists = playerStats.reduce((acc, p) => acc + p.assists, 0);
+  const seasonTotalYellowCards = playerStats.reduce((acc, p) => acc + (p.yellow_cards || 0), 0);
+  const seasonTotalRedCards = playerStats.reduce((acc, p) => acc + (p.red_cards || 0), 0);
 
   const positionGoalsData = (() => {
     const grouped: Record<string, number> = { 'Goalkeeper': 0, 'Defender': 0, 'Midfielder': 0, 'Attacker': 0 };
@@ -1045,8 +1085,8 @@ export default function App() {
                 </div>
 
                 {/* Season Stats Grid (all competitions) */}
-                <div className="grid grid-cols-3 gap-2 sm:gap-4 mb-4 sm:mb-6">
-                  <div className="bg-emerald-500/10 rounded-xl p-2.5 sm:p-4 text-center border border-emerald-500/20">
+                <div className="grid grid-cols-3 gap-2 sm:gap-3 mb-3">
+                  <div className="bg-emerald-500/10 rounded-xl p-2.5 sm:p-3 text-center border border-emerald-500/20">
                     <Target className="w-4 h-4 text-emerald-400 mx-auto mb-1" />
                     <p className="text-[10px] sm:text-xs font-semibold text-emerald-400 uppercase tracking-wider mb-1">Goals</p>
                     <p className="text-2xl sm:text-3xl font-bold text-emerald-400">{selectedPlayerTotalGoals}</p>
@@ -1054,7 +1094,7 @@ export default function App() {
                       {selectedPlayerHistory.length > 0 ? (selectedPlayerTotalGoals / selectedPlayerHistory.length).toFixed(2) : '0.00'}/match
                     </p>
                   </div>
-                  <div className="bg-blue-500/10 rounded-xl p-2.5 sm:p-4 text-center border border-blue-500/20">
+                  <div className="bg-blue-500/10 rounded-xl p-2.5 sm:p-3 text-center border border-blue-500/20">
                     <TrendingUp className="w-4 h-4 text-blue-400 mx-auto mb-1" />
                     <p className="text-[10px] sm:text-xs font-semibold text-blue-400 uppercase tracking-wider mb-1">Assists</p>
                     <p className="text-2xl sm:text-3xl font-bold text-blue-400">{selectedPlayerTotalAssists}</p>
@@ -1062,11 +1102,24 @@ export default function App() {
                       {selectedPlayerHistory.length > 0 ? (selectedPlayerTotalAssists / selectedPlayerHistory.length).toFixed(2) : '0.00'}/match
                     </p>
                   </div>
-                  <div className="bg-gray-800/50 rounded-xl p-2.5 sm:p-4 text-center border border-gray-700/30">
+                  <div className="bg-gray-800/50 rounded-xl p-2.5 sm:p-3 text-center border border-gray-700/30">
                     <Swords className="w-4 h-4 text-gray-400 mx-auto mb-1" />
                     <p className="text-[10px] sm:text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1">Apps</p>
                     <p className="text-2xl sm:text-3xl font-bold text-white">{selectedPlayerHistory.length}</p>
                     <p className="text-xs text-gray-500 mt-1">matches</p>
+                  </div>
+                </div>
+                {/* Cards row */}
+                <div className="grid grid-cols-2 gap-2 sm:gap-3 mb-4 sm:mb-6">
+                  <div className="bg-yellow-500/10 rounded-xl p-2 sm:p-3 text-center border border-yellow-500/20 flex items-center justify-center gap-2">
+                    <div className="w-4 h-5 sm:w-5 sm:h-6 rounded-sm bg-yellow-400 flex-shrink-0" />
+                    <span className="text-lg sm:text-xl font-bold text-yellow-400">{selectedPlayerTotalYellows}</span>
+                    <span className="text-[10px] sm:text-xs text-yellow-500/70 uppercase font-semibold">Yellow</span>
+                  </div>
+                  <div className="bg-rose-500/10 rounded-xl p-2 sm:p-3 text-center border border-rose-500/20 flex items-center justify-center gap-2">
+                    <div className="w-4 h-5 sm:w-5 sm:h-6 rounded-sm bg-rose-500 flex-shrink-0" />
+                    <span className="text-lg sm:text-xl font-bold text-rose-400">{selectedPlayerTotalReds}</span>
+                    <span className="text-[10px] sm:text-xs text-rose-500/70 uppercase font-semibold">Red</span>
                   </div>
                 </div>
 
@@ -1074,32 +1127,115 @@ export default function App() {
                 <div>
                   <h3 className="text-base font-semibold text-white mb-3 flex items-center gap-2"><Swords className="w-4 h-4" style={{ color: theme.primary }} /> Match History</h3>
                   {selectedPlayerHistory.length > 0 ? (
-                    <div className="divide-y divide-gray-700/50 rounded-xl border border-gray-700/50 max-h-72 overflow-y-auto bg-[#0f0f1a]">
-                      {selectedPlayerHistory.map(match => (
-                        <div key={match.match_id} className="flex items-center justify-between p-3 hover:bg-gray-800/50 transition-colors">
-                          <div className="flex items-center gap-3 min-w-0 flex-1">
-                            <span className="text-xs text-gray-500 w-20 flex-shrink-0">
-                              {match.match_date ? new Date(match.match_date + 'T00:00:00').toLocaleDateString('en-GB') : 'Unknown'}
-                            </span>
-                            <span className="text-sm font-medium text-gray-200 truncate">{match.opponent}</span>
-                            <span className="text-xs text-gray-500 flex-shrink-0 hidden sm:block">
-                              {match.goals_for}-{match.goals_against}
-                            </span>
-                          </div>
-                          <div className="flex items-center gap-2 flex-shrink-0">
-                            {match.goals > 0 && (
-                              <span className="text-xs font-semibold text-emerald-400 bg-emerald-500/15 px-2 py-0.5 rounded-full border border-emerald-500/20">
-                                {match.goals} {match.goals === 1 ? 'goal' : 'goals'}
-                              </span>
+                    <div className="divide-y divide-gray-700/50 rounded-xl border border-gray-700/50 max-h-80 overflow-y-auto bg-[#0f0f1a]">
+                      {selectedPlayerHistory.map(match => {
+                        const isEditing = editingPlayerMatchId === match.match_id;
+                        return (
+                          <div key={match.match_id}>
+                            <div className="flex items-center justify-between p-2.5 sm:p-3 hover:bg-gray-800/50 transition-colors">
+                              <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
+                                <span className="text-xs text-gray-500 w-16 sm:w-20 flex-shrink-0">
+                                  {match.match_date ? new Date(match.match_date + 'T00:00:00').toLocaleDateString('en-GB') : '—'}
+                                </span>
+                                <span className="text-sm font-medium text-gray-200 truncate">{match.opponent}</span>
+                                <span className="text-xs text-gray-500 flex-shrink-0 hidden sm:block">
+                                  {match.goals_for}-{match.goals_against}
+                                </span>
+                              </div>
+                              <div className="flex items-center gap-1 sm:gap-2 flex-shrink-0">
+                                {match.goals > 0 && (
+                                  <span className="text-[10px] sm:text-xs font-semibold text-emerald-400 bg-emerald-500/15 px-1.5 sm:px-2 py-0.5 rounded-full border border-emerald-500/20">
+                                    {match.goals}G
+                                  </span>
+                                )}
+                                {match.assists > 0 && (
+                                  <span className="text-[10px] sm:text-xs font-semibold text-blue-400 bg-blue-500/15 px-1.5 sm:px-2 py-0.5 rounded-full border border-blue-500/20">
+                                    {match.assists}A
+                                  </span>
+                                )}
+                                {match.yellow_cards > 0 && (
+                                  <div className="w-3 h-4 rounded-sm bg-yellow-400 flex-shrink-0" title="Yellow card" />
+                                )}
+                                {match.red_cards > 0 && (
+                                  <div className="w-3 h-4 rounded-sm bg-rose-500 flex-shrink-0" title="Red card" />
+                                )}
+                                {match.rating > 0 && (
+                                  <span className={`text-[10px] sm:text-xs font-bold px-1.5 py-0.5 rounded ${match.rating >= 7 ? 'text-emerald-400 bg-emerald-500/15' : match.rating >= 6 ? 'text-amber-400 bg-amber-500/15' : 'text-rose-400 bg-rose-500/15'}`}>
+                                    {match.rating.toFixed(1)}
+                                  </span>
+                                )}
+                                <button
+                                  className="text-gray-600 hover:text-gray-300 transition-colors p-0.5"
+                                  onClick={() => {
+                                    if (isEditing) {
+                                      setEditingPlayerMatchId(null);
+                                    } else {
+                                      setEditingPlayerMatchId(match.match_id);
+                                      setEditingPlayerMatchStats({
+                                        goals: match.goals,
+                                        assists: match.assists,
+                                        rating: match.rating,
+                                        yellow_cards: match.yellow_cards,
+                                        red_cards: match.red_cards,
+                                      });
+                                    }
+                                  }}
+                                  title="Edit stats"
+                                >
+                                  <Edit2 className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+                            </div>
+
+                            {/* Inline edit form */}
+                            {isEditing && selectedPlayerCard && (
+                              <div className="bg-gray-800/40 px-3 py-3 border-t border-gray-700/30">
+                                <div className="grid grid-cols-3 sm:grid-cols-5 gap-2 mb-3">
+                                  <div>
+                                    <label className="text-[10px] text-gray-500 block mb-0.5">Goals</label>
+                                    <input type="number" min="0" className="w-full bg-[#0f0f1a] border border-gray-600 rounded px-2 py-1 text-sm text-white focus:ring-1 focus:ring-emerald-500 outline-none"
+                                      value={editingPlayerMatchStats.goals}
+                                      onChange={e => setEditingPlayerMatchStats(prev => ({ ...prev, goals: Number(e.target.value) }))}
+                                    />
+                                  </div>
+                                  <div>
+                                    <label className="text-[10px] text-gray-500 block mb-0.5">Assists</label>
+                                    <input type="number" min="0" className="w-full bg-[#0f0f1a] border border-gray-600 rounded px-2 py-1 text-sm text-white focus:ring-1 focus:ring-emerald-500 outline-none"
+                                      value={editingPlayerMatchStats.assists}
+                                      onChange={e => setEditingPlayerMatchStats(prev => ({ ...prev, assists: Number(e.target.value) }))}
+                                    />
+                                  </div>
+                                  <div>
+                                    <label className="text-[10px] text-gray-500 block mb-0.5">Rating</label>
+                                    <input type="number" min="0" max="10" step="0.1" className="w-full bg-[#0f0f1a] border border-gray-600 rounded px-2 py-1 text-sm text-white focus:ring-1 focus:ring-emerald-500 outline-none"
+                                      value={editingPlayerMatchStats.rating}
+                                      onChange={e => setEditingPlayerMatchStats(prev => ({ ...prev, rating: Number(e.target.value) }))}
+                                    />
+                                  </div>
+                                  <div>
+                                    <label className="text-[10px] text-yellow-400 block mb-0.5">Yellow</label>
+                                    <input type="number" min="0" className="w-full bg-[#0f0f1a] border border-gray-600 rounded px-2 py-1 text-sm text-white focus:ring-1 focus:ring-emerald-500 outline-none"
+                                      value={editingPlayerMatchStats.yellow_cards}
+                                      onChange={e => setEditingPlayerMatchStats(prev => ({ ...prev, yellow_cards: Number(e.target.value) }))}
+                                    />
+                                  </div>
+                                  <div>
+                                    <label className="text-[10px] text-rose-400 block mb-0.5">Red</label>
+                                    <input type="number" min="0" className="w-full bg-[#0f0f1a] border border-gray-600 rounded px-2 py-1 text-sm text-white focus:ring-1 focus:ring-emerald-500 outline-none"
+                                      value={editingPlayerMatchStats.red_cards}
+                                      onChange={e => setEditingPlayerMatchStats(prev => ({ ...prev, red_cards: Number(e.target.value) }))}
+                                    />
+                                  </div>
+                                </div>
+                                <div className="flex justify-end gap-2">
+                                  <Button size="sm" variant="ghost" className="text-xs h-7" onClick={() => setEditingPlayerMatchId(null)}>Cancel</Button>
+                                  <Button size="sm" className="text-xs h-7 bg-emerald-600 hover:bg-emerald-700 text-white" onClick={() => handleUpdatePlayerMatchStats(match.match_id, selectedPlayerCard.id)}>Save</Button>
+                                </div>
+                              </div>
                             )}
-                            {match.assists > 0 && (
-                              <span className="text-xs font-semibold text-blue-400 bg-blue-500/15 px-2 py-0.5 rounded-full border border-blue-500/20">
-                                {match.assists} {match.assists === 1 ? 'assist' : 'assists'}
-                              </span>
-                            )}
                           </div>
-                        </div>
-                      ))}
+                        );
+                      })}
                     </div>
                   ) : (
                     <p className="text-sm text-gray-500 text-center py-6">No match data available</p>
@@ -1109,6 +1245,38 @@ export default function App() {
             </motion.div>
           )}
         </AnimatePresence>
+
+        {/* Season Totals Strip */}
+        {matches.length > 0 && (
+          <div className="grid grid-cols-3 sm:grid-cols-5 gap-2 sm:gap-3">
+            <div className="bg-[#12121c] rounded-xl border border-gray-800 p-3 sm:p-4 text-center">
+              <p className="text-[10px] sm:text-xs text-emerald-400 font-semibold uppercase mb-1">Goals For</p>
+              <p className="text-xl sm:text-2xl font-bold text-emerald-400">{seasonTotalGoalsFor}</p>
+            </div>
+            <div className="bg-[#12121c] rounded-xl border border-gray-800 p-3 sm:p-4 text-center">
+              <p className="text-[10px] sm:text-xs text-rose-400 font-semibold uppercase mb-1">Goals Against</p>
+              <p className="text-xl sm:text-2xl font-bold text-rose-400">{seasonTotalGoalsAgainst}</p>
+            </div>
+            <div className="bg-[#12121c] rounded-xl border border-gray-800 p-3 sm:p-4 text-center">
+              <p className="text-[10px] sm:text-xs text-blue-400 font-semibold uppercase mb-1">Assists</p>
+              <p className="text-xl sm:text-2xl font-bold text-blue-400">{seasonTotalAssists}</p>
+            </div>
+            <div className="bg-[#12121c] rounded-xl border border-gray-800 p-3 sm:p-4 text-center">
+              <div className="flex items-center justify-center gap-1.5 mb-1">
+                <div className="w-3 h-4 rounded-sm bg-yellow-400" />
+                <p className="text-[10px] sm:text-xs text-yellow-400 font-semibold uppercase">Yellow</p>
+              </div>
+              <p className="text-xl sm:text-2xl font-bold text-yellow-400">{seasonTotalYellowCards}</p>
+            </div>
+            <div className="bg-[#12121c] rounded-xl border border-gray-800 p-3 sm:p-4 text-center">
+              <div className="flex items-center justify-center gap-1.5 mb-1">
+                <div className="w-3 h-4 rounded-sm bg-rose-500" />
+                <p className="text-[10px] sm:text-xs text-rose-400 font-semibold uppercase">Red</p>
+              </div>
+              <p className="text-xl sm:text-2xl font-bold text-rose-400">{seasonTotalRedCards}</p>
+            </div>
+          </div>
+        )}
 
         {/* Last Match Widget */}
         <div className="bg-[#12121c] rounded-2xl border border-gray-800 overflow-hidden shadow-lg shadow-black/30">
