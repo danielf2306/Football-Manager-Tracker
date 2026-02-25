@@ -148,6 +148,13 @@ export default function App() {
   const [editingPlayerMatchId, setEditingPlayerMatchId] = useState<number | null>(null);
   const [editingPlayerMatchStats, setEditingPlayerMatchStats] = useState<{ goals: number; assists: number; rating: number; yellow_cards: number; red_cards: number }>({ goals: 0, assists: 0, rating: 0, yellow_cards: 0, red_cards: 0 });
 
+  // Goal timing data
+  const [goalTiming, setGoalTiming] = useState<Record<string, number> | null>(null);
+  const [hasGoalTimingData, setHasGoalTimingData] = useState(false);
+
+  // Per-player per-competition card suspension data
+  const [playerCardsByCompetition, setPlayerCardsByCompetition] = useState<Record<number, Record<string, { yellows: number; reds: number; threshold: number; suspended: number }>>>({});
+
   const theme = getTeamTheme(selectedSeason?.team_name, selectedSeason?.team_color);
   const competitions = ['All', 'מוקדמות ליגת האלופות', 'ליגת האלופות', 'גביע הטוטו', 'אלוף האלופים', 'ליגת העל', 'גביע המדינה'];
 
@@ -183,6 +190,9 @@ export default function App() {
       setStreaks(data.streaks);
       setLastMatch(data.lastMatch);
       setMatches(data.matches || []);
+      setGoalTiming(data.goalTiming || null);
+      setHasGoalTimingData(data.hasGoalTimingData || false);
+      setPlayerCardsByCompetition(data.playerCardsByCompetition || {});
     } catch (error) {
       console.error('Failed to fetch stats:', error);
     }
@@ -527,6 +537,21 @@ export default function App() {
   const seasonTotalAssists = playerStats.reduce((acc, p) => acc + p.assists, 0);
   const seasonTotalYellowCards = playerStats.reduce((acc, p) => acc + (p.yellow_cards || 0), 0);
   const seasonTotalRedCards = playerStats.reduce((acc, p) => acc + (p.red_cards || 0), 0);
+
+  // Suspension data from server (per-player per-competition)
+  const selectedPlayerCards = selectedPlayerCard ? (playerCardsByCompetition[selectedPlayerCard.id] || {}) : {};
+
+  // Goal timing chart data
+  const goalTimingChartData = goalTiming ? [
+    { period: '0-15', goals: goalTiming['0-15'] || 0 },
+    { period: '15-30', goals: goalTiming['15-30'] || 0 },
+    { period: '30-45', goals: goalTiming['30-45'] || 0 },
+    { period: '45+', goals: goalTiming['45+'] || 0 },
+    { period: '45-60', goals: goalTiming['45-60'] || 0 },
+    { period: '60-75', goals: goalTiming['60-75'] || 0 },
+    { period: '75-90', goals: goalTiming['75-90'] || 0 },
+    { period: '90+', goals: goalTiming['90+'] || 0 },
+  ] : [];
 
   const positionGoalsData = (() => {
     const grouped: Record<string, number> = { 'Goalkeeper': 0, 'Defender': 0, 'Midfielder': 0, 'Attacker': 0 };
@@ -1122,6 +1147,52 @@ export default function App() {
                     <span className="text-[10px] sm:text-xs text-rose-500/70 uppercase font-semibold">Red</span>
                   </div>
                 </div>
+
+                {/* Suspension Tracker per Competition */}
+                {Object.keys(selectedPlayerCards).length > 0 && (
+                  <div className="mb-4 sm:mb-6">
+                    <h3 className="text-sm font-semibold text-white mb-2 flex items-center gap-2">
+                      <Shield className="w-4 h-4 text-amber-400" /> Disciplinary Status
+                    </h3>
+                    <div className="rounded-xl border border-gray-700/50 overflow-hidden bg-[#0f0f1a] divide-y divide-gray-700/30">
+                      {Object.entries(selectedPlayerCards).map(([comp, rawData]) => {
+                        const data = rawData as { yellows: number; reds: number; threshold: number; suspended: number };
+                        const remaining = data.threshold - (data.yellows % data.threshold);
+                        const isCloseToSuspension = remaining <= 1 && (data.yellows % data.threshold) > 0;
+                        return (
+                          <div key={comp} className="px-3 py-2 flex items-center justify-between gap-2">
+                            <div className="min-w-0">
+                              <span className="text-xs font-medium text-gray-300 block truncate">{comp}</span>
+                              <span className="text-[10px] text-gray-500">
+                                Suspension at {data.threshold} yellows
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-2 flex-shrink-0">
+                              <div className="flex items-center gap-1">
+                                <div className="w-2.5 h-3.5 rounded-sm bg-yellow-400" />
+                                <span className="text-xs font-bold text-yellow-400">{data.yellows}</span>
+                              </div>
+                              <div className="flex items-center gap-1">
+                                <div className="w-2.5 h-3.5 rounded-sm bg-rose-500" />
+                                <span className="text-xs font-bold text-rose-400">{data.reds}</span>
+                              </div>
+                              {data.suspended > 0 && (
+                                <span className="text-[10px] font-bold text-rose-400 bg-rose-500/15 px-1.5 py-0.5 rounded border border-rose-500/20">
+                                  {data.suspended} ban{data.suspended > 1 ? 's' : ''}
+                                </span>
+                              )}
+                              {isCloseToSuspension && (
+                                <span className="text-[10px] font-bold text-amber-400 bg-amber-500/15 px-1.5 py-0.5 rounded border border-amber-500/20 animate-pulse">
+                                  ⚠ {remaining} to ban
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
 
                 {/* Match History */}
                 <div>
@@ -1837,6 +1908,49 @@ export default function App() {
                       )}
                     </div>
                   )}
+                </div>
+              </div>
+            )}
+            {/* Goal Timing Chart */}
+            {hasGoalTimingData && goalTimingChartData.some(d => d.goals > 0) && (
+              <div className="bg-[#12121c] rounded-2xl border border-gray-800 overflow-hidden shadow-lg shadow-black/30">
+                <div className="px-5 py-3 border-b border-gray-800 flex items-center gap-2">
+                  <Timer className="w-5 h-5" style={{ color: theme.primary }} />
+                  <h3 className="text-lg font-bold text-white">Goals by Time Period</h3>
+                </div>
+                <div className="p-5">
+                  <div className="h-64">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <BarChart data={goalTimingChartData} barSize={28}>
+                        <CartesianGrid strokeDasharray="3 3" stroke="#1e1e30" />
+                        <XAxis
+                          dataKey="period"
+                          tick={{ fill: '#9ca3af', fontSize: 11 }}
+                          axisLine={{ stroke: '#374151' }}
+                          tickLine={false}
+                        />
+                        <YAxis
+                          tick={{ fill: '#9ca3af', fontSize: 11 }}
+                          axisLine={{ stroke: '#374151' }}
+                          tickLine={false}
+                          allowDecimals={false}
+                        />
+                        <RechartsTooltip
+                          formatter={(value) => [`${value} goals`, 'Goals']}
+                          contentStyle={{ borderRadius: '8px', border: '1px solid #374151', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.3)', backgroundColor: '#1a1a2e', color: '#e5e7eb' }}
+                        />
+                        <Bar dataKey="goals" radius={[6, 6, 0, 0]}>
+                          {goalTimingChartData.map((entry, i) => (
+                            <Cell key={entry.period} fill={i < 4 ? theme.primary : `${theme.primary}cc`} />
+                          ))}
+                        </Bar>
+                      </BarChart>
+                    </ResponsiveContainer>
+                  </div>
+                  <div className="flex justify-center gap-4 mt-2 text-[10px] text-gray-500">
+                    <span className="flex items-center gap-1"><div className="w-3 h-2 rounded-sm" style={{ backgroundColor: theme.primary }} /> 1st Half</span>
+                    <span className="flex items-center gap-1"><div className="w-3 h-2 rounded-sm" style={{ backgroundColor: `${theme.primary}cc` }} /> 2nd Half</span>
+                  </div>
                 </div>
               </div>
             )}

@@ -164,19 +164,19 @@ app.get('/api/seasons/:id/stats', (req, res) => {
   const goalEvents = db.prepare(goalTimingQuery).all(...goalTimingParams);
 
   const goalTiming = {
-    '0-15': 0, '16-30': 0, '31-45': 0, '45+': 0,
-    '46-60': 0, '61-75': 0, '76-90': 0, '90+': 0,
+    '0-15': 0, '15-30': 0, '30-45': 0, '45+': 0,
+    '45-60': 0, '60-75': 0, '75-90': 0, '90+': 0,
   };
   goalEvents.forEach((g: any) => {
     if (g.is_own_goal) return; // Don't count opposition own goals in our timing
     const min = g.minute || 0;
     if (min <= 15) goalTiming['0-15']++;
-    else if (min <= 30) goalTiming['16-30']++;
-    else if (min <= 45) goalTiming['31-45']++;
-    else if (min <= 46) goalTiming['45+']++;
-    else if (min <= 60) goalTiming['46-60']++;
-    else if (min <= 75) goalTiming['61-75']++;
-    else if (min <= 90) goalTiming['76-90']++;
+    else if (min <= 30) goalTiming['15-30']++;
+    else if (min <= 45) goalTiming['30-45']++;
+    else if (min <= 48) goalTiming['45+']++;
+    else if (min <= 60) goalTiming['45-60']++;
+    else if (min <= 75) goalTiming['60-75']++;
+    else if (min <= 90) goalTiming['75-90']++;
     else goalTiming['90+']++;
   });
 
@@ -283,6 +283,35 @@ app.get('/api/seasons/:id/stats', (req, res) => {
 
   const lastMatchData = lastMatch ? matchesWithScorers[matchesWithScorers.length - 1] : null;
 
+  // Calculate per-player per-competition card accumulation for suspension tracking
+  const suspensionRules: Record<string, number> = {
+    'ליגת העל': 4,
+    'גביע המדינה': 3,
+    'גביע הטוטו': 3,
+    'ליגת האלופות': 3,
+    'מוקדמות ליגת האלופות': 3,
+    'אלוף האלופים': 3,
+  };
+
+  const playerCardsByCompetition: Record<number, Record<string, { yellows: number; reds: number; threshold: number; suspended: number }>> = {};
+  allMatchPlayerStats.forEach((mps: any) => {
+    if ((mps.yellow_cards || 0) === 0 && (mps.red_cards || 0) === 0) return;
+    if (!playerCardsByCompetition[mps.player_id]) playerCardsByCompetition[mps.player_id] = {};
+    const comp = mps.competition;
+    if (!playerCardsByCompetition[mps.player_id][comp]) {
+      playerCardsByCompetition[mps.player_id][comp] = {
+        yellows: 0, reds: 0, threshold: suspensionRules[comp] || 4, suspended: 0,
+      };
+    }
+    playerCardsByCompetition[mps.player_id][comp].yellows += (mps.yellow_cards || 0);
+    playerCardsByCompetition[mps.player_id][comp].reds += (mps.red_cards || 0);
+  });
+  Object.values(playerCardsByCompetition).forEach(comps => {
+    Object.values(comps).forEach(c => {
+      c.suspended = Math.floor(c.yellows / c.threshold) + c.reds;
+    });
+  });
+
   res.json({
     teamStats,
     playerStats,
@@ -297,6 +326,7 @@ app.get('/api/seasons/:id/stats', (req, res) => {
     matches: matchesWithScorers,
     goalTiming,
     hasGoalTimingData: goalEvents.length > 0,
+    playerCardsByCompetition,
   });
 });
 
