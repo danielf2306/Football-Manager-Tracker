@@ -13,10 +13,10 @@ const POSITION_COLORS: Record<string, string> = {
 };
 
 const POSITION_LABELS: Record<string, string> = {
-  'Goalkeeper': 'שוער',
-  'Defender': 'הגנה',
-  'Midfielder': 'קישור',
-  'Attacker': 'התקפה',
+  'Goalkeeper': 'GK',
+  'Defender': 'DEF',
+  'Midfielder': 'MID',
+  'Attacker': 'ATT',
 };
 
 interface Season {
@@ -969,17 +969,17 @@ export default function App() {
                       </div>
                     )}
                     <div className="mt-3 flex items-center gap-2">
-                      <label className="text-sm text-slate-500">עמדה:</label>
+                      <label className="text-sm text-slate-500">Position:</label>
                       <select
                         className="text-sm border border-slate-200 rounded-md px-2 py-1 focus:ring-2 focus:ring-emerald-500 outline-none"
                         value={selectedPlayerCard.position || ''}
                         onChange={e => handleUpdatePlayerPosition(e.target.value)}
                       >
-                        <option value="">לא הוגדרה</option>
-                        <option value="Goalkeeper">שוער</option>
-                        <option value="Defender">הגנה</option>
-                        <option value="Midfielder">קישור</option>
-                        <option value="Attacker">התקפה</option>
+                        <option value="">Not set</option>
+                        <option value="Goalkeeper">Goalkeeper</option>
+                        <option value="Defender">Defender</option>
+                        <option value="Midfielder">Midfielder</option>
+                        <option value="Attacker">Attacker</option>
                       </select>
                     </div>
                   </div>
@@ -991,29 +991,29 @@ export default function App() {
                 {/* Season Stats Grid (all competitions) */}
                 <div className="grid grid-cols-3 gap-4 mb-6">
                   <div className="bg-emerald-50 rounded-xl p-4 text-center border border-emerald-100">
-                    <p className="text-xs font-semibold text-emerald-600 uppercase tracking-wider mb-1">שערים</p>
+                    <p className="text-xs font-semibold text-emerald-600 uppercase tracking-wider mb-1">Goals</p>
                     <p className="text-3xl font-bold text-emerald-700">{selectedPlayerTotalGoals}</p>
                     <p className="text-xs text-emerald-500 mt-1">
-                      {selectedPlayerHistory.length > 0 ? (selectedPlayerTotalGoals / selectedPlayerHistory.length).toFixed(2) : '0.00'}/משחק
+                      {selectedPlayerHistory.length > 0 ? (selectedPlayerTotalGoals / selectedPlayerHistory.length).toFixed(2) : '0.00'}/match
                     </p>
                   </div>
                   <div className="bg-blue-50 rounded-xl p-4 text-center border border-blue-100">
-                    <p className="text-xs font-semibold text-blue-600 uppercase tracking-wider mb-1">בישולים</p>
+                    <p className="text-xs font-semibold text-blue-600 uppercase tracking-wider mb-1">Assists</p>
                     <p className="text-3xl font-bold text-blue-700">{selectedPlayerTotalAssists}</p>
                     <p className="text-xs text-blue-500 mt-1">
-                      {selectedPlayerHistory.length > 0 ? (selectedPlayerTotalAssists / selectedPlayerHistory.length).toFixed(2) : '0.00'}/משחק
+                      {selectedPlayerHistory.length > 0 ? (selectedPlayerTotalAssists / selectedPlayerHistory.length).toFixed(2) : '0.00'}/match
                     </p>
                   </div>
                   <div className="bg-slate-50 rounded-xl p-4 text-center border border-slate-200">
-                    <p className="text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1">הופעות</p>
+                    <p className="text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1">Apps</p>
                     <p className="text-3xl font-bold text-slate-700">{selectedPlayerHistory.length}</p>
-                    <p className="text-xs text-slate-500 mt-1">משחקים</p>
+                    <p className="text-xs text-slate-500 mt-1">matches</p>
                   </div>
                 </div>
 
                 {/* Match History */}
                 <div>
-                  <h3 className="text-base font-semibold text-slate-700 mb-3">היסטוריית משחקים</h3>
+                  <h3 className="text-base font-semibold text-slate-700 mb-3">Match History</h3>
                   {selectedPlayerHistory.length > 0 ? (
                     <div className="divide-y divide-slate-100 rounded-xl border border-slate-100 max-h-72 overflow-y-auto">
                       {selectedPlayerHistory.map(match => (
@@ -1030,12 +1030,12 @@ export default function App() {
                           <div className="flex items-center gap-2 flex-shrink-0">
                             {match.goals > 0 && (
                               <span className="text-xs font-semibold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-100">
-                                {match.goals} {match.goals === 1 ? 'שער' : 'שערים'}
+                                {match.goals} {match.goals === 1 ? 'goal' : 'goals'}
                               </span>
                             )}
                             {match.assists > 0 && (
                               <span className="text-xs font-semibold text-blue-600 bg-blue-50 px-2 py-0.5 rounded-full border border-blue-100">
-                                {match.assists} {match.assists === 1 ? 'בישול' : 'בישולים'}
+                                {match.assists} {match.assists === 1 ? 'assist' : 'assists'}
                               </span>
                             )}
                           </div>
@@ -1043,7 +1043,7 @@ export default function App() {
                       ))}
                     </div>
                   ) : (
-                    <p className="text-sm text-slate-400 text-center py-6">אין נתוני משחקים</p>
+                    <p className="text-sm text-slate-400 text-center py-6">No match data available</p>
                   )}
                 </div>
               </motion.div>
@@ -1370,10 +1370,10 @@ export default function App() {
                     <CardTitle className="text-lg flex items-center justify-between">
                       <span className="flex items-center gap-2">
                         <Users className="w-5 h-5 text-emerald-600" />
-                        הופעות שחקנים
+                        Player Appearances
                       </span>
                       <span className="text-sm font-normal text-slate-500 bg-slate-100 px-2 py-1 rounded-full">
-                        {sortedByApps.length} שחקנים
+                        {sortedByApps.length} Players
                       </span>
                     </CardTitle>
                   </CardHeader>
@@ -1394,17 +1394,17 @@ export default function App() {
                             <div className="flex items-center gap-4 flex-shrink-0">
                               {player.goals > 0 && (
                                 <span className="text-xs font-semibold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-100">
-                                  {player.goals} שערים
+                                  {player.goals} {player.goals === 1 ? 'goal' : 'goals'}
                                 </span>
                               )}
                               {player.assists > 0 && (
                                 <span className="text-xs font-semibold text-blue-600 bg-blue-50 px-2 py-0.5 rounded-full border border-blue-100">
-                                  {player.assists} בישולים
+                                  {player.assists} {player.assists === 1 ? 'assist' : 'assists'}
                                 </span>
                               )}
                               <div className="text-right w-16">
                                 <span className="font-bold text-lg text-slate-700">{player.matches_played}</span>
-                                <span className="text-xs text-slate-400 ml-1">הופ'</span>
+                                <span className="text-xs text-slate-400 ml-1">apps</span>
                               </div>
                             </div>
                           </div>
@@ -1417,9 +1417,9 @@ export default function App() {
                         className="w-full p-3 text-sm text-emerald-600 font-medium hover:bg-emerald-50 transition-colors flex items-center justify-center gap-1"
                       >
                         {showAllAppearances ? (
-                          <><ChevronUp className="w-4 h-4" /> הצג פחות</>
+                          <><ChevronUp className="w-4 h-4" /> Show Less</>
                         ) : (
-                          <><ChevronDown className="w-4 h-4" /> הצג את כל {sortedByApps.length} השחקנים</>
+                          <><ChevronDown className="w-4 h-4" /> Show All {sortedByApps.length} Players</>
                         )}
                       </button>
                     )}
@@ -1450,8 +1450,8 @@ export default function App() {
                     <div className="divide-y divide-slate-100">
                       {ratedPlayers.map((player, index) => {
                         const rating = player.avg_rating || 0;
-                        const ratingColor = rating >= 7.5 ? 'text-emerald-600' : rating >= 6.5 ? 'text-amber-600' : 'text-rose-500';
-                        const ratingBg = rating >= 7.5 ? 'bg-emerald-50 border-emerald-100' : rating >= 6.5 ? 'bg-amber-50 border-amber-100' : 'bg-rose-50 border-rose-100';
+                        const ratingColor = rating >= 7.0 ? 'text-emerald-600' : rating >= 6.0 ? 'text-amber-600' : 'text-rose-500';
+                        const ratingBg = rating >= 7.0 ? 'bg-emerald-50 border-emerald-100' : rating >= 6.0 ? 'bg-amber-50 border-amber-100' : 'bg-rose-50 border-rose-100';
                         return (
                           <div key={player.id} className="flex items-center justify-between px-4 py-3 hover:bg-slate-50 transition-colors">
                             <div className="flex items-center gap-3">
@@ -1513,21 +1513,21 @@ export default function App() {
                 <CardHeader>
                   <CardTitle className="text-lg flex items-center gap-2">
                     <Users className="w-5 h-5 text-emerald-600" />
-                    פילוח שערים ובישולים לפי עמדה
+                    Goals & Assists by Position
                   </CardTitle>
                 </CardHeader>
                 <CardContent>
                   {positionGoalsData.length === 0 && positionAssistsData.length === 0 ? (
                     <div className="text-center py-8 text-slate-400">
                       <Users className="w-10 h-10 mx-auto mb-3 opacity-20" />
-                      <p className="text-sm">לחץ על שם שחקן כדי לפתוח את הכרטיס ולהגדיר עמדה</p>
-                      <p className="text-xs mt-1 opacity-70">לאחר הגדרת עמדות יוצגו כאן תרשימי עוגה</p>
+                      <p className="text-sm">Click a player's name to open their card and set their position</p>
+                      <p className="text-xs mt-1 opacity-70">Position charts will appear once positions are assigned</p>
                     </div>
                   ) : (
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                       {positionGoalsData.length > 0 && (
                         <div>
-                          <p className="text-sm font-semibold text-center text-slate-600 mb-2">שערים לפי עמדה</p>
+                          <p className="text-sm font-semibold text-center text-slate-600 mb-2">Goals by Position</p>
                           <div className="h-56">
                             <ResponsiveContainer width="100%" height="100%">
                               <PieChart>
@@ -1556,7 +1556,7 @@ export default function App() {
                       )}
                       {positionAssistsData.length > 0 && (
                         <div>
-                          <p className="text-sm font-semibold text-center text-slate-600 mb-2">בישולים לפי עמדה</p>
+                          <p className="text-sm font-semibold text-center text-slate-600 mb-2">Assists by Position</p>
                           <div className="h-56">
                             <ResponsiveContainer width="100%" height="100%">
                               <PieChart>
