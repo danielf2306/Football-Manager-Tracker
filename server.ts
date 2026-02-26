@@ -53,7 +53,7 @@ app.get('/api/seasons/:id/stats', (req, res) => {
     matchesQuery += ' AND competition = ?';
     matchParams.push(competition);
   }
-  matchesQuery += ' ORDER BY COALESCE(match_date, "9999-12-31") ASC, id ASC';
+  matchesQuery += " ORDER BY COALESCE(match_date, '9999-12-31') ASC, id ASC";
 
   const matches = db.prepare(matchesQuery).all(...matchParams);
   console.log(`[stats] Found ${matches.length} matches`);
@@ -71,7 +71,7 @@ app.get('/api/seasons/:id/stats', (req, res) => {
     mpsQuery += ' AND m.competition = ?';
     mpsParams.push(competition);
   }
-  mpsQuery += ' ORDER BY COALESCE(m.match_date, "9999-12-31") ASC, m.id ASC';
+  mpsQuery += " ORDER BY COALESCE(m.match_date, '9999-12-31') ASC, m.id ASC";
 
   const matchPlayerStats = db.prepare(mpsQuery).all(...mpsParams);
   console.log(`[stats] Found ${matchPlayerStats.length} player stat entries`);
@@ -188,7 +188,7 @@ app.get('/api/seasons/:id/stats', (req, res) => {
   }));
 
   // Fetch all matches for streaks (unfiltered)
-  const allMatches = db.prepare('SELECT * FROM matches WHERE season_id = ? ORDER BY COALESCE(match_date, "9999-12-31") ASC, id ASC').all(seasonId);
+  const allMatches = db.prepare("SELECT * FROM matches WHERE season_id = ? ORDER BY COALESCE(match_date, '9999-12-31') ASC, id ASC").all(seasonId);
   const allMatchPlayerStats = db.prepare(`
     SELECT mps.*, p.name, m.competition
     FROM match_player_stats mps
