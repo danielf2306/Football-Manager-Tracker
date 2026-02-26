@@ -25,7 +25,6 @@ interface Season {
   name: string;
   team_name?: string | null;
   team_color?: string | null;
-  stadium?: string | null;
   created_at: string;
 }
 
@@ -297,7 +296,6 @@ export default function App() {
   const [uploadImages, setUploadImages] = useState<string[]>([]);
   const [newSeasonName, setNewSeasonName] = useState('');
   const [newSeasonTeam, setNewSeasonTeam] = useState('');
-  const [newSeasonStadium, setNewSeasonStadium] = useState('');
   const [newSeasonColor, setNewSeasonColor] = useState('#059669');
   const [isCreatingSeason, setIsCreatingSeason] = useState(false);
   const [showAllScorers, setShowAllScorers] = useState(false);
@@ -423,7 +421,6 @@ export default function App() {
           name: newSeasonName,
           team_name: newSeasonTeam || null,
           team_color: (newSeasonTeam && !TEAM_THEMES[newSeasonTeam]) ? newSeasonColor : null,
-          stadium: newSeasonStadium || null,
         }),
       });
       
@@ -458,7 +455,6 @@ export default function App() {
 
       setNewSeasonName('');
       setNewSeasonTeam('');
-      setNewSeasonStadium('');
       setNewSeasonCompetitions([]);
       setNewCustomCompetition('');
       setIsCreatingSeason(false);
@@ -1285,21 +1281,6 @@ export default function App() {
                       </div>
                     )}
                   </div>
-                  {newSeasonTeam && (
-                    <div>
-                      <label className="block text-sm font-medium text-gray-400 mb-1">
-                        Home Stadium <span className="text-gray-500 font-normal">(for home/away detection)</span>
-                      </label>
-                      <input
-                        type="text"
-                        placeholder="e.g., Sammy Ofer Stadium"
-                        className="w-full border border-gray-600 bg-[#0f0f1a] text-white rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500 placeholder-gray-500"
-                        value={newSeasonStadium}
-                        onChange={(e) => setNewSeasonStadium(e.target.value)}
-                      />
-                      <p className="text-[10px] text-gray-600 mt-1">Matches at this stadium = home. Everything else = away.</p>
-                    </div>
-                  )}
                   {/* Competition Selection */}
                   <div>
                     <label className="block text-sm font-medium text-gray-400 mb-2">
@@ -1371,7 +1352,7 @@ export default function App() {
                     )}
                   </div>
                   <div className="flex justify-end gap-2 pt-2">
-                    <Button type="button" variant="ghost" onClick={() => { setIsCreatingSeason(false); setNewSeasonTeam(''); setNewSeasonStadium(''); setNewSeasonColor('#059669'); setNewSeasonCompetitions([]); setNewCustomCompetition(''); }}>Cancel</Button>
+                    <Button type="button" variant="ghost" onClick={() => { setIsCreatingSeason(false); setNewSeasonTeam(''); setNewSeasonColor('#059669'); setNewSeasonCompetitions([]); setNewCustomCompetition(''); }}>Cancel</Button>
                     <Button
                       type="submit"
                       style={{
@@ -1451,6 +1432,7 @@ export default function App() {
                         {[
                           { value: 'home', label: 'בית', icon: '🏠' },
                           { value: 'away', label: 'חוץ', icon: '✈️' },
+                          { value: 'neutral', label: 'ניטרלי', icon: '🏟️' },
                         ].map(v => (
                           <button
                             key={v.value}
@@ -1459,7 +1441,8 @@ export default function App() {
                               "flex-1 px-2 py-2 rounded-md text-xs font-semibold border transition-all",
                               (editingMatch.venue || 'home') === v.value
                                 ? v.value === 'home' ? 'bg-emerald-500/20 border-emerald-500 text-emerald-400'
-                                  : 'bg-blue-500/20 border-blue-500 text-blue-400'
+                                  : v.value === 'away' ? 'bg-blue-500/20 border-blue-500 text-blue-400'
+                                  : 'bg-gray-500/20 border-gray-500 text-gray-300'
                                 : 'bg-[#0f0f1a] border-gray-600 text-gray-500 hover:border-gray-400'
                             )}
                             onClick={() => setEditingMatch({...editingMatch, venue: v.value})}
@@ -3567,9 +3550,11 @@ export default function App() {
                           </div>
                           <div className="flex items-center gap-1.5 sm:gap-2 flex-1 min-w-0">
                             <span className="font-bold text-sm flex-shrink-0" style={{ color: theme.primary }}>{match.goals_for}–{match.goals_against}</span>
-                            {match.venue === 'away' && (
-                              <span className="text-[9px] font-bold px-1 py-0.5 rounded flex-shrink-0 bg-blue-500/15 text-blue-400">
-                                חוץ
+                            {match.venue && match.venue !== 'home' && (
+                              <span className={cn("text-[9px] font-bold px-1 py-0.5 rounded flex-shrink-0",
+                                match.venue === 'away' ? 'bg-blue-500/15 text-blue-400' : 'bg-gray-600/30 text-gray-400'
+                              )}>
+                                {match.venue === 'away' ? 'חוץ' : 'ניט׳'}
                               </span>
                             )}
                             <span className="text-sm text-gray-300 truncate">{match.opponent}</span>
