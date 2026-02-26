@@ -769,6 +769,13 @@ app.post('/api/upload-stats', async (req, res) => {
            * Look carefully at the stats columns: "Goals" and "Assists" are distinct columns, read each independently.
            * If a player has "1" under Goals and "2" under Assists, that means 1 goal AND 2 assists — do NOT mix them up.
            * If the screenshot shows goal events with assist information (e.g., "Scorer (Assister)"), extract both accurately.
+         - *** CRITICAL FOR AWAY MATCHES — COLUMN ORDER MAY DIFFER ***:
+           * In Football Manager, the stat columns in the player ratings screen may appear in DIFFERENT orders depending on whether the match is home or away.
+           * NEVER assume the first numeric column is "Goals" and the second is "Assists". You MUST read the COLUMN HEADERS to determine which column is which.
+           * Look at the TOP of the stats table for labels like "Gls" (Goals), "Ast" (Assists), "Rtg" (Rating), etc.
+           * In AWAY matches especially, the Assists column often appears BEFORE the Goals column — the reverse of home matches.
+           * Always map each value to its correct header. If the columns read [Ast, Gls] from left to right, then the first number is assists and the second is goals.
+           * CROSS-VALIDATE with goal events: if the match timeline shows Player X scored in minute 55, then Player X MUST have goals >= 1.
       8. CRITICAL — ONLY extract players who ACTUALLY PLAYED in the match:
          - Players who PLAYED have a NUMERIC rating (e.g., 6.5, 7.2, 8.1) displayed next to their name.
          - Players who DID NOT PLAY have NO rating — shown as "-", "—", blank, or simply no number.
@@ -781,13 +788,21 @@ app.post('/api/upload-stats', async (req, res) => {
       10. For each player, extract their FM position abbreviation exactly as shown (GK, CB, LB, RB, LWB, RWB, CDM, DM, CM, CAM, LM, RM, LW, RW, ST, CF).
       11. If a player's match rating is visible (a decimal number like 7.45 or 6.89), extract it. Set to 0 if not visible.
       12. CARD DETECTION — THIS IS CRITICAL, DO NOT SKIP:
-          You MUST check EVERY player for cards. For each player, explicitly examine their name color and look for card icons.
-          - A yellow card icon next to a player's name → yellow_cards=1
-          - A red card icon next to a player's name → red_cards=1
-          - *** MOST IMPORTANT ***: In Football Manager, a player who received a yellow card will have their NAME TEXT DISPLAYED IN YELLOW/GOLDEN COLOR instead of white. Compare each player's name color to the others — if a name appears in yellow/golden text, that player received a yellow card (yellow_cards=1).
-          - Similarly, a player whose NAME TEXT IS RED received a red card (red_cards=1).
+          You MUST check EVERY player for cards. Scan all players ONE BY ONE.
+          DETECTION METHODS (use ALL of them, not just one):
+          a) CARD ICON: A small yellow rectangle/card icon displayed next to a player's name or in a cards column → yellow_cards=1. A red rectangle/card icon → red_cards=1.
+          b) *** NAME TEXT COLOR (MOST RELIABLE METHOD) ***: In Football Manager, player names are normally displayed in WHITE text. A player who received a YELLOW CARD will have their NAME rendered in a distinctly YELLOW, GOLDEN, or AMBER color instead of white. This is the PRIMARY visual indicator.
+             - Go through EVERY player name and compare its color to the majority (white).
+             - If a player's name text appears yellow/golden/amber → yellow_cards=1.
+             - If a player's name text appears red/dark red → red_cards=1.
+             - This color change is subtle but consistent — look carefully at each name.
+          c) CARD COLUMN: Some FM views show a dedicated "Cards" or "YC"/"RC" column. Check if such a column exists and read values from it.
+          d) MATCH EVENTS TIMELINE: If the match events/timeline is visible, look for card events (yellow/red card icons with player names and minutes). Cross-reference these with the player list.
+          RULES:
+          - If ANY of the above methods indicates a card for a player, set yellow_cards=1 or red_cards=1.
           - If no card indicator is found for a player, explicitly set yellow_cards=0 and red_cards=0.
           - NEVER omit yellow_cards or red_cards fields — they are REQUIRED for every player.
+          - When in doubt, check the match events timeline — it is the most definitive source for cards.
       13. GOAL EVENTS — extract all goals visible in the match event timeline:
           In Football Manager, the match timeline shows events with icons next to player names and minutes.
           GOAL TYPES — identify each goal event by its icon:
@@ -859,11 +874,11 @@ app.post('/api/upload-stats', async (req, res) => {
             properties: {
               name: { type: 'string' as const, description: "Player surname/name — transcribe exactly as shown, no autocorrect" },
               position: { type: 'string' as const, description: 'FM position abbreviation (GK, CB, LB, RB, LWB, RWB, CDM, DM, CM, CAM, LM, RM, LW, RW, ST, CF). Omit if not visible.' },
-              goals: { type: 'integer' as const, description: 'Goals scored in this match (0 if none)' },
-              assists: { type: 'integer' as const, description: 'Assists in this match (0 if none)' },
+              goals: { type: 'integer' as const, description: 'Goals scored by this player in this match. Read from the column with header "Gls" or "Goals". IMPORTANT: in away matches the column order may be reversed — always check the header. (0 if none)' },
+              assists: { type: 'integer' as const, description: 'Assists by this player in this match. Read from the column with header "Ast" or "Assists". IMPORTANT: in away matches the column order may be reversed — always check the header. (0 if none)' },
               rating: { type: 'number' as const, description: 'Player match rating (e.g. 7.45). Set to 0 if not visible.' },
-              yellow_cards: { type: 'integer' as const, description: 'Yellow cards received (0 or 1)' },
-              red_cards: { type: 'integer' as const, description: 'Red cards received (0 or 1)' },
+              yellow_cards: { type: 'integer' as const, description: 'Yellow cards received (0 or 1). Check name text color: yellow/golden name = 1, also check card icons and match timeline.' },
+              red_cards: { type: 'integer' as const, description: 'Red cards received (0 or 1). Check name text color: red name = 1, also check card icons and match timeline.' },
             },
             required: ['name', 'goals', 'assists', 'yellow_cards', 'red_cards'],
           },
