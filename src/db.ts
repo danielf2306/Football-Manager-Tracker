@@ -147,4 +147,33 @@ for (const [table, columns] of Object.entries(expectedColumns)) {
   }
 }
 
+// Migrate competition names to English
+// Maps both Hebrew originals and any previously-migrated English names to final values
+const competitionMigrations: [string, string][] = [
+  ['ליגת העל', "Ligat Ha'Al"],
+  ['Premier League', "Ligat Ha'Al"],
+  ['גביע המדינה', 'State Cup'],
+  ['גביע הטוטו', 'Toto Cup'],
+  ['ליגת האלופות', 'Champions League'],
+  ['מוקדמות ליגת האלופות', 'CL Qualifiers'],
+  ['אלוף האלופים', 'Super Cup'],
+];
+
+for (const [from, to] of competitionMigrations) {
+  if (from === to) continue;
+  try {
+    db.prepare('UPDATE matches SET competition = ? WHERE competition = ?').run(to, from);
+  } catch (e: any) { /* table may not exist yet */ }
+  try {
+    // Use OR IGNORE to skip rows that would violate UNIQUE(season_id, competition)
+    db.prepare('UPDATE OR IGNORE season_competitions SET competition = ? WHERE competition = ?').run(to, from);
+    // Delete leftover rows that couldn't be renamed due to duplicate
+    db.prepare('DELETE FROM season_competitions WHERE competition = ?').run(from);
+  } catch (e: any) { /* table may not exist yet */ }
+  try {
+    db.prepare('UPDATE OR IGNORE season_trophies SET competition = ? WHERE competition = ?').run(to, from);
+    db.prepare('DELETE FROM season_trophies WHERE competition = ?').run(from);
+  } catch (e: any) { /* table may not exist yet */ }
+}
+
 export default db;

@@ -79,7 +79,29 @@ const TEAM_ENGLISH_NAMES: Record<string, string> = {
   'סקציה נס ציונה': 'Sektzia Nes Tziona',
 };
 
-const KNOWN_COMPETITIONS = ['ליגת העל', 'גביע המדינה', 'גביע הטוטו', 'אלוף האלופים', 'ליגת האלופות', 'מוקדמות ליגת האלופות'];
+const KNOWN_COMPETITIONS = ["Ligat Ha'Al", 'State Cup', 'Toto Cup', 'Super Cup', 'Champions League', 'CL Qualifiers'];
+
+interface CompetitionTheme {
+  color: string;      // text color
+  bg: string;         // background class
+  border: string;     // border class
+  accent: string;     // hex color for accents
+}
+
+const COMPETITION_THEMES: Record<string, CompetitionTheme> = {
+  "Ligat Ha'Al":    { color: 'text-emerald-400',  bg: 'bg-emerald-500/15', border: 'border-emerald-500/30', accent: '#10b981' },
+  'Champions League':  { color: 'text-indigo-400',   bg: 'bg-indigo-500/15',  border: 'border-indigo-500/30',  accent: '#6366f1' },
+  'CL Qualifiers':     { color: 'text-sky-400',      bg: 'bg-sky-500/15',     border: 'border-sky-500/30',     accent: '#38bdf8' },
+  'Super Cup':         { color: 'text-amber-400',    bg: 'bg-amber-500/15',   border: 'border-amber-500/30',   accent: '#f59e0b' },
+  'State Cup':         { color: 'text-orange-400',   bg: 'bg-orange-500/15',  border: 'border-orange-500/30',  accent: '#f97316' },
+  'Toto Cup':          { color: 'text-orange-400',   bg: 'bg-orange-500/15',  border: 'border-orange-500/30',  accent: '#f97316' },
+};
+
+const DEFAULT_COMPETITION_THEME: CompetitionTheme = { color: 'text-gray-400', bg: 'bg-gray-500/15', border: 'border-gray-500/30', accent: '#6b7280' };
+
+function getCompetitionTheme(competition: string): CompetitionTheme {
+  return COMPETITION_THEMES[competition] || DEFAULT_COMPETITION_THEME;
+}
 
 function CompetitionEditor({ initial, onSave, onCancel, theme, seasons, currentSeasonId }: {
   initial: string[];
@@ -939,12 +961,12 @@ export default function App() {
   };
 
   const COMPETITION_QUALITY: Record<string, number> = {
-    'ליגת האלופות': 1,
-    'מוקדמות ליגת האלופות': 0.75,
-    'ליגת העל': 0.5,
-    'גביע הטוטו': 0.25,
-    'גביע המדינה': 0,
-    'אלוף האלופים': 0.5,
+    'Champions League': 1,
+    'CL Qualifiers': 0.75,
+    "Ligat Ha'Al": 0.5,
+    'Toto Cup': 0.25,
+    'State Cup': 0,
+    'Super Cup': 0.5,
   };
 
   const getMatchRating = (m: Match): number => {
@@ -1530,14 +1552,16 @@ export default function App() {
                       Competitions this season <span className="text-gray-500 font-normal">(select all that apply)</span>
                     </label>
                     <div className="flex flex-wrap gap-2">
-                      {['ליגת העל', 'גביע המדינה', 'גביע הטוטו', 'אלוף האלופים', 'ליגת האלופות', 'מוקדמות ליגת האלופות'].map(comp => (
+                      {["Ligat Ha'Al", 'State Cup', 'Toto Cup', 'Super Cup', 'Champions League', 'CL Qualifiers'].map(comp => {
+                        const compTheme = getCompetitionTheme(comp);
+                        return (
                         <button
                           key={comp}
                           type="button"
                           className={cn(
                             "px-3 py-1.5 rounded-lg text-xs font-medium transition-colors border",
                             newSeasonCompetitions.includes(comp)
-                              ? "bg-emerald-500/20 border-emerald-500/50 text-emerald-400"
+                              ? `${compTheme.bg} ${compTheme.border} ${compTheme.color}`
                               : "bg-gray-800/50 border-gray-700/30 text-gray-400 hover:bg-gray-700/50 hover:text-white"
                           )}
                           onClick={() => setNewSeasonCompetitions(prev =>
@@ -1546,7 +1570,8 @@ export default function App() {
                         >
                           {comp}
                         </button>
-                      ))}
+                        );
+                      })}
                     </div>
                     {/* Custom competition */}
                     <div className="mt-2 flex items-center gap-2">
@@ -1581,9 +1606,9 @@ export default function App() {
                         <Plus className="w-4 h-4" />
                       </Button>
                     </div>
-                    {newSeasonCompetitions.filter(c => !['ליגת העל', 'גביע המדינה', 'גביע הטוטו', 'אלוף האלופים', 'ליגת האלופות', 'מוקדמות ליגת האלופות'].includes(c)).length > 0 && (
+                    {newSeasonCompetitions.filter(c => !["Ligat Ha'Al", 'State Cup', 'Toto Cup', 'Super Cup', 'Champions League', 'CL Qualifiers'].includes(c)).length > 0 && (
                       <div className="mt-2 flex flex-wrap gap-1">
-                        {newSeasonCompetitions.filter(c => !['ליגת העל', 'גביע המדינה', 'גביע הטוטו', 'אלוף האלופים', 'ליגת האלופות', 'מוקדמות ליגת האלופות'].includes(c)).map(c => (
+                        {newSeasonCompetitions.filter(c => !["Ligat Ha'Al", 'State Cup', 'Toto Cup', 'Super Cup', 'Champions League', 'CL Qualifiers'].includes(c)).map(c => (
                           <span key={c} className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-emerald-500/20 border border-emerald-500/50 text-emerald-400 text-xs">
                             {c}
                             <button type="button" onClick={() => setNewSeasonCompetitions(prev => prev.filter(x => x !== c))} className="hover:text-white">
@@ -1673,9 +1698,9 @@ export default function App() {
                       <label className="text-sm font-semibold text-gray-400">Venue</label>
                       <div className="flex gap-1">
                         {[
-                          { value: 'home', label: 'בית', icon: '🏠' },
-                          { value: 'away', label: 'חוץ', icon: '✈️' },
-                          { value: 'neutral', label: 'ניטרלי', icon: '🏟️' },
+                          { value: 'home', label: 'Home', icon: '🏠' },
+                          { value: 'away', label: 'Away', icon: '✈️' },
+                          { value: 'neutral', label: 'Neutral', icon: '🏟️' },
                         ].map(v => (
                           <button
                             key={v.value}
@@ -2596,7 +2621,7 @@ export default function App() {
                               <div className="text-center space-y-1">
                                 <p className="text-lg font-bold text-white">{bm.goals_for}–{bm.goals_against}</p>
                                 <p className="text-sm text-gray-300">{bm.opponent}</p>
-                                <p className="text-xs text-gray-500">{bm.competition}</p>
+                                <p className={cn("text-xs", getCompetitionTheme(bm.competition).color)}>{bm.competition}</p>
                                 {bm.match_date && <p className="text-xs text-gray-600">{new Date(bm.match_date + 'T00:00:00').toLocaleDateString('en-GB')}</p>}
                               </div>
                               {isBestExpanded && (
@@ -2650,7 +2675,7 @@ export default function App() {
                               <div className="text-center space-y-1">
                                 <p className="text-lg font-bold text-white">{wm.goals_for}–{wm.goals_against}</p>
                                 <p className="text-sm text-gray-300">{wm.opponent}</p>
-                                <p className="text-xs text-gray-500">{wm.competition}</p>
+                                <p className={cn("text-xs", getCompetitionTheme(wm.competition).color)}>{wm.competition}</p>
                                 {wm.match_date && <p className="text-xs text-gray-600">{new Date(wm.match_date + 'T00:00:00').toLocaleDateString('en-GB')}</p>}
                               </div>
                               {isWorstExpanded && (
@@ -2732,13 +2757,13 @@ export default function App() {
                                     <span className="text-xs text-gray-500 w-16 flex-shrink-0">{match.match_date ? new Date(match.match_date + 'T00:00:00').toLocaleDateString('en-GB') : '—'}</span>
                                     <span className="font-bold text-sm flex-shrink-0" style={{ color: theme.primary }}>{match.goals_for}–{match.goals_against}</span>
                                     <span className="text-sm text-gray-300 truncate">{match.opponent}</span>
-                                    <span className="text-xs text-gray-600 flex-shrink-0 hidden sm:block">{match.competition}</span>
+                                    <span className={cn("text-xs font-medium px-1.5 py-0.5 rounded border flex-shrink-0 hidden sm:block", getCompetitionTheme(match.competition).bg, getCompetitionTheme(match.competition).border, getCompetitionTheme(match.competition).color)}>{match.competition}</span>
                                   </div>
                                   {isExpanded ? <ChevronUp className="w-4 h-4 text-gray-500 flex-shrink-0" /> : <ChevronDown className="w-4 h-4 text-gray-500 flex-shrink-0" />}
                                 </div>
                                 {isExpanded && (
                                   <div className="bg-[#0d0d18] px-3 py-3 space-y-3">
-                                    <div className="sm:hidden text-xs text-gray-500 mb-1">{match.competition}</div>
+                                    <div className={cn("sm:hidden text-xs mb-1", getCompetitionTheme(match.competition).color)}>{match.competition}</div>
                                     <div className="grid grid-cols-2 md:grid-cols-4 gap-2 text-center">
                                       <div className="bg-gray-800/30 rounded-lg p-2">
                                         <p className="text-xs text-gray-500">Possession</p>
@@ -2873,7 +2898,7 @@ export default function App() {
                             {t.result === 'winner' ? '🏆' : t.result === 'runner-up' ? '🥈' : t.result === 'semi-final' ? '4️⃣' : t.result === 'quarter-final' ? '8️⃣' : '📋'}
                           </div>
                           <div className="flex-1 min-w-0">
-                            <div className="text-sm font-bold text-white truncate">{t.competition}</div>
+                            <div className={cn("text-sm font-bold truncate", getCompetitionTheme(t.competition).color)}>{t.competition}</div>
                             <div className="text-xs text-gray-400 capitalize">{t.result.replace(/-/g, ' ')}</div>
                             {t.details && <div className="text-xs text-gray-500 mt-0.5 truncate">{t.details}</div>}
                           </div>
@@ -3014,11 +3039,14 @@ export default function App() {
                   </div>
                   {seasonCompetitions.length > 0 ? (
                     <div className="flex flex-wrap gap-2">
-                      {seasonCompetitions.map(c => (
-                        <span key={c.id} className="px-3 py-1.5 rounded-lg text-xs font-medium bg-gray-800/50 border border-gray-700/30 text-gray-300">
+                      {seasonCompetitions.map(c => {
+                        const ct = getCompetitionTheme(c.competition);
+                        return (
+                        <span key={c.id} className={cn("px-3 py-1.5 rounded-lg text-xs font-medium border", ct.bg, ct.border, ct.color)}>
                           {c.competition}
                         </span>
-                      ))}
+                        );
+                      })}
                     </div>
                   ) : (
                     <div className="text-center py-4 text-gray-500 bg-[#0f0f1a] rounded-xl border border-dashed border-gray-700/50">
@@ -3061,7 +3089,7 @@ export default function App() {
                       <option value="">Select competition...</option>
                       {(seasonCompetitions.length > 0
                         ? seasonCompetitions.map(c => c.competition)
-                        : ['ליגת העל', 'גביע המדינה', 'גביע הטוטו', 'אלוף האלופים', 'ליגת האלופות', 'מוקדמות ליגת האלופות']
+                        : ["Ligat Ha'Al", 'State Cup', 'Toto Cup', 'Super Cup', 'Champions League', 'CL Qualifiers']
                       ).map(comp => (
                         <option key={comp} value={comp}>{comp}</option>
                       ))}
@@ -3251,7 +3279,7 @@ export default function App() {
                             <div className="text-center space-y-1">
                               <p className="text-lg font-bold text-white">{best.goals_for}–{best.goals_against}</p>
                               <p className="text-sm text-gray-300">vs {best.opponent}</p>
-                              <p className="text-xs text-gray-500">{best.competition}</p>
+                              <p className={cn("text-xs", getCompetitionTheme(best.competition).color)}>{best.competition}</p>
                               {best.match_date && <p className="text-xs text-gray-600">{new Date(best.match_date + 'T00:00:00').toLocaleDateString('en-GB')}</p>}
                             </div>
                           </div>
@@ -3264,7 +3292,7 @@ export default function App() {
                               <div className="text-center space-y-1">
                                 <p className="text-lg font-bold text-white">{worst.goals_for}–{worst.goals_against}</p>
                                 <p className="text-sm text-gray-300">vs {worst.opponent}</p>
-                                <p className="text-xs text-gray-500">{worst.competition}</p>
+                                <p className={cn("text-xs", getCompetitionTheme(worst.competition).color)}>{worst.competition}</p>
                                 {worst.match_date && <p className="text-xs text-gray-600">{new Date(worst.match_date + 'T00:00:00').toLocaleDateString('en-GB')}</p>}
                               </div>
                             </div>
@@ -3286,7 +3314,7 @@ export default function App() {
                               <span className="text-xs text-gray-500 w-16 flex-shrink-0">{m.match_date ? new Date(m.match_date + 'T00:00:00').toLocaleDateString('en-GB') : '—'}</span>
                               <span className="font-bold text-sm flex-shrink-0" style={{ color: theme.primary }}>{m.goals_for}–{m.goals_against}</span>
                               <span className="text-sm text-gray-300 truncate">{m.opponent}</span>
-                              <span className="text-xs text-gray-600 flex-shrink-0 hidden sm:block">{m.competition}</span>
+                              <span className={cn("text-xs font-medium px-1.5 py-0.5 rounded border flex-shrink-0 hidden sm:block", getCompetitionTheme(m.competition).bg, getCompetitionTheme(m.competition).border, getCompetitionTheme(m.competition).color)}>{m.competition}</span>
                               {m.opponent_formation && <span className="text-xs text-purple-400 flex-shrink-0 ml-auto">{m.opponent_formation}</span>}
                               {m.season_name && <span className="text-[10px] text-gray-600 flex-shrink-0 hidden sm:block">({m.season_name})</span>}
                             </div>
@@ -3783,7 +3811,7 @@ export default function App() {
                             <div style={{ backgroundColor: '#1a1a2e', border: '1px solid #374151', borderRadius: '12px', padding: '10px 14px' }}>
                               <div style={{ color: '#fff', fontWeight: 600, marginBottom: 4 }}>{d.opponent}</div>
                               <div style={{ color: resultColor, fontWeight: 600, fontSize: 14 }}>{d.score} ({resultText})</div>
-                              <div style={{ color: '#9ca3af', fontSize: 11, marginTop: 4, whiteSpace: 'normal', wordBreak: 'break-word' }}>{d.competition}</div>
+                              <div style={{ color: getCompetitionTheme(d.competition).accent, fontSize: 11, marginTop: 4, whiteSpace: 'normal', wordBreak: 'break-word' }}>{d.competition}</div>
                               {d.match_date && <div style={{ color: '#6b7280', fontSize: 10, marginTop: 2 }}>{new Date(d.match_date + 'T00:00:00').toLocaleDateString('en-GB')}</div>}
                             </div>
                           );
@@ -3835,8 +3863,8 @@ export default function App() {
                         <span className="text-2xl font-bold" style={{ color: theme.primary }}>{best.goals_for}–{best.goals_against}</span>
                         <span className="text-lg font-semibold text-white">vs {best.opponent}</span>
                       </div>
-                      <div className="flex items-center gap-3 text-xs text-gray-500 mt-1">
-                        <span>{best.competition}</span>
+                      <div className="flex items-center gap-3 text-xs mt-1">
+                        <span className={getCompetitionTheme(best.competition).color}>{best.competition}</span>
                         {best.match_date && <span>{new Date(best.match_date + 'T00:00:00').toLocaleDateString('en-GB')}</span>}
                       </div>
                     </div>
@@ -3890,7 +3918,7 @@ export default function App() {
             {lastMatch ? (
               <div className="space-y-4 sm:space-y-5">
                 <div className="text-center">
-                  <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2 sm:mb-3">{lastMatch.competition}</p>
+                  <p className={cn("text-xs font-semibold uppercase tracking-wider mb-2 sm:mb-3", getCompetitionTheme(lastMatch.competition).color)}>{lastMatch.competition}</p>
                   <div className="flex items-center justify-center gap-2 sm:gap-4">
                     <div className="text-right flex-1 min-w-0">
                       <p className="font-bold text-sm sm:text-lg text-white truncate">{selectedSeason?.team_name || 'Home'}</p>
@@ -4169,7 +4197,7 @@ export default function App() {
                                     </span>
                                     <span className="text-xs font-bold flex-shrink-0" style={{ color: theme.primary }}>{m.goals_for}–{m.goals_against}</span>
                                     <span className="text-xs text-gray-300 truncate">{m.opponent}</span>
-                                    <span className="text-[10px] text-gray-600 ml-auto flex-shrink-0 hidden sm:block">{m.competition}</span>
+                                    <span className={cn("text-[10px] ml-auto flex-shrink-0 hidden sm:block", getCompetitionTheme(m.competition).color)}>{m.competition}</span>
                                   </div>
                                 );
                               })}
@@ -4186,8 +4214,8 @@ export default function App() {
 
           return (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <VenueBlock venueType="home" label="משחקי בית" icon={Home} stats={homeStats} vMatches={homeMatches} color="text-emerald-400" bgColor="bg-emerald-500/5" borderColor="border-emerald-800/30" />
-              <VenueBlock venueType="away" label="משחקי חוץ" icon={Plane} stats={awayStats} vMatches={awayMatches} color="text-blue-400" bgColor="bg-blue-500/5" borderColor="border-blue-800/30" />
+              <VenueBlock venueType="home" label="Home Games" icon={Home} stats={homeStats} vMatches={homeMatches} color="text-emerald-400" bgColor="bg-emerald-500/5" borderColor="border-emerald-800/30" />
+              <VenueBlock venueType="away" label="Away Games" icon={Plane} stats={awayStats} vMatches={awayMatches} color="text-blue-400" bgColor="bg-blue-500/5" borderColor="border-blue-800/30" />
             </div>
           );
         })()}
@@ -4269,12 +4297,12 @@ export default function App() {
                               <span className={cn("text-[9px] font-bold px-1 py-0.5 rounded flex-shrink-0",
                                 match.venue === 'away' ? 'bg-blue-500/15 text-blue-400' : 'bg-gray-600/30 text-gray-400'
                               )}>
-                                {match.venue === 'away' ? 'חוץ' : 'ניט׳'}
+                                {match.venue === 'away' ? 'AWY' : 'NTL'}
                               </span>
                             )}
                             <span className="text-sm text-gray-300 truncate">{match.opponent}</span>
                           </div>
-                          <span className="text-xs text-gray-600 flex-shrink-0 hidden sm:block">{match.competition}</span>
+                          <span className={cn("text-xs font-medium px-1.5 py-0.5 rounded border flex-shrink-0 hidden sm:block", getCompetitionTheme(match.competition).bg, getCompetitionTheme(match.competition).border, getCompetitionTheme(match.competition).color)}>{match.competition}</span>
                         </div>
                         <div className="flex items-center gap-1 flex-shrink-0 ml-1">
                           {isExpanded ? <ChevronUp className="w-4 h-4 text-gray-500" /> : <ChevronDown className="w-4 h-4 text-gray-500" />}
@@ -4295,7 +4323,7 @@ export default function App() {
                           {/* Mobile: show date + competition + edit button */}
                           <div className="flex items-center justify-between sm:hidden mb-3 pb-2 border-b border-gray-800">
                             <div className="text-xs text-gray-500">
-                              {match.match_date ? new Date(match.match_date + 'T00:00:00').toLocaleDateString('en-GB') : '—'} · {match.competition}
+                              {match.match_date ? new Date(match.match_date + 'T00:00:00').toLocaleDateString('en-GB') : '—'} · <span className={getCompetitionTheme(match.competition).color}>{match.competition}</span>
                             </div>
                             <Button
                               variant="ghost" size="sm"
@@ -5269,7 +5297,7 @@ export default function App() {
                                         <span className="text-xs text-gray-500 w-16 flex-shrink-0">{m.match_date ? new Date(m.match_date + 'T00:00:00').toLocaleDateString('en-GB') : '—'}</span>
                                         <span className="font-bold text-xs flex-shrink-0" style={{ color: theme.primary }}>{m.goals_for}–{m.goals_against}</span>
                                         <span className="text-xs text-gray-300 truncate">{m.opponent}</span>
-                                        <span className="text-[10px] text-gray-600 flex-shrink-0 ml-auto">{m.competition}</span>
+                                        <span className={cn("text-[10px] flex-shrink-0 ml-auto", getCompetitionTheme(m.competition).color)}>{m.competition}</span>
                                       </button>
                                     );
                                   })}
@@ -5644,7 +5672,7 @@ export default function App() {
                         <p className="text-sm font-medium text-white truncate">vs {m.opponent}</p>
                         <div className="flex items-center gap-2 mt-0.5">
                           {m.match_date && <span className="text-xs text-gray-500">{m.match_date}</span>}
-                          <span className="text-xs text-gray-600">{m.competition}</span>
+                          <span className={cn("text-xs", getCompetitionTheme(m.competition).color)}>{m.competition}</span>
                         </div>
                       </div>
                       <div className="flex items-center gap-3 flex-shrink-0">
@@ -5764,8 +5792,8 @@ export default function App() {
                                 {m.goals_for}-{m.goals_against}
                               </span>
                             </td>
-                            <td className="px-2 py-2.5 text-[10px] sm:text-xs text-gray-500">
-                              {m.competition}
+                            <td className="px-2 py-2.5 text-[10px] sm:text-xs">
+                              <span className={getCompetitionTheme(m.competition).color}>{m.competition}</span>
                               {cardRecipients.length > 0 && (
                                 <div className="flex flex-wrap gap-1 mt-0.5">
                                   {cardRecipients.map((name, i) => (
@@ -5831,7 +5859,7 @@ export default function App() {
                     <div className="flex items-center justify-between">
                       <div>
                         <p className="text-sm text-gray-400">{vm.opponent}</p>
-                        <p className="text-xs text-gray-600">{vm.competition}</p>
+                        <p className={cn("text-xs", getCompetitionTheme(vm.competition).color)}>{vm.competition}</p>
                       </div>
                       <div className="text-right">
                         <p className={`text-2xl font-bold ${resultColor}`}>{vm.goals_for}–{vm.goals_against}</p>
@@ -5840,7 +5868,7 @@ export default function App() {
                     </div>
                     <div className="flex items-center gap-3 mt-2 text-xs text-gray-500">
                       {vm.match_date && <span>{new Date(vm.match_date + 'T00:00:00').toLocaleDateString('en-GB')}</span>}
-                      {vm.venue && <span className="capitalize">{vm.venue === 'home' ? 'בית' : vm.venue === 'away' ? 'חוץ' : 'ניטראלי'}</span>}
+                      {vm.venue && <span className="capitalize">{vm.venue === 'home' ? 'Home' : vm.venue === 'away' ? 'Away' : 'Neutral'}</span>}
                     </div>
                   </div>
 

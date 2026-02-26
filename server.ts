@@ -258,7 +258,7 @@ app.get('/api/seasons/:id/stats', (req, res) => {
       currentOverallWinStreak = 0;
       currentOverallWinStreakMatches = [];
     }
-    if (m.competition === 'ליגת העל') {
+    if (m.competition === "Ligat Ha'Al") {
       if (m.goals_for > m.goals_against) {
         currentLeagueWinStreak++;
         currentLeagueWinStreakMatches.push(matchInfo);
@@ -380,12 +380,12 @@ app.get('/api/seasons/:id/stats', (req, res) => {
 
   // Calculate per-player per-competition card accumulation for suspension tracking
   const suspensionRules: Record<string, number> = {
-    'ליגת העל': 4,
-    'גביע המדינה': 3,
-    'גביע הטוטו': 3,
-    'ליגת האלופות': 3,
-    'מוקדמות ליגת האלופות': 3,
-    'אלוף האלופים': 3,
+    "Ligat Ha'Al": 4,
+    'State Cup': 3,
+    'Toto Cup': 3,
+    'Champions League': 3,
+    'CL Qualifiers': 3,
+    'Super Cup': 3,
   };
 
   const playerCardsByCompetition: Record<number, Record<string, { yellows: number; reds: number; threshold: number; suspended: number }>> = {};
@@ -766,7 +766,10 @@ app.post('/api/upload-stats', async (req, res) => {
       - If screenshots show the same match from different views (e.g., match result + player ratings) — these belong to the SAME match, merge them into one entry.
       - Pay careful attention to which COMPETITION each match belongs to. Different matches may be from different competitions.
 
-      The competition for each match must be one of: 'מוקדמות ליגת האלופות', 'ליגת האלופות', 'גביע הטוטו', 'אלוף האלופים', 'ליגת העל', 'גביע המדינה'.
+      The competition for each match must be one of: 'CL Qualifiers', 'Champions League', 'Toto Cup', 'Super Cup', 'Ligat Ha'Al', 'State Cup'.
+      NOTE: The screenshots are from the Israeli Football Manager. Map Hebrew competition names as follows:
+      'ליגת העל' → 'Ligat Ha'Al', 'גביע המדינה' → 'State Cup', 'גביע הטוטו' → 'Toto Cup',
+      'ליגת האלופות' → 'Champions League', 'מוקדמות ליגת האלופות' → 'CL Qualifiers', 'אלוף האלופים' → 'Super Cup'.
 
       ============================================================
       CRITICAL TEAM IDENTIFICATION RULES:
@@ -944,7 +947,7 @@ app.post('/api/upload-stats', async (req, res) => {
       type: 'object' as const,
       properties: {
         opponent: { type: 'string' as const, description: 'Opponent team name' },
-        competition: { type: 'string' as const, description: "One of: 'מוקדמות ליגת האלופות', 'ליגת האלופות', 'גביע הטוטו', 'אלוף האלופים', 'ליגת העל', 'גביע המדינה'" },
+        competition: { type: 'string' as const, description: "One of: 'CL Qualifiers', 'Champions League', 'Toto Cup', 'Super Cup', 'Ligat Ha'Al', 'State Cup'" },
         match_date: { type: 'string' as const, description: 'Match date in YYYY-MM-DD format if visible, otherwise omit' },
         goals_for: { type: 'integer' as const, description: `Goals scored by ${teamName}` },
         goals_against: { type: 'integer' as const, description: 'Goals scored by the opponent' },
@@ -1076,7 +1079,7 @@ app.post('/api/upload-stats', async (req, res) => {
         const matchResult = insertMatch.run(
           seasonId,
           data.opponent || 'Unknown',
-          data.competition || 'ליגת העל',
+          data.competition || "Ligat Ha'Al",
           data.match_date || new Date().toISOString().split('T')[0],
           data.goals_for || 0,
           data.goals_against || 0,
@@ -1107,7 +1110,7 @@ app.post('/api/upload-stats', async (req, res) => {
 
         insertedMatches.push({
           opponent: data.opponent || 'Unknown',
-          competition: data.competition || 'ליגת העל',
+          competition: data.competition || "Ligat Ha'Al",
           score: `${data.goals_for || 0}-${data.goals_against || 0}`,
         });
         insertedMatchData.push({ matchId: matchId as number, data });
