@@ -829,17 +829,17 @@ export default function App() {
         // Show propagation notification if matches were auto-updated
         if (data.propagated && data.propagated.length > 0) {
           const lines = data.propagated.map((m: any) => {
-            const date = m.match_date || 'ללא תאריך';
+            const date = m.match_date || 'No date';
             const score = `${m.goals_for}-${m.goals_against}`;
-            const fields = m.updated_fields.map((f: string) => f === 'manager' ? 'מאמן' : 'מערך').join(' + ');
-            return `• vs ${m.opponent} (${score}, ${date}) — עודכן: ${fields}`;
+            const fields = m.updated_fields.map((f: string) => f === 'manager' ? 'manager' : 'formation').join(' + ');
+            return `• vs ${m.opponent} (${score}, ${date}) — updated: ${fields}`;
           }).join('\n');
-          alert(`המשחק עודכן בהצלחה!\n\nעודכנו גם ${data.propagated.length} משחקים נוספים מול אותו יריב:\n${lines}`);
+          alert(`Match updated successfully!\n\nAlso updated ${data.propagated.length} other matches against the same opponent:\n${lines}`);
         } else {
-          alert('המשחק עודכן בהצלחה!');
+          alert('Match updated successfully!');
         }
       } else {
-        alert('עדכון המשחק נכשל.');
+        alert('Failed to update match.');
       }
     } catch (error) {
       console.error('Error updating match:', error);
