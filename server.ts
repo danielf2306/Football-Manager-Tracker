@@ -553,12 +553,13 @@ app.put('/api/matches/:id', (req, res) => {
     })();
 
     // Auto-propagate opponent_manager and opponent_formation to other matches against the same opponent
+    const propagatedMatches: { id: number; opponent: string; match_date: string | null; goals_for: number; goals_against: number; updated_fields: string[] }[] = [];
     if (opponent_manager || opponent_formation) {
       try {
         const currentMatch = db.prepare('SELECT season_id, opponent FROM matches WHERE id = ?').get(matchId) as any;
         if (currentMatch) {
           const sameOpponentMatches = db.prepare(
-            `SELECT id, opponent_manager, opponent_formation FROM matches
+            `SELECT id, opponent_manager, opponent_formation, match_date, goals_for, goals_against FROM matches
              WHERE season_id = ? AND opponent = ? AND id != ?
              ORDER BY match_date ASC, id ASC`
           ).all(currentMatch.season_id, currentMatch.opponent, matchId) as any[];
@@ -566,11 +567,24 @@ app.put('/api/matches/:id', (req, res) => {
           const updateManager = db.prepare('UPDATE matches SET opponent_manager = ? WHERE id = ?');
           const updateFormation = db.prepare('UPDATE matches SET opponent_formation = ? WHERE id = ?');
           for (const m of sameOpponentMatches) {
+            const updatedFields: string[] = [];
             if (opponent_manager && (!m.opponent_manager || m.opponent_manager.trim() === '')) {
               updateManager.run(opponent_manager, m.id);
+              updatedFields.push('manager');
             }
             if (opponent_formation && (!m.opponent_formation || m.opponent_formation.trim() === '')) {
               updateFormation.run(opponent_formation, m.id);
+              updatedFields.push('formation');
+            }
+            if (updatedFields.length > 0) {
+              propagatedMatches.push({
+                id: m.id,
+                opponent: currentMatch.opponent,
+                match_date: m.match_date,
+                goals_for: m.goals_for,
+                goals_against: m.goals_against,
+                updated_fields: updatedFields,
+              });
             }
           }
         }
@@ -579,7 +593,7 @@ app.put('/api/matches/:id', (req, res) => {
       }
     }
 
-    res.json({ success: true });
+    res.json({ success: true, propagated: propagatedMatches });
   } catch (error) {
     console.error('Error updating match:', error);
     res.status(500).json({ error: 'Failed to update match' });
