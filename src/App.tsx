@@ -3353,12 +3353,13 @@ export default function App() {
 
         {/* Momentum Chart - Last 10 Matches */}
         {matches.length > 0 && (() => {
-          const momentumData = matches.slice(-10).map(m => {
+          const momentumData = matches.slice(-10).map((m, idx) => {
             const result = m.goals_for > m.goals_against ? 'W' : m.goals_for < m.goals_against ? 'L' : 'D';
             const rawDiff = m.goals_for - m.goals_against;
             return {
             id: m.id,
             opponent: m.opponent,
+            uniqueKey: `${m.opponent}_${idx}`,
             diff: result === 'D' ? -0.4 : rawDiff,
             result,
             score: `${m.goals_for}-${m.goals_against}`,
@@ -3383,10 +3384,10 @@ export default function App() {
                     <BarChart data={momentumData} margin={{ top: 10, right: 5, left: -25, bottom: 50 }}>
                       <CartesianGrid strokeDasharray="3 3" stroke="#1e1e30" vertical={false} />
                       <XAxis
-                        dataKey="opponent"
+                        dataKey="uniqueKey"
                         tick={(props: any) => {
                           const { x, y, payload } = props;
-                          const name = payload.value as string;
+                          const name = (payload.value as string).replace(/_\d+$/, '');
                           const isMobile = window.innerWidth < 640;
                           const fs = isMobile ? 8 : 10;
                           return (
