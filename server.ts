@@ -27,12 +27,12 @@ app.get('/api/seasons', (req, res) => {
 
 // Create a new season
 app.post('/api/seasons', (req, res) => {
-  const { name, team_name, team_color } = req.body;
+  const { name, team_name, team_color, stadium } = req.body;
   if (!name) return res.status(400).json({ error: 'Name is required' });
 
   try {
-    const result = db.prepare('INSERT INTO seasons (name, team_name, team_color) VALUES (?, ?, ?)').run(name, team_name || null, team_color || null);
-    res.json({ id: result.lastInsertRowid, name, team_name: team_name || null, team_color: team_color || null });
+    const result = db.prepare('INSERT INTO seasons (name, team_name, team_color, stadium) VALUES (?, ?, ?, ?)').run(name, team_name || null, team_color || null, stadium || null);
+    res.json({ id: result.lastInsertRowid, name, team_name: team_name || null, team_color: team_color || null, stadium: stadium || null });
   } catch (error: any) {
     console.error('Error creating season in DB:', error);
     res.status(500).json({ error: `Failed to create season: ${error.message}` });
@@ -657,10 +657,13 @@ app.post('/api/upload-stats', async (req, res) => {
       4. The opponent is the OTHER team — do NOT mix players from both teams.
       5. If the screenshot shows "${teamName}" on the LEFT, only extract left-side players.
          If "${teamName}" is on the RIGHT, only extract right-side players.
-      6. VENUE DETECTION (home/away/neutral):
-         - If "${teamName}" appears on the LEFT side of the match result screen → this is a HOME match (venue = "home").
-         - If "${teamName}" appears on the RIGHT side of the match result screen → this is an AWAY match (venue = "away").
-         - If you cannot determine the team's side, default to venue = "home".
+      6. VENUE DETECTION (home/away):
+         - The home stadium is: "${season?.stadium || 'unknown'}".
+         - If the match is played at "${season?.stadium || 'unknown'}" (visible in the screenshot as the venue/stadium name) → venue = "home".
+         - If the match is played at any OTHER stadium → venue = "away".
+         - If "${teamName}" appears on the LEFT side of the match result screen → this is usually a HOME match (venue = "home").
+         - If "${teamName}" appears on the RIGHT side → this is usually an AWAY match (venue = "away").
+         - Default to venue = "home" if unsure.
       7. goals_for = goals scored by "${teamName}", goals_against = goals scored by the opponent.
          Make sure you assign the correct score to the correct team.
       ============================================================
@@ -783,7 +786,7 @@ app.post('/api/upload-stats', async (req, res) => {
         woodwork: { type: 'integer' as const, description: 'Number of times our team hit the woodwork (post/crossbar)' },
         final_third_passes: { type: 'integer' as const, description: 'Number of passes into the final third by our team' },
         offsides: { type: 'integer' as const, description: 'Number of offsides called against our team' },
-        venue: { type: 'string' as const, enum: ['home', 'away', 'neutral'], description: "Match venue: 'home' if our team is on the LEFT side of the screen, 'away' if on the RIGHT side. Default to 'home' if unsure." },
+        venue: { type: 'string' as const, enum: ['home', 'away'], description: `Match venue: 'home' if played at the home stadium (${season?.stadium || 'unknown'}) or if our team is on the LEFT side. 'away' if at another stadium or our team is on the RIGHT side.` },
         players: {
           type: 'array' as const,
           description: `ONLY players from ${teamName} who ACTUALLY PLAYED (starters + used substitutes who came on). Do NOT include unused bench players who never entered the match — they typically have no rating (dash or blank). NEVER include opponent players. If unsure which team a player belongs to, check against known player names or skip them.`,
