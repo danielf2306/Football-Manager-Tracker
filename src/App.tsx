@@ -1963,6 +1963,19 @@ export default function App() {
                           <div key={stat.player_id} className="bg-[#0f0f1a] p-3 rounded-md border border-gray-700/50">
                             <div className="flex items-center gap-3 flex-wrap">
                               <span className="flex-1 font-medium text-gray-200 min-w-[80px]">{stat.name}</span>
+                              <button
+                                type="button"
+                                className="w-5 h-5 rounded-full bg-rose-600/20 border border-rose-600/40 text-rose-400 flex items-center justify-center hover:bg-rose-600/40 transition-colors flex-shrink-0"
+                                title={`Remove ${stat.name} from this match`}
+                                onClick={() => {
+                                  if (!confirm(`Remove ${stat.name} from this match?`)) return;
+                                  const newStats = (editingMatch.player_stats || []).filter((_, i) => i !== index);
+                                  const newGoalEvents = (editingMatch.goal_events || []).filter(ge => ge.player_name !== stat.name);
+                                  setEditingMatch({ ...editingMatch, player_stats: newStats, goal_events: newGoalEvents });
+                                }}
+                              >
+                                <X className="w-3 h-3" />
+                              </button>
                               <div className="flex items-center gap-2">
                                 <label className="text-xs text-gray-500">Goals</label>
                                 <button
@@ -3722,7 +3735,7 @@ export default function App() {
               <p className="text-[10px] sm:text-xs text-rose-400 font-semibold uppercase mb-1">Goals Against</p>
               <p className="text-xl sm:text-2xl font-bold text-rose-400">{seasonTotalGoalsAgainst}</p>
             </div>
-            <div className="bg-[#12121c] rounded-xl border border-gray-800 p-3 sm:p-4 text-center cursor-pointer hover:border-gray-700 transition-colors" onClick={() => setStatDrillDown({ title: 'Goals For', key: 'goals_for' })}>
+            <div className="bg-[#12121c] rounded-xl border border-gray-800 p-3 sm:p-4 text-center cursor-pointer hover:border-gray-700 transition-colors" onClick={() => setStatDrillDown({ title: 'Assists', key: 'assists' })}>
               <p className="text-[10px] sm:text-xs text-blue-400 font-semibold uppercase mb-1">Assists</p>
               <p className="text-xl sm:text-2xl font-bold text-blue-400">{seasonTotalAssists}</p>
             </div>
@@ -5740,6 +5753,9 @@ export default function App() {
                           displayValue = String(m.goals_for);
                         } else if (key === 'goals_against') {
                           displayValue = String(m.goals_against);
+                        } else if (key === 'assists') {
+                          const assists = (m.player_stats || []).reduce((s: number, p: any) => s + (Number(p.assists) || 0), 0);
+                          displayValue = String(assists);
                         } else if (key === 'possession') {
                           displayValue = `${m.possession}%`;
                         } else if (key === 'shot_conversion') {
@@ -5778,9 +5794,11 @@ export default function App() {
                           displayValue = String(rc);
                         }
 
-                        // Get card recipients for yellow/red card drilldowns
+                        // Get player names for card/assist drilldowns
                         const cardRecipients = (key === 'yellow_cards' || key === 'red_cards')
                           ? (m.player_stats || []).filter(p => key === 'yellow_cards' ? (p.yellow_cards || 0) > 0 : (p.red_cards || 0) > 0).map(p => p.name)
+                          : key === 'assists'
+                          ? (m.player_stats || []).filter(p => (Number(p.assists) || 0) > 0).map(p => `${getLastName(p.name)} (${p.assists})`)
                           : [];
 
                         const resultColor = m.goals_for > m.goals_against ? 'text-emerald-400' : m.goals_for < m.goals_against ? 'text-rose-400' : 'text-gray-400';
@@ -5797,8 +5815,8 @@ export default function App() {
                               {cardRecipients.length > 0 && (
                                 <div className="flex flex-wrap gap-1 mt-0.5">
                                   {cardRecipients.map((name, i) => (
-                                    <span key={i} className={cn("text-[10px] px-1 py-0.5 rounded", key === 'yellow_cards' ? 'bg-yellow-400/10 text-yellow-400' : 'bg-rose-400/10 text-rose-400')}>
-                                      {getLastName(name)}
+                                    <span key={i} className={cn("text-[10px] px-1 py-0.5 rounded", key === 'yellow_cards' ? 'bg-yellow-400/10 text-yellow-400' : key === 'assists' ? 'bg-blue-400/10 text-blue-400' : 'bg-rose-400/10 text-rose-400')}>
+                                      {key === 'assists' ? name : getLastName(name)}
                                     </span>
                                   ))}
                                 </div>

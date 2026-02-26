@@ -555,6 +555,13 @@ app.put('/api/matches/:id', (req, res) => {
             stat.player_id
           );
         }
+        // Remove players that were deleted from the match
+        const submittedPlayerIds = player_stats.map((s: any) => s.player_id).filter(Boolean);
+        if (submittedPlayerIds.length > 0) {
+          const placeholders = submittedPlayerIds.map(() => '?').join(',');
+          db.prepare(`DELETE FROM match_goals WHERE match_id = ? AND player_id NOT IN (${placeholders}) AND is_own_goal = 0`).run(matchId, ...submittedPlayerIds);
+          db.prepare(`DELETE FROM match_player_stats WHERE match_id = ? AND player_id NOT IN (${placeholders})`).run(matchId, ...submittedPlayerIds);
+        }
       }
 
       if (goal_events && Array.isArray(goal_events)) {
@@ -838,10 +845,13 @@ app.post('/api/upload-stats', async (req, res) => {
            * In the MIDDLE of a word: check the dot. "Filipović" has an 'i', "Elmas" has an 'l'.
            * When in doubt and the player is in the KNOWN PLAYERS list, use the exact known spelling.
          - uppercase 'I' (eye) vs lowercase 'l' (el) vs digit '1': At the start of a name, capital 'I' is common (e.g., "Ibrahim"). In the middle of a name, 'l' is more likely.
-         - *** 'O' vs 'A' (VERY COMMON ERROR): These are frequently confused in Football Manager fonts. ***
+         - *** 'O' vs 'A' (EXTREMELY COMMON — #1 LETTER CONFUSION BUG): ***
+           * This is the MOST FREQUENT mistake. Double-check EVERY 'A' and 'O' in every name.
            * 'O' is round/oval with NO horizontal line inside.
            * 'A' has a pointed/triangular top and a horizontal crossbar in the middle.
            * Look carefully at the TOP of the letter: pointed top → 'A', rounded top → 'O'.
+           * Common mistakes: "Amar" ↔ "Omar", "Aron" ↔ "Oron", "Alon" ↔ "Olon". ALWAYS zoom in on the letter shape.
+           * If the player exists in the KNOWN PLAYERS list, ALWAYS prefer the known spelling.
            * Example: "Oliveira" has 'O' (round), "Alvarez" has 'A' (pointed). Do NOT swap them.
            * Also check lowercase: 'o' is fully round, 'a' has a tail/hook on the right side.
          - 'rn' vs 'm': If two vertical strokes are connected at the top, it's 'm'. If there's a gap, it's 'rn'.
