@@ -3378,9 +3378,9 @@ export default function App() {
                 <span className="text-xs text-gray-500">Last {momentumData.length} matches</span>
               </div>
               <div className="p-2 sm:p-4">
-                <div className="h-48">
+                <div className="h-64">
                   <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={momentumData} margin={{ top: 10, right: 5, left: -25, bottom: 30 }}>
+                    <BarChart data={momentumData} margin={{ top: 10, right: 5, left: -25, bottom: 50 }}>
                       <CartesianGrid strokeDasharray="3 3" stroke="#1e1e30" vertical={false} />
                       <XAxis
                         dataKey="opponent"
@@ -3388,15 +3388,10 @@ export default function App() {
                           const { x, y, payload } = props;
                           const name = payload.value as string;
                           const isMobile = window.innerWidth < 640;
-                          const maxChars = isMobile ? 6 : 12;
-                          const truncated = name.length > maxChars ? name.substring(0, maxChars) + '..' : name;
-                          const words = truncated.split(' ');
-                          const fs = isMobile ? 7 : 10;
+                          const fs = isMobile ? 8 : 10;
                           return (
-                            <text x={x} y={y + 8} textAnchor="middle" fill="#6b7280" fontSize={fs}>
-                              {words.map((word: string, i: number) => (
-                                <tspan x={x} dy={i === 0 ? 0 : fs + 2} key={i}>{word}</tspan>
-                              ))}
+                            <text x={x} y={y + 8} textAnchor="end" fill="#6b7280" fontSize={fs} transform={`rotate(-40, ${x}, ${y + 8})`}>
+                              {name}
                             </text>
                           );
                         }}
@@ -3584,70 +3579,6 @@ export default function App() {
                     </div>
                   </div>
                 )}
-              </div>
-            </div>
-          );
-        })()}
-
-        {/* Nemesis Manager - Worst Record */}
-        {seasonManagers.length > 0 && (() => {
-          // Find the manager with the worst record (highest loss rate, minimum 2 matches)
-          const candidates = seasonManagers.filter(m => m.allTime.total >= 2);
-          if (candidates.length === 0) return null;
-          const nemesis = candidates.reduce((worst, mgr) => {
-            const worstLossRate = worst.allTime.total > 0 ? worst.allTime.losses / worst.allTime.total : 0;
-            const mgrLossRate = mgr.allTime.total > 0 ? mgr.allTime.losses / mgr.allTime.total : 0;
-            if (mgrLossRate > worstLossRate) return mgr;
-            if (mgrLossRate === worstLossRate && mgr.allTime.losses > worst.allTime.losses) return mgr;
-            return worst;
-          }, candidates[candidates.length - 1]);
-          // Don't show if we don't actually lose to them
-          if (nemesis.allTime.losses === 0) return null;
-          // Don't show if it's the same as the best record manager
-          if (nemesis.name === seasonManagers[0]?.name) return null;
-          return (
-            <div className="bg-[#12121c] rounded-2xl border border-gray-800 overflow-hidden shadow-lg shadow-black/30">
-              <div className="px-5 py-3 border-b border-gray-800 flex items-center gap-2">
-                <Flame className="w-5 h-5 text-rose-400" />
-                <h2 className="text-lg font-bold text-white">Nemesis Manager</h2>
-              </div>
-              <div className="p-4 sm:p-5">
-                <div
-                  className="flex flex-col sm:flex-row items-center gap-4 cursor-pointer hover:bg-gray-800/20 rounded-xl p-2 -m-2 transition-colors"
-                  onClick={() => setSelectedManager(nemesis.name)}
-                >
-                  <div className="flex items-center gap-3 flex-1 min-w-0">
-                    <div className="w-12 h-12 rounded-full flex items-center justify-center text-lg font-bold text-white bg-rose-500/20">
-                      {nemesis.name.charAt(0).toUpperCase()}
-                    </div>
-                    <div>
-                      <p className="text-lg font-bold text-white">{nemesis.name}</p>
-                      <p className="text-xs text-gray-500">{nemesis.allTime.teams.join(', ')}</p>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-3 text-sm">
-                    <div className="text-center px-3">
-                      <p className="text-xs text-gray-500 mb-0.5">All-Time</p>
-                      <div className="flex items-center gap-1.5">
-                        <span className="text-emerald-400 font-bold">{nemesis.allTime.wins}W</span>
-                        <span className="text-gray-400">-</span>
-                        <span className="text-gray-300 font-bold">{nemesis.allTime.draws}D</span>
-                        <span className="text-gray-400">-</span>
-                        <span className="text-rose-400 font-bold">{nemesis.allTime.losses}L</span>
-                      </div>
-                    </div>
-                    <div className="text-center px-3 border-l border-gray-700">
-                      <p className="text-xs text-gray-500 mb-0.5">This Season</p>
-                      <div className="flex items-center gap-1.5">
-                        <span className="text-emerald-400 font-bold">{nemesis.season.wins}W</span>
-                        <span className="text-gray-400">-</span>
-                        <span className="text-gray-300 font-bold">{nemesis.season.draws}D</span>
-                        <span className="text-gray-400">-</span>
-                        <span className="text-rose-400 font-bold">{nemesis.season.losses}L</span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
               </div>
             </div>
           );
