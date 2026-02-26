@@ -821,11 +821,24 @@ export default function App() {
       });
 
       if (res.ok) {
+        const data = await res.json();
         setEditingMatch(null);
         if (selectedSeason) fetchSeasonStats(selectedSeason.id, selectedCompetition);
-        alert('Match updated successfully!');
+
+        // Show propagation notification if matches were auto-updated
+        if (data.propagated && data.propagated.length > 0) {
+          const lines = data.propagated.map((m: any) => {
+            const date = m.match_date || 'ללא תאריך';
+            const score = `${m.goals_for}-${m.goals_against}`;
+            const fields = m.updated_fields.map((f: string) => f === 'manager' ? 'מאמן' : 'מערך').join(' + ');
+            return `• vs ${m.opponent} (${score}, ${date}) — עודכן: ${fields}`;
+          }).join('\n');
+          alert(`המשחק עודכן בהצלחה!\n\nעודכנו גם ${data.propagated.length} משחקים נוספים מול אותו יריב:\n${lines}`);
+        } else {
+          alert('המשחק עודכן בהצלחה!');
+        }
       } else {
-        alert('Failed to update match.');
+        alert('עדכון המשחק נכשל.');
       }
     } catch (error) {
       console.error('Error updating match:', error);
