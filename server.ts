@@ -552,6 +552,32 @@ app.put('/api/matches/:id', (req, res) => {
       }
     })();
 
+    // Auto-propagate opponent_manager and opponent_formation to other matches against the same opponent
+    if (opponent_manager || opponent_formation) {
+      try {
+        const currentMatch = db.prepare('SELECT season_id, opponent FROM matches WHERE id = ?').get(matchId) as any;
+        if (currentMatch) {
+          const sameOpponentMatches = db.prepare(
+            `SELECT id, opponent_manager, opponent_formation FROM matches
+             WHERE season_id = ? AND opponent = ? AND id != ?
+             ORDER BY match_date ASC, id ASC`
+          ).all(currentMatch.season_id, currentMatch.opponent, matchId) as any[];
+
+          const updateManager = db.prepare('UPDATE matches SET opponent_manager = ? WHERE id = ?');
+          const updateFormation = db.prepare('UPDATE matches SET opponent_formation = ? WHERE id = ?');
+          for (const m of sameOpponentMatches) {
+            if (opponent_manager && (!m.opponent_manager || m.opponent_manager.trim() === '')) {
+              updateManager.run(opponent_manager, m.id);
+            }
+            if (opponent_formation && (!m.opponent_formation || m.opponent_formation.trim() === '')) {
+              updateFormation.run(opponent_formation, m.id);
+            }
+          }
+        }
+      } catch (propagateError) {
+        console.error('Error propagating opponent_manager/formation:', propagateError);
+      }
+    }
 
     res.json({ success: true });
   } catch (error) {
@@ -683,7 +709,11 @@ app.post('/api/upload-stats', async (req, res) => {
          - If "${teamName}" appears on the LEFT side of the match result screen → this is a HOME match (venue = "home").
          - If "${teamName}" appears on the RIGHT side of the match result screen → this is an AWAY match (venue = "away").
          - If you cannot determine the team's side, default to venue = "home".
-      7. goals_for = goals scored by "${teamName}", goals_against = goals scored by the opponent.
+      7. OPPONENT MANAGER & FORMATION:
+         - If visible, extract the opponent manager/head coach name as "opponent_manager".
+         - If visible, extract the opponent's formation/tactic (e.g., "4-2-3-1", "3-5-2", "4-4-2") as "opponent_formation".
+         - If not visible, omit these fields.
+      8. goals_for = goals scored by "${teamName}", goals_against = goals scored by the opponent.
          Make sure you assign the correct score to the correct team.
       ============================================================
       ${knownPlayersHint}
@@ -739,6 +769,13 @@ app.post('/api/upload-stats', async (req, res) => {
            * Look carefully at the stats columns: "Goals" and "Assists" are distinct columns, read each independently.
            * If a player has "1" under Goals and "2" under Assists, that means 1 goal AND 2 assists — do NOT mix them up.
            * If the screenshot shows goal events with assist information (e.g., "Scorer (Assister)"), extract both accurately.
+         - *** CRITICAL FOR AWAY MATCHES — COLUMN ORDER MAY DIFFER ***:
+           * In Football Manager, the stat columns in the player ratings screen may appear in DIFFERENT orders depending on whether the match is home or away.
+           * NEVER assume the first numeric column is "Goals" and the second is "Assists". You MUST read the COLUMN HEADERS to determine which column is which.
+           * Look at the TOP of the stats table for labels like "Gls" (Goals), "Ast" (Assists), "Rtg" (Rating), etc.
+           * In AWAY matches especially, the Assists column often appears BEFORE the Goals column — the reverse of home matches.
+           * Always map each value to its correct header. If the columns read [Ast, Gls] from left to right, then the first number is assists and the second is goals.
+           * CROSS-VALIDATE with goal events: if the match timeline shows Player X scored in minute 55, then Player X MUST have goals >= 1.
       8. CRITICAL — ONLY extract players who ACTUALLY PLAYED in the match:
          - Players who PLAYED have a NUMERIC rating (e.g., 6.5, 7.2, 8.1) displayed next to their name.
          - Players who DID NOT PLAY have NO rating — shown as "-", "—", blank, or simply no number.
@@ -751,13 +788,21 @@ app.post('/api/upload-stats', async (req, res) => {
       10. For each player, extract their FM position abbreviation exactly as shown (GK, CB, LB, RB, LWB, RWB, CDM, DM, CM, CAM, LM, RM, LW, RW, ST, CF).
       11. If a player's match rating is visible (a decimal number like 7.45 or 6.89), extract it. Set to 0 if not visible.
       12. CARD DETECTION — THIS IS CRITICAL, DO NOT SKIP:
-          You MUST check EVERY player for cards. For each player, explicitly examine their name color and look for card icons.
-          - A yellow card icon next to a player's name → yellow_cards=1
-          - A red card icon next to a player's name → red_cards=1
-          - *** MOST IMPORTANT ***: In Football Manager, a player who received a yellow card will have their NAME TEXT DISPLAYED IN YELLOW/GOLDEN COLOR instead of white. Compare each player's name color to the others — if a name appears in yellow/golden text, that player received a yellow card (yellow_cards=1).
-          - Similarly, a player whose NAME TEXT IS RED received a red card (red_cards=1).
+          You MUST check EVERY player for cards. Scan all players ONE BY ONE.
+          DETECTION METHODS (use ALL of them, not just one):
+          a) CARD ICON: A small yellow rectangle/card icon displayed next to a player's name or in a cards column → yellow_cards=1. A red rectangle/card icon → red_cards=1.
+          b) *** NAME TEXT COLOR (MOST RELIABLE METHOD) ***: In Football Manager, player names are normally displayed in WHITE text. A player who received a YELLOW CARD will have their NAME rendered in a distinctly YELLOW, GOLDEN, or AMBER color instead of white. This is the PRIMARY visual indicator.
+             - Go through EVERY player name and compare its color to the majority (white).
+             - If a player's name text appears yellow/golden/amber → yellow_cards=1.
+             - If a player's name text appears red/dark red → red_cards=1.
+             - This color change is subtle but consistent — look carefully at each name.
+          c) CARD COLUMN: Some FM views show a dedicated "Cards" or "YC"/"RC" column. Check if such a column exists and read values from it.
+          d) MATCH EVENTS TIMELINE: If the match events/timeline is visible, look for card events (yellow/red card icons with player names and minutes). Cross-reference these with the player list.
+          RULES:
+          - If ANY of the above methods indicates a card for a player, set yellow_cards=1 or red_cards=1.
           - If no card indicator is found for a player, explicitly set yellow_cards=0 and red_cards=0.
           - NEVER omit yellow_cards or red_cards fields — they are REQUIRED for every player.
+          - When in doubt, check the match events timeline — it is the most definitive source for cards.
       13. GOAL EVENTS — extract all goals visible in the match event timeline:
           In Football Manager, the match timeline shows events with icons next to player names and minutes.
           GOAL TYPES — identify each goal event by its icon:
@@ -819,6 +864,8 @@ app.post('/api/upload-stats', async (req, res) => {
         final_third_passes: { type: 'integer' as const, description: 'Number of passes into the final third by our team' },
         offsides: { type: 'integer' as const, description: 'Number of offsides called against our team' },
         venue: { type: 'string' as const, enum: ['home', 'away', 'neutral'], description: "Match venue: 'home' if our team is on the LEFT side of the screen, 'away' if on the RIGHT side. Default to 'home' if unsure." },
+        opponent_manager: { type: 'string' as const, description: 'Opponent head coach/manager name if visible in the screenshot' },
+        opponent_formation: { type: 'string' as const, description: 'Opponent formation/tactic if visible (e.g., "4-2-3-1", "3-5-2")' },
         players: {
           type: 'array' as const,
           description: `ONLY players from ${teamName} who ACTUALLY PLAYED (starters + used substitutes who came on). Do NOT include unused bench players who never entered the match — they typically have no rating (dash or blank). NEVER include opponent players. If unsure which team a player belongs to, check against known player names or skip them.`,
@@ -827,11 +874,11 @@ app.post('/api/upload-stats', async (req, res) => {
             properties: {
               name: { type: 'string' as const, description: "Player surname/name — transcribe exactly as shown, no autocorrect" },
               position: { type: 'string' as const, description: 'FM position abbreviation (GK, CB, LB, RB, LWB, RWB, CDM, DM, CM, CAM, LM, RM, LW, RW, ST, CF). Omit if not visible.' },
-              goals: { type: 'integer' as const, description: 'Goals scored in this match (0 if none)' },
-              assists: { type: 'integer' as const, description: 'Assists in this match (0 if none)' },
+              goals: { type: 'integer' as const, description: 'Goals scored by this player in this match. Read from the column with header "Gls" or "Goals". IMPORTANT: in away matches the column order may be reversed — always check the header. (0 if none)' },
+              assists: { type: 'integer' as const, description: 'Assists by this player in this match. Read from the column with header "Ast" or "Assists". IMPORTANT: in away matches the column order may be reversed — always check the header. (0 if none)' },
               rating: { type: 'number' as const, description: 'Player match rating (e.g. 7.45). Set to 0 if not visible.' },
-              yellow_cards: { type: 'integer' as const, description: 'Yellow cards received (0 or 1)' },
-              red_cards: { type: 'integer' as const, description: 'Red cards received (0 or 1)' },
+              yellow_cards: { type: 'integer' as const, description: 'Yellow cards received (0 or 1). Check name text color: yellow/golden name = 1, also check card icons and match timeline.' },
+              red_cards: { type: 'integer' as const, description: 'Red cards received (0 or 1). Check name text color: red name = 1, also check card icons and match timeline.' },
             },
             required: ['name', 'goals', 'assists', 'yellow_cards', 'red_cards'],
           },
@@ -889,7 +936,7 @@ app.post('/api/upload-stats', async (req, res) => {
 
     // Log summary of what Claude extracted
     for (const m of matchesArray) {
-      console.log(`[upload-stats] Match: ${m.opponent || 'Unknown'} ${m.goals_for || 0}-${m.goals_against || 0}, possession=${m.possession}, xg=${m.xg}, players=${(m.players || []).length}, goals_events=${(m.goal_events || []).length}`);
+      console.log(`[upload-stats] Match: ${m.opponent || 'Unknown'} ${m.goals_for || 0}-${m.goals_against || 0}, possession=${m.possession}, xg=${m.xg}, players=${(m.players || []).length}, goals_events=${(m.goal_events || []).length}, manager=${m.opponent_manager || 'none'}`);
     }
 
     const playersWithoutPosition: string[] = [];
@@ -1012,6 +1059,32 @@ app.post('/api/upload-stats', async (req, res) => {
       }
     })();
 
+    // Auto-propagate opponent_manager and opponent_formation for newly inserted matches
+    for (const data of matchesArray) {
+      if (data.opponent_manager || data.opponent_formation) {
+        try {
+          const opponentName = data.opponent || 'Unknown';
+          const sameOpponentMatches = db.prepare(
+            `SELECT id, opponent_manager, opponent_formation FROM matches
+             WHERE season_id = ? AND opponent = ?
+             ORDER BY match_date ASC, id ASC`
+          ).all(seasonId, opponentName) as any[];
+
+          const updateManager = db.prepare('UPDATE matches SET opponent_manager = ? WHERE id = ?');
+          const updateFormation = db.prepare('UPDATE matches SET opponent_formation = ? WHERE id = ?');
+          for (const m of sameOpponentMatches) {
+            if (data.opponent_manager && (!m.opponent_manager || m.opponent_manager.trim() === '')) {
+              updateManager.run(data.opponent_manager, m.id);
+            }
+            if (data.opponent_formation && (!m.opponent_formation || m.opponent_formation.trim() === '')) {
+              updateFormation.run(data.opponent_formation, m.id);
+            }
+          }
+        } catch (propagateError) {
+          console.error('Error propagating opponent_manager/formation on upload:', propagateError);
+        }
+      }
+    }
 
     res.json({ success: true, matchesInserted: insertedMatches.length, insertedMatches, playersWithoutPosition });
   } catch (error: any) {
@@ -1020,6 +1093,129 @@ app.post('/api/upload-stats', async (req, res) => {
   }
 });
 
+// Get manager stats (across all seasons or for a specific season)
+app.get('/api/managers/:name', (req, res) => {
+  try {
+    const managerName = req.params.name;
+    const matches = db.prepare(`
+      SELECT m.*, s.name as season_name, s.team_name
+      FROM matches m
+      JOIN seasons s ON m.season_id = s.id
+      WHERE m.opponent_manager = ?
+      ORDER BY m.match_date DESC, m.id DESC
+    `).all(managerName) as any[];
+
+    if (matches.length === 0) {
+      return res.json({ manager: managerName, matches: [], stats: null });
+    }
+
+    const wins = matches.filter(m => m.goals_for > m.goals_against).length;
+    const draws = matches.filter(m => m.goals_for === m.goals_against).length;
+    const losses = matches.filter(m => m.goals_for < m.goals_against).length;
+    const goalsFor = matches.reduce((a: number, m: any) => a + m.goals_for, 0);
+    const goalsAgainst = matches.reduce((a: number, m: any) => a + m.goals_against, 0);
+    const teams = [...new Set(matches.map((m: any) => m.opponent))];
+
+    // Formation frequency
+    const formationCounts: Record<string, number> = {};
+    matches.forEach((m: any) => {
+      if (m.opponent_formation) {
+        formationCounts[m.opponent_formation] = (formationCounts[m.opponent_formation] || 0) + 1;
+      }
+    });
+    const formations = Object.entries(formationCounts)
+      .sort((a, b) => b[1] - a[1])
+      .map(([formation, count]) => ({ formation, count }));
+
+    res.json({
+      manager: managerName,
+      stats: { wins, draws, losses, goalsFor, goalsAgainst, totalMatches: matches.length },
+      teams,
+      formations,
+      matches: matches.map((m: any) => ({
+        id: m.id,
+        season_name: m.season_name,
+        opponent: m.opponent,
+        competition: m.competition,
+        match_date: m.match_date,
+        goals_for: m.goals_for,
+        goals_against: m.goals_against,
+        possession: m.possession,
+        xg: m.xg,
+        oppda: m.oppda,
+        venue: m.venue,
+        opponent_formation: m.opponent_formation,
+      })),
+    });
+  } catch (error: any) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Get all managers for a season (for the "best record" widget)
+app.get('/api/seasons/:id/managers', (req, res) => {
+  try {
+    const seasonId = req.params.id;
+    const competition = req.query.competition as string;
+
+    let query = `
+      SELECT m.opponent_manager, m.opponent, m.goals_for, m.goals_against
+      FROM matches m
+      WHERE m.season_id = ? AND m.opponent_manager IS NOT NULL AND m.opponent_manager != ''
+    `;
+    const params: any[] = [seasonId];
+    if (competition && competition !== 'All') {
+      query += ' AND m.competition = ?';
+      params.push(competition);
+    }
+
+    const matches = db.prepare(query).all(...params) as any[];
+
+    // Aggregate by manager
+    const managerMap: Record<string, { wins: number; draws: number; losses: number; teams: Set<string> }> = {};
+    for (const m of matches) {
+      if (!managerMap[m.opponent_manager]) {
+        managerMap[m.opponent_manager] = { wins: 0, draws: 0, losses: 0, teams: new Set() };
+      }
+      const mgr = managerMap[m.opponent_manager];
+      mgr.teams.add(m.opponent);
+      if (m.goals_for > m.goals_against) mgr.wins++;
+      else if (m.goals_for === m.goals_against) mgr.draws++;
+      else mgr.losses++;
+    }
+
+    // Also get all-time stats for each manager
+    const allManagers = Object.entries(managerMap).map(([name, data]) => {
+      const allTimeMatches = db.prepare(`
+        SELECT goals_for, goals_against, opponent FROM matches
+        WHERE opponent_manager = ?
+      `).all(name) as any[];
+
+      const allWins = allTimeMatches.filter(m => m.goals_for > m.goals_against).length;
+      const allDraws = allTimeMatches.filter(m => m.goals_for === m.goals_against).length;
+      const allLosses = allTimeMatches.filter(m => m.goals_for < m.goals_against).length;
+      const allTeams = [...new Set(allTimeMatches.map(m => m.opponent))];
+
+      return {
+        name,
+        season: { wins: data.wins, draws: data.draws, losses: data.losses, total: data.wins + data.draws + data.losses, teams: [...data.teams] },
+        allTime: { wins: allWins, draws: allDraws, losses: allLosses, total: allTimeMatches.length, teams: allTeams },
+      };
+    });
+
+    // Sort by most matches played (desc), then by opponent's best record against user (highest user loss rate desc)
+    allManagers.sort((a, b) => {
+      if (b.allTime.total !== a.allTime.total) return b.allTime.total - a.allTime.total;
+      const aLossRate = a.allTime.total > 0 ? a.allTime.losses / a.allTime.total : 0;
+      const bLossRate = b.allTime.total > 0 ? b.allTime.losses / b.allTime.total : 0;
+      return bLossRate - aLossRate;
+    });
+
+    res.json(allManagers);
+  } catch (error: any) {
+    res.status(500).json({ error: error.message });
+  }
+});
 
 // Season competitions CRUD
 app.get('/api/seasons/:id/competitions', (req, res) => {
