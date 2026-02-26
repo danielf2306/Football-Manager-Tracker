@@ -6,6 +6,30 @@ import Anthropic from '@anthropic-ai/sdk';
 const app = express();
 const PORT = 3000;
 
+// Hebrew → English translation maps (used in import and as safety net)
+const COMPETITION_NAME_MAP: Record<string, string> = {
+  'ליגת העל': "Ligat Ha'Al",
+  'Premier League': "Ligat Ha'Al",
+  'גביע המדינה': 'State Cup',
+  'גביע הטוטו': 'Toto Cup',
+  'ליגת האלופות': 'Champions League',
+  'מוקדמות ליגת האלופות': 'CL Qualifiers',
+  'אלוף האלופים': 'Super Cup',
+};
+const VENUE_NAME_MAP: Record<string, string> = {
+  'בית': 'home',
+  'משחק בית': 'home',
+  'חוץ': 'away',
+  'משחק חוץ': 'away',
+  'ניטרלי': 'neutral',
+};
+function normalizeCompetition(name: string): string {
+  return COMPETITION_NAME_MAP[name] || name;
+}
+function normalizeVenue(venue: string): string {
+  return VENUE_NAME_MAP[venue] || venue;
+}
+
 function mapFmPosition(fmPos: string): string | null {
   const pos = fmPos.toUpperCase().trim().replace(/[()]/g, '').replace(/\s+/g, '');
   if (pos === 'GK') return 'Goalkeeper';
@@ -1650,12 +1674,12 @@ app.post('/api/import', (req, res) => {
           corners, fouls, crosses_completed, crosses_total, clear_cut_chances, pass_accuracy, woodwork, final_third_passes,
           offsides, own_goals, venue, opponent_manager, opponent_formation) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
         for (const m of data.matches) {
-          insertMatch.run(m.id, m.season_id, m.created_at, m.opponent, m.competition,
+          insertMatch.run(m.id, m.season_id, m.created_at, m.opponent, normalizeCompetition(m.competition),
             m.goals_for || 0, m.goals_against || 0, m.possession || 0, m.xg || 0, m.oppda || 0, m.shot_conversion || 0,
             m.match_date || null, m.shots_on_target || 0, m.total_shots || 0, m.penalties_won || 0, m.penalties_scored || 0,
             m.corners || 0, m.fouls || 0, m.crosses_completed || 0, m.crosses_total || 0, m.clear_cut_chances || 0,
             m.pass_accuracy || 0, m.woodwork || 0, m.final_third_passes || 0, m.offsides || 0, m.own_goals || 0,
-            m.venue || 'home', m.opponent_manager || null, m.opponent_formation || null);
+            normalizeVenue(m.venue || 'home'), m.opponent_manager || null, m.opponent_formation || null);
         }
       }
 
@@ -1675,19 +1699,19 @@ app.post('/api/import', (req, res) => {
         }
       }
 
-      // Insert season_competitions
+      // Insert season_competitions (deduplicate after normalization)
       if (data.season_competitions?.length) {
-        const insertComp = db.prepare('INSERT INTO season_competitions (id, season_id, competition) VALUES (?, ?, ?)');
+        const insertComp = db.prepare('INSERT OR IGNORE INTO season_competitions (id, season_id, competition) VALUES (?, ?, ?)');
         for (const c of data.season_competitions) {
-          insertComp.run(c.id, c.season_id, c.competition);
+          insertComp.run(c.id, c.season_id, normalizeCompetition(c.competition));
         }
       }
 
-      // Insert season_trophies
+      // Insert season_trophies (deduplicate after normalization)
       if (data.season_trophies?.length) {
-        const insertTrophy = db.prepare('INSERT INTO season_trophies (id, season_id, competition, result, details) VALUES (?, ?, ?, ?, ?)');
+        const insertTrophy = db.prepare('INSERT OR IGNORE INTO season_trophies (id, season_id, competition, result, details) VALUES (?, ?, ?, ?, ?)');
         for (const t of data.season_trophies) {
-          insertTrophy.run(t.id, t.season_id, t.competition, t.result, t.details || null);
+          insertTrophy.run(t.id, t.season_id, normalizeCompetition(t.competition), t.result, t.details || null);
         }
       }
     })();
