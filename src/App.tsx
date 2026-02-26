@@ -337,6 +337,7 @@ export default function App() {
   const [selectedGoalPeriod, setSelectedGoalPeriod] = useState<string | null>(null);
   const [hasGoalTimingData, setHasGoalTimingData] = useState(false);
   const [selectedPositionChart, setSelectedPositionChart] = useState<{ position: string; type: 'goals' | 'assists' } | null>(null);
+  const [hoveredPieSegment, setHoveredPieSegment] = useState<{ type: 'goals' | 'assists'; index: number } | null>(null);
   const [summaryExpandedMatchId, setSummaryExpandedMatchId] = useState<number | null>(null);
 
   // Per-player per-competition card suspension data
@@ -3904,7 +3905,7 @@ export default function App() {
                       {positionGoalsData.length > 0 && (
                         <div>
                           <p className="text-sm font-semibold text-center text-gray-400 mb-2">Goals by Position</p>
-                          <div className="h-56">
+                          <div className="h-56 relative">
                             <ResponsiveContainer width="100%" height="100%">
                               <PieChart>
                                 <Pie
@@ -3916,6 +3917,8 @@ export default function App() {
                                   dataKey="value"
                                   paddingAngle={3}
                                   isAnimationActive={false}
+                                  onMouseEnter={(_, index) => setHoveredPieSegment({ type: 'goals', index })}
+                                  onMouseLeave={() => setHoveredPieSegment(prev => prev?.type === 'goals' ? null : prev)}
                                 >
                                   {positionGoalsData.map((entry) => (
                                     <Cell key={entry.name} fill={POSITION_COLORS[entry.name] || '#94a3b8'} stroke={selectedPositionChart?.position === entry.name && selectedPositionChart?.type === 'goals' ? '#ffffff' : 'none'} strokeWidth={selectedPositionChart?.position === entry.name && selectedPositionChart?.type === 'goals' ? 2 : 0} cursor="pointer" onClick={() => setSelectedPositionChart(prev => prev?.position === entry.name && prev?.type === 'goals' ? null : { position: entry.name, type: 'goals' })} />
@@ -3931,15 +3934,20 @@ export default function App() {
                                 />
                               </PieChart>
                             </ResponsiveContainer>
+                            {hoveredPieSegment?.type === 'goals' && positionGoalsData[hoveredPieSegment.index] && (
+                              <div className="absolute inset-0 flex items-center justify-center pointer-events-none" style={{ paddingBottom: '2rem' }}>
+                                <div className="text-center">
+                                  <div className="text-xl font-bold text-white">{positionGoalsData[hoveredPieSegment.index].value}</div>
+                                  <div className="text-[10px] text-gray-400">{POSITION_LABELS[positionGoalsData[hoveredPieSegment.index].name] || positionGoalsData[hoveredPieSegment.index].name}</div>
+                                </div>
+                              </div>
+                            )}
                           </div>
                           {selectedPositionChart?.type === 'goals' && (() => {
                             const pos = selectedPositionChart.position;
                             const players = playerStats
                               .filter(p => p.position === pos && p.goals > 0)
                               .sort((a, b) => b.goals - a.goals);
-                            const totalPositionGoals = players.reduce((s, p) => s + p.goals, 0);
-                            const totalAllGoals = positionGoalsData.reduce((s, d) => s + d.value, 0);
-                            const pct = totalAllGoals > 0 ? ((totalPositionGoals / totalAllGoals) * 100).toFixed(1) : '0';
                             return (
                               <div className="mt-3 bg-[#1a1a2e] rounded-xl border border-gray-700/50 overflow-hidden">
                                 <div className="px-3 py-2 border-b border-gray-700/50 flex items-center justify-between">
@@ -3947,10 +3955,6 @@ export default function App() {
                                     <span style={{ color: POSITION_COLORS[pos] }}>{POSITION_LABELS[pos] || pos}</span> — Scorers
                                   </span>
                                   <button onClick={() => setSelectedPositionChart(null)} className="text-gray-500 hover:text-gray-300 text-xs">✕</button>
-                                </div>
-                                <div className="px-3 py-2 border-b border-gray-700/50 flex items-center justify-between bg-[#15152a]">
-                                  <span className="text-xs text-gray-400">{totalPositionGoals} goals ({pct}% of total)</span>
-                                  <span className="text-xs text-gray-500">{players.length} players</span>
                                 </div>
                                 <div className="max-h-40 overflow-y-auto">
                                   {players.map((p, i) => (
@@ -3970,7 +3974,7 @@ export default function App() {
                       {positionAssistsData.length > 0 && (
                         <div>
                           <p className="text-sm font-semibold text-center text-gray-400 mb-2">Assists by Position</p>
-                          <div className="h-56">
+                          <div className="h-56 relative">
                             <ResponsiveContainer width="100%" height="100%">
                               <PieChart>
                                 <Pie
@@ -3982,6 +3986,8 @@ export default function App() {
                                   dataKey="value"
                                   paddingAngle={3}
                                   isAnimationActive={false}
+                                  onMouseEnter={(_, index) => setHoveredPieSegment({ type: 'assists', index })}
+                                  onMouseLeave={() => setHoveredPieSegment(prev => prev?.type === 'assists' ? null : prev)}
                                 >
                                   {positionAssistsData.map((entry) => (
                                     <Cell key={entry.name} fill={POSITION_COLORS[entry.name] || '#94a3b8'} stroke={selectedPositionChart?.position === entry.name && selectedPositionChart?.type === 'assists' ? '#ffffff' : 'none'} strokeWidth={selectedPositionChart?.position === entry.name && selectedPositionChart?.type === 'assists' ? 2 : 0} cursor="pointer" onClick={() => setSelectedPositionChart(prev => prev?.position === entry.name && prev?.type === 'assists' ? null : { position: entry.name, type: 'assists' })} />
@@ -3997,15 +4003,20 @@ export default function App() {
                                 />
                               </PieChart>
                             </ResponsiveContainer>
+                            {hoveredPieSegment?.type === 'assists' && positionAssistsData[hoveredPieSegment.index] && (
+                              <div className="absolute inset-0 flex items-center justify-center pointer-events-none" style={{ paddingBottom: '2rem' }}>
+                                <div className="text-center">
+                                  <div className="text-xl font-bold text-white">{positionAssistsData[hoveredPieSegment.index].value}</div>
+                                  <div className="text-[10px] text-gray-400">{POSITION_LABELS[positionAssistsData[hoveredPieSegment.index].name] || positionAssistsData[hoveredPieSegment.index].name}</div>
+                                </div>
+                              </div>
+                            )}
                           </div>
                           {selectedPositionChart?.type === 'assists' && (() => {
                             const pos = selectedPositionChart.position;
                             const players = playerStats
                               .filter(p => p.position === pos && p.assists > 0)
                               .sort((a, b) => b.assists - a.assists);
-                            const totalPositionAssists = players.reduce((s, p) => s + p.assists, 0);
-                            const totalAllAssists = positionAssistsData.reduce((s, d) => s + d.value, 0);
-                            const pct = totalAllAssists > 0 ? ((totalPositionAssists / totalAllAssists) * 100).toFixed(1) : '0';
                             return (
                               <div className="mt-3 bg-[#1a1a2e] rounded-xl border border-gray-700/50 overflow-hidden">
                                 <div className="px-3 py-2 border-b border-gray-700/50 flex items-center justify-between">
@@ -4013,10 +4024,6 @@ export default function App() {
                                     <span style={{ color: POSITION_COLORS[pos] }}>{POSITION_LABELS[pos] || pos}</span> — Assisters
                                   </span>
                                   <button onClick={() => setSelectedPositionChart(null)} className="text-gray-500 hover:text-gray-300 text-xs">✕</button>
-                                </div>
-                                <div className="px-3 py-2 border-b border-gray-700/50 flex items-center justify-between bg-[#15152a]">
-                                  <span className="text-xs text-gray-400">{totalPositionAssists} assists ({pct}% of total)</span>
-                                  <span className="text-xs text-gray-500">{players.length} players</span>
                                 </div>
                                 <div className="max-h-40 overflow-y-auto">
                                   {players.map((p, i) => (
