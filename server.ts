@@ -473,7 +473,7 @@ app.delete('/api/seasons/:id', (req, res) => {
 // Update a specific match
 app.put('/api/matches/:id', (req, res) => {
   const matchId = req.params.id;
-  const { opponent, competition, match_date, goals_for, goals_against, possession, xg, oppda, shot_conversion, shots_on_target, total_shots, penalties_won, penalties_scored, corners, fouls, crosses_completed, crosses_total, clear_cut_chances, pass_accuracy, woodwork, final_third_passes, offsides, own_goals, venue, player_stats, goal_events } = req.body;
+  const { opponent, competition, match_date, goals_for, goals_against, possession, xg, oppda, shot_conversion, shots_on_target, total_shots, penalties_won, penalties_scored, corners, fouls, crosses_completed, crosses_total, clear_cut_chances, pass_accuracy, woodwork, final_third_passes, offsides, own_goals, venue, opponent_manager, opponent_formation, player_stats, goal_events } = req.body;
 
   try {
     db.transaction(() => {
@@ -483,7 +483,7 @@ app.put('/api/matches/:id', (req, res) => {
             possession = ?, xg = ?, oppda = ?, shot_conversion = ?, shots_on_target = ?, total_shots = ?,
             penalties_won = ?, penalties_scored = ?, corners = ?, fouls = ?, crosses_completed = ?,
             crosses_total = ?, clear_cut_chances = ?, pass_accuracy = ?, woodwork = ?, final_third_passes = ?, offsides = ?,
-            own_goals = ?, venue = ?
+            own_goals = ?, venue = ?, opponent_manager = ?, opponent_formation = ?
         WHERE id = ?
       `).run(opponent, competition, match_date, Number(goals_for) || 0, Number(goals_against) || 0,
         Number(possession) || 0, Number(xg) || 0, Number(oppda) || 0, Number(shot_conversion) || 0,
@@ -491,7 +491,7 @@ app.put('/api/matches/:id', (req, res) => {
         Number(penalties_won) || 0, Number(penalties_scored) || 0, Number(corners) || 0, Number(fouls) || 0,
         Number(crosses_completed) || 0, Number(crosses_total) || 0, Number(clear_cut_chances) || 0,
         Number(pass_accuracy) || 0, Number(woodwork) || 0, Number(final_third_passes) || 0, Number(offsides) || 0,
-        Number(own_goals) || 0, venue || 'home',
+        Number(own_goals) || 0, venue || 'home', opponent_manager || null, opponent_formation || null,
         matchId);
 
       if (player_stats && Array.isArray(player_stats)) {
@@ -661,7 +661,11 @@ app.post('/api/upload-stats', async (req, res) => {
          - If "${teamName}" appears on the LEFT side of the match result screen → this is a HOME match (venue = "home").
          - If "${teamName}" appears on the RIGHT side of the match result screen → this is an AWAY match (venue = "away").
          - If you cannot determine the team's side, default to venue = "home".
-      7. goals_for = goals scored by "${teamName}", goals_against = goals scored by the opponent.
+      7. OPPONENT MANAGER & FORMATION:
+         - If visible, extract the opponent manager/head coach name as "opponent_manager".
+         - If visible, extract the opponent's formation/tactic (e.g., "4-2-3-1", "3-5-2", "4-4-2") as "opponent_formation".
+         - If not visible, omit these fields.
+      8. goals_for = goals scored by "${teamName}", goals_against = goals scored by the opponent.
          Make sure you assign the correct score to the correct team.
       ============================================================
       ${knownPlayersHint}
@@ -784,6 +788,8 @@ app.post('/api/upload-stats', async (req, res) => {
         final_third_passes: { type: 'integer' as const, description: 'Number of passes into the final third by our team' },
         offsides: { type: 'integer' as const, description: 'Number of offsides called against our team' },
         venue: { type: 'string' as const, enum: ['home', 'away', 'neutral'], description: "Match venue: 'home' if our team is on the LEFT side of the screen, 'away' if on the RIGHT side. Default to 'home' if unsure." },
+        opponent_manager: { type: 'string' as const, description: 'Opponent head coach/manager name if visible in the screenshot' },
+        opponent_formation: { type: 'string' as const, description: 'Opponent formation/tactic if visible (e.g., "4-2-3-1", "3-5-2")' },
         players: {
           type: 'array' as const,
           description: `ONLY players from ${teamName} who ACTUALLY PLAYED (starters + used substitutes who came on). Do NOT include unused bench players who never entered the match — they typically have no rating (dash or blank). NEVER include opponent players. If unsure which team a player belongs to, check against known player names or skip them.`,
@@ -854,8 +860,8 @@ app.post('/api/upload-stats', async (req, res) => {
 
     db.transaction(() => {
       const insertMatch = db.prepare(`
-        INSERT INTO matches (season_id, opponent, competition, match_date, goals_for, goals_against, possession, xg, oppda, shot_conversion, shots_on_target, total_shots, penalties_won, penalties_scored, corners, fouls, crosses_completed, crosses_total, clear_cut_chances, pass_accuracy, woodwork, final_third_passes, offsides, own_goals, venue)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        INSERT INTO matches (season_id, opponent, competition, match_date, goals_for, goals_against, possession, xg, oppda, shot_conversion, shots_on_target, total_shots, penalties_won, penalties_scored, corners, fouls, crosses_completed, crosses_total, clear_cut_chances, pass_accuracy, woodwork, final_third_passes, offsides, own_goals, venue, opponent_manager, opponent_formation)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `);
 
       const insertPlayer = db.prepare('INSERT OR IGNORE INTO players (name) VALUES (?)');
@@ -901,7 +907,9 @@ app.post('/api/upload-stats', async (req, res) => {
           data.final_third_passes || 0,
           data.offsides || 0,
           ownGoalsCount,
-          data.venue || 'home'
+          data.venue || 'home',
+          data.opponent_manager || null,
+          data.opponent_formation || null
         );
 
         const matchId = matchResult.lastInsertRowid;
@@ -971,6 +979,129 @@ app.post('/api/upload-stats', async (req, res) => {
   } catch (error: any) {
     console.error('Error processing stats:', error);
     res.status(500).json({ error: `Failed to process stats: ${error.message || 'Unknown error'}` });
+  }
+});
+
+// Get manager stats (across all seasons or for a specific season)
+app.get('/api/managers/:name', (req, res) => {
+  try {
+    const managerName = req.params.name;
+    const matches = db.prepare(`
+      SELECT m.*, s.name as season_name, s.team_name
+      FROM matches m
+      JOIN seasons s ON m.season_id = s.id
+      WHERE m.opponent_manager = ?
+      ORDER BY m.match_date DESC, m.id DESC
+    `).all(managerName) as any[];
+
+    if (matches.length === 0) {
+      return res.json({ manager: managerName, matches: [], stats: null });
+    }
+
+    const wins = matches.filter(m => m.goals_for > m.goals_against).length;
+    const draws = matches.filter(m => m.goals_for === m.goals_against).length;
+    const losses = matches.filter(m => m.goals_for < m.goals_against).length;
+    const goalsFor = matches.reduce((a: number, m: any) => a + m.goals_for, 0);
+    const goalsAgainst = matches.reduce((a: number, m: any) => a + m.goals_against, 0);
+    const teams = [...new Set(matches.map((m: any) => m.opponent))];
+
+    // Formation frequency
+    const formationCounts: Record<string, number> = {};
+    matches.forEach((m: any) => {
+      if (m.opponent_formation) {
+        formationCounts[m.opponent_formation] = (formationCounts[m.opponent_formation] || 0) + 1;
+      }
+    });
+    const formations = Object.entries(formationCounts)
+      .sort((a, b) => b[1] - a[1])
+      .map(([formation, count]) => ({ formation, count }));
+
+    res.json({
+      manager: managerName,
+      stats: { wins, draws, losses, goalsFor, goalsAgainst, totalMatches: matches.length },
+      teams,
+      formations,
+      matches: matches.map((m: any) => ({
+        id: m.id,
+        season_name: m.season_name,
+        opponent: m.opponent,
+        competition: m.competition,
+        match_date: m.match_date,
+        goals_for: m.goals_for,
+        goals_against: m.goals_against,
+        possession: m.possession,
+        xg: m.xg,
+        oppda: m.oppda,
+        venue: m.venue,
+        opponent_formation: m.opponent_formation,
+      })),
+    });
+  } catch (error: any) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Get all managers for a season (for the "best record" widget)
+app.get('/api/seasons/:id/managers', (req, res) => {
+  try {
+    const seasonId = req.params.id;
+    const competition = req.query.competition as string;
+
+    let query = `
+      SELECT m.opponent_manager, m.opponent, m.goals_for, m.goals_against
+      FROM matches m
+      WHERE m.season_id = ? AND m.opponent_manager IS NOT NULL AND m.opponent_manager != ''
+    `;
+    const params: any[] = [seasonId];
+    if (competition && competition !== 'All') {
+      query += ' AND m.competition = ?';
+      params.push(competition);
+    }
+
+    const matches = db.prepare(query).all(...params) as any[];
+
+    // Aggregate by manager
+    const managerMap: Record<string, { wins: number; draws: number; losses: number; teams: Set<string> }> = {};
+    for (const m of matches) {
+      if (!managerMap[m.opponent_manager]) {
+        managerMap[m.opponent_manager] = { wins: 0, draws: 0, losses: 0, teams: new Set() };
+      }
+      const mgr = managerMap[m.opponent_manager];
+      mgr.teams.add(m.opponent);
+      if (m.goals_for > m.goals_against) mgr.wins++;
+      else if (m.goals_for === m.goals_against) mgr.draws++;
+      else mgr.losses++;
+    }
+
+    // Also get all-time stats for each manager
+    const allManagers = Object.entries(managerMap).map(([name, data]) => {
+      const allTimeMatches = db.prepare(`
+        SELECT goals_for, goals_against, opponent FROM matches
+        WHERE opponent_manager = ?
+      `).all(name) as any[];
+
+      const allWins = allTimeMatches.filter(m => m.goals_for > m.goals_against).length;
+      const allDraws = allTimeMatches.filter(m => m.goals_for === m.goals_against).length;
+      const allLosses = allTimeMatches.filter(m => m.goals_for < m.goals_against).length;
+      const allTeams = [...new Set(allTimeMatches.map(m => m.opponent))];
+
+      return {
+        name,
+        season: { wins: data.wins, draws: data.draws, losses: data.losses, total: data.wins + data.draws + data.losses, teams: [...data.teams] },
+        allTime: { wins: allWins, draws: allDraws, losses: allLosses, total: allTimeMatches.length, teams: allTeams },
+      };
+    });
+
+    // Sort by best win rate (most wins, then fewest losses)
+    allManagers.sort((a, b) => {
+      const aRate = a.allTime.total > 0 ? a.allTime.wins / a.allTime.total : 0;
+      const bRate = b.allTime.total > 0 ? b.allTime.wins / b.allTime.total : 0;
+      return bRate - aRate;
+    });
+
+    res.json(allManagers);
+  } catch (error: any) {
+    res.status(500).json({ error: error.message });
   }
 });
 
