@@ -784,6 +784,7 @@ app.post('/api/upload-stats', async (req, res) => {
       6. VENUE DETECTION (home/away/neutral):
          - If "${teamName}" appears on the LEFT side of the match result screen → this is a HOME match (venue = "home").
          - If "${teamName}" appears on the RIGHT side of the match result screen → this is an AWAY match (venue = "away").
+         - Hebrew venue labels: 'בית' or 'משחק בית' → 'home', 'חוץ' or 'משחק חוץ' → 'away', 'ניטרלי' → 'neutral'.
          - If you cannot determine the team's side, default to venue = "home".
       7. OPPONENT MANAGER & FORMATION:
          - If visible, extract the opponent manager/head coach name as "opponent_manager".

@@ -147,6 +147,21 @@ for (const [table, columns] of Object.entries(expectedColumns)) {
   }
 }
 
+// Migrate venue values from Hebrew to English
+const venueMigrations: [string, string][] = [
+  ['בית', 'home'],
+  ['משחק בית', 'home'],
+  ['חוץ', 'away'],
+  ['משחק חוץ', 'away'],
+  ['ניטרלי', 'neutral'],
+];
+
+for (const [from, to] of venueMigrations) {
+  try {
+    db.prepare('UPDATE matches SET venue = ? WHERE venue = ?').run(to, from);
+  } catch (e: any) { /* table may not exist yet */ }
+}
+
 // Migrate competition names to English
 // Maps both Hebrew originals and any previously-migrated English names to final values
 const competitionMigrations: [string, string][] = [
