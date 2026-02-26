@@ -591,8 +591,41 @@ app.put('/api/matches/:id', (req, res) => {
             }
           }
 
-          // 2) Propagate formation to all matches with the same opponent_manager (across all teams)
-          if (opponent_manager && opponent_formation) {
+          // 2) Reverse pull: if this match has a manager but no formation, pull formation from existing matches with same manager
+          let effectiveFormation = opponent_formation;
+          if (opponent_manager && !opponent_formation) {
+            const existingFormation = db.prepare(
+              `SELECT opponent_formation FROM matches
+               WHERE opponent_manager = ? AND id != ? AND opponent_formation IS NOT NULL AND opponent_formation != ''
+               LIMIT 1`
+            ).get(opponent_manager, matchId) as any;
+
+            if (existingFormation?.opponent_formation) {
+              effectiveFormation = existingFormation.opponent_formation;
+              // Apply pulled formation to current match
+              updateFormation.run(effectiveFormation, matchId);
+
+              // Also propagate to same-opponent matches that don't have a formation
+              for (const m of sameOpponentMatches) {
+                if (propagatedIds.has(m.id)) continue;
+                if (!m.opponent_formation || m.opponent_formation.trim() === '') {
+                  updateFormation.run(effectiveFormation, m.id);
+                  propagatedIds.add(m.id);
+                  propagatedMatches.push({
+                    id: m.id,
+                    opponent: currentMatch.opponent,
+                    match_date: m.match_date,
+                    goals_for: m.goals_for,
+                    goals_against: m.goals_against,
+                    updated_fields: ['formation'],
+                  });
+                }
+              }
+            }
+          }
+
+          // 3) Propagate formation to all matches with the same opponent_manager (across all teams)
+          if (opponent_manager && effectiveFormation) {
             const sameManagerMatches = db.prepare(
               `SELECT id, opponent, opponent_formation, match_date, goals_for, goals_against FROM matches
                WHERE opponent_manager = ? AND id != ? AND (opponent_formation IS NULL OR opponent_formation = '')
@@ -601,7 +634,7 @@ app.put('/api/matches/:id', (req, res) => {
 
             for (const m of sameManagerMatches) {
               if (propagatedIds.has(m.id)) continue;
-              updateFormation.run(opponent_formation, m.id);
+              updateFormation.run(effectiveFormation, m.id);
               propagatedIds.add(m.id);
               propagatedMatches.push({
                 id: m.id,
@@ -1010,6 +1043,7 @@ app.post('/api/upload-stats', async (req, res) => {
 
     const playersWithoutPosition: string[] = [];
     const insertedMatches: { opponent: string; competition: string; score: string }[] = [];
+    const insertedMatchData: { matchId: number | bigint; data: any }[] = [];
 
     db.transaction(() => {
       const insertMatch = db.prepare(`
@@ -1076,6 +1110,7 @@ app.post('/api/upload-stats', async (req, res) => {
           competition: data.competition || 'ליגת העל',
           score: `${data.goals_for || 0}-${data.goals_against || 0}`,
         });
+        insertedMatchData.push({ matchId: matchId as number, data });
 
         if (data.players && Array.isArray(data.players)) {
           for (const player of data.players) {
@@ -1133,7 +1168,7 @@ app.post('/api/upload-stats', async (req, res) => {
     })();
 
     // Auto-propagate opponent_manager and opponent_formation for newly inserted matches
-    for (const data of matchesArray) {
+    for (const { matchId: insertedMatchId, data } of insertedMatchData) {
       if (data.opponent_manager || data.opponent_formation) {
         try {
           const opponentName = data.opponent || 'Unknown';
@@ -1157,8 +1192,32 @@ app.post('/api/upload-stats', async (req, res) => {
             propagatedIds.add(m.id);
           }
 
-          // 2) Propagate formation to all matches with the same opponent_manager (across all teams)
-          if (data.opponent_manager && data.opponent_formation) {
+          // 2) Reverse pull: if this match has a manager but no formation, pull formation from existing matches with same manager
+          let effectiveFormation = data.opponent_formation;
+          if (data.opponent_manager && !data.opponent_formation) {
+            const existingFormation = db.prepare(
+              `SELECT opponent_formation FROM matches
+               WHERE opponent_manager = ? AND id != ? AND opponent_formation IS NOT NULL AND opponent_formation != ''
+               LIMIT 1`
+            ).get(data.opponent_manager, insertedMatchId) as any;
+
+            if (existingFormation?.opponent_formation) {
+              effectiveFormation = existingFormation.opponent_formation;
+              // Apply pulled formation to the newly inserted match
+              updateFormation.run(effectiveFormation, insertedMatchId);
+
+              // Also propagate to same-opponent matches that don't have a formation
+              for (const m of sameOpponentMatches) {
+                if (propagatedIds.has(m.id)) continue;
+                if (!m.opponent_formation || m.opponent_formation.trim() === '') {
+                  updateFormation.run(effectiveFormation, m.id);
+                }
+              }
+            }
+          }
+
+          // 3) Propagate formation to all matches with the same opponent_manager (across all teams)
+          if (data.opponent_manager && effectiveFormation) {
             const sameManagerMatches = db.prepare(
               `SELECT id, opponent_formation FROM matches
                WHERE opponent_manager = ? AND (opponent_formation IS NULL OR opponent_formation = '')
@@ -1167,7 +1226,7 @@ app.post('/api/upload-stats', async (req, res) => {
 
             for (const m of sameManagerMatches) {
               if (propagatedIds.has(m.id)) continue;
-              updateFormation.run(data.opponent_formation, m.id);
+              updateFormation.run(effectiveFormation, m.id);
             }
           }
         } catch (propagateError) {
