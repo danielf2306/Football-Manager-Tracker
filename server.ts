@@ -41,6 +41,7 @@ app.post('/api/seasons', (req, res) => {
 
 // Get stats for a specific season
 app.get('/api/seasons/:id/stats', (req, res) => {
+  try {
   const seasonId = req.params.id;
   const competition = req.query.competition as string;
 
@@ -415,6 +416,10 @@ app.get('/api/seasons/:id/stats', (req, res) => {
     seasonCompetitions: db.prepare('SELECT * FROM season_competitions WHERE season_id = ?').all(seasonId),
     seasonTrophies: db.prepare('SELECT * FROM season_trophies WHERE season_id = ?').all(seasonId),
   });
+  } catch (error: any) {
+    console.error('Error in GET /api/seasons/:id/stats:', error);
+    res.status(500).json({ error: `Failed to load season stats: ${error.message}` });
+  }
 });
 
 // Delete matches for a specific season and competition
@@ -891,10 +896,18 @@ app.post('/api/upload-stats', async (req, res) => {
     const toolUse = response.content.find((c): c is Anthropic.ToolUseBlock => c.type === 'tool_use');
     const rawData = toolUse ? toolUse.input as any : {};
 
+    // Log Claude's raw response for debugging
+    console.log('[upload-stats] Claude raw response:', JSON.stringify(rawData, null, 2));
+
     // Support both new multi-match format and legacy single-match format
     const matchesArray: any[] = Array.isArray(rawData.matches) && rawData.matches.length > 0
       ? rawData.matches
       : [rawData];
+
+    // Log summary of what Claude extracted
+    for (const m of matchesArray) {
+      console.log(`[upload-stats] Match: ${m.opponent || 'Unknown'} ${m.goals_for || 0}-${m.goals_against || 0}, possession=${m.possession}, xg=${m.xg}, players=${(m.players || []).length}, goals_events=${(m.goal_events || []).length}, manager=${m.opponent_manager || 'none'}`);
+    }
 
     const playersWithoutPosition: string[] = [];
     const insertedMatches: { opponent: string; competition: string; score: string }[] = [];
