@@ -620,6 +620,9 @@ export default function App() {
         }
 
         alert(successMsg);
+
+        // Auto-backup: download full backup after every successful upload
+        handleExport(true);
       } else {
         const errorText = await res.text().catch(() => '');
         const isOverloaded = res.status === 529 || errorText.includes('overloaded');
@@ -693,10 +696,10 @@ export default function App() {
     }
   };
 
-  const handleExport = async () => {
+  const handleExport = async (silent = false) => {
     try {
       const res = await fetch('/api/export');
-      if (!res.ok) { alert('Failed to export data'); return; }
+      if (!res.ok) { if (!silent) alert('Failed to export data'); return; }
       const data = await res.json();
       const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
@@ -707,7 +710,7 @@ export default function App() {
       URL.revokeObjectURL(url);
     } catch (error) {
       console.error('Error exporting data:', error);
-      alert('Error exporting data');
+      if (!silent) alert('Error exporting data');
     }
   };
 
