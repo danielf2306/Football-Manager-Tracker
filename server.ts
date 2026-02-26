@@ -508,7 +508,7 @@ app.put('/api/matches/:id', (req, res) => {
       `).run(opponent, competition, match_date, Number(goals_for) || 0, Number(goals_against) || 0,
         Number(possession) || 0, Number(xg) || 0, Number(oppda) || 0, Number(shot_conversion) || 0,
         Number(shots_on_target) || 0, Number(total_shots) || 0,
-        Number(penalties_won) || 0, Number(penalties_scored) || 0, Number(corners) || 0, Number(fouls) || 0,
+        Math.max(Number(penalties_won) || 0, Number(penalties_scored) || 0), Number(penalties_scored) || 0, Number(corners) || 0, Number(fouls) || 0,
         Number(crosses_completed) || 0, Number(crosses_total) || 0, Number(clear_cut_chances) || 0,
         Number(pass_accuracy) || 0, Number(woodwork) || 0, Number(final_third_passes) || 0, Number(offsides) || 0,
         Number(own_goals) || 0, venue || 'home', opponent_manager || null, opponent_formation || null,
@@ -1012,6 +1012,10 @@ app.post('/api/upload-stats', async (req, res) => {
           ? data.goal_events.filter((e: any) => e.is_own_goal && !e.is_penalty_missed).length
           : 0;
 
+        // If penalties_scored > penalties_won, fix it: scoring a penalty implies winning it
+        const penaltiesScored = data.penalties_scored || 0;
+        const penaltiesWon = Math.max(data.penalties_won || 0, penaltiesScored);
+
         const matchResult = insertMatch.run(
           seasonId,
           data.opponent || 'Unknown',
@@ -1025,8 +1029,8 @@ app.post('/api/upload-stats', async (req, res) => {
           data.shot_conversion || 0,
           data.shots_on_target || 0,
           data.total_shots || 0,
-          data.penalties_won || 0,
-          data.penalties_scored || 0,
+          penaltiesWon,
+          penaltiesScored,
           data.corners || 0,
           data.fouls || 0,
           data.crosses_completed || 0,
