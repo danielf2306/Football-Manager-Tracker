@@ -147,4 +147,24 @@ for (const [table, columns] of Object.entries(expectedColumns)) {
   }
 }
 
+// Migrate Hebrew competition names to English
+const hebrewToEnglish: Record<string, string> = {
+  'ליגת העל': 'Premier League',
+  'גביע המדינה': 'State Cup',
+  'גביע הטוטו': 'Toto Cup',
+  'ליגת האלופות': 'Champions League',
+  'מוקדמות ליגת האלופות': 'CL Qualifiers',
+  'אלוף האלופים': 'Super Cup',
+};
+
+for (const [hebrew, english] of Object.entries(hebrewToEnglish)) {
+  try {
+    db.prepare('UPDATE matches SET competition = ? WHERE competition = ?').run(english, hebrew);
+    db.prepare('UPDATE season_competitions SET competition = ? WHERE competition = ?').run(english, hebrew);
+    db.prepare('UPDATE season_trophies SET competition = ? WHERE competition = ?').run(english, hebrew);
+  } catch (e: any) {
+    // Ignore errors from tables that may not exist yet
+  }
+}
+
 export default db;
