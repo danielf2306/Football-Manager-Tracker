@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { Upload, Download, Plus, Trophy, Activity, Target, Users, ChevronDown, ChevronUp, Image as ImageIcon, X, Flame, Shield, Calendar, Trash2, Edit2, Star, Swords, TrendingUp, Award, Zap, Timer, Camera, RefreshCw, Home, Plane } from 'lucide-react';
+import { Upload, Download, Plus, Trophy, Activity, Target, Users, ChevronDown, ChevronUp, Image as ImageIcon, X, Flame, Shield, Calendar, Trash2, Edit2, Star, Swords, TrendingUp, Award, Zap, Timer, Camera, RefreshCw, Home, Plane, UserCircle } from 'lucide-react';
 import { Button } from './components/ui/button';
 import { cn } from './lib/utils';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from './components/ui/card';
@@ -371,6 +371,10 @@ export default function App() {
   const [trophyDetails, setTrophyDetails] = useState('');
   const [showCompetitionSetup, setShowCompetitionSetup] = useState(false);
 
+  // Manager rival feature
+  const [selectedManager, setSelectedManager] = useState<string | null>(null);
+  const [managerData, setManagerData] = useState<any>(null);
+  const [seasonManagers, setSeasonManagers] = useState<any[]>([]);
 
   const theme = getTeamTheme(selectedSeason?.team_name, selectedSeason?.team_color);
   const competitions = (() => {
@@ -431,6 +435,38 @@ export default function App() {
     }
   };
 
+  // Fetch manager stats and season managers
+  const fetchManagerData = async (managerName: string) => {
+    try {
+      const res = await fetch(`/api/managers/${encodeURIComponent(managerName)}`);
+      const data = await res.json();
+      setManagerData(data);
+    } catch (e) {
+      console.error('Failed to fetch manager data:', e);
+    }
+  };
+
+  const fetchSeasonManagers = async (seasonId: number, competition: string = 'All') => {
+    try {
+      const res = await fetch(`/api/seasons/${seasonId}/managers?competition=${encodeURIComponent(competition)}`);
+      const data = await res.json();
+      setSeasonManagers(data);
+    } catch (e) {
+      console.error('Failed to fetch season managers:', e);
+    }
+  };
+
+  useEffect(() => {
+    if (selectedSeason) {
+      fetchSeasonManagers(selectedSeason.id, selectedCompetition);
+    }
+  }, [selectedSeason, selectedCompetition]);
+
+  useEffect(() => {
+    if (selectedManager) {
+      fetchManagerData(selectedManager);
+    }
+  }, [selectedManager]);
 
   const handleCreateSeason = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -590,6 +626,7 @@ export default function App() {
         // CRITICAL: Await data refresh BEFORE alert() — alert() blocks the main thread
         // and can cause pending fetch requests to be cancelled/aborted in some browsers.
         await fetchSeasonStats(selectedSeason.id, selectedCompetition);
+        fetchSeasonManagers(selectedSeason.id, selectedCompetition);
 
         alert(successMsg);
 
@@ -1634,6 +1671,26 @@ export default function App() {
                           </button>
                         ))}
                       </div>
+                    </div>
+                    <div className="space-y-2">
+                      <label className="text-sm font-semibold text-gray-400">Opponent Manager</label>
+                      <input
+                        type="text"
+                        placeholder="e.g., José Mourinho"
+                        className="w-full border border-gray-600 bg-[#0f0f1a] text-white rounded-md px-3 py-2 focus:ring-2 focus:ring-emerald-500 outline-none placeholder-gray-500"
+                        value={editingMatch.opponent_manager || ''}
+                        onChange={(e) => setEditingMatch({...editingMatch, opponent_manager: e.target.value})}
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <label className="text-sm font-semibold text-gray-400">Opponent Formation</label>
+                      <input
+                        type="text"
+                        placeholder="e.g., 4-2-3-1"
+                        className="w-full border border-gray-600 bg-[#0f0f1a] text-white rounded-md px-3 py-2 focus:ring-2 focus:ring-emerald-500 outline-none placeholder-gray-500"
+                        value={editingMatch.opponent_formation || ''}
+                        onChange={(e) => setEditingMatch({...editingMatch, opponent_formation: e.target.value})}
+                      />
                     </div>
                     <div className="grid grid-cols-2 gap-2">
                       <div className="space-y-2">
@@ -3067,6 +3124,166 @@ export default function App() {
           })()}
         </AnimatePresence>
 
+        {/* Manager Profile Modal */}
+        <AnimatePresence>
+          {selectedManager && managerData && (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-2 sm:p-4"
+              onClick={() => { setSelectedManager(null); setManagerData(null); }}
+            >
+              <motion.div
+                initial={{ scale: 0.95, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                exit={{ scale: 0.95, opacity: 0 }}
+                className="bg-[#1a1a2e] border border-gray-700/50 rounded-xl shadow-2xl shadow-black/50 p-6 w-full max-w-2xl max-h-[90vh] overflow-y-auto"
+                onClick={e => e.stopPropagation()}
+              >
+                {/* Header */}
+                <div className="flex justify-between items-start mb-6">
+                  <div className="flex items-center gap-3">
+                    <div className="w-14 h-14 rounded-full flex items-center justify-center text-xl font-bold text-white" style={{ backgroundColor: theme.primary + '40' }}>
+                      {managerData.manager.charAt(0).toUpperCase()}
+                    </div>
+                    <div>
+                      <h2 className="text-2xl font-bold text-white">{managerData.manager}</h2>
+                      {managerData.teams && managerData.teams.length > 0 && (
+                        <p className="text-sm text-gray-400">{managerData.teams.join(', ')}</p>
+                      )}
+                    </div>
+                  </div>
+                  <Button variant="ghost" size="sm" onClick={() => { setSelectedManager(null); setManagerData(null); }}>
+                    <X className="w-5 h-5" />
+                  </Button>
+                </div>
+
+                {managerData.stats && (
+                  <>
+                    {/* Record */}
+                    <div className="grid grid-cols-3 gap-3 mb-6">
+                      <div className="bg-emerald-500/10 rounded-xl p-3 text-center border border-emerald-500/20">
+                        <p className="text-xs text-emerald-400 uppercase tracking-wider mb-1">Wins</p>
+                        <p className="text-3xl font-bold text-emerald-400">{managerData.stats.wins}</p>
+                      </div>
+                      <div className="bg-gray-500/10 rounded-xl p-3 text-center border border-gray-600/30">
+                        <p className="text-xs text-gray-400 uppercase tracking-wider mb-1">Draws</p>
+                        <p className="text-3xl font-bold text-gray-300">{managerData.stats.draws}</p>
+                      </div>
+                      <div className="bg-rose-500/10 rounded-xl p-3 text-center border border-rose-500/20">
+                        <p className="text-xs text-rose-400 uppercase tracking-wider mb-1">Losses</p>
+                        <p className="text-3xl font-bold text-rose-400">{managerData.stats.losses}</p>
+                      </div>
+                    </div>
+
+                    {/* Goals + Win Rate */}
+                    <div className="grid grid-cols-3 gap-3 mb-6">
+                      <div className="bg-[#0f0f1a] rounded-xl p-3 text-center border border-gray-800/50">
+                        <p className="text-xs text-gray-500 uppercase tracking-wider mb-1">Win Rate</p>
+                        <p className="text-xl font-bold text-white">{managerData.stats.totalMatches > 0 ? ((managerData.stats.wins / managerData.stats.totalMatches) * 100).toFixed(0) : 0}%</p>
+                      </div>
+                      <div className="bg-[#0f0f1a] rounded-xl p-3 text-center border border-gray-800/50">
+                        <p className="text-xs text-gray-500 uppercase tracking-wider mb-1">Goals For</p>
+                        <p className="text-xl font-bold text-emerald-400">{managerData.stats.goalsFor}</p>
+                      </div>
+                      <div className="bg-[#0f0f1a] rounded-xl p-3 text-center border border-gray-800/50">
+                        <p className="text-xs text-gray-500 uppercase tracking-wider mb-1">Goals Against</p>
+                        <p className="text-xl font-bold text-rose-400">{managerData.stats.goalsAgainst}</p>
+                      </div>
+                    </div>
+
+                    {/* Formations */}
+                    {managerData.formations && managerData.formations.length > 0 && (
+                      <div className="mb-6">
+                        <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">Common Formations</p>
+                        <div className="flex flex-wrap gap-2">
+                          {managerData.formations.map((f: any) => (
+                            <span key={f.formation} className="px-3 py-1.5 rounded-lg text-sm font-medium bg-purple-500/10 border border-purple-500/30 text-purple-300">
+                              {f.formation} <span className="text-purple-500 text-xs">×{f.count}</span>
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Best & Worst Match */}
+                    {managerData.matches.length > 0 && (() => {
+                      const mgrMatches = managerData.matches;
+                      let best = mgrMatches[0], worst = mgrMatches[0];
+                      let bestScore = -Infinity, worstScore = Infinity;
+                      for (const m of mgrMatches) {
+                        const diff = m.goals_for - m.goals_against;
+                        const score = diff * 3 + m.goals_for + (m.possession || 0) / 100 + (m.xg || 0) / 10;
+                        if (score > bestScore) { best = m; bestScore = score; }
+                        if (score < worstScore) { worst = m; worstScore = score; }
+                      }
+                      return (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-6">
+                          <div className="bg-emerald-500/5 rounded-lg border border-emerald-500/20 p-4">
+                            <div className="flex items-center gap-2 mb-2">
+                              <Trophy className="w-4 h-4 text-emerald-400" />
+                              <p className="text-xs font-semibold text-emerald-400 uppercase tracking-wider">Best Match</p>
+                            </div>
+                            <div className="text-center space-y-1">
+                              <p className="text-lg font-bold text-white">{best.goals_for}–{best.goals_against}</p>
+                              <p className="text-sm text-gray-300">vs {best.opponent}</p>
+                              <p className="text-xs text-gray-500">{best.competition}</p>
+                              {best.match_date && <p className="text-xs text-gray-600">{new Date(best.match_date + 'T00:00:00').toLocaleDateString('en-GB')}</p>}
+                            </div>
+                          </div>
+                          {mgrMatches.length > 1 && (
+                            <div className="bg-rose-500/5 rounded-lg border border-rose-500/20 p-4">
+                              <div className="flex items-center gap-2 mb-2">
+                                <TrendingUp className="w-4 h-4 text-rose-400 rotate-180" />
+                                <p className="text-xs font-semibold text-rose-400 uppercase tracking-wider">Worst Match</p>
+                              </div>
+                              <div className="text-center space-y-1">
+                                <p className="text-lg font-bold text-white">{worst.goals_for}–{worst.goals_against}</p>
+                                <p className="text-sm text-gray-300">vs {worst.opponent}</p>
+                                <p className="text-xs text-gray-500">{worst.competition}</p>
+                                {worst.match_date && <p className="text-xs text-gray-600">{new Date(worst.match_date + 'T00:00:00').toLocaleDateString('en-GB')}</p>}
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })()}
+
+                    {/* All Matches */}
+                    <div>
+                      <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">All Matches ({managerData.matches.length})</p>
+                      <div className="bg-gray-800/20 rounded-lg border border-gray-700/30 divide-y divide-gray-800/80 max-h-[300px] overflow-y-auto">
+                        {managerData.matches.map((m: any) => {
+                          const result = m.goals_for > m.goals_against ? 'W' : m.goals_for < m.goals_against ? 'L' : 'D';
+                          const resultColor = result === 'W' ? 'text-emerald-400 bg-emerald-500/15 border-emerald-500/20' : result === 'L' ? 'text-rose-400 bg-rose-500/15 border-rose-500/20' : 'text-gray-400 bg-gray-700/50 border-gray-600/30';
+                          return (
+                            <div key={m.id} className="px-3 py-2 flex items-center gap-2">
+                              <span className={`text-xs font-bold px-1.5 py-0.5 rounded border flex-shrink-0 ${resultColor}`}>{result}</span>
+                              <span className="text-xs text-gray-500 w-16 flex-shrink-0">{m.match_date ? new Date(m.match_date + 'T00:00:00').toLocaleDateString('en-GB') : '—'}</span>
+                              <span className="font-bold text-sm flex-shrink-0" style={{ color: theme.primary }}>{m.goals_for}–{m.goals_against}</span>
+                              <span className="text-sm text-gray-300 truncate">{m.opponent}</span>
+                              <span className="text-xs text-gray-600 flex-shrink-0 hidden sm:block">{m.competition}</span>
+                              {m.opponent_formation && <span className="text-xs text-purple-400 flex-shrink-0 ml-auto">{m.opponent_formation}</span>}
+                              {m.season_name && <span className="text-[10px] text-gray-600 flex-shrink-0 hidden sm:block">({m.season_name})</span>}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </>
+                )}
+
+                {!managerData.stats && (
+                  <div className="text-center py-8 text-gray-500">
+                    <UserCircle className="w-12 h-12 mx-auto mb-3 opacity-20" />
+                    <p className="text-sm">No match data found for this manager</p>
+                  </div>
+                )}
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>
 
         {/* Player Card Modal */}
         <AnimatePresence>
@@ -3640,6 +3857,74 @@ export default function App() {
           );
         })()}
 
+        {/* Rival Manager - Most Faced + His Record */}
+        {seasonManagers.length > 0 && (() => {
+          const bestManager = seasonManagers[0];
+          if (!bestManager || bestManager.allTime.total < 2) return null;
+          return (
+            <div className="bg-[#12121c] rounded-2xl border border-gray-800 overflow-hidden shadow-lg shadow-black/30">
+              <div className="px-5 py-3 border-b border-gray-800 flex items-center gap-2">
+                <UserCircle className="w-5 h-5" style={{ color: theme.primary }} />
+                <h2 className="text-lg font-bold text-white">Top Rival Manager</h2>
+              </div>
+              <div className="p-4 sm:p-5">
+                <div
+                  className="flex flex-col sm:flex-row items-center gap-4 cursor-pointer hover:bg-gray-800/20 rounded-xl p-2 -m-2 transition-colors"
+                  onClick={() => setSelectedManager(bestManager.name)}
+                >
+                  <div className="flex items-center gap-3 flex-1 min-w-0">
+                    <div className="w-12 h-12 rounded-full flex items-center justify-center text-lg font-bold text-white" style={{ backgroundColor: theme.primary + '40' }}>
+                      {bestManager.name.charAt(0).toUpperCase()}
+                    </div>
+                    <div>
+                      <p className="text-lg font-bold text-white">{bestManager.name}</p>
+                      <p className="text-xs text-gray-500">{bestManager.allTime.teams.join(', ')}</p>
+                      <p className="text-xs text-gray-400 mt-0.5">{bestManager.allTime.total} matches</p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-3 text-sm">
+                    <div className="text-center px-3">
+                      <p className="text-xs text-gray-500 mb-0.5">His Record</p>
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-rose-400 font-bold">{bestManager.allTime.losses}W</span>
+                        <span className="text-gray-400">-</span>
+                        <span className="text-gray-300 font-bold">{bestManager.allTime.draws}D</span>
+                        <span className="text-gray-400">-</span>
+                        <span className="text-emerald-400 font-bold">{bestManager.allTime.wins}L</span>
+                      </div>
+                    </div>
+                    <div className="text-center px-3 border-l border-gray-700">
+                      <p className="text-xs text-gray-500 mb-0.5">This Season</p>
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-rose-400 font-bold">{bestManager.season.losses}W</span>
+                        <span className="text-gray-400">-</span>
+                        <span className="text-gray-300 font-bold">{bestManager.season.draws}D</span>
+                        <span className="text-gray-400">-</span>
+                        <span className="text-emerald-400 font-bold">{bestManager.season.wins}L</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                {seasonManagers.length > 1 && (
+                  <div className="mt-4 pt-3 border-t border-gray-800">
+                    <p className="text-xs text-gray-500 uppercase tracking-wider mb-2">Other Managers</p>
+                    <div className="flex flex-wrap gap-2">
+                      {seasonManagers.slice(1, 6).map(mgr => (
+                        <button
+                          key={mgr.name}
+                          className="px-3 py-1.5 rounded-lg text-xs font-medium bg-gray-800/50 border border-gray-700/30 text-gray-300 hover:bg-gray-700/50 hover:text-white transition-colors"
+                          onClick={() => setSelectedManager(mgr.name)}
+                        >
+                          {mgr.name} <span className="text-gray-500 ml-1">({mgr.allTime.total}) {mgr.allTime.losses}W-{mgr.allTime.draws}D-{mgr.allTime.wins}L</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          );
+        })()}
 
         {/* Last Match Widget */}
         <div className="bg-[#12121c] rounded-2xl border border-gray-800 overflow-hidden shadow-lg shadow-black/30">
@@ -4066,6 +4351,23 @@ export default function App() {
                               <Edit2 className="w-4 h-4" />
                             </Button>
                           </div>
+                          {(match.opponent_manager || match.opponent_formation) && (
+                            <div className="flex items-center gap-2 mb-3 flex-wrap">
+                              {match.opponent_manager && (
+                                <button
+                                  className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-gray-800/50 border border-gray-700/30 text-xs text-gray-300 hover:bg-gray-700/50 hover:text-white transition-colors"
+                                  onClick={(e) => { e.stopPropagation(); setSelectedManager(match.opponent_manager); }}
+                                >
+                                  <UserCircle className="w-3 h-3" /> {match.opponent_manager}
+                                </button>
+                              )}
+                              {match.opponent_formation && (
+                                <span className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-purple-500/10 border border-purple-500/30 text-xs text-purple-300">
+                                  {match.opponent_formation}
+                                </span>
+                              )}
+                            </div>
+                          )}
                           <div className="grid grid-cols-2 md:grid-cols-4 gap-2 sm:gap-4 mb-3">
                             <div className="text-center bg-gray-800/30 rounded-lg p-2">
                               <p className="text-xs text-gray-500 mb-0.5 flex items-center justify-center gap-1"><Timer className="w-3 h-3" /> Possession</p>
@@ -5466,6 +5768,21 @@ export default function App() {
                   </div>
 
                   <div className="overflow-y-auto max-h-[calc(90vh-140px)] p-4 space-y-4">
+                    {/* Opponent Info */}
+                    {(vm.opponent_manager || vm.opponent_formation) && (
+                      <div className="flex items-center gap-2 flex-wrap">
+                        {vm.opponent_manager && (
+                          <span className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-gray-800/50 border border-gray-700/30 text-xs text-gray-300">
+                            <UserCircle className="w-3 h-3" /> {vm.opponent_manager}
+                          </span>
+                        )}
+                        {vm.opponent_formation && (
+                          <span className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-purple-500/10 border border-purple-500/30 text-xs text-purple-300">
+                            {vm.opponent_formation}
+                          </span>
+                        )}
+                      </div>
+                    )}
 
                     {/* Core Stats */}
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
