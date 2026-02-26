@@ -312,6 +312,13 @@ export default function App() {
   const [showAllRatings, setShowAllRatings] = useState(false);
   const [addingCardType, setAddingCardType] = useState<'yellow' | 'red' | null>(null);
   
+  // State for adding player to match
+  const [isAddingPlayer, setIsAddingPlayer] = useState(false);
+  const [playerSearchQuery, setPlayerSearchQuery] = useState('');
+  const [allPlayers, setAllPlayers] = useState<{ id: number; name: string; position: string | null }[]>([]);
+  const [newPlayerName, setNewPlayerName] = useState('');
+  const [newPlayerPosition, setNewPlayerPosition] = useState('');
+
   // State for editing matches and monthly summary
   const [editingMatch, setEditingMatch] = useState<Match | null>(null);
   const [expandedMatchId, setExpandedMatchId] = useState<number | null>(null);
@@ -758,6 +765,56 @@ export default function App() {
     }
   };
 
+  const fetchAllPlayers = async () => {
+    try {
+      const res = await fetch('/api/players');
+      if (res.ok) {
+        const data = await res.json();
+        setAllPlayers(data);
+      }
+    } catch (error) {
+      console.error('Error fetching players:', error);
+    }
+  };
+
+  const handleAddPlayerToMatch = async (playerId: number | null, name: string, position: string) => {
+    if (!editingMatch) return;
+    try {
+      const res = await fetch(`/api/matches/${editingMatch.id}/players`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ player_id: playerId, name, position }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        const newStat = {
+          player_id: data.player_id,
+          name: data.name,
+          goals: 0,
+          assists: 0,
+          rating: 0,
+          yellow_cards: 0,
+          red_cards: 0,
+        };
+        setEditingMatch({
+          ...editingMatch,
+          player_stats: [...(editingMatch.player_stats || []), newStat],
+        });
+        setIsAddingPlayer(false);
+        setPlayerSearchQuery('');
+        setNewPlayerName('');
+        setNewPlayerPosition('');
+        fetchAllPlayers();
+      } else {
+        const data = await res.json().catch(() => ({}));
+        alert(data.error || 'Failed to add player');
+      }
+    } catch (error) {
+      console.error('Error adding player to match:', error);
+      alert('Error adding player to match');
+    }
+  };
+
   const handleDeleteMatch = async (matchId: number) => {
     if (!window.confirm('Are you sure you want to delete this match?')) return;
 
@@ -989,20 +1046,31 @@ export default function App() {
 
   const handleUpdatePlayerName = async () => {
     if (!selectedPlayerCard || !editingPlayerName.trim()) return;
+    const trimmedName = editingPlayerName.trim();
+    if (trimmedName === selectedPlayerCard.name) {
+      setIsEditingPlayerName(false);
+      return;
+    }
     try {
       const res = await fetch(`/api/players/${selectedPlayerCard.id}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: editingPlayerName, position: selectedPlayerCard.position }),
+        body: JSON.stringify({ name: trimmedName, position: selectedPlayerCard.position }),
       });
       if (res.ok) {
-        const updatedPlayer = { ...selectedPlayerCard, name: editingPlayerName };
-        setPlayerStats(prev => prev.map(p => p.id === selectedPlayerCard.id ? updatedPlayer : p));
+        const updatedPlayer = { ...selectedPlayerCard, name: trimmedName };
         setSelectedPlayerCard(updatedPlayer);
         setIsEditingPlayerName(false);
+        setEditingPlayerName(trimmedName);
+        // Refetch season stats to update player names everywhere (matches, streaks, etc.)
+        if (selectedSeason) fetchSeasonStats(selectedSeason.id, selectedCompetition);
+      } else {
+        const data = await res.json().catch(() => ({}));
+        alert(data.error || 'Failed to update player name');
       }
     } catch (error) {
       console.error('Error updating player name:', error);
+      alert('Error updating player name');
     }
   };
 
@@ -1897,6 +1965,193 @@ export default function App() {
                           </div>
                         ))}
                       </div>
+                      {/* Add Player Button */}
+                      <button
+                        type="button"
+                        className="w-full mt-3 py-2.5 rounded-lg border-2 border-dashed border-gray-600 text-gray-400 hover:border-emerald-500/50 hover:text-emerald-400 transition-all flex items-center justify-center gap-2 text-sm font-medium"
+                        onClick={() => { setIsAddingPlayer(true); setPlayerSearchQuery(''); setNewPlayerName(''); setNewPlayerPosition(''); fetchAllPlayers(); }}
+                      >
+                        <Plus className="w-4 h-4" /> Add Player
+                      </button>
+
+                      {/* Add Player Modal */}
+                      {isAddingPlayer && (
+                        <div className="mt-3 bg-[#0f0f1a] rounded-lg border border-gray-700/50 p-4 space-y-3">
+                          <div className="flex items-center justify-between">
+                            <h4 className="text-sm font-semibold text-white">Add Player to Match</h4>
+                            <button type="button" className="text-gray-500 hover:text-white" onClick={() => setIsAddingPlayer(false)}><X className="w-4 h-4" /></button>
+                          </div>
+
+                          {/* Search existing players */}
+                          <div className="space-y-2">
+                            <input
+                              type="text"
+                              placeholder="Search existing players..."
+                              className="w-full border border-gray-600 bg-[#12121c] text-white rounded-md px-3 py-2 text-sm focus:ring-2 focus:ring-emerald-500 outline-none"
+                              value={playerSearchQuery}
+                              onChange={e => setPlayerSearchQuery(e.target.value)}
+                              autoFocus
+                            />
+                            {playerSearchQuery.trim() && (() => {
+                              const existingIds = new Set((editingMatch.player_stats || []).map(s => s.player_id));
+                              const filtered = allPlayers.filter(p =>
+                                !existingIds.has(p.id) && p.name.toLowerCase().includes(playerSearchQuery.toLowerCase())
+                              ).slice(0, 6);
+                              return filtered.length > 0 ? (
+                                <div className="max-h-40 overflow-y-auto space-y-1 rounded-md border border-gray-700/50 bg-[#12121c] p-1">
+                                  {filtered.map(p => (
+                                    <button
+                                      key={p.id}
+                                      type="button"
+                                      className="w-full text-left px-3 py-2 rounded-md hover:bg-emerald-500/10 text-sm text-gray-200 flex items-center justify-between transition-colors"
+                                      onClick={() => handleAddPlayerToMatch(p.id, p.name, p.position || '')}
+                                    >
+                                      <span>{p.name}</span>
+                                      {p.position && <span className="text-xs text-gray-500">{p.position}</span>}
+                                    </button>
+                                  ))}
+                                </div>
+                              ) : null;
+                            })()}
+                          </div>
+
+                          {/* Divider */}
+                          <div className="flex items-center gap-3">
+                            <div className="flex-1 border-t border-gray-700/50" />
+                            <span className="text-xs text-gray-500">or create new</span>
+                            <div className="flex-1 border-t border-gray-700/50" />
+                          </div>
+
+                          {/* Create new player */}
+                          <div className="space-y-3">
+                            <div className="space-y-1">
+                              <label className="text-xs text-gray-400">Name *</label>
+                              <input
+                                type="text"
+                                placeholder="Player name"
+                                className="w-full border border-gray-600 bg-[#12121c] text-white rounded-md px-3 py-2 text-sm focus:ring-2 focus:ring-emerald-500 outline-none"
+                                value={newPlayerName}
+                                onChange={e => setNewPlayerName(e.target.value)}
+                              />
+                            </div>
+                            <div className="space-y-1">
+                              <label className="text-xs text-gray-400">Position *</label>
+                              <select
+                                className="w-full border border-gray-600 bg-[#12121c] text-white rounded-md px-3 py-2 text-sm focus:ring-2 focus:ring-emerald-500 outline-none"
+                                value={newPlayerPosition}
+                                onChange={e => setNewPlayerPosition(e.target.value)}
+                              >
+                                <option value="">Select position</option>
+                                <option value="Goalkeeper">Goalkeeper</option>
+                                <option value="Defender">Defender</option>
+                                <option value="Midfielder">Midfielder</option>
+                                <option value="Attacker">Attacker</option>
+                              </select>
+                            </div>
+                            <button
+                              type="button"
+                              className="w-full py-2 rounded-md bg-emerald-600 text-white text-sm font-semibold hover:bg-emerald-700 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                              disabled={!newPlayerName.trim() || !newPlayerPosition}
+                              onClick={() => handleAddPlayerToMatch(null, newPlayerName.trim(), newPlayerPosition)}
+                            >
+                              Create & Add Player
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Add Player section when no player_stats exist yet */}
+                  {(!editingMatch.player_stats || editingMatch.player_stats.length === 0) && (
+                    <div className="space-y-4 pt-4 border-t border-gray-700/50">
+                      <h3 className="text-lg font-semibold text-white flex items-center gap-2"><Users className="w-4 h-4" style={{ color: theme.primary }} /> Player Stats</h3>
+                      <button
+                        type="button"
+                        className="w-full py-2.5 rounded-lg border-2 border-dashed border-gray-600 text-gray-400 hover:border-emerald-500/50 hover:text-emerald-400 transition-all flex items-center justify-center gap-2 text-sm font-medium"
+                        onClick={() => { setIsAddingPlayer(true); setPlayerSearchQuery(''); setNewPlayerName(''); setNewPlayerPosition(''); fetchAllPlayers(); }}
+                      >
+                        <Plus className="w-4 h-4" /> Add Player
+                      </button>
+
+                      {isAddingPlayer && (
+                        <div className="bg-[#0f0f1a] rounded-lg border border-gray-700/50 p-4 space-y-3">
+                          <div className="flex items-center justify-between">
+                            <h4 className="text-sm font-semibold text-white">Add Player to Match</h4>
+                            <button type="button" className="text-gray-500 hover:text-white" onClick={() => setIsAddingPlayer(false)}><X className="w-4 h-4" /></button>
+                          </div>
+                          <div className="space-y-2">
+                            <input
+                              type="text"
+                              placeholder="Search existing players..."
+                              className="w-full border border-gray-600 bg-[#12121c] text-white rounded-md px-3 py-2 text-sm focus:ring-2 focus:ring-emerald-500 outline-none"
+                              value={playerSearchQuery}
+                              onChange={e => setPlayerSearchQuery(e.target.value)}
+                              autoFocus
+                            />
+                            {playerSearchQuery.trim() && (() => {
+                              const existingIds = new Set((editingMatch.player_stats || []).map(s => s.player_id));
+                              const filtered = allPlayers.filter(p =>
+                                !existingIds.has(p.id) && p.name.toLowerCase().includes(playerSearchQuery.toLowerCase())
+                              ).slice(0, 6);
+                              return filtered.length > 0 ? (
+                                <div className="max-h-40 overflow-y-auto space-y-1 rounded-md border border-gray-700/50 bg-[#12121c] p-1">
+                                  {filtered.map(p => (
+                                    <button
+                                      key={p.id}
+                                      type="button"
+                                      className="w-full text-left px-3 py-2 rounded-md hover:bg-emerald-500/10 text-sm text-gray-200 flex items-center justify-between transition-colors"
+                                      onClick={() => handleAddPlayerToMatch(p.id, p.name, p.position || '')}
+                                    >
+                                      <span>{p.name}</span>
+                                      {p.position && <span className="text-xs text-gray-500">{p.position}</span>}
+                                    </button>
+                                  ))}
+                                </div>
+                              ) : null;
+                            })()}
+                          </div>
+                          <div className="flex items-center gap-3">
+                            <div className="flex-1 border-t border-gray-700/50" />
+                            <span className="text-xs text-gray-500">or create new</span>
+                            <div className="flex-1 border-t border-gray-700/50" />
+                          </div>
+                          <div className="space-y-3">
+                            <div className="space-y-1">
+                              <label className="text-xs text-gray-400">Name *</label>
+                              <input
+                                type="text"
+                                placeholder="Player name"
+                                className="w-full border border-gray-600 bg-[#12121c] text-white rounded-md px-3 py-2 text-sm focus:ring-2 focus:ring-emerald-500 outline-none"
+                                value={newPlayerName}
+                                onChange={e => setNewPlayerName(e.target.value)}
+                              />
+                            </div>
+                            <div className="space-y-1">
+                              <label className="text-xs text-gray-400">Position *</label>
+                              <select
+                                className="w-full border border-gray-600 bg-[#12121c] text-white rounded-md px-3 py-2 text-sm focus:ring-2 focus:ring-emerald-500 outline-none"
+                                value={newPlayerPosition}
+                                onChange={e => setNewPlayerPosition(e.target.value)}
+                              >
+                                <option value="">Select position</option>
+                                <option value="Goalkeeper">Goalkeeper</option>
+                                <option value="Defender">Defender</option>
+                                <option value="Midfielder">Midfielder</option>
+                                <option value="Attacker">Attacker</option>
+                              </select>
+                            </div>
+                            <button
+                              type="button"
+                              className="w-full py-2 rounded-md bg-emerald-600 text-white text-sm font-semibold hover:bg-emerald-700 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                              disabled={!newPlayerName.trim() || !newPlayerPosition}
+                              onClick={() => handleAddPlayerToMatch(null, newPlayerName.trim(), newPlayerPosition)}
+                            >
+                              Create & Add Player
+                            </button>
+                          </div>
+                        </div>
+                      )}
                     </div>
                   )}
 
@@ -3986,7 +4241,7 @@ export default function App() {
                           <Button
                             variant="ghost" size="sm"
                             className="opacity-0 group-hover:opacity-100 transition-opacity text-gray-500 hover:text-white hidden sm:flex"
-                            onClick={(e) => { e.stopPropagation(); setEditingMatch(match); }}
+                            onClick={(e) => { e.stopPropagation(); setEditingMatch(match); setIsAddingPlayer(false); }}
                             title="Edit match"
                           >
                             <Edit2 className="w-4 h-4" />
@@ -4005,7 +4260,7 @@ export default function App() {
                             <Button
                               variant="ghost" size="sm"
                               className="text-gray-500 hover:text-white p-1"
-                              onClick={(e) => { e.stopPropagation(); setEditingMatch(match); }}
+                              onClick={(e) => { e.stopPropagation(); setEditingMatch(match); setIsAddingPlayer(false); }}
                             >
                               <Edit2 className="w-4 h-4" />
                             </Button>
