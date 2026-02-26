@@ -3937,6 +3937,9 @@ export default function App() {
                             const players = playerStats
                               .filter(p => p.position === pos && p.goals > 0)
                               .sort((a, b) => b.goals - a.goals);
+                            const totalPositionGoals = players.reduce((s, p) => s + p.goals, 0);
+                            const totalAllGoals = positionGoalsData.reduce((s, d) => s + d.value, 0);
+                            const pct = totalAllGoals > 0 ? ((totalPositionGoals / totalAllGoals) * 100).toFixed(1) : '0';
                             return (
                               <div className="mt-3 bg-[#1a1a2e] rounded-xl border border-gray-700/50 overflow-hidden">
                                 <div className="px-3 py-2 border-b border-gray-700/50 flex items-center justify-between">
@@ -3944,6 +3947,10 @@ export default function App() {
                                     <span style={{ color: POSITION_COLORS[pos] }}>{POSITION_LABELS[pos] || pos}</span> — Scorers
                                   </span>
                                   <button onClick={() => setSelectedPositionChart(null)} className="text-gray-500 hover:text-gray-300 text-xs">✕</button>
+                                </div>
+                                <div className="px-3 py-2 border-b border-gray-700/50 flex items-center justify-between bg-[#15152a]">
+                                  <span className="text-xs text-gray-400">{totalPositionGoals} goals ({pct}% of total)</span>
+                                  <span className="text-xs text-gray-500">{players.length} players</span>
                                 </div>
                                 <div className="max-h-40 overflow-y-auto">
                                   {players.map((p, i) => (
@@ -3996,6 +4003,9 @@ export default function App() {
                             const players = playerStats
                               .filter(p => p.position === pos && p.assists > 0)
                               .sort((a, b) => b.assists - a.assists);
+                            const totalPositionAssists = players.reduce((s, p) => s + p.assists, 0);
+                            const totalAllAssists = positionAssistsData.reduce((s, d) => s + d.value, 0);
+                            const pct = totalAllAssists > 0 ? ((totalPositionAssists / totalAllAssists) * 100).toFixed(1) : '0';
                             return (
                               <div className="mt-3 bg-[#1a1a2e] rounded-xl border border-gray-700/50 overflow-hidden">
                                 <div className="px-3 py-2 border-b border-gray-700/50 flex items-center justify-between">
@@ -4003,6 +4013,10 @@ export default function App() {
                                     <span style={{ color: POSITION_COLORS[pos] }}>{POSITION_LABELS[pos] || pos}</span> — Assisters
                                   </span>
                                   <button onClick={() => setSelectedPositionChart(null)} className="text-gray-500 hover:text-gray-300 text-xs">✕</button>
+                                </div>
+                                <div className="px-3 py-2 border-b border-gray-700/50 flex items-center justify-between bg-[#15152a]">
+                                  <span className="text-xs text-gray-400">{totalPositionAssists} assists ({pct}% of total)</span>
+                                  <span className="text-xs text-gray-500">{players.length} players</span>
                                 </div>
                                 <div className="max-h-40 overflow-y-auto">
                                   {players.map((p, i) => (
