@@ -44,6 +44,7 @@ app.get('/api/seasons/:id/stats', (req, res) => {
   try {
   const seasonId = req.params.id;
   const competition = req.query.competition as string;
+  console.log(`[stats] Fetching stats for season=${seasonId}, competition=${competition || 'All'}`);
 
   let matchesQuery = 'SELECT * FROM matches WHERE season_id = ?';
   let matchParams: any[] = [seasonId];
@@ -55,9 +56,10 @@ app.get('/api/seasons/:id/stats', (req, res) => {
   matchesQuery += ' ORDER BY COALESCE(match_date, "9999-12-31") ASC, id ASC';
 
   const matches = db.prepare(matchesQuery).all(...matchParams);
+  console.log(`[stats] Found ${matches.length} matches`);
 
   let mpsQuery = `
-    SELECT mps.*, p.name, p.position, m.competition
+    SELECT mps.*, p.name, m.competition
     FROM match_player_stats mps
     JOIN players p ON mps.player_id = p.id
     JOIN matches m ON mps.match_id = m.id
@@ -72,6 +74,16 @@ app.get('/api/seasons/:id/stats', (req, res) => {
   mpsQuery += ' ORDER BY COALESCE(m.match_date, "9999-12-31") ASC, m.id ASC';
 
   const matchPlayerStats = db.prepare(mpsQuery).all(...mpsParams);
+  console.log(`[stats] Found ${matchPlayerStats.length} player stat entries`);
+
+  // Fetch player positions separately (migration column - may not exist)
+  let playerPositions: Record<number, string | null> = {};
+  try {
+    const positions = db.prepare('SELECT id, position FROM players').all() as any[];
+    positions.forEach((p: any) => { playerPositions[p.id] = p.position || null; });
+  } catch (e) {
+    // position column may not exist if migration failed
+  }
 
   // Calculate overall team stats
   let totalPossession = 0, totalXg = 0, totalOppda = 0, totalShotConv = 0;
@@ -148,7 +160,7 @@ app.get('/api/seasons/:id/stats', (req, res) => {
       playerTotalsMap.set(mps.player_id, {
         id: mps.player_id,
         name: mps.name,
-        position: mps.position || null,
+        position: playerPositions[mps.player_id] || null,
         goals: 0,
         assists: 0,
         matches_played: 0,
@@ -178,7 +190,7 @@ app.get('/api/seasons/:id/stats', (req, res) => {
   // Fetch all matches for streaks (unfiltered)
   const allMatches = db.prepare('SELECT * FROM matches WHERE season_id = ? ORDER BY COALESCE(match_date, "9999-12-31") ASC, id ASC').all(seasonId);
   const allMatchPlayerStats = db.prepare(`
-    SELECT mps.*, p.name, p.position, m.competition
+    SELECT mps.*, p.name, m.competition
     FROM match_player_stats mps
     JOIN players p ON mps.player_id = p.id
     JOIN matches m ON mps.match_id = m.id
@@ -188,7 +200,7 @@ app.get('/api/seasons/:id/stats', (req, res) => {
 
   // Goal timing data
   let goalTimingQuery = `
-    SELECT mg.minute, mg.is_own_goal, mg.is_penalty, mg.og_player_name, p.name as player_name, m.opponent, m.match_date, m.goals_for, m.goals_against
+    SELECT mg.*, p.name as player_name, m.opponent, m.match_date, m.goals_for, m.goals_against
     FROM match_goals mg
     JOIN matches m ON mg.match_id = m.id
     LEFT JOIN players p ON mg.player_id = p.id
@@ -201,6 +213,7 @@ app.get('/api/seasons/:id/stats', (req, res) => {
   }
   goalTimingQuery += ' ORDER BY mg.minute ASC';
   const goalEvents = db.prepare(goalTimingQuery).all(...goalTimingParams);
+  console.log(`[stats] Found ${goalEvents.length} goal events`);
 
   const goalTiming = {
     '0-15': 0, '15-30': 0, '30-45': 0, '45+': 0,
@@ -329,7 +342,7 @@ app.get('/api/seasons/:id/stats', (req, res) => {
 
   // Fetch all goal events for the season (for penalty indicators)
   const allGoalEvents = db.prepare(`
-    SELECT mg.id as goal_id, mg.match_id, mg.player_id, mg.minute, mg.is_own_goal, mg.is_penalty, mg.og_player_name, p.name as player_name
+    SELECT mg.*, p.name as player_name
     FROM match_goals mg
     JOIN matches m ON mg.match_id = m.id
     LEFT JOIN players p ON mg.player_id = p.id
@@ -354,7 +367,7 @@ app.get('/api/seasons/:id/stats', (req, res) => {
     const goal_events = (allGoalEvents as any[])
       .filter((ge: any) => ge.match_id === match.id)
       .map((ge: any) => ({
-        id: ge.goal_id,
+        id: ge.id,
         player_name: ge.is_own_goal ? (ge.og_player_name || 'o.g.') : ge.player_name,
         minute: ge.minute,
         is_own_goal: !!ge.is_own_goal,
@@ -394,6 +407,7 @@ app.get('/api/seasons/:id/stats', (req, res) => {
     });
   });
 
+  console.log(`[stats] Returning: ${matches.length} matches, ${playerStats.length} players, goalEvents=${goalEvents.length}, streaks OK`);
   res.json({
     teamStats,
     playerStats,
@@ -417,7 +431,8 @@ app.get('/api/seasons/:id/stats', (req, res) => {
     seasonTrophies: db.prepare('SELECT * FROM season_trophies WHERE season_id = ?').all(seasonId),
   });
   } catch (error: any) {
-    console.error('Error in GET /api/seasons/:id/stats:', error);
+    console.error('Error in GET /api/seasons/:id/stats:', error.message);
+    console.error('Stack:', error.stack);
     res.status(500).json({ error: `Failed to load season stats: ${error.message}` });
   }
 });
@@ -1268,7 +1283,7 @@ app.get('/api/seasons/:id/summary', (req, res) => {
     const getSeasonData = (sid: number) => {
       const matches = db.prepare('SELECT * FROM matches WHERE season_id = ?').all(sid) as any[];
       const mps = db.prepare(
-        `SELECT mps.*, p.name, p.position FROM match_player_stats mps
+        `SELECT mps.*, p.name FROM match_player_stats mps
          JOIN players p ON mps.player_id = p.id
          JOIN matches m ON mps.match_id = m.id
          WHERE m.season_id = ?`

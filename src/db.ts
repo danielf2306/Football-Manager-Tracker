@@ -119,4 +119,32 @@ for (const migration of migrations) {
   }
 }
 
+// Verify all migration columns exist using PRAGMA table_info
+const expectedColumns: Record<string, string[]> = {
+  matches: ['match_date', 'shots_on_target', 'total_shots', 'penalties_won', 'penalties_scored', 'corners', 'fouls', 'crosses_completed', 'crosses_total', 'clear_cut_chances', 'pass_accuracy', 'woodwork', 'final_third_passes', 'offsides', 'own_goals', 'venue', 'opponent_manager', 'opponent_formation'],
+  players: ['position'],
+  seasons: ['team_name', 'team_color'],
+  match_player_stats: ['rating', 'yellow_cards', 'red_cards'],
+  match_goals: ['is_penalty', 'og_player_name'],
+};
+
+for (const [table, columns] of Object.entries(expectedColumns)) {
+  const existingCols = db.prepare(`PRAGMA table_info(${table})`).all() as any[];
+  const existingNames = new Set(existingCols.map((c: any) => c.name));
+  for (const col of columns) {
+    if (!existingNames.has(col)) {
+      console.warn(`[db] Missing column "${col}" in table "${table}" — attempting re-migration`);
+      const migration = migrations.find(m => m.label === col);
+      if (migration) {
+        try {
+          db.prepare(migration.sql).run();
+          console.log(`[db] Successfully added column "${col}" to "${table}"`);
+        } catch (e: any) {
+          console.error(`[db] CRITICAL: Failed to add column "${col}" to "${table}":`, e.message);
+        }
+      }
+    }
+  }
+}
+
 export default db;
