@@ -3915,16 +3915,20 @@ export default function App() {
                                   outerRadius={75}
                                   dataKey="value"
                                   paddingAngle={3}
+                                  isAnimationActive={false}
                                 >
                                   {positionGoalsData.map((entry) => (
                                     <Cell key={entry.name} fill={POSITION_COLORS[entry.name] || '#94a3b8'} stroke={selectedPositionChart?.position === entry.name && selectedPositionChart?.type === 'goals' ? '#ffffff' : 'none'} strokeWidth={selectedPositionChart?.position === entry.name && selectedPositionChart?.type === 'goals' ? 2 : 0} cursor="pointer" onClick={() => setSelectedPositionChart(prev => prev?.position === entry.name && prev?.type === 'goals' ? null : { position: entry.name, type: 'goals' })} />
                                   ))}
                                 </Pie>
-                                <RechartsTooltip
-                                  formatter={(value, name) => [value, POSITION_LABELS[name as string] || name]}
-                                  contentStyle={{ borderRadius: '8px', border: '1px solid #4b5563', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.3)', backgroundColor: '#2d2d3f', color: '#ffffff' }} labelStyle={{ color: '#ffffff' }} itemStyle={{ color: '#ffffff' }}
+                                <Legend
+                                  formatter={(value) => POSITION_LABELS[value as string] || value}
+                                  onClick={(entry) => {
+                                    const name = entry.value as string;
+                                    setSelectedPositionChart(prev => prev?.position === name && prev?.type === 'goals' ? null : { position: name, type: 'goals' });
+                                  }}
+                                  wrapperStyle={{ cursor: 'pointer' }}
                                 />
-                                <Legend formatter={(value) => POSITION_LABELS[value as string] || value} />
                               </PieChart>
                             </ResponsiveContainer>
                           </div>
@@ -3970,16 +3974,20 @@ export default function App() {
                                   outerRadius={75}
                                   dataKey="value"
                                   paddingAngle={3}
+                                  isAnimationActive={false}
                                 >
                                   {positionAssistsData.map((entry) => (
                                     <Cell key={entry.name} fill={POSITION_COLORS[entry.name] || '#94a3b8'} stroke={selectedPositionChart?.position === entry.name && selectedPositionChart?.type === 'assists' ? '#ffffff' : 'none'} strokeWidth={selectedPositionChart?.position === entry.name && selectedPositionChart?.type === 'assists' ? 2 : 0} cursor="pointer" onClick={() => setSelectedPositionChart(prev => prev?.position === entry.name && prev?.type === 'assists' ? null : { position: entry.name, type: 'assists' })} />
                                   ))}
                                 </Pie>
-                                <RechartsTooltip
-                                  formatter={(value, name) => [value, POSITION_LABELS[name as string] || name]}
-                                  contentStyle={{ borderRadius: '8px', border: '1px solid #4b5563', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.3)', backgroundColor: '#2d2d3f', color: '#ffffff' }} labelStyle={{ color: '#ffffff' }} itemStyle={{ color: '#ffffff' }}
+                                <Legend
+                                  formatter={(value) => POSITION_LABELS[value as string] || value}
+                                  onClick={(entry) => {
+                                    const name = entry.value as string;
+                                    setSelectedPositionChart(prev => prev?.position === name && prev?.type === 'assists' ? null : { position: name, type: 'assists' });
+                                  }}
+                                  wrapperStyle={{ cursor: 'pointer' }}
                                 />
-                                <Legend formatter={(value) => POSITION_LABELS[value as string] || value} />
                               </PieChart>
                             </ResponsiveContainer>
                           </div>
