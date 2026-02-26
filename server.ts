@@ -532,29 +532,30 @@ app.put('/api/matches/:id', (req, res) => {
       }
     })();
 
-    // Auto-propagate opponent_manager to other matches against the same opponent
-    if (opponent_manager) {
+    // Auto-propagate opponent_manager and opponent_formation to other matches against the same opponent
+    if (opponent_manager || opponent_formation) {
       try {
-        const currentMatch = db.prepare('SELECT season_id, opponent, match_date FROM matches WHERE id = ?').get(matchId) as any;
+        const currentMatch = db.prepare('SELECT season_id, opponent FROM matches WHERE id = ?').get(matchId) as any;
         if (currentMatch) {
-          // Get all matches against the same opponent in the same season, ordered by date
           const sameOpponentMatches = db.prepare(
-            `SELECT id, match_date, opponent_manager FROM matches
+            `SELECT id, opponent_manager, opponent_formation FROM matches
              WHERE season_id = ? AND opponent = ? AND id != ?
              ORDER BY match_date ASC, id ASC`
           ).all(currentMatch.season_id, currentMatch.opponent, matchId) as any[];
 
           const updateManager = db.prepare('UPDATE matches SET opponent_manager = ? WHERE id = ?');
+          const updateFormation = db.prepare('UPDATE matches SET opponent_formation = ? WHERE id = ?');
           for (const m of sameOpponentMatches) {
-            // Only fill in matches that have no manager set
-            if (!m.opponent_manager || m.opponent_manager.trim() === '') {
+            if (opponent_manager && (!m.opponent_manager || m.opponent_manager.trim() === '')) {
               updateManager.run(opponent_manager, m.id);
+            }
+            if (opponent_formation && (!m.opponent_formation || m.opponent_formation.trim() === '')) {
+              updateFormation.run(opponent_formation, m.id);
             }
           }
         }
       } catch (propagateError) {
-        console.error('Error propagating opponent_manager:', propagateError);
-        // Non-critical — the main update succeeded, so we don't fail the request
+        console.error('Error propagating opponent_manager/formation:', propagateError);
       }
     }
 
@@ -1002,22 +1003,29 @@ app.post('/api/upload-stats', async (req, res) => {
       }
     })();
 
-    // Auto-propagate opponent_manager for newly inserted matches
+    // Auto-propagate opponent_manager and opponent_formation for newly inserted matches
     for (const data of matchesArray) {
-      if (data.opponent_manager) {
+      if (data.opponent_manager || data.opponent_formation) {
         try {
+          const opponentName = data.opponent || 'Unknown';
           const sameOpponentMatches = db.prepare(
-            `SELECT id, opponent_manager FROM matches
-             WHERE season_id = ? AND opponent = ? AND (opponent_manager IS NULL OR opponent_manager = '')
+            `SELECT id, opponent_manager, opponent_formation FROM matches
+             WHERE season_id = ? AND opponent = ?
              ORDER BY match_date ASC, id ASC`
-          ).all(seasonId, data.opponent || 'Unknown') as any[];
+          ).all(seasonId, opponentName) as any[];
 
           const updateManager = db.prepare('UPDATE matches SET opponent_manager = ? WHERE id = ?');
+          const updateFormation = db.prepare('UPDATE matches SET opponent_formation = ? WHERE id = ?');
           for (const m of sameOpponentMatches) {
-            updateManager.run(data.opponent_manager, m.id);
+            if (data.opponent_manager && (!m.opponent_manager || m.opponent_manager.trim() === '')) {
+              updateManager.run(data.opponent_manager, m.id);
+            }
+            if (data.opponent_formation && (!m.opponent_formation || m.opponent_formation.trim() === '')) {
+              updateFormation.run(data.opponent_formation, m.id);
+            }
           }
         } catch (propagateError) {
-          console.error('Error propagating opponent_manager on upload:', propagateError);
+          console.error('Error propagating opponent_manager/formation on upload:', propagateError);
         }
       }
     }
