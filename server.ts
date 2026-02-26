@@ -473,7 +473,7 @@ app.delete('/api/seasons/:id', (req, res) => {
 // Update a specific match
 app.put('/api/matches/:id', (req, res) => {
   const matchId = req.params.id;
-  const { opponent, competition, match_date, goals_for, goals_against, possession, xg, oppda, shot_conversion, shots_on_target, total_shots, penalties_won, penalties_scored, corners, fouls, crosses_completed, crosses_total, clear_cut_chances, pass_accuracy, woodwork, final_third_passes, offsides, own_goals, player_stats, goal_events } = req.body;
+  const { opponent, competition, match_date, goals_for, goals_against, possession, xg, oppda, shot_conversion, shots_on_target, total_shots, penalties_won, penalties_scored, corners, fouls, crosses_completed, crosses_total, clear_cut_chances, pass_accuracy, woodwork, final_third_passes, offsides, own_goals, venue, player_stats, goal_events } = req.body;
 
   try {
     db.transaction(() => {
@@ -483,7 +483,7 @@ app.put('/api/matches/:id', (req, res) => {
             possession = ?, xg = ?, oppda = ?, shot_conversion = ?, shots_on_target = ?, total_shots = ?,
             penalties_won = ?, penalties_scored = ?, corners = ?, fouls = ?, crosses_completed = ?,
             crosses_total = ?, clear_cut_chances = ?, pass_accuracy = ?, woodwork = ?, final_third_passes = ?, offsides = ?,
-            own_goals = ?
+            own_goals = ?, venue = ?
         WHERE id = ?
       `).run(opponent, competition, match_date, Number(goals_for) || 0, Number(goals_against) || 0,
         Number(possession) || 0, Number(xg) || 0, Number(oppda) || 0, Number(shot_conversion) || 0,
@@ -491,7 +491,7 @@ app.put('/api/matches/:id', (req, res) => {
         Number(penalties_won) || 0, Number(penalties_scored) || 0, Number(corners) || 0, Number(fouls) || 0,
         Number(crosses_completed) || 0, Number(crosses_total) || 0, Number(clear_cut_chances) || 0,
         Number(pass_accuracy) || 0, Number(woodwork) || 0, Number(final_third_passes) || 0, Number(offsides) || 0,
-        Number(own_goals) || 0,
+        Number(own_goals) || 0, venue || 'home',
         matchId);
 
       if (player_stats && Array.isArray(player_stats)) {
@@ -657,7 +657,11 @@ app.post('/api/upload-stats', async (req, res) => {
       4. The opponent is the OTHER team — do NOT mix players from both teams.
       5. If the screenshot shows "${teamName}" on the LEFT, only extract left-side players.
          If "${teamName}" is on the RIGHT, only extract right-side players.
-      6. goals_for = goals scored by "${teamName}", goals_against = goals scored by the opponent.
+      6. VENUE DETECTION (home/away/neutral):
+         - If "${teamName}" appears on the LEFT side of the match result screen → this is a HOME match (venue = "home").
+         - If "${teamName}" appears on the RIGHT side of the match result screen → this is an AWAY match (venue = "away").
+         - If you cannot determine the team's side, default to venue = "home".
+      7. goals_for = goals scored by "${teamName}", goals_against = goals scored by the opponent.
          Make sure you assign the correct score to the correct team.
       ============================================================
       ${knownPlayersHint}
@@ -779,6 +783,7 @@ app.post('/api/upload-stats', async (req, res) => {
         woodwork: { type: 'integer' as const, description: 'Number of times our team hit the woodwork (post/crossbar)' },
         final_third_passes: { type: 'integer' as const, description: 'Number of passes into the final third by our team' },
         offsides: { type: 'integer' as const, description: 'Number of offsides called against our team' },
+        venue: { type: 'string' as const, enum: ['home', 'away', 'neutral'], description: "Match venue: 'home' if our team is on the LEFT side of the screen, 'away' if on the RIGHT side. Default to 'home' if unsure." },
         players: {
           type: 'array' as const,
           description: `ONLY players from ${teamName} who ACTUALLY PLAYED (starters + used substitutes who came on). Do NOT include unused bench players who never entered the match — they typically have no rating (dash or blank). NEVER include opponent players. If unsure which team a player belongs to, check against known player names or skip them.`,
@@ -849,8 +854,8 @@ app.post('/api/upload-stats', async (req, res) => {
 
     db.transaction(() => {
       const insertMatch = db.prepare(`
-        INSERT INTO matches (season_id, opponent, competition, match_date, goals_for, goals_against, possession, xg, oppda, shot_conversion, shots_on_target, total_shots, penalties_won, penalties_scored, corners, fouls, crosses_completed, crosses_total, clear_cut_chances, pass_accuracy, woodwork, final_third_passes, offsides, own_goals)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        INSERT INTO matches (season_id, opponent, competition, match_date, goals_for, goals_against, possession, xg, oppda, shot_conversion, shots_on_target, total_shots, penalties_won, penalties_scored, corners, fouls, crosses_completed, crosses_total, clear_cut_chances, pass_accuracy, woodwork, final_third_passes, offsides, own_goals, venue)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `);
 
       const insertPlayer = db.prepare('INSERT OR IGNORE INTO players (name) VALUES (?)');
@@ -895,7 +900,8 @@ app.post('/api/upload-stats', async (req, res) => {
           data.woodwork || 0,
           data.final_third_passes || 0,
           data.offsides || 0,
-          ownGoalsCount
+          ownGoalsCount,
+          data.venue || 'home'
         );
 
         const matchId = matchResult.lastInsertRowid;

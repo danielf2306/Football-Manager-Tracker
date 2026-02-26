@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { Upload, Plus, Trophy, Activity, Target, Users, ChevronDown, ChevronUp, Image as ImageIcon, X, Flame, Shield, Calendar, Trash2, Edit2, Star, Swords, TrendingUp, Award, Zap, Timer, Camera, RefreshCw } from 'lucide-react';
+import { Upload, Plus, Trophy, Activity, Target, Users, ChevronDown, ChevronUp, Image as ImageIcon, X, Flame, Shield, Calendar, Trash2, Edit2, Star, Swords, TrendingUp, Award, Zap, Timer, Camera, RefreshCw, Home, Plane } from 'lucide-react';
 import { Button } from './components/ui/button';
 import { cn } from './lib/utils';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from './components/ui/card';
@@ -275,6 +275,7 @@ interface Match {
   final_third_passes: number;
   offsides: number;
   own_goals: number;
+  venue: string;
   scorers: { name: string; goals: number }[];
   player_stats?: { player_id: number; name: string; goals: number; assists: number; rating?: number; yellow_cards?: number; red_cards?: number }[];
   goal_events?: { id?: number; player_name: string; minute: number; is_own_goal: boolean; is_penalty: boolean }[];
@@ -1423,6 +1424,32 @@ export default function App() {
                         value={editingMatch.match_date || ''}
                         onChange={(e) => setEditingMatch({...editingMatch, match_date: e.target.value})}
                       />
+                    </div>
+                    <div className="space-y-2">
+                      <label className="text-sm font-semibold text-gray-400">Venue</label>
+                      <div className="flex gap-1">
+                        {[
+                          { value: 'home', label: 'בית', icon: '🏠' },
+                          { value: 'away', label: 'חוץ', icon: '✈️' },
+                          { value: 'neutral', label: 'ניטרלי', icon: '🏟️' },
+                        ].map(v => (
+                          <button
+                            key={v.value}
+                            type="button"
+                            className={cn(
+                              "flex-1 px-2 py-2 rounded-md text-xs font-semibold border transition-all",
+                              (editingMatch.venue || 'home') === v.value
+                                ? v.value === 'home' ? 'bg-emerald-500/20 border-emerald-500 text-emerald-400'
+                                  : v.value === 'away' ? 'bg-blue-500/20 border-blue-500 text-blue-400'
+                                  : 'bg-gray-500/20 border-gray-500 text-gray-300'
+                                : 'bg-[#0f0f1a] border-gray-600 text-gray-500 hover:border-gray-400'
+                            )}
+                            onClick={() => setEditingMatch({...editingMatch, venue: v.value})}
+                          >
+                            {v.icon} {v.label}
+                          </button>
+                        ))}
+                      </div>
                     </div>
                     <div className="grid grid-cols-2 gap-2">
                       <div className="space-y-2">
@@ -3302,6 +3329,100 @@ export default function App() {
           </div>
         </div>
 
+        {/* Home/Away Stats */}
+        {matches.length > 0 && (() => {
+          const homeMatches = matches.filter(m => (m.venue || 'home') === 'home');
+          const awayMatches = matches.filter(m => m.venue === 'away');
+          if (homeMatches.length === 0 && awayMatches.length === 0) return null;
+
+          const calcVenueStats = (vMatches: Match[]) => {
+            const wins = vMatches.filter(m => m.goals_for > m.goals_against).length;
+            const draws = vMatches.filter(m => m.goals_for === m.goals_against).length;
+            const losses = vMatches.filter(m => m.goals_for < m.goals_against).length;
+            const goalsFor = vMatches.reduce((s, m) => s + m.goals_for, 0);
+            const goalsAgainst = vMatches.reduce((s, m) => s + m.goals_against, 0);
+            const cleanSheets = vMatches.filter(m => m.goals_against === 0).length;
+            const avgPossession = vMatches.length > 0 ? vMatches.reduce((s, m) => s + m.possession, 0) / vMatches.length : 0;
+            const avgXg = vMatches.length > 0 ? vMatches.reduce((s, m) => s + m.xg, 0) / vMatches.length : 0;
+            const totalShots = vMatches.reduce((s, m) => s + (m.total_shots || 0), 0);
+            const totalShotsOnTarget = vMatches.reduce((s, m) => s + (m.shots_on_target || 0), 0);
+            const avgPassAccuracy = vMatches.length > 0 ? vMatches.reduce((s, m) => s + (m.pass_accuracy || 0), 0) / vMatches.length : 0;
+            return { played: vMatches.length, wins, draws, losses, goalsFor, goalsAgainst, cleanSheets, avgPossession, avgXg, totalShots, totalShotsOnTarget, avgPassAccuracy };
+          };
+
+          const homeStats = calcVenueStats(homeMatches);
+          const awayStats = calcVenueStats(awayMatches);
+
+          const VenueBlock = ({ label, icon: Icon, stats, color, bgColor, borderColor }: { label: string; icon: any; stats: ReturnType<typeof calcVenueStats>; color: string; bgColor: string; borderColor: string }) => (
+            <div className={`bg-[#12121c] rounded-2xl border ${borderColor} overflow-hidden shadow-lg shadow-black/30`}>
+              <div className={`px-4 py-2.5 border-b border-gray-800 flex items-center gap-2 ${bgColor}`}>
+                <Icon className={`w-4 h-4 ${color}`} />
+                <h3 className={`text-sm font-bold ${color}`}>{label}</h3>
+                <span className="text-xs text-gray-500 bg-gray-800/80 px-2 py-0.5 rounded-full ml-auto">{stats.played} matches</span>
+              </div>
+              <div className="p-3">
+                {stats.played === 0 ? (
+                  <div className="text-center text-gray-500 py-4 text-sm">No matches</div>
+                ) : (
+                  <>
+                    {/* W/D/L Row */}
+                    <div className="grid grid-cols-3 gap-2 mb-3">
+                      <div className="bg-emerald-500/10 rounded-lg p-2 text-center border border-emerald-500/15">
+                        <div className="text-[10px] text-emerald-500 uppercase tracking-wider">Wins</div>
+                        <div className="text-xl font-bold text-emerald-400">{stats.wins}</div>
+                      </div>
+                      <div className="bg-gray-500/10 rounded-lg p-2 text-center border border-gray-600/15">
+                        <div className="text-[10px] text-gray-400 uppercase tracking-wider">Draws</div>
+                        <div className="text-xl font-bold text-gray-300">{stats.draws}</div>
+                      </div>
+                      <div className="bg-rose-500/10 rounded-lg p-2 text-center border border-rose-500/15">
+                        <div className="text-[10px] text-rose-500 uppercase tracking-wider">Losses</div>
+                        <div className="text-xl font-bold text-rose-400">{stats.losses}</div>
+                      </div>
+                    </div>
+
+                    {/* Goals */}
+                    <div className="grid grid-cols-2 gap-2 mb-3">
+                      <div className="bg-[#0f0f1a] rounded-lg p-2 text-center border border-gray-800/50">
+                        <div className="text-[10px] text-gray-500 uppercase tracking-wider">Scored</div>
+                        <div className="text-lg font-bold text-white">{stats.goalsFor}</div>
+                        <div className="text-[10px] text-gray-600">{(stats.goalsFor / stats.played).toFixed(2)}/match</div>
+                      </div>
+                      <div className="bg-[#0f0f1a] rounded-lg p-2 text-center border border-gray-800/50">
+                        <div className="text-[10px] text-gray-500 uppercase tracking-wider">Conceded</div>
+                        <div className="text-lg font-bold text-white">{stats.goalsAgainst}</div>
+                        <div className="text-[10px] text-gray-600">{(stats.goalsAgainst / stats.played).toFixed(2)}/match</div>
+                      </div>
+                    </div>
+
+                    {/* Advanced */}
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                      {[
+                        { label: 'Clean Sheets', value: stats.cleanSheets },
+                        { label: 'Avg Possession', value: `${stats.avgPossession.toFixed(1)}%` },
+                        { label: 'Avg xG', value: stats.avgXg.toFixed(2) },
+                        { label: 'Win Rate', value: `${((stats.wins / stats.played) * 100).toFixed(0)}%` },
+                      ].map(s => (
+                        <div key={s.label} className="bg-[#0f0f1a] rounded-lg p-2 text-center border border-gray-800/50">
+                          <div className="text-[9px] text-gray-500 uppercase tracking-wider">{s.label}</div>
+                          <div className="text-sm font-bold text-white">{s.value}</div>
+                        </div>
+                      ))}
+                    </div>
+                  </>
+                )}
+              </div>
+            </div>
+          );
+
+          return (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <VenueBlock label="משחקי בית" icon={Home} stats={homeStats} color="text-emerald-400" bgColor="bg-emerald-500/5" borderColor="border-emerald-800/30" />
+              <VenueBlock label="משחקי חוץ" icon={Plane} stats={awayStats} color="text-blue-400" bgColor="bg-blue-500/5" borderColor="border-blue-800/30" />
+            </div>
+          );
+        })()}
+
         {/* Matches List */}
         <div className="bg-[#12121c] rounded-2xl border border-gray-800 overflow-hidden shadow-lg shadow-black/30">
           <div className="px-5 py-3 border-b border-gray-800 flex items-center gap-2">
@@ -3333,6 +3454,13 @@ export default function App() {
                           </div>
                           <div className="flex items-center gap-1.5 sm:gap-2 flex-1 min-w-0">
                             <span className="font-bold text-sm flex-shrink-0" style={{ color: theme.primary }}>{match.goals_for}–{match.goals_against}</span>
+                            {match.venue && match.venue !== 'home' && (
+                              <span className={cn("text-[9px] font-bold px-1 py-0.5 rounded flex-shrink-0",
+                                match.venue === 'away' ? 'bg-blue-500/15 text-blue-400' : 'bg-gray-600/30 text-gray-400'
+                              )}>
+                                {match.venue === 'away' ? 'חוץ' : 'ניט׳'}
+                              </span>
+                            )}
                             <span className="text-sm text-gray-300 truncate">{match.opponent}</span>
                           </div>
                           <span className="text-xs text-gray-600 flex-shrink-0 hidden sm:block">{match.competition}</span>
