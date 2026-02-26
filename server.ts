@@ -552,12 +552,13 @@ app.put('/api/matches/:id', (req, res) => {
       }
     })();
 
-    // Auto-propagate opponent_manager and opponent_formation to other matches against the same opponent
+    // Auto-propagate opponent_manager and opponent_formation
     const propagatedMatches: { id: number; opponent: string; match_date: string | null; goals_for: number; goals_against: number; updated_fields: string[] }[] = [];
     if (opponent_manager || opponent_formation) {
       try {
         const currentMatch = db.prepare('SELECT season_id, opponent FROM matches WHERE id = ?').get(matchId) as any;
         if (currentMatch) {
+          // 1) Propagate manager + formation to matches against the same opponent team
           const sameOpponentMatches = db.prepare(
             `SELECT id, opponent_manager, opponent_formation, match_date, goals_for, goals_against FROM matches
              WHERE season_id = ? AND opponent = ? AND id != ?
@@ -566,6 +567,7 @@ app.put('/api/matches/:id', (req, res) => {
 
           const updateManager = db.prepare('UPDATE matches SET opponent_manager = ? WHERE id = ?');
           const updateFormation = db.prepare('UPDATE matches SET opponent_formation = ? WHERE id = ?');
+          const propagatedIds = new Set<number>();
           for (const m of sameOpponentMatches) {
             const updatedFields: string[] = [];
             if (opponent_manager && (!m.opponent_manager || m.opponent_manager.trim() === '')) {
@@ -577,6 +579,7 @@ app.put('/api/matches/:id', (req, res) => {
               updatedFields.push('formation');
             }
             if (updatedFields.length > 0) {
+              propagatedIds.add(m.id);
               propagatedMatches.push({
                 id: m.id,
                 opponent: currentMatch.opponent,
@@ -584,6 +587,29 @@ app.put('/api/matches/:id', (req, res) => {
                 goals_for: m.goals_for,
                 goals_against: m.goals_against,
                 updated_fields: updatedFields,
+              });
+            }
+          }
+
+          // 2) Propagate formation to all matches with the same opponent_manager (across all teams)
+          if (opponent_manager && opponent_formation) {
+            const sameManagerMatches = db.prepare(
+              `SELECT id, opponent, opponent_formation, match_date, goals_for, goals_against FROM matches
+               WHERE opponent_manager = ? AND id != ? AND (opponent_formation IS NULL OR opponent_formation = '')
+               ORDER BY match_date ASC, id ASC`
+            ).all(opponent_manager, matchId) as any[];
+
+            for (const m of sameManagerMatches) {
+              if (propagatedIds.has(m.id)) continue;
+              updateFormation.run(opponent_formation, m.id);
+              propagatedIds.add(m.id);
+              propagatedMatches.push({
+                id: m.id,
+                opponent: m.opponent,
+                match_date: m.match_date,
+                goals_for: m.goals_for,
+                goals_against: m.goals_against,
+                updated_fields: ['formation'],
               });
             }
           }
@@ -1084,6 +1110,7 @@ app.post('/api/upload-stats', async (req, res) => {
       if (data.opponent_manager || data.opponent_formation) {
         try {
           const opponentName = data.opponent || 'Unknown';
+          // 1) Propagate to matches against the same opponent team
           const sameOpponentMatches = db.prepare(
             `SELECT id, opponent_manager, opponent_formation FROM matches
              WHERE season_id = ? AND opponent = ?
@@ -1092,11 +1119,27 @@ app.post('/api/upload-stats', async (req, res) => {
 
           const updateManager = db.prepare('UPDATE matches SET opponent_manager = ? WHERE id = ?');
           const updateFormation = db.prepare('UPDATE matches SET opponent_formation = ? WHERE id = ?');
+          const propagatedIds = new Set<number>();
           for (const m of sameOpponentMatches) {
             if (data.opponent_manager && (!m.opponent_manager || m.opponent_manager.trim() === '')) {
               updateManager.run(data.opponent_manager, m.id);
             }
             if (data.opponent_formation && (!m.opponent_formation || m.opponent_formation.trim() === '')) {
+              updateFormation.run(data.opponent_formation, m.id);
+            }
+            propagatedIds.add(m.id);
+          }
+
+          // 2) Propagate formation to all matches with the same opponent_manager (across all teams)
+          if (data.opponent_manager && data.opponent_formation) {
+            const sameManagerMatches = db.prepare(
+              `SELECT id, opponent_formation FROM matches
+               WHERE opponent_manager = ? AND (opponent_formation IS NULL OR opponent_formation = '')
+               ORDER BY match_date ASC, id ASC`
+            ).all(data.opponent_manager) as any[];
+
+            for (const m of sameManagerMatches) {
+              if (propagatedIds.has(m.id)) continue;
               updateFormation.run(data.opponent_formation, m.id);
             }
           }
