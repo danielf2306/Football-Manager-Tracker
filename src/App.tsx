@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { Upload, Plus, Trophy, Activity, Target, Users, ChevronDown, ChevronUp, Image as ImageIcon, X, Flame, Shield, Calendar, Trash2, Edit2, Star, Swords, TrendingUp, Award, Zap, Timer, Camera, RefreshCw, Home, Plane, UserCircle } from 'lucide-react';
+import { Upload, Download, Plus, Trophy, Activity, Target, Users, ChevronDown, ChevronUp, Image as ImageIcon, X, Flame, Shield, Calendar, Trash2, Edit2, Star, Swords, TrendingUp, Award, Zap, Timer, Camera, RefreshCw, Home, Plane, UserCircle } from 'lucide-react';
 import { Button } from './components/ui/button';
 import { cn } from './lib/utils';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from './components/ui/card';
@@ -693,6 +693,62 @@ export default function App() {
     }
   };
 
+  const handleExport = async () => {
+    try {
+      const res = await fetch('/api/export');
+      if (!res.ok) { alert('Failed to export data'); return; }
+      const data = await res.json();
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `fm_backup_${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (error) {
+      console.error('Error exporting data:', error);
+      alert('Error exporting data');
+    }
+  };
+
+  const handleImport = async () => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = '.json';
+    input.onchange = async (e) => {
+      const file = (e.target as HTMLInputElement).files?.[0];
+      if (!file) return;
+      try {
+        const text = await file.text();
+        const data = JSON.parse(text);
+        if (!data.seasons || !data.players) {
+          alert('Invalid backup file');
+          return;
+        }
+        const confirmMsg = `This will replace ALL existing data with the backup.\n\nBackup contains:\n- ${data.seasons?.length || 0} seasons\n- ${data.matches?.length || 0} matches\n- ${data.players?.length || 0} players\n\nContinue?`;
+        if (!window.confirm(confirmMsg)) return;
+
+        const res = await fetch('/api/import', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(data),
+        });
+        if (res.ok) {
+          const result = await res.json();
+          alert(`Data restored successfully!\n${result.seasons} seasons, ${result.matches} matches`);
+          fetchSeasons();
+        } else {
+          const err = await res.json().catch(() => ({}));
+          alert(err.error || 'Failed to import data');
+        }
+      } catch (error) {
+        console.error('Error importing data:', error);
+        alert('Error reading backup file');
+      }
+    };
+    input.click();
+  };
+
   const handleDeleteData = async () => {
     if (!selectedSeason) return;
     
@@ -1288,6 +1344,24 @@ export default function App() {
               onClick={() => setIsCreatingSeason(true)}
             >
               <Plus className="w-4 h-4" /> <span className="hidden sm:inline ml-1">New Season</span>
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              className="bg-transparent border-emerald-400/50 text-emerald-100 hover:bg-emerald-500/20 hover:text-white p-1.5 sm:px-3"
+              onClick={handleExport}
+              title="Export Backup"
+            >
+              <Download className="w-4 h-4" />
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              className="bg-transparent border-blue-400/50 text-blue-100 hover:bg-blue-500/20 hover:text-white p-1.5 sm:px-3"
+              onClick={handleImport}
+              title="Import Backup"
+            >
+              <Upload className="w-4 h-4" />
             </Button>
             <Button
               variant="outline"

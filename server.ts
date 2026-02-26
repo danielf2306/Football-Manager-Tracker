@@ -1388,6 +1388,123 @@ app.post('/api/matches/:id/players', (req, res) => {
   }
 });
 
+// Export all data as JSON backup
+app.get('/api/export', (req, res) => {
+  try {
+    const data = {
+      version: 1,
+      exported_at: new Date().toISOString(),
+      seasons: db.prepare('SELECT * FROM seasons').all(),
+      players: db.prepare('SELECT * FROM players').all(),
+      matches: db.prepare('SELECT * FROM matches').all(),
+      match_player_stats: db.prepare('SELECT * FROM match_player_stats').all(),
+      match_goals: db.prepare('SELECT * FROM match_goals').all(),
+      season_competitions: db.prepare('SELECT * FROM season_competitions').all(),
+      season_trophies: db.prepare('SELECT * FROM season_trophies').all(),
+    };
+    res.setHeader('Content-Disposition', `attachment; filename=fm_backup_${new Date().toISOString().slice(0, 10)}.json`);
+    res.json(data);
+  } catch (error) {
+    console.error('Error exporting data:', error);
+    res.status(500).json({ error: 'Failed to export data' });
+  }
+});
+
+// Import data from JSON backup
+app.post('/api/import', (req, res) => {
+  const data = req.body;
+  if (!data || !data.seasons || !data.players) {
+    return res.status(400).json({ error: 'Invalid backup file' });
+  }
+
+  try {
+    db.transaction(() => {
+      // Clear existing data in reverse dependency order
+      db.prepare('DELETE FROM match_goals').run();
+      db.prepare('DELETE FROM match_player_stats').run();
+      db.prepare('DELETE FROM matches').run();
+      db.prepare('DELETE FROM season_competitions').run();
+      db.prepare('DELETE FROM season_trophies').run();
+      db.prepare('DELETE FROM players').run();
+      db.prepare('DELETE FROM seasons').run();
+
+      // Reset autoincrement counters
+      db.prepare("DELETE FROM sqlite_sequence WHERE name IN ('seasons','players','matches','match_player_stats','match_goals','season_competitions','season_trophies')").run();
+
+      // Insert seasons
+      if (data.seasons?.length) {
+        const insertSeason = db.prepare('INSERT INTO seasons (id, name, created_at, team_name, team_color) VALUES (?, ?, ?, ?, ?)');
+        for (const s of data.seasons) {
+          insertSeason.run(s.id, s.name, s.created_at, s.team_name || null, s.team_color || null);
+        }
+      }
+
+      // Insert players
+      if (data.players?.length) {
+        const insertPlayer = db.prepare('INSERT INTO players (id, name, position) VALUES (?, ?, ?)');
+        for (const p of data.players) {
+          insertPlayer.run(p.id, p.name, p.position || null);
+        }
+      }
+
+      // Insert matches
+      if (data.matches?.length) {
+        const insertMatch = db.prepare(`INSERT INTO matches (id, season_id, created_at, opponent, competition, goals_for, goals_against,
+          possession, xg, oppda, shot_conversion, match_date, shots_on_target, total_shots, penalties_won, penalties_scored,
+          corners, fouls, crosses_completed, crosses_total, clear_cut_chances, pass_accuracy, woodwork, final_third_passes,
+          offsides, own_goals, venue, opponent_manager, opponent_formation) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
+        for (const m of data.matches) {
+          insertMatch.run(m.id, m.season_id, m.created_at, m.opponent, m.competition,
+            m.goals_for || 0, m.goals_against || 0, m.possession || 0, m.xg || 0, m.oppda || 0, m.shot_conversion || 0,
+            m.match_date || null, m.shots_on_target || 0, m.total_shots || 0, m.penalties_won || 0, m.penalties_scored || 0,
+            m.corners || 0, m.fouls || 0, m.crosses_completed || 0, m.crosses_total || 0, m.clear_cut_chances || 0,
+            m.pass_accuracy || 0, m.woodwork || 0, m.final_third_passes || 0, m.offsides || 0, m.own_goals || 0,
+            m.venue || 'home', m.opponent_manager || null, m.opponent_formation || null);
+        }
+      }
+
+      // Insert match_player_stats
+      if (data.match_player_stats?.length) {
+        const insertMPS = db.prepare('INSERT INTO match_player_stats (id, match_id, player_id, goals, assists, rating, yellow_cards, red_cards) VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
+        for (const mps of data.match_player_stats) {
+          insertMPS.run(mps.id, mps.match_id, mps.player_id, mps.goals || 0, mps.assists || 0, mps.rating || 0, mps.yellow_cards || 0, mps.red_cards || 0);
+        }
+      }
+
+      // Insert match_goals
+      if (data.match_goals?.length) {
+        const insertGoal = db.prepare('INSERT INTO match_goals (id, match_id, player_id, minute, is_own_goal, is_penalty, og_player_name) VALUES (?, ?, ?, ?, ?, ?, ?)');
+        for (const g of data.match_goals) {
+          insertGoal.run(g.id, g.match_id, g.player_id, g.minute, g.is_own_goal || 0, g.is_penalty || 0, g.og_player_name || null);
+        }
+      }
+
+      // Insert season_competitions
+      if (data.season_competitions?.length) {
+        const insertComp = db.prepare('INSERT INTO season_competitions (id, season_id, competition) VALUES (?, ?, ?)');
+        for (const c of data.season_competitions) {
+          insertComp.run(c.id, c.season_id, c.competition);
+        }
+      }
+
+      // Insert season_trophies
+      if (data.season_trophies?.length) {
+        const insertTrophy = db.prepare('INSERT INTO season_trophies (id, season_id, competition, result, details) VALUES (?, ?, ?, ?, ?)');
+        for (const t of data.season_trophies) {
+          insertTrophy.run(t.id, t.season_id, t.competition, t.result, t.details || null);
+        }
+      }
+    })();
+
+    const matchCount = db.prepare('SELECT COUNT(*) as count FROM matches').get() as any;
+    const seasonCount = db.prepare('SELECT COUNT(*) as count FROM seasons').get() as any;
+    res.json({ success: true, seasons: seasonCount.count, matches: matchCount.count });
+  } catch (error) {
+    console.error('Error importing data:', error);
+    res.status(500).json({ error: 'Failed to import data: ' + (error as Error).message });
+  }
+});
+
 // Vite middleware setup
 async function startServer() {
   if (process.env.NODE_ENV !== 'production') {
