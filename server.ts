@@ -531,6 +531,33 @@ app.put('/api/matches/:id', (req, res) => {
         }
       }
     })();
+
+    // Auto-propagate opponent_manager to other matches against the same opponent
+    if (opponent_manager) {
+      try {
+        const currentMatch = db.prepare('SELECT season_id, opponent, match_date FROM matches WHERE id = ?').get(matchId) as any;
+        if (currentMatch) {
+          // Get all matches against the same opponent in the same season, ordered by date
+          const sameOpponentMatches = db.prepare(
+            `SELECT id, match_date, opponent_manager FROM matches
+             WHERE season_id = ? AND opponent = ? AND id != ?
+             ORDER BY match_date ASC, id ASC`
+          ).all(currentMatch.season_id, currentMatch.opponent, matchId) as any[];
+
+          const updateManager = db.prepare('UPDATE matches SET opponent_manager = ? WHERE id = ?');
+          for (const m of sameOpponentMatches) {
+            // Only fill in matches that have no manager set
+            if (!m.opponent_manager || m.opponent_manager.trim() === '') {
+              updateManager.run(opponent_manager, m.id);
+            }
+          }
+        }
+      } catch (propagateError) {
+        console.error('Error propagating opponent_manager:', propagateError);
+        // Non-critical — the main update succeeded, so we don't fail the request
+      }
+    }
+
     res.json({ success: true });
   } catch (error) {
     console.error('Error updating match:', error);
@@ -974,6 +1001,26 @@ app.post('/api/upload-stats', async (req, res) => {
         }
       }
     })();
+
+    // Auto-propagate opponent_manager for newly inserted matches
+    for (const data of matchesArray) {
+      if (data.opponent_manager) {
+        try {
+          const sameOpponentMatches = db.prepare(
+            `SELECT id, opponent_manager FROM matches
+             WHERE season_id = ? AND opponent = ? AND (opponent_manager IS NULL OR opponent_manager = '')
+             ORDER BY match_date ASC, id ASC`
+          ).all(seasonId, data.opponent || 'Unknown') as any[];
+
+          const updateManager = db.prepare('UPDATE matches SET opponent_manager = ? WHERE id = ?');
+          for (const m of sameOpponentMatches) {
+            updateManager.run(data.opponent_manager, m.id);
+          }
+        } catch (propagateError) {
+          console.error('Error propagating opponent_manager on upload:', propagateError);
+        }
+      }
+    }
 
     res.json({ success: true, matchesInserted: insertedMatches.length, insertedMatches, playersWithoutPosition });
   } catch (error: any) {
