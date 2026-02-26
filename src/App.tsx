@@ -3378,9 +3378,9 @@ export default function App() {
                 <span className="text-xs text-gray-500">Last {momentumData.length} matches</span>
               </div>
               <div className="p-2 sm:p-4">
-                <div className="h-48">
+                <div className="h-64">
                   <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={momentumData} margin={{ top: 10, right: 5, left: -25, bottom: 30 }}>
+                    <BarChart data={momentumData} margin={{ top: 10, right: 5, left: -25, bottom: 50 }}>
                       <CartesianGrid strokeDasharray="3 3" stroke="#1e1e30" vertical={false} />
                       <XAxis
                         dataKey="opponent"
@@ -3388,15 +3388,10 @@ export default function App() {
                           const { x, y, payload } = props;
                           const name = payload.value as string;
                           const isMobile = window.innerWidth < 640;
-                          const maxChars = isMobile ? 6 : 12;
-                          const truncated = name.length > maxChars ? name.substring(0, maxChars) + '..' : name;
-                          const words = truncated.split(' ');
-                          const fs = isMobile ? 7 : 10;
+                          const fs = isMobile ? 8 : 10;
                           return (
-                            <text x={x} y={y + 8} textAnchor="middle" fill="#6b7280" fontSize={fs}>
-                              {words.map((word: string, i: number) => (
-                                <tspan x={x} dy={i === 0 ? 0 : fs + 2} key={i}>{word}</tspan>
-                              ))}
+                            <text x={x} y={y + 8} textAnchor="end" fill="#6b7280" fontSize={fs} transform={`rotate(-40, ${x}, ${y + 8})`}>
+                              {name}
                             </text>
                           );
                         }}
