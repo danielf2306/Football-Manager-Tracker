@@ -779,6 +779,7 @@ export default function App() {
       
       if (res.ok) {
         fetchSeasonStats(selectedSeason.id, selectedCompetition);
+        fetchSeasonManagers(selectedSeason.id, selectedCompetition);
         alert('Data deleted successfully.');
       } else {
         console.error('Failed to delete data');
@@ -825,7 +826,10 @@ export default function App() {
       if (res.ok) {
         const data = await res.json();
         setEditingMatch(null);
-        if (selectedSeason) fetchSeasonStats(selectedSeason.id, selectedCompetition);
+        if (selectedSeason) {
+          fetchSeasonStats(selectedSeason.id, selectedCompetition);
+          fetchSeasonManagers(selectedSeason.id, selectedCompetition);
+        }
 
         // Show propagation notification if matches were auto-updated
         if (data.propagated && data.propagated.length > 0) {
@@ -908,7 +912,10 @@ export default function App() {
 
       if (res.ok) {
         setEditingMatch(null);
-        if (selectedSeason) fetchSeasonStats(selectedSeason.id, selectedCompetition);
+        if (selectedSeason) {
+          fetchSeasonStats(selectedSeason.id, selectedCompetition);
+          fetchSeasonManagers(selectedSeason.id, selectedCompetition);
+        }
         alert('Match deleted successfully!');
       } else {
         alert('Failed to delete match.');
