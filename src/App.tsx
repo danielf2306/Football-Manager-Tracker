@@ -2144,8 +2144,10 @@ export default function App() {
                         </div>
                       )}
 
-                      {/* Best Match, Worst Match, Player of the Month */}
-                      {(monthlySummary.best || monthlySummary.playerOfTheMonth) && (
+                      {/* Best Match, Worst Match, Player of the Month/Season */}
+                      {(monthlySummary.best || monthlySummary.playerOfTheMonth) && (() => {
+                        const isFullSeason = availableMonths.length > 0 && summaryStartMonth === availableMonths[0] && summaryEndMonth === availableMonths[availableMonths.length - 1];
+                        return (
                         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                           {monthlySummary.best && (
                             <div className="bg-emerald-500/5 rounded-lg border border-emerald-500/20 p-4">
@@ -2154,7 +2156,7 @@ export default function App() {
                                 <p className="text-xs font-semibold text-emerald-400 uppercase tracking-wider">Best Match</p>
                               </div>
                               <div className="text-center space-y-1">
-                                <p className="text-lg font-bold text-white">{monthlySummary.best.goals_for}–{monthlySummary.best.goals_against}</p>
+                                <p className="text-lg font-bold text-white cursor-pointer hover:underline" onClick={() => { setSummaryExpandedMatchId(monthlySummary.best!.id); setTimeout(() => document.getElementById(`summary-match-${monthlySummary.best!.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 100); }}>{monthlySummary.best.goals_for}–{monthlySummary.best.goals_against}</p>
                                 <p className="text-sm text-gray-300">{monthlySummary.best.opponent}</p>
                                 <p className="text-xs text-gray-500">{monthlySummary.best.competition}</p>
                                 {monthlySummary.best.match_date && (
@@ -2181,7 +2183,7 @@ export default function App() {
                                 <p className="text-xs font-semibold text-rose-400 uppercase tracking-wider">Worst Match</p>
                               </div>
                               <div className="text-center space-y-1">
-                                <p className="text-lg font-bold text-white">{monthlySummary.worst.goals_for}–{monthlySummary.worst.goals_against}</p>
+                                <p className="text-lg font-bold text-white cursor-pointer hover:underline" onClick={() => { setSummaryExpandedMatchId(monthlySummary.worst!.id); setTimeout(() => document.getElementById(`summary-match-${monthlySummary.worst!.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 100); }}>{monthlySummary.worst.goals_for}–{monthlySummary.worst.goals_against}</p>
                                 <p className="text-sm text-gray-300">{monthlySummary.worst.opponent}</p>
                                 <p className="text-xs text-gray-500">{monthlySummary.worst.competition}</p>
                                 {monthlySummary.worst.match_date && (
@@ -2198,7 +2200,7 @@ export default function App() {
                             <div className="bg-amber-500/5 rounded-lg border border-amber-500/20 p-4">
                               <div className="flex items-center gap-2 mb-3">
                                 <Star className="w-4 h-4 text-amber-400" />
-                                <p className="text-xs font-semibold text-amber-400 uppercase tracking-wider">Player of the Month</p>
+                                <p className="text-xs font-semibold text-amber-400 uppercase tracking-wider">{isFullSeason ? 'Player of the Season' : 'Player of the Month'}</p>
                               </div>
                               <div className="text-center space-y-1">
                                 <p className="text-lg font-bold text-white cursor-pointer hover:underline" onClick={() => navigateToPlayer(monthlySummary.playerOfTheMonth!.name)}>{monthlySummary.playerOfTheMonth.name}</p>
@@ -2218,7 +2220,8 @@ export default function App() {
                             </div>
                           )}
                         </div>
-                      )}
+                        );
+                      })()}
 
                       {/* Match List */}
                       <div>
@@ -2229,7 +2232,7 @@ export default function App() {
                             const resultColor = result === 'W' ? 'text-emerald-400 bg-emerald-500/15 border-emerald-500/20' : result === 'L' ? 'text-rose-400 bg-rose-500/15 border-rose-500/20' : 'text-gray-400 bg-gray-700/50 border-gray-600/30';
                             const isExpanded = summaryExpandedMatchId === match.id;
                             return (
-                              <div key={match.id}>
+                              <div key={match.id} id={`summary-match-${match.id}`}>
                                 <div
                                   className="px-3 py-2 hover:bg-gray-800/40 cursor-pointer flex items-center justify-between"
                                   onClick={() => setSummaryExpandedMatchId(isExpanded ? null : match.id)}
