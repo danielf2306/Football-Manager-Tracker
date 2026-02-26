@@ -359,7 +359,13 @@ export default function App() {
   const [showCompetitionSetup, setShowCompetitionSetup] = useState(false);
 
   const theme = getTeamTheme(selectedSeason?.team_name, selectedSeason?.team_color);
-  const competitions = ['All', 'מוקדמות ליגת האלופות', 'ליגת האלופות', 'גביע הטוטו', 'אלוף האלופים', 'ליגת העל', 'גביע המדינה'];
+  const competitions = (() => {
+    const base = ['All', ...KNOWN_COMPETITIONS];
+    for (const sc of seasonCompetitions) {
+      if (!base.includes(sc.competition)) base.push(sc.competition);
+    }
+    return base;
+  })();
 
   useEffect(() => {
     fetchSeasons();
@@ -1115,16 +1121,25 @@ export default function App() {
           </div>
 
           <div className="flex items-center gap-1.5 sm:gap-2 flex-shrink-0">
-            <select
-              className="border-none text-white text-xs sm:text-sm rounded-md py-1 sm:py-1.5 pl-2 sm:pl-3 pr-6 sm:pr-8 focus:ring-2 focus:ring-white/20 hidden sm:block max-w-[160px]"
-              style={{ backgroundColor: theme.primary + 'cc' }}
-              value={selectedCompetition}
-              onChange={(e) => setSelectedCompetition(e.target.value)}
-            >
-              {competitions.map(comp => (
-                <option key={comp} value={comp}>{comp === 'All' ? 'All Competitions' : comp}</option>
-              ))}
-            </select>
+            <div className="hidden sm:flex items-center gap-1">
+              <select
+                className="border-none text-white text-xs sm:text-sm rounded-md py-1 sm:py-1.5 pl-2 sm:pl-3 pr-6 sm:pr-8 focus:ring-2 focus:ring-white/20 max-w-[160px]"
+                style={{ backgroundColor: theme.primary + 'cc' }}
+                value={selectedCompetition}
+                onChange={(e) => setSelectedCompetition(e.target.value)}
+              >
+                {competitions.map(comp => (
+                  <option key={comp} value={comp}>{comp === 'All' ? 'All Competitions' : comp}</option>
+                ))}
+              </select>
+              <button
+                onClick={() => setShowCompetitionSetup(true)}
+                className="p-1 rounded-md text-white/60 hover:text-white hover:bg-white/10 transition-colors"
+                title="Add competition"
+              >
+                <Plus className="w-4 h-4" />
+              </button>
+            </div>
             <select
               className="border-none text-white text-xs sm:text-sm rounded-md py-1 sm:py-1.5 pl-2 sm:pl-3 pr-6 sm:pr-8 focus:ring-2 focus:ring-white/20 max-w-[120px] sm:max-w-none"
               style={{ backgroundColor: theme.primary + 'cc' }}
@@ -1175,9 +1190,9 @@ export default function App() {
           </div>
         </div>
         {/* Mobile competition filter - shown below header on small screens */}
-        <div className="sm:hidden px-3 pb-2">
+        <div className="sm:hidden px-3 pb-2 flex items-center gap-1.5">
           <select
-            className="w-full border-none text-white text-xs rounded-md py-1.5 pl-2 pr-6 focus:ring-2 focus:ring-white/20"
+            className="flex-1 border-none text-white text-xs rounded-md py-1.5 pl-2 pr-6 focus:ring-2 focus:ring-white/20"
             style={{ backgroundColor: theme.primary + 'cc' }}
             value={selectedCompetition}
             onChange={(e) => setSelectedCompetition(e.target.value)}
@@ -1186,6 +1201,13 @@ export default function App() {
               <option key={comp} value={comp}>{comp === 'All' ? 'All Competitions' : comp}</option>
             ))}
           </select>
+          <button
+            onClick={() => setShowCompetitionSetup(true)}
+            className="p-1.5 rounded-md text-white/60 hover:text-white hover:bg-white/10 transition-colors"
+            title="Add competition"
+          >
+            <Plus className="w-4 h-4" />
+          </button>
         </div>
       </header>
 
