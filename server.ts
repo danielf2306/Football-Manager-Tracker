@@ -809,13 +809,25 @@ app.post('/api/upload-stats', async (req, res) => {
            * Look carefully at the stats columns: "Goals" and "Assists" are distinct columns, read each independently.
            * If a player has "1" under Goals and "2" under Assists, that means 1 goal AND 2 assists — do NOT mix them up.
            * If the screenshot shows goal events with assist information (e.g., "Scorer (Assister)"), extract both accurately.
-         - *** CRITICAL FOR AWAY MATCHES — COLUMN ORDER MAY DIFFER ***:
-           * In Football Manager, the stat columns in the player ratings screen may appear in DIFFERENT orders depending on whether the match is home or away.
-           * NEVER assume the first numeric column is "Goals" and the second is "Assists". You MUST read the COLUMN HEADERS to determine which column is which.
-           * Look at the TOP of the stats table for labels like "Gls" (Goals), "Ast" (Assists), "Rtg" (Rating), etc.
-           * In AWAY matches especially, the Assists column often appears BEFORE the Goals column — the reverse of home matches.
-           * Always map each value to its correct header. If the columns read [Ast, Gls] from left to right, then the first number is assists and the second is goals.
-           * CROSS-VALIDATE with goal events: if the match timeline shows Player X scored in minute 55, then Player X MUST have goals >= 1.
+         - *** CRITICAL FOR AWAY MATCHES — THE ENTIRE LAYOUT IS MIRRORED ***:
+           * In Football Manager, the player ratings screen layout CHANGES depending on home vs away:
+             - HOME match: Your team is on the LEFT. Columns typically read left-to-right: Name → Rtg → Gls → Ast → ...
+             - AWAY match: Your team is on the RIGHT. The entire layout is MIRRORED. Columns read right-to-left from the name, so the order is REVERSED compared to home matches.
+           * THIS IS THE #1 SOURCE OF GOAL/ASSIST ERRORS. In away matches, the column that is in the "Goals position" (relative to home layout) is actually ASSISTS, and vice versa.
+           * YOU MUST follow this procedure for EVERY match:
+             1. FIRST, identify if this is a home or away match (is your team on the left or right?).
+             2. THEN, locate and read the COLUMN HEADERS at the top of the stats table ("Gls", "Ast", "Rtg", "PoM", etc.).
+             3. Create a mental mapping: which physical column = which stat.
+             4. ONLY THEN read each player's values using that mapping.
+           * NEVER assume column positions based on home-match muscle memory. ALWAYS read headers.
+           * If headers are not clearly visible, use the GOAL EVENTS TIMELINE as ground truth:
+             - Check which players scored in the timeline (ball icon + player name + minute).
+             - Those players MUST have goals >= 1.
+             - If your column reading gives goals to players who DON'T appear in the timeline, you have the columns SWAPPED — reverse them.
+           * MANDATORY CROSS-VALIDATION (do this for EVERY match, home or away):
+             - Sum all players' goals. It MUST equal goals_for exactly.
+             - Check each goal event player has goals >= 1 in the player stats.
+             - If validation fails, re-examine the column headers and fix the mapping.
       8. CRITICAL — ONLY extract players who ACTUALLY PLAYED in the match:
          - Players who PLAYED have a NUMERIC rating (e.g., 6.5, 7.2, 8.1) displayed next to their name.
          - Players who DID NOT PLAY have NO rating — shown as "-", "—", blank, or simply no number.
@@ -824,6 +836,15 @@ app.post('/api/upload-stats', async (req, res) => {
          - This applies to both starters and substitutes. If a sub has no rating, they never came on — skip them.
          - In Football Manager, the squad list shows ALL players (starting XI + bench), but only those who played get a rating.
          Set goals=0 and assists=0 for players who played but didn't score/assist.
+         *** SUBSTITUTES WHO CAME ON — PAY SPECIAL ATTENTION ***:
+         - Substitutes are typically listed BELOW the starting XI in the player ratings screen.
+         - A substitute who CAME ON will have a numeric rating AND may have an upward arrow icon (↑ or ⬆) or "SUB" indicator.
+         - Substitutes who came on CAN score goals, provide assists, and receive cards — treat them EXACTLY like starters.
+         - If a substitute scored a goal, their goals column MUST reflect it. Cross-check with the match timeline events.
+         - If a substitute provided an assist, their assists column MUST reflect it.
+         - Do NOT skip substitutes just because they have a lower rating or appeared late in the match.
+         - In the match events timeline, a sub's goal/assist will show their name — if you see a goal by a player who is listed as a substitute, make sure to include that player AND assign the goal to them.
+         - COMMON ERROR: Missing a substitute's contribution because they appear at the bottom of the list or have a smaller visual presence. ALWAYS scan the FULL player list including all substitutes.
       9. DO NOT include any players from the opponent team. If you are unsure which team a player belongs to, check against the KNOWN PLAYERS list. If the player is NOT in the known list AND you cannot determine their team, skip them.
       10. For each player, extract their FM position abbreviation exactly as shown (GK, CB, LB, RB, LWB, RWB, CDM, DM, CM, CAM, LM, RM, LW, RW, ST, CF).
       11. If a player's match rating is visible (a decimal number like 7.45 or 6.89), extract it. Set to 0 if not visible.
@@ -842,13 +863,15 @@ app.post('/api/upload-stats', async (req, res) => {
              - Only a distinctly YELLOW/GOLDEN NAME TEXT COLOR (the actual text of the name itself, not an icon beside it) indicates a yellow card.
              - If a player scored AND received a yellow card, they will have BOTH a goal indicator AND yellow name text. These are independent.
           c) CARD COLUMN: Some FM views show a dedicated "Cards" or "YC"/"RC" column. Check if such a column exists and read values from it.
-          d) MATCH EVENTS TIMELINE: If the match events/timeline is visible, look for card events (yellow/red card icons with player names and minutes). Cross-reference these with the player list.
+             *** IN AWAY MATCHES ***: The card column may be on the OPPOSITE side of the player name compared to home matches (due to the mirrored layout). Do NOT skip it — look for card indicators on BOTH sides of each player name.
+          d) MATCH EVENTS TIMELINE: If the match events/timeline is visible, look for card events (yellow/red card icons with player names and minutes). Cross-reference these with the player list. This is the MOST RELIABLE method for away matches.
           RULES:
           - IMPORTANT: Goal icons (⚽, ball symbols) and assist indicators are NOT cards. Do NOT confuse them. A player who scored is not necessarily carded.
           - If ANY of the card-specific methods above (yellow/red name color, card icon rectangle, card column, card event in timeline) indicates a card for a player, set yellow_cards=1 or red_cards=1.
           - If no card indicator is found for a player, explicitly set yellow_cards=0 and red_cards=0.
           - NEVER omit yellow_cards or red_cards fields — they are REQUIRED for every player.
           - When in doubt, check the match events timeline — it is the most definitive source for cards. Look specifically for card-shaped icons (rectangles), NOT goal/ball icons.
+          - *** AWAY MATCH CARD DETECTION ***: In away matches, all card detection rules apply EXACTLY the same. The name text color method works regardless of home/away. However, card icons and card columns may be positioned differently due to the mirrored layout — scan carefully on both sides of player names.
       13. GOAL EVENTS — extract all goals visible in the match event timeline:
           In Football Manager, the match timeline shows events with icons next to player names and minutes.
           GOAL TYPES — identify each goal event by its icon:
@@ -914,14 +937,14 @@ app.post('/api/upload-stats', async (req, res) => {
         opponent_formation: { type: 'string' as const, description: 'Opponent formation/tactic if visible (e.g., "4-2-3-1", "3-5-2")' },
         players: {
           type: 'array' as const,
-          description: `ONLY players from ${teamName} who ACTUALLY PLAYED (starters + used substitutes who came on). Do NOT include unused bench players who never entered the match — they typically have no rating (dash or blank). NEVER include opponent players. If unsure which team a player belongs to, check against known player names or skip them.`,
+          description: `ONLY players from ${teamName} who ACTUALLY PLAYED (starters + used substitutes who came on). Include ALL substitutes who entered the match — they have a numeric rating and may have an arrow icon. Substitutes can score, assist, and get cards just like starters — extract their stats accurately. Do NOT include unused bench players who never entered the match — they typically have no rating (dash or blank). NEVER include opponent players. If unsure which team a player belongs to, check against known player names or skip them.`,
           items: {
             type: 'object' as const,
             properties: {
               name: { type: 'string' as const, description: "Player surname/name — transcribe exactly as shown, no autocorrect" },
               position: { type: 'string' as const, description: 'FM position abbreviation (GK, CB, LB, RB, LWB, RWB, CDM, DM, CM, CAM, LM, RM, LW, RW, ST, CF). Omit if not visible.' },
-              goals: { type: 'integer' as const, description: 'Goals scored by this player in this match. Read from the column with header "Gls" or "Goals". IMPORTANT: in away matches the column order may be reversed — always check the header. (0 if none)' },
-              assists: { type: 'integer' as const, description: 'Assists by this player in this match. Read from the column with header "Ast" or "Assists". IMPORTANT: in away matches the column order may be reversed — always check the header. (0 if none)' },
+              goals: { type: 'integer' as const, description: 'Goals scored by this player in this match. Read ONLY from the column whose HEADER says "Gls" or "Goals". WARNING: In away matches the entire layout is mirrored and column positions are REVERSED — you MUST identify the column by its header text, NOT by its position. Cross-validate: if this player appears as a scorer in the match timeline, their goals must be >= 1. This applies to starters AND substitutes equally. (0 if none)' },
+              assists: { type: 'integer' as const, description: 'Assists by this player in this match. Read ONLY from the column whose HEADER says "Ast" or "Assists". WARNING: In away matches the entire layout is mirrored and column positions are REVERSED — you MUST identify the column by its header text, NOT by its position. This applies to starters AND substitutes equally. (0 if none)' },
               rating: { type: 'number' as const, description: 'Player match rating (e.g. 7.45). Set to 0 if not visible.' },
               yellow_cards: { type: 'integer' as const, description: 'Yellow cards received (0 or 1). Check name text color: yellow/golden name = 1, also check card icons and match timeline.' },
               red_cards: { type: 'integer' as const, description: 'Red cards received (0 or 1). Check name text color: red name = 1, also check card icons and match timeline.' },
