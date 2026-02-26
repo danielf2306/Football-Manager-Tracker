@@ -3520,7 +3520,7 @@ export default function App() {
           );
         })()}
 
-        {/* Rival Manager - Best Record */}
+        {/* Rival Manager - Most Faced + His Record */}
         {seasonManagers.length > 0 && (() => {
           const bestManager = seasonManagers[0];
           if (!bestManager || bestManager.allTime.total < 2) return null;
@@ -3528,7 +3528,7 @@ export default function App() {
             <div className="bg-[#12121c] rounded-2xl border border-gray-800 overflow-hidden shadow-lg shadow-black/30">
               <div className="px-5 py-3 border-b border-gray-800 flex items-center gap-2">
                 <UserCircle className="w-5 h-5" style={{ color: theme.primary }} />
-                <h2 className="text-lg font-bold text-white">Rival Manager — Best Record</h2>
+                <h2 className="text-lg font-bold text-white">Top Rival Manager</h2>
               </div>
               <div className="p-4 sm:p-5">
                 <div
@@ -3542,27 +3542,28 @@ export default function App() {
                     <div>
                       <p className="text-lg font-bold text-white">{bestManager.name}</p>
                       <p className="text-xs text-gray-500">{bestManager.allTime.teams.join(', ')}</p>
+                      <p className="text-xs text-gray-400 mt-0.5">{bestManager.allTime.total} matches</p>
                     </div>
                   </div>
                   <div className="flex items-center gap-3 text-sm">
                     <div className="text-center px-3">
-                      <p className="text-xs text-gray-500 mb-0.5">All-Time</p>
+                      <p className="text-xs text-gray-500 mb-0.5">His Record</p>
                       <div className="flex items-center gap-1.5">
-                        <span className="text-emerald-400 font-bold">{bestManager.allTime.wins}W</span>
+                        <span className="text-rose-400 font-bold">{bestManager.allTime.losses}W</span>
                         <span className="text-gray-400">-</span>
                         <span className="text-gray-300 font-bold">{bestManager.allTime.draws}D</span>
                         <span className="text-gray-400">-</span>
-                        <span className="text-rose-400 font-bold">{bestManager.allTime.losses}L</span>
+                        <span className="text-emerald-400 font-bold">{bestManager.allTime.wins}L</span>
                       </div>
                     </div>
                     <div className="text-center px-3 border-l border-gray-700">
                       <p className="text-xs text-gray-500 mb-0.5">This Season</p>
                       <div className="flex items-center gap-1.5">
-                        <span className="text-emerald-400 font-bold">{bestManager.season.wins}W</span>
+                        <span className="text-rose-400 font-bold">{bestManager.season.losses}W</span>
                         <span className="text-gray-400">-</span>
                         <span className="text-gray-300 font-bold">{bestManager.season.draws}D</span>
                         <span className="text-gray-400">-</span>
-                        <span className="text-rose-400 font-bold">{bestManager.season.losses}L</span>
+                        <span className="text-emerald-400 font-bold">{bestManager.season.wins}L</span>
                       </div>
                     </div>
                   </div>
@@ -3577,7 +3578,7 @@ export default function App() {
                           className="px-3 py-1.5 rounded-lg text-xs font-medium bg-gray-800/50 border border-gray-700/30 text-gray-300 hover:bg-gray-700/50 hover:text-white transition-colors"
                           onClick={() => setSelectedManager(mgr.name)}
                         >
-                          {mgr.name} <span className="text-gray-500 ml-1">{mgr.allTime.wins}W-{mgr.allTime.draws}D-{mgr.allTime.losses}L</span>
+                          {mgr.name} <span className="text-gray-500 ml-1">({mgr.allTime.total}) {mgr.allTime.losses}W-{mgr.allTime.draws}D-{mgr.allTime.wins}L</span>
                         </button>
                       ))}
                     </div>

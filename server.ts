@@ -1147,11 +1147,12 @@ app.get('/api/seasons/:id/managers', (req, res) => {
       };
     });
 
-    // Sort by best win rate (most wins, then fewest losses)
+    // Sort by most matches played (desc), then by opponent's best record against user (highest user loss rate desc)
     allManagers.sort((a, b) => {
-      const aRate = a.allTime.total > 0 ? a.allTime.wins / a.allTime.total : 0;
-      const bRate = b.allTime.total > 0 ? b.allTime.wins / b.allTime.total : 0;
-      return bRate - aRate;
+      if (b.allTime.total !== a.allTime.total) return b.allTime.total - a.allTime.total;
+      const aLossRate = a.allTime.total > 0 ? a.allTime.losses / a.allTime.total : 0;
+      const bLossRate = b.allTime.total > 0 ? b.allTime.losses / b.allTime.total : 0;
+      return bLossRate - aLossRate;
     });
 
     res.json(allManagers);
