@@ -359,6 +359,7 @@ export default function App() {
   const [selectedPlayerCard, setSelectedPlayerCard] = useState<PlayerStat | null>(null);
   const [isEditingPlayerName, setIsEditingPlayerName] = useState(false);
   const [editingPlayerName, setEditingPlayerName] = useState('');
+  const [playerCardGoalFilter, setPlayerCardGoalFilter] = useState(false);
 
   // State for image lightbox
   const [lightboxImage, setLightboxImage] = useState<string | null>(null);
@@ -1155,6 +1156,18 @@ export default function App() {
     setEditingPlayerName(player.name);
     setIsEditingPlayerName(false);
     setAddingCardType(null);
+    setPlayerCardGoalFilter(false);
+  };
+
+  const navigateToPlayerGoals = (playerName: string) => {
+    const player = playerStats.find(p => p.name === playerName);
+    if (player) {
+      setSelectedPlayerCard(player);
+      setEditingPlayerName(player.name);
+      setIsEditingPlayerName(false);
+      setAddingCardType(null);
+      setPlayerCardGoalFilter(true);
+    }
   };
 
   const handleUpdatePlayerName = async () => {
@@ -3575,10 +3588,22 @@ export default function App() {
 
                 {/* Match History */}
                 <div>
-                  <h3 className="text-base font-semibold text-white mb-3 flex items-center gap-2"><Swords className="w-4 h-4" style={{ color: theme.primary }} /> Match History</h3>
-                  {selectedPlayerHistory.length > 0 ? (
+                  <div className="flex items-center justify-between mb-3">
+                    <h3 className="text-base font-semibold text-white flex items-center gap-2"><Swords className="w-4 h-4" style={{ color: theme.primary }} /> {playerCardGoalFilter ? 'Matches with Goals / Assists' : 'Match History'}</h3>
+                    <button
+                      onClick={() => setPlayerCardGoalFilter(!playerCardGoalFilter)}
+                      className={`text-xs px-2.5 py-1 rounded-lg border transition-colors ${playerCardGoalFilter ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-400' : 'border-gray-700 text-gray-500 hover:text-gray-300'}`}
+                    >
+                      {playerCardGoalFilter ? 'Show All' : 'Goals & Assists Only'}
+                    </button>
+                  </div>
+                  {(() => {
+                    const filteredHistory = playerCardGoalFilter
+                      ? selectedPlayerHistory.filter(m => m.goals > 0 || m.assists > 0)
+                      : selectedPlayerHistory;
+                    return filteredHistory.length > 0 ? (
                     <div className="divide-y divide-gray-700/50 rounded-xl border border-gray-700/50 max-h-80 overflow-y-auto bg-[#0f0f1a]">
-                      {selectedPlayerHistory.map(match => {
+                      {filteredHistory.map(match => {
                         const isEditing = editingPlayerMatchId === match.match_id;
                         return (
                           <div key={match.match_id}>
@@ -3693,8 +3718,9 @@ export default function App() {
                       })}
                     </div>
                   ) : (
-                    <p className="text-sm text-gray-500 text-center py-6">No match data available</p>
-                  )}
+                    <p className="text-sm text-gray-500 text-center py-6">{playerCardGoalFilter ? 'No matches with goals or assists' : 'No match data available'}</p>
+                  );
+                  })()}
                 </div>
               </motion.div>
             </motion.div>
@@ -4812,8 +4838,8 @@ export default function App() {
                             cursor={{fill: '#1a1a2e'}}
                             contentStyle={{ borderRadius: '8px', border: '1px solid #4b5563', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.3)', backgroundColor: '#2d2d3f', color: '#ffffff' }} labelStyle={{ color: '#ffffff' }} itemStyle={{ color: '#ffffff' }}
                           />
-                          <Bar dataKey="goals" stackId="a" fill="#10b981" name="Goals" radius={[0, 0, 4, 4]} />
-                          <Bar dataKey="assists" stackId="a" fill="#3b82f6" name="Assists" radius={[4, 4, 0, 0]} />
+                          <Bar dataKey="goals" stackId="a" fill="#10b981" name="Goals" radius={[0, 0, 4, 4]} cursor="pointer" onClick={(data: any) => { if (data?.name) navigateToPlayerGoals(data.name); }} />
+                          <Bar dataKey="assists" stackId="a" fill="#3b82f6" name="Assists" radius={[4, 4, 0, 0]} cursor="pointer" onClick={(data: any) => { if (data?.name) navigateToPlayerGoals(data.name); }} />
                         </BarChart>
                       </ResponsiveContainer>
                     </div>
@@ -4867,7 +4893,7 @@ export default function App() {
                           <tbody className="divide-y divide-gray-800/60">
                             {allContributors.map((p) => (
                               <tr key={p.name} className="hover:bg-gray-800/30">
-                                <td className="px-4 py-2.5 text-gray-200 font-medium cursor-pointer hover:text-emerald-400 transition-colors" onClick={() => navigateToPlayer(p.name)}>{p.name}</td>
+                                <td className="px-4 py-2.5 text-gray-200 font-medium cursor-pointer hover:text-emerald-400 transition-colors" onClick={() => { setShowGoalContribDetails(false); navigateToPlayerGoals(p.name); }}>{p.name}</td>
                                 <td className="px-2 py-2.5 text-center text-emerald-400">{p.goals}</td>
                                 <td className="px-2 py-2.5 text-center text-blue-400">{p.assists}</td>
                                 <td className="px-4 py-2.5 text-center text-white font-semibold">{p.goals + p.assists}</td>
