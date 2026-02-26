@@ -51,7 +51,7 @@ app.get('/api/seasons/:id/stats', (req, res) => {
     matchesQuery += ' AND competition = ?';
     matchParams.push(competition);
   }
-  matchesQuery += ' ORDER BY id ASC';
+  matchesQuery += ' ORDER BY COALESCE(match_date, "9999-12-31") ASC, id ASC';
 
   const matches = db.prepare(matchesQuery).all(...matchParams);
 
@@ -68,7 +68,7 @@ app.get('/api/seasons/:id/stats', (req, res) => {
     mpsQuery += ' AND m.competition = ?';
     mpsParams.push(competition);
   }
-  mpsQuery += ' ORDER BY m.id ASC';
+  mpsQuery += ' ORDER BY COALESCE(m.match_date, "9999-12-31") ASC, m.id ASC';
 
   const matchPlayerStats = db.prepare(mpsQuery).all(...mpsParams);
 
@@ -175,14 +175,14 @@ app.get('/api/seasons/:id/stats', (req, res) => {
   }));
 
   // Fetch all matches for streaks (unfiltered)
-  const allMatches = db.prepare('SELECT * FROM matches WHERE season_id = ? ORDER BY id ASC').all(seasonId);
+  const allMatches = db.prepare('SELECT * FROM matches WHERE season_id = ? ORDER BY COALESCE(match_date, "9999-12-31") ASC, id ASC').all(seasonId);
   const allMatchPlayerStats = db.prepare(`
     SELECT mps.*, p.name, p.position, m.competition
     FROM match_player_stats mps
     JOIN players p ON mps.player_id = p.id
     JOIN matches m ON mps.match_id = m.id
     WHERE m.season_id = ?
-    ORDER BY m.id ASC
+    ORDER BY COALESCE(m.match_date, '9999-12-31') ASC, m.id ASC
   `).all(seasonId);
 
   // Goal timing data
@@ -717,6 +717,12 @@ app.post('/api/upload-stats', async (req, res) => {
            * In the MIDDLE of a word: check the dot. "Filipović" has an 'i', "Elmas" has an 'l'.
            * When in doubt and the player is in the KNOWN PLAYERS list, use the exact known spelling.
          - uppercase 'I' (eye) vs lowercase 'l' (el) vs digit '1': At the start of a name, capital 'I' is common (e.g., "Ibrahim"). In the middle of a name, 'l' is more likely.
+         - *** 'O' vs 'A' (VERY COMMON ERROR): These are frequently confused in Football Manager fonts. ***
+           * 'O' is round/oval with NO horizontal line inside.
+           * 'A' has a pointed/triangular top and a horizontal crossbar in the middle.
+           * Look carefully at the TOP of the letter: pointed top → 'A', rounded top → 'O'.
+           * Example: "Oliveira" has 'O' (round), "Alvarez" has 'A' (pointed). Do NOT swap them.
+           * Also check lowercase: 'o' is fully round, 'a' has a tail/hook on the right side.
          - 'rn' vs 'm': If two vertical strokes are connected at the top, it's 'm'. If there's a gap, it's 'rn'.
          - 'cl' vs 'd': Look carefully at whether the vertical stroke is connected to a 'c' shape.
          - 'vv' vs 'w': Check the bottom — 'w' has a single bottom point, 'vv' has two.
@@ -729,13 +735,20 @@ app.post('/api/upload-stats', async (req, res) => {
          Apply fuzzy matching: if 70%+ of the characters match a known player, use the known spelling.
          This overrides your own OCR reading — the known list is the ground truth for previously seen players.
       6. Extract ONLY the surname/main name. Remove first-name initials (e.g., 'M. Jaber' → 'Jaber').
-      7. GOAL ATTRIBUTION IS CRITICAL — DO NOT GUESS:
+      7. GOAL AND ASSIST ATTRIBUTION IS CRITICAL — DO NOT GUESS:
          - The SUM of all players' goals MUST EXACTLY equal goals_for. No more, no less.
          - ONLY assign goals to a player if you can CLEARLY see in the screenshot that they scored (goal icon, goal event, or explicit stat showing goals > 0).
          - If a player's individual stat shows 0 goals or no goal indicator, set goals=0. Do NOT assume they scored.
          - The total assists SHOULD NOT exceed goals_for.
          - If the player stats section shows individual goal counts (e.g., "Goals: 1" next to a player), use those exact numbers.
          - NEVER infer or guess goal scorers. Only assign goals based on what is explicitly shown in the screenshot.
+         - ASSISTS vs GOALS — these are SEPARATE stats, do NOT confuse them:
+           * A GOAL is scored by the player who puts the ball in the net.
+           * An ASSIST is credited to the player who provided the FINAL pass before the goal.
+           * The same player CANNOT have both a goal and an assist on the SAME goal event.
+           * Look carefully at the stats columns: "Goals" and "Assists" are distinct columns, read each independently.
+           * If a player has "1" under Goals and "2" under Assists, that means 1 goal AND 2 assists — do NOT mix them up.
+           * If the screenshot shows goal events with assist information (e.g., "Scorer (Assister)"), extract both accurately.
       8. CRITICAL — ONLY extract players who ACTUALLY PLAYED in the match:
          - Players who PLAYED have a NUMERIC rating (e.g., 6.5, 7.2, 8.1) displayed next to their name.
          - Players who DID NOT PLAY have NO rating — shown as "-", "—", blank, or simply no number.
@@ -1324,6 +1337,54 @@ app.put('/api/players/:id', (req, res) => {
   } catch (error) {
     console.error('Error updating player:', error);
     res.status(500).json({ error: 'Failed to update player' });
+  }
+});
+
+// Get all players (for search/autocomplete)
+app.get('/api/players', (req, res) => {
+  try {
+    const players = db.prepare('SELECT id, name, position FROM players ORDER BY name ASC').all();
+    res.json(players);
+  } catch (error) {
+    console.error('Error fetching players:', error);
+    res.status(500).json({ error: 'Failed to fetch players' });
+  }
+});
+
+// Add a player to a match
+app.post('/api/matches/:id/players', (req, res) => {
+  const matchId = req.params.id;
+  const { player_id, name, position } = req.body;
+
+  try {
+    let finalPlayerId = player_id;
+
+    if (!finalPlayerId && name) {
+      // Create new player or get existing
+      db.prepare('INSERT OR IGNORE INTO players (name) VALUES (?)').run(name.trim());
+      const row = db.prepare('SELECT id FROM players WHERE name = ?').get(name.trim()) as { id: number } | undefined;
+      if (!row) return res.status(500).json({ error: 'Failed to create player' });
+      finalPlayerId = row.id;
+      if (position) {
+        db.prepare('UPDATE players SET position = ? WHERE id = ?').run(position, finalPlayerId);
+      }
+    }
+
+    if (!finalPlayerId) return res.status(400).json({ error: 'Player ID or name is required' });
+
+    // Check if player already exists in this match
+    const existing = db.prepare('SELECT id FROM match_player_stats WHERE match_id = ? AND player_id = ?').get(matchId, finalPlayerId);
+    if (existing) return res.status(400).json({ error: 'Player already in this match' });
+
+    db.prepare(
+      'INSERT INTO match_player_stats (match_id, player_id, goals, assists, rating, yellow_cards, red_cards) VALUES (?, ?, 0, 0, 0, 0, 0)'
+    ).run(matchId, finalPlayerId);
+
+    const player = db.prepare('SELECT id, name, position FROM players WHERE id = ?').get(finalPlayerId) as any;
+    res.json({ success: true, player_id: finalPlayerId, name: player?.name, position: player?.position });
+  } catch (error) {
+    console.error('Error adding player to match:', error);
+    res.status(500).json({ error: 'Failed to add player to match' });
   }
 });
 
