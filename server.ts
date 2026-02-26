@@ -508,7 +508,7 @@ app.put('/api/matches/:id', (req, res) => {
       `).run(opponent, competition, match_date, Number(goals_for) || 0, Number(goals_against) || 0,
         Number(possession) || 0, Number(xg) || 0, Number(oppda) || 0, Number(shot_conversion) || 0,
         Number(shots_on_target) || 0, Number(total_shots) || 0,
-        Number(penalties_won) || 0, Number(penalties_scored) || 0, Number(corners) || 0, Number(fouls) || 0,
+        Math.max(Number(penalties_won) || 0, Number(penalties_scored) || 0), Number(penalties_scored) || 0, Number(corners) || 0, Number(fouls) || 0,
         Number(crosses_completed) || 0, Number(crosses_total) || 0, Number(clear_cut_chances) || 0,
         Number(pass_accuracy) || 0, Number(woodwork) || 0, Number(final_third_passes) || 0, Number(offsides) || 0,
         Number(own_goals) || 0, venue || 'home', opponent_manager || null, opponent_formation || null,
@@ -552,12 +552,13 @@ app.put('/api/matches/:id', (req, res) => {
       }
     })();
 
-    // Auto-propagate opponent_manager and opponent_formation to other matches against the same opponent
+    // Auto-propagate opponent_manager and opponent_formation
     const propagatedMatches: { id: number; opponent: string; match_date: string | null; goals_for: number; goals_against: number; updated_fields: string[] }[] = [];
     if (opponent_manager || opponent_formation) {
       try {
         const currentMatch = db.prepare('SELECT season_id, opponent FROM matches WHERE id = ?').get(matchId) as any;
         if (currentMatch) {
+          // 1) Propagate manager + formation to matches against the same opponent team
           const sameOpponentMatches = db.prepare(
             `SELECT id, opponent_manager, opponent_formation, match_date, goals_for, goals_against FROM matches
              WHERE season_id = ? AND opponent = ? AND id != ?
@@ -566,6 +567,7 @@ app.put('/api/matches/:id', (req, res) => {
 
           const updateManager = db.prepare('UPDATE matches SET opponent_manager = ? WHERE id = ?');
           const updateFormation = db.prepare('UPDATE matches SET opponent_formation = ? WHERE id = ?');
+          const propagatedIds = new Set<number>();
           for (const m of sameOpponentMatches) {
             const updatedFields: string[] = [];
             if (opponent_manager && (!m.opponent_manager || m.opponent_manager.trim() === '')) {
@@ -577,6 +579,7 @@ app.put('/api/matches/:id', (req, res) => {
               updatedFields.push('formation');
             }
             if (updatedFields.length > 0) {
+              propagatedIds.add(m.id);
               propagatedMatches.push({
                 id: m.id,
                 opponent: currentMatch.opponent,
@@ -584,6 +587,29 @@ app.put('/api/matches/:id', (req, res) => {
                 goals_for: m.goals_for,
                 goals_against: m.goals_against,
                 updated_fields: updatedFields,
+              });
+            }
+          }
+
+          // 2) Propagate formation to all matches with the same opponent_manager (across all teams)
+          if (opponent_manager && opponent_formation) {
+            const sameManagerMatches = db.prepare(
+              `SELECT id, opponent, opponent_formation, match_date, goals_for, goals_against FROM matches
+               WHERE opponent_manager = ? AND id != ? AND (opponent_formation IS NULL OR opponent_formation = '')
+               ORDER BY match_date ASC, id ASC`
+            ).all(opponent_manager, matchId) as any[];
+
+            for (const m of sameManagerMatches) {
+              if (propagatedIds.has(m.id)) continue;
+              updateFormation.run(opponent_formation, m.id);
+              propagatedIds.add(m.id);
+              propagatedMatches.push({
+                id: m.id,
+                opponent: m.opponent,
+                match_date: m.match_date,
+                goals_for: m.goals_for,
+                goals_against: m.goals_against,
+                updated_fields: ['formation'],
               });
             }
           }
@@ -805,18 +831,24 @@ app.post('/api/upload-stats', async (req, res) => {
           You MUST check EVERY player for cards. Scan all players ONE BY ONE.
           DETECTION METHODS (use ALL of them, not just one):
           a) CARD ICON: A small yellow rectangle/card icon displayed next to a player's name or in a cards column → yellow_cards=1. A red rectangle/card icon → red_cards=1.
-          b) *** NAME TEXT COLOR (MOST RELIABLE METHOD) ***: In Football Manager, player names are normally displayed in WHITE text. A player who received a YELLOW CARD will have their NAME rendered in a distinctly YELLOW, GOLDEN, or AMBER color instead of white. This is the PRIMARY visual indicator.
+          b) *** NAME TEXT COLOR ***: In Football Manager, player names are normally displayed in WHITE text. A player who received a YELLOW CARD will have their NAME rendered in a distinctly YELLOW, GOLDEN, or AMBER color instead of white.
              - Go through EVERY player name and compare its color to the majority (white).
              - If a player's name text appears yellow/golden/amber → yellow_cards=1.
              - If a player's name text appears red/dark red → red_cards=1.
              - This color change is subtle but consistent — look carefully at each name.
+             *** CRITICAL WARNING — DO NOT CONFUSE GOAL/ASSIST INDICATORS WITH CARDS ***:
+             - Players who SCORED or ASSISTED may have a GOAL ICON (⚽), a small ball symbol, or a colored highlight/badge near their name. These are NOT card indicators.
+             - A goal icon or assist marker next to a player's name does NOT mean they received a yellow card.
+             - Only a distinctly YELLOW/GOLDEN NAME TEXT COLOR (the actual text of the name itself, not an icon beside it) indicates a yellow card.
+             - If a player scored AND received a yellow card, they will have BOTH a goal indicator AND yellow name text. These are independent.
           c) CARD COLUMN: Some FM views show a dedicated "Cards" or "YC"/"RC" column. Check if such a column exists and read values from it.
           d) MATCH EVENTS TIMELINE: If the match events/timeline is visible, look for card events (yellow/red card icons with player names and minutes). Cross-reference these with the player list.
           RULES:
-          - If ANY of the above methods indicates a card for a player, set yellow_cards=1 or red_cards=1.
+          - IMPORTANT: Goal icons (⚽, ball symbols) and assist indicators are NOT cards. Do NOT confuse them. A player who scored is not necessarily carded.
+          - If ANY of the card-specific methods above (yellow/red name color, card icon rectangle, card column, card event in timeline) indicates a card for a player, set yellow_cards=1 or red_cards=1.
           - If no card indicator is found for a player, explicitly set yellow_cards=0 and red_cards=0.
           - NEVER omit yellow_cards or red_cards fields — they are REQUIRED for every player.
-          - When in doubt, check the match events timeline — it is the most definitive source for cards.
+          - When in doubt, check the match events timeline — it is the most definitive source for cards. Look specifically for card-shaped icons (rectangles), NOT goal/ball icons.
       13. GOAL EVENTS — extract all goals visible in the match event timeline:
           In Football Manager, the match timeline shows events with icons next to player names and minutes.
           GOAL TYPES — identify each goal event by its icon:
@@ -980,6 +1012,10 @@ app.post('/api/upload-stats', async (req, res) => {
           ? data.goal_events.filter((e: any) => e.is_own_goal && !e.is_penalty_missed).length
           : 0;
 
+        // If penalties_scored > penalties_won, fix it: scoring a penalty implies winning it
+        const penaltiesScored = data.penalties_scored || 0;
+        const penaltiesWon = Math.max(data.penalties_won || 0, penaltiesScored);
+
         const matchResult = insertMatch.run(
           seasonId,
           data.opponent || 'Unknown',
@@ -993,8 +1029,8 @@ app.post('/api/upload-stats', async (req, res) => {
           data.shot_conversion || 0,
           data.shots_on_target || 0,
           data.total_shots || 0,
-          data.penalties_won || 0,
-          data.penalties_scored || 0,
+          penaltiesWon,
+          penaltiesScored,
           data.corners || 0,
           data.fouls || 0,
           data.crosses_completed || 0,
@@ -1078,6 +1114,7 @@ app.post('/api/upload-stats', async (req, res) => {
       if (data.opponent_manager || data.opponent_formation) {
         try {
           const opponentName = data.opponent || 'Unknown';
+          // 1) Propagate to matches against the same opponent team
           const sameOpponentMatches = db.prepare(
             `SELECT id, opponent_manager, opponent_formation FROM matches
              WHERE season_id = ? AND opponent = ?
@@ -1086,11 +1123,27 @@ app.post('/api/upload-stats', async (req, res) => {
 
           const updateManager = db.prepare('UPDATE matches SET opponent_manager = ? WHERE id = ?');
           const updateFormation = db.prepare('UPDATE matches SET opponent_formation = ? WHERE id = ?');
+          const propagatedIds = new Set<number>();
           for (const m of sameOpponentMatches) {
             if (data.opponent_manager && (!m.opponent_manager || m.opponent_manager.trim() === '')) {
               updateManager.run(data.opponent_manager, m.id);
             }
             if (data.opponent_formation && (!m.opponent_formation || m.opponent_formation.trim() === '')) {
+              updateFormation.run(data.opponent_formation, m.id);
+            }
+            propagatedIds.add(m.id);
+          }
+
+          // 2) Propagate formation to all matches with the same opponent_manager (across all teams)
+          if (data.opponent_manager && data.opponent_formation) {
+            const sameManagerMatches = db.prepare(
+              `SELECT id, opponent_formation FROM matches
+               WHERE opponent_manager = ? AND (opponent_formation IS NULL OR opponent_formation = '')
+               ORDER BY match_date ASC, id ASC`
+            ).all(data.opponent_manager) as any[];
+
+            for (const m of sameManagerMatches) {
+              if (propagatedIds.has(m.id)) continue;
               updateFormation.run(data.opponent_formation, m.id);
             }
           }

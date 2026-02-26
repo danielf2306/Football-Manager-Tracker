@@ -376,6 +376,7 @@ export default function App() {
   const [managerData, setManagerData] = useState<any>(null);
   const [seasonManagers, setSeasonManagers] = useState<any[]>([]);
   const [showOtherManagers, setShowOtherManagers] = useState(false);
+  const [expandedOtherManager, setExpandedOtherManager] = useState<string | null>(null);
 
   const theme = getTeamTheme(selectedSeason?.team_name, selectedSeason?.team_color);
   const competitions = (() => {
@@ -5215,22 +5216,61 @@ export default function App() {
                   <div className="mt-4 pt-3 border-t border-gray-800">
                     <button
                       className="flex items-center gap-1 text-xs text-gray-500 uppercase tracking-wider hover:text-gray-300 transition-colors"
-                      onClick={() => setShowOtherManagers(!showOtherManagers)}
+                      onClick={() => { setShowOtherManagers(!showOtherManagers); setExpandedOtherManager(null); }}
                     >
                       <ChevronDown className={`w-3.5 h-3.5 transition-transform ${showOtherManagers ? 'rotate-180' : ''}`} />
                       Other Managers ({seasonManagers.length - 1})
                     </button>
                     {showOtherManagers && (
-                      <div className="flex flex-wrap gap-2 mt-2">
-                        {seasonManagers.slice(1, 6).map(mgr => (
-                          <button
-                            key={mgr.name}
-                            className="px-3 py-1.5 rounded-lg text-xs font-medium bg-gray-800/50 border border-gray-700/30 text-gray-300 hover:bg-gray-700/50 hover:text-white transition-colors"
-                            onClick={() => setSelectedManager(mgr.name)}
-                          >
-                            {mgr.name} <span className="text-gray-500 ml-1">({mgr.allTime.total}) {mgr.allTime.wins}W-{mgr.allTime.draws}D-{mgr.allTime.losses}L</span>
-                          </button>
-                        ))}
+                      <div className="space-y-1 mt-2">
+                        {seasonManagers.slice(1).map(mgr => {
+                          const isExpanded = expandedOtherManager === mgr.name;
+                          const mgrMatches = isExpanded ? matches.filter(m => m.opponent_manager === mgr.name) : [];
+                          return (
+                            <div key={mgr.name}>
+                              <button
+                                className={`w-full px-3 py-2 rounded-lg text-xs font-medium border transition-colors text-left flex items-center justify-between ${isExpanded ? 'bg-gray-700/50 border-gray-600/50 text-white' : 'bg-gray-800/50 border-gray-700/30 text-gray-300 hover:bg-gray-700/50 hover:text-white'}`}
+                                onClick={() => setExpandedOtherManager(isExpanded ? null : mgr.name)}
+                              >
+                                <span>
+                                  {mgr.name} <span className="text-gray-500 ml-1">({mgr.allTime.total})</span>
+                                  <span className="ml-2">
+                                    <span className="text-emerald-400">{mgr.allTime.wins}W</span>
+                                    <span className="text-gray-500">-</span>
+                                    <span className="text-gray-300">{mgr.allTime.draws}D</span>
+                                    <span className="text-gray-500">-</span>
+                                    <span className="text-rose-400">{mgr.allTime.losses}L</span>
+                                  </span>
+                                </span>
+                                <ChevronDown className={`w-3.5 h-3.5 text-gray-500 transition-transform ${isExpanded ? 'rotate-180' : ''}`} />
+                              </button>
+                              {isExpanded && mgrMatches.length > 0 && (
+                                <div className="mt-1 ml-2 bg-gray-800/30 rounded-lg border border-gray-700/20 divide-y divide-gray-800/50">
+                                  {mgrMatches.map(m => {
+                                    const result = m.goals_for > m.goals_against ? 'W' : m.goals_for < m.goals_against ? 'L' : 'D';
+                                    const resultColor = result === 'W' ? 'text-emerald-400 bg-emerald-500/15 border-emerald-500/20' : result === 'L' ? 'text-rose-400 bg-rose-500/15 border-rose-500/20' : 'text-gray-400 bg-gray-700/50 border-gray-600/30';
+                                    return (
+                                      <button
+                                        key={m.id}
+                                        className="w-full px-3 py-2 flex items-center gap-2 text-left hover:bg-gray-700/30 transition-colors"
+                                        onClick={() => { setEditingMatch(m); setIsAddingPlayer(false); }}
+                                      >
+                                        <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded border flex-shrink-0 ${resultColor}`}>{result}</span>
+                                        <span className="text-xs text-gray-500 w-16 flex-shrink-0">{m.match_date ? new Date(m.match_date + 'T00:00:00').toLocaleDateString('en-GB') : '—'}</span>
+                                        <span className="font-bold text-xs flex-shrink-0" style={{ color: theme.primary }}>{m.goals_for}–{m.goals_against}</span>
+                                        <span className="text-xs text-gray-300 truncate">{m.opponent}</span>
+                                        <span className="text-[10px] text-gray-600 flex-shrink-0 ml-auto">{m.competition}</span>
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              )}
+                              {isExpanded && mgrMatches.length === 0 && (
+                                <p className="text-xs text-gray-600 ml-2 mt-1 px-3 py-1">No matches in this season</p>
+                              )}
+                            </div>
+                          );
+                        })}
                       </div>
                     )}
                   </div>
