@@ -343,6 +343,7 @@ export default function App() {
   const [hoveredPieSegment, setHoveredPieSegment] = useState<{ type: 'goals' | 'assists'; index: number } | null>(null);
   const [expandedVenue, setExpandedVenue] = useState<'home' | 'away' | null>(null);
   const [summaryExpandedMatchId, setSummaryExpandedMatchId] = useState<number | null>(null);
+  const [summaryHighlightMatchId, setSummaryHighlightMatchId] = useState<number | null>(null);
 
   // Per-player per-competition card suspension data
   const [playerCardsByCompetition, setPlayerCardsByCompetition] = useState<Record<number, Record<string, { yellows: number; reds: number; threshold: number; suspended: number }>>>({});
@@ -2001,7 +2002,7 @@ export default function App() {
                     setSummaryMonth('');
                     setSummaryStartMonth('');
                     setSummaryEndMonth('');
-                    setSummaryExpandedMatchId(null);
+                    setSummaryExpandedMatchId(null); setSummaryHighlightMatchId(null);
                   }}>
                     <X className="w-5 h-5" />
                   </Button>
@@ -2022,7 +2023,7 @@ export default function App() {
                           setSummaryStartMonth(availableMonths[0]);
                           setSummaryMonth(availableMonths[0]);
                           setSummaryEndMonth(availableMonths[availableMonths.length - 1]);
-                          setSummaryExpandedMatchId(null);
+                          setSummaryExpandedMatchId(null); setSummaryHighlightMatchId(null);
                         }
                       }}
                     >
@@ -2041,7 +2042,7 @@ export default function App() {
                           setSummaryStartMonth(m);
                           setSummaryMonth(m);
                           setSummaryEndMonth('');
-                          setSummaryExpandedMatchId(null);
+                          setSummaryExpandedMatchId(null); setSummaryHighlightMatchId(null);
                         }}
                       >
                         {formatMonthLabel(m)}
@@ -2059,7 +2060,7 @@ export default function App() {
                         onChange={(e) => {
                           setSummaryStartMonth(e.target.value);
                           setSummaryMonth(e.target.value);
-                          setSummaryExpandedMatchId(null);
+                          setSummaryExpandedMatchId(null); setSummaryHighlightMatchId(null);
                         }}
                       >
                         <option value="">Select month...</option>
@@ -2073,7 +2074,7 @@ export default function App() {
                       <select
                         className="w-full border border-gray-600 bg-[#0f0f1a] text-white rounded-md px-3 py-2 focus:ring-2 focus:ring-emerald-500 outline-none"
                         value={summaryEndMonth}
-                        onChange={(e) => { setSummaryEndMonth(e.target.value); setSummaryExpandedMatchId(null); }}
+                        onChange={(e) => { setSummaryEndMonth(e.target.value); setSummaryExpandedMatchId(null); setSummaryHighlightMatchId(null); }}
                       >
                         <option value="">—</option>
                         {availableMonths.filter(m => m >= (summaryStartMonth || summaryMonth || '')).map(m => (
@@ -2206,56 +2207,118 @@ export default function App() {
 
                       {/* Best Match, Worst Match, Player of the Month/Season */}
                       {(monthlySummary.best || monthlySummary.playerOfTheMonth) && (() => {
-                        const isFullSeason = availableMonths.length > 0 && summaryStartMonth === availableMonths[0] && summaryEndMonth === availableMonths[availableMonths.length - 1];
+                        const matchesWithDates = matches.filter(m => m.match_date);
+                        const isFullSeason = monthlySummary.matchList.length === matchesWithDates.length && matchesWithDates.length > 0;
                         return (
                         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                          {monthlySummary.best && (
-                            <div className="bg-emerald-500/5 rounded-lg border border-emerald-500/20 p-4">
-                              <div className="flex items-center gap-2 mb-3">
-                                <Trophy className="w-4 h-4 text-emerald-400" />
-                                <p className="text-xs font-semibold text-emerald-400 uppercase tracking-wider">Best Match</p>
+                          {monthlySummary.best && (() => {
+                            const bm = monthlySummary.best;
+                            const isBestExpanded = summaryHighlightMatchId === bm.id;
+                            return (
+                            <div
+                              className="bg-emerald-500/5 rounded-lg border border-emerald-500/20 p-4 cursor-pointer hover:bg-emerald-500/10 transition-colors"
+                              onClick={() => setSummaryHighlightMatchId(isBestExpanded ? null : bm.id)}
+                            >
+                              <div className="flex items-center justify-between mb-3">
+                                <div className="flex items-center gap-2">
+                                  <Trophy className="w-4 h-4 text-emerald-400" />
+                                  <p className="text-xs font-semibold text-emerald-400 uppercase tracking-wider">Best Match</p>
+                                </div>
+                                {isBestExpanded ? <ChevronUp className="w-4 h-4 text-emerald-400/50" /> : <ChevronDown className="w-4 h-4 text-emerald-400/50" />}
                               </div>
                               <div className="text-center space-y-1">
-                                <p className="text-lg font-bold text-white cursor-pointer hover:underline" onClick={() => { setSummaryExpandedMatchId(monthlySummary.best!.id); setTimeout(() => document.getElementById(`summary-match-${monthlySummary.best!.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 100); }}>{monthlySummary.best.goals_for}–{monthlySummary.best.goals_against}</p>
-                                <p className="text-sm text-gray-300">{monthlySummary.best.opponent}</p>
-                                <p className="text-xs text-gray-500">{monthlySummary.best.competition}</p>
-                                {monthlySummary.best.match_date && (
-                                  <p className="text-xs text-gray-600">{new Date(monthlySummary.best.match_date + 'T00:00:00').toLocaleDateString('en-GB')}</p>
-                                )}
-                                <div className="flex justify-center gap-3 pt-1 text-xs text-gray-500">
-                                  <span>{monthlySummary.best.possession}% pos</span>
-                                  <span>{monthlySummary.best.xg} xG</span>
-                                </div>
-                                {monthlySummary.best.scorers && monthlySummary.best.scorers.length > 0 && (
-                                  <div className="flex flex-wrap justify-center gap-1 pt-1">
-                                    {monthlySummary.best.scorers.map((s, i) => (
-                                      <span key={i} className="text-xs text-emerald-400">{getLastName(s.name)}{s.goals > 1 ? ` (${s.goals})` : ''}</span>
-                                    ))}
+                                <p className="text-lg font-bold text-white">{bm.goals_for}–{bm.goals_against}</p>
+                                <p className="text-sm text-gray-300">{bm.opponent}</p>
+                                <p className="text-xs text-gray-500">{bm.competition}</p>
+                                {bm.match_date && <p className="text-xs text-gray-600">{new Date(bm.match_date + 'T00:00:00').toLocaleDateString('en-GB')}</p>}
+                              </div>
+                              {isBestExpanded && (
+                                <div className="mt-3 pt-3 border-t border-emerald-500/20 space-y-2">
+                                  <div className="grid grid-cols-2 gap-2 text-center">
+                                    <div className="bg-gray-800/30 rounded-lg p-1.5"><p className="text-[10px] text-gray-500">Possession</p><p className="text-sm font-semibold text-white">{bm.possession}%</p></div>
+                                    <div className="bg-gray-800/30 rounded-lg p-1.5"><p className="text-[10px] text-gray-500">xG</p><p className="text-sm font-semibold text-white">{bm.xg}</p></div>
+                                    <div className="bg-gray-800/30 rounded-lg p-1.5"><p className="text-[10px] text-gray-500">OPPDA</p><p className="text-sm font-semibold text-white">{bm.oppda}</p></div>
+                                    <div className="bg-gray-800/30 rounded-lg p-1.5"><p className="text-[10px] text-gray-500">Shot Conv.</p><p className="text-sm font-semibold text-white">{bm.total_shots > 0 ? ((bm.goals_for / bm.total_shots) * 100).toFixed(1) : '0'}%</p></div>
                                   </div>
-                                )}
-                              </div>
+                                  {bm.scorers && bm.scorers.length > 0 && (
+                                    <div className="flex flex-wrap justify-center gap-1 pt-1">
+                                      <span className="text-[10px] text-gray-500 mr-1">Scorers:</span>
+                                      {bm.scorers.map((s, i) => (
+                                        <span key={i} className="text-xs text-emerald-400">{getLastName(s.name)}{s.goals > 1 ? ` (${s.goals})` : ''}</span>
+                                      ))}
+                                    </div>
+                                  )}
+                                  {bm.player_stats && bm.player_stats.length > 0 && (
+                                    <div className="pt-1">
+                                      <p className="text-[10px] text-gray-500 mb-1">Player Ratings</p>
+                                      <div className="flex flex-wrap gap-1 justify-center">
+                                        {bm.player_stats.filter(p => p.rating > 0).sort((a, b) => (b.rating || 0) - (a.rating || 0)).slice(0, 5).map(p => (
+                                          <span key={p.player_id} className="text-[10px] px-1.5 py-0.5 rounded bg-gray-800/50 text-gray-300">
+                                            {getLastName(p.name)} <span className="text-amber-400 font-bold">{p.rating?.toFixed(1)}</span>
+                                          </span>
+                                        ))}
+                                      </div>
+                                    </div>
+                                  )}
+                                </div>
+                              )}
                             </div>
-                          )}
-                          {monthlySummary.worst && monthlySummary.matchList.length > 1 && (
-                            <div className="bg-rose-500/5 rounded-lg border border-rose-500/20 p-4">
-                              <div className="flex items-center gap-2 mb-3">
-                                <TrendingUp className="w-4 h-4 text-rose-400 rotate-180" />
-                                <p className="text-xs font-semibold text-rose-400 uppercase tracking-wider">Worst Match</p>
+                            );
+                          })()}
+                          {monthlySummary.worst && monthlySummary.matchList.length > 1 && (() => {
+                            const wm = monthlySummary.worst;
+                            const isWorstExpanded = summaryHighlightMatchId === wm.id;
+                            return (
+                            <div
+                              className="bg-rose-500/5 rounded-lg border border-rose-500/20 p-4 cursor-pointer hover:bg-rose-500/10 transition-colors"
+                              onClick={() => setSummaryHighlightMatchId(isWorstExpanded ? null : wm.id)}
+                            >
+                              <div className="flex items-center justify-between mb-3">
+                                <div className="flex items-center gap-2">
+                                  <TrendingUp className="w-4 h-4 text-rose-400 rotate-180" />
+                                  <p className="text-xs font-semibold text-rose-400 uppercase tracking-wider">Worst Match</p>
+                                </div>
+                                {isWorstExpanded ? <ChevronUp className="w-4 h-4 text-rose-400/50" /> : <ChevronDown className="w-4 h-4 text-rose-400/50" />}
                               </div>
                               <div className="text-center space-y-1">
-                                <p className="text-lg font-bold text-white cursor-pointer hover:underline" onClick={() => { setSummaryExpandedMatchId(monthlySummary.worst!.id); setTimeout(() => document.getElementById(`summary-match-${monthlySummary.worst!.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 100); }}>{monthlySummary.worst.goals_for}–{monthlySummary.worst.goals_against}</p>
-                                <p className="text-sm text-gray-300">{monthlySummary.worst.opponent}</p>
-                                <p className="text-xs text-gray-500">{monthlySummary.worst.competition}</p>
-                                {monthlySummary.worst.match_date && (
-                                  <p className="text-xs text-gray-600">{new Date(monthlySummary.worst.match_date + 'T00:00:00').toLocaleDateString('en-GB')}</p>
-                                )}
-                                <div className="flex justify-center gap-3 pt-1 text-xs text-gray-500">
-                                  <span>{monthlySummary.worst.possession}% pos</span>
-                                  <span>{monthlySummary.worst.xg} xG</span>
-                                </div>
+                                <p className="text-lg font-bold text-white">{wm.goals_for}–{wm.goals_against}</p>
+                                <p className="text-sm text-gray-300">{wm.opponent}</p>
+                                <p className="text-xs text-gray-500">{wm.competition}</p>
+                                {wm.match_date && <p className="text-xs text-gray-600">{new Date(wm.match_date + 'T00:00:00').toLocaleDateString('en-GB')}</p>}
                               </div>
+                              {isWorstExpanded && (
+                                <div className="mt-3 pt-3 border-t border-rose-500/20 space-y-2">
+                                  <div className="grid grid-cols-2 gap-2 text-center">
+                                    <div className="bg-gray-800/30 rounded-lg p-1.5"><p className="text-[10px] text-gray-500">Possession</p><p className="text-sm font-semibold text-white">{wm.possession}%</p></div>
+                                    <div className="bg-gray-800/30 rounded-lg p-1.5"><p className="text-[10px] text-gray-500">xG</p><p className="text-sm font-semibold text-white">{wm.xg}</p></div>
+                                    <div className="bg-gray-800/30 rounded-lg p-1.5"><p className="text-[10px] text-gray-500">OPPDA</p><p className="text-sm font-semibold text-white">{wm.oppda}</p></div>
+                                    <div className="bg-gray-800/30 rounded-lg p-1.5"><p className="text-[10px] text-gray-500">Shot Conv.</p><p className="text-sm font-semibold text-white">{wm.total_shots > 0 ? ((wm.goals_for / wm.total_shots) * 100).toFixed(1) : '0'}%</p></div>
+                                  </div>
+                                  {wm.scorers && wm.scorers.length > 0 && (
+                                    <div className="flex flex-wrap justify-center gap-1 pt-1">
+                                      <span className="text-[10px] text-gray-500 mr-1">Scorers:</span>
+                                      {wm.scorers.map((s, i) => (
+                                        <span key={i} className="text-xs text-rose-400">{getLastName(s.name)}{s.goals > 1 ? ` (${s.goals})` : ''}</span>
+                                      ))}
+                                    </div>
+                                  )}
+                                  {wm.player_stats && wm.player_stats.length > 0 && (
+                                    <div className="pt-1">
+                                      <p className="text-[10px] text-gray-500 mb-1">Player Ratings</p>
+                                      <div className="flex flex-wrap gap-1 justify-center">
+                                        {wm.player_stats.filter(p => p.rating > 0).sort((a, b) => (b.rating || 0) - (a.rating || 0)).slice(0, 5).map(p => (
+                                          <span key={p.player_id} className="text-[10px] px-1.5 py-0.5 rounded bg-gray-800/50 text-gray-300">
+                                            {getLastName(p.name)} <span className="text-amber-400 font-bold">{p.rating?.toFixed(1)}</span>
+                                          </span>
+                                        ))}
+                                      </div>
+                                    </div>
+                                  )}
+                                </div>
+                              )}
                             </div>
-                          )}
+                            );
+                          })()}
                           {monthlySummary.playerOfTheMonth && (
                             <div className="bg-amber-500/5 rounded-lg border border-amber-500/20 p-4">
                               <div className="flex items-center gap-2 mb-3">
@@ -5230,6 +5293,12 @@ export default function App() {
                           const rc = (m.player_stats || []).reduce((s, p) => s + (p.red_cards || 0), 0);
                           displayValue = String(rc);
                         }
+
+                        // Get card recipients for yellow/red card drilldowns
+                        const cardRecipients = (key === 'yellow_cards' || key === 'red_cards')
+                          ? (m.player_stats || []).filter(p => key === 'yellow_cards' ? (p.yellow_cards || 0) > 0 : (p.red_cards || 0) > 0).map(p => p.name)
+                          : [];
+
                         const resultColor = m.goals_for > m.goals_against ? 'text-emerald-400' : m.goals_for < m.goals_against ? 'text-rose-400' : 'text-gray-400';
                         return (
                           <tr key={m.id} className="hover:bg-gray-800/40 transition-colors">
@@ -5239,7 +5308,18 @@ export default function App() {
                                 {m.goals_for}-{m.goals_against}
                               </span>
                             </td>
-                            <td className="px-2 py-2.5 text-[10px] sm:text-xs text-gray-500">{m.competition}</td>
+                            <td className="px-2 py-2.5 text-[10px] sm:text-xs text-gray-500">
+                              {m.competition}
+                              {cardRecipients.length > 0 && (
+                                <div className="flex flex-wrap gap-1 mt-0.5">
+                                  {cardRecipients.map((name, i) => (
+                                    <span key={i} className={cn("text-[10px] px-1 py-0.5 rounded", key === 'yellow_cards' ? 'bg-yellow-400/10 text-yellow-400' : 'bg-rose-400/10 text-rose-400')}>
+                                      {getLastName(name)}
+                                    </span>
+                                  ))}
+                                </div>
+                              )}
+                            </td>
                             <td className="px-3 py-2.5 text-right font-semibold text-white text-xs sm:text-sm">{displayValue}</td>
                           </tr>
                         );
