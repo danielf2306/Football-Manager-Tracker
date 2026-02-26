@@ -375,6 +375,7 @@ export default function App() {
   const [selectedManager, setSelectedManager] = useState<string | null>(null);
   const [managerData, setManagerData] = useState<any>(null);
   const [seasonManagers, setSeasonManagers] = useState<any[]>([]);
+  const [showOtherManagers, setShowOtherManagers] = useState(false);
 
   const theme = getTeamTheme(selectedSeason?.team_name, selectedSeason?.team_color);
   const competitions = (() => {
@@ -3870,75 +3871,6 @@ export default function App() {
           );
         })()}
 
-        {/* Rival Manager - Most Faced + His Record */}
-        {seasonManagers.length > 0 && (() => {
-          const bestManager = seasonManagers[0];
-          if (!bestManager || bestManager.allTime.total < 2) return null;
-          return (
-            <div className="bg-[#12121c] rounded-2xl border border-gray-800 overflow-hidden shadow-lg shadow-black/30">
-              <div className="px-5 py-3 border-b border-gray-800 flex items-center gap-2">
-                <UserCircle className="w-5 h-5" style={{ color: theme.primary }} />
-                <h2 className="text-lg font-bold text-white">Top Rival Manager</h2>
-              </div>
-              <div className="p-4 sm:p-5">
-                <div
-                  className="flex flex-col sm:flex-row items-center gap-4 cursor-pointer hover:bg-gray-800/20 rounded-xl p-2 -m-2 transition-colors"
-                  onClick={() => setSelectedManager(bestManager.name)}
-                >
-                  <div className="flex items-center gap-3 flex-1 min-w-0">
-                    <div className="w-12 h-12 rounded-full flex items-center justify-center text-lg font-bold text-white" style={{ backgroundColor: theme.primary + '40' }}>
-                      {bestManager.name.charAt(0).toUpperCase()}
-                    </div>
-                    <div>
-                      <p className="text-lg font-bold text-white">{bestManager.name}</p>
-                      <p className="text-xs text-gray-500">{bestManager.allTime.teams.join(', ')}</p>
-                      <p className="text-xs text-gray-400 mt-0.5">{bestManager.allTime.total} matches</p>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-3 text-sm">
-                    <div className="text-center px-3">
-                      <p className="text-xs text-gray-500 mb-0.5">His Record</p>
-                      <div className="flex items-center gap-1.5">
-                        <span className="text-rose-400 font-bold">{bestManager.allTime.losses}W</span>
-                        <span className="text-gray-400">-</span>
-                        <span className="text-gray-300 font-bold">{bestManager.allTime.draws}D</span>
-                        <span className="text-gray-400">-</span>
-                        <span className="text-emerald-400 font-bold">{bestManager.allTime.wins}L</span>
-                      </div>
-                    </div>
-                    <div className="text-center px-3 border-l border-gray-700">
-                      <p className="text-xs text-gray-500 mb-0.5">This Season</p>
-                      <div className="flex items-center gap-1.5">
-                        <span className="text-rose-400 font-bold">{bestManager.season.losses}W</span>
-                        <span className="text-gray-400">-</span>
-                        <span className="text-gray-300 font-bold">{bestManager.season.draws}D</span>
-                        <span className="text-gray-400">-</span>
-                        <span className="text-emerald-400 font-bold">{bestManager.season.wins}L</span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-                {seasonManagers.length > 1 && (
-                  <div className="mt-4 pt-3 border-t border-gray-800">
-                    <p className="text-xs text-gray-500 uppercase tracking-wider mb-2">Other Managers</p>
-                    <div className="flex flex-wrap gap-2">
-                      {seasonManagers.slice(1, 6).map(mgr => (
-                        <button
-                          key={mgr.name}
-                          className="px-3 py-1.5 rounded-lg text-xs font-medium bg-gray-800/50 border border-gray-700/30 text-gray-300 hover:bg-gray-700/50 hover:text-white transition-colors"
-                          onClick={() => setSelectedManager(mgr.name)}
-                        >
-                          {mgr.name} <span className="text-gray-500 ml-1">({mgr.allTime.total}) {mgr.allTime.losses}W-{mgr.allTime.draws}D-{mgr.allTime.wins}L</span>
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </div>
-            </div>
-          );
-        })()}
-
         {/* Last Match Widget */}
         <div className="bg-[#12121c] rounded-2xl border border-gray-800 overflow-hidden shadow-lg shadow-black/30">
           <div className="px-5 py-3 border-b border-gray-800 flex items-center gap-2">
@@ -5230,6 +5162,83 @@ export default function App() {
           </div>
         </div>
 
+
+        {/* Rival Manager Widget */}
+        {seasonManagers.length > 0 && (() => {
+          const bestManager = seasonManagers[0];
+          if (!bestManager || bestManager.allTime.total < 2) return null;
+          return (
+            <div className="bg-[#12121c] rounded-2xl border border-gray-800 overflow-hidden shadow-lg shadow-black/30 mt-6">
+              <div className="px-5 py-3 border-b border-gray-800 flex items-center gap-2">
+                <UserCircle className="w-5 h-5" style={{ color: theme.primary }} />
+                <h2 className="text-lg font-bold text-white">Top Rival Manager</h2>
+              </div>
+              <div className="p-4 sm:p-5">
+                <div
+                  className="flex flex-col sm:flex-row items-center gap-4 cursor-pointer hover:bg-gray-800/20 rounded-xl p-2 -m-2 transition-colors"
+                  onClick={() => setSelectedManager(bestManager.name)}
+                >
+                  <div className="flex items-center gap-3 flex-1 min-w-0">
+                    <div className="w-12 h-12 rounded-full flex items-center justify-center text-lg font-bold text-white" style={{ backgroundColor: theme.primary + '40' }}>
+                      {bestManager.name.charAt(0).toUpperCase()}
+                    </div>
+                    <div>
+                      <p className="text-lg font-bold text-white">{bestManager.name}</p>
+                      <p className="text-xs text-gray-500">{bestManager.allTime.teams.join(', ')}</p>
+                      <p className="text-xs text-gray-400 mt-0.5">{bestManager.allTime.total} matches</p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-3 text-sm">
+                    <div className="text-center px-3">
+                      <p className="text-xs text-gray-500 mb-0.5">My Record</p>
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-emerald-400 font-bold">{bestManager.allTime.wins}W</span>
+                        <span className="text-gray-400">-</span>
+                        <span className="text-gray-300 font-bold">{bestManager.allTime.draws}D</span>
+                        <span className="text-gray-400">-</span>
+                        <span className="text-rose-400 font-bold">{bestManager.allTime.losses}L</span>
+                      </div>
+                    </div>
+                    <div className="text-center px-3 border-l border-gray-700">
+                      <p className="text-xs text-gray-500 mb-0.5">This Season</p>
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-emerald-400 font-bold">{bestManager.season.wins}W</span>
+                        <span className="text-gray-400">-</span>
+                        <span className="text-gray-300 font-bold">{bestManager.season.draws}D</span>
+                        <span className="text-gray-400">-</span>
+                        <span className="text-rose-400 font-bold">{bestManager.season.losses}L</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                {seasonManagers.length > 1 && (
+                  <div className="mt-4 pt-3 border-t border-gray-800">
+                    <button
+                      className="flex items-center gap-1 text-xs text-gray-500 uppercase tracking-wider hover:text-gray-300 transition-colors"
+                      onClick={() => setShowOtherManagers(!showOtherManagers)}
+                    >
+                      <ChevronDown className={`w-3.5 h-3.5 transition-transform ${showOtherManagers ? 'rotate-180' : ''}`} />
+                      Other Managers ({seasonManagers.length - 1})
+                    </button>
+                    {showOtherManagers && (
+                      <div className="flex flex-wrap gap-2 mt-2">
+                        {seasonManagers.slice(1, 6).map(mgr => (
+                          <button
+                            key={mgr.name}
+                            className="px-3 py-1.5 rounded-lg text-xs font-medium bg-gray-800/50 border border-gray-700/30 text-gray-300 hover:bg-gray-700/50 hover:text-white transition-colors"
+                            onClick={() => setSelectedManager(mgr.name)}
+                          >
+                            {mgr.name} <span className="text-gray-500 ml-1">({mgr.allTime.total}) {mgr.allTime.wins}W-{mgr.allTime.draws}D-{mgr.allTime.losses}L</span>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            </div>
+          );
+        })()}
 
         {/* Player Appearances Section */}
         {playerStats.length > 0 && (() => {
