@@ -230,6 +230,7 @@ interface PlayerStat {
 }
 
 interface StreakMatch {
+  id?: number;
   opponent: string;
   match_date: string;
   competition: string;
@@ -2583,7 +2584,7 @@ export default function App() {
                             return (
                             <div
                               className="bg-emerald-500/5 rounded-lg border border-emerald-500/20 p-4 cursor-pointer hover:bg-emerald-500/10 transition-colors"
-                              onClick={() => setSummaryHighlightMatchId(isBestExpanded ? null : bm.id)}
+                              onClick={() => { setShowMonthlySummary(false); setViewingMatchId(bm.id); }}
                             >
                               <div className="flex items-center justify-between mb-3">
                                 <div className="flex items-center gap-2">
@@ -2637,7 +2638,7 @@ export default function App() {
                             return (
                             <div
                               className="bg-rose-500/5 rounded-lg border border-rose-500/20 p-4 cursor-pointer hover:bg-rose-500/10 transition-colors"
-                              onClick={() => setSummaryHighlightMatchId(isWorstExpanded ? null : wm.id)}
+                              onClick={() => { setShowMonthlySummary(false); setViewingMatchId(wm.id); }}
                             >
                               <div className="flex items-center justify-between mb-3">
                                 <div className="flex items-center gap-2">
@@ -2724,7 +2725,7 @@ export default function App() {
                               <div key={match.id} id={`summary-match-${match.id}`}>
                                 <div
                                   className="px-3 py-2 hover:bg-gray-800/40 cursor-pointer flex items-center justify-between"
-                                  onClick={() => setSummaryExpandedMatchId(isExpanded ? null : match.id)}
+                                  onClick={() => { setShowMonthlySummary(false); setViewingMatchId(match.id); }}
                                 >
                                   <div className="flex items-center gap-2 flex-1 min-w-0">
                                     <span className={`text-xs font-bold px-1.5 py-0.5 rounded border flex-shrink-0 ${resultColor}`}>{result}</span>
@@ -3280,7 +3281,7 @@ export default function App() {
                           const result = m.goals_for > m.goals_against ? 'W' : m.goals_for < m.goals_against ? 'L' : 'D';
                           const resultColor = result === 'W' ? 'text-emerald-400 bg-emerald-500/15 border-emerald-500/20' : result === 'L' ? 'text-rose-400 bg-rose-500/15 border-rose-500/20' : 'text-gray-400 bg-gray-700/50 border-gray-600/30';
                           return (
-                            <div key={m.id} className="px-3 py-2 flex items-center gap-2">
+                            <div key={m.id} className="px-3 py-2 flex items-center gap-2 hover:bg-gray-800/40 cursor-pointer transition-colors" onClick={() => { if (matches.find(mt => mt.id === m.id)) { setSelectedManager(null); setViewingMatchId(m.id); } }}>
                               <span className={`text-xs font-bold px-1.5 py-0.5 rounded border flex-shrink-0 ${resultColor}`}>{result}</span>
                               <span className="text-xs text-gray-500 w-16 flex-shrink-0">{m.match_date ? new Date(m.match_date + 'T00:00:00').toLocaleDateString('en-GB') : '—'}</span>
                               <span className="font-bold text-sm flex-shrink-0" style={{ color: theme.primary }}>{m.goals_for}–{m.goals_against}</span>
@@ -4255,7 +4256,7 @@ export default function App() {
                     <div key={match.id} className="transition-colors">
                       <div
                         className="px-3 sm:px-4 py-2.5 sm:py-3 hover:bg-gray-800/40 cursor-pointer flex items-center justify-between group"
-                        onClick={() => setExpandedMatchId(isExpanded ? null : match.id)}
+                        onClick={() => setViewingMatchId(match.id)}
                       >
                         <div className="flex items-center gap-2 sm:gap-3 flex-1 min-w-0">
                           <span className={`text-xs font-bold px-1.5 sm:px-2 py-0.5 rounded border flex-shrink-0 ${resultColor}`}>{result}</span>
@@ -4874,6 +4875,7 @@ export default function App() {
                                   isAnimationActive={false}
                                   onMouseEnter={(_, index) => setHoveredPieSegment({ type: 'goals', index })}
                                   onMouseLeave={() => setHoveredPieSegment(prev => prev?.type === 'goals' ? null : prev)}
+                                  onClick={(_, index) => setHoveredPieSegment(prev => prev?.type === 'goals' && prev.index === index ? null : { type: 'goals', index })}
                                 >
                                   {positionGoalsData.map((entry) => (
                                     <Cell key={entry.name} fill={POSITION_COLORS[entry.name] || '#94a3b8'} stroke={selectedPositionChart?.position === entry.name && selectedPositionChart?.type === 'goals' ? '#ffffff' : 'none'} strokeWidth={selectedPositionChart?.position === entry.name && selectedPositionChart?.type === 'goals' ? 2 : 0} cursor="pointer" onClick={() => setSelectedPositionChart(prev => prev?.position === entry.name && prev?.type === 'goals' ? null : { position: entry.name, type: 'goals' })} />
@@ -4943,6 +4945,7 @@ export default function App() {
                                   isAnimationActive={false}
                                   onMouseEnter={(_, index) => setHoveredPieSegment({ type: 'assists', index })}
                                   onMouseLeave={() => setHoveredPieSegment(prev => prev?.type === 'assists' ? null : prev)}
+                                  onClick={(_, index) => setHoveredPieSegment(prev => prev?.type === 'assists' && prev.index === index ? null : { type: 'assists', index })}
                                 >
                                   {positionAssistsData.map((entry) => (
                                     <Cell key={entry.name} fill={POSITION_COLORS[entry.name] || '#94a3b8'} stroke={selectedPositionChart?.position === entry.name && selectedPositionChart?.type === 'assists' ? '#ffffff' : 'none'} strokeWidth={selectedPositionChart?.position === entry.name && selectedPositionChart?.type === 'assists' ? 2 : 0} cursor="pointer" onClick={() => setSelectedPositionChart(prev => prev?.position === entry.name && prev?.type === 'assists' ? null : { position: entry.name, type: 'assists' })} />
@@ -5260,7 +5263,7 @@ export default function App() {
                                       <button
                                         key={m.id}
                                         className="w-full px-3 py-2 flex items-center gap-2 text-left hover:bg-gray-700/30 transition-colors"
-                                        onClick={() => { setEditingMatch(m); setIsAddingPlayer(false); }}
+                                        onClick={() => setViewingMatchId(m.id)}
                                       >
                                         <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded border flex-shrink-0 ${resultColor}`}>{result}</span>
                                         <span className="text-xs text-gray-500 w-16 flex-shrink-0">{m.match_date ? new Date(m.match_date + 'T00:00:00').toLocaleDateString('en-GB') : '—'}</span>
@@ -5636,7 +5639,7 @@ export default function App() {
                 </div>
                 <div className="overflow-y-auto max-h-[60vh] divide-y divide-gray-800/50">
                   {streakDetail.matches.map((m, i) => (
-                    <div key={i} className="px-5 py-3 flex items-center justify-between hover:bg-gray-800/30 transition-colors">
+                    <div key={i} className="px-5 py-3 flex items-center justify-between hover:bg-gray-800/30 transition-colors cursor-pointer" onClick={() => { if (m.id) { setStreakDetail(null); setViewingMatchId(m.id); } }}>
                       <div className="flex-1 min-w-0">
                         <p className="text-sm font-medium text-white truncate">vs {m.opponent}</p>
                         <div className="flex items-center gap-2 mt-0.5">
@@ -5754,7 +5757,7 @@ export default function App() {
 
                         const resultColor = m.goals_for > m.goals_against ? 'text-emerald-400' : m.goals_for < m.goals_against ? 'text-rose-400' : 'text-gray-400';
                         return (
-                          <tr key={m.id} className="hover:bg-gray-800/40 transition-colors">
+                          <tr key={m.id} className="hover:bg-gray-800/40 transition-colors cursor-pointer" onClick={() => { setStatDrillDown(null); setViewingMatchId(m.id); }}>
                             <td className="px-3 py-2.5">
                               <span className="text-white text-xs sm:text-sm">{m.opponent}</span>
                               <span className={`ml-1.5 text-[10px] sm:text-xs font-semibold ${resultColor}`}>
@@ -5816,9 +5819,14 @@ export default function App() {
                         <Trophy className="w-5 h-5" style={{ color: theme.primary }} />
                         <h3 className="text-lg font-bold text-white">Match Details</h3>
                       </div>
-                      <button onClick={() => setViewingMatchId(null)} className="text-gray-400 hover:text-white transition-colors">
-                        <X className="w-5 h-5" />
-                      </button>
+                      <div className="flex items-center gap-1">
+                        <button onClick={() => { setViewingMatchId(null); setEditingMatch(vm); setIsAddingPlayer(false); }} className="text-gray-400 hover:text-white transition-colors p-1 rounded-lg hover:bg-gray-800" title="Edit match">
+                          <Edit2 className="w-4 h-4" />
+                        </button>
+                        <button onClick={() => setViewingMatchId(null)} className="text-gray-400 hover:text-white transition-colors">
+                          <X className="w-5 h-5" />
+                        </button>
+                      </div>
                     </div>
                     <div className="flex items-center justify-between">
                       <div>

@@ -249,7 +249,7 @@ app.get('/api/seasons/:id/stats', (req, res) => {
   let currentCleanSheetStreakMatches: any[] = [];
 
   allMatches.forEach((m: any) => {
-    const matchInfo = { opponent: m.opponent, match_date: m.match_date, competition: m.competition, goals_for: m.goals_for, goals_against: m.goals_against };
+    const matchInfo = { id: m.id, opponent: m.opponent, match_date: m.match_date, competition: m.competition, goals_for: m.goals_for, goals_against: m.goals_against };
     if (m.goals_for > m.goals_against) {
       currentOverallWinStreak++;
       currentOverallWinStreakMatches.push(matchInfo);
@@ -291,7 +291,7 @@ app.get('/api/seasons/:id/stats', (req, res) => {
 
   allMatches.forEach((m: any) => {
     const playersInMatch = allMatchPlayerStats.filter((mps: any) => mps.match_id === m.id);
-    const matchInfo = { opponent: m.opponent, match_date: m.match_date, competition: m.competition, goals_for: m.goals_for, goals_against: m.goals_against };
+    const matchInfo = { id: m.id, opponent: m.opponent, match_date: m.match_date, competition: m.competition, goals_for: m.goals_for, goals_against: m.goals_against };
     allPlayerTotalsMap.forEach((_, playerId) => {
       const stat = playersInMatch.find((mps: any) => mps.player_id === playerId);
       if (!playerScoringStreaks.has(playerId)) {
