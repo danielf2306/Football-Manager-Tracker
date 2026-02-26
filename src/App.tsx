@@ -79,7 +79,7 @@ const TEAM_ENGLISH_NAMES: Record<string, string> = {
   'סקציה נס ציונה': 'Sektzia Nes Tziona',
 };
 
-const KNOWN_COMPETITIONS = ['Premier League', 'State Cup', 'Toto Cup', 'Super Cup', 'Champions League', 'CL Qualifiers'];
+const KNOWN_COMPETITIONS = ["Ligat Ha'Al", 'State Cup', 'Toto Cup', 'Super Cup', 'Champions League', 'CL Qualifiers'];
 
 interface CompetitionTheme {
   color: string;      // text color
@@ -89,7 +89,7 @@ interface CompetitionTheme {
 }
 
 const COMPETITION_THEMES: Record<string, CompetitionTheme> = {
-  'Premier League':    { color: 'text-emerald-400',  bg: 'bg-emerald-500/15', border: 'border-emerald-500/30', accent: '#10b981' },
+  "Ligat Ha'Al":    { color: 'text-emerald-400',  bg: 'bg-emerald-500/15', border: 'border-emerald-500/30', accent: '#10b981' },
   'Champions League':  { color: 'text-indigo-400',   bg: 'bg-indigo-500/15',  border: 'border-indigo-500/30',  accent: '#6366f1' },
   'CL Qualifiers':     { color: 'text-sky-400',      bg: 'bg-sky-500/15',     border: 'border-sky-500/30',     accent: '#38bdf8' },
   'Super Cup':         { color: 'text-amber-400',    bg: 'bg-amber-500/15',   border: 'border-amber-500/30',   accent: '#f59e0b' },
@@ -963,7 +963,7 @@ export default function App() {
   const COMPETITION_QUALITY: Record<string, number> = {
     'Champions League': 1,
     'CL Qualifiers': 0.75,
-    'Premier League': 0.5,
+    "Ligat Ha'Al": 0.5,
     'Toto Cup': 0.25,
     'State Cup': 0,
     'Super Cup': 0.5,
@@ -1552,7 +1552,7 @@ export default function App() {
                       Competitions this season <span className="text-gray-500 font-normal">(select all that apply)</span>
                     </label>
                     <div className="flex flex-wrap gap-2">
-                      {['Premier League', 'State Cup', 'Toto Cup', 'Super Cup', 'Champions League', 'CL Qualifiers'].map(comp => {
+                      {["Ligat Ha'Al", 'State Cup', 'Toto Cup', 'Super Cup', 'Champions League', 'CL Qualifiers'].map(comp => {
                         const compTheme = getCompetitionTheme(comp);
                         return (
                         <button
@@ -1606,9 +1606,9 @@ export default function App() {
                         <Plus className="w-4 h-4" />
                       </Button>
                     </div>
-                    {newSeasonCompetitions.filter(c => !['Premier League', 'State Cup', 'Toto Cup', 'Super Cup', 'Champions League', 'CL Qualifiers'].includes(c)).length > 0 && (
+                    {newSeasonCompetitions.filter(c => !["Ligat Ha'Al", 'State Cup', 'Toto Cup', 'Super Cup', 'Champions League', 'CL Qualifiers'].includes(c)).length > 0 && (
                       <div className="mt-2 flex flex-wrap gap-1">
-                        {newSeasonCompetitions.filter(c => !['Premier League', 'State Cup', 'Toto Cup', 'Super Cup', 'Champions League', 'CL Qualifiers'].includes(c)).map(c => (
+                        {newSeasonCompetitions.filter(c => !["Ligat Ha'Al", 'State Cup', 'Toto Cup', 'Super Cup', 'Champions League', 'CL Qualifiers'].includes(c)).map(c => (
                           <span key={c} className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-emerald-500/20 border border-emerald-500/50 text-emerald-400 text-xs">
                             {c}
                             <button type="button" onClick={() => setNewSeasonCompetitions(prev => prev.filter(x => x !== c))} className="hover:text-white">
@@ -3089,7 +3089,7 @@ export default function App() {
                       <option value="">Select competition...</option>
                       {(seasonCompetitions.length > 0
                         ? seasonCompetitions.map(c => c.competition)
-                        : ['Premier League', 'State Cup', 'Toto Cup', 'Super Cup', 'Champions League', 'CL Qualifiers']
+                        : ["Ligat Ha'Al", 'State Cup', 'Toto Cup', 'Super Cup', 'Champions League', 'CL Qualifiers']
                       ).map(comp => (
                         <option key={comp} value={comp}>{comp}</option>
                       ))}
