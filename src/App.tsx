@@ -411,6 +411,11 @@ export default function App() {
   const fetchSeasonStats = async (seasonId: number, competition: string = 'All') => {
     try {
       const res = await fetch(`/api/seasons/${seasonId}/stats?competition=${encodeURIComponent(competition)}`);
+      if (!res.ok) {
+        const errText = await res.text().catch(() => '');
+        console.error(`Failed to fetch stats (HTTP ${res.status}):`, errText);
+        return;
+      }
       const data = await res.json();
       setTeamStats(data.teamStats);
       setPlayerStats(data.playerStats);
@@ -599,7 +604,6 @@ export default function App() {
         setUploadText('');
         setUploadImages([]);
         setUploadError(null);
-        fetchSeasonStats(selectedSeason.id, selectedCompetition);
 
         // Build success message with match details
         const matchCount = result.matchesInserted || 1;
@@ -618,6 +622,11 @@ export default function App() {
         if (unpositioned.length > 0) {
           successMsg += `\n\n⚠️ The following players have no position assigned:\n${unpositioned.map((n: string) => `• ${n}`).join('\n')}\n\nClick on a player's name to open their card and set their position.`;
         }
+
+        // CRITICAL: Await data refresh BEFORE alert() — alert() blocks the main thread
+        // and can cause pending fetch requests to be cancelled/aborted in some browsers.
+        await fetchSeasonStats(selectedSeason.id, selectedCompetition);
+        fetchSeasonManagers(selectedSeason.id, selectedCompetition);
 
         alert(successMsg);
 
