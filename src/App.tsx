@@ -1398,7 +1398,7 @@ export default function App() {
   return (
     <div className="min-h-[100dvh] bg-[#0a0a0f] text-gray-100 font-sans pb-6 sm:pb-12">
       <header className="text-white sticky top-0 z-10 shadow-lg shadow-black/40 transition-colors duration-500 border-b border-white/10" style={{ backgroundColor: theme.primary }}>
-        <div className="max-w-7xl mx-auto px-2 sm:px-3 lg:px-8 h-12 sm:h-16 flex items-center justify-between gap-2">
+        <div className="lg:max-w-7xl mx-auto px-1.5 sm:px-3 lg:px-8 h-12 sm:h-16 flex items-center justify-between gap-1.5 sm:gap-2">
           <div className="flex items-center gap-2 min-w-0">
             <div className="p-1.5 bg-white/15 rounded-lg hidden sm:block">
               <Trophy className="w-5 h-5 flex-shrink-0" />
@@ -1468,7 +1468,7 @@ export default function App() {
             <Button
               variant="outline"
               size="sm"
-              className="bg-transparent border-emerald-400/50 text-emerald-100 hover:bg-emerald-500/20 hover:text-white p-1.5 sm:px-3"
+              className="bg-emerald-500/20 border-emerald-400/50 text-emerald-100 hover:bg-emerald-500/30 hover:text-white p-1.5 sm:px-3"
               onClick={handleExport}
               title="Export Backup"
             >
@@ -1477,7 +1477,7 @@ export default function App() {
             <Button
               variant="outline"
               size="sm"
-              className="bg-transparent border-blue-400/50 text-blue-100 hover:bg-blue-500/20 hover:text-white p-1.5 sm:px-3"
+              className="bg-blue-500/20 border-blue-400/50 text-blue-100 hover:bg-blue-500/30 hover:text-white p-1.5 sm:px-3"
               onClick={handleImport}
               title="Import Backup"
             >
@@ -1486,7 +1486,7 @@ export default function App() {
             <Button
               variant="outline"
               size="sm"
-              className="bg-transparent border-rose-400/50 text-rose-100 hover:bg-rose-500 hover:text-white p-1.5 sm:px-3"
+              className="bg-rose-500/20 border-rose-400/50 text-rose-100 hover:bg-rose-500/30 hover:text-white p-1.5 sm:px-3"
               onClick={handleDeleteData}
               disabled={!selectedSeason}
               title="Delete Data"
