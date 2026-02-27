@@ -714,8 +714,10 @@ export default function App() {
 
         alert(successMsg);
 
-        // Auto-backup: download full backup after every successful upload
-        handleExport(true);
+        // Ask user if they want to download a backup
+        if (window.confirm('Download backup file?')) {
+          handleExport(true);
+        }
       } else {
         stopUploadProgress(false);
         const errorText = await res.text().catch(() => '');
