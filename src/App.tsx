@@ -1396,7 +1396,7 @@ export default function App() {
   })();
 
   return (
-    <div className="min-h-[100dvh] bg-[#0a0a0f] text-gray-100 font-sans pb-12">
+    <div className="min-h-[100dvh] bg-[#0a0a0f] text-gray-100 font-sans pb-6 sm:pb-12">
       <header className="text-white sticky top-0 z-10 shadow-lg shadow-black/40 transition-colors duration-500 border-b border-white/10" style={{ backgroundColor: theme.primary }}>
         <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-12 sm:h-16 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
@@ -1517,7 +1517,7 @@ export default function App() {
         </div>
       </header>
 
-      <main className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6 space-y-4 sm:space-y-6">
+      <main className="max-w-7xl mx-auto px-2 sm:px-4 md:px-6 lg:px-8 py-3 sm:py-6 space-y-3 sm:space-y-6">
         {/* Mobile-only Summary buttons */}
         <div className="md:hidden space-y-2">
           <Button
