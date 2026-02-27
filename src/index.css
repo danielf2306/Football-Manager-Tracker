@@ -1,27 +1,41 @@
 @import "tailwindcss";
 
-/* Mobile landscape: use full viewport width, reduce padding */
-@media (orientation: landscape) and (max-height: 500px) {
-  main {
-    padding-left: max(0.5rem, env(safe-area-inset-left)) !important;
-    padding-right: max(0.5rem, env(safe-area-inset-right)) !important;
-    padding-top: 0.5rem !important;
-    padding-bottom: 0.5rem !important;
-    max-width: 100% !important;
-  }
-
+/* Mobile landscape: stretch content to full width */
+@media (orientation: landscape) and (max-height: 600px) {
+  main,
   header > div {
     max-width: 100% !important;
-    padding-left: max(0.75rem, env(safe-area-inset-left));
-    padding-right: max(0.75rem, env(safe-area-inset-right));
+    padding-left: max(0.375rem, env(safe-area-inset-left)) !important;
+    padding-right: max(0.375rem, env(safe-area-inset-right)) !important;
   }
 
-  /* Reduce vertical spacing in landscape */
+  main {
+    padding-top: 0.375rem !important;
+    padding-bottom: 0.375rem !important;
+  }
+
+  /* Tighten vertical gaps */
   main > * + * {
-    margin-top: 0.5rem !important;
+    margin-top: 0.375rem !important;
   }
 
-  /* Make modals fit landscape */
+  /* Smaller header */
+  header > div {
+    height: 2.5rem !important;
+  }
+
+  /* Reduce card padding */
+  main .rounded-2xl,
+  main .rounded-xl {
+    border-radius: 0.75rem;
+  }
+
+  /* Smaller grid gaps */
+  .grid {
+    gap: 0.375rem !important;
+  }
+
+  /* Modals: tighter in landscape */
   .fixed.inset-0 {
     padding: 0.25rem;
   }
