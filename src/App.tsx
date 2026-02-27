@@ -1570,7 +1570,7 @@ export default function App() {
         </div>
       </header>
 
-      <main className="lg:max-w-7xl mx-auto px-1.5 sm:px-3 lg:px-8 py-2 sm:py-6 space-y-3 sm:space-y-6">
+      <main className="lg:max-w-7xl mx-auto px-1.5 sm:px-3 lg:px-8 py-2 sm:py-6 space-y-3 sm:space-y-6" onClick={() => { if (expandedVenue) { setExpandedVenue(null); setVenueResultFilter(null); } }}>
         {/* Mobile-only Summary buttons */}
         <div className="md:hidden space-y-2">
           <Button
@@ -3989,7 +3989,7 @@ export default function App() {
           const result = best.goals_for > best.goals_against ? 'W' : best.goals_for < best.goals_against ? 'L' : 'D';
           const resultColor = result === 'W' ? 'text-emerald-400 bg-emerald-500/15 border-emerald-500/30' : result === 'L' ? 'text-rose-400 bg-rose-500/15 border-rose-500/30' : 'text-gray-400 bg-gray-700/50 border-gray-600/30';
           return (
-            <div className="bg-[#12121c] rounded-2xl border border-gray-800 overflow-hidden shadow-lg shadow-black/30">
+            <div className="bg-[#12121c] rounded-2xl border border-gray-800 overflow-hidden shadow-lg shadow-black/30 cursor-pointer hover:border-gray-700 transition-colors" onClick={() => setViewingMatchId(best.id)}>
               <div className="px-5 py-3 border-b border-gray-800 flex items-center gap-2">
                 <Trophy className="w-5 h-5" style={{ color: theme.primary }} />
                 <h2 className="text-lg font-bold text-white">
@@ -4038,7 +4038,7 @@ export default function App() {
                     {best.scorers.map((scorer, idx) => {
                       const penCount = best.goal_events?.filter(ge => ge.player_name === scorer.name && ge.is_penalty).length || 0;
                       return (
-                        <span key={idx} className="bg-emerald-500/10 border border-emerald-500/20 px-2 py-1 rounded text-emerald-400 font-medium text-xs cursor-pointer hover:bg-emerald-500/20 transition-colors" onClick={() => navigateToPlayer(scorer.name)}>
+                        <span key={idx} className="bg-emerald-500/10 border border-emerald-500/20 px-2 py-1 rounded text-emerald-400 font-medium text-xs cursor-pointer hover:bg-emerald-500/20 transition-colors" onClick={(e) => { e.stopPropagation(); navigateToPlayer(scorer.name); }}>
                           {getLastName(scorer.name)} {scorer.goals > 1 ? `(${scorer.goals})` : ''}{penCount > 0 ? ` (${penCount === scorer.goals ? 'pen' : penCount + ' pen'})` : ''}
                         </span>
                       );
@@ -4051,7 +4051,7 @@ export default function App() {
         })()}
 
         {/* Last Match Widget */}
-        <div className="bg-[#12121c] rounded-2xl border border-gray-800 overflow-hidden shadow-lg shadow-black/30">
+        <div className="bg-[#12121c] rounded-2xl border border-gray-800 overflow-hidden shadow-lg shadow-black/30 cursor-pointer hover:border-gray-700 transition-colors" onClick={() => lastMatch && setViewingMatchId(lastMatch.id)}>
           <div className="px-5 py-3 border-b border-gray-800 flex items-center gap-2">
             <Swords className="w-5 h-5" style={{ color: theme.primary }} />
             <h2 className="text-lg font-bold text-white">Last Match</h2>
@@ -4083,7 +4083,7 @@ export default function App() {
                       {lastMatch.scorers.map((scorer, idx) => {
                         const penCount = lastMatch.goal_events?.filter(ge => ge.player_name === scorer.name && ge.is_penalty).length || 0;
                         return (
-                          <span key={idx} className="bg-emerald-500/10 border border-emerald-500/20 px-2 py-1 rounded text-emerald-400 font-medium text-xs cursor-pointer hover:bg-emerald-500/20 transition-colors" onClick={() => navigateToPlayer(scorer.name)}>
+                          <span key={idx} className="bg-emerald-500/10 border border-emerald-500/20 px-2 py-1 rounded text-emerald-400 font-medium text-xs cursor-pointer hover:bg-emerald-500/20 transition-colors" onClick={(e) => { e.stopPropagation(); navigateToPlayer(scorer.name); }}>
                             {getLastName(scorer.name)} {scorer.goals > 1 ? `(${scorer.goals})` : ''}{penCount > 0 ? ` (${penCount === scorer.goals ? 'pen' : penCount + ' pen'})` : ''}
                           </span>
                         );
@@ -4112,7 +4112,7 @@ export default function App() {
                 </div>
 
                 <button
-                  onClick={() => setShowLastMatchAdvanced(!showLastMatchAdvanced)}
+                  onClick={(e) => { e.stopPropagation(); setShowLastMatchAdvanced(!showLastMatchAdvanced); }}
                   className="w-full text-sm font-medium hover:bg-gray-800/40 transition-colors flex items-center justify-center gap-1 py-2 rounded-lg"
                   style={{ color: theme.primary }}
                 >
@@ -4372,7 +4372,7 @@ export default function App() {
           };
 
           return (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4" onClick={(e) => e.stopPropagation()}>
               <VenueBlock venueType="home" label="Home Games" icon={Home} stats={homeStats} vMatches={homeMatches} color="text-emerald-400" bgColor="bg-emerald-500/5" borderColor="border-emerald-800/30" />
               <VenueBlock venueType="away" label="Away Games" icon={Plane} stats={awayStats} vMatches={awayMatches} color="text-blue-400" bgColor="bg-blue-500/5" borderColor="border-blue-800/30" />
             </div>
