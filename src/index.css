@@ -1,1 +1,39 @@
 @import "tailwindcss";
+
+/* Mobile landscape: use full viewport width, reduce padding */
+@media (orientation: landscape) and (max-height: 500px) {
+  main {
+    padding-left: max(0.5rem, env(safe-area-inset-left)) !important;
+    padding-right: max(0.5rem, env(safe-area-inset-right)) !important;
+    padding-top: 0.5rem !important;
+    padding-bottom: 0.5rem !important;
+    max-width: 100% !important;
+  }
+
+  header > div {
+    max-width: 100% !important;
+    padding-left: max(0.75rem, env(safe-area-inset-left));
+    padding-right: max(0.75rem, env(safe-area-inset-right));
+  }
+
+  /* Reduce vertical spacing in landscape */
+  main > * + * {
+    margin-top: 0.5rem !important;
+  }
+
+  /* Make modals fit landscape */
+  .fixed.inset-0 {
+    padding: 0.25rem;
+  }
+}
+
+/* Ensure body fills viewport on all devices */
+html, body, #root {
+  min-height: 100dvh;
+  -webkit-text-size-adjust: 100%;
+}
+
+/* Safe area padding for notched devices */
+body {
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
