@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
-import { Upload, Download, Plus, Trophy, Activity, Target, Users, ChevronDown, ChevronUp, Image as ImageIcon, X, Flame, Shield, Calendar, Trash2, Edit2, Star, Swords, TrendingUp, Award, Zap, Timer, Camera, RefreshCw, Home, Plane, UserCircle, ArrowUp, ArrowDown } from 'lucide-react';
+import { Upload, Download, Plus, Trophy, Activity, Target, Users, ChevronDown, ChevronUp, ChevronLeft, ChevronRight, Image as ImageIcon, X, Flame, Shield, Calendar, Trash2, Edit2, Star, Swords, TrendingUp, Award, Zap, Timer, Camera, RefreshCw, Home, Plane, UserCircle, ArrowUp, ArrowDown } from 'lucide-react';
 import { Button } from './components/ui/button';
 import { cn } from './lib/utils';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from './components/ui/card';
@@ -4450,7 +4450,7 @@ export default function App() {
                           <Button
                             variant="ghost" size="sm"
                             className="opacity-0 group-hover:opacity-100 transition-opacity text-gray-500 hover:text-white hidden sm:flex"
-                            onClick={(e) => { e.stopPropagation(); setEditingMatch(match); setIsAddingPlayer(false); }}
+                            onClick={(e) => { e.stopPropagation(); setViewingMatchId(match.id); }}
                             title="Edit match"
                           >
                             <Edit2 className="w-4 h-4" />
@@ -4469,7 +4469,7 @@ export default function App() {
                             <Button
                               variant="ghost" size="sm"
                               className="text-gray-500 hover:text-white p-1"
-                              onClick={(e) => { e.stopPropagation(); setEditingMatch(match); setIsAddingPlayer(false); }}
+                              onClick={(e) => { e.stopPropagation(); setViewingMatchId(match.id); }}
                             >
                               <Edit2 className="w-4 h-4" />
                             </Button>
@@ -6006,6 +6006,11 @@ export default function App() {
             const resultLabel = result === 'W' ? 'Win' : result === 'L' ? 'Loss' : 'Draw';
             const resultColor = result === 'W' ? 'text-emerald-400' : result === 'L' ? 'text-rose-400' : 'text-gray-400';
             const resultBg = result === 'W' ? 'bg-emerald-500/10 border-emerald-500/30' : result === 'L' ? 'bg-rose-500/10 border-rose-500/30' : 'bg-gray-700/30 border-gray-600/30';
+            // Navigation: sort matches by date (desc) within current season only
+            const sortedForNav = matches.slice().sort((a, b) => (b.match_date || '').localeCompare(a.match_date || ''));
+            const currentIdx = sortedForNav.findIndex(m => m.id === viewingMatchId);
+            const prevMatch = currentIdx > 0 ? sortedForNav[currentIdx - 1] : null;
+            const nextMatch = currentIdx < sortedForNav.length - 1 ? sortedForNav[currentIdx + 1] : null;
             return (
               <motion.div
                 initial={{ opacity: 0 }}
@@ -6014,6 +6019,26 @@ export default function App() {
                 className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-2 sm:p-4"
                 onClick={() => setViewingMatchId(null)}
               >
+                {/* Left navigation arrow */}
+                {prevMatch && (
+                  <button
+                    onClick={(e) => { e.stopPropagation(); setViewingMatchId(prevMatch.id); }}
+                    className="absolute left-2 sm:left-6 top-1/2 -translate-y-1/2 z-[51] bg-gray-800/80 hover:bg-gray-700 text-gray-300 hover:text-white rounded-full p-2 sm:p-3 transition-all shadow-lg border border-gray-700/50"
+                    title={prevMatch.opponent}
+                  >
+                    <ChevronLeft className="w-5 h-5 sm:w-6 sm:h-6" />
+                  </button>
+                )}
+                {/* Right navigation arrow */}
+                {nextMatch && (
+                  <button
+                    onClick={(e) => { e.stopPropagation(); setViewingMatchId(nextMatch.id); }}
+                    className="absolute right-2 sm:right-6 top-1/2 -translate-y-1/2 z-[51] bg-gray-800/80 hover:bg-gray-700 text-gray-300 hover:text-white rounded-full p-2 sm:p-3 transition-all shadow-lg border border-gray-700/50"
+                    title={nextMatch.opponent}
+                  >
+                    <ChevronRight className="w-5 h-5 sm:w-6 sm:h-6" />
+                  </button>
+                )}
                 <motion.div
                   initial={{ scale: 0.9, opacity: 0 }}
                   animate={{ scale: 1, opacity: 1 }}
@@ -6047,9 +6072,12 @@ export default function App() {
                         <span className={`text-xs font-bold px-2 py-0.5 rounded border ${resultBg} ${resultColor}`}>{resultLabel}</span>
                       </div>
                     </div>
-                    <div className="flex items-center gap-3 mt-2 text-xs text-gray-500">
-                      {vm.match_date && <span>{new Date(vm.match_date + 'T00:00:00').toLocaleDateString('en-GB')}</span>}
-                      {vm.venue && <span className="capitalize">{vm.venue === 'home' ? 'Home' : vm.venue === 'away' ? 'Away' : 'Neutral'}</span>}
+                    <div className="flex items-center justify-between mt-2">
+                      <div className="flex items-center gap-3 text-xs text-gray-500">
+                        {vm.match_date && <span>{new Date(vm.match_date + 'T00:00:00').toLocaleDateString('en-GB')}</span>}
+                        {vm.venue && <span className="capitalize">{vm.venue === 'home' ? 'Home' : vm.venue === 'away' ? 'Away' : 'Neutral'}</span>}
+                      </div>
+                      <span className="text-[10px] text-gray-600">{currentIdx + 1} / {sortedForNav.length}</span>
                     </div>
                   </div>
 
