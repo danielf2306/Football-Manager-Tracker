@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useMemo } from 'react';
-import { Upload, Download, Plus, Trophy, Activity, Target, Users, ChevronDown, ChevronUp, Image as ImageIcon, X, Flame, Shield, Calendar, Trash2, Edit2, Star, Swords, TrendingUp, Award, Zap, Timer, Camera, RefreshCw, Home, Plane, UserCircle } from 'lucide-react';
+import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
+import { Upload, Download, Plus, Trophy, Activity, Target, Users, ChevronDown, ChevronUp, Image as ImageIcon, X, Flame, Shield, Calendar, Trash2, Edit2, Star, Swords, TrendingUp, Award, Zap, Timer, Camera, RefreshCw, Home, Plane, UserCircle, ArrowUp, ArrowDown } from 'lucide-react';
 import { Button } from './components/ui/button';
 import { cn } from './lib/utils';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from './components/ui/card';
@@ -316,9 +316,12 @@ export default function App() {
   const [lastMatch, setLastMatch] = useState<Match | null>(null);
   const [matches, setMatches] = useState<Match[]>([]);
   const [isUploading, setIsUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(0);
+  const uploadProgressRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [uploadText, setUploadText] = useState('');
   const [uploadImages, setUploadImages] = useState<string[]>([]);
+  const [isNearBottom, setIsNearBottom] = useState(false);
   const [newSeasonName, setNewSeasonName] = useState('');
   const [newSeasonTeam, setNewSeasonTeam] = useState('');
   const [newSeasonColor, setNewSeasonColor] = useState('#059669');
@@ -494,6 +497,19 @@ export default function App() {
     }
   }, [selectedManager]);
 
+  // Scroll position tracking for floating scroll arrow
+  useEffect(() => {
+    const handleScroll = () => {
+      const scrollTop = window.scrollY;
+      const windowHeight = window.innerHeight;
+      const docHeight = document.documentElement.scrollHeight;
+      setIsNearBottom(scrollTop + windowHeight >= docHeight - 200);
+    };
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    handleScroll();
+    return () => window.removeEventListener('scroll', handleScroll);
+  }, []);
+
   const handleCreateSeason = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newSeasonName.trim()) {
@@ -609,11 +625,38 @@ export default function App() {
     }
   };
 
+  const startUploadProgress = useCallback(() => {
+    setUploadProgress(0);
+    if (uploadProgressRef.current) clearInterval(uploadProgressRef.current);
+    let progress = 0;
+    uploadProgressRef.current = setInterval(() => {
+      // Slow down as we approach 90% — never reach 100% until done
+      const remaining = 90 - progress;
+      const increment = Math.max(0.3, remaining * 0.04);
+      progress = Math.min(90, progress + increment);
+      setUploadProgress(Math.round(progress));
+    }, 300);
+  }, []);
+
+  const stopUploadProgress = useCallback((success: boolean) => {
+    if (uploadProgressRef.current) {
+      clearInterval(uploadProgressRef.current);
+      uploadProgressRef.current = null;
+    }
+    if (success) {
+      setUploadProgress(100);
+      setTimeout(() => setUploadProgress(0), 1500);
+    } else {
+      setUploadProgress(0);
+    }
+  }, []);
+
   const handleUploadStats = async () => {
     if (!selectedSeason || (!uploadText.trim() && uploadImages.length === 0)) return;
 
     setIsUploading(true);
     setUploadError(null);
+    startUploadProgress();
     try {
       const res = await fetch('/api/upload-stats', {
         method: 'POST',
@@ -627,6 +670,7 @@ export default function App() {
 
       if (res.ok) {
         const result = await res.json();
+        stopUploadProgress(true);
         setUploadText('');
         setUploadImages([]);
         setUploadError(null);
@@ -654,11 +698,15 @@ export default function App() {
         await fetchSeasonStats(selectedSeason.id, selectedCompetition);
         fetchSeasonManagers(selectedSeason.id, selectedCompetition);
 
+        // Auto-scroll to top after successful upload
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+
         alert(successMsg);
 
         // Auto-backup: download full backup after every successful upload
         handleExport(true);
       } else {
+        stopUploadProgress(false);
         const errorText = await res.text().catch(() => '');
         const isOverloaded = res.status === 529 || errorText.includes('overloaded');
         const errorMsg = isOverloaded
@@ -668,6 +716,7 @@ export default function App() {
         setUploadError(errorMsg);
       }
     } catch (error: any) {
+      stopUploadProgress(false);
       console.error('Error uploading stats:', error);
       setUploadError(`Error uploading stats: ${error.message || 'Please try again.'}`);
     } finally {
@@ -890,6 +939,7 @@ export default function App() {
     if (e) e.preventDefault();
     if (!editingMatch) return;
 
+    const scrollY = window.scrollY;
     try {
       const res = await fetch(`/api/matches/${editingMatch.id}`, {
         method: 'PUT',
@@ -901,9 +951,11 @@ export default function App() {
         const data = await res.json();
         setEditingMatch(null);
         if (selectedSeason) {
-          fetchSeasonStats(selectedSeason.id, selectedCompetition);
+          await fetchSeasonStats(selectedSeason.id, selectedCompetition);
           fetchSeasonManagers(selectedSeason.id, selectedCompetition);
         }
+        // Restore scroll position after re-render
+        requestAnimationFrame(() => window.scrollTo(0, scrollY));
 
         // Show propagation notification if matches were auto-updated
         if (data.propagated && data.propagated.length > 0) {
@@ -1409,7 +1461,7 @@ export default function App() {
           </div>
 
           <div className="flex items-center gap-1.5 sm:gap-2 flex-shrink-0">
-            <div className="hidden sm:flex items-center gap-1">
+            <div className="hidden lg:flex items-center gap-1">
               <select
                 className="border-none text-white text-xs sm:text-sm rounded-md py-1 sm:py-1.5 pl-2 sm:pl-3 pr-6 sm:pr-8 focus:ring-2 focus:ring-white/20 max-w-[160px]"
                 style={{ backgroundColor: theme.primary + 'cc' }}
@@ -1495,8 +1547,8 @@ export default function App() {
             </Button>
           </div>
         </div>
-        {/* Mobile competition filter - shown below header on small screens */}
-        <div className="sm:hidden px-3 pb-2 flex items-center gap-1.5">
+        {/* Mobile/tablet competition filter - shown below header on screens < lg */}
+        <div className="lg:hidden px-3 pb-2 flex items-center gap-1.5">
           <select
             className="flex-1 border-none text-white text-xs rounded-md py-1.5 pl-2 pr-6 focus:ring-2 focus:ring-white/20"
             style={{ backgroundColor: theme.primary + 'cc' }}
@@ -5587,6 +5639,24 @@ export default function App() {
                   </Button>
                 </div>
               )}
+              {isUploading && (
+                <div className="w-full">
+                  <div className="flex items-center justify-between mb-1.5">
+                    <span className="text-xs font-medium text-gray-300">Processing with Claude AI...</span>
+                    <span className="text-xs font-bold" style={{ color: theme.primary }}>{uploadProgress}%</span>
+                  </div>
+                  <div className="w-full bg-gray-800 rounded-full h-3 overflow-hidden">
+                    <div
+                      className="h-full rounded-full transition-all duration-300 ease-out"
+                      style={{
+                        width: `${uploadProgress}%`,
+                        backgroundColor: theme.primary,
+                        boxShadow: `0 0 8px ${theme.primary}88`,
+                      }}
+                    />
+                  </div>
+                </div>
+              )}
               <Button
                 onClick={handleUploadStats}
                 disabled={isUploading || (!uploadText.trim() && uploadImages.length === 0) || !selectedSeason}
@@ -5599,7 +5669,7 @@ export default function App() {
                       <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
                       <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
                     </svg>
-                    Processing...
+                    Processing... {uploadProgress}%
                   </span>
                 ) : (
                   'Process & Update Stats'
@@ -6132,6 +6202,21 @@ export default function App() {
         </AnimatePresence>
 
       </main>
+
+      {/* Floating scroll arrow */}
+      <button
+        onClick={() => {
+          if (isNearBottom) {
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          } else {
+            window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'smooth' });
+          }
+        }}
+        className="fixed bottom-4 right-4 z-50 p-3 rounded-full shadow-lg shadow-black/40 border border-white/10 text-white transition-all duration-200 hover:scale-110 active:scale-95"
+        style={{ backgroundColor: theme.primary }}
+      >
+        {isNearBottom ? <ArrowUp className="w-5 h-5" /> : <ArrowDown className="w-5 h-5" />}
+      </button>
     </div>
   );
 }
