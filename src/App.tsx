@@ -379,6 +379,7 @@ export default function App() {
   const [selectedPositionChart, setSelectedPositionChart] = useState<{ position: string; type: 'goals' | 'assists' } | null>(null);
   const [hoveredPieSegment, setHoveredPieSegment] = useState<{ type: 'goals' | 'assists'; index: number } | null>(null);
   const [expandedVenue, setExpandedVenue] = useState<'home' | 'away' | null>(null);
+  const [venueResultFilter, setVenueResultFilter] = useState<'W' | 'D' | 'L' | null>(null);
   const [summaryExpandedMatchId, setSummaryExpandedMatchId] = useState<number | null>(null);
   const [summaryHighlightMatchId, setSummaryHighlightMatchId] = useState<number | null>(null);
 
@@ -4218,12 +4219,13 @@ export default function App() {
 
           const VenueBlock = ({ venueType, label, icon: Icon, stats, vMatches, color, bgColor, borderColor }: { venueType: 'home' | 'away'; label: string; icon: any; stats: ReturnType<typeof calcVenueStats>; vMatches: Match[]; color: string; bgColor: string; borderColor: string }) => {
             const isExpanded = expandedVenue === venueType;
+            const activeFilter = isExpanded ? venueResultFilter : null;
             const topPlayer = getTopPlayer(vMatches);
             return (
               <div className={`bg-[#12121c] rounded-2xl border ${borderColor} overflow-hidden shadow-lg shadow-black/30`}>
                 <div
                   className={`px-4 py-2.5 border-b border-gray-800 flex items-center gap-2 ${bgColor} cursor-pointer hover:brightness-110 transition-all`}
-                  onClick={() => setExpandedVenue(isExpanded ? null : venueType)}
+                  onClick={() => { setExpandedVenue(isExpanded ? null : venueType); setVenueResultFilter(null); }}
                 >
                   <Icon className={`w-4 h-4 ${color}`} />
                   <h3 className={`text-sm font-bold ${color}`}>{label}</h3>
@@ -4237,15 +4239,24 @@ export default function App() {
                     <>
                       {/* W/D/L Row */}
                       <div className="grid grid-cols-3 gap-2 mb-3">
-                        <div className="bg-emerald-500/10 rounded-lg p-2 text-center border border-emerald-500/15">
+                        <div
+                          className={cn("bg-emerald-500/10 rounded-lg p-2 text-center border cursor-pointer transition-all hover:brightness-125", activeFilter === 'W' ? 'border-emerald-400 ring-1 ring-emerald-400/50' : 'border-emerald-500/15')}
+                          onClick={() => { if (!isExpanded) setExpandedVenue(venueType); setVenueResultFilter(activeFilter === 'W' ? null : 'W'); }}
+                        >
                           <div className="text-[10px] text-emerald-500 uppercase tracking-wider">Wins</div>
                           <div className="text-xl font-bold text-emerald-400">{stats.wins}</div>
                         </div>
-                        <div className="bg-gray-500/10 rounded-lg p-2 text-center border border-gray-600/15">
+                        <div
+                          className={cn("bg-gray-500/10 rounded-lg p-2 text-center border cursor-pointer transition-all hover:brightness-125", activeFilter === 'D' ? 'border-gray-400 ring-1 ring-gray-400/50' : 'border-gray-600/15')}
+                          onClick={() => { if (!isExpanded) setExpandedVenue(venueType); setVenueResultFilter(activeFilter === 'D' ? null : 'D'); }}
+                        >
                           <div className="text-[10px] text-gray-400 uppercase tracking-wider">Draws</div>
                           <div className="text-xl font-bold text-gray-300">{stats.draws}</div>
                         </div>
-                        <div className="bg-rose-500/10 rounded-lg p-2 text-center border border-rose-500/15">
+                        <div
+                          className={cn("bg-rose-500/10 rounded-lg p-2 text-center border cursor-pointer transition-all hover:brightness-125", activeFilter === 'L' ? 'border-rose-400 ring-1 ring-rose-400/50' : 'border-rose-500/15')}
+                          onClick={() => { if (!isExpanded) setExpandedVenue(venueType); setVenueResultFilter(activeFilter === 'L' ? null : 'L'); }}
+                        >
                           <div className="text-[10px] text-rose-500 uppercase tracking-wider">Losses</div>
                           <div className="text-xl font-bold text-rose-400">{stats.losses}</div>
                         </div>
@@ -4325,13 +4336,20 @@ export default function App() {
                           <div>
                             <p className="text-[10px] text-gray-400 uppercase tracking-wider mb-2 flex items-center gap-1">
                               <Calendar className="w-3 h-3" /> Match Results
+                              {activeFilter && <span className="text-[9px] ml-1 px-1.5 py-0.5 rounded-full bg-gray-800 text-gray-400">
+                                {activeFilter === 'W' ? 'Wins' : activeFilter === 'D' ? 'Draws' : 'Losses'}
+                              </span>}
                             </p>
                             <div className="divide-y divide-gray-800/50 rounded-lg border border-gray-800/30 overflow-hidden max-h-60 overflow-y-auto">
-                              {vMatches.slice().reverse().map(m => {
+                              {vMatches.slice().reverse().filter(m => {
+                                if (!activeFilter) return true;
+                                const r = m.goals_for > m.goals_against ? 'W' : m.goals_for < m.goals_against ? 'L' : 'D';
+                                return r === activeFilter;
+                              }).map(m => {
                                 const r = m.goals_for > m.goals_against ? 'W' : m.goals_for < m.goals_against ? 'L' : 'D';
                                 const rColor = r === 'W' ? 'text-emerald-400 bg-emerald-500/15' : r === 'L' ? 'text-rose-400 bg-rose-500/15' : 'text-gray-400 bg-gray-700/50';
                                 return (
-                                  <div key={m.id} className="px-3 py-2 flex items-center gap-2 bg-[#0a0a15] hover:bg-[#0f0f1a]">
+                                  <div key={m.id} className="px-3 py-2 flex items-center gap-2 bg-[#0a0a15] hover:bg-[#0f0f1a] cursor-pointer transition-colors" onClick={() => setViewingMatchId(m.id)}>
                                     <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${rColor}`}>{r}</span>
                                     <span className="text-xs text-gray-500 w-16 flex-shrink-0">
                                       {m.match_date ? new Date(m.match_date + 'T00:00:00').toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit' }) : '—'}
