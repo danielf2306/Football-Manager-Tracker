@@ -4816,7 +4816,7 @@ export default function App() {
             {/* Chart Section */}
             {playerStats.some(p => p.goals > 0 || p.assists > 0) && (() => {
               const allContributors = [...playerStats].filter(p => p.goals > 0 || p.assists > 0).sort((a,b) => (b.goals + b.assists) - (a.goals + a.assists));
-              const chartData = allContributors.filter(p => (p.goals + p.assists) >= 10);
+              const chartData = allContributors.slice(0, 5);
               return (
               <div className="bg-[#12121c] rounded-2xl border border-gray-800 overflow-hidden shadow-lg shadow-black/30">
                 <div className="px-5 py-3 border-b border-gray-800 flex items-center gap-2">
@@ -4825,14 +4825,15 @@ export default function App() {
                 </div>
                 <div className="p-5">
                   {chartData.length > 0 ? (
-                    <div className="h-[420px] w-full">
+                    <div className="h-[320px] w-full">
                       <ResponsiveContainer width="100%" height="100%">
                         <BarChart
                           data={chartData}
-                          margin={{ top: 20, right: 30, left: 20, bottom: 60 }}
+                          margin={{ top: 20, right: 30, left: 20, bottom: 50 }}
+                          barSize={40}
                         >
                           <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#1e1e2e" />
-                          <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fill: '#6b7280', fontSize: 11, dy: 8 }} angle={-35} textAnchor="end" interval={0} />
+                          <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fill: '#6b7280', fontSize: 12, dy: 8 }} angle={-20} textAnchor="end" interval={0} />
                           <YAxis axisLine={false} tickLine={false} tick={{ fill: '#6b7280', fontSize: 12 }} />
                           <RechartsTooltip
                             cursor={{fill: '#1a1a2e'}}
@@ -4844,7 +4845,7 @@ export default function App() {
                       </ResponsiveContainer>
                     </div>
                   ) : (
-                    <p className="text-center text-sm text-gray-500 py-6">No player has reached 10 goal contributions yet</p>
+                    <p className="text-center text-sm text-gray-500 py-6">No goal contributions yet</p>
                   )}
                   <div className="flex justify-center pt-3">
                     <button
