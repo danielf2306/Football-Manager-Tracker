@@ -675,59 +675,109 @@ export default function App() {
     }
   };
 
+  const compressImageFile = (file: File): Promise<string> => {
+    return new Promise<string>((resolve) => {
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        const img = new window.Image();
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          const MAX_WIDTH = 1600;
+          const MAX_HEIGHT = 1600;
+          let width = img.width;
+          let height = img.height;
+
+          if (width > height) {
+            if (width > MAX_WIDTH) {
+              height *= MAX_WIDTH / width;
+              width = MAX_WIDTH;
+            }
+          } else {
+            if (height > MAX_HEIGHT) {
+              width *= MAX_HEIGHT / height;
+              height = MAX_HEIGHT;
+            }
+          }
+
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          if (ctx) {
+            ctx.drawImage(img, 0, 0, width, height);
+            resolve(canvas.toDataURL('image/jpeg', 0.8));
+          } else {
+            resolve(reader.result as string);
+          }
+        };
+        img.src = reader.result as string;
+      };
+      reader.readAsDataURL(file);
+    });
+  };
+
+  const processImageFiles = (files: File[]) => {
+    const imageFiles = files.filter(f => f.type.startsWith('image/'));
+    if (imageFiles.length === 0) return;
+    const remainingSlots = 20 - uploadImages.length;
+    if (remainingSlots <= 0) {
+      alert('You can only upload up to 20 images.');
+      return;
+    }
+    const filesToProcess = imageFiles.slice(0, remainingSlots);
+    Promise.all(filesToProcess.map(compressImageFile)).then(newImages => {
+      setUploadImages(prev => [...prev, ...newImages]);
+    });
+  };
+
   const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = Array.from(e.target.files || []);
-    if (files.length > 0) {
-      const remainingSlots = 20 - uploadImages.length;
-      if (remainingSlots <= 0) {
-        alert('You can only upload up to 20 images.');
-        return;
-      }
+    const files = e.target.files ? Array.from(e.target.files) as File[] : [];
+    if (files.length > 0) processImageFiles(files);
+  };
 
-      const filesToProcess = files.slice(0, remainingSlots);
-      const promises = filesToProcess.map((file: File) => {
-        return new Promise<string>((resolve) => {
-          const reader = new FileReader();
-          reader.onloadend = () => {
-            const img = new window.Image();
-            img.onload = () => {
-              const canvas = document.createElement('canvas');
-              const MAX_WIDTH = 1600;
-              const MAX_HEIGHT = 1600;
-              let width = img.width;
-              let height = img.height;
+  const [isDraggingOver, setIsDraggingOver] = useState(false);
+  const dragCounter = React.useRef(0);
 
-              if (width > height) {
-                if (width > MAX_WIDTH) {
-                  height *= MAX_WIDTH / width;
-                  width = MAX_WIDTH;
-                }
-              } else {
-                if (height > MAX_HEIGHT) {
-                  width *= MAX_HEIGHT / height;
-                  height = MAX_HEIGHT;
-                }
-              }
+  const handleDragEnter = (e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    dragCounter.current++;
+    if (e.dataTransfer.types.includes('Files')) {
+      setIsDraggingOver(true);
+    }
+  };
 
-              canvas.width = width;
-              canvas.height = height;
-              const ctx = canvas.getContext('2d');
-              if (ctx) {
-                ctx.drawImage(img, 0, 0, width, height);
-                resolve(canvas.toDataURL('image/jpeg', 0.8));
-              } else {
-                resolve(reader.result as string);
-              }
-            };
-            img.src = reader.result as string;
-          };
-          reader.readAsDataURL(file);
-        });
-      });
+  const handleDragLeave = (e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    dragCounter.current--;
+    if (dragCounter.current === 0) {
+      setIsDraggingOver(false);
+    }
+  };
 
-      Promise.all(promises).then(newImages => {
-        setUploadImages(prev => [...prev, ...newImages]);
-      });
+  const handleDragOver = (e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+  };
+
+  const handleDrop = (e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsDraggingOver(false);
+    dragCounter.current = 0;
+    const files = Array.from(e.dataTransfer.files) as File[];
+    if (files.length > 0) processImageFiles(files);
+  };
+
+  const handlePaste = (e: React.ClipboardEvent) => {
+    const items = Array.from(e.clipboardData.items) as DataTransferItem[];
+    const imageFiles = items
+      .filter((item: DataTransferItem) => item.type.startsWith('image/'))
+      .map((item: DataTransferItem) => item.getAsFile())
+      .filter((f: File | null): f is File => f !== null);
+    if (imageFiles.length > 0) {
+      e.preventDefault();
+      processImageFiles(imageFiles);
     }
   };
 
@@ -1346,9 +1396,9 @@ export default function App() {
   })();
 
   return (
-    <div className="min-h-screen bg-[#0a0a0f] text-gray-100 font-sans pb-12">
+    <div className="min-h-[100dvh] bg-[#0a0a0f] text-gray-100 font-sans pb-12">
       <header className="text-white sticky top-0 z-10 shadow-lg shadow-black/40 transition-colors duration-500 border-b border-white/10" style={{ backgroundColor: theme.primary }}>
-        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-14 sm:h-16 flex items-center justify-between gap-2">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-12 sm:h-16 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
             <div className="p-1.5 bg-white/15 rounded-lg hidden sm:block">
               <Trophy className="w-5 h-5 flex-shrink-0" />
@@ -5424,19 +5474,34 @@ export default function App() {
         })()}
 
         {/* Upload Section at the bottom */}
-        <div className="bg-[#12121c] rounded-2xl border border-gray-800 overflow-hidden shadow-lg shadow-black/30 mt-6">
+        <div
+          className={`bg-[#12121c] rounded-2xl border-2 overflow-hidden shadow-lg shadow-black/30 mt-6 transition-colors ${isDraggingOver ? 'border-emerald-500 bg-emerald-500/5' : 'border-gray-800'}`}
+          onDragEnter={handleDragEnter}
+          onDragLeave={handleDragLeave}
+          onDragOver={handleDragOver}
+          onDrop={handleDrop}
+          onPaste={handlePaste}
+        >
           <div className="p-4 sm:p-5 border-b border-gray-800" style={{ backgroundColor: theme.primary + '10' }}>
             <h2 className="text-base sm:text-lg font-bold text-white flex items-center gap-2">
               <Upload className="w-5 h-5" style={{ color: theme.primary }} />
               Upload Match Stats
             </h2>
             <p className="text-xs sm:text-sm text-gray-400 mt-1">
-              Upload a screenshot or describe your stats. Claude will extract them automatically.
+              Upload, drag & drop, or paste (Ctrl+V) screenshots. Claude will extract them automatically.
             </p>
           </div>
           <div className="p-4 sm:p-5">
             <div className="space-y-4">
-              {uploadImages.length > 0 ? (
+              {isDraggingOver && (
+                <div className="flex items-center justify-center h-32 border-2 border-emerald-500 border-dashed rounded-lg bg-emerald-500/10">
+                  <div className="text-center">
+                    <Upload className="w-10 h-10 mx-auto mb-2 text-emerald-400" />
+                    <p className="text-sm font-semibold text-emerald-400">Drop images here</p>
+                  </div>
+                </div>
+              )}
+              {!isDraggingOver && uploadImages.length > 0 ? (
                 <div className="flex flex-wrap gap-4">
                   {uploadImages.map((img, idx) => (
                     <div key={idx} className="relative inline-block">
@@ -5469,12 +5534,12 @@ export default function App() {
                     </div>
                   )}
                 </div>
-              ) : (
+              ) : !isDraggingOver && (
                 <div className="flex items-center justify-center w-full gap-3">
                   <label className="flex flex-col items-center justify-center flex-1 h-32 border-2 border-gray-700 border-dashed rounded-lg cursor-pointer bg-[#0f0f1a] hover:bg-gray-800/50 transition-colors">
                     <div className="flex flex-col items-center justify-center pt-5 pb-6">
                       <ImageIcon className="w-8 h-8 mb-3 text-gray-500" />
-                      <p className="mb-2 text-sm text-gray-400"><span className="font-semibold">Upload screenshots</span></p>
+                      <p className="mb-2 text-sm text-gray-400"><span className="font-semibold">Upload, drop, or paste</span></p>
                       <p className="text-xs text-gray-600">PNG, JPG up to 10MB</p>
                     </div>
                     <input type="file" className="hidden" accept="image/*" multiple onChange={handleImageUpload} />
@@ -5492,6 +5557,7 @@ export default function App() {
                 placeholder="Or paste match stats here... e.g., 'Won 3-1 against Hapoel Tel Aviv in Ligat Ha'Al. Goals: David (2), Pierrot. Possession 60%...'"
                 value={uploadText}
                 onChange={(e) => setUploadText(e.target.value)}
+                onPaste={handlePaste}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' && !e.shiftKey) {
                     e.preventDefault();
