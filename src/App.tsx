@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
-import { Upload, Download, Plus, Trophy, Activity, Target, Users, ChevronDown, ChevronUp, Image as ImageIcon, X, Flame, Shield, Calendar, Trash2, Edit2, Star, Swords, TrendingUp, Award, Zap, Timer, Camera, RefreshCw, Home, Plane, UserCircle, ArrowUp, ArrowDown } from 'lucide-react';
+import { Upload, Download, Plus, Trophy, Activity, Target, Users, ChevronDown, ChevronUp, ChevronLeft, ChevronRight, Image as ImageIcon, X, Flame, Shield, Calendar, Trash2, Edit2, Star, Swords, TrendingUp, Award, Zap, Timer, Camera, RefreshCw, Home, Plane, UserCircle, ArrowUp, ArrowDown } from 'lucide-react';
 import { Button } from './components/ui/button';
 import { cn } from './lib/utils';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from './components/ui/card';
@@ -4463,8 +4463,8 @@ export default function App() {
                           <Button
                             variant="ghost" size="sm"
                             className="opacity-0 group-hover:opacity-100 transition-opacity text-gray-500 hover:text-white hidden sm:flex"
-                            onClick={(e) => { e.stopPropagation(); setEditingMatch(match); setIsAddingPlayer(false); }}
-                            title="Edit match"
+                            onClick={(e) => { e.stopPropagation(); setViewingMatchId(match.id); }}
+                            title="View match"
                           >
                             <Edit2 className="w-4 h-4" />
                           </Button>
@@ -4482,7 +4482,7 @@ export default function App() {
                             <Button
                               variant="ghost" size="sm"
                               className="text-gray-500 hover:text-white p-1"
-                              onClick={(e) => { e.stopPropagation(); setEditingMatch(match); setIsAddingPlayer(false); }}
+                              onClick={(e) => { e.stopPropagation(); setViewingMatchId(match.id); }}
                             >
                               <Edit2 className="w-4 h-4" />
                             </Button>
@@ -6019,6 +6019,11 @@ export default function App() {
             const resultLabel = result === 'W' ? 'Win' : result === 'L' ? 'Loss' : 'Draw';
             const resultColor = result === 'W' ? 'text-emerald-400' : result === 'L' ? 'text-rose-400' : 'text-gray-400';
             const resultBg = result === 'W' ? 'bg-emerald-500/10 border-emerald-500/30' : result === 'L' ? 'bg-rose-500/10 border-rose-500/30' : 'bg-gray-700/30 border-gray-600/30';
+            // Navigation: find current index in season matches (sorted by date desc)
+            const seasonMatches = matches.filter(m => m.season_id === vm.season_id);
+            const currentIdx = seasonMatches.findIndex(m => m.id === viewingMatchId);
+            const prevMatch = currentIdx > 0 ? seasonMatches[currentIdx - 1] : null;
+            const nextMatch = currentIdx < seasonMatches.length - 1 ? seasonMatches[currentIdx + 1] : null;
             return (
               <motion.div
                 initial={{ opacity: 0 }}
@@ -6027,19 +6032,30 @@ export default function App() {
                 className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-2 sm:p-4"
                 onClick={() => setViewingMatchId(null)}
               >
-                <motion.div
-                  initial={{ scale: 0.9, opacity: 0 }}
-                  animate={{ scale: 1, opacity: 1 }}
-                  exit={{ scale: 0.9, opacity: 0 }}
-                  className="bg-[#12121c] rounded-2xl border border-gray-800 w-full max-w-lg max-h-[90vh] overflow-hidden shadow-2xl"
-                  onClick={e => e.stopPropagation()}
-                >
+                <div className="flex items-center gap-2 w-full max-w-lg" onClick={e => e.stopPropagation()}>
+                  {/* Prev match arrow */}
+                  <button
+                    onClick={() => prevMatch && setViewingMatchId(prevMatch.id)}
+                    disabled={!prevMatch}
+                    className={cn("flex-shrink-0 p-2 rounded-full transition-colors", prevMatch ? "text-white hover:bg-white/10" : "text-gray-700 cursor-default")}
+                  >
+                    <ChevronLeft className="w-6 h-6" />
+                  </button>
+
+                  <motion.div
+                    key={viewingMatchId}
+                    initial={{ scale: 0.9, opacity: 0 }}
+                    animate={{ scale: 1, opacity: 1 }}
+                    exit={{ scale: 0.9, opacity: 0 }}
+                    className="bg-[#12121c] rounded-2xl border border-gray-800 w-full max-h-[90vh] overflow-hidden shadow-2xl"
+                  >
                   {/* Header */}
                   <div className="px-5 py-4 border-b border-gray-800">
                     <div className="flex items-center justify-between mb-2">
                       <div className="flex items-center gap-2">
                         <Trophy className="w-5 h-5" style={{ color: theme.primary }} />
                         <h3 className="text-lg font-bold text-white">Match Details</h3>
+                        <span className="text-xs text-gray-500">{currentIdx + 1}/{seasonMatches.length}</span>
                       </div>
                       <div className="flex items-center gap-1">
                         <button onClick={() => { setViewingMatchId(null); setEditingMatch(vm); setIsAddingPlayer(false); }} className="text-gray-400 hover:text-white transition-colors p-1 rounded-lg hover:bg-gray-800" title="Edit match">
@@ -6176,6 +6192,16 @@ export default function App() {
                     )}
                   </div>
                 </motion.div>
+
+                  {/* Next match arrow */}
+                  <button
+                    onClick={() => nextMatch && setViewingMatchId(nextMatch.id)}
+                    disabled={!nextMatch}
+                    className={cn("flex-shrink-0 p-2 rounded-full transition-colors", nextMatch ? "text-white hover:bg-white/10" : "text-gray-700 cursor-default")}
+                  >
+                    <ChevronRight className="w-6 h-6" />
+                  </button>
+                </div>
               </motion.div>
             );
           })()}
