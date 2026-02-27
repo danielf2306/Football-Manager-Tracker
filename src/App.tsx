@@ -676,15 +676,26 @@ export default function App() {
         setUploadError(null);
 
         // Build success message with match details
-        const matchCount = result.matchesInserted || 1;
+        const matchCount = result.matchesInserted || 0;
         const insertedMatches = result.insertedMatches || [];
-        let successMsg = matchCount === 1
-          ? 'Data uploaded successfully!'
-          : `${matchCount} matches uploaded successfully!`;
+        const skippedDuplicates: string[] = result.skippedDuplicates || [];
+
+        let successMsg = '';
+        if (matchCount === 0 && skippedDuplicates.length > 0) {
+          successMsg = `All ${skippedDuplicates.length} match(es) already exist — no duplicates added.`;
+        } else if (matchCount === 1) {
+          successMsg = 'Data uploaded successfully!';
+        } else {
+          successMsg = `${matchCount} matches uploaded successfully!`;
+        }
 
         if (insertedMatches.length > 0) {
           const matchDetails = insertedMatches.map((m: any) => `• ${m.opponent} ${m.score} (${m.competition})`).join('\n');
           successMsg += `\n\n${matchDetails}`;
+        }
+
+        if (skippedDuplicates.length > 0 && matchCount > 0) {
+          successMsg += `\n\nSkipped ${skippedDuplicates.length} duplicate(s):\n${skippedDuplicates.map((d: string) => `• ${d}`).join('\n')}`;
         }
 
         // Check for players without positions and alert the user

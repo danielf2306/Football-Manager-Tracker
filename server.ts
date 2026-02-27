@@ -1082,6 +1082,7 @@ app.post('/api/upload-stats', async (req, res) => {
     const playersWithoutPosition: string[] = [];
     const insertedMatches: { opponent: string; competition: string; score: string }[] = [];
     const insertedMatchData: { matchId: number | bigint; data: any }[] = [];
+    const skippedDuplicates: string[] = [];
 
     db.transaction(() => {
       const insertMatch = db.prepare(`
@@ -1101,7 +1102,25 @@ app.post('/api/upload-stats', async (req, res) => {
         VALUES (?, ?, ?, ?, ?, ?)
       `);
 
+      // Duplicate detection: check by season, opponent, date, and score
+      const findDuplicate = db.prepare(`
+        SELECT id FROM matches
+        WHERE season_id = ? AND opponent = ? AND match_date = ? AND goals_for = ? AND goals_against = ?
+        LIMIT 1
+      `);
+
       for (const data of matchesArray) {
+        // Check for duplicate match before inserting
+        const opponent = data.opponent || 'Unknown';
+        const matchDate = data.match_date || new Date().toISOString().split('T')[0];
+        const goalsFor = data.goals_for || 0;
+        const goalsAgainst = data.goals_against || 0;
+
+        const existingMatch = findDuplicate.get(seasonId, opponent, matchDate, goalsFor, goalsAgainst);
+        if (existingMatch) {
+          skippedDuplicates.push(`${opponent} ${goalsFor}-${goalsAgainst} (${matchDate})`);
+          continue; // Skip this duplicate match
+        }
         // Count own goals from goal_events
         const ownGoalsCount = (data.goal_events && Array.isArray(data.goal_events))
           ? data.goal_events.filter((e: any) => e.is_own_goal && !e.is_penalty_missed).length
@@ -1273,7 +1292,7 @@ app.post('/api/upload-stats', async (req, res) => {
       }
     }
 
-    res.json({ success: true, matchesInserted: insertedMatches.length, insertedMatches, playersWithoutPosition });
+    res.json({ success: true, matchesInserted: insertedMatches.length, insertedMatches, playersWithoutPosition, skippedDuplicates });
   } catch (error: any) {
     console.error('Error processing stats:', error);
     res.status(500).json({ error: `Failed to process stats: ${error.message || 'Unknown error'}` });
