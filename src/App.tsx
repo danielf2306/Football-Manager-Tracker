@@ -702,10 +702,11 @@ export default function App() {
         // Auto-scroll to top after successful upload
         window.scrollTo({ top: 0, behavior: 'smooth' });
 
-        alert(successMsg);
-
-        // Auto-backup: download full backup after every successful upload
-        handleExport(true);
+        // Show success and ask about backup
+        const wantsBackup = confirm(successMsg + '\n\nDownload backup?');
+        if (wantsBackup) {
+          handleExport(true);
+        }
       } else {
         stopUploadProgress(false);
         const errorText = await res.text().catch(() => '');
