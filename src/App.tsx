@@ -3019,16 +3019,19 @@ export default function App() {
                       {seasonTrophies.map(t => (
                         <div key={t.id} className={cn(
                           "flex items-center gap-3 p-3 rounded-lg border",
-                          t.result === 'winner' ? "bg-amber-500/10 border-amber-500/30" :
-                          t.result === 'runner-up' ? "bg-gray-400/10 border-gray-400/30" :
+                          t.result === 'winner' || t.result === 'position-1' ? "bg-amber-500/10 border-amber-500/30" :
+                          t.result === 'runner-up' || t.result === 'position-2' ? "bg-gray-400/10 border-gray-400/30" :
+                          t.result === 'position-3' ? "bg-orange-500/10 border-orange-500/30" :
+                          t.result === 'qualified' ? "bg-emerald-500/10 border-emerald-500/30" :
+                          t.result === 'not-qualified' ? "bg-rose-500/10 border-rose-500/30" :
                           "bg-[#0f0f1a] border-gray-800/50"
                         )}>
                           <div className="text-2xl">
-                            {t.result === 'winner' ? '🏆' : t.result === 'runner-up' ? '🥈' : t.result === 'semi-final' ? '4️⃣' : t.result === 'quarter-final' ? '8️⃣' : '📋'}
+                            {t.result === 'winner' ? '🏆' : t.result === 'runner-up' ? '🥈' : t.result === 'qualified' ? '✅' : t.result === 'not-qualified' ? '❌' : t.result.startsWith('position-') ? `#${t.result.split('-')[1]}` : t.result === 'semi-final' ? '4️⃣' : t.result === 'quarter-final' ? '8️⃣' : '📋'}
                           </div>
                           <div className="flex-1 min-w-0">
                             <div className={cn("text-sm font-bold truncate", getCompetitionTheme(t.competition).color)}>{t.competition}</div>
-                            <div className="text-xs text-gray-400 capitalize">{t.result.replace(/-/g, ' ')}</div>
+                            <div className="text-xs text-gray-400 capitalize">{t.result.startsWith('position-') ? `${t.result.split('-')[1]}${['1','21'].includes(t.result.split('-')[1]) ? 'st' : ['2','22'].includes(t.result.split('-')[1]) ? 'nd' : ['3','23'].includes(t.result.split('-')[1]) ? 'rd' : 'th'} Place` : t.result.replace(/-/g, ' ')}</div>
                             {t.details && <div className="text-xs text-gray-500 mt-0.5 truncate">{t.details}</div>}
                           </div>
                           <button onClick={() => handleDeleteTrophy(t.id)} className="text-gray-600 hover:text-red-400 transition-colors flex-shrink-0">
@@ -3213,7 +3216,7 @@ export default function App() {
                     <select
                       className="w-full border border-gray-600 bg-[#0f0f1a] text-white rounded-md px-3 py-2 text-sm focus:ring-2 focus:ring-emerald-500 outline-none"
                       value={trophyCompetition}
-                      onChange={(e) => setTrophyCompetition(e.target.value)}
+                      onChange={(e) => { setTrophyCompetition(e.target.value); setTrophyResult(''); }}
                     >
                       <option value="">Select competition...</option>
                       {(seasonCompetitions.length > 0
@@ -3232,14 +3235,29 @@ export default function App() {
                       onChange={(e) => setTrophyResult(e.target.value)}
                     >
                       <option value="">Select result...</option>
-                      <option value="winner">Winner</option>
-                      <option value="runner-up">Runner Up</option>
-                      <option value="semi-final">Semi Final</option>
-                      <option value="quarter-final">Quarter Final</option>
-                      <option value="round-of-16">Round of 16</option>
-                      <option value="group-stage">Group Stage</option>
-                      <option value="qualifying-round">Qualifying Round</option>
-                      <option value="other">Other</option>
+                      {trophyCompetition === 'CL Qualifiers' ? (
+                        <>
+                          <option value="qualified">Qualified</option>
+                          <option value="not-qualified">Not Qualified</option>
+                        </>
+                      ) : trophyCompetition === "Ligat Ha'Al" ? (
+                        <>
+                          {Array.from({ length: 20 }, (_, i) => i + 1).map(pos => (
+                            <option key={pos} value={`position-${pos}`}>{pos}{pos === 1 ? 'st' : pos === 2 ? 'nd' : pos === 3 ? 'rd' : 'th'} Place</option>
+                          ))}
+                        </>
+                      ) : (
+                        <>
+                          <option value="winner">Winner</option>
+                          <option value="runner-up">Runner Up</option>
+                          <option value="semi-final">Semi Final</option>
+                          <option value="quarter-final">Quarter Final</option>
+                          <option value="round-of-16">Round of 16</option>
+                          <option value="group-stage">Group Stage</option>
+                          <option value="qualifying-round">Qualifying Round</option>
+                          <option value="other">Other</option>
+                        </>
+                      )}
                     </select>
                   </div>
                   <div>

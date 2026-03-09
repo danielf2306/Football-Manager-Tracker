@@ -1477,10 +1477,10 @@ app.get('/api/seasons/:id/summary', (req, res) => {
     const season = db.prepare('SELECT * FROM seasons WHERE id = ?').get(seasonId) as any;
     if (!season) return res.status(404).json({ error: 'Season not found' });
 
-    // Get previous season for the same team
+    // Get previous season for the same team (by creation order)
     const prevSeason = db.prepare(
-      'SELECT * FROM seasons WHERE team_name = ? AND id < ? ORDER BY id DESC LIMIT 1'
-    ).get(season.team_name, seasonId) as any;
+      'SELECT * FROM seasons WHERE team_name = ? AND created_at < ? ORDER BY created_at DESC LIMIT 1'
+    ).get(season.team_name, season.created_at) as any;
 
     const getSeasonData = (sid: number) => {
       const matches = db.prepare('SELECT * FROM matches WHERE season_id = ?').all(sid) as any[];
