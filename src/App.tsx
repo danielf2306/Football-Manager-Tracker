@@ -4368,6 +4368,7 @@ export default function App() {
           );
         })()}
 
+        {selectedSeason && (<>
         {/* Last Match Widget */}
         <div className="bg-[#12121c] rounded-2xl border border-gray-800 overflow-hidden shadow-lg shadow-black/30 cursor-pointer hover:border-gray-700 transition-colors" onClick={() => lastMatch && setViewingMatchId(lastMatch.id)}>
           <div className="px-5 py-3 border-b border-gray-800 flex items-center gap-2">
@@ -6014,6 +6015,7 @@ export default function App() {
             </div>
           </div>
         </div>
+        </>)}
 
         {/* All Player Ratings Modal */}
         <AnimatePresence>
