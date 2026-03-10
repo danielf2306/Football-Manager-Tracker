@@ -415,6 +415,7 @@ export default function App() {
   const [showTeamOverview, setShowTeamOverview] = useState(false);
   const [teamOverviewData, setTeamOverviewData] = useState<any>(null);
   const [loadingTeamOverview, setLoadingTeamOverview] = useState(false);
+  const [homeCompetitionFilter, setHomeCompetitionFilter] = useState<string>('All');
 
   const theme = getTeamTheme(selectedSeason?.team_name || teamOverviewData?.teamName, selectedSeason?.team_color);
   const competitions = (() => {
@@ -666,12 +667,13 @@ export default function App() {
     }
   };
 
-  const fetchTeamOverview = async (teamNameOverride?: string) => {
-    const teamName = teamNameOverride || selectedSeason?.team_name;
+  const fetchTeamOverview = async (teamNameOverride?: string, competition?: string) => {
+    const teamName = teamNameOverride || selectedSeason?.team_name || teamOverviewData?.teamName;
     if (!teamName) return;
     setLoadingTeamOverview(true);
     try {
-      const res = await fetch(`/api/teams/${encodeURIComponent(teamName)}/overview`);
+      const compParam = competition && competition !== 'All' ? `?competition=${encodeURIComponent(competition)}` : '';
+      const res = await fetch(`/api/teams/${encodeURIComponent(teamName)}/overview${compParam}`);
       const data = await res.json();
       setTeamOverviewData(data);
     } catch (e) {
@@ -1682,8 +1684,8 @@ export default function App() {
               <h2 className="text-3xl sm:text-5xl font-extrabold text-white tracking-tight">
                 {TEAM_ENGLISH_NAMES[teamOverviewData.teamName] || teamOverviewData.teamName}
               </h2>
-              <p className="text-sm sm:text-base font-medium mt-2" style={{ color: theme.primary }}>
-                All Stats
+              <p className="text-sm sm:text-base font-medium mt-2" style={{ color: homeCompetitionFilter !== 'All' ? getCompetitionTheme(homeCompetitionFilter).accent : theme.primary }}>
+                {homeCompetitionFilter !== 'All' ? homeCompetitionFilter : 'All Stats'}
               </p>
               <span className="text-xs text-gray-500">{teamOverviewData.totalSeasons} seasons tracked</span>
             </div>
@@ -1787,10 +1789,22 @@ export default function App() {
             <div className="bg-[#12121c] rounded-xl border border-gray-800 p-4">
               <p className="text-[10px] sm:text-xs text-gray-400 uppercase tracking-wider mb-3 flex items-center gap-1 font-semibold">
                 <Shield className="w-3.5 h-3.5" /> By Competition
+                {homeCompetitionFilter !== 'All' && (
+                  <button className="ml-auto text-[10px] text-gray-500 hover:text-white px-2 py-0.5 rounded bg-gray-800 hover:bg-gray-700 transition-colors" onClick={() => { setHomeCompetitionFilter('All'); fetchTeamOverview(undefined, 'All'); }}>
+                    Show All
+                  </button>
+                )}
               </p>
               <div className="space-y-1.5">
                 {Object.entries(teamOverviewData.competitionBreakdown).sort((a: any, b: any) => b[1].matches - a[1].matches).map(([comp, data]: [string, any]) => (
-                  <div key={comp} className="flex items-center justify-between px-3 py-2.5 rounded-lg bg-[#0f0f1a] border border-gray-800/30">
+                  <div key={comp} className={cn(
+                    "flex items-center justify-between px-3 py-2.5 rounded-lg border cursor-pointer hover:bg-[#15152a] transition-colors",
+                    homeCompetitionFilter === comp ? `bg-[#15152a] border-${getCompetitionTheme(comp).accent}` : "bg-[#0f0f1a] border-gray-800/30"
+                  )} style={homeCompetitionFilter === comp ? { borderColor: getCompetitionTheme(comp).accent + '50', backgroundColor: getCompetitionTheme(comp).accent + '10' } : {}} onClick={() => {
+                    const newFilter = homeCompetitionFilter === comp ? 'All' : comp;
+                    setHomeCompetitionFilter(newFilter);
+                    fetchTeamOverview(undefined, newFilter);
+                  }}>
                     <span className={cn("text-xs font-bold", getCompetitionTheme(comp).color)}>{comp}</span>
                     <div className="flex items-center gap-3 text-[10px]">
                       <span className="text-gray-500">{data.matches}P</span>
