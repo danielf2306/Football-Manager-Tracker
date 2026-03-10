@@ -1554,6 +1554,178 @@ app.get('/api/seasons/:id/summary', (req, res) => {
   }
 });
 
+// Get head-to-head record against a specific opponent across all seasons for a team
+app.get('/api/teams/:teamName/opponents/:opponent', (req, res) => {
+  const teamName = req.params.teamName;
+  const opponent = req.params.opponent;
+
+  try {
+    const seasonIds = db.prepare('SELECT id, name FROM seasons WHERE team_name = ?').all(teamName) as any[];
+    if (seasonIds.length === 0) return res.json({ matches: [], record: { wins: 0, draws: 0, losses: 0, goalsFor: 0, goalsAgainst: 0 } });
+
+    const placeholders = seasonIds.map(() => '?').join(',');
+    const matches = db.prepare(
+      `SELECT m.*, s.name as season_name FROM matches m
+       JOIN seasons s ON m.season_id = s.id
+       WHERE m.season_id IN (${placeholders}) AND m.opponent = ?
+       ORDER BY m.match_date DESC, m.id DESC`
+    ).all(...seasonIds.map((s: any) => s.id), opponent) as any[];
+
+    // Get player stats for these matches
+    const matchIds = matches.map((m: any) => m.id);
+    let playerStats: any[] = [];
+    if (matchIds.length > 0) {
+      const mPlaceholders = matchIds.map(() => '?').join(',');
+      playerStats = db.prepare(
+        `SELECT mps.*, p.name, mps.match_id FROM match_player_stats mps
+         JOIN players p ON mps.player_id = p.id
+         WHERE mps.match_id IN (${mPlaceholders})`
+      ).all(...matchIds) as any[];
+    }
+
+    // Attach player stats to matches
+    const matchesWithStats = matches.map((m: any) => ({
+      ...m,
+      player_stats: playerStats.filter(ps => ps.match_id === m.id),
+    }));
+
+    const wins = matches.filter((m: any) => m.goals_for > m.goals_against).length;
+    const draws = matches.filter((m: any) => m.goals_for === m.goals_against).length;
+    const losses = matches.filter((m: any) => m.goals_for < m.goals_against).length;
+    const goalsFor = matches.reduce((acc: number, m: any) => acc + m.goals_for, 0);
+    const goalsAgainst = matches.reduce((acc: number, m: any) => acc + m.goals_against, 0);
+
+    res.json({
+      opponent,
+      matches: matchesWithStats,
+      record: { wins, draws, losses, goalsFor, goalsAgainst, totalMatches: matches.length },
+    });
+  } catch (error: any) {
+    console.error('Error getting H2H data:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Get team overview data (aggregate stats across all seasons for a team)
+app.get('/api/teams/:teamName/overview', (req, res) => {
+  const teamName = req.params.teamName;
+
+  try {
+    const seasons = db.prepare('SELECT * FROM seasons WHERE team_name = ? ORDER BY created_at ASC').all(teamName) as any[];
+    if (seasons.length === 0) return res.status(404).json({ error: 'No seasons found for this team' });
+
+    const seasonIds = seasons.map((s: any) => s.id);
+    const placeholders = seasonIds.map(() => '?').join(',');
+
+    const allMatches = db.prepare(
+      `SELECT * FROM matches WHERE season_id IN (${placeholders})`
+    ).all(...seasonIds) as any[];
+
+    const allPlayerStats = db.prepare(
+      `SELECT mps.*, p.name FROM match_player_stats mps
+       JOIN players p ON mps.player_id = p.id
+       JOIN matches m ON mps.match_id = m.id
+       WHERE m.season_id IN (${placeholders})`
+    ).all(...seasonIds) as any[];
+
+    const allTrophies = db.prepare(
+      `SELECT st.*, s.name as season_name FROM season_trophies st
+       JOIN seasons s ON st.season_id = s.id
+       WHERE st.season_id IN (${placeholders})`
+    ).all(...seasonIds) as any[];
+
+    // Aggregate stats
+    const totalMatches = allMatches.length;
+    const wins = allMatches.filter((m: any) => m.goals_for > m.goals_against).length;
+    const draws = allMatches.filter((m: any) => m.goals_for === m.goals_against).length;
+    const losses = allMatches.filter((m: any) => m.goals_for < m.goals_against).length;
+    const goalsFor = allMatches.reduce((acc: number, m: any) => acc + m.goals_for, 0);
+    const goalsAgainst = allMatches.reduce((acc: number, m: any) => acc + m.goals_against, 0);
+    const cleanSheets = allMatches.filter((m: any) => m.goals_against === 0).length;
+    const avgPossession = totalMatches > 0 ? allMatches.reduce((acc: number, m: any) => acc + m.possession, 0) / totalMatches : 0;
+    const avgXg = totalMatches > 0 ? allMatches.reduce((acc: number, m: any) => acc + m.xg, 0) / totalMatches : 0;
+    const totalShots = allMatches.reduce((acc: number, m: any) => acc + (m.total_shots || 0), 0);
+    const totalShotsOnTarget = allMatches.reduce((acc: number, m: any) => acc + (m.shots_on_target || 0), 0);
+    const avgPassAccuracy = totalMatches > 0 ? allMatches.reduce((acc: number, m: any) => acc + (m.pass_accuracy || 0), 0) / totalMatches : 0;
+    const totalCorners = allMatches.reduce((acc: number, m: any) => acc + (m.corners || 0), 0);
+    const totalFouls = allMatches.reduce((acc: number, m: any) => acc + (m.fouls || 0), 0);
+    const totalClearCutChances = allMatches.reduce((acc: number, m: any) => acc + (m.clear_cut_chances || 0), 0);
+    const totalWoodwork = allMatches.reduce((acc: number, m: any) => acc + (m.woodwork || 0), 0);
+    const totalPenaltiesWon = allMatches.reduce((acc: number, m: any) => acc + (m.penalties_won || 0), 0);
+    const totalPenaltiesScored = allMatches.reduce((acc: number, m: any) => acc + (m.penalties_scored || 0), 0);
+
+    // Player all-time stats
+    const playerMap: Record<string, { name: string; goals: number; assists: number; matches: number; totalRating: number; ratedMatches: number }> = {};
+    allPlayerStats.forEach((s: any) => {
+      if (!playerMap[s.name]) playerMap[s.name] = { name: s.name, goals: 0, assists: 0, matches: 0, totalRating: 0, ratedMatches: 0 };
+      playerMap[s.name].goals += s.goals;
+      playerMap[s.name].assists += s.assists;
+      playerMap[s.name].matches += 1;
+      if (s.rating > 0) {
+        playerMap[s.name].totalRating += s.rating;
+        playerMap[s.name].ratedMatches += 1;
+      }
+    });
+    const players = Object.values(playerMap).map(p => ({
+      ...p,
+      avgRating: p.ratedMatches > 0 ? Number((p.totalRating / p.ratedMatches).toFixed(2)) : 0,
+    })).sort((a, b) => (b.goals + b.assists) - (a.goals + a.assists));
+
+    // Per-competition breakdown
+    const compMap: Record<string, { matches: number; wins: number; draws: number; losses: number; gf: number; ga: number }> = {};
+    allMatches.forEach((m: any) => {
+      const comp = m.competition || 'Unknown';
+      if (!compMap[comp]) compMap[comp] = { matches: 0, wins: 0, draws: 0, losses: 0, gf: 0, ga: 0 };
+      compMap[comp].matches++;
+      compMap[comp].gf += m.goals_for;
+      compMap[comp].ga += m.goals_against;
+      if (m.goals_for > m.goals_against) compMap[comp].wins++;
+      else if (m.goals_for === m.goals_against) compMap[comp].draws++;
+      else compMap[comp].losses++;
+    });
+
+    // Per-season summary
+    const seasonSummaries = seasons.map((s: any) => {
+      const sMatches = allMatches.filter(m => m.season_id === s.id);
+      const sWins = sMatches.filter(m => m.goals_for > m.goals_against).length;
+      const sDraws = sMatches.filter(m => m.goals_for === m.goals_against).length;
+      const sLosses = sMatches.filter(m => m.goals_for < m.goals_against).length;
+      const sGF = sMatches.reduce((acc, m) => acc + m.goals_for, 0);
+      const sGA = sMatches.reduce((acc, m) => acc + m.goals_against, 0);
+      const sTrophies = allTrophies.filter(t => t.season_id === s.id);
+      return { id: s.id, name: s.name, matches: sMatches.length, wins: sWins, draws: sDraws, losses: sLosses, goalsFor: sGF, goalsAgainst: sGA, trophies: sTrophies };
+    });
+
+    // Top opponents
+    const oppMap: Record<string, { name: string; matches: number; wins: number; draws: number; losses: number; gf: number; ga: number }> = {};
+    allMatches.forEach((m: any) => {
+      if (!oppMap[m.opponent]) oppMap[m.opponent] = { name: m.opponent, matches: 0, wins: 0, draws: 0, losses: 0, gf: 0, ga: 0 };
+      oppMap[m.opponent].matches++;
+      oppMap[m.opponent].gf += m.goals_for;
+      oppMap[m.opponent].ga += m.goals_against;
+      if (m.goals_for > m.goals_against) oppMap[m.opponent].wins++;
+      else if (m.goals_for === m.goals_against) oppMap[m.opponent].draws++;
+      else oppMap[m.opponent].losses++;
+    });
+    const opponents = Object.values(oppMap).sort((a, b) => b.matches - a.matches);
+
+    res.json({
+      teamName,
+      seasons: seasonSummaries,
+      totalSeasons: seasons.length,
+      record: { totalMatches, wins, draws, losses, goalsFor, goalsAgainst, cleanSheets, winRate: totalMatches > 0 ? (wins / totalMatches * 100) : 0 },
+      stats: { avgPossession, avgXg, totalShots, totalShotsOnTarget, avgPassAccuracy, totalCorners, totalFouls, totalClearCutChances, totalWoodwork, totalPenaltiesWon, totalPenaltiesScored },
+      trophies: allTrophies,
+      topPlayers: players.slice(0, 20),
+      competitionBreakdown: compMap,
+      opponents,
+    });
+  } catch (error: any) {
+    console.error('Error getting team overview:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
 // Update player name and/or position
 app.put('/api/players/:id', (req, res) => {
   const playerId = req.params.id;
