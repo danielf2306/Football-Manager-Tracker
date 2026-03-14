@@ -2793,7 +2793,9 @@ export default function App() {
                     <div className="space-y-4 pt-4 border-t border-gray-700/50">
                       <h3 className="text-lg font-semibold text-white flex items-center gap-2"><Target className="w-4 h-4" style={{ color: theme.primary }} /> Goal Events</h3>
                       <div className="space-y-2">
-                        {editingMatch.goal_events.map((ge, index) => (
+                        {[...editingMatch.goal_events].sort((a, b) => (a.minute || 0) - (b.minute || 0)).map((ge, _si) => {
+                          const index = editingMatch.goal_events!.indexOf(ge);
+                          return (
                           <div key={ge.id || `new-${index}`} className="flex items-center gap-3 bg-[#0f0f1a] p-3 rounded-md border border-gray-700/50">
                             <input
                               type="number"
@@ -2847,7 +2849,8 @@ export default function App() {
                               </button>
                             )}
                           </div>
-                        ))}
+                        );
+                        })}
                       </div>
                     </div>
                   )}
