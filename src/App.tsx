@@ -79,7 +79,7 @@ const TEAM_ENGLISH_NAMES: Record<string, string> = {
   'סקציה נס ציונה': 'Sektzia Nes Tziona',
 };
 
-const KNOWN_COMPETITIONS = ["Ligat Ha'Al", 'State Cup', 'Toto Cup', 'Super Cup', 'Champions League', 'CL Qualifiers'];
+const KNOWN_COMPETITIONS = ["Ligat Ha'Al", 'State Cup', 'Toto Cup', 'Super Cup', 'Champions League', 'CL Qualifiers', 'Europa League', 'EL Qualifiers', 'Conference League', 'ECL Qualifiers'];
 
 interface CompetitionTheme {
   color: string;      // text color
@@ -89,9 +89,13 @@ interface CompetitionTheme {
 }
 
 const COMPETITION_THEMES: Record<string, CompetitionTheme> = {
-  "Ligat Ha'Al":    { color: 'text-emerald-400',  bg: 'bg-emerald-500/15', border: 'border-emerald-500/30', accent: '#10b981' },
+  "Ligat Ha'Al":       { color: 'text-emerald-400',  bg: 'bg-emerald-500/15', border: 'border-emerald-500/30', accent: '#10b981' },
   'Champions League':  { color: 'text-indigo-400',   bg: 'bg-indigo-500/15',  border: 'border-indigo-500/30',  accent: '#6366f1' },
   'CL Qualifiers':     { color: 'text-sky-400',      bg: 'bg-sky-500/15',     border: 'border-sky-500/30',     accent: '#38bdf8' },
+  'Europa League':     { color: 'text-orange-400',   bg: 'bg-orange-500/15',  border: 'border-orange-500/30',  accent: '#f97316' },
+  'EL Qualifiers':     { color: 'text-amber-500',    bg: 'bg-amber-500/15',   border: 'border-amber-500/30',   accent: '#f59e0b' },
+  'Conference League': { color: 'text-lime-400',     bg: 'bg-lime-500/15',    border: 'border-lime-500/30',    accent: '#84cc16' },
+  'ECL Qualifiers':    { color: 'text-teal-400',     bg: 'bg-teal-500/15',    border: 'border-teal-500/30',    accent: '#14b8a6' },
   'Super Cup':         { color: 'text-amber-400',    bg: 'bg-amber-500/15',   border: 'border-amber-500/30',   accent: '#f59e0b' },
   'State Cup':         { color: 'text-orange-400',   bg: 'bg-orange-500/15',  border: 'border-orange-500/30',  accent: '#f97316' },
   'Toto Cup':          { color: 'text-orange-400',   bg: 'bg-orange-500/15',  border: 'border-orange-500/30',  accent: '#f97316' },
@@ -398,6 +402,7 @@ export default function App() {
   const [trophyResult, setTrophyResult] = useState('');
   const [trophyDetails, setTrophyDetails] = useState('');
   const [showCompetitionSetup, setShowCompetitionSetup] = useState(false);
+  const [showSeasonFinale, setShowSeasonFinale] = useState(false);
 
   // Manager rival feature
   const [selectedManager, setSelectedManager] = useState<string | null>(null);
@@ -1125,6 +1130,10 @@ export default function App() {
   const COMPETITION_QUALITY: Record<string, number> = {
     'Champions League': 1,
     'CL Qualifiers': 0.75,
+    'Europa League': 0.85,
+    'EL Qualifiers': 0.65,
+    'Conference League': 0.7,
+    'ECL Qualifiers': 0.55,
     "Ligat Ha'Al": 0.5,
     'Toto Cup': 0.25,
     'State Cup': 0,
@@ -1822,7 +1831,7 @@ export default function App() {
             {teamOverviewData.topPlayers.length > 0 && (() => {
               const topScorers = teamOverviewData.topPlayers.filter((p: any) => p.goals > 0).sort((a: any, b: any) => b.goals - a.goals).slice(0, 10);
               const topAssisters = teamOverviewData.topPlayers.filter((p: any) => p.assists > 0).sort((a: any, b: any) => b.assists - a.assists).slice(0, 10);
-              const topRated = teamOverviewData.topPlayers.filter((p: any) => p.avgRating > 0 && p.matches >= 3).sort((a: any, b: any) => b.avgRating - a.avgRating).slice(0, 10);
+              const topRated = teamOverviewData.topPlayers.filter((p: any) => p.avgRating > 0 && p.matches >= 25).sort((a: any, b: any) => b.avgRating - a.avgRating).slice(0, 10);
               return (
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                   {/* Top Scorers */}
@@ -2030,7 +2039,7 @@ export default function App() {
                       Competitions this season <span className="text-gray-500 font-normal">(select all that apply)</span>
                     </label>
                     <div className="flex flex-wrap gap-2">
-                      {["Ligat Ha'Al", 'State Cup', 'Toto Cup', 'Super Cup', 'Champions League', 'CL Qualifiers'].map(comp => {
+                      {KNOWN_COMPETITIONS.map(comp => {
                         const compTheme = getCompetitionTheme(comp);
                         return (
                         <button
@@ -2084,9 +2093,9 @@ export default function App() {
                         <Plus className="w-4 h-4" />
                       </Button>
                     </div>
-                    {newSeasonCompetitions.filter(c => !["Ligat Ha'Al", 'State Cup', 'Toto Cup', 'Super Cup', 'Champions League', 'CL Qualifiers'].includes(c)).length > 0 && (
+                    {newSeasonCompetitions.filter(c => !KNOWN_COMPETITIONS.includes(c)).length > 0 && (
                       <div className="mt-2 flex flex-wrap gap-1">
-                        {newSeasonCompetitions.filter(c => !["Ligat Ha'Al", 'State Cup', 'Toto Cup', 'Super Cup', 'Champions League', 'CL Qualifiers'].includes(c)).map(c => (
+                        {newSeasonCompetitions.filter(c => !KNOWN_COMPETITIONS.includes(c)).map(c => (
                           <span key={c} className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-emerald-500/20 border border-emerald-500/50 text-emerald-400 text-xs">
                             {c}
                             <button type="button" onClick={() => setNewSeasonCompetitions(prev => prev.filter(x => x !== c))} className="hover:text-white">
@@ -3549,9 +3558,225 @@ export default function App() {
                     </div>
                   )}
                 </div>
+
+                {/* Finish Season Button */}
+                {seasonSummaryData?.current && seasonTrophies.length > 0 && (
+                  <div className="mt-6 pt-4 border-t border-gray-700/50">
+                    <Button
+                      className="w-full py-3 text-base font-bold bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-black rounded-xl"
+                      onClick={() => {
+                        setShowSeasonSummary(false);
+                        setShowSeasonFinale(true);
+                      }}
+                    >
+                      <Trophy className="w-5 h-5 mr-2" /> Finish Season
+                    </Button>
+                  </div>
+                )}
               </motion.div>
             </motion.div>
           )}
+        </AnimatePresence>
+
+        {/* Season Finale Screen */}
+        <AnimatePresence>
+          {showSeasonFinale && seasonSummaryData && (() => {
+            const data = seasonSummaryData;
+            const compLeaders = data.competitionLeaders || {};
+            const comps = Object.keys(compLeaders);
+            return (
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                className="fixed inset-0 bg-black z-[70] flex items-center justify-center overflow-y-auto"
+              >
+                <div className="w-full max-w-2xl mx-auto p-4 sm:p-8">
+                  {/* Close Button */}
+                  <div className="flex justify-end mb-4">
+                    <Button variant="ghost" size="sm" onClick={() => setShowSeasonFinale(false)}>
+                      <X className="w-5 h-5" />
+                    </Button>
+                  </div>
+
+                  {/* Season Title */}
+                  <motion.div
+                    initial={{ opacity: 0, y: 30 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: 0.2 }}
+                    className="text-center mb-8"
+                  >
+                    <h1 className="text-3xl sm:text-4xl font-extrabold text-white mb-2">{data.season.name}</h1>
+                    <p className="text-gray-400 text-sm">Season Summary</p>
+                  </motion.div>
+
+                  {/* Season Awards - Animated Cards */}
+                  {data.current && (
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-10">
+                      {/* Best Player */}
+                      {data.current.topRated && (
+                        <motion.div
+                          initial={{ opacity: 0, scale: 0.5, y: 40 }}
+                          animate={{ opacity: 1, scale: 1, y: 0 }}
+                          transition={{ delay: 0.6, type: 'spring', stiffness: 200 }}
+                          className="bg-gradient-to-b from-amber-500/20 to-amber-500/5 border border-amber-500/40 rounded-2xl p-5 text-center relative overflow-hidden"
+                        >
+                          <motion.div
+                            animate={{ rotate: [0, 5, -5, 0] }}
+                            transition={{ repeat: Infinity, duration: 4, ease: 'easeInOut' }}
+                            className="text-4xl mb-2"
+                          >⭐</motion.div>
+                          <div className="text-[10px] text-amber-400 uppercase tracking-widest font-bold mb-2">Player of the Season</div>
+                          <motion.div
+                            initial={{ opacity: 0 }}
+                            animate={{ opacity: 1 }}
+                            transition={{ delay: 1.0 }}
+                            className="text-xl font-extrabold text-white mb-1"
+                          >{data.current.topRated.name}</motion.div>
+                          <div className="text-2xl font-black text-amber-400">{data.current.topRated.avgRating}</div>
+                          <div className="text-[10px] text-gray-500">Avg Rating</div>
+                        </motion.div>
+                      )}
+
+                      {/* Top Scorer */}
+                      {data.current.topScorer && (
+                        <motion.div
+                          initial={{ opacity: 0, scale: 0.5, y: 40 }}
+                          animate={{ opacity: 1, scale: 1, y: 0 }}
+                          transition={{ delay: 0.9, type: 'spring', stiffness: 200 }}
+                          className="bg-gradient-to-b from-emerald-500/20 to-emerald-500/5 border border-emerald-500/40 rounded-2xl p-5 text-center relative overflow-hidden"
+                        >
+                          <motion.div
+                            animate={{ scale: [1, 1.2, 1] }}
+                            transition={{ repeat: Infinity, duration: 2, ease: 'easeInOut' }}
+                            className="text-4xl mb-2"
+                          >⚽</motion.div>
+                          <div className="text-[10px] text-emerald-400 uppercase tracking-widest font-bold mb-2">Top Scorer</div>
+                          <motion.div
+                            initial={{ opacity: 0 }}
+                            animate={{ opacity: 1 }}
+                            transition={{ delay: 1.3 }}
+                            className="text-xl font-extrabold text-white mb-1"
+                          >{data.current.topScorer.name}</motion.div>
+                          <div className="text-2xl font-black text-emerald-400">{data.current.topScorer.goals}</div>
+                          <div className="text-[10px] text-gray-500">Goals</div>
+                        </motion.div>
+                      )}
+
+                      {/* Top Assister */}
+                      {data.current.topAssister && (
+                        <motion.div
+                          initial={{ opacity: 0, scale: 0.5, y: 40 }}
+                          animate={{ opacity: 1, scale: 1, y: 0 }}
+                          transition={{ delay: 1.2, type: 'spring', stiffness: 200 }}
+                          className="bg-gradient-to-b from-blue-500/20 to-blue-500/5 border border-blue-500/40 rounded-2xl p-5 text-center relative overflow-hidden"
+                        >
+                          <motion.div
+                            animate={{ x: [0, 5, -5, 0] }}
+                            transition={{ repeat: Infinity, duration: 3, ease: 'easeInOut' }}
+                            className="text-4xl mb-2"
+                          >👟</motion.div>
+                          <div className="text-[10px] text-blue-400 uppercase tracking-widest font-bold mb-2">Top Assister</div>
+                          <motion.div
+                            initial={{ opacity: 0 }}
+                            animate={{ opacity: 1 }}
+                            transition={{ delay: 1.6 }}
+                            className="text-xl font-extrabold text-white mb-1"
+                          >{data.current.topAssister.name}</motion.div>
+                          <div className="text-2xl font-black text-blue-400">{data.current.topAssister.assists}</div>
+                          <div className="text-[10px] text-gray-500">Assists</div>
+                        </motion.div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Per-Competition Leaders */}
+                  {comps.length > 0 && (
+                    <motion.div
+                      initial={{ opacity: 0, y: 20 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ delay: 1.8 }}
+                    >
+                      <h3 className="text-sm font-bold text-gray-400 uppercase tracking-wider mb-4 flex items-center gap-2">
+                        <Swords className="w-4 h-4" /> Competition Leaders
+                      </h3>
+                      <div className="space-y-3">
+                        {comps.map((comp, ci) => {
+                          const cl = compLeaders[comp];
+                          const ct = getCompetitionTheme(comp);
+                          return (
+                            <motion.div
+                              key={comp}
+                              initial={{ opacity: 0, x: -20 }}
+                              animate={{ opacity: 1, x: 0 }}
+                              transition={{ delay: 2.0 + ci * 0.15 }}
+                              className={cn("rounded-xl border p-4", ct.bg, ct.border)}
+                            >
+                              <div className="flex items-center justify-between mb-3">
+                                <span className={cn("text-sm font-bold", ct.color)}>{comp}</span>
+                                <span className="text-[10px] text-gray-500">{cl.matches} matches</span>
+                              </div>
+                              <div className="grid grid-cols-3 gap-2">
+                                <div className="text-center">
+                                  <div className="text-[9px] text-amber-400 uppercase tracking-wider font-bold">Best Player</div>
+                                  {cl.topRated ? (
+                                    <>
+                                      <div className="text-xs font-bold text-white truncate mt-0.5">{cl.topRated.name}</div>
+                                      <div className="text-[10px] text-amber-400 font-bold">{cl.topRated.avgRating}</div>
+                                    </>
+                                  ) : (
+                                    <div className="text-[10px] text-gray-600 mt-0.5">—</div>
+                                  )}
+                                </div>
+                                <div className="text-center">
+                                  <div className="text-[9px] text-emerald-400 uppercase tracking-wider font-bold">Top Scorer</div>
+                                  {cl.topScorer ? (
+                                    <>
+                                      <div className="text-xs font-bold text-white truncate mt-0.5">{cl.topScorer.name}</div>
+                                      <div className="text-[10px] text-emerald-400 font-bold">{cl.topScorer.goals} goals</div>
+                                    </>
+                                  ) : (
+                                    <div className="text-[10px] text-gray-600 mt-0.5">—</div>
+                                  )}
+                                </div>
+                                <div className="text-center">
+                                  <div className="text-[9px] text-blue-400 uppercase tracking-wider font-bold">Top Assister</div>
+                                  {cl.topAssister ? (
+                                    <>
+                                      <div className="text-xs font-bold text-white truncate mt-0.5">{cl.topAssister.name}</div>
+                                      <div className="text-[10px] text-blue-400 font-bold">{cl.topAssister.assists} assists</div>
+                                    </>
+                                  ) : (
+                                    <div className="text-[10px] text-gray-600 mt-0.5">—</div>
+                                  )}
+                                </div>
+                              </div>
+                            </motion.div>
+                          );
+                        })}
+                      </div>
+                    </motion.div>
+                  )}
+
+                  {/* Close Button */}
+                  <motion.div
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    transition={{ delay: 2.5 }}
+                    className="mt-8 text-center"
+                  >
+                    <Button
+                      variant="ghost"
+                      className="text-gray-400 hover:text-white border border-gray-700 px-8 py-2"
+                      onClick={() => setShowSeasonFinale(false)}
+                    >
+                      Close
+                    </Button>
+                  </motion.div>
+                </div>
+              </motion.div>
+            );
+          })()}
         </AnimatePresence>
 
         {/* Trophy Form Modal */}
@@ -3583,7 +3808,7 @@ export default function App() {
                       <option value="">Select competition...</option>
                       {(seasonCompetitions.length > 0
                         ? seasonCompetitions.map(c => c.competition)
-                        : ["Ligat Ha'Al", 'State Cup', 'Toto Cup', 'Super Cup', 'Champions League', 'CL Qualifiers']
+                        : KNOWN_COMPETITIONS
                       ).map(comp => (
                         <option key={comp} value={comp}>{comp}</option>
                       ))}
@@ -3597,7 +3822,7 @@ export default function App() {
                       onChange={(e) => setTrophyResult(e.target.value)}
                     >
                       <option value="">Select result...</option>
-                      {trophyCompetition === 'CL Qualifiers' ? (
+                      {['CL Qualifiers', 'EL Qualifiers', 'ECL Qualifiers'].includes(trophyCompetition) ? (
                         <>
                           <option value="qualified">Qualified</option>
                           <option value="not-qualified">Not Qualified</option>

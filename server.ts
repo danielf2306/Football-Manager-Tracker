@@ -797,10 +797,13 @@ app.post('/api/upload-stats', async (req, res) => {
       - If screenshots show the same match from different views (e.g., match result + player ratings) — these belong to the SAME match, merge them into one entry.
       - Pay careful attention to which COMPETITION each match belongs to. Different matches may be from different competitions.
 
-      The competition for each match must be one of: 'CL Qualifiers', 'Champions League', 'Toto Cup', 'Super Cup', 'Ligat Ha'Al', 'State Cup'.
+      The competition for each match must be one of: 'CL Qualifiers', 'Champions League', 'Europa League', 'EL Qualifiers', 'Conference League', 'ECL Qualifiers', 'Toto Cup', 'Super Cup', 'Ligat Ha'Al', 'State Cup'.
       NOTE: The screenshots are from the Israeli Football Manager. Map Hebrew competition names as follows:
       'ליגת העל' → 'Ligat Ha'Al', 'גביע המדינה' → 'State Cup', 'גביע הטוטו' → 'Toto Cup',
-      'ליגת האלופות' → 'Champions League', 'מוקדמות ליגת האלופות' → 'CL Qualifiers', 'אלוף האלופים' → 'Super Cup'.
+      'ליגת האלופות' → 'Champions League', 'מוקדמות ליגת האלופות' → 'CL Qualifiers',
+      'הליגה האירופית' / 'יורופה ליג' → 'Europa League', 'מוקדמות הליגה האירופית' / 'מוקדמות יורופה ליג' → 'EL Qualifiers',
+      'קונפרנס ליג' → 'Conference League', 'מוקדמות קונפרנס ליג' → 'ECL Qualifiers',
+      'אלוף האלופים' → 'Super Cup'.
 
       ============================================================
       CRITICAL TEAM IDENTIFICATION RULES:
@@ -817,10 +820,20 @@ app.post('/api/upload-stats', async (req, res) => {
          - If "${teamName}" appears on the RIGHT side of the match result screen → this is an AWAY match (venue = "away").
          - Hebrew venue labels: 'בית' or 'משחק בית' → 'home', 'חוץ' or 'משחק חוץ' → 'away', 'ניטרלי' → 'neutral'.
          - If you cannot determine the team's side, default to venue = "home".
-      7. OPPONENT MANAGER & FORMATION:
-         - If visible, extract the opponent manager/head coach name as "opponent_manager".
-         - If visible, extract the opponent's formation/tactic (e.g., "4-2-3-1", "3-5-2", "4-4-2") as "opponent_formation".
-         - If not visible, omit these fields.
+      7. OPPONENT MANAGER & FORMATION — CRITICAL FOR TRACKING:
+         - ALWAYS look for the opponent manager/head coach name. It is usually displayed:
+           * Near the opponent team name at the top of the match screen
+           * In the match info/details section
+           * Next to the opponent's formation display
+           * On the match overview/result screen header area
+         - Extract the opponent manager name as "opponent_manager". Apply the same OCR accuracy rules as for player names (letter confusion, diacritics, etc.).
+         - ALWAYS look for the opponent's formation/tactic (e.g., "4-2-3-1", "3-5-2", "4-4-2"):
+           * It may be displayed as a formation diagram on the match screen
+           * It may appear as text near the opponent's team name or manager name
+           * It may be shown in the match overview/tactical display
+         - Extract as "opponent_formation".
+         - The system will automatically associate formations with managers, so even if you extract only the manager name, the formation can be filled in from previous matches.
+         - If neither is visible anywhere in the screenshots, omit these fields.
       8. goals_for = goals scored by "${teamName}", goals_against = goals scored by the opponent.
          Make sure you assign the correct score to the correct team.
       ============================================================
@@ -854,12 +867,22 @@ app.post('/api/upload-stats', async (req, res) => {
            * If the player exists in the KNOWN PLAYERS list, ALWAYS prefer the known spelling.
            * Example: "Oliveira" has 'O' (round), "Alvarez" has 'A' (pointed). Do NOT swap them.
            * Also check lowercase: 'o' is fully round, 'a' has a tail/hook on the right side.
+         - *** 'O' vs 'Q': ***
+           * 'O' is a clean oval/circle with NO tail or descender.
+           * 'Q' has a small tail/stroke at the bottom-right extending below the letter.
+           * Look carefully at the BOTTOM of the letter for a descending stroke. If there is one → 'Q'. If it's clean → 'O'.
+         - *** lowercase 'a' vs 'o' (VERY COMMON): ***
+           * 'a' has a vertical stroke or tail on the RIGHT side — the letter is not fully closed/round.
+           * 'o' is a fully closed oval with NO tail or vertical stroke on either side.
+           * Look at the RIGHT side of the letter: if there is a straight vertical stroke → 'a'. If the letter is symmetrically round → 'o'.
+           * Common mistakes: "Cardoso" ↔ "Cordoso", "Santos" ↔ "Santas". ALWAYS zoom in.
          - 'rn' vs 'm': If two vertical strokes are connected at the top, it's 'm'. If there's a gap, it's 'rn'.
          - 'cl' vs 'd': Look carefully at whether the vertical stroke is connected to a 'c' shape.
          - 'vv' vs 'w': Check the bottom — 'w' has a single bottom point, 'vv' has two.
          - 'f' vs 't': 'f' descends below the baseline and curves, 't' does not descend and has a flat cross.
          - 'h' vs 'b': 'h' has the bump on the right side, 'b' has the bump on the right but with a closed loop.
          - DO NOT swap adjacent letters. Read each letter in the EXACT order they appear left to right.
+         NOTE: These letter confusion rules apply to ALL names — player names, manager/coach names, and team names. Be equally careful with opponent manager names.
       5. KNOWN PLAYERS MATCHING (HIGHEST PRIORITY):
          If a name in the screenshot looks SIMILAR to a name from the KNOWN PLAYERS list (even if a few characters seem different), use the EXACT known spelling.
          For example: if "Shtaifman" is in the known list and you read "Shatlfman" or "Shtaifman" — always output "Shtaifman".
@@ -887,9 +910,12 @@ app.post('/api/upload-stats', async (req, res) => {
            * THIS IS THE #1 SOURCE OF GOAL/ASSIST ERRORS. In away matches, the column that is in the "Goals position" (relative to home layout) is actually ASSISTS, and vice versa.
            * YOU MUST follow this procedure for EVERY match:
              1. FIRST, identify if this is a home or away match (is your team on the left or right?).
-             2. THEN, locate and read the COLUMN HEADERS at the top of the stats table ("Gls", "Ast", "Rtg", "PoM", etc.).
-             3. Create a mental mapping: which physical column = which stat.
+             2. THEN, locate and read the COLUMN HEADERS at the top of the stats table. Look for the EXACT text labels: "Gls" (goals), "Ast" (assists), "Rtg" (rating).
+                These headers are ALWAYS visible next to the rating column. They are small text labels — zoom in to read them.
+             3. Create a mapping: trace each header DOWN to its column of numbers. The column under "Gls" = goals. The column under "Ast" = assists.
              4. ONLY THEN read each player's values using that mapping.
+           * *** THE HEADERS "Gls" AND "Ast" ARE YOUR ONLY SOURCE OF TRUTH. ***
+             In away matches, "Ast" may appear to the LEFT of "Gls" (opposite of home matches). Do NOT assume positions — READ the header text.
            * NEVER assume column positions based on home-match muscle memory. ALWAYS read headers.
            * If headers are not clearly visible, use the GOAL EVENTS TIMELINE as ground truth:
              - Check which players scored in the timeline (ball icon + player name + minute).
@@ -982,7 +1008,7 @@ app.post('/api/upload-stats', async (req, res) => {
       type: 'object' as const,
       properties: {
         opponent: { type: 'string' as const, description: 'Opponent team name' },
-        competition: { type: 'string' as const, description: "One of: 'CL Qualifiers', 'Champions League', 'Toto Cup', 'Super Cup', 'Ligat Ha'Al', 'State Cup'" },
+        competition: { type: 'string' as const, description: "One of: 'CL Qualifiers', 'Champions League', 'Europa League', 'EL Qualifiers', 'Conference League', 'ECL Qualifiers', 'Toto Cup', 'Super Cup', 'Ligat Ha'Al', 'State Cup'" },
         match_date: { type: 'string' as const, description: 'Match date in YYYY-MM-DD format if visible, otherwise omit' },
         goals_for: { type: 'integer' as const, description: `Goals scored by ${teamName}` },
         goals_against: { type: 'integer' as const, description: 'Goals scored by the opponent' },
@@ -1541,12 +1567,60 @@ app.get('/api/seasons/:id/summary', (req, res) => {
     const trophies = db.prepare('SELECT * FROM season_trophies WHERE season_id = ?').all(seasonId);
     const competitions = db.prepare('SELECT * FROM season_competitions WHERE season_id = ?').all(seasonId);
 
+    // Per-competition leaders
+    const allMatches = db.prepare('SELECT id, competition FROM matches WHERE season_id = ?').all(Number(seasonId)) as any[];
+    const competitionSet = [...new Set(allMatches.map(m => m.competition))];
+    const competitionLeaders: Record<string, any> = {};
+
+    for (const comp of competitionSet) {
+      const compMatchIds = allMatches.filter(m => m.competition === comp).map(m => m.id);
+      if (compMatchIds.length === 0) continue;
+
+      const placeholders = compMatchIds.map(() => '?').join(',');
+      const compMps = db.prepare(
+        `SELECT mps.*, p.name FROM match_player_stats mps
+         JOIN players p ON mps.player_id = p.id
+         WHERE mps.match_id IN (${placeholders})`
+      ).all(...compMatchIds) as any[];
+
+      const pMap: Record<string, { goals: number; assists: number; totalRating: number; ratedMatches: number; matches: number; name: string }> = {};
+      compMps.forEach((s: any) => {
+        if (!pMap[s.name]) pMap[s.name] = { goals: 0, assists: 0, totalRating: 0, ratedMatches: 0, matches: 0, name: s.name };
+        pMap[s.name].goals += s.goals;
+        pMap[s.name].assists += s.assists;
+        pMap[s.name].matches += 1;
+        if (s.rating > 0) {
+          pMap[s.name].totalRating += s.rating;
+          pMap[s.name].ratedMatches += 1;
+        }
+      });
+
+      const pArr = Object.values(pMap);
+      const topS = pArr.length > 0 ? pArr.reduce((best, p) => p.goals > best.goals ? p : best, pArr[0]) : null;
+      const topA = pArr.length > 0 ? pArr.reduce((best, p) => p.assists > best.assists ? p : best, pArr[0]) : null;
+      const topR = pArr.filter(p => p.ratedMatches >= 3).length > 0
+        ? pArr.filter(p => p.ratedMatches >= 3).reduce((best, p) => {
+            const avgR = p.totalRating / p.ratedMatches;
+            const bestR = best.totalRating / best.ratedMatches;
+            return avgR > bestR ? p : best;
+          })
+        : null;
+
+      competitionLeaders[comp] = {
+        matches: compMatchIds.length,
+        topScorer: topS && topS.goals > 0 ? { name: topS.name, goals: topS.goals } : null,
+        topAssister: topA && topA.assists > 0 ? { name: topA.name, assists: topA.assists } : null,
+        topRated: topR ? { name: topR.name, avgRating: Number((topR.totalRating / topR.ratedMatches).toFixed(2)) } : null,
+      };
+    }
+
     res.json({
       season,
       current,
       previous: previous ? { season: prevSeason, data: previous } : null,
       trophies,
       competitions,
+      competitionLeaders,
     });
   } catch (error: any) {
     console.error('Error getting season summary:', error);
