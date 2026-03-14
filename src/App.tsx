@@ -2525,6 +2525,24 @@ export default function App() {
                                   }}
                                 />
                               </div>
+                              <div className="flex items-center gap-2">
+                                <label className="text-xs text-amber-400">Rtg</label>
+                                <input
+                                  type="number"
+                                  min="0"
+                                  max="10"
+                                  step="0.01"
+                                  className="w-16 border border-gray-600 bg-[#0f0f1a] text-white rounded-md px-2 py-1 text-sm focus:ring-2 focus:ring-amber-500 outline-none"
+                                  value={stat.rating || ''}
+                                  placeholder="0"
+                                  onFocus={(e) => e.target.select()}
+                                  onChange={(e) => {
+                                    const newStats = [...(editingMatch.player_stats || [])];
+                                    newStats[index] = { ...newStats[index], rating: e.target.value as any };
+                                    setEditingMatch({...editingMatch, player_stats: newStats});
+                                  }}
+                                />
+                              </div>
                               <div className="flex items-center gap-1.5">
                                 <button
                                   type="button"
