@@ -1818,30 +1818,57 @@ export default function App() {
               </div>
             </div>
 
-            {/* Top Players */}
-            {teamOverviewData.topPlayers.length > 0 && (
-              <div className="bg-[#12121c] rounded-xl border border-gray-800 p-4">
-                <p className="text-[10px] sm:text-xs text-gray-400 uppercase tracking-wider mb-3 flex items-center gap-1 font-semibold">
-                  <Users className="w-3.5 h-3.5" /> All-Time Top Players
-                </p>
-                <div className="space-y-1">
-                  {teamOverviewData.topPlayers.slice(0, 10).map((p: any, i: number) => (
-                    <div key={p.name} className="flex items-center justify-between px-3 py-2 rounded-lg bg-gray-800/30 hover:bg-gray-800/50 transition-colors">
-                      <div className="flex items-center gap-2">
-                        <span className="text-[10px] text-gray-600 w-4 text-right">{i + 1}</span>
-                        <span className="text-sm text-gray-300">{p.name}</span>
-                        <span className="text-[10px] text-gray-600">{p.matches} apps</span>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        {p.goals > 0 && <span className="text-xs text-emerald-400 font-bold">{p.goals}G</span>}
-                        {p.assists > 0 && <span className="text-xs text-blue-400 font-bold">{p.assists}A</span>}
-                        {p.avgRating > 0 && <span className="text-[10px] font-bold text-amber-400 bg-amber-400/10 px-1.5 py-0.5 rounded">{p.avgRating}</span>}
+            {/* Top Scorers & Top Assisters */}
+            {teamOverviewData.topPlayers.length > 0 && (() => {
+              const topScorers = teamOverviewData.topPlayers.filter((p: any) => p.goals > 0).sort((a: any, b: any) => b.goals - a.goals).slice(0, 10);
+              const topAssisters = teamOverviewData.topPlayers.filter((p: any) => p.assists > 0).sort((a: any, b: any) => b.assists - a.assists).slice(0, 10);
+              return (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  {/* Top Scorers */}
+                  {topScorers.length > 0 && (
+                    <div className="bg-[#12121c] rounded-xl border border-gray-800 p-4">
+                      <p className="text-[10px] sm:text-xs text-gray-400 uppercase tracking-wider mb-3 flex items-center gap-1 font-semibold">
+                        <Target className="w-3.5 h-3.5 text-emerald-400" /> Top Scorers
+                        <span className="ml-auto text-[10px] font-bold text-emerald-400 bg-emerald-500/10 px-1.5 py-0.5 rounded">{topScorers.reduce((a: number, p: any) => a + p.goals, 0)}</span>
+                      </p>
+                      <div className="space-y-1">
+                        {topScorers.map((p: any, i: number) => (
+                          <div key={p.name} className="flex items-center justify-between px-3 py-1.5 rounded-lg bg-gray-800/30 hover:bg-gray-800/50 transition-colors">
+                            <div className="flex items-center gap-2">
+                              <span className="text-[10px] text-gray-600 w-4 text-right">{i + 1}</span>
+                              <span className="text-sm text-gray-300">{p.name}</span>
+                              <span className="text-[10px] text-gray-600">{p.matches} apps</span>
+                            </div>
+                            <span className="text-xs text-emerald-400 font-bold">{p.goals}</span>
+                          </div>
+                        ))}
                       </div>
                     </div>
-                  ))}
+                  )}
+                  {/* Top Assisters */}
+                  {topAssisters.length > 0 && (
+                    <div className="bg-[#12121c] rounded-xl border border-gray-800 p-4">
+                      <p className="text-[10px] sm:text-xs text-gray-400 uppercase tracking-wider mb-3 flex items-center gap-1 font-semibold">
+                        <TrendingUp className="w-3.5 h-3.5 text-blue-400" /> Top Assisters
+                        <span className="ml-auto text-[10px] font-bold text-blue-400 bg-blue-500/10 px-1.5 py-0.5 rounded">{topAssisters.reduce((a: number, p: any) => a + p.assists, 0)}</span>
+                      </p>
+                      <div className="space-y-1">
+                        {topAssisters.map((p: any, i: number) => (
+                          <div key={p.name} className="flex items-center justify-between px-3 py-1.5 rounded-lg bg-gray-800/30 hover:bg-gray-800/50 transition-colors">
+                            <div className="flex items-center gap-2">
+                              <span className="text-[10px] text-gray-600 w-4 text-right">{i + 1}</span>
+                              <span className="text-sm text-gray-300">{p.name}</span>
+                              <span className="text-[10px] text-gray-600">{p.matches} apps</span>
+                            </div>
+                            <span className="text-xs text-blue-400 font-bold">{p.assists}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                 </div>
-              </div>
-            )}
+              );
+            })()}
 
             {/* Season by Season */}
             <div className="bg-[#12121c] rounded-xl border border-gray-800 p-4">
