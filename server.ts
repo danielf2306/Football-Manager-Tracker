@@ -909,21 +909,25 @@ app.post('/api/upload-stats', async (req, res) => {
            * In Football Manager, the player ratings screen layout CHANGES depending on home vs away:
              - HOME match: Your team is on the LEFT. Columns typically read left-to-right: Name → Rtg → Gls → Ast → ...
              - AWAY match: Your team is on the RIGHT. The entire layout is MIRRORED. Columns read right-to-left from the name, so the order is REVERSED compared to home matches.
-           * THIS IS THE #1 SOURCE OF GOAL/ASSIST ERRORS. In away matches, the column that is in the "Goals position" (relative to home layout) is actually ASSISTS, and vice versa.
+           * THIS IS THE #1 SOURCE OF GOAL/ASSIST ERRORS. In away matches, the column that appears in the "Goals position" (relative to home layout) is actually ASSISTS, and vice versa.
            * YOU MUST follow this procedure for EVERY match:
-             1. FIRST, identify if this is a home or away match (is your team on the left or right?).
+             1. FIRST, identify if this is a home or away match (is your team on the left or right side of the screen?).
              2. THEN, locate and read the COLUMN HEADERS at the top of the stats table. Look for the EXACT text labels: "Gls" (goals), "Ast" (assists), "Rtg" (rating).
-                These headers are ALWAYS visible next to the rating column. They are small text labels — zoom in to read them.
+                These headers are ALWAYS visible near the top of the ratings columns. They are small text labels — zoom in to read them carefully.
              3. Create a mapping: trace each header DOWN to its column of numbers. The column under "Gls" = goals. The column under "Ast" = assists.
              4. ONLY THEN read each player's values using that mapping.
            * *** THE HEADERS "Gls" AND "Ast" ARE YOUR ONLY SOURCE OF TRUTH. ***
              In away matches, "Ast" may appear to the LEFT of "Gls" (opposite of home matches). Do NOT assume positions — READ the header text.
            * NEVER assume column positions based on home-match muscle memory. ALWAYS read headers.
-           * If headers are not clearly visible, use the GOAL EVENTS TIMELINE as ground truth:
-             - Check which players scored in the timeline (ball icon + player name + minute).
-             - Those players MUST have goals >= 1.
-             - If your column reading gives goals to players who DON'T appear in the timeline, you have the columns SWAPPED — reverse them.
-           * MANDATORY CROSS-VALIDATION (do this for EVERY match, home or away):
+           * *** AWAY MATCH CROSS-VALIDATION (MANDATORY): ***
+             After extracting all player stats in an away match, you MUST perform this validation:
+             1. Look at the GOAL EVENTS TIMELINE in the screenshot — it shows who scored each goal (ball icon + player name + minute).
+             2. For each goal event, check: does the player who scored have goals >= 1 in your extracted data?
+             3. If a player appears as a SCORER in the timeline but has 0 goals and some assists → YOU HAVE SWAPPED GOALS AND ASSISTS. Fix by swapping the goals and assists values for ALL players.
+             4. Similarly, if a player who you gave goals to does NOT appear as a scorer in the timeline → the columns are swapped.
+             5. Sum all players' goals — it MUST equal goals_for exactly.
+             6. If validation fails, re-examine the column headers and SWAP goals↔assists for all players.
+           * ALSO VALIDATE FOR HOME MATCHES:
              - Sum all players' goals. It MUST equal goals_for exactly.
              - Check each goal event player has goals >= 1 in the player stats.
              - If validation fails, re-examine the column headers and fix the mapping.
@@ -950,26 +954,26 @@ app.post('/api/upload-stats', async (req, res) => {
       12. CARD DETECTION — THIS IS CRITICAL, DO NOT SKIP:
           You MUST check EVERY player for cards. Scan all players ONE BY ONE.
 
-          *** PRIMARY METHOD — PLAYER NAME TEXT COLOR (THIS IS THE #1 METHOD, USE IT FIRST): ***
-          In Football Manager, each player's NAME (surname) is displayed in the player ratings screen.
+          *** HOW CARDS WORK IN FOOTBALL MANAGER SCREENSHOTS: ***
+          In Football Manager, cards are indicated SOLELY by the COLOR of the player's NAME TEXT:
           - Players WITHOUT a card: their name text is WHITE (the default color).
-          - Players WITH a YELLOW CARD: their NAME TEXT is rendered in a distinctly YELLOW, GOLDEN, or AMBER color.
-          - Players WITH a RED CARD: their NAME TEXT is rendered in RED or DARK RED color.
+          - Players WITH a YELLOW CARD: their NAME TEXT is rendered in a distinctly YELLOW, GOLDEN, or AMBER color — it stands out clearly from the white names around it.
+          - Players WITH a RED CARD: their NAME TEXT is rendered in RED or DARK RED color — it stands out clearly from the white names around it.
 
-          *** DETECTION METHOD — PLAYER NAME TEXT COLOR ONLY: ***
-          - Look ONLY at the color of the PLAYER'S NAME TEXT (the surname/last name string itself).
-          - COMPARE each player's name text color against the majority of names (which are white). Any name that stands out as yellow/golden = yellow card. Any name that stands out as red = red card.
-          - If a player's NAME TEXT is yellow/golden/amber → yellow_cards=1.
-          - If a player's NAME TEXT is red → red_cards=1.
-          - If a player's name text is white (default) → yellow_cards=0, red_cards=0.
+          *** STEP-BY-STEP DETECTION PROCEDURE (FOLLOW THIS EXACTLY): ***
+          1. Look at ALL player names in the ratings screen.
+          2. Most names will be WHITE — this is the baseline/default color (no card).
+          3. Now scan for ANY name that is NOT white:
+             - If a name's text color is YELLOW, GOLDEN, or AMBER (warm bright color, clearly different from white) → that player received a YELLOW CARD → set yellow_cards=1.
+             - If a name's text color is RED or DARK RED (clearly different from white) → that player received a RED CARD → set red_cards=1.
+             - If a name's text color is WHITE (same as most other names) → no card → yellow_cards=0, red_cards=0.
+          4. The color difference is OBVIOUS — a carded player's name will clearly stand out from the surrounding white names. If you're unsure, compare the name color side-by-side with its neighbors.
 
-          *** DO NOT USE ANY OTHER METHOD FOR CARD DETECTION: ***
-          - Do NOT look at card icons, card columns, or match event timelines for card detection.
-          - Do NOT look at the RATING number color — the rating number may have its own color coding (green for high, red for low) that is UNRELATED to cards.
-          - Do NOT look at icons, badges, or symbols near the name — those may indicate goals/assists, NOT cards.
-          - Goal icons (⚽, ball symbols) near a name are NOT cards.
-          - Assist indicators near a name are NOT cards.
-          - A player who scored is NOT necessarily carded. These are independent.
+          *** CRITICAL — WHAT TO LOOK AT AND WHAT TO IGNORE: ***
+          - ONLY look at the PLAYER'S NAME TEXT COLOR (the surname string itself). Nothing else.
+          - Do NOT look at the RATING number color — ratings have their own color coding (green=high, red=low) that has NOTHING to do with cards.
+          - Do NOT look at icons, badges, ball symbols, or any other visual elements near the name.
+          - A player who scored goals is NOT necessarily carded — goals and cards are completely independent.
           - NEVER omit yellow_cards or red_cards fields — they are REQUIRED for every player.
           - Card detection works the SAME in home and away matches — always check the name text color.
       13. GOAL EVENTS — extract all goals visible in the match event timeline:
@@ -1046,8 +1050,8 @@ app.post('/api/upload-stats', async (req, res) => {
               goals: { type: 'integer' as const, description: 'Goals scored by this player in this match. Read ONLY from the column whose HEADER says "Gls" or "Goals". WARNING: In away matches the entire layout is mirrored and column positions are REVERSED — you MUST identify the column by its header text, NOT by its position. Cross-validate: if this player appears as a scorer in the match timeline, their goals must be >= 1. This applies to starters AND substitutes equally. (0 if none)' },
               assists: { type: 'integer' as const, description: 'Assists by this player in this match. Read ONLY from the column whose HEADER says "Ast" or "Assists". WARNING: In away matches the entire layout is mirrored and column positions are REVERSED — you MUST identify the column by its header text, NOT by its position. This applies to starters AND substitutes equally. (0 if none)' },
               rating: { type: 'number' as const, description: 'Player match rating (e.g. 7.45). Set to 0 if not visible.' },
-              yellow_cards: { type: 'integer' as const, description: 'Yellow cards received (0 or 1). ONLY check player name text color: yellow/golden name = 1, white name = 0.' },
-              red_cards: { type: 'integer' as const, description: 'Red cards received (0 or 1). ONLY check player name text color: red name = 1, white name = 0.' },
+              yellow_cards: { type: 'integer' as const, description: 'Yellow cards received (0 or 1). Check the player NAME TEXT COLOR: if the name is displayed in YELLOW/GOLDEN/AMBER color (stands out from surrounding white names) → 1. If the name is white (same as most other names) → 0. Do NOT use rating colors or icons for this.' },
+              red_cards: { type: 'integer' as const, description: 'Red cards received (0 or 1). Check the player NAME TEXT COLOR: if the name is displayed in RED color (stands out from surrounding white names) → 1. If the name is white (same as most other names) → 0. Do NOT confuse with low-rating red color on the rating number.' },
             },
             required: ['name', 'goals', 'assists', 'yellow_cards', 'red_cards'],
           },
