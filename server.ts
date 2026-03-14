@@ -954,28 +954,20 @@ app.post('/api/upload-stats', async (req, res) => {
           - Players WITH a YELLOW CARD: their NAME TEXT is rendered in a distinctly YELLOW, GOLDEN, or AMBER color.
           - Players WITH a RED CARD: their NAME TEXT is rendered in RED or DARK RED color.
 
-          *** CRITICAL — WHAT TO LOOK AT: ***
+          *** DETECTION METHOD — PLAYER NAME TEXT COLOR ONLY: ***
           - Look ONLY at the color of the PLAYER'S NAME TEXT (the surname/last name string itself).
-          - Do NOT look at the RATING number color — the rating number may have its own color coding (green for high, red for low) that is UNRELATED to cards.
-          - Do NOT look at icons, badges, or symbols near the name — those may indicate goals/assists, NOT cards.
           - COMPARE each player's name text color against the majority of names (which are white). Any name that stands out as yellow/golden = yellow card. Any name that stands out as red = red card.
-
-          ADDITIONAL DETECTION METHODS (use these to confirm or as fallback):
-          a) CARD ICON: A small yellow/red rectangle icon displayed next to the player's name → yellow_cards=1 or red_cards=1.
-          b) CARD COLUMN: Some FM views show a dedicated "Cards" or "YC"/"RC" column. Check if such a column exists.
-             *** IN AWAY MATCHES ***: The card column may be on the OPPOSITE side due to the mirrored layout. Scan both sides.
-          c) MATCH EVENTS TIMELINE: Look for card events (yellow/red rectangle icons with player names and minutes). This is the MOST RELIABLE fallback method.
-
-          *** WHAT IS NOT A CARD: ***
-          - Goal icons (⚽, ball symbols) near a name are NOT cards.
-          - Assist indicators near a name are NOT cards.
-          - The RATING number being colored (green = good, orange = average, red = bad) is NOT a card indicator. This is just the match rating color scale.
-          - A player who scored is NOT necessarily carded. These are independent.
-
-          RULES:
           - If a player's NAME TEXT is yellow/golden/amber → yellow_cards=1.
           - If a player's NAME TEXT is red → red_cards=1.
-          - If a player's name text is white (default) and no other card indicator is found → yellow_cards=0, red_cards=0.
+          - If a player's name text is white (default) → yellow_cards=0, red_cards=0.
+
+          *** DO NOT USE ANY OTHER METHOD FOR CARD DETECTION: ***
+          - Do NOT look at card icons, card columns, or match event timelines for card detection.
+          - Do NOT look at the RATING number color — the rating number may have its own color coding (green for high, red for low) that is UNRELATED to cards.
+          - Do NOT look at icons, badges, or symbols near the name — those may indicate goals/assists, NOT cards.
+          - Goal icons (⚽, ball symbols) near a name are NOT cards.
+          - Assist indicators near a name are NOT cards.
+          - A player who scored is NOT necessarily carded. These are independent.
           - NEVER omit yellow_cards or red_cards fields — they are REQUIRED for every player.
           - Card detection works the SAME in home and away matches — always check the name text color.
       13. GOAL EVENTS — extract all goals visible in the match event timeline:
@@ -1052,8 +1044,8 @@ app.post('/api/upload-stats', async (req, res) => {
               goals: { type: 'integer' as const, description: 'Goals scored by this player in this match. Read ONLY from the column whose HEADER says "Gls" or "Goals". WARNING: In away matches the entire layout is mirrored and column positions are REVERSED — you MUST identify the column by its header text, NOT by its position. Cross-validate: if this player appears as a scorer in the match timeline, their goals must be >= 1. This applies to starters AND substitutes equally. (0 if none)' },
               assists: { type: 'integer' as const, description: 'Assists by this player in this match. Read ONLY from the column whose HEADER says "Ast" or "Assists". WARNING: In away matches the entire layout is mirrored and column positions are REVERSED — you MUST identify the column by its header text, NOT by its position. This applies to starters AND substitutes equally. (0 if none)' },
               rating: { type: 'number' as const, description: 'Player match rating (e.g. 7.45). Set to 0 if not visible.' },
-              yellow_cards: { type: 'integer' as const, description: 'Yellow cards received (0 or 1). Check name text color: yellow/golden name = 1, also check card icons and match timeline.' },
-              red_cards: { type: 'integer' as const, description: 'Red cards received (0 or 1). Check name text color: red name = 1, also check card icons and match timeline.' },
+              yellow_cards: { type: 'integer' as const, description: 'Yellow cards received (0 or 1). ONLY check player name text color: yellow/golden name = 1, white name = 0.' },
+              red_cards: { type: 'integer' as const, description: 'Red cards received (0 or 1). ONLY check player name text color: red name = 1, white name = 0.' },
             },
             required: ['name', 'goals', 'assists', 'yellow_cards', 'red_cards'],
           },
