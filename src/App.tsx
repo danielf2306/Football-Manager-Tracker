@@ -3589,9 +3589,9 @@ export default function App() {
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
-                className="fixed inset-0 bg-black z-[70] flex items-center justify-center overflow-y-auto"
+                className="fixed inset-0 bg-black z-[70] overflow-y-auto"
               >
-                <div className="w-full max-w-2xl mx-auto p-4 sm:p-8">
+                <div className="w-full max-w-2xl mx-auto p-4 sm:p-8 min-h-full flex flex-col justify-center py-8">
                   {/* Close Button */}
                   <div className="flex justify-end mb-4">
                     <Button variant="ghost" size="sm" onClick={() => setShowSeasonFinale(false)}>

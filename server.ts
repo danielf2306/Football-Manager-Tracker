@@ -1598,8 +1598,9 @@ app.get('/api/seasons/:id/summary', (req, res) => {
       const pArr = Object.values(pMap);
       const topS = pArr.length > 0 ? pArr.reduce((best, p) => p.goals > best.goals ? p : best, pArr[0]) : null;
       const topA = pArr.length > 0 ? pArr.reduce((best, p) => p.assists > best.assists ? p : best, pArr[0]) : null;
-      const topR = pArr.filter(p => p.ratedMatches >= 3).length > 0
-        ? pArr.filter(p => p.ratedMatches >= 3).reduce((best, p) => {
+      const minRatedMatches = compMatchIds.length <= 3 ? 1 : Math.min(3, Math.ceil(compMatchIds.length * 0.3));
+      const topR = pArr.filter(p => p.ratedMatches >= minRatedMatches).length > 0
+        ? pArr.filter(p => p.ratedMatches >= minRatedMatches).reduce((best, p) => {
             const avgR = p.totalRating / p.ratedMatches;
             const bestR = best.totalRating / best.ratedMatches;
             return avgR > bestR ? p : best;
