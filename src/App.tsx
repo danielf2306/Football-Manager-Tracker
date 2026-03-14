@@ -1822,8 +1822,9 @@ export default function App() {
             {teamOverviewData.topPlayers.length > 0 && (() => {
               const topScorers = teamOverviewData.topPlayers.filter((p: any) => p.goals > 0).sort((a: any, b: any) => b.goals - a.goals).slice(0, 10);
               const topAssisters = teamOverviewData.topPlayers.filter((p: any) => p.assists > 0).sort((a: any, b: any) => b.assists - a.assists).slice(0, 10);
+              const topRated = teamOverviewData.topPlayers.filter((p: any) => p.avgRating > 0 && p.matches >= 3).sort((a: any, b: any) => b.avgRating - a.avgRating).slice(0, 10);
               return (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                   {/* Top Scorers */}
                   {topScorers.length > 0 && (
                     <div className="bg-[#12121c] rounded-xl border border-gray-800 p-4">
@@ -1861,6 +1862,26 @@ export default function App() {
                               <span className="text-[10px] text-gray-600">{p.matches} apps</span>
                             </div>
                             <span className="text-xs text-blue-400 font-bold">{p.assists}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                  {/* Top Players (by avg rating) */}
+                  {topRated.length > 0 && (
+                    <div className="bg-[#12121c] rounded-xl border border-gray-800 p-4">
+                      <p className="text-[10px] sm:text-xs text-gray-400 uppercase tracking-wider mb-3 flex items-center gap-1 font-semibold">
+                        <Star className="w-3.5 h-3.5 text-amber-400" /> Top Players
+                      </p>
+                      <div className="space-y-1">
+                        {topRated.map((p: any, i: number) => (
+                          <div key={p.name} className="flex items-center justify-between px-3 py-1.5 rounded-lg bg-gray-800/30 hover:bg-gray-800/50 transition-colors">
+                            <div className="flex items-center gap-2">
+                              <span className="text-[10px] text-gray-600 w-4 text-right">{i + 1}</span>
+                              <span className="text-sm text-gray-300">{p.name}</span>
+                              <span className="text-[10px] text-gray-600">{p.matches} apps</span>
+                            </div>
+                            <span className="text-[10px] font-bold text-amber-400 bg-amber-400/10 px-1.5 py-0.5 rounded">{p.avgRating}</span>
                           </div>
                         ))}
                       </div>
