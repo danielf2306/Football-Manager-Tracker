@@ -2793,7 +2793,9 @@ export default function App() {
                     <div className="space-y-4 pt-4 border-t border-gray-700/50">
                       <h3 className="text-lg font-semibold text-white flex items-center gap-2"><Target className="w-4 h-4" style={{ color: theme.primary }} /> Goal Events</h3>
                       <div className="space-y-2">
-                        {editingMatch.goal_events.map((ge, index) => (
+                        {[...editingMatch.goal_events].sort((a, b) => (a.minute || 0) - (b.minute || 0)).map((ge, _si) => {
+                          const index = editingMatch.goal_events!.indexOf(ge);
+                          return (
                           <div key={ge.id || `new-${index}`} className="flex items-center gap-3 bg-[#0f0f1a] p-3 rounded-md border border-gray-700/50">
                             <input
                               type="number"
@@ -2847,7 +2849,8 @@ export default function App() {
                               </button>
                             )}
                           </div>
-                        ))}
+                        );
+                        })}
                       </div>
                     </div>
                   )}
@@ -3589,9 +3592,9 @@ export default function App() {
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
-                className="fixed inset-0 bg-black z-[70] flex items-center justify-center overflow-y-auto"
+                className="fixed inset-0 bg-black z-[70] overflow-y-auto"
               >
-                <div className="w-full max-w-2xl mx-auto p-4 sm:p-8">
+                <div className="w-full max-w-2xl mx-auto p-4 sm:p-8 min-h-full flex flex-col justify-center py-8">
                   {/* Close Button */}
                   <div className="flex justify-end mb-4">
                     <Button variant="ghost" size="sm" onClick={() => setShowSeasonFinale(false)}>

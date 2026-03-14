@@ -947,28 +947,37 @@ app.post('/api/upload-stats', async (req, res) => {
       11. If a player's match rating is visible (a decimal number like 7.45 or 6.89), extract it. Set to 0 if not visible.
       12. CARD DETECTION — THIS IS CRITICAL, DO NOT SKIP:
           You MUST check EVERY player for cards. Scan all players ONE BY ONE.
-          DETECTION METHODS (use ALL of them, not just one):
-          a) CARD ICON: A small yellow rectangle/card icon displayed next to a player's name or in a cards column → yellow_cards=1. A red rectangle/card icon → red_cards=1.
-          b) *** NAME TEXT COLOR ***: In Football Manager, player names are normally displayed in WHITE text. A player who received a YELLOW CARD will have their NAME rendered in a distinctly YELLOW, GOLDEN, or AMBER color instead of white.
-             - Go through EVERY player name and compare its color to the majority (white).
-             - If a player's name text appears yellow/golden/amber → yellow_cards=1.
-             - If a player's name text appears red/dark red → red_cards=1.
-             - This color change is subtle but consistent — look carefully at each name.
-             *** CRITICAL WARNING — DO NOT CONFUSE GOAL/ASSIST INDICATORS WITH CARDS ***:
-             - Players who SCORED or ASSISTED may have a GOAL ICON (⚽), a small ball symbol, or a colored highlight/badge near their name. These are NOT card indicators.
-             - A goal icon or assist marker next to a player's name does NOT mean they received a yellow card.
-             - Only a distinctly YELLOW/GOLDEN NAME TEXT COLOR (the actual text of the name itself, not an icon beside it) indicates a yellow card.
-             - If a player scored AND received a yellow card, they will have BOTH a goal indicator AND yellow name text. These are independent.
-          c) CARD COLUMN: Some FM views show a dedicated "Cards" or "YC"/"RC" column. Check if such a column exists and read values from it.
-             *** IN AWAY MATCHES ***: The card column may be on the OPPOSITE side of the player name compared to home matches (due to the mirrored layout). Do NOT skip it — look for card indicators on BOTH sides of each player name.
-          d) MATCH EVENTS TIMELINE: If the match events/timeline is visible, look for card events (yellow/red card icons with player names and minutes). Cross-reference these with the player list. This is the MOST RELIABLE method for away matches.
+
+          *** PRIMARY METHOD — PLAYER NAME TEXT COLOR (THIS IS THE #1 METHOD, USE IT FIRST): ***
+          In Football Manager, each player's NAME (surname) is displayed in the player ratings screen.
+          - Players WITHOUT a card: their name text is WHITE (the default color).
+          - Players WITH a YELLOW CARD: their NAME TEXT is rendered in a distinctly YELLOW, GOLDEN, or AMBER color.
+          - Players WITH a RED CARD: their NAME TEXT is rendered in RED or DARK RED color.
+
+          *** CRITICAL — WHAT TO LOOK AT: ***
+          - Look ONLY at the color of the PLAYER'S NAME TEXT (the surname/last name string itself).
+          - Do NOT look at the RATING number color — the rating number may have its own color coding (green for high, red for low) that is UNRELATED to cards.
+          - Do NOT look at icons, badges, or symbols near the name — those may indicate goals/assists, NOT cards.
+          - COMPARE each player's name text color against the majority of names (which are white). Any name that stands out as yellow/golden = yellow card. Any name that stands out as red = red card.
+
+          ADDITIONAL DETECTION METHODS (use these to confirm or as fallback):
+          a) CARD ICON: A small yellow/red rectangle icon displayed next to the player's name → yellow_cards=1 or red_cards=1.
+          b) CARD COLUMN: Some FM views show a dedicated "Cards" or "YC"/"RC" column. Check if such a column exists.
+             *** IN AWAY MATCHES ***: The card column may be on the OPPOSITE side due to the mirrored layout. Scan both sides.
+          c) MATCH EVENTS TIMELINE: Look for card events (yellow/red rectangle icons with player names and minutes). This is the MOST RELIABLE fallback method.
+
+          *** WHAT IS NOT A CARD: ***
+          - Goal icons (⚽, ball symbols) near a name are NOT cards.
+          - Assist indicators near a name are NOT cards.
+          - The RATING number being colored (green = good, orange = average, red = bad) is NOT a card indicator. This is just the match rating color scale.
+          - A player who scored is NOT necessarily carded. These are independent.
+
           RULES:
-          - IMPORTANT: Goal icons (⚽, ball symbols) and assist indicators are NOT cards. Do NOT confuse them. A player who scored is not necessarily carded.
-          - If ANY of the card-specific methods above (yellow/red name color, card icon rectangle, card column, card event in timeline) indicates a card for a player, set yellow_cards=1 or red_cards=1.
-          - If no card indicator is found for a player, explicitly set yellow_cards=0 and red_cards=0.
+          - If a player's NAME TEXT is yellow/golden/amber → yellow_cards=1.
+          - If a player's NAME TEXT is red → red_cards=1.
+          - If a player's name text is white (default) and no other card indicator is found → yellow_cards=0, red_cards=0.
           - NEVER omit yellow_cards or red_cards fields — they are REQUIRED for every player.
-          - When in doubt, check the match events timeline — it is the most definitive source for cards. Look specifically for card-shaped icons (rectangles), NOT goal/ball icons.
-          - *** AWAY MATCH CARD DETECTION ***: In away matches, all card detection rules apply EXACTLY the same. The name text color method works regardless of home/away. However, card icons and card columns may be positioned differently due to the mirrored layout — scan carefully on both sides of player names.
+          - Card detection works the SAME in home and away matches — always check the name text color.
       13. GOAL EVENTS — extract all goals visible in the match event timeline:
           In Football Manager, the match timeline shows events with icons next to player names and minutes.
           GOAL TYPES — identify each goal event by its icon:
@@ -1598,8 +1607,9 @@ app.get('/api/seasons/:id/summary', (req, res) => {
       const pArr = Object.values(pMap);
       const topS = pArr.length > 0 ? pArr.reduce((best, p) => p.goals > best.goals ? p : best, pArr[0]) : null;
       const topA = pArr.length > 0 ? pArr.reduce((best, p) => p.assists > best.assists ? p : best, pArr[0]) : null;
-      const topR = pArr.filter(p => p.ratedMatches >= 3).length > 0
-        ? pArr.filter(p => p.ratedMatches >= 3).reduce((best, p) => {
+      const minRatedMatches = compMatchIds.length <= 3 ? 1 : Math.min(3, Math.ceil(compMatchIds.length * 0.3));
+      const topR = pArr.filter(p => p.ratedMatches >= minRatedMatches).length > 0
+        ? pArr.filter(p => p.ratedMatches >= minRatedMatches).reduce((best, p) => {
             const avgR = p.totalRating / p.ratedMatches;
             const bestR = best.totalRating / best.ratedMatches;
             return avgR > bestR ? p : best;
