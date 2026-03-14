@@ -1795,13 +1795,13 @@ export default function App() {
                       "bg-[#0f0f1a] border-gray-800/50"
                     )}>
                       <div className="text-lg">
-                        {t.result === 'winner' ? '\u{1F3C6}' : t.result === 'runner-up' ? '\u{1F948}' : t.result === 'qualified' ? '\u2705' : t.result.startsWith('position-') ? `#${t.result.split('-')[1]}` : '\u{1F4CB}'}
+                        {t.result === 'winner' || t.result === 'position-1' ? '\u{1F3C6}' : t.result === 'runner-up' ? '\u{1F948}' : t.result === 'qualified' ? '\u2705' : t.result.startsWith('position-') ? `#${t.result.split('-')[1]}` : '\u{1F4CB}'}
                       </div>
                       <div className="flex-1 min-w-0">
                         <div className={cn("text-xs font-bold truncate", getCompetitionTheme(t.competition).color)}>{t.competition}</div>
                         <div className="text-[10px] text-gray-500">{t.season_name}</div>
                       </div>
-                      <div className="text-[10px] text-gray-400 capitalize flex-shrink-0">{t.result.startsWith('position-') ? `${t.result.split('-')[1]}${['1'].includes(t.result.split('-')[1]) ? 'st' : ['2'].includes(t.result.split('-')[1]) ? 'nd' : ['3'].includes(t.result.split('-')[1]) ? 'rd' : 'th'}` : t.result.replace(/-/g, ' ')}</div>
+                      <div className="text-[10px] text-gray-400 capitalize flex-shrink-0">{t.result === 'position-1' ? 'Winner' : t.result.startsWith('position-') ? `${t.result.split('-')[1]}${['1'].includes(t.result.split('-')[1]) ? 'st' : ['2'].includes(t.result.split('-')[1]) ? 'nd' : ['3'].includes(t.result.split('-')[1]) ? 'rd' : 'th'}` : t.result.replace(/-/g, ' ')}</div>
                     </div>
                   ))}
                 </div>
@@ -1940,7 +1940,7 @@ export default function App() {
                         <div className="flex items-center gap-0.5">
                           {s.trophies.map((t: any, i: number) => (
                             <span key={i} className="text-xs" title={`${t.competition}: ${t.result}`}>
-                              {t.result === 'winner' ? '\u{1F3C6}' : t.result === 'runner-up' ? '\u{1F948}' : t.result === 'qualified' ? '\u2705' : t.result.startsWith('position-') ? `#${t.result.split('-')[1]}` : '\u{1F4CB}'}
+                              {t.result === 'winner' || t.result === 'position-1' ? '\u{1F3C6}' : t.result === 'runner-up' ? '\u{1F948}' : t.result === 'qualified' ? '\u2705' : t.result.startsWith('position-') ? `#${t.result.split('-')[1]}` : '\u{1F4CB}'}
                             </span>
                           ))}
                         </div>
@@ -3433,11 +3433,11 @@ export default function App() {
                           "bg-[#0f0f1a] border-gray-800/50"
                         )}>
                           <div className="text-2xl">
-                            {t.result === 'winner' ? '🏆' : t.result === 'runner-up' ? '🥈' : t.result === 'qualified' ? '✅' : t.result === 'not-qualified' ? '❌' : t.result.startsWith('position-') ? `#${t.result.split('-')[1]}` : t.result === 'semi-final' ? '4️⃣' : t.result === 'quarter-final' ? '8️⃣' : '📋'}
+                            {t.result === 'winner' || t.result === 'position-1' ? '🏆' : t.result === 'runner-up' ? '🥈' : t.result === 'qualified' ? '✅' : t.result === 'not-qualified' ? '❌' : t.result.startsWith('position-') ? `#${t.result.split('-')[1]}` : t.result === 'semi-final' ? '4️⃣' : t.result === 'quarter-final' ? '8️⃣' : '📋'}
                           </div>
                           <div className="flex-1 min-w-0">
                             <div className={cn("text-sm font-bold truncate", getCompetitionTheme(t.competition).color)}>{t.competition}</div>
-                            <div className="text-xs text-gray-400 capitalize">{t.result.startsWith('position-') ? `${t.result.split('-')[1]}${['1','21'].includes(t.result.split('-')[1]) ? 'st' : ['2','22'].includes(t.result.split('-')[1]) ? 'nd' : ['3','23'].includes(t.result.split('-')[1]) ? 'rd' : 'th'} Place` : t.result.replace(/-/g, ' ')}</div>
+                            <div className="text-xs text-gray-400 capitalize">{t.result === 'position-1' ? 'Winner' : t.result.startsWith('position-') ? `${t.result.split('-')[1]}${['1','21'].includes(t.result.split('-')[1]) ? 'st' : ['2','22'].includes(t.result.split('-')[1]) ? 'nd' : ['3','23'].includes(t.result.split('-')[1]) ? 'rd' : 'th'} Place` : t.result.replace(/-/g, ' ')}</div>
                             {t.details && <div className="text-xs text-gray-500 mt-0.5 truncate">{t.details}</div>}
                           </div>
                           <button onClick={() => handleDeleteTrophy(t.id)} className="text-gray-600 hover:text-red-400 transition-colors flex-shrink-0">
@@ -3875,6 +3875,7 @@ export default function App() {
                           <option value="semi-final">Semi Final</option>
                           <option value="quarter-final">Quarter Final</option>
                           <option value="round-of-16">Round of 16</option>
+                          <option value="playoff">Playoff</option>
                           <option value="group-stage">Group Stage</option>
                           <option value="qualifying-round">Qualifying Round</option>
                           <option value="other">Other</option>
