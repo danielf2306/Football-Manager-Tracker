@@ -424,11 +424,18 @@ export default function App() {
 
   const theme = getTeamTheme(selectedSeason?.team_name || teamOverviewData?.teamName, selectedSeason?.team_color);
   const competitions = (() => {
-    const base = ['All', ...KNOWN_COMPETITIONS];
+    // Only show competitions that have actual matches in the current season
+    const matchCompetitions = new Set<string>(matches.map(m => m.competition).filter(Boolean) as string[]);
+    // Also include competitions from seasonCompetitions (defined for this season)
     for (const sc of seasonCompetitions) {
-      if (!base.includes(sc.competition)) base.push(sc.competition);
+      matchCompetitions.add(sc.competition);
     }
-    return base;
+    // Order: known competitions first (in their defined order), then custom ones
+    const ordered = KNOWN_COMPETITIONS.filter(c => matchCompetitions.has(c));
+    for (const c of matchCompetitions) {
+      if (!ordered.includes(c)) ordered.push(c);
+    }
+    return ['All', ...ordered];
   })();
 
   useEffect(() => {
