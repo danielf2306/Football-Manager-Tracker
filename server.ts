@@ -832,8 +832,10 @@ app.post('/api/upload-stats', async (req, res) => {
            * It may appear as text near the opponent's team name or manager name
            * It may be shown in the match overview/tactical display
          - Extract as "opponent_formation".
-         - The system will automatically associate formations with managers, so even if you extract only the manager name, the formation can be filled in from previous matches.
-         - If neither is visible anywhere in the screenshots, omit these fields.
+         - Formation MUST be a numeric pattern like "4-2-3-1", "3-5-2", "4-4-2", "4-1-2-3", etc.
+         - Do NOT extract playing style labels, abbreviations, or tactic names (e.g., "IP", "Gegenpress", "Tiki-Taka", "Park The Bus", "Route One") as formation — these are NOT formations.
+         - If you can identify the opponent manager but cannot clearly see a numeric formation, just extract the manager name and OMIT opponent_formation. The system will automatically fill in the formation from previous matches with the same manager.
+         - If neither manager nor formation is visible anywhere in the screenshots, omit these fields.
       8. goals_for = goals scored by "${teamName}", goals_against = goals scored by the opponent.
          Make sure you assign the correct score to the correct team.
       ============================================================
@@ -1032,7 +1034,7 @@ app.post('/api/upload-stats', async (req, res) => {
         offsides: { type: 'integer' as const, description: 'Number of offsides called against our team' },
         venue: { type: 'string' as const, enum: ['home', 'away', 'neutral'], description: "Match venue: 'home' if our team is on the LEFT side of the screen, 'away' if on the RIGHT side. Default to 'home' if unsure." },
         opponent_manager: { type: 'string' as const, description: 'Opponent head coach/manager name if visible in the screenshot' },
-        opponent_formation: { type: 'string' as const, description: 'Opponent formation/tactic if visible (e.g., "4-2-3-1", "3-5-2")' },
+        opponent_formation: { type: 'string' as const, description: 'Opponent formation as a numeric pattern ONLY (e.g., "4-2-3-1", "3-5-2"). Do NOT include playing style names or abbreviations like "IP". Omit if no numeric formation is visible.' },
         players: {
           type: 'array' as const,
           description: `ONLY players from ${teamName} who ACTUALLY PLAYED (starters + used substitutes who came on). Include ALL substitutes who entered the match — they have a numeric rating and may have an arrow icon. Substitutes can score, assist, and get cards just like starters — extract their stats accurately. Do NOT include unused bench players who never entered the match — they typically have no rating (dash or blank). NEVER include opponent players. If unsure which team a player belongs to, check against known player names or skip them.`,
