@@ -764,10 +764,24 @@ export default function App() {
         // Auto-scroll to top after successful upload
         window.scrollTo({ top: 0, behavior: 'smooth' });
 
-        // Show success and ask about backup
-        const wantsBackup = confirm(successMsg + '\n\nDownload backup?');
-        if (wantsBackup) {
-          handleExport(true);
+        // Get total season match count (unfiltered) to decide whether to offer backup
+        let totalSeasonMatches = 0;
+        try {
+          const allRes = await fetch(`/api/seasons/${selectedSeason.id}/stats?competition=All`);
+          if (allRes.ok) {
+            const allData = await allRes.json();
+            totalSeasonMatches = (allData.matches || []).length;
+          }
+        } catch {}
+
+        // Only ask about backup when total season matches is a round number (divisible by 5)
+        if (totalSeasonMatches > 0 && totalSeasonMatches % 5 === 0) {
+          const wantsBackup = confirm(successMsg + `\n\n${totalSeasonMatches} matches played. Download backup?`);
+          if (wantsBackup) {
+            handleExport(true);
+          }
+        } else {
+          alert(successMsg);
         }
       } else {
         stopUploadProgress(false);
