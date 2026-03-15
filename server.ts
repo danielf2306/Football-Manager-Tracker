@@ -361,8 +361,12 @@ app.get('/api/seasons/:id/stats', (req, res) => {
     });
   });
 
-  const topScoringStreak = Array.from(playerScoringStreaks.values()).sort((a: any, b: any) => b.maxMatches - a.maxMatches)[0] || null;
-  const topAssistStreak = Array.from(playerAssistStreaks.values()).sort((a: any, b: any) => b.maxMatches - a.maxMatches)[0] || null;
+  // For current streaks: pick the player with the longest active scoring/assist streak
+  const topCurrentScoringStreak = Array.from(playerScoringStreaks.values()).filter((s: any) => s.currentMatches > 0).sort((a: any, b: any) => b.currentMatches - a.currentMatches)[0] || null;
+  const topCurrentAssistStreak = Array.from(playerAssistStreaks.values()).filter((s: any) => s.currentMatches > 0).sort((a: any, b: any) => b.currentMatches - a.currentMatches)[0] || null;
+  // For best-ever streaks: pick the player with the longest all-time scoring/assist streak
+  const topBestScoringStreak = Array.from(playerScoringStreaks.values()).sort((a: any, b: any) => b.maxMatches - a.maxMatches)[0] || null;
+  const topBestAssistStreak = Array.from(playerAssistStreaks.values()).sort((a: any, b: any) => b.maxMatches - a.maxMatches)[0] || null;
 
   // Fetch all goal events for the season (for penalty indicators)
   const allGoalEvents = db.prepare(`
@@ -442,8 +446,16 @@ app.get('/api/seasons/:id/stats', (req, res) => {
       leagueWinStreakMatches: currentLeagueWinStreakMatches,
       cleanSheetStreak: currentCleanSheetStreak,
       cleanSheetStreakMatches: currentCleanSheetStreakMatches,
-      topScoringStreak: topScoringStreak ? { ...topScoringStreak, matches: topScoringStreak.maxMatchList || [] } : null,
-      topAssistStreak: topAssistStreak ? { ...topAssistStreak, matches: topAssistStreak.maxMatchList || [] } : null,
+      topScoringStreak: topCurrentScoringStreak ? { name: topCurrentScoringStreak.name, maxMatches: topCurrentScoringStreak.currentMatches, maxGoals: topCurrentScoringStreak.currentGoals, matches: topCurrentScoringStreak.currentMatchList || [] } : null,
+      topAssistStreak: topCurrentAssistStreak ? { name: topCurrentAssistStreak.name, maxMatches: topCurrentAssistStreak.currentMatches, maxAssists: topCurrentAssistStreak.currentAssists, matches: topCurrentAssistStreak.currentMatchList || [] } : null,
+      bestScoringStreak: topBestScoringStreak ? { name: topBestScoringStreak.name, maxMatches: topBestScoringStreak.maxMatches, maxGoals: topBestScoringStreak.maxGoals, matches: topBestScoringStreak.maxMatchList || [] } : null,
+      bestAssistStreak: topBestAssistStreak ? { name: topBestAssistStreak.name, maxMatches: topBestAssistStreak.maxMatches, maxAssists: topBestAssistStreak.maxAssists, matches: topBestAssistStreak.maxMatchList || [] } : null,
+      bestOverallWinStreak: overallWinStreak,
+      bestOverallWinStreakMatches: (() => { let best: any[] = [], curr: any[] = []; allMatches.forEach((m: any) => { if (m.goals_for > m.goals_against) { curr.push({ id: m.id, opponent: m.opponent, match_date: m.match_date, competition: m.competition, goals_for: m.goals_for, goals_against: m.goals_against }); if (curr.length > best.length) best = [...curr]; } else curr = []; }); return best; })(),
+      bestLeagueWinStreak: leagueWinStreak,
+      bestLeagueWinStreakMatches: (() => { let best: any[] = [], curr: any[] = []; allMatches.filter((m: any) => m.competition === "Ligat Ha'Al").forEach((m: any) => { if (m.goals_for > m.goals_against) { curr.push({ id: m.id, opponent: m.opponent, match_date: m.match_date, competition: m.competition, goals_for: m.goals_for, goals_against: m.goals_against }); if (curr.length > best.length) best = [...curr]; } else curr = []; }); return best; })(),
+      bestCleanSheetStreak: cleanSheetStreak,
+      bestCleanSheetStreakMatches: (() => { let best: any[] = [], curr: any[] = []; allMatches.forEach((m: any) => { if (m.goals_against === 0) { curr.push({ id: m.id, opponent: m.opponent, match_date: m.match_date, competition: m.competition, goals_for: m.goals_for, goals_against: m.goals_against }); if (curr.length > best.length) best = [...curr]; } else curr = []; }); return best; })(),
     },
     lastMatch: lastMatchData,
     matches: matchesWithScorers,
@@ -883,6 +895,8 @@ app.post('/api/upload-stats', async (req, res) => {
       CRITICAL INSTRUCTIONS FOR PLAYER NAMES (OCR ACCURACY IS PARAMOUNT):
       1. You are a high-precision OCR engine. Read every character EXACTLY as it appears — pixel by pixel.
          DO NOT transpose, swap, insert, or omit letters. Read LEFT to RIGHT, one character at a time.
+         ZOOM IN MENTALLY on each character. When you see a sequence of similar-looking characters (like 'i', 'l', 'I', '1'),
+         slow down and examine each one individually. Count the strokes and check for dots/tittles above each character.
       2. DO NOT autocorrect, guess, or fix names based on real-world footballers. This is Football Manager — a video game with fictional regen players whose names are NOT real.
       3. DIACRITICS — these are CRITICAL, they change the identity of a player:
          - 'č' is NOT 'c' — look for the háček (ˇ) above the letter
@@ -922,6 +936,11 @@ app.post('/api/upload-stats', async (req, res) => {
          - 'vv' vs 'w': Check the bottom — 'w' has a single bottom point, 'vv' has two.
          - 'f' vs 't': 'f' descends below the baseline and curves, 't' does not descend and has a flat cross.
          - 'h' vs 'b': 'h' has the bump on the right side, 'b' has the bump on the right but with a closed loop.
+         - 'e' vs 'c': 'e' has a horizontal line in the middle creating a closed shape; 'c' is an open curve with no horizontal bar.
+         - 'n' vs 'u': 'n' has the arch at the TOP (bump up), 'u' has the curve at the BOTTOM (bump down). They are mirror images.
+         - 'g' vs 'q': 'g' has a descender that curves LEFT, 'q' has a descender that goes straight DOWN or RIGHT.
+         - 'p' vs 'q' and 'b' vs 'd': These are mirror pairs. Check which side the vertical stroke is on.
+         - CONSECUTIVE SIMILAR CHARACTERS: When you see multiple i/l/I/1 in a row (e.g., "Illias", "Milić", "Ilić"), examine EACH character independently. Check for dots above each one.
          - DO NOT swap adjacent letters. Read each letter in the EXACT order they appear left to right.
          NOTE: These letter confusion rules apply to ALL names — player names, manager/coach names, and team names. Be equally careful with opponent manager names.
       5. KNOWN PLAYERS MATCHING (HIGHEST PRIORITY):
@@ -1491,6 +1510,31 @@ app.get('/api/seasons/:id/managers', (req, res) => {
     });
 
     res.json(allManagers);
+  } catch (error: any) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Get manager suggestions for a given opponent
+app.get('/api/manager-suggestions', (req, res) => {
+  const opponent = req.query.opponent as string;
+  try {
+    // Get managers associated with this opponent first, then all other managers
+    const opponentManagers = opponent
+      ? db.prepare(
+          `SELECT DISTINCT opponent_manager FROM matches
+           WHERE opponent = ? AND opponent_manager IS NOT NULL AND opponent_manager != ''
+           ORDER BY id DESC`
+        ).all(opponent) as any[]
+      : [];
+    const allManagers = db.prepare(
+      `SELECT DISTINCT opponent_manager FROM matches
+       WHERE opponent_manager IS NOT NULL AND opponent_manager != ''
+       ORDER BY opponent_manager ASC`
+    ).all() as any[];
+    const opponentNames = opponentManagers.map((m: any) => m.opponent_manager);
+    const otherNames = allManagers.map((m: any) => m.opponent_manager).filter((n: string) => !opponentNames.includes(n));
+    res.json({ opponentManagers: opponentNames, allManagers: otherNames });
   } catch (error: any) {
     res.status(500).json({ error: error.message });
   }
