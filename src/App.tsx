@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
-import { Upload, Download, Plus, Trophy, Activity, Target, Users, ChevronDown, ChevronUp, ChevronLeft, ChevronRight, Image as ImageIcon, X, Flame, Shield, Calendar, Trash2, Edit2, Star, Swords, TrendingUp, Award, Zap, Timer, Camera, RefreshCw, Home, Plane, UserCircle, ArrowUp, ArrowDown } from 'lucide-react';
+import { Upload, Download, Plus, Trophy, Activity, Target, Users, ChevronDown, ChevronUp, ChevronLeft, ChevronRight, Image as ImageIcon, X, Flame, Shield, Calendar, Trash2, Edit2, Star, Swords, TrendingUp, Award, Zap, Timer, Camera, RefreshCw, Home, Plane, UserCircle, ArrowUp, ArrowDown, Settings, Palette, Check } from 'lucide-react';
 import { Button } from './components/ui/button';
 import { cn } from './lib/utils';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from './components/ui/card';
@@ -416,6 +416,15 @@ export default function App() {
   const [opponentH2HData, setOpponentH2HData] = useState<any>(null);
   const [loadingH2H, setLoadingH2H] = useState(false);
 
+  // Bulk delete mode for matches
+  const [bulkDeleteMode, setBulkDeleteMode] = useState(false);
+  const [selectedMatchIds, setSelectedMatchIds] = useState<Set<number>>(new Set());
+
+  // Season settings
+  const [showSeasonSettings, setShowSeasonSettings] = useState(false);
+  const [editTeamName, setEditTeamName] = useState('');
+  const [editTeamColor, setEditTeamColor] = useState('#059669');
+
   // Team overview feature
   const [showTeamOverview, setShowTeamOverview] = useState(false);
   const [teamOverviewData, setTeamOverviewData] = useState<any>(null);
@@ -748,6 +757,7 @@ export default function App() {
         // Build success message with match details
         const matchCount = result.matchesInserted || 1;
         const insertedMatches = result.insertedMatches || [];
+        const duplicateMatches = result.duplicateMatches || [];
         let successMsg = matchCount === 1
           ? 'Data uploaded successfully!'
           : `${matchCount} matches uploaded successfully!`;
@@ -755,6 +765,11 @@ export default function App() {
         if (insertedMatches.length > 0) {
           const matchDetails = insertedMatches.map((m: any) => `• ${m.opponent} ${m.score} (${m.competition})`).join('\n');
           successMsg += `\n\n${matchDetails}`;
+        }
+
+        if (duplicateMatches.length > 0) {
+          const dupDetails = duplicateMatches.map((m: any) => `• ${m.opponent} ${m.score} (${m.match_date})`).join('\n');
+          successMsg += `\n\n⚠️ Possible duplicate matches detected (same date & result):\n${dupDetails}\n\nIf these are duplicates, you can delete them from the matches list.`;
         }
 
         // Check for players without positions and alert the user
@@ -969,6 +984,54 @@ export default function App() {
       }
     };
     input.click();
+  };
+
+  const handleBulkDeleteMatches = async () => {
+    if (selectedMatchIds.size === 0) return;
+    if (!window.confirm(`Are you sure you want to delete ${selectedMatchIds.size} selected match${selectedMatchIds.size > 1 ? 'es' : ''}? This cannot be undone.`)) return;
+    try {
+      const res = await fetch('/api/matches/bulk-delete', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ matchIds: Array.from(selectedMatchIds) }),
+      });
+      if (res.ok) {
+        setBulkDeleteMode(false);
+        setSelectedMatchIds(new Set());
+        if (selectedSeason) {
+          fetchSeasonStats(selectedSeason.id, selectedCompetition);
+          fetchSeasonManagers(selectedSeason.id, selectedCompetition);
+        }
+        alert(`${selectedMatchIds.size} match${selectedMatchIds.size > 1 ? 'es' : ''} deleted successfully.`);
+      } else {
+        alert('Failed to delete matches.');
+      }
+    } catch (error) {
+      console.error('Error bulk deleting matches:', error);
+      alert('Error deleting matches.');
+    }
+  };
+
+  const handleUpdateSeason = async (teamName: string, teamColor: string) => {
+    if (!selectedSeason) return;
+    try {
+      const res = await fetch(`/api/seasons/${selectedSeason.id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ team_name: teamName, team_color: teamColor }),
+      });
+      if (res.ok) {
+        const updated = await res.json();
+        setSelectedSeason({ ...selectedSeason, team_name: updated.team_name, team_color: updated.team_color });
+        setSeasons(prev => prev.map(s => s.id === selectedSeason.id ? { ...s, team_name: updated.team_name, team_color: updated.team_color } : s));
+        setShowSeasonSettings(false);
+      } else {
+        alert('Failed to update season.');
+      }
+    } catch (error) {
+      console.error('Error updating season:', error);
+      alert('Error updating season.');
+    }
   };
 
   const handleDeleteData = async () => {
@@ -3995,6 +4058,87 @@ export default function App() {
           })()}
         </AnimatePresence>
 
+        {/* Season Settings Modal (Team Name, Color) */}
+        <AnimatePresence>
+          {showSeasonSettings && selectedSeason && (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="fixed inset-0 bg-black/70 z-[60] flex items-center justify-center p-2 sm:p-4"
+              onClick={() => setShowSeasonSettings(false)}
+            >
+              <motion.div
+                initial={{ scale: 0.95, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                exit={{ scale: 0.95, opacity: 0 }}
+                className="bg-[#1a1a2e] border border-gray-700/50 rounded-xl shadow-2xl shadow-black/50 p-6 w-full max-w-md"
+                onClick={e => e.stopPropagation()}
+              >
+                <h3 className="text-lg font-bold text-white mb-4 flex items-center gap-2">
+                  <Settings className="w-5 h-5" style={{ color: theme.primary }} /> Season Settings
+                </h3>
+                <div className="space-y-4">
+                  {/* Team Name */}
+                  <div>
+                    <label className="block text-xs font-medium text-gray-400 mb-1.5">Team Name</label>
+                    <input
+                      type="text"
+                      value={editTeamName}
+                      onChange={(e) => setEditTeamName(e.target.value)}
+                      className="w-full border border-gray-600 bg-[#0f0f1a] text-white rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 placeholder-gray-500"
+                      placeholder="Enter team name..."
+                    />
+                    {ISRAELI_TEAMS.length > 0 && (
+                      <div className="mt-2 flex flex-wrap gap-1.5">
+                        {ISRAELI_TEAMS.map(t => (
+                          <button
+                            key={t}
+                            className={cn("text-xs px-2 py-1 rounded-md border transition-colors",
+                              editTeamName === t ? "border-emerald-500/50 bg-emerald-500/20 text-emerald-400" : "border-gray-700/30 bg-gray-800/50 text-gray-400 hover:bg-gray-700/50 hover:text-white"
+                            )}
+                            onClick={() => {
+                              setEditTeamName(t);
+                              if (TEAM_THEMES[t]) setEditTeamColor(TEAM_THEMES[t].primary);
+                            }}
+                          >
+                            {TEAM_ENGLISH_NAMES[t] || t}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                  {/* Team Color */}
+                  <div>
+                    <label className="block text-xs font-medium text-gray-400 mb-1.5 flex items-center gap-1.5">
+                      <Palette className="w-3.5 h-3.5" /> Team Color
+                    </label>
+                    <div className="flex items-center gap-3">
+                      <input
+                        type="color"
+                        value={editTeamColor}
+                        onChange={(e) => setEditTeamColor(e.target.value)}
+                        className="w-10 h-10 rounded-lg border border-gray-600 bg-transparent cursor-pointer"
+                      />
+                      <div className="h-10 flex-1 rounded-lg border border-gray-700" style={{ backgroundColor: editTeamColor + '30' }}>
+                        <div className="h-full w-full flex items-center justify-center text-sm font-medium" style={{ color: editTeamColor }}>
+                          Preview
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="flex justify-end gap-2 pt-2">
+                    <Button variant="ghost" onClick={() => setShowSeasonSettings(false)}>Cancel</Button>
+                    <Button onClick={() => handleUpdateSeason(editTeamName, editTeamColor)} style={{ backgroundColor: editTeamColor || theme.primary }} className="text-white">
+                      <Check className="w-4 h-4 mr-1" /> Save
+                    </Button>
+                  </div>
+                </div>
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
         {/* Manager Profile Modal */}
         <AnimatePresence>
           {selectedManager && managerData && (
@@ -4523,13 +4667,25 @@ export default function App() {
 
         {/* Club Name + Season Header */}
         {selectedSeason && (
-          <div className="text-center py-2">
+          <div className="text-center py-2 relative">
             <h2 className="text-2xl sm:text-4xl font-extrabold text-white tracking-tight">
               {selectedSeason.team_name ? (TEAM_ENGLISH_NAMES[selectedSeason.team_name] || selectedSeason.team_name) : 'My Club'}
             </h2>
             <p className="text-sm sm:text-base font-medium mt-1" style={{ color: theme.primary }}>
               {selectedSeason.name}
             </p>
+            <div className="absolute right-0 top-1/2 -translate-y-1/2 flex items-center gap-1">
+              <Button variant="ghost" size="sm" className="text-gray-500 hover:text-white p-1.5" onClick={() => setShowCompetitionSetup(true)} title="Edit Competitions">
+                <Swords className="w-4 h-4" />
+              </Button>
+              <Button variant="ghost" size="sm" className="text-gray-500 hover:text-white p-1.5" onClick={() => {
+                setEditTeamName(selectedSeason.team_name || '');
+                setEditTeamColor(selectedSeason.team_color || theme.primary);
+                setShowSeasonSettings(true);
+              }} title="Season Settings">
+                <Settings className="w-4 h-4" />
+              </Button>
+            </div>
           </div>
         )}
 
@@ -5076,7 +5232,44 @@ export default function App() {
           <div className="px-5 py-3 border-b border-gray-800 flex items-center gap-2">
             <Calendar className="w-5 h-5" style={{ color: theme.primary }} />
             <h2 className="text-lg font-bold text-white">Matches</h2>
-            <span className="text-xs text-gray-500 bg-gray-800 px-2 py-0.5 rounded-full ml-auto">{matches.length} played</span>
+            <span className="text-xs text-gray-500 bg-gray-800 px-2 py-0.5 rounded-full">{matches.length} played</span>
+            <div className="ml-auto flex items-center gap-2">
+              {bulkDeleteMode ? (
+                <>
+                  <span className="text-xs text-gray-400">{selectedMatchIds.size} selected</span>
+                  <Button
+                    variant="ghost" size="sm"
+                    className="text-xs text-gray-400 hover:text-white"
+                    onClick={() => {
+                      if (selectedMatchIds.size === matches.length) {
+                        setSelectedMatchIds(new Set());
+                      } else {
+                        setSelectedMatchIds(new Set(matches.map(m => m.id)));
+                      }
+                    }}
+                  >
+                    {selectedMatchIds.size === matches.length ? 'Deselect All' : 'Select All'}
+                  </Button>
+                  <Button
+                    variant="ghost" size="sm"
+                    className="text-xs text-rose-400 hover:text-rose-300 hover:bg-rose-500/10"
+                    onClick={handleBulkDeleteMatches}
+                    disabled={selectedMatchIds.size === 0}
+                  >
+                    <Trash2 className="w-3.5 h-3.5 mr-1" /> Delete ({selectedMatchIds.size})
+                  </Button>
+                  <Button variant="ghost" size="sm" className="text-xs text-gray-400 hover:text-white" onClick={() => { setBulkDeleteMode(false); setSelectedMatchIds(new Set()); }}>
+                    <X className="w-3.5 h-3.5" />
+                  </Button>
+                </>
+              ) : (
+                matches.length > 0 && (
+                  <Button variant="ghost" size="sm" className="text-xs text-gray-500 hover:text-white" onClick={() => { setBulkDeleteMode(true); setSelectedMatchIds(new Set()); setShowAllMatches(true); }}>
+                    <Edit2 className="w-3.5 h-3.5 mr-1" /> Edit
+                  </Button>
+                )
+              )}
+            </div>
           </div>
           {matches.length > 0 && (
             <div className="px-3 sm:px-4 py-2 border-b border-gray-800/60 flex flex-wrap gap-1.5 items-center overflow-x-auto">
@@ -5135,9 +5328,27 @@ export default function App() {
                     <div key={match.id} className="transition-colors">
                       <div
                         className="px-3 sm:px-4 py-2.5 sm:py-3 hover:bg-gray-800/40 cursor-pointer flex items-center justify-between group"
-                        onClick={() => setViewingMatchId(match.id)}
+                        onClick={() => {
+                          if (bulkDeleteMode) {
+                            setSelectedMatchIds(prev => {
+                              const next = new Set(prev);
+                              if (next.has(match.id)) next.delete(match.id);
+                              else next.add(match.id);
+                              return next;
+                            });
+                          } else {
+                            setViewingMatchId(match.id);
+                          }
+                        }}
                       >
                         <div className="flex items-center gap-2 sm:gap-3 flex-1 min-w-0">
+                          {bulkDeleteMode && (
+                            <div className={cn("w-5 h-5 rounded border-2 flex-shrink-0 flex items-center justify-center transition-colors",
+                              selectedMatchIds.has(match.id) ? "border-rose-500 bg-rose-500" : "border-gray-600 hover:border-gray-400"
+                            )}>
+                              {selectedMatchIds.has(match.id) && <span className="text-white text-xs font-bold">✓</span>}
+                            </div>
+                          )}
                           <span className={`text-xs font-bold px-1.5 sm:px-2 py-0.5 rounded border flex-shrink-0 ${resultColor}`}>{result}</span>
                           <div className="text-xs text-gray-500 w-16 sm:w-20 flex-shrink-0 hidden sm:block">
                             {match.match_date ? new Date(match.match_date + 'T00:00:00').toLocaleDateString('en-GB') : '—'}

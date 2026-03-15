@@ -746,6 +746,45 @@ app.put('/api/matches/:matchId/players/:playerId', (req, res) => {
   }
 });
 
+// Bulk delete matches
+app.post('/api/matches/bulk-delete', (req, res) => {
+  const { matchIds } = req.body;
+  if (!Array.isArray(matchIds) || matchIds.length === 0) {
+    return res.status(400).json({ error: 'matchIds must be a non-empty array' });
+  }
+  try {
+    db.transaction(() => {
+      const deleteGoals = db.prepare('DELETE FROM match_goals WHERE match_id = ?');
+      const deletePlayerStats = db.prepare('DELETE FROM match_player_stats WHERE match_id = ?');
+      const deleteMatch = db.prepare('DELETE FROM matches WHERE id = ?');
+      for (const id of matchIds) {
+        deleteGoals.run(id);
+        deletePlayerStats.run(id);
+        deleteMatch.run(id);
+      }
+    })();
+    res.json({ success: true, deleted: matchIds.length });
+  } catch (error: any) {
+    console.error('Error bulk deleting matches:', error);
+    res.status(500).json({ error: 'Failed to delete matches' });
+  }
+});
+
+// Update season properties (team_name, team_color)
+app.put('/api/seasons/:id', (req, res) => {
+  const { team_name, team_color } = req.body;
+  try {
+    db.prepare('UPDATE seasons SET team_name = ?, team_color = ? WHERE id = ?').run(
+      team_name || null, team_color || null, req.params.id
+    );
+    const season = db.prepare('SELECT * FROM seasons WHERE id = ?').get(req.params.id);
+    res.json(season);
+  } catch (error: any) {
+    console.error('Error updating season:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
 // Delete a specific match
 app.delete('/api/matches/:id', (req, res) => {
   const matchId = req.params.id;
@@ -1115,6 +1154,26 @@ app.post('/api/upload-stats', async (req, res) => {
     const playersWithoutPosition: string[] = [];
     const insertedMatches: { opponent: string; competition: string; score: string }[] = [];
     const insertedMatchData: { matchId: number | bigint; data: any }[] = [];
+    const duplicateMatches: { opponent: string; competition: string; score: string; match_date: string }[] = [];
+
+    // Check for duplicate matches before inserting
+    for (const data of matchesArray) {
+      const matchDate = data.match_date || new Date().toISOString().split('T')[0];
+      const goalsFor = data.goals_for || 0;
+      const goalsAgainst = data.goals_against || 0;
+      const existing = db.prepare(
+        `SELECT id, opponent, competition FROM matches
+         WHERE season_id = ? AND match_date = ? AND goals_for = ? AND goals_against = ?`
+      ).get(seasonId, matchDate, goalsFor, goalsAgainst) as any;
+      if (existing) {
+        duplicateMatches.push({
+          opponent: data.opponent || existing.opponent,
+          competition: data.competition || existing.competition,
+          score: `${goalsFor}-${goalsAgainst}`,
+          match_date: matchDate,
+        });
+      }
+    }
 
     db.transaction(() => {
       const insertMatch = db.prepare(`
@@ -1306,7 +1365,7 @@ app.post('/api/upload-stats', async (req, res) => {
       }
     }
 
-    res.json({ success: true, matchesInserted: insertedMatches.length, insertedMatches, playersWithoutPosition });
+    res.json({ success: true, matchesInserted: insertedMatches.length, insertedMatches, playersWithoutPosition, duplicateMatches });
   } catch (error: any) {
     console.error('Error processing stats:', error);
     res.status(500).json({ error: `Failed to process stats: ${error.message || 'Unknown error'}` });
