@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
-import { Upload, Download, Plus, Trophy, Activity, Target, Users, ChevronDown, ChevronUp, ChevronLeft, ChevronRight, Image as ImageIcon, X, Flame, Shield, Calendar, Trash2, Edit2, Star, Swords, TrendingUp, Award, Zap, Timer, Camera, RefreshCw, Home, Plane, UserCircle, ArrowUp, ArrowDown } from 'lucide-react';
+import { Upload, Download, Plus, Trophy, Activity, Target, Users, ChevronDown, ChevronUp, ChevronLeft, ChevronRight, Image as ImageIcon, X, Flame, Shield, Calendar, Trash2, Edit2, Star, Swords, TrendingUp, Award, Zap, Timer, Camera, RefreshCw, Home, Plane, UserCircle, ArrowUp, ArrowDown, Settings, Palette, Check } from 'lucide-react';
 import { Button } from './components/ui/button';
 import { cn } from './lib/utils';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from './components/ui/card';
@@ -35,6 +35,7 @@ interface TeamTheme {
 }
 
 const TEAM_THEMES: Record<string, TeamTheme> = {
+  // Israeli teams
   'מכבי חיפה':        { primary: '#006633', light: '#e6f4ec', name_he: 'מכבי חיפה' },
   'מכבי תל אביב':     { primary: '#0057A8', light: '#e6f0fa', name_he: 'מכבי תל אביב' },
   'הפועל תל אביב':    { primary: '#DC2626', light: '#fef2f2', name_he: 'הפועל תל אביב' },
@@ -49,6 +50,76 @@ const TEAM_THEMES: Record<string, TeamTheme> = {
   'הפועל חדרה':       { primary: '#DC2626', light: '#fef2f2', name_he: 'הפועל חדרה' },
   'FC אשדוד':         { primary: '#7C3AED', light: '#f5f3ff', name_he: 'FC אשדוד' },
   'סקציה נס ציונה':   { primary: '#DC2626', light: '#fef2f2', name_he: 'סקציה נס ציונה' },
+  // England
+  'Manchester United':  { primary: '#DA291C', light: '#fef2f2', name_he: 'מנצ\'סטר יונייטד' },
+  'Manchester City':    { primary: '#6CABDD', light: '#eff6ff', name_he: 'מנצ\'סטר סיטי' },
+  'Liverpool':          { primary: '#C8102E', light: '#fef2f2', name_he: 'ליברפול' },
+  'Arsenal':            { primary: '#EF0107', light: '#fef2f2', name_he: 'ארסנל' },
+  'Chelsea':            { primary: '#034694', light: '#eff6ff', name_he: 'צ\'לסי' },
+  'Tottenham':          { primary: '#132257', light: '#eef2ff', name_he: 'טוטנהאם' },
+  'Newcastle United':   { primary: '#241F20', light: '#f3f3f3', name_he: 'ניוקאסל' },
+  'Aston Villa':        { primary: '#670E36', light: '#fdf2f8', name_he: 'אסטון וילה' },
+  'West Ham':           { primary: '#7A263A', light: '#fdf2f8', name_he: 'ווסטהאם' },
+  'Brighton':           { primary: '#0057B8', light: '#eff6ff', name_he: 'ברייטון' },
+  'Everton':            { primary: '#003399', light: '#eff6ff', name_he: 'אברטון' },
+  'Leicester City':     { primary: '#003090', light: '#eff6ff', name_he: 'לסטר סיטי' },
+  'Wolverhampton':      { primary: '#FDB913', light: '#fffbeb', name_he: 'וולבס' },
+  'Leeds United':       { primary: '#FFCD00', light: '#fffbeb', name_he: 'לידס' },
+  // Spain
+  'Real Madrid':        { primary: '#FEBE10', light: '#fffbeb', name_he: 'ריאל מדריד' },
+  'Barcelona':          { primary: '#A50044', light: '#fdf2f8', name_he: 'ברצלונה' },
+  'Atletico Madrid':    { primary: '#CB3524', light: '#fef2f2', name_he: 'אתלטיקו מדריד' },
+  'Sevilla':            { primary: '#D4021D', light: '#fef2f2', name_he: 'סביליה' },
+  'Real Sociedad':      { primary: '#0067B1', light: '#eff6ff', name_he: 'ריאל סוסיאדד' },
+  'Real Betis':         { primary: '#00954C', light: '#e6f4ec', name_he: 'ריאל בטיס' },
+  'Valencia':           { primary: '#EE3524', light: '#fef2f2', name_he: 'ולנסיה' },
+  'Athletic Bilbao':    { primary: '#EE2523', light: '#fef2f2', name_he: 'אתלטיק בילבאו' },
+  'Villarreal':         { primary: '#FFE114', light: '#fffbeb', name_he: 'ויאריאל' },
+  // Germany
+  'Bayern Munich':      { primary: '#DC052D', light: '#fef2f2', name_he: 'באיירן מינכן' },
+  'Borussia Dortmund':  { primary: '#FDE100', light: '#fffbeb', name_he: 'דורטמונד' },
+  'RB Leipzig':         { primary: '#DD0741', light: '#fef2f2', name_he: 'לייפציג' },
+  'Bayer Leverkusen':   { primary: '#E32221', light: '#fef2f2', name_he: 'לברקוזן' },
+  'Eintracht Frankfurt': { primary: '#E1000F', light: '#fef2f2', name_he: 'פרנקפורט' },
+  'VfB Stuttgart':      { primary: '#E32219', light: '#fef2f2', name_he: 'שטוטגרט' },
+  'Schalke 04':         { primary: '#004D9D', light: '#eff6ff', name_he: 'שאלקה' },
+  // Italy
+  'Juventus':           { primary: '#000000', light: '#f3f3f3', name_he: 'יובנטוס' },
+  'AC Milan':           { primary: '#FB090B', light: '#fef2f2', name_he: 'מילאן' },
+  'Inter Milan':        { primary: '#010E80', light: '#eef2ff', name_he: 'אינטר מילאן' },
+  'Napoli':             { primary: '#12A0D7', light: '#ecfeff', name_he: 'נאפולי' },
+  'Roma':               { primary: '#8E1F2F', light: '#fdf2f8', name_he: 'רומא' },
+  'Lazio':              { primary: '#87D8F7', light: '#ecfeff', name_he: 'לאציו' },
+  'Atalanta':           { primary: '#1E71B8', light: '#eff6ff', name_he: 'אטאלנטה' },
+  'Fiorentina':         { primary: '#482F8E', light: '#f5f3ff', name_he: 'פיורנטינה' },
+  // France
+  'Paris Saint-Germain': { primary: '#004170', light: '#eff6ff', name_he: 'פריז סן ז\'רמן' },
+  'PSG':                { primary: '#004170', light: '#eff6ff', name_he: 'פריז סן ז\'רמן' },
+  'Marseille':          { primary: '#2FAEE0', light: '#ecfeff', name_he: 'מרסיי' },
+  'Lyon':               { primary: '#1A56DB', light: '#eff6ff', name_he: 'ליון' },
+  'Monaco':             { primary: '#E7242C', light: '#fef2f2', name_he: 'מונאקו' },
+  'Lille':              { primary: '#E2001A', light: '#fef2f2', name_he: 'ליל' },
+  // Portugal
+  'Benfica':            { primary: '#FF0000', light: '#fef2f2', name_he: 'בנפיקה' },
+  'Porto':              { primary: '#003893', light: '#eff6ff', name_he: 'פורטו' },
+  'Sporting CP':        { primary: '#009A44', light: '#e6f4ec', name_he: 'ספורטינג' },
+  // Netherlands
+  'Ajax':               { primary: '#D2122E', light: '#fef2f2', name_he: 'אייאקס' },
+  'PSV':                { primary: '#EE1C25', light: '#fef2f2', name_he: 'פ.ס.וו' },
+  'Feyenoord':          { primary: '#EE1C25', light: '#fef2f2', name_he: 'פאיינורד' },
+  // Scotland
+  'Celtic':             { primary: '#008000', light: '#e6f4ec', name_he: 'סלטיק' },
+  'Rangers':            { primary: '#0000FF', light: '#eff6ff', name_he: 'ריינג\'רס' },
+  // Turkey
+  'Galatasaray':        { primary: '#FFC72C', light: '#fffbeb', name_he: 'גלטסראי' },
+  'Fenerbahce':         { primary: '#FFED00', light: '#fffbeb', name_he: 'פנרבחצ\'ה' },
+  'Besiktas':           { primary: '#000000', light: '#f3f3f3', name_he: 'בשיקטאש' },
+  // South America
+  'Boca Juniors':       { primary: '#003DA5', light: '#eff6ff', name_he: 'בוקה ג\'וניורס' },
+  'River Plate':        { primary: '#D4001E', light: '#fef2f2', name_he: 'ריבר פלייט' },
+  'Flamengo':           { primary: '#E01E23', light: '#fef2f2', name_he: 'פלמנגו' },
+  'Palmeiras':          { primary: '#006437', light: '#e6f4ec', name_he: 'פלמיראס' },
+  'Santos':             { primary: '#1C1C1C', light: '#f3f3f3', name_he: 'סנטוס' },
 };
 
 const DEFAULT_THEME: TeamTheme = { primary: '#059669', light: '#d1fae5', name_he: '' };
@@ -77,6 +148,22 @@ const TEAM_ENGLISH_NAMES: Record<string, string> = {
   'הפועל חדרה': 'Hapoel Hadera',
   'FC אשדוד': 'FC Ashdod',
   'סקציה נס ציונה': 'Sektzia Nes Tziona',
+  // World teams already have English keys, map Hebrew names
+  'מנצ\'סטר יונייטד': 'Manchester United',
+  'מנצ\'סטר סיטי': 'Manchester City',
+  'ליברפול': 'Liverpool',
+  'ארסנל': 'Arsenal',
+  'צ\'לסי': 'Chelsea',
+  'טוטנהאם': 'Tottenham',
+  'ריאל מדריד': 'Real Madrid',
+  'ברצלונה': 'Barcelona',
+  'באיירן מינכן': 'Bayern Munich',
+  'יובנטוס': 'Juventus',
+  'פריז סן ז\'רמן': 'Paris Saint-Germain',
+  'אינטר מילאן': 'Inter Milan',
+  'מילאן': 'AC Milan',
+  'נאפולי': 'Napoli',
+  'דורטמונד': 'Borussia Dortmund',
 };
 
 const KNOWN_COMPETITIONS = ["Ligat Ha'Al", 'State Cup', 'Toto Cup', 'Super Cup', 'Champions League', 'CL Qualifiers', 'Europa League', 'EL Qualifiers', 'Conference League', 'ECL Qualifiers'];
@@ -275,6 +362,14 @@ interface Streaks {
   cleanSheetStreakMatches: StreakMatch[];
   topScoringStreak: { name: string; maxMatches: number; maxGoals: number; matches: StreakMatch[] } | null;
   topAssistStreak: { name: string; maxMatches: number; maxAssists: number; matches: StreakMatch[] } | null;
+  bestScoringStreak?: { name: string; maxMatches: number; maxGoals: number; matches: StreakMatch[] } | null;
+  bestAssistStreak?: { name: string; maxMatches: number; maxAssists: number; matches: StreakMatch[] } | null;
+  bestOverallWinStreak?: number;
+  bestOverallWinStreakMatches?: StreakMatch[];
+  bestLeagueWinStreak?: number;
+  bestLeagueWinStreakMatches?: StreakMatch[];
+  bestCleanSheetStreak?: number;
+  bestCleanSheetStreakMatches?: StreakMatch[];
 }
 
 interface Match {
@@ -415,6 +510,29 @@ export default function App() {
   const [selectedOpponent, setSelectedOpponent] = useState<string | null>(null);
   const [opponentH2HData, setOpponentH2HData] = useState<any>(null);
   const [loadingH2H, setLoadingH2H] = useState(false);
+
+  // In-app notification modal
+  const [notificationModal, setNotificationModal] = useState<{
+    title: string;
+    message: string;
+    type: 'success' | 'warning' | 'error' | 'info';
+    onConfirm?: () => void;
+    confirmLabel?: string;
+    showCancel?: boolean;
+  } | null>(null);
+
+  // Manager suggestions for edit modal
+  const [managerSuggestions, setManagerSuggestions] = useState<{ opponentManagers: string[]; allManagers: string[] }>({ opponentManagers: [], allManagers: [] });
+  const [showManagerSuggestions, setShowManagerSuggestions] = useState(false);
+
+  // Bulk delete mode for matches
+  const [bulkDeleteMode, setBulkDeleteMode] = useState(false);
+  const [selectedMatchIds, setSelectedMatchIds] = useState<Set<number>>(new Set());
+
+  // Season settings
+  const [showSeasonSettings, setShowSeasonSettings] = useState(false);
+  const [editTeamName, setEditTeamName] = useState('');
+  const [editTeamColor, setEditTeamColor] = useState('#059669');
 
   // Team overview feature
   const [showTeamOverview, setShowTeamOverview] = useState(false);
@@ -748,6 +866,7 @@ export default function App() {
         // Build success message with match details
         const matchCount = result.matchesInserted || 1;
         const insertedMatches = result.insertedMatches || [];
+        const duplicateMatches = result.duplicateMatches || [];
         let successMsg = matchCount === 1
           ? 'Data uploaded successfully!'
           : `${matchCount} matches uploaded successfully!`;
@@ -755,6 +874,11 @@ export default function App() {
         if (insertedMatches.length > 0) {
           const matchDetails = insertedMatches.map((m: any) => `• ${m.opponent} ${m.score} (${m.competition})`).join('\n');
           successMsg += `\n\n${matchDetails}`;
+        }
+
+        if (duplicateMatches.length > 0) {
+          const dupDetails = duplicateMatches.map((m: any) => `• ${m.opponent} ${m.score} (${m.match_date})`).join('\n');
+          successMsg += `\n\n⚠️ Possible duplicate matches detected (same date & result):\n${dupDetails}\n\nIf these are duplicates, you can delete them from the matches list.`;
         }
 
         // Check for players without positions and alert the user
@@ -781,14 +905,24 @@ export default function App() {
           }
         } catch {}
 
-        // Only ask about backup when total season matches is a round number (divisible by 5)
+        // Show in-app notification with match summary
+        const hasDuplicates = duplicateMatches.length > 0;
+        const hasUnpositioned = unpositioned.length > 0;
         if (totalSeasonMatches > 0 && totalSeasonMatches % 5 === 0) {
-          const wantsBackup = confirm(successMsg + `\n\n${totalSeasonMatches} matches played. Download backup?`);
-          if (wantsBackup) {
-            handleExport(true);
-          }
+          setNotificationModal({
+            title: hasDuplicates ? 'Upload Complete (Duplicates Detected)' : 'Upload Successful',
+            message: successMsg + `\n\n${totalSeasonMatches} matches played. Download backup?`,
+            type: hasDuplicates ? 'warning' : 'success',
+            onConfirm: () => { handleExport(true); setNotificationModal(null); },
+            confirmLabel: 'Download Backup',
+            showCancel: true,
+          });
         } else {
-          alert(successMsg);
+          setNotificationModal({
+            title: hasDuplicates ? 'Upload Complete (Duplicates Detected)' : hasUnpositioned ? 'Upload Complete' : 'Upload Successful',
+            message: successMsg,
+            type: hasDuplicates ? 'warning' : 'success',
+          });
         }
       } else {
         stopUploadProgress(false);
@@ -969,6 +1103,64 @@ export default function App() {
       }
     };
     input.click();
+  };
+
+  const fetchManagerSuggestions = async (opponent: string) => {
+    try {
+      const res = await fetch(`/api/manager-suggestions?opponent=${encodeURIComponent(opponent)}`);
+      const data = await res.json();
+      setManagerSuggestions(data);
+    } catch (e) {
+      console.error('Failed to fetch manager suggestions:', e);
+    }
+  };
+
+  const handleBulkDeleteMatches = async () => {
+    if (selectedMatchIds.size === 0) return;
+    if (!window.confirm(`Are you sure you want to delete ${selectedMatchIds.size} selected match${selectedMatchIds.size > 1 ? 'es' : ''}? This cannot be undone.`)) return;
+    try {
+      const res = await fetch('/api/matches/bulk-delete', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ matchIds: Array.from(selectedMatchIds) }),
+      });
+      if (res.ok) {
+        setBulkDeleteMode(false);
+        setSelectedMatchIds(new Set());
+        if (selectedSeason) {
+          fetchSeasonStats(selectedSeason.id, selectedCompetition);
+          fetchSeasonManagers(selectedSeason.id, selectedCompetition);
+        }
+        alert(`${selectedMatchIds.size} match${selectedMatchIds.size > 1 ? 'es' : ''} deleted successfully.`);
+      } else {
+        alert('Failed to delete matches.');
+      }
+    } catch (error) {
+      console.error('Error bulk deleting matches:', error);
+      alert('Error deleting matches.');
+    }
+  };
+
+  const handleUpdateSeason = async (teamName: string, teamColor: string) => {
+    if (!selectedSeason) return;
+    try {
+      const res = await fetch(`/api/seasons/${selectedSeason.id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ team_name: teamName, team_color: teamColor }),
+      });
+      if (res.ok) {
+        const updated = await res.json();
+        setSelectedSeason({ ...selectedSeason, team_name: updated.team_name, team_color: updated.team_color });
+        setSeasons(prev => prev.map(s => s.id === selectedSeason.id ? { ...s, team_name: updated.team_name, team_color: updated.team_color } : s));
+        setShowSeasonSettings(false);
+      } else {
+        alert('Failed to update season.');
+      }
+    } catch (error) {
+      console.error('Error updating season:', error);
+      alert('Error updating season.');
+    }
   };
 
   const handleDeleteData = async () => {
@@ -2271,7 +2463,7 @@ export default function App() {
                         ))}
                       </div>
                     </div>
-                    <div className="space-y-2">
+                    <div className="space-y-2 relative">
                       <label className="text-sm font-semibold text-gray-400">Opponent Manager</label>
                       <input
                         type="text"
@@ -2279,7 +2471,41 @@ export default function App() {
                         className="w-full border border-gray-600 bg-[#0f0f1a] text-white rounded-md px-3 py-2 focus:ring-2 focus:ring-emerald-500 outline-none placeholder-gray-500"
                         value={editingMatch.opponent_manager || ''}
                         onChange={(e) => setEditingMatch({...editingMatch, opponent_manager: e.target.value})}
+                        onFocus={() => {
+                          if (editingMatch.opponent) fetchManagerSuggestions(editingMatch.opponent);
+                          setShowManagerSuggestions(true);
+                        }}
+                        onBlur={() => setTimeout(() => setShowManagerSuggestions(false), 200)}
                       />
+                      {showManagerSuggestions && (managerSuggestions.opponentManagers.length > 0 || managerSuggestions.allManagers.length > 0) && (
+                        <div className="absolute z-20 w-full mt-1 bg-[#0f0f1a] border border-gray-600 rounded-md shadow-xl max-h-48 overflow-y-auto">
+                          {managerSuggestions.opponentManagers.length > 0 && (
+                            <>
+                              <p className="text-[10px] text-gray-500 uppercase font-semibold px-3 py-1.5 border-b border-gray-800">{editingMatch.opponent} Managers</p>
+                              {managerSuggestions.opponentManagers
+                                .filter(m => !editingMatch.opponent_manager || m.toLowerCase().includes((editingMatch.opponent_manager || '').toLowerCase()))
+                                .map(m => (
+                                <button key={m} className="w-full text-left px-3 py-2 text-sm text-white hover:bg-gray-800 transition-colors" onClick={() => { setEditingMatch({...editingMatch, opponent_manager: m}); setShowManagerSuggestions(false); }}>
+                                  {m}
+                                </button>
+                              ))}
+                            </>
+                          )}
+                          {managerSuggestions.allManagers.length > 0 && (
+                            <>
+                              <p className="text-[10px] text-gray-500 uppercase font-semibold px-3 py-1.5 border-b border-gray-800 border-t">All Managers</p>
+                              {managerSuggestions.allManagers
+                                .filter(m => !editingMatch.opponent_manager || m.toLowerCase().includes((editingMatch.opponent_manager || '').toLowerCase()))
+                                .slice(0, 10)
+                                .map(m => (
+                                <button key={m} className="w-full text-left px-3 py-2 text-sm text-gray-400 hover:bg-gray-800 hover:text-white transition-colors" onClick={() => { setEditingMatch({...editingMatch, opponent_manager: m}); setShowManagerSuggestions(false); }}>
+                                  {m}
+                                </button>
+                              ))}
+                            </>
+                          )}
+                        </div>
+                      )}
                     </div>
                     <div className="space-y-2">
                       <label className="text-sm font-semibold text-gray-400">Opponent Formation</label>
@@ -3995,6 +4221,150 @@ export default function App() {
           })()}
         </AnimatePresence>
 
+        {/* In-App Notification Modal */}
+        <AnimatePresence>
+          {notificationModal && (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="fixed inset-0 bg-black/70 z-[70] flex items-center justify-center p-2 sm:p-4"
+              onClick={() => setNotificationModal(null)}
+            >
+              <motion.div
+                initial={{ scale: 0.9, opacity: 0, y: 20 }}
+                animate={{ scale: 1, opacity: 1, y: 0 }}
+                exit={{ scale: 0.9, opacity: 0, y: 20 }}
+                className="bg-[#1a1a2e] border border-gray-700/50 rounded-xl shadow-2xl shadow-black/50 p-6 w-full max-w-md max-h-[80vh] overflow-y-auto"
+                onClick={e => e.stopPropagation()}
+              >
+                <div className="flex items-start gap-3 mb-4">
+                  <div className={cn("p-2 rounded-lg flex-shrink-0", {
+                    'bg-emerald-500/15': notificationModal.type === 'success',
+                    'bg-amber-500/15': notificationModal.type === 'warning',
+                    'bg-rose-500/15': notificationModal.type === 'error',
+                    'bg-blue-500/15': notificationModal.type === 'info',
+                  })}>
+                    {notificationModal.type === 'success' && <Check className="w-5 h-5 text-emerald-400" />}
+                    {notificationModal.type === 'warning' && <Flame className="w-5 h-5 text-amber-400" />}
+                    {notificationModal.type === 'error' && <X className="w-5 h-5 text-rose-400" />}
+                    {notificationModal.type === 'info' && <Activity className="w-5 h-5 text-blue-400" />}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <h3 className={cn("text-lg font-bold", {
+                      'text-emerald-400': notificationModal.type === 'success',
+                      'text-amber-400': notificationModal.type === 'warning',
+                      'text-rose-400': notificationModal.type === 'error',
+                      'text-blue-400': notificationModal.type === 'info',
+                    })}>{notificationModal.title}</h3>
+                  </div>
+                  <Button variant="ghost" size="sm" className="text-gray-500 hover:text-white flex-shrink-0 -mt-1" onClick={() => setNotificationModal(null)}>
+                    <X className="w-4 h-4" />
+                  </Button>
+                </div>
+                <div className="text-sm text-gray-300 whitespace-pre-line leading-relaxed">
+                  {notificationModal.message}
+                </div>
+                <div className="flex justify-end gap-2 mt-5">
+                  {notificationModal.showCancel && (
+                    <Button variant="ghost" onClick={() => setNotificationModal(null)}>Close</Button>
+                  )}
+                  {notificationModal.onConfirm ? (
+                    <Button onClick={notificationModal.onConfirm} style={{ backgroundColor: theme.primary }} className="text-white">
+                      {notificationModal.confirmLabel || 'OK'}
+                    </Button>
+                  ) : (
+                    <Button onClick={() => setNotificationModal(null)} style={{ backgroundColor: theme.primary }} className="text-white">
+                      OK
+                    </Button>
+                  )}
+                </div>
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* Season Settings Modal (Team Name, Color) */}
+        <AnimatePresence>
+          {showSeasonSettings && selectedSeason && (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="fixed inset-0 bg-black/70 z-[60] flex items-center justify-center p-2 sm:p-4"
+              onClick={() => setShowSeasonSettings(false)}
+            >
+              <motion.div
+                initial={{ scale: 0.95, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                exit={{ scale: 0.95, opacity: 0 }}
+                className="bg-[#1a1a2e] border border-gray-700/50 rounded-xl shadow-2xl shadow-black/50 p-6 w-full max-w-md"
+                onClick={e => e.stopPropagation()}
+              >
+                <h3 className="text-lg font-bold text-white mb-4 flex items-center gap-2">
+                  <Settings className="w-5 h-5" style={{ color: theme.primary }} /> Season Settings
+                </h3>
+                <div className="space-y-4">
+                  {/* Team Name */}
+                  <div>
+                    <label className="block text-xs font-medium text-gray-400 mb-1.5">Team Name</label>
+                    <input
+                      type="text"
+                      value={editTeamName}
+                      onChange={(e) => setEditTeamName(e.target.value)}
+                      className="w-full border border-gray-600 bg-[#0f0f1a] text-white rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 placeholder-gray-500"
+                      placeholder="Enter team name..."
+                    />
+                    {ISRAELI_TEAMS.length > 0 && (
+                      <div className="mt-2 flex flex-wrap gap-1.5">
+                        {ISRAELI_TEAMS.map(t => (
+                          <button
+                            key={t}
+                            className={cn("text-xs px-2 py-1 rounded-md border transition-colors",
+                              editTeamName === t ? "border-emerald-500/50 bg-emerald-500/20 text-emerald-400" : "border-gray-700/30 bg-gray-800/50 text-gray-400 hover:bg-gray-700/50 hover:text-white"
+                            )}
+                            onClick={() => {
+                              setEditTeamName(t);
+                              if (TEAM_THEMES[t]) setEditTeamColor(TEAM_THEMES[t].primary);
+                            }}
+                          >
+                            {TEAM_ENGLISH_NAMES[t] || t}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                  {/* Team Color */}
+                  <div>
+                    <label className="block text-xs font-medium text-gray-400 mb-1.5 flex items-center gap-1.5">
+                      <Palette className="w-3.5 h-3.5" /> Team Color
+                    </label>
+                    <div className="flex items-center gap-3">
+                      <input
+                        type="color"
+                        value={editTeamColor}
+                        onChange={(e) => setEditTeamColor(e.target.value)}
+                        className="w-10 h-10 rounded-lg border border-gray-600 bg-transparent cursor-pointer"
+                      />
+                      <div className="h-10 flex-1 rounded-lg border border-gray-700" style={{ backgroundColor: editTeamColor + '30' }}>
+                        <div className="h-full w-full flex items-center justify-center text-sm font-medium" style={{ color: editTeamColor }}>
+                          Preview
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="flex justify-end gap-2 pt-2">
+                    <Button variant="ghost" onClick={() => setShowSeasonSettings(false)}>Cancel</Button>
+                    <Button onClick={() => handleUpdateSeason(editTeamName, editTeamColor)} style={{ backgroundColor: editTeamColor || theme.primary }} className="text-white">
+                      <Check className="w-4 h-4 mr-1" /> Save
+                    </Button>
+                  </div>
+                </div>
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
         {/* Manager Profile Modal */}
         <AnimatePresence>
           {selectedManager && managerData && (
@@ -4523,13 +4893,25 @@ export default function App() {
 
         {/* Club Name + Season Header */}
         {selectedSeason && (
-          <div className="text-center py-2">
+          <div className="text-center py-2 relative">
             <h2 className="text-2xl sm:text-4xl font-extrabold text-white tracking-tight">
               {selectedSeason.team_name ? (TEAM_ENGLISH_NAMES[selectedSeason.team_name] || selectedSeason.team_name) : 'My Club'}
             </h2>
             <p className="text-sm sm:text-base font-medium mt-1" style={{ color: theme.primary }}>
               {selectedSeason.name}
             </p>
+            <div className="absolute right-0 top-1/2 -translate-y-1/2 flex items-center gap-1">
+              <Button variant="ghost" size="sm" className="text-gray-500 hover:text-white p-1.5" onClick={() => setShowCompetitionSetup(true)} title="Edit Competitions">
+                <Swords className="w-4 h-4" />
+              </Button>
+              <Button variant="ghost" size="sm" className="text-gray-500 hover:text-white p-1.5" onClick={() => {
+                setEditTeamName(selectedSeason.team_name || '');
+                setEditTeamColor(selectedSeason.team_color || theme.primary);
+                setShowSeasonSettings(true);
+              }} title="Season Settings">
+                <Settings className="w-4 h-4" />
+              </Button>
+            </div>
           </div>
         )}
 
@@ -5076,7 +5458,44 @@ export default function App() {
           <div className="px-5 py-3 border-b border-gray-800 flex items-center gap-2">
             <Calendar className="w-5 h-5" style={{ color: theme.primary }} />
             <h2 className="text-lg font-bold text-white">Matches</h2>
-            <span className="text-xs text-gray-500 bg-gray-800 px-2 py-0.5 rounded-full ml-auto">{matches.length} played</span>
+            <span className="text-xs text-gray-500 bg-gray-800 px-2 py-0.5 rounded-full">{matches.length} played</span>
+            <div className="ml-auto flex items-center gap-2">
+              {bulkDeleteMode ? (
+                <>
+                  <span className="text-xs text-gray-400">{selectedMatchIds.size} selected</span>
+                  <Button
+                    variant="ghost" size="sm"
+                    className="text-xs text-gray-400 hover:text-white"
+                    onClick={() => {
+                      if (selectedMatchIds.size === matches.length) {
+                        setSelectedMatchIds(new Set());
+                      } else {
+                        setSelectedMatchIds(new Set(matches.map(m => m.id)));
+                      }
+                    }}
+                  >
+                    {selectedMatchIds.size === matches.length ? 'Deselect All' : 'Select All'}
+                  </Button>
+                  <Button
+                    variant="ghost" size="sm"
+                    className="text-xs text-rose-400 hover:text-rose-300 hover:bg-rose-500/10"
+                    onClick={handleBulkDeleteMatches}
+                    disabled={selectedMatchIds.size === 0}
+                  >
+                    <Trash2 className="w-3.5 h-3.5 mr-1" /> Delete ({selectedMatchIds.size})
+                  </Button>
+                  <Button variant="ghost" size="sm" className="text-xs text-gray-400 hover:text-white" onClick={() => { setBulkDeleteMode(false); setSelectedMatchIds(new Set()); }}>
+                    <X className="w-3.5 h-3.5" />
+                  </Button>
+                </>
+              ) : (
+                matches.length > 0 && (
+                  <Button variant="ghost" size="sm" className="text-xs text-gray-500 hover:text-white" onClick={() => { setBulkDeleteMode(true); setSelectedMatchIds(new Set()); setShowAllMatches(true); }}>
+                    <Edit2 className="w-3.5 h-3.5 mr-1" /> Edit
+                  </Button>
+                )
+              )}
+            </div>
           </div>
           {matches.length > 0 && (
             <div className="px-3 sm:px-4 py-2 border-b border-gray-800/60 flex flex-wrap gap-1.5 items-center overflow-x-auto">
@@ -5135,9 +5554,27 @@ export default function App() {
                     <div key={match.id} className="transition-colors">
                       <div
                         className="px-3 sm:px-4 py-2.5 sm:py-3 hover:bg-gray-800/40 cursor-pointer flex items-center justify-between group"
-                        onClick={() => setViewingMatchId(match.id)}
+                        onClick={() => {
+                          if (bulkDeleteMode) {
+                            setSelectedMatchIds(prev => {
+                              const next = new Set(prev);
+                              if (next.has(match.id)) next.delete(match.id);
+                              else next.add(match.id);
+                              return next;
+                            });
+                          } else {
+                            setViewingMatchId(match.id);
+                          }
+                        }}
                       >
                         <div className="flex items-center gap-2 sm:gap-3 flex-1 min-w-0">
+                          {bulkDeleteMode && (
+                            <div className={cn("w-5 h-5 rounded border-2 flex-shrink-0 flex items-center justify-center transition-colors",
+                              selectedMatchIds.has(match.id) ? "border-rose-500 bg-rose-500" : "border-gray-600 hover:border-gray-400"
+                            )}>
+                              {selectedMatchIds.has(match.id) && <span className="text-white text-xs font-bold">✓</span>}
+                            </div>
+                          )}
                           <span className={`text-xs font-bold px-1.5 sm:px-2 py-0.5 rounded border flex-shrink-0 ${resultColor}`}>{result}</span>
                           <div className="text-xs text-gray-500 w-16 sm:w-20 flex-shrink-0 hidden sm:block">
                             {match.match_date ? new Date(match.match_date + 'T00:00:00').toLocaleDateString('en-GB') : '—'}
@@ -6053,6 +6490,88 @@ export default function App() {
           </div>
         </div>
 
+        {/* Best-Ever Streaks Table */}
+        {streaks && (streaks.bestOverallWinStreak || streaks.bestScoringStreak || streaks.bestAssistStreak) && (
+          <div className="bg-[#12121c] rounded-2xl border border-gray-800 overflow-hidden shadow-lg shadow-black/30 mt-6">
+            <div className="px-5 py-3 border-b border-gray-800 flex items-center gap-2">
+              <Award className="w-5 h-5 text-amber-400" />
+              <h3 className="text-lg font-bold text-white">Best-Ever Streaks</h3>
+            </div>
+            <div className="p-0">
+              <div className="divide-y divide-gray-800/80">
+                {(streaks.bestOverallWinStreak || 0) > 0 && (
+                  <StreakItem
+                    label="Best Win Streak"
+                    value={streaks.bestOverallWinStreak || 0}
+                    suffix="Matches"
+                    icon={<Trophy className="w-4 h-4 text-amber-500" />}
+                    onClick={streaks.bestOverallWinStreakMatches && streaks.bestOverallWinStreakMatches.length > 0 ? () => setStreakDetail({ title: 'Best-Ever Win Streak', matches: streaks.bestOverallWinStreakMatches! }) : undefined}
+                  />
+                )}
+                {(streaks.bestLeagueWinStreak || 0) > 0 && (
+                  <StreakItem
+                    label="Best League Win Streak"
+                    value={streaks.bestLeagueWinStreak || 0}
+                    suffix="Matches"
+                    icon={<Trophy className="w-4 h-4 text-emerald-500" />}
+                    onClick={streaks.bestLeagueWinStreakMatches && streaks.bestLeagueWinStreakMatches.length > 0 ? () => setStreakDetail({ title: 'Best-Ever League Win Streak', matches: streaks.bestLeagueWinStreakMatches! }) : undefined}
+                  />
+                )}
+                {(streaks.bestCleanSheetStreak || 0) > 0 && (
+                  <StreakItem
+                    label="Best Clean Sheet Streak"
+                    value={streaks.bestCleanSheetStreak || 0}
+                    suffix="Matches"
+                    icon={<Shield className="w-4 h-4 text-blue-500" />}
+                    onClick={streaks.bestCleanSheetStreakMatches && streaks.bestCleanSheetStreakMatches.length > 0 ? () => setStreakDetail({ title: 'Best-Ever Clean Sheet Streak', matches: streaks.bestCleanSheetStreakMatches! }) : undefined}
+                  />
+                )}
+                {streaks.bestScoringStreak && streaks.bestScoringStreak.maxMatches > 0 && (
+                  <div
+                    className="p-4 flex items-center justify-between hover:bg-gray-800/40 transition-colors cursor-pointer"
+                    onClick={() => setStreakDetail({ title: 'Best-Ever Scoring Streak', matches: streaks.bestScoringStreak!.matches, playerName: streaks.bestScoringStreak!.name, statKey: 'goals' })}
+                  >
+                    <div className="flex items-center gap-3">
+                      <div className="p-2 bg-rose-500/15 rounded-lg"><Target className="w-4 h-4 text-rose-400" /></div>
+                      <div>
+                        <p className="text-sm font-medium text-white">Best Scoring Streak</p>
+                        <p className="text-xs text-gray-500 hover:text-emerald-400 cursor-pointer transition-colors" onClick={(e) => { e.stopPropagation(); navigateToPlayer(streaks.bestScoringStreak!.name); }}>{streaks.bestScoringStreak.name}</p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <div className="text-right">
+                        <p className="font-bold text-white">{streaks.bestScoringStreak.maxMatches} <span className="text-xs font-normal text-gray-500">Matches</span></p>
+                        <p className="text-xs font-medium text-emerald-400">{streaks.bestScoringStreak.maxGoals} Goals</p>
+                      </div>
+                      <ChevronDown className="w-3.5 h-3.5 text-gray-600" />
+                    </div>
+                  </div>
+                )}
+                {streaks.bestAssistStreak && streaks.bestAssistStreak.maxMatches > 0 && (
+                  <div
+                    className="p-4 flex items-center justify-between hover:bg-gray-800/40 transition-colors cursor-pointer"
+                    onClick={() => setStreakDetail({ title: 'Best-Ever Assist Streak', matches: streaks.bestAssistStreak!.matches, playerName: streaks.bestAssistStreak!.name, statKey: 'assists' })}
+                  >
+                    <div className="flex items-center gap-3">
+                      <div className="p-2 bg-blue-500/15 rounded-lg"><Users className="w-4 h-4 text-blue-400" /></div>
+                      <div>
+                        <p className="text-sm font-medium text-white">Best Assist Streak</p>
+                        <p className="text-xs text-gray-500 hover:text-blue-400 cursor-pointer transition-colors" onClick={(e) => { e.stopPropagation(); navigateToPlayer(streaks.bestAssistStreak!.name); }}>{streaks.bestAssistStreak.name}</p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <div className="text-right">
+                        <p className="font-bold text-white">{streaks.bestAssistStreak.maxMatches} <span className="text-xs font-normal text-gray-500">Matches</span></p>
+                        <p className="text-xs font-medium text-blue-400">{streaks.bestAssistStreak.maxAssists} Assists</p>
+                      </div>
+                      <ChevronDown className="w-3.5 h-3.5 text-gray-600" />
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Rival Manager Widget */}
         {seasonManagers.length > 0 && (() => {
