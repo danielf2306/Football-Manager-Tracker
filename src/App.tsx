@@ -554,6 +554,7 @@ export default function App() {
   // Standalone trophy (not tied to a season)
   const [showStandaloneTrophyForm, setShowStandaloneTrophyForm] = useState(false);
   const [standaloneTrophySeasonId, setStandaloneTrophySeasonId] = useState<number | null>(null);
+  const [standaloneTrophyLabel, setStandaloneTrophyLabel] = useState('');
   const [standaloneTrophyCompetition, setStandaloneTrophyCompetition] = useState('');
   const [standaloneTrophyResult, setStandaloneTrophyResult] = useState('');
   const [standaloneTrophyDetails, setStandaloneTrophyDetails] = useState('');
@@ -855,16 +856,24 @@ export default function App() {
   };
 
   const handleAddStandaloneTrophy = async () => {
-    if (!standaloneTrophySeasonId || !standaloneTrophyCompetition || !standaloneTrophyResult) return;
+    if (!standaloneTrophyCompetition || !standaloneTrophyResult) return;
+    if (!standaloneTrophySeasonId && !standaloneTrophyLabel.trim()) return;
     try {
-      const res = await fetch(`/api/seasons/${standaloneTrophySeasonId}/trophies`, {
+      const res = await fetch('/api/trophies', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ competition: standaloneTrophyCompetition, result: standaloneTrophyResult, details: standaloneTrophyDetails || null }),
+        body: JSON.stringify({
+          seasonId: standaloneTrophySeasonId || null,
+          seasonLabel: standaloneTrophyLabel.trim() || null,
+          competition: standaloneTrophyCompetition,
+          result: standaloneTrophyResult,
+          details: standaloneTrophyDetails || null,
+        }),
       });
       if (res.ok) {
         setShowStandaloneTrophyForm(false);
         setStandaloneTrophySeasonId(null);
+        setStandaloneTrophyLabel('');
         setStandaloneTrophyCompetition('');
         setStandaloneTrophyResult('');
         setStandaloneTrophyDetails('');
@@ -4623,14 +4632,30 @@ export default function App() {
                     <label className="block text-sm font-medium text-gray-400 mb-1">Season</label>
                     <select
                       className="w-full border border-gray-600 bg-[#0f0f1a] text-white rounded-md px-3 py-2 text-sm focus:ring-2 focus:ring-emerald-500 outline-none"
-                      value={standaloneTrophySeasonId || ''}
-                      onChange={(e) => setStandaloneTrophySeasonId(Number(e.target.value) || null)}
+                      value={standaloneTrophySeasonId || 'custom'}
+                      onChange={(e) => {
+                        if (e.target.value === 'custom') {
+                          setStandaloneTrophySeasonId(null);
+                        } else {
+                          setStandaloneTrophySeasonId(Number(e.target.value));
+                          setStandaloneTrophyLabel('');
+                        }
+                      }}
                     >
-                      <option value="">Select season...</option>
+                      <option value="custom">Custom label (no season)...</option>
                       {seasons.map(s => (
                         <option key={s.id} value={s.id}>{s.name}</option>
                       ))}
                     </select>
+                    {!standaloneTrophySeasonId && (
+                      <input
+                        type="text"
+                        placeholder="e.g., 2024/25, Pre-Season, Youth League"
+                        className="w-full mt-2 border border-gray-600 bg-[#0f0f1a] text-white rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 placeholder-gray-500"
+                        value={standaloneTrophyLabel}
+                        onChange={(e) => setStandaloneTrophyLabel(e.target.value)}
+                      />
+                    )}
                   </div>
                   <div>
                     <label className="block text-sm font-medium text-gray-400 mb-1">Competition</label>
@@ -4692,10 +4717,10 @@ export default function App() {
                     />
                   </div>
                   <div className="flex justify-end gap-2 pt-2">
-                    <Button variant="ghost" onClick={() => { setShowStandaloneTrophyForm(false); setStandaloneTrophySeasonId(null); setStandaloneTrophyCompetition(''); setStandaloneTrophyResult(''); setStandaloneTrophyDetails(''); }}>Cancel</Button>
+                    <Button variant="ghost" onClick={() => { setShowStandaloneTrophyForm(false); setStandaloneTrophySeasonId(null); setStandaloneTrophyLabel(''); setStandaloneTrophyCompetition(''); setStandaloneTrophyResult(''); setStandaloneTrophyDetails(''); }}>Cancel</Button>
                     <Button
                       onClick={handleAddStandaloneTrophy}
-                      disabled={!standaloneTrophySeasonId || !standaloneTrophyCompetition || !standaloneTrophyResult}
+                      disabled={(!standaloneTrophySeasonId && !standaloneTrophyLabel.trim()) || !standaloneTrophyCompetition || !standaloneTrophyResult}
                       style={{ backgroundColor: theme.primary }}
                     >
                       Save

@@ -147,6 +147,39 @@ for (const [table, columns] of Object.entries(expectedColumns)) {
   }
 }
 
+// Migrate season_trophies to allow nullable season_id and add season_label
+try {
+  const cols = db.prepare('PRAGMA table_info(season_trophies)').all() as any[];
+  const hasSeasonLabel = cols.some((c: any) => c.name === 'season_label');
+  const seasonIdCol = cols.find((c: any) => c.name === 'season_id');
+  const seasonIdNotNull = seasonIdCol && seasonIdCol.notnull === 1;
+
+  if (!hasSeasonLabel || seasonIdNotNull) {
+    db.transaction(() => {
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS season_trophies_new (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          season_id INTEGER,
+          competition TEXT NOT NULL,
+          result TEXT NOT NULL,
+          details TEXT,
+          season_label TEXT,
+          FOREIGN KEY (season_id) REFERENCES seasons (id)
+        );
+        INSERT OR IGNORE INTO season_trophies_new (id, season_id, competition, result, details)
+          SELECT id, season_id, competition, result, details FROM season_trophies;
+        DROP TABLE season_trophies;
+        ALTER TABLE season_trophies_new RENAME TO season_trophies;
+      `);
+    })();
+    console.log('[db] Migrated season_trophies: season_id now nullable, added season_label');
+  }
+} catch (e: any) {
+  if (!e.message.includes('no such table')) {
+    console.error('[db] Error migrating season_trophies:', e.message);
+  }
+}
+
 // Migrate venue values from Hebrew to English
 const venueMigrations: [string, string][] = [
   ['בית', 'home'],

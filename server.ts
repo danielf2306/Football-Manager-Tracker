@@ -1669,8 +1669,32 @@ app.post('/api/trophies/restore', (req, res) => {
 
   try {
     db.prepare(
-      'INSERT OR REPLACE INTO season_trophies (id, season_id, competition, result, details) VALUES (?, ?, ?, ?, ?)'
-    ).run(trophy.id, trophy.season_id, trophy.competition, trophy.result, trophy.details || null);
+      'INSERT OR REPLACE INTO season_trophies (id, season_id, competition, result, details, season_label) VALUES (?, ?, ?, ?, ?, ?)'
+    ).run(trophy.id, trophy.season_id || null, trophy.competition, trophy.result, trophy.details || null, trophy.season_label || null);
+    res.json({ success: true });
+  } catch (error: any) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Add trophy without requiring a season (standalone trophy)
+app.post('/api/trophies', (req, res) => {
+  const { seasonId, seasonLabel, competition, result, details } = req.body;
+  if (!competition || !result) return res.status(400).json({ error: 'competition and result are required' });
+  if (!seasonId && !seasonLabel) return res.status(400).json({ error: 'Either seasonId or seasonLabel is required' });
+
+  try {
+    if (seasonId) {
+      // Insert with season_id
+      db.prepare(
+        'INSERT INTO season_trophies (season_id, competition, result, details, season_label) VALUES (?, ?, ?, ?, ?)'
+      ).run(seasonId, competition, result, details || null, seasonLabel || null);
+    } else {
+      // Insert without season_id, just a label
+      db.prepare(
+        'INSERT INTO season_trophies (season_id, competition, result, details, season_label) VALUES (NULL, ?, ?, ?, ?)'
+      ).run(competition, result, details || null, seasonLabel);
+    }
     res.json({ success: true });
   } catch (error: any) {
     res.status(500).json({ error: error.message });
@@ -1908,11 +1932,18 @@ app.get('/api/teams/:teamName/overview', (req, res) => {
       ).all(...matchIds) as any[];
     }
 
+    // Get trophies tied to seasons
     let allTrophies = db.prepare(
       `SELECT st.*, s.name as season_name FROM season_trophies st
        JOIN seasons s ON st.season_id = s.id
        WHERE st.season_id IN (${placeholders})`
     ).all(...seasonIds) as any[];
+
+    // Also get standalone trophies (no season_id)
+    const standaloneTrophies = db.prepare(
+      `SELECT *, season_label as season_name FROM season_trophies WHERE season_id IS NULL`
+    ).all() as any[];
+    allTrophies = [...allTrophies, ...standaloneTrophies];
 
     // Filter trophies by competition if specified
     if (competitionFilter && competitionFilter !== 'All') {
