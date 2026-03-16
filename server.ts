@@ -2407,6 +2407,427 @@ app.post('/api/import', (req, res) => {
   }
 });
 
+// ============================================================
+// FEATURE: Player Power Rankings
+// ============================================================
+app.get('/api/seasons/:id/power-rankings', (req, res) => {
+  const seasonId = req.params.id;
+  const windowSize = Number(req.query.window) || 5;
+
+  try {
+    const matches = db.prepare(
+      "SELECT id, opponent, match_date, competition, goals_for, goals_against FROM matches WHERE season_id = ? ORDER BY COALESCE(match_date, '9999-12-31') ASC, id ASC"
+    ).all(seasonId) as any[];
+
+    const allMps = db.prepare(`
+      SELECT mps.*, p.name, p.position FROM match_player_stats mps
+      JOIN players p ON mps.player_id = p.id
+      JOIN matches m ON mps.match_id = m.id
+      WHERE m.season_id = ?
+      ORDER BY COALESCE(m.match_date, '9999-12-31') ASC, m.id ASC
+    `).all(seasonId) as any[];
+
+    // Group stats by player
+    const playerMatchMap = new Map<number, { name: string; position: string | null; matchStats: { match_id: number; goals: number; assists: number; rating: number; yellow_cards: number; red_cards: number; matchIndex: number }[] }>();
+
+    matches.forEach((m: any, idx: number) => {
+      const playersInMatch = allMps.filter((mps: any) => mps.match_id === m.id);
+      playersInMatch.forEach((mps: any) => {
+        if (!playerMatchMap.has(mps.player_id)) {
+          playerMatchMap.set(mps.player_id, { name: mps.name, position: mps.position, matchStats: [] });
+        }
+        playerMatchMap.get(mps.player_id)!.matchStats.push({
+          match_id: m.id, goals: mps.goals, assists: mps.assists,
+          rating: mps.rating || 0, yellow_cards: mps.yellow_cards || 0,
+          red_cards: mps.red_cards || 0, matchIndex: idx,
+        });
+      });
+    });
+
+    const rankings: any[] = [];
+    playerMatchMap.forEach((data, playerId) => {
+      const stats = data.matchStats;
+      const totalMatches = stats.length;
+      if (totalMatches < 2) return; // Need at least 2 matches for trend
+
+      const totalGoals = stats.reduce((s, m) => s + m.goals, 0);
+      const totalAssists = stats.reduce((s, m) => s + m.assists, 0);
+      const ratedStats = stats.filter(s => s.rating > 0);
+      const seasonAvgRating = ratedStats.length > 0 ? ratedStats.reduce((s, m) => s + m.rating, 0) / ratedStats.length : 0;
+
+      // Last N matches form
+      const recentStats = stats.slice(-windowSize);
+      const recentRated = recentStats.filter(s => s.rating > 0);
+      const recentAvgRating = recentRated.length > 0 ? recentRated.reduce((s, m) => s + m.rating, 0) / recentRated.length : 0;
+      const recentGoals = recentStats.reduce((s, m) => s + m.goals, 0);
+      const recentAssists = recentStats.reduce((s, m) => s + m.assists, 0);
+      const recentGoalsPerMatch = recentStats.length > 0 ? recentGoals / recentStats.length : 0;
+      const recentAssistsPerMatch = recentStats.length > 0 ? recentAssists / recentStats.length : 0;
+      const seasonGoalsPerMatch = totalMatches > 0 ? totalGoals / totalMatches : 0;
+      const seasonAssistsPerMatch = totalMatches > 0 ? totalAssists / totalMatches : 0;
+
+      // Trend calculation: compare recent form to season average
+      const ratingDiff = recentAvgRating - seasonAvgRating;
+      const goalsDiff = recentGoalsPerMatch - seasonGoalsPerMatch;
+      const assistsDiff = recentAssistsPerMatch - seasonAssistsPerMatch;
+
+      // Power score = weighted combination
+      const powerScore = (recentAvgRating * 10) + (recentGoalsPerMatch * 15) + (recentAssistsPerMatch * 10);
+
+      // Trend direction
+      let trend: 'rising' | 'falling' | 'stable' = 'stable';
+      if (ratingDiff > 0.3 || goalsDiff > 0.15) trend = 'rising';
+      else if (ratingDiff < -0.3 || goalsDiff < -0.15) trend = 'falling';
+
+      // Match-by-match rating history for sparkline
+      const ratingHistory = stats.map(s => ({ rating: s.rating, goals: s.goals, assists: s.assists }));
+
+      rankings.push({
+        playerId, name: data.name, position: data.position,
+        totalMatches, totalGoals, totalAssists,
+        seasonAvgRating: Number(seasonAvgRating.toFixed(2)),
+        recentAvgRating: Number(recentAvgRating.toFixed(2)),
+        recentGoals, recentAssists,
+        recentGoalsPerMatch: Number(recentGoalsPerMatch.toFixed(2)),
+        recentAssistsPerMatch: Number(recentAssistsPerMatch.toFixed(2)),
+        powerScore: Number(powerScore.toFixed(1)),
+        trend, ratingDiff: Number(ratingDiff.toFixed(2)),
+        ratingHistory,
+      });
+    });
+
+    // Sort by power score descending
+    rankings.sort((a, b) => b.powerScore - a.powerScore);
+
+    res.json({ rankings, windowSize, totalMatches: matches.length });
+  } catch (error: any) {
+    console.error('Error getting power rankings:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// ============================================================
+// FEATURE: Season Comparison
+// ============================================================
+app.get('/api/seasons/compare', (req, res) => {
+  const ids = (req.query.ids as string || '').split(',').map(Number).filter(Boolean);
+  if (ids.length < 2) return res.status(400).json({ error: 'At least 2 season IDs required' });
+
+  try {
+    const results: any[] = [];
+    for (const seasonId of ids) {
+      const season = db.prepare('SELECT * FROM seasons WHERE id = ?').get(seasonId) as any;
+      if (!season) continue;
+
+      const matches = db.prepare(
+        "SELECT * FROM matches WHERE season_id = ? ORDER BY COALESCE(match_date, '9999-12-31') ASC, id ASC"
+      ).all(seasonId) as any[];
+
+      const mps = db.prepare(`
+        SELECT mps.*, p.name FROM match_player_stats mps
+        JOIN players p ON mps.player_id = p.id
+        JOIN matches m ON mps.match_id = m.id
+        WHERE m.season_id = ?
+      `).all(seasonId) as any[];
+
+      const trophies = db.prepare('SELECT * FROM season_trophies WHERE season_id = ?').all(seasonId) as any[];
+
+      const totalMatches = matches.length;
+      const wins = matches.filter((m: any) => m.goals_for > m.goals_against).length;
+      const draws = matches.filter((m: any) => m.goals_for === m.goals_against).length;
+      const losses = matches.filter((m: any) => m.goals_for < m.goals_against).length;
+      const goalsFor = matches.reduce((a: number, m: any) => a + m.goals_for, 0);
+      const goalsAgainst = matches.reduce((a: number, m: any) => a + m.goals_against, 0);
+      const cleanSheets = matches.filter((m: any) => m.goals_against === 0).length;
+      const avgPossession = totalMatches > 0 ? matches.reduce((a: number, m: any) => a + m.possession, 0) / totalMatches : 0;
+      const avgXg = totalMatches > 0 ? matches.reduce((a: number, m: any) => a + m.xg, 0) / totalMatches : 0;
+      const avgPassAccuracy = totalMatches > 0 ? matches.reduce((a: number, m: any) => a + (m.pass_accuracy || 0), 0) / totalMatches : 0;
+      const totalShots = matches.reduce((a: number, m: any) => a + (m.total_shots || 0), 0);
+      const totalShotsOnTarget = matches.reduce((a: number, m: any) => a + (m.shots_on_target || 0), 0);
+
+      // Top scorer and assister
+      const pMap: Record<string, { goals: number; assists: number; matches: number; totalRating: number; ratedMatches: number }> = {};
+      mps.forEach((s: any) => {
+        if (!pMap[s.name]) pMap[s.name] = { goals: 0, assists: 0, matches: 0, totalRating: 0, ratedMatches: 0 };
+        pMap[s.name].goals += s.goals;
+        pMap[s.name].assists += s.assists;
+        pMap[s.name].matches += 1;
+        if (s.rating > 0) { pMap[s.name].totalRating += s.rating; pMap[s.name].ratedMatches += 1; }
+      });
+      const players = Object.entries(pMap).map(([name, p]) => ({ name, ...p, avgRating: p.ratedMatches > 0 ? Number((p.totalRating / p.ratedMatches).toFixed(2)) : 0 }));
+      const topScorer = players.length > 0 ? players.reduce((best, p) => p.goals > best.goals ? p : best) : null;
+      const topAssister = players.length > 0 ? players.reduce((best, p) => p.assists > best.assists ? p : best) : null;
+
+      // Points progression (cumulative W=3, D=1, L=0)
+      let cumPoints = 0;
+      const pointsProgression = matches.map((m: any, idx: number) => {
+        if (m.goals_for > m.goals_against) cumPoints += 3;
+        else if (m.goals_for === m.goals_against) cumPoints += 1;
+        return { matchNumber: idx + 1, points: cumPoints };
+      });
+
+      // Goals progression
+      let cumGoals = 0;
+      const goalsProgression = matches.map((m: any, idx: number) => {
+        cumGoals += m.goals_for;
+        return { matchNumber: idx + 1, goals: cumGoals };
+      });
+
+      // Competition breakdown
+      const compMap: Record<string, { matches: number; wins: number }> = {};
+      matches.forEach((m: any) => {
+        if (!compMap[m.competition]) compMap[m.competition] = { matches: 0, wins: 0 };
+        compMap[m.competition].matches++;
+        if (m.goals_for > m.goals_against) compMap[m.competition].wins++;
+      });
+
+      results.push({
+        id: seasonId, name: season.name, teamName: season.team_name, teamColor: season.team_color,
+        record: { totalMatches, wins, draws, losses, goalsFor, goalsAgainst, cleanSheets, winRate: totalMatches > 0 ? Number((wins / totalMatches * 100).toFixed(1)) : 0 },
+        stats: { avgPossession: Number(avgPossession.toFixed(1)), avgXg: Number(avgXg.toFixed(2)), avgPassAccuracy: Number(avgPassAccuracy.toFixed(1)), totalShots, totalShotsOnTarget, shotAccuracy: totalShots > 0 ? Number((totalShotsOnTarget / totalShots * 100).toFixed(1)) : 0 },
+        topScorer: topScorer && topScorer.goals > 0 ? { name: topScorer.name, goals: topScorer.goals } : null,
+        topAssister: topAssister && topAssister.assists > 0 ? { name: topAssister.name, assists: topAssister.assists } : null,
+        pointsProgression, goalsProgression,
+        competitionBreakdown: compMap,
+        trophies,
+      });
+    }
+
+    res.json({ seasons: results });
+  } catch (error: any) {
+    console.error('Error comparing seasons:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// ============================================================
+// FEATURE: Achievements / Milestones
+// ============================================================
+app.get('/api/seasons/:id/achievements', (req, res) => {
+  const seasonId = req.params.id;
+
+  try {
+    const season = db.prepare('SELECT * FROM seasons WHERE id = ?').get(seasonId) as any;
+    if (!season) return res.status(404).json({ error: 'Season not found' });
+
+    const matches = db.prepare(
+      "SELECT * FROM matches WHERE season_id = ? ORDER BY COALESCE(match_date, '9999-12-31') ASC, id ASC"
+    ).all(seasonId) as any[];
+
+    const allMps = db.prepare(`
+      SELECT mps.*, p.name FROM match_player_stats mps
+      JOIN players p ON mps.player_id = p.id
+      JOIN matches m ON mps.match_id = m.id
+      WHERE m.season_id = ?
+    `).all(seasonId) as any[];
+
+    const achievements: { id: string; title: string; description: string; icon: string; unlocked: boolean; progress?: number; target?: number; date?: string }[] = [];
+
+    const totalMatches = matches.length;
+    const wins = matches.filter((m: any) => m.goals_for > m.goals_against).length;
+    const cleanSheets = matches.filter((m: any) => m.goals_against === 0).length;
+    const goalsFor = matches.reduce((a: number, m: any) => a + m.goals_for, 0);
+    const goalsAgainst = matches.reduce((a: number, m: any) => a + m.goals_against, 0);
+
+    // Team achievements
+    achievements.push({ id: 'first_win', title: 'First Victory', description: 'Win your first match', icon: 'trophy', unlocked: wins >= 1, progress: Math.min(wins, 1), target: 1 });
+    achievements.push({ id: '10_wins', title: 'Double Digits', description: 'Win 10 matches in a season', icon: 'trophy', unlocked: wins >= 10, progress: wins, target: 10 });
+    achievements.push({ id: '20_wins', title: 'Winning Machine', description: 'Win 20 matches in a season', icon: 'trophy', unlocked: wins >= 20, progress: wins, target: 20 });
+    achievements.push({ id: '30_wins', title: 'Unstoppable Force', description: 'Win 30 matches in a season', icon: 'trophy', unlocked: wins >= 30, progress: wins, target: 30 });
+
+    // Win streaks
+    let maxWinStreak = 0, currWinStreak = 0;
+    matches.forEach((m: any) => {
+      if (m.goals_for > m.goals_against) { currWinStreak++; maxWinStreak = Math.max(maxWinStreak, currWinStreak); }
+      else currWinStreak = 0;
+    });
+    achievements.push({ id: '5_win_streak', title: 'Streak of Five', description: 'Win 5 consecutive matches', icon: 'flame', unlocked: maxWinStreak >= 5, progress: Math.min(maxWinStreak, 5), target: 5 });
+    achievements.push({ id: '10_win_streak', title: 'Perfect Ten', description: 'Win 10 consecutive matches', icon: 'flame', unlocked: maxWinStreak >= 10, progress: Math.min(maxWinStreak, 10), target: 10 });
+
+    // Clean sheets
+    achievements.push({ id: '5_clean_sheets', title: 'Iron Wall', description: 'Keep 5 clean sheets', icon: 'shield', unlocked: cleanSheets >= 5, progress: cleanSheets, target: 5 });
+    achievements.push({ id: '15_clean_sheets', title: 'Fortress', description: 'Keep 15 clean sheets', icon: 'shield', unlocked: cleanSheets >= 15, progress: cleanSheets, target: 15 });
+
+    // Goals
+    achievements.push({ id: '50_goals', title: 'Half Century', description: 'Score 50 goals in a season', icon: 'target', unlocked: goalsFor >= 50, progress: goalsFor, target: 50 });
+    achievements.push({ id: '100_goals', title: 'Century', description: 'Score 100 goals in a season', icon: 'target', unlocked: goalsFor >= 100, progress: goalsFor, target: 100 });
+
+    // Goal difference
+    const goalDiff = goalsFor - goalsAgainst;
+    achievements.push({ id: 'gd_30', title: 'Dominant Force', description: 'Goal difference of +30 or more', icon: 'trending-up', unlocked: goalDiff >= 30, progress: goalDiff, target: 30 });
+    achievements.push({ id: 'gd_50', title: 'Supreme Domination', description: 'Goal difference of +50 or more', icon: 'trending-up', unlocked: goalDiff >= 50, progress: goalDiff, target: 50 });
+
+    // Unbeaten
+    let maxUnbeaten = 0, currUnbeaten = 0;
+    matches.forEach((m: any) => {
+      if (m.goals_for >= m.goals_against) { currUnbeaten++; maxUnbeaten = Math.max(maxUnbeaten, currUnbeaten); }
+      else currUnbeaten = 0;
+    });
+    achievements.push({ id: '10_unbeaten', title: 'Unbreakable', description: '10 matches unbeaten streak', icon: 'shield', unlocked: maxUnbeaten >= 10, progress: Math.min(maxUnbeaten, 10), target: 10 });
+    achievements.push({ id: '20_unbeaten', title: 'The Invincibles', description: '20 matches unbeaten streak', icon: 'shield', unlocked: maxUnbeaten >= 20, progress: Math.min(maxUnbeaten, 20), target: 20 });
+
+    // Comeback win (was losing at some point but won) - simplified: won by 2+ goals after conceding
+    const comebackWins = matches.filter((m: any) => m.goals_for > m.goals_against && m.goals_against >= 2).length;
+    achievements.push({ id: 'comeback', title: 'Never Give Up', description: 'Win a match after conceding 2+ goals', icon: 'zap', unlocked: comebackWins >= 1, progress: Math.min(comebackWins, 1), target: 1 });
+
+    // Big win (5+ goals)
+    const bigWins = matches.filter((m: any) => m.goals_for >= 5).length;
+    achievements.push({ id: 'big_win', title: 'Demolition Job', description: 'Score 5+ goals in a match', icon: 'zap', unlocked: bigWins >= 1, progress: Math.min(bigWins, 1), target: 1 });
+
+    // Player achievements
+    const playerTotals: Record<string, { goals: number; assists: number; matches: number; totalRating: number; ratedMatches: number }> = {};
+    allMps.forEach((mps: any) => {
+      if (!playerTotals[mps.name]) playerTotals[mps.name] = { goals: 0, assists: 0, matches: 0, totalRating: 0, ratedMatches: 0 };
+      playerTotals[mps.name].goals += mps.goals;
+      playerTotals[mps.name].assists += mps.assists;
+      playerTotals[mps.name].matches += 1;
+      if (mps.rating > 0) { playerTotals[mps.name].totalRating += mps.rating; playerTotals[mps.name].ratedMatches += 1; }
+    });
+
+    const topScorer = Object.entries(playerTotals).reduce((best, [name, p]) => p.goals > (best?.goals || 0) ? { name, ...p } : best, null as any);
+    const topAssister = Object.entries(playerTotals).reduce((best, [name, p]) => p.assists > (best?.goals || 0) ? { name, ...p } : best, null as any);
+
+    if (topScorer) {
+      achievements.push({ id: 'scorer_20', title: 'Prolific Striker', description: `A player scores 20+ goals (${topScorer.name}: ${topScorer.goals})`, icon: 'target', unlocked: topScorer.goals >= 20, progress: topScorer.goals, target: 20 });
+      achievements.push({ id: 'scorer_30', title: 'Golden Boot', description: `A player scores 30+ goals (${topScorer.name}: ${topScorer.goals})`, icon: 'award', unlocked: topScorer.goals >= 30, progress: topScorer.goals, target: 30 });
+    }
+
+    // Hat-tricks
+    const hatTricks = allMps.filter((mps: any) => mps.goals >= 3).length;
+    achievements.push({ id: 'hat_trick', title: 'Hat-Trick Hero', description: 'A player scores 3+ goals in a match', icon: 'star', unlocked: hatTricks >= 1, progress: Math.min(hatTricks, 1), target: 1 });
+
+    // Highest possession match
+    const highPossession = matches.filter((m: any) => m.possession >= 70).length;
+    achievements.push({ id: 'possession_70', title: 'Tiki-Taka', description: 'Achieve 70%+ possession in a match', icon: 'activity', unlocked: highPossession >= 1, progress: Math.min(highPossession, 1), target: 1 });
+
+    // Unbeaten at home
+    const homeMatches = matches.filter((m: any) => m.venue === 'home');
+    const homeUnbeaten = homeMatches.length > 0 && homeMatches.every((m: any) => m.goals_for >= m.goals_against);
+    achievements.push({ id: 'home_fortress', title: 'Home Fortress', description: 'Go unbeaten at home all season (min 5 home games)', icon: 'home', unlocked: homeUnbeaten && homeMatches.length >= 5, progress: homeMatches.filter((m: any) => m.goals_for >= m.goals_against).length, target: homeMatches.length });
+
+    // Win rate milestones
+    const winRate = totalMatches > 0 ? (wins / totalMatches * 100) : 0;
+    achievements.push({ id: 'win_rate_60', title: 'Consistent Winners', description: 'Maintain 60%+ win rate (min 10 matches)', icon: 'trending-up', unlocked: winRate >= 60 && totalMatches >= 10, progress: Math.round(winRate), target: 60 });
+    achievements.push({ id: 'win_rate_75', title: 'Elite Performance', description: 'Maintain 75%+ win rate (min 10 matches)', icon: 'trending-up', unlocked: winRate >= 75 && totalMatches >= 10, progress: Math.round(winRate), target: 75 });
+
+    const unlocked = achievements.filter(a => a.unlocked).length;
+    res.json({ achievements, unlocked, total: achievements.length, season: season.name });
+  } catch (error: any) {
+    console.error('Error getting achievements:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// ============================================================
+// FEATURE: Pre-Match Scout Report
+// ============================================================
+app.get('/api/scout-report', (req, res) => {
+  const teamName = req.query.teamName as string;
+  const opponent = req.query.opponent as string;
+
+  if (!teamName || !opponent) return res.status(400).json({ error: 'teamName and opponent are required' });
+
+  try {
+    // Get all seasons for this team
+    const seasons = db.prepare('SELECT id, name FROM seasons WHERE team_name = ?').all(teamName) as any[];
+    if (seasons.length === 0) return res.json({ hasHistory: false });
+
+    const seasonIds = seasons.map((s: any) => s.id);
+    const placeholders = seasonIds.map(() => '?').join(',');
+
+    // Get all matches against this opponent
+    const h2hMatches = db.prepare(
+      `SELECT m.*, s.name as season_name FROM matches m
+       JOIN seasons s ON m.season_id = s.id
+       WHERE m.season_id IN (${placeholders}) AND m.opponent = ?
+       ORDER BY m.match_date DESC, m.id DESC`
+    ).all(...seasonIds, opponent) as any[];
+
+    if (h2hMatches.length === 0) return res.json({ hasHistory: false, opponent });
+
+    // H2H record
+    const wins = h2hMatches.filter((m: any) => m.goals_for > m.goals_against).length;
+    const draws = h2hMatches.filter((m: any) => m.goals_for === m.goals_against).length;
+    const losses = h2hMatches.filter((m: any) => m.goals_for < m.goals_against).length;
+    const goalsFor = h2hMatches.reduce((a: number, m: any) => a + m.goals_for, 0);
+    const goalsAgainst = h2hMatches.reduce((a: number, m: any) => a + m.goals_against, 0);
+
+    // Most common result
+    const resultCounts: Record<string, number> = {};
+    h2hMatches.forEach((m: any) => {
+      const key = `${m.goals_for}-${m.goals_against}`;
+      resultCounts[key] = (resultCounts[key] || 0) + 1;
+    });
+    const mostCommonResult = Object.entries(resultCounts).sort((a, b) => b[1] - a[1])[0];
+
+    // Player stats against this opponent
+    const matchIds = h2hMatches.map((m: any) => m.id);
+    const mPlaceholders = matchIds.map(() => '?').join(',');
+    const playerStats = db.prepare(
+      `SELECT mps.*, p.name FROM match_player_stats mps
+       JOIN players p ON mps.player_id = p.id
+       WHERE mps.match_id IN (${mPlaceholders})`
+    ).all(...matchIds) as any[];
+
+    const playerMap: Record<string, { goals: number; assists: number; matches: number }> = {};
+    playerStats.forEach((ps: any) => {
+      if (!playerMap[ps.name]) playerMap[ps.name] = { goals: 0, assists: 0, matches: 0 };
+      playerMap[ps.name].goals += ps.goals;
+      playerMap[ps.name].assists += ps.assists;
+      playerMap[ps.name].matches += 1;
+    });
+
+    const topPerformers = Object.entries(playerMap)
+      .map(([name, stats]) => ({ name, ...stats, contributions: stats.goals + stats.assists }))
+      .sort((a, b) => b.contributions - a.contributions)
+      .slice(0, 5);
+
+    // Opponent manager info
+    const managers = h2hMatches.filter((m: any) => m.opponent_manager).map((m: any) => m.opponent_manager);
+    const latestManager = managers.length > 0 ? managers[0] : null;
+    const formations = h2hMatches.filter((m: any) => m.opponent_formation).map((m: any) => m.opponent_formation);
+    const formationCounts: Record<string, number> = {};
+    formations.forEach(f => { formationCounts[f] = (formationCounts[f] || 0) + 1; });
+    const preferredFormation = Object.entries(formationCounts).sort((a, b) => b[1] - a[1])[0]?.[0] || null;
+
+    // Home/Away breakdown
+    const homeH2H = h2hMatches.filter((m: any) => m.venue === 'home');
+    const awayH2H = h2hMatches.filter((m: any) => m.venue === 'away');
+
+    // Last 3 matches
+    const recentMatches = h2hMatches.slice(0, 3).map((m: any) => ({
+      date: m.match_date, score: `${m.goals_for}-${m.goals_against}`,
+      result: m.goals_for > m.goals_against ? 'W' : m.goals_for < m.goals_against ? 'L' : 'D',
+      competition: m.competition, venue: m.venue, season: m.season_name,
+    }));
+
+    // Average goals in H2H matches
+    const avgGoalsFor = h2hMatches.length > 0 ? (goalsFor / h2hMatches.length) : 0;
+    const avgGoalsAgainst = h2hMatches.length > 0 ? (goalsAgainst / h2hMatches.length) : 0;
+
+    res.json({
+      hasHistory: true,
+      opponent,
+      totalMatches: h2hMatches.length,
+      record: { wins, draws, losses, goalsFor, goalsAgainst },
+      mostCommonResult: mostCommonResult ? { score: mostCommonResult[0], count: mostCommonResult[1] } : null,
+      topPerformers,
+      latestManager,
+      preferredFormation,
+      venueBreakdown: {
+        home: { matches: homeH2H.length, wins: homeH2H.filter((m: any) => m.goals_for > m.goals_against).length, losses: homeH2H.filter((m: any) => m.goals_for < m.goals_against).length },
+        away: { matches: awayH2H.length, wins: awayH2H.filter((m: any) => m.goals_for > m.goals_against).length, losses: awayH2H.filter((m: any) => m.goals_for < m.goals_against).length },
+      },
+      recentMatches,
+      avgGoalsFor: Number(avgGoalsFor.toFixed(1)),
+      avgGoalsAgainst: Number(avgGoalsAgainst.toFixed(1)),
+    });
+  } catch (error: any) {
+    console.error('Error getting scout report:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
 // Vite middleware setup
 async function startServer() {
   if (process.env.NODE_ENV !== 'production') {
