@@ -131,7 +131,7 @@ function getTeamTheme(teamName?: string | null, teamColor?: string | null): Team
   return DEFAULT_THEME;
 }
 
-const ISRAELI_TEAMS = Object.keys(TEAM_THEMES);
+const ALL_TEAM_NAMES = Object.keys(TEAM_THEMES);
 
 const TEAM_ENGLISH_NAMES: Record<string, string> = {
   'מכבי חיפה': 'Maccabi Haifa',
@@ -2528,13 +2528,47 @@ export default function App() {
                     <label className="block text-sm font-medium text-gray-400 mb-1">
                       Which team are you managing? <span className="text-gray-500 font-normal">(optional)</span>
                     </label>
-                    <input
-                      type="text"
-                      placeholder="e.g., Maccabi Haifa or any team name"
-                      className="w-full border border-gray-600 bg-[#0f0f1a] text-white rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500 placeholder-gray-500"
-                      value={newSeasonTeam}
-                      onChange={(e) => setNewSeasonTeam(e.target.value)}
-                    />
+                    <div className="relative">
+                      <input
+                        type="text"
+                        placeholder="Search or type team name..."
+                        className="w-full border border-gray-600 bg-[#0f0f1a] text-white rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500 placeholder-gray-500"
+                        value={newSeasonTeam}
+                        onChange={(e) => setNewSeasonTeam(e.target.value)}
+                        autoComplete="off"
+                      />
+                      {newSeasonTeam && TEAM_THEMES[newSeasonTeam] && (
+                        <div className="absolute right-2 top-1/2 -translate-y-1/2">
+                          <div className="w-4 h-4 rounded-full" style={{ backgroundColor: TEAM_THEMES[newSeasonTeam].primary }} />
+                        </div>
+                      )}
+                    </div>
+                    {(() => {
+                      const q = newSeasonTeam.trim().toLowerCase();
+                      if (!q || TEAM_THEMES[newSeasonTeam]) return null;
+                      const filtered = ALL_TEAM_NAMES.filter(t =>
+                        t.toLowerCase().includes(q) || (TEAM_ENGLISH_NAMES[t] || '').toLowerCase().includes(q) || (TEAM_THEMES[t]?.name_he || '').toLowerCase().includes(q)
+                      );
+                      return filtered.length > 0 && (
+                        <div className="mt-1 max-h-48 overflow-y-auto rounded-lg border border-gray-700 bg-[#0f0f1a] shadow-xl">
+                          {filtered.map(t => (
+                            <button
+                              key={t}
+                              type="button"
+                              className="w-full text-left px-3 py-2 text-sm flex items-center gap-2 transition-colors hover:bg-gray-700/50 text-gray-300"
+                              onClick={() => {
+                                setNewSeasonTeam(t);
+                                if (TEAM_THEMES[t]) setNewSeasonColor(TEAM_THEMES[t].primary);
+                              }}
+                            >
+                              <div className="w-3 h-3 rounded-full flex-shrink-0" style={{ backgroundColor: TEAM_THEMES[t]?.primary }} />
+                              {TEAM_ENGLISH_NAMES[t] || t}
+                              {TEAM_ENGLISH_NAMES[t] && <span className="text-gray-500 text-xs mr-auto">{t}</span>}
+                            </button>
+                          ))}
+                        </div>
+                      );
+                    })()}
                     {newSeasonTeam && TEAM_THEMES[newSeasonTeam] && (
                       <div className="mt-2 flex items-center gap-2 text-sm text-gray-400">
                         <div className="w-4 h-4 rounded-full border border-gray-600" style={{ backgroundColor: TEAM_THEMES[newSeasonTeam].primary }} />
@@ -4826,24 +4860,35 @@ export default function App() {
                       className="w-full border border-gray-600 bg-[#0f0f1a] text-white rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 placeholder-gray-500"
                       placeholder="Enter team name..."
                     />
-                    {ISRAELI_TEAMS.length > 0 && (
-                      <div className="mt-2 flex flex-wrap gap-1.5">
-                        {ISRAELI_TEAMS.map(t => (
-                          <button
-                            key={t}
-                            className={cn("text-xs px-2 py-1 rounded-md border transition-colors",
-                              editTeamName === t ? "border-emerald-500/50 bg-emerald-500/20 text-emerald-400" : "border-gray-700/30 bg-gray-800/50 text-gray-400 hover:bg-gray-700/50 hover:text-white"
-                            )}
-                            onClick={() => {
-                              setEditTeamName(t);
-                              if (TEAM_THEMES[t]) setEditTeamColor(TEAM_THEMES[t].primary);
-                            }}
-                          >
-                            {TEAM_ENGLISH_NAMES[t] || t}
-                          </button>
-                        ))}
-                      </div>
-                    )}
+                    {(() => {
+                      const filtered = editTeamName.trim()
+                        ? ALL_TEAM_NAMES.filter(t => {
+                            const q = editTeamName.toLowerCase();
+                            return t.toLowerCase().includes(q) || (TEAM_ENGLISH_NAMES[t] || '').toLowerCase().includes(q) || (TEAM_THEMES[t]?.name_he || '').toLowerCase().includes(q);
+                          })
+                        : [];
+                      return filtered.length > 0 && (
+                        <div className="mt-1 max-h-48 overflow-y-auto rounded-lg border border-gray-700 bg-[#0f0f1a] shadow-xl">
+                          {filtered.map(t => (
+                            <button
+                              key={t}
+                              type="button"
+                              className={cn("w-full text-left px-3 py-2 text-sm flex items-center gap-2 transition-colors hover:bg-gray-700/50",
+                                editTeamName === t ? "bg-emerald-500/20 text-emerald-400" : "text-gray-300"
+                              )}
+                              onClick={() => {
+                                setEditTeamName(t);
+                                if (TEAM_THEMES[t]) setEditTeamColor(TEAM_THEMES[t].primary);
+                              }}
+                            >
+                              <div className="w-3 h-3 rounded-full flex-shrink-0" style={{ backgroundColor: TEAM_THEMES[t]?.primary }} />
+                              {TEAM_ENGLISH_NAMES[t] || t}
+                              {TEAM_ENGLISH_NAMES[t] && <span className="text-gray-500 text-xs mr-auto">{t}</span>}
+                            </button>
+                          ))}
+                        </div>
+                      );
+                    })()}
                   </div>
                   {/* Team Color */}
                   <div>
