@@ -1351,6 +1351,8 @@ app.post('/api/upload-stats', async (req, res) => {
         if (data.players && Array.isArray(data.players)) {
           for (const player of data.players) {
             if (!player.name) continue;
+            // Skip players with rating 0 who have no goals, assists, or cards — they didn't play
+            if ((!player.rating || player.rating === 0) && !player.goals && !player.assists && !player.yellow_cards && !player.red_cards) continue;
             insertPlayer.run(player.name);
             const row = getPlayerId.get(player.name) as { id: number };
             if (!row) continue;
@@ -1673,9 +1675,13 @@ app.post('/api/seasons/:id/trophies', (req, res) => {
   if (!competition || !result) return res.status(400).json({ error: 'competition and result are required' });
 
   try {
-    db.prepare(
-      'INSERT INTO season_trophies (season_id, competition, result, details) VALUES (?, ?, ?, ?) ON CONFLICT(season_id, competition) DO UPDATE SET result = excluded.result, details = excluded.details'
-    ).run(req.params.id, competition, result, details || null);
+    // Check if a trophy for this season+competition already exists — update it instead of inserting a duplicate
+    const existing = db.prepare('SELECT id FROM season_trophies WHERE season_id = ? AND competition = ?').get(req.params.id, competition) as any;
+    if (existing) {
+      db.prepare('UPDATE season_trophies SET result = ?, details = ? WHERE id = ?').run(result, details || null, existing.id);
+    } else {
+      db.prepare('INSERT INTO season_trophies (season_id, competition, result, details) VALUES (?, ?, ?, ?)').run(req.params.id, competition, result, details || null);
+    }
     const trophies = db.prepare('SELECT * FROM season_trophies WHERE season_id = ?').all(req.params.id);
     res.json(trophies);
   } catch (error: any) {
