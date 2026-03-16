@@ -2149,11 +2149,85 @@ app.get('/api/teams/:teamName/overview', (req, res) => {
 // Update player name and/or position
 app.put('/api/players/:id', (req, res) => {
   const playerId = req.params.id;
-  const { name, position } = req.body;
+  const { name, position, mergeInto } = req.body;
 
   if (!name) return res.status(400).json({ error: 'Name is required' });
 
   try {
+    // Check if target name already exists under a different player
+    const existing = db.prepare('SELECT id, name, position FROM players WHERE name = ? AND id != ?').get(name, playerId) as any;
+
+    if (existing && !mergeInto) {
+      // Conflict: return both players' stats so the frontend can ask the user
+      const getPlayerStats = (pid: number) => {
+        const stats = db.prepare(`
+          SELECT COUNT(*) as matches,
+                 SUM(mps.goals) as goals,
+                 SUM(mps.assists) as assists,
+                 ROUND(AVG(CASE WHEN mps.rating > 0 THEN mps.rating END), 2) as avg_rating
+          FROM match_player_stats mps
+          WHERE mps.player_id = ?
+        `).get(pid) as any;
+        return stats;
+      };
+
+      const currentPlayer = db.prepare('SELECT id, name, position FROM players WHERE id = ?').get(playerId) as any;
+      return res.status(409).json({
+        error: 'conflict',
+        message: `Player "${name}" already exists`,
+        currentPlayer: { ...currentPlayer, stats: getPlayerStats(Number(playerId)) },
+        existingPlayer: { ...existing, stats: getPlayerStats(existing.id) },
+      });
+    }
+
+    if (existing && mergeInto) {
+      // Merge: move all match_player_stats and match_goals from source to target
+      const sourceId = mergeInto === 'existing' ? Number(playerId) : existing.id;
+      const targetId = mergeInto === 'existing' ? existing.id : Number(playerId);
+
+      db.transaction(() => {
+        // Update match_player_stats: move source records to target
+        // If target already has a record for the same match, sum the stats
+        const sourceStats = db.prepare('SELECT * FROM match_player_stats WHERE player_id = ?').all(sourceId) as any[];
+        for (const ss of sourceStats) {
+          const targetStat = db.prepare('SELECT * FROM match_player_stats WHERE player_id = ? AND match_id = ?').get(targetId, ss.match_id) as any;
+          if (targetStat) {
+            // Both played in same match — sum stats
+            db.prepare(`
+              UPDATE match_player_stats SET goals = goals + ?, assists = assists + ?, rating = CASE WHEN rating > 0 THEN rating ELSE ? END, yellow_cards = yellow_cards + ?, red_cards = red_cards + ?
+              WHERE id = ?
+            `).run(ss.goals, ss.assists, ss.rating, ss.yellow_cards, ss.red_cards, targetStat.id);
+            db.prepare('DELETE FROM match_player_stats WHERE id = ?').run(ss.id);
+          } else {
+            db.prepare('UPDATE match_player_stats SET player_id = ? WHERE id = ?').run(targetId, ss.id);
+          }
+        }
+
+        // Update match_goals
+        db.prepare('UPDATE match_goals SET player_id = ? WHERE player_id = ?').run(targetId, sourceId);
+
+        // Update target player's position if missing
+        if (mergeInto === 'existing') {
+          const sourcePlayer = db.prepare('SELECT position FROM players WHERE id = ?').get(sourceId) as any;
+          if (sourcePlayer?.position) {
+            db.prepare('UPDATE players SET position = COALESCE(NULLIF(position, \'\'), ?) WHERE id = ?').run(sourcePlayer.position, targetId);
+          }
+        }
+
+        // If renaming current player (mergeInto === 'current'), update name and delete existing
+        if (mergeInto === 'current') {
+          db.prepare('UPDATE players SET name = ? WHERE id = ?').run(name, Number(playerId));
+          db.prepare('DELETE FROM players WHERE id = ?').run(existing.id);
+        } else {
+          // mergeInto === 'existing': delete source player
+          db.prepare('DELETE FROM players WHERE id = ?').run(sourceId);
+        }
+      })();
+
+      return res.json({ success: true, merged: true, targetId });
+    }
+
+    // No conflict — simple rename
     db.prepare('UPDATE players SET name = ?, position = ? WHERE id = ?').run(name, position || null, playerId);
     res.json({ success: true });
   } catch (error) {

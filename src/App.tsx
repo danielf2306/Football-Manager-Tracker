@@ -463,6 +463,13 @@ export default function App() {
   const [editingPlayerName, setEditingPlayerName] = useState('');
   const [playerCardGoalFilter, setPlayerCardGoalFilter] = useState(false);
 
+  // State for player merge conflict dialog
+  const [mergeConflict, setMergeConflict] = useState<{
+    currentPlayer: { id: number; name: string; position: string | null; stats: { matches: number; goals: number; assists: number; avg_rating: number | null } };
+    existingPlayer: { id: number; name: string; position: string | null; stats: { matches: number; goals: number; assists: number; avg_rating: number | null } };
+    newName: string;
+  } | null>(null);
+
   // State for image lightbox
   const [lightboxImage, setLightboxImage] = useState<string | null>(null);
 
@@ -1690,10 +1697,10 @@ export default function App() {
     }
   };
 
-  const handleUpdatePlayerName = async () => {
+  const handleUpdatePlayerName = async (mergeInto?: 'current' | 'existing') => {
     if (!selectedPlayerCard || !editingPlayerName.trim()) return;
     const trimmedName = editingPlayerName.trim();
-    if (trimmedName === selectedPlayerCard.name) {
+    if (trimmedName === selectedPlayerCard.name && !mergeInto) {
       setIsEditingPlayerName(false);
       return;
     }
@@ -1701,14 +1708,24 @@ export default function App() {
       const res = await fetch(`/api/players/${selectedPlayerCard.id}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: trimmedName, position: selectedPlayerCard.position }),
+        body: JSON.stringify({ name: trimmedName, position: selectedPlayerCard.position, mergeInto }),
       });
+      if (res.status === 409) {
+        // Conflict — show merge dialog
+        const data = await res.json();
+        setMergeConflict({
+          currentPlayer: data.currentPlayer,
+          existingPlayer: data.existingPlayer,
+          newName: trimmedName,
+        });
+        return;
+      }
       if (res.ok) {
-        const updatedPlayer = { ...selectedPlayerCard, name: trimmedName };
-        setSelectedPlayerCard(updatedPlayer);
+        setMergeConflict(null);
         setIsEditingPlayerName(false);
         setEditingPlayerName(trimmedName);
-        // Refetch season stats to update player names everywhere (matches, streaks, etc.)
+        // Close the player card and refetch
+        setSelectedPlayerCard(null);
         if (selectedSeason) fetchSeasonStats(selectedSeason.id, selectedCompetition);
       } else {
         const data = await res.json().catch(() => ({}));
@@ -4635,6 +4652,69 @@ export default function App() {
                       Save
                     </Button>
                   </div>
+                </div>
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* Player Merge Conflict Modal */}
+        <AnimatePresence>
+          {mergeConflict && (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="fixed inset-0 bg-black/70 z-[70] flex items-center justify-center p-2 sm:p-4"
+              onClick={() => setMergeConflict(null)}
+            >
+              <motion.div
+                initial={{ scale: 0.95, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                exit={{ scale: 0.95, opacity: 0 }}
+                className="bg-[#1a1a2e] border border-gray-700/50 rounded-xl shadow-2xl shadow-black/50 p-6 w-full max-w-md"
+                onClick={e => e.stopPropagation()}
+              >
+                <h3 className="text-lg font-bold text-white mb-1 flex items-center gap-2">
+                  <Users className="w-5 h-5 text-amber-400" /> Player Already Exists
+                </h3>
+                <p className="text-sm text-gray-400 mb-4">
+                  A player named <span className="text-white font-semibold">"{mergeConflict.newName}"</span> already exists. Which player do you want to keep?
+                </p>
+                <div className="grid grid-cols-2 gap-3 mb-4">
+                  {/* Current player (being renamed) */}
+                  <button
+                    className="text-left p-3 rounded-lg border border-gray-700/50 bg-gray-800/30 hover:border-emerald-500/50 hover:bg-emerald-500/10 transition-colors group"
+                    onClick={() => { handleUpdatePlayerName('current'); }}
+                  >
+                    <p className="text-xs text-gray-500 mb-1">Rename & merge into:</p>
+                    <p className="text-sm font-bold text-white group-hover:text-emerald-400 transition-colors">{mergeConflict.currentPlayer.name}</p>
+                    {mergeConflict.currentPlayer.position && <p className="text-xs text-gray-500">{mergeConflict.currentPlayer.position}</p>}
+                    <div className="mt-2 space-y-0.5 text-xs text-gray-400">
+                      <p>{mergeConflict.currentPlayer.stats.matches} matches</p>
+                      <p>{mergeConflict.currentPlayer.stats.goals} goals, {mergeConflict.currentPlayer.stats.assists} assists</p>
+                      {mergeConflict.currentPlayer.stats.avg_rating && <p>Avg rating: {mergeConflict.currentPlayer.stats.avg_rating}</p>}
+                    </div>
+                    <p className="mt-2 text-[10px] text-emerald-500/70">Will be renamed to "{mergeConflict.newName}", existing player's stats merged in</p>
+                  </button>
+                  {/* Existing player with the target name */}
+                  <button
+                    className="text-left p-3 rounded-lg border border-gray-700/50 bg-gray-800/30 hover:border-blue-500/50 hover:bg-blue-500/10 transition-colors group"
+                    onClick={() => { handleUpdatePlayerName('existing'); }}
+                  >
+                    <p className="text-xs text-gray-500 mb-1">Merge into existing:</p>
+                    <p className="text-sm font-bold text-white group-hover:text-blue-400 transition-colors">{mergeConflict.existingPlayer.name}</p>
+                    {mergeConflict.existingPlayer.position && <p className="text-xs text-gray-500">{mergeConflict.existingPlayer.position}</p>}
+                    <div className="mt-2 space-y-0.5 text-xs text-gray-400">
+                      <p>{mergeConflict.existingPlayer.stats.matches} matches</p>
+                      <p>{mergeConflict.existingPlayer.stats.goals} goals, {mergeConflict.existingPlayer.stats.assists} assists</p>
+                      {mergeConflict.existingPlayer.stats.avg_rating && <p>Avg rating: {mergeConflict.existingPlayer.stats.avg_rating}</p>}
+                    </div>
+                    <p className="mt-2 text-[10px] text-blue-500/70">Current player's stats merged into this player</p>
+                  </button>
+                </div>
+                <div className="flex justify-end">
+                  <Button variant="ghost" onClick={() => setMergeConflict(null)}>Cancel</Button>
                 </div>
               </motion.div>
             </motion.div>
