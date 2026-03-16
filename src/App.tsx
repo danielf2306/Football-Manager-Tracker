@@ -34,6 +34,80 @@ interface TeamTheme {
   name_he: string;
 }
 
+// Country → teams mapping for season creation flow
+const COUNTRIES: Record<string, { flag: string; teams: string[]; localCompetitions: string[] }> = {
+  'Israel': {
+    flag: '🇮🇱',
+    teams: ['מכבי חיפה', 'מכבי תל אביב', 'הפועל תל אביב', "בית\"ר ירושלים", 'הפועל באר שבע', 'מכבי פתח תקווה', 'הפועל חיפה', 'בני יהודה', 'מכבי נתניה', 'אירוני קרית שמונה', 'הפועל ירושלים', 'הפועל חדרה', 'FC אשדוד', 'סקציה נס ציונה'],
+    localCompetitions: ["Ligat Ha'Al", 'State Cup', 'Toto Cup', 'Super Cup'],
+  },
+  'England': {
+    flag: '🏴󠁧󠁢󠁥󠁮󠁧󠁿',
+    teams: ['Manchester United', 'Manchester City', 'Liverpool', 'Arsenal', 'Chelsea', 'Tottenham', 'Newcastle United', 'Aston Villa', 'West Ham', 'Brighton', 'Everton', 'Leicester City', 'Wolverhampton', 'Leeds United'],
+    localCompetitions: ['Premier League', 'FA Cup', 'EFL Cup', 'Community Shield'],
+  },
+  'Spain': {
+    flag: '🇪🇸',
+    teams: ['Real Madrid', 'Barcelona', 'Atletico Madrid', 'Sevilla', 'Real Sociedad', 'Real Betis', 'Valencia', 'Athletic Bilbao', 'Villarreal'],
+    localCompetitions: ['La Liga', 'Copa del Rey', 'Supercopa de España'],
+  },
+  'Germany': {
+    flag: '🇩🇪',
+    teams: ['Bayern Munich', 'Borussia Dortmund', 'RB Leipzig', 'Bayer Leverkusen', 'Eintracht Frankfurt', 'VfB Stuttgart', 'Schalke 04'],
+    localCompetitions: ['Bundesliga', 'DFB-Pokal', 'DFL-Supercup'],
+  },
+  'Italy': {
+    flag: '🇮🇹',
+    teams: ['Juventus', 'AC Milan', 'Inter Milan', 'Napoli', 'Roma', 'Lazio', 'Atalanta', 'Fiorentina'],
+    localCompetitions: ['Serie A', 'Coppa Italia', 'Supercoppa Italiana'],
+  },
+  'France': {
+    flag: '🇫🇷',
+    teams: ['Paris Saint-Germain', 'PSG', 'Marseille', 'Lyon', 'Monaco', 'Lille'],
+    localCompetitions: ['Ligue 1', 'Coupe de France', 'Trophée des Champions'],
+  },
+  'Portugal': {
+    flag: '🇵🇹',
+    teams: ['Benfica', 'Porto', 'Sporting CP'],
+    localCompetitions: ['Liga Portugal', 'Taça de Portugal', 'Supertaça'],
+  },
+  'Netherlands': {
+    flag: '🇳🇱',
+    teams: ['Ajax', 'PSV', 'Feyenoord'],
+    localCompetitions: ['Eredivisie', 'KNVB Cup', 'Johan Cruyff Shield'],
+  },
+  'Scotland': {
+    flag: '🏴󠁧󠁢󠁳󠁣󠁴󠁿',
+    teams: ['Celtic', 'Rangers'],
+    localCompetitions: ['Scottish Premiership', 'Scottish Cup', 'Scottish League Cup'],
+  },
+  'Turkey': {
+    flag: '🇹🇷',
+    teams: ['Galatasaray', 'Fenerbahce', 'Besiktas'],
+    localCompetitions: ['Süper Lig', 'Turkish Cup', 'Turkish Super Cup'],
+  },
+  'Argentina': {
+    flag: '🇦🇷',
+    teams: ['Boca Juniors', 'River Plate'],
+    localCompetitions: ['Liga Profesional', 'Copa Argentina', 'Trofeo de Campeones'],
+  },
+  'Brazil': {
+    flag: '🇧🇷',
+    teams: ['Flamengo', 'Palmeiras', 'Santos'],
+    localCompetitions: ['Brasileirão', 'Copa do Brasil', 'Supercopa do Brasil'],
+  },
+};
+
+const EUROPEAN_COMPETITIONS = ['Champions League', 'CL Qualifiers', 'Europa League', 'EL Qualifiers', 'Conference League', 'ECL Qualifiers'];
+
+// Build reverse lookup: team name → country
+const TEAM_COUNTRY_MAP: Record<string, string> = {};
+for (const [country, data] of Object.entries(COUNTRIES)) {
+  for (const team of data.teams) {
+    TEAM_COUNTRY_MAP[team] = country;
+  }
+}
+
 const TEAM_THEMES: Record<string, TeamTheme> = {
   // Israeli teams
   'מכבי חיפה':        { primary: '#006633', light: '#e6f4ec', name_he: 'מכבי חיפה' },
@@ -166,7 +240,38 @@ const TEAM_ENGLISH_NAMES: Record<string, string> = {
   'דורטמונד': 'Borussia Dortmund',
 };
 
-const KNOWN_COMPETITIONS = ["Ligat Ha'Al", 'State Cup', 'Toto Cup', 'Super Cup', 'Champions League', 'CL Qualifiers', 'Europa League', 'EL Qualifiers', 'Conference League', 'ECL Qualifiers'];
+// Core competitions always shown in competition selector
+const CORE_COMPETITIONS = ["Ligat Ha'Al", 'State Cup', 'Toto Cup', 'Super Cup', 'Champions League', 'CL Qualifiers', 'Europa League', 'EL Qualifiers', 'Conference League', 'ECL Qualifiers'];
+
+// All known competitions (including country-specific ones)
+const ALL_KNOWN_COMPETITIONS = [
+  ...CORE_COMPETITIONS,
+  // England
+  'Premier League', 'FA Cup', 'EFL Cup', 'Community Shield',
+  // Spain
+  'La Liga', 'Copa del Rey', 'Supercopa de España',
+  // Germany
+  'Bundesliga', 'DFB-Pokal', 'DFL-Supercup',
+  // Italy
+  'Serie A', 'Coppa Italia', 'Supercoppa Italiana',
+  // France
+  'Ligue 1', 'Coupe de France', 'Trophée des Champions',
+  // Portugal
+  'Liga Portugal', 'Taça de Portugal', 'Supertaça',
+  // Netherlands
+  'Eredivisie', 'KNVB Cup', 'Johan Cruyff Shield',
+  // Scotland
+  'Scottish Premiership', 'Scottish Cup', 'Scottish League Cup',
+  // Turkey
+  'Süper Lig', 'Turkish Cup', 'Turkish Super Cup',
+  // Argentina
+  'Liga Profesional', 'Copa Argentina', 'Trofeo de Campeones',
+  // Brazil
+  'Brasileirão', 'Copa do Brasil', 'Supercopa do Brasil',
+];
+
+// Backward compat alias
+const KNOWN_COMPETITIONS = ALL_KNOWN_COMPETITIONS;
 
 interface CompetitionTheme {
   color: string;      // text color
@@ -186,6 +291,51 @@ const COMPETITION_THEMES: Record<string, CompetitionTheme> = {
   'Super Cup':         { color: 'text-amber-400',    bg: 'bg-amber-500/15',   border: 'border-amber-500/30',   accent: '#f59e0b' },
   'State Cup':         { color: 'text-orange-400',   bg: 'bg-orange-500/15',  border: 'border-orange-500/30',  accent: '#f97316' },
   'Toto Cup':          { color: 'text-orange-400',   bg: 'bg-orange-500/15',  border: 'border-orange-500/30',  accent: '#f97316' },
+  // England
+  'Premier League':    { color: 'text-purple-400',   bg: 'bg-purple-500/15',  border: 'border-purple-500/30',  accent: '#a855f7' },
+  'FA Cup':            { color: 'text-red-400',      bg: 'bg-red-500/15',     border: 'border-red-500/30',     accent: '#ef4444' },
+  'EFL Cup':           { color: 'text-green-400',    bg: 'bg-green-500/15',   border: 'border-green-500/30',   accent: '#22c55e' },
+  'Community Shield':  { color: 'text-amber-400',    bg: 'bg-amber-500/15',   border: 'border-amber-500/30',   accent: '#f59e0b' },
+  // Spain
+  'La Liga':           { color: 'text-orange-400',   bg: 'bg-orange-500/15',  border: 'border-orange-500/30',  accent: '#f97316' },
+  'Copa del Rey':      { color: 'text-red-400',      bg: 'bg-red-500/15',     border: 'border-red-500/30',     accent: '#ef4444' },
+  'Supercopa de España': { color: 'text-amber-400',  bg: 'bg-amber-500/15',   border: 'border-amber-500/30',   accent: '#f59e0b' },
+  // Germany
+  'Bundesliga':        { color: 'text-red-400',      bg: 'bg-red-500/15',     border: 'border-red-500/30',     accent: '#ef4444' },
+  'DFB-Pokal':         { color: 'text-yellow-400',   bg: 'bg-yellow-500/15',  border: 'border-yellow-500/30',  accent: '#eab308' },
+  'DFL-Supercup':      { color: 'text-amber-400',    bg: 'bg-amber-500/15',   border: 'border-amber-500/30',   accent: '#f59e0b' },
+  // Italy
+  'Serie A':           { color: 'text-blue-400',     bg: 'bg-blue-500/15',    border: 'border-blue-500/30',    accent: '#3b82f6' },
+  'Coppa Italia':      { color: 'text-green-400',    bg: 'bg-green-500/15',   border: 'border-green-500/30',   accent: '#22c55e' },
+  'Supercoppa Italiana': { color: 'text-amber-400',  bg: 'bg-amber-500/15',   border: 'border-amber-500/30',   accent: '#f59e0b' },
+  // France
+  'Ligue 1':           { color: 'text-blue-400',     bg: 'bg-blue-500/15',    border: 'border-blue-500/30',    accent: '#3b82f6' },
+  'Coupe de France':   { color: 'text-red-400',      bg: 'bg-red-500/15',     border: 'border-red-500/30',     accent: '#ef4444' },
+  'Trophée des Champions': { color: 'text-amber-400', bg: 'bg-amber-500/15',  border: 'border-amber-500/30',  accent: '#f59e0b' },
+  // Portugal
+  'Liga Portugal':     { color: 'text-green-400',    bg: 'bg-green-500/15',   border: 'border-green-500/30',   accent: '#22c55e' },
+  'Taça de Portugal':  { color: 'text-red-400',      bg: 'bg-red-500/15',     border: 'border-red-500/30',     accent: '#ef4444' },
+  'Supertaça':         { color: 'text-amber-400',    bg: 'bg-amber-500/15',   border: 'border-amber-500/30',   accent: '#f59e0b' },
+  // Netherlands
+  'Eredivisie':        { color: 'text-orange-400',   bg: 'bg-orange-500/15',  border: 'border-orange-500/30',  accent: '#f97316' },
+  'KNVB Cup':          { color: 'text-orange-400',   bg: 'bg-orange-500/15',  border: 'border-orange-500/30',  accent: '#f97316' },
+  'Johan Cruyff Shield': { color: 'text-amber-400',  bg: 'bg-amber-500/15',  border: 'border-amber-500/30',   accent: '#f59e0b' },
+  // Scotland
+  'Scottish Premiership': { color: 'text-blue-400',  bg: 'bg-blue-500/15',   border: 'border-blue-500/30',    accent: '#3b82f6' },
+  'Scottish Cup':      { color: 'text-blue-400',     bg: 'bg-blue-500/15',    border: 'border-blue-500/30',    accent: '#3b82f6' },
+  'Scottish League Cup': { color: 'text-cyan-400',   bg: 'bg-cyan-500/15',    border: 'border-cyan-500/30',    accent: '#06b6d4' },
+  // Turkey
+  'Süper Lig':         { color: 'text-red-400',      bg: 'bg-red-500/15',     border: 'border-red-500/30',     accent: '#ef4444' },
+  'Turkish Cup':       { color: 'text-red-400',      bg: 'bg-red-500/15',     border: 'border-red-500/30',     accent: '#ef4444' },
+  'Turkish Super Cup': { color: 'text-amber-400',    bg: 'bg-amber-500/15',   border: 'border-amber-500/30',   accent: '#f59e0b' },
+  // Argentina
+  'Liga Profesional':  { color: 'text-sky-400',      bg: 'bg-sky-500/15',     border: 'border-sky-500/30',     accent: '#38bdf8' },
+  'Copa Argentina':    { color: 'text-sky-400',      bg: 'bg-sky-500/15',     border: 'border-sky-500/30',     accent: '#38bdf8' },
+  'Trofeo de Campeones': { color: 'text-amber-400',  bg: 'bg-amber-500/15',  border: 'border-amber-500/30',   accent: '#f59e0b' },
+  // Brazil
+  'Brasileirão':       { color: 'text-green-400',    bg: 'bg-green-500/15',   border: 'border-green-500/30',   accent: '#22c55e' },
+  'Copa do Brasil':    { color: 'text-yellow-400',   bg: 'bg-yellow-500/15',  border: 'border-yellow-500/30',  accent: '#eab308' },
+  'Supercopa do Brasil': { color: 'text-amber-400',  bg: 'bg-amber-500/15',   border: 'border-amber-500/30',  accent: '#f59e0b' },
 };
 
 const DEFAULT_COMPETITION_THEME: CompetitionTheme = { color: 'text-gray-400', bg: 'bg-gray-500/15', border: 'border-gray-500/30', accent: '#6b7280' };
@@ -194,13 +344,26 @@ function getCompetitionTheme(competition: string): CompetitionTheme {
   return COMPETITION_THEMES[competition] || DEFAULT_COMPETITION_THEME;
 }
 
-function CompetitionEditor({ initial, onSave, onCancel, theme, seasons, currentSeasonId }: {
+function getRatingColor(rating: number): string {
+  if (rating >= 7) return 'text-emerald-400';
+  if (rating >= 6) return 'text-amber-400';
+  return 'text-rose-400';
+}
+
+function getRatingBg(rating: number): string {
+  if (rating >= 7) return 'bg-emerald-500/15';
+  if (rating >= 6) return 'bg-amber-500/15';
+  return 'bg-rose-500/15';
+}
+
+function CompetitionEditor({ initial, onSave, onCancel, theme, seasons, currentSeasonId, teamName }: {
   initial: string[];
   onSave: (comps: string[]) => void;
   onCancel: () => void;
   theme: { primary: string };
   seasons?: { id: number; name: string }[];
   currentSeasonId?: number;
+  teamName?: string | null;
 }) {
   const [selected, setSelected] = useState<string[]>(initial);
   const [custom, setCustom] = useState('');
@@ -244,7 +407,15 @@ function CompetitionEditor({ initial, onSave, onCancel, theme, seasons, currentS
         </div>
       )}
       <div className="flex flex-wrap gap-2">
-        {KNOWN_COMPETITIONS.map(comp => (
+        {(() => {
+          const country = teamName ? TEAM_COUNTRY_MAP[teamName] : undefined;
+          const countryData = country ? COUNTRIES[country] : undefined;
+          const localComps = countryData ? countryData.localCompetitions : CORE_COMPETITIONS;
+          const displayComps = [...localComps, ...EUROPEAN_COMPETITIONS];
+          // Also include any selected comps not in displayComps
+          const allDisplayed = [...displayComps, ...selected.filter(c => !displayComps.includes(c) && ALL_KNOWN_COMPETITIONS.includes(c))];
+          return [...new Set(allDisplayed)];
+        })().map(comp => (
           <button
             key={comp}
             className={cn(
@@ -422,6 +593,7 @@ export default function App() {
   const [uploadImages, setUploadImages] = useState<string[]>([]);
   const [isNearBottom, setIsNearBottom] = useState(false);
   const [newSeasonName, setNewSeasonName] = useState('');
+  const [newSeasonCountry, setNewSeasonCountry] = useState('');
   const [newSeasonTeam, setNewSeasonTeam] = useState('');
   const [newSeasonColor, setNewSeasonColor] = useState('#059669');
   const [isCreatingSeason, setIsCreatingSeason] = useState(false);
@@ -717,14 +889,15 @@ export default function App() {
       return;
     }
 
+    const effectiveTeam = (newSeasonTeam && newSeasonTeam !== '__custom') ? newSeasonTeam : null;
     try {
       const res = await fetch('/api/seasons', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           name: newSeasonName,
-          team_name: newSeasonTeam || null,
-          team_color: (newSeasonTeam && !TEAM_THEMES[newSeasonTeam]) ? newSeasonColor : null,
+          team_name: effectiveTeam,
+          team_color: (effectiveTeam && !TEAM_THEMES[effectiveTeam]) ? newSeasonColor : null,
         }),
       });
       
@@ -758,6 +931,7 @@ export default function App() {
       }
 
       setNewSeasonName('');
+      setNewSeasonCountry('');
       setNewSeasonTeam('');
       setNewSeasonCompetitions([]);
       setNewCustomCompetition('');
@@ -2550,58 +2724,122 @@ export default function App() {
                       required
                     />
                   </div>
+                  {/* Country Selection */}
+                  <div>
+                    <label className="block text-sm font-medium text-gray-400 mb-1">Country</label>
+                    <select
+                      className="w-full border border-gray-600 bg-[#0f0f1a] text-white rounded-md px-3 py-2 text-sm focus:ring-2 focus:ring-emerald-500 outline-none"
+                      value={newSeasonCountry}
+                      onChange={(e) => {
+                        const country = e.target.value;
+                        setNewSeasonCountry(country);
+                        setNewSeasonTeam('');
+                        // Auto-add local competitions for selected country
+                        if (country && COUNTRIES[country]) {
+                          setNewSeasonCompetitions(COUNTRIES[country].localCompetitions);
+                        } else {
+                          setNewSeasonCompetitions([]);
+                        }
+                      }}
+                    >
+                      <option value="">Select country...</option>
+                      {Object.entries(COUNTRIES).map(([name, data]) => (
+                        <option key={name} value={name}>{data.flag} {name}</option>
+                      ))}
+                      <option value="__other">Other</option>
+                    </select>
+                  </div>
+                  {/* Team Selection */}
                   <div>
                     <label className="block text-sm font-medium text-gray-400 mb-1">
-                      Which team are you managing? <span className="text-gray-500 font-normal">(optional)</span>
+                      Team <span className="text-gray-500 font-normal">(optional)</span>
                     </label>
-                    <div className="relative">
-                      <input
-                        type="text"
-                        placeholder="Search or type team name..."
-                        className="w-full border border-gray-600 bg-[#0f0f1a] text-white rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500 placeholder-gray-500"
-                        value={newSeasonTeam}
-                        onChange={(e) => setNewSeasonTeam(e.target.value)}
-                        autoComplete="off"
-                      />
-                      {newSeasonTeam && TEAM_THEMES[newSeasonTeam] && (
-                        <div className="absolute right-2 top-1/2 -translate-y-1/2">
-                          <div className="w-4 h-4 rounded-full" style={{ backgroundColor: TEAM_THEMES[newSeasonTeam].primary }} />
-                        </div>
-                      )}
-                    </div>
-                    {(() => {
-                      const q = newSeasonTeam.trim().toLowerCase();
-                      if (!q || TEAM_THEMES[newSeasonTeam]) return null;
-                      const filtered = ALL_TEAM_NAMES.filter(t =>
-                        t.toLowerCase().includes(q) || (TEAM_ENGLISH_NAMES[t] || '').toLowerCase().includes(q) || (TEAM_THEMES[t]?.name_he || '').toLowerCase().includes(q)
-                      );
-                      return filtered.length > 0 && (
-                        <div className="mt-1 max-h-48 overflow-y-auto rounded-lg border border-gray-700 bg-[#0f0f1a] shadow-xl">
-                          {filtered.map(t => (
-                            <button
-                              key={t}
-                              type="button"
-                              className="w-full text-left px-3 py-2 text-sm flex items-center gap-2 transition-colors hover:bg-gray-700/50 text-gray-300"
-                              onClick={() => {
-                                setNewSeasonTeam(t);
-                                if (TEAM_THEMES[t]) setNewSeasonColor(TEAM_THEMES[t].primary);
-                              }}
-                            >
-                              <div className="w-3 h-3 rounded-full flex-shrink-0" style={{ backgroundColor: TEAM_THEMES[t]?.primary }} />
-                              {TEAM_ENGLISH_NAMES[t] || t}
-                              {TEAM_ENGLISH_NAMES[t] && <span className="text-gray-500 text-xs mr-auto">{t}</span>}
-                            </button>
+                    {newSeasonCountry && newSeasonCountry !== '__other' && COUNTRIES[newSeasonCountry] ? (
+                      <>
+                        <select
+                          className="w-full border border-gray-600 bg-[#0f0f1a] text-white rounded-md px-3 py-2 text-sm focus:ring-2 focus:ring-emerald-500 outline-none"
+                          value={newSeasonTeam}
+                          onChange={(e) => {
+                            const team = e.target.value;
+                            setNewSeasonTeam(team);
+                            if (team && TEAM_THEMES[team]) setNewSeasonColor(TEAM_THEMES[team].primary);
+                          }}
+                        >
+                          <option value="">Select team...</option>
+                          {COUNTRIES[newSeasonCountry].teams.map(t => (
+                            <option key={t} value={t}>{TEAM_ENGLISH_NAMES[t] || t}</option>
                           ))}
+                          <option value="__custom">Other team (type name)...</option>
+                        </select>
+                        {newSeasonTeam === '__custom' && (
+                          <input
+                            type="text"
+                            placeholder="Type team name..."
+                            className="w-full mt-2 border border-gray-600 bg-[#0f0f1a] text-white rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 placeholder-gray-500"
+                            onChange={(e) => {
+                              if (e.target.value.trim()) setNewSeasonTeam(e.target.value.trim());
+                            }}
+                          />
+                        )}
+                      </>
+                    ) : (
+                      <>
+                        <div className="relative">
+                          <input
+                            type="text"
+                            placeholder="Search or type team name..."
+                            className="w-full border border-gray-600 bg-[#0f0f1a] text-white rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500 placeholder-gray-500"
+                            value={newSeasonTeam}
+                            onChange={(e) => setNewSeasonTeam(e.target.value)}
+                            autoComplete="off"
+                          />
+                          {newSeasonTeam && TEAM_THEMES[newSeasonTeam] && (
+                            <div className="absolute right-2 top-1/2 -translate-y-1/2">
+                              <div className="w-4 h-4 rounded-full" style={{ backgroundColor: TEAM_THEMES[newSeasonTeam].primary }} />
+                            </div>
+                          )}
                         </div>
-                      );
-                    })()}
-                    {newSeasonTeam && TEAM_THEMES[newSeasonTeam] && (
+                        {(() => {
+                          const q = newSeasonTeam.trim().toLowerCase();
+                          if (!q || TEAM_THEMES[newSeasonTeam]) return null;
+                          const filtered = ALL_TEAM_NAMES.filter(t =>
+                            t.toLowerCase().includes(q) || (TEAM_ENGLISH_NAMES[t] || '').toLowerCase().includes(q) || (TEAM_THEMES[t]?.name_he || '').toLowerCase().includes(q)
+                          );
+                          return filtered.length > 0 && (
+                            <div className="mt-1 max-h-48 overflow-y-auto rounded-lg border border-gray-700 bg-[#0f0f1a] shadow-xl">
+                              {filtered.map(t => (
+                                <button
+                                  key={t}
+                                  type="button"
+                                  className="w-full text-left px-3 py-2 text-sm flex items-center gap-2 transition-colors hover:bg-gray-700/50 text-gray-300"
+                                  onClick={() => {
+                                    setNewSeasonTeam(t);
+                                    if (TEAM_THEMES[t]) setNewSeasonColor(TEAM_THEMES[t].primary);
+                                    // Auto-detect country and set local competitions
+                                    const detectedCountry = TEAM_COUNTRY_MAP[t];
+                                    if (detectedCountry && COUNTRIES[detectedCountry]) {
+                                      setNewSeasonCountry(detectedCountry);
+                                      setNewSeasonCompetitions(COUNTRIES[detectedCountry].localCompetitions);
+                                    }
+                                  }}
+                                >
+                                  <div className="w-3 h-3 rounded-full flex-shrink-0" style={{ backgroundColor: TEAM_THEMES[t]?.primary }} />
+                                  {TEAM_ENGLISH_NAMES[t] || t}
+                                  {TEAM_ENGLISH_NAMES[t] && <span className="text-gray-500 text-xs mr-auto">{t}</span>}
+                                </button>
+                              ))}
+                            </div>
+                          );
+                        })()}
+                      </>
+                    )}
+                    {newSeasonTeam && newSeasonTeam !== '__custom' && TEAM_THEMES[newSeasonTeam] && (
                       <div className="mt-2 flex items-center gap-2 text-sm text-gray-400">
                         <div className="w-4 h-4 rounded-full border border-gray-600" style={{ backgroundColor: TEAM_THEMES[newSeasonTeam].primary }} />
                         Team recognized — site colors will update automatically
                       </div>
                     )}
-                    {newSeasonTeam && !TEAM_THEMES[newSeasonTeam] && (
+                    {newSeasonTeam && newSeasonTeam !== '__custom' && !TEAM_THEMES[newSeasonTeam] && (
                       <div className="mt-3 flex items-center gap-3">
                         <label className="text-sm text-gray-400 font-medium whitespace-nowrap">Pick team color:</label>
                         <input
@@ -2622,28 +2860,38 @@ export default function App() {
                     <label className="block text-sm font-medium text-gray-400 mb-2">
                       Competitions this season <span className="text-gray-500 font-normal">(select all that apply)</span>
                     </label>
-                    <div className="flex flex-wrap gap-2">
-                      {KNOWN_COMPETITIONS.map(comp => {
-                        const compTheme = getCompetitionTheme(comp);
-                        return (
-                        <button
-                          key={comp}
-                          type="button"
-                          className={cn(
-                            "px-3 py-1.5 rounded-lg text-xs font-medium transition-colors border",
-                            newSeasonCompetitions.includes(comp)
-                              ? `${compTheme.bg} ${compTheme.border} ${compTheme.color}`
-                              : "bg-gray-800/50 border-gray-700/30 text-gray-400 hover:bg-gray-700/50 hover:text-white"
-                          )}
-                          onClick={() => setNewSeasonCompetitions(prev =>
-                            prev.includes(comp) ? prev.filter(c => c !== comp) : [...prev, comp]
-                          )}
-                        >
-                          {comp}
-                        </button>
-                        );
-                      })}
-                    </div>
+                    {(() => {
+                      // Determine which competitions to show
+                      const countryData = newSeasonCountry && COUNTRIES[newSeasonCountry];
+                      const localComps = countryData ? countryData.localCompetitions : CORE_COMPETITIONS;
+                      const displayComps = [...localComps, ...EUROPEAN_COMPETITIONS];
+                      return (
+                        <>
+                          <div className="flex flex-wrap gap-2">
+                            {displayComps.map(comp => {
+                              const compTheme = getCompetitionTheme(comp);
+                              return (
+                                <button
+                                  key={comp}
+                                  type="button"
+                                  className={cn(
+                                    "px-3 py-1.5 rounded-lg text-xs font-medium transition-colors border",
+                                    newSeasonCompetitions.includes(comp)
+                                      ? `${compTheme.bg} ${compTheme.border} ${compTheme.color}`
+                                      : "bg-gray-800/50 border-gray-700/30 text-gray-400 hover:bg-gray-700/50 hover:text-white"
+                                  )}
+                                  onClick={() => setNewSeasonCompetitions(prev =>
+                                    prev.includes(comp) ? prev.filter(c => c !== comp) : [...prev, comp]
+                                  )}
+                                >
+                                  {comp}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </>
+                      );
+                    })()}
                     {/* Custom competition */}
                     <div className="mt-2 flex items-center gap-2">
                       <input
@@ -2677,9 +2925,9 @@ export default function App() {
                         <Plus className="w-4 h-4" />
                       </Button>
                     </div>
-                    {newSeasonCompetitions.filter(c => !KNOWN_COMPETITIONS.includes(c)).length > 0 && (
+                    {newSeasonCompetitions.filter(c => !ALL_KNOWN_COMPETITIONS.includes(c)).length > 0 && (
                       <div className="mt-2 flex flex-wrap gap-1">
-                        {newSeasonCompetitions.filter(c => !KNOWN_COMPETITIONS.includes(c)).map(c => (
+                        {newSeasonCompetitions.filter(c => !ALL_KNOWN_COMPETITIONS.includes(c)).map(c => (
                           <span key={c} className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-emerald-500/20 border border-emerald-500/50 text-emerald-400 text-xs">
                             {c}
                             <button type="button" onClick={() => setNewSeasonCompetitions(prev => prev.filter(x => x !== c))} className="hover:text-white">
@@ -2691,7 +2939,7 @@ export default function App() {
                     )}
                   </div>
                   <div className="flex justify-end gap-2 pt-2">
-                    <Button type="button" variant="ghost" onClick={() => { setIsCreatingSeason(false); setNewSeasonTeam(''); setNewSeasonColor('#059669'); setNewSeasonCompetitions([]); setNewCustomCompetition(''); }}>Cancel</Button>
+                    <Button type="button" variant="ghost" onClick={() => { setIsCreatingSeason(false); setNewSeasonCountry(''); setNewSeasonTeam(''); setNewSeasonColor('#059669'); setNewSeasonCompetitions([]); setNewCustomCompetition(''); }}>Cancel</Button>
                     <Button
                       type="submit"
                       style={{
@@ -3785,7 +4033,7 @@ export default function App() {
                                       <div className="flex flex-wrap gap-1 justify-center">
                                         {bm.player_stats.filter(p => p.rating > 0).sort((a, b) => (b.rating || 0) - (a.rating || 0)).slice(0, 5).map(p => (
                                           <span key={p.player_id} className="text-[10px] px-1.5 py-0.5 rounded bg-gray-800/50 text-gray-300">
-                                            {getLastName(p.name)} <span className="text-amber-400 font-bold">{p.rating?.toFixed(1)}</span>
+                                            {getLastName(p.name)} <span className={cn("font-bold", getRatingColor(p.rating || 0))}>{p.rating?.toFixed(1)}</span>
                                           </span>
                                         ))}
                                       </div>
@@ -3839,7 +4087,7 @@ export default function App() {
                                       <div className="flex flex-wrap gap-1 justify-center">
                                         {wm.player_stats.filter(p => p.rating > 0).sort((a, b) => (b.rating || 0) - (a.rating || 0)).slice(0, 5).map(p => (
                                           <span key={p.player_id} className="text-[10px] px-1.5 py-0.5 rounded bg-gray-800/50 text-gray-300">
-                                            {getLastName(p.name)} <span className="text-amber-400 font-bold">{p.rating?.toFixed(1)}</span>
+                                            {getLastName(p.name)} <span className={cn("font-bold", getRatingColor(p.rating || 0))}>{p.rating?.toFixed(1)}</span>
                                           </span>
                                         ))}
                                       </div>
@@ -4547,6 +4795,7 @@ export default function App() {
                     theme={theme}
                     seasons={seasons}
                     currentSeasonId={selectedSeason?.id}
+                    teamName={selectedSeason?.team_name}
                   />
                 </motion.div>
               </motion.div>
@@ -5444,7 +5693,7 @@ export default function App() {
                                   <div className="w-3 h-4 rounded-sm bg-rose-500 flex-shrink-0" title="Red card" />
                                 )}
                                 {match.rating > 0 && (
-                                  <span className={`text-[10px] sm:text-xs font-bold px-1.5 py-0.5 rounded ${match.rating >= 7 ? 'text-emerald-400 bg-emerald-500/15' : match.rating >= 6 ? 'text-amber-400 bg-amber-500/15' : 'text-rose-400 bg-rose-500/15'}`}>
+                                  <span className={cn("text-[10px] sm:text-xs font-bold px-1.5 py-0.5 rounded", getRatingColor(match.rating), getRatingBg(match.rating))}>
                                     {match.rating.toFixed(1)}
                                   </span>
                                 )}
@@ -6660,8 +6909,8 @@ export default function App() {
               const otherPlayers = allRatedPlayers.filter(p => !featuredPlayers.includes(p));
               const renderRatingRow = (player: PlayerStat, index: number) => {
                 const rating = player.avg_rating || 0;
-                const ratingColor = rating >= 7.0 ? 'text-emerald-400' : rating >= 6.0 ? 'text-amber-400' : 'text-rose-400';
-                const ratingBg = rating >= 7.0 ? 'bg-emerald-500/15 border-emerald-500/20' : rating >= 6.0 ? 'bg-amber-500/15 border-amber-500/20' : 'bg-rose-500/15 border-rose-500/20';
+                const ratingColor = getRatingColor(rating);
+                const ratingBg = getRatingBg(rating);
                 return (
                   <div key={player.id} className="flex items-center justify-between px-4 py-3 hover:bg-gray-800/40 transition-colors">
                     <div className="flex items-center gap-3 min-w-0">
@@ -7597,8 +7846,8 @@ export default function App() {
                       .sort((a, b) => (b.avg_rating || 0) - (a.avg_rating || 0));
                     return allRated.map((player, index) => {
                       const rating = player.avg_rating || 0;
-                      const ratingColor = rating >= 7.0 ? 'text-emerald-400' : rating >= 6.0 ? 'text-amber-400' : 'text-rose-400';
-                      const ratingBg = rating >= 7.0 ? 'bg-emerald-500/15 border-emerald-500/20' : rating >= 6.0 ? 'bg-amber-500/15 border-amber-500/20' : 'bg-rose-500/15 border-rose-500/20';
+                      const ratingColor = getRatingColor(rating);
+                      const ratingBg = getRatingBg(rating);
                       return (
                         <div key={player.id} className="flex items-center justify-between px-4 py-3 hover:bg-gray-800/40 transition-colors">
                           <div className="flex items-center gap-3 min-w-0">
@@ -8079,7 +8328,7 @@ export default function App() {
                                   {ps.assists > 0 && <span className="text-xs text-blue-400 font-bold">🅰{ps.assists}</span>}
                                   {(ps.yellow_cards || 0) > 0 && <div className="w-2.5 h-3.5 rounded-sm bg-yellow-400" />}
                                   {(ps.red_cards || 0) > 0 && <div className="w-2.5 h-3.5 rounded-sm bg-rose-500" />}
-                                  {ps.rating && ps.rating > 0 && <span className="text-xs font-bold text-amber-400 bg-amber-400/10 px-1.5 py-0.5 rounded">{ps.rating.toFixed(1)}</span>}
+                                  {ps.rating && ps.rating > 0 && <span className={cn("text-xs font-bold px-1.5 py-0.5 rounded", getRatingColor(ps.rating), getRatingBg(ps.rating))}>{ps.rating.toFixed(1)}</span>}
                                 </div>
                               </div>
                             );
