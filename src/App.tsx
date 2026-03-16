@@ -1657,6 +1657,15 @@ export default function App() {
   const monthlySummary = getMonthlySummary(summaryStartMonth || summaryMonth, summaryEndMonth);
 
   // Compute available months from match data for the summary dropdowns
+  // Lookup map: manager name → { season: {wins,draws,losses}, allTime: {wins,draws,losses} }
+  const managerRecordMap = useMemo(() => {
+    const map: Record<string, { season: { wins: number; draws: number; losses: number }; allTime: { wins: number; draws: number; losses: number } }> = {};
+    for (const m of seasonManagers) {
+      map[m.name] = { season: m.season, allTime: m.allTime };
+    }
+    return map;
+  }, [seasonManagers]);
+
   const availableMonths = useMemo(() => {
     const monthSet = new Set<string>();
     matches.forEach(m => {
@@ -6259,14 +6268,24 @@ export default function App() {
                           </div>
                           {(match.opponent_manager || match.opponent_formation) && (
                             <div className="flex items-center gap-2 mb-3 flex-wrap">
-                              {match.opponent_manager && (
-                                <button
-                                  className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-gray-800/50 border border-gray-700/30 text-xs text-gray-300 hover:bg-gray-700/50 hover:text-white transition-colors"
-                                  onClick={(e) => { e.stopPropagation(); setSelectedManager(match.opponent_manager); }}
-                                >
-                                  <UserCircle className="w-3 h-3" /> {match.opponent_manager}
-                                </button>
-                              )}
+                              {match.opponent_manager && (() => {
+                                const record = managerRecordMap[match.opponent_manager];
+                                return (
+                                  <button
+                                    className="inline-flex items-center gap-1.5 px-2 py-1 rounded-md bg-gray-800/50 border border-gray-700/30 text-xs text-gray-300 hover:bg-gray-700/50 hover:text-white transition-colors"
+                                    onClick={(e) => { e.stopPropagation(); setSelectedManager(match.opponent_manager); }}
+                                  >
+                                    <UserCircle className="w-3 h-3" /> {match.opponent_manager}
+                                    {record && record.allTime && (
+                                      <span className="text-[10px] text-gray-500 ml-0.5">
+                                        (<span className="text-emerald-400">{record.allTime.wins}W</span>{' '}
+                                        <span className="text-gray-400">{record.allTime.draws}D</span>{' '}
+                                        <span className="text-red-400">{record.allTime.losses}L</span>)
+                                      </span>
+                                    )}
+                                  </button>
+                                );
+                              })()}
                               {match.opponent_formation && (
                                 <span className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-purple-500/10 border border-purple-500/30 text-xs text-purple-300">
                                   {match.opponent_formation}
@@ -7951,11 +7970,24 @@ export default function App() {
                     {/* Opponent Info */}
                     {(vm.opponent_manager || vm.opponent_formation) && (
                       <div className="flex items-center gap-2 flex-wrap">
-                        {vm.opponent_manager && (
-                          <span className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-gray-800/50 border border-gray-700/30 text-xs text-gray-300">
-                            <UserCircle className="w-3 h-3" /> {vm.opponent_manager}
-                          </span>
-                        )}
+                        {vm.opponent_manager && (() => {
+                          const record = managerRecordMap[vm.opponent_manager];
+                          return (
+                            <button
+                              className="inline-flex items-center gap-1.5 px-2 py-1 rounded-md bg-gray-800/50 border border-gray-700/30 text-xs text-gray-300 hover:bg-gray-700/50 hover:text-white transition-colors"
+                              onClick={(e) => { e.stopPropagation(); setViewingMatchId(null); setSelectedManager(vm.opponent_manager); }}
+                            >
+                              <UserCircle className="w-3 h-3" /> {vm.opponent_manager}
+                              {record && record.allTime && (
+                                <span className="text-[10px] text-gray-500 ml-0.5">
+                                  (<span className="text-emerald-400">{record.allTime.wins}W</span>{' '}
+                                  <span className="text-gray-400">{record.allTime.draws}D</span>{' '}
+                                  <span className="text-red-400">{record.allTime.losses}L</span>)
+                                </span>
+                              )}
+                            </button>
+                          );
+                        })()}
                         {vm.opponent_formation && (
                           <span className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-purple-500/10 border border-purple-500/30 text-xs text-purple-300">
                             {vm.opponent_formation}
