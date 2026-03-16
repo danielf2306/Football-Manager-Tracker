@@ -45,7 +45,7 @@ const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY || '' })
 
 // Get all seasons
 app.get('/api/seasons', (req, res) => {
-  const seasons = db.prepare('SELECT * FROM seasons ORDER BY name DESC').all();
+  const seasons = db.prepare("SELECT * FROM seasons ORDER BY CAST(SUBSTR(name, 1, 4) AS INTEGER) DESC, name DESC").all();
   res.json(seasons);
 });
 
