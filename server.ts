@@ -1202,9 +1202,39 @@ app.post('/api/upload-stats', async (req, res) => {
     console.log('[upload-stats] Claude raw response:', JSON.stringify(rawData, null, 2));
 
     // Support both new multi-match format and legacy single-match format
-    const matchesArray: any[] = Array.isArray(rawData.matches) && rawData.matches.length > 0
+    const rawMatchesArray: any[] = Array.isArray(rawData.matches) && rawData.matches.length > 0
       ? rawData.matches
       : [rawData];
+
+    // Deduplicate within the same upload batch — Claude may extract the same match multiple times
+    // from different screenshot views (e.g., result screen + player ratings screen).
+    // When duplicates are found, merge their data (prefer the one with more player info).
+    const matchesArray: any[] = [];
+    const seenInBatch = new Map<string, number>(); // key -> index in matchesArray
+    for (const m of rawMatchesArray) {
+      const key = `${m.opponent || 'Unknown'}|${m.match_date || ''}|${m.goals_for || 0}|${m.goals_against || 0}`;
+      const existingIdx = seenInBatch.get(key);
+      if (existingIdx !== undefined) {
+        // Merge: keep the entry with more players, but fill in missing fields from the other
+        const existing = matchesArray[existingIdx];
+        const existingPlayers = (existing.players || []).length;
+        const newPlayers = (m.players || []).length;
+        if (newPlayers > existingPlayers) {
+          // New entry has more player data — use it as base, fill gaps from existing
+          matchesArray[existingIdx] = { ...existing, ...m, players: m.players, goal_events: m.goal_events || existing.goal_events };
+        } else {
+          // Existing has more — fill gaps from new
+          for (const [k, v] of Object.entries(m)) {
+            if (v && !existing[k]) existing[k] = v;
+          }
+          if (!existing.goal_events && m.goal_events) existing.goal_events = m.goal_events;
+        }
+        console.log(`[upload-stats] Merged duplicate match in batch: ${key}`);
+      } else {
+        seenInBatch.set(key, matchesArray.length);
+        matchesArray.push(m);
+      }
+    }
 
     // Log summary of what Claude extracted
     for (const m of matchesArray) {
@@ -1217,6 +1247,7 @@ app.post('/api/upload-stats', async (req, res) => {
     const duplicateMatches: { opponent: string; competition: string; score: string; match_date: string }[] = [];
 
     // Check for duplicate matches before inserting
+    const duplicateKeys = new Set<string>();
     for (const data of matchesArray) {
       const matchDate = data.match_date || new Date().toISOString().split('T')[0];
       const goalsFor = data.goals_for || 0;
@@ -1226,6 +1257,8 @@ app.post('/api/upload-stats', async (req, res) => {
          WHERE season_id = ? AND match_date = ? AND goals_for = ? AND goals_against = ?`
       ).get(seasonId, matchDate, goalsFor, goalsAgainst) as any;
       if (existing) {
+        const key = `${matchDate}|${goalsFor}|${goalsAgainst}`;
+        duplicateKeys.add(key);
         duplicateMatches.push({
           opponent: data.opponent || existing.opponent,
           competition: data.competition || existing.competition,
@@ -1254,6 +1287,13 @@ app.post('/api/upload-stats', async (req, res) => {
       `);
 
       for (const data of matchesArray) {
+        // Skip duplicate matches that already exist in the DB
+        const matchDate = data.match_date || new Date().toISOString().split('T')[0];
+        const duplicateKey = `${matchDate}|${data.goals_for || 0}|${data.goals_against || 0}`;
+        if (duplicateKeys.has(duplicateKey)) {
+          continue;
+        }
+
         // Count own goals from goal_events
         const ownGoalsCount = (data.goal_events && Array.isArray(data.goal_events))
           ? data.goal_events.filter((e: any) => e.is_own_goal && !e.is_penalty_missed).length
