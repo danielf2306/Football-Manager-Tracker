@@ -1981,6 +1981,76 @@ app.get('/api/teams/:teamName/overview', (req, res) => {
     });
     const opponents = Object.values(oppMap).sort((a, b) => b.matches - a.matches);
 
+    // Calculate all-time best streaks across all seasons
+    // Sort matches by date for correct streak calculation
+    const sortedMatches = [...allMatches].sort((a: any, b: any) => {
+      if (a.match_date && b.match_date) return a.match_date.localeCompare(b.match_date);
+      return a.id - b.id;
+    });
+
+    // Win streak
+    let bestWinStreak = 0, currWinStreak = 0;
+    let bestWinStreakMatches: any[] = [], currWinStreakMatches: any[] = [];
+    // Clean sheet streak
+    let bestCSStreak = 0, currCSStreak = 0;
+    let bestCSStreakMatches: any[] = [], currCSStreakMatches: any[] = [];
+    // Unbeaten streak
+    let bestUnbeatenStreak = 0, currUnbeatenStreak = 0;
+    let bestUnbeatenStreakMatches: any[] = [], currUnbeatenStreakMatches: any[] = [];
+
+    sortedMatches.forEach((m: any) => {
+      const info = { id: m.id, opponent: m.opponent, match_date: m.match_date, competition: m.competition, goals_for: m.goals_for, goals_against: m.goals_against };
+
+      // Win streak
+      if (m.goals_for > m.goals_against) {
+        currWinStreak++; currWinStreakMatches.push(info);
+        if (currWinStreak > bestWinStreak) { bestWinStreak = currWinStreak; bestWinStreakMatches = [...currWinStreakMatches]; }
+      } else { currWinStreak = 0; currWinStreakMatches = []; }
+
+      // Clean sheet streak
+      if (m.goals_against === 0) {
+        currCSStreak++; currCSStreakMatches.push(info);
+        if (currCSStreak > bestCSStreak) { bestCSStreak = currCSStreak; bestCSStreakMatches = [...currCSStreakMatches]; }
+      } else { currCSStreak = 0; currCSStreakMatches = []; }
+
+      // Unbeaten streak
+      if (m.goals_for >= m.goals_against) {
+        currUnbeatenStreak++; currUnbeatenStreakMatches.push(info);
+        if (currUnbeatenStreak > bestUnbeatenStreak) { bestUnbeatenStreak = currUnbeatenStreak; bestUnbeatenStreakMatches = [...currUnbeatenStreakMatches]; }
+      } else { currUnbeatenStreak = 0; currUnbeatenStreakMatches = []; }
+    });
+
+    // Player scoring streak (all-time best)
+    const allTimePlayerMap = new Map<number, string>();
+    allPlayerStats.forEach((ps: any) => {
+      if (!allTimePlayerMap.has(ps.player_id)) allTimePlayerMap.set(ps.player_id, ps.name);
+    });
+
+    const scoringStreaks = new Map<number, { current: number; currentGoals: number; max: number; maxGoals: number; currentList: any[]; maxList: any[] }>();
+    sortedMatches.forEach((m: any) => {
+      const playersInMatch = allPlayerStats.filter((ps: any) => ps.match_id === m.id);
+      const info = { id: m.id, opponent: m.opponent, match_date: m.match_date, competition: m.competition, goals_for: m.goals_for, goals_against: m.goals_against };
+      allTimePlayerMap.forEach((name, pid) => {
+        if (!scoringStreaks.has(pid)) scoringStreaks.set(pid, { current: 0, currentGoals: 0, max: 0, maxGoals: 0, currentList: [], maxList: [] });
+        const s = scoringStreaks.get(pid)!;
+        const stat = playersInMatch.find((ps: any) => ps.player_id === pid);
+        if (stat && stat.goals > 0) {
+          s.current++; s.currentGoals += stat.goals;
+          s.currentList.push({ ...info, goals: stat.goals });
+          if (s.current > s.max) { s.max = s.current; s.maxGoals = s.currentGoals; s.maxList = [...s.currentList]; }
+        } else { s.current = 0; s.currentGoals = 0; s.currentList = []; }
+      });
+    });
+
+    let bestScoringStreak: any = null;
+    let bestScoringStreakMax = 0;
+    scoringStreaks.forEach((s, pid) => {
+      if (s.max > bestScoringStreakMax) {
+        bestScoringStreakMax = s.max;
+        bestScoringStreak = { name: allTimePlayerMap.get(pid), maxMatches: s.max, maxGoals: s.maxGoals, matches: s.maxList };
+      }
+    });
+
     res.json({
       teamName,
       competitionFilter: competitionFilter || 'All',
@@ -1992,6 +2062,12 @@ app.get('/api/teams/:teamName/overview', (req, res) => {
       topPlayers: players.slice(0, 20),
       competitionBreakdown: fullCompMap,
       opponents,
+      allTimeStreaks: {
+        bestWinStreak, bestWinStreakMatches,
+        bestCleanSheetStreak: bestCSStreak, bestCleanSheetStreakMatches: bestCSStreakMatches,
+        bestUnbeatenStreak, bestUnbeatenStreakMatches,
+        bestScoringStreak,
+      },
     });
   } catch (error: any) {
     console.error('Error getting team overview:', error);
