@@ -1351,6 +1351,8 @@ app.post('/api/upload-stats', async (req, res) => {
         if (data.players && Array.isArray(data.players)) {
           for (const player of data.players) {
             if (!player.name) continue;
+            // Skip players with rating 0 who have no goals, assists, or cards — they didn't play
+            if ((!player.rating || player.rating === 0) && !player.goals && !player.assists && !player.yellow_cards && !player.red_cards) continue;
             insertPlayer.run(player.name);
             const row = getPlayerId.get(player.name) as { id: number };
             if (!row) continue;
