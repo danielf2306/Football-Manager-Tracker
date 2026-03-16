@@ -356,7 +356,7 @@ function getRatingBg(rating: number): string {
   return 'bg-rose-500/15';
 }
 
-function CompetitionEditor({ initial, onSave, onCancel, theme, seasons, currentSeasonId, teamName }: {
+function CompetitionEditor({ initial, onSave, onCancel, theme, seasons, currentSeasonId, teamName, onNotify }: {
   initial: string[];
   onSave: (comps: string[]) => void;
   onCancel: () => void;
@@ -364,6 +364,7 @@ function CompetitionEditor({ initial, onSave, onCancel, theme, seasons, currentS
   seasons?: { id: number; name: string }[];
   currentSeasonId?: number;
   teamName?: string | null;
+  onNotify?: (notification: { title: string; message: string; type: 'success' | 'warning' | 'error' | 'info' }) => void;
 }) {
   const [selected, setSelected] = useState<string[]>(initial);
   const [custom, setCustom] = useState('');
@@ -374,7 +375,7 @@ function CompetitionEditor({ initial, onSave, onCancel, theme, seasons, currentS
       const comps = await res.json();
       const compNames: string[] = comps.map((c: any) => c.competition);
       if (compNames.length === 0) {
-        alert('No competitions found in that season');
+        onNotify?.({ title: 'No Competitions', message: 'No competitions found in that season', type: 'info' });
         return;
       }
       setSelected(prev => {
@@ -597,6 +598,7 @@ export default function App() {
   const [newSeasonTeam, setNewSeasonTeam] = useState('');
   const [newSeasonColor, setNewSeasonColor] = useState('#059669');
   const [isCreatingSeason, setIsCreatingSeason] = useState(false);
+  const [seasonCreateMode, setSeasonCreateMode] = useState<'choose' | 'manual' | 'from_previous'>('choose');
   const [showAllScorers, setShowAllScorers] = useState(false);
   const [showAllAssisters, setShowAllAssisters] = useState(false);
   const [showAllAppearances, setShowAllAppearances] = useState(false);
@@ -885,7 +887,7 @@ export default function App() {
   const handleCreateSeason = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newSeasonName.trim()) {
-      alert('Please enter a season name');
+      setNotificationModal({ title: 'Missing Name', message: 'Please enter a season name', type: 'warning' });
       return;
     }
 
@@ -938,7 +940,7 @@ export default function App() {
       setIsCreatingSeason(false);
     } catch (error: any) {
       console.error('Failed to create season:', error);
-      alert(`Failed to create season: ${error.message || 'Please try again.'}`);
+      setNotificationModal({ title: 'Error', message: `Failed to create season: ${error.message || 'Please try again.'}`, type: 'error' });
     }
   };
 
@@ -1183,8 +1185,7 @@ export default function App() {
           successMsg += `\n\n⚠️ The following players have no position assigned:\n${unpositioned.map((n: string) => `• ${n}`).join('\n')}\n\nClick on a player's name to open their card and set their position.`;
         }
 
-        // CRITICAL: Await data refresh BEFORE alert() — alert() blocks the main thread
-        // and can cause pending fetch requests to be cancelled/aborted in some browsers.
+        // Await data refresh before showing notification
         await fetchSeasonStats(selectedSeason.id, selectedCompetition);
         fetchSeasonManagers(selectedSeason.id, selectedCompetition);
 
@@ -1284,7 +1285,7 @@ export default function App() {
     if (imageFiles.length === 0) return;
     const remainingSlots = 20 - uploadImages.length;
     if (remainingSlots <= 0) {
-      alert('You can only upload up to 20 images.');
+      setNotificationModal({ title: 'Upload Limit', message: 'You can only upload up to 20 images.', type: 'warning' });
       return;
     }
     const filesToProcess = imageFiles.slice(0, remainingSlots);
@@ -1348,7 +1349,7 @@ export default function App() {
   const handleExport = async (silent = false) => {
     try {
       const res = await fetch('/api/export');
-      if (!res.ok) { if (!silent) alert('Failed to export data'); return; }
+      if (!res.ok) { if (!silent) setNotificationModal({ title: 'Error', message: 'Failed to export data', type: 'error' }); return; }
       const data = await res.json();
       const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
@@ -1359,7 +1360,7 @@ export default function App() {
       URL.revokeObjectURL(url);
     } catch (error) {
       console.error('Error exporting data:', error);
-      if (!silent) alert('Error exporting data');
+      if (!silent) setNotificationModal({ title: 'Error', message: 'Error exporting data', type: 'error' });
     }
   };
 
@@ -1374,28 +1375,41 @@ export default function App() {
         const text = await file.text();
         const data = JSON.parse(text);
         if (!data.seasons || !data.players) {
-          alert('Invalid backup file');
+          setNotificationModal({ title: 'Error', message: 'Invalid backup file', type: 'error' });
           return;
         }
         const confirmMsg = `This will replace ALL existing data with the backup.\n\nBackup contains:\n- ${data.seasons?.length || 0} seasons\n- ${data.matches?.length || 0} matches\n- ${data.players?.length || 0} players\n\nContinue?`;
-        if (!window.confirm(confirmMsg)) return;
-
-        const res = await fetch('/api/import', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(data),
+        setNotificationModal({
+          title: 'Confirm Import',
+          message: confirmMsg,
+          type: 'warning',
+          showCancel: true,
+          confirmLabel: 'Import',
+          onConfirm: async () => {
+            setNotificationModal(null);
+            try {
+              const res = await fetch('/api/import', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(data),
+              });
+              if (res.ok) {
+                const result = await res.json();
+                setNotificationModal({ title: 'Success', message: `Data restored successfully!\n${result.seasons} seasons, ${result.matches} matches`, type: 'success' });
+                fetchSeasons();
+              } else {
+                const err = await res.json().catch(() => ({}));
+                setNotificationModal({ title: 'Error', message: err.error || 'Failed to import data', type: 'error' });
+              }
+            } catch (importError) {
+              console.error('Error importing data:', importError);
+              setNotificationModal({ title: 'Error', message: 'Failed to import data', type: 'error' });
+            }
+          },
         });
-        if (res.ok) {
-          const result = await res.json();
-          alert(`Data restored successfully!\n${result.seasons} seasons, ${result.matches} matches`);
-          fetchSeasons();
-        } else {
-          const err = await res.json().catch(() => ({}));
-          alert(err.error || 'Failed to import data');
-        }
       } catch (error) {
         console.error('Error importing data:', error);
-        alert('Error reading backup file');
+        setNotificationModal({ title: 'Error', message: 'Error reading backup file', type: 'error' });
       }
     };
     input.click();
@@ -1413,28 +1427,39 @@ export default function App() {
 
   const handleBulkDeleteMatches = async () => {
     if (selectedMatchIds.size === 0) return;
-    if (!window.confirm(`Are you sure you want to delete ${selectedMatchIds.size} selected match${selectedMatchIds.size > 1 ? 'es' : ''}? This cannot be undone.`)) return;
-    try {
-      const res = await fetch('/api/matches/bulk-delete', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ matchIds: Array.from(selectedMatchIds) }),
-      });
-      if (res.ok) {
-        setBulkDeleteMode(false);
-        setSelectedMatchIds(new Set());
-        if (selectedSeason) {
-          fetchSeasonStats(selectedSeason.id, selectedCompetition);
-          fetchSeasonManagers(selectedSeason.id, selectedCompetition);
+    const matchCount = selectedMatchIds.size;
+    const matchIdsToDelete = Array.from(selectedMatchIds);
+    setNotificationModal({
+      title: 'Confirm Delete',
+      message: `Are you sure you want to delete ${matchCount} selected match${matchCount > 1 ? 'es' : ''}? This cannot be undone.`,
+      type: 'warning',
+      showCancel: true,
+      confirmLabel: 'Delete',
+      onConfirm: async () => {
+        setNotificationModal(null);
+        try {
+          const res = await fetch('/api/matches/bulk-delete', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ matchIds: matchIdsToDelete }),
+          });
+          if (res.ok) {
+            setBulkDeleteMode(false);
+            setSelectedMatchIds(new Set());
+            if (selectedSeason) {
+              fetchSeasonStats(selectedSeason.id, selectedCompetition);
+              fetchSeasonManagers(selectedSeason.id, selectedCompetition);
+            }
+            setNotificationModal({ title: 'Success', message: `${matchCount} match${matchCount > 1 ? 'es' : ''} deleted successfully.`, type: 'success' });
+          } else {
+            setNotificationModal({ title: 'Error', message: 'Failed to delete matches.', type: 'error' });
+          }
+        } catch (error) {
+          console.error('Error bulk deleting matches:', error);
+          setNotificationModal({ title: 'Error', message: 'Error deleting matches.', type: 'error' });
         }
-        alert(`${selectedMatchIds.size} match${selectedMatchIds.size > 1 ? 'es' : ''} deleted successfully.`);
-      } else {
-        alert('Failed to delete matches.');
-      }
-    } catch (error) {
-      console.error('Error bulk deleting matches:', error);
-      alert('Error deleting matches.');
-    }
+      },
+    });
   };
 
   const handleUpdateSeason = async (teamName: string, teamColor: string) => {
@@ -1451,61 +1476,77 @@ export default function App() {
         setSeasons(prev => prev.map(s => s.id === selectedSeason.id ? { ...s, team_name: updated.team_name, team_color: updated.team_color } : s));
         setShowSeasonSettings(false);
       } else {
-        alert('Failed to update season.');
+        setNotificationModal({ title: 'Error', message: 'Failed to update season.', type: 'error' });
       }
     } catch (error) {
       console.error('Error updating season:', error);
-      alert('Error updating season.');
+      setNotificationModal({ title: 'Error', message: 'Error updating season.', type: 'error' });
     }
   };
 
   const handleDeleteData = async () => {
     if (!selectedSeason) return;
-    
-    const confirmMessage = selectedCompetition === 'All' 
+
+    const confirmMessage = selectedCompetition === 'All'
       ? `Are you sure you want to delete ALL matches for the season "${selectedSeason.name}"? This cannot be undone.`
       : `Are you sure you want to delete all matches for "${selectedCompetition}" in the season "${selectedSeason.name}"? This cannot be undone.`;
-      
-    if (!window.confirm(confirmMessage)) return;
 
-    try {
-      const res = await fetch(`/api/seasons/${selectedSeason.id}/stats?competition=${encodeURIComponent(selectedCompetition)}`, {
-        method: 'DELETE',
-      });
-      
-      if (res.ok) {
-        fetchSeasonStats(selectedSeason.id, selectedCompetition);
-        fetchSeasonManagers(selectedSeason.id, selectedCompetition);
-        alert('Data deleted successfully.');
-      } else {
-        console.error('Failed to delete data');
-        alert('Failed to delete data. Please try again.');
-      }
-    } catch (error) {
-      console.error('Error deleting data:', error);
-      alert('Error deleting data. Please try again.');
-    }
+    setNotificationModal({
+      title: 'Confirm Delete',
+      message: confirmMessage,
+      type: 'warning',
+      showCancel: true,
+      confirmLabel: 'Delete',
+      onConfirm: async () => {
+        setNotificationModal(null);
+        try {
+          const res = await fetch(`/api/seasons/${selectedSeason.id}/stats?competition=${encodeURIComponent(selectedCompetition)}`, {
+            method: 'DELETE',
+          });
+
+          if (res.ok) {
+            fetchSeasonStats(selectedSeason.id, selectedCompetition);
+            fetchSeasonManagers(selectedSeason.id, selectedCompetition);
+            setNotificationModal({ title: 'Success', message: 'Data deleted successfully.', type: 'success' });
+          } else {
+            console.error('Failed to delete data');
+            setNotificationModal({ title: 'Error', message: 'Failed to delete data. Please try again.', type: 'error' });
+          }
+        } catch (error) {
+          console.error('Error deleting data:', error);
+          setNotificationModal({ title: 'Error', message: 'Error deleting data. Please try again.', type: 'error' });
+        }
+      },
+    });
   };
 
   const handleDeleteSeason = async () => {
     if (!selectedSeason) return;
-    if (!window.confirm(`Are you sure you want to delete the entire season "${selectedSeason.name}" and all its data? This cannot be undone.`)) return;
-
-    try {
-      const res = await fetch(`/api/seasons/${selectedSeason.id}`, { method: 'DELETE' });
-      if (res.ok) {
-        const remaining = seasons.filter(s => s.id !== selectedSeason.id);
-        setSeasons(remaining);
-        setSelectedSeason(remaining.length > 0 ? remaining[0] : null);
-        setMatches([]);
-        setPlayerStats([]);
-      } else {
-        alert('Failed to delete season. Please try again.');
-      }
-    } catch (error) {
-      console.error('Error deleting season:', error);
-      alert('Error deleting season. Please try again.');
-    }
+    setNotificationModal({
+      title: 'Confirm Delete',
+      message: `Are you sure you want to delete the entire season "${selectedSeason.name}" and all its data? This cannot be undone.`,
+      type: 'warning',
+      showCancel: true,
+      confirmLabel: 'Delete',
+      onConfirm: async () => {
+        setNotificationModal(null);
+        try {
+          const res = await fetch(`/api/seasons/${selectedSeason.id}`, { method: 'DELETE' });
+          if (res.ok) {
+            const remaining = seasons.filter(s => s.id !== selectedSeason.id);
+            setSeasons(remaining);
+            setSelectedSeason(remaining.length > 0 ? remaining[0] : null);
+            setMatches([]);
+            setPlayerStats([]);
+          } else {
+            setNotificationModal({ title: 'Error', message: 'Failed to delete season. Please try again.', type: 'error' });
+          }
+        } catch (error) {
+          console.error('Error deleting season:', error);
+          setNotificationModal({ title: 'Error', message: 'Error deleting season. Please try again.', type: 'error' });
+        }
+      },
+    });
   };
 
   const handleUpdateMatch = async (e?: React.FormEvent | React.MouseEvent) => {
@@ -1538,16 +1579,16 @@ export default function App() {
             const fields = m.updated_fields.map((f: string) => f === 'manager' ? 'manager' : 'formation').join(' + ');
             return `• vs ${m.opponent} (${score}, ${date}) — updated: ${fields}`;
           }).join('\n');
-          alert(`Match updated successfully!\n\nAlso updated ${data.propagated.length} other matches against the same opponent:\n${lines}`);
+          setNotificationModal({ title: 'Match Updated', message: `Match updated successfully!\n\nAlso updated ${data.propagated.length} other matches against the same opponent:\n${lines}`, type: 'success' });
         } else {
-          alert('Match updated successfully!');
+          setNotificationModal({ title: 'Success', message: 'Match updated successfully!', type: 'success' });
         }
       } else {
-        alert('Failed to update match.');
+        setNotificationModal({ title: 'Error', message: 'Failed to update match.', type: 'error' });
       }
     } catch (error) {
       console.error('Error updating match:', error);
-      alert('Error updating match.');
+      setNotificationModal({ title: 'Error', message: 'Error updating match.', type: 'error' });
     }
   };
 
@@ -1593,58 +1634,66 @@ export default function App() {
         fetchAllPlayers();
       } else {
         const data = await res.json().catch(() => ({}));
-        alert(data.error || 'Failed to add player');
+        setNotificationModal({ title: 'Error', message: data.error || 'Failed to add player', type: 'error' });
       }
     } catch (error) {
       console.error('Error adding player to match:', error);
-      alert('Error adding player to match');
+      setNotificationModal({ title: 'Error', message: 'Error adding player to match', type: 'error' });
     }
   };
 
   const handleDeleteMatch = async (matchId: number) => {
-    if (!window.confirm('Are you sure you want to delete this match?')) return;
+    setNotificationModal({
+      title: 'Confirm Delete',
+      message: 'Are you sure you want to delete this match?',
+      type: 'warning',
+      showCancel: true,
+      confirmLabel: 'Delete',
+      onConfirm: async () => {
+        setNotificationModal(null);
+        try {
+          const res = await fetch(`/api/matches/${matchId}`, {
+            method: 'DELETE',
+          });
 
-    try {
-      const res = await fetch(`/api/matches/${matchId}`, {
-        method: 'DELETE',
-      });
-
-      if (res.ok) {
-        const data = await res.json();
-        setEditingMatch(null);
-        if (selectedSeason) {
-          fetchSeasonStats(selectedSeason.id, selectedCompetition);
-          fetchSeasonManagers(selectedSeason.id, selectedCompetition);
-        }
-        // Show undo toast instead of alert
-        if (data.deletedMatch) {
-          const matchInfo = data.deletedMatch;
-          showUndoToast(
-            `Match vs ${matchInfo.opponent} (${matchInfo.goals_for}-${matchInfo.goals_against}) deleted`,
-            async () => {
-              try {
-                const restoreRes = await fetch('/api/matches/restore', {
-                  method: 'POST',
-                  headers: { 'Content-Type': 'application/json' },
-                  body: JSON.stringify({ match: data.deletedMatch, playerStats: data.deletedPlayerStats, goalEvents: data.deletedGoalEvents }),
-                });
-                if (restoreRes.ok && selectedSeason) {
-                  fetchSeasonStats(selectedSeason.id, selectedCompetition);
-                  fetchSeasonManagers(selectedSeason.id, selectedCompetition);
-                }
-              } catch (e) {
-                console.error('Failed to restore match:', e);
-              }
+          if (res.ok) {
+            const data = await res.json();
+            setEditingMatch(null);
+            if (selectedSeason) {
+              fetchSeasonStats(selectedSeason.id, selectedCompetition);
+              fetchSeasonManagers(selectedSeason.id, selectedCompetition);
             }
-          );
+            // Show undo toast instead of alert
+            if (data.deletedMatch) {
+              const matchInfo = data.deletedMatch;
+              showUndoToast(
+                `Match vs ${matchInfo.opponent} (${matchInfo.goals_for}-${matchInfo.goals_against}) deleted`,
+                async () => {
+                  try {
+                    const restoreRes = await fetch('/api/matches/restore', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({ match: data.deletedMatch, playerStats: data.deletedPlayerStats, goalEvents: data.deletedGoalEvents }),
+                    });
+                    if (restoreRes.ok && selectedSeason) {
+                      fetchSeasonStats(selectedSeason.id, selectedCompetition);
+                      fetchSeasonManagers(selectedSeason.id, selectedCompetition);
+                    }
+                  } catch (e) {
+                    console.error('Failed to restore match:', e);
+                  }
+                }
+              );
+            }
+          } else {
+            setNotificationModal({ title: 'Error', message: 'Failed to delete match.', type: 'error' });
+          }
+        } catch (error) {
+          console.error('Error deleting match:', error);
+          setNotificationModal({ title: 'Error', message: 'Error deleting match.', type: 'error' });
         }
-      } else {
-        setNotificationModal({ title: 'Error', message: 'Failed to delete match.', type: 'error' });
-      }
-    } catch (error) {
-      console.error('Error deleting match:', error);
-      setNotificationModal({ title: 'Error', message: 'Error deleting match.', type: 'error' });
-    }
+      },
+    });
   };
 
   const topScorers = [...playerStats].sort((a, b) => b.goals - a.goals).filter(p => p.goals > 0);
@@ -1912,11 +1961,11 @@ export default function App() {
         if (selectedSeason) fetchSeasonStats(selectedSeason.id, selectedCompetition);
       } else {
         const data = await res.json().catch(() => ({}));
-        alert(data.error || 'Failed to update player name');
+        setNotificationModal({ title: 'Error', message: data.error || 'Failed to update player name', type: 'error' });
       }
     } catch (error) {
       console.error('Error updating player name:', error);
-      alert('Error updating player name');
+      setNotificationModal({ title: 'Error', message: 'Error updating player name', type: 'error' });
     }
   };
 
@@ -1956,11 +2005,11 @@ export default function App() {
         setEditingPlayerMatchId(null);
         if (selectedSeason) fetchSeasonStats(selectedSeason.id, selectedCompetition);
       } else {
-        alert('Failed to update player stats.');
+        setNotificationModal({ title: 'Error', message: 'Failed to update player stats.', type: 'error' });
       }
     } catch (error) {
       console.error('Error updating player match stats:', error);
-      alert('Error updating player stats.');
+      setNotificationModal({ title: 'Error', message: 'Error updating player stats.', type: 'error' });
     }
   };
 
@@ -2147,7 +2196,7 @@ export default function App() {
               variant="outline"
               size="sm"
               className="bg-transparent border-white/30 text-white hover:bg-white/10 hover:text-white p-1.5 sm:px-3"
-              onClick={() => setIsCreatingSeason(true)}
+              onClick={() => { setIsCreatingSeason(true); setSeasonCreateMode('choose'); }}
             >
               <Plus className="w-4 h-4" /> <span className="hidden sm:inline ml-1">New Season</span>
             </Button>
@@ -2711,7 +2760,193 @@ export default function App() {
                 className="bg-[#1a1a2e] border border-gray-700/50 rounded-xl shadow-2xl shadow-black/50 p-6 w-full max-w-md"
               >
                 <h2 className="text-xl font-bold mb-4 text-white">Create New Season</h2>
-                <form onSubmit={handleCreateSeason} className="space-y-4">
+                {/* Mode chooser: show only if there are previous seasons with a team */}
+                {(() => {
+                  const previousSeasonWithTeam = [...seasons].find(s => s.team_name);
+                  const hasPreviousTeam = !!previousSeasonWithTeam;
+                  const effectiveMode = (!hasPreviousTeam && seasonCreateMode === 'choose') ? 'manual' : seasonCreateMode;
+
+                  if (effectiveMode === 'choose') {
+                    return (
+                      <div className="space-y-3">
+                        <p className="text-sm text-gray-400 mb-4">How would you like to set up this season?</p>
+                        <button
+                          type="button"
+                          className="w-full p-4 rounded-lg border border-gray-700/50 bg-[#0f0f1a] hover:bg-gray-800/70 transition-colors text-right"
+                          onClick={() => setSeasonCreateMode('manual')}
+                        >
+                          <div className="font-medium text-white mb-1">Manual Setup</div>
+                          <div className="text-xs text-gray-400">Choose country, team, and competitions from scratch</div>
+                        </button>
+                        <button
+                          type="button"
+                          className="w-full p-4 rounded-lg border border-gray-700/50 bg-[#0f0f1a] hover:bg-gray-800/70 transition-colors text-right"
+                          onClick={() => {
+                            if (previousSeasonWithTeam) {
+                              const teamName = previousSeasonWithTeam.team_name!;
+                              setNewSeasonTeam(teamName);
+                              if (TEAM_THEMES[teamName]) setNewSeasonColor(TEAM_THEMES[teamName].primary);
+                              else if (previousSeasonWithTeam.team_color) setNewSeasonColor(previousSeasonWithTeam.team_color);
+                              const detectedCountry = TEAM_COUNTRY_MAP[teamName];
+                              if (detectedCountry && COUNTRIES[detectedCountry]) {
+                                setNewSeasonCountry(detectedCountry);
+                                setNewSeasonCompetitions([...COUNTRIES[detectedCountry].localCompetitions]);
+                              }
+                            }
+                            setSeasonCreateMode('from_previous');
+                          }}
+                        >
+                          <div className="font-medium text-white mb-1 flex items-center gap-2 justify-end">
+                            {previousSeasonWithTeam?.team_name && TEAM_THEMES[previousSeasonWithTeam.team_name] && (
+                              <div className="w-4 h-4 rounded-full" style={{ backgroundColor: TEAM_THEMES[previousSeasonWithTeam.team_name].primary }} />
+                            )}
+                            Use team from previous season
+                          </div>
+                          <div className="text-xs text-gray-400">
+                            Continue with {previousSeasonWithTeam?.team_name ? (TEAM_ENGLISH_NAMES[previousSeasonWithTeam.team_name] || previousSeasonWithTeam.team_name) : ''} — just pick European competitions
+                          </div>
+                        </button>
+                        <div className="flex justify-end pt-2">
+                          <Button type="button" variant="ghost" onClick={() => { setIsCreatingSeason(false); setNewSeasonCountry(''); setNewSeasonTeam(''); setNewSeasonColor('#059669'); setNewSeasonCompetitions([]); setNewCustomCompetition(''); }}>Cancel</Button>
+                        </div>
+                      </div>
+                    );
+                  }
+
+                  if (effectiveMode === 'from_previous') {
+                    const prevTeamColor = TEAM_THEMES[newSeasonTeam]?.primary ?? newSeasonColor;
+                    return (
+                      <form onSubmit={handleCreateSeason} className="space-y-4">
+                        <div>
+                          <label className="block text-sm font-medium text-gray-400 mb-1">Season Name</label>
+                          <input
+                            type="text"
+                            placeholder="e.g., 2024/25 Season"
+                            className="w-full border border-gray-600 bg-[#0f0f1a] text-white rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500 placeholder-gray-500"
+                            value={newSeasonName}
+                            onChange={(e) => setNewSeasonName(e.target.value)}
+                            autoFocus
+                            required
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-sm font-medium text-gray-400 mb-1">Team</label>
+                          <div className="flex items-center gap-2 px-3 py-2 rounded-md bg-[#0f0f1a] border border-gray-700/50">
+                            <div className="w-4 h-4 rounded-full flex-shrink-0" style={{ backgroundColor: prevTeamColor }} />
+                            <span className="text-white font-medium">{TEAM_ENGLISH_NAMES[newSeasonTeam] || newSeasonTeam}</span>
+                            {TEAM_ENGLISH_NAMES[newSeasonTeam] && <span className="text-gray-500 text-xs">{newSeasonTeam}</span>}
+                          </div>
+                        </div>
+                        {/* Local competitions - auto-added, shown as read-only tags */}
+                        {(() => {
+                          const detectedCountry = TEAM_COUNTRY_MAP[newSeasonTeam];
+                          const countryData = detectedCountry ? COUNTRIES[detectedCountry] : undefined;
+                          const localComps = countryData ? countryData.localCompetitions : [];
+                          return localComps.length > 0 ? (
+                            <div>
+                              <label className="block text-sm font-medium text-gray-400 mb-2">Local Competitions <span className="text-gray-500 font-normal">(auto-added)</span></label>
+                              <div className="flex flex-wrap gap-2">
+                                {localComps.map(comp => {
+                                  const compTheme = getCompetitionTheme(comp);
+                                  return (
+                                    <span key={comp} className={cn("px-3 py-1.5 rounded-lg text-xs font-medium border", `${compTheme.bg} ${compTheme.border} ${compTheme.color}`)}>
+                                      {comp}
+                                    </span>
+                                  );
+                                })}
+                              </div>
+                            </div>
+                          ) : null;
+                        })()}
+                        {/* European competitions - toggleable */}
+                        <div>
+                          <label className="block text-sm font-medium text-gray-400 mb-2">
+                            European Competitions <span className="text-gray-500 font-normal">(select if participating)</span>
+                          </label>
+                          <div className="flex flex-wrap gap-2">
+                            {EUROPEAN_COMPETITIONS.map(comp => {
+                              const compTheme = getCompetitionTheme(comp);
+                              return (
+                                <button
+                                  key={comp}
+                                  type="button"
+                                  className={cn(
+                                    "px-3 py-1.5 rounded-lg text-xs font-medium transition-colors border",
+                                    newSeasonCompetitions.includes(comp)
+                                      ? `${compTheme.bg} ${compTheme.border} ${compTheme.color}`
+                                      : "bg-gray-800/50 border-gray-700/30 text-gray-400 hover:bg-gray-700/50 hover:text-white"
+                                  )}
+                                  onClick={() => setNewSeasonCompetitions(prev =>
+                                    prev.includes(comp) ? prev.filter(c => c !== comp) : [...prev, comp]
+                                  )}
+                                >
+                                  {comp}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                        {/* Custom competition */}
+                        <div className="flex items-center gap-2">
+                          <input
+                            type="text"
+                            placeholder="Add custom competition..."
+                            className="flex-1 border border-gray-600 bg-[#0f0f1a] text-white rounded-md px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500 placeholder-gray-500"
+                            value={newCustomCompetition}
+                            onChange={(e) => setNewCustomCompetition(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') {
+                                e.preventDefault();
+                                if (newCustomCompetition.trim() && !newSeasonCompetitions.includes(newCustomCompetition.trim())) {
+                                  setNewSeasonCompetitions(prev => [...prev, newCustomCompetition.trim()]);
+                                  setNewCustomCompetition('');
+                                }
+                              }
+                            }}
+                          />
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            className="text-emerald-400 hover:text-emerald-300 px-2"
+                            onClick={() => {
+                              if (newCustomCompetition.trim() && !newSeasonCompetitions.includes(newCustomCompetition.trim())) {
+                                setNewSeasonCompetitions(prev => [...prev, newCustomCompetition.trim()]);
+                                setNewCustomCompetition('');
+                              }
+                            }}
+                          >
+                            <Plus className="w-4 h-4" />
+                          </Button>
+                        </div>
+                        {newSeasonCompetitions.filter(c => !ALL_KNOWN_COMPETITIONS.includes(c)).length > 0 && (
+                          <div className="flex flex-wrap gap-1">
+                            {newSeasonCompetitions.filter(c => !ALL_KNOWN_COMPETITIONS.includes(c)).map(c => (
+                              <span key={c} className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-emerald-500/20 border border-emerald-500/50 text-emerald-400 text-xs">
+                                {c}
+                                <button type="button" onClick={() => setNewSeasonCompetitions(prev => prev.filter(x => x !== c))} className="hover:text-white">
+                                  <X className="w-3 h-3" />
+                                </button>
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                        <div className="flex justify-end gap-2 pt-2">
+                          <Button type="button" variant="ghost" onClick={() => { setSeasonCreateMode('choose'); setNewSeasonCountry(''); setNewSeasonTeam(''); setNewSeasonColor('#059669'); setNewSeasonCompetitions([]); setNewCustomCompetition(''); }}>Back</Button>
+                          <Button
+                            type="submit"
+                            style={{ backgroundColor: prevTeamColor }}
+                          >
+                            Create Season
+                          </Button>
+                        </div>
+                      </form>
+                    );
+                  }
+
+                  // effectiveMode === 'manual'
+                  return (
+                    <form onSubmit={handleCreateSeason} className="space-y-4">
                   <div>
                     <label className="block text-sm font-medium text-gray-400 mb-1">Season Name</label>
                     <input
@@ -2952,6 +3187,8 @@ export default function App() {
                     </Button>
                   </div>
                 </form>
+                  );
+                })()}
               </motion.div>
             </motion.div>
           )}
@@ -3321,10 +3558,19 @@ export default function App() {
                                 className="w-5 h-5 rounded-full bg-rose-600/20 border border-rose-600/40 text-rose-400 flex items-center justify-center hover:bg-rose-600/40 transition-colors flex-shrink-0"
                                 title={`Remove ${stat.name} from this match`}
                                 onClick={() => {
-                                  if (!confirm(`Remove ${stat.name} from this match?`)) return;
-                                  const newStats = (editingMatch.player_stats || []).filter((_, i) => i !== index);
-                                  const newGoalEvents = (editingMatch.goal_events || []).filter(ge => ge.player_name !== stat.name);
-                                  setEditingMatch({ ...editingMatch, player_stats: newStats, goal_events: newGoalEvents });
+                                  setNotificationModal({
+                                    title: 'Confirm Remove',
+                                    message: `Remove ${stat.name} from this match?`,
+                                    type: 'warning',
+                                    showCancel: true,
+                                    confirmLabel: 'Remove',
+                                    onConfirm: () => {
+                                      setNotificationModal(null);
+                                      const newStats = (editingMatch.player_stats || []).filter((_, i) => i !== index);
+                                      const newGoalEvents = (editingMatch.goal_events || []).filter(ge => ge.player_name !== stat.name);
+                                      setEditingMatch({ ...editingMatch, player_stats: newStats, goal_events: newGoalEvents });
+                                    },
+                                  });
                                 }}
                               >
                                 <X className="w-3 h-3" />
@@ -4796,6 +5042,7 @@ export default function App() {
                     seasons={seasons}
                     currentSeasonId={selectedSeason?.id}
                     teamName={selectedSeason?.team_name}
+                    onNotify={(n) => setNotificationModal(n)}
                   />
                 </motion.div>
               </motion.div>
