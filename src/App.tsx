@@ -749,6 +749,7 @@ export default function App() {
 
   // Season settings
   const [showSeasonSettings, setShowSeasonSettings] = useState(false);
+  const [editSeasonName, setEditSeasonName] = useState('');
   const [editTeamName, setEditTeamName] = useState('');
   const [editTeamColor, setEditTeamColor] = useState('#059669');
 
@@ -897,7 +898,7 @@ export default function App() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          name: newSeasonName,
+          name: `Season ${newSeasonName}`,
           team_name: effectiveTeam,
           team_color: (effectiveTeam && !TEAM_THEMES[effectiveTeam]) ? newSeasonColor : null,
         }),
@@ -1462,18 +1463,18 @@ export default function App() {
     });
   };
 
-  const handleUpdateSeason = async (teamName: string, teamColor: string) => {
+  const handleUpdateSeason = async (seasonName: string, teamName: string, teamColor: string) => {
     if (!selectedSeason) return;
     try {
       const res = await fetch(`/api/seasons/${selectedSeason.id}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ team_name: teamName, team_color: teamColor }),
+        body: JSON.stringify({ name: seasonName, team_name: teamName, team_color: teamColor }),
       });
       if (res.ok) {
         const updated = await res.json();
-        setSelectedSeason({ ...selectedSeason, team_name: updated.team_name, team_color: updated.team_color });
-        setSeasons(prev => prev.map(s => s.id === selectedSeason.id ? { ...s, team_name: updated.team_name, team_color: updated.team_color } : s));
+        setSelectedSeason({ ...selectedSeason, name: updated.name, team_name: updated.team_name, team_color: updated.team_color });
+        setSeasons(prev => prev.map(s => s.id === selectedSeason.id ? { ...s, name: updated.name, team_name: updated.team_name, team_color: updated.team_color } : s));
         setShowSeasonSettings(false);
       } else {
         setNotificationModal({ title: 'Error', message: 'Failed to update season.', type: 'error' });
@@ -2821,13 +2822,14 @@ export default function App() {
                           <label className="block text-sm font-medium text-gray-400 mb-1">Season Name</label>
                           <input
                             type="text"
-                            placeholder="e.g., 2024/25 Season"
+                            placeholder="e.g., 22/23"
                             className="w-full border border-gray-600 bg-[#0f0f1a] text-white rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500 placeholder-gray-500"
                             value={newSeasonName}
                             onChange={(e) => setNewSeasonName(e.target.value)}
                             autoFocus
                             required
                           />
+                          <p className="text-xs text-gray-500 mt-1">Will be saved as "Season {newSeasonName || '...'}"</p>
                         </div>
                         <div>
                           <label className="block text-sm font-medium text-gray-400 mb-1">Team</label>
@@ -2951,13 +2953,14 @@ export default function App() {
                     <label className="block text-sm font-medium text-gray-400 mb-1">Season Name</label>
                     <input
                       type="text"
-                      placeholder="e.g., 2024/25 Season"
+                      placeholder="e.g., 22/23"
                       className="w-full border border-gray-600 bg-[#0f0f1a] text-white rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500 placeholder-gray-500"
                       value={newSeasonName}
                       onChange={(e) => setNewSeasonName(e.target.value)}
                       autoFocus
                       required
                     />
+                    <p className="text-xs text-gray-500 mt-1">Will be saved as "Season {newSeasonName || '...'}"</p>
                   </div>
                   {/* Country Selection */}
                   <div>
@@ -5435,6 +5438,17 @@ export default function App() {
                   <Settings className="w-5 h-5" style={{ color: theme.primary }} /> Season Settings
                 </h3>
                 <div className="space-y-4">
+                  {/* Season Name */}
+                  <div>
+                    <label className="block text-xs font-medium text-gray-400 mb-1.5">Season Name</label>
+                    <input
+                      type="text"
+                      value={editSeasonName}
+                      onChange={(e) => setEditSeasonName(e.target.value)}
+                      className="w-full border border-gray-600 bg-[#0f0f1a] text-white rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 placeholder-gray-500"
+                      placeholder="e.g., Season 22/23"
+                    />
+                  </div>
                   {/* Team Name */}
                   <div>
                     <label className="block text-xs font-medium text-gray-400 mb-1.5">Team Name</label>
@@ -5496,7 +5510,7 @@ export default function App() {
                   </div>
                   <div className="flex justify-end gap-2 pt-2">
                     <Button variant="ghost" onClick={() => setShowSeasonSettings(false)}>Cancel</Button>
-                    <Button onClick={() => handleUpdateSeason(editTeamName, editTeamColor)} style={{ backgroundColor: editTeamColor || theme.primary }} className="text-white">
+                    <Button onClick={() => handleUpdateSeason(editSeasonName, editTeamName, editTeamColor)} style={{ backgroundColor: editTeamColor || theme.primary }} className="text-white">
                       <Check className="w-4 h-4 mr-1" /> Save
                     </Button>
                   </div>
@@ -6046,6 +6060,7 @@ export default function App() {
                 <Swords className="w-4 h-4" />
               </Button>
               <Button variant="ghost" size="sm" className="text-gray-500 hover:text-white p-1.5" onClick={() => {
+                setEditSeasonName(selectedSeason.name || '');
                 setEditTeamName(selectedSeason.team_name || '');
                 setEditTeamColor(selectedSeason.team_color || theme.primary);
                 setShowSeasonSettings(true);

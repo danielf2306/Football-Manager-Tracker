@@ -784,11 +784,17 @@ app.post('/api/matches/bulk-delete', (req, res) => {
 
 // Update season properties (team_name, team_color)
 app.put('/api/seasons/:id', (req, res) => {
-  const { team_name, team_color } = req.body;
+  const { name, team_name, team_color } = req.body;
   try {
-    db.prepare('UPDATE seasons SET team_name = ?, team_color = ? WHERE id = ?').run(
-      team_name || null, team_color || null, req.params.id
-    );
+    if (name) {
+      db.prepare('UPDATE seasons SET name = ?, team_name = ?, team_color = ? WHERE id = ?').run(
+        name, team_name || null, team_color || null, req.params.id
+      );
+    } else {
+      db.prepare('UPDATE seasons SET team_name = ?, team_color = ? WHERE id = ?').run(
+        team_name || null, team_color || null, req.params.id
+      );
+    }
     const season = db.prepare('SELECT * FROM seasons WHERE id = ?').get(req.params.id);
     res.json(season);
   } catch (error: any) {
