@@ -889,7 +889,7 @@ app.post('/api/upload-stats', async (req, res) => {
       - If screenshots show the same match from different views (e.g., match result + player ratings) — these belong to the SAME match, merge them into one entry.
       - Pay careful attention to which COMPETITION each match belongs to. Different matches may be from different competitions.
 
-      The competition for each match must be one of: 'CL Qualifiers', 'Champions League', 'Europa League', 'EL Qualifiers', 'Conference League', 'ECL Qualifiers', 'Toto Cup', 'Super Cup', 'Ligat Ha'Al', 'State Cup'.
+      The competition for each match must be one of: 'CL Qualifiers', 'Champions League', 'Europa League', 'EL Qualifiers', 'Conference League', 'ECL Qualifiers', 'Toto Cup', 'Super Cup', 'Ligat Ha\\'Al', 'State Cup', 'Premier League', 'FA Cup', 'EFL Cup', 'Community Shield', 'La Liga', 'Copa del Rey', 'Supercopa de España', 'Bundesliga', 'DFB-Pokal', 'DFL-Supercup', 'Serie A', 'Coppa Italia', 'Supercoppa Italiana', 'Ligue 1', 'Coupe de France', 'Trophée des Champions', 'Liga Portugal', 'Taça de Portugal', 'Supertaça', 'Eredivisie', 'KNVB Cup', 'Johan Cruyff Shield', 'Scottish Premiership', 'Scottish Cup', 'Scottish League Cup', 'Süper Lig', 'Turkish Cup', 'Turkish Super Cup', 'Liga Profesional', 'Copa Argentina', 'Trofeo de Campeones', 'Brasileirão', 'Copa do Brasil', 'Supercopa do Brasil'.
       NOTE: The screenshots are from the Israeli Football Manager. Map Hebrew competition names as follows:
       'ליגת העל' → 'Ligat Ha'Al', 'גביע המדינה' → 'State Cup', 'גביע הטוטו' → 'Toto Cup',
       'ליגת האלופות' → 'Champions League', 'מוקדמות ליגת האלופות' → 'CL Qualifiers',
