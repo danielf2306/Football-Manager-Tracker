@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
-import { Upload, Download, Plus, Trophy, Activity, Target, Users, ChevronDown, ChevronUp, ChevronLeft, ChevronRight, Image as ImageIcon, X, Flame, Shield, Calendar, Trash2, Edit2, Star, Swords, TrendingUp, Award, Zap, Timer, Camera, RefreshCw, Home, Plane, UserCircle, ArrowUp, ArrowDown, Settings, Palette, Check } from 'lucide-react';
+import { Upload, Download, Plus, Trophy, Activity, Target, Users, ChevronDown, ChevronUp, ChevronLeft, ChevronRight, Image as ImageIcon, X, Flame, Shield, Calendar, Trash2, Edit2, Star, Swords, TrendingUp, Award, Zap, Timer, Camera, RefreshCw, Home, Plane, UserCircle, ArrowUp, ArrowDown, Settings, Palette, Check, BarChart3, FileImage, Search, Lock, Unlock, Crown, Medal } from 'lucide-react';
 import { Button } from './components/ui/button';
 import { cn } from './lib/utils';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from './components/ui/card';
@@ -796,6 +796,34 @@ export default function App() {
   const [loadingTeamOverview, setLoadingTeamOverview] = useState(false);
   const [homeCompetitionFilter, setHomeCompetitionFilter] = useState<string>('All');
 
+  // Player Power Rankings
+  const [showPowerRankings, setShowPowerRankings] = useState(false);
+  const [powerRankingsData, setPowerRankingsData] = useState<any>(null);
+  const [loadingPowerRankings, setLoadingPowerRankings] = useState(false);
+
+  // Season Comparison
+  const [showSeasonComparison, setShowSeasonComparison] = useState(false);
+  const [comparisonSeasonIds, setComparisonSeasonIds] = useState<number[]>([]);
+  const [seasonComparisonData, setSeasonComparisonData] = useState<any>(null);
+  const [loadingComparison, setLoadingComparison] = useState(false);
+
+  // Achievements
+  const [showAchievements, setShowAchievements] = useState(false);
+  const [achievementsData, setAchievementsData] = useState<any>(null);
+  const [loadingAchievements, setLoadingAchievements] = useState(false);
+
+  // Scout Report
+  const [showScoutReport, setShowScoutReport] = useState(false);
+  const [scoutReportData, setScoutReportData] = useState<any>(null);
+  const [scoutReportOpponent, setScoutReportOpponent] = useState('');
+  const [loadingScoutReport, setLoadingScoutReport] = useState(false);
+
+  // Export & Share
+  const [showExportModal, setShowExportModal] = useState(false);
+
+  // Google Drive
+  const [showGoogleDriveModal, setShowGoogleDriveModal] = useState(false);
+
   const theme = getTeamTheme(selectedSeason?.team_name || teamOverviewData?.teamName, selectedSeason?.team_color);
   const competitions = (() => {
     // Only show competitions that have actual matches in the current season
@@ -1147,6 +1175,128 @@ export default function App() {
     } finally {
       setLoadingTeamOverview(false);
     }
+  };
+
+  // Fetch Power Rankings
+  const fetchPowerRankings = async () => {
+    if (!selectedSeason) return;
+    setLoadingPowerRankings(true);
+    try {
+      const res = await fetch(`/api/seasons/${selectedSeason.id}/power-rankings`);
+      const data = await res.json();
+      setPowerRankingsData(data);
+    } catch (e) { console.error('Failed to fetch power rankings:', e); }
+    finally { setLoadingPowerRankings(false); }
+  };
+
+  // Fetch Season Comparison
+  const fetchSeasonComparison = async (ids: number[]) => {
+    if (ids.length < 2) return;
+    setLoadingComparison(true);
+    try {
+      const res = await fetch(`/api/seasons/compare?ids=${ids.join(',')}`);
+      const data = await res.json();
+      setSeasonComparisonData(data);
+    } catch (e) { console.error('Failed to fetch season comparison:', e); }
+    finally { setLoadingComparison(false); }
+  };
+
+  // Fetch Achievements
+  const fetchAchievements = async () => {
+    if (!selectedSeason) return;
+    setLoadingAchievements(true);
+    try {
+      const res = await fetch(`/api/seasons/${selectedSeason.id}/achievements`);
+      const data = await res.json();
+      setAchievementsData(data);
+    } catch (e) { console.error('Failed to fetch achievements:', e); }
+    finally { setLoadingAchievements(false); }
+  };
+
+  // Fetch Scout Report
+  const fetchScoutReport = async (opponent: string) => {
+    const teamName = selectedSeason?.team_name;
+    if (!teamName || !opponent) return;
+    setLoadingScoutReport(true);
+    try {
+      const res = await fetch(`/api/scout-report?teamName=${encodeURIComponent(teamName)}&opponent=${encodeURIComponent(opponent)}`);
+      const data = await res.json();
+      setScoutReportData(data);
+    } catch (e) { console.error('Failed to fetch scout report:', e); }
+    finally { setLoadingScoutReport(false); }
+  };
+
+  // Export season stats as image
+  const exportAsImage = async (elementId: string, filename: string) => {
+    const element = document.getElementById(elementId);
+    if (!element) return;
+    try {
+      // Use html2canvas-like approach with SVG foreignObject
+      const canvas = document.createElement('canvas');
+      const rect = element.getBoundingClientRect();
+      canvas.width = rect.width * 2;
+      canvas.height = rect.height * 2;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+
+      // Create SVG from DOM
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${rect.width * 2}" height="${rect.height * 2}">
+        <foreignObject width="100%" height="100%" style="transform: scale(2);">
+          <div xmlns="http://www.w3.org/1999/xhtml">${element.outerHTML}</div>
+        </foreignObject>
+      </svg>`;
+
+      const blob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.download = `${filename}.svg`;
+      link.href = url;
+      link.click();
+      URL.revokeObjectURL(url);
+    } catch (e) { console.error('Export failed:', e); }
+  };
+
+  // Export stats as JSON
+  const exportSeasonJSON = () => {
+    if (!selectedSeason || !teamStats) return;
+    const data = {
+      season: selectedSeason.name,
+      team: selectedSeason.team_name,
+      teamStats,
+      playerStats: playerStats.map(p => ({
+        name: p.name, position: p.position, goals: p.goals, assists: p.assists,
+        matches: p.matches_played, avgRating: p.avg_rating,
+      })),
+      matches: matches.map(m => ({
+        opponent: m.opponent, competition: m.competition, date: m.match_date,
+        score: `${m.goals_for}-${m.goals_against}`, venue: m.venue,
+      })),
+    };
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.download = `${selectedSeason.name}_stats.json`;
+    link.href = url;
+    link.click();
+    URL.revokeObjectURL(url);
+  };
+
+  // Export stats as CSV
+  const exportSeasonCSV = () => {
+    if (!selectedSeason || matches.length === 0) return;
+    const headers = ['Date', 'Opponent', 'Competition', 'Goals For', 'Goals Against', 'Venue', 'Possession', 'xG', 'Shots', 'Shots on Target', 'Pass Accuracy'];
+    const rows = matches.map(m => [
+      m.match_date || '', m.opponent, m.competition, m.goals_for, m.goals_against,
+      m.venue || 'home', m.possession, m.xg, m.total_shots || 0, m.shots_on_target || 0, m.pass_accuracy || 0,
+    ]);
+    const csv = [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
+    const blob = new Blob([csv], { type: 'text/csv' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.download = `${selectedSeason.name}_matches.csv`;
+    link.href = url;
+    link.click();
+    URL.revokeObjectURL(url);
   };
 
   const startUploadProgress = useCallback(() => {
@@ -6171,6 +6321,27 @@ export default function App() {
           </div>
         )}
 
+        {/* Feature Action Bar */}
+        {selectedSeason && matches.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2 mb-2">
+            <Button variant="ghost" size="sm" className="text-gray-400 hover:text-white bg-[#12121c] border border-gray-800 hover:border-gray-700 text-xs gap-1.5" onClick={() => { setShowPowerRankings(true); fetchPowerRankings(); }}>
+              <TrendingUp className="w-3.5 h-3.5" /> Power Rankings
+            </Button>
+            <Button variant="ghost" size="sm" className="text-gray-400 hover:text-white bg-[#12121c] border border-gray-800 hover:border-gray-700 text-xs gap-1.5" onClick={() => { setShowAchievements(true); fetchAchievements(); }}>
+              <Medal className="w-3.5 h-3.5" /> Achievements
+            </Button>
+            <Button variant="ghost" size="sm" className="text-gray-400 hover:text-white bg-[#12121c] border border-gray-800 hover:border-gray-700 text-xs gap-1.5" onClick={() => { setShowScoutReport(true); setScoutReportOpponent(''); setScoutReportData(null); }}>
+              <Search className="w-3.5 h-3.5" /> Scout Report
+            </Button>
+            <Button variant="ghost" size="sm" className="text-gray-400 hover:text-white bg-[#12121c] border border-gray-800 hover:border-gray-700 text-xs gap-1.5" onClick={() => { setShowSeasonComparison(true); setComparisonSeasonIds([selectedSeason.id]); setSeasonComparisonData(null); }}>
+              <BarChart3 className="w-3.5 h-3.5" /> Compare Seasons
+            </Button>
+            <Button variant="ghost" size="sm" className="text-gray-400 hover:text-white bg-[#12121c] border border-gray-800 hover:border-gray-700 text-xs gap-1.5" onClick={() => setShowExportModal(true)}>
+              <FileImage className="w-3.5 h-3.5" /> Export & Share
+            </Button>
+          </div>
+        )}
+
         {/* Season Totals Strip */}
         {matches.length > 0 && (
           <div className="grid grid-cols-3 sm:grid-cols-6 gap-2 sm:gap-3">
@@ -8014,6 +8185,20 @@ export default function App() {
                     <p className="text-sm text-gray-400 font-semibold">Camera</p>
                     <input type="file" className="hidden" accept="image/*" capture="environment" onChange={handleImageUpload} />
                   </label>
+                  <button
+                    onClick={() => setShowGoogleDriveModal(true)}
+                    className="flex flex-col items-center justify-center w-28 h-32 border-2 border-gray-700 border-dashed rounded-lg cursor-pointer bg-[#0f0f1a] hover:bg-gray-800/50 transition-colors"
+                  >
+                    <svg className="w-8 h-8 mb-2" viewBox="0 0 87.3 78" xmlns="http://www.w3.org/2000/svg">
+                      <path d="M6.6 66.85l3.85 6.65c.8 1.4 1.95 2.5 3.3 3.3l13.75-23.8H0c0 1.55.4 3.1 1.2 4.5z" fill="#0066DA"/>
+                      <path d="M43.65 25L29.9 1.2c-1.35.8-2.5 1.9-3.3 3.3l-25.4 44a9.06 9.06 0 0 0-1.2 4.5h27.5z" fill="#00AC47"/>
+                      <path d="M73.55 76.8c1.35-.8 2.5-1.9 3.3-3.3l1.6-2.75 7.65-13.25c.8-1.4 1.2-2.95 1.2-4.5H59.85L73.55 76.8z" fill="#EA4335"/>
+                      <path d="M43.65 25L57.4 1.2C56.05.4 54.5 0 52.85 0H34.4c-1.65 0-3.2.45-4.5 1.2L43.65 25z" fill="#00832D"/>
+                      <path d="M59.85 53h-32.2L13.9 76.8c1.35.8 2.9 1.2 4.5 1.2h22.5c1.65 0 3.2-.45 4.5-1.2L59.85 53z" fill="#2684FC"/>
+                      <path d="M73.4 26.5l-12.7-22c-.8-1.4-1.95-2.5-3.3-3.3L43.65 25l16.2 28h27.45c0-1.55-.4-3.1-1.2-4.5z" fill="#FFBA00"/>
+                    </svg>
+                    <p className="text-sm text-gray-400 font-semibold">Drive</p>
+                  </button>
                 </div>
               )}
 
@@ -8755,6 +8940,598 @@ export default function App() {
           )}
         </AnimatePresence>
 
+
+        {/* ============================================================ */}
+        {/* FEATURE: Power Rankings Modal */}
+        {/* ============================================================ */}
+        <AnimatePresence>
+          {showPowerRankings && (
+            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 bg-black/70 z-50 flex items-start justify-center p-2 sm:p-4 overflow-y-auto" onClick={() => setShowPowerRankings(false)}>
+              <motion.div initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.95, opacity: 0 }} className="bg-[#0a0a15] border border-gray-800 rounded-2xl w-full max-w-2xl my-4 sm:my-8 overflow-hidden" onClick={e => e.stopPropagation()}>
+                <div className="p-4 sm:p-6 border-b border-gray-800 flex items-center justify-between">
+                  <div className="flex items-center gap-3">
+                    <div className="p-2 rounded-lg" style={{ backgroundColor: theme.primary + '20' }}>
+                      <TrendingUp className="w-5 h-5" style={{ color: theme.primary }} />
+                    </div>
+                    <div>
+                      <h2 className="text-lg font-bold text-white">Player Power Rankings</h2>
+                      <p className="text-xs text-gray-500">Based on last 5 matches form vs season average</p>
+                    </div>
+                  </div>
+                  <button onClick={() => setShowPowerRankings(false)} className="text-gray-500 hover:text-white"><X className="w-5 h-5" /></button>
+                </div>
+                <div className="p-4 sm:p-6 space-y-3 max-h-[70vh] overflow-y-auto">
+                  {loadingPowerRankings ? (
+                    <div className="text-center py-12"><RefreshCw className="w-6 h-6 text-gray-500 animate-spin mx-auto" /><p className="text-sm text-gray-500 mt-2">Loading rankings...</p></div>
+                  ) : powerRankingsData?.rankings?.length > 0 ? (
+                    powerRankingsData.rankings.map((player: any, idx: number) => (
+                      <div key={player.playerId} className="bg-[#12121c] border border-gray-800 rounded-xl p-4 hover:border-gray-700 transition-colors">
+                        <div className="flex items-center gap-3">
+                          <div className="flex-shrink-0 w-8 h-8 rounded-full flex items-center justify-center font-bold text-sm" style={{ backgroundColor: idx < 3 ? theme.primary + '30' : '#1a1a2e', color: idx < 3 ? theme.primary : '#6b7280' }}>
+                            {idx + 1}
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <div className="flex items-center gap-2">
+                              <span className="font-semibold text-white text-sm truncate">{player.name}</span>
+                              {player.position && (
+                                <span className="text-[10px] px-1.5 py-0.5 rounded font-bold" style={{ backgroundColor: (POSITION_COLORS[player.position] || '#6b7280') + '20', color: POSITION_COLORS[player.position] || '#6b7280' }}>
+                                  {POSITION_LABELS[player.position] || player.position}
+                                </span>
+                              )}
+                              <span className={cn('text-[10px] font-bold px-1.5 py-0.5 rounded', player.trend === 'rising' ? 'bg-emerald-500/20 text-emerald-400' : player.trend === 'falling' ? 'bg-rose-500/20 text-rose-400' : 'bg-gray-700/50 text-gray-400')}>
+                                {player.trend === 'rising' ? '▲ Rising' : player.trend === 'falling' ? '▼ Falling' : '● Stable'}
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-4 mt-1.5">
+                              <span className="text-[10px] text-gray-500">
+                                Recent: <span className="text-amber-400 font-bold">{player.recentAvgRating}</span>
+                                <span className="text-gray-600 mx-1">|</span>
+                                Season: <span className="text-gray-300">{player.seasonAvgRating}</span>
+                                {player.ratingDiff !== 0 && (
+                                  <span className={cn('ml-1 font-bold', player.ratingDiff > 0 ? 'text-emerald-400' : 'text-rose-400')}>
+                                    ({player.ratingDiff > 0 ? '+' : ''}{player.ratingDiff})
+                                  </span>
+                                )}
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-3 mt-1">
+                              <span className="text-[10px] text-gray-500">Last 5: <span className="text-emerald-400 font-bold">{player.recentGoals}G</span> <span className="text-blue-400 font-bold">{player.recentAssists}A</span></span>
+                              <span className="text-[10px] text-gray-600">Season: {player.totalGoals}G {player.totalAssists}A in {player.totalMatches} apps</span>
+                            </div>
+                            {/* Mini sparkline */}
+                            <div className="flex items-end gap-[2px] mt-2 h-5">
+                              {player.ratingHistory.slice(-10).map((h: any, i: number) => {
+                                const height = h.rating > 0 ? Math.max(4, (h.rating / 10) * 20) : 2;
+                                const color = h.rating >= 7.5 ? '#10b981' : h.rating >= 6.5 ? '#f59e0b' : h.rating > 0 ? '#ef4444' : '#1f2937';
+                                return <div key={i} className="rounded-sm flex-shrink-0" style={{ width: 4, height, backgroundColor: color }} title={`Rating: ${h.rating}`} />;
+                              })}
+                            </div>
+                          </div>
+                          <div className="flex-shrink-0 text-right">
+                            <div className="text-lg font-black" style={{ color: theme.primary }}>{player.powerScore}</div>
+                            <div className="text-[10px] text-gray-500">Power</div>
+                          </div>
+                        </div>
+                      </div>
+                    ))
+                  ) : (
+                    <p className="text-sm text-gray-500 text-center py-8">Need at least 2 matches per player for rankings</p>
+                  )}
+                </div>
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* ============================================================ */}
+        {/* FEATURE: Achievements Modal */}
+        {/* ============================================================ */}
+        <AnimatePresence>
+          {showAchievements && (
+            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 bg-black/70 z-50 flex items-start justify-center p-2 sm:p-4 overflow-y-auto" onClick={() => setShowAchievements(false)}>
+              <motion.div initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.95, opacity: 0 }} className="bg-[#0a0a15] border border-gray-800 rounded-2xl w-full max-w-2xl my-4 sm:my-8 overflow-hidden" onClick={e => e.stopPropagation()}>
+                <div className="p-4 sm:p-6 border-b border-gray-800 flex items-center justify-between">
+                  <div className="flex items-center gap-3">
+                    <div className="p-2 rounded-lg bg-amber-500/20">
+                      <Medal className="w-5 h-5 text-amber-400" />
+                    </div>
+                    <div>
+                      <h2 className="text-lg font-bold text-white">Achievements</h2>
+                      {achievementsData && <p className="text-xs text-gray-500">{achievementsData.unlocked}/{achievementsData.total} unlocked</p>}
+                    </div>
+                  </div>
+                  <button onClick={() => setShowAchievements(false)} className="text-gray-500 hover:text-white"><X className="w-5 h-5" /></button>
+                </div>
+                {achievementsData && (
+                  <div className="p-4 sm:p-6 border-b border-gray-800">
+                    <div className="w-full bg-gray-800 rounded-full h-3 overflow-hidden">
+                      <motion.div initial={{ width: 0 }} animate={{ width: `${(achievementsData.unlocked / achievementsData.total) * 100}%` }} transition={{ duration: 1, delay: 0.3 }} className="h-full rounded-full bg-gradient-to-r from-amber-500 to-amber-400" />
+                    </div>
+                    <p className="text-[10px] text-gray-500 mt-1 text-center">{Math.round((achievementsData.unlocked / achievementsData.total) * 100)}% Complete</p>
+                  </div>
+                )}
+                <div className="p-4 sm:p-6 space-y-2 max-h-[60vh] overflow-y-auto">
+                  {loadingAchievements ? (
+                    <div className="text-center py-12"><RefreshCw className="w-6 h-6 text-gray-500 animate-spin mx-auto" /><p className="text-sm text-gray-500 mt-2">Loading achievements...</p></div>
+                  ) : achievementsData?.achievements?.map((ach: any) => {
+                    const iconMap: Record<string, React.ReactNode> = {
+                      'trophy': <Trophy className="w-4 h-4" />, 'flame': <Flame className="w-4 h-4" />,
+                      'shield': <Shield className="w-4 h-4" />, 'target': <Target className="w-4 h-4" />,
+                      'trending-up': <TrendingUp className="w-4 h-4" />, 'zap': <Zap className="w-4 h-4" />,
+                      'star': <Star className="w-4 h-4" />, 'award': <Award className="w-4 h-4" />,
+                      'activity': <Activity className="w-4 h-4" />, 'home': <Home className="w-4 h-4" />,
+                    };
+                    const progress = ach.target ? Math.min(100, (ach.progress / ach.target) * 100) : 0;
+                    return (
+                      <div key={ach.id} className={cn('rounded-xl p-3 sm:p-4 border transition-colors', ach.unlocked ? 'bg-gradient-to-r from-amber-500/10 to-transparent border-amber-500/30' : 'bg-[#12121c] border-gray-800 opacity-60')}>
+                        <div className="flex items-center gap-3">
+                          <div className={cn('p-2 rounded-lg flex-shrink-0', ach.unlocked ? 'bg-amber-500/20 text-amber-400' : 'bg-gray-800 text-gray-600')}>
+                            {iconMap[ach.icon] || <Trophy className="w-4 h-4" />}
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <div className="flex items-center gap-2">
+                              <span className={cn('font-semibold text-sm', ach.unlocked ? 'text-white' : 'text-gray-500')}>{ach.title}</span>
+                              {ach.unlocked && <Check className="w-4 h-4 text-amber-400 flex-shrink-0" />}
+                            </div>
+                            <p className="text-[10px] text-gray-500">{ach.description}</p>
+                            {ach.target && !ach.unlocked && (
+                              <div className="mt-1.5 flex items-center gap-2">
+                                <div className="flex-1 bg-gray-800 rounded-full h-1.5 overflow-hidden">
+                                  <div className="h-full rounded-full bg-gray-600" style={{ width: `${progress}%` }} />
+                                </div>
+                                <span className="text-[10px] text-gray-600 flex-shrink-0">{ach.progress}/{ach.target}</span>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* ============================================================ */}
+        {/* FEATURE: Scout Report Modal */}
+        {/* ============================================================ */}
+        <AnimatePresence>
+          {showScoutReport && (
+            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 bg-black/70 z-50 flex items-start justify-center p-2 sm:p-4 overflow-y-auto" onClick={() => setShowScoutReport(false)}>
+              <motion.div initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.95, opacity: 0 }} className="bg-[#0a0a15] border border-gray-800 rounded-2xl w-full max-w-2xl my-4 sm:my-8 overflow-hidden" onClick={e => e.stopPropagation()}>
+                <div className="p-4 sm:p-6 border-b border-gray-800 flex items-center justify-between">
+                  <div className="flex items-center gap-3">
+                    <div className="p-2 rounded-lg bg-blue-500/20">
+                      <Search className="w-5 h-5 text-blue-400" />
+                    </div>
+                    <div>
+                      <h2 className="text-lg font-bold text-white">Pre-Match Scout Report</h2>
+                      <p className="text-xs text-gray-500">Intelligence on upcoming opponents</p>
+                    </div>
+                  </div>
+                  <button onClick={() => setShowScoutReport(false)} className="text-gray-500 hover:text-white"><X className="w-5 h-5" /></button>
+                </div>
+                <div className="p-4 sm:p-6">
+                  {/* Opponent selector */}
+                  <div className="mb-4">
+                    <label className="text-xs text-gray-500 block mb-1">Select opponent to scout</label>
+                    <div className="flex gap-2">
+                      <select
+                        value={scoutReportOpponent}
+                        onChange={e => setScoutReportOpponent(e.target.value)}
+                        className="flex-1 bg-[#12121c] border border-gray-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-gray-500"
+                      >
+                        <option value="">Choose an opponent...</option>
+                        {[...new Set(matches.map(m => m.opponent))].sort().map(opp => (
+                          <option key={opp} value={opp}>{opp}</option>
+                        ))}
+                      </select>
+                      <Button
+                        size="sm"
+                        className="text-xs"
+                        style={{ backgroundColor: theme.primary }}
+                        onClick={() => { if (scoutReportOpponent) fetchScoutReport(scoutReportOpponent); }}
+                        disabled={!scoutReportOpponent || loadingScoutReport}
+                      >
+                        {loadingScoutReport ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : 'Scout'}
+                      </Button>
+                    </div>
+                  </div>
+
+                  {/* Scout report results */}
+                  {scoutReportData && scoutReportData.hasHistory && (
+                    <div className="space-y-4">
+                      {/* H2H Record */}
+                      <div className="bg-[#12121c] rounded-xl border border-gray-800 p-4">
+                        <h3 className="text-xs text-gray-400 uppercase tracking-wider mb-3 flex items-center gap-1.5"><Swords className="w-3.5 h-3.5" /> Head-to-Head Record</h3>
+                        <div className="grid grid-cols-3 gap-2 text-center">
+                          <div><div className="text-2xl font-black text-emerald-400">{scoutReportData.record.wins}</div><div className="text-[10px] text-gray-500">Wins</div></div>
+                          <div><div className="text-2xl font-black text-gray-400">{scoutReportData.record.draws}</div><div className="text-[10px] text-gray-500">Draws</div></div>
+                          <div><div className="text-2xl font-black text-rose-400">{scoutReportData.record.losses}</div><div className="text-[10px] text-gray-500">Losses</div></div>
+                        </div>
+                        <div className="mt-3 grid grid-cols-2 gap-2 text-center">
+                          <div className="bg-[#0f0f1a] rounded-lg p-2">
+                            <div className="text-sm font-bold text-white">{scoutReportData.avgGoalsFor}</div>
+                            <div className="text-[10px] text-gray-500">Avg Goals/Match</div>
+                          </div>
+                          <div className="bg-[#0f0f1a] rounded-lg p-2">
+                            <div className="text-sm font-bold text-white">{scoutReportData.avgGoalsAgainst}</div>
+                            <div className="text-[10px] text-gray-500">Avg Conceded/Match</div>
+                          </div>
+                        </div>
+                        {scoutReportData.mostCommonResult && (
+                          <div className="mt-2 text-center text-[10px] text-gray-500">Most common result: <span className="text-white font-bold">{scoutReportData.mostCommonResult.score}</span> ({scoutReportData.mostCommonResult.count}x)</div>
+                        )}
+                      </div>
+
+                      {/* Opponent Info */}
+                      {(scoutReportData.latestManager || scoutReportData.preferredFormation) && (
+                        <div className="bg-[#12121c] rounded-xl border border-gray-800 p-4">
+                          <h3 className="text-xs text-gray-400 uppercase tracking-wider mb-2 flex items-center gap-1.5"><UserCircle className="w-3.5 h-3.5" /> Opponent Intel</h3>
+                          {scoutReportData.latestManager && <p className="text-sm text-white">Manager: <span className="font-bold" style={{ color: theme.primary }}>{scoutReportData.latestManager}</span></p>}
+                          {scoutReportData.preferredFormation && <p className="text-sm text-white mt-1">Preferred Formation: <span className="font-bold text-amber-400">{scoutReportData.preferredFormation}</span></p>}
+                        </div>
+                      )}
+
+                      {/* Venue Breakdown */}
+                      <div className="bg-[#12121c] rounded-xl border border-gray-800 p-4">
+                        <h3 className="text-xs text-gray-400 uppercase tracking-wider mb-3 flex items-center gap-1.5"><Home className="w-3.5 h-3.5" /> Venue Breakdown</h3>
+                        <div className="grid grid-cols-2 gap-3">
+                          <div className="bg-[#0f0f1a] rounded-lg p-3 text-center">
+                            <div className="text-[10px] text-gray-500 uppercase mb-1">Home</div>
+                            <div className="text-sm text-white font-bold">{scoutReportData.venueBreakdown.home.matches} matches</div>
+                            <div className="text-[10px]"><span className="text-emerald-400">{scoutReportData.venueBreakdown.home.wins}W</span> <span className="text-rose-400">{scoutReportData.venueBreakdown.home.losses}L</span></div>
+                          </div>
+                          <div className="bg-[#0f0f1a] rounded-lg p-3 text-center">
+                            <div className="text-[10px] text-gray-500 uppercase mb-1">Away</div>
+                            <div className="text-sm text-white font-bold">{scoutReportData.venueBreakdown.away.matches} matches</div>
+                            <div className="text-[10px]"><span className="text-emerald-400">{scoutReportData.venueBreakdown.away.wins}W</span> <span className="text-rose-400">{scoutReportData.venueBreakdown.away.losses}L</span></div>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Top Performers */}
+                      {scoutReportData.topPerformers?.length > 0 && (
+                        <div className="bg-[#12121c] rounded-xl border border-gray-800 p-4">
+                          <h3 className="text-xs text-gray-400 uppercase tracking-wider mb-3 flex items-center gap-1.5"><Star className="w-3.5 h-3.5" /> Key Players vs {scoutReportData.opponent}</h3>
+                          <div className="space-y-1.5">
+                            {scoutReportData.topPerformers.map((p: any) => (
+                              <div key={p.name} className="flex items-center justify-between px-3 py-2 rounded-lg bg-[#0f0f1a]">
+                                <span className="text-sm text-white">{p.name}</span>
+                                <div className="flex items-center gap-2 text-[10px]">
+                                  {p.goals > 0 && <span className="text-emerald-400 font-bold">{p.goals}G</span>}
+                                  {p.assists > 0 && <span className="text-blue-400 font-bold">{p.assists}A</span>}
+                                  <span className="text-gray-600">{p.matches} apps</span>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Recent Results */}
+                      {scoutReportData.recentMatches?.length > 0 && (
+                        <div className="bg-[#12121c] rounded-xl border border-gray-800 p-4">
+                          <h3 className="text-xs text-gray-400 uppercase tracking-wider mb-3 flex items-center gap-1.5"><Calendar className="w-3.5 h-3.5" /> Recent Meetings</h3>
+                          <div className="space-y-1.5">
+                            {scoutReportData.recentMatches.map((m: any, i: number) => (
+                              <div key={i} className="flex items-center justify-between px-3 py-2 rounded-lg bg-[#0f0f1a]">
+                                <div className="flex items-center gap-2">
+                                  <span className={cn('text-[10px] font-bold px-1.5 py-0.5 rounded', m.result === 'W' ? 'bg-emerald-500/20 text-emerald-400' : m.result === 'L' ? 'bg-rose-500/20 text-rose-400' : 'bg-gray-700/50 text-gray-400')}>{m.result}</span>
+                                  <span className="text-sm font-bold" style={{ color: theme.primary }}>{m.score}</span>
+                                </div>
+                                <div className="flex items-center gap-2 text-[10px] text-gray-500">
+                                  <span>{m.competition}</span>
+                                  <span>{m.venue}</span>
+                                  {m.date && <span>{new Date(m.date + 'T00:00:00').toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: '2-digit' })}</span>}
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {scoutReportData && !scoutReportData.hasHistory && (
+                    <div className="text-center py-8">
+                      <Search className="w-8 h-8 text-gray-600 mx-auto mb-2" />
+                      <p className="text-sm text-gray-500">No previous matches against {scoutReportData.opponent || 'this opponent'}</p>
+                    </div>
+                  )}
+                </div>
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* ============================================================ */}
+        {/* FEATURE: Season Comparison Modal */}
+        {/* ============================================================ */}
+        <AnimatePresence>
+          {showSeasonComparison && (
+            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 bg-black/70 z-50 flex items-start justify-center p-2 sm:p-4 overflow-y-auto" onClick={() => setShowSeasonComparison(false)}>
+              <motion.div initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.95, opacity: 0 }} className="bg-[#0a0a15] border border-gray-800 rounded-2xl w-full max-w-3xl my-4 sm:my-8 overflow-hidden" onClick={e => e.stopPropagation()}>
+                <div className="p-4 sm:p-6 border-b border-gray-800 flex items-center justify-between">
+                  <div className="flex items-center gap-3">
+                    <div className="p-2 rounded-lg bg-purple-500/20">
+                      <BarChart3 className="w-5 h-5 text-purple-400" />
+                    </div>
+                    <div>
+                      <h2 className="text-lg font-bold text-white">Compare Seasons</h2>
+                      <p className="text-xs text-gray-500">Select 2-3 seasons to compare</p>
+                    </div>
+                  </div>
+                  <button onClick={() => setShowSeasonComparison(false)} className="text-gray-500 hover:text-white"><X className="w-5 h-5" /></button>
+                </div>
+
+                {/* Season selector */}
+                <div className="p-4 sm:p-6 border-b border-gray-800">
+                  <div className="flex flex-wrap gap-2 mb-3">
+                    {seasons.map(s => {
+                      const isSelected = comparisonSeasonIds.includes(s.id);
+                      return (
+                        <button
+                          key={s.id}
+                          onClick={() => {
+                            if (isSelected) setComparisonSeasonIds(prev => prev.filter(id => id !== s.id));
+                            else if (comparisonSeasonIds.length < 3) setComparisonSeasonIds(prev => [...prev, s.id]);
+                          }}
+                          className={cn('text-xs px-3 py-1.5 rounded-lg border transition-colors', isSelected ? 'border-purple-500 bg-purple-500/20 text-purple-300' : 'border-gray-700 bg-[#12121c] text-gray-400 hover:border-gray-600')}
+                        >
+                          {s.name}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <Button
+                    size="sm" className="text-xs"
+                    style={{ backgroundColor: theme.primary }}
+                    onClick={() => { if (comparisonSeasonIds.length >= 2) fetchSeasonComparison(comparisonSeasonIds); }}
+                    disabled={comparisonSeasonIds.length < 2 || loadingComparison}
+                  >
+                    {loadingComparison ? <RefreshCw className="w-3.5 h-3.5 animate-spin mr-1" /> : null}
+                    Compare {comparisonSeasonIds.length} Seasons
+                  </Button>
+                </div>
+
+                {/* Comparison results */}
+                {seasonComparisonData?.seasons && (
+                  <div className="p-4 sm:p-6 space-y-4 max-h-[60vh] overflow-y-auto">
+                    {/* Record comparison table */}
+                    <div className="bg-[#12121c] rounded-xl border border-gray-800 overflow-hidden">
+                      <table className="w-full text-sm">
+                        <thead>
+                          <tr className="border-b border-gray-800">
+                            <th className="text-left p-3 text-gray-500 text-xs">Stat</th>
+                            {seasonComparisonData.seasons.map((s: any) => (
+                              <th key={s.id} className="p-3 text-center text-xs font-bold" style={{ color: s.teamColor || theme.primary }}>{s.name}</th>
+                            ))}
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-gray-800/50">
+                          {[
+                            { label: 'Matches', key: 'totalMatches', from: 'record' },
+                            { label: 'Wins', key: 'wins', from: 'record' },
+                            { label: 'Draws', key: 'draws', from: 'record' },
+                            { label: 'Losses', key: 'losses', from: 'record' },
+                            { label: 'Win Rate', key: 'winRate', from: 'record', suffix: '%' },
+                            { label: 'Goals For', key: 'goalsFor', from: 'record' },
+                            { label: 'Goals Against', key: 'goalsAgainst', from: 'record' },
+                            { label: 'Clean Sheets', key: 'cleanSheets', from: 'record' },
+                            { label: 'Avg Possession', key: 'avgPossession', from: 'stats', suffix: '%' },
+                            { label: 'Avg xG', key: 'avgXg', from: 'stats' },
+                            { label: 'Avg Pass Accuracy', key: 'avgPassAccuracy', from: 'stats', suffix: '%' },
+                          ].map(stat => {
+                            const values = seasonComparisonData.seasons.map((s: any) => s[stat.from]?.[stat.key] ?? 0);
+                            const bestIdx = stat.key === 'goalsAgainst' || stat.key === 'losses'
+                              ? values.indexOf(Math.min(...values))
+                              : values.indexOf(Math.max(...values));
+                            return (
+                              <tr key={stat.key}>
+                                <td className="p-3 text-gray-400 text-xs">{stat.label}</td>
+                                {seasonComparisonData.seasons.map((s: any, i: number) => {
+                                  const val = s[stat.from]?.[stat.key] ?? 0;
+                                  return (
+                                    <td key={s.id} className={cn('p-3 text-center font-bold', i === bestIdx ? 'text-emerald-400' : 'text-white')}>
+                                      {val}{stat.suffix || ''}
+                                    </td>
+                                  );
+                                })}
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+
+                    {/* Top performers */}
+                    <div className="bg-[#12121c] rounded-xl border border-gray-800 p-4">
+                      <h3 className="text-xs text-gray-400 uppercase tracking-wider mb-3">Top Performers</h3>
+                      <div className="grid gap-3" style={{ gridTemplateColumns: `repeat(${seasonComparisonData.seasons.length}, 1fr)` }}>
+                        {seasonComparisonData.seasons.map((s: any) => (
+                          <div key={s.id} className="bg-[#0f0f1a] rounded-lg p-3">
+                            <div className="text-[10px] font-bold mb-2" style={{ color: s.teamColor || theme.primary }}>{s.name}</div>
+                            {s.topScorer && <div className="text-xs text-white mb-1">Top Scorer: <span className="text-emerald-400 font-bold">{s.topScorer.name} ({s.topScorer.goals}G)</span></div>}
+                            {s.topAssister && <div className="text-xs text-white">Top Assister: <span className="text-blue-400 font-bold">{s.topAssister.name} ({s.topAssister.assists}A)</span></div>}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* Points progression chart */}
+                    {seasonComparisonData.seasons[0]?.pointsProgression?.length > 0 && (
+                      <div className="bg-[#12121c] rounded-xl border border-gray-800 p-4">
+                        <h3 className="text-xs text-gray-400 uppercase tracking-wider mb-3">Points Progression</h3>
+                        <ResponsiveContainer width="100%" height={200}>
+                          <BarChart data={(() => {
+                            const maxMatches = Math.max(...seasonComparisonData.seasons.map((s: any) => s.pointsProgression.length));
+                            const data: any[] = [];
+                            for (let i = 0; i < maxMatches; i++) {
+                              const point: any = { matchNumber: i + 1 };
+                              seasonComparisonData.seasons.forEach((s: any, idx: number) => {
+                                point[`season_${idx}`] = s.pointsProgression[i]?.points ?? null;
+                              });
+                              data.push(point);
+                            }
+                            return data;
+                          })()}>
+                            <CartesianGrid strokeDasharray="3 3" stroke="#1f2937" />
+                            <XAxis dataKey="matchNumber" tick={{ fontSize: 10, fill: '#6b7280' }} />
+                            <YAxis tick={{ fontSize: 10, fill: '#6b7280' }} />
+                            <RechartsTooltip contentStyle={{ backgroundColor: '#0a0a15', border: '1px solid #1f2937', borderRadius: 8, fontSize: 12 }} />
+                            {seasonComparisonData.seasons.map((s: any, idx: number) => {
+                              const colors = ['#8b5cf6', '#10b981', '#f59e0b'];
+                              return <Bar key={s.id} dataKey={`season_${idx}`} name={s.name} fill={colors[idx] || '#6b7280'} radius={[2, 2, 0, 0]} />;
+                            })}
+                          </BarChart>
+                        </ResponsiveContainer>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* ============================================================ */}
+        {/* FEATURE: Export & Share Modal */}
+        {/* ============================================================ */}
+        <AnimatePresence>
+          {showExportModal && (
+            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-2 sm:p-4" onClick={() => setShowExportModal(false)}>
+              <motion.div initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.95, opacity: 0 }} className="bg-[#0a0a15] border border-gray-800 rounded-2xl w-full max-w-md overflow-hidden" onClick={e => e.stopPropagation()}>
+                <div className="p-4 sm:p-6 border-b border-gray-800 flex items-center justify-between">
+                  <div className="flex items-center gap-3">
+                    <div className="p-2 rounded-lg bg-emerald-500/20">
+                      <FileImage className="w-5 h-5 text-emerald-400" />
+                    </div>
+                    <h2 className="text-lg font-bold text-white">Export & Share</h2>
+                  </div>
+                  <button onClick={() => setShowExportModal(false)} className="text-gray-500 hover:text-white"><X className="w-5 h-5" /></button>
+                </div>
+                <div className="p-4 sm:p-6 space-y-3">
+                  <button
+                    onClick={() => { exportSeasonCSV(); setShowExportModal(false); }}
+                    className="w-full bg-[#12121c] border border-gray-800 hover:border-gray-700 rounded-xl p-4 text-left transition-colors"
+                  >
+                    <div className="flex items-center gap-3">
+                      <div className="p-2 bg-emerald-500/20 rounded-lg"><Download className="w-4 h-4 text-emerald-400" /></div>
+                      <div>
+                        <div className="text-sm font-semibold text-white">Export Matches as CSV</div>
+                        <div className="text-[10px] text-gray-500">Spreadsheet-compatible match data</div>
+                      </div>
+                    </div>
+                  </button>
+                  <button
+                    onClick={() => { exportSeasonJSON(); setShowExportModal(false); }}
+                    className="w-full bg-[#12121c] border border-gray-800 hover:border-gray-700 rounded-xl p-4 text-left transition-colors"
+                  >
+                    <div className="flex items-center gap-3">
+                      <div className="p-2 bg-blue-500/20 rounded-lg"><Download className="w-4 h-4 text-blue-400" /></div>
+                      <div>
+                        <div className="text-sm font-semibold text-white">Export Season Stats as JSON</div>
+                        <div className="text-[10px] text-gray-500">Full season data with player stats</div>
+                      </div>
+                    </div>
+                  </button>
+                  <button
+                    onClick={() => { exportAsImage('season-stats-area', `${selectedSeason?.name || 'season'}_stats`); setShowExportModal(false); }}
+                    className="w-full bg-[#12121c] border border-gray-800 hover:border-gray-700 rounded-xl p-4 text-left transition-colors"
+                  >
+                    <div className="flex items-center gap-3">
+                      <div className="p-2 bg-purple-500/20 rounded-lg"><FileImage className="w-4 h-4 text-purple-400" /></div>
+                      <div>
+                        <div className="text-sm font-semibold text-white">Export Stats as SVG</div>
+                        <div className="text-[10px] text-gray-500">Visual snapshot of current view</div>
+                      </div>
+                    </div>
+                  </button>
+                  <div className="border-t border-gray-800 pt-3">
+                    <button
+                      onClick={async () => {
+                        try {
+                          const res = await fetch('/api/export');
+                          const data = await res.json();
+                          const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+                          const url = URL.createObjectURL(blob);
+                          const link = document.createElement('a');
+                          link.download = `fm_full_backup_${new Date().toISOString().slice(0, 10)}.json`;
+                          link.href = url;
+                          link.click();
+                          URL.revokeObjectURL(url);
+                          setShowExportModal(false);
+                        } catch (e) { console.error('Export failed:', e); }
+                      }}
+                      className="w-full bg-[#12121c] border border-gray-800 hover:border-gray-700 rounded-xl p-4 text-left transition-colors"
+                    >
+                      <div className="flex items-center gap-3">
+                        <div className="p-2 bg-amber-500/20 rounded-lg"><Download className="w-4 h-4 text-amber-400" /></div>
+                        <div>
+                          <div className="text-sm font-semibold text-white">Full Database Backup</div>
+                          <div className="text-[10px] text-gray-500">Export all seasons, matches, and player data</div>
+                        </div>
+                      </div>
+                    </button>
+                  </div>
+                </div>
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* ============================================================ */}
+        {/* FEATURE: Google Drive Upload Modal */}
+        {/* ============================================================ */}
+        <AnimatePresence>
+          {showGoogleDriveModal && (
+            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-2 sm:p-4" onClick={() => setShowGoogleDriveModal(false)}>
+              <motion.div initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.95, opacity: 0 }} className="bg-[#0a0a15] border border-gray-800 rounded-2xl w-full max-w-md overflow-hidden" onClick={e => e.stopPropagation()}>
+                <div className="p-4 sm:p-6 border-b border-gray-800 flex items-center justify-between">
+                  <div className="flex items-center gap-3">
+                    <div className="p-2 rounded-lg bg-blue-500/20">
+                      <Upload className="w-5 h-5 text-blue-400" />
+                    </div>
+                    <h2 className="text-lg font-bold text-white">Google Drive Import</h2>
+                  </div>
+                  <button onClick={() => setShowGoogleDriveModal(false)} className="text-gray-500 hover:text-white"><X className="w-5 h-5" /></button>
+                </div>
+                <div className="p-4 sm:p-6">
+                  <div className="text-center py-8">
+                    <div className="w-16 h-16 mx-auto mb-4 rounded-2xl bg-gradient-to-br from-blue-500/20 to-green-500/20 border border-gray-800 flex items-center justify-center">
+                      <svg className="w-8 h-8" viewBox="0 0 87.3 78" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M6.6 66.85l3.85 6.65c.8 1.4 1.95 2.5 3.3 3.3l13.75-23.8H0c0 1.55.4 3.1 1.2 4.5z" fill="#0066DA"/>
+                        <path d="M43.65 25L29.9 1.2c-1.35.8-2.5 1.9-3.3 3.3l-25.4 44a9.06 9.06 0 0 0-1.2 4.5h27.5z" fill="#00AC47"/>
+                        <path d="M73.55 76.8c1.35-.8 2.5-1.9 3.3-3.3l1.6-2.75 7.65-13.25c.8-1.4 1.2-2.95 1.2-4.5H59.85L73.55 76.8z" fill="#EA4335"/>
+                        <path d="M43.65 25L57.4 1.2C56.05.4 54.5 0 52.85 0H34.4c-1.65 0-3.2.45-4.5 1.2L43.65 25z" fill="#00832D"/>
+                        <path d="M59.85 53h-32.2L13.9 76.8c1.35.8 2.9 1.2 4.5 1.2h22.5c1.65 0 3.2-.45 4.5-1.2L59.85 53z" fill="#2684FC"/>
+                        <path d="M73.4 26.5l-12.7-22c-.8-1.4-1.95-2.5-3.3-3.3L43.65 25l16.2 28h27.45c0-1.55-.4-3.1-1.2-4.5z" fill="#FFBA00"/>
+                      </svg>
+                    </div>
+                    <h3 className="text-lg font-bold text-white mb-2">Connect Google Drive</h3>
+                    <p className="text-sm text-gray-400 mb-6 max-w-xs mx-auto">
+                      To import screenshots from Google Drive, you need to set up Google API credentials. Add the following to your <code className="text-xs bg-gray-800 px-1.5 py-0.5 rounded">.env.local</code>:
+                    </p>
+                    <div className="bg-[#12121c] rounded-xl border border-gray-800 p-4 text-left mb-4">
+                      <code className="text-xs text-gray-300 block whitespace-pre-line">
+{`GOOGLE_CLIENT_ID=your_client_id
+GOOGLE_API_KEY=your_api_key`}
+                      </code>
+                    </div>
+                    <p className="text-[10px] text-gray-600 mb-4">
+                      Get credentials from the <a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noopener noreferrer" className="text-blue-400 hover:underline">Google Cloud Console</a>. Enable the Google Drive API and Google Picker API.
+                    </p>
+                    <div className="bg-amber-500/10 border border-amber-500/20 rounded-lg p-3">
+                      <p className="text-xs text-amber-400">This feature requires Google Cloud project setup. Once configured, you'll be able to browse and select screenshots directly from your Google Drive.</p>
+                    </div>
+                  </div>
+                </div>
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>
 
         {/* Image Lightbox Modal */}
         <AnimatePresence>
