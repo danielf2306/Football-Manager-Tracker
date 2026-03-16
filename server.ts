@@ -119,28 +119,34 @@ app.get('/api/seasons/:id/stats', (req, res) => {
   let totalCrossesCompleted = 0, totalCrossesTotal = 0;
   let totalClearCutChances = 0, totalPassAccuracy = 0;
   let totalWoodwork = 0, totalFinalThirdPasses = 0, totalOffsides = 0, totalOwnGoals = 0;
+  let advancedMatchCount = 0; // Only matches with advanced stats count toward averages
 
   matches.forEach((m: any) => {
-    totalPossession += m.possession;
-    totalXg += m.xg;
-    totalOppda += m.oppda;
-    totalShotConv += m.shot_conversion;
     goalsFor += m.goals_for;
     goalsAgainst += m.goals_against;
-    totalShotsOnTarget += (m.shots_on_target || 0);
-    totalShots += (m.total_shots || 0);
-    totalPenaltiesWon += (m.penalties_won || 0);
-    totalPenaltiesScored += (m.penalties_scored || 0);
-    totalCorners += (m.corners || 0);
-    totalFouls += (m.fouls || 0);
-    totalCrossesCompleted += (m.crosses_completed || 0);
-    totalCrossesTotal += (m.crosses_total || 0);
-    totalClearCutChances += (m.clear_cut_chances || 0);
-    totalPassAccuracy += (m.pass_accuracy || 0);
-    totalWoodwork += (m.woodwork || 0);
-    totalFinalThirdPasses += (m.final_third_passes || 0);
-    totalOffsides += (m.offsides || 0);
     totalOwnGoals += (m.own_goals || 0);
+
+    // Only include matches with advanced stats in average calculations
+    if (m.has_advanced_stats !== 0) {
+      advancedMatchCount++;
+      totalPossession += m.possession;
+      totalXg += m.xg;
+      totalOppda += m.oppda;
+      totalShotConv += m.shot_conversion;
+      totalShotsOnTarget += (m.shots_on_target || 0);
+      totalShots += (m.total_shots || 0);
+      totalPenaltiesWon += (m.penalties_won || 0);
+      totalPenaltiesScored += (m.penalties_scored || 0);
+      totalCorners += (m.corners || 0);
+      totalFouls += (m.fouls || 0);
+      totalCrossesCompleted += (m.crosses_completed || 0);
+      totalCrossesTotal += (m.crosses_total || 0);
+      totalClearCutChances += (m.clear_cut_chances || 0);
+      totalPassAccuracy += (m.pass_accuracy || 0);
+      totalWoodwork += (m.woodwork || 0);
+      totalFinalThirdPasses += (m.final_third_passes || 0);
+      totalOffsides += (m.offsides || 0);
+    }
   });
 
   matchPlayerStats.forEach((mps: any) => {
@@ -149,10 +155,11 @@ app.get('/api/seasons/:id/stats', (req, res) => {
   });
 
   const matchCount = matches.length;
+  const advCount = advancedMatchCount || 1; // avoid division by zero
   const teamStats = matchCount > 0 ? {
-    average_possession: (totalPossession / matchCount).toFixed(1),
-    xg: (totalXg / matchCount).toFixed(2),
-    oppda: (totalOppda / matchCount).toFixed(2),
+    average_possession: advancedMatchCount > 0 ? (totalPossession / advCount).toFixed(1) : '0.0',
+    xg: advancedMatchCount > 0 ? (totalXg / advCount).toFixed(2) : '0.00',
+    oppda: advancedMatchCount > 0 ? (totalOppda / advCount).toFixed(2) : '0.00',
     shot_conversion: totalShots > 0 ? ((goalsFor / totalShots) * 100).toFixed(1) : '0.0',
     goals_for: goalsFor,
     goals_against: goalsAgainst,
@@ -164,16 +171,16 @@ app.get('/api/seasons/:id/stats', (req, res) => {
     total_shots: totalShots,
     penalties_scored: totalPenaltiesScored,
     penalties_won: totalPenaltiesWon,
-    avg_corners: (totalCorners / matchCount).toFixed(1),
-    avg_fouls: (totalFouls / matchCount).toFixed(1),
+    avg_corners: advancedMatchCount > 0 ? (totalCorners / advCount).toFixed(1) : '0.0',
+    avg_fouls: advancedMatchCount > 0 ? (totalFouls / advCount).toFixed(1) : '0.0',
     crossing_accuracy: totalCrossesTotal > 0 ? ((totalCrossesCompleted / totalCrossesTotal) * 100).toFixed(1) : null,
     total_crosses_completed: totalCrossesCompleted,
     total_crosses_total: totalCrossesTotal,
-    avg_clear_cut_chances: (totalClearCutChances / matchCount).toFixed(1),
-    avg_pass_accuracy: (totalPassAccuracy / matchCount).toFixed(1),
-    avg_woodwork: (totalWoodwork / matchCount).toFixed(1),
-    avg_final_third_passes: (totalFinalThirdPasses / matchCount).toFixed(1),
-    avg_offsides: (totalOffsides / matchCount).toFixed(1),
+    avg_clear_cut_chances: advancedMatchCount > 0 ? (totalClearCutChances / advCount).toFixed(1) : '0.0',
+    avg_pass_accuracy: advancedMatchCount > 0 ? (totalPassAccuracy / advCount).toFixed(1) : '0.0',
+    avg_woodwork: advancedMatchCount > 0 ? (totalWoodwork / advCount).toFixed(1) : '0.0',
+    avg_final_third_passes: advancedMatchCount > 0 ? (totalFinalThirdPasses / advCount).toFixed(1) : '0.0',
+    avg_offsides: advancedMatchCount > 0 ? (totalOffsides / advCount).toFixed(1) : '0.0',
     total_own_goals: totalOwnGoals,
   } : null;
 
@@ -1096,6 +1103,16 @@ app.post('/api/upload-stats', async (req, res) => {
           - is_penalty is ONLY true when you see the specific goal/net icon with a mark inside.
             If you are unsure whether it's a penalty, default to is_penalty=false (regular goal).
 
+      14. BASIC MATCH MODE (no advanced stats / no player ratings):
+          Sometimes uploads contain only 1-2 basic screenshots showing just the match result, scoreline, and goal scorers — WITHOUT detailed player ratings or advanced match stats.
+          In this case:
+          - Set has_advanced_stats=false
+          - Do NOT extract advanced stats (possession, xg, oppda, shot_conversion, shots_on_target, total_shots, corners, fouls, crosses, pass_accuracy, woodwork, final_third_passes, offsides, clear_cut_chances). Leave them all as 0 or omit them.
+          - For PLAYERS: ONLY include players who appear as goal scorers or assist providers. Do NOT include the full squad.
+          - For each player you include, set rating=7 (default rating for basic mode).
+          - Still extract: opponent, competition, goals_for, goals_against, venue, match_date (if visible), goal_events, opponent_manager, opponent_formation (if visible).
+          If the upload DOES contain full player ratings and/or detailed match stats, set has_advanced_stats=true and extract everything as normal.
+
       ${text ? `Additional Context: "${text}"` : ''}`;
 
     contentParts.push({ type: 'text', text: promptText });
@@ -1144,6 +1161,7 @@ app.post('/api/upload-stats', async (req, res) => {
         venue: { type: 'string' as const, enum: ['home', 'away', 'neutral'], description: "Match venue: 'home' if our team is on the LEFT side of the screen, 'away' if on the RIGHT side. Default to 'home' if unsure." },
         opponent_manager: { type: 'string' as const, description: 'Opponent head coach/manager name if visible in the screenshot' },
         opponent_formation: { type: 'string' as const, description: 'Opponent formation as a numeric pattern ONLY (e.g., "4-2-3-1", "3-5-2"). Do NOT include playing style names or abbreviations like "IP". Omit if no numeric formation is visible.' },
+        has_advanced_stats: { type: 'boolean' as const, description: 'Set to true if the upload contains detailed player ratings and/or advanced match statistics (possession, xG, etc.). Set to false if the upload only shows a basic match result/scoreline without full player ratings or advanced stats. When false, only scorers/assisters are included as players with rating=7.' },
         players: {
           type: 'array' as const,
           description: `ONLY players from ${teamName} who ACTUALLY PLAYED (starters + used substitutes who came on). Include ALL substitutes who entered the match — they have a numeric rating and may have an arrow icon. Substitutes can score, assist, and get cards just like starters — extract their stats accurately. Do NOT include unused bench players who never entered the match — they typically have no rating (dash or blank). NEVER include opponent players. If unsure which team a player belongs to, check against known player names or skip them.`,
@@ -1276,8 +1294,8 @@ app.post('/api/upload-stats', async (req, res) => {
 
     db.transaction(() => {
       const insertMatch = db.prepare(`
-        INSERT INTO matches (season_id, opponent, competition, match_date, goals_for, goals_against, possession, xg, oppda, shot_conversion, shots_on_target, total_shots, penalties_won, penalties_scored, corners, fouls, crosses_completed, crosses_total, clear_cut_chances, pass_accuracy, woodwork, final_third_passes, offsides, own_goals, venue, opponent_manager, opponent_formation)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        INSERT INTO matches (season_id, opponent, competition, match_date, goals_for, goals_against, possession, xg, oppda, shot_conversion, shots_on_target, total_shots, penalties_won, penalties_scored, corners, fouls, crosses_completed, crosses_total, clear_cut_chances, pass_accuracy, woodwork, final_third_passes, offsides, own_goals, venue, opponent_manager, opponent_formation, has_advanced_stats)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `);
 
       const insertPlayer = db.prepare('INSERT OR IGNORE INTO players (name) VALUES (?)');
@@ -1336,7 +1354,8 @@ app.post('/api/upload-stats', async (req, res) => {
           ownGoalsCount,
           data.venue || 'home',
           data.opponent_manager || null,
-          data.opponent_formation || null
+          data.opponent_formation || null,
+          data.has_advanced_stats === false ? 0 : 1
         );
 
         const matchId = matchResult.lastInsertRowid;
