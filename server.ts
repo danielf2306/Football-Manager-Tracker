@@ -801,15 +801,56 @@ app.put('/api/seasons/:id', (req, res) => {
 app.delete('/api/matches/:id', (req, res) => {
   const matchId = req.params.id;
   try {
+    // Save match data before deletion for undo
+    const match = db.prepare('SELECT * FROM matches WHERE id = ?').get(matchId) as any;
+    const playerStats = db.prepare('SELECT * FROM match_player_stats WHERE match_id = ?').all(matchId) as any[];
+    const goalEvents = db.prepare('SELECT * FROM match_goals WHERE match_id = ?').all(matchId) as any[];
+
     db.transaction(() => {
       db.prepare('DELETE FROM match_goals WHERE match_id = ?').run(matchId);
       db.prepare('DELETE FROM match_player_stats WHERE match_id = ?').run(matchId);
       db.prepare('DELETE FROM matches WHERE id = ?').run(matchId);
     })();
-    res.json({ success: true });
+    res.json({ success: true, deletedMatch: match, deletedPlayerStats: playerStats, deletedGoalEvents: goalEvents });
   } catch (error) {
     console.error('Error deleting match:', error);
     res.status(500).json({ error: 'Failed to delete match' });
+  }
+});
+
+// Restore a deleted match (for undo)
+app.post('/api/matches/restore', (req, res) => {
+  const { match, playerStats, goalEvents } = req.body;
+  if (!match) return res.status(400).json({ error: 'match data is required' });
+
+  try {
+    db.transaction(() => {
+      const cols = Object.keys(match);
+      const placeholders = cols.map(() => '?').join(', ');
+      db.prepare(`INSERT OR REPLACE INTO matches (${cols.join(', ')}) VALUES (${placeholders})`).run(...cols.map(c => match[c]));
+
+      if (playerStats && playerStats.length > 0) {
+        const psCols = Object.keys(playerStats[0]);
+        const psPlaceholders = psCols.map(() => '?').join(', ');
+        const psInsert = db.prepare(`INSERT OR REPLACE INTO match_player_stats (${psCols.join(', ')}) VALUES (${psPlaceholders})`);
+        for (const ps of playerStats) {
+          psInsert.run(...psCols.map(c => ps[c]));
+        }
+      }
+
+      if (goalEvents && goalEvents.length > 0) {
+        const geCols = Object.keys(goalEvents[0]);
+        const gePlaceholders = geCols.map(() => '?').join(', ');
+        const geInsert = db.prepare(`INSERT OR REPLACE INTO match_goals (${geCols.join(', ')}) VALUES (${gePlaceholders})`);
+        for (const ge of goalEvents) {
+          geInsert.run(...geCols.map(c => ge[c]));
+        }
+      }
+    })();
+    res.json({ success: true });
+  } catch (error: any) {
+    console.error('Error restoring match:', error);
+    res.status(500).json({ error: error.message });
   }
 });
 
@@ -1598,7 +1639,38 @@ app.post('/api/seasons/:id/trophies', (req, res) => {
 
 app.delete('/api/seasons/:id/trophies/:trophyId', (req, res) => {
   try {
+    const trophy = db.prepare('SELECT * FROM season_trophies WHERE id = ? AND season_id = ?').get(req.params.trophyId, req.params.id) as any;
     db.prepare('DELETE FROM season_trophies WHERE id = ? AND season_id = ?').run(req.params.trophyId, req.params.id);
+    res.json({ success: true, deletedTrophy: trophy });
+  } catch (error: any) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Update a trophy
+app.put('/api/seasons/:id/trophies/:trophyId', (req, res) => {
+  const { result, details } = req.body;
+  if (!result) return res.status(400).json({ error: 'result is required' });
+
+  try {
+    db.prepare('UPDATE season_trophies SET result = ?, details = ? WHERE id = ? AND season_id = ?')
+      .run(result, details || null, req.params.trophyId, req.params.id);
+    const trophy = db.prepare('SELECT * FROM season_trophies WHERE id = ?').get(req.params.trophyId);
+    res.json(trophy);
+  } catch (error: any) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Restore a deleted trophy (for undo)
+app.post('/api/trophies/restore', (req, res) => {
+  const { trophy } = req.body;
+  if (!trophy) return res.status(400).json({ error: 'trophy data is required' });
+
+  try {
+    db.prepare(
+      'INSERT OR REPLACE INTO season_trophies (id, season_id, competition, result, details) VALUES (?, ?, ?, ?, ?)'
+    ).run(trophy.id, trophy.season_id, trophy.competition, trophy.result, trophy.details || null);
     res.json({ success: true });
   } catch (error: any) {
     res.status(500).json({ error: error.message });
