@@ -525,6 +525,42 @@ export default function App() {
   const [managerSuggestions, setManagerSuggestions] = useState<{ opponentManagers: string[]; allManagers: string[] }>({ opponentManagers: [], allManagers: [] });
   const [showManagerSuggestions, setShowManagerSuggestions] = useState(false);
 
+  // Undo toast for deletions
+  const [undoToast, setUndoToast] = useState<{
+    message: string;
+    undoAction: () => Promise<void>;
+    timer: ReturnType<typeof setTimeout>;
+  } | null>(null);
+  const undoToastRef = useRef<typeof undoToast>(null);
+  undoToastRef.current = undoToast;
+
+  const showUndoToast = (message: string, undoAction: () => Promise<void>, duration = 8000) => {
+    // Clear previous toast timer
+    if (undoToastRef.current?.timer) clearTimeout(undoToastRef.current.timer);
+    const timer = setTimeout(() => setUndoToast(null), duration);
+    setUndoToast({ message, undoAction, timer });
+  };
+
+  const dismissUndoToast = () => {
+    if (undoToast?.timer) clearTimeout(undoToast.timer);
+    setUndoToast(null);
+  };
+
+  // Editing trophy on main page
+  const [editingTrophy, setEditingTrophy] = useState<any | null>(null);
+  const [editTrophyResult, setEditTrophyResult] = useState('');
+  const [editTrophyDetails, setEditTrophyDetails] = useState('');
+
+  // Standalone trophy (not tied to a season)
+  const [showStandaloneTrophyForm, setShowStandaloneTrophyForm] = useState(false);
+  const [standaloneTrophySeasonId, setStandaloneTrophySeasonId] = useState<number | null>(null);
+  const [standaloneTrophyCompetition, setStandaloneTrophyCompetition] = useState('');
+  const [standaloneTrophyResult, setStandaloneTrophyResult] = useState('');
+  const [standaloneTrophyDetails, setStandaloneTrophyDetails] = useState('');
+
+  // Trophy section expansion on main page
+  const [trophySectionExpanded, setTrophySectionExpanded] = useState(false);
+
   // Bulk delete mode for matches
   const [bulkDeleteMode, setBulkDeleteMode] = useState(false);
   const [selectedMatchIds, setSelectedMatchIds] = useState<Set<number>>(new Set());
@@ -759,13 +795,83 @@ export default function App() {
     }
   };
 
-  const handleDeleteTrophy = async (trophyId: number) => {
-    if (!selectedSeason) return;
+  const handleDeleteTrophy = async (trophyId: number, seasonIdOverride?: number) => {
+    const sId = seasonIdOverride || selectedSeason?.id;
+    if (!sId) return;
     try {
-      await fetch(`/api/seasons/${selectedSeason.id}/trophies/${trophyId}`, { method: 'DELETE' });
+      const res = await fetch(`/api/seasons/${sId}/trophies/${trophyId}`, { method: 'DELETE' });
+      const data = await res.json();
       setSeasonTrophies(prev => prev.filter(t => t.id !== trophyId));
+      // Refresh team overview if on main page
+      if (!selectedSeason && teamOverviewData) fetchTeamOverview();
+      // Show undo toast
+      if (data.deletedTrophy) {
+        const t = data.deletedTrophy;
+        showUndoToast(
+          `Trophy "${t.competition}" deleted`,
+          async () => {
+            try {
+              const restoreRes = await fetch('/api/trophies/restore', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ trophy: t }),
+              });
+              if (restoreRes.ok) {
+                if (selectedSeason) {
+                  const tRes = await fetch(`/api/seasons/${selectedSeason.id}/trophies`);
+                  setSeasonTrophies(await tRes.json());
+                }
+                if (teamOverviewData) fetchTeamOverview();
+              }
+            } catch (e) {
+              console.error('Failed to restore trophy:', e);
+            }
+          }
+        );
+      }
     } catch (e) {
       console.error('Failed to delete trophy:', e);
+    }
+  };
+
+  const handleUpdateTrophy = async (trophyId: number, seasonId: number, result: string, details: string) => {
+    try {
+      const res = await fetch(`/api/seasons/${seasonId}/trophies/${trophyId}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ result, details }),
+      });
+      if (res.ok) {
+        setEditingTrophy(null);
+        if (selectedSeason) {
+          const tRes = await fetch(`/api/seasons/${selectedSeason.id}/trophies`);
+          setSeasonTrophies(await tRes.json());
+        }
+        if (teamOverviewData) fetchTeamOverview();
+      }
+    } catch (e) {
+      console.error('Failed to update trophy:', e);
+    }
+  };
+
+  const handleAddStandaloneTrophy = async () => {
+    if (!standaloneTrophySeasonId || !standaloneTrophyCompetition || !standaloneTrophyResult) return;
+    try {
+      const res = await fetch(`/api/seasons/${standaloneTrophySeasonId}/trophies`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ competition: standaloneTrophyCompetition, result: standaloneTrophyResult, details: standaloneTrophyDetails || null }),
+      });
+      if (res.ok) {
+        setShowStandaloneTrophyForm(false);
+        setStandaloneTrophySeasonId(null);
+        setStandaloneTrophyCompetition('');
+        setStandaloneTrophyResult('');
+        setStandaloneTrophyDetails('');
+        if (teamOverviewData) fetchTeamOverview();
+      }
+    } catch (e) {
+      console.error('Failed to add standalone trophy:', e);
     }
   };
 
@@ -1314,18 +1420,40 @@ export default function App() {
       });
 
       if (res.ok) {
+        const data = await res.json();
         setEditingMatch(null);
         if (selectedSeason) {
           fetchSeasonStats(selectedSeason.id, selectedCompetition);
           fetchSeasonManagers(selectedSeason.id, selectedCompetition);
         }
-        alert('Match deleted successfully!');
+        // Show undo toast instead of alert
+        if (data.deletedMatch) {
+          const matchInfo = data.deletedMatch;
+          showUndoToast(
+            `Match vs ${matchInfo.opponent} (${matchInfo.goals_for}-${matchInfo.goals_against}) deleted`,
+            async () => {
+              try {
+                const restoreRes = await fetch('/api/matches/restore', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ match: data.deletedMatch, playerStats: data.deletedPlayerStats, goalEvents: data.deletedGoalEvents }),
+                });
+                if (restoreRes.ok && selectedSeason) {
+                  fetchSeasonStats(selectedSeason.id, selectedCompetition);
+                  fetchSeasonManagers(selectedSeason.id, selectedCompetition);
+                }
+              } catch (e) {
+                console.error('Failed to restore match:', e);
+              }
+            }
+          );
+        }
       } else {
-        alert('Failed to delete match.');
+        setNotificationModal({ title: 'Error', message: 'Failed to delete match.', type: 'error' });
       }
     } catch (error) {
       console.error('Error deleting match:', error);
-      alert('Error deleting match.');
+      setNotificationModal({ title: 'Error', message: 'Error deleting match.', type: 'error' });
     }
   };
 
@@ -2022,33 +2150,75 @@ export default function App() {
             </div>
 
             {/* Trophies */}
-            {teamOverviewData.trophies.length > 0 && (
-              <div className="bg-[#12121c] rounded-xl border border-gray-800 p-4">
-                <p className="text-[10px] sm:text-xs text-gray-400 uppercase tracking-wider mb-3 flex items-center gap-1 font-semibold">
-                  <Trophy className="w-3.5 h-3.5" /> Trophies & Achievements ({teamOverviewData.trophies.length})
+            {/* Trophies - always show section with count and add button */}
+            <div className="bg-[#12121c] rounded-xl border border-gray-800 p-4">
+              <div
+                className="flex items-center justify-between cursor-pointer"
+                onClick={() => setTrophySectionExpanded(!trophySectionExpanded)}
+              >
+                <p className="text-[10px] sm:text-xs text-gray-400 uppercase tracking-wider flex items-center gap-1 font-semibold">
+                  <Trophy className="w-3.5 h-3.5 text-amber-400" /> Trophies & Achievements
                 </p>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  {teamOverviewData.trophies.map((t: any, i: number) => (
-                    <div key={i} className={cn(
-                      "flex items-center gap-2 px-3 py-2.5 rounded-lg border",
-                      t.result === 'winner' || t.result === 'position-1' ? "bg-amber-500/10 border-amber-500/30" :
-                      t.result === 'runner-up' || t.result === 'position-2' ? "bg-gray-400/10 border-gray-400/30" :
-                      t.result === 'qualified' ? "bg-emerald-500/10 border-emerald-500/30" :
-                      "bg-[#0f0f1a] border-gray-800/50"
-                    )}>
-                      <div className="text-lg">
-                        {t.result === 'winner' || t.result === 'position-1' ? '\u{1F3C6}' : t.result === 'runner-up' ? '\u{1F948}' : t.result === 'qualified' ? '\u2705' : t.result.startsWith('position-') ? `#${t.result.split('-')[1]}` : '\u{1F4CB}'}
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <div className={cn("text-xs font-bold truncate", getCompetitionTheme(t.competition).color)}>{t.competition}</div>
-                        <div className="text-[10px] text-gray-500">{t.season_name}</div>
-                      </div>
-                      <div className="text-[10px] text-gray-400 capitalize flex-shrink-0">{t.result === 'position-1' ? 'Winner' : t.result.startsWith('position-') ? `${t.result.split('-')[1]}${['1'].includes(t.result.split('-')[1]) ? 'st' : ['2'].includes(t.result.split('-')[1]) ? 'nd' : ['3'].includes(t.result.split('-')[1]) ? 'rd' : 'th'}` : t.result.replace(/-/g, ' ')}</div>
-                    </div>
-                  ))}
+                <div className="flex items-center gap-2">
+                  {teamOverviewData.trophies.filter((t: any) => t.result === 'winner' || t.result === 'position-1').length > 0 && (
+                    <span className="text-amber-400 font-bold text-lg">{teamOverviewData.trophies.filter((t: any) => t.result === 'winner' || t.result === 'position-1').length} <span className="text-xs font-normal text-amber-500/60">titles</span></span>
+                  )}
+                  <span className="text-gray-500 text-xs">({teamOverviewData.trophies.length} total)</span>
+                  <ChevronDown className={cn("w-4 h-4 text-gray-500 transition-transform", trophySectionExpanded && "rotate-180")} />
                 </div>
               </div>
-            )}
+              <AnimatePresence>
+                {trophySectionExpanded && (
+                  <motion.div
+                    initial={{ height: 0, opacity: 0 }}
+                    animate={{ height: 'auto', opacity: 1 }}
+                    exit={{ height: 0, opacity: 0 }}
+                    className="overflow-hidden"
+                  >
+                    <div className="mt-3 space-y-2">
+                      {teamOverviewData.trophies.length > 0 ? (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                          {teamOverviewData.trophies.map((t: any, i: number) => (
+                            <div key={i} className={cn(
+                              "flex items-center gap-2 px-3 py-2.5 rounded-lg border group",
+                              t.result === 'winner' || t.result === 'position-1' ? "bg-amber-500/10 border-amber-500/30" :
+                              t.result === 'runner-up' || t.result === 'position-2' ? "bg-gray-400/10 border-gray-400/30" :
+                              t.result === 'qualified' ? "bg-emerald-500/10 border-emerald-500/30" :
+                              "bg-[#0f0f1a] border-gray-800/50"
+                            )}>
+                              <div className="text-lg">
+                                {t.result === 'winner' || t.result === 'position-1' ? '\u{1F3C6}' : t.result === 'runner-up' ? '\u{1F948}' : t.result === 'qualified' ? '\u2705' : t.result.startsWith('position-') ? `#${t.result.split('-')[1]}` : '\u{1F4CB}'}
+                              </div>
+                              <div className="flex-1 min-w-0">
+                                <div className={cn("text-xs font-bold truncate", getCompetitionTheme(t.competition).color)}>{t.competition}</div>
+                                <div className="text-[10px] text-gray-500">{t.season_name}</div>
+                              </div>
+                              <div className="text-[10px] text-gray-400 capitalize flex-shrink-0">{t.result === 'position-1' ? 'Winner' : t.result.startsWith('position-') ? `${t.result.split('-')[1]}${['1'].includes(t.result.split('-')[1]) ? 'st' : ['2'].includes(t.result.split('-')[1]) ? 'nd' : ['3'].includes(t.result.split('-')[1]) ? 'rd' : 'th'}` : t.result.replace(/-/g, ' ')}</div>
+                              <div className="flex-shrink-0 opacity-0 group-hover:opacity-100 transition-opacity flex gap-1">
+                                <button onClick={(e) => { e.stopPropagation(); setEditingTrophy(t); setEditTrophyResult(t.result); setEditTrophyDetails(t.details || ''); }} className="text-gray-500 hover:text-blue-400 transition-colors">
+                                  <Edit2 className="w-3 h-3" />
+                                </button>
+                                <button onClick={(e) => { e.stopPropagation(); handleDeleteTrophy(t.id, t.season_id); }} className="text-gray-500 hover:text-red-400 transition-colors">
+                                  <X className="w-3 h-3" />
+                                </button>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
+                        <div className="text-center py-4 text-gray-500 text-sm">No trophies recorded yet</div>
+                      )}
+                      <button
+                        className="w-full flex items-center justify-center gap-1 text-xs text-emerald-400 hover:text-emerald-300 py-2 border border-dashed border-gray-700 rounded-lg hover:border-emerald-500/30 transition-colors"
+                        onClick={() => setShowStandaloneTrophyForm(true)}
+                      >
+                        <Plus className="w-3.5 h-3.5" /> Add Trophy / Result
+                      </button>
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
 
             {/* Competition Breakdown */}
             <div className="bg-[#12121c] rounded-xl border border-gray-800 p-4">
@@ -3716,9 +3886,14 @@ export default function App() {
                             <div className="text-xs text-gray-400 capitalize">{t.result === 'position-1' ? 'Winner' : t.result.startsWith('position-') ? `${t.result.split('-')[1]}${['1','21'].includes(t.result.split('-')[1]) ? 'st' : ['2','22'].includes(t.result.split('-')[1]) ? 'nd' : ['3','23'].includes(t.result.split('-')[1]) ? 'rd' : 'th'} Place` : t.result.replace(/-/g, ' ')}</div>
                             {t.details && <div className="text-xs text-gray-500 mt-0.5 truncate">{t.details}</div>}
                           </div>
-                          <button onClick={() => handleDeleteTrophy(t.id)} className="text-gray-600 hover:text-red-400 transition-colors flex-shrink-0">
-                            <X className="w-3.5 h-3.5" />
-                          </button>
+                          <div className="flex gap-1 flex-shrink-0">
+                            <button onClick={() => { setEditingTrophy(t); setEditTrophyResult(t.result); setEditTrophyDetails(t.details || ''); }} className="text-gray-600 hover:text-blue-400 transition-colors">
+                              <Edit2 className="w-3 h-3" />
+                            </button>
+                            <button onClick={() => handleDeleteTrophy(t.id)} className="text-gray-600 hover:text-red-400 transition-colors">
+                              <X className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
                         </div>
                       ))}
                     </div>
@@ -4219,6 +4394,228 @@ export default function App() {
               </motion.div>
             );
           })()}
+        </AnimatePresence>
+
+        {/* Undo Toast */}
+        <AnimatePresence>
+          {undoToast && (
+            <motion.div
+              initial={{ y: 100, opacity: 0 }}
+              animate={{ y: 0, opacity: 1 }}
+              exit={{ y: 100, opacity: 0 }}
+              className="fixed bottom-6 left-1/2 -translate-x-1/2 z-[80] bg-[#1a1a2e] border border-gray-700 rounded-xl shadow-2xl shadow-black/50 px-5 py-3 flex items-center gap-4"
+            >
+              <span className="text-sm text-gray-300">{undoToast.message}</span>
+              <button
+                className="text-sm font-bold text-emerald-400 hover:text-emerald-300 transition-colors uppercase tracking-wide"
+                onClick={async () => {
+                  await undoToast.undoAction();
+                  dismissUndoToast();
+                }}
+              >
+                Undo
+              </button>
+              <button className="text-gray-600 hover:text-white transition-colors" onClick={dismissUndoToast}>
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* Edit Trophy Modal */}
+        <AnimatePresence>
+          {editingTrophy && (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="fixed inset-0 bg-black/70 z-[65] flex items-center justify-center p-2 sm:p-4"
+              onClick={() => setEditingTrophy(null)}
+            >
+              <motion.div
+                initial={{ scale: 0.95, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                exit={{ scale: 0.95, opacity: 0 }}
+                className="bg-[#1a1a2e] border border-gray-700/50 rounded-xl shadow-2xl shadow-black/50 p-6 w-full max-w-sm"
+                onClick={e => e.stopPropagation()}
+              >
+                <h3 className="text-lg font-bold text-white mb-4 flex items-center gap-2">
+                  <Edit2 className="w-5 h-5 text-blue-400" /> Edit Trophy Result
+                </h3>
+                <div className="space-y-3">
+                  <div>
+                    <label className="block text-sm font-medium text-gray-400 mb-1">Competition</label>
+                    <div className={cn("text-sm font-bold px-3 py-2", getCompetitionTheme(editingTrophy.competition).color)}>{editingTrophy.competition}</div>
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-400 mb-1">Result</label>
+                    <select
+                      className="w-full border border-gray-600 bg-[#0f0f1a] text-white rounded-md px-3 py-2 text-sm focus:ring-2 focus:ring-emerald-500 outline-none"
+                      value={editTrophyResult}
+                      onChange={(e) => setEditTrophyResult(e.target.value)}
+                    >
+                      <option value="">Select result...</option>
+                      {['CL Qualifiers', 'EL Qualifiers', 'ECL Qualifiers'].includes(editingTrophy.competition) ? (
+                        <>
+                          <option value="qualified">Qualified</option>
+                          <option value="not-qualified">Not Qualified</option>
+                        </>
+                      ) : editingTrophy.competition === "Ligat Ha'Al" ? (
+                        <>
+                          {Array.from({ length: 20 }, (_, i) => i + 1).map(pos => (
+                            <option key={pos} value={`position-${pos}`}>{pos}{pos === 1 ? 'st' : pos === 2 ? 'nd' : pos === 3 ? 'rd' : 'th'} Place</option>
+                          ))}
+                        </>
+                      ) : (
+                        <>
+                          <option value="winner">Winner</option>
+                          <option value="runner-up">Runner Up</option>
+                          <option value="semi-final">Semi Final</option>
+                          <option value="quarter-final">Quarter Final</option>
+                          <option value="round-of-16">Round of 16</option>
+                          <option value="playoff">Playoff</option>
+                          <option value="group-stage">Group Stage</option>
+                          <option value="qualifying-round">Qualifying Round</option>
+                          <option value="other">Other</option>
+                        </>
+                      )}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-400 mb-1">
+                      Details <span className="text-gray-500 font-normal">(optional)</span>
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="e.g., 1st place, 85 points"
+                      className="w-full border border-gray-600 bg-[#0f0f1a] text-white rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 placeholder-gray-500"
+                      value={editTrophyDetails}
+                      onChange={(e) => setEditTrophyDetails(e.target.value)}
+                    />
+                  </div>
+                  <div className="flex justify-end gap-2 pt-2">
+                    <Button variant="ghost" onClick={() => setEditingTrophy(null)}>Cancel</Button>
+                    <Button
+                      onClick={() => handleUpdateTrophy(editingTrophy.id, editingTrophy.season_id, editTrophyResult, editTrophyDetails)}
+                      disabled={!editTrophyResult}
+                      style={{ backgroundColor: theme.primary }}
+                    >
+                      Save
+                    </Button>
+                  </div>
+                </div>
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* Standalone Trophy Form Modal (for main page) */}
+        <AnimatePresence>
+          {showStandaloneTrophyForm && (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="fixed inset-0 bg-black/70 z-[60] flex items-center justify-center p-2 sm:p-4"
+              onClick={() => setShowStandaloneTrophyForm(false)}
+            >
+              <motion.div
+                initial={{ scale: 0.95, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                exit={{ scale: 0.95, opacity: 0 }}
+                className="bg-[#1a1a2e] border border-gray-700/50 rounded-xl shadow-2xl shadow-black/50 p-6 w-full max-w-sm"
+                onClick={e => e.stopPropagation()}
+              >
+                <h3 className="text-lg font-bold text-white mb-4 flex items-center gap-2">
+                  <Trophy className="w-5 h-5 text-amber-400" /> Add Trophy / Result
+                </h3>
+                <div className="space-y-3">
+                  <div>
+                    <label className="block text-sm font-medium text-gray-400 mb-1">Season</label>
+                    <select
+                      className="w-full border border-gray-600 bg-[#0f0f1a] text-white rounded-md px-3 py-2 text-sm focus:ring-2 focus:ring-emerald-500 outline-none"
+                      value={standaloneTrophySeasonId || ''}
+                      onChange={(e) => setStandaloneTrophySeasonId(Number(e.target.value) || null)}
+                    >
+                      <option value="">Select season...</option>
+                      {seasons.map(s => (
+                        <option key={s.id} value={s.id}>{s.name}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-400 mb-1">Competition</label>
+                    <select
+                      className="w-full border border-gray-600 bg-[#0f0f1a] text-white rounded-md px-3 py-2 text-sm focus:ring-2 focus:ring-emerald-500 outline-none"
+                      value={standaloneTrophyCompetition}
+                      onChange={(e) => { setStandaloneTrophyCompetition(e.target.value); setStandaloneTrophyResult(''); }}
+                    >
+                      <option value="">Select competition...</option>
+                      {KNOWN_COMPETITIONS.map(comp => (
+                        <option key={comp} value={comp}>{comp}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-400 mb-1">Result</label>
+                    <select
+                      className="w-full border border-gray-600 bg-[#0f0f1a] text-white rounded-md px-3 py-2 text-sm focus:ring-2 focus:ring-emerald-500 outline-none"
+                      value={standaloneTrophyResult}
+                      onChange={(e) => setStandaloneTrophyResult(e.target.value)}
+                    >
+                      <option value="">Select result...</option>
+                      {['CL Qualifiers', 'EL Qualifiers', 'ECL Qualifiers'].includes(standaloneTrophyCompetition) ? (
+                        <>
+                          <option value="qualified">Qualified</option>
+                          <option value="not-qualified">Not Qualified</option>
+                        </>
+                      ) : standaloneTrophyCompetition === "Ligat Ha'Al" ? (
+                        <>
+                          {Array.from({ length: 20 }, (_, i) => i + 1).map(pos => (
+                            <option key={pos} value={`position-${pos}`}>{pos}{pos === 1 ? 'st' : pos === 2 ? 'nd' : pos === 3 ? 'rd' : 'th'} Place</option>
+                          ))}
+                        </>
+                      ) : (
+                        <>
+                          <option value="winner">Winner</option>
+                          <option value="runner-up">Runner Up</option>
+                          <option value="semi-final">Semi Final</option>
+                          <option value="quarter-final">Quarter Final</option>
+                          <option value="round-of-16">Round of 16</option>
+                          <option value="playoff">Playoff</option>
+                          <option value="group-stage">Group Stage</option>
+                          <option value="qualifying-round">Qualifying Round</option>
+                          <option value="other">Other</option>
+                        </>
+                      )}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-400 mb-1">
+                      Details <span className="text-gray-500 font-normal">(optional)</span>
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="e.g., 1st place, 85 points"
+                      className="w-full border border-gray-600 bg-[#0f0f1a] text-white rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 placeholder-gray-500"
+                      value={standaloneTrophyDetails}
+                      onChange={(e) => setStandaloneTrophyDetails(e.target.value)}
+                    />
+                  </div>
+                  <div className="flex justify-end gap-2 pt-2">
+                    <Button variant="ghost" onClick={() => { setShowStandaloneTrophyForm(false); setStandaloneTrophySeasonId(null); setStandaloneTrophyCompetition(''); setStandaloneTrophyResult(''); setStandaloneTrophyDetails(''); }}>Cancel</Button>
+                    <Button
+                      onClick={handleAddStandaloneTrophy}
+                      disabled={!standaloneTrophySeasonId || !standaloneTrophyCompetition || !standaloneTrophyResult}
+                      style={{ backgroundColor: theme.primary }}
+                    >
+                      Save
+                    </Button>
+                  </div>
+                </div>
+              </motion.div>
+            </motion.div>
+          )}
         </AnimatePresence>
 
         {/* In-App Notification Modal */}
@@ -6491,7 +6888,7 @@ export default function App() {
         </div>
 
         {/* Best-Ever Streaks Table */}
-        {streaks && (streaks.bestOverallWinStreak || streaks.bestScoringStreak || streaks.bestAssistStreak) && (
+        {streaks && ((streaks.bestOverallWinStreak != null && streaks.bestOverallWinStreak > 0) || (streaks.bestLeagueWinStreak != null && streaks.bestLeagueWinStreak > 0) || (streaks.bestCleanSheetStreak != null && streaks.bestCleanSheetStreak > 0) || (streaks.bestScoringStreak && streaks.bestScoringStreak.maxMatches > 0) || (streaks.bestAssistStreak && streaks.bestAssistStreak.maxMatches > 0)) && (
           <div className="bg-[#12121c] rounded-2xl border border-gray-800 overflow-hidden shadow-lg shadow-black/30 mt-6">
             <div className="px-5 py-3 border-b border-gray-800 flex items-center gap-2">
               <Award className="w-5 h-5 text-amber-400" />
