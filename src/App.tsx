@@ -790,6 +790,10 @@ export default function App() {
   const [editTeamName, setEditTeamName] = useState('');
   const [editTeamColor, setEditTeamColor] = useState('#059669');
 
+  // Keyboard navigation: focused match index in the match list
+  const [focusedMatchIndex, setFocusedMatchIndex] = useState<number | null>(null);
+  const matchListRef = useRef<HTMLDivElement>(null);
+
   // Team overview feature
   const [showTeamOverview, setShowTeamOverview] = useState(false);
   const [teamOverviewData, setTeamOverviewData] = useState<any>(null);
@@ -1937,11 +1941,40 @@ export default function App() {
     return Array.from(monthSet).sort();
   }, [matches]);
 
-  // Keyboard navigation for match detail modal (arrows) and edit modal (Enter to save)
+  // Global keyboard navigation
   useEffect(() => {
-    if (!viewingMatchId && !editingMatch) return;
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (viewingMatchId && !editingMatch) {
+      const target = e.target as HTMLElement;
+      const isInputFocused = target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable;
+
+      // --- Escape: close modals in z-index order (highest first) ---
+      if (e.key === 'Escape') {
+        if (notificationModal) { setNotificationModal(null); return; }
+        if (lightboxImage) { setLightboxImage(null); return; }
+        if (mergeConflict) { setMergeConflict(null); return; }
+        if (editingPlayerMatchId) { setEditingPlayerMatchId(null); return; }
+        if (isEditingPlayerName) { setIsEditingPlayerName(false); if (selectedPlayerCard) setEditingPlayerName(selectedPlayerCard.name); return; }
+        if (selectedPlayerCard) { setSelectedPlayerCard(null); return; }
+        if (editingMatch) { setEditingMatch(null); return; }
+        if (viewingMatchId) { setViewingMatchId(null); return; }
+        if (showSeasonSettings) { setShowSeasonSettings(false); return; }
+        if (showTrophyForm) { setShowTrophyForm(false); setTrophyCompetition(''); setTrophyResult(''); setTrophyDetails(''); return; }
+        if (showCompetitionSetup) { setShowCompetitionSetup(false); return; }
+        if (showMonthlySummary) { setShowMonthlySummary(false); return; }
+        if (showSeasonSummary) { setShowSeasonSummary(false); return; }
+        if (showSeasonFinale) { setShowSeasonFinale(false); return; }
+        if (isCreatingSeason) { setIsCreatingSeason(false); return; }
+        if (selectedManager) { setSelectedManager(null); setManagerData(null); return; }
+        if (selectedOpponent) { setSelectedOpponent(null); setOpponentH2HData(null); return; }
+        if (showStandaloneTrophyForm) { setShowStandaloneTrophyForm(false); return; }
+        if (editingTrophy) { setEditingTrophy(null); return; }
+        // Escape from season view back to season list
+        if (selectedSeason) { setSelectedSeason(null); if (!teamOverviewData) fetchTeamOverview(); return; }
+        return;
+      }
+
+      // --- Arrow Left/Right: navigate between matches in match detail view ---
+      if (viewingMatchId && !editingMatch && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
         const sortedForNav = matches.slice().sort((a, b) => (b.match_date || '').localeCompare(a.match_date || ''));
         const currentIdx = sortedForNav.findIndex(m => m.id === viewingMatchId);
         if (e.key === 'ArrowLeft' && currentIdx > 0) {
@@ -1951,18 +1984,92 @@ export default function App() {
           e.preventDefault();
           setViewingMatchId(sortedForNav[currentIdx + 1].id);
         }
+        return;
       }
-      if (editingMatch && e.key === 'Enter' && !e.shiftKey) {
-        const target = e.target as HTMLElement;
-        // Don't trigger save if user is in a textarea or a select
-        if (target.tagName === 'TEXTAREA' || target.tagName === 'SELECT') return;
+
+      // --- Enter: save data in various modals ---
+      if (e.key === 'Enter' && !e.shiftKey) {
+        // Match edit modal
+        if (editingMatch) {
+          if (target.tagName === 'TEXTAREA' || target.tagName === 'SELECT') return;
+          e.preventDefault();
+          handleUpdateMatch();
+          return;
+        }
+        // Season settings modal
+        if (showSeasonSettings && !isInputFocused) {
+          e.preventDefault();
+          handleUpdateSeason(editSeasonName, editTeamName, editTeamColor);
+          return;
+        }
+        // Trophy form modal
+        if (showTrophyForm && !isInputFocused) {
+          if (trophyCompetition && trophyResult) {
+            e.preventDefault();
+            handleSaveTrophy();
+          }
+          return;
+        }
+        // Notification modal: confirm/dismiss
+        if (notificationModal) {
+          e.preventDefault();
+          if (notificationModal.onConfirm) notificationModal.onConfirm();
+          else setNotificationModal(null);
+          return;
+        }
+        // Match list: open focused match
+        if (selectedSeason && !viewingMatchId && !editingMatch && focusedMatchIndex !== null) {
+          const sorted = matches.slice().sort((a, b) => {
+            const dir = matchSortDir === 'asc' ? 1 : -1;
+            if (matchSortKey === 'date') return dir * ((a.match_date || '').localeCompare(b.match_date || ''));
+            if (matchSortKey === 'opponent') return dir * a.opponent.localeCompare(b.opponent);
+            return 0;
+          });
+          const displayedMatches = showAllMatches ? sorted : sorted.slice(0, 5);
+          if (focusedMatchIndex >= 0 && focusedMatchIndex < displayedMatches.length) {
+            e.preventDefault();
+            setViewingMatchId(displayedMatches[focusedMatchIndex].id);
+          }
+          return;
+        }
+      }
+
+      // --- Arrow Up/Down: navigate match list ---
+      if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && selectedSeason && !viewingMatchId && !editingMatch && !isInputFocused && !selectedPlayerCard && !showMonthlySummary && !showSeasonSummary && !isCreatingSeason && !showTrophyForm && !showSeasonSettings && !showCompetitionSetup && !selectedManager && !selectedOpponent) {
         e.preventDefault();
-        handleUpdateMatch();
+        const sorted = matches.slice().sort((a, b) => {
+          const dir = matchSortDir === 'asc' ? 1 : -1;
+          if (matchSortKey === 'date') return dir * ((a.match_date || '').localeCompare(b.match_date || ''));
+          if (matchSortKey === 'opponent') return dir * a.opponent.localeCompare(b.opponent);
+          return 0;
+        });
+        const displayedMatches = showAllMatches ? sorted : sorted.slice(0, 5);
+        const maxIdx = displayedMatches.length - 1;
+        if (maxIdx < 0) return;
+
+        if (e.key === 'ArrowDown') {
+          setFocusedMatchIndex(prev => prev === null ? 0 : Math.min(prev + 1, maxIdx));
+        } else {
+          setFocusedMatchIndex(prev => prev === null ? 0 : Math.max(prev - 1, 0));
+        }
+        return;
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [viewingMatchId, editingMatch, matches]);
+  }, [viewingMatchId, editingMatch, matches, notificationModal, lightboxImage, mergeConflict, editingPlayerMatchId, isEditingPlayerName, selectedPlayerCard, showSeasonSettings, showTrophyForm, showCompetitionSetup, showMonthlySummary, showSeasonSummary, showSeasonFinale, isCreatingSeason, selectedManager, selectedOpponent, showStandaloneTrophyForm, editingTrophy, selectedSeason, teamOverviewData, focusedMatchIndex, matchSortDir, matchSortKey, showAllMatches, trophyCompetition, trophyResult, editSeasonName, editTeamName, editTeamColor, bulkDeleteMode]);
+
+  // Reset focused match index when leaving match list context
+  useEffect(() => {
+    if (!selectedSeason || viewingMatchId || editingMatch) {
+      setFocusedMatchIndex(null);
+    }
+  }, [selectedSeason, viewingMatchId, editingMatch]);
+
+  // Reset focused match index when matches change
+  useEffect(() => {
+    setFocusedMatchIndex(null);
+  }, [matches, selectedCompetition, matchSortKey, matchSortDir, showAllMatches]);
 
   const formatMonthLabel = (ym: string) => {
     const [year, month] = ym.split('-');
@@ -6802,14 +6909,16 @@ export default function App() {
                   });
                   const displayedMatches = showAllMatches ? sorted : sorted.slice(0, 5);
                   return displayedMatches;
-                })().map((match) => {
+                })().map((match, matchIdx) => {
                   const isExpanded = expandedMatchId === match.id;
+                  const isFocused = focusedMatchIndex === matchIdx;
                   const result = match.goals_for > match.goals_against ? 'W' : match.goals_for < match.goals_against ? 'L' : 'D';
                   const resultColor = result === 'W' ? 'text-emerald-400 bg-emerald-500/15 border-emerald-500/20' : result === 'L' ? 'text-rose-400 bg-rose-500/15 border-rose-500/20' : 'text-gray-400 bg-gray-700/50 border-gray-600/30';
                   return (
-                    <div key={match.id} className="transition-colors">
+                    <div key={match.id} ref={isFocused ? (el) => { if (el) el.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } : undefined} className="transition-colors">
                       <div
-                        className="px-3 sm:px-4 py-2.5 sm:py-3 hover:bg-gray-800/40 cursor-pointer flex items-center justify-between group"
+                        className={cn("px-3 sm:px-4 py-2.5 sm:py-3 hover:bg-gray-800/40 cursor-pointer flex items-center justify-between group", isFocused && "bg-gray-800/60")}
+                        style={isFocused ? { boxShadow: `inset 3px 0 0 ${theme.primary}, inset 0 0 0 1px ${theme.primary}40` } : undefined}
                         onClick={() => {
                           if (bulkDeleteMode) {
                             setSelectedMatchIds(prev => {
