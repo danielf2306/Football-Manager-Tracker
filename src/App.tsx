@@ -963,7 +963,7 @@ export default function App() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          name: `Season ${newSeasonName}`,
+          name: `${newSeasonName} Season`,
           team_name: effectiveTeam,
           team_color: (effectiveTeam && !TEAM_THEMES[effectiveTeam]) ? newSeasonColor : null,
         }),
@@ -3085,7 +3085,7 @@ export default function App() {
                             autoFocus
                             required
                           />
-                          <p className="text-xs text-gray-500 mt-1">Will be saved as "Season {newSeasonName || '...'}"</p>
+                          <p className="text-xs text-gray-500 mt-1">Will be saved as "{newSeasonName || '...'} Season"</p>
                         </div>
                         <div>
                           <label className="block text-sm font-medium text-gray-400 mb-1">Team</label>
@@ -3216,7 +3216,7 @@ export default function App() {
                       autoFocus
                       required
                     />
-                    <p className="text-xs text-gray-500 mt-1">Will be saved as "Season {newSeasonName || '...'}"</p>
+                    <p className="text-xs text-gray-500 mt-1">Will be saved as "{newSeasonName || '...'} Season"</p>
                   </div>
                   {/* Country Selection */}
                   <div>
@@ -5702,7 +5702,7 @@ export default function App() {
                       value={editSeasonName}
                       onChange={(e) => setEditSeasonName(e.target.value)}
                       className="w-full border border-gray-600 bg-[#0f0f1a] text-white rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 placeholder-gray-500"
-                      placeholder="e.g., Season 22/23"
+                      placeholder="e.g., 22/23 Season"
                     />
                   </div>
                   {/* Team Name */}
