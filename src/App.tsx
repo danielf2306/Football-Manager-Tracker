@@ -983,9 +983,9 @@ export default function App() {
       }
       
       setSeasons([responseData, ...seasons]);
-      setSelectedSeason(responseData);
 
-      // Save competitions if any were selected
+      // Save competitions BEFORE setting selectedSeason, because the useEffect
+      // triggered by setSelectedSeason calls fetchSeasonStats which reads competitions
       if (newSeasonCompetitions.length > 0) {
         try {
           await fetch(`/api/seasons/${responseData.id}/competitions`, {
@@ -997,6 +997,8 @@ export default function App() {
           console.error('Failed to save competitions:', e);
         }
       }
+
+      setSelectedSeason(responseData);
 
       setNewSeasonName('');
       setNewSeasonCountry('');
