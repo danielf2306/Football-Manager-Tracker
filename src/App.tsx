@@ -554,6 +554,7 @@ export default function App() {
   // Standalone trophy (not tied to a season)
   const [showStandaloneTrophyForm, setShowStandaloneTrophyForm] = useState(false);
   const [standaloneTrophySeasonId, setStandaloneTrophySeasonId] = useState<number | null>(null);
+  const [standaloneTrophyLabel, setStandaloneTrophyLabel] = useState('');
   const [standaloneTrophyCompetition, setStandaloneTrophyCompetition] = useState('');
   const [standaloneTrophyResult, setStandaloneTrophyResult] = useState('');
   const [standaloneTrophyDetails, setStandaloneTrophyDetails] = useState('');
@@ -855,16 +856,24 @@ export default function App() {
   };
 
   const handleAddStandaloneTrophy = async () => {
-    if (!standaloneTrophySeasonId || !standaloneTrophyCompetition || !standaloneTrophyResult) return;
+    if (!standaloneTrophyCompetition || !standaloneTrophyResult) return;
+    if (!standaloneTrophySeasonId && !standaloneTrophyLabel.trim()) return;
     try {
-      const res = await fetch(`/api/seasons/${standaloneTrophySeasonId}/trophies`, {
+      const res = await fetch('/api/trophies', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ competition: standaloneTrophyCompetition, result: standaloneTrophyResult, details: standaloneTrophyDetails || null }),
+        body: JSON.stringify({
+          seasonId: standaloneTrophySeasonId || null,
+          seasonLabel: standaloneTrophyLabel.trim() || null,
+          competition: standaloneTrophyCompetition,
+          result: standaloneTrophyResult,
+          details: standaloneTrophyDetails || null,
+        }),
       });
       if (res.ok) {
         setShowStandaloneTrophyForm(false);
         setStandaloneTrophySeasonId(null);
+        setStandaloneTrophyLabel('');
         setStandaloneTrophyCompetition('');
         setStandaloneTrophyResult('');
         setStandaloneTrophyDetails('');
@@ -2149,8 +2158,7 @@ export default function App() {
               </div>
             </div>
 
-            {/* Trophies */}
-            {/* Trophies - always show section with count and add button */}
+            {/* Trophies - Summary by Competition */}
             <div className="bg-[#12121c] rounded-xl border border-gray-800 p-4">
               <div
                 className="flex items-center justify-between cursor-pointer"
@@ -2163,10 +2171,39 @@ export default function App() {
                   {teamOverviewData.trophies.filter((t: any) => t.result === 'winner' || t.result === 'position-1').length > 0 && (
                     <span className="text-amber-400 font-bold text-lg">{teamOverviewData.trophies.filter((t: any) => t.result === 'winner' || t.result === 'position-1').length} <span className="text-xs font-normal text-amber-500/60">titles</span></span>
                   )}
-                  <span className="text-gray-500 text-xs">({teamOverviewData.trophies.length} total)</span>
                   <ChevronDown className={cn("w-4 h-4 text-gray-500 transition-transform", trophySectionExpanded && "rotate-180")} />
                 </div>
               </div>
+
+              {/* Trophy summary by competition - always visible */}
+              {teamOverviewData.trophies.length > 0 && (() => {
+                const grouped: Record<string, { winners: number; runnerUps: number; others: number; trophies: any[] }> = {};
+                teamOverviewData.trophies.forEach((t: any) => {
+                  if (!grouped[t.competition]) grouped[t.competition] = { winners: 0, runnerUps: 0, others: 0, trophies: [] };
+                  grouped[t.competition].trophies.push(t);
+                  if (t.result === 'winner' || t.result === 'position-1') grouped[t.competition].winners++;
+                  else if (t.result === 'runner-up' || t.result === 'position-2') grouped[t.competition].runnerUps++;
+                  else grouped[t.competition].others++;
+                });
+                return (
+                  <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    {Object.entries(grouped).sort(([,a], [,b]) => b.winners - a.winners || b.runnerUps - a.runnerUps).map(([comp, data]) => (
+                      <div key={comp} className={cn(
+                        "flex items-center gap-3 px-3 py-2.5 rounded-lg border",
+                        data.winners > 0 ? "bg-amber-500/10 border-amber-500/30" : "bg-[#0f0f1a] border-gray-800/50"
+                      )}>
+                        <div className={cn("text-sm font-bold flex-1 truncate", getCompetitionTheme(comp).color)}>{comp}</div>
+                        <div className="flex items-center gap-1.5 flex-shrink-0">
+                          {data.winners > 0 && <span className="text-amber-400 text-xs font-bold">{data.winners}x {'\u{1F3C6}'}</span>}
+                          {data.runnerUps > 0 && <span className="text-gray-400 text-xs">{data.runnerUps}x {'\u{1F948}'}</span>}
+                          {data.others > 0 && <span className="text-gray-500 text-xs">{data.others}x</span>}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                );
+              })()}
+
               <AnimatePresence>
                 {trophySectionExpanded && (
                   <motion.div
@@ -2176,6 +2213,7 @@ export default function App() {
                     className="overflow-hidden"
                   >
                     <div className="mt-3 space-y-2">
+                      <p className="text-[10px] text-gray-500 uppercase font-semibold">All Results</p>
                       {teamOverviewData.trophies.length > 0 ? (
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                           {teamOverviewData.trophies.map((t: any, i: number) => (
@@ -2193,7 +2231,7 @@ export default function App() {
                                 <div className={cn("text-xs font-bold truncate", getCompetitionTheme(t.competition).color)}>{t.competition}</div>
                                 <div className="text-[10px] text-gray-500">{t.season_name}</div>
                               </div>
-                              <div className="text-[10px] text-gray-400 capitalize flex-shrink-0">{t.result === 'position-1' ? 'Winner' : t.result.startsWith('position-') ? `${t.result.split('-')[1]}${['1'].includes(t.result.split('-')[1]) ? 'st' : ['2'].includes(t.result.split('-')[1]) ? 'nd' : ['3'].includes(t.result.split('-')[1]) ? 'rd' : 'th'}` : t.result.replace(/-/g, ' ')}</div>
+                              <div className="text-[10px] text-gray-400 capitalize flex-shrink-0">{t.result === 'position-1' ? 'Winner' : t.result.startsWith('position-') ? `${t.result.split('-')[1]}${['1','21'].includes(t.result.split('-')[1]) ? 'st' : ['2','22'].includes(t.result.split('-')[1]) ? 'nd' : ['3','23'].includes(t.result.split('-')[1]) ? 'rd' : 'th'}` : t.result.replace(/-/g, ' ')}</div>
                               <div className="flex-shrink-0 opacity-0 group-hover:opacity-100 transition-opacity flex gap-1">
                                 <button onClick={(e) => { e.stopPropagation(); setEditingTrophy(t); setEditTrophyResult(t.result); setEditTrophyDetails(t.details || ''); }} className="text-gray-500 hover:text-blue-400 transition-colors">
                                   <Edit2 className="w-3 h-3" />
@@ -2219,6 +2257,66 @@ export default function App() {
                 )}
               </AnimatePresence>
             </div>
+
+            {/* All-Time Best Streaks */}
+            {teamOverviewData.allTimeStreaks && (
+              <div className="bg-[#12121c] rounded-xl border border-gray-800 overflow-hidden">
+                <div className="px-4 py-3 border-b border-gray-800 flex items-center gap-2">
+                  <Flame className="w-4 h-4 text-orange-400" />
+                  <p className="text-[10px] sm:text-xs text-gray-400 uppercase tracking-wider font-semibold">All-Time Best Streaks</p>
+                </div>
+                <div className="divide-y divide-gray-800/80">
+                  {teamOverviewData.allTimeStreaks.bestWinStreak > 0 && (
+                    <StreakItem
+                      label="Best Win Streak"
+                      value={teamOverviewData.allTimeStreaks.bestWinStreak}
+                      suffix="Matches"
+                      icon={<Trophy className="w-4 h-4 text-amber-500" />}
+                      onClick={teamOverviewData.allTimeStreaks.bestWinStreakMatches?.length > 0 ? () => setStreakDetail({ title: 'All-Time Best Win Streak', matches: teamOverviewData.allTimeStreaks.bestWinStreakMatches }) : undefined}
+                    />
+                  )}
+                  {teamOverviewData.allTimeStreaks.bestUnbeatenStreak > 0 && (
+                    <StreakItem
+                      label="Best Unbeaten Streak"
+                      value={teamOverviewData.allTimeStreaks.bestUnbeatenStreak}
+                      suffix="Matches"
+                      icon={<Shield className="w-4 h-4 text-emerald-500" />}
+                      onClick={teamOverviewData.allTimeStreaks.bestUnbeatenStreakMatches?.length > 0 ? () => setStreakDetail({ title: 'All-Time Best Unbeaten Streak', matches: teamOverviewData.allTimeStreaks.bestUnbeatenStreakMatches }) : undefined}
+                    />
+                  )}
+                  {teamOverviewData.allTimeStreaks.bestCleanSheetStreak > 0 && (
+                    <StreakItem
+                      label="Best Clean Sheet Streak"
+                      value={teamOverviewData.allTimeStreaks.bestCleanSheetStreak}
+                      suffix="Matches"
+                      icon={<Shield className="w-4 h-4 text-blue-500" />}
+                      onClick={teamOverviewData.allTimeStreaks.bestCleanSheetStreakMatches?.length > 0 ? () => setStreakDetail({ title: 'All-Time Best Clean Sheet Streak', matches: teamOverviewData.allTimeStreaks.bestCleanSheetStreakMatches }) : undefined}
+                    />
+                  )}
+                  {teamOverviewData.allTimeStreaks.bestScoringStreak && teamOverviewData.allTimeStreaks.bestScoringStreak.maxMatches > 0 && (
+                    <div
+                      className="p-4 flex items-center justify-between hover:bg-gray-800/40 transition-colors cursor-pointer"
+                      onClick={() => setStreakDetail({ title: 'All-Time Best Scoring Streak', matches: teamOverviewData.allTimeStreaks.bestScoringStreak.matches, playerName: teamOverviewData.allTimeStreaks.bestScoringStreak.name, statKey: 'goals' })}
+                    >
+                      <div className="flex items-center gap-3">
+                        <div className="p-2 bg-rose-500/15 rounded-lg"><Target className="w-4 h-4 text-rose-400" /></div>
+                        <div>
+                          <p className="text-sm font-medium text-white">Best Scoring Streak</p>
+                          <p className="text-xs text-gray-500">{teamOverviewData.allTimeStreaks.bestScoringStreak.name}</p>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <div className="text-right">
+                          <p className="font-bold text-white">{teamOverviewData.allTimeStreaks.bestScoringStreak.maxMatches} <span className="text-xs font-normal text-gray-500">Matches</span></p>
+                          <p className="text-xs font-medium text-emerald-400">{teamOverviewData.allTimeStreaks.bestScoringStreak.maxGoals} Goals</p>
+                        </div>
+                        <ChevronDown className="w-3.5 h-3.5 text-gray-600" />
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
 
             {/* Competition Breakdown */}
             <div className="bg-[#12121c] rounded-xl border border-gray-800 p-4">
@@ -4534,14 +4632,30 @@ export default function App() {
                     <label className="block text-sm font-medium text-gray-400 mb-1">Season</label>
                     <select
                       className="w-full border border-gray-600 bg-[#0f0f1a] text-white rounded-md px-3 py-2 text-sm focus:ring-2 focus:ring-emerald-500 outline-none"
-                      value={standaloneTrophySeasonId || ''}
-                      onChange={(e) => setStandaloneTrophySeasonId(Number(e.target.value) || null)}
+                      value={standaloneTrophySeasonId || 'custom'}
+                      onChange={(e) => {
+                        if (e.target.value === 'custom') {
+                          setStandaloneTrophySeasonId(null);
+                        } else {
+                          setStandaloneTrophySeasonId(Number(e.target.value));
+                          setStandaloneTrophyLabel('');
+                        }
+                      }}
                     >
-                      <option value="">Select season...</option>
+                      <option value="custom">Custom label (no season)...</option>
                       {seasons.map(s => (
                         <option key={s.id} value={s.id}>{s.name}</option>
                       ))}
                     </select>
+                    {!standaloneTrophySeasonId && (
+                      <input
+                        type="text"
+                        placeholder="e.g., 2024/25, Pre-Season, Youth League"
+                        className="w-full mt-2 border border-gray-600 bg-[#0f0f1a] text-white rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 placeholder-gray-500"
+                        value={standaloneTrophyLabel}
+                        onChange={(e) => setStandaloneTrophyLabel(e.target.value)}
+                      />
+                    )}
                   </div>
                   <div>
                     <label className="block text-sm font-medium text-gray-400 mb-1">Competition</label>
@@ -4603,10 +4717,10 @@ export default function App() {
                     />
                   </div>
                   <div className="flex justify-end gap-2 pt-2">
-                    <Button variant="ghost" onClick={() => { setShowStandaloneTrophyForm(false); setStandaloneTrophySeasonId(null); setStandaloneTrophyCompetition(''); setStandaloneTrophyResult(''); setStandaloneTrophyDetails(''); }}>Cancel</Button>
+                    <Button variant="ghost" onClick={() => { setShowStandaloneTrophyForm(false); setStandaloneTrophySeasonId(null); setStandaloneTrophyLabel(''); setStandaloneTrophyCompetition(''); setStandaloneTrophyResult(''); setStandaloneTrophyDetails(''); }}>Cancel</Button>
                     <Button
                       onClick={handleAddStandaloneTrophy}
-                      disabled={!standaloneTrophySeasonId || !standaloneTrophyCompetition || !standaloneTrophyResult}
+                      disabled={(!standaloneTrophySeasonId && !standaloneTrophyLabel.trim()) || !standaloneTrophyCompetition || !standaloneTrophyResult}
                       style={{ backgroundColor: theme.primary }}
                     >
                       Save
