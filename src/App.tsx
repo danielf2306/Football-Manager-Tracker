@@ -273,6 +273,43 @@ const ALL_KNOWN_COMPETITIONS = [
 // Backward compat alias
 const KNOWN_COMPETITIONS = ALL_KNOWN_COMPETITIONS;
 
+// League competitions (show position, not stage)
+const LEAGUE_COMPETITIONS = new Set([
+  "Ligat Ha'Al", 'Premier League', 'La Liga', 'Bundesliga', 'Serie A', 'Ligue 1',
+  'Liga Portugal', 'Eredivisie', 'Scottish Premiership', 'Süper Lig', 'Liga Profesional', 'Brasileirão',
+]);
+
+// Result rank for cup competitions (lower = better)
+const CUP_RESULT_RANK: Record<string, number> = {
+  'winner': 1, 'position-1': 1,
+  'runner-up': 2, 'position-2': 2,
+  'semi-final': 3,
+  'quarter-final': 4,
+  'round-of-16': 5,
+  'playoff': 6,
+  'league-stage': 7,
+  'group-stage': 7,
+  'qualifying-round': 8,
+  'qualified': 9,
+  'not-qualified': 10,
+  'other': 11,
+};
+
+const CUP_RESULT_LABEL: Record<string, string> = {
+  'winner': 'Winner', 'position-1': 'Winner',
+  'runner-up': 'Runner Up', 'position-2': 'Runner Up',
+  'semi-final': 'Semi Final',
+  'quarter-final': 'Quarter Final',
+  'round-of-16': 'Round of 16',
+  'playoff': 'Playoff',
+  'league-stage': 'League Stage',
+  'group-stage': 'League Stage',
+  'qualifying-round': 'Qualifying Round',
+  'qualified': 'Qualified',
+  'not-qualified': 'Not Qualified',
+  'other': 'Other',
+};
+
 interface CompetitionTheme {
   color: string;      // text color
   bg: string;         // background class
@@ -2473,14 +2510,19 @@ export default function App() {
 
               {/* Trophy summary by competition - always visible */}
               {teamOverviewData.trophies.length > 0 && (() => {
-                const grouped: Record<string, { winners: number; runnerUps: number; others: number; trophies: any[] }> = {};
+                const grouped: Record<string, { winners: number; runnerUps: number; others: number; trophies: any[]; bestResult: string }> = {};
                 teamOverviewData.trophies.forEach((t: any) => {
-                  if (!grouped[t.competition]) grouped[t.competition] = { winners: 0, runnerUps: 0, others: 0, trophies: [] };
+                  if (!grouped[t.competition]) grouped[t.competition] = { winners: 0, runnerUps: 0, others: 0, trophies: [], bestResult: t.result };
                   grouped[t.competition].trophies.push(t);
+                  // Track best result for cup competitions
+                  const currentRank = CUP_RESULT_RANK[grouped[t.competition].bestResult] ?? 99;
+                  const newRank = CUP_RESULT_RANK[t.result] ?? 99;
+                  if (newRank < currentRank) grouped[t.competition].bestResult = t.result;
                   if (t.result === 'winner' || t.result === 'position-1') grouped[t.competition].winners++;
                   else if (t.result === 'runner-up' || t.result === 'position-2') grouped[t.competition].runnerUps++;
                   else grouped[t.competition].others++;
                 });
+                const isLeague = (comp: string) => LEAGUE_COMPETITIONS.has(comp);
                 return (
                   <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2">
                     {Object.entries(grouped).sort(([,a], [,b]) => b.winners - a.winners || b.runnerUps - a.runnerUps).map(([comp, data]) => (
@@ -2490,9 +2532,21 @@ export default function App() {
                       )}>
                         <div className={cn("text-sm font-bold flex-1 truncate", getCompetitionTheme(comp).color)}>{comp}</div>
                         <div className="flex items-center gap-1.5 flex-shrink-0">
-                          {data.winners > 0 && <span className="text-amber-400 text-xs font-bold">{data.winners}x {'\u{1F3C6}'}</span>}
-                          {data.runnerUps > 0 && <span className="text-gray-400 text-xs">{data.runnerUps}x {'\u{1F948}'}</span>}
-                          {data.others > 0 && <span className="text-gray-500 text-xs">{data.others}x</span>}
+                          {isLeague(comp) ? (
+                            <>
+                              {data.winners > 0 && <span className="text-amber-400 text-xs font-bold">{data.winners}x {'\u{1F3C6}'}</span>}
+                              {data.runnerUps > 0 && <span className="text-gray-400 text-xs">{data.runnerUps}x {'\u{1F948}'}</span>}
+                              {data.others > 0 && <span className="text-gray-500 text-xs">{data.others}x</span>}
+                            </>
+                          ) : (
+                            <>
+                              {data.winners > 0 ? (
+                                <span className="text-amber-400 text-xs font-bold">{data.winners}x {'\u{1F3C6}'}</span>
+                              ) : (
+                                <span className="text-gray-400 text-xs font-medium">{CUP_RESULT_LABEL[data.bestResult] || data.bestResult.replace(/-/g, ' ')}</span>
+                              )}
+                            </>
+                          )}
                         </div>
                       </div>
                     ))}
@@ -2527,7 +2581,7 @@ export default function App() {
                                 <div className={cn("text-xs font-bold truncate", getCompetitionTheme(t.competition).color)}>{t.competition}</div>
                                 <div className="text-[10px] text-gray-500">{t.season_name}</div>
                               </div>
-                              <div className="text-[10px] text-gray-400 capitalize flex-shrink-0">{t.result === 'position-1' ? 'Winner' : t.result.startsWith('position-') ? `${t.result.split('-')[1]}${['1','21'].includes(t.result.split('-')[1]) ? 'st' : ['2','22'].includes(t.result.split('-')[1]) ? 'nd' : ['3','23'].includes(t.result.split('-')[1]) ? 'rd' : 'th'}` : t.result.replace(/-/g, ' ')}</div>
+                              <div className="text-[10px] text-gray-400 capitalize flex-shrink-0">{t.result === 'position-1' ? 'Winner' : t.result.startsWith('position-') ? `${t.result.split('-')[1]}${['1','21'].includes(t.result.split('-')[1]) ? 'st' : ['2','22'].includes(t.result.split('-')[1]) ? 'nd' : ['3','23'].includes(t.result.split('-')[1]) ? 'rd' : 'th'}` : (CUP_RESULT_LABEL[t.result] || t.result.replace(/-/g, ' '))}</div>
                               <div className="flex-shrink-0 opacity-0 group-hover:opacity-100 transition-opacity flex gap-1">
                                 <button onClick={(e) => { e.stopPropagation(); setEditingTrophy(t); setEditTrophyResult(t.result); setEditTrophyDetails(t.details || ''); }} className="text-gray-500 hover:text-blue-400 transition-colors">
                                   <Edit2 className="w-3 h-3" />
@@ -4584,7 +4638,7 @@ export default function App() {
                           </div>
                           <div className="flex-1 min-w-0">
                             <div className={cn("text-sm font-bold truncate", getCompetitionTheme(t.competition).color)}>{t.competition}</div>
-                            <div className="text-xs text-gray-400 capitalize">{t.result === 'position-1' ? 'Winner' : t.result.startsWith('position-') ? `${t.result.split('-')[1]}${['1','21'].includes(t.result.split('-')[1]) ? 'st' : ['2','22'].includes(t.result.split('-')[1]) ? 'nd' : ['3','23'].includes(t.result.split('-')[1]) ? 'rd' : 'th'} Place` : t.result.replace(/-/g, ' ')}</div>
+                            <div className="text-xs text-gray-400 capitalize">{t.result === 'position-1' ? 'Winner' : t.result.startsWith('position-') ? `${t.result.split('-')[1]}${['1','21'].includes(t.result.split('-')[1]) ? 'st' : ['2','22'].includes(t.result.split('-')[1]) ? 'nd' : ['3','23'].includes(t.result.split('-')[1]) ? 'rd' : 'th'} Place` : (CUP_RESULT_LABEL[t.result] || t.result.replace(/-/g, ' '))}</div>
                             {t.details && <div className="text-xs text-gray-500 mt-0.5 truncate">{t.details}</div>}
                           </div>
                           <div className="flex gap-1 flex-shrink-0">
@@ -5014,7 +5068,7 @@ export default function App() {
                           <option value="qualified">Qualified</option>
                           <option value="not-qualified">Not Qualified</option>
                         </>
-                      ) : trophyCompetition === "Ligat Ha'Al" ? (
+                      ) : LEAGUE_COMPETITIONS.has(trophyCompetition) ? (
                         <>
                           {Array.from({ length: 20 }, (_, i) => i + 1).map(pos => (
                             <option key={pos} value={`position-${pos}`}>{pos}{pos === 1 ? 'st' : pos === 2 ? 'nd' : pos === 3 ? 'rd' : 'th'} Place</option>
@@ -5028,7 +5082,7 @@ export default function App() {
                           <option value="quarter-final">Quarter Final</option>
                           <option value="round-of-16">Round of 16</option>
                           <option value="playoff">Playoff</option>
-                          <option value="group-stage">Group Stage</option>
+                          <option value="league-stage">League Stage</option>
                           <option value="qualifying-round">Qualifying Round</option>
                           <option value="other">Other</option>
                         </>
@@ -5163,7 +5217,7 @@ export default function App() {
                           <option value="qualified">Qualified</option>
                           <option value="not-qualified">Not Qualified</option>
                         </>
-                      ) : editingTrophy.competition === "Ligat Ha'Al" ? (
+                      ) : LEAGUE_COMPETITIONS.has(editingTrophy.competition) ? (
                         <>
                           {Array.from({ length: 20 }, (_, i) => i + 1).map(pos => (
                             <option key={pos} value={`position-${pos}`}>{pos}{pos === 1 ? 'st' : pos === 2 ? 'nd' : pos === 3 ? 'rd' : 'th'} Place</option>
@@ -5177,7 +5231,7 @@ export default function App() {
                           <option value="quarter-final">Quarter Final</option>
                           <option value="round-of-16">Round of 16</option>
                           <option value="playoff">Playoff</option>
-                          <option value="group-stage">Group Stage</option>
+                          <option value="league-stage">League Stage</option>
                           <option value="qualifying-round">Qualifying Round</option>
                           <option value="other">Other</option>
                         </>
@@ -5351,7 +5405,7 @@ export default function App() {
                           <option value="qualified">Qualified</option>
                           <option value="not-qualified">Not Qualified</option>
                         </>
-                      ) : standaloneTrophyCompetition === "Ligat Ha'Al" ? (
+                      ) : LEAGUE_COMPETITIONS.has(standaloneTrophyCompetition) ? (
                         <>
                           {Array.from({ length: 20 }, (_, i) => i + 1).map(pos => (
                             <option key={pos} value={`position-${pos}`}>{pos}{pos === 1 ? 'st' : pos === 2 ? 'nd' : pos === 3 ? 'rd' : 'th'} Place</option>
@@ -5365,7 +5419,7 @@ export default function App() {
                           <option value="quarter-final">Quarter Final</option>
                           <option value="round-of-16">Round of 16</option>
                           <option value="playoff">Playoff</option>
-                          <option value="group-stage">Group Stage</option>
+                          <option value="league-stage">League Stage</option>
                           <option value="qualifying-round">Qualifying Round</option>
                           <option value="other">Other</option>
                         </>
