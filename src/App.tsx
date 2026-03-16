@@ -1035,7 +1035,13 @@ export default function App() {
         body: JSON.stringify({ competition: trophyCompetition, result: trophyResult, details: trophyDetails || null }),
       });
       const data = await res.json();
-      setSeasonTrophies(data);
+      if (!res.ok) {
+        console.error('Failed to save trophy:', data.error);
+        return;
+      }
+      if (Array.isArray(data)) {
+        setSeasonTrophies(data);
+      }
       setShowTrophyForm(false);
       setTrophyCompetition('');
       setTrophyResult('');
