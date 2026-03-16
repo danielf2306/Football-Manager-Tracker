@@ -1900,6 +1900,33 @@ export default function App() {
     return Array.from(monthSet).sort();
   }, [matches]);
 
+  // Keyboard navigation for match detail modal (arrows) and edit modal (Enter to save)
+  useEffect(() => {
+    if (!viewingMatchId && !editingMatch) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (viewingMatchId && !editingMatch) {
+        const sortedForNav = matches.slice().sort((a, b) => (b.match_date || '').localeCompare(a.match_date || ''));
+        const currentIdx = sortedForNav.findIndex(m => m.id === viewingMatchId);
+        if (e.key === 'ArrowLeft' && currentIdx > 0) {
+          e.preventDefault();
+          setViewingMatchId(sortedForNav[currentIdx - 1].id);
+        } else if (e.key === 'ArrowRight' && currentIdx < sortedForNav.length - 1) {
+          e.preventDefault();
+          setViewingMatchId(sortedForNav[currentIdx + 1].id);
+        }
+      }
+      if (editingMatch && e.key === 'Enter' && !e.shiftKey) {
+        const target = e.target as HTMLElement;
+        // Don't trigger save if user is in a textarea or a select
+        if (target.tagName === 'TEXTAREA' || target.tagName === 'SELECT') return;
+        e.preventDefault();
+        handleUpdateMatch();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [viewingMatchId, editingMatch, matches]);
+
   const formatMonthLabel = (ym: string) => {
     const [year, month] = ym.split('-');
     const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -2133,25 +2160,36 @@ export default function App() {
           </div>
 
           <div className="flex items-center gap-1.5 sm:gap-2 flex-shrink-0">
-            <div className="hidden lg:flex items-center gap-1">
-              <select
-                className="border-none text-white text-xs sm:text-sm rounded-md py-1 sm:py-1.5 pl-2 sm:pl-3 pr-6 sm:pr-8 focus:ring-2 focus:ring-white/20 max-w-[160px]"
-                style={{ backgroundColor: theme.primary + 'cc' }}
-                value={selectedCompetition}
-                onChange={(e) => setSelectedCompetition(e.target.value)}
-              >
-                {competitions.map(comp => (
-                  <option key={comp} value={comp}>{comp === 'All' ? 'All Competitions' : comp}</option>
-                ))}
-              </select>
-              <button
-                onClick={() => setShowCompetitionSetup(true)}
-                className="p-1 rounded-md text-white/60 hover:text-white hover:bg-white/10 transition-colors"
-                title="Add competition"
-              >
-                <Plus className="w-4 h-4" />
-              </button>
-            </div>
+            {selectedSeason && competitions.length > 1 && (
+              <div className="hidden lg:flex items-center gap-1 overflow-x-auto scrollbar-hide">
+                {competitions.map(comp => {
+                  const isActive = selectedCompetition === comp;
+                  const compTheme = comp !== 'All' ? getCompetitionTheme(comp) : null;
+                  return (
+                    <button
+                      key={comp}
+                      className={cn(
+                        "flex-shrink-0 px-2.5 py-1 rounded-full text-xs font-semibold border transition-all",
+                        isActive
+                          ? "text-white border-white/30"
+                          : "text-white/60 border-transparent hover:text-white hover:bg-white/10"
+                      )}
+                      style={isActive ? { backgroundColor: 'rgba(255,255,255,0.2)', borderColor: 'rgba(255,255,255,0.4)' } : {}}
+                      onClick={() => setSelectedCompetition(isActive && comp !== 'All' ? 'All' : comp)}
+                    >
+                      {comp === 'All' ? 'All' : comp}
+                    </button>
+                  );
+                })}
+                <button
+                  onClick={() => setShowCompetitionSetup(true)}
+                  className="flex-shrink-0 p-1 rounded-md text-white/60 hover:text-white hover:bg-white/10 transition-colors"
+                  title="Add competition"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            )}
             <select
               className="border-none text-white text-xs sm:text-sm rounded-md py-1 sm:py-1.5 pl-2 sm:pl-3 pr-6 sm:pr-8 focus:ring-2 focus:ring-white/20 max-w-[120px] sm:max-w-none"
               style={{ backgroundColor: theme.primary + 'cc' }}
@@ -2232,23 +2270,31 @@ export default function App() {
           </div>
         </div>
         {/* Mobile/tablet competition filter - shown below header on screens < lg */}
-        {selectedSeason && <div className="lg:hidden px-3 pb-2 flex items-center gap-1.5">
-          <select
-            className="flex-1 border-none text-white text-xs rounded-md py-1.5 pl-2 pr-6 focus:ring-2 focus:ring-white/20"
-            style={{ backgroundColor: theme.primary + 'cc' }}
-            value={selectedCompetition}
-            onChange={(e) => setSelectedCompetition(e.target.value)}
-          >
-            {competitions.map(comp => (
-              <option key={comp} value={comp}>{comp === 'All' ? 'All Competitions' : comp}</option>
-            ))}
-          </select>
+        {selectedSeason && competitions.length > 1 && <div className="lg:hidden px-3 pb-2 flex items-center gap-1 overflow-x-auto scrollbar-hide">
+          {competitions.map(comp => {
+            const isActive = selectedCompetition === comp;
+            return (
+              <button
+                key={comp}
+                className={cn(
+                  "flex-shrink-0 px-2.5 py-1 rounded-full text-xs font-semibold border transition-all",
+                  isActive
+                    ? "text-white border-white/30"
+                    : "text-white/60 border-transparent hover:text-white hover:bg-white/10"
+                )}
+                style={isActive ? { backgroundColor: 'rgba(255,255,255,0.2)', borderColor: 'rgba(255,255,255,0.4)' } : {}}
+                onClick={() => setSelectedCompetition(isActive && comp !== 'All' ? 'All' : comp)}
+              >
+                {comp === 'All' ? 'All' : comp}
+              </button>
+            );
+          })}
           <button
             onClick={() => setShowCompetitionSetup(true)}
-            className="p-1.5 rounded-md text-white/60 hover:text-white hover:bg-white/10 transition-colors"
+            className="flex-shrink-0 p-1 rounded-md text-white/60 hover:text-white hover:bg-white/10 transition-colors"
             title="Add competition"
           >
-            <Plus className="w-4 h-4" />
+            <Plus className="w-3.5 h-3.5" />
           </button>
         </div>}
       </header>
@@ -7656,88 +7702,6 @@ export default function App() {
           </div>
         </div>
 
-        {/* Best-Ever Streaks Table */}
-        {streaks && ((streaks.bestOverallWinStreak != null && streaks.bestOverallWinStreak > 0) || (streaks.bestLeagueWinStreak != null && streaks.bestLeagueWinStreak > 0) || (streaks.bestCleanSheetStreak != null && streaks.bestCleanSheetStreak > 0) || (streaks.bestScoringStreak && streaks.bestScoringStreak.maxMatches > 0) || (streaks.bestAssistStreak && streaks.bestAssistStreak.maxMatches > 0)) && (
-          <div className="bg-[#12121c] rounded-2xl border border-gray-800 overflow-hidden shadow-lg shadow-black/30 mt-6">
-            <div className="px-5 py-3 border-b border-gray-800 flex items-center gap-2">
-              <Award className="w-5 h-5 text-amber-400" />
-              <h3 className="text-lg font-bold text-white">Best-Ever Streaks</h3>
-            </div>
-            <div className="p-0">
-              <div className="divide-y divide-gray-800/80">
-                {(streaks.bestOverallWinStreak || 0) > 0 && (
-                  <StreakItem
-                    label="Best Win Streak"
-                    value={streaks.bestOverallWinStreak || 0}
-                    suffix="Matches"
-                    icon={<Trophy className="w-4 h-4 text-amber-500" />}
-                    onClick={streaks.bestOverallWinStreakMatches && streaks.bestOverallWinStreakMatches.length > 0 ? () => setStreakDetail({ title: 'Best-Ever Win Streak', matches: streaks.bestOverallWinStreakMatches! }) : undefined}
-                  />
-                )}
-                {(streaks.bestLeagueWinStreak || 0) > 0 && (
-                  <StreakItem
-                    label="Best League Win Streak"
-                    value={streaks.bestLeagueWinStreak || 0}
-                    suffix="Matches"
-                    icon={<Trophy className="w-4 h-4 text-emerald-500" />}
-                    onClick={streaks.bestLeagueWinStreakMatches && streaks.bestLeagueWinStreakMatches.length > 0 ? () => setStreakDetail({ title: 'Best-Ever League Win Streak', matches: streaks.bestLeagueWinStreakMatches! }) : undefined}
-                  />
-                )}
-                {(streaks.bestCleanSheetStreak || 0) > 0 && (
-                  <StreakItem
-                    label="Best Clean Sheet Streak"
-                    value={streaks.bestCleanSheetStreak || 0}
-                    suffix="Matches"
-                    icon={<Shield className="w-4 h-4 text-blue-500" />}
-                    onClick={streaks.bestCleanSheetStreakMatches && streaks.bestCleanSheetStreakMatches.length > 0 ? () => setStreakDetail({ title: 'Best-Ever Clean Sheet Streak', matches: streaks.bestCleanSheetStreakMatches! }) : undefined}
-                  />
-                )}
-                {streaks.bestScoringStreak && streaks.bestScoringStreak.maxMatches > 0 && (
-                  <div
-                    className="p-4 flex items-center justify-between hover:bg-gray-800/40 transition-colors cursor-pointer"
-                    onClick={() => setStreakDetail({ title: 'Best-Ever Scoring Streak', matches: streaks.bestScoringStreak!.matches, playerName: streaks.bestScoringStreak!.name, statKey: 'goals' })}
-                  >
-                    <div className="flex items-center gap-3">
-                      <div className="p-2 bg-rose-500/15 rounded-lg"><Target className="w-4 h-4 text-rose-400" /></div>
-                      <div>
-                        <p className="text-sm font-medium text-white">Best Scoring Streak</p>
-                        <p className="text-xs text-gray-500 hover:text-emerald-400 cursor-pointer transition-colors" onClick={(e) => { e.stopPropagation(); navigateToPlayer(streaks.bestScoringStreak!.name); }}>{streaks.bestScoringStreak.name}</p>
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <div className="text-right">
-                        <p className="font-bold text-white">{streaks.bestScoringStreak.maxMatches} <span className="text-xs font-normal text-gray-500">Matches</span></p>
-                        <p className="text-xs font-medium text-emerald-400">{streaks.bestScoringStreak.maxGoals} Goals</p>
-                      </div>
-                      <ChevronDown className="w-3.5 h-3.5 text-gray-600" />
-                    </div>
-                  </div>
-                )}
-                {streaks.bestAssistStreak && streaks.bestAssistStreak.maxMatches > 0 && (
-                  <div
-                    className="p-4 flex items-center justify-between hover:bg-gray-800/40 transition-colors cursor-pointer"
-                    onClick={() => setStreakDetail({ title: 'Best-Ever Assist Streak', matches: streaks.bestAssistStreak!.matches, playerName: streaks.bestAssistStreak!.name, statKey: 'assists' })}
-                  >
-                    <div className="flex items-center gap-3">
-                      <div className="p-2 bg-blue-500/15 rounded-lg"><Users className="w-4 h-4 text-blue-400" /></div>
-                      <div>
-                        <p className="text-sm font-medium text-white">Best Assist Streak</p>
-                        <p className="text-xs text-gray-500 hover:text-blue-400 cursor-pointer transition-colors" onClick={(e) => { e.stopPropagation(); navigateToPlayer(streaks.bestAssistStreak!.name); }}>{streaks.bestAssistStreak.name}</p>
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <div className="text-right">
-                        <p className="font-bold text-white">{streaks.bestAssistStreak.maxMatches} <span className="text-xs font-normal text-gray-500">Matches</span></p>
-                        <p className="text-xs font-medium text-blue-400">{streaks.bestAssistStreak.maxAssists} Assists</p>
-                      </div>
-                      <ChevronDown className="w-3.5 h-3.5 text-gray-600" />
-                    </div>
-                  </div>
-                )}
-              </div>
-            </div>
-          </div>
-        )}
 
         {/* Rival Manager Widget */}
         {seasonManagers.length > 0 && (() => {
