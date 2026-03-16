@@ -2230,9 +2230,9 @@ app.put('/api/players/:id', (req, res) => {
     // No conflict — simple rename
     db.prepare('UPDATE players SET name = ?, position = ? WHERE id = ?').run(name, position || null, playerId);
     res.json({ success: true });
-  } catch (error) {
+  } catch (error: any) {
     console.error('Error updating player:', error);
-    res.status(500).json({ error: 'Failed to update player' });
+    res.status(500).json({ error: error.message || 'Failed to update player' });
   }
 });
 
