@@ -5198,7 +5198,7 @@ export default function App() {
                             }
                           }}
                         />
-                        <Button type="button" size="sm" onClick={handleUpdatePlayerName} className="bg-emerald-600 hover:bg-emerald-700">Save</Button>
+                        <Button type="button" size="sm" onClick={() => handleUpdatePlayerName()} className="bg-emerald-600 hover:bg-emerald-700">Save</Button>
                         <Button type="button" size="sm" variant="ghost" onClick={() => {
                           setIsEditingPlayerName(false);
                           setEditingPlayerName(selectedPlayerCard.name);
