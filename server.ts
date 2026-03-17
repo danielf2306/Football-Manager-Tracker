@@ -2036,17 +2036,53 @@ app.get('/api/teams/:teamName/overview', (req, res) => {
     const goalsFor = allMatches.reduce((acc: number, m: any) => acc + m.goals_for, 0);
     const goalsAgainst = allMatches.reduce((acc: number, m: any) => acc + m.goals_against, 0);
     const cleanSheets = allMatches.filter((m: any) => m.goals_against === 0).length;
-    const avgPossession = totalMatches > 0 ? allMatches.reduce((acc: number, m: any) => acc + m.possession, 0) / totalMatches : 0;
-    const avgXg = totalMatches > 0 ? allMatches.reduce((acc: number, m: any) => acc + m.xg, 0) / totalMatches : 0;
-    const totalShots = allMatches.reduce((acc: number, m: any) => acc + (m.total_shots || 0), 0);
-    const totalShotsOnTarget = allMatches.reduce((acc: number, m: any) => acc + (m.shots_on_target || 0), 0);
-    const avgPassAccuracy = totalMatches > 0 ? allMatches.reduce((acc: number, m: any) => acc + (m.pass_accuracy || 0), 0) / totalMatches : 0;
-    const totalCorners = allMatches.reduce((acc: number, m: any) => acc + (m.corners || 0), 0);
-    const totalFouls = allMatches.reduce((acc: number, m: any) => acc + (m.fouls || 0), 0);
-    const totalClearCutChances = allMatches.reduce((acc: number, m: any) => acc + (m.clear_cut_chances || 0), 0);
-    const totalWoodwork = allMatches.reduce((acc: number, m: any) => acc + (m.woodwork || 0), 0);
     const totalPenaltiesWon = allMatches.reduce((acc: number, m: any) => acc + (m.penalties_won || 0), 0);
     const totalPenaltiesScored = allMatches.reduce((acc: number, m: any) => acc + (m.penalties_scored || 0), 0);
+    const totalOwnGoals = allMatches.reduce((acc: number, m: any) => acc + (m.own_goals || 0), 0);
+
+    // Advanced stats with per-stat counters (only count matches where stat is non-zero)
+    let totalPossession = 0, countPossession = 0;
+    let totalXg = 0, countXg = 0;
+    let totalOppda = 0, countOppda = 0;
+    let totalShotConv = 0, countShotConv = 0;
+    let totalShots = 0, totalShotsOnTarget = 0;
+    let totalCorners = 0, countCorners = 0;
+    let totalFouls = 0, totalOffsides = 0;
+    let totalClearCutChances = 0, countClearCutChances = 0;
+    let totalPassAccuracy = 0, countPassAccuracy = 0;
+    let totalWoodwork = 0, countWoodwork = 0;
+    let totalFinalThirdPasses = 0, countFinalThirdPasses = 0;
+    let totalCrossesCompleted = 0, totalCrossesTotal = 0;
+    let advancedMatchCount = 0;
+
+    allMatches.forEach((m: any) => {
+      if (m.has_advanced_stats !== 0) {
+        advancedMatchCount++;
+        totalFouls += (m.fouls || 0);
+        totalOffsides += (m.offsides || 0);
+        if (m.total_shots) { totalShots += m.total_shots; }
+        if (m.shots_on_target) { totalShotsOnTarget += m.shots_on_target; }
+        if (m.crosses_completed) { totalCrossesCompleted += m.crosses_completed; }
+        if (m.crosses_total) { totalCrossesTotal += m.crosses_total; }
+        if (m.possession) { totalPossession += m.possession; countPossession++; }
+        if (m.xg) { totalXg += m.xg; countXg++; }
+        if (m.oppda) { totalOppda += m.oppda; countOppda++; }
+        if (m.shot_conversion) { totalShotConv += m.shot_conversion; countShotConv++; }
+        if (m.corners) { totalCorners += m.corners; countCorners++; }
+        if (m.clear_cut_chances) { totalClearCutChances += m.clear_cut_chances; countClearCutChances++; }
+        if (m.pass_accuracy) { totalPassAccuracy += m.pass_accuracy; countPassAccuracy++; }
+        if (m.woodwork) { totalWoodwork += m.woodwork; countWoodwork++; }
+        if (m.final_third_passes) { totalFinalThirdPasses += m.final_third_passes; countFinalThirdPasses++; }
+      }
+    });
+
+    const avgPossession = countPossession > 0 ? totalPossession / countPossession : 0;
+    const avgXg = countXg > 0 ? totalXg / countXg : 0;
+    const avgOppda = countOppda > 0 ? totalOppda / countOppda : 0;
+    const avgPassAccuracy = countPassAccuracy > 0 ? totalPassAccuracy / countPassAccuracy : 0;
+    const shotConversion = totalShots > 0 ? (goalsFor / totalShots) * 100 : 0;
+    const shotsOnTargetPct = totalShots > 0 ? (totalShotsOnTarget / totalShots) * 100 : 0;
+    const crossingAccuracy = totalCrossesTotal > 0 ? (totalCrossesCompleted / totalCrossesTotal) * 100 : 0;
 
     // Player all-time stats
     const playerMap: Record<string, { name: string; goals: number; assists: number; matches: number; totalRating: number; ratedMatches: number }> = {};
@@ -2166,7 +2202,15 @@ app.get('/api/teams/:teamName/overview', (req, res) => {
       seasons: seasonSummaries,
       totalSeasons: seasons.length,
       record: { totalMatches, wins, draws, losses, goalsFor, goalsAgainst, cleanSheets, winRate: totalMatches > 0 ? (wins / totalMatches * 100) : 0 },
-      stats: { avgPossession, avgXg, totalShots, totalShotsOnTarget, avgPassAccuracy, totalCorners, totalFouls, totalClearCutChances, totalWoodwork, totalPenaltiesWon, totalPenaltiesScored },
+      stats: {
+        avgPossession, avgXg, avgOppda, shotConversion, shotsOnTargetPct, avgPassAccuracy, crossingAccuracy,
+        totalShots, totalShotsOnTarget, totalCorners, totalFouls, totalOffsides,
+        totalClearCutChances, totalWoodwork, totalFinalThirdPasses, totalOwnGoals,
+        totalPenaltiesWon, totalPenaltiesScored, totalCrossesCompleted, totalCrossesTotal,
+        advancedMatchCount,
+        // Per-stat counts for transparency
+        countCorners, countClearCutChances, countWoodwork,
+      },
       trophies: allTrophies,
       topPlayers: players.slice(0, 20),
       competitionBreakdown: fullCompMap,

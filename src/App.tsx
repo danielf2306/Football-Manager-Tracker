@@ -2626,28 +2626,40 @@ export default function App() {
             </div>
 
             {/* Advanced Stats */}
+            {teamOverviewData.stats.advancedMatchCount > 0 && (
             <div className="bg-[#12121c] rounded-xl border border-gray-800 p-4">
               <p className="text-[10px] sm:text-xs text-gray-400 uppercase tracking-wider mb-3 flex items-center gap-1 font-semibold">
                 <Activity className="w-3.5 h-3.5" /> Advanced Stats (Averages)
               </p>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                 {[
-                  { label: 'Possession', value: `${teamOverviewData.stats.avgPossession.toFixed(1)}%` },
-                  { label: 'xG', value: teamOverviewData.stats.avgXg.toFixed(2) },
-                  { label: 'Pass Accuracy', value: `${teamOverviewData.stats.avgPassAccuracy.toFixed(1)}%` },
-                  { label: 'Shots/Match', value: (teamOverviewData.stats.totalShots / teamOverviewData.record.totalMatches).toFixed(1) },
-                  { label: 'On Target/Match', value: (teamOverviewData.stats.totalShotsOnTarget / teamOverviewData.record.totalMatches).toFixed(1) },
-                  { label: 'Corners/Match', value: (teamOverviewData.stats.totalCorners / teamOverviewData.record.totalMatches).toFixed(1) },
-                  { label: 'Penalties', value: `${teamOverviewData.stats.totalPenaltiesScored}/${teamOverviewData.stats.totalPenaltiesWon}` },
-                  { label: 'Woodwork', value: teamOverviewData.stats.totalWoodwork },
-                ].map(s => (
+                  { label: 'Possession', value: teamOverviewData.stats.avgPossession > 0 ? `${teamOverviewData.stats.avgPossession.toFixed(1)}%` : '-' },
+                  { label: 'xG', value: teamOverviewData.stats.avgXg > 0 ? teamOverviewData.stats.avgXg.toFixed(2) : '-' },
+                  { label: 'OPPDA', value: teamOverviewData.stats.avgOppda > 0 ? teamOverviewData.stats.avgOppda.toFixed(2) : '-', subtitle: 'lower is better' },
+                  { label: 'Shot Conversion', value: teamOverviewData.stats.shotConversion > 0 ? `${teamOverviewData.stats.shotConversion.toFixed(1)}%` : '-' },
+                  { label: 'Shots on Target', value: teamOverviewData.stats.shotsOnTargetPct > 0 ? `${teamOverviewData.stats.shotsOnTargetPct.toFixed(1)}%` : '-', subtitle: teamOverviewData.stats.totalShots ? `${teamOverviewData.stats.totalShotsOnTarget}/${teamOverviewData.stats.totalShots}` : undefined },
+                  { label: 'Pass Accuracy', value: teamOverviewData.stats.avgPassAccuracy > 0 ? `${teamOverviewData.stats.avgPassAccuracy.toFixed(1)}%` : '-' },
+                  { label: 'Crossing Accuracy', value: teamOverviewData.stats.crossingAccuracy > 0 ? `${teamOverviewData.stats.crossingAccuracy.toFixed(1)}%` : '-', subtitle: teamOverviewData.stats.totalCrossesTotal ? `${teamOverviewData.stats.totalCrossesCompleted}/${teamOverviewData.stats.totalCrossesTotal}` : undefined },
+                  { label: 'Shots/Match', value: teamOverviewData.stats.advancedMatchCount > 0 ? (teamOverviewData.stats.totalShots / teamOverviewData.stats.advancedMatchCount).toFixed(1) : '-' },
+                  { label: 'On Target/Match', value: teamOverviewData.stats.advancedMatchCount > 0 ? (teamOverviewData.stats.totalShotsOnTarget / teamOverviewData.stats.advancedMatchCount).toFixed(1) : '-' },
+                  { label: 'Corners/Match', value: teamOverviewData.stats.countCorners > 0 ? (teamOverviewData.stats.totalCorners / teamOverviewData.stats.countCorners).toFixed(1) : '-' },
+                  { label: 'Clear Cut Chances', value: teamOverviewData.stats.countClearCutChances > 0 ? (teamOverviewData.stats.totalClearCutChances / teamOverviewData.stats.countClearCutChances).toFixed(1) : '-', subtitle: 'per match avg' },
+                  { label: 'Final Third Passes', value: teamOverviewData.stats.totalFinalThirdPasses > 0 ? (teamOverviewData.stats.totalFinalThirdPasses / teamOverviewData.stats.advancedMatchCount).toFixed(1) : '-', subtitle: 'per match avg' },
+                  { label: 'Fouls/Match', value: teamOverviewData.stats.advancedMatchCount > 0 ? (teamOverviewData.stats.totalFouls / teamOverviewData.stats.advancedMatchCount).toFixed(1) : '-', subtitle: 'lower is better' },
+                  { label: 'Offsides/Match', value: teamOverviewData.stats.advancedMatchCount > 0 ? (teamOverviewData.stats.totalOffsides / teamOverviewData.stats.advancedMatchCount).toFixed(1) : '-', subtitle: 'lower is better' },
+                  { label: 'Woodwork/Match', value: teamOverviewData.stats.countWoodwork > 0 ? (teamOverviewData.stats.totalWoodwork / teamOverviewData.stats.countWoodwork).toFixed(1) : '-' },
+                  { label: 'Penalties', value: `${teamOverviewData.stats.totalPenaltiesScored}/${teamOverviewData.stats.totalPenaltiesWon}`, subtitle: 'scored / won' },
+                  { label: 'Own Goals', value: teamOverviewData.stats.totalOwnGoals || 0, subtitle: 'opponent o.g.' },
+                ].filter(s => s.value !== '-' && s.value !== '0').map(s => (
                   <div key={s.label} className="bg-[#0a0a15] rounded-lg p-2.5 text-center border border-gray-800/30">
                     <div className="text-[9px] text-gray-500 uppercase tracking-wider">{s.label}</div>
                     <div className="text-sm font-bold text-white">{s.value}</div>
+                    {s.subtitle && <div className="text-[8px] text-gray-600 mt-0.5">{s.subtitle}</div>}
                   </div>
                 ))}
               </div>
             </div>
+            )}
 
             {/* Trophies - Summary by Competition */}
             <div className="bg-[#12121c] rounded-xl border border-gray-800 p-4">
