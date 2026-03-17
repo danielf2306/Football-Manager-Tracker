@@ -119,7 +119,11 @@ app.get('/api/seasons/:id/stats', (req, res) => {
   let totalCrossesCompleted = 0, totalCrossesTotal = 0;
   let totalClearCutChances = 0, totalPassAccuracy = 0;
   let totalWoodwork = 0, totalFinalThirdPasses = 0, totalOffsides = 0, totalOwnGoals = 0;
-  let advancedMatchCount = 0; // Only matches with advanced stats count toward averages
+  let advancedMatchCount = 0;
+  // Per-stat counters: only count matches where the stat is non-zero (except fouls & offsides which always count)
+  let countPossession = 0, countXg = 0, countOppda = 0, countShotConv = 0;
+  let countCorners = 0, countClearCutChances = 0, countPassAccuracy = 0;
+  let countWoodwork = 0, countFinalThirdPasses = 0;
 
   matches.forEach((m: any) => {
     goalsFor += m.goals_for;
@@ -129,23 +133,27 @@ app.get('/api/seasons/:id/stats', (req, res) => {
     // Only include matches with advanced stats in average calculations
     if (m.has_advanced_stats !== 0) {
       advancedMatchCount++;
-      totalPossession += m.possession;
-      totalXg += m.xg;
-      totalOppda += m.oppda;
-      totalShotConv += m.shot_conversion;
-      totalShotsOnTarget += (m.shots_on_target || 0);
-      totalShots += (m.total_shots || 0);
+
+      // For fouls and offsides: always count (even when 0)
+      totalFouls += (m.fouls || 0);
+      totalOffsides += (m.offsides || 0);
+
+      // For all other stats: only include in average when non-zero
+      if (m.possession) { totalPossession += m.possession; countPossession++; }
+      if (m.xg) { totalXg += m.xg; countXg++; }
+      if (m.oppda) { totalOppda += m.oppda; countOppda++; }
+      if (m.shot_conversion) { totalShotConv += m.shot_conversion; countShotConv++; }
+      if (m.shots_on_target) { totalShotsOnTarget += m.shots_on_target; }
+      if (m.total_shots) { totalShots += m.total_shots; }
       totalPenaltiesWon += (m.penalties_won || 0);
       totalPenaltiesScored += (m.penalties_scored || 0);
-      totalCorners += (m.corners || 0);
-      totalFouls += (m.fouls || 0);
-      totalCrossesCompleted += (m.crosses_completed || 0);
-      totalCrossesTotal += (m.crosses_total || 0);
-      totalClearCutChances += (m.clear_cut_chances || 0);
-      totalPassAccuracy += (m.pass_accuracy || 0);
-      totalWoodwork += (m.woodwork || 0);
-      totalFinalThirdPasses += (m.final_third_passes || 0);
-      totalOffsides += (m.offsides || 0);
+      if (m.corners) { totalCorners += m.corners; countCorners++; }
+      if (m.crosses_completed) { totalCrossesCompleted += m.crosses_completed; }
+      if (m.crosses_total) { totalCrossesTotal += m.crosses_total; }
+      if (m.clear_cut_chances) { totalClearCutChances += m.clear_cut_chances; countClearCutChances++; }
+      if (m.pass_accuracy) { totalPassAccuracy += m.pass_accuracy; countPassAccuracy++; }
+      if (m.woodwork) { totalWoodwork += m.woodwork; countWoodwork++; }
+      if (m.final_third_passes) { totalFinalThirdPasses += m.final_third_passes; countFinalThirdPasses++; }
     }
   });
 
@@ -155,11 +163,10 @@ app.get('/api/seasons/:id/stats', (req, res) => {
   });
 
   const matchCount = matches.length;
-  const advCount = advancedMatchCount || 1; // avoid division by zero
   const teamStats = matchCount > 0 ? {
-    average_possession: advancedMatchCount > 0 ? (totalPossession / advCount).toFixed(1) : '0.0',
-    xg: advancedMatchCount > 0 ? (totalXg / advCount).toFixed(2) : '0.00',
-    oppda: advancedMatchCount > 0 ? (totalOppda / advCount).toFixed(2) : '0.00',
+    average_possession: countPossession > 0 ? (totalPossession / countPossession).toFixed(1) : '0.0',
+    xg: countXg > 0 ? (totalXg / countXg).toFixed(2) : '0.00',
+    oppda: countOppda > 0 ? (totalOppda / countOppda).toFixed(2) : '0.00',
     shot_conversion: totalShots > 0 ? ((goalsFor / totalShots) * 100).toFixed(1) : '0.0',
     goals_for: goalsFor,
     goals_against: goalsAgainst,
@@ -171,16 +178,16 @@ app.get('/api/seasons/:id/stats', (req, res) => {
     total_shots: totalShots,
     penalties_scored: totalPenaltiesScored,
     penalties_won: totalPenaltiesWon,
-    avg_corners: advancedMatchCount > 0 ? (totalCorners / advCount).toFixed(1) : '0.0',
-    avg_fouls: advancedMatchCount > 0 ? (totalFouls / advCount).toFixed(1) : '0.0',
+    avg_corners: countCorners > 0 ? (totalCorners / countCorners).toFixed(1) : '0.0',
+    avg_fouls: advancedMatchCount > 0 ? (totalFouls / advancedMatchCount).toFixed(1) : '0.0',
     crossing_accuracy: totalCrossesTotal > 0 ? ((totalCrossesCompleted / totalCrossesTotal) * 100).toFixed(1) : null,
     total_crosses_completed: totalCrossesCompleted,
     total_crosses_total: totalCrossesTotal,
-    avg_clear_cut_chances: advancedMatchCount > 0 ? (totalClearCutChances / advCount).toFixed(1) : '0.0',
-    avg_pass_accuracy: advancedMatchCount > 0 ? (totalPassAccuracy / advCount).toFixed(1) : '0.0',
-    avg_woodwork: advancedMatchCount > 0 ? (totalWoodwork / advCount).toFixed(1) : '0.0',
-    avg_final_third_passes: advancedMatchCount > 0 ? (totalFinalThirdPasses / advCount).toFixed(1) : '0.0',
-    avg_offsides: advancedMatchCount > 0 ? (totalOffsides / advCount).toFixed(1) : '0.0',
+    avg_clear_cut_chances: countClearCutChances > 0 ? (totalClearCutChances / countClearCutChances).toFixed(1) : '0.0',
+    avg_pass_accuracy: countPassAccuracy > 0 ? (totalPassAccuracy / countPassAccuracy).toFixed(1) : '0.0',
+    avg_woodwork: countWoodwork > 0 ? (totalWoodwork / countWoodwork).toFixed(1) : '0.0',
+    avg_final_third_passes: countFinalThirdPasses > 0 ? (totalFinalThirdPasses / countFinalThirdPasses).toFixed(1) : '0.0',
+    avg_offsides: advancedMatchCount > 0 ? (totalOffsides / advancedMatchCount).toFixed(1) : '0.0',
     total_own_goals: totalOwnGoals,
   } : null;
 
