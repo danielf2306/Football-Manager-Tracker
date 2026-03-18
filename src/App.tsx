@@ -1554,6 +1554,16 @@ export default function App() {
           </div>
 
           <div className="flex items-center gap-1.5 sm:gap-2 flex-shrink-0">
+            {selectedSeason && (
+              <button
+                onClick={() => { setSelectedSeason(null); if (!teamOverviewData) fetchTeamOverview(); }}
+                className="p-1.5 rounded-md text-white/80 hover:text-white hover:bg-white/10 transition-colors"
+                title="Back to Home"
+              >
+                <Home className="w-4 h-4 sm:w-5 sm:h-5" />
+              </button>
+            )}
+            {selectedSeason && (
             <div className="hidden lg:flex items-center gap-1">
               <select
                 className="border-none text-white text-xs sm:text-sm rounded-md py-1 sm:py-1.5 pl-2 sm:pl-3 pr-6 sm:pr-8 focus:ring-2 focus:ring-white/20 max-w-[160px]"
@@ -1573,6 +1583,7 @@ export default function App() {
                 <Plus className="w-4 h-4" />
               </button>
             </div>
+            )}
             <select
               className="border-none text-white text-xs sm:text-sm rounded-md py-1 sm:py-1.5 pl-2 sm:pl-3 pr-6 sm:pr-8 focus:ring-2 focus:ring-white/20 max-w-[120px] sm:max-w-none"
               style={{ backgroundColor: theme.primary + 'cc' }}
@@ -1599,18 +1610,18 @@ export default function App() {
             <Button
               variant="outline"
               size="sm"
-              className="bg-transparent border-white/30 text-white hover:bg-white/10 hover:text-white hidden md:flex"
+              className="bg-transparent border-white/30 text-white hover:bg-white/10 hover:text-white hidden md:flex p-1.5 lg:px-3"
               onClick={() => setShowMonthlySummary(true)}
             >
-              <Calendar className="w-4 h-4 mr-1" /> Summary
+              <Calendar className="w-4 h-4 lg:mr-1" /> <span className="hidden lg:inline">Summary</span>
             </Button>
             <Button
               variant="outline"
               size="sm"
-              className="bg-transparent border-amber-400/50 text-amber-100 hover:bg-amber-500/20 hover:text-white hidden md:flex"
+              className="bg-transparent border-amber-400/50 text-amber-100 hover:bg-amber-500/20 hover:text-white hidden md:flex p-1.5 lg:px-3"
               onClick={fetchSeasonSummary}
             >
-              <Award className="w-4 h-4 mr-1" /> Season Review
+              <Award className="w-4 h-4 lg:mr-1" /> <span className="hidden lg:inline">Season Review</span>
             </Button>
             </>
             )}
@@ -1622,6 +1633,8 @@ export default function App() {
             >
               <Plus className="w-4 h-4" /> <span className="hidden sm:inline ml-1">New Season</span>
             </Button>
+            {!selectedSeason && (
+            <>
             <Button
               variant="outline"
               size="sm"
@@ -1640,16 +1653,19 @@ export default function App() {
             >
               <Upload className="w-4 h-4" />
             </Button>
+            </>
+            )}
+            {selectedSeason && (
             <Button
               variant="outline"
               size="sm"
               className="bg-rose-500/20 border-rose-400/50 text-rose-100 hover:bg-rose-500/30 hover:text-white p-1.5 sm:px-3"
               onClick={handleDeleteData}
-              disabled={!selectedSeason}
               title="Delete Data"
             >
               <Trash2 className="w-4 h-4" />
             </Button>
+            )}
           </div>
         </div>
         {/* Mobile/tablet competition filter - shown below header on screens < lg */}
