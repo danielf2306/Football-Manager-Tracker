@@ -2364,36 +2364,6 @@ export default function App() {
                 <Home className="w-4 h-4 sm:w-5 sm:h-5" />
               </button>
             )}
-            {selectedSeason && competitions.length > 1 && (
-              <div className="hidden lg:flex items-center gap-1 overflow-x-auto scrollbar-hide">
-                {competitions.map(comp => {
-                  const isActive = selectedCompetition === comp;
-                  const compTheme = comp !== 'All' ? getCompetitionTheme(comp) : null;
-                  return (
-                    <button
-                      key={comp}
-                      className={cn(
-                        "flex-shrink-0 px-2.5 py-1 rounded-full text-xs font-semibold border transition-all",
-                        isActive
-                          ? "text-white border-white/30"
-                          : "text-white/60 border-transparent hover:text-white hover:bg-white/10"
-                      )}
-                      style={isActive ? { backgroundColor: 'rgba(255,255,255,0.2)', borderColor: 'rgba(255,255,255,0.4)' } : {}}
-                      onClick={() => setSelectedCompetition(isActive && comp !== 'All' ? 'All' : comp)}
-                    >
-                      {comp === 'All' ? 'All' : comp}
-                    </button>
-                  );
-                })}
-                <button
-                  onClick={() => setShowCompetitionSetup(true)}
-                  className="flex-shrink-0 p-1 rounded-md text-white/60 hover:text-white hover:bg-white/10 transition-colors"
-                  title="Add competition"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            )}
             <select
               className="border-none text-white text-xs sm:text-sm rounded-md py-1 sm:py-1.5 pl-2 sm:pl-3 pr-6 sm:pr-8 focus:ring-2 focus:ring-white/20 max-w-[120px] sm:max-w-none"
               style={{ backgroundColor: theme.primary + 'cc' }}
@@ -2478,8 +2448,8 @@ export default function App() {
             )}
           </div>
         </div>
-        {/* Mobile/tablet competition filter - shown below header on screens < lg */}
-        {selectedSeason && competitions.length > 1 && <div className="lg:hidden px-3 pb-2 flex items-center gap-1 overflow-x-auto scrollbar-hide">
+        {/* Competition filter - secondary row below toolbar */}
+        {selectedSeason && competitions.length > 1 && <div className="px-3 lg:px-8 pb-2 flex items-center gap-1 overflow-x-auto scrollbar-hide">
           {competitions.map(comp => {
             const isActive = selectedCompetition === comp;
             return (
