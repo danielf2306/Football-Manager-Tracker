@@ -107,6 +107,7 @@ const migrations = [
   { sql: "ALTER TABLE matches ADD COLUMN venue TEXT DEFAULT 'home'", label: 'venue' },
   { sql: 'ALTER TABLE matches ADD COLUMN opponent_manager TEXT', label: 'opponent_manager' },
   { sql: 'ALTER TABLE matches ADD COLUMN opponent_formation TEXT', label: 'opponent_formation' },
+  { sql: 'ALTER TABLE matches ADD COLUMN has_advanced_stats INTEGER DEFAULT 1', label: 'has_advanced_stats' },
 ];
 
 for (const migration of migrations) {
@@ -121,7 +122,7 @@ for (const migration of migrations) {
 
 // Verify all migration columns exist using PRAGMA table_info
 const expectedColumns: Record<string, string[]> = {
-  matches: ['match_date', 'shots_on_target', 'total_shots', 'penalties_won', 'penalties_scored', 'corners', 'fouls', 'crosses_completed', 'crosses_total', 'clear_cut_chances', 'pass_accuracy', 'woodwork', 'final_third_passes', 'offsides', 'own_goals', 'venue', 'opponent_manager', 'opponent_formation'],
+  matches: ['match_date', 'shots_on_target', 'total_shots', 'penalties_won', 'penalties_scored', 'corners', 'fouls', 'crosses_completed', 'crosses_total', 'clear_cut_chances', 'pass_accuracy', 'woodwork', 'final_third_passes', 'offsides', 'own_goals', 'venue', 'opponent_manager', 'opponent_formation', 'has_advanced_stats'],
   players: ['position'],
   seasons: ['team_name', 'team_color'],
   match_player_stats: ['rating', 'yellow_cards', 'red_cards'],
@@ -144,6 +145,39 @@ for (const [table, columns] of Object.entries(expectedColumns)) {
         }
       }
     }
+  }
+}
+
+// Migrate season_trophies to allow nullable season_id and add season_label
+try {
+  const cols = db.prepare('PRAGMA table_info(season_trophies)').all() as any[];
+  const hasSeasonLabel = cols.some((c: any) => c.name === 'season_label');
+  const seasonIdCol = cols.find((c: any) => c.name === 'season_id');
+  const seasonIdNotNull = seasonIdCol && seasonIdCol.notnull === 1;
+
+  if (!hasSeasonLabel || seasonIdNotNull) {
+    db.transaction(() => {
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS season_trophies_new (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          season_id INTEGER,
+          competition TEXT NOT NULL,
+          result TEXT NOT NULL,
+          details TEXT,
+          season_label TEXT,
+          FOREIGN KEY (season_id) REFERENCES seasons (id)
+        );
+        INSERT OR IGNORE INTO season_trophies_new (id, season_id, competition, result, details)
+          SELECT id, season_id, competition, result, details FROM season_trophies;
+        DROP TABLE season_trophies;
+        ALTER TABLE season_trophies_new RENAME TO season_trophies;
+      `);
+    })();
+    console.log('[db] Migrated season_trophies: season_id now nullable, added season_label');
+  }
+} catch (e: any) {
+  if (!e.message.includes('no such table')) {
+    console.error('[db] Error migrating season_trophies:', e.message);
   }
 }
 
