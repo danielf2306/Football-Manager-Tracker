@@ -1563,27 +1563,6 @@ export default function App() {
                 <Home className="w-4 h-4 sm:w-5 sm:h-5" />
               </button>
             )}
-            {selectedSeason && (
-            <div className="hidden lg:flex items-center gap-1">
-              <select
-                className="border-none text-white text-xs sm:text-sm rounded-md py-1 sm:py-1.5 pl-2 sm:pl-3 pr-6 sm:pr-8 focus:ring-2 focus:ring-white/20 max-w-[160px]"
-                style={{ backgroundColor: theme.primary + 'cc' }}
-                value={selectedCompetition}
-                onChange={(e) => setSelectedCompetition(e.target.value)}
-              >
-                {competitions.map(comp => (
-                  <option key={comp} value={comp}>{comp === 'All' ? 'All Competitions' : comp}</option>
-                ))}
-              </select>
-              <button
-                onClick={() => setShowCompetitionSetup(true)}
-                className="p-1 rounded-md text-white/60 hover:text-white hover:bg-white/10 transition-colors"
-                title="Add competition"
-              >
-                <Plus className="w-4 h-4" />
-              </button>
-            </div>
-            )}
             <select
               className="border-none text-white text-xs sm:text-sm rounded-md py-1 sm:py-1.5 pl-2 sm:pl-3 pr-6 sm:pr-8 focus:ring-2 focus:ring-white/20 max-w-[120px] sm:max-w-none"
               style={{ backgroundColor: theme.primary + 'cc' }}
@@ -1668,10 +1647,10 @@ export default function App() {
             )}
           </div>
         </div>
-        {/* Mobile/tablet competition filter - shown below header on screens < lg */}
-        {selectedSeason && <div className="lg:hidden px-3 pb-2 flex items-center gap-1.5">
+        {/* Competition filter - shown below header as secondary row when inside a season */}
+        {selectedSeason && <div className="px-3 lg:px-8 pb-2 flex items-center gap-1.5">
           <select
-            className="flex-1 border-none text-white text-xs rounded-md py-1.5 pl-2 pr-6 focus:ring-2 focus:ring-white/20"
+            className="border-none text-white text-xs sm:text-sm rounded-md py-1 sm:py-1.5 pl-2 sm:pl-3 pr-6 sm:pr-8 focus:ring-2 focus:ring-white/20 max-w-[200px]"
             style={{ backgroundColor: theme.primary + 'cc' }}
             value={selectedCompetition}
             onChange={(e) => setSelectedCompetition(e.target.value)}
