@@ -52,9 +52,17 @@ export async function detectFmProcess(): Promise<boolean> {
           'wmic process get name /format:csv',
           { timeout: 5000 }
         );
-        const lowerOut = stdout.toLowerCase();
-        const found = FM_PROCESS_NAMES.some(name => lowerOut.includes(name));
-        console.log(`[monitor] WMIC detect: found=${found}`);
+        // Parse CSV lines and match exact process names to avoid false positives
+        // WMIC CSV format: "Node,Name" with each process on its own line
+        const lines = stdout.toLowerCase().split(/[\r\n]+/);
+        const processNames = lines.map(line => {
+          const parts = line.split(',');
+          return parts[parts.length - 1]?.trim() || '';
+        }).filter(Boolean);
+        const found = FM_PROCESS_NAMES.some(name =>
+          processNames.some(proc => proc === name || (name === 'football manager' && proc.includes('football manager')))
+        );
+        console.log(`[monitor] WMIC detect: found=${found}, processes checked: ${processNames.length}`);
         return found;
       } catch {
         // Fallback to tasklist with filter for better performance
