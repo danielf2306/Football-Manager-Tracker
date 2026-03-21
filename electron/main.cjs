@@ -19,10 +19,7 @@ function getLocalIP() {
 
 function startExpressServer() {
   return new Promise((resolve, reject) => {
-    const isPackaged = app.isPackaged;
-    const appRoot = isPackaged
-      ? path.join(process.resourcesPath, 'app')
-      : path.join(__dirname, '..');
+    const appRoot = app.getAppPath();
 
     // Set env vars before requiring the server bundle
     process.env.NODE_ENV = 'production';
@@ -30,7 +27,8 @@ function startExpressServer() {
     process.env.DB_PATH = path.join(app.getPath('userData'), 'fm_stats.db');
 
     // Change working directory so relative paths in the server work
-    process.chdir(appRoot);
+    // Use try/catch because chdir into asar archives will fail
+    try { process.chdir(appRoot); } catch (e) { /* ok if asar */ }
 
     try {
       // Load the server bundle directly in the main process
