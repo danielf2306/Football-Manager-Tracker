@@ -18,6 +18,7 @@
   "build": {
     "appId": "com.fmstats.tracker",
     "productName": "FM Stats Tracker",
+    "asar": false,
     "directories": {
       "output": "electron-dist"
     },
