@@ -3001,7 +3001,14 @@ async function startServer() {
     });
     app.use(vite.middlewares);
   } else {
-    app.use(express.static('dist'));
+    const distPath = new URL('./dist', import.meta.url).pathname;
+    app.use(express.static(distPath));
+    // SPA catch-all: serve index.html for any non-API route
+    app.get('*', (req, res) => {
+      if (!req.path.startsWith('/api/')) {
+        res.sendFile('index.html', { root: distPath });
+      }
+    });
   }
 
   app.listen(PORT, '0.0.0.0', () => {
