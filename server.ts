@@ -1,5 +1,7 @@
 import express from 'express';
 import { createServer as createViteServer } from 'vite';
+import { fileURLToPath } from 'url';
+import path from 'path';
 import db from './src/db.ts';
 import Anthropic from '@anthropic-ai/sdk';
 import { detectFmProcess, captureScreenshot, startMonitoring, stopMonitoring, getMonitorState, takeManualScreenshot } from './src/monitor.ts';
@@ -3001,7 +3003,8 @@ async function startServer() {
     });
     app.use(vite.middlewares);
   } else {
-    const distPath = new URL('./dist', import.meta.url).pathname;
+    const __dirname = path.dirname(fileURLToPath(import.meta.url));
+    const distPath = path.join(__dirname, 'dist');
     app.use(express.static(distPath));
     // SPA catch-all: serve index.html for any non-API route
     app.get('*', (req, res) => {

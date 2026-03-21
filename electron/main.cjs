@@ -1,10 +1,8 @@
 const { app, BrowserWindow, dialog, shell } = require('electron');
-const { spawn } = require('child_process');
 const path = require('path');
 const os = require('os');
 
 let mainWindow = null;
-let serverProcess = null;
 const PORT = 3000;
 
 function getLocalIP() {
@@ -26,52 +24,24 @@ function startExpressServer() {
       ? path.join(process.resourcesPath, 'app')
       : path.join(__dirname, '..');
 
-    const env = {
-      ...process.env,
-      NODE_ENV: 'production',
-      DISABLE_HMR: 'true',
-      DB_PATH: path.join(app.getPath('userData'), 'fm_stats.db'),
-    };
+    // Set env vars before requiring the server bundle
+    process.env.NODE_ENV = 'production';
+    process.env.DISABLE_HMR = 'true';
+    process.env.DB_PATH = path.join(app.getPath('userData'), 'fm_stats.db');
 
-    // Use the pre-bundled server JS file
-    const serverPath = path.join(appRoot, 'electron', 'server-bundle.cjs');
+    // Change working directory so relative paths in the server work
+    process.chdir(appRoot);
 
-    // Use Electron's bundled Node to run the compiled server
-    const nodePath = isPackaged
-      ? path.join(path.dirname(process.execPath), 'resources', 'node')
-      : process.execPath;
+    try {
+      // Load the server bundle directly in the main process
+      const serverPath = path.join(appRoot, 'electron', 'server-bundle.cjs');
+      require(serverPath);
 
-    // Fork the server as a child process using Node
-    serverProcess = spawn(process.execPath, ['--no-warnings', serverPath], {
-      cwd: appRoot,
-      env: { ...env, ELECTRON_RUN_AS_NODE: '1' },
-      stdio: ['pipe', 'pipe', 'pipe'],
-    });
-
-    serverProcess.stdout.on('data', (data) => {
-      const output = data.toString();
-      console.log('[server]', output);
-      if (output.includes('Server running')) {
-        resolve();
-      }
-    });
-
-    serverProcess.stderr.on('data', (data) => {
-      console.error('[server error]', data.toString());
-    });
-
-    serverProcess.on('error', (err) => {
-      reject(new Error(`Failed to start server: ${err.message}`));
-    });
-
-    serverProcess.on('exit', (code) => {
-      if (code !== null && code !== 0) {
-        reject(new Error(`Server exited with code ${code}`));
-      }
-    });
-
-    // Fallback timeout - server should start within 15 seconds
-    setTimeout(() => resolve(), 15000);
+      // Wait a moment for the server to bind the port
+      setTimeout(() => resolve(), 2000);
+    } catch (err) {
+      reject(new Error(`Failed to load server: ${err.message}`));
+    }
   });
 }
 
@@ -94,11 +64,9 @@ function createWindow() {
   mainWindow.loadURL(`http://localhost:${PORT}`);
 
   mainWindow.webContents.on('did-finish-load', () => {
-    // Show mobile access info in the title bar
     mainWindow.setTitle(`FM Stats Tracker — Mobile: http://${localIP}:${PORT}`);
   });
 
-  // Open external links in the default browser
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
     shell.openExternal(url);
     return { action: 'deny' };
@@ -125,18 +93,7 @@ app.whenReady().then(async () => {
 });
 
 app.on('window-all-closed', () => {
-  if (serverProcess) {
-    serverProcess.kill();
-    serverProcess = null;
-  }
   app.quit();
-});
-
-app.on('before-quit', () => {
-  if (serverProcess) {
-    serverProcess.kill();
-    serverProcess = null;
-  }
 });
 
 app.on('activate', () => {
