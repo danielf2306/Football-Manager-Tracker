@@ -8,3 +8,4 @@ coverage/
 .env*
 !.env.example
 *.db
+electron/server-bundle.cjs
