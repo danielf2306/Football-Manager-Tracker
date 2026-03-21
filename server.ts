@@ -3004,8 +3004,8 @@ async function startServer() {
     });
     app.use(vite.middlewares);
   } else {
-    const __dirname = path.dirname(fileURLToPath(import.meta.url));
-    const distPath = path.join(__dirname, 'dist');
+    const appRoot = process.env.APP_ROOT || path.dirname(fileURLToPath(import.meta.url));
+    const distPath = path.join(appRoot, 'dist');
     app.use(express.static(distPath));
     // SPA catch-all: serve index.html for any non-API route
     app.get('*', (req, res) => {
