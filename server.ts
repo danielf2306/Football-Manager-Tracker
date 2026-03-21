@@ -2993,6 +2993,27 @@ app.post('/api/monitor/stop', (req, res) => {
 
 // ==================== END AUTO-MONITOR ENDPOINTS ====================
 
+// Debug endpoint to diagnose path issues
+app.get('/api/debug-paths', (req, res) => {
+  const appRoot = process.env.APP_ROOT || '';
+  const distPath = path.join(appRoot, 'dist');
+  const distExists = fs.existsSync(distPath);
+  const indexExists = fs.existsSync(path.join(distPath, 'index.html'));
+  let distContents: string[] = [];
+  try { distContents = fs.readdirSync(distPath); } catch (e: any) { distContents = [e.message]; }
+  let appRootContents: string[] = [];
+  try { appRootContents = fs.readdirSync(appRoot); } catch (e: any) { appRootContents = [e.message]; }
+  res.json({
+    NODE_ENV: process.env.NODE_ENV,
+    APP_ROOT: appRoot,
+    distPath,
+    distExists,
+    indexExists,
+    distContents,
+    appRootContents,
+  });
+});
+
 // Vite middleware setup
 async function startServer() {
   if (process.env.NODE_ENV !== 'production') {
@@ -3006,6 +3027,7 @@ async function startServer() {
   } else {
     const appRoot = process.env.APP_ROOT || path.dirname(fileURLToPath(import.meta.url));
     const distPath = path.join(appRoot, 'dist');
+    console.log(`[Production] APP_ROOT=${appRoot}, distPath=${distPath}, exists=${fs.existsSync(distPath)}`);
     app.use(express.static(distPath));
     // SPA catch-all: serve index.html for any non-API route
     app.get('*', (req, res) => {
