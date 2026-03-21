@@ -21,51 +21,71 @@ function getLocalIP() {
 function startExpressServer() {
   return new Promise((resolve, reject) => {
     const appRoot = app.getAppPath();
+    const logFile = path.join(app.getPath('userData'), 'fm-debug.log');
+
+    function log(msg) {
+      const line = `[${new Date().toISOString()}] ${msg}\n`;
+      fs.appendFileSync(logFile, line);
+    }
+
+    log(`=== FM Stats Tracker Starting ===`);
+    log(`appRoot: ${appRoot}`);
 
     // Verify dist/ exists before starting
     const distPath = path.join(appRoot, 'dist');
     const distExists = fs.existsSync(distPath);
     const indexExists = fs.existsSync(path.join(distPath, 'index.html'));
 
+    log(`distPath: ${distPath}`);
+    log(`dist exists: ${distExists}`);
+    log(`index.html exists: ${indexExists}`);
+
+    if (distExists) {
+      try {
+        const contents = fs.readdirSync(distPath);
+        log(`dist contents: ${contents.join(', ')}`);
+      } catch (e) {
+        log(`dist readdir error: ${e.message}`);
+      }
+    }
+
+    try {
+      const appContents = fs.readdirSync(appRoot);
+      log(`appRoot contents: ${appContents.join(', ')}`);
+    } catch (e) {
+      log(`appRoot readdir error: ${e.message}`);
+    }
+
     if (!distExists || !indexExists) {
-      // Show diagnostic info
-      let appContents = [];
-      try { appContents = fs.readdirSync(appRoot); } catch (e) {}
-      let distContents = [];
-      try { distContents = fs.readdirSync(distPath); } catch (e) {}
-
-      const details = [
-        `appRoot: ${appRoot}`,
-        `distPath: ${distPath}`,
-        `dist exists: ${distExists}`,
-        `index.html exists: ${indexExists}`,
-        `appRoot contents: ${appContents.join(', ')}`,
-        `dist contents: ${distContents.join(', ')}`,
-      ].join('\n');
-
-      dialog.showErrorBox('Missing Files', `The dist/ folder is missing or incomplete:\n${details}`);
+      dialog.showErrorBox('Missing Files',
+        `dist/ folder is missing or incomplete.\nSee log: ${logFile}`);
     }
 
     // Set env vars before requiring the server bundle
     process.env.NODE_ENV = 'production';
     process.env.DISABLE_HMR = 'true';
     process.env.DB_PATH = path.join(app.getPath('userData'), 'fm_stats.db');
-    // Pass the app root so the server bundle can find dist/
     process.env.APP_ROOT = appRoot;
 
-    // Determine where the server bundle file is
     let serverPath = path.join(appRoot, 'electron', 'server-bundle.cjs');
+    log(`serverPath: ${serverPath}`);
+    log(`serverPath exists: ${fs.existsSync(serverPath)}`);
 
     try {
       require(serverPath);
-      setTimeout(() => resolve(), 2000);
+      log(`Server bundle loaded successfully`);
+      setTimeout(() => {
+        log(`Server should be ready on port ${PORT}`);
+        resolve();
+      }, 2000);
     } catch (err) {
+      log(`Server bundle error: ${err.message}\n${err.stack}`);
       const details = [
         `appRoot: ${appRoot}`,
         `serverPath: ${serverPath}`,
         `exists: ${fs.existsSync(serverPath)}`,
-        `resourcesPath: ${process.resourcesPath || 'N/A'}`,
         `error: ${err.message}`,
+        `\nSee full log: ${logFile}`,
       ].join('\n');
       reject(new Error(details));
     }
