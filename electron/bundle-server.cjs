@@ -14,7 +14,7 @@ execSync(
 let code = fs.readFileSync(path.join(__dirname, 'server-bundle.cjs'), 'utf8');
 code = code.replace(
   'var import_meta = {};',
-  'var import_meta = { url: "file://" + __dirname + "/../" };'
+  'var import_meta = { url: "file://" + (process.env.APP_ROOT || __dirname + "/..") + "/" };'
 );
 fs.writeFileSync(path.join(__dirname, 'server-bundle.cjs'), code);
 

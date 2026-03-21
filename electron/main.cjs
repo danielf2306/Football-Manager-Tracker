@@ -25,10 +25,8 @@ function startExpressServer() {
     process.env.NODE_ENV = 'production';
     process.env.DISABLE_HMR = 'true';
     process.env.DB_PATH = path.join(app.getPath('userData'), 'fm_stats.db');
-
-    // Change working directory so relative paths in the server work
-    // Use try/catch because chdir into asar archives will fail
-    try { process.chdir(appRoot); } catch (e) { /* ok if asar */ }
+    // Pass the app root so the server bundle can find dist/ without chdir
+    process.env.APP_ROOT = appRoot;
 
     try {
       // Load the server bundle directly in the main process
