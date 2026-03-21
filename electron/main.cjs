@@ -1,5 +1,6 @@
 const { app, BrowserWindow, dialog, shell } = require('electron');
 const path = require('path');
+const fs = require('fs');
 const os = require('os');
 
 let mainWindow = null;
@@ -25,18 +26,27 @@ function startExpressServer() {
     process.env.NODE_ENV = 'production';
     process.env.DISABLE_HMR = 'true';
     process.env.DB_PATH = path.join(app.getPath('userData'), 'fm_stats.db');
-    // Pass the app root so the server bundle can find dist/ without chdir
+    // Pass the app root so the server bundle can find dist/
     process.env.APP_ROOT = appRoot;
 
-    try {
-      // Load the server bundle directly in the main process
-      const serverPath = path.join(appRoot, 'electron', 'server-bundle.cjs');
-      require(serverPath);
+    // Determine where the server bundle file is
+    let serverPath = path.join(appRoot, 'electron', 'server-bundle.cjs');
 
-      // Wait a moment for the server to bind the port
+    // If app is packaged and running from asar, the path should work
+    // because Node.js can require from asar archives
+    try {
+      require(serverPath);
       setTimeout(() => resolve(), 2000);
     } catch (err) {
-      reject(new Error(`Failed to load server: ${err.message}`));
+      // Provide detailed error for debugging
+      const details = [
+        `appRoot: ${appRoot}`,
+        `serverPath: ${serverPath}`,
+        `exists: ${fs.existsSync(serverPath)}`,
+        `resourcesPath: ${process.resourcesPath || 'N/A'}`,
+        `error: ${err.message}`,
+      ].join('\n');
+      reject(new Error(details));
     }
   });
 }
