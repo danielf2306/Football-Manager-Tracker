@@ -1,6 +1,7 @@
 import express from 'express';
 import { fileURLToPath } from 'url';
 import path from 'path';
+import fs from 'fs';
 import db from './src/db.ts';
 import Anthropic from '@anthropic-ai/sdk';
 import { detectFmProcess, captureScreenshot, startMonitoring, stopMonitoring, getMonitorState, takeManualScreenshot } from './src/monitor.ts';
