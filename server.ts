@@ -1,5 +1,4 @@
 import express from 'express';
-import { createServer as createViteServer } from 'vite';
 import { fileURLToPath } from 'url';
 import path from 'path';
 import db from './src/db.ts';
@@ -2997,6 +2996,8 @@ app.post('/api/monitor/stop', (req, res) => {
 // Vite middleware setup
 async function startServer() {
   if (process.env.NODE_ENV !== 'production') {
+    // Lazy-import vite only in dev mode (not available in packaged Electron app)
+    const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
       server: { middlewareMode: true },
       appType: 'spa',
