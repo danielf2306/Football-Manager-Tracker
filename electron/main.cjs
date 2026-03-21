@@ -5,7 +5,8 @@ const os = require('os');
 
 let mainWindow = null;
 const PORT = 3000;
-const APP_VERSION = require(path.join(__dirname, '..', 'package.json')).version;
+let APP_VERSION = 'unknown';
+try { APP_VERSION = require(path.join(__dirname, '..', 'package.json')).version; } catch { /* fallback */ }
 
 function getLocalIP() {
   const interfaces = os.networkInterfaces();

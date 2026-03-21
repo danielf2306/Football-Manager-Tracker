@@ -47,10 +47,9 @@ app.use(express.json({ limit: '50mb' }));
 const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY || '' });
 
 // Read app version from package.json
-const __filename2 = fileURLToPath(import.meta.url);
-const __dirname2 = path.dirname(__filename2);
-const packageJson = JSON.parse(fs.readFileSync(path.join(__dirname2, 'package.json'), 'utf-8'));
-const APP_VERSION = packageJson.version;
+const appRoot = process.env.APP_ROOT || path.dirname(fileURLToPath(import.meta.url));
+const pkgPath = path.join(appRoot, 'package.json');
+const APP_VERSION = fs.existsSync(pkgPath) ? JSON.parse(fs.readFileSync(pkgPath, 'utf-8')).version : 'unknown';
 
 // Get app version
 app.get('/api/version', (_req, res) => {
