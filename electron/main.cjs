@@ -33,13 +33,18 @@ function startExpressServer() {
       DB_PATH: path.join(app.getPath('userData'), 'fm_stats.db'),
     };
 
-    // Use tsx to run server.ts
-    const tsxPath = path.join(appRoot, 'node_modules', '.bin', process.platform === 'win32' ? 'tsx.cmd' : 'tsx');
-    const serverPath = path.join(appRoot, 'server.ts');
+    // Use the pre-bundled server JS file
+    const serverPath = path.join(appRoot, 'electron', 'server-bundle.cjs');
 
-    serverProcess = spawn(tsxPath, [serverPath], {
+    // Use Electron's bundled Node to run the compiled server
+    const nodePath = isPackaged
+      ? path.join(path.dirname(process.execPath), 'resources', 'node')
+      : process.execPath;
+
+    // Fork the server as a child process using Node
+    serverProcess = spawn(process.execPath, ['--no-warnings', serverPath], {
       cwd: appRoot,
-      env,
+      env: { ...env, ELECTRON_RUN_AS_NODE: '1' },
       stdio: ['pipe', 'pipe', 'pipe'],
     });
 

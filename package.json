@@ -12,7 +12,7 @@
     "lint": "tsc --noEmit",
     "start": "tsx server.ts",
     "electron:dev": "electron .",
-    "electron:build": "vite build && electron-builder",
+    "electron:build": "vite build && node electron/bundle-server.cjs && electron-builder",
     "electron:pack": "vite build && electron-builder --dir"
   },
   "build": {
@@ -24,7 +24,6 @@
     "files": [
       "dist/**/*",
       "electron/**/*",
-      "server.ts",
       "src/**/*",
       "node_modules/**/*",
       "package.json",
