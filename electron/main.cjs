@@ -5,6 +5,7 @@ const os = require('os');
 
 let mainWindow = null;
 const PORT = 3000;
+const APP_VERSION = require(path.join(__dirname, '..', 'package.json')).version;
 
 function getLocalIP() {
   const interfaces = os.networkInterfaces();
@@ -100,7 +101,7 @@ function createWindow() {
     height: 900,
     minWidth: 800,
     minHeight: 600,
-    title: 'FM Stats Tracker',
+    title: `FM Stats Tracker v${APP_VERSION}`,
     webPreferences: {
       nodeIntegration: false,
       contextIsolation: true,
@@ -111,7 +112,7 @@ function createWindow() {
   mainWindow.loadURL(`http://localhost:${PORT}`);
 
   mainWindow.webContents.on('did-finish-load', () => {
-    mainWindow.setTitle(`FM Stats Tracker — Mobile: http://${localIP}:${PORT}`);
+    mainWindow.setTitle(`FM Stats Tracker v${APP_VERSION} — Mobile: http://${localIP}:${PORT}`);
   });
 
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {

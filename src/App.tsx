@@ -629,6 +629,7 @@ export default function App() {
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [uploadText, setUploadText] = useState('');
   const [uploadImages, setUploadImages] = useState<string[]>([]);
+  const [appVersion, setAppVersion] = useState<string>('');
   // Auto-monitor state
   const [monitorStatus, setMonitorStatus] = useState<{
     isMonitoring: boolean;
@@ -851,6 +852,7 @@ export default function App() {
 
   useEffect(() => {
     fetchSeasons();
+    fetch('/api/version').then(r => r.json()).then(d => setAppVersion(d.version)).catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -2444,6 +2446,7 @@ export default function App() {
                 <span>{teamOverviewData.teamName} FM Stats</span>
               ) : 'FM Stats Tracker'}
             </h1>
+            {appVersion && <span className="text-[10px] text-gray-500 font-normal ml-1 self-end mb-0.5">v{appVersion}</span>}
           </div>
 
           <div className="flex items-center gap-1.5 sm:gap-2 flex-shrink-0">

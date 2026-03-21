@@ -46,6 +46,17 @@ app.use(express.json({ limit: '50mb' }));
 
 const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY || '' });
 
+// Read app version from package.json
+const __filename2 = fileURLToPath(import.meta.url);
+const __dirname2 = path.dirname(__filename2);
+const packageJson = JSON.parse(fs.readFileSync(path.join(__dirname2, 'package.json'), 'utf-8'));
+const APP_VERSION = packageJson.version;
+
+// Get app version
+app.get('/api/version', (_req, res) => {
+  res.json({ version: APP_VERSION });
+});
+
 // Get all seasons
 app.get('/api/seasons', (req, res) => {
   const seasons = db.prepare("SELECT * FROM seasons ORDER BY CAST(SUBSTR(name, 1, 4) AS INTEGER) DESC, name DESC").all();
