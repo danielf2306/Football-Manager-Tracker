@@ -639,6 +639,7 @@ export default function App() {
   }>({ isMonitoring: false, isFmRunning: false, screenshotCount: 0, lastScreenshotTime: null });
   const [isCapturing, setIsCapturing] = useState(false);
   const [monitorInterval, setMonitorIntervalSec] = useState(30);
+  const prevFmRunningRef = useRef<boolean | null>(null);
   const [isNearBottom, setIsNearBottom] = useState(false);
   const [newSeasonName, setNewSeasonName] = useState('');
   const [newSeasonCountry, setNewSeasonCountry] = useState('');
@@ -1350,6 +1351,15 @@ export default function App() {
       const res = await fetch('/api/monitor/status');
       if (res.ok) {
         const data = await res.json();
+        const prev = prevFmRunningRef.current;
+        if (prev !== null && prev !== data.isFmRunning) {
+          if (data.isFmRunning) {
+            setNotificationModal({ title: 'FM Detected', message: 'Football Manager is now running! You can start monitoring.', type: 'success' });
+          } else {
+            setNotificationModal({ title: 'FM Not Detected', message: 'Football Manager is no longer running.', type: 'info' });
+          }
+        }
+        prevFmRunningRef.current = data.isFmRunning;
         setMonitorStatus(data);
       }
     } catch { /* ignore */ }
@@ -2450,6 +2460,12 @@ export default function App() {
           </div>
 
           <div className="flex items-center gap-1.5 sm:gap-2 flex-shrink-0">
+            {selectedSeason && (
+              <div className={`hidden sm:flex items-center gap-1.5 px-2 py-1 rounded-full text-[11px] font-medium ${monitorStatus.isFmRunning ? 'bg-emerald-500/20 text-emerald-300' : 'bg-red-500/20 text-red-300'}`} title={monitorStatus.isFmRunning ? 'Football Manager is running' : 'Football Manager is not running'}>
+                <span className={`w-2 h-2 rounded-full ${monitorStatus.isFmRunning ? 'bg-emerald-400 animate-pulse' : 'bg-red-400'}`}></span>
+                {monitorStatus.isFmRunning ? 'FM On' : 'FM Off'}
+              </div>
+            )}
             {selectedSeason && (
               <button
                 onClick={() => { setSelectedSeason(null); if (!teamOverviewData) fetchTeamOverview(); }}
