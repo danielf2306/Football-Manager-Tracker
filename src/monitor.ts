@@ -95,22 +95,34 @@ export async function captureScreenshot(): Promise<string> {
 }
 
 /**
- * Start monitoring: periodically check if FM is running and capture screenshots
+ * Start monitoring: requires FM to be running first, then periodically captures screenshots.
+ * Auto-stops if FM is closed.
  */
-export function startMonitoring(
+export async function startMonitoring(
   seasonId: number,
   intervalMs: number,
   onScreenshot: (base64Image: string) => Promise<void>
-): MonitorState {
+): Promise<MonitorState> {
   if (state.isMonitoring) {
     return state;
   }
 
+  // MUST detect FM running before allowing monitoring to start
+  const fmRunning = await detectFmProcess();
+  if (!fmRunning) {
+    state.isFmRunning = false;
+    throw new Error('Football Manager is not running. Please open the game before starting the monitor.');
+  }
+
   state.isMonitoring = true;
+  state.isFmRunning = true;
   state.seasonId = seasonId;
   state.intervalMs = intervalMs;
   state.screenshotCount = 0;
   onScreenshotCallback = onScreenshot;
+
+  let consecutiveFmNotFound = 0;
+  const MAX_CONSECUTIVE_NOT_FOUND = 3; // Auto-stop after 3 consecutive checks without FM
 
   console.log(`[monitor] Starting auto-monitor for season ${seasonId}, interval=${intervalMs}ms`);
 
@@ -121,9 +133,19 @@ export function startMonitoring(
       state.isFmRunning = fmRunning;
 
       if (!fmRunning) {
-        console.log('[monitor] FM not detected, skipping screenshot');
+        consecutiveFmNotFound++;
+        console.log(`[monitor] FM not detected (${consecutiveFmNotFound}/${MAX_CONSECUTIVE_NOT_FOUND})`);
+
+        if (consecutiveFmNotFound >= MAX_CONSECUTIVE_NOT_FOUND) {
+          console.log('[monitor] FM not detected for multiple checks, auto-stopping monitor.');
+          stopMonitoring();
+          return;
+        }
         return;
       }
+
+      // Reset counter when FM is found
+      consecutiveFmNotFound = 0;
 
       // Capture screenshot
       console.log('[monitor] FM detected, capturing screenshot...');

@@ -2956,34 +2956,38 @@ app.post('/api/monitor/screenshot', async (req, res) => {
 });
 
 // Start auto-monitoring
-app.post('/api/monitor/start', (req, res) => {
+app.post('/api/monitor/start', async (req, res) => {
   const { seasonId, intervalSeconds = 30 } = req.body;
   if (!seasonId) return res.status(400).json({ error: 'seasonId is required' });
 
   const intervalMs = Math.max(10000, intervalSeconds * 1000); // minimum 10 seconds
 
-  const state = startMonitoring(seasonId, intervalMs, async (base64Image: string) => {
-    try {
-      console.log('[monitor] Auto-processing screenshot through OCR...');
-      const response = await fetch(`http://localhost:${PORT}/api/upload-stats`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ seasonId, images: [base64Image] }),
-      });
-      const result = await response.json() as any;
-      if (result.matchesInserted > 0) {
-        console.log(`[monitor] Auto-captured ${result.matchesInserted} match(es)!`);
-      } else if (result.duplicateMatches?.length > 0) {
-        console.log('[monitor] Screenshot matched existing data (duplicate), skipping.');
-      } else {
-        console.log('[monitor] No match data found in screenshot.');
+  try {
+    const state = await startMonitoring(seasonId, intervalMs, async (base64Image: string) => {
+      try {
+        console.log('[monitor] Auto-processing screenshot through OCR...');
+        const response = await fetch(`http://localhost:${PORT}/api/upload-stats`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ seasonId, images: [base64Image] }),
+        });
+        const result = await response.json() as any;
+        if (result.matchesInserted > 0) {
+          console.log(`[monitor] Auto-captured ${result.matchesInserted} match(es)!`);
+        } else if (result.duplicateMatches?.length > 0) {
+          console.log('[monitor] Screenshot matched existing data (duplicate), skipping.');
+        } else {
+          console.log('[monitor] No match data found in screenshot.');
+        }
+      } catch (error: any) {
+        console.error('[monitor] Auto-process error:', error.message);
       }
-    } catch (error: any) {
-      console.error('[monitor] Auto-process error:', error.message);
-    }
-  });
+    });
 
-  res.json({ success: true, state });
+    res.json({ success: true, state });
+  } catch (error: any) {
+    res.status(400).json({ error: error.message });
+  }
 });
 
 // Stop auto-monitoring

@@ -1387,6 +1387,10 @@ export default function App() {
         body: JSON.stringify({ seasonId: selectedSeason.id, intervalSeconds: monitorInterval }),
       });
       const result = await res.json();
+      if (result.error) {
+        setNotificationModal({ title: 'Cannot Start Monitor', message: result.error, type: 'error' });
+        return;
+      }
       if (result.success) {
         setMonitorStatus(result.state);
         setNotificationModal({ title: 'Monitor Started', message: `Auto-monitor started! Checking every ${monitorInterval}s.`, type: 'success' });
@@ -8392,18 +8396,31 @@ export default function App() {
               )}
             </div>
 
-            <p className="text-sm text-gray-400 mb-4">
+            <p className="text-sm text-gray-400 mb-2">
               Automatically detect Football Manager and capture match results from your screen.
             </p>
+            {!monitorStatus.isFmRunning && !monitorStatus.isMonitoring && (
+              <p className="text-sm text-red-400 mb-4 flex items-center gap-1.5">
+                <span className="inline-block w-2 h-2 rounded-full bg-red-500"></span>
+                Open Football Manager to enable monitoring and screenshot capture.
+              </p>
+            )}
+            {!monitorStatus.isFmRunning && monitorStatus.isMonitoring && (
+              <p className="text-sm text-yellow-400 mb-4 flex items-center gap-1.5">
+                <span className="inline-block w-2 h-2 rounded-full bg-yellow-500 animate-pulse"></span>
+                FM not detected — monitor will auto-stop if the game remains closed.
+              </p>
+            )}
 
             <div className="flex flex-wrap items-center gap-3">
               {/* Manual screenshot button */}
               <Button
                 onClick={handleManualScreenshot}
-                disabled={isCapturing}
+                disabled={isCapturing || !monitorStatus.isFmRunning}
                 className="text-white"
-                style={{ backgroundColor: theme.primary }}
+                style={{ backgroundColor: monitorStatus.isFmRunning ? theme.primary : '#4b5563' }}
                 size="sm"
+                title={!monitorStatus.isFmRunning ? 'Football Manager must be running' : ''}
               >
                 {isCapturing ? (
                   <span className="flex items-center gap-2">
@@ -8440,8 +8457,10 @@ export default function App() {
                   </div>
                   <Button
                     onClick={handleStartMonitor}
-                    className="text-white bg-blue-600 hover:bg-blue-700"
+                    disabled={!monitorStatus.isFmRunning}
+                    className={`text-white ${monitorStatus.isFmRunning ? 'bg-blue-600 hover:bg-blue-700' : 'bg-gray-600 cursor-not-allowed opacity-50'}`}
                     size="sm"
+                    title={!monitorStatus.isFmRunning ? 'Football Manager must be running to start monitoring' : ''}
                   >
                     <span className="flex items-center gap-2">
                       <Play className="w-4 h-4" />
