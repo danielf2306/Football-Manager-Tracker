@@ -1409,13 +1409,15 @@ export default function App() {
     }
   };
 
-  // Poll monitor status every 5 seconds when monitoring is active
+  // Poll monitor status - every 5s when monitoring, every 10s otherwise (for FM detection badge)
   useEffect(() => {
-    if (!monitorStatus.isMonitoring) return;
+    if (!selectedSeason) return;
+    fetchMonitorStatus();
+    const pollInterval = monitorStatus.isMonitoring ? 5000 : 10000;
     const interval = setInterval(() => {
       fetchMonitorStatus();
-      if (selectedSeason) fetchSeasonStats(selectedSeason.id);
-    }, 5000);
+      if (monitorStatus.isMonitoring && selectedSeason) fetchSeasonStats(selectedSeason.id);
+    }, pollInterval);
     return () => clearInterval(interval);
   }, [monitorStatus.isMonitoring, selectedSeason]);
 
@@ -8374,9 +8376,13 @@ export default function App() {
             <div className="flex items-center gap-3 mb-4">
               <Monitor className="w-5 h-5" style={{ color: theme.primary }} />
               <h3 className="text-lg font-bold text-white">Auto-Monitor</h3>
-              {monitorStatus.isFmRunning && (
+              {monitorStatus.isFmRunning ? (
                 <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
                   FM Running
+                </span>
+              ) : (
+                <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-red-500/20 text-red-400 border border-red-500/30">
+                  FM Not Detected
                 </span>
               )}
               {monitorStatus.isMonitoring && (

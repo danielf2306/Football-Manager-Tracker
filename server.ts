@@ -2920,11 +2920,11 @@ app.get('/api/monitor/status', async (req, res) => {
   }
 });
 
-// Check if FM is running
+// Check if FM is running (with debug info)
 app.get('/api/monitor/detect-fm', async (req, res) => {
   try {
     const running = await detectFmProcess();
-    res.json({ running });
+    res.json({ running, platform: process.platform });
   } catch (error: any) {
     res.status(500).json({ error: error.message });
   }

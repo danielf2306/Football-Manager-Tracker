@@ -5,13 +5,13 @@ import fs from 'fs';
 
 const execAsync = promisify(exec);
 
-// FM process names to detect
+// FM process names to detect (lowercase for comparison)
 const FM_PROCESS_NAMES = [
   'fm.exe',
   'fm2024.exe',
   'fm2025.exe',
   'fm2026.exe',
-  'Football Manager',
+  'football manager',
 ];
 
 export interface MonitorState {
@@ -44,15 +44,40 @@ let onScreenshotCallback: ((base64Image: string) => Promise<void>) | null = null
 export async function detectFmProcess(): Promise<boolean> {
   try {
     const isWindows = process.platform === 'win32';
-    const cmd = isWindows
-      ? 'tasklist /FO CSV /NH'
-      : 'ps aux';
 
-    const { stdout } = await execAsync(cmd);
-    const lowerOut = stdout.toLowerCase();
-
-    return FM_PROCESS_NAMES.some(name => lowerOut.includes(name.toLowerCase()));
-  } catch {
+    if (isWindows) {
+      // Use WMIC for more reliable detection, fallback to tasklist
+      try {
+        const { stdout } = await execAsync(
+          'wmic process get name /format:csv',
+          { timeout: 5000 }
+        );
+        const lowerOut = stdout.toLowerCase();
+        const found = FM_PROCESS_NAMES.some(name => lowerOut.includes(name));
+        console.log(`[monitor] WMIC detect: found=${found}`);
+        return found;
+      } catch {
+        // Fallback to tasklist with filter for better performance
+        const checks = await Promise.any(
+          FM_PROCESS_NAMES.filter(n => n.endsWith('.exe')).map(async (name) => {
+            const { stdout } = await execAsync(
+              `tasklist /FI "IMAGENAME eq ${name}" /NH`,
+              { timeout: 5000 }
+            );
+            if (stdout.toLowerCase().includes(name)) return true;
+            throw new Error('not found');
+          })
+        ).catch(() => false);
+        console.log(`[monitor] tasklist detect: found=${checks}`);
+        return !!checks;
+      }
+    } else {
+      const { stdout } = await execAsync('ps aux', { timeout: 5000 });
+      const lowerOut = stdout.toLowerCase();
+      return FM_PROCESS_NAMES.some(name => lowerOut.includes(name));
+    }
+  } catch (error: any) {
+    console.error('[monitor] Detection error:', error.message);
     return false;
   }
 }
