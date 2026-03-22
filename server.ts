@@ -3076,13 +3076,11 @@ app.post('/api/migrate-to-pg', async (req, res) => {
 
     // Create a DIRECT PostgreSQL connection via Neon HTTP SQL API (no pg dependency needed)
     const connStr = process.env.DATABASE_URL!;
+    // Ensure sslmode=require is present
+    const fullConnStr = connStr.includes('sslmode=') ? connStr : connStr + (connStr.includes('?') ? '&' : '?') + 'sslmode=require';
     const connUrl = new URL(connStr.replace(/^postgres(ql)?:\/\//, 'https://'));
-    const neonHost = connUrl.hostname; // e.g. ep-xxx.region.neon.tech
-    const neonUser = connUrl.username;
-    const neonPass = connUrl.password;
-    const neonDb = connUrl.pathname.replace(/^\//, '');
+    const neonHost = connUrl.hostname;
     const neonHttpUrl = `https://${neonHost}/sql`;
-    const neonAuthHeader = 'Basic ' + Buffer.from(`${neonUser}:${neonPass}`).toString('base64');
 
     // Helper: execute SQL via Neon HTTP API
     async function neonQuery(sql: string, params: any[] = []): Promise<any[]> {
@@ -3090,25 +3088,31 @@ app.post('/api/migrate-to-pg', async (req, res) => {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': neonAuthHeader,
-          'Neon-Database': neonDb,
+          'Neon-Connection-String': fullConnStr,
         },
-        body: JSON.stringify({ query: sql, params }),
+        body: JSON.stringify([{ query: sql, params }]),
       });
       if (!response.ok) {
         const text = await response.text();
         throw new Error(`Neon HTTP error ${response.status}: ${text}`);
       }
       const data = await response.json() as any;
-      return data.rows || [];
+      // Neon returns { results: [{ fields: [{name}], rows: [[val,...]], ... }] }
+      const result = data.results?.[0];
+      if (!result || !result.rows) return [];
+      const fields = result.fields?.map((f: any) => f.name) || [];
+      // Convert array rows to objects
+      return result.rows.map((row: any[]) => {
+        const obj: any = {};
+        fields.forEach((name: string, i: number) => { obj[name] = row[i]; });
+        return obj;
+      });
     }
 
     // Helper to run parameterized queries on PG via Neon HTTP
     async function pgRun(sql: string, ...params: any[]): Promise<{ lastInsertRowid: number }> {
-      // Convert ? placeholders to $1, $2, etc. for pg
       let idx = 0;
       const pgSql = sql.replace(/\?/g, () => `$${++idx}`);
-      // Add RETURNING id for INSERT statements
       const finalSql = pgSql.match(/^INSERT/i) && !pgSql.match(/RETURNING/i)
         ? pgSql + ' RETURNING id'
         : pgSql;
@@ -3123,34 +3127,33 @@ app.post('/api/migrate-to-pg', async (req, res) => {
       return rows?.[0] || null;
     }
 
+    // Clear existing data to prevent duplicates on re-migration
+    await neonQuery('DELETE FROM season_trophies');
+    await neonQuery('DELETE FROM season_competitions');
+    await neonQuery('DELETE FROM match_goals');
+    await neonQuery('DELETE FROM match_player_stats');
+    await neonQuery('DELETE FROM matches');
+    await neonQuery('DELETE FROM players');
+    await neonQuery('DELETE FROM seasons');
+
     const idMap = { seasons: {} as Record<number, number>, players: {} as Record<number, number>, matches: {} as Record<number, number> };
 
     // Migrate seasons
     for (const s of seasons) {
       const result = await pgRun(
-        'INSERT INTO seasons (name, created_at, team_name, team_color) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING',
+        'INSERT INTO seasons (name, created_at, team_name, team_color) VALUES (?, ?, ?, ?)',
         s.name, s.created_at, s.team_name || null, s.team_color || null
       );
-      if (result.lastInsertRowid) {
-        idMap.seasons[s.id] = Number(result.lastInsertRowid);
-      } else {
-        const existing = await pgGet('SELECT id FROM seasons WHERE name = ?', s.name);
-        idMap.seasons[s.id] = existing?.id || s.id;
-      }
+      idMap.seasons[s.id] = Number(result.lastInsertRowid);
     }
 
     // Migrate players
     for (const p of players) {
       const result = await pgRun(
-        'INSERT INTO players (name, position) VALUES (?, ?) ON CONFLICT DO NOTHING',
+        'INSERT INTO players (name, position) VALUES (?, ?)',
         p.name, p.position || null
       );
-      if (result.lastInsertRowid) {
-        idMap.players[p.id] = Number(result.lastInsertRowid);
-      } else {
-        const existing = await pgGet('SELECT id FROM players WHERE name = ?', p.name);
-        idMap.players[p.id] = existing?.id || p.id;
-      }
+      idMap.players[p.id] = Number(result.lastInsertRowid);
     }
 
     // Migrate matches
@@ -3200,7 +3203,7 @@ app.post('/api/migrate-to-pg', async (req, res) => {
     for (const sc of seasonComps) {
       const newSeasonId = idMap.seasons[sc.season_id] || sc.season_id;
       await pgRun(
-        'INSERT INTO season_competitions (season_id, competition) VALUES (?, ?) ON CONFLICT DO NOTHING',
+        'INSERT INTO season_competitions (season_id, competition) VALUES (?, ?)',
         newSeasonId, sc.competition
       );
     }
