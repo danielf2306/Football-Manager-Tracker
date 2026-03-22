@@ -59,6 +59,21 @@ function mapFmPosition(fmPos: string): string | null {
 
 app.use(express.json({ limit: '50mb' }));
 
+// Auto-sync to Neon PG after any write operation (POST/PUT/DELETE)
+app.use((req, res, next) => {
+  if (['POST', 'PUT', 'DELETE'].includes(req.method) && req.path.startsWith('/api/')) {
+    const originalJson = res.json.bind(res);
+    res.json = function (body: any) {
+      // Schedule sync only on successful writes
+      if (res.statusCode < 400 && body?.success !== false) {
+        scheduleFullNeonSync();
+      }
+      return originalJson(body);
+    };
+  }
+  next();
+});
+
 const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY || '' });
 
 // ==================== NEON PG BACKGROUND SYNC ====================
@@ -167,6 +182,97 @@ async function syncToNeon(insertedMatchData: { matchId: number | bigint; data: a
     }
   } catch (err: any) {
     console.error('[neon-sync] Background sync error:', err.message);
+  }
+}
+// Full sync: push entire SQLite DB to Neon PG (debounced, fire-and-forget)
+let fullSyncTimer: ReturnType<typeof setTimeout> | null = null;
+let fullSyncRunning = false;
+
+function scheduleFullNeonSync() {
+  if (!neonPool) return;
+  // Debounce: wait 5 seconds after last write before syncing
+  if (fullSyncTimer) clearTimeout(fullSyncTimer);
+  fullSyncTimer = setTimeout(() => {
+    if (fullSyncRunning) return;
+    fullSyncRunning = true;
+    fullNeonSync().catch(err => {
+      console.error('[neon-sync] Full sync error:', err.message);
+    }).finally(() => { fullSyncRunning = false; });
+  }, 5000);
+}
+
+async function fullNeonSync() {
+  if (!neonPool) return;
+  const startTime = Date.now();
+  const client = await neonPool.connect();
+  try {
+    // Export all data from SQLite
+    const seasons = await db.all('SELECT * FROM seasons') as any[];
+    const players = await db.all('SELECT * FROM players') as any[];
+    const matches = await db.all('SELECT * FROM matches') as any[];
+    const mps = await db.all('SELECT * FROM match_player_stats') as any[];
+    const goals = await db.all('SELECT * FROM match_goals') as any[];
+    let competitions: any[] = [];
+    let trophies: any[] = [];
+    try { competitions = await db.all('SELECT * FROM season_competitions') as any[]; } catch (_) {}
+    try { trophies = await db.all('SELECT * FROM season_trophies') as any[]; } catch (_) {}
+
+    await client.query('BEGIN');
+
+    // Clear and re-insert (simplest approach for full sync)
+    await client.query('DELETE FROM match_goals');
+    await client.query('DELETE FROM match_player_stats');
+    await client.query('DELETE FROM matches');
+    await client.query('DELETE FROM season_competitions');
+    await client.query('DELETE FROM season_trophies');
+    await client.query('DELETE FROM players');
+    await client.query('DELETE FROM seasons');
+
+    for (const s of seasons) {
+      await client.query('INSERT INTO seasons (id, name, created_at, team_name, team_color) VALUES ($1,$2,$3,$4,$5)',
+        [s.id, s.name, s.created_at, s.team_name || null, s.team_color || null]);
+    }
+    for (const p of players) {
+      await client.query('INSERT INTO players (id, name, position) VALUES ($1,$2,$3)',
+        [p.id, p.name, p.position || null]);
+    }
+    for (const m of matches) {
+      await client.query(
+        `INSERT INTO matches (id, season_id, opponent, competition, goals_for, goals_against, possession, xg, oppda, shot_conversion, match_date, created_at, shots_on_target, total_shots, penalties_won, penalties_scored, corners, fouls, crosses_completed, crosses_total, clear_cut_chances, pass_accuracy, woodwork, final_third_passes, offsides, own_goals, venue, opponent_manager, opponent_formation, has_advanced_stats)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30)`,
+        [m.id, m.season_id, m.opponent, m.competition,
+         m.goals_for || 0, m.goals_against || 0, m.possession || 0, m.xg || 0, m.oppda || 0, m.shot_conversion || 0,
+         m.match_date || null, m.created_at,
+         m.shots_on_target || 0, m.total_shots || 0, m.penalties_won || 0, m.penalties_scored || 0,
+         m.corners || 0, m.fouls || 0, m.crosses_completed || 0, m.crosses_total || 0,
+         m.clear_cut_chances || 0, m.pass_accuracy || 0, m.woodwork || 0, m.final_third_passes || 0,
+         m.offsides || 0, m.own_goals || 0,
+         m.venue || 'home', m.opponent_manager || null, m.opponent_formation || null, m.has_advanced_stats ?? 1]);
+    }
+    for (const s of mps) {
+      await client.query('INSERT INTO match_player_stats (id, match_id, player_id, goals, assists, rating, yellow_cards, red_cards) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)',
+        [s.id, s.match_id, s.player_id, s.goals || 0, s.assists || 0, s.rating || 0, s.yellow_cards || 0, s.red_cards || 0]);
+    }
+    for (const g of goals) {
+      await client.query('INSERT INTO match_goals (id, match_id, player_id, minute, is_own_goal, is_penalty, og_player_name) VALUES ($1,$2,$3,$4,$5,$6,$7)',
+        [g.id, g.match_id, g.player_id || null, g.minute || null, g.is_own_goal || 0, g.is_penalty || 0, g.og_player_name || null]);
+    }
+    for (const c of competitions) {
+      await client.query('INSERT INTO season_competitions (id, season_id, competition) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING',
+        [c.id, c.season_id, c.competition]);
+    }
+    for (const t of trophies) {
+      await client.query('INSERT INTO season_trophies (id, season_id, competition, result, details, season_label) VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT DO NOTHING',
+        [t.id, t.season_id, t.competition, t.result, t.details || null, t.season_label || null]);
+    }
+
+    await client.query('COMMIT');
+    console.log(`[neon-sync] Full sync completed in ${Date.now() - startTime}ms (${matches.length} matches, ${players.length} players)`);
+  } catch (err) {
+    try { await client.query('ROLLBACK'); } catch (_) {}
+    throw err;
+  } finally {
+    client.release();
   }
 }
 // ==================== END NEON SYNC ====================
@@ -1668,12 +1774,7 @@ app.post('/api/upload-stats', async (req, res) => {
       }
     })().catch(err => console.error('[propagate] Background propagation failed:', err.message));
 
-    // Background sync to Neon PG (fire-and-forget, doesn't block response)
-    if (insertedMatchData.length > 0 && neonPool) {
-      syncToNeon(insertedMatchData, seasonId).catch(err => {
-        console.error('[neon-sync] Fire-and-forget sync failed:', err.message);
-      });
-    }
+    // Note: Neon PG sync is handled automatically by the middleware
   } catch (error: any) {
     console.error('Error processing stats:', error);
     res.status(500).json({ error: `Failed to process stats: ${error.message || 'Unknown error'}` });
