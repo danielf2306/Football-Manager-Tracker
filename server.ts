@@ -60,6 +60,17 @@ app.get('/api/version', (_req, res) => {
   res.json({ version: APP_VERSION });
 });
 
+// Debug: check env vars (only shows if they exist, not their values)
+app.get('/api/debug-env', (_req, res) => {
+  res.json({
+    DATABASE_URL_SET: !!process.env.DATABASE_URL,
+    DATABASE_URL_LENGTH: (process.env.DATABASE_URL || '').length,
+    ANTHROPIC_API_KEY_SET: !!process.env.ANTHROPIC_API_KEY,
+    DB_PATH: process.env.DB_PATH,
+    dbIsPg: db?.isPg ?? 'unknown',
+  });
+});
+
 // Get all seasons
 app.get('/api/seasons', async (req, res) => {
   const seasons = await db.all("SELECT * FROM seasons ORDER BY CAST(SUBSTR(name, 1, 4) AS INTEGER) DESC, name DESC");
