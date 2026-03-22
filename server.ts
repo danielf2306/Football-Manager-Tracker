@@ -66,6 +66,7 @@ app.use((req, res, next) => {
     res.json = function (body: any) {
       // Schedule sync only on successful writes
       if (res.statusCode < 400 && body?.success !== false) {
+        console.log(`[neon-sync] Write detected: ${req.method} ${req.path} (status=${res.statusCode})`);
         scheduleFullNeonSync();
       }
       return originalJson(body);
@@ -81,7 +82,11 @@ import type { Pool as PgPoolType } from 'pg';
 let neonPool: PgPoolType | null = null;
 
 async function initNeonPool() {
-  if (!process.env.DATABASE_URL) return;
+  console.log('[neon-sync] initNeonPool called, DATABASE_URL set:', !!process.env.DATABASE_URL);
+  if (!process.env.DATABASE_URL) {
+    console.log('[neon-sync] No DATABASE_URL — Neon sync disabled');
+    return;
+  }
   try {
     const { Pool } = await import('pg');
     let connectionString = process.env.DATABASE_URL!;
