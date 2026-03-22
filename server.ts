@@ -228,6 +228,7 @@ async function fullNeonSync() {
   }
   try {
     // Export all data from SQLite
+    console.log('[neon-sync] Reading data from SQLite...');
     const seasons = await db.all('SELECT * FROM seasons') as any[];
     const players = await db.all('SELECT * FROM players') as any[];
     const matches = await db.all('SELECT * FROM matches') as any[];
@@ -237,8 +238,10 @@ async function fullNeonSync() {
     let trophies: any[] = [];
     try { competitions = await db.all('SELECT * FROM season_competitions') as any[]; } catch (_) {}
     try { trophies = await db.all('SELECT * FROM season_trophies') as any[]; } catch (_) {}
+    console.log(`[neon-sync] SQLite data: ${seasons.length} seasons, ${players.length} players, ${matches.length} matches, ${mps.length} player_stats, ${goals.length} goals`);
 
     await client.query('BEGIN');
+    console.log('[neon-sync] BEGIN transaction');
 
     // Clear and re-insert (simplest approach for full sync)
     await client.query('DELETE FROM match_goals');
@@ -248,15 +251,18 @@ async function fullNeonSync() {
     await client.query('DELETE FROM season_trophies');
     await client.query('DELETE FROM players');
     await client.query('DELETE FROM seasons');
+    console.log('[neon-sync] Cleared all PG tables');
 
     for (const s of seasons) {
       await client.query('INSERT INTO seasons (id, name, created_at, team_name, team_color) VALUES ($1,$2,$3,$4,$5)',
         [s.id, s.name, s.created_at, s.team_name || null, s.team_color || null]);
     }
+    console.log('[neon-sync] Inserted seasons');
     for (const p of players) {
       await client.query('INSERT INTO players (id, name, position) VALUES ($1,$2,$3)',
         [p.id, p.name, p.position || null]);
     }
+    console.log('[neon-sync] Inserted players');
     for (const m of matches) {
       await client.query(
         `INSERT INTO matches (id, season_id, opponent, competition, goals_for, goals_against, possession, xg, oppda, shot_conversion, match_date, created_at, shots_on_target, total_shots, penalties_won, penalties_scored, corners, fouls, crosses_completed, crosses_total, clear_cut_chances, pass_accuracy, woodwork, final_third_passes, offsides, own_goals, venue, opponent_manager, opponent_formation, has_advanced_stats)
@@ -270,6 +276,7 @@ async function fullNeonSync() {
          m.offsides || 0, m.own_goals || 0,
          m.venue || 'home', m.opponent_manager || null, m.opponent_formation || null, m.has_advanced_stats ?? 1]);
     }
+    console.log('[neon-sync] Inserted matches');
     for (const s of mps) {
       await client.query('INSERT INTO match_player_stats (id, match_id, player_id, goals, assists, rating, yellow_cards, red_cards) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)',
         [s.id, s.match_id, s.player_id, s.goals || 0, s.assists || 0, s.rating || 0, s.yellow_cards || 0, s.red_cards || 0]);
