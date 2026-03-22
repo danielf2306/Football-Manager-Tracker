@@ -3074,75 +3074,38 @@ app.post('/api/migrate-to-pg', async (req, res) => {
 
     sqliteDb.close();
 
-    // Create a DIRECT PostgreSQL connection via Neon HTTP SQL API (no pg dependency needed)
-    let connStr = process.env.DATABASE_URL!;
-    // Strip channel_binding param (not supported by Neon HTTP)
-    connStr = connStr.replace(/[&?]channel_binding=[^&]*/g, '');
-    // Ensure sslmode=require is present
-    if (!connStr.includes('sslmode=')) {
-      connStr += (connStr.includes('?') ? '&' : '?') + 'sslmode=require';
-    }
-    // Ensure it starts with postgresql:// (not postgres://)
-    connStr = connStr.replace(/^postgres:\/\//, 'postgresql://');
-    const connUrl = new URL(connStr.replace(/^postgres(ql)?:\/\//, 'https://'));
-    const neonHost = connUrl.hostname;
-    const neonHttpUrl = `https://${neonHost}/sql`;
-    console.log('[migrate] Neon HTTP URL:', neonHttpUrl);
-    console.log('[migrate] Connection string host:', neonHost);
+    // Create a DIRECT PostgreSQL connection using pg
+    const { Pool } = await import('pg');
+    let connectionString = process.env.DATABASE_URL!;
+    connectionString = connectionString.replace(/[&?]channel_binding=[^&]*/g, '');
+    const pool = new Pool({ connectionString, ssl: { rejectUnauthorized: false } });
 
-    // Helper: execute SQL via Neon HTTP API
-    async function neonQuery(sql: string, params: any[] = []): Promise<any[]> {
-      const response = await fetch(neonHttpUrl, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Neon-Connection-String': fullConnStr,
-        },
-        body: JSON.stringify([{ query: sql, params }]),
-      });
-      if (!response.ok) {
-        const text = await response.text();
-        throw new Error(`Neon HTTP error ${response.status}: ${text}`);
-      }
-      const data = await response.json() as any;
-      // Neon returns { results: [{ fields: [{name}], rows: [[val,...]], ... }] }
-      const result = data.results?.[0];
-      if (!result || !result.rows) return [];
-      const fields = result.fields?.map((f: any) => f.name) || [];
-      // Convert array rows to objects
-      return result.rows.map((row: any[]) => {
-        const obj: any = {};
-        fields.forEach((name: string, i: number) => { obj[name] = row[i]; });
-        return obj;
-      });
-    }
-
-    // Helper to run parameterized queries on PG via Neon HTTP
+    // Helper to run parameterized queries on PG
     async function pgRun(sql: string, ...params: any[]): Promise<{ lastInsertRowid: number }> {
       let idx = 0;
       const pgSql = sql.replace(/\?/g, () => `$${++idx}`);
       const finalSql = pgSql.match(/^INSERT/i) && !pgSql.match(/RETURNING/i)
         ? pgSql + ' RETURNING id'
         : pgSql;
-      const rows = await neonQuery(finalSql, params);
-      return { lastInsertRowid: rows?.[0]?.id || 0 };
+      const result = await pool.query(finalSql, params);
+      return { lastInsertRowid: result.rows?.[0]?.id || 0 };
     }
 
     async function pgGet(sql: string, ...params: any[]): Promise<any> {
       let idx = 0;
       const pgSql = sql.replace(/\?/g, () => `$${++idx}`);
-      const rows = await neonQuery(pgSql, params);
-      return rows?.[0] || null;
+      const result = await pool.query(pgSql, params);
+      return result.rows?.[0] || null;
     }
 
     // Clear existing data to prevent duplicates on re-migration
-    await neonQuery('DELETE FROM season_trophies');
-    await neonQuery('DELETE FROM season_competitions');
-    await neonQuery('DELETE FROM match_goals');
-    await neonQuery('DELETE FROM match_player_stats');
-    await neonQuery('DELETE FROM matches');
-    await neonQuery('DELETE FROM players');
-    await neonQuery('DELETE FROM seasons');
+    await pool.query('DELETE FROM season_trophies');
+    await pool.query('DELETE FROM season_competitions');
+    await pool.query('DELETE FROM match_goals');
+    await pool.query('DELETE FROM match_player_stats');
+    await pool.query('DELETE FROM matches');
+    await pool.query('DELETE FROM players');
+    await pool.query('DELETE FROM seasons');
 
     const idMap = { seasons: {} as Record<number, number>, players: {} as Record<number, number>, matches: {} as Record<number, number> };
 
@@ -3224,6 +3187,8 @@ app.post('/api/migrate-to-pg', async (req, res) => {
         newSeasonId, st.competition, st.result, st.details || null, st.season_label || null
       );
     }
+
+    await pool.end();
 
     res.json({
       success: true,
