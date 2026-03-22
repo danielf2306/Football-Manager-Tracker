@@ -67,14 +67,34 @@ function startExpressServer() {
     const envLocalPath = path.join(appRoot, '.env.local');
     log(`Looking for .env.local at: ${envLocalPath} (exists: ${fs.existsSync(envLocalPath)})`);
     if (fs.existsSync(envLocalPath)) {
-      // Strip BOM (Windows UTF-8 files often have \uFEFF at the start)
-      const envContent = fs.readFileSync(envLocalPath, 'utf-8').replace(/^\uFEFF/, '');
+      // Read raw bytes first to detect and handle any BOM encoding
+      const rawBuf = fs.readFileSync(envLocalPath);
+      let envContent;
+      // Check for UTF-16 LE BOM (FF FE)
+      if (rawBuf[0] === 0xFF && rawBuf[1] === 0xFE) {
+        envContent = rawBuf.toString('utf16le').slice(1); // skip the BOM char
+        log('Detected UTF-16 LE BOM, converting');
+      // Check for UTF-16 BE BOM (FE FF)
+      } else if (rawBuf[0] === 0xFE && rawBuf[1] === 0xFF) {
+        // Swap bytes for big-endian, then decode as utf16le
+        for (let i = 0; i < rawBuf.length - 1; i += 2) {
+          const tmp = rawBuf[i]; rawBuf[i] = rawBuf[i+1]; rawBuf[i+1] = tmp;
+        }
+        envContent = rawBuf.toString('utf16le').slice(1);
+        log('Detected UTF-16 BE BOM, converting');
+      } else {
+        // UTF-8 (with or without BOM)
+        envContent = rawBuf.toString('utf-8').replace(/^\uFEFF/, '');
+      }
+      // Also strip any stray non-ASCII from start (belt and suspenders)
+      envContent = envContent.replace(/^[^\x20-\x7E\r\n]+/, '');
       for (const line of envContent.split('\n')) {
         const trimmed = line.trim();
         if (!trimmed || trimmed.startsWith('#')) continue;
         const eqIdx = trimmed.indexOf('=');
         if (eqIdx > 0) {
-          const key = trimmed.slice(0, eqIdx).trim();
+          // Strip any non-printable/non-ASCII chars from the key (BOM remnants, etc.)
+          const key = trimmed.slice(0, eqIdx).trim().replace(/[^\x20-\x7E]/g, '');
           const value = trimmed.slice(eqIdx + 1).trim();
           if (!process.env[key]) {
             process.env[key] = value;
