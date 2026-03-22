@@ -63,6 +63,26 @@ function startExpressServer() {
         `dist/ folder is missing or incomplete.\nSee log: ${logFile}`);
     }
 
+    // Load .env.local from the app root (contains ANTHROPIC_API_KEY, DATABASE_URL, etc.)
+    const envLocalPath = path.join(appRoot, '.env.local');
+    log(`Looking for .env.local at: ${envLocalPath} (exists: ${fs.existsSync(envLocalPath)})`);
+    if (fs.existsSync(envLocalPath)) {
+      const envContent = fs.readFileSync(envLocalPath, 'utf-8');
+      for (const line of envContent.split('\n')) {
+        const trimmed = line.trim();
+        if (!trimmed || trimmed.startsWith('#')) continue;
+        const eqIdx = trimmed.indexOf('=');
+        if (eqIdx > 0) {
+          const key = trimmed.slice(0, eqIdx).trim();
+          const value = trimmed.slice(eqIdx + 1).trim();
+          if (!process.env[key]) {
+            process.env[key] = value;
+            log(`Loaded env: ${key}=***`);
+          }
+        }
+      }
+    }
+
     // Set env vars before requiring the server bundle
     process.env.NODE_ENV = 'production';
     process.env.DISABLE_HMR = 'true';
