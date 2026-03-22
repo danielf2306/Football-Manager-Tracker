@@ -202,7 +202,11 @@ function scheduleFullNeonSync() {
   if (fullSyncTimer) clearTimeout(fullSyncTimer);
   console.log('[neon-sync] Sync scheduled (5s debounce)');
   fullSyncTimer = setTimeout(() => {
-    if (fullSyncRunning) return;
+    console.log('[neon-sync] Timer fired, fullSyncRunning=' + fullSyncRunning);
+    if (fullSyncRunning) {
+      console.log('[neon-sync] Skipping: another sync already running');
+      return;
+    }
     fullSyncRunning = true;
     fullNeonSync().catch(err => {
       console.error('[neon-sync] Full sync error:', err.message);
@@ -212,8 +216,16 @@ function scheduleFullNeonSync() {
 
 async function fullNeonSync() {
   if (!neonPool) return;
+  console.log('[neon-sync] fullNeonSync() starting...');
   const startTime = Date.now();
-  const client = await neonPool.connect();
+  let client;
+  try {
+    client = await neonPool.connect();
+    console.log('[neon-sync] Got PG client connection');
+  } catch (err: any) {
+    console.error('[neon-sync] Failed to get PG client:', err.message);
+    throw err;
+  }
   try {
     // Export all data from SQLite
     const seasons = await db.all('SELECT * FROM seasons') as any[];
@@ -278,10 +290,10 @@ async function fullNeonSync() {
     await client.query('COMMIT');
     console.log(`[neon-sync] Full sync completed in ${Date.now() - startTime}ms (${matches.length} matches, ${players.length} players)`);
   } catch (err) {
-    try { await client.query('ROLLBACK'); } catch (_) {}
+    try { await client!.query('ROLLBACK'); } catch (_) {}
     throw err;
   } finally {
-    client.release();
+    client!.release();
   }
 }
 // Pull from Neon PG into local SQLite (for cross-device sync)
