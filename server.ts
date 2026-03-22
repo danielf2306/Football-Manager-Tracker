@@ -3078,7 +3078,16 @@ app.post('/api/migrate-to-pg', async (req, res) => {
     const { Pool } = await import('pg');
     let connectionString = process.env.DATABASE_URL!;
     connectionString = connectionString.replace(/[&?]channel_binding=[^&]*/g, '');
-    const pool = new Pool({ connectionString, ssl: { rejectUnauthorized: false } });
+    console.log('[migrate-to-pg] Connecting to PostgreSQL...');
+    const pool = new Pool({
+      connectionString,
+      ssl: { rejectUnauthorized: false },
+      connectionTimeoutMillis: 10000,
+      query_timeout: 30000,
+    });
+    // Test the connection
+    await pool.query('SELECT 1');
+    console.log('[migrate-to-pg] Connected successfully');
 
     // Helper to run parameterized queries on PG
     async function pgRun(sql: string, ...params: any[]): Promise<{ lastInsertRowid: number }> {
@@ -3099,11 +3108,14 @@ app.post('/api/migrate-to-pg', async (req, res) => {
     }
 
     // Clear existing data to prevent duplicates on re-migration
+    console.log('[migrate-to-pg] Truncating tables...');
     await pool.query('TRUNCATE TABLE season_trophies, season_competitions, match_goals, match_player_stats, matches, players, seasons CASCADE');
+    console.log('[migrate-to-pg] Tables truncated');
 
     const idMap = { seasons: {} as Record<number, number>, players: {} as Record<number, number>, matches: {} as Record<number, number> };
 
     // Migrate seasons
+    console.log(`[migrate-to-pg] Migrating ${seasons.length} seasons, ${players.length} players, ${matches.length} matches, ${playerStats.length} player stats, ${matchGoals.length} match goals`);
     for (const s of seasons) {
       const result = await pgRun(
         'INSERT INTO seasons (name, created_at, team_name, team_color) VALUES (?, ?, ?, ?)',
@@ -3144,6 +3156,7 @@ app.post('/api/migrate-to-pg', async (req, res) => {
       idMap.matches[m.id] = Number(result.lastInsertRowid);
     }
 
+    console.log('[migrate-to-pg] Seasons, players, matches migrated. Now migrating player stats...');
     // Migrate match_player_stats
     for (const ps of playerStats) {
       const newMatchId = idMap.matches[ps.match_id] || ps.match_id;
@@ -3182,6 +3195,7 @@ app.post('/api/migrate-to-pg', async (req, res) => {
       );
     }
 
+    console.log('[migrate-to-pg] All data migrated successfully!');
     await pool.end();
 
     res.json({
