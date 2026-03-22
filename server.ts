@@ -3083,124 +3083,182 @@ app.post('/api/migrate-to-pg', async (req, res) => {
       connectionString,
       ssl: { rejectUnauthorized: false },
       connectionTimeoutMillis: 10000,
-      query_timeout: 30000,
+      query_timeout: 120000,
     });
     // Test the connection
     await pool.query('SELECT 1');
     console.log('[migrate-to-pg] Connected successfully');
 
-    // Helper to run parameterized queries on PG
-    async function pgRun(sql: string, ...params: any[]): Promise<{ lastInsertRowid: number }> {
-      let idx = 0;
-      const pgSql = sql.replace(/\?/g, () => `$${++idx}`);
-      const finalSql = pgSql.match(/^INSERT/i) && !pgSql.match(/RETURNING/i)
-        ? pgSql + ' RETURNING id'
-        : pgSql;
-      const result = await pool.query(finalSql, params);
-      return { lastInsertRowid: result.rows?.[0]?.id || 0 };
-    }
+    const client = await pool.connect();
 
-    async function pgGet(sql: string, ...params: any[]): Promise<any> {
-      let idx = 0;
-      const pgSql = sql.replace(/\?/g, () => `$${++idx}`);
-      const result = await pool.query(pgSql, params);
-      return result.rows?.[0] || null;
-    }
+    try {
+    await client.query('BEGIN');
 
     // Clear existing data to prevent duplicates on re-migration
     console.log('[migrate-to-pg] Truncating tables...');
-    await pool.query('TRUNCATE TABLE season_trophies, season_competitions, match_goals, match_player_stats, matches, players, seasons CASCADE');
+    await client.query('TRUNCATE TABLE season_trophies, season_competitions, match_goals, match_player_stats, matches, players, seasons CASCADE');
     console.log('[migrate-to-pg] Tables truncated');
 
     const idMap = { seasons: {} as Record<number, number>, players: {} as Record<number, number>, matches: {} as Record<number, number> };
 
-    // Migrate seasons
     console.log(`[migrate-to-pg] Migrating ${seasons.length} seasons, ${players.length} players, ${matches.length} matches, ${playerStats.length} player stats, ${matchGoals.length} match goals`);
+
+    // Migrate seasons (small count, one-by-one is fine)
     for (const s of seasons) {
-      const result = await pgRun(
-        'INSERT INTO seasons (name, created_at, team_name, team_color) VALUES (?, ?, ?, ?)',
-        s.name, s.created_at, s.team_name || null, s.team_color || null
+      const result = await client.query(
+        'INSERT INTO seasons (name, created_at, team_name, team_color) VALUES ($1, $2, $3, $4) RETURNING id',
+        [s.name, s.created_at, s.team_name || null, s.team_color || null]
       );
-      idMap.seasons[s.id] = Number(result.lastInsertRowid);
+      idMap.seasons[s.id] = result.rows[0].id;
     }
 
-    // Migrate players (handle duplicates - SQLite may have dupes with different casing/whitespace)
+    // Migrate players - deduplicate by name
+    const seenPlayerNames = new Map<string, number>();
     for (const p of players) {
-      const existing = await pgGet('SELECT id FROM players WHERE name = ?', p.name);
-      if (existing) {
-        idMap.players[p.id] = existing.id;
+      if (seenPlayerNames.has(p.name)) {
+        idMap.players[p.id] = seenPlayerNames.get(p.name)!;
       } else {
-        const result = await pgRun(
-          'INSERT INTO players (name, position) VALUES (?, ?)',
-          p.name, p.position || null
+        const result = await client.query(
+          'INSERT INTO players (name, position) VALUES ($1, $2) RETURNING id',
+          [p.name, p.position || null]
         );
-        idMap.players[p.id] = Number(result.lastInsertRowid);
+        const newId = result.rows[0].id;
+        idMap.players[p.id] = newId;
+        seenPlayerNames.set(p.name, newId);
       }
     }
 
-    // Migrate matches
-    for (const m of matches) {
-      const newSeasonId = idMap.seasons[m.season_id] || m.season_id;
-      const result = await pgRun(
+    // Migrate matches in batches
+    const BATCH_SIZE = 50;
+    for (let i = 0; i < matches.length; i += BATCH_SIZE) {
+      const batch = matches.slice(i, i + BATCH_SIZE);
+      const values: any[] = [];
+      const placeholders: string[] = [];
+      let paramIdx = 0;
+      for (const m of batch) {
+        const newSeasonId = idMap.seasons[m.season_id] || m.season_id;
+        const params = [
+          newSeasonId, m.opponent, m.competition,
+          m.goals_for || 0, m.goals_against || 0, m.possession || 0,
+          m.xg || 0, m.oppda || 0, m.shot_conversion || 0,
+          m.match_date || null, m.created_at,
+          m.shots_on_target || 0, m.total_shots || 0,
+          m.penalties_won || 0, m.penalties_scored || 0,
+          m.corners || 0, m.fouls || 0,
+          m.crosses_completed || 0, m.crosses_total || 0,
+          m.clear_cut_chances || 0, m.pass_accuracy || 0,
+          m.woodwork || 0, m.final_third_passes || 0,
+          m.offsides || 0, m.own_goals || 0,
+          m.venue || 'home', m.opponent_manager || null, m.opponent_formation || null,
+          m.has_advanced_stats ?? 1
+        ];
+        const ph = params.map(() => `$${++paramIdx}`);
+        placeholders.push(`(${ph.join(', ')})`);
+        values.push(...params);
+      }
+      const result = await client.query(
         `INSERT INTO matches (season_id, opponent, competition, goals_for, goals_against, possession, xg, oppda, shot_conversion, match_date, created_at, shots_on_target, total_shots, penalties_won, penalties_scored, corners, fouls, crosses_completed, crosses_total, clear_cut_chances, pass_accuracy, woodwork, final_third_passes, offsides, own_goals, venue, opponent_manager, opponent_formation, has_advanced_stats)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        newSeasonId, m.opponent, m.competition,
-        m.goals_for || 0, m.goals_against || 0, m.possession || 0,
-        m.xg || 0, m.oppda || 0, m.shot_conversion || 0,
-        m.match_date || null, m.created_at,
-        m.shots_on_target || 0, m.total_shots || 0,
-        m.penalties_won || 0, m.penalties_scored || 0,
-        m.corners || 0, m.fouls || 0,
-        m.crosses_completed || 0, m.crosses_total || 0,
-        m.clear_cut_chances || 0, m.pass_accuracy || 0,
-        m.woodwork || 0, m.final_third_passes || 0,
-        m.offsides || 0, m.own_goals || 0,
-        m.venue || 'home', m.opponent_manager || null, m.opponent_formation || null,
-        m.has_advanced_stats ?? 1
+         VALUES ${placeholders.join(', ')} RETURNING id`,
+        values
       );
-      idMap.matches[m.id] = Number(result.lastInsertRowid);
+      // Map old IDs to new IDs
+      for (let j = 0; j < batch.length; j++) {
+        idMap.matches[batch[j].id] = result.rows[j].id;
+      }
+      if (i % 500 === 0 && i > 0) console.log(`[migrate-to-pg] Matches: ${i}/${matches.length}`);
     }
 
     console.log('[migrate-to-pg] Seasons, players, matches migrated. Now migrating player stats...');
-    // Migrate match_player_stats
-    for (const ps of playerStats) {
-      const newMatchId = idMap.matches[ps.match_id] || ps.match_id;
-      const newPlayerId = idMap.players[ps.player_id] || ps.player_id;
-      await pgRun(
-        'INSERT INTO match_player_stats (match_id, player_id, goals, assists, rating, yellow_cards, red_cards) VALUES (?, ?, ?, ?, ?, ?, ?)',
-        newMatchId, newPlayerId, ps.goals || 0, ps.assists || 0, ps.rating || 0, ps.yellow_cards || 0, ps.red_cards || 0
+
+    // Migrate match_player_stats in batches
+    for (let i = 0; i < playerStats.length; i += BATCH_SIZE) {
+      const batch = playerStats.slice(i, i + BATCH_SIZE);
+      const values: any[] = [];
+      const placeholders: string[] = [];
+      let paramIdx = 0;
+      for (const ps of batch) {
+        const newMatchId = idMap.matches[ps.match_id] || ps.match_id;
+        const newPlayerId = idMap.players[ps.player_id] || ps.player_id;
+        const params = [newMatchId, newPlayerId, ps.goals || 0, ps.assists || 0, ps.rating || 0, ps.yellow_cards || 0, ps.red_cards || 0];
+        const ph = params.map(() => `$${++paramIdx}`);
+        placeholders.push(`(${ph.join(', ')})`);
+        values.push(...params);
+      }
+      await client.query(
+        `INSERT INTO match_player_stats (match_id, player_id, goals, assists, rating, yellow_cards, red_cards) VALUES ${placeholders.join(', ')}`,
+        values
+      );
+      if (i % 500 === 0 && i > 0) console.log(`[migrate-to-pg] Player stats: ${i}/${playerStats.length}`);
+    }
+
+    // Migrate match_goals in batches
+    for (let i = 0; i < matchGoals.length; i += BATCH_SIZE) {
+      const batch = matchGoals.slice(i, i + BATCH_SIZE);
+      const values: any[] = [];
+      const placeholders: string[] = [];
+      let paramIdx = 0;
+      for (const mg of batch) {
+        const newMatchId = idMap.matches[mg.match_id] || mg.match_id;
+        const newPlayerId = mg.player_id ? (idMap.players[mg.player_id] || mg.player_id) : null;
+        const params = [newMatchId, newPlayerId, mg.minute || null, mg.is_own_goal || 0, mg.is_penalty || 0, mg.og_player_name || null];
+        const ph = params.map(() => `$${++paramIdx}`);
+        placeholders.push(`(${ph.join(', ')})`);
+        values.push(...params);
+      }
+      await client.query(
+        `INSERT INTO match_goals (match_id, player_id, minute, is_own_goal, is_penalty, og_player_name) VALUES ${placeholders.join(', ')}`,
+        values
       );
     }
 
-    // Migrate match_goals
-    for (const mg of matchGoals) {
-      const newMatchId = idMap.matches[mg.match_id] || mg.match_id;
-      const newPlayerId = mg.player_id ? (idMap.players[mg.player_id] || mg.player_id) : null;
-      await pgRun(
-        'INSERT INTO match_goals (match_id, player_id, minute, is_own_goal, is_penalty, og_player_name) VALUES (?, ?, ?, ?, ?, ?)',
-        newMatchId, newPlayerId, mg.minute || null, mg.is_own_goal || 0, mg.is_penalty || 0, mg.og_player_name || null
+    // Migrate season_competitions in batches
+    for (let i = 0; i < seasonComps.length; i += BATCH_SIZE) {
+      const batch = seasonComps.slice(i, i + BATCH_SIZE);
+      const values: any[] = [];
+      const placeholders: string[] = [];
+      let paramIdx = 0;
+      for (const sc of batch) {
+        const newSeasonId = idMap.seasons[sc.season_id] || sc.season_id;
+        const params = [newSeasonId, sc.competition];
+        const ph = params.map(() => `$${++paramIdx}`);
+        placeholders.push(`(${ph.join(', ')})`);
+        values.push(...params);
+      }
+      await client.query(
+        `INSERT INTO season_competitions (season_id, competition) VALUES ${placeholders.join(', ')}`,
+        values
       );
     }
 
-    // Migrate season_competitions
-    for (const sc of seasonComps) {
-      const newSeasonId = idMap.seasons[sc.season_id] || sc.season_id;
-      await pgRun(
-        'INSERT INTO season_competitions (season_id, competition) VALUES (?, ?)',
-        newSeasonId, sc.competition
+    // Migrate season_trophies in batches
+    for (let i = 0; i < seasonTrophies.length; i += BATCH_SIZE) {
+      const batch = seasonTrophies.slice(i, i + BATCH_SIZE);
+      const values: any[] = [];
+      const placeholders: string[] = [];
+      let paramIdx = 0;
+      for (const st of batch) {
+        const newSeasonId = st.season_id ? (idMap.seasons[st.season_id] || st.season_id) : null;
+        const params = [newSeasonId, st.competition, st.result, st.details || null, st.season_label || null];
+        const ph = params.map(() => `$${++paramIdx}`);
+        placeholders.push(`(${ph.join(', ')})`);
+        values.push(...params);
+      }
+      await client.query(
+        `INSERT INTO season_trophies (season_id, competition, result, details, season_label) VALUES ${placeholders.join(', ')}`,
+        values
       );
     }
 
-    // Migrate season_trophies
-    for (const st of seasonTrophies) {
-      const newSeasonId = st.season_id ? (idMap.seasons[st.season_id] || st.season_id) : null;
-      await pgRun(
-        'INSERT INTO season_trophies (season_id, competition, result, details, season_label) VALUES (?, ?, ?, ?, ?)',
-        newSeasonId, st.competition, st.result, st.details || null, st.season_label || null
-      );
-    }
-
+    await client.query('COMMIT');
     console.log('[migrate-to-pg] All data migrated successfully!');
+
+    } catch (txError) {
+      await client.query('ROLLBACK');
+      throw txError;
+    } finally {
+      client.release();
+    }
+
     await pool.end();
 
     res.json({
