@@ -399,6 +399,14 @@ export async function initDb(): Promise<Db> {
   return sqliteDb;
 }
 
+// Convert PG values (Date objects, booleans) to SQLite-compatible types
+function toSqlite(val: any): string | number | null {
+  if (val === null || val === undefined) return null;
+  if (val instanceof Date) return val.toISOString();
+  if (typeof val === 'boolean') return val ? 1 : 0;
+  return val;
+}
+
 async function pullFromPg(pgDb: Db, sqliteDb: Db): Promise<void> {
   // Pull all tables from PG into SQLite
   const seasons = await pgDb.all('SELECT * FROM seasons') as any[];
@@ -417,7 +425,7 @@ async function pullFromPg(pgDb: Db, sqliteDb: Db): Promise<void> {
   await sqliteDb.transaction(async (tx) => {
     for (const s of seasons) {
       await tx.run('INSERT OR IGNORE INTO seasons (id, name, created_at, team_name, team_color) VALUES (?, ?, ?, ?, ?)',
-        s.id, s.name, s.created_at, s.team_name || null, s.team_color || null);
+        s.id, s.name, toSqlite(s.created_at), s.team_name || null, s.team_color || null);
     }
     for (const p of players) {
       await tx.run('INSERT OR IGNORE INTO players (id, name, position) VALUES (?, ?, ?)',
@@ -432,7 +440,7 @@ async function pullFromPg(pgDb: Db, sqliteDb: Db): Promise<void> {
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         m.id, m.season_id, m.opponent, m.competition,
         m.goals_for || 0, m.goals_against || 0, m.possession || 0, m.xg || 0, m.oppda || 0, m.shot_conversion || 0,
-        m.match_date || null, m.created_at,
+        toSqlite(m.match_date), toSqlite(m.created_at),
         m.shots_on_target || 0, m.total_shots || 0, m.penalties_won || 0, m.penalties_scored || 0,
         m.corners || 0, m.fouls || 0, m.crosses_completed || 0, m.crosses_total || 0,
         m.clear_cut_chances || 0, m.pass_accuracy || 0, m.woodwork || 0, m.final_third_passes || 0,

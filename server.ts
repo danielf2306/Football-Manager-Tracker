@@ -276,6 +276,14 @@ async function fullNeonSync() {
   }
 }
 // Pull from Neon PG into local SQLite (for cross-device sync)
+// Helper: convert PG values (Date objects, booleans) to SQLite-compatible types
+function toSqlite(val: any): string | number | null {
+  if (val === null || val === undefined) return null;
+  if (val instanceof Date) return val.toISOString();
+  if (typeof val === 'boolean') return val ? 1 : 0;
+  return val;
+}
+
 app.post('/api/sync/pull', async (_req, res) => {
   if (!neonPool) {
     return res.status(400).json({ error: 'No cloud database configured (DATABASE_URL not set)' });
@@ -305,7 +313,7 @@ app.post('/api/sync/pull', async (_req, res) => {
 
         for (const s of seasons.rows) {
           await tx.run('INSERT INTO seasons (id, name, created_at, team_name, team_color) VALUES (?, ?, ?, ?, ?)',
-            s.id, s.name, s.created_at, s.team_name || null, s.team_color || null);
+            s.id, s.name, toSqlite(s.created_at), s.team_name || null, s.team_color || null);
         }
         for (const p of players.rows) {
           await tx.run('INSERT INTO players (id, name, position) VALUES (?, ?, ?)',
@@ -320,7 +328,7 @@ app.post('/api/sync/pull', async (_req, res) => {
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
             m.id, m.season_id, m.opponent, m.competition,
             m.goals_for || 0, m.goals_against || 0, m.possession || 0, m.xg || 0, m.oppda || 0, m.shot_conversion || 0,
-            m.match_date || null, m.created_at,
+            toSqlite(m.match_date), toSqlite(m.created_at),
             m.shots_on_target || 0, m.total_shots || 0, m.penalties_won || 0, m.penalties_scored || 0,
             m.corners || 0, m.fouls || 0, m.crosses_completed || 0, m.crosses_total || 0,
             m.clear_cut_chances || 0, m.pass_accuracy || 0, m.woodwork || 0, m.final_third_passes || 0,
