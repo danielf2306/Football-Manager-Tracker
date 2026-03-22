@@ -1,5 +1,16 @@
 import dotenv from 'dotenv';
-dotenv.config({ path: '.env.local' });
+import path_env from 'path';
+// In Electron production, APP_ROOT points to the app root; in dev, CWD is correct.
+const envPath = process.env.APP_ROOT
+  ? path_env.join(process.env.APP_ROOT, '.env.local')
+  : '.env.local';
+console.log(`[dotenv] Loading from: ${envPath}`);
+const dotenvResult = dotenv.config({ path: envPath });
+if (dotenvResult.error) {
+  console.log(`[dotenv] Not loaded: ${dotenvResult.error.message}`);
+} else {
+  console.log(`[dotenv] Loaded successfully, keys: ${Object.keys(dotenvResult.parsed || {}).join(', ')}`);
+}
 
 import express from 'express';
 import { fileURLToPath } from 'url';
@@ -62,11 +73,19 @@ app.get('/api/version', (_req, res) => {
 
 // Debug: check env vars (only shows if they exist, not their values)
 app.get('/api/debug-env', (_req, res) => {
+  const apiKey = process.env.ANTHROPIC_API_KEY || '';
+  const dbUrl = process.env.DATABASE_URL || '';
   res.json({
-    DATABASE_URL_SET: !!process.env.DATABASE_URL,
-    DATABASE_URL_LENGTH: (process.env.DATABASE_URL || '').length,
-    ANTHROPIC_API_KEY_SET: !!process.env.ANTHROPIC_API_KEY,
+    DATABASE_URL_SET: !!dbUrl,
+    DATABASE_URL_LENGTH: dbUrl.length,
+    DATABASE_URL_PREFIX: dbUrl ? dbUrl.slice(0, 15) + '...' : '(empty)',
+    ANTHROPIC_API_KEY_SET: !!apiKey,
+    ANTHROPIC_API_KEY_LENGTH: apiKey.length,
+    ANTHROPIC_API_KEY_PREFIX: apiKey ? apiKey.slice(0, 7) + '...' : '(empty)',
     DB_PATH: process.env.DB_PATH,
+    APP_ROOT: process.env.APP_ROOT,
+    NODE_ENV: process.env.NODE_ENV,
+    CWD: process.cwd(),
     dbIsPg: db?.isPg ?? 'unknown',
   });
 });

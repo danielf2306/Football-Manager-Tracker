@@ -78,7 +78,9 @@ function startExpressServer() {
           const value = trimmed.slice(eqIdx + 1).trim();
           if (!process.env[key]) {
             process.env[key] = value;
-            log(`Loaded env: ${key}=***`);
+            log(`Loaded env: ${key} (length=${value.length}, first3=${value.slice(0,3)})`);
+          } else {
+            log(`Skipped env: ${key} (already set, length=${process.env[key].length})`);
           }
         }
       }
@@ -94,9 +96,12 @@ function startExpressServer() {
     log(`serverPath: ${serverPath}`);
     log(`serverPath exists: ${fs.existsSync(serverPath)}`);
 
+    log(`ENV before require: ANTHROPIC_API_KEY length=${(process.env.ANTHROPIC_API_KEY||'').length}, DATABASE_URL length=${(process.env.DATABASE_URL||'').length}`);
+
     try {
       require(serverPath);
       log(`Server bundle loaded successfully`);
+      log(`ENV after require: ANTHROPIC_API_KEY length=${(process.env.ANTHROPIC_API_KEY||'').length}, DATABASE_URL length=${(process.env.DATABASE_URL||'').length}`);
       setTimeout(() => {
         log(`Server should be ready on port ${PORT}`);
         resolve();
