@@ -1443,6 +1443,58 @@ app.post('/api/upload-stats', async (req, res) => {
       }
     }
 
+    // Pre-collect all unique player names across all matches to batch insert/lookup
+    const allPlayerNames = new Set<string>();
+    const allPlayerPositions = new Map<string, string>(); // name -> mapped position
+    for (const data of matchesArray) {
+      const matchDate = data.match_date || new Date().toISOString().split('T')[0];
+      const duplicateKey = `${matchDate}|${data.goals_for || 0}|${data.goals_against || 0}`;
+      if (duplicateKeys.has(duplicateKey)) continue;
+      if (data.players && Array.isArray(data.players)) {
+        for (const player of data.players) {
+          if (!player.name) continue;
+          if ((!player.rating || player.rating === 0) && !player.goals && !player.assists && !player.yellow_cards && !player.red_cards) continue;
+          allPlayerNames.add(player.name);
+          if (player.position) {
+            const mapped = mapFmPosition(player.position);
+            if (mapped) allPlayerPositions.set(player.name, mapped);
+          }
+        }
+      }
+    }
+
+    // Batch insert all players and fetch their IDs in minimal queries
+    const playerIdMap = new Map<string, number>();
+    if (allPlayerNames.size > 0) {
+      await db.transaction(async (tx) => {
+        for (const name of allPlayerNames) {
+          await tx.run('INSERT OR IGNORE INTO players (name) VALUES (?)', name);
+        }
+      });
+      // Fetch all player IDs in one query
+      const allPlayers = await db.all('SELECT id, name, position FROM players') as { id: number; name: string; position: string | null }[];
+      for (const p of allPlayers) {
+        if (allPlayerNames.has(p.name)) {
+          playerIdMap.set(p.name, p.id);
+          // Track players without position
+          if (!p.position && !allPlayerPositions.has(p.name)) {
+            playersWithoutPosition.push(p.name);
+          }
+        }
+      }
+      // Batch update positions for players that need it
+      if (allPlayerPositions.size > 0) {
+        await db.transaction(async (tx) => {
+          for (const [name, position] of allPlayerPositions) {
+            const pid = playerIdMap.get(name);
+            if (pid) {
+              await tx.run('UPDATE players SET position = ? WHERE id = ? AND position IS NULL', position, pid);
+            }
+          }
+        });
+      }
+    }
+
     await db.transaction(async (tx) => {
       for (const data of matchesArray) {
         // Skip duplicate matches that already exist in the DB
@@ -1507,27 +1559,9 @@ app.post('/api/upload-stats', async (req, res) => {
         if (data.players && Array.isArray(data.players)) {
           for (const player of data.players) {
             if (!player.name) continue;
-            // Skip players with rating 0 who have no goals, assists, or cards — they didn't play
             if ((!player.rating || player.rating === 0) && !player.goals && !player.assists && !player.yellow_cards && !player.red_cards) continue;
-            await tx.run('INSERT OR IGNORE INTO players (name) VALUES (?)', player.name);
-            const row = await tx.get('SELECT id FROM players WHERE name = ?', player.name) as { id: number };
-            if (!row) continue;
-            const playerId = row.id;
-
-            let finalPosition: string | null = null;
-            if (player.position) {
-              const mapped = mapFmPosition(player.position);
-              if (mapped) {
-                finalPosition = mapped;
-                await tx.run('UPDATE players SET position = ? WHERE id = ? AND position IS NULL', mapped, playerId);
-              }
-            }
-
-            // Check if this player has a position in DB
-            const playerRow = await tx.get('SELECT position FROM players WHERE id = ?', playerId) as any;
-            if (!playerRow?.position && !finalPosition) {
-              playersWithoutPosition.push(player.name);
-            }
+            const playerId = playerIdMap.get(player.name);
+            if (!playerId) continue;
 
             await tx.run(`
               INSERT INTO match_player_stats (match_id, player_id, goals, assists, rating, yellow_cards, red_cards)
@@ -1552,11 +1586,9 @@ app.post('/api/upload-stats', async (req, res) => {
             let playerId: number | null = null;
             let ogPlayerName: string | null = null;
             if (event.is_own_goal) {
-              // Own goal — store the opponent player name but do NOT create a player record
               ogPlayerName = event.player_name || null;
             } else if (event.player_name) {
-              const playerRow = await tx.get('SELECT id FROM players WHERE name = ?', event.player_name) as { id: number } | undefined;
-              if (playerRow) playerId = playerRow.id;
+              playerId = playerIdMap.get(event.player_name) || null;
             }
             await tx.run(`
               INSERT INTO match_goals (match_id, player_id, minute, is_own_goal, is_penalty, og_player_name)
@@ -1567,73 +1599,74 @@ app.post('/api/upload-stats', async (req, res) => {
       }
     });
 
-    // Auto-propagate opponent_manager and opponent_formation for newly inserted matches
-    for (const { matchId: insertedMatchId, data } of insertedMatchData) {
-      if (data.opponent_manager || data.opponent_formation) {
-        try {
-          const opponentName = data.opponent || 'Unknown';
-          // 1) Propagate to matches against the same opponent team
-          const sameOpponentMatches = await db.all(
-            `SELECT id, opponent_manager, opponent_formation FROM matches
-             WHERE season_id = ? AND opponent = ?
-             ORDER BY match_date ASC, id ASC`,
-            seasonId, opponentName) as any[];
+    // Send response immediately — propagation runs in background
+    res.json({ success: true, matchesInserted: insertedMatches.length, insertedMatches, playersWithoutPosition, duplicateMatches });
 
-          const propagatedIds = new Set<number>();
-          for (const m of sameOpponentMatches) {
-            if (data.opponent_manager && (!m.opponent_manager || m.opponent_manager.trim() === '')) {
-              await db.run('UPDATE matches SET opponent_manager = ? WHERE id = ?', data.opponent_manager, m.id);
+    // Background: propagate opponent_manager and opponent_formation (fire-and-forget)
+    (async () => {
+      for (const { matchId: insertedMatchId, data } of insertedMatchData) {
+        if (data.opponent_manager || data.opponent_formation) {
+          try {
+            const opponentName = data.opponent || 'Unknown';
+            // 1) Propagate to matches against the same opponent team
+            const sameOpponentMatches = await db.all(
+              `SELECT id, opponent_manager, opponent_formation FROM matches
+               WHERE season_id = ? AND opponent = ?
+               ORDER BY match_date ASC, id ASC`,
+              seasonId, opponentName) as any[];
+
+            const propagatedIds = new Set<number>();
+            for (const m of sameOpponentMatches) {
+              if (data.opponent_manager && (!m.opponent_manager || m.opponent_manager.trim() === '')) {
+                await db.run('UPDATE matches SET opponent_manager = ? WHERE id = ?', data.opponent_manager, m.id);
+              }
+              if (data.opponent_formation && (!m.opponent_formation || m.opponent_formation.trim() === '')) {
+                await db.run('UPDATE matches SET opponent_formation = ? WHERE id = ?', data.opponent_formation, m.id);
+              }
+              propagatedIds.add(m.id);
             }
-            if (data.opponent_formation && (!m.opponent_formation || m.opponent_formation.trim() === '')) {
-              await db.run('UPDATE matches SET opponent_formation = ? WHERE id = ?', data.opponent_formation, m.id);
-            }
-            propagatedIds.add(m.id);
-          }
 
-          // 2) Reverse pull: if this match has a manager but no formation, pull formation from existing matches with same manager
-          let effectiveFormation = data.opponent_formation;
-          if (data.opponent_manager && !data.opponent_formation) {
-            const existingFormation = await db.get(
-              `SELECT opponent_formation FROM matches
-               WHERE opponent_manager = ? AND id != ? AND opponent_formation IS NOT NULL AND opponent_formation != ''
-               LIMIT 1`,
-              data.opponent_manager, insertedMatchId) as any;
+            // 2) Reverse pull: if this match has a manager but no formation, pull formation from existing matches with same manager
+            let effectiveFormation = data.opponent_formation;
+            if (data.opponent_manager && !data.opponent_formation) {
+              const existingFormation = await db.get(
+                `SELECT opponent_formation FROM matches
+                 WHERE opponent_manager = ? AND id != ? AND opponent_formation IS NOT NULL AND opponent_formation != ''
+                 LIMIT 1`,
+                data.opponent_manager, insertedMatchId) as any;
 
-            if (existingFormation?.opponent_formation) {
-              effectiveFormation = existingFormation.opponent_formation;
-              // Apply pulled formation to the newly inserted match
-              await db.run('UPDATE matches SET opponent_formation = ? WHERE id = ?', effectiveFormation, insertedMatchId);
+              if (existingFormation?.opponent_formation) {
+                effectiveFormation = existingFormation.opponent_formation;
+                await db.run('UPDATE matches SET opponent_formation = ? WHERE id = ?', effectiveFormation, insertedMatchId);
 
-              // Also propagate to same-opponent matches that don't have a formation
-              for (const m of sameOpponentMatches) {
-                if (propagatedIds.has(m.id)) continue;
-                if (!m.opponent_formation || m.opponent_formation.trim() === '') {
-                  await db.run('UPDATE matches SET opponent_formation = ? WHERE id = ?', effectiveFormation, m.id);
+                for (const m of sameOpponentMatches) {
+                  if (propagatedIds.has(m.id)) continue;
+                  if (!m.opponent_formation || m.opponent_formation.trim() === '') {
+                    await db.run('UPDATE matches SET opponent_formation = ? WHERE id = ?', effectiveFormation, m.id);
+                  }
                 }
               }
             }
-          }
 
-          // 3) Propagate formation to all matches with the same opponent_manager (across all teams)
-          if (data.opponent_manager && effectiveFormation) {
-            const sameManagerMatches = await db.all(
-              `SELECT id, opponent_formation FROM matches
-               WHERE opponent_manager = ? AND (opponent_formation IS NULL OR opponent_formation = '')
-               ORDER BY match_date ASC, id ASC`,
-              data.opponent_manager) as any[];
+            // 3) Propagate formation to all matches with the same opponent_manager (across all teams)
+            if (data.opponent_manager && effectiveFormation) {
+              const sameManagerMatches = await db.all(
+                `SELECT id, opponent_formation FROM matches
+                 WHERE opponent_manager = ? AND (opponent_formation IS NULL OR opponent_formation = '')
+                 ORDER BY match_date ASC, id ASC`,
+                data.opponent_manager) as any[];
 
-            for (const m of sameManagerMatches) {
-              if (propagatedIds.has(m.id)) continue;
-              await db.run('UPDATE matches SET opponent_formation = ? WHERE id = ?', effectiveFormation, m.id);
+              for (const m of sameManagerMatches) {
+                if (propagatedIds.has(m.id)) continue;
+                await db.run('UPDATE matches SET opponent_formation = ? WHERE id = ?', effectiveFormation, m.id);
+              }
             }
+          } catch (propagateError) {
+            console.error('Error propagating opponent_manager/formation on upload:', propagateError);
           }
-        } catch (propagateError) {
-          console.error('Error propagating opponent_manager/formation on upload:', propagateError);
         }
       }
-    }
-
-    res.json({ success: true, matchesInserted: insertedMatches.length, insertedMatches, playersWithoutPosition, duplicateMatches });
+    })().catch(err => console.error('[propagate] Background propagation failed:', err.message));
 
     // Background sync to Neon PG (fire-and-forget, doesn't block response)
     if (insertedMatchData.length > 0 && neonPool) {
