@@ -630,6 +630,7 @@ export default function App() {
   const [uploadText, setUploadText] = useState('');
   const [uploadImages, setUploadImages] = useState<string[]>([]);
   const [appVersion, setAppVersion] = useState<string>('');
+  const [isSyncing, setIsSyncing] = useState(false);
   // Auto-monitor state
   const [monitorStatus, setMonitorStatus] = useState<{
     isMonitoring: boolean;
@@ -948,6 +949,28 @@ export default function App() {
       fetchManagerData(selectedManager);
     }
   }, [selectedManager]);
+
+  const syncFromCloud = async () => {
+    setIsSyncing(true);
+    try {
+      const res = await fetch('/api/sync/pull', { method: 'POST' });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Sync failed');
+      // Refresh all frontend data
+      await fetchSeasons();
+      if (selectedSeason) {
+        await fetchSeasonStats(selectedSeason.id, selectedCompetition);
+        await fetchSeasonManagers(selectedSeason.id, selectedCompetition);
+      } else if (teamOverviewData) {
+        await fetchTeamOverview();
+      }
+      setNotificationModal({ title: 'Synced', message: `סנכרון הושלם! ${data.matches} משחקים, ${data.players} שחקנים`, type: 'success' });
+    } catch (err: any) {
+      setNotificationModal({ title: 'Sync Error', message: err.message || 'שגיאה בסנכרון', type: 'error' });
+    } finally {
+      setIsSyncing(false);
+    }
+  };
 
   // Scroll position tracking for floating scroll arrow
   useEffect(() => {
@@ -2466,6 +2489,14 @@ export default function App() {
                 {monitorStatus.isFmRunning ? 'FM On' : 'FM Off'}
               </div>
             )}
+            <button
+              onClick={syncFromCloud}
+              disabled={isSyncing}
+              className="p-1.5 rounded-md text-white/80 hover:text-white hover:bg-white/10 transition-colors disabled:opacity-50"
+              title="Sync from cloud"
+            >
+              <RefreshCw className={`w-4 h-4 sm:w-5 sm:h-5 ${isSyncing ? 'animate-spin' : ''}`} />
+            </button>
             {selectedSeason && (
               <button
                 onClick={() => { setSelectedSeason(null); if (!teamOverviewData) fetchTeamOverview(); }}
