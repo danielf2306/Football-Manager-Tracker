@@ -61,6 +61,116 @@ app.use(express.json({ limit: '50mb' }));
 
 const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY || '' });
 
+// ==================== NEON PG BACKGROUND SYNC ====================
+import type { Pool as PgPoolType } from 'pg';
+let neonPool: PgPoolType | null = null;
+
+async function initNeonPool() {
+  if (!process.env.DATABASE_URL) return;
+  try {
+    const { Pool } = await import('pg');
+    let connectionString = process.env.DATABASE_URL!;
+    connectionString = connectionString.replace(/[&?]channel_binding=[^&]*/g, '');
+    neonPool = new Pool({
+      connectionString,
+      ssl: { rejectUnauthorized: false },
+      connectionTimeoutMillis: 10000,
+      max: 3,
+    });
+    await neonPool.query('SELECT 1');
+    console.log('[neon-sync] Connected to Neon PostgreSQL for background sync');
+  } catch (err: any) {
+    console.error('[neon-sync] Failed to connect to Neon:', err.message);
+    neonPool = null;
+  }
+}
+
+// Sync newly inserted matches to Neon PG in the background
+async function syncToNeon(insertedMatchData: { matchId: number | bigint; data: any }[], seasonId: number) {
+  if (!neonPool) return;
+  const startTime = Date.now();
+  try {
+    const client = await neonPool.connect();
+    try {
+      await client.query('BEGIN');
+
+      for (const { matchId, data } of insertedMatchData) {
+        // Ensure season exists in PG
+        const seasonRow = await client.query('SELECT id FROM seasons WHERE id = $1', [seasonId]);
+        if (seasonRow.rows.length === 0) {
+          // Pull season from SQLite and insert
+          const sqliteSeason = await db.get('SELECT * FROM seasons WHERE id = ?', seasonId) as any;
+          if (sqliteSeason) {
+            await client.query(
+              'INSERT INTO seasons (id, name, created_at, team_name, team_color) VALUES ($1, $2, $3, $4, $5) ON CONFLICT (id) DO NOTHING',
+              [sqliteSeason.id, sqliteSeason.name, sqliteSeason.created_at, sqliteSeason.team_name || null, sqliteSeason.team_color || null]
+            );
+          }
+        }
+
+        // Get the full match from SQLite (has propagated data like opponent_manager)
+        const match = await db.get('SELECT * FROM matches WHERE id = ?', matchId) as any;
+        if (!match) continue;
+
+        // Insert match into PG using SQLite ID directly
+        await client.query(
+          `INSERT INTO matches (id, season_id, opponent, competition, goals_for, goals_against, possession, xg, oppda, shot_conversion, match_date, created_at, shots_on_target, total_shots, penalties_won, penalties_scored, corners, fouls, crosses_completed, crosses_total, clear_cut_chances, pass_accuracy, woodwork, final_third_passes, offsides, own_goals, venue, opponent_manager, opponent_formation, has_advanced_stats)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30)
+           ON CONFLICT (id) DO NOTHING`,
+          [match.id, match.season_id, match.opponent, match.competition,
+           match.goals_for || 0, match.goals_against || 0, match.possession || 0,
+           match.xg || 0, match.oppda || 0, match.shot_conversion || 0,
+           match.match_date || null, match.created_at,
+           match.shots_on_target || 0, match.total_shots || 0,
+           match.penalties_won || 0, match.penalties_scored || 0,
+           match.corners || 0, match.fouls || 0,
+           match.crosses_completed || 0, match.crosses_total || 0,
+           match.clear_cut_chances || 0, match.pass_accuracy || 0,
+           match.woodwork || 0, match.final_third_passes || 0,
+           match.offsides || 0, match.own_goals || 0,
+           match.venue || 'home', match.opponent_manager || null, match.opponent_formation || null,
+           match.has_advanced_stats ?? 1]
+        );
+
+        // Sync players and match_player_stats
+        const playerStats = await db.all('SELECT mps.*, p.name, p.position FROM match_player_stats mps JOIN players p ON mps.player_id = p.id WHERE mps.match_id = ?', matchId) as any[];
+        for (const ps of playerStats) {
+          // Upsert player
+          await client.query(
+            'INSERT INTO players (id, name, position) VALUES ($1, $2, $3) ON CONFLICT (id) DO UPDATE SET position = COALESCE(EXCLUDED.position, players.position)',
+            [ps.player_id, ps.name, ps.position || null]
+          );
+          // Insert player stats (use SQLite id to be idempotent)
+          await client.query(
+            'INSERT INTO match_player_stats (id, match_id, player_id, goals, assists, rating, yellow_cards, red_cards) VALUES ($1, $2, $3, $4, $5, $6, $7, $8) ON CONFLICT (id) DO NOTHING',
+            [ps.id, match.id, ps.player_id, ps.goals || 0, ps.assists || 0, ps.rating || 0, ps.yellow_cards || 0, ps.red_cards || 0]
+          );
+        }
+
+        // Sync goal events
+        const goals = await db.all('SELECT * FROM match_goals WHERE match_id = ?', matchId) as any[];
+        for (const g of goals) {
+          await client.query(
+            'INSERT INTO match_goals (id, match_id, player_id, minute, is_own_goal, is_penalty, og_player_name) VALUES ($1, $2, $3, $4, $5, $6, $7) ON CONFLICT (id) DO NOTHING',
+            [g.id, match.id, g.player_id || null, g.minute || null, g.is_own_goal || 0, g.is_penalty || 0, g.og_player_name || null]
+          );
+        }
+      }
+
+      await client.query('COMMIT');
+      console.log(`[neon-sync] Synced ${insertedMatchData.length} match(es) to Neon in ${Date.now() - startTime}ms`);
+    } catch (txErr) {
+      await client.query('ROLLBACK');
+      throw txErr;
+    } finally {
+      client.release();
+    }
+  } catch (err: any) {
+    console.error('[neon-sync] Background sync error:', err.message);
+  }
+}
+// ==================== END NEON SYNC ====================
+
 // Read app version from package.json
 const appRoot = process.env.APP_ROOT || path.dirname(fileURLToPath(import.meta.url));
 const pkgPath = path.join(appRoot, 'package.json');
@@ -1524,6 +1634,13 @@ app.post('/api/upload-stats', async (req, res) => {
     }
 
     res.json({ success: true, matchesInserted: insertedMatches.length, insertedMatches, playersWithoutPosition, duplicateMatches });
+
+    // Background sync to Neon PG (fire-and-forget, doesn't block response)
+    if (insertedMatchData.length > 0 && neonPool) {
+      syncToNeon(insertedMatchData, seasonId).catch(err => {
+        console.error('[neon-sync] Fire-and-forget sync failed:', err.message);
+      });
+    }
   } catch (error: any) {
     console.error('Error processing stats:', error);
     res.status(500).json({ error: `Failed to process stats: ${error.message || 'Unknown error'}` });
@@ -3283,6 +3400,8 @@ app.post('/api/migrate-to-pg', async (req, res) => {
 // Vite middleware setup
 async function startServer() {
   db = await initDb();
+  // Initialize Neon PG pool for background sync (non-blocking)
+  initNeonPool().catch(err => console.error('[neon-sync] Init error:', err.message));
   if (process.env.NODE_ENV !== 'production') {
     // Lazy-import vite only in dev mode (not available in packaged Electron app)
     const { createServer: createViteServer } = await import('vite');
