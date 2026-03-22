@@ -3099,13 +3099,7 @@ app.post('/api/migrate-to-pg', async (req, res) => {
     }
 
     // Clear existing data to prevent duplicates on re-migration
-    await pool.query('DELETE FROM season_trophies');
-    await pool.query('DELETE FROM season_competitions');
-    await pool.query('DELETE FROM match_goals');
-    await pool.query('DELETE FROM match_player_stats');
-    await pool.query('DELETE FROM matches');
-    await pool.query('DELETE FROM players');
-    await pool.query('DELETE FROM seasons');
+    await pool.query('TRUNCATE TABLE season_trophies, season_competitions, match_goals, match_player_stats, matches, players, seasons CASCADE');
 
     const idMap = { seasons: {} as Record<number, number>, players: {} as Record<number, number>, matches: {} as Record<number, number> };
 
