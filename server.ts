@@ -3614,10 +3614,22 @@ app.post('/api/migrate-to-pg', async (req, res) => {
 
 // Vite middleware setup
 async function startServer() {
+  console.log('[startup] Starting server... NODE_ENV=' + process.env.NODE_ENV);
+  console.log('[startup] Initializing database...');
   db = await initDb();
+  console.log('[startup] Database initialized successfully');
   // Initialize Neon PG pool for background sync (non-blocking)
   initNeonPool().catch(err => console.error('[neon-sync] Init error:', err.message));
-  if (process.env.NODE_ENV !== 'production') {
+
+  // Determine if we should run in production mode:
+  // - NODE_ENV=production, or
+  // - dist/ folder exists (built frontend available)
+  const appRoot = process.env.APP_ROOT || path.dirname(fileURLToPath(import.meta.url));
+  const distPath = path.join(appRoot, 'dist');
+  const isProduction = process.env.NODE_ENV === 'production' || fs.existsSync(distPath);
+  console.log(`[startup] Mode: ${isProduction ? 'production' : 'development'}, distPath=${distPath}, distExists=${fs.existsSync(distPath)}`);
+
+  if (!isProduction) {
     // Lazy-import vite only in dev mode (not available in packaged Electron app)
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
@@ -3626,9 +3638,7 @@ async function startServer() {
     });
     app.use(vite.middlewares);
   } else {
-    const appRoot = process.env.APP_ROOT || path.dirname(fileURLToPath(import.meta.url));
-    const distPath = path.join(appRoot, 'dist');
-    console.log(`[Production] APP_ROOT=${appRoot}, distPath=${distPath}, exists=${fs.existsSync(distPath)}`);
+    console.log(`[Production] Serving static files from ${distPath}`);
     app.use(express.static(distPath));
     // SPA catch-all: serve index.html for any non-API route
     app.get('*', (req, res) => {
