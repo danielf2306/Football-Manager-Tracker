@@ -3074,33 +3074,58 @@ app.post('/api/migrate-to-pg', async (req, res) => {
 
     sqliteDb.close();
 
-    // Insert into PostgreSQL (db is already the PG connection)
+    // Create a DIRECT PostgreSQL connection (don't use `db` which may be SQLite)
+    const { Pool } = await import('pg');
+    let connectionString = process.env.DATABASE_URL!;
+    connectionString = connectionString.replace(/[&?]channel_binding=[^&]*/, '');
+    const pool = new Pool({ connectionString, ssl: { rejectUnauthorized: false } });
+
+    // Helper to run parameterized queries on PG
+    async function pgRun(sql: string, ...params: any[]): Promise<{ lastInsertRowid: number }> {
+      // Convert ? placeholders to $1, $2, etc. for pg
+      let idx = 0;
+      const pgSql = sql.replace(/\?/g, () => `$${++idx}`);
+      // Add RETURNING id for INSERT statements
+      const finalSql = pgSql.match(/^INSERT/i) && !pgSql.match(/RETURNING/i)
+        ? pgSql + ' RETURNING id'
+        : pgSql;
+      const result = await pool.query(finalSql, params);
+      return { lastInsertRowid: result.rows?.[0]?.id || 0 };
+    }
+
+    async function pgGet(sql: string, ...params: any[]): Promise<any> {
+      let idx = 0;
+      const pgSql = sql.replace(/\?/g, () => `$${++idx}`);
+      const result = await pool.query(pgSql, params);
+      return result.rows?.[0] || null;
+    }
+
     const idMap = { seasons: {} as Record<number, number>, players: {} as Record<number, number>, matches: {} as Record<number, number> };
 
     // Migrate seasons
     for (const s of seasons) {
-      const result = await db.run(
+      const result = await pgRun(
         'INSERT INTO seasons (name, created_at, team_name, team_color) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING',
         s.name, s.created_at, s.team_name || null, s.team_color || null
       );
       if (result.lastInsertRowid) {
         idMap.seasons[s.id] = Number(result.lastInsertRowid);
       } else {
-        const existing = await db.get('SELECT id FROM seasons WHERE name = ?', s.name);
+        const existing = await pgGet('SELECT id FROM seasons WHERE name = ?', s.name);
         idMap.seasons[s.id] = existing?.id || s.id;
       }
     }
 
     // Migrate players
     for (const p of players) {
-      const result = await db.run(
+      const result = await pgRun(
         'INSERT INTO players (name, position) VALUES (?, ?) ON CONFLICT DO NOTHING',
         p.name, p.position || null
       );
       if (result.lastInsertRowid) {
         idMap.players[p.id] = Number(result.lastInsertRowid);
       } else {
-        const existing = await db.get('SELECT id FROM players WHERE name = ?', p.name);
+        const existing = await pgGet('SELECT id FROM players WHERE name = ?', p.name);
         idMap.players[p.id] = existing?.id || p.id;
       }
     }
@@ -3108,7 +3133,7 @@ app.post('/api/migrate-to-pg', async (req, res) => {
     // Migrate matches
     for (const m of matches) {
       const newSeasonId = idMap.seasons[m.season_id] || m.season_id;
-      const result = await db.run(
+      const result = await pgRun(
         `INSERT INTO matches (season_id, opponent, competition, goals_for, goals_against, possession, xg, oppda, shot_conversion, match_date, created_at, shots_on_target, total_shots, penalties_won, penalties_scored, corners, fouls, crosses_completed, crosses_total, clear_cut_chances, pass_accuracy, woodwork, final_third_passes, offsides, own_goals, venue, opponent_manager, opponent_formation, has_advanced_stats)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         newSeasonId, m.opponent, m.competition,
@@ -3132,7 +3157,7 @@ app.post('/api/migrate-to-pg', async (req, res) => {
     for (const ps of playerStats) {
       const newMatchId = idMap.matches[ps.match_id] || ps.match_id;
       const newPlayerId = idMap.players[ps.player_id] || ps.player_id;
-      await db.run(
+      await pgRun(
         'INSERT INTO match_player_stats (match_id, player_id, goals, assists, rating, yellow_cards, red_cards) VALUES (?, ?, ?, ?, ?, ?, ?)',
         newMatchId, newPlayerId, ps.goals || 0, ps.assists || 0, ps.rating || 0, ps.yellow_cards || 0, ps.red_cards || 0
       );
@@ -3142,7 +3167,7 @@ app.post('/api/migrate-to-pg', async (req, res) => {
     for (const mg of matchGoals) {
       const newMatchId = idMap.matches[mg.match_id] || mg.match_id;
       const newPlayerId = mg.player_id ? (idMap.players[mg.player_id] || mg.player_id) : null;
-      await db.run(
+      await pgRun(
         'INSERT INTO match_goals (match_id, player_id, minute, is_own_goal, is_penalty, og_player_name) VALUES (?, ?, ?, ?, ?, ?)',
         newMatchId, newPlayerId, mg.minute || null, mg.is_own_goal || 0, mg.is_penalty || 0, mg.og_player_name || null
       );
@@ -3151,7 +3176,7 @@ app.post('/api/migrate-to-pg', async (req, res) => {
     // Migrate season_competitions
     for (const sc of seasonComps) {
       const newSeasonId = idMap.seasons[sc.season_id] || sc.season_id;
-      await db.run(
+      await pgRun(
         'INSERT INTO season_competitions (season_id, competition) VALUES (?, ?) ON CONFLICT DO NOTHING',
         newSeasonId, sc.competition
       );
@@ -3160,11 +3185,14 @@ app.post('/api/migrate-to-pg', async (req, res) => {
     // Migrate season_trophies
     for (const st of seasonTrophies) {
       const newSeasonId = st.season_id ? (idMap.seasons[st.season_id] || st.season_id) : null;
-      await db.run(
+      await pgRun(
         'INSERT INTO season_trophies (season_id, competition, result, details, season_label) VALUES (?, ?, ?, ?, ?)',
         newSeasonId, st.competition, st.result, st.details || null, st.season_label || null
       );
     }
+
+    // Close the PG pool
+    await pool.end();
 
     res.json({
       success: true,
