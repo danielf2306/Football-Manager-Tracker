@@ -3124,13 +3124,18 @@ app.post('/api/migrate-to-pg', async (req, res) => {
       idMap.seasons[s.id] = Number(result.lastInsertRowid);
     }
 
-    // Migrate players
+    // Migrate players (handle duplicates - SQLite may have dupes with different casing/whitespace)
     for (const p of players) {
-      const result = await pgRun(
-        'INSERT INTO players (name, position) VALUES (?, ?)',
-        p.name, p.position || null
-      );
-      idMap.players[p.id] = Number(result.lastInsertRowid);
+      const existing = await pgGet('SELECT id FROM players WHERE name = ?', p.name);
+      if (existing) {
+        idMap.players[p.id] = existing.id;
+      } else {
+        const result = await pgRun(
+          'INSERT INTO players (name, position) VALUES (?, ?)',
+          p.name, p.position || null
+        );
+        idMap.players[p.id] = Number(result.lastInsertRowid);
+      }
     }
 
     // Migrate matches
