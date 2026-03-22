@@ -3075,12 +3075,20 @@ app.post('/api/migrate-to-pg', async (req, res) => {
     sqliteDb.close();
 
     // Create a DIRECT PostgreSQL connection via Neon HTTP SQL API (no pg dependency needed)
-    const connStr = process.env.DATABASE_URL!;
+    let connStr = process.env.DATABASE_URL!;
+    // Strip channel_binding param (not supported by Neon HTTP)
+    connStr = connStr.replace(/[&?]channel_binding=[^&]*/g, '');
     // Ensure sslmode=require is present
-    const fullConnStr = connStr.includes('sslmode=') ? connStr : connStr + (connStr.includes('?') ? '&' : '?') + 'sslmode=require';
+    if (!connStr.includes('sslmode=')) {
+      connStr += (connStr.includes('?') ? '&' : '?') + 'sslmode=require';
+    }
+    // Ensure it starts with postgresql:// (not postgres://)
+    connStr = connStr.replace(/^postgres:\/\//, 'postgresql://');
     const connUrl = new URL(connStr.replace(/^postgres(ql)?:\/\//, 'https://'));
     const neonHost = connUrl.hostname;
     const neonHttpUrl = `https://${neonHost}/sql`;
+    console.log('[migrate] Neon HTTP URL:', neonHttpUrl);
+    console.log('[migrate] Connection string host:', neonHost);
 
     // Helper: execute SQL via Neon HTTP API
     async function neonQuery(sql: string, params: any[] = []): Promise<any[]> {
