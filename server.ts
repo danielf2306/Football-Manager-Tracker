@@ -3010,6 +3010,151 @@ app.get('/api/debug-paths', (req, res) => {
   });
 });
 
+// ==================== SQLITE → POSTGRESQL MIGRATION ====================
+app.post('/api/migrate-to-pg', async (req, res) => {
+  try {
+    if (!process.env.DATABASE_URL) {
+      return res.status(400).json({ error: 'DATABASE_URL not configured' });
+    }
+
+    // Import SQLite
+    const Database = (await import('better-sqlite3')).default;
+    const sqliteDbPath = process.env.DB_PATH || path.resolve(process.cwd(), 'fm_stats.db');
+
+    if (!fs.existsSync(sqliteDbPath)) {
+      return res.status(404).json({ error: `SQLite database not found at ${sqliteDbPath}` });
+    }
+
+    const sqliteDb = new Database(sqliteDbPath);
+
+    // Read all data from SQLite
+    const seasons = sqliteDb.prepare('SELECT * FROM seasons').all() as any[];
+    const players = sqliteDb.prepare('SELECT * FROM players').all() as any[];
+    const matches = sqliteDb.prepare('SELECT * FROM matches').all() as any[];
+    const playerStats = sqliteDb.prepare('SELECT * FROM match_player_stats').all() as any[];
+
+    let matchGoals: any[] = [];
+    try { matchGoals = sqliteDb.prepare('SELECT * FROM match_goals').all() as any[]; } catch (e) {}
+
+    let seasonComps: any[] = [];
+    try { seasonComps = sqliteDb.prepare('SELECT * FROM season_competitions').all() as any[]; } catch (e) {}
+
+    let seasonTrophies: any[] = [];
+    try { seasonTrophies = sqliteDb.prepare('SELECT * FROM season_trophies').all() as any[]; } catch (e) {}
+
+    sqliteDb.close();
+
+    // Insert into PostgreSQL (db is already the PG connection)
+    const idMap = { seasons: {} as Record<number, number>, players: {} as Record<number, number>, matches: {} as Record<number, number> };
+
+    // Migrate seasons
+    for (const s of seasons) {
+      const result = await db.run(
+        'INSERT INTO seasons (name, created_at, team_name, team_color) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING',
+        s.name, s.created_at, s.team_name || null, s.team_color || null
+      );
+      if (result.lastInsertRowid) {
+        idMap.seasons[s.id] = Number(result.lastInsertRowid);
+      } else {
+        const existing = await db.get('SELECT id FROM seasons WHERE name = ?', s.name);
+        idMap.seasons[s.id] = existing?.id || s.id;
+      }
+    }
+
+    // Migrate players
+    for (const p of players) {
+      const result = await db.run(
+        'INSERT INTO players (name, position) VALUES (?, ?) ON CONFLICT DO NOTHING',
+        p.name, p.position || null
+      );
+      if (result.lastInsertRowid) {
+        idMap.players[p.id] = Number(result.lastInsertRowid);
+      } else {
+        const existing = await db.get('SELECT id FROM players WHERE name = ?', p.name);
+        idMap.players[p.id] = existing?.id || p.id;
+      }
+    }
+
+    // Migrate matches
+    for (const m of matches) {
+      const newSeasonId = idMap.seasons[m.season_id] || m.season_id;
+      const result = await db.run(
+        `INSERT INTO matches (season_id, opponent, competition, goals_for, goals_against, possession, xg, oppda, shot_conversion, match_date, created_at, shots_on_target, total_shots, penalties_won, penalties_scored, corners, fouls, crosses_completed, crosses_total, clear_cut_chances, pass_accuracy, woodwork, final_third_passes, offsides, own_goals, venue, opponent_manager, opponent_formation, has_advanced_stats)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        newSeasonId, m.opponent, m.competition,
+        m.goals_for || 0, m.goals_against || 0, m.possession || 0,
+        m.xg || 0, m.oppda || 0, m.shot_conversion || 0,
+        m.match_date || null, m.created_at,
+        m.shots_on_target || 0, m.total_shots || 0,
+        m.penalties_won || 0, m.penalties_scored || 0,
+        m.corners || 0, m.fouls || 0,
+        m.crosses_completed || 0, m.crosses_total || 0,
+        m.clear_cut_chances || 0, m.pass_accuracy || 0,
+        m.woodwork || 0, m.final_third_passes || 0,
+        m.offsides || 0, m.own_goals || 0,
+        m.venue || 'home', m.opponent_manager || null, m.opponent_formation || null,
+        m.has_advanced_stats ?? 1
+      );
+      idMap.matches[m.id] = Number(result.lastInsertRowid);
+    }
+
+    // Migrate match_player_stats
+    for (const ps of playerStats) {
+      const newMatchId = idMap.matches[ps.match_id] || ps.match_id;
+      const newPlayerId = idMap.players[ps.player_id] || ps.player_id;
+      await db.run(
+        'INSERT INTO match_player_stats (match_id, player_id, goals, assists, rating, yellow_cards, red_cards) VALUES (?, ?, ?, ?, ?, ?, ?)',
+        newMatchId, newPlayerId, ps.goals || 0, ps.assists || 0, ps.rating || 0, ps.yellow_cards || 0, ps.red_cards || 0
+      );
+    }
+
+    // Migrate match_goals
+    for (const mg of matchGoals) {
+      const newMatchId = idMap.matches[mg.match_id] || mg.match_id;
+      const newPlayerId = mg.player_id ? (idMap.players[mg.player_id] || mg.player_id) : null;
+      await db.run(
+        'INSERT INTO match_goals (match_id, player_id, minute, is_own_goal, is_penalty, og_player_name) VALUES (?, ?, ?, ?, ?, ?)',
+        newMatchId, newPlayerId, mg.minute || null, mg.is_own_goal || 0, mg.is_penalty || 0, mg.og_player_name || null
+      );
+    }
+
+    // Migrate season_competitions
+    for (const sc of seasonComps) {
+      const newSeasonId = idMap.seasons[sc.season_id] || sc.season_id;
+      await db.run(
+        'INSERT INTO season_competitions (season_id, competition) VALUES (?, ?) ON CONFLICT DO NOTHING',
+        newSeasonId, sc.competition
+      );
+    }
+
+    // Migrate season_trophies
+    for (const st of seasonTrophies) {
+      const newSeasonId = st.season_id ? (idMap.seasons[st.season_id] || st.season_id) : null;
+      await db.run(
+        'INSERT INTO season_trophies (season_id, competition, result, details, season_label) VALUES (?, ?, ?, ?, ?)',
+        newSeasonId, st.competition, st.result, st.details || null, st.season_label || null
+      );
+    }
+
+    res.json({
+      success: true,
+      migrated: {
+        seasons: seasons.length,
+        players: players.length,
+        matches: matches.length,
+        playerStats: playerStats.length,
+        matchGoals: matchGoals.length,
+        seasonCompetitions: seasonComps.length,
+        seasonTrophies: seasonTrophies.length,
+      }
+    });
+  } catch (error: any) {
+    console.error('[migrate-to-pg] Error:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+// ==================== END MIGRATION ====================
+
 // Vite middleware setup
 async function startServer() {
   db = await initDb();
