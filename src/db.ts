@@ -373,7 +373,15 @@ async function runDataMigrations(db: Db): Promise<void> {
 export async function initDb(): Promise<Db> {
   if (process.env.DATABASE_URL) {
     console.log('[db] Using PostgreSQL (DATABASE_URL detected)');
-    return initPgDb();
+    try {
+      const pgDb = await initPgDb();
+      console.log('[db] PostgreSQL connected successfully');
+      return pgDb;
+    } catch (err: any) {
+      console.error('[db] PostgreSQL connection failed:', err.message);
+      console.log('[db] Falling back to SQLite');
+      return initSqliteDb();
+    }
   } else {
     console.log('[db] Using SQLite');
     return initSqliteDb();

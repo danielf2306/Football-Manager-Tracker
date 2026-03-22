@@ -3195,4 +3195,6 @@ async function startServer() {
   });
 }
 
-startServer();
+startServer().catch(err => {
+  console.error('[startup] Fatal error:', err);
+});
