@@ -3074,13 +3074,36 @@ app.post('/api/migrate-to-pg', async (req, res) => {
 
     sqliteDb.close();
 
-    // Create a DIRECT PostgreSQL connection (don't use `db` which may be SQLite)
-    const { Pool } = await import('pg');
-    let connectionString = process.env.DATABASE_URL!;
-    connectionString = connectionString.replace(/[&?]channel_binding=[^&]*/, '');
-    const pool = new Pool({ connectionString, ssl: { rejectUnauthorized: false } });
+    // Create a DIRECT PostgreSQL connection via Neon HTTP SQL API (no pg dependency needed)
+    const connStr = process.env.DATABASE_URL!;
+    const connUrl = new URL(connStr.replace(/^postgres(ql)?:\/\//, 'https://'));
+    const neonHost = connUrl.hostname; // e.g. ep-xxx.region.neon.tech
+    const neonUser = connUrl.username;
+    const neonPass = connUrl.password;
+    const neonDb = connUrl.pathname.replace(/^\//, '');
+    const neonHttpUrl = `https://${neonHost}/sql`;
+    const neonAuthHeader = 'Basic ' + Buffer.from(`${neonUser}:${neonPass}`).toString('base64');
 
-    // Helper to run parameterized queries on PG
+    // Helper: execute SQL via Neon HTTP API
+    async function neonQuery(sql: string, params: any[] = []): Promise<any[]> {
+      const response = await fetch(neonHttpUrl, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': neonAuthHeader,
+          'Neon-Database': neonDb,
+        },
+        body: JSON.stringify({ query: sql, params }),
+      });
+      if (!response.ok) {
+        const text = await response.text();
+        throw new Error(`Neon HTTP error ${response.status}: ${text}`);
+      }
+      const data = await response.json() as any;
+      return data.rows || [];
+    }
+
+    // Helper to run parameterized queries on PG via Neon HTTP
     async function pgRun(sql: string, ...params: any[]): Promise<{ lastInsertRowid: number }> {
       // Convert ? placeholders to $1, $2, etc. for pg
       let idx = 0;
@@ -3089,15 +3112,15 @@ app.post('/api/migrate-to-pg', async (req, res) => {
       const finalSql = pgSql.match(/^INSERT/i) && !pgSql.match(/RETURNING/i)
         ? pgSql + ' RETURNING id'
         : pgSql;
-      const result = await pool.query(finalSql, params);
-      return { lastInsertRowid: result.rows?.[0]?.id || 0 };
+      const rows = await neonQuery(finalSql, params);
+      return { lastInsertRowid: rows?.[0]?.id || 0 };
     }
 
     async function pgGet(sql: string, ...params: any[]): Promise<any> {
       let idx = 0;
       const pgSql = sql.replace(/\?/g, () => `$${++idx}`);
-      const result = await pool.query(pgSql, params);
-      return result.rows?.[0] || null;
+      const rows = await neonQuery(pgSql, params);
+      return rows?.[0] || null;
     }
 
     const idMap = { seasons: {} as Record<number, number>, players: {} as Record<number, number>, matches: {} as Record<number, number> };
@@ -3190,9 +3213,6 @@ app.post('/api/migrate-to-pg', async (req, res) => {
         newSeasonId, st.competition, st.result, st.details || null, st.season_label || null
       );
     }
-
-    // Close the PG pool
-    await pool.end();
 
     res.json({
       success: true,

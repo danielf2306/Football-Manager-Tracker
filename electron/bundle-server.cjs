@@ -6,7 +6,7 @@ const path = require('path');
 const esbuildBin = path.join(__dirname, '..', 'node_modules', '.bin', process.platform === 'win32' ? 'esbuild.cmd' : 'esbuild');
 
 execSync(
-  `"${esbuildBin}" server.ts --bundle --platform=node --format=cjs --outfile=electron/server-bundle.cjs --external:better-sqlite3 --external:electron --external:screenshot-desktop --external:node-global-key-listener --external:vite --external:dotenv`,
+  `"${esbuildBin}" server.ts --bundle --platform=node --format=cjs --outfile=electron/server-bundle.cjs --external:better-sqlite3 --external:electron --external:screenshot-desktop --external:node-global-key-listener --external:vite --external:pg --external:dotenv`,
   { cwd: path.join(__dirname, '..'), stdio: 'inherit' }
 );
 
