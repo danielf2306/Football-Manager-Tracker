@@ -189,9 +189,13 @@ let fullSyncTimer: ReturnType<typeof setTimeout> | null = null;
 let fullSyncRunning = false;
 
 function scheduleFullNeonSync() {
-  if (!neonPool) return;
+  if (!neonPool) {
+    console.log('[neon-sync] Skipping sync: neonPool not initialized');
+    return;
+  }
   // Debounce: wait 5 seconds after last write before syncing
   if (fullSyncTimer) clearTimeout(fullSyncTimer);
+  console.log('[neon-sync] Sync scheduled (5s debounce)');
   fullSyncTimer = setTimeout(() => {
     if (fullSyncRunning) return;
     fullSyncRunning = true;
@@ -392,6 +396,16 @@ app.get('/api/debug-env', (_req, res) => {
     NODE_ENV: process.env.NODE_ENV,
     CWD: process.cwd(),
     dbIsPg: db?.isPg ?? 'unknown',
+  });
+});
+
+// Sync status diagnostic endpoint
+app.get('/api/sync/status', async (_req, res) => {
+  res.json({
+    neonPoolActive: !!neonPool,
+    databaseUrlSet: !!process.env.DATABASE_URL,
+    fullSyncRunning,
+    fullSyncTimerActive: !!fullSyncTimer,
   });
 });
 
