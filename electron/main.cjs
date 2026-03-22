@@ -67,7 +67,8 @@ function startExpressServer() {
     const envLocalPath = path.join(appRoot, '.env.local');
     log(`Looking for .env.local at: ${envLocalPath} (exists: ${fs.existsSync(envLocalPath)})`);
     if (fs.existsSync(envLocalPath)) {
-      const envContent = fs.readFileSync(envLocalPath, 'utf-8');
+      // Strip BOM (Windows UTF-8 files often have \uFEFF at the start)
+      const envContent = fs.readFileSync(envLocalPath, 'utf-8').replace(/^\uFEFF/, '');
       for (const line of envContent.split('\n')) {
         const trimmed = line.trim();
         if (!trimmed || trimmed.startsWith('#')) continue;
