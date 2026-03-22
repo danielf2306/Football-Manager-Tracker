@@ -166,10 +166,36 @@ function startExpressServer() {
       require(serverPath);
       log(`Server bundle loaded successfully`);
       log(`ENV after require: ANTHROPIC_API_KEY length=${(process.env.ANTHROPIC_API_KEY||'').length}, DATABASE_URL length=${(process.env.DATABASE_URL||'').length}`);
-      setTimeout(() => {
-        log(`Server should be ready on port ${PORT}`);
-        resolve();
-      }, 2000);
+
+      // Poll for server readiness instead of fixed timeout
+      let attempts = 0;
+      const maxAttempts = 30; // 30 seconds max
+      const pollInterval = 1000;
+
+      function checkServer() {
+        attempts++;
+        const req = http.get(`http://localhost:${PORT}/api/version`, (res) => {
+          let data = '';
+          res.on('data', (chunk) => { data += chunk; });
+          res.on('end', () => {
+            log(`Server ready after ${attempts}s (response: ${data.substring(0, 50)})`);
+            resolve();
+          });
+        });
+        req.on('error', () => {
+          if (attempts >= maxAttempts) {
+            log(`Server not ready after ${maxAttempts}s, proceeding anyway`);
+            resolve();
+          } else {
+            log(`Server not ready yet (attempt ${attempts}/${maxAttempts})`);
+            setTimeout(checkServer, pollInterval);
+          }
+        });
+        req.setTimeout(2000, () => { req.destroy(); });
+      }
+
+      // Start polling after a brief initial delay
+      setTimeout(checkServer, 500);
     } catch (err) {
       log(`Server bundle error: ${err.message}\n${err.stack}`);
       const details = [
