@@ -1,5 +1,16 @@
 import dotenv from 'dotenv';
-dotenv.config({ path: '.env.local' });
+import path_env from 'path';
+// In Electron production, APP_ROOT points to the app root; in dev, CWD is correct.
+const envPath = process.env.APP_ROOT
+  ? path_env.join(process.env.APP_ROOT, '.env.local')
+  : '.env.local';
+console.log(`[dotenv] Loading from: ${envPath}`);
+const dotenvResult = dotenv.config({ path: envPath });
+if (dotenvResult.error) {
+  console.log(`[dotenv] Not loaded: ${dotenvResult.error.message}`);
+} else {
+  console.log(`[dotenv] Loaded successfully, keys: ${Object.keys(dotenvResult.parsed || {}).join(', ')}`);
+}
 
 import express from 'express';
 import { fileURLToPath } from 'url';
@@ -48,7 +59,223 @@ function mapFmPosition(fmPos: string): string | null {
 
 app.use(express.json({ limit: '50mb' }));
 
+// Auto-sync to Neon PG after any write operation (POST/PUT/DELETE)
+app.use((req, res, next) => {
+  if (['POST', 'PUT', 'DELETE'].includes(req.method) && req.path.startsWith('/api/')) {
+    const originalJson = res.json.bind(res);
+    res.json = function (body: any) {
+      // Schedule sync only on successful writes
+      if (res.statusCode < 400 && body?.success !== false) {
+        scheduleFullNeonSync();
+      }
+      return originalJson(body);
+    };
+  }
+  next();
+});
+
 const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY || '' });
+
+// ==================== NEON PG BACKGROUND SYNC ====================
+import type { Pool as PgPoolType } from 'pg';
+let neonPool: PgPoolType | null = null;
+
+async function initNeonPool() {
+  if (!process.env.DATABASE_URL) return;
+  try {
+    const { Pool } = await import('pg');
+    let connectionString = process.env.DATABASE_URL!;
+    connectionString = connectionString.replace(/[&?]channel_binding=[^&]*/g, '');
+    neonPool = new Pool({
+      connectionString,
+      ssl: { rejectUnauthorized: false },
+      connectionTimeoutMillis: 10000,
+      max: 3,
+    });
+    await neonPool.query('SELECT 1');
+    console.log('[neon-sync] Connected to Neon PostgreSQL for background sync');
+  } catch (err: any) {
+    console.error('[neon-sync] Failed to connect to Neon:', err.message);
+    neonPool = null;
+  }
+}
+
+// Sync newly inserted matches to Neon PG in the background
+async function syncToNeon(insertedMatchData: { matchId: number | bigint; data: any }[], seasonId: number) {
+  if (!neonPool) return;
+  const startTime = Date.now();
+  try {
+    const client = await neonPool.connect();
+    try {
+      await client.query('BEGIN');
+
+      for (const { matchId, data } of insertedMatchData) {
+        // Ensure season exists in PG
+        const seasonRow = await client.query('SELECT id FROM seasons WHERE id = $1', [seasonId]);
+        if (seasonRow.rows.length === 0) {
+          // Pull season from SQLite and insert
+          const sqliteSeason = await db.get('SELECT * FROM seasons WHERE id = ?', seasonId) as any;
+          if (sqliteSeason) {
+            await client.query(
+              'INSERT INTO seasons (id, name, created_at, team_name, team_color) VALUES ($1, $2, $3, $4, $5) ON CONFLICT (id) DO NOTHING',
+              [sqliteSeason.id, sqliteSeason.name, sqliteSeason.created_at, sqliteSeason.team_name || null, sqliteSeason.team_color || null]
+            );
+          }
+        }
+
+        // Get the full match from SQLite (has propagated data like opponent_manager)
+        const match = await db.get('SELECT * FROM matches WHERE id = ?', matchId) as any;
+        if (!match) continue;
+
+        // Insert match into PG using SQLite ID directly
+        await client.query(
+          `INSERT INTO matches (id, season_id, opponent, competition, goals_for, goals_against, possession, xg, oppda, shot_conversion, match_date, created_at, shots_on_target, total_shots, penalties_won, penalties_scored, corners, fouls, crosses_completed, crosses_total, clear_cut_chances, pass_accuracy, woodwork, final_third_passes, offsides, own_goals, venue, opponent_manager, opponent_formation, has_advanced_stats)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30)
+           ON CONFLICT (id) DO NOTHING`,
+          [match.id, match.season_id, match.opponent, match.competition,
+           match.goals_for || 0, match.goals_against || 0, match.possession || 0,
+           match.xg || 0, match.oppda || 0, match.shot_conversion || 0,
+           match.match_date || null, match.created_at,
+           match.shots_on_target || 0, match.total_shots || 0,
+           match.penalties_won || 0, match.penalties_scored || 0,
+           match.corners || 0, match.fouls || 0,
+           match.crosses_completed || 0, match.crosses_total || 0,
+           match.clear_cut_chances || 0, match.pass_accuracy || 0,
+           match.woodwork || 0, match.final_third_passes || 0,
+           match.offsides || 0, match.own_goals || 0,
+           match.venue || 'home', match.opponent_manager || null, match.opponent_formation || null,
+           match.has_advanced_stats ?? 1]
+        );
+
+        // Sync players and match_player_stats
+        const playerStats = await db.all('SELECT mps.*, p.name, p.position FROM match_player_stats mps JOIN players p ON mps.player_id = p.id WHERE mps.match_id = ?', matchId) as any[];
+        for (const ps of playerStats) {
+          // Upsert player
+          await client.query(
+            'INSERT INTO players (id, name, position) VALUES ($1, $2, $3) ON CONFLICT (id) DO UPDATE SET position = COALESCE(EXCLUDED.position, players.position)',
+            [ps.player_id, ps.name, ps.position || null]
+          );
+          // Insert player stats (use SQLite id to be idempotent)
+          await client.query(
+            'INSERT INTO match_player_stats (id, match_id, player_id, goals, assists, rating, yellow_cards, red_cards) VALUES ($1, $2, $3, $4, $5, $6, $7, $8) ON CONFLICT (id) DO NOTHING',
+            [ps.id, match.id, ps.player_id, ps.goals || 0, ps.assists || 0, ps.rating || 0, ps.yellow_cards || 0, ps.red_cards || 0]
+          );
+        }
+
+        // Sync goal events
+        const goals = await db.all('SELECT * FROM match_goals WHERE match_id = ?', matchId) as any[];
+        for (const g of goals) {
+          await client.query(
+            'INSERT INTO match_goals (id, match_id, player_id, minute, is_own_goal, is_penalty, og_player_name) VALUES ($1, $2, $3, $4, $5, $6, $7) ON CONFLICT (id) DO NOTHING',
+            [g.id, match.id, g.player_id || null, g.minute || null, g.is_own_goal || 0, g.is_penalty || 0, g.og_player_name || null]
+          );
+        }
+      }
+
+      await client.query('COMMIT');
+      console.log(`[neon-sync] Synced ${insertedMatchData.length} match(es) to Neon in ${Date.now() - startTime}ms`);
+    } catch (txErr) {
+      await client.query('ROLLBACK');
+      throw txErr;
+    } finally {
+      client.release();
+    }
+  } catch (err: any) {
+    console.error('[neon-sync] Background sync error:', err.message);
+  }
+}
+// Full sync: push entire SQLite DB to Neon PG (debounced, fire-and-forget)
+let fullSyncTimer: ReturnType<typeof setTimeout> | null = null;
+let fullSyncRunning = false;
+
+function scheduleFullNeonSync() {
+  if (!neonPool) return;
+  // Debounce: wait 5 seconds after last write before syncing
+  if (fullSyncTimer) clearTimeout(fullSyncTimer);
+  fullSyncTimer = setTimeout(() => {
+    if (fullSyncRunning) return;
+    fullSyncRunning = true;
+    fullNeonSync().catch(err => {
+      console.error('[neon-sync] Full sync error:', err.message);
+    }).finally(() => { fullSyncRunning = false; });
+  }, 5000);
+}
+
+async function fullNeonSync() {
+  if (!neonPool) return;
+  const startTime = Date.now();
+  const client = await neonPool.connect();
+  try {
+    // Export all data from SQLite
+    const seasons = await db.all('SELECT * FROM seasons') as any[];
+    const players = await db.all('SELECT * FROM players') as any[];
+    const matches = await db.all('SELECT * FROM matches') as any[];
+    const mps = await db.all('SELECT * FROM match_player_stats') as any[];
+    const goals = await db.all('SELECT * FROM match_goals') as any[];
+    let competitions: any[] = [];
+    let trophies: any[] = [];
+    try { competitions = await db.all('SELECT * FROM season_competitions') as any[]; } catch (_) {}
+    try { trophies = await db.all('SELECT * FROM season_trophies') as any[]; } catch (_) {}
+
+    await client.query('BEGIN');
+
+    // Clear and re-insert (simplest approach for full sync)
+    await client.query('DELETE FROM match_goals');
+    await client.query('DELETE FROM match_player_stats');
+    await client.query('DELETE FROM matches');
+    await client.query('DELETE FROM season_competitions');
+    await client.query('DELETE FROM season_trophies');
+    await client.query('DELETE FROM players');
+    await client.query('DELETE FROM seasons');
+
+    for (const s of seasons) {
+      await client.query('INSERT INTO seasons (id, name, created_at, team_name, team_color) VALUES ($1,$2,$3,$4,$5)',
+        [s.id, s.name, s.created_at, s.team_name || null, s.team_color || null]);
+    }
+    for (const p of players) {
+      await client.query('INSERT INTO players (id, name, position) VALUES ($1,$2,$3)',
+        [p.id, p.name, p.position || null]);
+    }
+    for (const m of matches) {
+      await client.query(
+        `INSERT INTO matches (id, season_id, opponent, competition, goals_for, goals_against, possession, xg, oppda, shot_conversion, match_date, created_at, shots_on_target, total_shots, penalties_won, penalties_scored, corners, fouls, crosses_completed, crosses_total, clear_cut_chances, pass_accuracy, woodwork, final_third_passes, offsides, own_goals, venue, opponent_manager, opponent_formation, has_advanced_stats)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30)`,
+        [m.id, m.season_id, m.opponent, m.competition,
+         m.goals_for || 0, m.goals_against || 0, m.possession || 0, m.xg || 0, m.oppda || 0, m.shot_conversion || 0,
+         m.match_date || null, m.created_at,
+         m.shots_on_target || 0, m.total_shots || 0, m.penalties_won || 0, m.penalties_scored || 0,
+         m.corners || 0, m.fouls || 0, m.crosses_completed || 0, m.crosses_total || 0,
+         m.clear_cut_chances || 0, m.pass_accuracy || 0, m.woodwork || 0, m.final_third_passes || 0,
+         m.offsides || 0, m.own_goals || 0,
+         m.venue || 'home', m.opponent_manager || null, m.opponent_formation || null, m.has_advanced_stats ?? 1]);
+    }
+    for (const s of mps) {
+      await client.query('INSERT INTO match_player_stats (id, match_id, player_id, goals, assists, rating, yellow_cards, red_cards) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)',
+        [s.id, s.match_id, s.player_id, s.goals || 0, s.assists || 0, s.rating || 0, s.yellow_cards || 0, s.red_cards || 0]);
+    }
+    for (const g of goals) {
+      await client.query('INSERT INTO match_goals (id, match_id, player_id, minute, is_own_goal, is_penalty, og_player_name) VALUES ($1,$2,$3,$4,$5,$6,$7)',
+        [g.id, g.match_id, g.player_id || null, g.minute || null, g.is_own_goal || 0, g.is_penalty || 0, g.og_player_name || null]);
+    }
+    for (const c of competitions) {
+      await client.query('INSERT INTO season_competitions (id, season_id, competition) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING',
+        [c.id, c.season_id, c.competition]);
+    }
+    for (const t of trophies) {
+      await client.query('INSERT INTO season_trophies (id, season_id, competition, result, details, season_label) VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT DO NOTHING',
+        [t.id, t.season_id, t.competition, t.result, t.details || null, t.season_label || null]);
+    }
+
+    await client.query('COMMIT');
+    console.log(`[neon-sync] Full sync completed in ${Date.now() - startTime}ms (${matches.length} matches, ${players.length} players)`);
+  } catch (err) {
+    try { await client.query('ROLLBACK'); } catch (_) {}
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+// ==================== END NEON SYNC ====================
 
 // Read app version from package.json
 const appRoot = process.env.APP_ROOT || path.dirname(fileURLToPath(import.meta.url));
@@ -58,6 +285,25 @@ const APP_VERSION = fs.existsSync(pkgPath) ? JSON.parse(fs.readFileSync(pkgPath,
 // Get app version
 app.get('/api/version', (_req, res) => {
   res.json({ version: APP_VERSION });
+});
+
+// Debug: check env vars (only shows if they exist, not their values)
+app.get('/api/debug-env', (_req, res) => {
+  const apiKey = process.env.ANTHROPIC_API_KEY || '';
+  const dbUrl = process.env.DATABASE_URL || '';
+  res.json({
+    DATABASE_URL_SET: !!dbUrl,
+    DATABASE_URL_LENGTH: dbUrl.length,
+    DATABASE_URL_PREFIX: dbUrl ? dbUrl.slice(0, 15) + '...' : '(empty)',
+    ANTHROPIC_API_KEY_SET: !!apiKey,
+    ANTHROPIC_API_KEY_LENGTH: apiKey.length,
+    ANTHROPIC_API_KEY_PREFIX: apiKey ? apiKey.slice(0, 7) + '...' : '(empty)',
+    DB_PATH: process.env.DB_PATH,
+    APP_ROOT: process.env.APP_ROOT,
+    NODE_ENV: process.env.NODE_ENV,
+    CWD: process.cwd(),
+    dbIsPg: db?.isPg ?? 'unknown',
+  });
 });
 
 // Get all seasons
@@ -1303,6 +1549,58 @@ app.post('/api/upload-stats', async (req, res) => {
       }
     }
 
+    // Pre-collect all unique player names across all matches to batch insert/lookup
+    const allPlayerNames = new Set<string>();
+    const allPlayerPositions = new Map<string, string>(); // name -> mapped position
+    for (const data of matchesArray) {
+      const matchDate = data.match_date || new Date().toISOString().split('T')[0];
+      const duplicateKey = `${matchDate}|${data.goals_for || 0}|${data.goals_against || 0}`;
+      if (duplicateKeys.has(duplicateKey)) continue;
+      if (data.players && Array.isArray(data.players)) {
+        for (const player of data.players) {
+          if (!player.name) continue;
+          if ((!player.rating || player.rating === 0) && !player.goals && !player.assists && !player.yellow_cards && !player.red_cards) continue;
+          allPlayerNames.add(player.name);
+          if (player.position) {
+            const mapped = mapFmPosition(player.position);
+            if (mapped) allPlayerPositions.set(player.name, mapped);
+          }
+        }
+      }
+    }
+
+    // Batch insert all players and fetch their IDs in minimal queries
+    const playerIdMap = new Map<string, number>();
+    if (allPlayerNames.size > 0) {
+      await db.transaction(async (tx) => {
+        for (const name of allPlayerNames) {
+          await tx.run('INSERT OR IGNORE INTO players (name) VALUES (?)', name);
+        }
+      });
+      // Fetch all player IDs in one query
+      const allPlayers = await db.all('SELECT id, name, position FROM players') as { id: number; name: string; position: string | null }[];
+      for (const p of allPlayers) {
+        if (allPlayerNames.has(p.name)) {
+          playerIdMap.set(p.name, p.id);
+          // Track players without position
+          if (!p.position && !allPlayerPositions.has(p.name)) {
+            playersWithoutPosition.push(p.name);
+          }
+        }
+      }
+      // Batch update positions for players that need it
+      if (allPlayerPositions.size > 0) {
+        await db.transaction(async (tx) => {
+          for (const [name, position] of allPlayerPositions) {
+            const pid = playerIdMap.get(name);
+            if (pid) {
+              await tx.run('UPDATE players SET position = ? WHERE id = ? AND position IS NULL', position, pid);
+            }
+          }
+        });
+      }
+    }
+
     await db.transaction(async (tx) => {
       for (const data of matchesArray) {
         // Skip duplicate matches that already exist in the DB
@@ -1367,27 +1665,9 @@ app.post('/api/upload-stats', async (req, res) => {
         if (data.players && Array.isArray(data.players)) {
           for (const player of data.players) {
             if (!player.name) continue;
-            // Skip players with rating 0 who have no goals, assists, or cards — they didn't play
             if ((!player.rating || player.rating === 0) && !player.goals && !player.assists && !player.yellow_cards && !player.red_cards) continue;
-            await tx.run('INSERT OR IGNORE INTO players (name) VALUES (?)', player.name);
-            const row = await tx.get('SELECT id FROM players WHERE name = ?', player.name) as { id: number };
-            if (!row) continue;
-            const playerId = row.id;
-
-            let finalPosition: string | null = null;
-            if (player.position) {
-              const mapped = mapFmPosition(player.position);
-              if (mapped) {
-                finalPosition = mapped;
-                await tx.run('UPDATE players SET position = ? WHERE id = ? AND position IS NULL', mapped, playerId);
-              }
-            }
-
-            // Check if this player has a position in DB
-            const playerRow = await tx.get('SELECT position FROM players WHERE id = ?', playerId) as any;
-            if (!playerRow?.position && !finalPosition) {
-              playersWithoutPosition.push(player.name);
-            }
+            const playerId = playerIdMap.get(player.name);
+            if (!playerId) continue;
 
             await tx.run(`
               INSERT INTO match_player_stats (match_id, player_id, goals, assists, rating, yellow_cards, red_cards)
@@ -1412,11 +1692,9 @@ app.post('/api/upload-stats', async (req, res) => {
             let playerId: number | null = null;
             let ogPlayerName: string | null = null;
             if (event.is_own_goal) {
-              // Own goal — store the opponent player name but do NOT create a player record
               ogPlayerName = event.player_name || null;
             } else if (event.player_name) {
-              const playerRow = await tx.get('SELECT id FROM players WHERE name = ?', event.player_name) as { id: number } | undefined;
-              if (playerRow) playerId = playerRow.id;
+              playerId = playerIdMap.get(event.player_name) || null;
             }
             await tx.run(`
               INSERT INTO match_goals (match_id, player_id, minute, is_own_goal, is_penalty, og_player_name)
@@ -1427,73 +1705,76 @@ app.post('/api/upload-stats', async (req, res) => {
       }
     });
 
-    // Auto-propagate opponent_manager and opponent_formation for newly inserted matches
-    for (const { matchId: insertedMatchId, data } of insertedMatchData) {
-      if (data.opponent_manager || data.opponent_formation) {
-        try {
-          const opponentName = data.opponent || 'Unknown';
-          // 1) Propagate to matches against the same opponent team
-          const sameOpponentMatches = await db.all(
-            `SELECT id, opponent_manager, opponent_formation FROM matches
-             WHERE season_id = ? AND opponent = ?
-             ORDER BY match_date ASC, id ASC`,
-            seasonId, opponentName) as any[];
+    // Send response immediately — propagation runs in background
+    res.json({ success: true, matchesInserted: insertedMatches.length, insertedMatches, playersWithoutPosition, duplicateMatches });
 
-          const propagatedIds = new Set<number>();
-          for (const m of sameOpponentMatches) {
-            if (data.opponent_manager && (!m.opponent_manager || m.opponent_manager.trim() === '')) {
-              await db.run('UPDATE matches SET opponent_manager = ? WHERE id = ?', data.opponent_manager, m.id);
+    // Background: propagate opponent_manager and opponent_formation (fire-and-forget)
+    (async () => {
+      for (const { matchId: insertedMatchId, data } of insertedMatchData) {
+        if (data.opponent_manager || data.opponent_formation) {
+          try {
+            const opponentName = data.opponent || 'Unknown';
+            // 1) Propagate to matches against the same opponent team
+            const sameOpponentMatches = await db.all(
+              `SELECT id, opponent_manager, opponent_formation FROM matches
+               WHERE season_id = ? AND opponent = ?
+               ORDER BY match_date ASC, id ASC`,
+              seasonId, opponentName) as any[];
+
+            const propagatedIds = new Set<number>();
+            for (const m of sameOpponentMatches) {
+              if (data.opponent_manager && (!m.opponent_manager || m.opponent_manager.trim() === '')) {
+                await db.run('UPDATE matches SET opponent_manager = ? WHERE id = ?', data.opponent_manager, m.id);
+              }
+              if (data.opponent_formation && (!m.opponent_formation || m.opponent_formation.trim() === '')) {
+                await db.run('UPDATE matches SET opponent_formation = ? WHERE id = ?', data.opponent_formation, m.id);
+              }
+              propagatedIds.add(m.id);
             }
-            if (data.opponent_formation && (!m.opponent_formation || m.opponent_formation.trim() === '')) {
-              await db.run('UPDATE matches SET opponent_formation = ? WHERE id = ?', data.opponent_formation, m.id);
-            }
-            propagatedIds.add(m.id);
-          }
 
-          // 2) Reverse pull: if this match has a manager but no formation, pull formation from existing matches with same manager
-          let effectiveFormation = data.opponent_formation;
-          if (data.opponent_manager && !data.opponent_formation) {
-            const existingFormation = await db.get(
-              `SELECT opponent_formation FROM matches
-               WHERE opponent_manager = ? AND id != ? AND opponent_formation IS NOT NULL AND opponent_formation != ''
-               LIMIT 1`,
-              data.opponent_manager, insertedMatchId) as any;
+            // 2) Reverse pull: if this match has a manager but no formation, pull formation from existing matches with same manager
+            let effectiveFormation = data.opponent_formation;
+            if (data.opponent_manager && !data.opponent_formation) {
+              const existingFormation = await db.get(
+                `SELECT opponent_formation FROM matches
+                 WHERE opponent_manager = ? AND id != ? AND opponent_formation IS NOT NULL AND opponent_formation != ''
+                 LIMIT 1`,
+                data.opponent_manager, insertedMatchId) as any;
 
-            if (existingFormation?.opponent_formation) {
-              effectiveFormation = existingFormation.opponent_formation;
-              // Apply pulled formation to the newly inserted match
-              await db.run('UPDATE matches SET opponent_formation = ? WHERE id = ?', effectiveFormation, insertedMatchId);
+              if (existingFormation?.opponent_formation) {
+                effectiveFormation = existingFormation.opponent_formation;
+                await db.run('UPDATE matches SET opponent_formation = ? WHERE id = ?', effectiveFormation, insertedMatchId);
 
-              // Also propagate to same-opponent matches that don't have a formation
-              for (const m of sameOpponentMatches) {
-                if (propagatedIds.has(m.id)) continue;
-                if (!m.opponent_formation || m.opponent_formation.trim() === '') {
-                  await db.run('UPDATE matches SET opponent_formation = ? WHERE id = ?', effectiveFormation, m.id);
+                for (const m of sameOpponentMatches) {
+                  if (propagatedIds.has(m.id)) continue;
+                  if (!m.opponent_formation || m.opponent_formation.trim() === '') {
+                    await db.run('UPDATE matches SET opponent_formation = ? WHERE id = ?', effectiveFormation, m.id);
+                  }
                 }
               }
             }
-          }
 
-          // 3) Propagate formation to all matches with the same opponent_manager (across all teams)
-          if (data.opponent_manager && effectiveFormation) {
-            const sameManagerMatches = await db.all(
-              `SELECT id, opponent_formation FROM matches
-               WHERE opponent_manager = ? AND (opponent_formation IS NULL OR opponent_formation = '')
-               ORDER BY match_date ASC, id ASC`,
-              data.opponent_manager) as any[];
+            // 3) Propagate formation to all matches with the same opponent_manager (across all teams)
+            if (data.opponent_manager && effectiveFormation) {
+              const sameManagerMatches = await db.all(
+                `SELECT id, opponent_formation FROM matches
+                 WHERE opponent_manager = ? AND (opponent_formation IS NULL OR opponent_formation = '')
+                 ORDER BY match_date ASC, id ASC`,
+                data.opponent_manager) as any[];
 
-            for (const m of sameManagerMatches) {
-              if (propagatedIds.has(m.id)) continue;
-              await db.run('UPDATE matches SET opponent_formation = ? WHERE id = ?', effectiveFormation, m.id);
+              for (const m of sameManagerMatches) {
+                if (propagatedIds.has(m.id)) continue;
+                await db.run('UPDATE matches SET opponent_formation = ? WHERE id = ?', effectiveFormation, m.id);
+              }
             }
+          } catch (propagateError) {
+            console.error('Error propagating opponent_manager/formation on upload:', propagateError);
           }
-        } catch (propagateError) {
-          console.error('Error propagating opponent_manager/formation on upload:', propagateError);
         }
       }
-    }
+    })().catch(err => console.error('[propagate] Background propagation failed:', err.message));
 
-    res.json({ success: true, matchesInserted: insertedMatches.length, insertedMatches, playersWithoutPosition, duplicateMatches });
+    // Note: Neon PG sync is handled automatically by the middleware
   } catch (error: any) {
     console.error('Error processing stats:', error);
     res.status(500).json({ error: `Failed to process stats: ${error.message || 'Unknown error'}` });
@@ -3010,9 +3291,251 @@ app.get('/api/debug-paths', (req, res) => {
   });
 });
 
+// ==================== SQLITE → POSTGRESQL MIGRATION ====================
+app.post('/api/migrate-to-pg', async (req, res) => {
+  try {
+    if (!process.env.DATABASE_URL) {
+      return res.status(400).json({ error: 'DATABASE_URL not configured' });
+    }
+
+    // Import SQLite
+    const Database = (await import('better-sqlite3')).default;
+    const sqliteDbPath = process.env.DB_PATH || path.resolve(process.cwd(), 'fm_stats.db');
+
+    if (!fs.existsSync(sqliteDbPath)) {
+      return res.status(404).json({ error: `SQLite database not found at ${sqliteDbPath}` });
+    }
+
+    const sqliteDb = new Database(sqliteDbPath);
+
+    // Read all data from SQLite
+    const seasons = sqliteDb.prepare('SELECT * FROM seasons').all() as any[];
+    const players = sqliteDb.prepare('SELECT * FROM players').all() as any[];
+    const matches = sqliteDb.prepare('SELECT * FROM matches').all() as any[];
+    const playerStats = sqliteDb.prepare('SELECT * FROM match_player_stats').all() as any[];
+
+    let matchGoals: any[] = [];
+    try { matchGoals = sqliteDb.prepare('SELECT * FROM match_goals').all() as any[]; } catch (e) {}
+
+    let seasonComps: any[] = [];
+    try { seasonComps = sqliteDb.prepare('SELECT * FROM season_competitions').all() as any[]; } catch (e) {}
+
+    let seasonTrophies: any[] = [];
+    try { seasonTrophies = sqliteDb.prepare('SELECT * FROM season_trophies').all() as any[]; } catch (e) {}
+
+    sqliteDb.close();
+
+    // Create a DIRECT PostgreSQL connection using pg
+    const { Pool } = await import('pg');
+    let connectionString = process.env.DATABASE_URL!;
+    connectionString = connectionString.replace(/[&?]channel_binding=[^&]*/g, '');
+    console.log('[migrate-to-pg] Connecting to PostgreSQL...');
+    const pool = new Pool({
+      connectionString,
+      ssl: { rejectUnauthorized: false },
+      connectionTimeoutMillis: 10000,
+      query_timeout: 120000,
+    });
+    // Test the connection
+    await pool.query('SELECT 1');
+    console.log('[migrate-to-pg] Connected successfully');
+
+    const client = await pool.connect();
+
+    try {
+    await client.query('BEGIN');
+
+    // Clear existing data to prevent duplicates on re-migration
+    console.log('[migrate-to-pg] Truncating tables...');
+    await client.query('TRUNCATE TABLE season_trophies, season_competitions, match_goals, match_player_stats, matches, players, seasons CASCADE');
+    console.log('[migrate-to-pg] Tables truncated');
+
+    const idMap = { seasons: {} as Record<number, number>, players: {} as Record<number, number>, matches: {} as Record<number, number> };
+
+    console.log(`[migrate-to-pg] Migrating ${seasons.length} seasons, ${players.length} players, ${matches.length} matches, ${playerStats.length} player stats, ${matchGoals.length} match goals`);
+
+    // Migrate seasons (small count, one-by-one is fine)
+    for (const s of seasons) {
+      const result = await client.query(
+        'INSERT INTO seasons (name, created_at, team_name, team_color) VALUES ($1, $2, $3, $4) RETURNING id',
+        [s.name, s.created_at, s.team_name || null, s.team_color || null]
+      );
+      idMap.seasons[s.id] = result.rows[0].id;
+    }
+
+    // Migrate players - deduplicate by name
+    const seenPlayerNames = new Map<string, number>();
+    for (const p of players) {
+      if (seenPlayerNames.has(p.name)) {
+        idMap.players[p.id] = seenPlayerNames.get(p.name)!;
+      } else {
+        const result = await client.query(
+          'INSERT INTO players (name, position) VALUES ($1, $2) RETURNING id',
+          [p.name, p.position || null]
+        );
+        const newId = result.rows[0].id;
+        idMap.players[p.id] = newId;
+        seenPlayerNames.set(p.name, newId);
+      }
+    }
+
+    // Migrate matches in batches
+    const BATCH_SIZE = 50;
+    for (let i = 0; i < matches.length; i += BATCH_SIZE) {
+      const batch = matches.slice(i, i + BATCH_SIZE);
+      const values: any[] = [];
+      const placeholders: string[] = [];
+      let paramIdx = 0;
+      for (const m of batch) {
+        const newSeasonId = idMap.seasons[m.season_id] || m.season_id;
+        const params = [
+          newSeasonId, m.opponent, m.competition,
+          m.goals_for || 0, m.goals_against || 0, m.possession || 0,
+          m.xg || 0, m.oppda || 0, m.shot_conversion || 0,
+          m.match_date || null, m.created_at,
+          m.shots_on_target || 0, m.total_shots || 0,
+          m.penalties_won || 0, m.penalties_scored || 0,
+          m.corners || 0, m.fouls || 0,
+          m.crosses_completed || 0, m.crosses_total || 0,
+          m.clear_cut_chances || 0, m.pass_accuracy || 0,
+          m.woodwork || 0, m.final_third_passes || 0,
+          m.offsides || 0, m.own_goals || 0,
+          m.venue || 'home', m.opponent_manager || null, m.opponent_formation || null,
+          m.has_advanced_stats ?? 1
+        ];
+        const ph = params.map(() => `$${++paramIdx}`);
+        placeholders.push(`(${ph.join(', ')})`);
+        values.push(...params);
+      }
+      const result = await client.query(
+        `INSERT INTO matches (season_id, opponent, competition, goals_for, goals_against, possession, xg, oppda, shot_conversion, match_date, created_at, shots_on_target, total_shots, penalties_won, penalties_scored, corners, fouls, crosses_completed, crosses_total, clear_cut_chances, pass_accuracy, woodwork, final_third_passes, offsides, own_goals, venue, opponent_manager, opponent_formation, has_advanced_stats)
+         VALUES ${placeholders.join(', ')} RETURNING id`,
+        values
+      );
+      // Map old IDs to new IDs
+      for (let j = 0; j < batch.length; j++) {
+        idMap.matches[batch[j].id] = result.rows[j].id;
+      }
+      if (i % 500 === 0 && i > 0) console.log(`[migrate-to-pg] Matches: ${i}/${matches.length}`);
+    }
+
+    console.log('[migrate-to-pg] Seasons, players, matches migrated. Now migrating player stats...');
+
+    // Migrate match_player_stats in batches
+    for (let i = 0; i < playerStats.length; i += BATCH_SIZE) {
+      const batch = playerStats.slice(i, i + BATCH_SIZE);
+      const values: any[] = [];
+      const placeholders: string[] = [];
+      let paramIdx = 0;
+      for (const ps of batch) {
+        const newMatchId = idMap.matches[ps.match_id] || ps.match_id;
+        const newPlayerId = idMap.players[ps.player_id] || ps.player_id;
+        const params = [newMatchId, newPlayerId, ps.goals || 0, ps.assists || 0, ps.rating || 0, ps.yellow_cards || 0, ps.red_cards || 0];
+        const ph = params.map(() => `$${++paramIdx}`);
+        placeholders.push(`(${ph.join(', ')})`);
+        values.push(...params);
+      }
+      await client.query(
+        `INSERT INTO match_player_stats (match_id, player_id, goals, assists, rating, yellow_cards, red_cards) VALUES ${placeholders.join(', ')}`,
+        values
+      );
+      if (i % 500 === 0 && i > 0) console.log(`[migrate-to-pg] Player stats: ${i}/${playerStats.length}`);
+    }
+
+    // Migrate match_goals in batches
+    for (let i = 0; i < matchGoals.length; i += BATCH_SIZE) {
+      const batch = matchGoals.slice(i, i + BATCH_SIZE);
+      const values: any[] = [];
+      const placeholders: string[] = [];
+      let paramIdx = 0;
+      for (const mg of batch) {
+        const newMatchId = idMap.matches[mg.match_id] || mg.match_id;
+        const newPlayerId = mg.player_id ? (idMap.players[mg.player_id] || mg.player_id) : null;
+        const params = [newMatchId, newPlayerId, mg.minute || null, mg.is_own_goal || 0, mg.is_penalty || 0, mg.og_player_name || null];
+        const ph = params.map(() => `$${++paramIdx}`);
+        placeholders.push(`(${ph.join(', ')})`);
+        values.push(...params);
+      }
+      await client.query(
+        `INSERT INTO match_goals (match_id, player_id, minute, is_own_goal, is_penalty, og_player_name) VALUES ${placeholders.join(', ')}`,
+        values
+      );
+    }
+
+    // Migrate season_competitions in batches
+    for (let i = 0; i < seasonComps.length; i += BATCH_SIZE) {
+      const batch = seasonComps.slice(i, i + BATCH_SIZE);
+      const values: any[] = [];
+      const placeholders: string[] = [];
+      let paramIdx = 0;
+      for (const sc of batch) {
+        const newSeasonId = idMap.seasons[sc.season_id] || sc.season_id;
+        const params = [newSeasonId, sc.competition];
+        const ph = params.map(() => `$${++paramIdx}`);
+        placeholders.push(`(${ph.join(', ')})`);
+        values.push(...params);
+      }
+      await client.query(
+        `INSERT INTO season_competitions (season_id, competition) VALUES ${placeholders.join(', ')}`,
+        values
+      );
+    }
+
+    // Migrate season_trophies in batches
+    for (let i = 0; i < seasonTrophies.length; i += BATCH_SIZE) {
+      const batch = seasonTrophies.slice(i, i + BATCH_SIZE);
+      const values: any[] = [];
+      const placeholders: string[] = [];
+      let paramIdx = 0;
+      for (const st of batch) {
+        const newSeasonId = st.season_id ? (idMap.seasons[st.season_id] || st.season_id) : null;
+        const params = [newSeasonId, st.competition, st.result, st.details || null, st.season_label || null];
+        const ph = params.map(() => `$${++paramIdx}`);
+        placeholders.push(`(${ph.join(', ')})`);
+        values.push(...params);
+      }
+      await client.query(
+        `INSERT INTO season_trophies (season_id, competition, result, details, season_label) VALUES ${placeholders.join(', ')}`,
+        values
+      );
+    }
+
+    await client.query('COMMIT');
+    console.log('[migrate-to-pg] All data migrated successfully!');
+
+    } catch (txError) {
+      await client.query('ROLLBACK');
+      throw txError;
+    } finally {
+      client.release();
+    }
+
+    await pool.end();
+
+    res.json({
+      success: true,
+      migrated: {
+        seasons: seasons.length,
+        players: players.length,
+        matches: matches.length,
+        playerStats: playerStats.length,
+        matchGoals: matchGoals.length,
+        seasonCompetitions: seasonComps.length,
+        seasonTrophies: seasonTrophies.length,
+      }
+    });
+  } catch (error: any) {
+    console.error('[migrate-to-pg] Error:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+// ==================== END MIGRATION ====================
+
 // Vite middleware setup
 async function startServer() {
   db = await initDb();
+  // Initialize Neon PG pool for background sync (non-blocking)
+  initNeonPool().catch(err => console.error('[neon-sync] Init error:', err.message));
   if (process.env.NODE_ENV !== 'production') {
     // Lazy-import vite only in dev mode (not available in packaged Electron app)
     const { createServer: createViteServer } = await import('vite');
@@ -3034,9 +3557,37 @@ async function startServer() {
     });
   }
 
-  app.listen(PORT, '0.0.0.0', () => {
+  const server = app.listen(PORT, '0.0.0.0', () => {
     console.log(`Server running on http://localhost:${PORT}`);
+  });
+
+  server.on('error', async (err: any) => {
+    if (err.code === 'EADDRINUSE') {
+      console.log(`[startup] Port ${PORT} is in use. Attempting to kill existing process...`);
+      try {
+        const { exec } = await import('child_process');
+        // Try to kill whatever is on that port (Windows)
+        exec(`for /f "tokens=5" %a in ('netstat -ano ^| findstr :${PORT} ^| findstr LISTENING') do taskkill /F /PID %a`, { shell: 'cmd.exe' }, (killErr) => {
+          if (killErr) {
+            // Try Unix-style
+            exec(`lsof -ti:${PORT} | xargs kill -9`, () => {});
+          }
+          // Retry after a short delay
+          setTimeout(() => {
+            app.listen(PORT, '0.0.0.0', () => {
+              console.log(`Server running on http://localhost:${PORT} (after retry)`);
+            });
+          }, 2000);
+        });
+      } catch (e) {
+        console.error('[startup] Could not resolve port conflict:', e);
+      }
+    } else {
+      console.error('[startup] Server error:', err);
+    }
   });
 }
 
-startServer();
+startServer().catch(err => {
+  console.error('[startup] Fatal error:', err);
+});

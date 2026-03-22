@@ -327,6 +327,8 @@ async function initPgDb(): Promise<Db> {
   const pool = new Pool({
     connectionString,
     ssl: { rejectUnauthorized: false },
+    connectionTimeoutMillis: 5000,
+    query_timeout: 10000,
   });
 
   const db = createPgDb(pool);
@@ -371,11 +373,87 @@ async function runDataMigrations(db: Db): Promise<void> {
 // ─── Main Export ────────────────────────────────────────────────────────────
 
 export async function initDb(): Promise<Db> {
+  // Always use SQLite as the primary DB for instant local performance.
+  // If DATABASE_URL is set, Neon PG is used only for background sync (see server.ts).
+  console.log('[db] Using SQLite (local primary)');
+  const sqliteDb = await initSqliteDb();
+
+  // If DATABASE_URL is set and SQLite is empty, pull data from PG
   if (process.env.DATABASE_URL) {
-    console.log('[db] Using PostgreSQL (DATABASE_URL detected)');
-    return initPgDb();
-  } else {
-    console.log('[db] Using SQLite');
-    return initSqliteDb();
+    try {
+      const seasonCount = await sqliteDb.get('SELECT COUNT(*) as count FROM seasons') as { count: number };
+      if (seasonCount.count === 0) {
+        console.log('[db] SQLite is empty, attempting to pull data from PostgreSQL...');
+        const pgDb = await initPgDb();
+        await pullFromPg(pgDb, sqliteDb);
+        pgDb.close();
+        console.log('[db] Successfully pulled data from PostgreSQL to SQLite');
+      } else {
+        console.log('[db] SQLite has data, skipping PG pull');
+      }
+    } catch (err: any) {
+      console.error('[db] PG pull failed (continuing with empty SQLite):', err.message);
+    }
   }
+
+  return sqliteDb;
+}
+
+async function pullFromPg(pgDb: Db, sqliteDb: Db): Promise<void> {
+  // Pull all tables from PG into SQLite
+  const seasons = await pgDb.all('SELECT * FROM seasons') as any[];
+  const players = await pgDb.all('SELECT * FROM players') as any[];
+  const matches = await pgDb.all('SELECT * FROM matches') as any[];
+  const matchPlayerStats = await pgDb.all('SELECT * FROM match_player_stats') as any[];
+  const matchGoals = await pgDb.all('SELECT * FROM match_goals') as any[];
+
+  let seasonCompetitions: any[] = [];
+  let seasonTrophies: any[] = [];
+  try { seasonCompetitions = await pgDb.all('SELECT * FROM season_competitions') as any[]; } catch (_) {}
+  try { seasonTrophies = await pgDb.all('SELECT * FROM season_trophies') as any[]; } catch (_) {}
+
+  console.log(`[db] Pulling from PG: ${seasons.length} seasons, ${players.length} players, ${matches.length} matches`);
+
+  await sqliteDb.transaction(async (tx) => {
+    for (const s of seasons) {
+      await tx.run('INSERT OR IGNORE INTO seasons (id, name, created_at, team_name, team_color) VALUES (?, ?, ?, ?, ?)',
+        s.id, s.name, s.created_at, s.team_name || null, s.team_color || null);
+    }
+    for (const p of players) {
+      await tx.run('INSERT OR IGNORE INTO players (id, name, position) VALUES (?, ?, ?)',
+        p.id, p.name, p.position || null);
+    }
+    for (const m of matches) {
+      await tx.run(`INSERT OR IGNORE INTO matches (id, season_id, opponent, competition, goals_for, goals_against,
+        possession, xg, oppda, shot_conversion, match_date, created_at, shots_on_target, total_shots,
+        penalties_won, penalties_scored, corners, fouls, crosses_completed, crosses_total,
+        clear_cut_chances, pass_accuracy, woodwork, final_third_passes, offsides, own_goals,
+        venue, opponent_manager, opponent_formation, has_advanced_stats)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        m.id, m.season_id, m.opponent, m.competition,
+        m.goals_for || 0, m.goals_against || 0, m.possession || 0, m.xg || 0, m.oppda || 0, m.shot_conversion || 0,
+        m.match_date || null, m.created_at,
+        m.shots_on_target || 0, m.total_shots || 0, m.penalties_won || 0, m.penalties_scored || 0,
+        m.corners || 0, m.fouls || 0, m.crosses_completed || 0, m.crosses_total || 0,
+        m.clear_cut_chances || 0, m.pass_accuracy || 0, m.woodwork || 0, m.final_third_passes || 0,
+        m.offsides || 0, m.own_goals || 0,
+        m.venue || 'home', m.opponent_manager || null, m.opponent_formation || null, m.has_advanced_stats ?? 1);
+    }
+    for (const mps of matchPlayerStats) {
+      await tx.run('INSERT OR IGNORE INTO match_player_stats (id, match_id, player_id, goals, assists, rating, yellow_cards, red_cards) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+        mps.id, mps.match_id, mps.player_id, mps.goals || 0, mps.assists || 0, mps.rating || 0, mps.yellow_cards || 0, mps.red_cards || 0);
+    }
+    for (const g of matchGoals) {
+      await tx.run('INSERT OR IGNORE INTO match_goals (id, match_id, player_id, minute, is_own_goal, is_penalty, og_player_name) VALUES (?, ?, ?, ?, ?, ?, ?)',
+        g.id, g.match_id, g.player_id || null, g.minute || null, g.is_own_goal || 0, g.is_penalty || 0, g.og_player_name || null);
+    }
+    for (const c of seasonCompetitions) {
+      await tx.run('INSERT OR IGNORE INTO season_competitions (id, season_id, competition) VALUES (?, ?, ?)',
+        c.id, c.season_id, c.competition);
+    }
+    for (const t of seasonTrophies) {
+      await tx.run('INSERT OR IGNORE INTO season_trophies (id, season_id, competition, result, details, season_label) VALUES (?, ?, ?, ?, ?, ?)',
+        t.id, t.season_id, t.competition, t.result, t.details || null, t.season_label || null);
+    }
+  });
 }
