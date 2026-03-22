@@ -3423,8 +3423,34 @@ async function startServer() {
     });
   }
 
-  app.listen(PORT, '0.0.0.0', () => {
+  const server = app.listen(PORT, '0.0.0.0', () => {
     console.log(`Server running on http://localhost:${PORT}`);
+  });
+
+  server.on('error', async (err: any) => {
+    if (err.code === 'EADDRINUSE') {
+      console.log(`[startup] Port ${PORT} is in use. Attempting to kill existing process...`);
+      try {
+        const { exec } = await import('child_process');
+        // Try to kill whatever is on that port (Windows)
+        exec(`for /f "tokens=5" %a in ('netstat -ano ^| findstr :${PORT} ^| findstr LISTENING') do taskkill /F /PID %a`, { shell: 'cmd.exe' }, (killErr) => {
+          if (killErr) {
+            // Try Unix-style
+            exec(`lsof -ti:${PORT} | xargs kill -9`, () => {});
+          }
+          // Retry after a short delay
+          setTimeout(() => {
+            app.listen(PORT, '0.0.0.0', () => {
+              console.log(`Server running on http://localhost:${PORT} (after retry)`);
+            });
+          }, 2000);
+        });
+      } catch (e) {
+        console.error('[startup] Could not resolve port conflict:', e);
+      }
+    } else {
+      console.error('[startup] Server error:', err);
+    }
   });
 }
 

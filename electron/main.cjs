@@ -2,6 +2,8 @@ const { app, BrowserWindow, dialog, shell } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
+const http = require('http');
+const { exec } = require('child_process');
 
 let mainWindow = null;
 const PORT = 3000;
@@ -18,6 +20,48 @@ function getLocalIP() {
     }
   }
   return 'localhost';
+}
+
+function isPortInUse(port) {
+  return new Promise((resolve) => {
+    const req = http.get(`http://localhost:${port}/api/version`, (res) => {
+      let data = '';
+      res.on('data', (chunk) => { data += chunk; });
+      res.on('end', () => {
+        // Our server is already running
+        resolve(true);
+      });
+    });
+    req.on('error', () => resolve(false));
+    req.setTimeout(2000, () => { req.destroy(); resolve(false); });
+  });
+}
+
+function killProcessOnPort(port) {
+  return new Promise((resolve) => {
+    // Windows: find and kill process using the port
+    exec(`netstat -ano | findstr :${port} | findstr LISTENING`, (err, stdout) => {
+      if (err || !stdout.trim()) return resolve();
+      const lines = stdout.trim().split('\n');
+      const pids = new Set();
+      for (const line of lines) {
+        const parts = line.trim().split(/\s+/);
+        const pid = parts[parts.length - 1];
+        if (pid && pid !== '0') pids.add(pid);
+      }
+      if (pids.size === 0) return resolve();
+      let killed = 0;
+      for (const pid of pids) {
+        exec(`taskkill /F /PID ${pid}`, () => {
+          killed++;
+          if (killed === pids.size) {
+            // Wait a moment for the port to be released
+            setTimeout(resolve, 1000);
+          }
+        });
+      }
+    });
+  });
 }
 
 function startExpressServer() {
@@ -174,6 +218,13 @@ function createWindow() {
 
 app.whenReady().then(async () => {
   try {
+    // Check if port is already in use by a previous instance
+    const portBusy = await isPortInUse(PORT);
+    if (portBusy) {
+      console.log(`Port ${PORT} is already in use, killing existing process...`);
+      await killProcessOnPort(PORT);
+    }
+
     await startExpressServer();
     createWindow();
 
