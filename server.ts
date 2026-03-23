@@ -263,28 +263,72 @@ async function fullNeonSync() {
         [p.id, p.name, p.position || null]);
     }
     console.log('[neon-sync] Inserted players');
-    for (const m of matches) {
+
+    // Batch insert helper - insert in chunks to avoid Neon timeout
+    const BATCH_SIZE = 100;
+
+    // Insert matches in batches
+    const MATCH_COLS = 30;
+    for (let i = 0; i < matches.length; i += BATCH_SIZE) {
+      const batch = matches.slice(i, i + BATCH_SIZE);
+      if (batch.length === 0) continue;
+      const values: any[] = [];
+      const placeholders = batch.map((m, idx) => {
+        const base = idx * MATCH_COLS;
+        values.push(
+          m.id, m.season_id, m.opponent, m.competition,
+          m.goals_for || 0, m.goals_against || 0, m.possession || 0, m.xg || 0, m.oppda || 0, m.shot_conversion || 0,
+          m.match_date || null, m.created_at,
+          m.shots_on_target || 0, m.total_shots || 0, m.penalties_won || 0, m.penalties_scored || 0,
+          m.corners || 0, m.fouls || 0, m.crosses_completed || 0, m.crosses_total || 0,
+          m.clear_cut_chances || 0, m.pass_accuracy || 0, m.woodwork || 0, m.final_third_passes || 0,
+          m.offsides || 0, m.own_goals || 0,
+          m.venue || 'home', m.opponent_manager || null, m.opponent_formation || null, m.has_advanced_stats ?? 1
+        );
+        const params = Array.from({ length: MATCH_COLS }, (_, k) => `$${base + k + 1}`).join(',');
+        return `(${params})`;
+      }).join(',');
       await client.query(
-        `INSERT INTO matches (id, season_id, opponent, competition, goals_for, goals_against, possession, xg, oppda, shot_conversion, match_date, created_at, shots_on_target, total_shots, penalties_won, penalties_scored, corners, fouls, crosses_completed, crosses_total, clear_cut_chances, pass_accuracy, woodwork, final_third_passes, offsides, own_goals, venue, opponent_manager, opponent_formation, has_advanced_stats)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30)`,
-        [m.id, m.season_id, m.opponent, m.competition,
-         m.goals_for || 0, m.goals_against || 0, m.possession || 0, m.xg || 0, m.oppda || 0, m.shot_conversion || 0,
-         m.match_date || null, m.created_at,
-         m.shots_on_target || 0, m.total_shots || 0, m.penalties_won || 0, m.penalties_scored || 0,
-         m.corners || 0, m.fouls || 0, m.crosses_completed || 0, m.crosses_total || 0,
-         m.clear_cut_chances || 0, m.pass_accuracy || 0, m.woodwork || 0, m.final_third_passes || 0,
-         m.offsides || 0, m.own_goals || 0,
-         m.venue || 'home', m.opponent_manager || null, m.opponent_formation || null, m.has_advanced_stats ?? 1]);
+        `INSERT INTO matches (id, season_id, opponent, competition, goals_for, goals_against, possession, xg, oppda, shot_conversion, match_date, created_at, shots_on_target, total_shots, penalties_won, penalties_scored, corners, fouls, crosses_completed, crosses_total, clear_cut_chances, pass_accuracy, woodwork, final_third_passes, offsides, own_goals, venue, opponent_manager, opponent_formation, has_advanced_stats) VALUES ${placeholders}`,
+        values
+      );
     }
     console.log('[neon-sync] Inserted matches');
-    for (const s of mps) {
-      await client.query('INSERT INTO match_player_stats (id, match_id, player_id, goals, assists, rating, yellow_cards, red_cards) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)',
-        [s.id, s.match_id, s.player_id, s.goals || 0, s.assists || 0, s.rating || 0, s.yellow_cards || 0, s.red_cards || 0]);
+
+    // Insert match_player_stats in batches
+    for (let i = 0; i < mps.length; i += BATCH_SIZE) {
+      const batch = mps.slice(i, i + BATCH_SIZE);
+      if (batch.length === 0) continue;
+      const values: any[] = [];
+      const placeholders = batch.map((s, idx) => {
+        const base = idx * 8;
+        values.push(s.id, s.match_id, s.player_id, s.goals || 0, s.assists || 0, s.rating || 0, s.yellow_cards || 0, s.red_cards || 0);
+        return `($${base+1},$${base+2},$${base+3},$${base+4},$${base+5},$${base+6},$${base+7},$${base+8})`;
+      }).join(',');
+      await client.query(
+        `INSERT INTO match_player_stats (id, match_id, player_id, goals, assists, rating, yellow_cards, red_cards) VALUES ${placeholders}`,
+        values
+      );
     }
-    for (const g of goals) {
-      await client.query('INSERT INTO match_goals (id, match_id, player_id, minute, is_own_goal, is_penalty, og_player_name) VALUES ($1,$2,$3,$4,$5,$6,$7)',
-        [g.id, g.match_id, g.player_id || null, g.minute || null, g.is_own_goal || 0, g.is_penalty || 0, g.og_player_name || null]);
+    console.log(`[neon-sync] Inserted ${mps.length} player_stats`);
+
+    // Insert match_goals in batches
+    for (let i = 0; i < goals.length; i += BATCH_SIZE) {
+      const batch = goals.slice(i, i + BATCH_SIZE);
+      if (batch.length === 0) continue;
+      const values: any[] = [];
+      const placeholders = batch.map((g, idx) => {
+        const base = idx * 7;
+        values.push(g.id, g.match_id, g.player_id || null, g.minute || null, g.is_own_goal || 0, g.is_penalty || 0, g.og_player_name || null);
+        return `($${base+1},$${base+2},$${base+3},$${base+4},$${base+5},$${base+6},$${base+7})`;
+      }).join(',');
+      await client.query(
+        `INSERT INTO match_goals (id, match_id, player_id, minute, is_own_goal, is_penalty, og_player_name) VALUES ${placeholders}`,
+        values
+      );
     }
+    console.log(`[neon-sync] Inserted ${goals.length} goals`);
+
     for (const c of competitions) {
       await client.query('INSERT INTO season_competitions (id, season_id, competition) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING',
         [c.id, c.season_id, c.competition]);
@@ -293,6 +337,7 @@ async function fullNeonSync() {
       await client.query('INSERT INTO season_trophies (id, season_id, competition, result, details, season_label) VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT DO NOTHING',
         [t.id, t.season_id, t.competition, t.result, t.details || null, t.season_label || null]);
     }
+    console.log('[neon-sync] Inserted competitions & trophies');
 
     await client.query('COMMIT');
     console.log(`[neon-sync] Full sync completed in ${Date.now() - startTime}ms (${matches.length} matches, ${players.length} players)`);
