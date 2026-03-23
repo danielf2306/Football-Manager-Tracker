@@ -8,7 +8,7 @@ const { exec } = require('child_process');
 let mainWindow = null;
 const PORT = 3000;
 let APP_VERSION = 'unknown';
-try { APP_VERSION = require(path.join(__dirname, '..', 'package.json')).version; } catch { /* fallback */ }
+try { APP_VERSION = require(path.join(__dirname, '..', 'package.json')).version.replace(/\.0$/, ''); } catch { /* fallback */ }
 
 function getLocalIP() {
   const interfaces = os.networkInterfaces();

@@ -479,7 +479,7 @@ app.post('/api/sync/pull', async (_req, res) => {
 // Read app version from package.json
 const appRoot = process.env.APP_ROOT || path.dirname(fileURLToPath(import.meta.url));
 const pkgPath = path.join(appRoot, 'package.json');
-const APP_VERSION = fs.existsSync(pkgPath) ? JSON.parse(fs.readFileSync(pkgPath, 'utf-8')).version : 'unknown';
+const APP_VERSION = (fs.existsSync(pkgPath) ? JSON.parse(fs.readFileSync(pkgPath, 'utf-8')).version : 'unknown').replace(/\.0$/, '');
 
 // Get app version
 app.get('/api/version', (_req, res) => {
