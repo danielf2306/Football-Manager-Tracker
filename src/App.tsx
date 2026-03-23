@@ -964,9 +964,9 @@ export default function App() {
       } else if (teamOverviewData) {
         await fetchTeamOverview();
       }
-      setNotificationModal({ title: 'Synced', message: `סנכרון הושלם! ${data.matches} משחקים, ${data.players} שחקנים`, type: 'success' });
+      setNotificationModal({ title: 'Synced', message: `Sync complete! ${data.matches} matches, ${data.players} players`, type: 'success' });
     } catch (err: any) {
-      setNotificationModal({ title: 'Sync Error', message: err.message || 'שגיאה בסנכרון', type: 'error' });
+      setNotificationModal({ title: 'Sync Error', message: err.message || 'Sync failed', type: 'error' });
     } finally {
       setIsSyncing(false);
     }
