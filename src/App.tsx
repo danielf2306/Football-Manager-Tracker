@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
-import { Upload, Download, Plus, Trophy, Activity, Target, Users, ChevronDown, ChevronUp, ChevronLeft, ChevronRight, Image as ImageIcon, X, Flame, Shield, Calendar, Trash2, Edit2, Star, Swords, TrendingUp, Award, Zap, Timer, Camera, RefreshCw, Home, Plane, UserCircle, ArrowUp, ArrowDown, Settings, Palette, Check, BarChart3, FileImage, Search, Lock, Unlock, Crown, Medal, Monitor, Play, Square } from 'lucide-react';
+import { Upload, Download, Plus, Trophy, Activity, Target, Users, ChevronDown, ChevronUp, ChevronLeft, ChevronRight, Image as ImageIcon, X, Flame, Shield, Calendar, Trash2, Edit2, Star, Swords, TrendingUp, Award, Zap, Timer, Camera, RefreshCw, Home, Plane, UserCircle, ArrowUp, ArrowDown, Settings, Palette, Check, BarChart3, FileImage, Search, Lock, Unlock, Crown, Medal } from 'lucide-react';
 import { Button } from './components/ui/button';
 import { cn } from './lib/utils';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from './components/ui/card';
@@ -631,16 +631,7 @@ export default function App() {
   const [uploadImages, setUploadImages] = useState<string[]>([]);
   const [appVersion, setAppVersion] = useState<string>('');
   const [isSyncing, setIsSyncing] = useState(false);
-  // Auto-monitor state
-  const [monitorStatus, setMonitorStatus] = useState<{
-    isMonitoring: boolean;
-    isFmRunning: boolean;
-    screenshotCount: number;
-    lastScreenshotTime: number | null;
-  }>({ isMonitoring: false, isFmRunning: false, screenshotCount: 0, lastScreenshotTime: null });
-  const [isCapturing, setIsCapturing] = useState(false);
-  const [monitorInterval, setMonitorIntervalSec] = useState(30);
-  const prevFmRunningRef = useRef<boolean | null>(null);
+
   const [isNearBottom, setIsNearBottom] = useState(false);
   const [newSeasonName, setNewSeasonName] = useState('');
   const [newSeasonCountry, setNewSeasonCountry] = useState('');
@@ -1368,97 +1359,6 @@ export default function App() {
     }
   }, []);
 
-  // Auto-monitor functions
-  const fetchMonitorStatus = async () => {
-    try {
-      const res = await fetch('/api/monitor/status');
-      if (res.ok) {
-        const data = await res.json();
-        const prev = prevFmRunningRef.current;
-        if (prev !== null && prev !== data.isFmRunning) {
-          if (data.isFmRunning) {
-            setNotificationModal({ title: 'FM Detected', message: 'Football Manager is now running! You can start monitoring.', type: 'success' });
-          } else {
-            setNotificationModal({ title: 'FM Not Detected', message: 'Football Manager is no longer running.', type: 'info' });
-          }
-        }
-        prevFmRunningRef.current = data.isFmRunning;
-        setMonitorStatus(data);
-      }
-    } catch { /* ignore */ }
-  };
-
-  const handleManualScreenshot = async () => {
-    if (!selectedSeason || isCapturing) return;
-    setIsCapturing(true);
-    try {
-      const res = await fetch('/api/monitor/screenshot', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ seasonId: selectedSeason.id }),
-      });
-      const result = await res.json();
-      if (result.matchesInserted > 0) {
-        setNotificationModal({ title: 'Screenshot Captured', message: `Captured ${result.matchesInserted} match(es) from screenshot!`, type: 'success' });
-        fetchSeasonStats(selectedSeason.id);
-      } else if (result.duplicateMatches?.length > 0) {
-        setNotificationModal({ title: 'Duplicate', message: 'Screenshot matched existing data (duplicate).', type: 'info' });
-      } else {
-        setNotificationModal({ title: 'No Data', message: 'No match data found in screenshot. Make sure FM match result screen is visible.', type: 'info' });
-      }
-    } catch (error: any) {
-      setNotificationModal({ title: 'Error', message: `Screenshot failed: ${error.message}`, type: 'error' });
-    } finally {
-      setIsCapturing(false);
-    }
-  };
-
-  const handleStartMonitor = async () => {
-    if (!selectedSeason) return;
-    try {
-      const res = await fetch('/api/monitor/start', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ seasonId: selectedSeason.id, intervalSeconds: monitorInterval }),
-      });
-      const result = await res.json();
-      if (result.error) {
-        setNotificationModal({ title: 'Cannot Start Monitor', message: result.error, type: 'error' });
-        return;
-      }
-      if (result.success) {
-        setMonitorStatus(result.state);
-        setNotificationModal({ title: 'Monitor Started', message: `Auto-monitor started! Checking every ${monitorInterval}s.`, type: 'success' });
-      }
-    } catch (error: any) {
-      setNotificationModal({ title: 'Error', message: `Failed to start monitor: ${error.message}`, type: 'error' });
-    }
-  };
-
-  const handleStopMonitor = async () => {
-    try {
-      const res = await fetch('/api/monitor/stop', { method: 'POST' });
-      const result = await res.json();
-      if (result.success) {
-        setMonitorStatus(result.state);
-        setNotificationModal({ title: 'Monitor Stopped', message: 'Auto-monitor stopped.', type: 'info' });
-      }
-    } catch (error: any) {
-      setNotificationModal({ title: 'Error', message: `Failed to stop monitor: ${error.message}`, type: 'error' });
-    }
-  };
-
-  // Poll monitor status - every 5s when monitoring, every 10s otherwise (for FM detection badge)
-  useEffect(() => {
-    if (!selectedSeason) return;
-    fetchMonitorStatus();
-    const pollInterval = monitorStatus.isMonitoring ? 5000 : 10000;
-    const interval = setInterval(() => {
-      fetchMonitorStatus();
-      if (monitorStatus.isMonitoring && selectedSeason) fetchSeasonStats(selectedSeason.id);
-    }, pollInterval);
-    return () => clearInterval(interval);
-  }, [monitorStatus.isMonitoring, selectedSeason]);
 
   const handleUploadStats = async () => {
     if (!selectedSeason || (!uploadText.trim() && uploadImages.length === 0)) return;
@@ -2483,12 +2383,6 @@ export default function App() {
           </div>
 
           <div className="flex items-center gap-1.5 sm:gap-2 flex-shrink-0">
-            {selectedSeason && (
-              <div className={`hidden sm:flex items-center gap-1.5 px-2 py-1 rounded-full text-[11px] font-medium ${monitorStatus.isFmRunning ? 'bg-emerald-500/20 text-emerald-300' : 'bg-red-500/20 text-red-300'}`} title={monitorStatus.isFmRunning ? 'Football Manager is running' : 'Football Manager is not running'}>
-                <span className={`w-2 h-2 rounded-full ${monitorStatus.isFmRunning ? 'bg-emerald-400 animate-pulse' : 'bg-red-400'}`}></span>
-                {monitorStatus.isFmRunning ? 'FM On' : 'FM Off'}
-              </div>
-            )}
             <button
               onClick={syncFromCloud}
               disabled={isSyncing}
@@ -8424,124 +8318,6 @@ export default function App() {
         </div>
         </>)}
 
-        {/* Auto-Monitor Panel */}
-        {selectedSeason && (
-          <div className="bg-[#12121c] rounded-2xl border border-gray-800 p-5 mt-4 shadow-lg">
-            <div className="flex items-center gap-3 mb-4">
-              <Monitor className="w-5 h-5" style={{ color: theme.primary }} />
-              <h3 className="text-lg font-bold text-white">Auto-Monitor</h3>
-              {monitorStatus.isFmRunning ? (
-                <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
-                  FM Running
-                </span>
-              ) : (
-                <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-red-500/20 text-red-400 border border-red-500/30">
-                  FM Not Detected
-                </span>
-              )}
-              {monitorStatus.isMonitoring && (
-                <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-blue-500/20 text-blue-400 border border-blue-500/30 animate-pulse">
-                  Monitoring Active
-                </span>
-              )}
-            </div>
-
-            <p className="text-sm text-gray-400 mb-2">
-              Automatically detect Football Manager and capture match results from your screen.
-            </p>
-            {!monitorStatus.isFmRunning && !monitorStatus.isMonitoring && (
-              <p className="text-sm text-red-400 mb-4 flex items-center gap-1.5">
-                <span className="inline-block w-2 h-2 rounded-full bg-red-500"></span>
-                Open Football Manager to enable monitoring and screenshot capture.
-              </p>
-            )}
-            {!monitorStatus.isFmRunning && monitorStatus.isMonitoring && (
-              <p className="text-sm text-yellow-400 mb-4 flex items-center gap-1.5">
-                <span className="inline-block w-2 h-2 rounded-full bg-yellow-500 animate-pulse"></span>
-                FM not detected — monitor will auto-stop if the game remains closed.
-              </p>
-            )}
-
-            <div className="flex flex-wrap items-center gap-3">
-              {/* Manual screenshot button */}
-              <Button
-                onClick={handleManualScreenshot}
-                disabled={isCapturing || !monitorStatus.isFmRunning}
-                className="text-white"
-                style={{ backgroundColor: monitorStatus.isFmRunning ? theme.primary : '#4b5563' }}
-                size="sm"
-                title={!monitorStatus.isFmRunning ? 'Football Manager must be running' : ''}
-              >
-                {isCapturing ? (
-                  <span className="flex items-center gap-2">
-                    <svg className="animate-spin h-4 w-4 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                    </svg>
-                    Capturing...
-                  </span>
-                ) : (
-                  <span className="flex items-center gap-2">
-                    <Camera className="w-4 h-4" />
-                    Capture Screenshot
-                  </span>
-                )}
-              </Button>
-
-              {/* Auto-monitor controls */}
-              {!monitorStatus.isMonitoring ? (
-                <>
-                  <div className="flex items-center gap-2">
-                    <label className="text-xs text-gray-400">Interval:</label>
-                    <select
-                      className="bg-[#0f0f1a] border border-gray-700 rounded px-2 py-1 text-sm text-white"
-                      value={monitorInterval}
-                      onChange={(e) => setMonitorIntervalSec(Number(e.target.value))}
-                    >
-                      <option value={15}>15s</option>
-                      <option value={30}>30s</option>
-                      <option value={60}>1 min</option>
-                      <option value={120}>2 min</option>
-                      <option value={300}>5 min</option>
-                    </select>
-                  </div>
-                  <Button
-                    onClick={handleStartMonitor}
-                    disabled={!monitorStatus.isFmRunning}
-                    className={`text-white ${monitorStatus.isFmRunning ? 'bg-blue-600 hover:bg-blue-700' : 'bg-gray-600 cursor-not-allowed opacity-50'}`}
-                    size="sm"
-                    title={!monitorStatus.isFmRunning ? 'Football Manager must be running to start monitoring' : ''}
-                  >
-                    <span className="flex items-center gap-2">
-                      <Play className="w-4 h-4" />
-                      Start Auto-Monitor
-                    </span>
-                  </Button>
-                </>
-              ) : (
-                <Button
-                  onClick={handleStopMonitor}
-                  className="text-white bg-rose-600 hover:bg-rose-700"
-                  size="sm"
-                >
-                  <span className="flex items-center gap-2">
-                    <Square className="w-4 h-4" />
-                    Stop Monitor
-                  </span>
-                </Button>
-              )}
-            </div>
-
-            {monitorStatus.isMonitoring && monitorStatus.screenshotCount > 0 && (
-              <p className="text-xs text-gray-500 mt-3">
-                Screenshots captured: {monitorStatus.screenshotCount}
-                {monitorStatus.lastScreenshotTime && (
-                  <> · Last: {new Date(monitorStatus.lastScreenshotTime).toLocaleTimeString()}</>
-                )}
-              </p>
-            )}
-          </div>
-        )}
 
         {/* All Player Ratings Modal */}
         <AnimatePresence>

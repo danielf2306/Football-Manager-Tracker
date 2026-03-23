@@ -19,7 +19,6 @@ import fs from 'fs';
 import { initDb, type Db } from './src/db.ts';
 let db: Db;
 import Anthropic from '@anthropic-ai/sdk';
-import { detectFmProcess, captureScreenshot, startMonitoring, stopMonitoring, getMonitorState, takeManualScreenshot } from './src/monitor.ts';
 
 const app = express();
 const PORT = 3000;
@@ -3389,96 +3388,6 @@ app.get('/api/scout-report', async (req, res) => {
   }
 });
 
-// ==================== AUTO-MONITOR ENDPOINTS ====================
-
-// Get monitor status
-app.get('/api/monitor/status', async (req, res) => {
-  try {
-    const state = getMonitorState();
-    const fmRunning = await detectFmProcess();
-    res.json({ ...state, isFmRunning: fmRunning });
-  } catch (error: any) {
-    res.status(500).json({ error: error.message });
-  }
-});
-
-// Check if FM is running (with debug info)
-app.get('/api/monitor/detect-fm', async (req, res) => {
-  try {
-    const running = await detectFmProcess();
-    res.json({ running, platform: process.platform });
-  } catch (error: any) {
-    res.status(500).json({ error: error.message });
-  }
-});
-
-// Take a single screenshot and process it through the OCR pipeline
-app.post('/api/monitor/screenshot', async (req, res) => {
-  const { seasonId } = req.body;
-  if (!seasonId) return res.status(400).json({ error: 'seasonId is required' });
-
-  try {
-    console.log('[monitor] Taking manual screenshot...');
-    const screenshot = await takeManualScreenshot();
-    console.log('[monitor] Screenshot captured, sending to OCR pipeline...');
-
-    // Reuse the upload-stats logic by making an internal request
-    const response = await fetch(`http://localhost:${PORT}/api/upload-stats`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ seasonId, images: [screenshot] }),
-    });
-
-    const result = await response.json();
-    res.json({ ...result, screenshotCaptured: true });
-  } catch (error: any) {
-    console.error('[monitor] Screenshot error:', error);
-    res.status(500).json({ error: error.message });
-  }
-});
-
-// Start auto-monitoring
-app.post('/api/monitor/start', async (req, res) => {
-  const { seasonId, intervalSeconds = 30 } = req.body;
-  if (!seasonId) return res.status(400).json({ error: 'seasonId is required' });
-
-  const intervalMs = Math.max(10000, intervalSeconds * 1000); // minimum 10 seconds
-
-  try {
-    const state = await startMonitoring(seasonId, intervalMs, async (base64Image: string) => {
-      try {
-        console.log('[monitor] Auto-processing screenshot through OCR...');
-        const response = await fetch(`http://localhost:${PORT}/api/upload-stats`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ seasonId, images: [base64Image] }),
-        });
-        const result = await response.json() as any;
-        if (result.matchesInserted > 0) {
-          console.log(`[monitor] Auto-captured ${result.matchesInserted} match(es)!`);
-        } else if (result.duplicateMatches?.length > 0) {
-          console.log('[monitor] Screenshot matched existing data (duplicate), skipping.');
-        } else {
-          console.log('[monitor] No match data found in screenshot.');
-        }
-      } catch (error: any) {
-        console.error('[monitor] Auto-process error:', error.message);
-      }
-    });
-
-    res.json({ success: true, state });
-  } catch (error: any) {
-    res.status(400).json({ error: error.message });
-  }
-});
-
-// Stop auto-monitoring
-app.post('/api/monitor/stop', (req, res) => {
-  const state = stopMonitoring();
-  res.json({ success: true, state });
-});
-
-// ==================== END AUTO-MONITOR ENDPOINTS ====================
 
 // Debug endpoint to diagnose path issues
 app.get('/api/debug-paths', (req, res) => {
