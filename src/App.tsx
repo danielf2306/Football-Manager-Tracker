@@ -629,6 +629,9 @@ export default function App() {
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [uploadText, setUploadText] = useState('');
   const [uploadImages, setUploadImages] = useState<string[]>([]);
+  const [appVersion, setAppVersion] = useState<string>('');
+  const [isSyncing, setIsSyncing] = useState(false);
+
   const [isNearBottom, setIsNearBottom] = useState(false);
   const [newSeasonName, setNewSeasonName] = useState('');
   const [newSeasonCountry, setNewSeasonCountry] = useState('');
@@ -857,6 +860,7 @@ export default function App() {
 
   useEffect(() => {
     fetchSeasons();
+    fetch('/api/version').then(r => r.json()).then(d => setAppVersion(d.version)).catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -951,6 +955,28 @@ export default function App() {
       fetchManagerData(selectedManager);
     }
   }, [selectedManager]);
+
+  const syncFromCloud = async () => {
+    setIsSyncing(true);
+    try {
+      const res = await fetch('/api/sync/pull', { method: 'POST' });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Sync failed');
+      // Refresh all frontend data
+      await fetchSeasons();
+      if (selectedSeason) {
+        await fetchSeasonStats(selectedSeason.id, selectedCompetition);
+        await fetchSeasonManagers(selectedSeason.id, selectedCompetition);
+      } else if (teamOverviewData) {
+        await fetchTeamOverview();
+      }
+      setNotificationModal({ title: 'Synced', message: `Sync complete! ${data.matches} matches, ${data.players} players`, type: 'success' });
+    } catch (err: any) {
+      setNotificationModal({ title: 'Sync Error', message: err.message || 'Sync failed', type: 'error' });
+    } finally {
+      setIsSyncing(false);
+    }
+  };
 
   // Scroll position tracking for floating scroll arrow
   useEffect(() => {
@@ -1369,6 +1395,7 @@ export default function App() {
       setUploadProgress(0);
     }
   }, []);
+
 
   const handleUploadStats = async () => {
     if (!selectedSeason || (!uploadText.trim() && uploadImages.length === 0)) return;
@@ -2389,38 +2416,26 @@ export default function App() {
                 <span>{teamOverviewData.teamName} FM Stats</span>
               ) : 'FM Stats Tracker'}
             </h1>
+            {appVersion && <span className="text-[10px] text-gray-500 font-normal ml-1 self-end mb-0.5">v{appVersion}</span>}
           </div>
 
           <div className="flex items-center gap-1.5 sm:gap-2 flex-shrink-0">
-            {selectedSeason && competitions.length > 1 && (
-              <div className="hidden lg:flex items-center gap-1 overflow-x-auto scrollbar-hide">
-                {competitions.map(comp => {
-                  const isActive = selectedCompetition === comp;
-                  const compTheme = comp !== 'All' ? getCompetitionTheme(comp) : null;
-                  return (
-                    <button
-                      key={comp}
-                      className={cn(
-                        "flex-shrink-0 px-2.5 py-1 rounded-full text-xs font-semibold border transition-all",
-                        isActive
-                          ? "text-white border-white/30"
-                          : "text-white/60 border-transparent hover:text-white hover:bg-white/10"
-                      )}
-                      style={isActive ? { backgroundColor: 'rgba(255,255,255,0.2)', borderColor: 'rgba(255,255,255,0.4)' } : {}}
-                      onClick={() => setSelectedCompetition(isActive && comp !== 'All' ? 'All' : comp)}
-                    >
-                      {comp === 'All' ? 'All' : comp}
-                    </button>
-                  );
-                })}
-                <button
-                  onClick={() => setShowCompetitionSetup(true)}
-                  className="flex-shrink-0 p-1 rounded-md text-white/60 hover:text-white hover:bg-white/10 transition-colors"
-                  title="Add competition"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                </button>
-              </div>
+            <button
+              onClick={syncFromCloud}
+              disabled={isSyncing}
+              className="p-1.5 rounded-md text-white/80 hover:text-white hover:bg-white/10 transition-colors disabled:opacity-50"
+              title="Sync from cloud"
+            >
+              <RefreshCw className={`w-4 h-4 sm:w-5 sm:h-5 ${isSyncing ? 'animate-spin' : ''}`} />
+            </button>
+            {selectedSeason && (
+              <button
+                onClick={() => { setSelectedSeason(null); if (!teamOverviewData) fetchTeamOverview(); }}
+                className="p-1.5 rounded-md text-white/80 hover:text-white hover:bg-white/10 transition-colors"
+                title="Back to Home"
+              >
+                <Home className="w-4 h-4 sm:w-5 sm:h-5" />
+              </button>
             )}
             <select
               className="border-none text-white text-xs sm:text-sm rounded-md py-1 sm:py-1.5 pl-2 sm:pl-3 pr-6 sm:pr-8 focus:ring-2 focus:ring-white/20 max-w-[120px] sm:max-w-none"
@@ -2448,18 +2463,18 @@ export default function App() {
             <Button
               variant="outline"
               size="sm"
-              className="bg-transparent border-white/30 text-white hover:bg-white/10 hover:text-white hidden md:flex"
+              className="bg-transparent border-white/30 text-white hover:bg-white/10 hover:text-white hidden md:flex p-1.5 lg:px-3"
               onClick={() => setShowMonthlySummary(true)}
             >
-              <Calendar className="w-4 h-4 mr-1" /> Summary
+              <Calendar className="w-4 h-4 lg:mr-1" /> <span className="hidden lg:inline">Summary</span>
             </Button>
             <Button
               variant="outline"
               size="sm"
-              className="bg-transparent border-amber-400/50 text-amber-100 hover:bg-amber-500/20 hover:text-white hidden md:flex"
+              className="bg-transparent border-amber-400/50 text-amber-100 hover:bg-amber-500/20 hover:text-white hidden md:flex p-1.5 lg:px-3"
               onClick={fetchSeasonSummary}
             >
-              <Award className="w-4 h-4 mr-1" /> Season Review
+              <Award className="w-4 h-4 lg:mr-1" /> <span className="hidden lg:inline">Season Review</span>
             </Button>
             </>
             )}
@@ -2471,6 +2486,8 @@ export default function App() {
             >
               <Plus className="w-4 h-4" /> <span className="hidden sm:inline ml-1">New Season</span>
             </Button>
+            {!selectedSeason && (
+            <>
             <Button
               variant="outline"
               size="sm"
@@ -2489,20 +2506,23 @@ export default function App() {
             >
               <Upload className="w-4 h-4" />
             </Button>
+            </>
+            )}
+            {selectedSeason && (
             <Button
               variant="outline"
               size="sm"
               className="bg-rose-500/20 border-rose-400/50 text-rose-100 hover:bg-rose-500/30 hover:text-white p-1.5 sm:px-3"
               onClick={handleDeleteData}
-              disabled={!selectedSeason}
               title="Delete Data"
             >
               <Trash2 className="w-4 h-4" />
             </Button>
+            )}
           </div>
         </div>
-        {/* Mobile/tablet competition filter - shown below header on screens < lg */}
-        {selectedSeason && competitions.length > 1 && <div className="lg:hidden px-3 pb-2 flex items-center gap-1 overflow-x-auto scrollbar-hide">
+        {/* Competition filter - secondary row below toolbar */}
+        {selectedSeason && competitions.length > 1 && <div className="px-3 lg:px-8 pb-2 flex items-center gap-1 overflow-x-auto scrollbar-hide">
           {competitions.map(comp => {
             const isActive = selectedCompetition === comp;
             return (
@@ -8933,6 +8953,7 @@ export default function App() {
           </div>
         </div>
         </>)}
+
 
         {/* All Player Ratings Modal */}
         <AnimatePresence>
