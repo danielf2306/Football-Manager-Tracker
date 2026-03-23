@@ -108,6 +108,7 @@ const migrations = [
   { sql: 'ALTER TABLE matches ADD COLUMN opponent_manager TEXT', label: 'opponent_manager' },
   { sql: 'ALTER TABLE matches ADD COLUMN opponent_formation TEXT', label: 'opponent_formation' },
   { sql: 'ALTER TABLE matches ADD COLUMN has_advanced_stats INTEGER DEFAULT 1', label: 'has_advanced_stats' },
+  { sql: 'ALTER TABLE match_goals ADD COLUMN assist_player_id INTEGER', label: 'assist_player_id' },
 ];
 
 for (const migration of migrations) {
@@ -126,7 +127,7 @@ const expectedColumns: Record<string, string[]> = {
   players: ['position'],
   seasons: ['team_name', 'team_color'],
   match_player_stats: ['rating', 'yellow_cards', 'red_cards'],
-  match_goals: ['is_penalty', 'og_player_name'],
+  match_goals: ['is_penalty', 'og_player_name', 'assist_player_id'],
 };
 
 for (const [table, columns] of Object.entries(expectedColumns)) {
