@@ -74,6 +74,7 @@ const PG_SCHEMA = `
     is_own_goal INTEGER DEFAULT 0,
     is_penalty INTEGER DEFAULT 0,
     og_player_name TEXT,
+    assist_player_id INTEGER,
     FOREIGN KEY (match_id) REFERENCES matches (id),
     FOREIGN KEY (player_id) REFERENCES players (id)
   );
@@ -338,6 +339,13 @@ async function initPgDb(): Promise<Db> {
   await db.exec(PG_SCHEMA);
 
   console.log('[db] PostgreSQL schema initialized');
+
+  // Add assist_player_id to match_goals if missing (for existing PG databases)
+  try {
+    await db.run(`ALTER TABLE match_goals ADD COLUMN IF NOT EXISTS assist_player_id INTEGER`);
+  } catch (e: any) {
+    if (!e.message?.includes('already exists')) console.warn('[db] PG migration warning:', e.message);
+  }
 
   // Run data migrations (safe to run on empty DB)
   await runDataMigrations(db);

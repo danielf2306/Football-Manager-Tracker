@@ -40,6 +40,10 @@ const VENUE_NAME_MAP: Record<string, string> = {
   'משחק חוץ': 'away',
   'ניטרלי': 'neutral',
 };
+const LEAGUE_COMPETITIONS = new Set([
+  "Ligat Ha'Al", 'Premier League', 'La Liga', 'Bundesliga', 'Serie A', 'Ligue 1',
+  'Liga Portugal', 'Eredivisie', 'Scottish Premiership', 'Süper Lig', 'Liga Profesional', 'Brasileirão',
+]);
 function normalizeCompetition(name: string): string {
   return COMPETITION_NAME_MAP[name] || name;
 }
@@ -3206,9 +3210,10 @@ app.get('/api/seasons/compare', async (req, res) => {
       const topScorer = players.length > 0 ? players.reduce((best, p) => p.goals > best.goals ? p : best) : null;
       const topAssister = players.length > 0 ? players.reduce((best, p) => p.assists > best.assists ? p : best) : null;
 
-      // Points progression (cumulative W=3, D=1, L=0)
+      // Points progression (cumulative W=3, D=1, L=0) - league matches only
       let cumPoints = 0;
-      const pointsProgression = matches.map((m: any, idx: number) => {
+      const leagueMatches = matches.filter((m: any) => LEAGUE_COMPETITIONS.has(m.competition));
+      const pointsProgression = leagueMatches.map((m: any, idx: number) => {
         if (m.goals_for > m.goals_against) cumPoints += 3;
         else if (m.goals_for === m.goals_against) cumPoints += 1;
         return { matchNumber: idx + 1, points: cumPoints };
