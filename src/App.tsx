@@ -841,6 +841,7 @@ export default function App() {
 
   // What If simulator (Option 15)
   const [showWhatIf, setShowWhatIf] = useState(false);
+  const [whatIfChanges, setWhatIfChanges] = useState<Record<number, 'W' | 'D' | 'L' | null>>({});
 
   const theme = getTeamTheme(selectedSeason?.team_name || teamOverviewData?.teamName, selectedSeason?.team_color);
   const competitions = (() => {
@@ -7441,23 +7442,23 @@ export default function App() {
               formData.forEach(d => { cum += d.points; d.cumPoints = cum; });
               const formString = formData.map(d => d.result).join('');
               return (
-                <div className="bg-[#12121c] rounded-2xl border border-gray-800 p-5 shadow-lg shadow-black/30">
+                <div className="bg-[#12121c] rounded-2xl border border-gray-800 p-3 sm:p-5 shadow-lg shadow-black/30">
                   <h2 className="text-lg font-bold mb-4 flex items-center gap-2 text-white">
                     <TrendingUp className="w-5 h-5" style={{ color: theme.primary }} />
                     Form Guide (Last {recentMatches.length})
                   </h2>
-                  <div className="flex gap-1.5 mb-4 justify-center">
+                  <div className="flex gap-1 sm:gap-1.5 mb-4 justify-center flex-wrap">
                     {formData.map((d, i) => (
                       <div key={i} className="text-center" title={`${d.name} ${d.gf}-${d.ga}`}>
                         <div className={cn(
-                          "w-9 h-9 rounded-lg flex items-center justify-center text-sm font-bold border",
+                          "w-7 h-7 sm:w-9 sm:h-9 rounded-lg flex items-center justify-center text-xs sm:text-sm font-bold border",
                           d.result === 'W' ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-400' :
                           d.result === 'L' ? 'bg-rose-500/20 border-rose-500/40 text-rose-400' :
                           'bg-gray-600/20 border-gray-500/40 text-gray-400'
                         )}>
                           {d.result}
                         </div>
-                        <div className="text-[8px] text-gray-600 mt-1 truncate w-9">{d.gf}-{d.ga}</div>
+                        <div className="text-[8px] text-gray-600 mt-1 truncate w-7 sm:w-9">{d.gf}-{d.ga}</div>
                       </div>
                     ))}
                   </div>
@@ -7513,7 +7514,7 @@ export default function App() {
                 return <span className={improved ? 'text-emerald-400' : 'text-rose-400'}>{improved ? '▲' : '▼'} {Math.abs(diff).toFixed(1)}</span>;
               };
               return (
-                <div className="bg-[#12121c] rounded-2xl border border-gray-800 p-5 shadow-lg shadow-black/30">
+                <div className="bg-[#12121c] rounded-2xl border border-gray-800 p-3 sm:p-5 shadow-lg shadow-black/30">
                   <h2 className="text-lg font-bold mb-4 flex items-center gap-2 text-white">
                     <BarChart3 className="w-5 h-5" style={{ color: theme.primary }} />
                     Half-Season Comparison
@@ -7572,7 +7573,7 @@ export default function App() {
                   avgGF: data.total > 0 ? data.gf / data.total : 0,
                 }));
               return (
-                <div className="bg-[#12121c] rounded-2xl border border-gray-800 p-5 shadow-lg shadow-black/30">
+                <div className="bg-[#12121c] rounded-2xl border border-gray-800 p-3 sm:p-5 shadow-lg shadow-black/30">
                   <h2 className="text-lg font-bold mb-4 flex items-center gap-2 text-white">
                     <Calendar className="w-5 h-5" style={{ color: theme.primary }} />
                     Performance by Month
@@ -7615,23 +7616,23 @@ export default function App() {
               const home = calcVenue(homeMatches);
               const away = calcVenue(awayMatches);
               return (
-                <div className="bg-[#12121c] rounded-2xl border border-gray-800 p-5 shadow-lg shadow-black/30">
+                <div className="bg-[#12121c] rounded-2xl border border-gray-800 p-3 sm:p-5 shadow-lg shadow-black/30">
                   <h2 className="text-lg font-bold mb-4 flex items-center gap-2 text-white">
                     <MapPin className="w-5 h-5" style={{ color: theme.primary }} />
                     Home vs Away
                   </h2>
-                  <div className="grid grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
                     {[
                       { label: 'Home', icon: <Home className="w-4 h-4" />, data: home, color: 'emerald' },
                       { label: 'Away', icon: <Plane className="w-4 h-4" />, data: away, color: 'blue' },
                     ].map(v => (
-                      <div key={v.label} className="bg-[#0a0a15] rounded-xl p-4 border border-gray-800/30">
-                        <div className="flex items-center gap-2 mb-3">
+                      <div key={v.label} className="bg-[#0a0a15] rounded-xl p-3 sm:p-4 border border-gray-800/30">
+                        <div className="flex items-center gap-2 mb-2 sm:mb-3">
                           <span className={`text-${v.color}-400`}>{v.icon}</span>
                           <span className="text-sm font-bold text-white">{v.label}</span>
                           <span className="text-xs text-gray-500 ml-auto">{v.data.total} games</span>
                         </div>
-                        <div className="text-2xl font-bold text-white mb-1">{v.data.winRate.toFixed(0)}%<span className="text-xs text-gray-500 ml-1">win rate</span></div>
+                        <div className="text-xl sm:text-2xl font-bold text-white mb-1">{v.data.winRate.toFixed(0)}%<span className="text-xs text-gray-500 ml-1">win rate</span></div>
                         <div className="text-xs text-gray-400 space-y-0.5">
                           <div>{v.data.w}W {v.data.d}D {v.data.l}L</div>
                           <div>Goals: {v.data.gf}:{v.data.ga} ({v.data.avgGF.toFixed(1)} avg)</div>
@@ -7666,29 +7667,29 @@ export default function App() {
               const avgDom = domMatches.length > 0 ? domMatches.reduce((a, d) => a + d.dominance, 0) / domMatches.length : 0;
               const last10 = domMatches.slice(-10);
               return (
-                <div className="bg-[#12121c] rounded-2xl border border-gray-800 p-5 shadow-lg shadow-black/30">
+                <div className="bg-[#12121c] rounded-2xl border border-gray-800 p-3 sm:p-5 shadow-lg shadow-black/30">
                   <h2 className="text-lg font-bold mb-3 flex items-center gap-2 text-white">
                     <Crown className="w-5 h-5" style={{ color: theme.primary }} />
                     Dominance Index
                   </h2>
                   <p className="text-xs text-gray-500 mb-4">Composite score from possession, xG, pass accuracy, shots, and chances</p>
-                  <div className="flex items-center justify-center gap-4 mb-4">
+                  <div className="flex items-center justify-center gap-3 sm:gap-4 mb-4">
                     <div className="text-center">
-                      <div className="text-3xl font-bold text-white">{avgDom.toFixed(1)}</div>
-                      <div className="text-[10px] text-gray-500 uppercase">Season Average</div>
+                      <div className="text-2xl sm:text-3xl font-bold text-white">{avgDom.toFixed(1)}</div>
+                      <div className="text-[9px] sm:text-[10px] text-gray-500 uppercase">Season Average</div>
                     </div>
-                    <div className="h-12 w-px bg-gray-700" />
+                    <div className="h-10 sm:h-12 w-px bg-gray-700" />
                     <div className="text-center">
-                      <div className="text-3xl font-bold text-white">{domMatches.length > 0 ? Math.max(...domMatches.map(d => d.dominance)).toFixed(1) : '-'}</div>
-                      <div className="text-[10px] text-gray-500 uppercase">Best</div>
+                      <div className="text-2xl sm:text-3xl font-bold text-white">{domMatches.length > 0 ? Math.max(...domMatches.map(d => d.dominance)).toFixed(1) : '-'}</div>
+                      <div className="text-[9px] sm:text-[10px] text-gray-500 uppercase">Best</div>
                     </div>
                   </div>
                   {last10.length > 0 && (
-                    <div className="h-32">
+                    <div className="h-28 sm:h-32">
                       <ResponsiveContainer width="100%" height="100%">
-                        <BarChart data={last10} margin={{ top: 5, right: 5, left: -20, bottom: 5 }}>
+                        <BarChart data={last10} margin={{ top: 5, right: 5, left: -25, bottom: 5 }}>
                           <CartesianGrid strokeDasharray="3 3" stroke="#1e1e30" />
-                          <XAxis dataKey="opponent" tick={{ fill: '#6b7280', fontSize: 8 }} tickLine={false} axisLine={false} interval={0} angle={-30} textAnchor="end" />
+                          <XAxis dataKey="opponent" tick={{ fill: '#6b7280', fontSize: 7 }} tickLine={false} axisLine={false} interval={0} angle={-30} textAnchor="end" />
                           <YAxis tick={{ fill: '#6b7280', fontSize: 10 }} tickLine={false} axisLine={false} domain={[0, 100]} />
                           <RechartsTooltip contentStyle={{ backgroundColor: '#1a1a2e', border: '1px solid #374151', borderRadius: '8px' }} />
                           <ReferenceLine y={avgDom} stroke="#6b7280" strokeDasharray="3 3" />
@@ -7717,16 +7718,16 @@ export default function App() {
               ].filter(d => d.value > 0).map(d => ({ ...d, normalized: Math.min((d.value / d.max) * 100, 100) }));
               if (radarData.length < 3) return null;
               return (
-                <div className="bg-[#12121c] rounded-2xl border border-gray-800 p-5 shadow-lg shadow-black/30">
+                <div className="bg-[#12121c] rounded-2xl border border-gray-800 p-3 sm:p-5 shadow-lg shadow-black/30">
                   <h2 className="text-lg font-bold mb-4 flex items-center gap-2 text-white">
                     <Activity className="w-5 h-5" style={{ color: theme.primary }} />
                     Team Profile
                   </h2>
-                  <div className="h-64">
+                  <div className="h-48 sm:h-64">
                     <ResponsiveContainer width="100%" height="100%">
                       <RadarChart data={radarData}>
                         <PolarGrid stroke="#374151" />
-                        <PolarAngleAxis dataKey="stat" tick={{ fill: '#9ca3af', fontSize: 11 }} />
+                        <PolarAngleAxis dataKey="stat" tick={{ fill: '#9ca3af', fontSize: 9 }} />
                         <PolarRadiusAxis tick={false} domain={[0, 100]} axisLine={false} />
                         <Radar name="Team" dataKey="normalized" stroke={theme.primary} fill={theme.primary} fillOpacity={0.25} strokeWidth={2} />
                       </RadarChart>
@@ -7738,7 +7739,7 @@ export default function App() {
 
             {/* Option 7: Goal Partnerships Button */}
             {matches.length > 0 && (
-              <div className="bg-[#12121c] rounded-2xl border border-gray-800 p-5 shadow-lg shadow-black/30">
+              <div className="bg-[#12121c] rounded-2xl border border-gray-800 p-3 sm:p-5 shadow-lg shadow-black/30">
                 <div className="flex items-center justify-between">
                   <h2 className="text-lg font-bold flex items-center gap-2 text-white">
                     <GitBranch className="w-5 h-5" style={{ color: theme.primary }} />
@@ -7889,7 +7890,7 @@ export default function App() {
                 // Weighted impact: 30% win rate contribution, 25% goals/match, 20% assists/match, 25% avg rating
                 const impact = (winRateWith * 0.30) + (goalsPerMatch * 25 * 0.25) + (assistsPerMatch * 25 * 0.20) + (rating * 3 * 0.25);
                 return { ...p, impact: Number(impact.toFixed(1)), winRateWith: Number(winRateWith.toFixed(0)), playerMatches: playerMatches.length, goalsPerMatch, assistsPerMatch };
-              }).filter(p => p.playerMatches >= 3).sort((a, b) => b.impact - a.impact).slice(0, 10);
+              }).filter(p => p.playerMatches >= 20).sort((a, b) => b.impact - a.impact).slice(0, 10);
 
               if (impactScores.length === 0) return null;
               return (
@@ -7897,7 +7898,6 @@ export default function App() {
                   <div className="px-5 py-3 border-b border-gray-800 flex items-center gap-2">
                     <Zap className="w-5 h-5 text-amber-400" />
                     <h3 className="text-lg font-bold text-white">Player Impact Score</h3>
-                    <span className="text-[10px] text-gray-500 ml-auto">min 3 apps</span>
                   </div>
                   <div className="divide-y divide-gray-800/50">
                     {impactScores.map((p, i) => (
@@ -7907,7 +7907,7 @@ export default function App() {
                         </span>
                         <div className="flex-1 min-w-0">
                           <span className="text-sm font-medium text-white">{p.name}</span>
-                          <div className="text-[10px] text-gray-500">{p.playerMatches} apps · {p.winRateWith}% win rate</div>
+                          <div className="text-[10px] text-gray-500">{p.winRateWith}% win rate</div>
                         </div>
                         <div className="flex items-center gap-3 text-xs">
                           <span className="text-emerald-400">{p.goals}G</span>
@@ -8443,7 +8443,7 @@ export default function App() {
             }];
           });
           return (
-            <div className="bg-[#12121c] rounded-2xl border border-gray-800 p-5 shadow-lg shadow-black/30 mt-6">
+            <div className="bg-[#12121c] rounded-2xl border border-gray-800 p-3 sm:p-5 shadow-lg shadow-black/30 mt-6">
               <h2 className="text-lg font-bold mb-4 flex items-center gap-2 text-white">
                 <Award className="w-5 h-5 text-amber-400" />
                 Season Milestones
@@ -8489,28 +8489,32 @@ export default function App() {
         {matches.length >= 5 && matches.some(m => m.match_date) && (() => {
           const totalGoals = matches.reduce((a, m) => a + m.goals_for, 0);
           const totalAssists = playerStats.reduce((a, p) => a + p.assists, 0);
-          const wins = matches.filter(m => m.goals_for > m.goals_against).length;
-          const points = wins * 3 + matches.filter(m => m.goals_for === m.goals_against).length;
+          // Points and wins are only for league competitions
+          const leagueMatchesForProj = matches.filter(m => LEAGUE_COMPETITIONS.has(m.competition));
+          const wins = leagueMatchesForProj.filter(m => m.goals_for > m.goals_against).length;
+          const points = wins * 3 + leagueMatchesForProj.filter(m => m.goals_for === m.goals_against).length;
+          const leaguePlayed = leagueMatchesForProj.length;
           const matchesPlayed = matches.length;
-          // Estimate 38-game season (or use actual if more)
+          // Estimate 38-game league season (or use actual if more)
+          const estimatedLeagueTotal = Math.max(38, leaguePlayed);
           const estimatedTotal = Math.max(38, matchesPlayed);
-          const remainingMatches = Math.max(0, estimatedTotal - matchesPlayed);
+          const remainingMatches = Math.max(0, estimatedLeagueTotal - leaguePlayed);
           const projGoals = Math.round(totalGoals / matchesPlayed * estimatedTotal);
           const projAssists = Math.round(totalAssists / matchesPlayed * estimatedTotal);
-          const projPoints = Math.round(points / matchesPlayed * estimatedTotal);
-          const projWins = Math.round(wins / matchesPlayed * estimatedTotal);
+          const projPoints = leaguePlayed > 0 ? Math.round(points / leaguePlayed * estimatedLeagueTotal) : 0;
+          const projWins = leaguePlayed > 0 ? Math.round(wins / leaguePlayed * estimatedLeagueTotal) : 0;
           // Top scorer projection
           const topScorer = [...playerStats].sort((a, b) => b.goals - a.goals)[0];
           const projTopScorerGoals = topScorer ? Math.round(topScorer.goals / matchesPlayed * estimatedTotal) : 0;
 
           if (remainingMatches === 0) return null;
           return (
-            <div className="bg-[#12121c] rounded-2xl border border-gray-800 p-5 shadow-lg shadow-black/30 mt-6">
+            <div className="bg-[#12121c] rounded-2xl border border-gray-800 p-3 sm:p-5 shadow-lg shadow-black/30 mt-6">
               <h2 className="text-lg font-bold mb-2 flex items-center gap-2 text-white">
                 <Eye className="w-5 h-5" style={{ color: theme.primary }} />
                 Season Projection
               </h2>
-              <p className="text-[10px] text-gray-500 mb-4">Based on current pace ({matchesPlayed} played, {remainingMatches} remaining)</p>
+              <p className="text-[10px] text-gray-500 mb-4">Based on current pace ({matchesPlayed} played{leaguePlayed < matchesPlayed ? `, ${leaguePlayed} league` : ''}, {remainingMatches} league remaining)</p>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                 {[
                   { label: 'Proj. Points', current: points, projected: projPoints },
@@ -8553,7 +8557,7 @@ export default function App() {
             return { ...m, result, cumulativePoints, matchNum: i + 1 };
           });
           return (
-            <div className="bg-[#12121c] rounded-2xl border border-gray-800 p-5 shadow-lg shadow-black/30 mt-6">
+            <div className="bg-[#12121c] rounded-2xl border border-gray-800 p-3 sm:p-5 shadow-lg shadow-black/30 mt-6">
               <h2 className="text-lg font-bold mb-4 flex items-center gap-2 text-white">
                 <Timer className="w-5 h-5" style={{ color: theme.primary }} />
                 Season Timeline
@@ -9977,13 +9981,13 @@ export default function App() {
                 {seasonComparisonData?.seasons && (
                   <div className="p-4 sm:p-6 space-y-4 max-h-[60vh] overflow-y-auto">
                     {/* Record comparison table */}
-                    <div className="bg-[#12121c] rounded-xl border border-gray-800 overflow-hidden">
-                      <table className="w-full text-sm">
+                    <div className="bg-[#12121c] rounded-xl border border-gray-800 overflow-x-auto">
+                      <table className="w-full text-sm min-w-[320px]">
                         <thead>
                           <tr className="border-b border-gray-800">
-                            <th className="text-left p-3 text-gray-500 text-xs">Stat</th>
+                            <th className="text-left p-2 sm:p-3 text-gray-500 text-[10px] sm:text-xs">Stat</th>
                             {seasonComparisonData.seasons.map((s: any) => (
-                              <th key={s.id} className="p-3 text-center text-xs font-bold" style={{ color: s.teamColor || theme.primary }}>{s.name}</th>
+                              <th key={s.id} className="p-2 sm:p-3 text-center text-[10px] sm:text-xs font-bold" style={{ color: s.teamColor || theme.primary }}>{s.name}</th>
                             ))}
                           </tr>
                         </thead>
@@ -10024,9 +10028,9 @@ export default function App() {
                     </div>
 
                     {/* Top performers */}
-                    <div className="bg-[#12121c] rounded-xl border border-gray-800 p-4">
+                    <div className="bg-[#12121c] rounded-xl border border-gray-800 p-3 sm:p-4">
                       <h3 className="text-xs text-gray-400 uppercase tracking-wider mb-3">Top Performers</h3>
-                      <div className="grid gap-3" style={{ gridTemplateColumns: `repeat(${seasonComparisonData.seasons.length}, 1fr)` }}>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 sm:gap-3">
                         {seasonComparisonData.seasons.map((s: any) => (
                           <div key={s.id} className="bg-[#0f0f1a] rounded-lg p-3">
                             <div className="text-[10px] font-bold mb-2" style={{ color: s.teamColor || theme.primary }}>{s.name}</div>
@@ -10494,7 +10498,6 @@ GOOGLE_API_KEY=your_api_key`}
               </div>
               <div className="p-5 max-h-[75vh] overflow-y-auto">
                 {(() => {
-                  const [whatIfChanges, setWhatIfChanges] = useState<Record<number, 'W' | 'D' | 'L' | null>>({});
                   const currentWins = matches.filter(m => m.goals_for > m.goals_against).length;
                   const currentDraws = matches.filter(m => m.goals_for === m.goals_against).length;
                   const currentLosses = matches.filter(m => m.goals_for < m.goals_against).length;
@@ -10544,14 +10547,14 @@ GOOGLE_API_KEY=your_api_key`}
                           const change = whatIfChanges[m.id];
                           const activeResult = change || origResult;
                           return (
-                            <div key={m.id} className={cn("flex items-center gap-2 px-3 py-2 rounded-lg border transition-colors", change ? 'bg-amber-500/5 border-amber-500/20' : 'bg-[#12121c] border-gray-800/50')}>
-                              <span className="text-[10px] text-gray-500 w-16 flex-shrink-0">{m.match_date ? new Date(m.match_date + 'T00:00:00').toLocaleDateString('en-GB', { day: '2-digit', month: 'short' }) : '—'}</span>
-                              <span className="text-xs text-gray-300 flex-1 truncate">{m.opponent}</span>
-                              <span className="text-xs font-bold text-white">{m.goals_for}-{m.goals_against}</span>
-                              <div className="flex gap-1">
+                            <div key={m.id} className={cn("flex items-center gap-1 sm:gap-2 px-2 sm:px-3 py-1.5 sm:py-2 rounded-lg border transition-colors", change ? 'bg-amber-500/5 border-amber-500/20' : 'bg-[#12121c] border-gray-800/50')}>
+                              <span className="text-[9px] sm:text-[10px] text-gray-500 w-12 sm:w-16 flex-shrink-0">{m.match_date ? new Date(m.match_date + 'T00:00:00').toLocaleDateString('en-GB', { day: '2-digit', month: 'short' }) : '—'}</span>
+                              <span className="text-[10px] sm:text-xs text-gray-300 flex-1 truncate">{m.opponent}</span>
+                              <span className="text-[10px] sm:text-xs font-bold text-white">{m.goals_for}-{m.goals_against}</span>
+                              <div className="flex gap-0.5 sm:gap-1">
                                 {(['W', 'D', 'L'] as const).map(r => (
                                   <button key={r}
-                                    className={cn("w-7 h-7 rounded text-xs font-bold border transition-colors",
+                                    className={cn("w-6 h-6 sm:w-7 sm:h-7 rounded text-[10px] sm:text-xs font-bold border transition-colors",
                                       activeResult === r
                                         ? (r === 'W' ? 'bg-emerald-500/30 border-emerald-500/50 text-emerald-400' : r === 'L' ? 'bg-rose-500/30 border-rose-500/50 text-rose-400' : 'bg-gray-600/30 border-gray-500/50 text-gray-300')
                                         : 'bg-gray-800/30 border-gray-700/30 text-gray-600 hover:text-gray-400'
