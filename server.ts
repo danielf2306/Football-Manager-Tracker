@@ -240,18 +240,14 @@ async function fullNeonSync() {
     try { trophies = await db.all('SELECT * FROM season_trophies') as any[]; } catch (_) {}
     console.log(`[neon-sync] SQLite data: ${seasons.length} seasons, ${players.length} players, ${matches.length} matches, ${mps.length} player_stats, ${goals.length} goals`);
 
+    // Set 60-second statement timeout to prevent infinite hangs
+    await client.query('SET statement_timeout = 60000');
     await client.query('BEGIN');
     console.log('[neon-sync] BEGIN transaction');
 
-    // Clear and re-insert (simplest approach for full sync)
-    await client.query('DELETE FROM match_goals');
-    await client.query('DELETE FROM match_player_stats');
-    await client.query('DELETE FROM matches');
-    await client.query('DELETE FROM season_competitions');
-    await client.query('DELETE FROM season_trophies');
-    await client.query('DELETE FROM players');
-    await client.query('DELETE FROM seasons');
-    console.log('[neon-sync] Cleared all PG tables');
+    // TRUNCATE is much faster than DELETE for clearing entire tables
+    await client.query('TRUNCATE match_goals, match_player_stats, matches, season_competitions, season_trophies, players, seasons CASCADE');
+    console.log('[neon-sync] Cleared all PG tables (TRUNCATE)');
 
     for (const s of seasons) {
       await client.query('INSERT INTO seasons (id, name, created_at, team_name, team_color) VALUES ($1,$2,$3,$4,$5)',
