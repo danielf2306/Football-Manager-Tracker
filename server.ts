@@ -710,10 +710,11 @@ app.get('/api/seasons/:id/stats', async (req, res) => {
 
   // Goal timing data
   let goalTimingQuery = `
-    SELECT mg.*, p.name as player_name, m.opponent, m.match_date, m.goals_for, m.goals_against
+    SELECT mg.*, p.name as player_name, ap.name as assist_player_name, m.opponent, m.match_date, m.goals_for, m.goals_against
     FROM match_goals mg
     JOIN matches m ON mg.match_id = m.id
     LEFT JOIN players p ON mg.player_id = p.id
+    LEFT JOIN players ap ON mg.assist_player_id = ap.id
     WHERE m.season_id = ?
   `;
   let goalTimingParams: any[] = [seasonId];
@@ -856,10 +857,11 @@ app.get('/api/seasons/:id/stats', async (req, res) => {
 
   // Fetch all goal events for the season (for penalty indicators)
   const allGoalEvents = await db.all(`
-    SELECT mg.*, p.name as player_name
+    SELECT mg.*, p.name as player_name, ap.name as assist_player_name
     FROM match_goals mg
     JOIN matches m ON mg.match_id = m.id
     LEFT JOIN players p ON mg.player_id = p.id
+    LEFT JOIN players ap ON mg.assist_player_id = ap.id
     WHERE m.season_id = ?
     ORDER BY mg.minute ASC
   `, seasonId);
@@ -886,6 +888,8 @@ app.get('/api/seasons/:id/stats', async (req, res) => {
         minute: ge.minute,
         is_own_goal: !!ge.is_own_goal,
         is_penalty: !!ge.is_penalty,
+        assist_player_id: ge.assist_player_id || null,
+        assist_player_name: ge.assist_player_name || null,
       }));
     return { ...match, scorers, player_stats, goal_events };
   });
@@ -1071,7 +1075,14 @@ app.put('/api/matches/:id', async (req, res) => {
             const row = await tx.get('SELECT id FROM players WHERE name = ?', ge.player_name) as { id: number } | undefined;
             if (row) playerId = row.id;
           }
-          await tx.run('INSERT INTO match_goals (match_id, player_id, minute, is_own_goal, is_penalty) VALUES (?, ?, ?, 0, ?)', matchId, playerId, ge.minute || null, ge.is_penalty ? 1 : 0);
+          let assistPlayerId: number | null = null;
+          if (ge.assist_player_name) {
+            const row = await tx.get('SELECT id FROM players WHERE name = ?', ge.assist_player_name) as { id: number } | undefined;
+            if (row) assistPlayerId = row.id;
+          } else if (ge.assist_player_id) {
+            assistPlayerId = ge.assist_player_id;
+          }
+          await tx.run('INSERT INTO match_goals (match_id, player_id, minute, is_own_goal, is_penalty, assist_player_id) VALUES (?, ?, ?, 0, ?, ?)', matchId, playerId, ge.minute || null, ge.is_penalty ? 1 : 0, assistPlayerId);
         }
       }
     });
@@ -2708,6 +2719,83 @@ app.get('/api/teams/:teamName/overview', async (req, res) => {
     });
   } catch (error: any) {
     console.error('Error getting team overview:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Goal partnerships for a season
+app.get('/api/seasons/:id/goal-partnerships', async (req, res) => {
+  const seasonId = req.params.id;
+  const competition = req.query.competition as string | undefined;
+  try {
+    let query = `
+      SELECT mg.player_id, mg.assist_player_id, p.name as scorer_name, ap.name as assister_name, COUNT(*) as count
+      FROM match_goals mg
+      JOIN matches m ON mg.match_id = m.id
+      JOIN players p ON mg.player_id = p.id
+      JOIN players ap ON mg.assist_player_id = ap.id
+      WHERE m.season_id = ? AND mg.is_own_goal = 0 AND mg.assist_player_id IS NOT NULL
+    `;
+    const params: any[] = [seasonId];
+    if (competition && competition !== 'All') {
+      query += ' AND m.competition = ?';
+      params.push(competition);
+    }
+    query += ' GROUP BY mg.player_id, mg.assist_player_id ORDER BY count DESC';
+    const partnerships = await db.all(query, ...params);
+
+    // Also get unassisted goals count
+    let unassistedQuery = `
+      SELECT p.name as scorer_name, COUNT(*) as count
+      FROM match_goals mg
+      JOIN matches m ON mg.match_id = m.id
+      JOIN players p ON mg.player_id = p.id
+      WHERE m.season_id = ? AND mg.is_own_goal = 0 AND mg.assist_player_id IS NULL
+    `;
+    const unassistedParams: any[] = [seasonId];
+    if (competition && competition !== 'All') {
+      unassistedQuery += ' AND m.competition = ?';
+      unassistedParams.push(competition);
+    }
+    unassistedQuery += ' GROUP BY mg.player_id ORDER BY count DESC';
+    const unassisted = await db.all(unassistedQuery, ...unassistedParams);
+
+    res.json({ partnerships, unassisted });
+  } catch (error: any) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Cross-season player comparison
+app.get('/api/players/:name/seasons', async (req, res) => {
+  const playerName = decodeURIComponent(req.params.name);
+  try {
+    const player = await db.get('SELECT id FROM players WHERE name = ?', playerName) as any;
+    if (!player) return res.status(404).json({ error: 'Player not found' });
+
+    const seasonStats = await db.all(`
+      SELECT s.id as season_id, s.name as season_name,
+        COUNT(DISTINCT mps.match_id) as matches,
+        SUM(mps.goals) as goals, SUM(mps.assists) as assists,
+        AVG(CASE WHEN mps.rating > 0 THEN mps.rating ELSE NULL END) as avg_rating,
+        SUM(mps.yellow_cards) as yellow_cards, SUM(mps.red_cards) as red_cards
+      FROM match_player_stats mps
+      JOIN matches m ON mps.match_id = m.id
+      JOIN seasons s ON m.season_id = s.id
+      WHERE mps.player_id = ?
+      GROUP BY s.id
+      ORDER BY s.created_at ASC
+    `, player.id);
+
+    res.json({
+      playerName,
+      playerId: player.id,
+      seasons: seasonStats.map((s: any) => ({
+        ...s,
+        avg_rating: s.avg_rating ? Number(s.avg_rating.toFixed(2)) : null,
+      })),
+    });
+  } catch (error: any) {
     res.status(500).json({ error: error.message });
   }
 });

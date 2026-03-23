@@ -1,10 +1,10 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
-import { Upload, Download, Plus, Trophy, Activity, Target, Users, ChevronDown, ChevronUp, ChevronLeft, ChevronRight, Image as ImageIcon, X, Flame, Shield, Calendar, Trash2, Edit2, Star, Swords, TrendingUp, Award, Zap, Timer, Camera, RefreshCw, Home, Plane, UserCircle, ArrowUp, ArrowDown, Settings, Palette, Check, BarChart3, FileImage, Search, Lock, Unlock, Crown, Medal } from 'lucide-react';
+import { Upload, Download, Plus, Trophy, Activity, Target, Users, ChevronDown, ChevronUp, ChevronLeft, ChevronRight, Image as ImageIcon, X, Flame, Shield, Calendar, Trash2, Edit2, Star, Swords, TrendingUp, Award, Zap, Timer, Camera, RefreshCw, Home, Plane, UserCircle, ArrowUp, ArrowDown, Settings, Palette, Check, BarChart3, FileImage, Search, Lock, Unlock, Crown, Medal, Sun, Moon, GitBranch, Sparkles, TrendingDown, MapPin, Eye } from 'lucide-react';
 import { Button } from './components/ui/button';
 import { cn } from './lib/utils';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from './components/ui/card';
 import { motion, AnimatePresence } from 'motion/react';
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer, PieChart, Pie, Cell, Legend, ReferenceLine } from 'recharts';
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer, PieChart, Pie, Cell, Legend, ReferenceLine, RadarChart, Radar, PolarGrid, PolarAngleAxis, PolarRadiusAxis, LineChart, Line } from 'recharts';
 
 const POSITION_COLORS: Record<string, string> = {
   'Goalkeeper': '#8b5cf6',
@@ -611,7 +611,7 @@ interface Match {
   opponent_formation: string;
   scorers: { name: string; goals: number }[];
   player_stats?: { player_id: number; name: string; goals: number; assists: number; rating?: number; yellow_cards?: number; red_cards?: number }[];
-  goal_events?: { id?: number; player_name: string; minute: number; is_own_goal: boolean; is_penalty: boolean }[];
+  goal_events?: { id?: number; player_name: string; minute: number; is_own_goal: boolean; is_penalty: boolean; assist_player_id?: number | null; assist_player_name?: string | null }[];
 }
 
 export default function App() {
@@ -826,6 +826,21 @@ export default function App() {
 
   // Google Drive
   const [showGoogleDriveModal, setShowGoogleDriveModal] = useState(false);
+
+  // Goal Partnerships (Option 7)
+  const [showGoalPartnerships, setShowGoalPartnerships] = useState(false);
+  const [goalPartnershipsData, setGoalPartnershipsData] = useState<any>(null);
+
+  // Cross-season player comparison (Option 9)
+  const [showPlayerComparison, setShowPlayerComparison] = useState(false);
+  const [playerComparisonData, setPlayerComparisonData] = useState<any>(null);
+  const [playerComparisonName, setPlayerComparisonName] = useState('');
+
+  // Dark/Light theme (Option 18)
+  const [isDarkMode, setIsDarkMode] = useState(true);
+
+  // What If simulator (Option 15)
+  const [showWhatIf, setShowWhatIf] = useState(false);
 
   const theme = getTeamTheme(selectedSeason?.team_name || teamOverviewData?.teamName, selectedSeason?.team_color);
   const competitions = (() => {
@@ -1233,6 +1248,28 @@ export default function App() {
       setSeasonComparisonData(data);
     } catch (e) { console.error('Failed to fetch season comparison:', e); }
     finally { setLoadingComparison(false); }
+  };
+
+  // Fetch Goal Partnerships
+  const fetchGoalPartnerships = async () => {
+    if (!selectedSeason) return;
+    try {
+      const compParam = selectedCompetition !== 'All' ? `?competition=${encodeURIComponent(selectedCompetition)}` : '';
+      const res = await fetch(`/api/seasons/${selectedSeason.id}/goal-partnerships${compParam}`);
+      const data = await res.json();
+      setGoalPartnershipsData(data);
+    } catch (e) { console.error('Failed to fetch goal partnerships:', e); }
+  };
+
+  // Fetch Cross-Season Player Comparison
+  const fetchPlayerComparison = async (playerName: string) => {
+    try {
+      const res = await fetch(`/api/players/${encodeURIComponent(playerName)}/seasons`);
+      const data = await res.json();
+      setPlayerComparisonData(data);
+      setPlayerComparisonName(playerName);
+      setShowPlayerComparison(true);
+    } catch (e) { console.error('Failed to fetch player comparison:', e); }
   };
 
   // Fetch Achievements
@@ -2365,7 +2402,7 @@ export default function App() {
   })();
 
   return (
-    <div className="min-h-[100dvh] bg-[#0a0a0f] text-gray-100 font-sans pb-6 sm:pb-12">
+    <div className={cn("min-h-[100dvh] font-sans pb-6 sm:pb-12 transition-colors duration-300", isDarkMode ? "bg-[#0a0a0f] text-gray-100" : "bg-gray-50 text-gray-900")}>
       <header className="text-white sticky top-0 z-10 shadow-lg shadow-black/40 transition-colors duration-500 border-b border-white/10" style={{ backgroundColor: theme.primary }}>
         <div className="lg:max-w-7xl mx-auto px-1.5 sm:px-3 lg:px-8 h-12 sm:h-16 flex items-center justify-between gap-1.5 sm:gap-2">
           <div className="flex items-center gap-2 min-w-0">
@@ -4219,7 +4256,8 @@ export default function App() {
                         {[...editingMatch.goal_events].sort((a, b) => (a.minute || 0) - (b.minute || 0)).map((ge, _si) => {
                           const index = editingMatch.goal_events!.indexOf(ge);
                           return (
-                          <div key={ge.id || `new-${index}`} className="flex items-center gap-3 bg-[#0f0f1a] p-3 rounded-md border border-gray-700/50">
+                          <div key={ge.id || `new-${index}`} className="bg-[#0f0f1a] p-3 rounded-md border border-gray-700/50 space-y-2">
+                            <div className="flex items-center gap-3">
                             <input
                               type="number"
                               min="1"
@@ -4270,6 +4308,36 @@ export default function App() {
                               >
                                 <X className="w-4 h-4" />
                               </button>
+                            )}
+                            </div>
+                            {/* Assist selector */}
+                            {!ge.is_own_goal && (
+                              <div className="flex items-center gap-2 pl-14">
+                                <span className="text-[10px] text-gray-500 uppercase tracking-wider">Assist:</span>
+                                <select
+                                  className="flex-1 bg-[#1a1a2e] border border-gray-700 text-gray-300 rounded px-2 py-1 text-xs focus:ring-1 focus:ring-blue-500 outline-none"
+                                  value={ge.assist_player_name || ''}
+                                  onChange={(e) => {
+                                    const newEvents = [...(editingMatch.goal_events || [])];
+                                    const selectedName = e.target.value;
+                                    if (selectedName === '') {
+                                      newEvents[index] = { ...newEvents[index], assist_player_name: null, assist_player_id: null };
+                                    } else {
+                                      const player = (editingMatch.player_stats || []).find(ps => ps.name === selectedName);
+                                      newEvents[index] = { ...newEvents[index], assist_player_name: selectedName, assist_player_id: player?.player_id || null };
+                                    }
+                                    setEditingMatch({...editingMatch, goal_events: newEvents});
+                                  }}
+                                >
+                                  <option value="">No assist (unassisted)</option>
+                                  {(editingMatch.player_stats || [])
+                                    .filter(ps => ps.name !== ge.player_name)
+                                    .map(ps => (
+                                      <option key={ps.player_id} value={ps.name}>{ps.name}</option>
+                                    ))
+                                  }
+                                </select>
+                              </div>
                             )}
                           </div>
                         );
@@ -6039,6 +6107,12 @@ export default function App() {
                         <option value="Attacker">Attacker</option>
                       </select>
                     </div>
+                    <button
+                      className="mt-2 text-xs px-3 py-1.5 rounded-lg border border-gray-700 text-gray-400 hover:text-white hover:border-gray-500 transition-colors flex items-center gap-1.5"
+                      onClick={() => { fetchPlayerComparison(selectedPlayerCard.name); }}
+                    >
+                      <TrendingUp className="w-3.5 h-3.5" /> Compare Across Seasons
+                    </button>
                   </div>
                   <Button variant="ghost" size="sm" onClick={() => setSelectedPlayerCard(null)} className="flex-shrink-0">
                     <X className="w-5 h-5" />
@@ -6378,6 +6452,9 @@ export default function App() {
             </Button>
             <Button variant="ghost" size="sm" className="text-gray-400 hover:text-white bg-[#12121c] border border-gray-800 hover:border-gray-700 text-xs gap-1.5" onClick={() => setShowExportModal(true)}>
               <FileImage className="w-3.5 h-3.5" /> Export & Share
+            </Button>
+            <Button variant="ghost" size="sm" className="text-gray-400 hover:text-white bg-[#12121c] border border-gray-800 hover:border-gray-700 text-xs gap-1.5" onClick={() => setShowWhatIf(true)}>
+              <Sparkles className="w-3.5 h-3.5" /> What If
             </Button>
           </div>
         )}
@@ -7352,6 +7429,333 @@ export default function App() {
               </div>
             </div>
 
+            {/* Option 1: Form Guide */}
+            {matches.length >= 5 && (() => {
+              const recentMatches = [...matches].slice(-10);
+              const formData = recentMatches.map((m, i) => {
+                const result = m.goals_for > m.goals_against ? 'W' : m.goals_for < m.goals_against ? 'L' : 'D';
+                const points = result === 'W' ? 3 : result === 'D' ? 1 : 0;
+                return { name: m.opponent.substring(0, 8), result, points, cumPoints: 0, gf: m.goals_for, ga: m.goals_against, idx: i };
+              });
+              let cum = 0;
+              formData.forEach(d => { cum += d.points; d.cumPoints = cum; });
+              const formString = formData.map(d => d.result).join('');
+              return (
+                <div className="bg-[#12121c] rounded-2xl border border-gray-800 p-5 shadow-lg shadow-black/30">
+                  <h2 className="text-lg font-bold mb-4 flex items-center gap-2 text-white">
+                    <TrendingUp className="w-5 h-5" style={{ color: theme.primary }} />
+                    Form Guide (Last {recentMatches.length})
+                  </h2>
+                  <div className="flex gap-1.5 mb-4 justify-center">
+                    {formData.map((d, i) => (
+                      <div key={i} className="text-center" title={`${d.name} ${d.gf}-${d.ga}`}>
+                        <div className={cn(
+                          "w-9 h-9 rounded-lg flex items-center justify-center text-sm font-bold border",
+                          d.result === 'W' ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-400' :
+                          d.result === 'L' ? 'bg-rose-500/20 border-rose-500/40 text-rose-400' :
+                          'bg-gray-600/20 border-gray-500/40 text-gray-400'
+                        )}>
+                          {d.result}
+                        </div>
+                        <div className="text-[8px] text-gray-600 mt-1 truncate w-9">{d.gf}-{d.ga}</div>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="h-32">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <LineChart data={formData} margin={{ top: 5, right: 10, left: -20, bottom: 5 }}>
+                        <CartesianGrid strokeDasharray="3 3" stroke="#1e1e30" />
+                        <XAxis dataKey="name" tick={{ fill: '#6b7280', fontSize: 9 }} tickLine={false} axisLine={false} />
+                        <YAxis tick={{ fill: '#6b7280', fontSize: 10 }} tickLine={false} axisLine={false} />
+                        <RechartsTooltip contentStyle={{ backgroundColor: '#1a1a2e', border: '1px solid #374151', borderRadius: '8px' }} />
+                        <Line type="monotone" dataKey="cumPoints" stroke={theme.primary} strokeWidth={2} dot={{ r: 4, fill: theme.primary }} name="Cumulative Points" />
+                      </LineChart>
+                    </ResponsiveContainer>
+                  </div>
+                  <div className="text-center mt-2">
+                    <span className="text-xs text-gray-500">Form: </span>
+                    <span className="text-sm font-mono font-bold tracking-wider">
+                      {formString.split('').map((c, i) => (
+                        <span key={i} className={c === 'W' ? 'text-emerald-400' : c === 'L' ? 'text-rose-400' : 'text-gray-400'}>{c}</span>
+                      ))}
+                    </span>
+                    <span className="text-xs text-gray-500 ml-2">
+                      ({formData.filter(d => d.result === 'W').length}W {formData.filter(d => d.result === 'D').length}D {formData.filter(d => d.result === 'L').length}L)
+                    </span>
+                  </div>
+                </div>
+              );
+            })()}
+
+            {/* Option 2: Half-Season Comparison */}
+            {matches.length >= 6 && (() => {
+              const half = Math.ceil(matches.length / 2);
+              const firstHalf = matches.slice(0, half);
+              const secondHalf = matches.slice(half);
+              const calcHalf = (ms: Match[]) => {
+                const w = ms.filter(m => m.goals_for > m.goals_against).length;
+                const d = ms.filter(m => m.goals_for === m.goals_against).length;
+                const l = ms.filter(m => m.goals_for < m.goals_against).length;
+                const gf = ms.reduce((a, m) => a + m.goals_for, 0);
+                const ga = ms.reduce((a, m) => a + m.goals_against, 0);
+                const poss = ms.filter(m => m.possession > 0);
+                const avgPoss = poss.length > 0 ? poss.reduce((a, m) => a + m.possession, 0) / poss.length : 0;
+                const xgs = ms.filter(m => m.xg > 0);
+                const avgXg = xgs.length > 0 ? xgs.reduce((a, m) => a + m.xg, 0) / xgs.length : 0;
+                return { matches: ms.length, w, d, l, gf, ga, winRate: ms.length > 0 ? (w / ms.length * 100) : 0, avgGF: ms.length > 0 ? gf / ms.length : 0, avgGA: ms.length > 0 ? ga / ms.length : 0, avgPoss, avgXg };
+              };
+              const h1 = calcHalf(firstHalf);
+              const h2 = calcHalf(secondHalf);
+              const compare = (v1: number, v2: number, higherBetter = true) => {
+                const diff = v2 - v1;
+                if (Math.abs(diff) < 0.01) return <span className="text-gray-500">—</span>;
+                const improved = higherBetter ? diff > 0 : diff < 0;
+                return <span className={improved ? 'text-emerald-400' : 'text-rose-400'}>{improved ? '▲' : '▼'} {Math.abs(diff).toFixed(1)}</span>;
+              };
+              return (
+                <div className="bg-[#12121c] rounded-2xl border border-gray-800 p-5 shadow-lg shadow-black/30">
+                  <h2 className="text-lg font-bold mb-4 flex items-center gap-2 text-white">
+                    <BarChart3 className="w-5 h-5" style={{ color: theme.primary }} />
+                    Half-Season Comparison
+                  </h2>
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-sm">
+                      <thead>
+                        <tr className="text-gray-500 text-xs uppercase tracking-wider border-b border-gray-800">
+                          <th className="text-left py-2 pr-4">Metric</th>
+                          <th className="text-center py-2 px-3">1st Half ({h1.matches})</th>
+                          <th className="text-center py-2 px-3">2nd Half ({h2.matches})</th>
+                          <th className="text-center py-2 px-3">Trend</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-gray-800/50">
+                        {[
+                          { label: 'Win Rate', v1: h1.winRate, v2: h2.winRate, fmt: (v: number) => `${v.toFixed(0)}%`, higherBetter: true },
+                          { label: 'Goals/Match', v1: h1.avgGF, v2: h2.avgGF, fmt: (v: number) => v.toFixed(1), higherBetter: true },
+                          { label: 'Conceded/Match', v1: h1.avgGA, v2: h2.avgGA, fmt: (v: number) => v.toFixed(1), higherBetter: false },
+                          { label: 'Avg Possession', v1: h1.avgPoss, v2: h2.avgPoss, fmt: (v: number) => `${v.toFixed(1)}%`, higherBetter: true },
+                          { label: 'Avg xG', v1: h1.avgXg, v2: h2.avgXg, fmt: (v: number) => v.toFixed(2), higherBetter: true },
+                        ].filter(r => r.v1 > 0 || r.v2 > 0).map(row => (
+                          <tr key={row.label}>
+                            <td className="text-gray-300 py-2 pr-4 font-medium">{row.label}</td>
+                            <td className="text-center text-white font-bold py-2">{row.fmt(row.v1)}</td>
+                            <td className="text-center text-white font-bold py-2">{row.fmt(row.v2)}</td>
+                            <td className="text-center py-2 text-xs font-bold">{compare(row.v1, row.v2, row.higherBetter)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              );
+            })()}
+
+            {/* Option 3: Performance by Month Heatmap */}
+            {matches.length > 0 && matches.some(m => m.match_date) && (() => {
+              const monthMap: Record<string, { w: number; d: number; l: number; gf: number; ga: number; total: number }> = {};
+              matches.filter(m => m.match_date).forEach(m => {
+                const month = m.match_date.substring(0, 7); // YYYY-MM
+                if (!monthMap[month]) monthMap[month] = { w: 0, d: 0, l: 0, gf: 0, ga: 0, total: 0 };
+                monthMap[month].total++;
+                monthMap[month].gf += m.goals_for;
+                monthMap[month].ga += m.goals_against;
+                if (m.goals_for > m.goals_against) monthMap[month].w++;
+                else if (m.goals_for === m.goals_against) monthMap[month].d++;
+                else monthMap[month].l++;
+              });
+              const monthData = Object.entries(monthMap)
+                .sort(([a], [b]) => a.localeCompare(b))
+                .map(([month, data]) => ({
+                  month: new Date(month + '-01').toLocaleDateString('en-US', { month: 'short', year: '2-digit' }),
+                  ...data,
+                  winRate: data.total > 0 ? (data.w / data.total * 100) : 0,
+                  avgGF: data.total > 0 ? data.gf / data.total : 0,
+                }));
+              return (
+                <div className="bg-[#12121c] rounded-2xl border border-gray-800 p-5 shadow-lg shadow-black/30">
+                  <h2 className="text-lg font-bold mb-4 flex items-center gap-2 text-white">
+                    <Calendar className="w-5 h-5" style={{ color: theme.primary }} />
+                    Performance by Month
+                  </h2>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-2">
+                    {monthData.map(m => {
+                      const intensity = m.winRate / 100;
+                      return (
+                        <div key={m.month} className="rounded-lg p-3 text-center border border-gray-800/30" style={{
+                          backgroundColor: `rgba(${Math.round(16 + (52 - 16) * intensity)}, ${Math.round(185 * intensity)}, ${Math.round(129 * intensity)}, ${0.1 + intensity * 0.25})`
+                        }}>
+                          <div className="text-[10px] text-gray-400 font-semibold uppercase">{m.month}</div>
+                          <div className="text-lg font-bold text-white">{m.winRate.toFixed(0)}%</div>
+                          <div className="text-[9px] text-gray-500">{m.w}W {m.d}D {m.l}L</div>
+                          <div className="text-[9px] text-gray-600">{m.gf}:{m.ga} ({m.total} games)</div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })()}
+
+            {/* Option 4: Home vs Away Analysis */}
+            {matches.length > 0 && (() => {
+              const homeMatches = matches.filter(m => (m.venue || 'home') === 'home');
+              const awayMatches = matches.filter(m => m.venue === 'away');
+              if (homeMatches.length === 0 && awayMatches.length === 0) return null;
+              const calcVenue = (ms: Match[]) => {
+                const w = ms.filter(m => m.goals_for > m.goals_against).length;
+                const d = ms.filter(m => m.goals_for === m.goals_against).length;
+                const l = ms.filter(m => m.goals_for < m.goals_against).length;
+                const gf = ms.reduce((a, m) => a + m.goals_for, 0);
+                const ga = ms.reduce((a, m) => a + m.goals_against, 0);
+                const cs = ms.filter(m => m.goals_against === 0).length;
+                const poss = ms.filter(m => m.possession > 0);
+                const avgPoss = poss.length > 0 ? poss.reduce((a, m) => a + m.possession, 0) / poss.length : 0;
+                return { total: ms.length, w, d, l, gf, ga, cs, winRate: ms.length > 0 ? (w / ms.length * 100) : 0, avgGF: ms.length > 0 ? gf / ms.length : 0, avgGA: ms.length > 0 ? ga / ms.length : 0, avgPoss };
+              };
+              const home = calcVenue(homeMatches);
+              const away = calcVenue(awayMatches);
+              return (
+                <div className="bg-[#12121c] rounded-2xl border border-gray-800 p-5 shadow-lg shadow-black/30">
+                  <h2 className="text-lg font-bold mb-4 flex items-center gap-2 text-white">
+                    <MapPin className="w-5 h-5" style={{ color: theme.primary }} />
+                    Home vs Away
+                  </h2>
+                  <div className="grid grid-cols-2 gap-4">
+                    {[
+                      { label: 'Home', icon: <Home className="w-4 h-4" />, data: home, color: 'emerald' },
+                      { label: 'Away', icon: <Plane className="w-4 h-4" />, data: away, color: 'blue' },
+                    ].map(v => (
+                      <div key={v.label} className="bg-[#0a0a15] rounded-xl p-4 border border-gray-800/30">
+                        <div className="flex items-center gap-2 mb-3">
+                          <span className={`text-${v.color}-400`}>{v.icon}</span>
+                          <span className="text-sm font-bold text-white">{v.label}</span>
+                          <span className="text-xs text-gray-500 ml-auto">{v.data.total} games</span>
+                        </div>
+                        <div className="text-2xl font-bold text-white mb-1">{v.data.winRate.toFixed(0)}%<span className="text-xs text-gray-500 ml-1">win rate</span></div>
+                        <div className="text-xs text-gray-400 space-y-0.5">
+                          <div>{v.data.w}W {v.data.d}D {v.data.l}L</div>
+                          <div>Goals: {v.data.gf}:{v.data.ga} ({v.data.avgGF.toFixed(1)} avg)</div>
+                          <div>Clean Sheets: {v.data.cs}</div>
+                          {v.data.avgPoss > 0 && <div>Possession: {v.data.avgPoss.toFixed(1)}%</div>}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              );
+            })()}
+
+            {/* Option 5: Dominance Index */}
+            {matches.length > 0 && matches.some(m => m.possession > 0) && (() => {
+              const calcDominance = (m: Match) => {
+                let score = 0;
+                let factors = 0;
+                if (m.possession > 0) { score += (m.possession / 100) * 25; factors++; }
+                if (m.xg > 0) { score += Math.min(m.xg / 3, 1) * 25; factors++; }
+                if (m.pass_accuracy > 0) { score += (m.pass_accuracy / 100) * 20; factors++; }
+                if (m.total_shots > 0) { score += Math.min(m.total_shots / 20, 1) * 15; factors++; }
+                if (m.clear_cut_chances > 0) { score += Math.min(m.clear_cut_chances / 5, 1) * 15; factors++; }
+                return factors > 0 ? (score / factors) * (100 / 25) : 0;
+              };
+              const domMatches = matches.filter(m => m.possession > 0).map(m => ({
+                opponent: m.opponent.substring(0, 10),
+                dominance: Number(calcDominance(m).toFixed(1)),
+                result: m.goals_for > m.goals_against ? 'W' : m.goals_for < m.goals_against ? 'L' : 'D',
+                gf: m.goals_for, ga: m.goals_against,
+              }));
+              const avgDom = domMatches.length > 0 ? domMatches.reduce((a, d) => a + d.dominance, 0) / domMatches.length : 0;
+              const last10 = domMatches.slice(-10);
+              return (
+                <div className="bg-[#12121c] rounded-2xl border border-gray-800 p-5 shadow-lg shadow-black/30">
+                  <h2 className="text-lg font-bold mb-3 flex items-center gap-2 text-white">
+                    <Crown className="w-5 h-5" style={{ color: theme.primary }} />
+                    Dominance Index
+                  </h2>
+                  <p className="text-xs text-gray-500 mb-4">Composite score from possession, xG, pass accuracy, shots, and chances</p>
+                  <div className="flex items-center justify-center gap-4 mb-4">
+                    <div className="text-center">
+                      <div className="text-3xl font-bold text-white">{avgDom.toFixed(1)}</div>
+                      <div className="text-[10px] text-gray-500 uppercase">Season Average</div>
+                    </div>
+                    <div className="h-12 w-px bg-gray-700" />
+                    <div className="text-center">
+                      <div className="text-3xl font-bold text-white">{domMatches.length > 0 ? Math.max(...domMatches.map(d => d.dominance)).toFixed(1) : '-'}</div>
+                      <div className="text-[10px] text-gray-500 uppercase">Best</div>
+                    </div>
+                  </div>
+                  {last10.length > 0 && (
+                    <div className="h-32">
+                      <ResponsiveContainer width="100%" height="100%">
+                        <BarChart data={last10} margin={{ top: 5, right: 5, left: -20, bottom: 5 }}>
+                          <CartesianGrid strokeDasharray="3 3" stroke="#1e1e30" />
+                          <XAxis dataKey="opponent" tick={{ fill: '#6b7280', fontSize: 8 }} tickLine={false} axisLine={false} interval={0} angle={-30} textAnchor="end" />
+                          <YAxis tick={{ fill: '#6b7280', fontSize: 10 }} tickLine={false} axisLine={false} domain={[0, 100]} />
+                          <RechartsTooltip contentStyle={{ backgroundColor: '#1a1a2e', border: '1px solid #374151', borderRadius: '8px' }} />
+                          <ReferenceLine y={avgDom} stroke="#6b7280" strokeDasharray="3 3" />
+                          <Bar dataKey="dominance" radius={[4, 4, 0, 0]} name="Dominance">
+                            {last10.map((d, i) => (
+                              <Cell key={i} fill={d.result === 'W' ? '#34d399' : d.result === 'L' ? '#fb7185' : '#6b7280'} />
+                            ))}
+                          </Bar>
+                        </BarChart>
+                      </ResponsiveContainer>
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
+
+            {/* Option 11: Spider/Radar Chart */}
+            {teamStats && matches.length > 0 && (() => {
+              const radarData = [
+                { stat: 'Possession', value: parseFloat(teamStats.average_possession) || 0, max: 80 },
+                { stat: 'xG', value: (parseFloat(teamStats.xg) || 0) * 20, max: 60 },
+                { stat: 'Pass Acc', value: parseFloat(teamStats.avg_pass_accuracy) || 0, max: 100 },
+                { stat: 'Shot Conv', value: parseFloat(teamStats.shot_conversion) || 0, max: 30 },
+                { stat: 'Clean Sheets', value: matches.filter(m => m.goals_against === 0).length / matches.length * 100, max: 100 },
+                { stat: 'Win Rate', value: matches.filter(m => m.goals_for > m.goals_against).length / matches.length * 100, max: 100 },
+              ].filter(d => d.value > 0).map(d => ({ ...d, normalized: Math.min((d.value / d.max) * 100, 100) }));
+              if (radarData.length < 3) return null;
+              return (
+                <div className="bg-[#12121c] rounded-2xl border border-gray-800 p-5 shadow-lg shadow-black/30">
+                  <h2 className="text-lg font-bold mb-4 flex items-center gap-2 text-white">
+                    <Activity className="w-5 h-5" style={{ color: theme.primary }} />
+                    Team Profile
+                  </h2>
+                  <div className="h-64">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <RadarChart data={radarData}>
+                        <PolarGrid stroke="#374151" />
+                        <PolarAngleAxis dataKey="stat" tick={{ fill: '#9ca3af', fontSize: 11 }} />
+                        <PolarRadiusAxis tick={false} domain={[0, 100]} axisLine={false} />
+                        <Radar name="Team" dataKey="normalized" stroke={theme.primary} fill={theme.primary} fillOpacity={0.25} strokeWidth={2} />
+                      </RadarChart>
+                    </ResponsiveContainer>
+                  </div>
+                </div>
+              );
+            })()}
+
+            {/* Option 7: Goal Partnerships Button */}
+            {matches.length > 0 && (
+              <div className="bg-[#12121c] rounded-2xl border border-gray-800 p-5 shadow-lg shadow-black/30">
+                <div className="flex items-center justify-between">
+                  <h2 className="text-lg font-bold flex items-center gap-2 text-white">
+                    <GitBranch className="w-5 h-5" style={{ color: theme.primary }} />
+                    Goal Partnerships
+                  </h2>
+                  <Button
+                    variant="outline"
+                    className="text-xs"
+                    onClick={() => { fetchGoalPartnerships(); setShowGoalPartnerships(true); }}
+                  >
+                    View Partnerships
+                  </Button>
+                </div>
+                <p className="text-xs text-gray-500 mt-2">See who assists whom the most. Edit goal events to add assist data.</p>
+              </div>
+            )}
+
             {/* Player Stats Section */}
             <div className="grid md:grid-cols-2 gap-6">
               {/* Top Scorers */}
@@ -7472,6 +7876,53 @@ export default function App() {
                 </div>
               </div>
             </div>
+
+            {/* Option 6: Player Impact Score */}
+            {playerStats.length > 0 && matches.length > 0 && (() => {
+              const impactScores = playerStats.map(p => {
+                const playerMatches = matches.filter(m => (m.player_stats || []).some(ps => ps.name === p.name));
+                const winsWithPlayer = playerMatches.filter(m => m.goals_for > m.goals_against).length;
+                const winRateWith = playerMatches.length > 0 ? (winsWithPlayer / playerMatches.length) * 100 : 0;
+                const goalsPerMatch = playerMatches.length > 0 ? p.goals / playerMatches.length : 0;
+                const assistsPerMatch = playerMatches.length > 0 ? p.assists / playerMatches.length : 0;
+                const rating = p.avg_rating || 0;
+                // Weighted impact: 30% win rate contribution, 25% goals/match, 20% assists/match, 25% avg rating
+                const impact = (winRateWith * 0.30) + (goalsPerMatch * 25 * 0.25) + (assistsPerMatch * 25 * 0.20) + (rating * 3 * 0.25);
+                return { ...p, impact: Number(impact.toFixed(1)), winRateWith: Number(winRateWith.toFixed(0)), playerMatches: playerMatches.length, goalsPerMatch, assistsPerMatch };
+              }).filter(p => p.playerMatches >= 3).sort((a, b) => b.impact - a.impact).slice(0, 10);
+
+              if (impactScores.length === 0) return null;
+              return (
+                <div className="bg-[#12121c] rounded-2xl border border-gray-800 overflow-hidden shadow-lg shadow-black/30">
+                  <div className="px-5 py-3 border-b border-gray-800 flex items-center gap-2">
+                    <Zap className="w-5 h-5 text-amber-400" />
+                    <h3 className="text-lg font-bold text-white">Player Impact Score</h3>
+                    <span className="text-[10px] text-gray-500 ml-auto">min 3 apps</span>
+                  </div>
+                  <div className="divide-y divide-gray-800/50">
+                    {impactScores.map((p, i) => (
+                      <button key={p.name} className="w-full px-5 py-3 flex items-center gap-3 hover:bg-gray-800/30 transition-colors text-left" onClick={() => handlePlayerClick(p)}>
+                        <span className={cn("w-6 text-center font-bold text-sm", i === 0 ? 'text-amber-400' : i === 1 ? 'text-gray-300' : i === 2 ? 'text-amber-700' : 'text-gray-600')}>
+                          {i + 1}
+                        </span>
+                        <div className="flex-1 min-w-0">
+                          <span className="text-sm font-medium text-white">{p.name}</span>
+                          <div className="text-[10px] text-gray-500">{p.playerMatches} apps · {p.winRateWith}% win rate</div>
+                        </div>
+                        <div className="flex items-center gap-3 text-xs">
+                          <span className="text-emerald-400">{p.goals}G</span>
+                          <span className="text-blue-400">{p.assists}A</span>
+                          {p.avg_rating ? <span className="text-gray-400">{p.avg_rating.toFixed(1)}★</span> : null}
+                        </div>
+                        <div className="w-16 text-right">
+                          <span className="text-lg font-bold" style={{ color: theme.primary }}>{p.impact}</span>
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              );
+            })()}
 
             {/* Player Ratings Table */}
             {playerStats.some(p => p.avg_rating && p.avg_rating > 0) && (() => {
@@ -7967,6 +8418,191 @@ export default function App() {
           </div>
         </div>
 
+
+        {/* Option 13: Milestones */}
+        {matches.length > 0 && (() => {
+          const totalGoals = matches.reduce((a, m) => a + m.goals_for, 0);
+          const totalWins = matches.filter(m => m.goals_for > m.goals_against).length;
+          const totalCS = matches.filter(m => m.goals_against === 0).length;
+          const milestones = [
+            { label: 'Goals Scored', value: totalGoals, thresholds: [25, 50, 75, 100, 125, 150], icon: <Target className="w-4 h-4" /> },
+            { label: 'Matches Played', value: matches.length, thresholds: [10, 20, 30, 40, 50, 60], icon: <Calendar className="w-4 h-4" /> },
+            { label: 'Wins', value: totalWins, thresholds: [10, 20, 30, 40, 50], icon: <Trophy className="w-4 h-4" /> },
+            { label: 'Clean Sheets', value: totalCS, thresholds: [5, 10, 15, 20, 25], icon: <Shield className="w-4 h-4" /> },
+          ];
+          const activeMilestones = milestones.flatMap(m => {
+            const nextThreshold = m.thresholds.find(t => t > m.value);
+            const reached = m.thresholds.filter(t => m.value >= t);
+            const lastReached = reached.length > 0 ? reached[reached.length - 1] : null;
+            return [{
+              ...m,
+              reached: lastReached,
+              next: nextThreshold || null,
+              progress: nextThreshold ? (m.value / nextThreshold * 100) : 100,
+              remaining: nextThreshold ? nextThreshold - m.value : 0,
+            }];
+          });
+          return (
+            <div className="bg-[#12121c] rounded-2xl border border-gray-800 p-5 shadow-lg shadow-black/30 mt-6">
+              <h2 className="text-lg font-bold mb-4 flex items-center gap-2 text-white">
+                <Award className="w-5 h-5 text-amber-400" />
+                Season Milestones
+              </h2>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {activeMilestones.map(m => (
+                  <div key={m.label} className="bg-[#0a0a15] rounded-xl p-3 border border-gray-800/30">
+                    <div className="flex items-center gap-2 mb-2">
+                      <span className="text-gray-400">{m.icon}</span>
+                      <span className="text-xs font-semibold text-gray-300">{m.label}</span>
+                      <span className="ml-auto text-sm font-bold text-white">{m.value}</span>
+                    </div>
+                    {m.next && (
+                      <>
+                        <div className="w-full bg-gray-800 rounded-full h-2 overflow-hidden">
+                          <motion.div
+                            className="h-full rounded-full"
+                            style={{ backgroundColor: theme.primary }}
+                            initial={{ width: 0 }}
+                            animate={{ width: `${Math.min(m.progress, 100)}%` }}
+                            transition={{ duration: 1, ease: 'easeOut' }}
+                          />
+                        </div>
+                        <div className="flex justify-between mt-1">
+                          <span className="text-[9px] text-gray-600">{m.remaining} to go</span>
+                          <span className="text-[9px] text-gray-600">Next: {m.next}</span>
+                        </div>
+                      </>
+                    )}
+                    {!m.next && m.reached && (
+                      <div className="text-xs text-amber-400 font-semibold flex items-center gap-1">
+                        <Sparkles className="w-3 h-3" /> All milestones reached!
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+          );
+        })()}
+
+        {/* Option 14: End of Season Prediction */}
+        {matches.length >= 5 && matches.some(m => m.match_date) && (() => {
+          const totalGoals = matches.reduce((a, m) => a + m.goals_for, 0);
+          const totalAssists = playerStats.reduce((a, p) => a + p.assists, 0);
+          const wins = matches.filter(m => m.goals_for > m.goals_against).length;
+          const points = wins * 3 + matches.filter(m => m.goals_for === m.goals_against).length;
+          const matchesPlayed = matches.length;
+          // Estimate 38-game season (or use actual if more)
+          const estimatedTotal = Math.max(38, matchesPlayed);
+          const remainingMatches = Math.max(0, estimatedTotal - matchesPlayed);
+          const projGoals = Math.round(totalGoals / matchesPlayed * estimatedTotal);
+          const projAssists = Math.round(totalAssists / matchesPlayed * estimatedTotal);
+          const projPoints = Math.round(points / matchesPlayed * estimatedTotal);
+          const projWins = Math.round(wins / matchesPlayed * estimatedTotal);
+          // Top scorer projection
+          const topScorer = [...playerStats].sort((a, b) => b.goals - a.goals)[0];
+          const projTopScorerGoals = topScorer ? Math.round(topScorer.goals / matchesPlayed * estimatedTotal) : 0;
+
+          if (remainingMatches === 0) return null;
+          return (
+            <div className="bg-[#12121c] rounded-2xl border border-gray-800 p-5 shadow-lg shadow-black/30 mt-6">
+              <h2 className="text-lg font-bold mb-2 flex items-center gap-2 text-white">
+                <Eye className="w-5 h-5" style={{ color: theme.primary }} />
+                Season Projection
+              </h2>
+              <p className="text-[10px] text-gray-500 mb-4">Based on current pace ({matchesPlayed} played, {remainingMatches} remaining)</p>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                {[
+                  { label: 'Proj. Points', current: points, projected: projPoints },
+                  { label: 'Proj. Wins', current: wins, projected: projWins },
+                  { label: 'Proj. Goals', current: totalGoals, projected: projGoals },
+                  { label: 'Proj. Assists', current: totalAssists, projected: projAssists },
+                ].map(p => (
+                  <div key={p.label} className="bg-[#0a0a15] rounded-lg p-3 text-center border border-gray-800/30">
+                    <div className="text-[9px] text-gray-500 uppercase tracking-wider">{p.label}</div>
+                    <div className="text-xl font-bold text-white">{p.projected}</div>
+                    <div className="text-[10px] text-gray-600">Currently: {p.current}</div>
+                  </div>
+                ))}
+              </div>
+              {topScorer && (
+                <div className="mt-3 bg-[#0a0a15] rounded-lg p-3 border border-gray-800/30 flex items-center justify-between">
+                  <div>
+                    <span className="text-xs text-gray-400">Top Scorer Projection:</span>
+                    <span className="text-sm font-bold text-emerald-400 ml-2">{topScorer.name}</span>
+                  </div>
+                  <div className="text-right">
+                    <span className="text-lg font-bold text-white">{projTopScorerGoals}</span>
+                    <span className="text-xs text-gray-500 ml-1">goals</span>
+                    <span className="text-[10px] text-gray-600 block">Currently: {topScorer.goals}</span>
+                  </div>
+                </div>
+              )}
+            </div>
+          );
+        })()}
+
+        {/* Option 10: Season Timeline */}
+        {matches.length > 0 && matches.some(m => m.match_date) && (() => {
+          const timelineMatches = [...matches].filter(m => m.match_date).sort((a, b) => a.match_date.localeCompare(b.match_date));
+          if (timelineMatches.length === 0) return null;
+          let cumulativePoints = 0;
+          const timelineData = timelineMatches.map((m, i) => {
+            const result = m.goals_for > m.goals_against ? 'W' : m.goals_for < m.goals_against ? 'L' : 'D';
+            cumulativePoints += result === 'W' ? 3 : result === 'D' ? 1 : 0;
+            return { ...m, result, cumulativePoints, matchNum: i + 1 };
+          });
+          return (
+            <div className="bg-[#12121c] rounded-2xl border border-gray-800 p-5 shadow-lg shadow-black/30 mt-6">
+              <h2 className="text-lg font-bold mb-4 flex items-center gap-2 text-white">
+                <Timer className="w-5 h-5" style={{ color: theme.primary }} />
+                Season Timeline
+              </h2>
+              <div className="h-40 mb-4">
+                <ResponsiveContainer width="100%" height="100%">
+                  <LineChart data={timelineData} margin={{ top: 5, right: 10, left: -20, bottom: 5 }}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="#1e1e30" />
+                    <XAxis dataKey="matchNum" tick={{ fill: '#6b7280', fontSize: 9 }} tickLine={false} axisLine={false} label={{ value: 'Match #', fill: '#6b7280', fontSize: 10, position: 'insideBottom', offset: -5 }} />
+                    <YAxis tick={{ fill: '#6b7280', fontSize: 10 }} tickLine={false} axisLine={false} />
+                    <RechartsTooltip
+                      contentStyle={{ backgroundColor: '#1a1a2e', border: '1px solid #374151', borderRadius: '8px', fontSize: 12 }}
+                      content={({ active, payload }: any) => {
+                        if (!active || !payload?.[0]) return null;
+                        const d = payload[0].payload;
+                        return (
+                          <div className="bg-[#1a1a2e] border border-gray-700 rounded-lg p-2 text-xs">
+                            <div className="font-bold text-white">{d.opponent} ({d.result})</div>
+                            <div className="text-gray-400">{d.goals_for}-{d.goals_against} · {d.competition}</div>
+                            <div className="text-gray-500">{d.match_date}</div>
+                            <div style={{ color: theme.primary }} className="font-bold">{d.cumulativePoints} pts</div>
+                          </div>
+                        );
+                      }}
+                    />
+                    <Line type="monotone" dataKey="cumulativePoints" stroke={theme.primary} strokeWidth={2} dot={(props: any) => {
+                      const { cx, cy, payload } = props;
+                      const fill = payload.result === 'W' ? '#34d399' : payload.result === 'L' ? '#fb7185' : '#6b7280';
+                      return <circle key={payload.matchNum} cx={cx} cy={cy} r={3} fill={fill} stroke="none" />;
+                    }} name="Points" />
+                  </LineChart>
+                </ResponsiveContainer>
+              </div>
+              {/* Trophy markers */}
+              {seasonTrophies.length > 0 && (
+                <div className="flex flex-wrap gap-2 mt-2">
+                  {seasonTrophies.map((t: any) => (
+                    <div key={t.id} className={cn(
+                      "text-xs px-2 py-1 rounded-lg border flex items-center gap-1",
+                      t.result === 'winner' || t.result === 'position-1' ? 'bg-amber-500/10 border-amber-500/30 text-amber-400' : 'bg-gray-800/50 border-gray-700 text-gray-400'
+                    )}>
+                      {t.result === 'winner' || t.result === 'position-1' ? '🏆' : '📋'} {t.competition}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          );
+        })()}
 
         {/* Rival Manager Widget */}
         {seasonManagers.length > 0 && (() => {
@@ -9490,6 +10126,108 @@ export default function App() {
                       </div>
                     </div>
                   </button>
+                  <button
+                    onClick={() => {
+                      if (!selectedSeason || !teamStats) return;
+                      const wins = matches.filter(m => m.goals_for > m.goals_against).length;
+                      const draws = matches.filter(m => m.goals_for === m.goals_against).length;
+                      const losses = matches.filter(m => m.goals_for < m.goals_against).length;
+                      const gf = matches.reduce((a, m) => a + m.goals_for, 0);
+                      const ga = matches.reduce((a, m) => a + m.goals_against, 0);
+                      const topScorer = [...playerStats].sort((a, b) => b.goals - a.goals)[0];
+                      const canvas = document.createElement('canvas');
+                      canvas.width = 1080;
+                      canvas.height = 1080;
+                      const ctx = canvas.getContext('2d')!;
+                      // Background
+                      const grad = ctx.createLinearGradient(0, 0, 0, 1080);
+                      grad.addColorStop(0, '#0a0a15');
+                      grad.addColorStop(1, '#12121c');
+                      ctx.fillStyle = grad;
+                      ctx.fillRect(0, 0, 1080, 1080);
+                      // Accent bar
+                      ctx.fillStyle = theme.primary;
+                      ctx.fillRect(0, 0, 1080, 8);
+                      // Team & Season
+                      ctx.fillStyle = '#ffffff';
+                      ctx.font = 'bold 48px system-ui';
+                      ctx.textAlign = 'center';
+                      ctx.fillText(selectedSeason.team_name || 'My Team', 540, 100);
+                      ctx.fillStyle = '#9ca3af';
+                      ctx.font = '28px system-ui';
+                      ctx.fillText(selectedSeason.name, 540, 145);
+                      // Record
+                      ctx.fillStyle = theme.primary;
+                      ctx.font = 'bold 72px system-ui';
+                      ctx.fillText(`${wins}W  ${draws}D  ${losses}L`, 540, 260);
+                      // Goals
+                      ctx.fillStyle = '#ffffff';
+                      ctx.font = 'bold 36px system-ui';
+                      ctx.fillText(`${gf} goals scored · ${ga} conceded`, 540, 330);
+                      // Stats grid
+                      const stats = [
+                        { label: 'MATCHES', value: String(matches.length) },
+                        { label: 'WIN RATE', value: `${(wins / matches.length * 100).toFixed(0)}%` },
+                        { label: 'CLEAN SHEETS', value: String(matches.filter(m => m.goals_against === 0).length) },
+                        { label: 'AVG POSSESSION', value: teamStats.average_possession ? `${teamStats.average_possession}%` : '-' },
+                        { label: 'AVG XG', value: teamStats.xg || '-' },
+                        { label: 'PASS ACCURACY', value: teamStats.avg_pass_accuracy ? `${teamStats.avg_pass_accuracy}%` : '-' },
+                      ];
+                      stats.forEach((s, i) => {
+                        const col = i % 3;
+                        const row = Math.floor(i / 3);
+                        const x = 120 + col * 300;
+                        const y = 420 + row * 140;
+                        ctx.fillStyle = '#1e1e30';
+                        ctx.beginPath();
+                        ctx.roundRect(x, y, 260, 110, 12);
+                        ctx.fill();
+                        ctx.fillStyle = '#6b7280';
+                        ctx.font = '16px system-ui';
+                        ctx.textAlign = 'center';
+                        ctx.fillText(s.label, x + 130, y + 35);
+                        ctx.fillStyle = '#ffffff';
+                        ctx.font = 'bold 40px system-ui';
+                        ctx.fillText(s.value, x + 130, y + 85);
+                      });
+                      // Top scorer
+                      if (topScorer) {
+                        ctx.fillStyle = '#374151';
+                        ctx.fillRect(120, 730, 840, 1);
+                        ctx.fillStyle = '#9ca3af';
+                        ctx.font = '20px system-ui';
+                        ctx.textAlign = 'center';
+                        ctx.fillText('TOP SCORER', 540, 775);
+                        ctx.fillStyle = '#10b981';
+                        ctx.font = 'bold 36px system-ui';
+                        ctx.fillText(`${topScorer.name} — ${topScorer.goals} goals`, 540, 825);
+                      }
+                      // Footer
+                      ctx.fillStyle = '#374151';
+                      ctx.font = '18px system-ui';
+                      ctx.fillText('FM Stats Tracker', 540, 1040);
+                      // Download
+                      canvas.toBlob(blob => {
+                        if (!blob) return;
+                        const url = URL.createObjectURL(blob);
+                        const link = document.createElement('a');
+                        link.download = `${selectedSeason.name}_stats_card.png`;
+                        link.href = url;
+                        link.click();
+                        URL.revokeObjectURL(url);
+                      }, 'image/png');
+                      setShowExportModal(false);
+                    }}
+                    className="w-full bg-[#12121c] border border-gray-800 hover:border-gray-700 rounded-xl p-4 text-left transition-colors"
+                  >
+                    <div className="flex items-center gap-3">
+                      <div className="p-2 bg-pink-500/20 rounded-lg"><Camera className="w-4 h-4 text-pink-400" /></div>
+                      <div>
+                        <div className="text-sm font-semibold text-white">Share Card (Instagram-Style)</div>
+                        <div className="text-[10px] text-gray-500">1080×1080 PNG with season highlights</div>
+                      </div>
+                    </div>
+                  </button>
                   <div className="border-t border-gray-800 pt-3">
                     <button
                       onClick={async () => {
@@ -9608,6 +10346,253 @@ GOOGLE_API_KEY=your_api_key`}
         </AnimatePresence>
 
       </main>
+
+      {/* ============================================================ */}
+      {/* FEATURE: Goal Partnerships Modal (Option 7) */}
+      {/* ============================================================ */}
+      <AnimatePresence>
+        {showGoalPartnerships && goalPartnershipsData && (
+          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 bg-black/70 z-50 flex items-start justify-center p-2 sm:p-4 overflow-y-auto" onClick={() => setShowGoalPartnerships(false)}>
+            <motion.div initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.95, opacity: 0 }} className="bg-[#0a0a15] border border-gray-800 rounded-2xl w-full max-w-2xl my-4 sm:my-8 overflow-hidden" onClick={e => e.stopPropagation()}>
+              <div className="px-5 py-4 border-b border-gray-800 flex items-center justify-between">
+                <h3 className="text-lg font-bold text-white flex items-center gap-2">
+                  <GitBranch className="w-5 h-5" style={{ color: theme.primary }} />
+                  Goal Partnerships
+                </h3>
+                <button onClick={() => setShowGoalPartnerships(false)} className="text-gray-500 hover:text-white"><X className="w-5 h-5" /></button>
+              </div>
+              <div className="p-5 space-y-4 max-h-[70vh] overflow-y-auto">
+                {goalPartnershipsData.partnerships?.length > 0 ? (
+                  <>
+                    <p className="text-xs text-gray-500 uppercase tracking-wider font-semibold">Top Combinations (Assister → Scorer)</p>
+                    <div className="space-y-2">
+                      {goalPartnershipsData.partnerships.slice(0, 20).map((p: any, i: number) => (
+                        <div key={i} className="flex items-center gap-3 bg-[#12121c] rounded-lg p-3 border border-gray-800/50">
+                          <span className="text-xs font-bold text-gray-500 w-6">#{i + 1}</span>
+                          <span className="text-sm text-blue-400 font-medium">{p.assister_name}</span>
+                          <span className="text-gray-600">→</span>
+                          <span className="text-sm text-emerald-400 font-medium">{p.scorer_name}</span>
+                          <span className="ml-auto text-lg font-bold text-white">{p.count}</span>
+                          <span className="text-[10px] text-gray-500">goals</span>
+                        </div>
+                      ))}
+                    </div>
+                  </>
+                ) : (
+                  <div className="text-center py-8 text-gray-500">
+                    <GitBranch className="w-8 h-8 mx-auto mb-2 opacity-30" />
+                    <p className="text-sm">No assist data yet</p>
+                    <p className="text-xs mt-1">Edit goal events to add assist information</p>
+                  </div>
+                )}
+                {goalPartnershipsData.unassisted?.length > 0 && (
+                  <>
+                    <p className="text-xs text-gray-500 uppercase tracking-wider font-semibold mt-6">Unassisted Goals</p>
+                    <div className="grid grid-cols-2 gap-2">
+                      {goalPartnershipsData.unassisted.slice(0, 10).map((u: any, i: number) => (
+                        <div key={i} className="flex items-center justify-between bg-[#12121c] rounded-lg px-3 py-2 border border-gray-800/50">
+                          <span className="text-sm text-gray-300">{u.scorer_name}</span>
+                          <span className="text-sm font-bold text-white">{u.count}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </>
+                )}
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* ============================================================ */}
+      {/* FEATURE: Player Cross-Season Comparison Modal (Option 9) */}
+      {/* ============================================================ */}
+      <AnimatePresence>
+        {showPlayerComparison && playerComparisonData && (
+          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 bg-black/70 z-50 flex items-start justify-center p-2 sm:p-4 overflow-y-auto" onClick={() => setShowPlayerComparison(false)}>
+            <motion.div initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.95, opacity: 0 }} className="bg-[#0a0a15] border border-gray-800 rounded-2xl w-full max-w-3xl my-4 sm:my-8 overflow-hidden" onClick={e => e.stopPropagation()}>
+              <div className="px-5 py-4 border-b border-gray-800 flex items-center justify-between">
+                <h3 className="text-lg font-bold text-white flex items-center gap-2">
+                  <TrendingUp className="w-5 h-5" style={{ color: theme.primary }} />
+                  {playerComparisonData.playerName} — Season by Season
+                </h3>
+                <button onClick={() => setShowPlayerComparison(false)} className="text-gray-500 hover:text-white"><X className="w-5 h-5" /></button>
+              </div>
+              <div className="p-5 space-y-6 max-h-[75vh] overflow-y-auto">
+                {/* Stats table */}
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr className="text-gray-500 text-xs uppercase tracking-wider border-b border-gray-800">
+                        <th className="text-left py-2 pr-3">Season</th>
+                        <th className="text-center py-2 px-2">Apps</th>
+                        <th className="text-center py-2 px-2">Goals</th>
+                        <th className="text-center py-2 px-2">Assists</th>
+                        <th className="text-center py-2 px-2">G+A</th>
+                        <th className="text-center py-2 px-2">Rating</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-gray-800/50">
+                      {playerComparisonData.seasons.map((s: any) => (
+                        <tr key={s.season_id} className="hover:bg-gray-800/30">
+                          <td className="text-gray-300 py-2 pr-3 font-medium">{s.season_name}</td>
+                          <td className="text-center text-white py-2">{s.matches}</td>
+                          <td className="text-center text-emerald-400 font-bold py-2">{s.goals}</td>
+                          <td className="text-center text-blue-400 font-bold py-2">{s.assists}</td>
+                          <td className="text-center text-amber-400 font-bold py-2">{s.goals + s.assists}</td>
+                          <td className="text-center text-white py-2">{s.avg_rating ? s.avg_rating.toFixed(2) : '-'}</td>
+                        </tr>
+                      ))}
+                      {/* Totals row */}
+                      <tr className="border-t-2 border-gray-700 bg-gray-800/20 font-bold">
+                        <td className="text-white py-2 pr-3">Total</td>
+                        <td className="text-center text-white py-2">{playerComparisonData.seasons.reduce((a: number, s: any) => a + s.matches, 0)}</td>
+                        <td className="text-center text-emerald-400 py-2">{playerComparisonData.seasons.reduce((a: number, s: any) => a + s.goals, 0)}</td>
+                        <td className="text-center text-blue-400 py-2">{playerComparisonData.seasons.reduce((a: number, s: any) => a + s.assists, 0)}</td>
+                        <td className="text-center text-amber-400 py-2">{playerComparisonData.seasons.reduce((a: number, s: any) => a + s.goals + s.assists, 0)}</td>
+                        <td className="text-center text-white py-2">
+                          {(() => { const rated = playerComparisonData.seasons.filter((s: any) => s.avg_rating); return rated.length > 0 ? (rated.reduce((a: number, s: any) => a + s.avg_rating * s.matches, 0) / rated.reduce((a: number, s: any) => a + s.matches, 0)).toFixed(2) : '-'; })()}
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+                {/* Goals+Assists chart across seasons */}
+                {playerComparisonData.seasons.length > 1 && (
+                  <div className="h-48">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <BarChart data={playerComparisonData.seasons} margin={{ top: 10, right: 10, left: -15, bottom: 5 }}>
+                        <CartesianGrid strokeDasharray="3 3" stroke="#1e1e30" />
+                        <XAxis dataKey="season_name" tick={{ fill: '#6b7280', fontSize: 10 }} tickLine={false} axisLine={false} />
+                        <YAxis tick={{ fill: '#6b7280', fontSize: 10 }} tickLine={false} axisLine={false} />
+                        <RechartsTooltip contentStyle={{ backgroundColor: '#1a1a2e', border: '1px solid #374151', borderRadius: '8px' }} />
+                        <Bar dataKey="goals" stackId="a" fill="#10b981" name="Goals" radius={[0, 0, 0, 0]} />
+                        <Bar dataKey="assists" stackId="a" fill="#3b82f6" name="Assists" radius={[4, 4, 0, 0]} />
+                      </BarChart>
+                    </ResponsiveContainer>
+                  </div>
+                )}
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* ============================================================ */}
+      {/* FEATURE: What If Simulator Modal (Option 15) */}
+      {/* ============================================================ */}
+      <AnimatePresence>
+        {showWhatIf && selectedSeason && (
+          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 bg-black/70 z-50 flex items-start justify-center p-2 sm:p-4 overflow-y-auto" onClick={() => setShowWhatIf(false)}>
+            <motion.div initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.95, opacity: 0 }} className="bg-[#0a0a15] border border-gray-800 rounded-2xl w-full max-w-2xl my-4 sm:my-8 overflow-hidden" onClick={e => e.stopPropagation()}>
+              <div className="px-5 py-4 border-b border-gray-800 flex items-center justify-between">
+                <h3 className="text-lg font-bold text-white flex items-center gap-2">
+                  <Sparkles className="w-5 h-5" style={{ color: theme.primary }} />
+                  What If Simulator
+                </h3>
+                <button onClick={() => setShowWhatIf(false)} className="text-gray-500 hover:text-white"><X className="w-5 h-5" /></button>
+              </div>
+              <div className="p-5 max-h-[75vh] overflow-y-auto">
+                {(() => {
+                  const [whatIfChanges, setWhatIfChanges] = useState<Record<number, 'W' | 'D' | 'L' | null>>({});
+                  const currentWins = matches.filter(m => m.goals_for > m.goals_against).length;
+                  const currentDraws = matches.filter(m => m.goals_for === m.goals_against).length;
+                  const currentLosses = matches.filter(m => m.goals_for < m.goals_against).length;
+                  const currentPoints = currentWins * 3 + currentDraws;
+
+                  let simWins = currentWins, simDraws = currentDraws, simLosses = currentLosses;
+                  matches.forEach(m => {
+                    const change = whatIfChanges[m.id];
+                    if (!change) return;
+                    const origResult = m.goals_for > m.goals_against ? 'W' : m.goals_for < m.goals_against ? 'L' : 'D';
+                    if (origResult === change) return;
+                    // Remove original
+                    if (origResult === 'W') simWins--;
+                    else if (origResult === 'D') simDraws--;
+                    else simLosses--;
+                    // Add new
+                    if (change === 'W') simWins++;
+                    else if (change === 'D') simDraws++;
+                    else simLosses++;
+                  });
+                  const simPoints = simWins * 3 + simDraws;
+                  const pointsDiff = simPoints - currentPoints;
+
+                  return (
+                    <div className="space-y-4">
+                      <div className="grid grid-cols-2 gap-3 mb-4">
+                        <div className="bg-[#12121c] rounded-lg p-3 text-center border border-gray-800">
+                          <div className="text-[10px] text-gray-500 uppercase">Current Points</div>
+                          <div className="text-xl font-bold text-white">{currentPoints}</div>
+                          <div className="text-xs text-gray-500">{currentWins}W {currentDraws}D {currentLosses}L</div>
+                        </div>
+                        <div className="bg-[#12121c] rounded-lg p-3 text-center border border-gray-800">
+                          <div className="text-[10px] text-gray-500 uppercase">Simulated Points</div>
+                          <div className="text-xl font-bold text-white">{simPoints}</div>
+                          <div className="text-xs text-gray-500">{simWins}W {simDraws}D {simLosses}L</div>
+                          {pointsDiff !== 0 && (
+                            <div className={`text-xs font-bold mt-1 ${pointsDiff > 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
+                              {pointsDiff > 0 ? '+' : ''}{pointsDiff} pts
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                      <p className="text-xs text-gray-500">Click on a result to change it:</p>
+                      <div className="space-y-1 max-h-96 overflow-y-auto">
+                        {matches.map(m => {
+                          const origResult = m.goals_for > m.goals_against ? 'W' : m.goals_for < m.goals_against ? 'L' : 'D';
+                          const change = whatIfChanges[m.id];
+                          const activeResult = change || origResult;
+                          return (
+                            <div key={m.id} className={cn("flex items-center gap-2 px-3 py-2 rounded-lg border transition-colors", change ? 'bg-amber-500/5 border-amber-500/20' : 'bg-[#12121c] border-gray-800/50')}>
+                              <span className="text-[10px] text-gray-500 w-16 flex-shrink-0">{m.match_date ? new Date(m.match_date + 'T00:00:00').toLocaleDateString('en-GB', { day: '2-digit', month: 'short' }) : '—'}</span>
+                              <span className="text-xs text-gray-300 flex-1 truncate">{m.opponent}</span>
+                              <span className="text-xs font-bold text-white">{m.goals_for}-{m.goals_against}</span>
+                              <div className="flex gap-1">
+                                {(['W', 'D', 'L'] as const).map(r => (
+                                  <button key={r}
+                                    className={cn("w-7 h-7 rounded text-xs font-bold border transition-colors",
+                                      activeResult === r
+                                        ? (r === 'W' ? 'bg-emerald-500/30 border-emerald-500/50 text-emerald-400' : r === 'L' ? 'bg-rose-500/30 border-rose-500/50 text-rose-400' : 'bg-gray-600/30 border-gray-500/50 text-gray-300')
+                                        : 'bg-gray-800/30 border-gray-700/30 text-gray-600 hover:text-gray-400'
+                                    )}
+                                    onClick={() => {
+                                      const newChanges = { ...whatIfChanges };
+                                      if (r === origResult) delete newChanges[m.id];
+                                      else newChanges[m.id] = r;
+                                      setWhatIfChanges(newChanges);
+                                    }}
+                                  >
+                                    {r}
+                                  </button>
+                                ))}
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                      {Object.keys(whatIfChanges).length > 0 && (
+                        <button className="w-full text-xs text-gray-500 hover:text-white py-2 transition-colors" onClick={() => setWhatIfChanges({})}>
+                          Reset all changes
+                        </button>
+                      )}
+                    </div>
+                  );
+                })()}
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Theme toggle (Option 18) */}
+      <button
+        onClick={() => setIsDarkMode(!isDarkMode)}
+        className="fixed bottom-4 left-4 z-50 p-2.5 rounded-full shadow-lg shadow-black/40 border border-gray-700 bg-[#12121c] text-gray-400 hover:text-white transition-all duration-200 hover:scale-110"
+        title={isDarkMode ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+      >
+        {isDarkMode ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+      </button>
 
       {/* Floating scroll arrow */}
       <button
