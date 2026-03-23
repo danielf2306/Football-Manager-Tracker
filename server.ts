@@ -243,14 +243,20 @@ async function fullNeonSync() {
     console.log(`[neon-sync] SQLite data: ${seasons.length} seasons, ${players.length} players, ${matches.length} matches, ${mps.length} player_stats, ${goals.length} goals`);
 
     // Set timeouts to prevent infinite hangs and deadlocks
-    await client.query('SET statement_timeout = 120000');
+    await client.query('SET statement_timeout = 300000');
     await client.query('SET lock_timeout = 30000');
     await client.query('BEGIN');
     console.log('[neon-sync] BEGIN transaction');
 
-    // Truncate all tables and re-insert (fastest approach - avoids per-row upsert overhead)
-    await client.query('TRUNCATE match_goals, match_player_stats, matches, season_competitions, season_trophies, players, seasons CASCADE');
-    console.log('[neon-sync] Truncated all tables');
+    // Delete all data in FK-safe order, then re-insert in batches
+    await client.query('DELETE FROM match_goals');
+    await client.query('DELETE FROM match_player_stats');
+    await client.query('DELETE FROM season_trophies');
+    await client.query('DELETE FROM season_competitions');
+    await client.query('DELETE FROM matches');
+    await client.query('DELETE FROM players');
+    await client.query('DELETE FROM seasons');
+    console.log('[neon-sync] Cleared all tables');
 
     const BATCH_SIZE = 100;
 
@@ -399,6 +405,12 @@ app.post('/api/sync/pull', async (_req, res) => {
         client.query('SELECT * FROM season_competitions').catch(() => ({ rows: [] })),
         client.query('SELECT * FROM season_trophies').catch(() => ({ rows: [] })),
       ]);
+
+      // Safety: don't wipe local data if cloud is empty (likely a sync failure)
+      if (seasons.rows.length === 0 && matches.rows.length === 0) {
+        console.log('[sync/pull] Cloud database is empty — skipping pull to protect local data');
+        return res.json({ success: true, skipped: true, reason: 'cloud_empty', seasons: 0, matches: 0, players: 0 });
+      }
 
       // Clear local SQLite and re-insert from PG
       await db.transaction(async (tx) => {
