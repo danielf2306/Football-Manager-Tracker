@@ -204,7 +204,9 @@ function scheduleFullNeonSync() {
   fullSyncTimer = setTimeout(() => {
     console.log('[neon-sync] Timer fired, fullSyncRunning=' + fullSyncRunning);
     if (fullSyncRunning) {
-      console.log('[neon-sync] Skipping: another sync already running');
+      console.log('[neon-sync] Skipping: another sync already running, will retry in 10s');
+      // Re-schedule after current sync completes
+      setTimeout(() => scheduleFullNeonSync(), 10000);
       return;
     }
     fullSyncRunning = true;
@@ -240,8 +242,9 @@ async function fullNeonSync() {
     try { trophies = await db.all('SELECT * FROM season_trophies') as any[]; } catch (_) {}
     console.log(`[neon-sync] SQLite data: ${seasons.length} seasons, ${players.length} players, ${matches.length} matches, ${mps.length} player_stats, ${goals.length} goals`);
 
-    // Set 120-second statement timeout to prevent infinite hangs
+    // Set timeouts to prevent infinite hangs and deadlocks
     await client.query('SET statement_timeout = 120000');
+    await client.query('SET lock_timeout = 30000');
     await client.query('BEGIN');
     console.log('[neon-sync] BEGIN transaction');
 
@@ -305,9 +308,8 @@ async function fullNeonSync() {
     }
     console.log('[neon-sync] Upserted matches');
 
-    // For player_stats and goals: delete all and re-insert in batches (faster than individual upserts for large tables)
-    await client.query('DELETE FROM match_player_stats');
-    await client.query('DELETE FROM match_goals');
+    // For player_stats and goals: truncate and re-insert in batches
+    await client.query('TRUNCATE match_player_stats, match_goals');
 
     // Insert match_player_stats in batches
     for (let i = 0; i < mps.length; i += BATCH_SIZE) {
