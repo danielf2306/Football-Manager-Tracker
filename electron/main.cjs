@@ -66,7 +66,10 @@ function killProcessOnPort(port) {
 
 function startExpressServer() {
   return new Promise((resolve, reject) => {
-    const appRoot = app.getAppPath();
+    // __dirname is always the electron/ folder; go up one level for the project root.
+    // app.getAppPath() is unreliable when running via `npx electron electron/main.cjs`
+    // because it returns the script's directory, not the project root.
+    const appRoot = path.resolve(__dirname, '..');
     const logFile = path.join(app.getPath('userData'), 'fm-debug.log');
 
     function log(msg) {
