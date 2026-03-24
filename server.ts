@@ -257,6 +257,9 @@ async function fullNeonSync() {
     try { preferences = await db.all('SELECT * FROM preferences') as any[]; } catch (_) {}
     console.log(`[neon-sync] SQLite data: ${seasons.length} seasons, ${players.length} players, ${matches.length} matches, ${mps.length} player_stats, ${goals.length} goals`);
 
+    // Ensure preferences table exists before transaction
+    try { await client.query('CREATE TABLE IF NOT EXISTS preferences (key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)'); } catch (_) {}
+
     // Set timeouts to prevent infinite hangs and deadlocks
     await client.query('SET statement_timeout = 300000');
     await client.query('SET lock_timeout = 30000');
@@ -387,7 +390,7 @@ async function fullNeonSync() {
     console.log('[neon-sync] Inserted competitions & trophies');
 
     // Sync preferences
-    try { await client.query('DELETE FROM preferences'); } catch (_) {}
+    await client.query('DELETE FROM preferences');
     for (const p of preferences) {
       await client.query('INSERT INTO preferences (key, value, updated_at) VALUES ($1, $2, $3)', [p.key, p.value, p.updated_at]);
     }
