@@ -8663,28 +8663,42 @@ export default function App() {
               <p className="text-[10px] text-gray-500 mb-4">Based on {leaguePlayed} league matches played ({remainingMatches} remaining out of {estimatedLeagueTotal}). Cup and European competitions are excluded.</p>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                 {[
-                  { label: 'Proj. Points', current: points, projected: projPoints },
-                  { label: 'Proj. Wins', current: wins, projected: projWins },
-                  { label: 'Proj. Goals', current: leagueGoals, projected: projGoals },
-                  { label: 'Proj. Assists', current: leagueAssists, projected: projAssists },
+                  { label: 'Proj. Points', current: points, projected: projPoints, explanation: `You earned ${points} points in ${leaguePlayed} matches (${(points / leaguePlayed).toFixed(1)} per match). At this rate, you'll finish with ${projPoints} points after ${estimatedLeagueTotal} matches.` },
+                  { label: 'Proj. Wins', current: wins, projected: projWins, explanation: `You won ${wins} out of ${leaguePlayed} league matches (${(wins / leaguePlayed * 100).toFixed(0)}% win rate). At this pace, you'll end the season with ${projWins} wins.` },
+                  { label: 'Proj. Goals', current: leagueGoals, projected: projGoals, explanation: `You scored ${leagueGoals} goals in ${leaguePlayed} league matches (${(leagueGoals / leaguePlayed).toFixed(1)} per match). Projected total: ${projGoals} goals.` },
+                  { label: 'Proj. Assists', current: leagueAssists, projected: projAssists, explanation: `Your players recorded ${leagueAssists} assists in ${leaguePlayed} league matches (${(leagueAssists / leaguePlayed).toFixed(1)} per match). Projected total: ${projAssists} assists.` },
                 ].map(p => (
-                  <div key={p.label} className="bg-[#0a0a15] rounded-lg p-3 text-center border border-gray-800/30">
+                  <div key={p.label} className="bg-[#0a0a15] rounded-lg p-3 text-center border border-gray-800/30 cursor-pointer hover:border-gray-600/50 transition-colors group relative"
+                    onClick={() => {
+                      const el = document.getElementById(`proj-tip-${p.label}`);
+                      if (el) el.classList.toggle('hidden');
+                    }}>
                     <div className="text-[9px] text-gray-500 uppercase tracking-wider">{p.label}</div>
                     <div className="text-xl font-bold text-white">{p.projected}</div>
                     <div className="text-[10px] text-gray-600">Currently: {p.current}</div>
+                    <div id={`proj-tip-${p.label}`} className="hidden mt-2 text-[10px] text-gray-400 text-left leading-relaxed border-t border-gray-800 pt-2">{p.explanation}</div>
                   </div>
                 ))}
               </div>
               {topScorerName && (
-                <div className="mt-3 bg-[#0a0a15] rounded-lg p-3 border border-gray-800/30 flex items-center justify-between">
-                  <div>
-                    <span className="text-xs text-gray-400">Top League Scorer Projection:</span>
-                    <span className="text-sm font-bold text-emerald-400 ml-2">{topScorerName}</span>
+                <div className="mt-3 bg-[#0a0a15] rounded-lg p-3 border border-gray-800/30 cursor-pointer hover:border-gray-600/50 transition-colors"
+                  onClick={() => {
+                    const el = document.getElementById('proj-tip-topscorer');
+                    if (el) el.classList.toggle('hidden');
+                  }}>
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <span className="text-xs text-gray-400">Top League Scorer Projection:</span>
+                      <span className="text-sm font-bold text-emerald-400 ml-2">{topScorerName}</span>
+                    </div>
+                    <div className="text-right">
+                      <span className="text-lg font-bold text-white">{projTopScorerGoals}</span>
+                      <span className="text-xs text-gray-500 ml-1">goals</span>
+                      <span className="text-[10px] text-gray-600 block">Currently: {topScorerGoals}</span>
+                    </div>
                   </div>
-                  <div className="text-right">
-                    <span className="text-lg font-bold text-white">{projTopScorerGoals}</span>
-                    <span className="text-xs text-gray-500 ml-1">goals</span>
-                    <span className="text-[10px] text-gray-600 block">Currently: {topScorerGoals}</span>
+                  <div id="proj-tip-topscorer" className="hidden mt-2 text-[10px] text-gray-400 leading-relaxed border-t border-gray-800 pt-2">
+                    {topScorerName} scored {topScorerGoals} league goals in {leaguePlayed} matches ({(topScorerGoals / leaguePlayed).toFixed(2)} per match). At this rate, they'll finish the season with {projTopScorerGoals} goals.
                   </div>
                 </div>
               )}
@@ -8696,11 +8710,11 @@ export default function App() {
         {matches.length > 0 && matches.some(m => m.match_date) && (() => {
           const timelineMatches = [...matches].filter(m => m.match_date).sort((a, b) => a.match_date.localeCompare(b.match_date));
           if (timelineMatches.length === 0) return null;
-          let cumulativePoints = 0;
+          let cumulativeForm = 0;
           const timelineData = timelineMatches.map((m, i) => {
             const result = m.goals_for > m.goals_against ? 'W' : m.goals_for < m.goals_against ? 'L' : 'D';
-            cumulativePoints += result === 'W' ? 3 : result === 'D' ? 1 : 0;
-            return { ...m, result, cumulativePoints, matchNum: i + 1 };
+            cumulativeForm += result === 'W' ? 1 : result === 'L' ? -1 : 0;
+            return { ...m, result, cumulativeForm, matchNum: i + 1 };
           });
           return (
             <div id="section-timeline" style={sectionStyle('section-timeline')} className="bg-[#12121c] rounded-2xl border border-gray-800 p-3 sm:p-5 shadow-lg shadow-black/30">
@@ -8714,26 +8728,28 @@ export default function App() {
                     <CartesianGrid strokeDasharray="3 3" stroke={chartGrid} />
                     <XAxis dataKey="matchNum" tick={{ fill: chartAxisFill, fontSize: 9 }} tickLine={false} axisLine={false} label={{ value: 'Match #', fill: chartAxisFill, fontSize: 10, position: 'insideBottom', offset: -5 }} />
                     <YAxis tick={{ fill: chartAxisFill, fontSize: 10 }} tickLine={false} axisLine={false} />
+                    <ReferenceLine y={0} stroke="#4b5563" strokeDasharray="3 3" />
                     <RechartsTooltip
                       contentStyle={{ ...chartTooltipStyle, fontSize: 12 }}
                       content={({ active, payload }: any) => {
                         if (!active || !payload?.[0]) return null;
                         const d = payload[0].payload;
+                        const formColor = d.cumulativeForm > 0 ? '#34d399' : d.cumulativeForm < 0 ? '#fb7185' : '#6b7280';
                         return (
                           <div className="bg-[#1a1a2e] border border-gray-700 rounded-lg p-2 text-xs">
                             <div className="font-bold text-white">{d.opponent} ({d.result})</div>
                             <div className="text-gray-400">{d.goals_for}-{d.goals_against} · {d.competition}</div>
                             <div className="text-gray-500">{d.match_date}</div>
-                            <div style={{ color: theme.primary }} className="font-bold">{d.cumulativePoints} pts</div>
+                            <div style={{ color: formColor }} className="font-bold">Form: {d.cumulativeForm > 0 ? '+' : ''}{d.cumulativeForm}</div>
                           </div>
                         );
                       }}
                     />
-                    <Line type="monotone" dataKey="cumulativePoints" stroke={theme.primary} strokeWidth={2} dot={(props: any) => {
+                    <Line type="monotone" dataKey="cumulativeForm" stroke={theme.primary} strokeWidth={2} dot={(props: any) => {
                       const { cx, cy, payload } = props;
                       const fill = payload.result === 'W' ? '#34d399' : payload.result === 'L' ? '#fb7185' : '#6b7280';
                       return <circle key={payload.matchNum} cx={cx} cy={cy} r={3} fill={fill} stroke="none" />;
-                    }} name="Points" />
+                    }} name="Form" />
                   </LineChart>
                 </ResponsiveContainer>
               </div>
