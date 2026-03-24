@@ -231,6 +231,26 @@ function createWindow() {
 
   mainWindow.loadURL(`http://localhost:${PORT}`);
 
+  // Enable DevTools with F12/Ctrl+Shift+I
+  mainWindow.webContents.on('before-input-event', (event, input) => {
+    if (input.key === 'F12' || (input.control && input.shift && input.key === 'I')) {
+      mainWindow.webContents.toggleDevTools();
+    }
+  });
+
+  // Log any page errors to the debug log
+  mainWindow.webContents.on('console-message', (_event, level, message, line, sourceId) => {
+    if (level >= 2) { // warnings and errors
+      const logFile = path.join(app.getPath('userData'), 'fm-debug.log');
+      fs.appendFileSync(logFile, `[${new Date().toISOString()}] [renderer] ${message} (${sourceId}:${line})\n`);
+    }
+  });
+
+  mainWindow.webContents.on('did-fail-load', (_event, errorCode, errorDescription) => {
+    const logFile = path.join(app.getPath('userData'), 'fm-debug.log');
+    fs.appendFileSync(logFile, `[${new Date().toISOString()}] [did-fail-load] code=${errorCode} desc=${errorDescription}\n`);
+  });
+
   mainWindow.webContents.on('did-finish-load', () => {
     mainWindow.setTitle(`FM Stats Tracker v${APP_VERSION} — Mobile: http://${localIP}:${PORT}`);
   });

@@ -481,7 +481,8 @@ app.post('/api/sync/pull', async (_req, res) => {
 // ==================== END NEON SYNC ====================
 
 // Read app version from package.json
-const appRoot = process.env.APP_ROOT || path.dirname(fileURLToPath(import.meta.url));
+// In CJS bundles (Electron), import.meta.url is empty — fall back to __dirname or cwd
+const appRoot = process.env.APP_ROOT || (import.meta.url ? path.dirname(fileURLToPath(import.meta.url)) : (typeof __dirname !== 'undefined' ? __dirname : process.cwd()));
 const pkgPath = path.join(appRoot, 'package.json');
 const APP_VERSION = (fs.existsSync(pkgPath) ? JSON.parse(fs.readFileSync(pkgPath, 'utf-8')).version : 'unknown').replace(/\.0$/, '');
 
@@ -3755,7 +3756,7 @@ async function startServer() {
   // Determine if we should run in production mode:
   // - NODE_ENV=production, or
   // - dist/ folder exists (built frontend available)
-  const appRoot = process.env.APP_ROOT || path.dirname(fileURLToPath(import.meta.url));
+  const appRoot = process.env.APP_ROOT || (import.meta.url ? path.dirname(fileURLToPath(import.meta.url)) : (typeof __dirname !== 'undefined' ? __dirname : process.cwd()));
   const distPath = path.join(appRoot, 'dist');
   const isProduction = process.env.NODE_ENV === 'production' || fs.existsSync(distPath);
   console.log(`[startup] Mode: ${isProduction ? 'production' : 'development'}, distPath=${distPath}, distExists=${fs.existsSync(distPath)}`);

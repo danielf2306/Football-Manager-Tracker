@@ -872,10 +872,12 @@ export default function App() {
     }
   }, [selectedSeason, selectedCompetition]);
 
-  const fetchSeasons = async () => {
+  const fetchSeasons = async (retries = 3) => {
     try {
       const res = await fetch('/api/seasons');
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
+      if (!Array.isArray(data)) throw new Error('Invalid response');
       setSeasons(data);
       // Don't auto-select a season - show team home page
       if (data.length > 0 && !selectedSeason && !teamOverviewData) {
@@ -898,6 +900,11 @@ export default function App() {
       }
     } catch (error) {
       console.error('Failed to fetch seasons:', error);
+      // Retry if server might not be ready yet (common in Electron startup)
+      if (retries > 0) {
+        console.log(`Retrying fetchSeasons in 1s (${retries} retries left)...`);
+        setTimeout(() => fetchSeasons(retries - 1), 1000);
+      }
     }
   };
 
