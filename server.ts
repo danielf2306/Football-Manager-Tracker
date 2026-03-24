@@ -17,6 +17,16 @@ import { fileURLToPath } from 'url';
 import path from 'path';
 import fs from 'fs';
 import { initDb, type Db } from './src/db.ts';
+
+// Startup logger: writes critical startup events to a file Electron can read
+function startupLog(msg: string) {
+  const logPath = process.env.ELECTRON_STARTUP_LOG;
+  if (logPath) {
+    try { fs.appendFileSync(logPath, `[${new Date().toISOString()}] ${msg}\n`); } catch (_) {}
+  }
+  console.log(msg);
+}
+
 let db: Db;
 import Anthropic from '@anthropic-ai/sdk';
 
@@ -481,7 +491,8 @@ app.post('/api/sync/pull', async (_req, res) => {
 // ==================== END NEON SYNC ====================
 
 // Read app version from package.json
-const appRoot = process.env.APP_ROOT || path.dirname(fileURLToPath(import.meta.url));
+// In CJS bundles (Electron), import.meta.url is empty — fall back to __dirname or cwd
+const appRoot = process.env.APP_ROOT || (import.meta.url ? path.dirname(fileURLToPath(import.meta.url)) : (typeof __dirname !== 'undefined' ? __dirname : process.cwd()));
 const pkgPath = path.join(appRoot, 'package.json');
 const APP_VERSION = (fs.existsSync(pkgPath) ? JSON.parse(fs.readFileSync(pkgPath, 'utf-8')).version : 'unknown').replace(/\.0$/, '');
 
@@ -3745,17 +3756,17 @@ app.post('/api/migrate-to-pg', async (req, res) => {
 
 // Vite middleware setup
 async function startServer() {
-  console.log('[startup] Starting server... NODE_ENV=' + process.env.NODE_ENV);
-  console.log('[startup] Initializing database...');
+  startupLog('[startup] Starting server... NODE_ENV=' + process.env.NODE_ENV);
+  startupLog('[startup] Initializing database...');
   db = await initDb();
-  console.log('[startup] Database initialized successfully');
+  startupLog('[startup] Database initialized successfully');
   // Initialize Neon PG pool for background sync (non-blocking)
-  initNeonPool().catch(err => console.error('[neon-sync] Init error:', err.message));
+  initNeonPool().catch(err => startupLog('[neon-sync] Init error: ' + err.message));
 
   // Determine if we should run in production mode:
   // - NODE_ENV=production, or
   // - dist/ folder exists (built frontend available)
-  const appRoot = process.env.APP_ROOT || path.dirname(fileURLToPath(import.meta.url));
+  const appRoot = process.env.APP_ROOT || (import.meta.url ? path.dirname(fileURLToPath(import.meta.url)) : (typeof __dirname !== 'undefined' ? __dirname : process.cwd()));
   const distPath = path.join(appRoot, 'dist');
   const isProduction = process.env.NODE_ENV === 'production' || fs.existsSync(distPath);
   console.log(`[startup] Mode: ${isProduction ? 'production' : 'development'}, distPath=${distPath}, distExists=${fs.existsSync(distPath)}`);
@@ -3780,12 +3791,12 @@ async function startServer() {
   }
 
   const server = app.listen(PORT, '0.0.0.0', () => {
-    console.log(`Server running on http://localhost:${PORT}`);
+    startupLog(`[startup] Server running on http://localhost:${PORT}`);
   });
 
   server.on('error', async (err: any) => {
     if (err.code === 'EADDRINUSE') {
-      console.log(`[startup] Port ${PORT} is in use. Attempting to kill existing process...`);
+      startupLog(`[startup] Port ${PORT} is in use. Attempting to kill existing process...`);
       try {
         const { exec } = await import('child_process');
         // Try to kill whatever is on that port (Windows)
@@ -3811,5 +3822,5 @@ async function startServer() {
 }
 
 startServer().catch(err => {
-  console.error('[startup] Fatal error:', err);
+  startupLog('[startup] Fatal error: ' + (err instanceof Error ? err.message + '\n' + err.stack : String(err)));
 });

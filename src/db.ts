@@ -1,6 +1,16 @@
 import { type Db, createSqliteDb, createPgDb } from './db-wrapper.ts';
+import fs from 'fs';
 
 export type { Db, DbClient, DbRunResult } from './db-wrapper.ts';
+
+// Startup logger: writes to ELECTRON_STARTUP_LOG if set
+function dbStartupLog(msg: string) {
+  const logPath = process.env.ELECTRON_STARTUP_LOG;
+  if (logPath) {
+    try { fs.appendFileSync(logPath, `[${new Date().toISOString()}] ${msg}\n`); } catch (_) {}
+  }
+  console.log(msg);
+}
 
 // ─── PostgreSQL Schema (all columns included from the start) ────────────────
 
@@ -222,11 +232,13 @@ const COMPETITION_MIGRATIONS: [string, string][] = [
 // ─── Initialization Functions ───────────────────────────────────────────────
 
 async function initSqliteDb(): Promise<Db> {
+  dbStartupLog('[db] Loading better-sqlite3...');
   const Database = (await import('better-sqlite3')).default;
+  dbStartupLog('[db] better-sqlite3 loaded');
   const path = await import('path');
-  const fs = await import('fs');
 
   const dbPath = process.env.DB_PATH || path.resolve(process.cwd(), 'fm_stats.db');
+  dbStartupLog('[db] DB path: ' + dbPath);
 
   if (process.env.DB_PATH) {
     const dir = path.dirname(dbPath);
@@ -384,27 +396,41 @@ async function runDataMigrations(db: Db): Promise<void> {
 export async function initDb(): Promise<Db> {
   // Always use SQLite as the primary DB for instant local performance.
   // If DATABASE_URL is set, Neon PG is used only for background sync (see server.ts).
-  console.log('[db] Using SQLite (local primary)');
+  dbStartupLog('[db] Using SQLite (local primary)');
   const sqliteDb = await initSqliteDb();
+  dbStartupLog('[db] SQLite initialized successfully');
 
-  // If DATABASE_URL is set and SQLite is empty, pull data from PG
+  // If DATABASE_URL is set and SQLite is empty, pull data from PG (with timeout)
   if (process.env.DATABASE_URL) {
     try {
       const seasonCount = await sqliteDb.get('SELECT COUNT(*) as count FROM seasons') as { count: number };
+      dbStartupLog('[db] SQLite season count: ' + seasonCount.count);
       if (seasonCount.count === 0) {
-        console.log('[db] SQLite is empty, attempting to pull data from PostgreSQL...');
-        const pgDb = await initPgDb();
-        await pullFromPg(pgDb, sqliteDb);
-        pgDb.close();
-        console.log('[db] Successfully pulled data from PostgreSQL to SQLite');
+        dbStartupLog('[db] SQLite is empty, attempting to pull data from PostgreSQL...');
+        // Race PG pull against a 15-second timeout to prevent hanging on slow/unreachable PG
+        const pgPullResult = await Promise.race([
+          (async () => {
+            const pgDb = await initPgDb();
+            await pullFromPg(pgDb, sqliteDb);
+            pgDb.close();
+            return 'success' as const;
+          })(),
+          new Promise<'timeout'>((resolve) => setTimeout(() => resolve('timeout'), 15000)),
+        ]);
+        if (pgPullResult === 'timeout') {
+          dbStartupLog('[db] PG pull timed out after 15s — continuing with empty SQLite');
+        } else {
+          dbStartupLog('[db] Successfully pulled data from PostgreSQL to SQLite');
+        }
       } else {
-        console.log('[db] SQLite has data, skipping PG pull');
+        dbStartupLog('[db] SQLite has data, skipping PG pull');
       }
     } catch (err: any) {
-      console.error('[db] PG pull failed (continuing with empty SQLite):', err.message);
+      dbStartupLog('[db] PG pull failed (continuing with empty SQLite): ' + err.message);
     }
   }
 
+  dbStartupLog('[db] initDb complete');
   return sqliteDb;
 }
 
