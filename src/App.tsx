@@ -920,6 +920,12 @@ export default function App() {
   const saveSectionOrder = (order: string[]) => {
     setSectionOrder(order);
     localStorage.setItem('fm-section-order', JSON.stringify(order));
+    // Persist to server for cross-device sync
+    fetch('/api/preferences/section-order', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ order }),
+    }).catch(() => {});
   };
 
   const moveSectionInOrder = (sectionId: string, direction: -1 | 1) => {
@@ -954,6 +960,17 @@ export default function App() {
   useEffect(() => {
     fetchSeasons();
     fetch('/api/version').then(r => r.json()).then(d => setAppVersion(d.version)).catch(() => {});
+    // Load section order from server for cross-device sync
+    fetch('/api/preferences/section-order').then(r => r.json()).then(data => {
+      if (data.order && Array.isArray(data.order)) {
+        const allSections = new Set(DEFAULT_SECTION_ORDER);
+        const validSaved = data.order.filter((s: string) => allSections.has(s));
+        const missing = DEFAULT_SECTION_ORDER.filter(s => !validSaved.includes(s));
+        const merged = [...validSaved, ...missing];
+        setSectionOrder(merged);
+        localStorage.setItem('fm-section-order', JSON.stringify(merged));
+      }
+    }).catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -7589,13 +7606,13 @@ export default function App() {
                       </thead>
                       <tbody className="divide-y divide-gray-800/50">
                         {[
-                          { label: 'Win Rate', v1: h1.winRate, v2: h2.winRate, fmt: (v: number) => `${v.toFixed(0)}%`, higherBetter: true },
-                          { label: 'Goals/Match', v1: h1.avgGF, v2: h2.avgGF, fmt: (v: number) => v.toFixed(1), higherBetter: true },
-                          { label: 'Conceded/Match', v1: h1.avgGA, v2: h2.avgGA, fmt: (v: number) => v.toFixed(1), higherBetter: false },
-                          { label: 'Avg Possession', v1: h1.avgPoss, v2: h2.avgPoss, fmt: (v: number) => `${v.toFixed(1)}%`, higherBetter: true },
-                          { label: 'Avg xG', v1: h1.avgXg, v2: h2.avgXg, fmt: (v: number) => v.toFixed(2), higherBetter: true },
+                          { label: 'Win Rate', v1: h1.winRate, v2: h2.winRate, fmt: (v: number) => `${v.toFixed(0)}%`, higherBetter: true, drillKey: 'result' },
+                          { label: 'Goals/Match', v1: h1.avgGF, v2: h2.avgGF, fmt: (v: number) => v.toFixed(1), higherBetter: true, drillKey: 'goals_for' },
+                          { label: 'Conceded/Match', v1: h1.avgGA, v2: h2.avgGA, fmt: (v: number) => v.toFixed(1), higherBetter: false, drillKey: 'goals_against' },
+                          { label: 'Avg Possession', v1: h1.avgPoss, v2: h2.avgPoss, fmt: (v: number) => `${v.toFixed(1)}%`, higherBetter: true, drillKey: 'possession' },
+                          { label: 'Avg xG', v1: h1.avgXg, v2: h2.avgXg, fmt: (v: number) => v.toFixed(2), higherBetter: true, drillKey: 'xg' },
                         ].filter(r => r.v1 > 0 || r.v2 > 0).map(row => (
-                          <tr key={row.label}>
+                          <tr key={row.label} className="cursor-pointer hover:bg-gray-800/30 transition-colors" onClick={() => setStatDrillDown({ title: row.label, key: row.drillKey })}>
                             <td className="text-gray-300 py-2 pr-4 font-medium">{row.label}</td>
                             <td className="text-center text-white font-bold py-2">{row.fmt(row.v1)}</td>
                             <td className="text-center text-white font-bold py-2">{row.fmt(row.v2)}</td>
@@ -7625,6 +7642,7 @@ export default function App() {
               const monthData = Object.entries(monthMap)
                 .sort(([a], [b]) => a.localeCompare(b))
                 .map(([month, data]) => ({
+                  rawMonth: month,
                   month: new Date(month + '-01').toLocaleDateString('en-US', { month: 'short', year: '2-digit' }),
                   ...data,
                   winRate: data.total > 0 ? (data.w / data.total * 100) : 0,
@@ -7640,9 +7658,9 @@ export default function App() {
                     {monthData.map(m => {
                       const intensity = m.winRate / 100;
                       return (
-                        <div key={m.month} className="rounded-lg p-3 text-center border border-gray-800/30" style={{
+                        <div key={m.month} className="rounded-lg p-3 text-center border border-gray-800/30 cursor-pointer hover:border-gray-600 transition-colors" style={{
                           backgroundColor: `rgba(${Math.round(16 + (52 - 16) * intensity)}, ${Math.round(185 * intensity)}, ${Math.round(129 * intensity)}, ${0.1 + intensity * 0.25})`
-                        }}>
+                        }} onClick={() => { setSummaryMonth(m.rawMonth); setSummaryStartMonth(''); setSummaryEndMonth(''); setShowMonthlySummary(true); }}>
                           <div className="text-[10px] text-gray-400 font-semibold uppercase">{m.month}</div>
                           <div className="text-lg font-bold text-white">{m.winRate.toFixed(0)}%</div>
                           <div className="text-[9px] text-gray-500">{m.w}W {m.d}D {m.l}L</div>
@@ -8543,10 +8561,10 @@ export default function App() {
           const totalWins = matches.filter(m => m.goals_for > m.goals_against).length;
           const totalCS = matches.filter(m => m.goals_against === 0).length;
           const milestones = [
-            { label: 'Goals Scored', value: totalGoals, thresholds: [25, 50, 75, 100, 125, 150], icon: <Target className="w-4 h-4" /> },
-            { label: 'Matches Played', value: matches.length, thresholds: [10, 20, 30, 40, 50, 60], icon: <Calendar className="w-4 h-4" /> },
-            { label: 'Wins', value: totalWins, thresholds: [10, 20, 30, 40, 50], icon: <Trophy className="w-4 h-4" /> },
-            { label: 'Clean Sheets', value: totalCS, thresholds: [5, 10, 15, 20, 25], icon: <Shield className="w-4 h-4" /> },
+            { label: 'Goals Scored', value: totalGoals, thresholds: [25, 50, 75, 100, 125, 150], icon: <Target className="w-4 h-4" />, drillKey: 'goals_for' },
+            { label: 'Matches Played', value: matches.length, thresholds: [10, 20, 30, 40, 50, 60], icon: <Calendar className="w-4 h-4" />, drillKey: 'result' },
+            { label: 'Wins', value: totalWins, thresholds: [10, 20, 30, 40, 50], icon: <Trophy className="w-4 h-4" />, drillKey: 'result' },
+            { label: 'Clean Sheets', value: totalCS, thresholds: [5, 10, 15, 20, 25], icon: <Shield className="w-4 h-4" />, drillKey: 'goals_against' },
           ];
           const activeMilestones = milestones.flatMap(m => {
             const nextThreshold = m.thresholds.find(t => t > m.value);
@@ -8568,7 +8586,7 @@ export default function App() {
               </h2>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {activeMilestones.map(m => (
-                  <div key={m.label} className="bg-[#0a0a15] rounded-xl p-3 border border-gray-800/30">
+                  <div key={m.label} className="bg-[#0a0a15] rounded-xl p-3 border border-gray-800/30 cursor-pointer hover:border-gray-600 transition-colors" onClick={() => setStatDrillDown({ title: m.label, key: m.drillKey })}>
                     <div className="flex items-center gap-2 mb-2">
                       <span className="text-gray-400">{m.icon}</span>
                       <span className="text-xs font-semibold text-gray-300">{m.label}</span>

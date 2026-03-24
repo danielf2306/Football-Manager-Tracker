@@ -106,6 +106,12 @@ const PG_SCHEMA = `
     season_label TEXT,
     FOREIGN KEY (season_id) REFERENCES seasons (id)
   );
+
+  CREATE TABLE IF NOT EXISTS preferences (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+  );
 `;
 
 // ─── SQLite Schema (base tables, migrations add columns) ────────────────────
@@ -173,6 +179,12 @@ const SQLITE_SCHEMA = `
     details TEXT,
     FOREIGN KEY (season_id) REFERENCES seasons (id),
     UNIQUE(season_id, competition)
+  );
+
+  CREATE TABLE IF NOT EXISTS preferences (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
   );
 `;
 
@@ -452,8 +464,10 @@ async function pullFromPg(pgDb: Db, sqliteDb: Db): Promise<void> {
 
   let seasonCompetitions: any[] = [];
   let seasonTrophies: any[] = [];
+  let preferences: any[] = [];
   try { seasonCompetitions = await pgDb.all('SELECT * FROM season_competitions') as any[]; } catch (_) {}
   try { seasonTrophies = await pgDb.all('SELECT * FROM season_trophies') as any[]; } catch (_) {}
+  try { preferences = await pgDb.all('SELECT * FROM preferences') as any[]; } catch (_) {}
 
   console.log(`[db] Pulling from PG: ${seasons.length} seasons, ${players.length} players, ${matches.length} matches`);
 
@@ -497,6 +511,10 @@ async function pullFromPg(pgDb: Db, sqliteDb: Db): Promise<void> {
     for (const t of seasonTrophies) {
       await tx.run('INSERT OR IGNORE INTO season_trophies (id, season_id, competition, result, details, season_label) VALUES (?, ?, ?, ?, ?, ?)',
         t.id, t.season_id, t.competition, t.result, t.details || null, t.season_label || null);
+    }
+    for (const pref of preferences) {
+      await tx.run('INSERT OR IGNORE INTO preferences (key, value, updated_at) VALUES (?, ?, ?)',
+        pref.key, pref.value, toSqlite(pref.updated_at));
     }
   });
 }
