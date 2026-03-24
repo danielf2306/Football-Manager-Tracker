@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
-import { Upload, Download, Plus, Trophy, Activity, Target, Users, ChevronDown, ChevronUp, ChevronLeft, ChevronRight, Image as ImageIcon, X, Flame, Shield, Calendar, Trash2, Edit2, Star, Swords, TrendingUp, Award, Zap, Timer, Camera, RefreshCw, Home, Plane, UserCircle, ArrowUp, ArrowDown, Settings, Palette, Check, BarChart3, FileImage, Search, Lock, Unlock, Crown, Medal, Sun, Moon, GitBranch, Sparkles, TrendingDown, MapPin, Eye } from 'lucide-react';
+import { Upload, Download, Plus, Trophy, Activity, Target, Users, ChevronDown, ChevronUp, ChevronLeft, ChevronRight, Image as ImageIcon, X, Flame, Shield, Calendar, Trash2, Edit2, Star, Swords, TrendingUp, Award, Zap, Timer, Camera, RefreshCw, Home, Plane, UserCircle, ArrowUp, ArrowDown, Settings, Palette, Check, BarChart3, FileImage, Search, Lock, Unlock, Crown, Medal, Sun, Moon, GitBranch, Sparkles, TrendingDown, MapPin, Eye, Menu } from 'lucide-react';
 import { Button } from './components/ui/button';
 import { cn } from './lib/utils';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from './components/ui/card';
@@ -650,6 +650,8 @@ export default function App() {
   const [streakDetail, setStreakDetail] = useState<{ title: string; matches: StreakMatch[]; playerName?: string; statKey?: 'goals' | 'assists' } | null>(null);
   const [showAllRatings, setShowAllRatings] = useState(false);
   const [addingCardType, setAddingCardType] = useState<'yellow' | 'red' | null>(null);
+  const [showMomentumOrForm, setShowMomentumOrForm] = useState<'momentum' | 'form'>('momentum');
+  const [isSideNavOpen, setIsSideNavOpen] = useState(false);
   
   // State for adding player to match
   const [isAddingPlayer, setIsAddingPlayer] = useState(false);
@@ -2405,7 +2407,7 @@ export default function App() {
   return (
     <div className={cn("min-h-[100dvh] font-sans pb-6 sm:pb-12 transition-colors duration-300", isDarkMode ? "bg-[#0a0a0f] text-gray-100" : "bg-gray-50 text-gray-900")}>
       <header className="text-white sticky top-0 z-10 shadow-lg shadow-black/40 transition-colors duration-500 border-b border-white/10" style={{ backgroundColor: theme.primary }}>
-        <div className="lg:max-w-7xl mx-auto px-1.5 sm:px-3 lg:px-8 h-12 sm:h-16 flex items-center justify-between gap-1.5 sm:gap-2">
+        <div className="mx-auto px-1.5 sm:px-3 lg:px-8 xl:px-12 h-12 sm:h-16 flex items-center justify-between gap-1.5 sm:gap-2">
           <div className="flex items-center gap-2 min-w-0">
             <div className="p-1.5 bg-white/15 rounded-lg hidden sm:block">
               <Trophy className="w-5 h-5 flex-shrink-0" />
@@ -2552,7 +2554,7 @@ export default function App() {
         </div>}
       </header>
 
-      <main className="lg:max-w-7xl mx-auto px-1.5 sm:px-3 lg:px-8 py-2 sm:py-6 space-y-3 sm:space-y-6" onClick={() => { if (expandedVenue) { setExpandedVenue(null); setVenueResultFilter(null); } }}>
+      <main className="mx-auto px-1.5 sm:px-3 lg:px-8 xl:px-12 py-2 sm:py-6 space-y-3 sm:space-y-6" onClick={() => { if (expandedVenue) { setExpandedVenue(null); setVenueResultFilter(null); } }}>
         {/* Mobile-only Summary buttons */}
         {selectedSeason && (
         <div className="md:hidden space-y-2">
@@ -6462,7 +6464,7 @@ export default function App() {
 
         {/* Season Totals Strip */}
         {matches.length > 0 && (
-          <div className="grid grid-cols-3 sm:grid-cols-6 gap-2 sm:gap-3">
+          <div id="section-totals" className="grid grid-cols-3 sm:grid-cols-6 gap-2 sm:gap-3">
             <div className="bg-[#12121c] rounded-xl border border-gray-800 p-3 sm:p-4 text-center cursor-pointer hover:border-gray-700 transition-colors" onClick={() => setStatDrillDown({ title: 'Match Results', key: 'result' })}>
               <p className="text-[10px] sm:text-xs text-gray-400 font-semibold uppercase mb-1">Record</p>
               <p className="text-lg sm:text-xl font-bold">
@@ -6502,103 +6504,6 @@ export default function App() {
             </div>
           </div>
         )}
-
-        {/* Momentum Chart - Last 10 Matches */}
-        {matches.length > 0 && (() => {
-          const momentumData = matches.slice(-10).map((m, idx) => {
-            const result = m.goals_for > m.goals_against ? 'W' : m.goals_for < m.goals_against ? 'L' : 'D';
-            const rawDiff = m.goals_for - m.goals_against;
-            return {
-            id: m.id,
-            opponent: m.opponent,
-            uniqueKey: `${m.opponent}_${idx}`,
-            diff: result === 'D' ? -0.4 : rawDiff,
-            result,
-            score: `${m.goals_for}-${m.goals_against}`,
-            goals_for: m.goals_for,
-            goals_against: m.goals_against,
-            competition: m.competition,
-            match_date: m.match_date,
-          };
-          });
-          return (
-            <div className="bg-[#12121c] rounded-2xl border border-gray-800 overflow-hidden shadow-lg shadow-black/30">
-              <div className="px-5 py-3 border-b border-gray-800 flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <TrendingUp className="w-5 h-5" style={{ color: theme.primary }} />
-                  <h2 className="text-lg font-bold text-white">Momentum</h2>
-                </div>
-                <span className="text-xs text-gray-500">Last {momentumData.length} matches</span>
-              </div>
-              <div className="p-2 sm:p-4">
-                <div className="h-64">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={momentumData} margin={{ top: 10, right: 5, left: -25, bottom: 50 }}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="#1e1e30" vertical={false} />
-                      <XAxis
-                        dataKey="uniqueKey"
-                        tick={(props: any) => {
-                          const { x, y, payload } = props;
-                          const name = (payload.value as string).replace(/_\d+$/, '');
-                          const isMobile = window.innerWidth < 640;
-                          const fs = isMobile ? 8 : 10;
-                          return (
-                            <text x={x} y={y + 8} textAnchor="end" fill="#6b7280" fontSize={fs} transform={`rotate(-40, ${x}, ${y + 8})`}>
-                              {name}
-                            </text>
-                          );
-                        }}
-                        axisLine={{ stroke: '#374151' }}
-                        tickLine={false}
-                        interval={0}
-                      />
-                      <YAxis
-                        tick={{ fill: '#6b7280', fontSize: 11 }}
-                        axisLine={false}
-                        tickLine={false}
-                        allowDecimals={false}
-                      />
-                      <ReferenceLine y={0} stroke="#374151" strokeWidth={1.5} />
-                      <RechartsTooltip
-                        contentStyle={{ backgroundColor: '#1a1a2e', border: '1px solid #374151', borderRadius: '12px', padding: '10px 14px', maxWidth: '220px' }}
-                        labelStyle={{ color: '#fff', fontWeight: 600, marginBottom: 4 }}
-                        content={({ active, payload }: any) => {
-                          if (!active || !payload?.[0]) return null;
-                          const d = payload[0].payload;
-                          const resultColor = d.result === 'W' ? '#34d399' : d.result === 'L' ? '#fb7185' : '#9ca3af';
-                          const resultText = d.result === 'W' ? 'Win' : d.result === 'L' ? 'Loss' : 'Draw';
-                          return (
-                            <div style={{ backgroundColor: '#1a1a2e', border: '1px solid #374151', borderRadius: '12px', padding: '10px 14px' }}>
-                              <div style={{ color: '#fff', fontWeight: 600, marginBottom: 4 }}>{d.opponent}</div>
-                              <div style={{ color: resultColor, fontWeight: 600, fontSize: 14 }}>{d.score} ({resultText})</div>
-                              <div style={{ color: getCompetitionTheme(d.competition).accent, fontSize: 11, marginTop: 4, whiteSpace: 'normal', wordBreak: 'break-word' }}>{d.competition}</div>
-                              {d.match_date && <div style={{ color: '#6b7280', fontSize: 10, marginTop: 2 }}>{new Date(d.match_date + 'T00:00:00').toLocaleDateString('en-GB')}</div>}
-                            </div>
-                          );
-                        }}
-                        cursor={{ fill: 'rgba(255,255,255,0.03)' }}
-                      />
-                      <Bar dataKey="diff" radius={[4, 4, 0, 0]} maxBarSize={40} cursor="pointer" onClick={(data: any) => { if (data?.id) setViewingMatchId(data.id); }}>
-                        {momentumData.map((entry, index) => (
-                          <Cell
-                            key={index}
-                            fill={entry.result === 'W' ? '#34d399' : entry.result === 'L' ? '#fb7185' : '#6b7280'}
-                            fillOpacity={0.85}
-                          />
-                        ))}
-                      </Bar>
-                    </BarChart>
-                  </ResponsiveContainer>
-                </div>
-                <div className="flex items-center justify-center gap-4 mt-2">
-                  <div className="flex items-center gap-1.5"><div className="w-2.5 h-2.5 rounded-full bg-emerald-400" /><span className="text-xs text-gray-500">Win</span></div>
-                  <div className="flex items-center gap-1.5"><div className="w-2.5 h-2.5 rounded-full bg-gray-500" /><span className="text-xs text-gray-500">Draw</span></div>
-                  <div className="flex items-center gap-1.5"><div className="w-2.5 h-2.5 rounded-full bg-rose-400" /><span className="text-xs text-gray-500">Loss</span></div>
-                </div>
-              </div>
-            </div>
-          );
-        })()}
 
         {/* Best Match of the Season/Competition */}
         {matches.length > 0 && (() => {
@@ -6999,7 +6904,7 @@ export default function App() {
         })()}
 
         {/* Matches List */}
-        <div className="bg-[#12121c] rounded-2xl border border-gray-800 overflow-hidden shadow-lg shadow-black/30">
+        <div id="section-matches" className="bg-[#12121c] rounded-2xl border border-gray-800 overflow-hidden shadow-lg shadow-black/30">
           <div className="px-5 py-3 border-b border-gray-800 flex items-center gap-2">
             <Calendar className="w-5 h-5" style={{ color: theme.primary }} />
             <h2 className="text-lg font-bold text-white">Matches</h2>
@@ -7307,11 +7212,9 @@ export default function App() {
           </div>
         </div>
 
-        <div className="grid lg:grid-cols-3 gap-6">
-
-          <div className="lg:col-span-2 space-y-6">
+        <div className="space-y-6">
             {/* Team Stats Grid */}
-            <div>
+            <div id="section-advanced-stats">
               <h2 className="text-xl font-bold mb-4 flex items-center gap-2 text-white">
                 <Activity className="w-5 h-5" style={{ color: theme.primary }} />
                 Advanced Team Metrics (Season Avg)
@@ -7430,59 +7333,301 @@ export default function App() {
               </div>
             </div>
 
-            {/* Option 1: Form Guide */}
-            {matches.length >= 5 && (() => {
-              const recentMatches = [...matches].slice(-10);
-              const formData = recentMatches.map((m, i) => {
-                const result = m.goals_for > m.goals_against ? 'W' : m.goals_for < m.goals_against ? 'L' : 'D';
-                const points = result === 'W' ? 3 : result === 'D' ? 1 : 0;
-                return { name: m.opponent.substring(0, 8), result, points, cumPoints: 0, gf: m.goals_for, ga: m.goals_against, idx: i };
-              });
-              let cum = 0;
-              formData.forEach(d => { cum += d.points; d.cumPoints = cum; });
-              const formString = formData.map(d => d.result).join('');
-              return (
-                <div className="bg-[#12121c] rounded-2xl border border-gray-800 p-3 sm:p-5 shadow-lg shadow-black/30">
-                  <h2 className="text-lg font-bold mb-4 flex items-center gap-2 text-white">
-                    <TrendingUp className="w-5 h-5" style={{ color: theme.primary }} />
-                    Form Guide (Last {recentMatches.length})
-                  </h2>
-                  <div className="flex gap-1 sm:gap-1.5 mb-4 justify-center flex-wrap">
-                    {formData.map((d, i) => (
-                      <div key={i} className="text-center" title={`${d.name} ${d.gf}-${d.ga}`}>
-                        <div className={cn(
-                          "w-7 h-7 sm:w-9 sm:h-9 rounded-lg flex items-center justify-center text-xs sm:text-sm font-bold border",
-                          d.result === 'W' ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-400' :
-                          d.result === 'L' ? 'bg-rose-500/20 border-rose-500/40 text-rose-400' :
-                          'bg-gray-600/20 border-gray-500/40 text-gray-400'
-                        )}>
-                          {d.result}
-                        </div>
-                        <div className="text-[8px] text-gray-600 mt-1 truncate w-7 sm:w-9">{d.gf}-{d.ga}</div>
-                      </div>
-                    ))}
-                  </div>
-                  <div className="h-32">
-                    <ResponsiveContainer width="100%" height="100%">
-                      <LineChart data={formData} margin={{ top: 5, right: 10, left: -20, bottom: 5 }}>
-                        <CartesianGrid strokeDasharray="3 3" stroke="#1e1e30" />
-                        <XAxis dataKey="name" tick={{ fill: '#6b7280', fontSize: 9 }} tickLine={false} axisLine={false} />
-                        <YAxis tick={{ fill: '#6b7280', fontSize: 10 }} tickLine={false} axisLine={false} />
-                        <RechartsTooltip contentStyle={{ backgroundColor: '#1a1a2e', border: '1px solid #374151', borderRadius: '8px' }} />
-                        <Line type="monotone" dataKey="cumPoints" stroke={theme.primary} strokeWidth={2} dot={{ r: 4, fill: theme.primary }} name="Cumulative Points" />
-                      </LineChart>
-                    </ResponsiveContainer>
-                  </div>
-                  <div className="text-center mt-2">
-                    <span className="text-xs text-gray-500">Form: </span>
-                    <span className="text-sm font-mono font-bold tracking-wider">
-                      {formString.split('').map((c, i) => (
-                        <span key={i} className={c === 'W' ? 'text-emerald-400' : c === 'L' ? 'text-rose-400' : 'text-gray-400'}>{c}</span>
+            {/* Player Stats Section */}
+            {(topScorers.length > 0 || topAssisters.length > 0) && (
+              <div id="section-top-scorers" className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                {topScorers.length > 0 && (
+                  <div className="bg-[#12121c] rounded-2xl border border-gray-800 overflow-hidden shadow-lg shadow-black/30">
+                    <div className="px-5 py-3 border-b border-gray-800 flex items-center justify-between">
+                      <span className="flex items-center gap-2">
+                        <Target className="w-5 h-5 text-emerald-400" />
+                        <h3 className="text-lg font-bold text-white">Top Scorers</h3>
+                      </span>
+                      <span className="text-xs font-bold text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full">
+                        {topScorers.reduce((a, p) => a + p.goals, 0)} total
+                      </span>
+                    </div>
+                    <div className="divide-y divide-gray-800/50">
+                      {displayedScorers.map((p, i) => (
+                        <button key={p.name} className="w-full px-4 py-2.5 flex items-center gap-3 hover:bg-gray-800/30 transition-colors text-left" onClick={() => handlePlayerClick(p)}>
+                          <span className={cn("w-5 text-center font-bold text-xs", i === 0 ? 'text-amber-400' : i === 1 ? 'text-gray-300' : i === 2 ? 'text-amber-700' : 'text-gray-600')}>
+                            {i + 1}
+                          </span>
+                          <div className="flex-1 min-w-0">
+                            <span className="text-sm font-medium text-white truncate block">{p.name}</span>
+                            <span className="text-[10px] text-gray-500">{p.matches_played} apps</span>
+                          </div>
+                          <span className="text-sm font-bold text-emerald-400">{p.goals}</span>
+                        </button>
                       ))}
+                    </div>
+                    {topScorers.length > 5 && (
+                      <button
+                        onClick={() => setShowAllScorers(!showAllScorers)}
+                        className="w-full p-2.5 text-xs font-medium hover:bg-gray-800/40 transition-colors flex items-center justify-center gap-1 border-t border-gray-800"
+                        style={{ color: theme.primary }}
+                      >
+                        {showAllScorers ? <><ChevronUp className="w-3.5 h-3.5" /> Show Top 5</> : <><ChevronDown className="w-3.5 h-3.5" /> View All {topScorers.length}</>}
+                      </button>
+                    )}
+                  </div>
+                )}
+                {topAssisters.length > 0 && (
+                  <div className="bg-[#12121c] rounded-2xl border border-gray-800 overflow-hidden shadow-lg shadow-black/30">
+                    <div className="px-5 py-3 border-b border-gray-800 flex items-center justify-between">
+                      <span className="flex items-center gap-2">
+                        <TrendingUp className="w-5 h-5 text-blue-400" />
+                        <h3 className="text-lg font-bold text-white">Top Assisters</h3>
+                      </span>
+                      <span className="text-xs font-bold text-blue-400 bg-blue-500/10 px-2 py-0.5 rounded-full">
+                        {topAssisters.reduce((a, p) => a + p.assists, 0)} total
+                      </span>
+                    </div>
+                    <div className="divide-y divide-gray-800/50">
+                      {displayedAssisters.map((p, i) => (
+                        <button key={p.name} className="w-full px-4 py-2.5 flex items-center gap-3 hover:bg-gray-800/30 transition-colors text-left" onClick={() => handlePlayerClick(p)}>
+                          <span className={cn("w-5 text-center font-bold text-xs", i === 0 ? 'text-amber-400' : i === 1 ? 'text-gray-300' : i === 2 ? 'text-amber-700' : 'text-gray-600')}>
+                            {i + 1}
+                          </span>
+                          <div className="flex-1 min-w-0">
+                            <span className="text-sm font-medium text-white truncate block">{p.name}</span>
+                            <span className="text-[10px] text-gray-500">{p.matches_played} apps</span>
+                          </div>
+                          <span className="text-sm font-bold text-blue-400">{p.assists}</span>
+                        </button>
+                      ))}
+                    </div>
+                    {topAssisters.length > 5 && (
+                      <button
+                        onClick={() => setShowAllAssisters(!showAllAssisters)}
+                        className="w-full p-2.5 text-xs font-medium hover:bg-gray-800/40 transition-colors flex items-center justify-center gap-1 border-t border-gray-800"
+                        style={{ color: theme.primary }}
+                      >
+                        {showAllAssisters ? <><ChevronUp className="w-3.5 h-3.5" /> Show Top 5</> : <><ChevronDown className="w-3.5 h-3.5" /> View All {topAssisters.length}</>}
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Player Ratings Table */}
+            {playerStats.some(p => p.avg_rating && p.avg_rating > 0) && (() => {
+              const ratedPlayers = [...playerStats]
+                .filter(p => p.avg_rating && p.avg_rating > 0)
+                .sort((a, b) => (b.avg_rating || 0) - (a.avg_rating || 0))
+                .slice(0, 5);
+              if (ratedPlayers.length === 0) return null;
+              return (
+                <div id="section-ratings" className="bg-[#12121c] rounded-2xl border border-gray-800 overflow-hidden shadow-lg shadow-black/30">
+                  <div className="px-5 py-3 border-b border-gray-800 flex items-center justify-between">
+                    <span className="flex items-center gap-2">
+                      <Star className="w-5 h-5 text-amber-400" />
+                      <h3 className="text-lg font-bold text-white">Player Ratings</h3>
                     </span>
-                    <span className="text-xs text-gray-500 ml-2">
-                      ({formData.filter(d => d.result === 'W').length}W {formData.filter(d => d.result === 'D').length}D {formData.filter(d => d.result === 'L').length}L)
-                    </span>
+                    <button
+                      onClick={() => setShowAllRatings(true)}
+                      className="text-xs font-medium px-3 py-1 rounded-lg border border-gray-700 text-gray-300 hover:bg-gray-800 transition-colors"
+                    >
+                      View All
+                    </button>
+                  </div>
+                  <div className="divide-y divide-gray-800/50">
+                    {ratedPlayers.map((p, i) => {
+                      const rating = p.avg_rating || 0;
+                      const ratingColor = getRatingColor(rating);
+                      const ratingBg = getRatingBg(rating);
+                      return (
+                        <button key={p.name} className="w-full px-4 py-2.5 flex items-center gap-3 hover:bg-gray-800/30 transition-colors text-left" onClick={() => handlePlayerClick(p)}>
+                          <span className={cn("w-5 text-center font-bold text-xs", i === 0 ? 'text-amber-400' : i === 1 ? 'text-gray-300' : i === 2 ? 'text-amber-700' : 'text-gray-600')}>
+                            {i + 1}
+                          </span>
+                          <div className="flex-1 min-w-0">
+                            <span className="text-sm font-medium text-white truncate block">{p.name}</span>
+                            <span className="text-[10px] text-gray-500">{p.matches_played} apps</span>
+                          </div>
+                          <span className={`font-bold text-sm px-2 py-0.5 rounded-lg border ${ratingColor} ${ratingBg}`}>
+                            {rating.toFixed(2)}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })()}
+
+            {/* Momentum / Form Toggle */}
+            {matches.length > 0 && (() => {
+              return (
+                <div id="section-momentum-form" className="bg-[#12121c] rounded-2xl border border-gray-800 overflow-hidden shadow-lg shadow-black/30">
+                  <div className="px-5 py-3 border-b border-gray-800 flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <TrendingUp className="w-5 h-5" style={{ color: theme.primary }} />
+                      <h2 className="text-lg font-bold text-white">{showMomentumOrForm === 'momentum' ? 'Momentum' : 'Form Guide'}</h2>
+                    </div>
+                    <div className="flex items-center gap-1 bg-gray-800/60 rounded-lg p-0.5">
+                      <button
+                        onClick={() => setShowMomentumOrForm('momentum')}
+                        className={cn(
+                          "px-3 py-1 text-xs font-medium rounded-md transition-colors",
+                          showMomentumOrForm === 'momentum' ? 'bg-gray-700 text-white' : 'text-gray-500 hover:text-gray-300'
+                        )}
+                      >
+                        Momentum
+                      </button>
+                      <button
+                        onClick={() => setShowMomentumOrForm('form')}
+                        className={cn(
+                          "px-3 py-1 text-xs font-medium rounded-md transition-colors",
+                          showMomentumOrForm === 'form' ? 'bg-gray-700 text-white' : 'text-gray-500 hover:text-gray-300'
+                        )}
+                      >
+                        Form
+                      </button>
+                    </div>
+                  </div>
+                  <div className="p-2 sm:p-4">
+                    {showMomentumOrForm === 'momentum' ? (() => {
+                      const momentumData = matches.slice(-10).map((m, idx) => {
+                        const result = m.goals_for > m.goals_against ? 'W' : m.goals_for < m.goals_against ? 'L' : 'D';
+                        const rawDiff = m.goals_for - m.goals_against;
+                        return {
+                          id: m.id,
+                          opponent: m.opponent,
+                          uniqueKey: `${m.opponent}_${idx}`,
+                          diff: result === 'D' ? -0.4 : rawDiff,
+                          result,
+                          score: `${m.goals_for}-${m.goals_against}`,
+                          goals_for: m.goals_for,
+                          goals_against: m.goals_against,
+                          competition: m.competition,
+                          match_date: m.match_date,
+                        };
+                      });
+                      return (
+                        <>
+                          <div className="flex items-center justify-end mb-2">
+                            <span className="text-xs text-gray-500">Last {momentumData.length} matches</span>
+                          </div>
+                          <div className="h-64">
+                            <ResponsiveContainer width="100%" height="100%">
+                              <BarChart data={momentumData} margin={{ top: 10, right: 5, left: -25, bottom: 50 }}>
+                                <CartesianGrid strokeDasharray="3 3" stroke="#1e1e30" vertical={false} />
+                                <XAxis
+                                  dataKey="uniqueKey"
+                                  tick={(props: any) => {
+                                    const { x, y, payload } = props;
+                                    const name = (payload.value as string).replace(/_\d+$/, '');
+                                    const isMobile = window.innerWidth < 640;
+                                    const fs = isMobile ? 8 : 10;
+                                    return (
+                                      <text x={x} y={y + 8} textAnchor="end" fill="#6b7280" fontSize={fs} transform={`rotate(-40, ${x}, ${y + 8})`}>
+                                        {name}
+                                      </text>
+                                    );
+                                  }}
+                                  axisLine={{ stroke: '#374151' }}
+                                  tickLine={false}
+                                  interval={0}
+                                />
+                                <YAxis
+                                  tick={{ fill: '#6b7280', fontSize: 11 }}
+                                  axisLine={false}
+                                  tickLine={false}
+                                  allowDecimals={false}
+                                />
+                                <ReferenceLine y={0} stroke="#374151" strokeWidth={1.5} />
+                                <RechartsTooltip
+                                  contentStyle={{ backgroundColor: '#1a1a2e', border: '1px solid #374151', borderRadius: '12px', padding: '10px 14px', maxWidth: '220px' }}
+                                  labelStyle={{ color: '#fff', fontWeight: 600, marginBottom: 4 }}
+                                  content={({ active, payload }: any) => {
+                                    if (!active || !payload?.[0]) return null;
+                                    const d = payload[0].payload;
+                                    const resultColor = d.result === 'W' ? '#34d399' : d.result === 'L' ? '#fb7185' : '#9ca3af';
+                                    const resultText = d.result === 'W' ? 'Win' : d.result === 'L' ? 'Loss' : 'Draw';
+                                    return (
+                                      <div style={{ backgroundColor: '#1a1a2e', border: '1px solid #374151', borderRadius: '12px', padding: '10px 14px' }}>
+                                        <div style={{ color: '#fff', fontWeight: 600, marginBottom: 4 }}>{d.opponent}</div>
+                                        <div style={{ color: resultColor, fontWeight: 600, fontSize: 14 }}>{d.score} ({resultText})</div>
+                                        <div style={{ color: getCompetitionTheme(d.competition).accent, fontSize: 11, marginTop: 4, whiteSpace: 'normal', wordBreak: 'break-word' }}>{d.competition}</div>
+                                        {d.match_date && <div style={{ color: '#6b7280', fontSize: 10, marginTop: 2 }}>{new Date(d.match_date + 'T00:00:00').toLocaleDateString('en-GB')}</div>}
+                                      </div>
+                                    );
+                                  }}
+                                  cursor={{ fill: 'rgba(255,255,255,0.03)' }}
+                                />
+                                <Bar dataKey="diff" radius={[4, 4, 0, 0]} maxBarSize={40} cursor="pointer" onClick={(data: any) => { if (data?.id) setViewingMatchId(data.id); }}>
+                                  {momentumData.map((entry, index) => (
+                                    <Cell
+                                      key={index}
+                                      fill={entry.result === 'W' ? '#34d399' : entry.result === 'L' ? '#fb7185' : '#6b7280'}
+                                      fillOpacity={0.85}
+                                    />
+                                  ))}
+                                </Bar>
+                              </BarChart>
+                            </ResponsiveContainer>
+                          </div>
+                          <div className="flex items-center justify-center gap-4 mt-2">
+                            <div className="flex items-center gap-1.5"><div className="w-2.5 h-2.5 rounded-full bg-emerald-400" /><span className="text-xs text-gray-500">Win</span></div>
+                            <div className="flex items-center gap-1.5"><div className="w-2.5 h-2.5 rounded-full bg-gray-500" /><span className="text-xs text-gray-500">Draw</span></div>
+                            <div className="flex items-center gap-1.5"><div className="w-2.5 h-2.5 rounded-full bg-rose-400" /><span className="text-xs text-gray-500">Loss</span></div>
+                          </div>
+                        </>
+                      );
+                    })() : (() => {
+                      const recentMatches = [...matches].slice(-10);
+                      const formData = recentMatches.map((m, i) => {
+                        const result = m.goals_for > m.goals_against ? 'W' : m.goals_for < m.goals_against ? 'L' : 'D';
+                        const points = result === 'W' ? 3 : result === 'D' ? 1 : 0;
+                        return { name: m.opponent.substring(0, 8), result, points, cumPoints: 0, gf: m.goals_for, ga: m.goals_against, idx: i };
+                      });
+                      let cum = 0;
+                      formData.forEach(d => { cum += d.points; d.cumPoints = cum; });
+                      const formString = formData.map(d => d.result).join('');
+                      return (
+                        <>
+                          <div className="flex gap-1 sm:gap-1.5 mb-4 justify-center flex-wrap">
+                            {formData.map((d, i) => (
+                              <div key={i} className="text-center" title={`${d.name} ${d.gf}-${d.ga}`}>
+                                <div className={cn(
+                                  "w-7 h-7 sm:w-9 sm:h-9 rounded-lg flex items-center justify-center text-xs sm:text-sm font-bold border",
+                                  d.result === 'W' ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-400' :
+                                  d.result === 'L' ? 'bg-rose-500/20 border-rose-500/40 text-rose-400' :
+                                  'bg-gray-600/20 border-gray-500/40 text-gray-400'
+                                )}>
+                                  {d.result}
+                                </div>
+                                <div className="text-[8px] text-gray-600 mt-1 truncate w-7 sm:w-9">{d.gf}-{d.ga}</div>
+                              </div>
+                            ))}
+                          </div>
+                          <div className="h-32">
+                            <ResponsiveContainer width="100%" height="100%">
+                              <LineChart data={formData} margin={{ top: 5, right: 10, left: -20, bottom: 5 }}>
+                                <CartesianGrid strokeDasharray="3 3" stroke="#1e1e30" />
+                                <XAxis dataKey="name" tick={{ fill: '#6b7280', fontSize: 9 }} tickLine={false} axisLine={false} />
+                                <YAxis tick={{ fill: '#6b7280', fontSize: 10 }} tickLine={false} axisLine={false} />
+                                <RechartsTooltip contentStyle={{ backgroundColor: '#1a1a2e', border: '1px solid #374151', borderRadius: '8px' }} />
+                                <Line type="monotone" dataKey="cumPoints" stroke={theme.primary} strokeWidth={2} dot={{ r: 4, fill: theme.primary }} name="Cumulative Points" />
+                              </LineChart>
+                            </ResponsiveContainer>
+                          </div>
+                          <div className="text-center mt-2">
+                            <span className="text-xs text-gray-500">Form: </span>
+                            <span className="text-sm font-mono font-bold tracking-wider">
+                              {formString.split('').map((c, i) => (
+                                <span key={i} className={c === 'W' ? 'text-emerald-400' : c === 'L' ? 'text-rose-400' : 'text-gray-400'}>{c}</span>
+                              ))}
+                            </span>
+                            <span className="text-xs text-gray-500 ml-2">
+                              ({formData.filter(d => d.result === 'W').length}W {formData.filter(d => d.result === 'D').length}D {formData.filter(d => d.result === 'L').length}L)
+                            </span>
+                          </div>
+                        </>
+                      );
+                    })()}
                   </div>
                 </div>
               );
@@ -7757,127 +7902,6 @@ export default function App() {
               </div>
             )}
 
-            {/* Player Stats Section */}
-            <div className="grid md:grid-cols-2 gap-6">
-              {/* Top Scorers */}
-              <div className="bg-[#12121c] rounded-2xl border border-gray-800 overflow-hidden shadow-lg shadow-black/30">
-                <div className="px-5 py-3 border-b border-gray-800 flex items-center justify-between">
-                  <span className="flex items-center gap-2">
-                    <Target className="w-5 h-5 text-emerald-400" />
-                    <h3 className="text-lg font-bold text-white">Top Scorers</h3>
-                  </span>
-                  <span className="text-xs font-normal text-gray-500 bg-gray-800 px-2 py-1 rounded-full">
-                    {topScorers.length}
-                  </span>
-                </div>
-                <div>
-                  {topScorers.length > 0 ? (
-                    <div className="divide-y divide-gray-800/80">
-                      {displayedScorers.map((player, index) => (
-                        <div key={player.id} className="flex items-center justify-between px-4 py-3 hover:bg-gray-800/40 transition-colors">
-                          <div className="flex items-center gap-3 min-w-0">
-                            {index < 3 ? (
-                              <Award className={`w-4 h-4 flex-shrink-0 ${index === 0 ? 'text-yellow-400' : index === 1 ? 'text-gray-400' : 'text-amber-600'}`} />
-                            ) : (
-                              <span className="text-gray-600 font-mono text-sm w-4 text-center flex-shrink-0">{index + 1}</span>
-                            )}
-                            <button
-                              className="text-sm font-medium text-gray-200 hover:underline transition-colors text-left truncate"
-                              onMouseEnter={e => (e.currentTarget.style.color = theme.primary)}
-                              onMouseLeave={e => (e.currentTarget.style.color = '')}
-                              onClick={() => handlePlayerClick(player)}
-                            >
-                              {player.name}
-                            </button>
-                          </div>
-                          <div className="flex items-center gap-3 flex-shrink-0">
-                            <span className="text-xs text-gray-600">{player.matches_played} apps</span>
-                            <span className="font-bold text-lg text-emerald-400 w-8 text-right">{player.goals}</span>
-                          </div>
-                        </div>
-                      ))}
-                      {topScorers.length > 5 && (
-                        <button
-                          onClick={() => setShowAllScorers(!showAllScorers)}
-                          className="w-full p-3 text-sm font-medium hover:bg-gray-800/40 transition-colors flex items-center justify-center gap-1"
-                          style={{ color: theme.primary }}
-                        >
-                          {showAllScorers ? (
-                            <><ChevronUp className="w-4 h-4" /> Show Less</>
-                          ) : (
-                            <><ChevronDown className="w-4 h-4" /> View All {topScorers.length} Scorers</>
-                          )}
-                        </button>
-                      )}
-                    </div>
-                  ) : (
-                    <div className="p-8 text-center text-gray-500">
-                      No goalscorers recorded yet.
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              {/* Top Assisters */}
-              <div className="bg-[#12121c] rounded-2xl border border-gray-800 overflow-hidden shadow-lg shadow-black/30">
-                <div className="px-5 py-3 border-b border-gray-800 flex items-center justify-between">
-                  <span className="flex items-center gap-2">
-                    <TrendingUp className="w-5 h-5 text-blue-400" />
-                    <h3 className="text-lg font-bold text-white">Top Assisters</h3>
-                  </span>
-                  <span className="text-xs font-normal text-gray-500 bg-gray-800 px-2 py-1 rounded-full">
-                    {topAssisters.length}
-                  </span>
-                </div>
-                <div>
-                  {topAssisters.length > 0 ? (
-                    <div className="divide-y divide-gray-800/80">
-                      {displayedAssisters.map((player, index) => (
-                        <div key={player.id} className="flex items-center justify-between px-4 py-3 hover:bg-gray-800/40 transition-colors">
-                          <div className="flex items-center gap-3 min-w-0">
-                            {index < 3 ? (
-                              <Award className={`w-4 h-4 flex-shrink-0 ${index === 0 ? 'text-yellow-400' : index === 1 ? 'text-gray-400' : 'text-amber-600'}`} />
-                            ) : (
-                              <span className="text-gray-600 font-mono text-sm w-4 text-center flex-shrink-0">{index + 1}</span>
-                            )}
-                            <button
-                              className="text-sm font-medium text-gray-200 hover:underline transition-colors text-left truncate"
-                              onMouseEnter={e => (e.currentTarget.style.color = theme.primary)}
-                              onMouseLeave={e => (e.currentTarget.style.color = '')}
-                              onClick={() => handlePlayerClick(player)}
-                            >
-                              {player.name}
-                            </button>
-                          </div>
-                          <div className="flex items-center gap-3 flex-shrink-0">
-                            <span className="text-xs text-gray-600">{player.matches_played} apps</span>
-                            <span className="font-bold text-lg text-blue-400 w-8 text-right">{player.assists}</span>
-                          </div>
-                        </div>
-                      ))}
-                      {topAssisters.length > 5 && (
-                        <button
-                          onClick={() => setShowAllAssisters(!showAllAssisters)}
-                          className="w-full p-3 text-sm font-medium hover:bg-gray-800/40 transition-colors flex items-center justify-center gap-1"
-                          style={{ color: theme.primary }}
-                        >
-                          {showAllAssisters ? (
-                            <><ChevronUp className="w-4 h-4" /> Show Less</>
-                          ) : (
-                            <><ChevronDown className="w-4 h-4" /> View All {topAssisters.length} Assisters</>
-                          )}
-                        </button>
-                      )}
-                    </div>
-                  ) : (
-                    <div className="p-8 text-center text-gray-500">
-                      No assists recorded yet.
-                    </div>
-                  )}
-                </div>
-              </div>
-            </div>
-
             {/* Option 6: Player Impact Score */}
             {playerStats.length > 0 && matches.length > 0 && (() => {
               const impactScores = playerStats.map(p => {
@@ -7890,11 +7914,11 @@ export default function App() {
                 // Weighted impact: 30% win rate contribution, 25% goals/match, 20% assists/match, 25% avg rating
                 const impact = (winRateWith * 0.30) + (goalsPerMatch * 25 * 0.25) + (assistsPerMatch * 25 * 0.20) + (rating * 3 * 0.25);
                 return { ...p, impact: Number(impact.toFixed(1)), winRateWith: Number(winRateWith.toFixed(0)), playerMatches: playerMatches.length, goalsPerMatch, assistsPerMatch };
-              }).filter(p => p.playerMatches >= 20).sort((a, b) => b.impact - a.impact).slice(0, 10);
+              }).filter(p => p.playerMatches >= 20).sort((a, b) => b.impact - a.impact).slice(0, 5);
 
               if (impactScores.length === 0) return null;
               return (
-                <div className="bg-[#12121c] rounded-2xl border border-gray-800 overflow-hidden shadow-lg shadow-black/30">
+                <div id="section-impact" className="bg-[#12121c] rounded-2xl border border-gray-800 overflow-hidden shadow-lg shadow-black/30">
                   <div className="px-5 py-3 border-b border-gray-800 flex items-center gap-2">
                     <Zap className="w-5 h-5 text-amber-400" />
                     <h3 className="text-lg font-bold text-white">Player Impact Score</h3>
@@ -7924,78 +7948,12 @@ export default function App() {
               );
             })()}
 
-            {/* Player Ratings Table */}
-            {playerStats.some(p => p.avg_rating && p.avg_rating > 0) && (() => {
-              const allRatedPlayers = [...playerStats]
-                .filter(p => p.avg_rating && p.avg_rating > 0)
-                .sort((a, b) => (b.avg_rating || 0) - (a.avg_rating || 0));
-              const featuredPlayers = allRatedPlayers.filter(p => p.matches_played >= 10 && (p.avg_rating || 0) >= 7.1).slice(0, 5);
-              const otherPlayers = allRatedPlayers.filter(p => !featuredPlayers.includes(p));
-              const renderRatingRow = (player: PlayerStat, index: number) => {
-                const rating = player.avg_rating || 0;
-                const ratingColor = getRatingColor(rating);
-                const ratingBg = getRatingBg(rating);
-                return (
-                  <div key={player.id} className="flex items-center justify-between px-4 py-3 hover:bg-gray-800/40 transition-colors">
-                    <div className="flex items-center gap-3 min-w-0">
-                      {index < 3 ? (
-                        <Award className={`w-4 h-4 flex-shrink-0 ${index === 0 ? 'text-yellow-400' : index === 1 ? 'text-gray-400' : 'text-amber-600'}`} />
-                      ) : (
-                        <span className="text-gray-600 font-mono text-sm w-4 text-center flex-shrink-0">{index + 1}</span>
-                      )}
-                      <button
-                        className="text-sm font-medium text-gray-200 hover:underline transition-colors text-left truncate"
-                        onMouseEnter={e => (e.currentTarget.style.color = theme.primary)}
-                        onMouseLeave={e => (e.currentTarget.style.color = '')}
-                        onClick={() => handlePlayerClick(player)}
-                      >
-                        {player.name}
-                      </button>
-                    </div>
-                    <div className="flex items-center gap-3 flex-shrink-0">
-                      <span className="text-xs text-gray-600">{player.matches_played} apps</span>
-                      <span className={`font-bold text-lg px-3 py-0.5 rounded-lg border ${ratingColor} ${ratingBg}`}>
-                        {rating.toFixed(2)}
-                      </span>
-                    </div>
-                  </div>
-                );
-              };
-              return (
-                <div className="bg-[#12121c] rounded-2xl border border-gray-800 overflow-hidden shadow-lg shadow-black/30">
-                  <div className="px-5 py-3 border-b border-gray-800 flex items-center justify-between">
-                    <span className="flex items-center gap-2">
-                      <Star className="w-5 h-5 text-amber-400" />
-                      <h3 className="text-lg font-bold text-white">Player Ratings</h3>
-                    </span>
-                    <span className="text-xs font-normal text-gray-500 bg-gray-800 px-2 py-1 rounded-full">
-                      {allRatedPlayers.length} total
-                    </span>
-                  </div>
-                  <div>
-                    <div className="divide-y divide-gray-800/80">
-                      {featuredPlayers.map((player, index) => renderRatingRow(player, index))}
-                    </div>
-                    {otherPlayers.length > 0 && (
-                      <button
-                        onClick={() => setShowAllRatings(true)}
-                        className="w-full p-3 text-sm font-medium hover:bg-gray-800/40 transition-colors flex items-center justify-center gap-1 border-t border-gray-800"
-                        style={{ color: theme.primary }}
-                      >
-                        <ChevronDown className="w-4 h-4" /> View All {allRatedPlayers.length} Rated Players
-                      </button>
-                    )}
-                  </div>
-                </div>
-              );
-            })()}
-
             {/* Chart Section */}
             {playerStats.some(p => p.goals > 0 || p.assists > 0) && (() => {
               const allContributors = [...playerStats].filter(p => p.goals > 0 || p.assists > 0).sort((a,b) => (b.goals + b.assists) - (a.goals + a.assists));
               const chartData = allContributors.slice(0, 5);
               return (
-              <div className="bg-[#12121c] rounded-2xl border border-gray-800 overflow-hidden shadow-lg shadow-black/30">
+              <div id="section-contributions" className="bg-[#12121c] rounded-2xl border border-gray-800 overflow-hidden shadow-lg shadow-black/30">
                 <div className="px-5 py-3 border-b border-gray-800 flex items-center gap-2">
                   <Activity className="w-5 h-5" style={{ color: theme.primary }} />
                   <h3 className="text-lg font-bold text-white">Goal Contributions</h3>
@@ -8336,11 +8294,9 @@ export default function App() {
                 </div>
               </div>
             )}
-          </div>
 
-          <div className="space-y-6">
             {/* Streaks Widget */}
-            <div className="bg-[#12121c] rounded-2xl border border-gray-800 overflow-hidden shadow-lg shadow-black/30">
+            <div id="section-streaks" className="bg-[#12121c] rounded-2xl border border-gray-800 overflow-hidden shadow-lg shadow-black/30">
               <div className="px-5 py-3 border-b border-gray-800 flex items-center gap-2">
                 <Flame className="w-5 h-5 text-orange-400" />
                 <h3 className="text-lg font-bold text-white">Active Streaks</h3>
@@ -8415,7 +8371,6 @@ export default function App() {
                 </div>
               </div>
             </div>
-          </div>
         </div>
 
 
@@ -8443,7 +8398,7 @@ export default function App() {
             }];
           });
           return (
-            <div className="bg-[#12121c] rounded-2xl border border-gray-800 p-3 sm:p-5 shadow-lg shadow-black/30 mt-6">
+            <div id="section-milestones" className="bg-[#12121c] rounded-2xl border border-gray-800 p-3 sm:p-5 shadow-lg shadow-black/30 mt-6">
               <h2 className="text-lg font-bold mb-4 flex items-center gap-2 text-white">
                 <Award className="w-5 h-5 text-amber-400" />
                 Season Milestones
@@ -8729,7 +8684,7 @@ export default function App() {
           const sortedByApps = [...playerStats].sort((a, b) => b.matches_played - a.matches_played);
           const displayedApps = sortedByApps.slice(0, 5);
           return (
-            <div className="bg-[#12121c] rounded-2xl border border-gray-800 overflow-hidden shadow-lg shadow-black/30 mt-6">
+            <div id="section-appearances" className="bg-[#12121c] rounded-2xl border border-gray-800 overflow-hidden shadow-lg shadow-black/30 mt-6">
               <div className="px-5 py-3 border-b border-gray-800 flex items-center justify-between">
                 <span className="flex items-center gap-2">
                   <Users className="w-5 h-5" style={{ color: theme.primary }} />
@@ -8791,6 +8746,7 @@ export default function App() {
 
         {/* Upload Section at the bottom */}
         <div
+          id="section-upload"
           className={`bg-[#12121c] rounded-2xl border-2 overflow-hidden shadow-lg shadow-black/30 mt-6 transition-colors ${isDraggingOver ? 'border-emerald-500 bg-emerald-500/5' : 'border-gray-800'}`}
           onDragEnter={handleDragEnter}
           onDragLeave={handleDragLeave}
@@ -8958,6 +8914,64 @@ export default function App() {
         </div>
         </>)}
 
+        {/* Side Navigation Menu */}
+        {selectedSeason && matches.length > 0 && (
+          <>
+            <button
+              onClick={() => setIsSideNavOpen(!isSideNavOpen)}
+              className="fixed bottom-6 left-6 z-40 w-12 h-12 bg-[#12121c] border border-gray-700 rounded-full shadow-lg shadow-black/40 flex items-center justify-center text-gray-400 hover:text-white hover:border-gray-500 transition-all"
+              title="Navigate sections"
+            >
+              <Menu className="w-5 h-5" />
+            </button>
+            {isSideNavOpen && (
+              <motion.div
+                initial={{ opacity: 0, x: -20 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={{ opacity: 0, x: -20 }}
+                className="fixed bottom-20 left-6 z-40 bg-[#12121c] border border-gray-700 rounded-2xl shadow-2xl shadow-black/60 w-56 max-h-[70vh] overflow-y-auto"
+              >
+                <div className="px-4 py-3 border-b border-gray-800 flex items-center justify-between">
+                  <span className="text-sm font-bold text-white">Navigate</span>
+                  <button onClick={() => setIsSideNavOpen(false)} className="text-gray-500 hover:text-white transition-colors">
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+                <nav className="py-2">
+                  {[
+                    { id: 'section-totals', label: 'Season Totals', icon: <BarChart3 className="w-3.5 h-3.5" /> },
+                    { id: 'section-matches', label: 'Matches', icon: <Calendar className="w-3.5 h-3.5" /> },
+                    { id: 'section-advanced-stats', label: 'Advanced Stats', icon: <Activity className="w-3.5 h-3.5" /> },
+                    { id: 'section-top-scorers', label: 'Top Scorers & Assisters', icon: <Target className="w-3.5 h-3.5" /> },
+                    { id: 'section-ratings', label: 'Player Ratings', icon: <Star className="w-3.5 h-3.5" /> },
+                    { id: 'section-momentum-form', label: 'Momentum / Form', icon: <TrendingUp className="w-3.5 h-3.5" /> },
+                    { id: 'section-impact', label: 'Impact Score', icon: <Zap className="w-3.5 h-3.5" /> },
+                    { id: 'section-contributions', label: 'Goal Contributions', icon: <Activity className="w-3.5 h-3.5" /> },
+                    { id: 'section-streaks', label: 'Active Streaks', icon: <Flame className="w-3.5 h-3.5" /> },
+                    { id: 'section-milestones', label: 'Milestones', icon: <Award className="w-3.5 h-3.5" /> },
+                    { id: 'section-appearances', label: 'Appearances', icon: <Users className="w-3.5 h-3.5" /> },
+                    { id: 'section-upload', label: 'Upload Stats', icon: <Upload className="w-3.5 h-3.5" /> },
+                  ].map(item => (
+                    <button
+                      key={item.id}
+                      onClick={() => {
+                        const el = document.getElementById(item.id);
+                        if (el) {
+                          el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                          setIsSideNavOpen(false);
+                        }
+                      }}
+                      className="w-full flex items-center gap-2.5 px-4 py-2 text-sm text-gray-400 hover:text-white hover:bg-gray-800/50 transition-colors text-left"
+                    >
+                      <span className="text-gray-600">{item.icon}</span>
+                      {item.label}
+                    </button>
+                  ))}
+                </nav>
+              </motion.div>
+            )}
+          </>
+        )}
 
         {/* All Player Ratings Modal */}
         <AnimatePresence>
