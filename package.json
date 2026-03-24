@@ -12,13 +12,14 @@
     "lint": "tsc --noEmit",
     "start": "tsx server.ts",
     "electron:dev": "electron .",
-    "electron:build": "vite build && node electron/bundle-server.cjs && electron-builder",
+    "electron:build": "vite build && node electron/bundle-server.cjs && npx @electron/rebuild -f -w better-sqlite3 && electron-builder",
     "electron:pack": "vite build && electron-builder --dir"
   },
   "build": {
     "appId": "com.fmstats.tracker",
     "productName": "FM Stats Tracker",
     "asar": false,
+    "npmRebuild": false,
     "directories": {
       "output": "electron-dist"
     },
@@ -63,6 +64,7 @@
     "vite": "^6.2.0"
   },
   "devDependencies": {
+    "@electron/rebuild": "^4.0.3",
     "@types/better-sqlite3": "^7.6.13",
     "@types/express": "^4.17.21",
     "@types/node": "^22.14.0",
