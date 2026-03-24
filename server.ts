@@ -251,8 +251,10 @@ async function fullNeonSync() {
     const goals = await db.all('SELECT * FROM match_goals') as any[];
     let competitions: any[] = [];
     let trophies: any[] = [];
+    let preferences: any[] = [];
     try { competitions = await db.all('SELECT * FROM season_competitions') as any[]; } catch (_) {}
     try { trophies = await db.all('SELECT * FROM season_trophies') as any[]; } catch (_) {}
+    try { preferences = await db.all('SELECT * FROM preferences') as any[]; } catch (_) {}
     console.log(`[neon-sync] SQLite data: ${seasons.length} seasons, ${players.length} players, ${matches.length} matches, ${mps.length} player_stats, ${goals.length} goals`);
 
     // Set timeouts to prevent infinite hangs and deadlocks
@@ -384,6 +386,13 @@ async function fullNeonSync() {
     }
     console.log('[neon-sync] Inserted competitions & trophies');
 
+    // Sync preferences
+    try { await client.query('DELETE FROM preferences'); } catch (_) {}
+    for (const p of preferences) {
+      await client.query('INSERT INTO preferences (key, value, updated_at) VALUES ($1, $2, $3)', [p.key, p.value, p.updated_at]);
+    }
+    console.log('[neon-sync] Inserted preferences');
+
     await client.query('COMMIT');
     console.log(`[neon-sync] Full sync completed in ${Date.now() - startTime}ms (${matches.length} matches, ${players.length} players)`);
   } catch (err) {
@@ -409,7 +418,7 @@ app.post('/api/sync/pull', async (_req, res) => {
   try {
     const client = await neonPool.connect();
     try {
-      const [seasons, players, matches, mps, goals, competitions, trophies] = await Promise.all([
+      const [seasons, players, matches, mps, goals, competitions, trophies, pgPreferences] = await Promise.all([
         client.query('SELECT * FROM seasons'),
         client.query('SELECT * FROM players'),
         client.query('SELECT * FROM matches'),
@@ -417,6 +426,7 @@ app.post('/api/sync/pull', async (_req, res) => {
         client.query('SELECT * FROM match_goals'),
         client.query('SELECT * FROM season_competitions').catch(() => ({ rows: [] })),
         client.query('SELECT * FROM season_trophies').catch(() => ({ rows: [] })),
+        client.query('SELECT * FROM preferences').catch(() => ({ rows: [] })),
       ]);
 
       // Safety: don't wipe local data if cloud is empty (likely a sync failure)
@@ -475,6 +485,12 @@ app.post('/api/sync/pull', async (_req, res) => {
           await tx.run('INSERT INTO season_trophies (id, season_id, competition, result, details, season_label) VALUES (?, ?, ?, ?, ?, ?)',
             t.id, t.season_id, t.competition, t.result, t.details || null, t.season_label || null);
         }
+        // Sync preferences from cloud
+        await tx.run('DELETE FROM preferences');
+        for (const pref of pgPreferences.rows) {
+          await tx.run('INSERT INTO preferences (key, value, updated_at) VALUES (?, ?, ?)',
+            pref.key, pref.value, toSqlite(pref.updated_at));
+        }
       });
 
       console.log(`[sync/pull] Pulled from cloud: ${seasons.rows.length} seasons, ${matches.rows.length} matches, ${players.rows.length} players`);
@@ -489,6 +505,39 @@ app.post('/api/sync/pull', async (_req, res) => {
 });
 
 // ==================== END NEON SYNC ====================
+
+// ==================== PREFERENCES API ====================
+
+app.get('/api/preferences/section-order', async (_req, res) => {
+  try {
+    const row = await db.get("SELECT value FROM preferences WHERE key = 'section-order'") as { value: string } | undefined;
+    res.json({ order: row ? JSON.parse(row.value) : null });
+  } catch (err: any) {
+    console.error('[preferences] Error reading section-order:', err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.put('/api/preferences/section-order', async (req, res) => {
+  try {
+    const { order } = req.body;
+    if (!Array.isArray(order)) {
+      return res.status(400).json({ error: 'order must be an array' });
+    }
+    await db.run("DELETE FROM preferences WHERE key = 'section-order'");
+    await db.run("INSERT INTO preferences (key, value, updated_at) VALUES ('section-order', ?, CURRENT_TIMESTAMP)", JSON.stringify(order));
+    // Trigger Neon sync in background if available
+    if (neonPool) {
+      fullNeonSync().catch(err => console.error('[neon-sync] Background sync after preference change failed:', err.message));
+    }
+    res.json({ success: true });
+  } catch (err: any) {
+    console.error('[preferences] Error saving section-order:', err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ==================== END PREFERENCES API ====================
 
 // Read app version from package.json
 // In CJS bundles (Electron), import.meta.url is empty — fall back to __dirname or cwd
