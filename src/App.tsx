@@ -642,6 +642,7 @@ export default function App() {
   const [showAllScorers, setShowAllScorers] = useState(false);
   const [showAllAssisters, setShowAllAssisters] = useState(false);
   const [showAllAppearances, setShowAllAppearances] = useState(false);
+  const [showAllImpact, setShowAllImpact] = useState(false);
   const [statDrillDown, setStatDrillDown] = useState<{ title: string; key: string } | null>(null);
   const [showGoalContribDetails, setShowGoalContribDetails] = useState(false);
   const [showLastMatchAdvanced, setShowLastMatchAdvanced] = useState(false);
@@ -2420,7 +2421,7 @@ export default function App() {
   })();
 
   return (
-    <div className={cn("min-h-[100dvh] font-sans pb-6 sm:pb-12 transition-colors duration-300", isDarkMode ? "bg-[#0a0a0f] text-gray-100" : "bg-gray-50 text-gray-900")}>
+    <div className={cn("min-h-[100dvh] font-sans pb-6 sm:pb-12 transition-colors duration-300", isDarkMode ? "bg-[#0a0a0f] text-gray-100" : "bg-[#f0f2f5] text-gray-900 [&_.bg-\\[\\#12121c\\]]:bg-white [&_.bg-\\[\\#12121c\\]]:text-gray-900 [&_.border-gray-800]:border-gray-200 [&_.border-gray-800\\/50]:border-gray-200 [&_.border-gray-700]:border-gray-300 [&_.border-gray-700\\/50]:border-gray-200 [&_.text-white]:text-gray-900 [&_.text-gray-400]:text-gray-600 [&_.text-gray-500]:text-gray-500 [&_.text-gray-600]:text-gray-400 [&_.bg-\\[\\#0a0a15\\]]:bg-gray-50 [&_.bg-\\[\\#0f0f1a\\]]:bg-gray-50 [&_.bg-\\[\\#0d0d18\\]]:bg-gray-100 [&_.shadow-black\\/30]:shadow-gray-300\\/50 [&_.shadow-black\\/40]:shadow-gray-300\\/50 [&_.shadow-black\\/60]:shadow-gray-300\\/50 [&_.divide-gray-800\\/50]:divide-gray-200 [&_.divide-gray-800]:divide-gray-200 [&_.divide-gray-800\\/80]:divide-gray-200")}>
       <header className="text-white sticky top-0 z-10 shadow-lg shadow-black/40 transition-colors duration-500 border-b border-white/10" style={{ backgroundColor: theme.primary }}>
         <div className="mx-auto px-1.5 sm:px-3 lg:px-8 xl:px-12 h-12 sm:h-16 flex items-center justify-between gap-1.5 sm:gap-2">
           <div className="flex items-center gap-2 min-w-0">
@@ -2438,6 +2439,13 @@ export default function App() {
           </div>
 
           <div className="flex items-center gap-1.5 sm:gap-2 flex-shrink-0">
+            <button
+              onClick={() => setIsDarkMode(!isDarkMode)}
+              className="p-1.5 rounded-md text-white/80 hover:text-white hover:bg-white/10 transition-colors"
+              title={isDarkMode ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+            >
+              {isDarkMode ? <Sun className="w-4 h-4 sm:w-5 sm:h-5" /> : <Moon className="w-4 h-4 sm:w-5 sm:h-5" />}
+            </button>
             <button
               onClick={syncFromCloud}
               disabled={isSyncing}
@@ -6539,73 +6547,7 @@ export default function App() {
           </div>
         )}
 
-        {/* Best Match of the Season/Competition */}
-        {matches.length > 0 && (() => {
-          const { best } = getBestAndWorstMatches(matches);
-          if (!best) return null;
-          const result = best.goals_for > best.goals_against ? 'W' : best.goals_for < best.goals_against ? 'L' : 'D';
-          const resultColor = result === 'W' ? 'text-emerald-400 bg-emerald-500/15 border-emerald-500/30' : result === 'L' ? 'text-rose-400 bg-rose-500/15 border-rose-500/30' : 'text-gray-400 bg-gray-700/50 border-gray-600/30';
-          return (
-            <div className="bg-[#12121c] rounded-2xl border border-gray-800 overflow-hidden shadow-lg shadow-black/30 cursor-pointer hover:border-gray-700 transition-colors" onClick={() => setViewingMatchId(best.id)}>
-              <div className="px-5 py-3 border-b border-gray-800 flex items-center gap-2">
-                <Trophy className="w-5 h-5" style={{ color: theme.primary }} />
-                <h2 className="text-lg font-bold text-white">
-                  {selectedCompetition === 'All' ? 'Best Match of the Season' : `Best Match — ${selectedCompetition}`}
-                </h2>
-              </div>
-              <div className="p-4 sm:p-6">
-                <div className="flex flex-col sm:flex-row items-center gap-4 sm:gap-6">
-                  <div className="flex items-center gap-3 sm:gap-4 flex-1 min-w-0">
-                    <span className={`text-sm font-bold px-2 py-1 rounded border flex-shrink-0 ${resultColor}`}>{result}</span>
-                    <div className="text-center sm:text-left">
-                      <div className="flex items-center gap-2">
-                        <span className="text-2xl font-bold" style={{ color: theme.primary }}>{best.goals_for}–{best.goals_against}</span>
-                        <span className="text-lg font-semibold text-white cursor-pointer hover:underline transition-colors" onClick={(e) => { e.stopPropagation(); fetchOpponentH2H(best.opponent); }}>vs {best.opponent}</span>
-                      </div>
-                      <div className="flex items-center gap-3 text-xs mt-1">
-                        <span className={getCompetitionTheme(best.competition).color}>{best.competition}</span>
-                        {best.match_date && <span>{new Date(best.match_date + 'T00:00:00').toLocaleDateString('en-GB')}</span>}
-                      </div>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-4 text-sm text-gray-400">
-                    <div className="text-center">
-                      <p className="text-xs text-gray-500">Possession</p>
-                      <p className="font-semibold text-white">{best.possession}%</p>
-                    </div>
-                    <div className="text-center">
-                      <p className="text-xs text-gray-500">xG</p>
-                      <p className="font-semibold text-white">{best.xg}</p>
-                    </div>
-                    <div className="text-center">
-                      <p className="text-xs text-gray-500">OPPDA</p>
-                      <p className="font-semibold text-white">{best.oppda}</p>
-                    </div>
-                    {best.total_shots > 0 && (
-                      <div className="text-center">
-                        <p className="text-xs text-gray-500">Shot Conv.</p>
-                        <p className="font-semibold text-white">{((best.goals_for / best.total_shots) * 100).toFixed(1)}%</p>
-                      </div>
-                    )}
-                  </div>
-                </div>
-                {best.scorers && best.scorers.length > 0 && (
-                  <div className="mt-3 pt-3 border-t border-gray-800 flex flex-wrap gap-2">
-                    <span className="text-xs text-gray-500 self-center">Scorers:</span>
-                    {best.scorers.map((scorer, idx) => {
-                      const penCount = best.goal_events?.filter(ge => ge.player_name === scorer.name && ge.is_penalty).length || 0;
-                      return (
-                        <span key={idx} className="bg-emerald-500/10 border border-emerald-500/20 px-2 py-1 rounded text-emerald-400 font-medium text-xs cursor-pointer hover:bg-emerald-500/20 transition-colors" onClick={(e) => { e.stopPropagation(); navigateToPlayer(scorer.name); }}>
-                          {getLastName(scorer.name)} {scorer.goals > 1 ? `(${scorer.goals})` : ''}{penCount > 0 ? ` (${penCount === scorer.goals ? 'pen' : penCount + ' pen'})` : ''}
-                        </span>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-            </div>
-          );
-        })()}
+        {/* Best Match of the Season - removed from main page, shown only in season summary */}
 
         {selectedSeason && (<>
         {/* Last Match Widget */}
@@ -7446,9 +7388,9 @@ export default function App() {
             )}
 
             {/* Player Ratings Table */}
-            {playerStats.some(p => p.avg_rating && p.avg_rating > 0) && (() => {
+            {playerStats.some(p => p.avg_rating && p.avg_rating > 0 && p.matches_played >= 20) && (() => {
               const ratedPlayers = [...playerStats]
-                .filter(p => p.avg_rating && p.avg_rating > 0)
+                .filter(p => p.avg_rating && p.avg_rating > 0 && p.matches_played >= 20)
                 .sort((a, b) => (b.avg_rating || 0) - (a.avg_rating || 0))
                 .slice(0, 5);
               if (ratedPlayers.length === 0) return null;
@@ -7612,28 +7554,37 @@ export default function App() {
                       );
                     })() : (() => {
                       const recentMatches = [...matches].slice(-10);
+                      const abbreviateOpponent = (name: string): string => {
+                        if (name.length <= 14) return name;
+                        const words = name.split(/\s+/);
+                        if (words.length >= 2) {
+                          return words[0].charAt(0).toUpperCase() + '. ' + words.slice(1).join(' ');
+                        }
+                        return name;
+                      };
                       const formData = recentMatches.map((m, i) => {
                         const result = m.goals_for > m.goals_against ? 'W' : m.goals_for < m.goals_against ? 'L' : 'D';
                         const points = result === 'W' ? 3 : result === 'D' ? 1 : 0;
-                        return { name: m.opponent.substring(0, 8), result, points, cumPoints: 0, gf: m.goals_for, ga: m.goals_against, idx: i };
+                        return { name: abbreviateOpponent(m.opponent), fullName: m.opponent, result, points, cumPoints: 0, gf: m.goals_for, ga: m.goals_against, idx: i };
                       });
                       let cum = 0;
                       formData.forEach(d => { cum += d.points; d.cumPoints = cum; });
                       const formString = formData.map(d => d.result).join('');
                       return (
                         <>
-                          <div className="flex gap-1 sm:gap-1.5 mb-4 justify-center flex-wrap">
+                          <div className="flex gap-1.5 sm:gap-2 mb-4 justify-center flex-wrap">
                             {formData.map((d, i) => (
-                              <div key={i} className="text-center" title={`${d.name} ${d.gf}-${d.ga}`}>
+                              <div key={i} className="text-center min-w-[60px] sm:min-w-[72px]" title={`${d.fullName} ${d.gf}-${d.ga}`}>
                                 <div className={cn(
-                                  "w-7 h-7 sm:w-9 sm:h-9 rounded-lg flex items-center justify-center text-xs sm:text-sm font-bold border",
+                                  "w-7 h-7 sm:w-9 sm:h-9 rounded-lg flex items-center justify-center text-xs sm:text-sm font-bold border mx-auto",
                                   d.result === 'W' ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-400' :
                                   d.result === 'L' ? 'bg-rose-500/20 border-rose-500/40 text-rose-400' :
                                   'bg-gray-600/20 border-gray-500/40 text-gray-400'
                                 )}>
                                   {d.result}
                                 </div>
-                                <div className="text-[8px] text-gray-600 mt-1 truncate w-7 sm:w-9">{d.gf}-{d.ga}</div>
+                                <div className="text-[8px] text-gray-500 mt-1 truncate">{d.name}</div>
+                                <div className="text-[8px] text-gray-600">{d.gf}-{d.ga}</div>
                               </div>
                             ))}
                           </div>
@@ -7694,10 +7645,13 @@ export default function App() {
               };
               return (
                 <div className="bg-[#12121c] rounded-2xl border border-gray-800 p-3 sm:p-5 shadow-lg shadow-black/30">
-                  <h2 className="text-lg font-bold mb-4 flex items-center gap-2 text-white">
+                  <h2 className="text-lg font-bold mb-2 flex items-center gap-2 text-white">
                     <BarChart3 className="w-5 h-5" style={{ color: theme.primary }} />
                     Half-Season Comparison
                   </h2>
+                  <p className="text-xs text-gray-500 mb-4">
+                    Compares your performance between the first and second halves of the season. All {matches.length} matches are split evenly — 1st half ({h1.matches} matches) vs 2nd half ({h2.matches} matches). The ▲/▼ trend column shows if you improved or declined. Green = improvement, Red = decline.
+                  </p>
                   <div className="overflow-x-auto">
                     <table className="w-full text-sm">
                       <thead>
@@ -7948,17 +7902,28 @@ export default function App() {
                 // Weighted impact: 30% win rate contribution, 25% goals/match, 20% assists/match, 25% avg rating
                 const impact = (winRateWith * 0.30) + (goalsPerMatch * 25 * 0.25) + (assistsPerMatch * 25 * 0.20) + (rating * 3 * 0.25);
                 return { ...p, impact: Number(impact.toFixed(1)), winRateWith: Number(winRateWith.toFixed(0)), playerMatches: playerMatches.length, goalsPerMatch, assistsPerMatch };
-              }).filter(p => p.playerMatches >= 20).sort((a, b) => b.impact - a.impact).slice(0, 5);
+              }).filter(p => p.playerMatches >= 20).sort((a, b) => b.impact - a.impact);
 
               if (impactScores.length === 0) return null;
+              const displayedImpact = showAllImpact ? impactScores : impactScores.slice(0, 5);
               return (
                 <div id="section-impact" className="bg-[#12121c] rounded-2xl border border-gray-800 overflow-hidden shadow-lg shadow-black/30">
-                  <div className="px-5 py-3 border-b border-gray-800 flex items-center gap-2">
-                    <Zap className="w-5 h-5 text-amber-400" />
-                    <h3 className="text-lg font-bold text-white">Player Impact Score</h3>
+                  <div className="px-5 py-3 border-b border-gray-800 flex items-center justify-between">
+                    <span className="flex items-center gap-2">
+                      <Zap className="w-5 h-5 text-amber-400" />
+                      <h3 className="text-lg font-bold text-white">Player Impact Score</h3>
+                    </span>
+                    {impactScores.length > 5 && (
+                      <button
+                        onClick={() => setShowAllImpact(!showAllImpact)}
+                        className="text-xs font-medium px-3 py-1 rounded-lg border border-gray-700 text-gray-300 hover:bg-gray-800 transition-colors flex items-center gap-1"
+                      >
+                        {showAllImpact ? <><ChevronUp className="w-3.5 h-3.5" /> Top 5</> : <><ChevronDown className="w-3.5 h-3.5" /> View All {impactScores.length}</>}
+                      </button>
+                    )}
                   </div>
                   <div className="divide-y divide-gray-800/50">
-                    {impactScores.map((p, i) => (
+                    {displayedImpact.map((p, i) => (
                       <button key={p.name} className="w-full px-5 py-3 flex items-center gap-3 hover:bg-gray-800/30 transition-colors text-left" onClick={() => handlePlayerClick(p)}>
                         <span className={cn("w-6 text-center font-bold text-sm", i === 0 ? 'text-amber-400' : i === 1 ? 'text-gray-300' : i === 2 ? 'text-amber-700' : 'text-gray-600')}>
                           {i + 1}
@@ -8474,42 +8439,49 @@ export default function App() {
           );
         })()}
 
-        {/* Option 14: End of Season Prediction */}
+        {/* Option 14: End of Season Prediction (League Only) */}
         {matches.length >= 5 && matches.some(m => m.match_date) && (() => {
-          const totalGoals = matches.reduce((a, m) => a + m.goals_for, 0);
-          const totalAssists = playerStats.reduce((a, p) => a + p.assists, 0);
-          // Points and wins are only for league competitions
+          // All projections are league-only to avoid inflating with CL/cup games
           const leagueMatchesForProj = matches.filter(m => LEAGUE_COMPETITIONS.has(m.competition));
+          if (leagueMatchesForProj.length < 3) return null;
+          const leaguePlayed = leagueMatchesForProj.length;
+          const leagueGoals = leagueMatchesForProj.reduce((a, m) => a + m.goals_for, 0);
+          const leagueAssists = leagueMatchesForProj.reduce((a, m) => a + (m.player_stats || []).reduce((s, ps) => s + ps.assists, 0), 0);
           const wins = leagueMatchesForProj.filter(m => m.goals_for > m.goals_against).length;
           const points = wins * 3 + leagueMatchesForProj.filter(m => m.goals_for === m.goals_against).length;
-          const leaguePlayed = leagueMatchesForProj.length;
-          const matchesPlayed = matches.length;
-          // Estimate 38-game league season (or use actual if more)
-          const estimatedLeagueTotal = Math.max(38, leaguePlayed);
-          const estimatedTotal = Math.max(38, matchesPlayed);
+          // Use 36 for Israeli league, 38 for other leagues
+          const isIsraeliLeague = leagueMatchesForProj.some(m => m.competition === "Ligat Ha'Al");
+          const leagueTotal = isIsraeliLeague ? 36 : 38;
+          const estimatedLeagueTotal = Math.max(leagueTotal, leaguePlayed);
           const remainingMatches = Math.max(0, estimatedLeagueTotal - leaguePlayed);
-          const projGoals = Math.round(totalGoals / matchesPlayed * estimatedTotal);
-          const projAssists = Math.round(totalAssists / matchesPlayed * estimatedTotal);
-          const projPoints = leaguePlayed > 0 ? Math.round(points / leaguePlayed * estimatedLeagueTotal) : 0;
-          const projWins = leaguePlayed > 0 ? Math.round(wins / leaguePlayed * estimatedLeagueTotal) : 0;
-          // Top scorer projection
-          const topScorer = [...playerStats].sort((a, b) => b.goals - a.goals)[0];
-          const projTopScorerGoals = topScorer ? Math.round(topScorer.goals / matchesPlayed * estimatedTotal) : 0;
+          const projGoals = Math.round(leagueGoals / leaguePlayed * estimatedLeagueTotal);
+          const projAssists = Math.round(leagueAssists / leaguePlayed * estimatedLeagueTotal);
+          const projPoints = Math.round(points / leaguePlayed * estimatedLeagueTotal);
+          const projWins = Math.round(wins / leaguePlayed * estimatedLeagueTotal);
+          // Top scorer projection (league goals only)
+          const leaguePlayerGoals: Record<string, number> = {};
+          leagueMatchesForProj.forEach(m => (m.player_stats || []).forEach(ps => {
+            if (ps.goals > 0) leaguePlayerGoals[ps.name] = (leaguePlayerGoals[ps.name] || 0) + ps.goals;
+          }));
+          const topScorerEntry = Object.entries(leaguePlayerGoals).sort((a, b) => b[1] - a[1])[0];
+          const topScorerName = topScorerEntry?.[0];
+          const topScorerGoals = topScorerEntry?.[1] || 0;
+          const projTopScorerGoals = topScorerName ? Math.round(topScorerGoals / leaguePlayed * estimatedLeagueTotal) : 0;
 
           if (remainingMatches === 0) return null;
           return (
             <div className="bg-[#12121c] rounded-2xl border border-gray-800 p-3 sm:p-5 shadow-lg shadow-black/30 mt-6">
               <h2 className="text-lg font-bold mb-2 flex items-center gap-2 text-white">
                 <Eye className="w-5 h-5" style={{ color: theme.primary }} />
-                Season Projection
+                League Projection
               </h2>
-              <p className="text-[10px] text-gray-500 mb-4">Based on current pace ({matchesPlayed} played{leaguePlayed < matchesPlayed ? `, ${leaguePlayed} league` : ''}, {remainingMatches} league remaining)</p>
+              <p className="text-[10px] text-gray-500 mb-4">Based on {leaguePlayed} league matches played ({remainingMatches} remaining out of {estimatedLeagueTotal}). Cup and European competitions are excluded.</p>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                 {[
                   { label: 'Proj. Points', current: points, projected: projPoints },
                   { label: 'Proj. Wins', current: wins, projected: projWins },
-                  { label: 'Proj. Goals', current: totalGoals, projected: projGoals },
-                  { label: 'Proj. Assists', current: totalAssists, projected: projAssists },
+                  { label: 'Proj. Goals', current: leagueGoals, projected: projGoals },
+                  { label: 'Proj. Assists', current: leagueAssists, projected: projAssists },
                 ].map(p => (
                   <div key={p.label} className="bg-[#0a0a15] rounded-lg p-3 text-center border border-gray-800/30">
                     <div className="text-[9px] text-gray-500 uppercase tracking-wider">{p.label}</div>
@@ -8518,16 +8490,16 @@ export default function App() {
                   </div>
                 ))}
               </div>
-              {topScorer && (
+              {topScorerName && (
                 <div className="mt-3 bg-[#0a0a15] rounded-lg p-3 border border-gray-800/30 flex items-center justify-between">
                   <div>
-                    <span className="text-xs text-gray-400">Top Scorer Projection:</span>
-                    <span className="text-sm font-bold text-emerald-400 ml-2">{topScorer.name}</span>
+                    <span className="text-xs text-gray-400">Top League Scorer Projection:</span>
+                    <span className="text-sm font-bold text-emerald-400 ml-2">{topScorerName}</span>
                   </div>
                   <div className="text-right">
                     <span className="text-lg font-bold text-white">{projTopScorerGoals}</span>
                     <span className="text-xs text-gray-500 ml-1">goals</span>
-                    <span className="text-[10px] text-gray-600 block">Currently: {topScorer.goals}</span>
+                    <span className="text-[10px] text-gray-600 block">Currently: {topScorerGoals}</span>
                   </div>
                 </div>
               )}
@@ -8953,17 +8925,17 @@ export default function App() {
           <>
             <button
               onClick={() => setIsSideNavOpen(!isSideNavOpen)}
-              className="fixed bottom-6 left-6 z-40 w-12 h-12 bg-[#12121c] border border-gray-700 rounded-full shadow-lg shadow-black/40 flex items-center justify-center text-gray-400 hover:text-white hover:border-gray-500 transition-all"
+              className="fixed top-2 left-2 sm:top-4 sm:left-4 z-40 w-10 h-10 sm:w-12 sm:h-12 bg-[#12121c] border border-gray-700 rounded-full shadow-lg shadow-black/40 flex items-center justify-center text-gray-400 hover:text-white hover:border-gray-500 transition-all"
               title="Navigate sections"
             >
               <Menu className="w-5 h-5" />
             </button>
             {isSideNavOpen && (
               <motion.div
-                initial={{ opacity: 0, x: -20 }}
-                animate={{ opacity: 1, x: 0 }}
-                exit={{ opacity: 0, x: -20 }}
-                className="fixed bottom-20 left-6 z-40 bg-[#12121c] border border-gray-700 rounded-2xl shadow-2xl shadow-black/60 w-56 max-h-[70vh] overflow-y-auto"
+                initial={{ opacity: 0, y: -10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -10 }}
+                className="fixed top-14 sm:top-18 left-2 sm:left-4 z-40 bg-[#12121c] border border-gray-700 rounded-2xl shadow-2xl shadow-black/60 w-56 max-h-[70vh] overflow-y-auto"
               >
                 <div className="px-4 py-3 border-b border-gray-800 flex items-center justify-between">
                   <span className="text-sm font-bold text-white">Navigate</span>
@@ -9036,7 +9008,7 @@ export default function App() {
                 <div className="overflow-y-auto max-h-[calc(80vh-60px)] divide-y divide-gray-800/80">
                   {(() => {
                     const allRated = [...playerStats]
-                      .filter(p => p.avg_rating && p.avg_rating > 0)
+                      .filter(p => p.avg_rating && p.avg_rating > 0 && p.matches_played >= 20)
                       .sort((a, b) => (b.avg_rating || 0) - (a.avg_rating || 0));
                     return allRated.map((player, index) => {
                       const rating = player.avg_rating || 0;
@@ -10636,14 +10608,7 @@ GOOGLE_API_KEY=your_api_key`}
         )}
       </AnimatePresence>
 
-      {/* Theme toggle (Option 18) */}
-      <button
-        onClick={() => setIsDarkMode(!isDarkMode)}
-        className="fixed bottom-4 left-4 z-50 p-2.5 rounded-full shadow-lg shadow-black/40 border border-gray-700 bg-[#12121c] text-gray-400 hover:text-white transition-all duration-200 hover:scale-110"
-        title={isDarkMode ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
-      >
-        {isDarkMode ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
-      </button>
+      {/* Theme toggle removed from here - moved to header */}
 
       {/* Floating scroll arrow */}
       <button
