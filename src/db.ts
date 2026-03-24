@@ -222,11 +222,14 @@ const COMPETITION_MIGRATIONS: [string, string][] = [
 // ─── Initialization Functions ───────────────────────────────────────────────
 
 async function initSqliteDb(): Promise<Db> {
+  console.log('[db] Loading better-sqlite3...');
   const Database = (await import('better-sqlite3')).default;
+  console.log('[db] better-sqlite3 loaded');
   const path = await import('path');
   const fs = await import('fs');
 
   const dbPath = process.env.DB_PATH || path.resolve(process.cwd(), 'fm_stats.db');
+  console.log('[db] DB path:', dbPath);
 
   if (process.env.DB_PATH) {
     const dir = path.dirname(dbPath);
@@ -387,16 +390,27 @@ export async function initDb(): Promise<Db> {
   console.log('[db] Using SQLite (local primary)');
   const sqliteDb = await initSqliteDb();
 
-  // If DATABASE_URL is set and SQLite is empty, pull data from PG
+  // If DATABASE_URL is set and SQLite is empty, pull data from PG (with timeout)
   if (process.env.DATABASE_URL) {
     try {
       const seasonCount = await sqliteDb.get('SELECT COUNT(*) as count FROM seasons') as { count: number };
       if (seasonCount.count === 0) {
         console.log('[db] SQLite is empty, attempting to pull data from PostgreSQL...');
-        const pgDb = await initPgDb();
-        await pullFromPg(pgDb, sqliteDb);
-        pgDb.close();
-        console.log('[db] Successfully pulled data from PostgreSQL to SQLite');
+        // Race PG pull against a 15-second timeout to prevent hanging on slow/unreachable PG
+        const pgPullResult = await Promise.race([
+          (async () => {
+            const pgDb = await initPgDb();
+            await pullFromPg(pgDb, sqliteDb);
+            pgDb.close();
+            return 'success' as const;
+          })(),
+          new Promise<'timeout'>((resolve) => setTimeout(() => resolve('timeout'), 15000)),
+        ]);
+        if (pgPullResult === 'timeout') {
+          console.warn('[db] PG pull timed out after 15s — continuing with empty SQLite');
+        } else {
+          console.log('[db] Successfully pulled data from PostgreSQL to SQLite');
+        }
       } else {
         console.log('[db] SQLite has data, skipping PG pull');
       }

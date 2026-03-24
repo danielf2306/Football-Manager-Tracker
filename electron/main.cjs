@@ -171,6 +171,14 @@ function startExpressServer() {
   log(`DB_PATH: ${process.env.DB_PATH}`);
   log(`ANTHROPIC_API_KEY set: ${(process.env.ANTHROPIC_API_KEY || '').length > 0}`);
 
+  // Redirect console.log/error/warn to the log file so server output is visible
+  const origLog = console.log;
+  const origError = console.error;
+  const origWarn = console.warn;
+  console.log = (...args) => { log(`[server] ${args.join(' ')}`); origLog.apply(console, args); };
+  console.error = (...args) => { log(`[server:ERROR] ${args.join(' ')}`); origError.apply(console, args); };
+  console.warn = (...args) => { log(`[server:WARN] ${args.join(' ')}`); origWarn.apply(console, args); };
+
   const serverPath = path.join(appRoot, 'electron', 'server-bundle.cjs');
   log(`serverPath: ${serverPath} (exists: ${fs.existsSync(serverPath)})`);
 
