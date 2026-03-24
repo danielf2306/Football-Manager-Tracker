@@ -76,6 +76,16 @@ function waitForServer(port, maxWaitMs = 45000) {
     function check() {
       const elapsed = Date.now() - startTime;
       if (elapsed > maxWaitMs) {
+        // Read server startup log for diagnosis
+        const startupLogPath = process.env.ELECTRON_STARTUP_LOG;
+        if (startupLogPath && fs.existsSync(startupLogPath)) {
+          try {
+            const startupLogContent = fs.readFileSync(startupLogPath, 'utf-8');
+            log('=== Server Startup Log ===');
+            log(startupLogContent || '(empty - server produced no startup output)');
+            log('=== End Server Startup Log ===');
+          } catch (_) {}
+        }
         reject(new Error(`Server did not start within ${maxWaitMs / 1000}s`));
         return;
       }
@@ -171,13 +181,10 @@ function startExpressServer() {
   log(`DB_PATH: ${process.env.DB_PATH}`);
   log(`ANTHROPIC_API_KEY set: ${(process.env.ANTHROPIC_API_KEY || '').length > 0}`);
 
-  // Redirect console.log/error/warn to the log file so server output is visible
-  const origLog = console.log;
-  const origError = console.error;
-  const origWarn = console.warn;
-  console.log = (...args) => { log(`[server] ${args.join(' ')}`); origLog.apply(console, args); };
-  console.error = (...args) => { log(`[server:ERROR] ${args.join(' ')}`); origError.apply(console, args); };
-  console.warn = (...args) => { log(`[server:WARN] ${args.join(' ')}`); origWarn.apply(console, args); };
+  // Write server startup errors to a dedicated file (NOT blanket console redirect)
+  const serverErrorLogPath = path.join(app.getPath('userData'), 'server-startup.log');
+  try { fs.writeFileSync(serverErrorLogPath, ''); } catch (_) {} // Clear previous
+  process.env.ELECTRON_STARTUP_LOG = serverErrorLogPath;
 
   const serverPath = path.join(appRoot, 'electron', 'server-bundle.cjs');
   log(`serverPath: ${serverPath} (exists: ${fs.existsSync(serverPath)})`);
