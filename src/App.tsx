@@ -8002,12 +8002,12 @@ export default function App() {
             {/* Option 11: Spider/Radar Chart */}
             {teamStats && matches.length > 0 && (() => {
               const radarData = [
-                { stat: 'Possession', value: parseFloat(teamStats.average_possession) || 0, max: 80, description: 'Average ball possession percentage. Higher means more time on the ball. Max reference: 80%.' },
-                { stat: 'xG', value: (parseFloat(teamStats.xg) || 0) * 20, max: 60, description: 'Expected Goals per match ×20 for scaling. Measures the quality of chances created based on shot positions. Higher = better chance creation.' },
-                { stat: 'Pass Acc', value: parseFloat(teamStats.avg_pass_accuracy) || 0, max: 100, description: 'Average pass completion rate. Shows how precise the team is with passing. 100% = perfect passing.' },
-                { stat: 'Shot Conv', value: parseFloat(teamStats.shot_conversion) || 0, max: 30, description: 'Percentage of total shots that result in goals. Higher = more clinical finishing. Max reference: 30%.' },
-                { stat: 'Clean Sheets', value: matches.filter(m => m.goals_against === 0).length / matches.length * 100, max: 100, description: `Percentage of matches where you conceded zero goals. Currently ${matches.filter(m => m.goals_against === 0).length} out of ${matches.length} matches.` },
-                { stat: 'Win Rate', value: matches.filter(m => m.goals_for > m.goals_against).length / matches.length * 100, max: 100, description: `Percentage of matches won. Currently ${matches.filter(m => m.goals_for > m.goals_against).length} wins out of ${matches.length} matches.` },
+                { stat: 'Possession', value: parseFloat(teamStats.average_possession) || 0, max: 80, description: 'Average ball possession percentage. Higher means more time on the ball. Max reference: 80%.', drillKey: 'possession' },
+                { stat: 'xG', value: (parseFloat(teamStats.xg) || 0) * 20, max: 60, description: 'Expected Goals per match ×20 for scaling. Measures the quality of chances created based on shot positions. Higher = better chance creation.', drillKey: 'xg' },
+                { stat: 'Pass Acc', value: parseFloat(teamStats.avg_pass_accuracy) || 0, max: 100, description: 'Average pass completion rate. Shows how precise the team is with passing. 100% = perfect passing.', drillKey: 'pass_accuracy' },
+                { stat: 'Shot Conv', value: parseFloat(teamStats.shot_conversion) || 0, max: 30, description: 'Percentage of total shots that result in goals. Higher = more clinical finishing. Max reference: 30%.', drillKey: 'shot_conversion' },
+                { stat: 'Clean Sheets', value: matches.filter(m => m.goals_against === 0).length / matches.length * 100, max: 100, description: `Percentage of matches where you conceded zero goals. Currently ${matches.filter(m => m.goals_against === 0).length} out of ${matches.length} matches.`, drillKey: 'goals_against' },
+                { stat: 'Win Rate', value: matches.filter(m => m.goals_for > m.goals_against).length / matches.length * 100, max: 100, description: `Percentage of matches won. Currently ${matches.filter(m => m.goals_for > m.goals_against).length} wins out of ${matches.length} matches.`, drillKey: 'result' },
               ].filter(d => d.value > 0).map(d => ({ ...d, normalized: Math.min((d.value / d.max) * 100, 100) }));
               if (radarData.length < 3) return null;
               return (
@@ -8029,9 +8029,9 @@ export default function App() {
                   </div>
                   {showTeamProfileInfo && (
                     <div className="mb-4 space-y-2 bg-gray-800/30 rounded-lg p-3">
-                      <p className="text-xs text-gray-400 mb-2">The radar chart shows your team's strengths across 6 key metrics. Each axis represents a stat normalized to a percentage scale — the bigger the shape, the stronger you are overall.</p>
+                      <p className="text-xs text-gray-400 mb-2">The radar chart shows your team's strengths across 6 key metrics. Each axis represents a stat normalized to a percentage scale — the bigger the shape, the stronger you are overall. Tap any stat below to see match-by-match data.</p>
                       {radarData.map(d => (
-                        <div key={d.stat} className="flex items-start gap-2 text-xs">
+                        <div key={d.stat} className="flex items-start gap-2 text-xs cursor-pointer hover:bg-gray-700/30 rounded-md p-1.5 -m-1.5 transition-colors" onClick={() => setStatDrillDown({ title: d.stat, key: d.drillKey })}>
                           <span className="font-semibold text-white min-w-[80px] flex-shrink-0">{d.stat}</span>
                           <span className="text-gray-400">{d.description}</span>
                           <span className="ml-auto font-bold flex-shrink-0" style={{ color: theme.primary }}>{d.normalized.toFixed(0)}%</span>
@@ -8039,7 +8039,7 @@ export default function App() {
                       ))}
                     </div>
                   )}
-                  <div className="h-48 sm:h-64">
+                  <div className="h-48 sm:h-64 cursor-pointer" onClick={() => setShowTeamProfileInfo(true)}>
                     <ResponsiveContainer width="100%" height="100%">
                       <RadarChart data={radarData}>
                         <PolarGrid stroke={isDarkMode ? '#374151' : '#d1d5db'} />
@@ -8049,6 +8049,9 @@ export default function App() {
                       </RadarChart>
                     </ResponsiveContainer>
                   </div>
+                  {!showTeamProfileInfo && (
+                    <p className="text-[10px] text-gray-600 text-center mt-1">Tap chart to see stat details</p>
+                  )}
                 </div>
               );
             })()}
