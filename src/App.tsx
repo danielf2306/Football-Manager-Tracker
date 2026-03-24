@@ -859,7 +859,7 @@ export default function App() {
   const [isDarkMode, setIsDarkMode] = useState(true);
 
   // Section layout reorder
-  const DEFAULT_SECTION_ORDER = ['section-totals', 'section-last-match', 'section-matches', 'section-advanced-stats', 'section-top-scorers', 'section-contributions', 'section-streaks', 'section-ratings', 'section-momentum-form', 'section-home-away', 'section-goals-timing', 'section-partnerships', 'section-impact', 'section-perf-month', 'section-milestones', 'section-rival-manager', 'section-timeline', 'section-projection', 'section-team-profile', 'section-dominance', 'section-half-season', 'section-appearances', 'section-upload'];
+  const DEFAULT_SECTION_ORDER = ['section-totals', 'section-last-match', 'section-matches', 'section-advanced-stats', 'section-top-scorers', 'section-contributions', 'section-position-charts', 'section-streaks', 'section-ratings', 'section-momentum-form', 'section-home-away', 'section-home-away-detail', 'section-goals-timing', 'section-partnerships', 'section-impact', 'section-perf-month', 'section-milestones', 'section-rival-manager', 'section-timeline', 'section-projection', 'section-team-profile', 'section-dominance', 'section-half-season', 'section-appearances', 'section-upload'];
   const [sectionOrder, setSectionOrder] = useState<string[]>(() => {
     try {
       const saved = localStorage.getItem('fm-section-order');
@@ -896,10 +896,12 @@ export default function App() {
     'section-advanced-stats': 'Advanced Stats',
     'section-top-scorers': 'Top Scorers & Assisters',
     'section-contributions': 'Goal Contributions',
+    'section-position-charts': 'Goals by Position',
     'section-streaks': 'Active Streaks',
     'section-ratings': 'Player Ratings',
     'section-momentum-form': 'Momentum / Form',
     'section-home-away': 'Home vs Away',
+    'section-home-away-detail': 'Home / Away Details',
     'section-goals-timing': 'Goals by Time',
     'section-partnerships': 'Goal Partnerships',
     'section-impact': 'Impact Score',
@@ -7892,7 +7894,7 @@ export default function App() {
               };
 
               return (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4" onClick={(e) => e.stopPropagation()}>
+                <div id="section-home-away-detail" style={sectionStyle('section-home-away-detail')} className="grid grid-cols-1 md:grid-cols-2 gap-4" onClick={(e) => e.stopPropagation()}>
                   <VenueBlock venueType="home" label="Home Games" icon={Home} stats={homeStats} vMatches={homeMatches} color="text-emerald-400" bgColor="bg-emerald-500/5" borderColor="border-emerald-800/30" />
                   <VenueBlock venueType="away" label="Away Games" icon={Plane} stats={awayStats} vMatches={awayMatches} color="text-blue-400" bgColor="bg-blue-500/5" borderColor="border-blue-800/30" />
                 </div>
@@ -8209,7 +8211,7 @@ export default function App() {
 
             {/* Position Pie Charts */}
             {playerStats.length > 0 && (
-              <div className="bg-[#12121c] rounded-2xl border border-gray-800 overflow-hidden shadow-lg shadow-black/30">
+              <div id="section-position-charts" style={sectionStyle('section-position-charts')} className="bg-[#12121c] rounded-2xl border border-gray-800 overflow-hidden shadow-lg shadow-black/30">
                 <div className="px-5 py-3 border-b border-gray-800 flex items-center gap-2">
                   <Users className="w-5 h-5" style={{ color: theme.primary }} />
                   <h3 className="text-lg font-bold text-white">Goals & Assists by Position</h3>
@@ -9193,10 +9195,12 @@ export default function App() {
                       'section-advanced-stats': <Activity className="w-3.5 h-3.5" />,
                       'section-top-scorers': <Target className="w-3.5 h-3.5" />,
                       'section-contributions': <Activity className="w-3.5 h-3.5" />,
+                      'section-position-charts': <Users className="w-3.5 h-3.5" />,
                       'section-streaks': <Flame className="w-3.5 h-3.5" />,
                       'section-ratings': <Star className="w-3.5 h-3.5" />,
                       'section-momentum-form': <TrendingUp className="w-3.5 h-3.5" />,
                       'section-home-away': <Home className="w-3.5 h-3.5" />,
+                      'section-home-away-detail': <Plane className="w-3.5 h-3.5" />,
                       'section-goals-timing': <Timer className="w-3.5 h-3.5" />,
                       'section-partnerships': <GitBranch className="w-3.5 h-3.5" />,
                       'section-impact': <Zap className="w-3.5 h-3.5" />,
@@ -9338,10 +9342,12 @@ export default function App() {
                     { id: 'section-advanced-stats', label: 'Advanced Stats', icon: <Activity className="w-3.5 h-3.5" /> },
                     { id: 'section-top-scorers', label: 'Top Scorers & Assisters', icon: <Target className="w-3.5 h-3.5" /> },
                     { id: 'section-contributions', label: 'Goal Contributions', icon: <Activity className="w-3.5 h-3.5" /> },
+                    { id: 'section-position-charts', label: 'Goals by Position', icon: <Users className="w-3.5 h-3.5" /> },
                     { id: 'section-streaks', label: 'Active Streaks', icon: <Flame className="w-3.5 h-3.5" /> },
                     { id: 'section-ratings', label: 'Player Ratings', icon: <Star className="w-3.5 h-3.5" /> },
                     { id: 'section-momentum-form', label: 'Momentum / Form', icon: <TrendingUp className="w-3.5 h-3.5" /> },
                     { id: 'section-home-away', label: 'Home vs Away', icon: <Home className="w-3.5 h-3.5" /> },
+                    { id: 'section-home-away-detail', label: 'Home / Away Details', icon: <Plane className="w-3.5 h-3.5" /> },
                     { id: 'section-goals-timing', label: 'Goals by Time', icon: <Timer className="w-3.5 h-3.5" /> },
                     { id: 'section-partnerships', label: 'Goal Partnerships', icon: <GitBranch className="w-3.5 h-3.5" /> },
                     { id: 'section-impact', label: 'Impact Score', icon: <Zap className="w-3.5 h-3.5" /> },
