@@ -10,7 +10,7 @@
     "preview": "vite preview",
     "clean": "rm -rf dist",
     "lint": "tsc --noEmit",
-    "start": "tsx server.ts",
+    "start": "node --import tsx/esm server.ts",
     "electron:dev": "electron .",
     "electron:build": "vite build && node electron/bundle-server.cjs && npx @electron/rebuild -f -w better-sqlite3 && electron-builder",
     "electron:pack": "vite build && electron-builder --dir"
