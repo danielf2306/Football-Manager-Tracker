@@ -207,6 +207,20 @@ function getTeamTheme(teamName?: string | null, teamColor?: string | null): Team
 
 const ALL_TEAM_NAMES = Object.keys(TEAM_THEMES);
 
+// Dominance Index calculation - reusable across components
+function calcMatchDominance(m: { possession: number; xg: number; pass_accuracy: number; total_shots: number; clear_cut_chances: number }): { score: number; breakdown: { label: string; value: number; contribution: number }[] } {
+  const factors: { label: string; value: number; contribution: number }[] = [];
+  let score = 0;
+  let count = 0;
+  if (m.possession > 0) { const c = (m.possession / 100) * 25; score += c; count++; factors.push({ label: 'Possession', value: m.possession, contribution: Number(((c / 25) * 100).toFixed(0)) }); }
+  if (m.xg > 0) { const c = Math.min(m.xg / 3, 1) * 25; score += c; count++; factors.push({ label: 'xG', value: m.xg, contribution: Number(((c / 25) * 100).toFixed(0)) }); }
+  if (m.pass_accuracy > 0) { const c = (m.pass_accuracy / 100) * 20; score += c; count++; factors.push({ label: 'Pass Accuracy', value: m.pass_accuracy, contribution: Number(((c / 20) * 100).toFixed(0)) }); }
+  if (m.total_shots > 0) { const c = Math.min(m.total_shots / 20, 1) * 15; score += c; count++; factors.push({ label: 'Shots', value: m.total_shots, contribution: Number(((c / 15) * 100).toFixed(0)) }); }
+  if (m.clear_cut_chances > 0) { const c = Math.min(m.clear_cut_chances / 5, 1) * 15; score += c; count++; factors.push({ label: 'Clear Cut Chances', value: m.clear_cut_chances, contribution: Number(((c / 15) * 100).toFixed(0)) }); }
+  const finalScore = count > 0 ? (score / count) * (100 / 25) : 0;
+  return { score: finalScore, breakdown: factors };
+}
+
 const TEAM_ENGLISH_NAMES: Record<string, string> = {
   'מכבי חיפה': 'Maccabi Haifa',
   'מכבי תל אביב': 'Maccabi Tel Aviv',
@@ -642,7 +656,9 @@ export default function App() {
   const [showAllScorers, setShowAllScorers] = useState(false);
   const [showAllAssisters, setShowAllAssisters] = useState(false);
   const [showAllAppearances, setShowAllAppearances] = useState(false);
+  const [showAppearancesByMonth, setShowAppearancesByMonth] = useState(false);
   const [showAllImpact, setShowAllImpact] = useState(false);
+  const [showTeamProfileInfo, setShowTeamProfileInfo] = useState(false);
   const [statDrillDown, setStatDrillDown] = useState<{ title: string; key: string } | null>(null);
   const [showGoalContribDetails, setShowGoalContribDetails] = useState(false);
   const [showLastMatchAdvanced, setShowLastMatchAdvanced] = useState(false);
@@ -3849,8 +3865,9 @@ export default function App() {
                       <input
                         type="text"
                         readOnly
-                        className="w-full border border-gray-600 bg-[#0f0f1a] text-gray-400 rounded-md px-3 py-2 outline-none cursor-not-allowed"
+                        className="w-full border border-gray-600 bg-[#0f0f1a] text-gray-500 rounded-md px-3 py-2 outline-none cursor-not-allowed"
                         value={editingMatch.total_shots > 0 ? ((editingMatch.goals_for / editingMatch.total_shots) * 100).toFixed(1) + '%' : '0%'}
+                        title="Auto-calculated from Goals / Total Shots"
                       />
                     </div>
                   </div>
@@ -6949,7 +6966,7 @@ export default function App() {
                               )}
                             </div>
                           )}
-                          <div className="grid grid-cols-2 md:grid-cols-4 gap-2 sm:gap-4 mb-3">
+                          <div className="grid grid-cols-2 md:grid-cols-5 gap-2 sm:gap-4 mb-3">
                             <div className="text-center bg-gray-800/30 rounded-lg p-2">
                               <p className="text-xs text-gray-500 mb-0.5 flex items-center justify-center gap-1"><Timer className="w-3 h-3" /> Possession</p>
                               <p className="font-semibold text-white">{match.possession}%</p>
@@ -6966,6 +6983,23 @@ export default function App() {
                               <p className="text-xs text-gray-500 mb-0.5 flex items-center justify-center gap-1"><Zap className="w-3 h-3" /> Shot Conv.</p>
                               <p className="font-semibold text-white">{match.total_shots > 0 ? ((match.goals_for / match.total_shots) * 100).toFixed(1) : '0'}%</p>
                             </div>
+                            {match.possession > 0 && (() => {
+                              const dom = calcMatchDominance(match);
+                              return (
+                                <div className="text-center bg-gray-800/30 rounded-lg p-2 col-span-2 md:col-span-1 relative group/dom">
+                                  <p className="text-xs text-gray-500 mb-0.5 flex items-center justify-center gap-1"><Crown className="w-3 h-3" /> Dominance</p>
+                                  <p className={cn("font-semibold", dom.score >= 70 ? 'text-emerald-400' : dom.score >= 50 ? 'text-amber-400' : 'text-rose-400')}>{dom.score.toFixed(1)}</p>
+                                  <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 hidden group-hover/dom:block z-20 w-48 bg-[#1a1a2e] border border-gray-700 rounded-lg p-2 shadow-xl">
+                                    {dom.breakdown.map(f => (
+                                      <div key={f.label} className="flex justify-between text-[10px] text-gray-300 py-0.5">
+                                        <span>{f.label}: {f.value}{f.label === 'Possession' || f.label === 'Pass Accuracy' ? '%' : ''}</span>
+                                        <span className={f.contribution >= 70 ? 'text-emerald-400' : f.contribution >= 50 ? 'text-amber-400' : 'text-rose-400'}>{f.contribution}%</span>
+                                      </div>
+                                    ))}
+                                  </div>
+                                </div>
+                              );
+                            })()}
                           </div>
 
                           <button
@@ -7438,7 +7472,7 @@ export default function App() {
                       };
                       const formData = recentMatches.map((m, i) => {
                         const result = m.goals_for > m.goals_against ? 'W' : m.goals_for < m.goals_against ? 'L' : 'D';
-                        const points = result === 'W' ? 3 : result === 'D' ? 1 : 0;
+                        const points = result === 'W' ? 1 : result === 'D' ? 0 : -1;
                         return { name: abbreviateOpponent(m.opponent), fullName: m.opponent, result, points, cumPoints: 0, gf: m.goals_for, ga: m.goals_against, idx: i };
                       });
                       let cum = 0;
@@ -7468,8 +7502,13 @@ export default function App() {
                                 <CartesianGrid strokeDasharray="3 3" stroke={chartGrid} />
                                 <XAxis dataKey="name" tick={{ fill: chartAxisFill, fontSize: 9 }} tickLine={false} axisLine={false} />
                                 <YAxis tick={{ fill: chartAxisFill, fontSize: 10 }} tickLine={false} axisLine={false} />
-                                <RechartsTooltip contentStyle={chartTooltipStyle} />
-                                <Line type="monotone" dataKey="cumPoints" stroke={theme.primary} strokeWidth={2} dot={{ r: 4, fill: theme.primary }} name="Cumulative Points" />
+                                <RechartsTooltip contentStyle={chartTooltipStyle} formatter={(value: number) => [value > 0 ? `+${value}` : value, 'Form']} />
+                                <ReferenceLine y={0} stroke={chartAxisFill} strokeDasharray="3 3" />
+                                <Line type="monotone" dataKey="cumPoints" stroke={theme.primary} strokeWidth={2.5} name="Form">
+                                  {formData.map((d, i) => (
+                                    <Cell key={i} fill={d.cumPoints > 0 ? '#34d399' : d.cumPoints < 0 ? '#fb7185' : '#6b7280'} />
+                                  ))}
+                                </Line>
                               </LineChart>
                             </ResponsiveContainer>
                           </div>
@@ -7852,29 +7891,25 @@ export default function App() {
 
             {/* Option 5: Dominance Index */}
             {matches.length > 0 && matches.some(m => m.possession > 0) && (() => {
-              const calcDominance = (m: Match) => {
-                let score = 0;
-                let factors = 0;
-                if (m.possession > 0) { score += (m.possession / 100) * 25; factors++; }
-                if (m.xg > 0) { score += Math.min(m.xg / 3, 1) * 25; factors++; }
-                if (m.pass_accuracy > 0) { score += (m.pass_accuracy / 100) * 20; factors++; }
-                if (m.total_shots > 0) { score += Math.min(m.total_shots / 20, 1) * 15; factors++; }
-                if (m.clear_cut_chances > 0) { score += Math.min(m.clear_cut_chances / 5, 1) * 15; factors++; }
-                return factors > 0 ? (score / factors) * (100 / 25) : 0;
-              };
               const abbreviateOpp = (name: string): string => {
                 if (name.length <= 14) return name;
                 const words = name.split(/\s+/);
                 if (words.length >= 2) return words[0].charAt(0).toUpperCase() + '. ' + words.slice(1).join(' ');
                 return name;
               };
-              const domMatches = matches.filter(m => m.possession > 0).map(m => ({
-                opponent: abbreviateOpp(m.opponent),
-                dominance: Number(calcDominance(m).toFixed(1)),
-                result: m.goals_for > m.goals_against ? 'W' : m.goals_for < m.goals_against ? 'L' : 'D',
-                gf: m.goals_for, ga: m.goals_against,
-              }));
+              const domMatches = matches.filter(m => m.possession > 0).map(m => {
+                const dom = calcMatchDominance(m);
+                return {
+                  opponent: abbreviateOpp(m.opponent),
+                  fullOpponent: m.opponent,
+                  dominance: Number(dom.score.toFixed(1)),
+                  breakdown: dom.breakdown,
+                  result: m.goals_for > m.goals_against ? 'W' : m.goals_for < m.goals_against ? 'L' : 'D',
+                  gf: m.goals_for, ga: m.goals_against,
+                };
+              });
               const avgDom = domMatches.length > 0 ? domMatches.reduce((a, d) => a + d.dominance, 0) / domMatches.length : 0;
+              const bestMatch = domMatches.length > 0 ? domMatches.reduce((best, d) => d.dominance > best.dominance ? d : best) : null;
               const last10 = domMatches.slice(-10);
               return (
                 <div className="bg-[#12121c] rounded-2xl border border-gray-800 p-3 sm:p-5 shadow-lg shadow-black/30">
@@ -7882,27 +7917,45 @@ export default function App() {
                     <Crown className="w-5 h-5" style={{ color: theme.primary }} />
                     Dominance Index
                   </h2>
-                  <p className="text-xs text-gray-500 mb-4">Composite score from possession, xG, pass accuracy, shots, and chances</p>
+                  <p className="text-xs text-gray-500 mb-2">Composite score (0–100) measuring how dominant you were in each match.</p>
+                  <div className="bg-gray-800/30 rounded-lg p-2 mb-4">
+                    <p className="text-[10px] text-gray-400 leading-relaxed">
+                      Based on: <span className="text-white">Possession</span> (weight 25%), <span className="text-white">xG</span> (25%), <span className="text-white">Pass Accuracy</span> (20%), <span className="text-white">Total Shots</span> (15%), <span className="text-white">Clear Cut Chances</span> (15%).
+                      Higher = more dominant. Green bar = Win, Red = Loss, Gray = Draw.
+                    </p>
+                  </div>
                   <div className="flex items-center justify-center gap-3 sm:gap-4 mb-4">
                     <div className="text-center">
-                      <div className="text-2xl sm:text-3xl font-bold text-white">{avgDom.toFixed(1)}</div>
+                      <div className={cn("text-2xl sm:text-3xl font-bold", avgDom >= 70 ? 'text-emerald-400' : avgDom >= 50 ? 'text-amber-400' : 'text-rose-400')}>{avgDom.toFixed(1)}</div>
                       <div className="text-[9px] sm:text-[10px] text-gray-500 uppercase">Season Average</div>
                     </div>
                     <div className="h-10 sm:h-12 w-px bg-gray-700" />
                     <div className="text-center">
-                      <div className="text-2xl sm:text-3xl font-bold text-white">{domMatches.length > 0 ? Math.max(...domMatches.map(d => d.dominance)).toFixed(1) : '-'}</div>
+                      <div className="text-2xl sm:text-3xl font-bold text-emerald-400">{bestMatch ? bestMatch.dominance.toFixed(1) : '-'}</div>
                       <div className="text-[9px] sm:text-[10px] text-gray-500 uppercase">Best</div>
+                      {bestMatch && <div className="text-[9px] text-gray-600">vs {bestMatch.fullOpponent}</div>}
+                    </div>
+                    <div className="h-10 sm:h-12 w-px bg-gray-700" />
+                    <div className="text-center">
+                      <div className="text-2xl sm:text-3xl font-bold text-white">{domMatches.length}</div>
+                      <div className="text-[9px] sm:text-[10px] text-gray-500 uppercase">Matches</div>
                     </div>
                   </div>
                   {last10.length > 0 && (
-                    <div className="h-28 sm:h-32">
+                    <div className="h-36 sm:h-40">
                       <ResponsiveContainer width="100%" height="100%">
-                        <BarChart data={last10} margin={{ top: 5, right: 5, left: -25, bottom: 5 }}>
+                        <BarChart data={last10} margin={{ top: 5, right: 5, left: -25, bottom: 30 }}>
                           <CartesianGrid strokeDasharray="3 3" stroke={chartGrid} />
                           <XAxis dataKey="opponent" tick={{ fill: chartAxisFill, fontSize: 7 }} tickLine={false} axisLine={false} interval={0} angle={-30} textAnchor="end" />
                           <YAxis tick={{ fill: chartAxisFill, fontSize: 10 }} tickLine={false} axisLine={false} domain={[0, 100]} />
-                          <RechartsTooltip contentStyle={chartTooltipStyle} />
-                          <ReferenceLine y={avgDom} stroke={chartAxisFill} strokeDasharray="3 3" />
+                          <RechartsTooltip
+                            contentStyle={chartTooltipStyle}
+                            formatter={(value: number, name: string, props: any) => {
+                              const entry = props.payload;
+                              return [`${value} (${entry.result} ${entry.gf}-${entry.ga})`, 'Dominance'];
+                            }}
+                          />
+                          <ReferenceLine y={avgDom} stroke={theme.primary} strokeDasharray="3 3" label={{ value: `Avg ${avgDom.toFixed(1)}`, position: 'right', fill: chartAxisFill, fontSize: 9 }} />
                           <Bar dataKey="dominance" radius={[4, 4, 0, 0]} name="Dominance">
                             {last10.map((d, i) => (
                               <Cell key={i} fill={d.result === 'W' ? '#34d399' : d.result === 'L' ? '#fb7185' : '#6b7280'} />
@@ -7919,20 +7972,43 @@ export default function App() {
             {/* Option 11: Spider/Radar Chart */}
             {teamStats && matches.length > 0 && (() => {
               const radarData = [
-                { stat: 'Possession', value: parseFloat(teamStats.average_possession) || 0, max: 80 },
-                { stat: 'xG', value: (parseFloat(teamStats.xg) || 0) * 20, max: 60 },
-                { stat: 'Pass Acc', value: parseFloat(teamStats.avg_pass_accuracy) || 0, max: 100 },
-                { stat: 'Shot Conv', value: parseFloat(teamStats.shot_conversion) || 0, max: 30 },
-                { stat: 'Clean Sheets', value: matches.filter(m => m.goals_against === 0).length / matches.length * 100, max: 100 },
-                { stat: 'Win Rate', value: matches.filter(m => m.goals_for > m.goals_against).length / matches.length * 100, max: 100 },
+                { stat: 'Possession', value: parseFloat(teamStats.average_possession) || 0, max: 80, description: 'Average ball possession percentage. Higher means more time on the ball. Max reference: 80%.' },
+                { stat: 'xG', value: (parseFloat(teamStats.xg) || 0) * 20, max: 60, description: 'Expected Goals per match ×20 for scaling. Measures the quality of chances created based on shot positions. Higher = better chance creation.' },
+                { stat: 'Pass Acc', value: parseFloat(teamStats.avg_pass_accuracy) || 0, max: 100, description: 'Average pass completion rate. Shows how precise the team is with passing. 100% = perfect passing.' },
+                { stat: 'Shot Conv', value: parseFloat(teamStats.shot_conversion) || 0, max: 30, description: 'Percentage of total shots that result in goals. Higher = more clinical finishing. Max reference: 30%.' },
+                { stat: 'Clean Sheets', value: matches.filter(m => m.goals_against === 0).length / matches.length * 100, max: 100, description: `Percentage of matches where you conceded zero goals. Currently ${matches.filter(m => m.goals_against === 0).length} out of ${matches.length} matches.` },
+                { stat: 'Win Rate', value: matches.filter(m => m.goals_for > m.goals_against).length / matches.length * 100, max: 100, description: `Percentage of matches won. Currently ${matches.filter(m => m.goals_for > m.goals_against).length} wins out of ${matches.length} matches.` },
               ].filter(d => d.value > 0).map(d => ({ ...d, normalized: Math.min((d.value / d.max) * 100, 100) }));
               if (radarData.length < 3) return null;
               return (
                 <div className="bg-[#12121c] rounded-2xl border border-gray-800 p-3 sm:p-5 shadow-lg shadow-black/30">
-                  <h2 className="text-lg font-bold mb-4 flex items-center gap-2 text-white">
-                    <Activity className="w-5 h-5" style={{ color: theme.primary }} />
-                    Team Profile
-                  </h2>
+                  <div className="flex items-center justify-between mb-4">
+                    <h2 className="text-lg font-bold flex items-center gap-2 text-white">
+                      <Activity className="w-5 h-5" style={{ color: theme.primary }} />
+                      Team Profile
+                    </h2>
+                    <button
+                      onClick={() => setShowTeamProfileInfo(!showTeamProfileInfo)}
+                      className={cn("text-xs font-medium px-2.5 py-1 rounded-lg border transition-colors flex items-center gap-1",
+                        showTeamProfileInfo ? 'border-blue-500/40 bg-blue-500/10 text-blue-400' : 'border-gray-700 text-gray-400 hover:text-gray-200 hover:bg-gray-800'
+                      )}
+                    >
+                      <Eye className="w-3.5 h-3.5" />
+                      {showTeamProfileInfo ? 'Hide Info' : 'What is this?'}
+                    </button>
+                  </div>
+                  {showTeamProfileInfo && (
+                    <div className="mb-4 space-y-2 bg-gray-800/30 rounded-lg p-3">
+                      <p className="text-xs text-gray-400 mb-2">The radar chart shows your team's strengths across 6 key metrics. Each axis represents a stat normalized to a percentage scale — the bigger the shape, the stronger you are overall.</p>
+                      {radarData.map(d => (
+                        <div key={d.stat} className="flex items-start gap-2 text-xs">
+                          <span className="font-semibold text-white min-w-[80px] flex-shrink-0">{d.stat}</span>
+                          <span className="text-gray-400">{d.description}</span>
+                          <span className="ml-auto font-bold flex-shrink-0" style={{ color: theme.primary }}>{d.normalized.toFixed(0)}%</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                   <div className="h-48 sm:h-64">
                     <ResponsiveContainer width="100%" height="100%">
                       <RadarChart data={radarData}>
@@ -8765,6 +8841,23 @@ export default function App() {
         {playerStats.length > 0 && (() => {
           const sortedByApps = [...playerStats].sort((a, b) => b.matches_played - a.matches_played);
           const displayedApps = sortedByApps.slice(0, 5);
+
+          // Build monthly appearance data
+          const monthlyData: Record<string, { label: string; players: Record<string, number> }> = {};
+          matches.forEach(m => {
+            if (!m.match_date) return;
+            const ym = m.match_date.slice(0, 7); // "YYYY-MM"
+            if (!monthlyData[ym]) {
+              const [y, mo] = ym.split('-');
+              const monthNames = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+              monthlyData[ym] = { label: `${monthNames[parseInt(mo) - 1]} ${y}`, players: {} };
+            }
+            (m.player_stats || []).forEach(ps => {
+              monthlyData[ym].players[ps.name] = (monthlyData[ym].players[ps.name] || 0) + 1;
+            });
+          });
+          const sortedMonths = Object.keys(monthlyData).sort();
+
           return (
             <div id="section-appearances" style={sectionStyle('section-appearances')} className="bg-[#12121c] rounded-2xl border border-gray-800 overflow-hidden shadow-lg shadow-black/30">
               <div className="px-5 py-3 border-b border-gray-800 flex items-center justify-between">
@@ -8772,54 +8865,104 @@ export default function App() {
                   <Users className="w-5 h-5" style={{ color: theme.primary }} />
                   <h3 className="text-lg font-bold text-white">Player Appearances</h3>
                 </span>
-                <span className="text-xs font-normal text-gray-500 bg-gray-800 px-2 py-1 rounded-full">
-                  {sortedByApps.length}
-                </span>
+                <div className="flex items-center gap-2">
+                  <div className="flex rounded-lg overflow-hidden border border-gray-700">
+                    <button
+                      onClick={() => setShowAppearancesByMonth(false)}
+                      className={cn("px-2 py-1 text-xs font-medium transition-colors", !showAppearancesByMonth ? 'bg-gray-700 text-white' : 'text-gray-500 hover:text-gray-300')}
+                    >
+                      Total
+                    </button>
+                    <button
+                      onClick={() => setShowAppearancesByMonth(true)}
+                      className={cn("px-2 py-1 text-xs font-medium transition-colors", showAppearancesByMonth ? 'bg-gray-700 text-white' : 'text-gray-500 hover:text-gray-300')}
+                    >
+                      By Month
+                    </button>
+                  </div>
+                  <span className="text-xs font-normal text-gray-500 bg-gray-800 px-2 py-1 rounded-full">
+                    {sortedByApps.length}
+                  </span>
+                </div>
               </div>
               <div>
-                <div className="divide-y divide-gray-800/80">
-                  {displayedApps.map((player, index) => {
-                    return (
-                      <div key={player.id} className="flex items-center justify-between px-4 py-3 hover:bg-gray-800/40 transition-colors">
-                        <div className="flex items-center gap-3 min-w-0">
-                          <span className="text-gray-600 font-mono text-sm w-5 flex-shrink-0">{index + 1}.</span>
-                          <button
-                            className="font-medium text-gray-200 hover:underline transition-colors text-left truncate"
-                            onMouseEnter={e => (e.currentTarget.style.color = theme.primary)}
-                            onMouseLeave={e => (e.currentTarget.style.color = '')}
-                            onClick={() => handlePlayerClick(player)}
-                          >
-                            {player.name}
-                          </button>
-                        </div>
-                        <div className="flex items-center gap-2 sm:gap-3 flex-shrink-0">
-                          {player.goals > 0 && (
-                            <span className="text-xs font-semibold text-emerald-400 bg-emerald-500/15 px-2 py-0.5 rounded-full border border-emerald-500/20 hidden sm:inline">
-                              {player.goals} {player.goals === 1 ? 'goal' : 'goals'}
-                            </span>
-                          )}
-                          {player.assists > 0 && (
-                            <span className="text-xs font-semibold text-blue-400 bg-blue-500/15 px-2 py-0.5 rounded-full border border-blue-500/20 hidden sm:inline">
-                              {player.assists} {player.assists === 1 ? 'assist' : 'assists'}
-                            </span>
-                          )}
-                          <div className="text-right w-14 sm:w-16">
-                            <span className="font-bold text-base sm:text-lg text-white">{player.matches_played}</span>
-                            <span className="text-xs text-gray-500 ml-1">apps</span>
+                {!showAppearancesByMonth ? (
+                  <>
+                    <div className="divide-y divide-gray-800/80">
+                      {displayedApps.map((player, index) => {
+                        return (
+                          <div key={player.id} className="flex items-center justify-between px-4 py-3 hover:bg-gray-800/40 transition-colors">
+                            <div className="flex items-center gap-3 min-w-0">
+                              <span className="text-gray-600 font-mono text-sm w-5 flex-shrink-0">{index + 1}.</span>
+                              <button
+                                className="font-medium text-gray-200 hover:underline transition-colors text-left truncate"
+                                onMouseEnter={e => (e.currentTarget.style.color = theme.primary)}
+                                onMouseLeave={e => (e.currentTarget.style.color = '')}
+                                onClick={() => handlePlayerClick(player)}
+                              >
+                                {player.name}
+                              </button>
+                            </div>
+                            <div className="flex items-center gap-2 sm:gap-3 flex-shrink-0">
+                              {player.goals > 0 && (
+                                <span className="text-xs font-semibold text-emerald-400 bg-emerald-500/15 px-2 py-0.5 rounded-full border border-emerald-500/20 hidden sm:inline">
+                                  {player.goals} {player.goals === 1 ? 'goal' : 'goals'}
+                                </span>
+                              )}
+                              {player.assists > 0 && (
+                                <span className="text-xs font-semibold text-blue-400 bg-blue-500/15 px-2 py-0.5 rounded-full border border-blue-500/20 hidden sm:inline">
+                                  {player.assists} {player.assists === 1 ? 'assist' : 'assists'}
+                                </span>
+                              )}
+                              <div className="text-right w-14 sm:w-16">
+                                <span className="font-bold text-base sm:text-lg text-white">{player.matches_played}</span>
+                                <span className="text-xs text-gray-500 ml-1">apps</span>
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                    {sortedByApps.length > 5 && (
+                      <button
+                        onClick={() => setShowAllAppearances(true)}
+                        className="w-full p-3 text-sm font-medium hover:bg-gray-800/40 transition-colors flex items-center justify-center gap-1 border-t border-gray-800"
+                        style={{ color: theme.primary }}
+                      >
+                        <ChevronDown className="w-4 h-4" /> View All {sortedByApps.length} Players
+                      </button>
+                    )}
+                  </>
+                ) : (
+                  <div className="divide-y divide-gray-800/80 max-h-[500px] overflow-y-auto">
+                    {sortedMonths.map(ym => {
+                      const data = monthlyData[ym];
+                      const playerEntries = Object.entries(data.players).sort((a, b) => b[1] - a[1]);
+                      const totalMatchesInMonth = matches.filter(m => m.match_date?.startsWith(ym)).length;
+                      return (
+                        <div key={ym} className="px-4 py-3">
+                          <div className="flex items-center justify-between mb-2">
+                            <span className="text-sm font-semibold text-white">{data.label}</span>
+                            <span className="text-xs text-gray-500">{totalMatchesInMonth} {totalMatchesInMonth === 1 ? 'match' : 'matches'}</span>
+                          </div>
+                          <div className="flex flex-wrap gap-1.5">
+                            {playerEntries.map(([name, count]) => (
+                              <button
+                                key={name}
+                                className="text-[11px] px-2 py-1 rounded-md bg-gray-800/50 border border-gray-700/30 text-gray-300 hover:bg-gray-700/50 hover:text-white transition-colors"
+                                onClick={() => {
+                                  const player = playerStats.find(p => p.name === name);
+                                  if (player) handlePlayerClick(player);
+                                }}
+                              >
+                                {name} <span className="font-bold" style={{ color: theme.primary }}>{count}</span>
+                              </button>
+                            ))}
                           </div>
                         </div>
-                      </div>
-                    );
-                  })}
-                </div>
-                {sortedByApps.length > 5 && (
-                  <button
-                    onClick={() => setShowAllAppearances(true)}
-                    className="w-full p-3 text-sm font-medium hover:bg-gray-800/40 transition-colors flex items-center justify-center gap-1 border-t border-gray-800"
-                    style={{ color: theme.primary }}
-                  >
-                    <ChevronDown className="w-4 h-4" /> View All {sortedByApps.length} Players
-                  </button>
+                      );
+                    })}
+                  </div>
                 )}
               </div>
             </div>
@@ -9645,7 +9788,7 @@ export default function App() {
                     )}
 
                     {/* Core Stats */}
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                    <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
                       <div className="text-center bg-gray-800/30 rounded-lg p-2">
                         <p className="text-[10px] text-gray-500">Possession</p>
                         <p className="font-semibold text-white text-sm">{vm.possession}%</p>
@@ -9662,6 +9805,23 @@ export default function App() {
                         <p className="text-[10px] text-gray-500">Shot Conv.</p>
                         <p className="font-semibold text-white text-sm">{vm.total_shots > 0 ? ((vm.goals_for / vm.total_shots) * 100).toFixed(1) : '0'}%</p>
                       </div>
+                      {vm.possession > 0 && (() => {
+                        const dom = calcMatchDominance(vm);
+                        return (
+                          <div className="text-center bg-gray-800/30 rounded-lg p-2 col-span-2 sm:col-span-1">
+                            <p className="text-[10px] text-gray-500">Dominance</p>
+                            <p className={cn("font-semibold text-sm", dom.score >= 70 ? 'text-emerald-400' : dom.score >= 50 ? 'text-amber-400' : 'text-rose-400')}>{dom.score.toFixed(1)}</p>
+                            <div className="mt-1 space-y-0.5">
+                              {dom.breakdown.map(f => (
+                                <div key={f.label} className="flex justify-between text-[9px] text-gray-500">
+                                  <span>{f.label}</span>
+                                  <span className={f.contribution >= 70 ? 'text-emerald-400' : f.contribution >= 50 ? 'text-amber-400' : 'text-rose-400'}>{f.contribution}%</span>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        );
+                      })()}
                     </div>
 
                     {/* Advanced Stats */}
