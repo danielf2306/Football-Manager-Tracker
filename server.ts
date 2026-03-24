@@ -1,3 +1,7 @@
+console.log('[boot] Process starting, PID=' + process.pid + ', PORT=' + process.env.PORT + ', NODE_ENV=' + process.env.NODE_ENV);
+process.on('uncaughtException', (err) => { console.error('[FATAL] Uncaught exception:', err); process.exit(1); });
+process.on('unhandledRejection', (err) => { console.error('[FATAL] Unhandled rejection:', err); });
+
 import dotenv from 'dotenv';
 import path_env from 'path';
 // In Electron production, APP_ROOT points to the app root; in dev, CWD is correct.
