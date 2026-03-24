@@ -9914,7 +9914,7 @@ export default function App() {
                       <div>
                         <p className="text-xs font-semibold text-gray-400 uppercase mb-2">Players</p>
                         <div className="space-y-1">
-                          {vm.player_stats.sort((a, b) => (b.rating || 0) - (a.rating || 0)).map(ps => {
+                          {[...vm.player_stats].sort((a, b) => (b.rating || 0) - (a.rating || 0)).map(ps => {
                             const penGoals = vm.goal_events?.filter(ge => ge.player_name === ps.name && ge.is_penalty).length || 0;
                             return (
                               <div key={ps.player_id} className="flex items-center justify-between px-3 py-1.5 rounded-lg bg-gray-800/30 hover:bg-gray-800/50 transition-colors cursor-pointer" onClick={() => { setViewingMatchId(null); navigateToPlayer(ps.name); }}>
