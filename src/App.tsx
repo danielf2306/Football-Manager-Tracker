@@ -886,7 +886,9 @@ export default function App() {
           try {
             const overviewRes = await fetch(`/api/teams/${encodeURIComponent(teamName)}/overview`);
             const overviewData = await overviewRes.json();
-            setTeamOverviewData(overviewData);
+            if (!overviewData.error) {
+              setTeamOverviewData(overviewData);
+            }
           } catch (e) {
             console.error('Failed to fetch team overview:', e);
           } finally {
@@ -1221,9 +1223,15 @@ export default function App() {
       const compParam = competition && competition !== 'All' ? `?competition=${encodeURIComponent(competition)}` : '';
       const res = await fetch(`/api/teams/${encodeURIComponent(teamName)}/overview${compParam}`);
       const data = await res.json();
-      setTeamOverviewData(data);
+      if (data.error) {
+        console.error('Team overview API error:', data.error);
+        setTeamOverviewData(null);
+      } else {
+        setTeamOverviewData(data);
+      }
     } catch (e) {
       console.error('Failed to fetch team overview:', e);
+      setTeamOverviewData(null);
     } finally {
       setLoadingTeamOverview(false);
     }
@@ -3043,7 +3051,7 @@ export default function App() {
             </div>
 
             {/* Most Faced Opponents */}
-            {teamOverviewData.opponents.length > 0 && (
+            {teamOverviewData.opponents?.length > 0 && (
               <div className="bg-[#12121c] rounded-xl border border-gray-800 p-4">
                 <p className="text-[10px] sm:text-xs text-gray-400 uppercase tracking-wider mb-3 flex items-center gap-1 font-semibold">
                   <Swords className="w-3.5 h-3.5" /> Most Faced Opponents
@@ -3072,6 +3080,25 @@ export default function App() {
         {!selectedSeason && !teamOverviewData && loadingTeamOverview && (
           <div className="flex items-center justify-center py-20">
             <RefreshCw className="w-8 h-8 text-gray-500 animate-spin" />
+          </div>
+        )}
+
+        {/* Empty state - no season selected and no team overview */}
+        {!selectedSeason && !teamOverviewData && !loadingTeamOverview && (
+          <div className="flex flex-col items-center justify-center py-20 text-center space-y-4">
+            <Trophy className="w-16 h-16 text-gray-600" />
+            <h2 className="text-2xl font-bold text-white">Welcome to FM Stats Tracker</h2>
+            <p className="text-gray-400 max-w-md">
+              {seasons.length > 0
+                ? 'Select a season from the menu above to view stats, or create a new one.'
+                : 'Create your first season to start tracking your Football Manager stats.'}
+            </p>
+            <Button
+              className="mt-4"
+              onClick={() => { setIsCreatingSeason(true); setSeasonCreateMode('choose'); }}
+            >
+              <Plus className="w-4 h-4 mr-2" /> Create New Season
+            </Button>
           </div>
         )}
 
