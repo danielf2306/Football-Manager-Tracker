@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
-import { Upload, Download, Plus, Trophy, Activity, Target, Users, ChevronDown, ChevronUp, ChevronLeft, ChevronRight, Image as ImageIcon, X, Flame, Shield, Calendar, Trash2, Edit2, Star, Swords, TrendingUp, Award, Zap, Timer, Camera, RefreshCw, Home, Plane, UserCircle, ArrowUp, ArrowDown, Settings, Palette, Check, BarChart3, FileImage, Search, Lock, Unlock, Crown, Medal, Sun, Moon, GitBranch, Sparkles, TrendingDown, MapPin, Eye, Menu } from 'lucide-react';
+import { Upload, Download, Plus, Trophy, Activity, Target, Users, ChevronDown, ChevronUp, ChevronLeft, ChevronRight, Image as ImageIcon, X, Flame, Shield, Calendar, Trash2, Edit2, Star, Swords, TrendingUp, Award, Zap, Timer, Camera, RefreshCw, Home, Plane, UserCircle, ArrowUp, ArrowDown, Settings, Palette, Check, BarChart3, FileImage, Search, Lock, Unlock, Crown, Medal, Sun, Moon, GitBranch, Sparkles, TrendingDown, MapPin, Eye, Menu, GripVertical, RotateCcw } from 'lucide-react';
 import { Button } from './components/ui/button';
 import { cn } from './lib/utils';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from './components/ui/card';
@@ -842,6 +842,24 @@ export default function App() {
   // Dark/Light theme (Option 18)
   const [isDarkMode, setIsDarkMode] = useState(true);
 
+  // Section layout reorder
+  const DEFAULT_SECTION_ORDER = ['section-totals', 'section-matches', 'section-advanced-stats', 'section-top-scorers', 'section-ratings', 'section-momentum-form', 'section-home-away', 'section-impact', 'section-contributions', 'section-streaks', 'section-milestones', 'section-appearances', 'section-upload'];
+  const [sectionOrder, setSectionOrder] = useState<string[]>(() => {
+    try {
+      const saved = localStorage.getItem('fm-section-order');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        // Merge: keep saved order but add any new sections that may have been added
+        const allSections = new Set(DEFAULT_SECTION_ORDER);
+        const validSaved = parsed.filter((s: string) => allSections.has(s));
+        const missing = DEFAULT_SECTION_ORDER.filter(s => !validSaved.includes(s));
+        return [...validSaved, ...missing];
+      }
+    } catch {}
+    return DEFAULT_SECTION_ORDER;
+  });
+  const [isEditingLayout, setIsEditingLayout] = useState(false);
+
   // What If simulator (Option 15)
   const [showWhatIf, setShowWhatIf] = useState(false);
   const [whatIfChanges, setWhatIfChanges] = useState<Record<number, 'W' | 'D' | 'L' | null>>({});
@@ -854,6 +872,41 @@ export default function App() {
     ? { backgroundColor: '#1a1a2e', border: '1px solid #374151', borderRadius: '8px', color: '#f3f4f6' }
     : { backgroundColor: '#ffffff', border: '1px solid #d1d5db', borderRadius: '8px', color: '#111827' };
   const chartAxisFill = isDarkMode ? '#6b7280' : '#4b5563';
+
+  const SECTION_LABELS: Record<string, string> = {
+    'section-totals': 'Season Totals',
+    'section-matches': 'Matches',
+    'section-advanced-stats': 'Advanced Stats',
+    'section-top-scorers': 'Top Scorers & Assisters',
+    'section-ratings': 'Player Ratings',
+    'section-momentum-form': 'Momentum / Form',
+    'section-home-away': 'Home vs Away',
+    'section-impact': 'Impact Score',
+    'section-contributions': 'Goal Contributions',
+    'section-streaks': 'Active Streaks',
+    'section-milestones': 'Milestones',
+    'section-appearances': 'Appearances',
+    'section-upload': 'Upload Stats',
+  };
+
+  const saveSectionOrder = (order: string[]) => {
+    setSectionOrder(order);
+    localStorage.setItem('fm-section-order', JSON.stringify(order));
+  };
+
+  const moveSectionInOrder = (sectionId: string, direction: -1 | 1) => {
+    const idx = sectionOrder.indexOf(sectionId);
+    const targetIdx = idx + direction;
+    if (targetIdx >= 0 && targetIdx < sectionOrder.length) {
+      const newOrder = [...sectionOrder];
+      [newOrder[idx], newOrder[targetIdx]] = [newOrder[targetIdx], newOrder[idx]];
+      saveSectionOrder(newOrder);
+    }
+  };
+
+  const resetSectionOrder = () => {
+    saveSectionOrder([...DEFAULT_SECTION_ORDER]);
+  };
 
   const competitions = (() => {
     // Only show competitions that have actual matches in the current season
@@ -2428,6 +2481,8 @@ export default function App() {
       .map(([name, value]) => ({ name, value }));
   })();
 
+  const sectionStyle = (id: string): React.CSSProperties => ({ order: sectionOrder.indexOf(id) });
+
   return (
     <div data-theme={isDarkMode ? 'dark' : 'light'} className={cn("min-h-[100dvh] font-sans pb-6 sm:pb-12 transition-colors duration-300", isDarkMode ? "bg-[#0a0a0f] text-gray-100" : "bg-[#f0f2f5] text-gray-900")}>
       <header className="text-white sticky top-0 z-10 shadow-lg shadow-black/40 transition-colors duration-500 border-b border-white/10" style={{ backgroundColor: theme.primary }}>
@@ -2463,6 +2518,15 @@ export default function App() {
             >
               {isDarkMode ? <Sun className="w-4 h-4 sm:w-5 sm:h-5" /> : <Moon className="w-4 h-4 sm:w-5 sm:h-5" />}
             </button>
+            {selectedSeason && matches.length > 0 && (
+              <button
+                onClick={() => { setIsEditingLayout(!isEditingLayout); setIsSideNavOpen(false); }}
+                className={cn("p-1.5 rounded-md transition-colors", isEditingLayout ? "text-blue-400 bg-blue-500/20 hover:bg-blue-500/30" : "text-white/80 hover:text-white hover:bg-white/10")}
+                title={isEditingLayout ? 'Done editing layout' : 'Edit section layout'}
+              >
+                {isEditingLayout ? <Check className="w-4 h-4 sm:w-5 sm:h-5" /> : <Settings className="w-4 h-4 sm:w-5 sm:h-5" />}
+              </button>
+            )}
             <button
               onClick={syncFromCloud}
               disabled={isSyncing}
@@ -2594,7 +2658,7 @@ export default function App() {
         </div>}
       </header>
 
-      <main className="mx-auto px-1.5 sm:px-3 lg:px-8 xl:px-12 py-2 sm:py-6 space-y-3 sm:space-y-6" onClick={() => { if (expandedVenue) { setExpandedVenue(null); setVenueResultFilter(null); } }}>
+      <main className="mx-auto px-1.5 sm:px-3 lg:px-8 xl:px-12 py-2 sm:py-6 flex flex-col gap-3 sm:gap-6" onClick={() => { if (expandedVenue) { setExpandedVenue(null); setVenueResultFilter(null); } }}>
         {/* Mobile-only Summary buttons */}
         {selectedSeason && (
         <div className="md:hidden space-y-2">
@@ -6474,7 +6538,7 @@ export default function App() {
 
         {/* Club Name + Season Header */}
         {selectedSeason && (
-          <div className="text-center py-2 relative">
+          <div style={{ order: -10 }} className="text-center py-2 relative">
             <h2 className="text-2xl sm:text-4xl font-extrabold text-white tracking-tight">
               {selectedSeason.team_name ? (TEAM_ENGLISH_NAMES[selectedSeason.team_name] || selectedSeason.team_name) : 'My Club'}
             </h2>
@@ -6499,7 +6563,7 @@ export default function App() {
 
         {/* Feature Action Bar */}
         {selectedSeason && matches.length > 0 && (
-          <div className="flex flex-wrap items-center gap-2 mb-2">
+          <div style={{ order: -9 }} className="flex flex-wrap items-center gap-2 mb-2">
             <Button variant="ghost" size="sm" className="text-gray-400 hover:text-white bg-[#12121c] border border-gray-800 hover:border-gray-700 text-xs gap-1.5" onClick={() => { setShowPowerRankings(true); fetchPowerRankings(); }}>
               <TrendingUp className="w-3.5 h-3.5" /> Power Rankings
             </Button>
@@ -6523,7 +6587,7 @@ export default function App() {
 
         {/* Season Totals Strip */}
         {matches.length > 0 && (
-          <div id="section-totals" className="grid grid-cols-3 sm:grid-cols-6 gap-2 sm:gap-3">
+          <div id="section-totals" style={sectionStyle('section-totals')} className="grid grid-cols-3 sm:grid-cols-6 gap-2 sm:gap-3">
             <div className="bg-[#12121c] rounded-xl border border-gray-800 p-3 sm:p-4 text-center cursor-pointer hover:border-gray-700 transition-colors" onClick={() => setStatDrillDown({ title: 'Match Results', key: 'result' })}>
               <p className="text-[10px] sm:text-xs text-gray-400 font-semibold uppercase mb-1">Record</p>
               <p className="text-lg sm:text-xl font-bold">
@@ -6568,7 +6632,7 @@ export default function App() {
 
         {selectedSeason && (<>
         {/* Last Match Widget */}
-        <div className="bg-[#12121c] rounded-2xl border border-gray-800 overflow-hidden shadow-lg shadow-black/30 cursor-pointer hover:border-gray-700 transition-colors" onClick={() => lastMatch && setViewingMatchId(lastMatch.id)}>
+        <div style={{ order: -8 }} className="bg-[#12121c] rounded-2xl border border-gray-800 overflow-hidden shadow-lg shadow-black/30 cursor-pointer hover:border-gray-700 transition-colors" onClick={() => lastMatch && setViewingMatchId(lastMatch.id)}>
           <div className="px-5 py-3 border-b border-gray-800 flex items-center gap-2">
             <Swords className="w-5 h-5" style={{ color: theme.primary }} />
             <h2 className="text-lg font-bold text-white">Last Match</h2>
@@ -6691,7 +6755,7 @@ export default function App() {
         </div>
 
         {/* Matches List */}
-        <div id="section-matches" className="bg-[#12121c] rounded-2xl border border-gray-800 overflow-hidden shadow-lg shadow-black/30">
+        <div id="section-matches" style={sectionStyle('section-matches')} className="bg-[#12121c] rounded-2xl border border-gray-800 overflow-hidden shadow-lg shadow-black/30">
           <div className="px-5 py-3 border-b border-gray-800 flex items-center gap-2">
             <Calendar className="w-5 h-5" style={{ color: theme.primary }} />
             <h2 className="text-lg font-bold text-white">Matches</h2>
@@ -6999,9 +7063,8 @@ export default function App() {
           </div>
         </div>
 
-        <div className="space-y-6">
             {/* Team Stats Grid */}
-            <div id="section-advanced-stats">
+            <div id="section-advanced-stats" style={sectionStyle('section-advanced-stats')}>
               <h2 className="text-xl font-bold mb-4 flex items-center gap-2 text-white">
                 <Activity className="w-5 h-5" style={{ color: theme.primary }} />
                 Advanced Team Metrics (Season Avg)
@@ -7122,7 +7185,7 @@ export default function App() {
 
             {/* Player Stats Section */}
             {(topScorers.length > 0 || topAssisters.length > 0) && (
-              <div id="section-top-scorers" className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div id="section-top-scorers" style={sectionStyle('section-top-scorers')} className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 {topScorers.length > 0 && (
                   <div className="bg-[#12121c] rounded-2xl border border-gray-800 overflow-hidden shadow-lg shadow-black/30">
                     <div className="px-5 py-3 border-b border-gray-800 flex items-center justify-between">
@@ -7206,7 +7269,7 @@ export default function App() {
                 .slice(0, 5);
               if (ratedPlayers.length === 0) return null;
               return (
-                <div id="section-ratings" className="bg-[#12121c] rounded-2xl border border-gray-800 overflow-hidden shadow-lg shadow-black/30">
+                <div id="section-ratings" style={sectionStyle('section-ratings')} className="bg-[#12121c] rounded-2xl border border-gray-800 overflow-hidden shadow-lg shadow-black/30">
                   <div className="px-5 py-3 border-b border-gray-800 flex items-center justify-between">
                     <span className="flex items-center gap-2">
                       <Star className="w-5 h-5 text-amber-400" />
@@ -7247,7 +7310,7 @@ export default function App() {
             {/* Momentum / Form Toggle */}
             {matches.length > 0 && (() => {
               return (
-                <div id="section-momentum-form" className="bg-[#12121c] rounded-2xl border border-gray-800 overflow-hidden shadow-lg shadow-black/30">
+                <div id="section-momentum-form" style={sectionStyle('section-momentum-form')} className="bg-[#12121c] rounded-2xl border border-gray-800 overflow-hidden shadow-lg shadow-black/30">
                   <div className="px-5 py-3 border-b border-gray-800 flex items-center justify-between">
                     <div className="flex items-center gap-2">
                       <TrendingUp className="w-5 h-5" style={{ color: theme.primary }} />
@@ -7560,7 +7623,7 @@ export default function App() {
               const home = calcVenue(homeMatches);
               const away = calcVenue(awayMatches);
               return (
-                <div className="bg-[#12121c] rounded-2xl border border-gray-800 p-3 sm:p-5 shadow-lg shadow-black/30">
+                <div id="section-home-away" style={sectionStyle('section-home-away')} className="bg-[#12121c] rounded-2xl border border-gray-800 p-3 sm:p-5 shadow-lg shadow-black/30">
                   <h2 className="text-lg font-bold mb-4 flex items-center gap-2 text-white">
                     <MapPin className="w-5 h-5" style={{ color: theme.primary }} />
                     Home vs Away
@@ -7921,7 +7984,7 @@ export default function App() {
               if (impactScores.length === 0) return null;
               const displayedImpact = showAllImpact ? impactScores : impactScores.slice(0, 5);
               return (
-                <div id="section-impact" className="bg-[#12121c] rounded-2xl border border-gray-800 overflow-hidden shadow-lg shadow-black/30">
+                <div id="section-impact" style={sectionStyle('section-impact')} className="bg-[#12121c] rounded-2xl border border-gray-800 overflow-hidden shadow-lg shadow-black/30">
                   <div className="px-5 py-3 border-b border-gray-800 flex items-center justify-between">
                     <span className="flex items-center gap-2">
                       <Zap className="w-5 h-5 text-amber-400" />
@@ -7966,7 +8029,7 @@ export default function App() {
               const allContributors = [...playerStats].filter(p => p.goals > 0 || p.assists > 0).sort((a,b) => (b.goals + b.assists) - (a.goals + a.assists));
               const chartData = allContributors.slice(0, 5);
               return (
-              <div id="section-contributions" className="bg-[#12121c] rounded-2xl border border-gray-800 overflow-hidden shadow-lg shadow-black/30">
+              <div id="section-contributions" style={sectionStyle('section-contributions')} className="bg-[#12121c] rounded-2xl border border-gray-800 overflow-hidden shadow-lg shadow-black/30">
                 <div className="px-5 py-3 border-b border-gray-800 flex items-center gap-2">
                   <Activity className="w-5 h-5" style={{ color: theme.primary }} />
                   <h3 className="text-lg font-bold text-white">Goal Contributions</h3>
@@ -8309,7 +8372,7 @@ export default function App() {
             )}
 
             {/* Streaks Widget */}
-            <div id="section-streaks" className="bg-[#12121c] rounded-2xl border border-gray-800 overflow-hidden shadow-lg shadow-black/30">
+            <div id="section-streaks" style={sectionStyle('section-streaks')} className="bg-[#12121c] rounded-2xl border border-gray-800 overflow-hidden shadow-lg shadow-black/30">
               <div className="px-5 py-3 border-b border-gray-800 flex items-center gap-2">
                 <Flame className="w-5 h-5 text-orange-400" />
                 <h3 className="text-lg font-bold text-white">Active Streaks</h3>
@@ -8384,7 +8447,6 @@ export default function App() {
                 </div>
               </div>
             </div>
-        </div>
 
 
         {/* Option 13: Milestones */}
@@ -8411,7 +8473,7 @@ export default function App() {
             }];
           });
           return (
-            <div id="section-milestones" className="bg-[#12121c] rounded-2xl border border-gray-800 p-3 sm:p-5 shadow-lg shadow-black/30 mt-6">
+            <div id="section-milestones" style={sectionStyle('section-milestones')} className="bg-[#12121c] rounded-2xl border border-gray-800 p-3 sm:p-5 shadow-lg shadow-black/30">
               <h2 className="text-lg font-bold mb-4 flex items-center gap-2 text-white">
                 <Award className="w-5 h-5 text-amber-400" />
                 Season Milestones
@@ -8704,7 +8766,7 @@ export default function App() {
           const sortedByApps = [...playerStats].sort((a, b) => b.matches_played - a.matches_played);
           const displayedApps = sortedByApps.slice(0, 5);
           return (
-            <div id="section-appearances" className="bg-[#12121c] rounded-2xl border border-gray-800 overflow-hidden shadow-lg shadow-black/30 mt-6">
+            <div id="section-appearances" style={sectionStyle('section-appearances')} className="bg-[#12121c] rounded-2xl border border-gray-800 overflow-hidden shadow-lg shadow-black/30">
               <div className="px-5 py-3 border-b border-gray-800 flex items-center justify-between">
                 <span className="flex items-center gap-2">
                   <Users className="w-5 h-5" style={{ color: theme.primary }} />
@@ -8767,7 +8829,8 @@ export default function App() {
         {/* Upload Section at the bottom */}
         <div
           id="section-upload"
-          className={`bg-[#12121c] rounded-2xl border-2 overflow-hidden shadow-lg shadow-black/30 mt-6 transition-colors ${isDraggingOver ? 'border-emerald-500 bg-emerald-500/5' : 'border-gray-800'}`}
+          style={sectionStyle('section-upload')}
+          className={`bg-[#12121c] rounded-2xl border-2 overflow-hidden shadow-lg shadow-black/30 transition-colors ${isDraggingOver ? 'border-emerald-500 bg-emerald-500/5' : 'border-gray-800'}`}
           onDragEnter={handleDragEnter}
           onDragLeave={handleDragLeave}
           onDragOver={handleDragOver}
@@ -8933,6 +8996,160 @@ export default function App() {
           </div>
         </div>
         </>)}
+
+        {/* Layout Reorder Panel */}
+        <AnimatePresence>
+          {isEditingLayout && selectedSeason && (
+            <motion.div
+              initial={{ opacity: 0, x: 300 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: 300 }}
+              transition={{ type: 'spring', damping: 25, stiffness: 300 }}
+              className="fixed top-14 sm:top-20 right-2 sm:right-4 z-50 w-72 max-h-[80vh] bg-[#12121c] border border-gray-700 rounded-2xl shadow-2xl shadow-black/60 overflow-hidden"
+            >
+              <div className="px-4 py-3 border-b border-gray-800 flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Settings className="w-4 h-4 text-blue-400" />
+                  <span className="text-sm font-bold text-white">Edit Layout</span>
+                </div>
+                <div className="flex items-center gap-1">
+                  <button
+                    onClick={resetSectionOrder}
+                    className="p-1.5 text-gray-500 hover:text-amber-400 transition-colors"
+                    title="Reset to default order"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    onClick={() => setIsEditingLayout(false)}
+                    className="p-1.5 text-gray-500 hover:text-white transition-colors"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+              <div className="overflow-y-auto max-h-[calc(80vh-56px)]">
+                <div className="p-2 space-y-1">
+                  {sectionOrder.map((sectionId, idx) => {
+                    const label = SECTION_LABELS[sectionId];
+                    if (!label) return null;
+                    const navIcons: Record<string, React.ReactNode> = {
+                      'section-totals': <BarChart3 className="w-3.5 h-3.5" />,
+                      'section-matches': <Calendar className="w-3.5 h-3.5" />,
+                      'section-advanced-stats': <Activity className="w-3.5 h-3.5" />,
+                      'section-top-scorers': <Target className="w-3.5 h-3.5" />,
+                      'section-ratings': <Star className="w-3.5 h-3.5" />,
+                      'section-momentum-form': <TrendingUp className="w-3.5 h-3.5" />,
+                      'section-home-away': <Home className="w-3.5 h-3.5" />,
+                      'section-impact': <Zap className="w-3.5 h-3.5" />,
+                      'section-contributions': <Activity className="w-3.5 h-3.5" />,
+                      'section-streaks': <Flame className="w-3.5 h-3.5" />,
+                      'section-milestones': <Award className="w-3.5 h-3.5" />,
+                      'section-appearances': <Users className="w-3.5 h-3.5" />,
+                      'section-upload': <Upload className="w-3.5 h-3.5" />,
+                    };
+                    return (
+                      <div
+                        key={sectionId}
+                        draggable
+                        onDragStart={(e) => {
+                          e.dataTransfer.setData('text/plain', sectionId);
+                          (e.currentTarget as HTMLElement).style.opacity = '0.5';
+                        }}
+                        onDragEnd={(e) => {
+                          (e.currentTarget as HTMLElement).style.opacity = '1';
+                        }}
+                        onDragOver={(e) => {
+                          e.preventDefault();
+                          (e.currentTarget as HTMLElement).classList.add('ring-2', 'ring-blue-500');
+                        }}
+                        onDragLeave={(e) => {
+                          (e.currentTarget as HTMLElement).classList.remove('ring-2', 'ring-blue-500');
+                        }}
+                        onDrop={(e) => {
+                          e.preventDefault();
+                          (e.currentTarget as HTMLElement).classList.remove('ring-2', 'ring-blue-500');
+                          const fromId = e.dataTransfer.getData('text/plain');
+                          if (fromId && fromId !== sectionId) {
+                            const newOrder = [...sectionOrder];
+                            const fromIndex = newOrder.indexOf(fromId);
+                            const toIndex = newOrder.indexOf(sectionId);
+                            newOrder.splice(fromIndex, 1);
+                            newOrder.splice(toIndex, 0, fromId);
+                            saveSectionOrder(newOrder);
+                          }
+                        }}
+                        onTouchStart={(e) => {
+                          const el = e.currentTarget as HTMLElement;
+                          el.dataset.touchStartY = String(e.touches[0].clientY);
+                          el.style.zIndex = '10';
+                        }}
+                        onTouchMove={(e) => {
+                          e.preventDefault();
+                          const el = e.currentTarget as HTMLElement;
+                          const startY = Number(el.dataset.touchStartY || 0);
+                          const dy = e.touches[0].clientY - startY;
+                          el.style.transform = `translateY(${dy}px)`;
+                          el.style.opacity = '0.8';
+                        }}
+                        onTouchEnd={(e) => {
+                          const el = e.currentTarget as HTMLElement;
+                          el.style.transform = '';
+                          el.style.opacity = '1';
+                          el.style.zIndex = '';
+                          // Find target element under touch point
+                          const touch = e.changedTouches[0];
+                          el.style.pointerEvents = 'none';
+                          const target = document.elementFromPoint(touch.clientX, touch.clientY);
+                          el.style.pointerEvents = '';
+                          if (target) {
+                            const targetItem = (target as HTMLElement).closest('[data-reorder-id]');
+                            if (targetItem) {
+                              const targetId = targetItem.getAttribute('data-reorder-id');
+                              if (targetId && targetId !== sectionId) {
+                                const newOrder = [...sectionOrder];
+                                const fromIndex = newOrder.indexOf(sectionId);
+                                const toIndex = newOrder.indexOf(targetId);
+                                newOrder.splice(fromIndex, 1);
+                                newOrder.splice(toIndex, 0, sectionId);
+                                saveSectionOrder(newOrder);
+                              }
+                            }
+                          }
+                        }}
+                        data-reorder-id={sectionId}
+                        className="flex items-center gap-2 px-3 py-2.5 bg-[#0f0f1a] border border-gray-800/50 rounded-xl cursor-grab active:cursor-grabbing hover:border-gray-600 transition-all select-none touch-none"
+                      >
+                        <GripVertical className="w-4 h-4 text-gray-600 flex-shrink-0" />
+                        <span className="text-gray-500 flex-shrink-0">{navIcons[sectionId]}</span>
+                        <span className="text-sm text-gray-300 flex-1 truncate">{label}</span>
+                        <div className="flex items-center gap-0.5 flex-shrink-0">
+                          <button
+                            onClick={(e) => { e.stopPropagation(); moveSectionInOrder(sectionId, -1); }}
+                            disabled={idx === 0}
+                            className="p-1 text-gray-500 hover:text-white disabled:opacity-20 transition-colors"
+                          >
+                            <ChevronUp className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            onClick={(e) => { e.stopPropagation(); moveSectionInOrder(sectionId, 1); }}
+                            disabled={idx === sectionOrder.length - 1}
+                            className="p-1 text-gray-500 hover:text-white disabled:opacity-20 transition-colors"
+                          >
+                            <ChevronDown className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+              <div className="px-4 py-2.5 border-t border-gray-800 text-center">
+                <p className="text-[10px] text-gray-600">Drag items or use arrows to reorder sections</p>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
 
         {/* Side Navigation Menu (dropdown from header) */}
         {((selectedSeason && matches.length > 0) || (!selectedSeason && teamOverviewData)) && (
