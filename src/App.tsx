@@ -859,7 +859,7 @@ export default function App() {
   const [isDarkMode, setIsDarkMode] = useState(true);
 
   // Section layout reorder
-  const DEFAULT_SECTION_ORDER = ['section-totals', 'section-matches', 'section-advanced-stats', 'section-top-scorers', 'section-ratings', 'section-momentum-form', 'section-home-away', 'section-impact', 'section-contributions', 'section-streaks', 'section-milestones', 'section-appearances', 'section-upload'];
+  const DEFAULT_SECTION_ORDER = ['section-totals', 'section-last-match', 'section-matches', 'section-advanced-stats', 'section-top-scorers', 'section-contributions', 'section-streaks', 'section-ratings', 'section-momentum-form', 'section-home-away', 'section-goals-timing', 'section-partnerships', 'section-impact', 'section-perf-month', 'section-milestones', 'section-rival-manager', 'section-timeline', 'section-projection', 'section-team-profile', 'section-dominance', 'section-half-season', 'section-appearances', 'section-upload'];
   const [sectionOrder, setSectionOrder] = useState<string[]>(() => {
     try {
       const saved = localStorage.getItem('fm-section-order');
@@ -891,16 +891,26 @@ export default function App() {
 
   const SECTION_LABELS: Record<string, string> = {
     'section-totals': 'Season Totals',
+    'section-last-match': 'Last Match',
     'section-matches': 'Matches',
     'section-advanced-stats': 'Advanced Stats',
     'section-top-scorers': 'Top Scorers & Assisters',
+    'section-contributions': 'Goal Contributions',
+    'section-streaks': 'Active Streaks',
     'section-ratings': 'Player Ratings',
     'section-momentum-form': 'Momentum / Form',
     'section-home-away': 'Home vs Away',
+    'section-goals-timing': 'Goals by Time',
+    'section-partnerships': 'Goal Partnerships',
     'section-impact': 'Impact Score',
-    'section-contributions': 'Goal Contributions',
-    'section-streaks': 'Active Streaks',
-    'section-milestones': 'Milestones',
+    'section-perf-month': 'Performance by Month',
+    'section-milestones': 'Season Milestones',
+    'section-rival-manager': 'Rival Manager',
+    'section-timeline': 'Season Timeline',
+    'section-projection': 'League Projection',
+    'section-team-profile': 'Team Profile',
+    'section-dominance': 'Dominance Index',
+    'section-half-season': 'Half-Season Comparison',
     'section-appearances': 'Appearances',
     'section-upload': 'Upload Stats',
   };
@@ -6649,7 +6659,7 @@ export default function App() {
 
         {selectedSeason && (<>
         {/* Last Match Widget */}
-        <div style={{ order: -8 }} className="bg-[#12121c] rounded-2xl border border-gray-800 overflow-hidden shadow-lg shadow-black/30 cursor-pointer hover:border-gray-700 transition-colors" onClick={() => lastMatch && setViewingMatchId(lastMatch.id)}>
+        <div id="section-last-match" style={sectionStyle('section-last-match')} className="bg-[#12121c] rounded-2xl border border-gray-800 overflow-hidden shadow-lg shadow-black/30 cursor-pointer hover:border-gray-700 transition-colors" onClick={() => lastMatch && setViewingMatchId(lastMatch.id)}>
           <div className="px-5 py-3 border-b border-gray-800 flex items-center gap-2">
             <Swords className="w-5 h-5" style={{ color: theme.primary }} />
             <h2 className="text-lg font-bold text-white">Last Match</h2>
@@ -7557,7 +7567,7 @@ export default function App() {
                 return <span className={improved ? 'text-emerald-400' : 'text-rose-400'}>{improved ? '▲' : '▼'} {Math.abs(diff).toFixed(1)}</span>;
               };
               return (
-                <div className="bg-[#12121c] rounded-2xl border border-gray-800 p-3 sm:p-5 shadow-lg shadow-black/30">
+                <div id="section-half-season" style={sectionStyle('section-half-season')} className="bg-[#12121c] rounded-2xl border border-gray-800 p-3 sm:p-5 shadow-lg shadow-black/30">
                   <h2 className="text-lg font-bold mb-2 flex items-center gap-2 text-white">
                     <BarChart3 className="w-5 h-5" style={{ color: theme.primary }} />
                     Half-Season Comparison
@@ -7619,7 +7629,7 @@ export default function App() {
                   avgGF: data.total > 0 ? data.gf / data.total : 0,
                 }));
               return (
-                <div className="bg-[#12121c] rounded-2xl border border-gray-800 p-3 sm:p-5 shadow-lg shadow-black/30">
+                <div id="section-perf-month" style={sectionStyle('section-perf-month')} className="bg-[#12121c] rounded-2xl border border-gray-800 p-3 sm:p-5 shadow-lg shadow-black/30">
                   <h2 className="text-lg font-bold mb-4 flex items-center gap-2 text-white">
                     <Calendar className="w-5 h-5" style={{ color: theme.primary }} />
                     Performance by Month
@@ -7912,7 +7922,7 @@ export default function App() {
               const bestMatch = domMatches.length > 0 ? domMatches.reduce((best, d) => d.dominance > best.dominance ? d : best) : null;
               const last10 = domMatches.slice(-10);
               return (
-                <div className="bg-[#12121c] rounded-2xl border border-gray-800 p-3 sm:p-5 shadow-lg shadow-black/30">
+                <div id="section-dominance" style={sectionStyle('section-dominance')} className="bg-[#12121c] rounded-2xl border border-gray-800 p-3 sm:p-5 shadow-lg shadow-black/30">
                   <h2 className="text-lg font-bold mb-3 flex items-center gap-2 text-white">
                     <Crown className="w-5 h-5" style={{ color: theme.primary }} />
                     Dominance Index
@@ -7981,7 +7991,7 @@ export default function App() {
               ].filter(d => d.value > 0).map(d => ({ ...d, normalized: Math.min((d.value / d.max) * 100, 100) }));
               if (radarData.length < 3) return null;
               return (
-                <div className="bg-[#12121c] rounded-2xl border border-gray-800 p-3 sm:p-5 shadow-lg shadow-black/30">
+                <div id="section-team-profile" style={sectionStyle('section-team-profile')} className="bg-[#12121c] rounded-2xl border border-gray-800 p-3 sm:p-5 shadow-lg shadow-black/30">
                   <div className="flex items-center justify-between mb-4">
                     <h2 className="text-lg font-bold flex items-center gap-2 text-white">
                       <Activity className="w-5 h-5" style={{ color: theme.primary }} />
@@ -8025,7 +8035,7 @@ export default function App() {
 
             {/* Option 7: Goal Partnerships Button */}
             {matches.length > 0 && (
-              <div className="bg-[#12121c] rounded-2xl border border-gray-800 p-3 sm:p-5 shadow-lg shadow-black/30">
+              <div id="section-partnerships" style={sectionStyle('section-partnerships')} className="bg-[#12121c] rounded-2xl border border-gray-800 p-3 sm:p-5 shadow-lg shadow-black/30">
                 <div className="flex items-center justify-between">
                   <h2 className="text-lg font-bold flex items-center gap-2 text-white">
                     <GitBranch className="w-5 h-5" style={{ color: theme.primary }} />
@@ -8360,7 +8370,7 @@ export default function App() {
             )}
             {/* Goal Timing Chart */}
             {hasGoalTimingData && goalTimingChartData.some(d => d.goals > 0) && (
-              <div className="bg-[#12121c] rounded-2xl border border-gray-800 overflow-hidden shadow-lg shadow-black/30">
+              <div id="section-goals-timing" style={sectionStyle('section-goals-timing')} className="bg-[#12121c] rounded-2xl border border-gray-800 overflow-hidden shadow-lg shadow-black/30">
                 <div className="px-5 py-3 border-b border-gray-800 flex items-center gap-2">
                   <Timer className="w-5 h-5" style={{ color: theme.primary }} />
                   <h3 className="text-lg font-bold text-white">Goals by Time Period</h3>
@@ -8622,7 +8632,7 @@ export default function App() {
 
           if (remainingMatches === 0) return null;
           return (
-            <div className="bg-[#12121c] rounded-2xl border border-gray-800 p-3 sm:p-5 shadow-lg shadow-black/30 mt-6">
+            <div id="section-projection" style={sectionStyle('section-projection')} className="bg-[#12121c] rounded-2xl border border-gray-800 p-3 sm:p-5 shadow-lg shadow-black/30">
               <h2 className="text-lg font-bold mb-2 flex items-center gap-2 text-white">
                 <Eye className="w-5 h-5" style={{ color: theme.primary }} />
                 League Projection
@@ -8670,7 +8680,7 @@ export default function App() {
             return { ...m, result, cumulativePoints, matchNum: i + 1 };
           });
           return (
-            <div className="bg-[#12121c] rounded-2xl border border-gray-800 p-3 sm:p-5 shadow-lg shadow-black/30 mt-6">
+            <div id="section-timeline" style={sectionStyle('section-timeline')} className="bg-[#12121c] rounded-2xl border border-gray-800 p-3 sm:p-5 shadow-lg shadow-black/30">
               <h2 className="text-lg font-bold mb-4 flex items-center gap-2 text-white">
                 <Timer className="w-5 h-5" style={{ color: theme.primary }} />
                 Season Timeline
@@ -8726,7 +8736,7 @@ export default function App() {
           const bestManager = seasonManagers[0];
           if (!bestManager || bestManager.allTime.total < 2) return null;
           return (
-            <div className="bg-[#12121c] rounded-2xl border border-gray-800 overflow-hidden shadow-lg shadow-black/30 mt-6">
+            <div id="section-rival-manager" style={sectionStyle('section-rival-manager')} className="bg-[#12121c] rounded-2xl border border-gray-800 overflow-hidden shadow-lg shadow-black/30">
               <div className="px-5 py-3 border-b border-gray-800 flex items-center gap-2">
                 <UserCircle className="w-5 h-5" style={{ color: theme.primary }} />
                 <h2 className="text-lg font-bold text-white">Top Rival Manager</h2>
@@ -9178,16 +9188,26 @@ export default function App() {
                     if (!label) return null;
                     const navIcons: Record<string, React.ReactNode> = {
                       'section-totals': <BarChart3 className="w-3.5 h-3.5" />,
+                      'section-last-match': <Swords className="w-3.5 h-3.5" />,
                       'section-matches': <Calendar className="w-3.5 h-3.5" />,
                       'section-advanced-stats': <Activity className="w-3.5 h-3.5" />,
                       'section-top-scorers': <Target className="w-3.5 h-3.5" />,
+                      'section-contributions': <Activity className="w-3.5 h-3.5" />,
+                      'section-streaks': <Flame className="w-3.5 h-3.5" />,
                       'section-ratings': <Star className="w-3.5 h-3.5" />,
                       'section-momentum-form': <TrendingUp className="w-3.5 h-3.5" />,
                       'section-home-away': <Home className="w-3.5 h-3.5" />,
+                      'section-goals-timing': <Timer className="w-3.5 h-3.5" />,
+                      'section-partnerships': <GitBranch className="w-3.5 h-3.5" />,
                       'section-impact': <Zap className="w-3.5 h-3.5" />,
-                      'section-contributions': <Activity className="w-3.5 h-3.5" />,
-                      'section-streaks': <Flame className="w-3.5 h-3.5" />,
+                      'section-perf-month': <Calendar className="w-3.5 h-3.5" />,
                       'section-milestones': <Award className="w-3.5 h-3.5" />,
+                      'section-rival-manager': <UserCircle className="w-3.5 h-3.5" />,
+                      'section-timeline': <Timer className="w-3.5 h-3.5" />,
+                      'section-projection': <TrendingUp className="w-3.5 h-3.5" />,
+                      'section-team-profile': <Activity className="w-3.5 h-3.5" />,
+                      'section-dominance': <Crown className="w-3.5 h-3.5" />,
+                      'section-half-season': <BarChart3 className="w-3.5 h-3.5" />,
                       'section-appearances': <Users className="w-3.5 h-3.5" />,
                       'section-upload': <Upload className="w-3.5 h-3.5" />,
                     };
@@ -9313,15 +9333,26 @@ export default function App() {
                 <nav className="py-2">
                   {(selectedSeason ? [
                     { id: 'section-totals', label: 'Season Totals', icon: <BarChart3 className="w-3.5 h-3.5" /> },
+                    { id: 'section-last-match', label: 'Last Match', icon: <Swords className="w-3.5 h-3.5" /> },
                     { id: 'section-matches', label: 'Matches', icon: <Calendar className="w-3.5 h-3.5" /> },
                     { id: 'section-advanced-stats', label: 'Advanced Stats', icon: <Activity className="w-3.5 h-3.5" /> },
                     { id: 'section-top-scorers', label: 'Top Scorers & Assisters', icon: <Target className="w-3.5 h-3.5" /> },
-                    { id: 'section-ratings', label: 'Player Ratings', icon: <Star className="w-3.5 h-3.5" /> },
-                    { id: 'section-momentum-form', label: 'Momentum / Form', icon: <TrendingUp className="w-3.5 h-3.5" /> },
-                    { id: 'section-impact', label: 'Impact Score', icon: <Zap className="w-3.5 h-3.5" /> },
                     { id: 'section-contributions', label: 'Goal Contributions', icon: <Activity className="w-3.5 h-3.5" /> },
                     { id: 'section-streaks', label: 'Active Streaks', icon: <Flame className="w-3.5 h-3.5" /> },
-                    { id: 'section-milestones', label: 'Milestones', icon: <Award className="w-3.5 h-3.5" /> },
+                    { id: 'section-ratings', label: 'Player Ratings', icon: <Star className="w-3.5 h-3.5" /> },
+                    { id: 'section-momentum-form', label: 'Momentum / Form', icon: <TrendingUp className="w-3.5 h-3.5" /> },
+                    { id: 'section-home-away', label: 'Home vs Away', icon: <Home className="w-3.5 h-3.5" /> },
+                    { id: 'section-goals-timing', label: 'Goals by Time', icon: <Timer className="w-3.5 h-3.5" /> },
+                    { id: 'section-partnerships', label: 'Goal Partnerships', icon: <GitBranch className="w-3.5 h-3.5" /> },
+                    { id: 'section-impact', label: 'Impact Score', icon: <Zap className="w-3.5 h-3.5" /> },
+                    { id: 'section-perf-month', label: 'Performance by Month', icon: <Calendar className="w-3.5 h-3.5" /> },
+                    { id: 'section-milestones', label: 'Season Milestones', icon: <Award className="w-3.5 h-3.5" /> },
+                    { id: 'section-rival-manager', label: 'Rival Manager', icon: <UserCircle className="w-3.5 h-3.5" /> },
+                    { id: 'section-timeline', label: 'Season Timeline', icon: <Timer className="w-3.5 h-3.5" /> },
+                    { id: 'section-projection', label: 'League Projection', icon: <TrendingUp className="w-3.5 h-3.5" /> },
+                    { id: 'section-team-profile', label: 'Team Profile', icon: <Activity className="w-3.5 h-3.5" /> },
+                    { id: 'section-dominance', label: 'Dominance Index', icon: <Crown className="w-3.5 h-3.5" /> },
+                    { id: 'section-half-season', label: 'Half-Season Comparison', icon: <BarChart3 className="w-3.5 h-3.5" /> },
                     { id: 'section-appearances', label: 'Appearances', icon: <Users className="w-3.5 h-3.5" /> },
                     { id: 'section-upload', label: 'Upload Stats', icon: <Upload className="w-3.5 h-3.5" /> },
                   ] : [
