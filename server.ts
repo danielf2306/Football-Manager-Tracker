@@ -31,7 +31,7 @@ let db: Db;
 import Anthropic from '@anthropic-ai/sdk';
 
 const app = express();
-const PORT = 3000;
+const PORT = parseInt(process.env.PORT || '3000', 10);
 
 // Hebrew → English translation maps (used in import and as safety net)
 const COMPETITION_NAME_MAP: Record<string, string> = {
