@@ -2424,7 +2424,16 @@ export default function App() {
     <div className={cn("min-h-[100dvh] font-sans pb-6 sm:pb-12 transition-colors duration-300", isDarkMode ? "bg-[#0a0a0f] text-gray-100" : "bg-[#f0f2f5] text-gray-900 [&_.bg-\\[\\#12121c\\]]:bg-white [&_.bg-\\[\\#12121c\\]]:text-gray-900 [&_.border-gray-800]:border-gray-200 [&_.border-gray-800\\/50]:border-gray-200 [&_.border-gray-700]:border-gray-300 [&_.border-gray-700\\/50]:border-gray-200 [&_.text-white]:text-gray-900 [&_.text-gray-400]:text-gray-600 [&_.text-gray-500]:text-gray-500 [&_.text-gray-600]:text-gray-400 [&_.bg-\\[\\#0a0a15\\]]:bg-gray-50 [&_.bg-\\[\\#0f0f1a\\]]:bg-gray-50 [&_.bg-\\[\\#0d0d18\\]]:bg-gray-100 [&_.shadow-black\\/30]:shadow-gray-300\\/50 [&_.shadow-black\\/40]:shadow-gray-300\\/50 [&_.shadow-black\\/60]:shadow-gray-300\\/50 [&_.divide-gray-800\\/50]:divide-gray-200 [&_.divide-gray-800]:divide-gray-200 [&_.divide-gray-800\\/80]:divide-gray-200")}>
       <header className="text-white sticky top-0 z-10 shadow-lg shadow-black/40 transition-colors duration-500 border-b border-white/10" style={{ backgroundColor: theme.primary }}>
         <div className="mx-auto px-1.5 sm:px-3 lg:px-8 xl:px-12 h-12 sm:h-16 flex items-center justify-between gap-1.5 sm:gap-2">
-          <div className="flex items-center gap-2 min-w-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
+            {selectedSeason && matches.length > 0 && (
+              <button
+                onClick={() => setIsSideNavOpen(!isSideNavOpen)}
+                className="p-1.5 rounded-md text-white/80 hover:text-white hover:bg-white/10 transition-colors flex-shrink-0"
+                title="Navigate sections"
+              >
+                <Menu className="w-4 h-4 sm:w-5 sm:h-5" />
+              </button>
+            )}
             <div className="p-1.5 bg-white/15 rounded-lg hidden sm:block">
               <Trophy className="w-5 h-5 flex-shrink-0" />
             </div>
@@ -7791,8 +7800,14 @@ export default function App() {
                 if (m.clear_cut_chances > 0) { score += Math.min(m.clear_cut_chances / 5, 1) * 15; factors++; }
                 return factors > 0 ? (score / factors) * (100 / 25) : 0;
               };
+              const abbreviateOpp = (name: string): string => {
+                if (name.length <= 14) return name;
+                const words = name.split(/\s+/);
+                if (words.length >= 2) return words[0].charAt(0).toUpperCase() + '. ' + words.slice(1).join(' ');
+                return name;
+              };
               const domMatches = matches.filter(m => m.possession > 0).map(m => ({
-                opponent: m.opponent.substring(0, 10),
+                opponent: abbreviateOpp(m.opponent),
                 dominance: Number(calcDominance(m).toFixed(1)),
                 result: m.goals_for > m.goals_against ? 'W' : m.goals_for < m.goals_against ? 'L' : 'D',
                 gf: m.goals_for, ga: m.goals_against,
@@ -8920,22 +8935,15 @@ export default function App() {
         </div>
         </>)}
 
-        {/* Side Navigation Menu */}
+        {/* Side Navigation Menu (dropdown from header) */}
         {selectedSeason && matches.length > 0 && (
           <>
-            <button
-              onClick={() => setIsSideNavOpen(!isSideNavOpen)}
-              className="fixed top-2 left-2 sm:top-4 sm:left-4 z-40 w-10 h-10 sm:w-12 sm:h-12 bg-[#12121c] border border-gray-700 rounded-full shadow-lg shadow-black/40 flex items-center justify-center text-gray-400 hover:text-white hover:border-gray-500 transition-all"
-              title="Navigate sections"
-            >
-              <Menu className="w-5 h-5" />
-            </button>
             {isSideNavOpen && (
               <motion.div
                 initial={{ opacity: 0, y: -10 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -10 }}
-                className="fixed top-14 sm:top-18 left-2 sm:left-4 z-40 bg-[#12121c] border border-gray-700 rounded-2xl shadow-2xl shadow-black/60 w-56 max-h-[70vh] overflow-y-auto"
+                className="fixed top-12 sm:top-16 left-1 sm:left-3 z-40 bg-[#12121c] border border-gray-700 rounded-2xl shadow-2xl shadow-black/60 w-56 max-h-[70vh] overflow-y-auto"
               >
                 <div className="px-4 py-3 border-b border-gray-800 flex items-center justify-between">
                   <span className="text-sm font-bold text-white">Navigate</span>
