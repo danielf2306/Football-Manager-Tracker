@@ -1,5 +1,133 @@
 @import "tailwindcss";
 
+/* ─── Light/Dark Theme via CSS custom properties ─── */
+:root, [data-theme="dark"] {
+  --surface-primary: #12121c;
+  --surface-secondary: #0a0a15;
+  --surface-tertiary: #0f0f1a;
+  --surface-deep: #0d0d18;
+  --surface-page: #0a0a0f;
+  --border-primary: #1f2937;     /* gray-800 */
+  --border-secondary: rgba(31, 41, 55, 0.5);
+  --border-subtle: #374151;      /* gray-700 */
+  --text-primary: #f3f4f6;       /* gray-100 */
+  --text-heading: #ffffff;
+  --text-secondary: #9ca3af;     /* gray-400 */
+  --text-muted: #6b7280;         /* gray-500 */
+  --text-dim: #4b5563;           /* gray-600 */
+  --divide-color: rgba(31, 41, 55, 0.5);
+  --shadow-color: rgba(0, 0, 0, 0.3);
+  --shadow-heavy: rgba(0, 0, 0, 0.6);
+  --tooltip-bg: #1a1a2e;
+  --hover-overlay: rgba(31, 41, 55, 0.3);
+  --chart-grid: #1e1e30;
+}
+
+[data-theme="light"] {
+  --surface-primary: #ffffff;
+  --surface-secondary: #f9fafb;
+  --surface-tertiary: #f3f4f6;
+  --surface-deep: #f0f1f3;
+  --surface-page: #f0f2f5;
+  --border-primary: #e5e7eb;     /* gray-200 */
+  --border-secondary: rgba(229, 231, 235, 0.7);
+  --border-subtle: #d1d5db;      /* gray-300 */
+  --text-primary: #111827;       /* gray-900 */
+  --text-heading: #111827;
+  --text-secondary: #4b5563;     /* gray-600 */
+  --text-muted: #6b7280;         /* gray-500 */
+  --text-dim: #9ca3af;           /* gray-400 */
+  --divide-color: #e5e7eb;
+  --shadow-color: rgba(0, 0, 0, 0.08);
+  --shadow-heavy: rgba(0, 0, 0, 0.12);
+  --tooltip-bg: #ffffff;
+  --hover-overlay: rgba(243, 244, 246, 0.5);
+  --chart-grid: #e5e7eb;
+}
+
+/* Apply theme variables globally */
+[data-theme="light"] .bg-\[\#12121c\] { background-color: var(--surface-primary) !important; color: var(--text-primary) !important; }
+[data-theme="light"] .bg-\[\#0a0a0f\] { background-color: var(--surface-page) !important; }
+[data-theme="light"] .bg-\[\#0a0a15\] { background-color: var(--surface-secondary) !important; }
+[data-theme="light"] .bg-\[\#0f0f1a\] { background-color: var(--surface-tertiary) !important; }
+[data-theme="light"] .bg-\[\#0d0d18\] { background-color: var(--surface-deep) !important; }
+[data-theme="light"] .bg-\[\#1a1a2e\] { background-color: var(--tooltip-bg) !important; }
+
+/* Borders */
+[data-theme="light"] .border-gray-800 { border-color: var(--border-primary) !important; }
+[data-theme="light"] .border-gray-800\/50 { border-color: var(--border-secondary) !important; }
+[data-theme="light"] .border-gray-800\/30 { border-color: var(--border-secondary) !important; }
+[data-theme="light"] .border-gray-700 { border-color: var(--border-subtle) !important; }
+[data-theme="light"] .border-gray-700\/50 { border-color: var(--border-secondary) !important; }
+
+/* Text colors */
+[data-theme="light"] .text-white { color: var(--text-heading) !important; }
+[data-theme="light"] .text-gray-100 { color: var(--text-primary) !important; }
+[data-theme="light"] .text-gray-200 { color: var(--text-primary) !important; }
+[data-theme="light"] .text-gray-300 { color: var(--text-secondary) !important; }
+[data-theme="light"] .text-gray-400 { color: var(--text-secondary) !important; }
+[data-theme="light"] .text-gray-500 { color: var(--text-muted) !important; }
+[data-theme="light"] .text-gray-600 { color: var(--text-dim) !important; }
+
+/* Dividers */
+[data-theme="light"] .divide-gray-800 > :not([hidden]) ~ :not([hidden]) { border-color: var(--divide-color) !important; }
+[data-theme="light"] .divide-gray-800\/50 > :not([hidden]) ~ :not([hidden]) { border-color: var(--divide-color) !important; }
+[data-theme="light"] .divide-gray-800\/80 > :not([hidden]) ~ :not([hidden]) { border-color: var(--divide-color) !important; }
+
+/* Shadows */
+[data-theme="light"] .shadow-black\/30 { --tw-shadow-color: var(--shadow-color) !important; }
+[data-theme="light"] .shadow-black\/40 { --tw-shadow-color: var(--shadow-color) !important; }
+[data-theme="light"] .shadow-black\/60 { --tw-shadow-color: var(--shadow-heavy) !important; }
+[data-theme="light"] .shadow-lg { box-shadow: 0 4px 12px var(--shadow-color) !important; }
+[data-theme="light"] .shadow-2xl { box-shadow: 0 8px 24px var(--shadow-heavy) !important; }
+
+/* Hover states */
+[data-theme="light"] .hover\:bg-gray-800\/30:hover { background-color: var(--hover-overlay) !important; }
+[data-theme="light"] .hover\:bg-gray-800\/50:hover { background-color: var(--hover-overlay) !important; }
+[data-theme="light"] .hover\:bg-gray-800:hover { background-color: #e5e7eb !important; }
+[data-theme="light"] .hover\:border-gray-500:hover { border-color: #9ca3af !important; }
+[data-theme="light"] .hover\:border-gray-700:hover { border-color: #d1d5db !important; }
+
+/* Table elements */
+[data-theme="light"] table,
+[data-theme="light"] thead,
+[data-theme="light"] tbody,
+[data-theme="light"] tr,
+[data-theme="light"] th,
+[data-theme="light"] td {
+  border-color: var(--divide-color) !important;
+}
+[data-theme="light"] th { color: var(--text-muted) !important; }
+[data-theme="light"] td { color: var(--text-primary) !important; }
+
+/* Modals & fixed overlays - keep their own dark backgrounds for contrast */
+[data-theme="light"] .fixed.inset-0.bg-black\/60,
+[data-theme="light"] .fixed.inset-0.bg-black\/70,
+[data-theme="light"] .fixed.inset-0.bg-black\/80 {
+  background-color: rgba(0, 0, 0, 0.4) !important;
+}
+
+/* Recharts tooltip */
+[data-theme="light"] .recharts-default-tooltip {
+  background-color: var(--tooltip-bg) !important;
+  border-color: var(--border-subtle) !important;
+  color: var(--text-primary) !important;
+}
+
+/* Scrollbar for light mode */
+[data-theme="light"] ::-webkit-scrollbar-thumb {
+  background-color: #d1d5db;
+}
+[data-theme="light"] ::-webkit-scrollbar-track {
+  background-color: #f3f4f6;
+}
+
+/* Select / dropdown in light mode */
+[data-theme="light"] select option {
+  background-color: white;
+  color: #111827;
+}
+
 /* Ensure body fills viewport on all devices with no gaps */
 html, body, #root {
   margin: 0 !important;

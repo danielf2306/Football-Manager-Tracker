@@ -847,6 +847,14 @@ export default function App() {
   const [whatIfChanges, setWhatIfChanges] = useState<Record<number, 'W' | 'D' | 'L' | null>>({});
 
   const theme = getTeamTheme(selectedSeason?.team_name || teamOverviewData?.teamName, selectedSeason?.team_color);
+
+  // Chart theming based on light/dark mode
+  const chartGrid = isDarkMode ? '#1e1e30' : '#e5e7eb';
+  const chartTooltipStyle = isDarkMode
+    ? { backgroundColor: '#1a1a2e', border: '1px solid #374151', borderRadius: '8px', color: '#f3f4f6' }
+    : { backgroundColor: '#ffffff', border: '1px solid #d1d5db', borderRadius: '8px', color: '#111827' };
+  const chartAxisFill = isDarkMode ? '#6b7280' : '#4b5563';
+
   const competitions = (() => {
     // Only show competitions that have actual matches in the current season
     const matchCompetitions = new Set<string>(matches.map(m => m.competition).filter(Boolean) as string[]);
@@ -2421,7 +2429,7 @@ export default function App() {
   })();
 
   return (
-    <div className={cn("min-h-[100dvh] font-sans pb-6 sm:pb-12 transition-colors duration-300", isDarkMode ? "bg-[#0a0a0f] text-gray-100" : "bg-[#f0f2f5] text-gray-900 [&_.bg-\\[\\#12121c\\]]:bg-white [&_.bg-\\[\\#12121c\\]]:text-gray-900 [&_.border-gray-800]:border-gray-200 [&_.border-gray-800\\/50]:border-gray-200 [&_.border-gray-700]:border-gray-300 [&_.border-gray-700\\/50]:border-gray-200 [&_.text-white]:text-gray-900 [&_.text-gray-400]:text-gray-600 [&_.text-gray-500]:text-gray-500 [&_.text-gray-600]:text-gray-400 [&_.bg-\\[\\#0a0a15\\]]:bg-gray-50 [&_.bg-\\[\\#0f0f1a\\]]:bg-gray-50 [&_.bg-\\[\\#0d0d18\\]]:bg-gray-100 [&_.shadow-black\\/30]:shadow-gray-300\\/50 [&_.shadow-black\\/40]:shadow-gray-300\\/50 [&_.shadow-black\\/60]:shadow-gray-300\\/50 [&_.divide-gray-800\\/50]:divide-gray-200 [&_.divide-gray-800]:divide-gray-200 [&_.divide-gray-800\\/80]:divide-gray-200")}>
+    <div data-theme={isDarkMode ? 'dark' : 'light'} className={cn("min-h-[100dvh] font-sans pb-6 sm:pb-12 transition-colors duration-300", isDarkMode ? "bg-[#0a0a0f] text-gray-100" : "bg-[#f0f2f5] text-gray-900")}>
       <header className="text-white sticky top-0 z-10 shadow-lg shadow-black/40 transition-colors duration-500 border-b border-white/10" style={{ backgroundColor: theme.primary }}>
         <div className="mx-auto px-1.5 sm:px-3 lg:px-8 xl:px-12 h-12 sm:h-16 flex items-center justify-between gap-1.5 sm:gap-2">
           <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
@@ -7498,7 +7506,7 @@ export default function App() {
                           <div className="h-64">
                             <ResponsiveContainer width="100%" height="100%">
                               <BarChart data={momentumData} margin={{ top: 10, right: 5, left: -25, bottom: 50 }}>
-                                <CartesianGrid strokeDasharray="3 3" stroke="#1e1e30" vertical={false} />
+                                <CartesianGrid strokeDasharray="3 3" stroke={chartGrid} vertical={false} />
                                 <XAxis
                                   dataKey="uniqueKey"
                                   tick={(props: any) => {
@@ -7517,14 +7525,14 @@ export default function App() {
                                   interval={0}
                                 />
                                 <YAxis
-                                  tick={{ fill: '#6b7280', fontSize: 11 }}
+                                  tick={{ fill: chartAxisFill, fontSize: 11 }}
                                   axisLine={false}
                                   tickLine={false}
                                   allowDecimals={false}
                                 />
-                                <ReferenceLine y={0} stroke="#374151" strokeWidth={1.5} />
+                                <ReferenceLine y={0} stroke={isDarkMode ? '#374151' : '#d1d5db'} strokeWidth={1.5} />
                                 <RechartsTooltip
-                                  contentStyle={{ backgroundColor: '#1a1a2e', border: '1px solid #374151', borderRadius: '12px', padding: '10px 14px', maxWidth: '220px' }}
+                                  contentStyle={{ ...chartTooltipStyle, borderRadius: '12px', padding: '10px 14px', maxWidth: '220px' }}
                                   labelStyle={{ color: '#fff', fontWeight: 600, marginBottom: 4 }}
                                   content={({ active, payload }: any) => {
                                     if (!active || !payload?.[0]) return null;
@@ -7600,10 +7608,10 @@ export default function App() {
                           <div className="h-32">
                             <ResponsiveContainer width="100%" height="100%">
                               <LineChart data={formData} margin={{ top: 5, right: 10, left: -20, bottom: 5 }}>
-                                <CartesianGrid strokeDasharray="3 3" stroke="#1e1e30" />
-                                <XAxis dataKey="name" tick={{ fill: '#6b7280', fontSize: 9 }} tickLine={false} axisLine={false} />
-                                <YAxis tick={{ fill: '#6b7280', fontSize: 10 }} tickLine={false} axisLine={false} />
-                                <RechartsTooltip contentStyle={{ backgroundColor: '#1a1a2e', border: '1px solid #374151', borderRadius: '8px' }} />
+                                <CartesianGrid strokeDasharray="3 3" stroke={chartGrid} />
+                                <XAxis dataKey="name" tick={{ fill: chartAxisFill, fontSize: 9 }} tickLine={false} axisLine={false} />
+                                <YAxis tick={{ fill: chartAxisFill, fontSize: 10 }} tickLine={false} axisLine={false} />
+                                <RechartsTooltip contentStyle={chartTooltipStyle} />
                                 <Line type="monotone" dataKey="cumPoints" stroke={theme.primary} strokeWidth={2} dot={{ r: 4, fill: theme.primary }} name="Cumulative Points" />
                               </LineChart>
                             </ResponsiveContainer>
@@ -7836,11 +7844,11 @@ export default function App() {
                     <div className="h-28 sm:h-32">
                       <ResponsiveContainer width="100%" height="100%">
                         <BarChart data={last10} margin={{ top: 5, right: 5, left: -25, bottom: 5 }}>
-                          <CartesianGrid strokeDasharray="3 3" stroke="#1e1e30" />
-                          <XAxis dataKey="opponent" tick={{ fill: '#6b7280', fontSize: 7 }} tickLine={false} axisLine={false} interval={0} angle={-30} textAnchor="end" />
-                          <YAxis tick={{ fill: '#6b7280', fontSize: 10 }} tickLine={false} axisLine={false} domain={[0, 100]} />
-                          <RechartsTooltip contentStyle={{ backgroundColor: '#1a1a2e', border: '1px solid #374151', borderRadius: '8px' }} />
-                          <ReferenceLine y={avgDom} stroke="#6b7280" strokeDasharray="3 3" />
+                          <CartesianGrid strokeDasharray="3 3" stroke={chartGrid} />
+                          <XAxis dataKey="opponent" tick={{ fill: chartAxisFill, fontSize: 7 }} tickLine={false} axisLine={false} interval={0} angle={-30} textAnchor="end" />
+                          <YAxis tick={{ fill: chartAxisFill, fontSize: 10 }} tickLine={false} axisLine={false} domain={[0, 100]} />
+                          <RechartsTooltip contentStyle={chartTooltipStyle} />
+                          <ReferenceLine y={avgDom} stroke={chartAxisFill} strokeDasharray="3 3" />
                           <Bar dataKey="dominance" radius={[4, 4, 0, 0]} name="Dominance">
                             {last10.map((d, i) => (
                               <Cell key={i} fill={d.result === 'W' ? '#34d399' : d.result === 'L' ? '#fb7185' : '#6b7280'} />
@@ -7874,8 +7882,8 @@ export default function App() {
                   <div className="h-48 sm:h-64">
                     <ResponsiveContainer width="100%" height="100%">
                       <RadarChart data={radarData}>
-                        <PolarGrid stroke="#374151" />
-                        <PolarAngleAxis dataKey="stat" tick={{ fill: '#9ca3af', fontSize: 9 }} />
+                        <PolarGrid stroke={isDarkMode ? '#374151' : '#d1d5db'} />
+                        <PolarAngleAxis dataKey="stat" tick={{ fill: chartAxisFill, fontSize: 9 }} />
                         <PolarRadiusAxis tick={false} domain={[0, 100]} axisLine={false} />
                         <Radar name="Team" dataKey="normalized" stroke={theme.primary} fill={theme.primary} fillOpacity={0.25} strokeWidth={2} />
                       </RadarChart>
@@ -7982,8 +7990,8 @@ export default function App() {
                           barSize={40}
                         >
                           <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#1e1e2e" />
-                          <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fill: '#6b7280', fontSize: 12, dy: 8 }} angle={-20} textAnchor="end" interval={0} />
-                          <YAxis axisLine={false} tickLine={false} tick={{ fill: '#6b7280', fontSize: 12 }} />
+                          <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fill: chartAxisFill, fontSize: 12, dy: 8 }} angle={-20} textAnchor="end" interval={0} />
+                          <YAxis axisLine={false} tickLine={false} tick={{ fill: chartAxisFill, fontSize: 12 }} />
                           <RechartsTooltip
                             cursor={{fill: '#1a1a2e'}}
                             contentStyle={{ borderRadius: '8px', border: '1px solid #4b5563', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.3)', backgroundColor: '#2d2d3f', color: '#ffffff' }} labelStyle={{ color: '#ffffff' }} itemStyle={{ color: '#ffffff' }}
@@ -8231,7 +8239,7 @@ export default function App() {
                   <div className="h-52 sm:h-64">
                     <ResponsiveContainer width="100%" height="100%">
                       <BarChart data={goalTimingChartData} barSize={window.innerWidth < 640 ? 18 : 28}>
-                        <CartesianGrid strokeDasharray="3 3" stroke="#1e1e30" />
+                        <CartesianGrid strokeDasharray="3 3" stroke={chartGrid} />
                         <XAxis
                           dataKey="period"
                           tick={{ fill: '#9ca3af', fontSize: window.innerWidth < 640 ? 8 : 11 }}
@@ -8541,11 +8549,11 @@ export default function App() {
               <div className="h-40 mb-4">
                 <ResponsiveContainer width="100%" height="100%">
                   <LineChart data={timelineData} margin={{ top: 5, right: 10, left: -20, bottom: 5 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#1e1e30" />
-                    <XAxis dataKey="matchNum" tick={{ fill: '#6b7280', fontSize: 9 }} tickLine={false} axisLine={false} label={{ value: 'Match #', fill: '#6b7280', fontSize: 10, position: 'insideBottom', offset: -5 }} />
-                    <YAxis tick={{ fill: '#6b7280', fontSize: 10 }} tickLine={false} axisLine={false} />
+                    <CartesianGrid strokeDasharray="3 3" stroke={chartGrid} />
+                    <XAxis dataKey="matchNum" tick={{ fill: chartAxisFill, fontSize: 9 }} tickLine={false} axisLine={false} label={{ value: 'Match #', fill: chartAxisFill, fontSize: 10, position: 'insideBottom', offset: -5 }} />
+                    <YAxis tick={{ fill: chartAxisFill, fontSize: 10 }} tickLine={false} axisLine={false} />
                     <RechartsTooltip
-                      contentStyle={{ backgroundColor: '#1a1a2e', border: '1px solid #374151', borderRadius: '8px', fontSize: 12 }}
+                      contentStyle={{ ...chartTooltipStyle, fontSize: 12 }}
                       content={({ active, payload }: any) => {
                         if (!active || !payload?.[0]) return null;
                         const d = payload[0].payload;
@@ -10087,8 +10095,8 @@ export default function App() {
                             return data;
                           })()}>
                             <CartesianGrid strokeDasharray="3 3" stroke="#1f2937" />
-                            <XAxis dataKey="matchNumber" tick={{ fontSize: 10, fill: '#6b7280' }} />
-                            <YAxis tick={{ fontSize: 10, fill: '#6b7280' }} />
+                            <XAxis dataKey="matchNumber" tick={{ fontSize: 10, fill: chartAxisFill }} />
+                            <YAxis tick={{ fontSize: 10, fill: chartAxisFill }} />
                             <RechartsTooltip contentStyle={{ backgroundColor: '#0a0a15', border: '1px solid #1f2937', borderRadius: 8, fontSize: 12 }} />
                             {seasonComparisonData.seasons.map((s: any, idx: number) => {
                               const colors = ['#8b5cf6', '#10b981', '#f59e0b'];
@@ -10494,10 +10502,10 @@ GOOGLE_API_KEY=your_api_key`}
                   <div className="h-48">
                     <ResponsiveContainer width="100%" height="100%">
                       <BarChart data={playerComparisonData.seasons} margin={{ top: 10, right: 10, left: -15, bottom: 5 }}>
-                        <CartesianGrid strokeDasharray="3 3" stroke="#1e1e30" />
-                        <XAxis dataKey="season_name" tick={{ fill: '#6b7280', fontSize: 10 }} tickLine={false} axisLine={false} />
-                        <YAxis tick={{ fill: '#6b7280', fontSize: 10 }} tickLine={false} axisLine={false} />
-                        <RechartsTooltip contentStyle={{ backgroundColor: '#1a1a2e', border: '1px solid #374151', borderRadius: '8px' }} />
+                        <CartesianGrid strokeDasharray="3 3" stroke={chartGrid} />
+                        <XAxis dataKey="season_name" tick={{ fill: chartAxisFill, fontSize: 10 }} tickLine={false} axisLine={false} />
+                        <YAxis tick={{ fill: chartAxisFill, fontSize: 10 }} tickLine={false} axisLine={false} />
+                        <RechartsTooltip contentStyle={chartTooltipStyle} />
                         <Bar dataKey="goals" stackId="a" fill="#10b981" name="Goals" radius={[0, 0, 0, 0]} />
                         <Bar dataKey="assists" stackId="a" fill="#3b82f6" name="Assists" radius={[4, 4, 0, 0]} />
                       </BarChart>
