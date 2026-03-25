@@ -7979,16 +7979,24 @@ export default function App() {
                       <ResponsiveContainer width="100%" height="100%">
                         <BarChart data={last10} margin={{ top: 5, right: 5, left: -25, bottom: 30 }}>
                           <CartesianGrid strokeDasharray="3 3" stroke={chartGrid} />
-                          <XAxis dataKey="opponent" tick={{ fill: chartAxisFill, fontSize: 7 }} tickLine={false} axisLine={false} interval={0} angle={-30} textAnchor="end" />
-                          <YAxis tick={{ fill: chartAxisFill, fontSize: 10 }} tickLine={false} axisLine={false} domain={[0, 100]} />
+                          <XAxis dataKey="opponent" tick={{ fill: '#d1d5db', fontSize: 8 }} tickLine={false} axisLine={false} interval={0} angle={-30} textAnchor="end" />
+                          <YAxis tick={{ fill: '#9ca3af', fontSize: 10 }} tickLine={false} axisLine={false} domain={[0, 100]} />
                           <RechartsTooltip
-                            contentStyle={chartTooltipStyle}
-                            formatter={(value: number, name: string, props: any) => {
-                              const entry = props.payload;
-                              return [`${value} (${entry.result} ${entry.gf}-${entry.ga})`, 'Dominance'];
+                            contentStyle={{ ...chartTooltipStyle, fontSize: 12 }}
+                            content={({ active, payload }: any) => {
+                              if (!active || !payload?.[0]) return null;
+                              const d = payload[0].payload;
+                              const domColor = d.dominance >= 65 ? '#34d399' : d.dominance >= 40 ? '#fbbf24' : '#fb7185';
+                              return (
+                                <div className="bg-[#1a1a2e] border border-gray-700 rounded-lg p-2 text-xs">
+                                  <div className="font-bold text-white text-sm">{d.fullOpponent}</div>
+                                  <div className="text-gray-300">{d.result} {d.gf}-{d.ga} · {d.competition}</div>
+                                  <div className="font-bold text-sm mt-1" style={{ color: domColor }}>Dominance: {d.dominance}</div>
+                                </div>
+                              );
                             }}
                           />
-                          <ReferenceLine y={avgDom} stroke={theme.primary} strokeDasharray="3 3" label={{ value: `Avg ${avgDom.toFixed(1)}`, position: 'right', fill: chartAxisFill, fontSize: 9 }} />
+                          <ReferenceLine y={avgDom} stroke={theme.primary} strokeDasharray="3 3" label={{ value: `Avg ${avgDom.toFixed(1)}`, position: 'right', fill: '#d1d5db', fontSize: 9 }} />
                           <Bar dataKey="dominance" radius={[4, 4, 0, 0]} name="Dominance">
                             {last10.map((d, i) => (
                               <Cell key={i} fill={d.result === 'W' ? '#34d399' : d.result === 'L' ? '#fb7185' : '#6b7280'} />
