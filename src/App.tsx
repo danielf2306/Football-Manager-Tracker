@@ -7930,12 +7930,15 @@ export default function App() {
               const domMatches = matches.filter(m => m.possession > 0).map(m => {
                 const dom = calcMatchDominance(m);
                 return {
+                  id: m.id,
                   opponent: abbreviateOpp(m.opponent),
                   fullOpponent: m.opponent,
                   dominance: Number(dom.score.toFixed(1)),
                   breakdown: dom.breakdown,
                   result: m.goals_for > m.goals_against ? 'W' : m.goals_for < m.goals_against ? 'L' : 'D',
                   gf: m.goals_for, ga: m.goals_against,
+                  competition: m.competition,
+                  match_date: m.match_date,
                 };
               });
               const avgDom = domMatches.length > 0 ? domMatches.reduce((a, d) => a + d.dominance, 0) / domMatches.length : 0;
@@ -7947,28 +7950,28 @@ export default function App() {
                     <Crown className="w-5 h-5" style={{ color: theme.primary }} />
                     Dominance Index
                   </h2>
-                  <p className="text-xs text-gray-500 mb-2">Composite score (0–100) measuring how dominant you were in each match.</p>
+                  <p className="text-xs text-gray-400 mb-2">Composite score (0–100) measuring how dominant you were in each match.</p>
                   <div className="bg-gray-800/30 rounded-lg p-2 mb-4">
-                    <p className="text-[10px] text-gray-400 leading-relaxed">
-                      Based on: <span className="text-white">Possession</span> (weight 25%), <span className="text-white">xG</span> (25%), <span className="text-white">Pass Accuracy</span> (20%), <span className="text-white">Total Shots</span> (15%), <span className="text-white">Clear Cut Chances</span> (15%).
-                      Higher = more dominant. Green bar = Win, Red = Loss, Gray = Draw.
+                    <p className="text-[10px] text-gray-300 leading-relaxed">
+                      Based on: <span className="text-white font-medium">Possession</span> (25%), <span className="text-white font-medium">xG</span> (25%), <span className="text-white font-medium">Pass Accuracy</span> (20%), <span className="text-white font-medium">Total Shots</span> (15%), <span className="text-white font-medium">Clear Cut Chances</span> (15%).
+                      Higher = more dominant. <span className="text-emerald-400">Green</span> = Win, <span className="text-rose-400">Red</span> = Loss, <span className="text-gray-400">Gray</span> = Draw.
                     </p>
                   </div>
                   <div className="flex items-center justify-center gap-3 sm:gap-4 mb-4">
                     <div className="text-center">
                       <div className={cn("text-2xl sm:text-3xl font-bold", avgDom >= 70 ? 'text-emerald-400' : avgDom >= 50 ? 'text-amber-400' : 'text-rose-400')}>{avgDom.toFixed(1)}</div>
-                      <div className="text-[9px] sm:text-[10px] text-gray-500 uppercase">Season Average</div>
+                      <div className="text-[9px] sm:text-[10px] text-gray-400 uppercase">Season Average</div>
                     </div>
                     <div className="h-10 sm:h-12 w-px bg-gray-700" />
                     <div className="text-center">
                       <div className="text-2xl sm:text-3xl font-bold text-emerald-400">{bestMatch ? bestMatch.dominance.toFixed(1) : '-'}</div>
-                      <div className="text-[9px] sm:text-[10px] text-gray-500 uppercase">Best</div>
-                      {bestMatch && <div className="text-[9px] text-gray-600">vs {bestMatch.fullOpponent}</div>}
+                      <div className="text-[9px] sm:text-[10px] text-gray-400 uppercase">Best</div>
+                      {bestMatch && <div className="text-[9px] text-gray-400">vs {bestMatch.fullOpponent}</div>}
                     </div>
                     <div className="h-10 sm:h-12 w-px bg-gray-700" />
                     <div className="text-center">
                       <div className="text-2xl sm:text-3xl font-bold text-white">{domMatches.length}</div>
-                      <div className="text-[9px] sm:text-[10px] text-gray-500 uppercase">Matches</div>
+                      <div className="text-[9px] sm:text-[10px] text-gray-400 uppercase">Matches</div>
                     </div>
                   </div>
                   {last10.length > 0 && (
@@ -7995,6 +7998,45 @@ export default function App() {
                       </ResponsiveContainer>
                     </div>
                   )}
+                  {/* Clickable match list */}
+                  <div className="mt-4 space-y-1 max-h-64 overflow-y-auto">
+                    <div className="text-[10px] text-gray-400 uppercase tracking-wider mb-2">All Matches (tap to see breakdown)</div>
+                    {[...domMatches].reverse().map((d) => (
+                      <div key={d.id} className="bg-[#0a0a15] rounded-lg border border-gray-800/30 cursor-pointer hover:border-gray-600/50 transition-colors"
+                        onClick={() => {
+                          const el = document.getElementById(`dom-detail-${d.id}`);
+                          if (el) el.classList.toggle('hidden');
+                        }}>
+                        <div className="flex items-center justify-between p-2">
+                          <div className="flex items-center gap-2">
+                            <span className={cn("text-[10px] font-bold w-5 text-center rounded px-1", d.result === 'W' ? 'text-emerald-400 bg-emerald-500/10' : d.result === 'L' ? 'text-rose-400 bg-rose-500/10' : 'text-gray-400 bg-gray-500/10')}>{d.result}</span>
+                            <span className="text-xs text-white">{d.fullOpponent}</span>
+                            <span className="text-[10px] text-gray-500">{d.gf}-{d.ga}</span>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            {d.match_date && <span className="text-[9px] text-gray-600">{d.match_date}</span>}
+                            <span className={cn("text-sm font-bold min-w-[32px] text-right", d.dominance >= 70 ? 'text-emerald-400' : d.dominance >= 50 ? 'text-amber-400' : 'text-rose-400')}>{d.dominance}</span>
+                          </div>
+                        </div>
+                        <div id={`dom-detail-${d.id}`} className="hidden px-2 pb-2">
+                          <div className="border-t border-gray-800 pt-2 space-y-1">
+                            {d.breakdown.map((b: any) => (
+                              <div key={b.label} className="flex items-center justify-between text-[10px]">
+                                <span className="text-gray-400">{b.label}</span>
+                                <div className="flex items-center gap-2">
+                                  <span className="text-gray-300">{typeof b.value === 'number' ? (b.value % 1 === 0 ? b.value : b.value.toFixed(1)) : b.value}</span>
+                                  <div className="w-16 h-1.5 bg-gray-800 rounded-full overflow-hidden">
+                                    <div className="h-full rounded-full" style={{ width: `${Math.min(b.contribution, 100)}%`, backgroundColor: b.contribution >= 70 ? '#34d399' : b.contribution >= 40 ? '#fbbf24' : '#fb7185' }} />
+                                  </div>
+                                  <span className={cn("w-8 text-right", b.contribution >= 70 ? 'text-emerald-400' : b.contribution >= 40 ? 'text-amber-400' : 'text-rose-400')}>{b.contribution}%</span>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
                 </div>
               );
             })()}
