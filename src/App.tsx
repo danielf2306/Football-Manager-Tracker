@@ -7959,7 +7959,7 @@ export default function App() {
                   </div>
                   <div className="flex items-center justify-center gap-3 sm:gap-4 mb-4">
                     <div className="text-center">
-                      <div className={cn("text-2xl sm:text-3xl font-bold", avgDom >= 70 ? 'text-emerald-400' : avgDom >= 50 ? 'text-amber-400' : 'text-rose-400')}>{avgDom.toFixed(1)}</div>
+                      <div className={cn("text-2xl sm:text-3xl font-bold", avgDom >= 65 ? 'text-emerald-400' : avgDom >= 40 ? 'text-amber-400' : 'text-rose-400')}>{avgDom.toFixed(1)}</div>
                       <div className="text-[9px] sm:text-[10px] text-gray-400 uppercase">Season Average</div>
                     </div>
                     <div className="h-10 sm:h-12 w-px bg-gray-700" />
@@ -7979,16 +7979,24 @@ export default function App() {
                       <ResponsiveContainer width="100%" height="100%">
                         <BarChart data={last10} margin={{ top: 5, right: 5, left: -25, bottom: 30 }}>
                           <CartesianGrid strokeDasharray="3 3" stroke={chartGrid} />
-                          <XAxis dataKey="opponent" tick={{ fill: chartAxisFill, fontSize: 7 }} tickLine={false} axisLine={false} interval={0} angle={-30} textAnchor="end" />
-                          <YAxis tick={{ fill: chartAxisFill, fontSize: 10 }} tickLine={false} axisLine={false} domain={[0, 100]} />
+                          <XAxis dataKey="opponent" tick={{ fill: '#d1d5db', fontSize: 8 }} tickLine={false} axisLine={false} interval={0} angle={-30} textAnchor="end" />
+                          <YAxis tick={{ fill: '#9ca3af', fontSize: 10 }} tickLine={false} axisLine={false} domain={[0, 100]} />
                           <RechartsTooltip
-                            contentStyle={chartTooltipStyle}
-                            formatter={(value: number, name: string, props: any) => {
-                              const entry = props.payload;
-                              return [`${value} (${entry.result} ${entry.gf}-${entry.ga})`, 'Dominance'];
+                            contentStyle={{ ...chartTooltipStyle, fontSize: 12 }}
+                            content={({ active, payload }: any) => {
+                              if (!active || !payload?.[0]) return null;
+                              const d = payload[0].payload;
+                              const domColor = d.dominance >= 65 ? '#34d399' : d.dominance >= 40 ? '#fbbf24' : '#fb7185';
+                              return (
+                                <div className="bg-[#1a1a2e] border border-gray-700 rounded-lg p-2 text-xs">
+                                  <div className="font-bold text-white text-sm">{d.fullOpponent}</div>
+                                  <div className="text-gray-300">{d.result} {d.gf}-{d.ga} · {d.competition}</div>
+                                  <div className="font-bold text-sm mt-1" style={{ color: domColor }}>Dominance: {d.dominance}</div>
+                                </div>
+                              );
                             }}
                           />
-                          <ReferenceLine y={avgDom} stroke={theme.primary} strokeDasharray="3 3" label={{ value: `Avg ${avgDom.toFixed(1)}`, position: 'right', fill: chartAxisFill, fontSize: 9 }} />
+                          <ReferenceLine y={avgDom} stroke={theme.primary} strokeDasharray="3 3" label={{ value: `Avg ${avgDom.toFixed(1)}`, position: 'right', fill: '#d1d5db', fontSize: 9 }} />
                           <Bar dataKey="dominance" radius={[4, 4, 0, 0]} name="Dominance">
                             {last10.map((d, i) => (
                               <Cell key={i} fill={d.result === 'W' ? '#34d399' : d.result === 'L' ? '#fb7185' : '#6b7280'} />
@@ -7998,11 +8006,13 @@ export default function App() {
                       </ResponsiveContainer>
                     </div>
                   )}
-                  {/* Clickable match list */}
-                  <div className="mt-4 space-y-1 max-h-64 overflow-y-auto">
-                    <div className="text-[10px] text-gray-400 uppercase tracking-wider mb-2">All Matches (tap to see breakdown)</div>
-                    {[...domMatches].reverse().map((d) => (
-                      <div key={d.id} className="bg-[#0a0a15] rounded-lg border border-gray-800/30 cursor-pointer hover:border-gray-600/50 transition-colors"
+                  {/* Clickable match list - top 5 by dominance, expandable */}
+                  {(() => {
+                    const sorted = [...domMatches].sort((a, b) => b.dominance - a.dominance);
+                    const top5 = sorted.slice(0, 5);
+                    const rest = sorted.slice(5);
+                    const DomMatchRow = ({ d }: { d: typeof domMatches[0] }) => (
+                      <div className="bg-[#0a0a15] rounded-lg border border-gray-800/30 cursor-pointer hover:border-gray-600/50 transition-colors"
                         onClick={() => {
                           const el = document.getElementById(`dom-detail-${d.id}`);
                           if (el) el.classList.toggle('hidden');
@@ -8010,33 +8020,60 @@ export default function App() {
                         <div className="flex items-center justify-between p-2">
                           <div className="flex items-center gap-2">
                             <span className={cn("text-[10px] font-bold w-5 text-center rounded px-1", d.result === 'W' ? 'text-emerald-400 bg-emerald-500/10' : d.result === 'L' ? 'text-rose-400 bg-rose-500/10' : 'text-gray-400 bg-gray-500/10')}>{d.result}</span>
-                            <span className="text-xs text-white">{d.fullOpponent}</span>
-                            <span className="text-[10px] text-gray-500">{d.gf}-{d.ga}</span>
+                            <span className="text-xs text-white font-medium">{d.fullOpponent}</span>
+                            <span className="text-[10px] text-gray-400">{d.gf}-{d.ga}</span>
                           </div>
                           <div className="flex items-center gap-2">
-                            {d.match_date && <span className="text-[9px] text-gray-600">{d.match_date}</span>}
-                            <span className={cn("text-sm font-bold min-w-[32px] text-right", d.dominance >= 70 ? 'text-emerald-400' : d.dominance >= 50 ? 'text-amber-400' : 'text-rose-400')}>{d.dominance}</span>
+                            {d.match_date && <span className="text-[9px] text-gray-500">{d.match_date}</span>}
+                            <span className={cn("text-sm font-bold min-w-[32px] text-right", d.dominance >= 65 ? 'text-emerald-400' : d.dominance >= 40 ? 'text-amber-400' : 'text-rose-400')}>{d.dominance}</span>
                           </div>
                         </div>
                         <div id={`dom-detail-${d.id}`} className="hidden px-2 pb-2">
                           <div className="border-t border-gray-800 pt-2 space-y-1">
                             {d.breakdown.map((b: any) => (
                               <div key={b.label} className="flex items-center justify-between text-[10px]">
-                                <span className="text-gray-400">{b.label}</span>
+                                <span className="text-gray-300">{b.label}</span>
                                 <div className="flex items-center gap-2">
-                                  <span className="text-gray-300">{typeof b.value === 'number' ? (b.value % 1 === 0 ? b.value : b.value.toFixed(1)) : b.value}</span>
+                                  <span className="text-white font-medium">{typeof b.value === 'number' ? (b.value % 1 === 0 ? b.value : b.value.toFixed(1)) : b.value}</span>
                                   <div className="w-16 h-1.5 bg-gray-800 rounded-full overflow-hidden">
-                                    <div className="h-full rounded-full" style={{ width: `${Math.min(b.contribution, 100)}%`, backgroundColor: b.contribution >= 70 ? '#34d399' : b.contribution >= 40 ? '#fbbf24' : '#fb7185' }} />
+                                    <div className="h-full rounded-full" style={{ width: `${Math.min(b.contribution, 100)}%`, backgroundColor: b.contribution >= 65 ? '#34d399' : b.contribution >= 40 ? '#fbbf24' : '#fb7185' }} />
                                   </div>
-                                  <span className={cn("w-8 text-right", b.contribution >= 70 ? 'text-emerald-400' : b.contribution >= 40 ? 'text-amber-400' : 'text-rose-400')}>{b.contribution}%</span>
+                                  <span className={cn("w-8 text-right font-medium", b.contribution >= 65 ? 'text-emerald-400' : b.contribution >= 40 ? 'text-amber-400' : 'text-rose-400')}>{b.contribution}%</span>
                                 </div>
                               </div>
                             ))}
                           </div>
                         </div>
                       </div>
-                    ))}
-                  </div>
+                    );
+                    return (
+                      <div className="mt-4 space-y-1">
+                        <div className="text-[10px] text-gray-400 uppercase tracking-wider mb-2">Top Dominant Matches (tap to see breakdown)</div>
+                        {top5.map((d) => <DomMatchRow key={d.id} d={d} />)}
+                        {rest.length > 0 && (
+                          <>
+                            <div id="dom-rest-matches" className="hidden space-y-1">
+                              {rest.map((d) => <DomMatchRow key={d.id} d={d} />)}
+                            </div>
+                            <button
+                              id="dom-show-all-btn"
+                              className="w-full mt-2 py-2 text-xs text-gray-400 hover:text-white bg-[#0a0a15] rounded-lg border border-gray-800/30 hover:border-gray-600/50 transition-colors"
+                              onClick={() => {
+                                const restEl = document.getElementById('dom-rest-matches');
+                                const btnEl = document.getElementById('dom-show-all-btn');
+                                if (restEl && btnEl) {
+                                  const isHidden = restEl.classList.contains('hidden');
+                                  restEl.classList.toggle('hidden');
+                                  btnEl.textContent = isHidden ? `Hide (${rest.length} matches)` : `Show All Matches (${rest.length} more)`;
+                                }
+                              }}>
+                              Show All Matches ({rest.length} more)
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    );
+                  })()}
                 </div>
               );
             })()}
