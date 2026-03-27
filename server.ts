@@ -1646,7 +1646,7 @@ app.post('/api/upload-stats', async (req, res) => {
              → Extract as goal_event with is_penalty=true AND is_penalty_missed=true. Does NOT count as a goal.
           Rules:
           - Each event = ONE goal_event entry. If a player scored twice, add two entries.
-          - OWN GOALS: If you see "o.g." or "o.g" next to a player's name in the match events timeline, this is an OWN GOAL scored by an OPPONENT player. Extract it as a goal_event with is_own_goal=true and the player_name set to the opponent player's name shown. Own goals count toward goals_against (they are goals the opponent "scored" via their own player's mistake). They do NOT count toward goals_for.
+          - OWN GOALS: ONLY mark a goal as is_own_goal=true if you see the EXPLICIT text "o.g." or "o.g" next to a player's name in the match events timeline. This means one of YOUR players accidentally scored into their own net. The player_name should be YOUR player who scored the own goal. IMPORTANT: Regular goals scored by opponent players are NOT own goals — do NOT extract opponent goals at all. Only extract goals scored by YOUR team's players (and own goals explicitly marked with "o.g.").
           - Do NOT skip any goal events. ALL goals in the timeline must be extracted — regular goals, penalties, AND own goals.
           - is_penalty is ONLY true when you see the specific goal/net icon with a mark inside.
             If you are unsure whether it's a penalty, default to is_penalty=false (regular goal).
