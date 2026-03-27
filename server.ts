@@ -1137,23 +1137,28 @@ app.put('/api/matches/:id', async (req, res) => {
       }
 
       if (goal_events && Array.isArray(goal_events)) {
-        // Full replacement: delete all non-own-goal events and re-insert
-        await tx.run('DELETE FROM match_goals WHERE match_id = ? AND is_own_goal = 0', matchId);
+        // Full replacement: delete ALL goal events and re-insert
+        await tx.run('DELETE FROM match_goals WHERE match_id = ?', matchId);
         for (const ge of goal_events) {
-          if (ge.is_own_goal) continue; // own goals are preserved (not deleted above)
           let playerId: number | null = null;
-          if (ge.player_name) {
+          let ogPlayerName: string | null = null;
+          if (ge.is_own_goal) {
+            ogPlayerName = ge.player_name || null;
+          } else if (ge.player_name) {
             const row = await tx.get('SELECT id FROM players WHERE name = ?', ge.player_name) as { id: number } | undefined;
             if (row) playerId = row.id;
           }
           let assistPlayerId: number | null = null;
-          if (ge.assist_player_name) {
-            const row = await tx.get('SELECT id FROM players WHERE name = ?', ge.assist_player_name) as { id: number } | undefined;
-            if (row) assistPlayerId = row.id;
-          } else if (ge.assist_player_id) {
-            assistPlayerId = ge.assist_player_id;
+          if (!ge.is_own_goal) {
+            if (ge.assist_player_name) {
+              const row = await tx.get('SELECT id FROM players WHERE name = ?', ge.assist_player_name) as { id: number } | undefined;
+              if (row) assistPlayerId = row.id;
+            } else if (ge.assist_player_id) {
+              assistPlayerId = ge.assist_player_id;
+            }
           }
-          await tx.run('INSERT INTO match_goals (match_id, player_id, minute, is_own_goal, is_penalty, assist_player_id) VALUES (?, ?, ?, 0, ?, ?)', matchId, playerId, ge.minute || null, ge.is_penalty ? 1 : 0, assistPlayerId);
+          await tx.run('INSERT INTO match_goals (match_id, player_id, minute, is_own_goal, is_penalty, og_player_name, assist_player_id) VALUES (?, ?, ?, ?, ?, ?, ?)',
+            matchId, playerId, ge.minute || null, ge.is_own_goal ? 1 : 0, ge.is_penalty ? 1 : 0, ogPlayerName, assistPlayerId);
         }
       }
     });
