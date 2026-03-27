@@ -4429,12 +4429,12 @@ export default function App() {
                           const index = editingMatch.goal_events!.indexOf(ge);
                           return (
                           <div key={ge.id || `new-${index}`} className="bg-[#0f0f1a] p-3 rounded-md border border-gray-700/50 space-y-2">
-                            <div className="flex items-center gap-3">
+                            <div className="flex items-center gap-2 min-w-0">
                             <input
                               type="number"
                               min="1"
                               max="120"
-                              className="w-14 border border-gray-600 bg-[#0f0f1a] text-gray-300 rounded px-1.5 py-0.5 text-xs font-mono text-center focus:ring-1 focus:ring-emerald-500 outline-none"
+                              className="w-12 shrink-0 border border-gray-600 bg-[#0f0f1a] text-gray-300 rounded px-1 py-0.5 text-xs font-mono text-center focus:ring-1 focus:ring-emerald-500 outline-none"
                               value={ge.minute || ''}
                               placeholder="-"
                               onFocus={(e) => e.target.select()}
@@ -4445,10 +4445,10 @@ export default function App() {
                               }}
                             />
                             {ge.is_own_goal ? (
-                              <div className="flex-1 flex items-center gap-1">
+                              <div className="flex-1 min-w-0 flex items-center gap-1">
                                 <input
                                   type="text"
-                                  className="flex-1 border border-gray-600 bg-[#0f0f1a] text-gray-200 rounded px-1.5 py-0.5 text-sm font-medium focus:ring-1 focus:ring-emerald-500 outline-none"
+                                  className="min-w-0 flex-1 border border-gray-600 bg-[#0f0f1a] text-gray-200 rounded px-1.5 py-0.5 text-sm font-medium focus:ring-1 focus:ring-emerald-500 outline-none"
                                   value={ge.player_name || ''}
                                   placeholder="Player name"
                                   onChange={(e) => {
@@ -4457,26 +4457,16 @@ export default function App() {
                                     setEditingMatch({...editingMatch, goal_events: newEvents});
                                   }}
                                 />
-                                <span className="text-rose-400 text-xs font-medium">(o.g.)</span>
-                                <button
-                                  type="button"
-                                  className="text-[9px] px-1.5 py-0.5 rounded bg-rose-500/10 border border-rose-500/30 text-rose-400 hover:bg-rose-500/20 transition-colors"
-                                  title="Convert to regular goal"
-                                  onClick={() => {
-                                    const newEvents = [...(editingMatch.goal_events || [])];
-                                    newEvents[index] = { ...newEvents[index], is_own_goal: false };
-                                    setEditingMatch({...editingMatch, goal_events: newEvents});
-                                  }}
-                                >OG→Goal</button>
+                                <span className="shrink-0 text-rose-400 text-[10px] font-medium">OG</span>
                               </div>
                             ) : (
-                              <span className="flex-1 font-medium text-gray-200 text-sm">
+                              <span className="flex-1 min-w-0 truncate font-medium text-gray-200 text-sm">
                                 {ge.player_name || 'Unknown'}
                               </span>
                             )}
                             <button
                               type="button"
-                              className={`px-3 py-1 rounded-md text-xs font-semibold border transition-colors ${
+                              className={`shrink-0 px-2 py-1 rounded-md text-[10px] font-semibold border transition-colors ${
                                 ge.is_penalty
                                   ? 'bg-amber-500/20 border-amber-500/40 text-amber-400'
                                   : 'bg-gray-800/50 border-gray-700 text-gray-500 hover:border-gray-600'
@@ -4487,11 +4477,23 @@ export default function App() {
                                 setEditingMatch({...editingMatch, goal_events: newEvents});
                               }}
                             >
-                              {ge.is_penalty ? 'Penalty' : 'Open Play'}
+                              {ge.is_penalty ? 'PEN' : 'Play'}
                             </button>
+                            {ge.is_own_goal && (
                               <button
                                 type="button"
-                                className="text-gray-600 hover:text-rose-400 transition-colors"
+                                className="shrink-0 text-[9px] px-1.5 py-0.5 rounded bg-rose-500/10 border border-rose-500/30 text-rose-400 hover:bg-rose-500/20 transition-colors"
+                                title="Convert to regular goal"
+                                onClick={() => {
+                                  const newEvents = [...(editingMatch.goal_events || [])];
+                                  newEvents[index] = { ...newEvents[index], is_own_goal: false };
+                                  setEditingMatch({...editingMatch, goal_events: newEvents});
+                                }}
+                              >→Goal</button>
+                            )}
+                              <button
+                                type="button"
+                                className="shrink-0 text-gray-600 hover:text-rose-400 transition-colors"
                                 title="Remove goal"
                                 onClick={() => {
                                   const event = (editingMatch.goal_events || [])[index];
