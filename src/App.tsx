@@ -4444,9 +4444,36 @@ export default function App() {
                                 setEditingMatch({...editingMatch, goal_events: newEvents});
                               }}
                             />
-                            <span className="flex-1 font-medium text-gray-200 text-sm">
-                              {ge.is_own_goal ? <>{ge.player_name || 'Unknown'} <span className="text-rose-400 text-xs">(o.g.)</span></> : (ge.player_name || 'Unknown')}
-                            </span>
+                            {ge.is_own_goal ? (
+                              <div className="flex-1 flex items-center gap-1">
+                                <input
+                                  type="text"
+                                  className="flex-1 border border-gray-600 bg-[#0f0f1a] text-gray-200 rounded px-1.5 py-0.5 text-sm font-medium focus:ring-1 focus:ring-emerald-500 outline-none"
+                                  value={ge.player_name || ''}
+                                  placeholder="Player name"
+                                  onChange={(e) => {
+                                    const newEvents = [...(editingMatch.goal_events || [])];
+                                    newEvents[index] = { ...newEvents[index], player_name: e.target.value };
+                                    setEditingMatch({...editingMatch, goal_events: newEvents});
+                                  }}
+                                />
+                                <span className="text-rose-400 text-xs font-medium">(o.g.)</span>
+                                <button
+                                  type="button"
+                                  className="text-[9px] px-1.5 py-0.5 rounded bg-rose-500/10 border border-rose-500/30 text-rose-400 hover:bg-rose-500/20 transition-colors"
+                                  title="Convert to regular goal"
+                                  onClick={() => {
+                                    const newEvents = [...(editingMatch.goal_events || [])];
+                                    newEvents[index] = { ...newEvents[index], is_own_goal: false };
+                                    setEditingMatch({...editingMatch, goal_events: newEvents});
+                                  }}
+                                >OG→Goal</button>
+                              </div>
+                            ) : (
+                              <span className="flex-1 font-medium text-gray-200 text-sm">
+                                {ge.player_name || 'Unknown'}
+                              </span>
+                            )}
                             <button
                               type="button"
                               className={`px-3 py-1 rounded-md text-xs font-semibold border transition-colors ${
@@ -4462,7 +4489,6 @@ export default function App() {
                             >
                               {ge.is_penalty ? 'Penalty' : 'Open Play'}
                             </button>
-                            {!ge.is_own_goal && (
                               <button
                                 type="button"
                                 className="text-gray-600 hover:text-rose-400 transition-colors"
@@ -4470,17 +4496,20 @@ export default function App() {
                                 onClick={() => {
                                   const event = (editingMatch.goal_events || [])[index];
                                   const newEvents = (editingMatch.goal_events || []).filter((_, i) => i !== index);
-                                  const newStats = [...(editingMatch.player_stats || [])];
-                                  const pIdx = newStats.findIndex(ps => ps.name === event.player_name);
-                                  if (pIdx !== -1) {
-                                    newStats[pIdx] = { ...newStats[pIdx], goals: Math.max(0, (Number(newStats[pIdx].goals) || 0) - 1) };
+                                  if (!event.is_own_goal) {
+                                    const newStats = [...(editingMatch.player_stats || [])];
+                                    const pIdx = newStats.findIndex(ps => ps.name === event.player_name);
+                                    if (pIdx !== -1) {
+                                      newStats[pIdx] = { ...newStats[pIdx], goals: Math.max(0, (Number(newStats[pIdx].goals) || 0) - 1) };
+                                    }
+                                    setEditingMatch({ ...editingMatch, goal_events: newEvents, player_stats: newStats });
+                                  } else {
+                                    setEditingMatch({ ...editingMatch, goal_events: newEvents });
                                   }
-                                  setEditingMatch({ ...editingMatch, goal_events: newEvents, player_stats: newStats });
                                 }}
                               >
                                 <X className="w-4 h-4" />
                               </button>
-                            )}
                             </div>
                             {/* Assist selector */}
                             {!ge.is_own_goal && (
