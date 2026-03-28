@@ -264,6 +264,9 @@ async function fullNeonSync() {
     // Ensure preferences table exists before transaction
     try { await client.query('CREATE TABLE IF NOT EXISTS preferences (key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)'); } catch (_) {}
 
+    // Ensure assist_player_id column exists on match_goals
+    try { await client.query('ALTER TABLE match_goals ADD COLUMN IF NOT EXISTS assist_player_id INTEGER'); } catch (_) {}
+
     // Set timeouts to prevent infinite hangs and deadlocks
     await client.query('SET statement_timeout = 300000');
     await client.query('SET lock_timeout = 30000');
