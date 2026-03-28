@@ -1101,6 +1101,20 @@ export default function App() {
     }
   };
 
+  const pushToCloud = async () => {
+    setIsSyncing(true);
+    try {
+      const res = await fetch('/api/sync/push', { method: 'POST' });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Push failed');
+      setNotificationModal({ title: 'Uploaded', message: `Pushed to cloud: ${data.seasons} seasons, ${data.matches} matches, ${data.goals} goal events`, type: 'success' });
+    } catch (err: any) {
+      setNotificationModal({ title: 'Push Error', message: err.message || 'Push failed', type: 'error' });
+    } finally {
+      setIsSyncing(false);
+    }
+  };
+
   // Scroll position tracking for floating scroll arrow
   useEffect(() => {
     const handleScroll = () => {
@@ -2577,12 +2591,20 @@ export default function App() {
               </button>
             )}
             <button
+              onClick={pushToCloud}
+              disabled={isSyncing}
+              className="p-1.5 rounded-md text-white/80 hover:text-white hover:bg-white/10 transition-colors disabled:opacity-50"
+              title="Push all data to cloud"
+            >
+              <Upload className={`w-4 h-4 sm:w-5 sm:h-5 ${isSyncing ? 'animate-pulse' : ''}`} />
+            </button>
+            <button
               onClick={syncFromCloud}
               disabled={isSyncing}
               className="p-1.5 rounded-md text-white/80 hover:text-white hover:bg-white/10 transition-colors disabled:opacity-50"
-              title="Sync from cloud"
+              title="Pull from cloud"
             >
-              <RefreshCw className={`w-4 h-4 sm:w-5 sm:h-5 ${isSyncing ? 'animate-spin' : ''}`} />
+              <Download className={`w-4 h-4 sm:w-5 sm:h-5 ${isSyncing ? 'animate-spin' : ''}`} />
             </button>
             {selectedSeason && (
               <button

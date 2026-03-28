@@ -586,6 +586,29 @@ app.get('/api/sync/status', async (_req, res) => {
   });
 });
 
+// Force push all local data to Neon
+app.post('/api/sync/push', async (_req, res) => {
+  if (!neonPool) {
+    return res.status(400).json({ error: 'No cloud database configured (DATABASE_URL not set)' });
+  }
+  if (fullSyncRunning) {
+    return res.status(409).json({ error: 'Sync already in progress, please wait' });
+  }
+  try {
+    fullSyncRunning = true;
+    await fullNeonSync();
+    const seasons = await db.all('SELECT COUNT(*) as count FROM seasons') as any[];
+    const matches = await db.all('SELECT COUNT(*) as count FROM matches') as any[];
+    const goals = await db.all('SELECT COUNT(*) as count FROM match_goals') as any[];
+    res.json({ success: true, seasons: seasons[0].count, matches: matches[0].count, goals: goals[0].count });
+  } catch (err: any) {
+    console.error('[sync/push] Error:', err.message);
+    res.status(500).json({ error: `Push failed: ${err.message}` });
+  } finally {
+    fullSyncRunning = false;
+  }
+});
+
 // Get all seasons
 app.get('/api/seasons', async (req, res) => {
   const seasons = await db.all("SELECT * FROM seasons ORDER BY CAST(SUBSTR(name, 1, 4) AS INTEGER) DESC, name DESC");
