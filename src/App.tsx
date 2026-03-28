@@ -4607,7 +4607,7 @@ export default function App() {
                                 >
                                   <option value="">No assist (unassisted)</option>
                                   {(editingMatch.player_stats || [])
-                                    .filter(ps => ps.name !== ge.player_name)
+                                    .filter(ps => ps.name !== ge.player_name && ((Number(ps.assists) || 0) > 0 || ps.name === ge.assist_player_name))
                                     .map(ps => (
                                       <option key={ps.player_id} value={ps.name}>{ps.name}</option>
                                     ))

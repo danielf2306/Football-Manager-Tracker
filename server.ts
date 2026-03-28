@@ -188,8 +188,8 @@ async function syncToNeon(insertedMatchData: { matchId: number | bigint; data: a
         const goals = await db.all('SELECT * FROM match_goals WHERE match_id = ?', matchId) as any[];
         for (const g of goals) {
           await client.query(
-            'INSERT INTO match_goals (id, match_id, player_id, minute, is_own_goal, is_penalty, og_player_name) VALUES ($1, $2, $3, $4, $5, $6, $7) ON CONFLICT (id) DO NOTHING',
-            [g.id, match.id, g.player_id || null, g.minute || null, g.is_own_goal || 0, g.is_penalty || 0, g.og_player_name || null]
+            'INSERT INTO match_goals (id, match_id, player_id, minute, is_own_goal, is_penalty, og_player_name, assist_player_id) VALUES ($1, $2, $3, $4, $5, $6, $7, $8) ON CONFLICT (id) DO NOTHING',
+            [g.id, match.id, g.player_id || null, g.minute || null, g.is_own_goal || 0, g.is_penalty || 0, g.og_player_name || null, g.assist_player_id || null]
           );
         }
       }
@@ -358,12 +358,12 @@ async function fullNeonSync() {
       if (batch.length === 0) continue;
       const values: any[] = [];
       const placeholders = batch.map((g, idx) => {
-        const base = idx * 7;
-        values.push(g.id, g.match_id, g.player_id || null, g.minute || null, g.is_own_goal || 0, g.is_penalty || 0, g.og_player_name || null);
-        return `($${base+1},$${base+2},$${base+3},$${base+4},$${base+5},$${base+6},$${base+7})`;
+        const base = idx * 8;
+        values.push(g.id, g.match_id, g.player_id || null, g.minute || null, g.is_own_goal || 0, g.is_penalty || 0, g.og_player_name || null, g.assist_player_id || null);
+        return `($${base+1},$${base+2},$${base+3},$${base+4},$${base+5},$${base+6},$${base+7},$${base+8})`;
       }).join(',');
       await client.query(
-        `INSERT INTO match_goals (id, match_id, player_id, minute, is_own_goal, is_penalty, og_player_name) VALUES ${placeholders}`,
+        `INSERT INTO match_goals (id, match_id, player_id, minute, is_own_goal, is_penalty, og_player_name, assist_player_id) VALUES ${placeholders}`,
         values
       );
     }
@@ -481,8 +481,8 @@ app.post('/api/sync/pull', async (_req, res) => {
             s.id, s.match_id, s.player_id, s.goals || 0, s.assists || 0, s.rating || 0, s.yellow_cards || 0, s.red_cards || 0);
         }
         for (const g of goals.rows) {
-          await tx.run('INSERT INTO match_goals (id, match_id, player_id, minute, is_own_goal, is_penalty, og_player_name) VALUES (?, ?, ?, ?, ?, ?, ?)',
-            g.id, g.match_id, g.player_id || null, g.minute || null, g.is_own_goal || 0, g.is_penalty || 0, g.og_player_name || null);
+          await tx.run('INSERT INTO match_goals (id, match_id, player_id, minute, is_own_goal, is_penalty, og_player_name, assist_player_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+            g.id, g.match_id, g.player_id || null, g.minute || null, g.is_own_goal || 0, g.is_penalty || 0, g.og_player_name || null, g.assist_player_id || null);
         }
         for (const c of competitions.rows) {
           await tx.run('INSERT INTO season_competitions (id, season_id, competition) VALUES (?, ?, ?)',
@@ -3100,8 +3100,8 @@ app.post('/api/import', async (req, res) => {
       // Insert match_goals
       if (data.match_goals?.length) {
         for (const g of data.match_goals) {
-          await tx.run('INSERT INTO match_goals (id, match_id, player_id, minute, is_own_goal, is_penalty, og_player_name) VALUES (?, ?, ?, ?, ?, ?, ?)',
-            g.id, g.match_id, g.player_id, g.minute, g.is_own_goal || 0, g.is_penalty || 0, g.og_player_name || null);
+          await tx.run('INSERT INTO match_goals (id, match_id, player_id, minute, is_own_goal, is_penalty, og_player_name, assist_player_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+            g.id, g.match_id, g.player_id, g.minute, g.is_own_goal || 0, g.is_penalty || 0, g.og_player_name || null, g.assist_player_id || null);
         }
       }
 
