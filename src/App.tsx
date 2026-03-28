@@ -1041,6 +1041,13 @@ export default function App() {
       setPlayerCardsByCompetition(data.playerCardsByCompetition || {});
       setSeasonCompetitions(data.seasonCompetitions || []);
       setSeasonTrophies(data.seasonTrophies || []);
+      // Auto-fetch goal partnerships
+      try {
+        const compParam = competition !== 'All' ? `?competition=${encodeURIComponent(competition)}` : '';
+        const gpRes = await fetch(`/api/seasons/${seasonId}/goal-partnerships${compParam}`);
+        const gpData = await gpRes.json();
+        setGoalPartnershipsData(gpData);
+      } catch (_) {}
     } catch (error) {
       console.error('Failed to fetch stats:', error);
     }
@@ -2596,7 +2603,7 @@ export default function App() {
               className="p-1.5 rounded-md text-white/80 hover:text-white hover:bg-white/10 transition-colors disabled:opacity-50"
               title="Push all data to cloud"
             >
-              <Upload className={`w-4 h-4 sm:w-5 sm:h-5 ${isSyncing ? 'animate-pulse' : ''}`} />
+              <Upload className={`w-4 h-4 sm:w-5 sm:h-5 ${isSyncing ? 'animate-spin' : ''}`} />
             </button>
             <button
               onClick={syncFromCloud}
@@ -8367,25 +8374,72 @@ export default function App() {
               );
             })()}
 
-            {/* Option 7: Goal Partnerships Button */}
-            {matches.length > 0 && (
-              <div id="section-partnerships" style={sectionStyle('section-partnerships')} className="bg-[#12121c] rounded-2xl border border-gray-800 p-3 sm:p-5 shadow-lg shadow-black/30">
-                <div className="flex items-center justify-between">
-                  <h2 className="text-lg font-bold flex items-center gap-2 text-white">
+            {/* Option 7: Goal Partnerships (inline) */}
+            {matches.length > 0 && goalPartnershipsData?.partnerships?.length > 0 && (() => {
+              const filtered = goalPartnershipsData.partnerships.filter((p: any) => Number(p.count) >= 2);
+              if (filtered.length === 0) return null;
+              return (
+                <div id="section-partnerships" style={sectionStyle('section-partnerships')} className="bg-[#12121c] rounded-2xl border border-gray-800 p-3 sm:p-5 shadow-lg shadow-black/30">
+                  <h2 className="text-lg font-bold mb-3 flex items-center gap-2 text-white">
                     <GitBranch className="w-5 h-5" style={{ color: theme.primary }} />
                     Goal Partnerships
                   </h2>
-                  <Button
-                    variant="outline"
-                    className="text-xs"
-                    onClick={() => { fetchGoalPartnerships(); setShowGoalPartnerships(true); }}
-                  >
-                    View Partnerships
-                  </Button>
+                  <p className="text-[10px] text-gray-500 mb-3">Top scorer-assister combinations (min. 2 goals). Tap to see matches.</p>
+                  <div className="space-y-1.5">
+                    {filtered.slice(0, 10).map((p: any, i: number) => (
+                      <div key={i}>
+                        <div
+                          className="flex items-center gap-2 bg-[#0a0a15] rounded-lg p-2.5 border border-gray-800/30 cursor-pointer hover:border-gray-600/50 transition-colors"
+                          onClick={async () => {
+                            const elId = `partnership-detail-${p.player_id}-${p.assist_player_id}`;
+                            const el = document.getElementById(elId);
+                            if (el && !el.classList.contains('hidden')) {
+                              el.classList.add('hidden');
+                              return;
+                            }
+                            try {
+                              const compParam = selectedCompetition !== 'All' ? `?competition=${encodeURIComponent(selectedCompetition)}` : '';
+                              const res = await fetch(`/api/seasons/${selectedSeason!.id}/goal-partnerships/${p.player_id}/${p.assist_player_id}${compParam}`);
+                              const data = await res.json();
+                              const container = document.getElementById(elId);
+                              if (container) {
+                                container.innerHTML = (data.matches || []).map((m: any) =>
+                                  `<div class="flex items-center justify-between text-[10px] py-1 border-b border-gray-800/30 last:border-0">
+                                    <span class="text-gray-300">${m.opponent}</span>
+                                    <span class="text-gray-500">${m.goals_for}-${m.goals_against}</span>
+                                    <span class="text-gray-500">${m.minute ? m.minute + "'" : ''}</span>
+                                    <span class="text-gray-600">${m.match_date || ''}</span>
+                                  </div>`
+                                ).join('');
+                                container.classList.remove('hidden');
+                              }
+                            } catch (_) {}
+                          }}
+                        >
+                          <span className="text-xs font-bold text-gray-600 w-5">#{i + 1}</span>
+                          <span className="text-sm text-blue-400 font-medium">{p.assister_name}</span>
+                          <span className="text-gray-600 text-xs">→</span>
+                          <span className="text-sm text-emerald-400 font-medium">{p.scorer_name}</span>
+                          <div className="ml-auto flex items-center gap-1">
+                            <span className="text-lg font-bold text-white">{p.count}</span>
+                            <span className="text-[9px] text-gray-500">goals</span>
+                          </div>
+                        </div>
+                        <div id={`partnership-detail-${p.player_id}-${p.assist_player_id}`} className="hidden bg-[#080812] rounded-b-lg px-3 py-2 border-x border-b border-gray-800/30" />
+                      </div>
+                    ))}
+                  </div>
+                  {filtered.length > 10 && (
+                    <button
+                      className="w-full mt-2 py-2 text-xs text-gray-400 hover:text-white bg-[#0a0a15] rounded-lg border border-gray-800/30 hover:border-gray-600/50 transition-colors"
+                      onClick={() => { fetchGoalPartnerships(); setShowGoalPartnerships(true); }}
+                    >
+                      Show All ({filtered.length} partnerships)
+                    </button>
+                  )}
                 </div>
-                <p className="text-xs text-gray-500 mt-2">See who assists whom the most. Edit goal events to add assist data.</p>
-              </div>
-            )}
+              );
+            })()}
 
             {/* Option 6: Player Impact Score */}
             {playerStats.length > 0 && matches.length > 0 && (() => {

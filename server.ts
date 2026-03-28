@@ -2868,6 +2868,30 @@ app.get('/api/seasons/:id/goal-partnerships', async (req, res) => {
   }
 });
 
+// Goal partnership match details
+app.get('/api/seasons/:id/goal-partnerships/:scorerId/:assisterId', async (req, res) => {
+  const { id: seasonId, scorerId, assisterId } = req.params;
+  const competition = req.query.competition as string | undefined;
+  try {
+    let query = `
+      SELECT m.id, m.opponent, m.goals_for, m.goals_against, m.match_date, m.competition, mg.minute
+      FROM match_goals mg
+      JOIN matches m ON mg.match_id = m.id
+      WHERE m.season_id = ? AND mg.player_id = ? AND mg.assist_player_id = ? AND mg.is_own_goal = 0
+    `;
+    const params: any[] = [seasonId, scorerId, assisterId];
+    if (competition && competition !== 'All') {
+      query += ' AND m.competition = ?';
+      params.push(competition);
+    }
+    query += ' ORDER BY m.match_date DESC, mg.minute ASC';
+    const matches = await db.all(query, ...params);
+    res.json({ matches });
+  } catch (error: any) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
 // Cross-season player comparison
 app.get('/api/players/:name/seasons', async (req, res) => {
   const playerName = decodeURIComponent(req.params.name);
