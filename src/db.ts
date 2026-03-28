@@ -501,8 +501,8 @@ async function pullFromPg(pgDb: Db, sqliteDb: Db): Promise<void> {
         mps.id, mps.match_id, mps.player_id, mps.goals || 0, mps.assists || 0, mps.rating || 0, mps.yellow_cards || 0, mps.red_cards || 0);
     }
     for (const g of matchGoals) {
-      await tx.run('INSERT OR IGNORE INTO match_goals (id, match_id, player_id, minute, is_own_goal, is_penalty, og_player_name) VALUES (?, ?, ?, ?, ?, ?, ?)',
-        g.id, g.match_id, g.player_id || null, g.minute || null, g.is_own_goal || 0, g.is_penalty || 0, g.og_player_name || null);
+      await tx.run('INSERT OR IGNORE INTO match_goals (id, match_id, player_id, minute, is_own_goal, is_penalty, og_player_name, assist_player_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+        g.id, g.match_id, g.player_id || null, g.minute || null, g.is_own_goal || 0, g.is_penalty || 0, g.og_player_name || null, g.assist_player_id || null);
     }
     for (const c of seasonCompetitions) {
       await tx.run('INSERT OR IGNORE INTO season_competitions (id, season_id, competition) VALUES (?, ?, ?)',
