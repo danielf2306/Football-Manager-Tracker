@@ -1678,6 +1678,12 @@ app.post('/api/upload-stats', async (req, res) => {
           Rules:
           - Each event = ONE goal_event entry. If a player scored twice, add two entries.
           - OWN GOALS: ONLY mark a goal as is_own_goal=true if you see the EXPLICIT text "o.g." or "o.g" next to a player's name in the match events timeline. This means one of YOUR players accidentally scored into their own net. The player_name should be YOUR player who scored the own goal. IMPORTANT: Regular goals scored by opponent players are NOT own goals — do NOT extract opponent goals at all. Only extract goals scored by YOUR team's players (and own goals explicitly marked with "o.g.").
+          - ASSISTS IN GOAL EVENTS: In the match events timeline, each goal event may show TWO player names — the SCORER and the ASSISTER.
+            * HOME matches: The scorer name appears on the LEFT side, the assister name on the RIGHT side.
+            * AWAY matches: The scorer name appears on the RIGHT side, the assister name also on the RIGHT side (below or next to the scorer).
+            * If you can identify the assister for a goal, set assist_player_name to that player's name.
+            * The assist_player_name MUST be one of YOUR team's players (not an opponent).
+            * If no assister is visible for a goal, omit assist_player_name or set it to null.
           - Do NOT skip any goal events. ALL goals in the timeline must be extracted — regular goals, penalties, AND own goals.
           - is_penalty is ONLY true when you see the specific goal/net icon with a mark inside.
             If you are unsure whether it's a penalty, default to is_penalty=false (regular goal).
@@ -1765,6 +1771,7 @@ app.post('/api/upload-stats', async (req, res) => {
             type: 'object' as const,
             properties: {
               player_name: { type: 'string' as const, description: "Scorer's name" },
+              assist_player_name: { type: 'string' as const, description: "Assister's name (the player who provided the final pass before the goal). Only include if visible in the match events timeline. Must be one of YOUR team's players." },
               minute: { type: 'integer' as const, description: 'Minute the goal was scored' },
               is_own_goal: { type: 'boolean' as const, description: 'True if this goal is an own goal (marked with "o.g." next to the player name in the timeline). The player_name should be the OPPONENT player who scored the own goal. False for regular goals.' },
               is_penalty: { type: 'boolean' as const, description: 'True if this goal was scored from a penalty (goal icon with checkmark)' },
@@ -2013,15 +2020,20 @@ app.post('/api/upload-stats', async (req, res) => {
             if (event.is_penalty_missed) continue;
             let playerId: number | null = null;
             let ogPlayerName: string | null = null;
+            let assistPlayerId: number | null = null;
             if (event.is_own_goal) {
               ogPlayerName = event.player_name || null;
             } else if (event.player_name) {
               playerId = playerIdMap.get(event.player_name) || null;
             }
+            // Link assist if Claude detected the assister
+            if (event.assist_player_name && !event.is_own_goal) {
+              assistPlayerId = playerIdMap.get(event.assist_player_name) || null;
+            }
             await tx.run(`
-              INSERT INTO match_goals (match_id, player_id, minute, is_own_goal, is_penalty, og_player_name)
-              VALUES (?, ?, ?, ?, ?, ?)
-            `, matchId, playerId, event.minute || null, event.is_own_goal ? 1 : 0, event.is_penalty ? 1 : 0, ogPlayerName);
+              INSERT INTO match_goals (match_id, player_id, minute, is_own_goal, is_penalty, og_player_name, assist_player_id)
+              VALUES (?, ?, ?, ?, ?, ?, ?)
+            `, matchId, playerId, event.minute || null, event.is_own_goal ? 1 : 0, event.is_penalty ? 1 : 0, ogPlayerName, assistPlayerId);
           }
         }
       }
