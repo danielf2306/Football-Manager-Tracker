@@ -226,12 +226,14 @@ function startExpressServer() {
 function createWindow() {
   const localIP = getLocalIP();
 
+  const iconPath = path.join(__dirname, 'icon.png');
   mainWindow = new BrowserWindow({
     width: 1400,
     height: 900,
     minWidth: 800,
     minHeight: 600,
     title: `FM Stats Tracker v${APP_VERSION}`,
+    icon: iconPath,
     webPreferences: {
       nodeIntegration: false,
       contextIsolation: true,

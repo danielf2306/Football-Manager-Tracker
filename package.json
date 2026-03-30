@@ -34,14 +34,13 @@
     "artifactName": "FM-Stats-Tracker-${version}.${ext}",
     "win": {
       "target": "nsis",
-      "icon": null
+      "icon": "electron/icon.png"
     },
     "nsis": {
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
-      "createStartMenuShortcut": true,
-      "installerHeaderIcon": null
+      "createStartMenuShortcut": true
     },
     "extraResources": []
   },
