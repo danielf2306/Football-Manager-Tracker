@@ -827,6 +827,25 @@ export default function App() {
   const [powerRankingsData, setPowerRankingsData] = useState<any>(null);
   const [loadingPowerRankings, setLoadingPowerRankings] = useState(false);
 
+  // Hot Players
+  const [showHotPlayers, setShowHotPlayers] = useState(false);
+
+  // Season Awards
+  const [showSeasonAwards, setShowSeasonAwards] = useState(false);
+
+  // Tactical DNA
+  const [showTacticalDNA, setShowTacticalDNA] = useState(false);
+
+  // Player Comparison (side-by-side)
+  const [showPlayerCompare, setShowPlayerCompare] = useState(false);
+  const [comparePlayer1, setComparePlayer1] = useState<string>('');
+  const [comparePlayer2, setComparePlayer2] = useState<string>('');
+
+  // Season Race
+  const [showSeasonRace, setShowSeasonRace] = useState(false);
+  const [seasonRaceData, setSeasonRaceData] = useState<any[]>([]);
+  const [loadingSeasonRace, setLoadingSeasonRace] = useState(false);
+
   // Season Comparison
   const [showSeasonComparison, setShowSeasonComparison] = useState(false);
   const [comparisonSeasonIds, setComparisonSeasonIds] = useState<number[]>([]);
@@ -1432,6 +1451,31 @@ export default function App() {
       setAchievementsData(data);
     } catch (e) { console.error('Failed to fetch achievements:', e); }
     finally { setLoadingAchievements(false); }
+  };
+
+  // Fetch Season Race data (compare form across seasons)
+  const fetchSeasonRace = async () => {
+    if (!selectedSeason || seasons.length < 1) return;
+    setLoadingSeasonRace(true);
+    try {
+      const raceData: any[] = [];
+      for (const season of seasons) {
+        const res = await fetch(`/api/seasons/${season.id}/stats`);
+        const data = await res.json();
+        if (data.matches && data.matches.length > 0) {
+          const sortedM = [...data.matches].sort((a: any, b: any) => new Date(a.match_date).getTime() - new Date(b.match_date).getTime());
+          let cumForm = 0;
+          const points = sortedM.map((m: any, idx: number) => {
+            if (m.goals_for > m.goals_against) cumForm += 1;
+            else if (m.goals_for < m.goals_against) cumForm -= 1;
+            return { matchday: idx + 1, form: cumForm };
+          });
+          raceData.push({ seasonId: season.id, seasonName: season.name, points });
+        }
+      }
+      setSeasonRaceData(raceData);
+    } catch (e) { console.error('Failed to fetch season race:', e); }
+    finally { setLoadingSeasonRace(false); }
   };
 
   // Fetch Scout Report
@@ -6878,6 +6922,21 @@ export default function App() {
             <Button variant="ghost" size="sm" className="text-gray-400 hover:text-white bg-[#12121c] border border-gray-800 hover:border-gray-700 text-xs gap-1.5" onClick={() => setShowWhatIf(true)}>
               <Sparkles className="w-3.5 h-3.5" /> What If
             </Button>
+            <Button variant="ghost" size="sm" className="text-gray-400 hover:text-white bg-[#12121c] border border-gray-800 hover:border-gray-700 text-xs gap-1.5" onClick={() => setShowHotPlayers(true)}>
+              <Flame className="w-3.5 h-3.5" /> Hot Players
+            </Button>
+            <Button variant="ghost" size="sm" className="text-gray-400 hover:text-white bg-[#12121c] border border-gray-800 hover:border-gray-700 text-xs gap-1.5" onClick={() => setShowSeasonAwards(true)}>
+              <Award className="w-3.5 h-3.5" /> Season Awards
+            </Button>
+            <Button variant="ghost" size="sm" className="text-gray-400 hover:text-white bg-[#12121c] border border-gray-800 hover:border-gray-700 text-xs gap-1.5" onClick={() => setShowTacticalDNA(true)}>
+              <Activity className="w-3.5 h-3.5" /> Tactical DNA
+            </Button>
+            <Button variant="ghost" size="sm" className="text-gray-400 hover:text-white bg-[#12121c] border border-gray-800 hover:border-gray-700 text-xs gap-1.5" onClick={() => { setShowPlayerCompare(true); setComparePlayer1(''); setComparePlayer2(''); }}>
+              <Swords className="w-3.5 h-3.5" /> Compare Players
+            </Button>
+            <Button variant="ghost" size="sm" className="text-gray-400 hover:text-white bg-[#12121c] border border-gray-800 hover:border-gray-700 text-xs gap-1.5" onClick={() => { setShowSeasonRace(true); fetchSeasonRace(); }}>
+              <BarChart3 className="w-3.5 h-3.5" /> Season Race
+            </Button>
           </div>
         )}
 
@@ -11487,6 +11546,559 @@ GOOGLE_API_KEY=your_api_key`}
       </AnimatePresence>
 
       {/* Theme toggle removed from here - moved to header */}
+
+        {/* ============================================================ */}
+        {/* FEATURE: Hot Players Modal */}
+        {/* ============================================================ */}
+        <AnimatePresence>
+          {showHotPlayers && (
+            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 bg-black/70 z-50 flex items-start justify-center p-2 sm:p-4 overflow-y-auto" onClick={() => setShowHotPlayers(false)}>
+              <motion.div initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.95, opacity: 0 }} className="bg-[#0a0a15] border border-gray-800 rounded-2xl w-full max-w-2xl my-4 sm:my-8 overflow-hidden" onClick={e => e.stopPropagation()}>
+                <div className="p-4 sm:p-6 border-b border-gray-800 flex items-center justify-between">
+                  <div className="flex items-center gap-3">
+                    <div className="p-2 rounded-lg bg-orange-500/20">
+                      <Flame className="w-5 h-5 text-orange-400" />
+                    </div>
+                    <div>
+                      <h2 className="text-lg font-bold text-white">Hot Players</h2>
+                      <p className="text-xs text-gray-500">Players on fire in the last 5 matches</p>
+                    </div>
+                  </div>
+                  <button onClick={() => setShowHotPlayers(false)} className="text-gray-500 hover:text-white"><X className="w-5 h-5" /></button>
+                </div>
+                <div className="p-4 sm:p-6 space-y-3 max-h-[70vh] overflow-y-auto">
+                  {(() => {
+                    const sortedMatches = [...matches].sort((a, b) => new Date(b.match_date).getTime() - new Date(a.match_date).getTime());
+                    const last5 = sortedMatches.slice(0, 5);
+                    if (last5.length === 0) return <p className="text-sm text-gray-500 text-center py-8">No matches yet</p>;
+
+                    const playerMap: Record<string, { name: string; ratings: number[]; goals: number; assists: number; matchesWithContribution: number; position?: string | null }> = {};
+                    last5.forEach(m => {
+                      (m.player_stats || []).forEach(ps => {
+                        if (!playerMap[ps.name]) playerMap[ps.name] = { name: ps.name, ratings: [], goals: 0, assists: 0, matchesWithContribution: 0, position: null };
+                        const entry = playerMap[ps.name];
+                        if (ps.rating && ps.rating > 0) entry.ratings.push(ps.rating);
+                        entry.goals += ps.goals || 0;
+                        entry.assists += ps.assists || 0;
+                        if ((ps.goals || 0) > 0 || (ps.assists || 0) > 0) entry.matchesWithContribution++;
+                      });
+                    });
+
+                    // Attach position from playerStats
+                    playerStats.forEach(ps => {
+                      if (playerMap[ps.name]) playerMap[ps.name].position = ps.position;
+                    });
+
+                    const hotPlayers = Object.values(playerMap).filter(p => {
+                      const avgRating = p.ratings.length > 0 ? p.ratings.reduce((a, b) => a + b, 0) / p.ratings.length : 0;
+                      return avgRating >= 7.0 || p.matchesWithContribution >= 3;
+                    }).map(p => {
+                      const avgRating = p.ratings.length > 0 ? +(p.ratings.reduce((a, b) => a + b, 0) / p.ratings.length).toFixed(1) : 0;
+                      const heatScore = (avgRating * 10) + (p.goals * 5) + (p.assists * 3);
+                      return { ...p, avgRating, heatScore: +heatScore.toFixed(1) };
+                    }).sort((a, b) => b.heatScore - a.heatScore).slice(0, 10);
+
+                    if (hotPlayers.length === 0) return <p className="text-sm text-gray-500 text-center py-8">No hot players right now</p>;
+
+                    return hotPlayers.map((player, idx) => (
+                      <div key={player.name} className="bg-[#12121c] border border-gray-800 rounded-xl p-4 hover:border-gray-700 transition-colors">
+                        <div className="flex items-center gap-3">
+                          <div className="flex-shrink-0 w-8 h-8 rounded-full flex items-center justify-center font-bold text-sm" style={{ backgroundColor: idx < 3 ? '#f97316' + '30' : '#1a1a2e', color: idx < 3 ? '#f97316' : '#6b7280' }}>
+                            {idx < 3 ? '\u{1F525}' : idx + 1}
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <div className="flex items-center gap-2">
+                              <span className="font-semibold text-white text-sm truncate">{player.name}</span>
+                              {player.position && (
+                                <span className="text-[10px] px-1.5 py-0.5 rounded font-bold" style={{ backgroundColor: (POSITION_COLORS[player.position] || '#6b7280') + '20', color: POSITION_COLORS[player.position] || '#6b7280' }}>
+                                  {POSITION_LABELS[player.position] || player.position}
+                                </span>
+                              )}
+                            </div>
+                            <div className="flex items-center gap-4 mt-1.5">
+                              <span className="text-[10px] text-gray-500">
+                                Avg Rating: <span className="text-amber-400 font-bold">{player.avgRating}</span>
+                                <span className="text-gray-600 mx-1">|</span>
+                                <span className="text-emerald-400 font-bold">{player.goals}G</span>{' '}
+                                <span className="text-blue-400 font-bold">{player.assists}A</span>
+                                <span className="text-gray-600 mx-1">|</span>
+                                Contributed in <span className="text-white font-bold">{player.matchesWithContribution}/5</span> matches
+                              </span>
+                            </div>
+                            {/* Mini rating sparkline */}
+                            <div className="flex items-end gap-[2px] mt-2 h-5">
+                              {player.ratings.map((r, i) => {
+                                const height = Math.max(4, (r / 10) * 20);
+                                const color = r >= 7.5 ? '#10b981' : r >= 6.5 ? '#f59e0b' : '#ef4444';
+                                return <div key={i} className="rounded-sm flex-shrink-0" style={{ width: 6, height, backgroundColor: color }} title={`Rating: ${r}`} />;
+                              })}
+                            </div>
+                          </div>
+                          <div className="flex-shrink-0 text-right">
+                            <div className="text-lg font-black text-orange-400">{player.heatScore}</div>
+                            <div className="text-[10px] text-gray-500">Heat</div>
+                          </div>
+                        </div>
+                      </div>
+                    ));
+                  })()}
+                </div>
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* ============================================================ */}
+        {/* FEATURE: Season Awards Modal */}
+        {/* ============================================================ */}
+        <AnimatePresence>
+          {showSeasonAwards && (
+            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 bg-black/70 z-50 flex items-start justify-center p-2 sm:p-4 overflow-y-auto" onClick={() => setShowSeasonAwards(false)}>
+              <motion.div initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.95, opacity: 0 }} className="bg-[#0a0a15] border border-gray-800 rounded-2xl w-full max-w-2xl my-4 sm:my-8 overflow-hidden" onClick={e => e.stopPropagation()}>
+                <div className="p-4 sm:p-6 border-b border-gray-800 flex items-center justify-between">
+                  <div className="flex items-center gap-3">
+                    <div className="p-2 rounded-lg bg-amber-500/20">
+                      <Award className="w-5 h-5 text-amber-400" />
+                    </div>
+                    <div>
+                      <h2 className="text-lg font-bold text-white">Season Awards</h2>
+                      <p className="text-xs text-gray-500">End-of-season accolades</p>
+                    </div>
+                  </div>
+                  <button onClick={() => setShowSeasonAwards(false)} className="text-gray-500 hover:text-white"><X className="w-5 h-5" /></button>
+                </div>
+                <div className="p-4 sm:p-6 space-y-3 max-h-[70vh] overflow-y-auto">
+                  {(() => {
+                    if (playerStats.length === 0) return <p className="text-sm text-gray-500 text-center py-8">No player data available</p>;
+
+                    const awards: { title: string; medal: string; playerName: string; stat: string; icon: React.ReactNode }[] = [];
+
+                    // Player of the Season: highest avg rating (min 10 appearances)
+                    const ratedPlayers = playerStats.filter(p => p.avg_rating && p.avg_rating > 0 && p.matches_played >= 10);
+                    if (ratedPlayers.length > 0) {
+                      const best = [...ratedPlayers].sort((a, b) => (b.avg_rating || 0) - (a.avg_rating || 0))[0];
+                      awards.push({ title: 'Player of the Season', medal: '\u{1F947}', playerName: best.name, stat: `${(best.avg_rating || 0).toFixed(2)} avg rating (${best.matches_played} apps)`, icon: <Star className="w-5 h-5 text-amber-400" /> });
+                    }
+
+                    // Golden Boot
+                    const scorers = playerStats.filter(p => p.goals > 0);
+                    if (scorers.length > 0) {
+                      const top = [...scorers].sort((a, b) => b.goals - a.goals)[0];
+                      awards.push({ title: 'Golden Boot', medal: '\u{1F948}', playerName: top.name, stat: `${top.goals} goals in ${top.matches_played} apps`, icon: <Target className="w-5 h-5 text-emerald-400" /> });
+                    }
+
+                    // Playmaker
+                    const assisters = playerStats.filter(p => p.assists > 0);
+                    if (assisters.length > 0) {
+                      const top = [...assisters].sort((a, b) => b.assists - a.assists)[0];
+                      awards.push({ title: 'Playmaker of the Season', medal: '\u{1F949}', playerName: top.name, stat: `${top.assists} assists in ${top.matches_played} apps`, icon: <Zap className="w-5 h-5 text-blue-400" /> });
+                    }
+
+                    // Mr. Consistent: lowest rating std deviation (min 10 apps)
+                    const consistentCandidates = playerStats.filter(p => p.matches_played >= 10 && p.avg_rating && p.avg_rating > 0);
+                    if (consistentCandidates.length > 0) {
+                      const withStdDev = consistentCandidates.map(p => {
+                        const ratings: number[] = [];
+                        matches.forEach(m => {
+                          const ps = (m.player_stats || []).find(s => s.name === p.name);
+                          if (ps?.rating && ps.rating > 0) ratings.push(ps.rating);
+                        });
+                        if (ratings.length < 5) return { ...p, stdDev: 999 };
+                        const mean = ratings.reduce((a, b) => a + b, 0) / ratings.length;
+                        const variance = ratings.reduce((acc, r) => acc + Math.pow(r - mean, 2), 0) / ratings.length;
+                        return { ...p, stdDev: Math.sqrt(variance) };
+                      }).sort((a, b) => a.stdDev - b.stdDev);
+                      if (withStdDev[0].stdDev < 999) {
+                        awards.push({ title: 'Mr. Consistent', medal: '\u{1F3C5}', playerName: withStdDev[0].name, stat: `${withStdDev[0].stdDev.toFixed(2)} rating std dev (${withStdDev[0].matches_played} apps)`, icon: <Shield className="w-5 h-5 text-purple-400" /> });
+                      }
+                    }
+
+                    // Best Partnership
+                    if (goalPartnershipsData?.partnerships?.length > 0) {
+                      const best = goalPartnershipsData.partnerships[0];
+                      awards.push({ title: 'Best Partnership', medal: '\u{1F91D}', playerName: `${best.scorer} & ${best.assister}`, stat: `${best.count} goal combinations`, icon: <Users className="w-5 h-5 text-pink-400" /> });
+                    }
+
+                    if (awards.length === 0) return <p className="text-sm text-gray-500 text-center py-8">Not enough data for awards (need 10+ appearances)</p>;
+
+                    return awards.map((award, idx) => (
+                      <div key={award.title} className="bg-[#12121c] border border-gray-800 rounded-xl p-4 hover:border-gray-700 transition-colors">
+                        <div className="flex items-center gap-3">
+                          <div className="flex-shrink-0 text-2xl">{award.medal}</div>
+                          <div className="flex-shrink-0 p-2 rounded-lg" style={{ backgroundColor: theme.primary + '20' }}>
+                            {award.icon}
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <p className="text-[10px] text-gray-500 uppercase font-semibold tracking-wider">{award.title}</p>
+                            <p className="font-bold text-white text-sm truncate">{award.playerName}</p>
+                            <p className="text-xs text-gray-400 mt-0.5">{award.stat}</p>
+                          </div>
+                        </div>
+                      </div>
+                    ));
+                  })()}
+                </div>
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* ============================================================ */}
+        {/* FEATURE: Tactical DNA Modal */}
+        {/* ============================================================ */}
+        <AnimatePresence>
+          {showTacticalDNA && (
+            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 bg-black/70 z-50 flex items-start justify-center p-2 sm:p-4 overflow-y-auto" onClick={() => setShowTacticalDNA(false)}>
+              <motion.div initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.95, opacity: 0 }} className="bg-[#0a0a15] border border-gray-800 rounded-2xl w-full max-w-2xl my-4 sm:my-8 overflow-hidden" onClick={e => e.stopPropagation()}>
+                <div className="p-4 sm:p-6 border-b border-gray-800 flex items-center justify-between">
+                  <div className="flex items-center gap-3">
+                    <div className="p-2 rounded-lg bg-violet-500/20">
+                      <Activity className="w-5 h-5 text-violet-400" />
+                    </div>
+                    <div>
+                      <h2 className="text-lg font-bold text-white">Tactical DNA</h2>
+                      <p className="text-xs text-gray-500">Your team's playing identity</p>
+                    </div>
+                  </div>
+                  <button onClick={() => setShowTacticalDNA(false)} className="text-gray-500 hover:text-white"><X className="w-5 h-5" /></button>
+                </div>
+                <div className="p-4 sm:p-6 space-y-4 max-h-[70vh] overflow-y-auto">
+                  {(() => {
+                    if (matches.length === 0) return <p className="text-sm text-gray-500 text-center py-8">No matches yet</p>;
+
+                    // Playing Style
+                    const possMatches = matches.filter(m => m.possession > 0);
+                    const avgPossession = possMatches.length > 0 ? +(possMatches.reduce((acc, m) => acc + m.possession, 0) / possMatches.length).toFixed(1) : 0;
+                    const playingStyle = avgPossession > 55 ? 'Dominant' : avgPossession >= 45 ? 'Balanced' : 'Counter-Attack';
+                    const styleColor = playingStyle === 'Dominant' ? '#10b981' : playingStyle === 'Balanced' ? '#f59e0b' : '#ef4444';
+
+                    // Home vs Away
+                    const homeMatches = matches.filter(m => m.venue === 'home' || m.venue === 'Home');
+                    const awayMatches = matches.filter(m => m.venue === 'away' || m.venue === 'Away');
+                    const homeW = homeMatches.filter(m => m.goals_for > m.goals_against).length;
+                    const homeD = homeMatches.filter(m => m.goals_for === m.goals_against).length;
+                    const homeL = homeMatches.filter(m => m.goals_for < m.goals_against).length;
+                    const awayW = awayMatches.filter(m => m.goals_for > m.goals_against).length;
+                    const awayD = awayMatches.filter(m => m.goals_for === m.goals_against).length;
+                    const awayL = awayMatches.filter(m => m.goals_for < m.goals_against).length;
+                    const homeAvgGF = homeMatches.length > 0 ? +(homeMatches.reduce((a, m) => a + m.goals_for, 0) / homeMatches.length).toFixed(1) : 0;
+                    const homeAvgGA = homeMatches.length > 0 ? +(homeMatches.reduce((a, m) => a + m.goals_against, 0) / homeMatches.length).toFixed(1) : 0;
+                    const awayAvgGF = awayMatches.length > 0 ? +(awayMatches.reduce((a, m) => a + m.goals_for, 0) / awayMatches.length).toFixed(1) : 0;
+                    const awayAvgGA = awayMatches.length > 0 ? +(awayMatches.reduce((a, m) => a + m.goals_against, 0) / awayMatches.length).toFixed(1) : 0;
+
+                    // By competition
+                    const compMap: Record<string, { w: number; d: number; l: number; gf: number; ga: number; count: number }> = {};
+                    matches.forEach(m => {
+                      const c = m.competition || 'Unknown';
+                      if (!compMap[c]) compMap[c] = { w: 0, d: 0, l: 0, gf: 0, ga: 0, count: 0 };
+                      compMap[c].count++;
+                      compMap[c].gf += m.goals_for;
+                      compMap[c].ga += m.goals_against;
+                      if (m.goals_for > m.goals_against) compMap[c].w++;
+                      else if (m.goals_for === m.goals_against) compMap[c].d++;
+                      else compMap[c].l++;
+                    });
+
+                    // Formations faced
+                    const formationMap: Record<string, { w: number; d: number; l: number; count: number }> = {};
+                    matches.forEach(m => {
+                      const f = m.opponent_formation;
+                      if (!f) return;
+                      if (!formationMap[f]) formationMap[f] = { w: 0, d: 0, l: 0, count: 0 };
+                      formationMap[f].count++;
+                      if (m.goals_for > m.goals_against) formationMap[f].w++;
+                      else if (m.goals_for === m.goals_against) formationMap[f].d++;
+                      else formationMap[f].l++;
+                    });
+                    const formations = Object.entries(formationMap).filter(([_, v]) => v.count >= 2).sort((a, b) => {
+                      const aWr = a[1].w / a[1].count;
+                      const bWr = b[1].w / b[1].count;
+                      return bWr - aWr;
+                    });
+
+                    return (
+                      <>
+                        {/* Playing Style Card */}
+                        <div className="bg-[#12121c] border border-gray-800 rounded-xl p-4">
+                          <p className="text-[10px] text-gray-500 uppercase font-semibold tracking-wider mb-2">Playing Style</p>
+                          <div className="flex items-center gap-3">
+                            <div className="text-2xl font-black" style={{ color: styleColor }}>{playingStyle}</div>
+                            <div className="text-xs text-gray-400">{avgPossession}% avg possession</div>
+                          </div>
+                          <div className="mt-2 w-full bg-gray-800 rounded-full h-2 overflow-hidden">
+                            <div className="h-full rounded-full" style={{ width: `${avgPossession}%`, backgroundColor: styleColor }} />
+                          </div>
+                        </div>
+
+                        {/* Home vs Away */}
+                        {(homeMatches.length > 0 || awayMatches.length > 0) && (
+                          <div className="grid grid-cols-2 gap-3">
+                            <div className="bg-[#12121c] border border-gray-800 rounded-xl p-4">
+                              <div className="flex items-center gap-2 mb-2">
+                                <Home className="w-4 h-4 text-emerald-400" />
+                                <p className="text-xs font-semibold text-emerald-400 uppercase">Home</p>
+                              </div>
+                              <p className="text-sm font-bold text-white">{homeW}W {homeD}D {homeL}L</p>
+                              <p className="text-[10px] text-gray-500 mt-1">Avg {homeAvgGF} GF / {homeAvgGA} GA</p>
+                              <p className="text-[10px] text-gray-500">{homeMatches.length} matches</p>
+                            </div>
+                            <div className="bg-[#12121c] border border-gray-800 rounded-xl p-4">
+                              <div className="flex items-center gap-2 mb-2">
+                                <Plane className="w-4 h-4 text-blue-400" />
+                                <p className="text-xs font-semibold text-blue-400 uppercase">Away</p>
+                              </div>
+                              <p className="text-sm font-bold text-white">{awayW}W {awayD}D {awayL}L</p>
+                              <p className="text-[10px] text-gray-500 mt-1">Avg {awayAvgGF} GF / {awayAvgGA} GA</p>
+                              <p className="text-[10px] text-gray-500">{awayMatches.length} matches</p>
+                            </div>
+                          </div>
+                        )}
+
+                        {/* By Competition */}
+                        {Object.keys(compMap).length > 0 && (
+                          <div className="bg-[#12121c] border border-gray-800 rounded-xl p-4">
+                            <p className="text-[10px] text-gray-500 uppercase font-semibold tracking-wider mb-3">By Competition</p>
+                            <div className="space-y-2">
+                              {Object.entries(compMap).sort((a, b) => b[1].count - a[1].count).map(([comp, stats]) => (
+                                <div key={comp} className="flex items-center justify-between py-1.5 border-b border-gray-800 last:border-0">
+                                  <span className="text-xs text-white font-medium truncate flex-1 min-w-0 mr-2">{comp}</span>
+                                  <div className="flex items-center gap-3 flex-shrink-0">
+                                    <span className="text-[10px] font-bold">
+                                      <span className="text-emerald-400">{stats.w}W</span>{' '}
+                                      <span className="text-gray-400">{stats.d}D</span>{' '}
+                                      <span className="text-rose-400">{stats.l}L</span>
+                                    </span>
+                                    <span className="text-[10px] text-gray-500">{stats.gf}GF/{stats.ga}GA</span>
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+
+                        {/* Formations Faced */}
+                        {formations.length > 0 && (
+                          <div className="bg-[#12121c] border border-gray-800 rounded-xl p-4">
+                            <p className="text-[10px] text-gray-500 uppercase font-semibold tracking-wider mb-3">Formations Faced (min 2 matches)</p>
+                            <div className="space-y-2">
+                              {formations.map(([formation, stats]) => {
+                                const winRate = Math.round((stats.w / stats.count) * 100);
+                                return (
+                                  <div key={formation} className="flex items-center justify-between py-1.5 border-b border-gray-800 last:border-0">
+                                    <span className="text-xs text-white font-medium">{formation}</span>
+                                    <div className="flex items-center gap-3">
+                                      <span className="text-[10px] font-bold">
+                                        <span className="text-emerald-400">{stats.w}W</span>{' '}
+                                        <span className="text-gray-400">{stats.d}D</span>{' '}
+                                        <span className="text-rose-400">{stats.l}L</span>
+                                      </span>
+                                      <span className={cn('text-[10px] font-bold px-1.5 py-0.5 rounded', winRate >= 60 ? 'bg-emerald-500/20 text-emerald-400' : winRate >= 40 ? 'bg-amber-500/20 text-amber-400' : 'bg-rose-500/20 text-rose-400')}>
+                                        {winRate}% WR
+                                      </span>
+                                    </div>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        )}
+                      </>
+                    );
+                  })()}
+                </div>
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* ============================================================ */}
+        {/* FEATURE: Player Comparison Modal */}
+        {/* ============================================================ */}
+        <AnimatePresence>
+          {showPlayerCompare && (
+            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 bg-black/70 z-50 flex items-start justify-center p-2 sm:p-4 overflow-y-auto" onClick={() => setShowPlayerCompare(false)}>
+              <motion.div initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.95, opacity: 0 }} className="bg-[#0a0a15] border border-gray-800 rounded-2xl w-full max-w-2xl my-4 sm:my-8 overflow-hidden" onClick={e => e.stopPropagation()}>
+                <div className="p-4 sm:p-6 border-b border-gray-800 flex items-center justify-between">
+                  <div className="flex items-center gap-3">
+                    <div className="p-2 rounded-lg bg-rose-500/20">
+                      <Swords className="w-5 h-5 text-rose-400" />
+                    </div>
+                    <div>
+                      <h2 className="text-lg font-bold text-white">Compare Players</h2>
+                      <p className="text-xs text-gray-500">Head-to-head stat comparison</p>
+                    </div>
+                  </div>
+                  <button onClick={() => setShowPlayerCompare(false)} className="text-gray-500 hover:text-white"><X className="w-5 h-5" /></button>
+                </div>
+                <div className="p-4 sm:p-6 space-y-4 max-h-[70vh] overflow-y-auto">
+                  {/* Player selectors */}
+                  <div className="grid grid-cols-2 gap-3">
+                    <select
+                      value={comparePlayer1}
+                      onChange={e => setComparePlayer1(e.target.value)}
+                      className="bg-[#12121c] border border-gray-800 rounded-lg text-white text-sm p-2 focus:outline-none focus:border-gray-600"
+                    >
+                      <option value="">Select Player 1</option>
+                      {[...playerStats].sort((a, b) => a.name.localeCompare(b.name)).map(p => (
+                        <option key={p.id} value={p.name}>{p.name}</option>
+                      ))}
+                    </select>
+                    <select
+                      value={comparePlayer2}
+                      onChange={e => setComparePlayer2(e.target.value)}
+                      className="bg-[#12121c] border border-gray-800 rounded-lg text-white text-sm p-2 focus:outline-none focus:border-gray-600"
+                    >
+                      <option value="">Select Player 2</option>
+                      {[...playerStats].sort((a, b) => a.name.localeCompare(b.name)).map(p => (
+                        <option key={p.id} value={p.name}>{p.name}</option>
+                      ))}
+                    </select>
+                  </div>
+
+                  {comparePlayer1 && comparePlayer2 && comparePlayer1 !== comparePlayer2 && (() => {
+                    const p1 = playerStats.find(p => p.name === comparePlayer1);
+                    const p2 = playerStats.find(p => p.name === comparePlayer2);
+                    if (!p1 || !p2) return null;
+
+                    const stats = [
+                      { label: 'Goals', v1: p1.goals, v2: p2.goals },
+                      { label: 'Assists', v1: p1.assists, v2: p2.assists },
+                      { label: 'Appearances', v1: p1.matches_played, v2: p2.matches_played },
+                      { label: 'Avg Rating', v1: +(p1.avg_rating || 0).toFixed(2), v2: +(p2.avg_rating || 0).toFixed(2) },
+                      { label: 'Goals/Match', v1: p1.matches_played > 0 ? +(p1.goals / p1.matches_played).toFixed(2) : 0, v2: p2.matches_played > 0 ? +(p2.goals / p2.matches_played).toFixed(2) : 0 },
+                      { label: 'Assists/Match', v1: p1.matches_played > 0 ? +(p1.assists / p1.matches_played).toFixed(2) : 0, v2: p2.matches_played > 0 ? +(p2.assists / p2.matches_played).toFixed(2) : 0 },
+                    ];
+
+                    return (
+                      <div className="space-y-3">
+                        {/* Player names header */}
+                        <div className="flex items-center justify-between px-2">
+                          <span className="text-sm font-bold" style={{ color: theme.primary }}>{p1.name}</span>
+                          <span className="text-xs text-gray-500">vs</span>
+                          <span className="text-sm font-bold text-rose-400">{p2.name}</span>
+                        </div>
+                        {stats.map(stat => {
+                          const max = Math.max(stat.v1, stat.v2, 0.01);
+                          const p1Width = (stat.v1 / max) * 100;
+                          const p2Width = (stat.v2 / max) * 100;
+                          return (
+                            <div key={stat.label} className="bg-[#12121c] border border-gray-800 rounded-lg p-3">
+                              <div className="flex items-center justify-between mb-2">
+                                <span className="text-xs font-bold" style={{ color: theme.primary }}>{stat.v1}</span>
+                                <span className="text-[10px] text-gray-500 uppercase font-semibold">{stat.label}</span>
+                                <span className="text-xs font-bold text-rose-400">{stat.v2}</span>
+                              </div>
+                              <div className="flex items-center gap-1 h-3">
+                                <div className="flex-1 flex justify-end">
+                                  <div className="h-full rounded-l" style={{ width: `${p1Width}%`, backgroundColor: theme.primary, minWidth: stat.v1 > 0 ? '4px' : '0' }} />
+                                </div>
+                                <div className="w-px h-full bg-gray-700 flex-shrink-0" />
+                                <div className="flex-1">
+                                  <div className="h-full rounded-r" style={{ width: `${p2Width}%`, backgroundColor: '#f43f5e', minWidth: stat.v2 > 0 ? '4px' : '0' }} />
+                                </div>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    );
+                  })()}
+
+                  {comparePlayer1 && comparePlayer2 && comparePlayer1 === comparePlayer2 && (
+                    <p className="text-sm text-gray-500 text-center py-4">Please select two different players</p>
+                  )}
+
+                  {(!comparePlayer1 || !comparePlayer2) && (
+                    <p className="text-sm text-gray-500 text-center py-8">Select two players to compare</p>
+                  )}
+                </div>
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* ============================================================ */}
+        {/* FEATURE: Season Race Modal */}
+        {/* ============================================================ */}
+        <AnimatePresence>
+          {showSeasonRace && (
+            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 bg-black/70 z-50 flex items-start justify-center p-2 sm:p-4 overflow-y-auto" onClick={() => setShowSeasonRace(false)}>
+              <motion.div initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.95, opacity: 0 }} className="bg-[#0a0a15] border border-gray-800 rounded-2xl w-full max-w-3xl my-4 sm:my-8 overflow-hidden" onClick={e => e.stopPropagation()}>
+                <div className="p-4 sm:p-6 border-b border-gray-800 flex items-center justify-between">
+                  <div className="flex items-center gap-3">
+                    <div className="p-2 rounded-lg bg-cyan-500/20">
+                      <BarChart3 className="w-5 h-5 text-cyan-400" />
+                    </div>
+                    <div>
+                      <h2 className="text-lg font-bold text-white">Season Race</h2>
+                      <p className="text-xs text-gray-500">Cumulative form comparison across seasons (W=+1, D=0, L=-1)</p>
+                    </div>
+                  </div>
+                  <button onClick={() => setShowSeasonRace(false)} className="text-gray-500 hover:text-white"><X className="w-5 h-5" /></button>
+                </div>
+                <div className="p-4 sm:p-6 max-h-[70vh] overflow-y-auto">
+                  {loadingSeasonRace ? (
+                    <div className="text-center py-12"><RefreshCw className="w-6 h-6 text-gray-500 animate-spin mx-auto" /><p className="text-sm text-gray-500 mt-2">Loading season data...</p></div>
+                  ) : seasonRaceData.length > 0 ? (
+                    (() => {
+                      const raceColors = ['#10b981', '#f59e0b', '#3b82f6', '#8b5cf6', '#ef4444', '#14b8a6', '#ec4899', '#6366f1'];
+                      // Build unified data: matchday as X axis, each season as a line
+                      const maxMatchday = Math.max(...seasonRaceData.map((s: any) => s.points.length));
+                      const chartData: any[] = [];
+                      for (let i = 0; i < maxMatchday; i++) {
+                        const point: any = { matchday: i + 1 };
+                        seasonRaceData.forEach((s: any) => {
+                          if (i < s.points.length) {
+                            point[s.seasonName] = s.points[i].form;
+                          }
+                        });
+                        chartData.push(point);
+                      }
+
+                      return (
+                        <div>
+                          <div className="h-[350px] sm:h-[400px]">
+                            <ResponsiveContainer width="100%" height="100%">
+                              <LineChart data={chartData}>
+                                <CartesianGrid strokeDasharray="3 3" stroke={chartGrid} />
+                                <XAxis dataKey="matchday" label={{ value: 'Matchday', position: 'insideBottom', offset: -5, fill: chartAxisFill, fontSize: 11 }} tick={{ fill: chartAxisFill, fontSize: 10 }} />
+                                <YAxis tick={{ fill: chartAxisFill, fontSize: 10 }} label={{ value: 'Cumulative Form', angle: -90, position: 'insideLeft', fill: chartAxisFill, fontSize: 11 }} />
+                                <RechartsTooltip contentStyle={chartTooltipStyle} />
+                                <ReferenceLine y={0} stroke="#374151" strokeDasharray="3 3" />
+                                {seasonRaceData.map((s: any, idx: number) => (
+                                  <Line
+                                    key={s.seasonId}
+                                    type="monotone"
+                                    dataKey={s.seasonName}
+                                    stroke={s.seasonId === selectedSeason?.id ? theme.primary : raceColors[idx % raceColors.length]}
+                                    strokeWidth={s.seasonId === selectedSeason?.id ? 3 : 1.5}
+                                    dot={false}
+                                    strokeDasharray={s.seasonId === selectedSeason?.id ? undefined : '5 5'}
+                                  />
+                                ))}
+                              </LineChart>
+                            </ResponsiveContainer>
+                          </div>
+                          {/* Legend */}
+                          <div className="flex flex-wrap gap-3 mt-4 justify-center">
+                            {seasonRaceData.map((s: any, idx: number) => (
+                              <div key={s.seasonId} className="flex items-center gap-1.5">
+                                <div className="w-3 h-1 rounded-full" style={{ backgroundColor: s.seasonId === selectedSeason?.id ? theme.primary : raceColors[idx % raceColors.length] }} />
+                                <span className={cn('text-[10px]', s.seasonId === selectedSeason?.id ? 'text-white font-bold' : 'text-gray-500')}>{s.seasonName} ({s.points.length} matches)</span>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      );
+                    })()
+                  ) : (
+                    <p className="text-sm text-gray-500 text-center py-8">No season data available</p>
+                  )}
+                </div>
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>
 
       {/* Floating scroll arrow */}
       <button
