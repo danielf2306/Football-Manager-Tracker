@@ -10322,6 +10322,41 @@ export default function App() {
                       )}
                     </div>
 
+                    {/* Goal Events */}
+                    {vm.goal_events && vm.goal_events.filter((ge: any) => !ge.is_penalty_missed).length > 0 && (
+                      <div>
+                        <p className="text-xs font-semibold text-gray-400 uppercase mb-2">Goal Events</p>
+                        <div className="space-y-1.5">
+                          {[...vm.goal_events]
+                            .filter((ge: any) => !ge.is_penalty_missed)
+                            .sort((a: any, b: any) => (a.minute || 0) - (b.minute || 0))
+                            .map((ge: any, i: number) => (
+                              <div key={i} className="flex items-center gap-2 px-3 py-2 rounded-lg bg-gray-800/30">
+                                {ge.minute ? (
+                                  <span className="text-xs text-gray-500 font-mono w-8 shrink-0">{ge.minute}'</span>
+                                ) : (
+                                  <span className="text-xs text-gray-600 font-mono w-8 shrink-0">—</span>
+                                )}
+                                <div className="flex-1 min-w-0">
+                                  {ge.is_own_goal ? (
+                                    <span className="text-sm text-rose-400">{ge.player_name || 'Unknown'} <span className="text-[10px] text-rose-500">(o.g.)</span></span>
+                                  ) : (
+                                    <span className="text-sm text-emerald-400 font-medium">{ge.player_name || 'Unknown'}</span>
+                                  )}
+                                  {ge.is_penalty && !ge.is_own_goal && (
+                                    <span className="text-[10px] text-amber-400 ml-1">(Pen)</span>
+                                  )}
+                                  {ge.assist_player_name && (
+                                    <span className="text-xs text-blue-400 ml-1.5">({ge.assist_player_name})</span>
+                                  )}
+                                </div>
+                                <span className="text-[10px] text-gray-600 shrink-0">⚽</span>
+                              </div>
+                            ))}
+                        </div>
+                      </div>
+                    )}
+
                     {/* Player Stats */}
                     {vm.player_stats && vm.player_stats.length > 0 && (
                       <div>
