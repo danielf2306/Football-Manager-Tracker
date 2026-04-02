@@ -11601,7 +11601,8 @@ GOOGLE_API_KEY=your_api_key`}
                     if (hotPlayers.length === 0) return <p className="text-sm text-gray-500 text-center py-8">No hot players right now</p>;
 
                     return hotPlayers.map((player, idx) => (
-                      <div key={player.name} className="bg-[#12121c] border border-gray-800 rounded-xl p-4 hover:border-gray-700 transition-colors">
+                      <div key={player.name} className="bg-[#12121c] border border-gray-800 rounded-xl p-4 hover:border-gray-600 transition-colors cursor-pointer"
+                        onClick={() => { setShowHotPlayers(false); navigateToPlayer(player.name); }}>
                         <div className="flex items-center gap-3">
                           <div className="flex-shrink-0 w-8 h-8 rounded-full flex items-center justify-center font-bold text-sm" style={{ backgroundColor: idx < 3 ? '#f97316' + '30' : '#1a1a2e', color: idx < 3 ? '#f97316' : '#6b7280' }}>
                             {idx < 3 ? '\u{1F525}' : idx + 1}
@@ -11709,20 +11710,26 @@ GOOGLE_API_KEY=your_api_key`}
                         return { ...p, stdDev: Math.sqrt(variance) };
                       }).sort((a, b) => a.stdDev - b.stdDev);
                       if (withStdDev[0].stdDev < 999) {
-                        awards.push({ title: 'Mr. Consistent', medal: '\u{1F3C5}', playerName: withStdDev[0].name, stat: `${withStdDev[0].stdDev.toFixed(2)} rating std dev (${withStdDev[0].matches_played} apps)`, icon: <Shield className="w-5 h-5 text-purple-400" /> });
+                        awards.push({ title: 'Mr. Consistent', medal: '\u{1F3C5}', playerName: withStdDev[0].name, stat: `Most reliable performer — rating varies by only ±${withStdDev[0].stdDev.toFixed(2)} per match (${withStdDev[0].matches_played} apps)`, icon: <Shield className="w-5 h-5 text-purple-400" /> });
                       }
                     }
 
                     // Best Partnership
                     if (goalPartnershipsData?.partnerships?.length > 0) {
                       const best = goalPartnershipsData.partnerships[0];
-                      awards.push({ title: 'Best Partnership', medal: '\u{1F91D}', playerName: `${best.scorer} & ${best.assister}`, stat: `${best.count} goal combinations`, icon: <Users className="w-5 h-5 text-pink-400" /> });
+                      awards.push({ title: 'Best Partnership', medal: '\u{1F91D}', playerName: `${best.assister_name} → ${best.scorer_name}`, stat: `${best.count} goal combinations`, icon: <Users className="w-5 h-5 text-pink-400" /> });
                     }
 
                     if (awards.length === 0) return <p className="text-sm text-gray-500 text-center py-8">Not enough data for awards (need 10+ appearances)</p>;
 
                     return awards.map((award, idx) => (
-                      <div key={award.title} className="bg-[#12121c] border border-gray-800 rounded-xl p-4 hover:border-gray-700 transition-colors">
+                      <div key={award.title} className="bg-[#12121c] border border-gray-800 rounded-xl p-4 hover:border-gray-600 transition-colors cursor-pointer"
+                        onClick={() => {
+                          setShowSeasonAwards(false);
+                          // Navigate to the first player name (before " → " or " & ")
+                          const name = award.playerName.split(/\s[→&]\s/)[0];
+                          navigateToPlayer(name);
+                        }}>
                         <div className="flex items-center gap-3">
                           <div className="flex-shrink-0 text-2xl">{award.medal}</div>
                           <div className="flex-shrink-0 p-2 rounded-lg" style={{ backgroundColor: theme.primary + '20' }}>
@@ -11733,6 +11740,7 @@ GOOGLE_API_KEY=your_api_key`}
                             <p className="font-bold text-white text-sm truncate">{award.playerName}</p>
                             <p className="text-xs text-gray-400 mt-0.5">{award.stat}</p>
                           </div>
+                          <ChevronRight className="w-4 h-4 text-gray-600 shrink-0" />
                         </div>
                       </div>
                     ));
