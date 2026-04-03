@@ -898,6 +898,12 @@ export default function App() {
   });
   const [showBgPicker, setShowBgPicker] = useState(false);
 
+  // Show All toggles for top-list sections
+  const [showAllRivals, setShowAllRivals] = useState(false);
+  const [showAllHomeRivals, setShowAllHomeRivals] = useState(false);
+  const [showAllClutchHome, setShowAllClutchHome] = useState(false);
+  const [showAllClutchSeason, setShowAllClutchSeason] = useState(false);
+
   // Section layout reorder
   const DEFAULT_SECTION_ORDER = ['section-totals', 'section-last-match', 'section-matches', 'section-advanced-stats', 'section-top-scorers', 'section-contributions', 'section-position-charts', 'section-streaks', 'section-ratings', 'section-momentum-form', 'section-home-away', 'section-home-away-detail', 'section-goals-timing', 'section-partnerships', 'section-impact', 'section-perf-month', 'section-milestones', 'section-rival-manager', 'section-rival-teams', 'section-clutch-players', 'section-timeline', 'section-projection', 'section-team-profile', 'section-dominance', 'section-half-season', 'section-appearances', 'section-upload'];
   const [sectionOrder, setSectionOrder] = useState<string[]>(() => {
@@ -3389,7 +3395,7 @@ export default function App() {
                   <span className="text-[10px] text-gray-500 ml-auto">min 3 matches</span>
                 </div>
                 <div className="divide-y divide-gray-800/50 max-h-[500px] overflow-y-auto">
-                  {rivalsData.rivals.slice(0, 15).map((r: any, idx: number) => {
+                  {rivalsData.rivals.slice(0, showAllHomeRivals ? undefined : 5).map((r: any, idx: number) => {
                     const isExpanded = expandedRival === r.name;
                     const winRate = r.winRate.toFixed(0);
                     const rColor = Number(winRate) >= 60 ? 'text-emerald-400' : Number(winRate) >= 40 ? 'text-amber-400' : 'text-rose-400';
@@ -3493,6 +3499,11 @@ export default function App() {
                       </div>
                     );
                   })}
+                  {!showAllHomeRivals && rivalsData.rivals.length > 5 && (
+                    <button onClick={() => setShowAllHomeRivals(true)} className="w-full p-3 text-sm font-medium hover:bg-gray-800/40 transition-colors flex items-center justify-center gap-1 border-t border-gray-800" style={{ color: theme.primary }}>
+                      <ChevronDown className="w-4 h-4" /> View All {rivalsData.rivals.length} Rivals
+                    </button>
+                  )}
                 </div>
               </div>
             )}
@@ -3516,7 +3527,7 @@ export default function App() {
                     ))}
                   </div>
                   <div className="space-y-1.5">
-                    {clutchTab === 'overview' && clutchData.clutchPlayers.slice(0, 5).map((p: any, i: number) => (
+                    {clutchTab === 'overview' && clutchData.clutchPlayers.slice(0, showAllClutchHome ? undefined : 5).map((p: any, i: number) => (
                       <div key={p.name} className="flex items-center justify-between px-3 py-2 rounded-lg bg-gray-800/30">
                         <div className="flex items-center gap-2">
                           <span className="text-gray-600 font-mono text-xs w-4">{i + 1}.</span>
@@ -3530,7 +3541,7 @@ export default function App() {
                         </div>
                       </div>
                     ))}
-                    {clutchTab === 'late' && clutchData.lateGoals.slice(0, 5).map((p: any, i: number) => (
+                    {clutchTab === 'late' && clutchData.lateGoals.slice(0, showAllClutchHome ? undefined : 5).map((p: any, i: number) => (
                       <div key={p.name} className="flex items-center justify-between px-3 py-2 rounded-lg bg-gray-800/30">
                         <div className="flex items-center gap-2">
                           <span className="text-gray-600 font-mono text-xs w-4">{i + 1}.</span>
@@ -3539,7 +3550,7 @@ export default function App() {
                         <span className="text-sm font-bold text-purple-400">{p.goals} goals</span>
                       </div>
                     ))}
-                    {clutchTab === 'winning' && clutchData.winningGoals.slice(0, 5).map((p: any, i: number) => (
+                    {clutchTab === 'winning' && clutchData.winningGoals.slice(0, showAllClutchHome ? undefined : 5).map((p: any, i: number) => (
                       <div key={p.name} className="flex items-center justify-between px-3 py-2 rounded-lg bg-gray-800/30">
                         <div className="flex items-center gap-2">
                           <span className="text-gray-600 font-mono text-xs w-4">{i + 1}.</span>
@@ -3548,7 +3559,7 @@ export default function App() {
                         <span className="text-sm font-bold text-amber-400">{p.goals} winners</span>
                       </div>
                     ))}
-                    {clutchTab === 'bigGame' && clutchData.bigGamePlayers.slice(0, 5).map((p: any, i: number) => (
+                    {clutchTab === 'bigGame' && clutchData.bigGamePlayers.slice(0, showAllClutchHome ? undefined : 5).map((p: any, i: number) => (
                       <div key={p.name} className="flex items-center justify-between px-3 py-2 rounded-lg bg-gray-800/30">
                         <div className="flex items-center gap-2">
                           <span className="text-gray-600 font-mono text-xs w-4">{i + 1}.</span>
@@ -3561,6 +3572,14 @@ export default function App() {
                         </div>
                       </div>
                     ))}
+                    {!showAllClutchHome && (() => {
+                      const currentList = clutchTab === 'overview' ? clutchData.clutchPlayers : clutchTab === 'late' ? clutchData.lateGoals : clutchTab === 'winning' ? clutchData.winningGoals : clutchData.bigGamePlayers;
+                      return currentList?.length > 5 ? (
+                        <button onClick={() => setShowAllClutchHome(true)} className="w-full p-2 text-xs font-medium hover:bg-gray-800/40 transition-colors flex items-center justify-center gap-1 rounded-lg" style={{ color: theme.primary }}>
+                          <ChevronDown className="w-3.5 h-3.5" /> View All {currentList.length}
+                        </button>
+                      ) : null;
+                    })()}
                   </div>
                 </div>
               </div>
@@ -9759,11 +9778,12 @@ export default function App() {
             else if (m.goals_for === m.goals_against) oppMap[m.opponent].d++;
             else oppMap[m.opponent].l++;
           });
-          const seasonOpponents = Object.values(oppMap).filter(o => o.matches >= 2).sort((a, b) => {
+          const seasonOpponents = Object.values(oppMap).filter(o => o.matches >= 4).sort((a, b) => {
+            // Sort by matches played first, then by loss rate
+            if (b.matches !== a.matches) return b.matches - a.matches;
             const aLossRate = a.l / a.matches;
             const bLossRate = b.l / b.matches;
-            if (bLossRate !== aLossRate) return bLossRate - aLossRate;
-            return b.matches - a.matches;
+            return bLossRate - aLossRate;
           });
           if (seasonOpponents.length === 0) return null;
           return (
@@ -9771,10 +9791,10 @@ export default function App() {
               <div className="px-5 py-3 border-b border-gray-800 flex items-center gap-2">
                 <Swords className="w-5 h-5 text-rose-400" />
                 <h3 className="text-lg font-bold text-white">Season Rivals</h3>
-                <span className="text-[10px] text-gray-500 ml-auto">{seasonOpponents.length} opponents (2+ matches)</span>
+                <span className="text-[10px] text-gray-500 ml-auto">{seasonOpponents.length} opponents (4+ matches)</span>
               </div>
               <div className="divide-y divide-gray-800/50">
-                {seasonOpponents.slice(0, 8).map((o, idx) => {
+                {seasonOpponents.slice(0, 5).map((o, idx) => {
                   const winRate = o.matches > 0 ? (o.w / o.matches * 100).toFixed(0) : '0';
                   const rColor = Number(winRate) >= 60 ? 'text-emerald-400' : Number(winRate) >= 40 ? 'text-amber-400' : 'text-rose-400';
                   return (
@@ -9782,6 +9802,35 @@ export default function App() {
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-2">
                           <span className="text-gray-600 font-mono text-xs w-4">{idx + 1}.</span>
+                          <span className="text-sm font-medium text-gray-200">{o.name}</span>
+                          <span className="text-[10px] text-gray-600">{o.matches}P</span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <div className="flex items-center gap-1 text-[10px]">
+                            <span className="text-emerald-400">{o.w}W</span>
+                            <span className="text-gray-400">{o.d}D</span>
+                            <span className="text-rose-400">{o.l}L</span>
+                          </div>
+                          <span className={cn("text-xs font-bold", rColor)}>{winRate}%</span>
+                          <span className="text-[9px] text-gray-600">{o.gf}:{o.ga}</span>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+                {seasonOpponents.length > 5 && !showAllRivals && (
+                  <button onClick={() => setShowAllRivals(true)} className="w-full p-3 text-sm font-medium hover:bg-gray-800/40 transition-colors flex items-center justify-center gap-1 border-t border-gray-800" style={{ color: theme.primary }}>
+                    <ChevronDown className="w-4 h-4" /> View All {seasonOpponents.length} Rivals
+                  </button>
+                )}
+                {showAllRivals && seasonOpponents.slice(5).map((o, idx) => {
+                  const winRate = o.matches > 0 ? (o.w / o.matches * 100).toFixed(0) : '0';
+                  const rColor = Number(winRate) >= 60 ? 'text-emerald-400' : Number(winRate) >= 40 ? 'text-amber-400' : 'text-rose-400';
+                  return (
+                    <div key={o.name} className="px-4 py-2.5 hover:bg-gray-800/30 transition-colors cursor-pointer" onClick={() => fetchOpponentH2H(o.name)}>
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-2">
+                          <span className="text-gray-600 font-mono text-xs w-4">{idx + 6}.</span>
                           <span className="text-sm font-medium text-gray-200">{o.name}</span>
                           <span className="text-[10px] text-gray-600">{o.matches}P</span>
                         </div>
@@ -9820,7 +9869,7 @@ export default function App() {
                 ))}
               </div>
               <div className="divide-y divide-gray-800/50">
-                {clutchTab === 'overview' && clutchData.clutchPlayers?.slice(0, 8).map((p: any, i: number) => (
+                {clutchTab === 'overview' && clutchData.clutchPlayers?.slice(0, showAllClutchSeason ? undefined : 5).map((p: any, i: number) => (
                   <div key={p.name} className="flex items-center justify-between py-2.5 px-1">
                     <div className="flex items-center gap-2">
                       <span className="text-gray-600 font-mono text-xs w-4">{i + 1}.</span>
@@ -9834,7 +9883,7 @@ export default function App() {
                     </div>
                   </div>
                 ))}
-                {clutchTab === 'late' && clutchData.lateGoals?.slice(0, 8).map((p: any, i: number) => (
+                {clutchTab === 'late' && clutchData.lateGoals?.slice(0, showAllClutchSeason ? undefined : 5).map((p: any, i: number) => (
                   <div key={p.name} className="flex items-center justify-between py-2.5 px-1">
                     <div className="flex items-center gap-2">
                       <span className="text-gray-600 font-mono text-xs w-4">{i + 1}.</span>
@@ -9846,7 +9895,7 @@ export default function App() {
                     </div>
                   </div>
                 ))}
-                {clutchTab === 'winning' && clutchData.winningGoals?.slice(0, 8).map((p: any, i: number) => (
+                {clutchTab === 'winning' && clutchData.winningGoals?.slice(0, showAllClutchSeason ? undefined : 5).map((p: any, i: number) => (
                   <div key={p.name} className="flex items-center justify-between py-2.5 px-1">
                     <div className="flex items-center gap-2">
                       <span className="text-gray-600 font-mono text-xs w-4">{i + 1}.</span>
@@ -9855,7 +9904,7 @@ export default function App() {
                     <span className="text-sm font-bold text-amber-400">{p.goals} winners</span>
                   </div>
                 ))}
-                {clutchTab === 'bigGame' && clutchData.bigGamePlayers?.slice(0, 8).map((p: any, i: number) => (
+                {clutchTab === 'bigGame' && clutchData.bigGamePlayers?.slice(0, showAllClutchSeason ? undefined : 5).map((p: any, i: number) => (
                   <div key={p.name} className="flex items-center justify-between py-2.5 px-1">
                     <div className="flex items-center gap-2">
                       <span className="text-gray-600 font-mono text-xs w-4">{i + 1}.</span>
@@ -9868,6 +9917,14 @@ export default function App() {
                     </div>
                   </div>
                 ))}
+                {!showAllClutchSeason && (() => {
+                  const currentList = clutchTab === 'overview' ? clutchData.clutchPlayers : clutchTab === 'late' ? clutchData.lateGoals : clutchTab === 'winning' ? clutchData.winningGoals : clutchData.bigGamePlayers;
+                  return currentList?.length > 5 ? (
+                    <button onClick={() => setShowAllClutchSeason(true)} className="w-full p-2.5 text-sm font-medium hover:bg-gray-800/40 transition-colors flex items-center justify-center gap-1" style={{ color: theme.primary }}>
+                      <ChevronDown className="w-4 h-4" /> View All {currentList.length}
+                    </button>
+                  ) : null;
+                })()}
                 {((clutchTab === 'overview' && !clutchData.clutchPlayers?.length) ||
                   (clutchTab === 'late' && !clutchData.lateGoals?.length) ||
                   (clutchTab === 'winning' && !clutchData.winningGoals?.length) ||
