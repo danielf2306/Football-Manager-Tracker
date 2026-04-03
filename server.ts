@@ -1334,9 +1334,18 @@ app.put('/api/matches/:id', async (req, res) => {
             const row = await tx.get('SELECT id FROM players WHERE name = ?', ge.player_name) as { id: number } | undefined;
             if (row) playerId = row.id;
           }
-          // Assists are managed only via player_stats, not goal_events (to avoid double-counting)
+          // Save assist_player_id if provided by the frontend picker
+          let assistPlayerId: number | null = null;
+          if (!ge.is_own_goal && !ge.is_penalty) {
+            if (ge.assist_player_name) {
+              const row = await tx.get('SELECT id FROM players WHERE name = ?', ge.assist_player_name) as { id: number } | undefined;
+              if (row) assistPlayerId = row.id;
+            } else if (ge.assist_player_id) {
+              assistPlayerId = ge.assist_player_id;
+            }
+          }
           await tx.run('INSERT INTO match_goals (match_id, player_id, minute, is_own_goal, is_penalty, og_player_name, assist_player_id) VALUES (?, ?, ?, ?, ?, ?, ?)',
-            matchId, playerId, ge.minute || null, ge.is_own_goal ? 1 : 0, ge.is_penalty ? 1 : 0, ogPlayerName, null);
+            matchId, playerId, ge.minute || null, ge.is_own_goal ? 1 : 0, ge.is_penalty ? 1 : 0, ogPlayerName, assistPlayerId);
         }
       }
     });
