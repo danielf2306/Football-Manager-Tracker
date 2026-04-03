@@ -175,6 +175,18 @@ The app recognises Hebrew competition names. When working with competition filte
 | `DB_PATH` | No | No | Custom path to SQLite file (default: `fm_stats.db` in cwd). Creates parent dirs if needed. |
 | `DISABLE_HMR` | No | No | Set to `true` to disable Vite HMR (e.g. in cloud environments where file-watching causes flicker) |
 
+## Deployment Workflow
+
+When pushing code changes, follow this **fully automated** pipeline:
+
+1. **Write code** on a feature branch
+2. **Push** the branch to remote
+3. **Create a PR** to `main` using the GitHub MCP tools
+4. **Merge the PR immediately** using `mcp__github__merge_pull_request` (squash merge preferred)
+5. **Render auto-deploys** from `main` — no manual deploy trigger needed
+
+> **Important**: The user does NOT need to intervene at any step. Create the PR and merge it yourself in the same session. Render's Auto-Deploy (set to "On Commit") handles the rest.
+
 ## Common Gotchas
 
 1. **`better-sqlite3` is synchronous** — never wrap its calls in `async/await`. Mixing it with async Express handlers is fine since the sync call blocks only that request.
