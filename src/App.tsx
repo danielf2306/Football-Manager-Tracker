@@ -2705,6 +2705,7 @@ export default function App() {
                       { color: '#1a0a0a', label: 'Dark Red' },
                       { color: '#141020', label: 'Indigo' },
                       { color: '#1c1917', label: 'Warm Dark' },
+                      { color: '#f0f2f5', label: 'White' },
                     ].map(({ color, label }) => (
                       <button
                         key={color}
@@ -2713,7 +2714,8 @@ export default function App() {
                           setCustomBgColor(val);
                           if (val) localStorage.setItem('fm-custom-bg-color', val);
                           else localStorage.removeItem('fm-custom-bg-color');
-                          if (!isDarkMode) setIsDarkMode(true);
+                          if (color === '#f0f2f5') setIsDarkMode(false);
+                          else if (!isDarkMode) setIsDarkMode(true);
                         }}
                         className={cn("w-7 h-7 rounded-lg border-2 transition-all hover:scale-110", customBgColor === color || (!customBgColor && color === '#0a0a0f') ? 'border-white ring-1 ring-white/30' : 'border-gray-600 hover:border-gray-400')}
                         style={{ backgroundColor: color }}
