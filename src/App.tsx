@@ -5010,25 +5010,16 @@ export default function App() {
                                     value={ge.assist_player_name || ''}
                                     onChange={(e) => {
                                       const newEvents = [...(editingMatch.goal_events || [])];
-                                      const oldAssistName = newEvents[index].assist_player_name;
                                       const selectedName = e.target.value;
                                       const newStats = [...(editingMatch.player_stats || [])];
-                                      // Decrement old assister
-                                      if (oldAssistName) {
-                                        const oldIdx = newStats.findIndex(ps => ps.name === oldAssistName);
-                                        if (oldIdx !== -1) newStats[oldIdx] = { ...newStats[oldIdx], assists: Math.max(0, (Number(newStats[oldIdx].assists) || 0) - 1) };
-                                      }
                                       if (selectedName === '') {
                                         newEvents[index] = { ...newEvents[index], assist_player_name: null, assist_player_id: null };
                                       } else {
                                         const player = newStats.find(ps => ps.name === selectedName);
                                         newEvents[index] = { ...newEvents[index], assist_player_name: selectedName, assist_player_id: player?.player_id || null };
-                                        // Increment new assister
-                                        const newIdx = newStats.findIndex(ps => ps.name === selectedName);
-                                        if (newIdx !== -1) newStats[newIdx] = { ...newStats[newIdx], assists: (Number(newStats[newIdx].assists) || 0) + 1 };
                                       }
                                       setEditingMatch({ ...editingMatch, goal_events: newEvents, player_stats: newStats });
-                                    }}
+                                    }}}
                                   >
                                     <option value="">No assist</option>
                                     {(() => {
