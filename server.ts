@@ -612,6 +612,60 @@ app.post('/api/sync/push', async (_req, res) => {
   }
 });
 
+// Reset goals and/or assists for a specific player in a specific season
+app.post('/api/seasons/:id/players/:playerId/reset', async (req, res) => {
+  const seasonId = req.params.id;
+  const playerId = req.params.playerId;
+  const { resetGoals, resetAssists } = req.body;
+  try {
+    await db.transaction(async (tx) => {
+      if (resetGoals) {
+        await tx.run(
+          `UPDATE match_player_stats SET goals = 0
+           WHERE player_id = ? AND match_id IN (SELECT id FROM matches WHERE season_id = ?)`,
+          playerId, seasonId
+        );
+        // Also remove goal events for this player in this season
+        await tx.run(
+          `DELETE FROM match_goals
+           WHERE player_id = ? AND is_own_goal = 0 AND match_id IN (SELECT id FROM matches WHERE season_id = ?)`,
+          playerId, seasonId
+        );
+        // Update match goals_for counts
+        const affectedMatches = await tx.all(
+          `SELECT id FROM matches WHERE season_id = ?`, seasonId
+        ) as any[];
+        for (const m of affectedMatches) {
+          const totalGoals = await tx.get(
+            `SELECT COALESCE(SUM(goals), 0) as total FROM match_player_stats WHERE match_id = ?`, m.id
+          ) as any;
+          const ownGoals = await tx.get(
+            `SELECT COUNT(*) as count FROM match_goals WHERE match_id = ? AND is_own_goal = 1`, m.id
+          ) as any;
+          await tx.run(`UPDATE matches SET goals_for = ? WHERE id = ?`, (totalGoals?.total || 0) + (ownGoals?.count || 0), m.id);
+        }
+      }
+      if (resetAssists) {
+        await tx.run(
+          `UPDATE match_player_stats SET assists = 0
+           WHERE player_id = ? AND match_id IN (SELECT id FROM matches WHERE season_id = ?)`,
+          playerId, seasonId
+        );
+        await tx.run(
+          `UPDATE match_goals SET assist_player_id = NULL
+           WHERE assist_player_id = ? AND match_id IN (SELECT id FROM matches WHERE season_id = ?)`,
+          playerId, seasonId
+        );
+      }
+    });
+    console.log(`[reset-player] Reset ${resetGoals ? 'goals' : ''}${resetGoals && resetAssists ? '+' : ''}${resetAssists ? 'assists' : ''} for player ${playerId} in season ${seasonId}`);
+    res.json({ success: true });
+  } catch (error: any) {
+    console.error('Error resetting player stats:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
 // Reset all assists for a specific season (sets all player assists to 0)
 app.post('/api/seasons/:id/reset-assists', async (req, res) => {
   const seasonId = req.params.id;
