@@ -852,9 +852,13 @@ app.get('/api/seasons/:id/stats', async (req, res) => {
   let overallWinStreak = 0, currentOverallWinStreak = 0;
   let leagueWinStreak = 0, currentLeagueWinStreak = 0;
   let cleanSheetStreak = 0, currentCleanSheetStreak = 0;
+  let unbeatenStreak = 0, currentUnbeatenStreak = 0;
+  let scoringStreak = 0, currentScoringStreak = 0;
   let currentOverallWinStreakMatches: any[] = [];
   let currentLeagueWinStreakMatches: any[] = [];
   let currentCleanSheetStreakMatches: any[] = [];
+  let currentUnbeatenStreakMatches: any[] = [];
+  let currentScoringStreakMatches: any[] = [];
 
   allMatches.forEach((m: any) => {
     const matchInfo = { id: m.id, opponent: m.opponent, match_date: m.match_date, competition: m.competition, goals_for: m.goals_for, goals_against: m.goals_against };
@@ -883,6 +887,24 @@ app.get('/api/seasons/:id/stats', async (req, res) => {
     } else {
       currentCleanSheetStreak = 0;
       currentCleanSheetStreakMatches = [];
+    }
+    // Unbeaten streak
+    if (m.goals_for >= m.goals_against) {
+      currentUnbeatenStreak++;
+      currentUnbeatenStreakMatches.push(matchInfo);
+      unbeatenStreak = Math.max(unbeatenStreak, currentUnbeatenStreak);
+    } else {
+      currentUnbeatenStreak = 0;
+      currentUnbeatenStreakMatches = [];
+    }
+    // Scoring streak (at least 1 goal)
+    if (m.goals_for > 0) {
+      currentScoringStreak++;
+      currentScoringStreakMatches.push(matchInfo);
+      scoringStreak = Math.max(scoringStreak, currentScoringStreak);
+    } else {
+      currentScoringStreak = 0;
+      currentScoringStreakMatches = [];
     }
   });
 
@@ -1043,6 +1065,15 @@ app.get('/api/seasons/:id/stats', async (req, res) => {
       bestLeagueWinStreakMatches: (() => { let best: any[] = [], curr: any[] = []; allMatches.filter((m: any) => m.competition === "Ligat Ha'Al").forEach((m: any) => { if (m.goals_for > m.goals_against) { curr.push({ id: m.id, opponent: m.opponent, match_date: m.match_date, competition: m.competition, goals_for: m.goals_for, goals_against: m.goals_against }); if (curr.length > best.length) best = [...curr]; } else curr = []; }); return best; })(),
       bestCleanSheetStreak: cleanSheetStreak,
       bestCleanSheetStreakMatches: (() => { let best: any[] = [], curr: any[] = []; allMatches.forEach((m: any) => { if (m.goals_against === 0) { curr.push({ id: m.id, opponent: m.opponent, match_date: m.match_date, competition: m.competition, goals_for: m.goals_for, goals_against: m.goals_against }); if (curr.length > best.length) best = [...curr]; } else curr = []; }); return best; })(),
+      // Current unbeaten & scoring streaks
+      unbeatenStreak: currentUnbeatenStreak,
+      unbeatenStreakMatches: currentUnbeatenStreakMatches,
+      bestUnbeatenStreak: unbeatenStreak,
+      bestUnbeatenStreakMatches: (() => { let best: any[] = [], curr: any[] = []; allMatches.forEach((m: any) => { const info = { id: m.id, opponent: m.opponent, match_date: m.match_date, competition: m.competition, goals_for: m.goals_for, goals_against: m.goals_against }; if (m.goals_for >= m.goals_against) { curr.push(info); if (curr.length > best.length) best = [...curr]; } else curr = []; }); return best; })(),
+      scoringStreak: currentScoringStreak,
+      scoringStreakMatches: currentScoringStreakMatches,
+      bestScoringRunStreak: scoringStreak,
+      bestScoringRunStreakMatches: (() => { let best: any[] = [], curr: any[] = []; allMatches.forEach((m: any) => { const info = { id: m.id, opponent: m.opponent, match_date: m.match_date, competition: m.competition, goals_for: m.goals_for, goals_against: m.goals_against }; if (m.goals_for > 0) { curr.push(info); if (curr.length > best.length) best = [...curr]; } else curr = []; }); return best; })(),
     },
     lastMatch: lastMatchData,
     matches: matchesWithScorers,
@@ -2833,6 +2864,294 @@ app.get('/api/teams/:teamName/overview', async (req, res) => {
     });
   } catch (error: any) {
     console.error('Error getting team overview:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Rival Team Tracker - Cross-season rival analysis
+app.get('/api/teams/:teamName/rivals', async (req, res) => {
+  const teamName = req.params.teamName;
+  try {
+    const seasons = await db.all('SELECT id FROM seasons WHERE team_name = ?', teamName) as any[];
+    if (seasons.length === 0) return res.json({ rivals: [] });
+
+    const seasonIds = seasons.map((s: any) => s.id);
+    const placeholders = seasonIds.map(() => '?').join(',');
+    const allMatches = await db.all(
+      `SELECT m.*, s.name as season_name FROM matches m
+       JOIN seasons s ON m.season_id = s.id
+       WHERE m.season_id IN (${placeholders})
+       ORDER BY m.match_date ASC, m.id ASC`,
+      ...seasonIds) as any[];
+
+    // Aggregate by opponent
+    const oppMap: Record<string, {
+      name: string; matches: any[]; wins: number; draws: number; losses: number;
+      goalsFor: number; goalsAgainst: number; seasons: Set<string>;
+      biggestWin: any | null; biggestLoss: any | null;
+      currentStreak: { type: string; count: number }; bestWinStreak: number; bestWinStreakMatches: any[];
+      homeRecord: { w: number; d: number; l: number }; awayRecord: { w: number; d: number; l: number };
+    }> = {};
+
+    allMatches.forEach((m: any) => {
+      if (!oppMap[m.opponent]) {
+        oppMap[m.opponent] = {
+          name: m.opponent, matches: [], wins: 0, draws: 0, losses: 0,
+          goalsFor: 0, goalsAgainst: 0, seasons: new Set(),
+          biggestWin: null, biggestLoss: null,
+          currentStreak: { type: '', count: 0 }, bestWinStreak: 0, bestWinStreakMatches: [],
+          homeRecord: { w: 0, d: 0, l: 0 }, awayRecord: { w: 0, d: 0, l: 0 },
+        };
+      }
+      const opp = oppMap[m.opponent];
+      const matchInfo = {
+        id: m.id, opponent: m.opponent, match_date: m.match_date, competition: m.competition,
+        goals_for: m.goals_for, goals_against: m.goals_against, venue: m.venue, season_name: m.season_name,
+      };
+      opp.matches.push(matchInfo);
+      opp.goalsFor += m.goals_for;
+      opp.goalsAgainst += m.goals_against;
+      opp.seasons.add(m.season_name);
+
+      const diff = m.goals_for - m.goals_against;
+      if (diff > 0) {
+        opp.wins++;
+        if (m.venue === 'home') opp.homeRecord.w++; else if (m.venue === 'away') opp.awayRecord.w++;
+        if (!opp.biggestWin || diff > (opp.biggestWin.goals_for - opp.biggestWin.goals_against)) opp.biggestWin = matchInfo;
+      } else if (diff === 0) {
+        opp.draws++;
+        if (m.venue === 'home') opp.homeRecord.d++; else if (m.venue === 'away') opp.awayRecord.d++;
+      } else {
+        opp.losses++;
+        if (m.venue === 'home') opp.homeRecord.l++; else if (m.venue === 'away') opp.awayRecord.l++;
+        if (!opp.biggestLoss || diff < (opp.biggestLoss.goals_for - opp.biggestLoss.goals_against)) opp.biggestLoss = matchInfo;
+      }
+    });
+
+    // Calculate streaks per opponent
+    for (const opp of Object.values(oppMap)) {
+      let currWin = 0, bestWin = 0, bestWinList: any[] = [], currWinList: any[] = [];
+      let lastResult = '';
+      let streakCount = 0;
+
+      opp.matches.forEach(m => {
+        const result = m.goals_for > m.goals_against ? 'W' : m.goals_for < m.goals_against ? 'L' : 'D';
+        if (result === lastResult) { streakCount++; } else { lastResult = result; streakCount = 1; }
+
+        if (result === 'W') {
+          currWin++; currWinList.push(m);
+          if (currWin > bestWin) { bestWin = currWin; bestWinList = [...currWinList]; }
+        } else { currWin = 0; currWinList = []; }
+      });
+
+      opp.bestWinStreak = bestWin;
+      opp.bestWinStreakMatches = bestWinList;
+      opp.currentStreak = { type: lastResult, count: streakCount };
+    }
+
+    // Calculate rival score: weighted formula that considers match count, loss rate, competitiveness
+    const rivals = Object.values(oppMap)
+      .filter(o => o.matches.length >= 3) // Minimum 3 matches to qualify
+      .map(o => {
+        const total = o.matches.length;
+        const lossRate = o.losses / total;
+        const drawRate = o.draws / total;
+        const competitiveness = (o.losses + o.draws) / total; // How hard they are to beat
+        const avgGoalDiff = (o.goalsFor - o.goalsAgainst) / total;
+        // Rival score: higher = tougher rival
+        // Match weight: log scale so 20 matches isn't 10x more than 2
+        const matchWeight = Math.log2(total + 1);
+        // Competitiveness: loss rate matters most, draws also count
+        const difficultyScore = (lossRate * 3 + drawRate) * 25;
+        // Close matches (small avg goal diff) = more rivalry
+        const closenessScore = Math.max(0, 10 - Math.abs(avgGoalDiff) * 3);
+        // Frequency across seasons
+        const seasonSpread = Math.min(o.seasons.size / Math.max(seasons.length, 1), 1) * 10;
+        const rivalScore = (difficultyScore + closenessScore + seasonSpread) * matchWeight;
+
+        return {
+          name: o.name,
+          matches: total,
+          wins: o.wins, draws: o.draws, losses: o.losses,
+          goalsFor: o.goalsFor, goalsAgainst: o.goalsAgainst,
+          winRate: total > 0 ? (o.wins / total * 100) : 0,
+          seasons: [...o.seasons],
+          biggestWin: o.biggestWin, biggestLoss: o.biggestLoss,
+          currentStreak: o.currentStreak,
+          bestWinStreak: o.bestWinStreak, bestWinStreakMatches: o.bestWinStreakMatches,
+          homeRecord: o.homeRecord, awayRecord: o.awayRecord,
+          rivalScore: Number(rivalScore.toFixed(1)),
+          matchHistory: o.matches.slice(-10), // Last 10 matches
+        };
+      })
+      .sort((a, b) => b.rivalScore - a.rivalScore);
+
+    res.json({ rivals });
+  } catch (error: any) {
+    console.error('Error getting rival teams:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Clutch Player stats - cross-season and per-season
+app.get('/api/teams/:teamName/clutch-players', async (req, res) => {
+  const teamName = req.params.teamName;
+  const seasonId = req.query.seasonId as string | undefined;
+  const competition = req.query.competition as string | undefined;
+
+  try {
+    let matchQuery: string;
+    let matchParams: any[];
+
+    if (seasonId) {
+      matchQuery = `SELECT m.*, s.name as season_name FROM matches m JOIN seasons s ON m.season_id = s.id WHERE m.season_id = ?`;
+      matchParams = [seasonId];
+      if (competition && competition !== 'All') {
+        matchQuery += ' AND m.competition = ?';
+        matchParams.push(competition);
+      }
+    } else {
+      const seasons = await db.all('SELECT id FROM seasons WHERE team_name = ?', teamName) as any[];
+      if (seasons.length === 0) return res.json({ clutchPlayers: [], lateGoals: [], winningGoals: [], bigGamePlayers: [] });
+      const ids = seasons.map((s: any) => s.id);
+      const ph = ids.map(() => '?').join(',');
+      matchQuery = `SELECT m.*, s.name as season_name FROM matches m JOIN seasons s ON m.season_id = s.id WHERE m.season_id IN (${ph})`;
+      matchParams = [...ids];
+    }
+    matchQuery += ' ORDER BY m.match_date ASC, m.id ASC';
+    const allMatches = await db.all(matchQuery, ...matchParams) as any[];
+    if (allMatches.length === 0) return res.json({ clutchPlayers: [], lateGoals: [], winningGoals: [], bigGamePlayers: [] });
+
+    const matchIds = allMatches.map((m: any) => m.id);
+    const mPh = matchIds.map(() => '?').join(',');
+
+    // Get all goal events with player info
+    const goalEvents = await db.all(
+      `SELECT mg.*, p.name as player_name, m.goals_for, m.goals_against, m.opponent, m.competition, m.match_date, m.venue
+       FROM match_goals mg
+       JOIN matches m ON mg.match_id = m.id
+       JOIN players p ON mg.player_id = p.id
+       WHERE mg.match_id IN (${mPh}) AND mg.is_own_goal = 0
+       ORDER BY m.match_date ASC, mg.minute ASC`,
+      ...matchIds) as any[];
+
+    // Get player stats per match
+    const playerMatchStats = await db.all(
+      `SELECT mps.*, p.name FROM match_player_stats mps
+       JOIN players p ON mps.player_id = p.id
+       WHERE mps.match_id IN (${mPh})`,
+      ...matchIds) as any[];
+
+    // 1. Late goals (80+ minute)
+    const lateGoalMap: Record<string, { name: string; goals: number; matches: Set<number>; details: any[] }> = {};
+    goalEvents.filter(g => g.minute && g.minute >= 80).forEach((g: any) => {
+      if (!lateGoalMap[g.player_name]) lateGoalMap[g.player_name] = { name: g.player_name, goals: 0, matches: new Set(), details: [] };
+      lateGoalMap[g.player_name].goals++;
+      lateGoalMap[g.player_name].matches.add(g.match_id);
+      lateGoalMap[g.player_name].details.push({
+        minute: g.minute, opponent: g.opponent, competition: g.competition, match_date: g.match_date,
+        score: `${g.goals_for}-${g.goals_against}`,
+      });
+    });
+    const lateGoals = Object.values(lateGoalMap)
+      .map(p => ({ ...p, matches: p.matches.size }))
+      .sort((a, b) => b.goals - a.goals)
+      .slice(0, 10);
+
+    // 2. Winning goals: goals that turned a draw into a win (goal that made the difference)
+    // Group goals by match, find the goal that put the team ahead for the last time
+    const matchGoalsMap: Record<number, any[]> = {};
+    goalEvents.forEach((g: any) => {
+      if (!matchGoalsMap[g.match_id]) matchGoalsMap[g.match_id] = [];
+      matchGoalsMap[g.match_id].push(g);
+    });
+
+    const winningGoalMap: Record<string, { name: string; goals: number; details: any[] }> = {};
+    allMatches.forEach((m: any) => {
+      if (m.goals_for <= m.goals_against) return; // Only wins
+      const goals = matchGoalsMap[m.id];
+      if (!goals || goals.length === 0) return;
+      // The "winning goal" is the one that made goals_for = goals_against + 1
+      // Sort by minute, simulate the score progression
+      const sorted = [...goals].sort((a, b) => (a.minute || 0) - (b.minute || 0));
+      let runningScore = 0;
+      let winningGoal: any = null;
+      for (const g of sorted) {
+        runningScore++;
+        // This goal made it goals_against + 1 (the go-ahead goal that was never equalized)
+        if (runningScore === m.goals_against + 1) {
+          winningGoal = g;
+          // Don't break - if there's a later goal that also = goals_against + 1 after opponent equalized, we'd need full opponent tracking
+          // Since we don't have opponent goal minutes, use the first time we reach ga+1
+          break;
+        }
+      }
+      if (winningGoal) {
+        const name = winningGoal.player_name;
+        if (!winningGoalMap[name]) winningGoalMap[name] = { name, goals: 0, details: [] };
+        winningGoalMap[name].goals++;
+        winningGoalMap[name].details.push({
+          minute: winningGoal.minute, opponent: m.opponent, competition: m.competition,
+          match_date: m.match_date, score: `${m.goals_for}-${m.goals_against}`,
+        });
+      }
+    });
+    const winningGoals = Object.values(winningGoalMap).sort((a, b) => b.goals - a.goals).slice(0, 10);
+
+    // 3. Big game players: goals in cup/CL matches
+    const bigGameComps = new Set(['Champions League', 'CL Qualifiers', 'State Cup', 'Toto Cup', 'Super Cup',
+      'Europa League', 'Conference League', 'FA Cup', 'League Cup', 'Copa del Rey', 'DFB-Pokal', 'Coppa Italia', 'Coupe de France']);
+    const bigGameGoalMap: Record<string, { name: string; goals: number; assists: number; matches: Set<number>; details: any[] }> = {};
+
+    goalEvents.filter((g: any) => bigGameComps.has(g.competition)).forEach((g: any) => {
+      if (!bigGameGoalMap[g.player_name]) bigGameGoalMap[g.player_name] = { name: g.player_name, goals: 0, assists: 0, matches: new Set(), details: [] };
+      bigGameGoalMap[g.player_name].goals++;
+      bigGameGoalMap[g.player_name].matches.add(g.match_id);
+      bigGameGoalMap[g.player_name].details.push({
+        minute: g.minute, opponent: g.opponent, competition: g.competition,
+        match_date: g.match_date, score: `${g.goals_for}-${g.goals_against}`,
+      });
+    });
+    // Also add assists in big games from player_match_stats
+    playerMatchStats.filter((ps: any) => {
+      const match = allMatches.find((m: any) => m.id === ps.match_id);
+      return match && bigGameComps.has(match.competition) && ps.assists > 0;
+    }).forEach((ps: any) => {
+      if (!bigGameGoalMap[ps.name]) bigGameGoalMap[ps.name] = { name: ps.name, goals: 0, assists: 0, matches: new Set(), details: [] };
+      bigGameGoalMap[ps.name].assists += ps.assists;
+      bigGameGoalMap[ps.name].matches.add(ps.match_id);
+    });
+
+    const bigGamePlayers = Object.values(bigGameGoalMap)
+      .map(p => ({ ...p, matches: p.matches.size }))
+      .sort((a, b) => (b.goals + b.assists) - (a.goals + a.assists))
+      .slice(0, 10);
+
+    // 4. Overall clutch score per player
+    const clutchMap: Record<string, { name: string; lateGoals: number; winningGoals: number; bigGameGoals: number }> = {};
+    for (const p of lateGoals) {
+      if (!clutchMap[p.name]) clutchMap[p.name] = { name: p.name, lateGoals: 0, winningGoals: 0, bigGameGoals: 0 };
+      clutchMap[p.name].lateGoals = p.goals;
+    }
+    for (const p of winningGoals) {
+      if (!clutchMap[p.name]) clutchMap[p.name] = { name: p.name, lateGoals: 0, winningGoals: 0, bigGameGoals: 0 };
+      clutchMap[p.name].winningGoals = p.goals;
+    }
+    for (const p of bigGamePlayers) {
+      if (!clutchMap[p.name]) clutchMap[p.name] = { name: p.name, lateGoals: 0, winningGoals: 0, bigGameGoals: 0 };
+      clutchMap[p.name].bigGameGoals = p.goals;
+    }
+    const clutchPlayers = Object.values(clutchMap)
+      .map(p => ({
+        ...p,
+        clutchScore: p.lateGoals * 3 + p.winningGoals * 4 + p.bigGameGoals * 2,
+      }))
+      .sort((a, b) => b.clutchScore - a.clutchScore)
+      .slice(0, 10);
+
+    res.json({ clutchPlayers, lateGoals, winningGoals, bigGamePlayers });
+  } catch (error: any) {
+    console.error('Error getting clutch players:', error);
     res.status(500).json({ error: error.message });
   }
 });
