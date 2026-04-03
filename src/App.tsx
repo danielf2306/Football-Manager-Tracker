@@ -4487,15 +4487,9 @@ export default function App() {
                                   className="w-6 h-6 rounded bg-rose-600/20 border border-rose-600/40 text-rose-400 flex items-center justify-center hover:bg-rose-600/30 transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
                                   disabled={(Number(stat.assists) || 0) === 0}
                                   onClick={() => {
-                                    // Remove last assist assignment for this player from goal_events
-                                    const newEvents = [...(editingMatch.goal_events || [])];
-                                    const lastAssistIdx = newEvents.map((ge, i) => ({ ge, i })).filter(({ ge }) => ge.assist_player_name === stat.name && !ge.is_own_goal).pop();
-                                    if (lastAssistIdx !== undefined) {
-                                      newEvents[lastAssistIdx.i] = { ...newEvents[lastAssistIdx.i], assist_player_name: null, assist_player_id: null };
-                                    }
                                     const newStats = [...(editingMatch.player_stats || [])];
                                     newStats[index] = { ...newStats[index], assists: Math.max(0, (Number(stat.assists) || 0) - 1) };
-                                    setEditingMatch({ ...editingMatch, player_stats: newStats, goal_events: newEvents });
+                                    setEditingMatch({ ...editingMatch, player_stats: newStats });
                                   }}
                                   title="Remove assist"
                                 >
@@ -4505,7 +4499,11 @@ export default function App() {
                                 <button
                                   type="button"
                                   className="w-6 h-6 rounded bg-blue-600/20 border border-blue-600/40 text-blue-400 flex items-center justify-center hover:bg-blue-600/30 transition-colors"
-                                  onClick={() => { setAddingAssistForPlayer({ index, name: stat.name }); }}
+                                  onClick={() => {
+                                    const newStats = [...(editingMatch.player_stats || [])];
+                                    newStats[index] = { ...newStats[index], assists: (Number(stat.assists) || 0) + 1 };
+                                    setEditingMatch({ ...editingMatch, player_stats: newStats });
+                                  }}
                                   title="Add assist"
                                 >
                                   <Plus className="w-3.5 h-3.5" />
@@ -4609,49 +4607,6 @@ export default function App() {
                                   type="button"
                                   className="px-2 py-1 rounded text-gray-400 text-xs hover:text-white transition-colors"
                                   onClick={() => setAddingGoalForPlayer(null)}
-                                >
-                                  Cancel
-                                </button>
-                              </div>
-                            )}
-                            {addingAssistForPlayer?.index === index && (
-                              <div className="mt-2 pt-2 border-t border-gray-700/30">
-                                <div className="text-xs text-blue-400 mb-2">Assign assist to which goal?</div>
-                                {(() => {
-                                  const unassistedGoals = (editingMatch.goal_events || [])
-                                    .map((ge, i) => ({ ge, i }))
-                                    .filter(({ ge }) => !ge.is_own_goal && !ge.assist_player_name && ge.player_name !== stat.name);
-                                  if (unassistedGoals.length === 0) {
-                                    return <div className="text-[10px] text-gray-500 mb-2">No unassisted goals available. Add assist manually or assign via Goal Events below.</div>;
-                                  }
-                                  return (
-                                    <div className="space-y-1 mb-2">
-                                      {unassistedGoals.map(({ ge, i }) => (
-                                        <button
-                                          key={i}
-                                          type="button"
-                                          className="w-full flex items-center justify-between p-2 rounded bg-[#1a1a2e] border border-gray-700 hover:border-blue-500/50 text-xs transition-colors"
-                                          onClick={() => {
-                                            const newEvents = [...(editingMatch.goal_events || [])];
-                                            const player = (editingMatch.player_stats || []).find(ps => ps.name === stat.name);
-                                            newEvents[i] = { ...newEvents[i], assist_player_name: stat.name, assist_player_id: player?.player_id || null };
-                                            const newStats = [...(editingMatch.player_stats || [])];
-                                            newStats[index] = { ...newStats[index], assists: (Number(stat.assists) || 0) + 1 };
-                                            setEditingMatch({ ...editingMatch, goal_events: newEvents, player_stats: newStats });
-                                            setAddingAssistForPlayer(null);
-                                          }}
-                                        >
-                                          <span className="text-gray-300">{ge.player_name} ({ge.minute}')</span>
-                                          <span className="text-blue-400">Assign</span>
-                                        </button>
-                                      ))}
-                                    </div>
-                                  );
-                                })()}
-                                <button
-                                  type="button"
-                                  className="text-xs text-gray-500 hover:text-white transition-colors"
-                                  onClick={() => setAddingAssistForPlayer(null)}
                                 >
                                   Cancel
                                 </button>
@@ -4942,56 +4897,6 @@ export default function App() {
                                 <X className="w-4 h-4" />
                               </button>
                             </div>
-                            {/* Assist selector */}
-                            {!ge.is_own_goal && (
-                              <div className="flex items-center gap-2 pl-12">
-                                <span className="text-[10px] text-gray-500 uppercase tracking-wider shrink-0">Assist:</span>
-                                <select
-                                  className="flex-1 bg-[#1a1a2e] border border-gray-700 text-gray-300 rounded px-2 py-1 text-xs focus:ring-1 focus:ring-blue-500 outline-none min-w-0"
-                                  value={ge.assist_player_name || ''}
-                                  onChange={(e) => {
-                                    const newEvents = [...(editingMatch.goal_events || [])];
-                                    const oldAssistName = newEvents[index].assist_player_name;
-                                    const selectedName = e.target.value;
-                                    const newStats = [...(editingMatch.player_stats || [])];
-                                    // Decrement old assister's count
-                                    if (oldAssistName) {
-                                      const oldIdx = newStats.findIndex(ps => ps.name === oldAssistName);
-                                      if (oldIdx !== -1) newStats[oldIdx] = { ...newStats[oldIdx], assists: Math.max(0, (Number(newStats[oldIdx].assists) || 0) - 1) };
-                                    }
-                                    if (selectedName === '') {
-                                      newEvents[index] = { ...newEvents[index], assist_player_name: null, assist_player_id: null };
-                                    } else {
-                                      const player = newStats.find(ps => ps.name === selectedName);
-                                      newEvents[index] = { ...newEvents[index], assist_player_name: selectedName, assist_player_id: player?.player_id || null };
-                                      // Increment new assister's count
-                                      const newIdx = newStats.findIndex(ps => ps.name === selectedName);
-                                      if (newIdx !== -1) newStats[newIdx] = { ...newStats[newIdx], assists: (Number(newStats[newIdx].assists) || 0) + 1 };
-                                    }
-                                    setEditingMatch({...editingMatch, goal_events: newEvents, player_stats: newStats});
-                                  }}
-                                >
-                                  <option value="">No assist (unassisted)</option>
-                                  {(() => {
-                                    const assignedCounts: Record<string, number> = {};
-                                    (editingMatch.goal_events || []).forEach(g => {
-                                      if (g.assist_player_name) assignedCounts[g.assist_player_name] = (assignedCounts[g.assist_player_name] || 0) + 1;
-                                    });
-                                    return (editingMatch.player_stats || [])
-                                      .filter(ps => {
-                                        if (ps.name === ge.player_name) return false;
-                                        if (ps.name === ge.assist_player_name) return true;
-                                        const totalAssists = Number(ps.assists) || 0;
-                                        const assigned = assignedCounts[ps.name] || 0;
-                                        return totalAssists > assigned;
-                                      })
-                                      .map(ps => (
-                                        <option key={ps.player_id} value={ps.name}>{ps.name}</option>
-                                      ));
-                                  })()}
-                                </select>
-                              </div>
-                            )}
                           </div>
                         );
                         })}

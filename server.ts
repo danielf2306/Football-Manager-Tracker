@@ -612,6 +612,58 @@ app.post('/api/sync/push', async (_req, res) => {
   }
 });
 
+// Fix duplicate assists: clear assist_player_id from match_goals where it was manually added,
+// since assists are tracked via match_player_stats only
+app.post('/api/fix-duplicate-assists', async (req, res) => {
+  try {
+    // For each match, compare: the assist count in match_player_stats vs assist_player_id entries in match_goals
+    // If match_goals has assist_player_id set AND the player's match_player_stats.assists already accounts for it,
+    // that means the assist was double-counted. Clear the match_goals.assist_player_id.
+    const allGoalsWithAssists = await db.all(`
+      SELECT mg.id, mg.match_id, mg.assist_player_id, p.name as assist_name
+      FROM match_goals mg
+      JOIN players p ON mg.assist_player_id = p.id
+      WHERE mg.assist_player_id IS NOT NULL
+    `) as any[];
+
+    let clearedCount = 0;
+    // Group by match_id + assist_player_id
+    const matchAssistMap: Record<string, { goalIds: number[]; matchId: number; playerId: number; playerName: string }> = {};
+    for (const g of allGoalsWithAssists) {
+      const key = `${g.match_id}-${g.assist_player_id}`;
+      if (!matchAssistMap[key]) matchAssistMap[key] = { goalIds: [], matchId: g.match_id, playerId: g.assist_player_id, playerName: g.assist_name };
+      matchAssistMap[key].goalIds.push(g.id);
+    }
+
+    for (const entry of Object.values(matchAssistMap)) {
+      // Get the "official" assist count from match_player_stats
+      const mps = await db.get(
+        'SELECT assists FROM match_player_stats WHERE match_id = ? AND player_id = ?',
+        entry.matchId, entry.playerId
+      ) as any;
+      const officialAssists = mps?.assists || 0;
+      const goalEventAssists = entry.goalIds.length;
+
+      // If goal_events has more assists than player_stats, the extras were manually added and caused duplication
+      // Clear ALL assist_player_id for this player in this match (player_stats is the source of truth)
+      if (goalEventAssists > 0 && officialAssists >= goalEventAssists) {
+        // Both sources have the same assists - this means they were double-counted
+        // Clear the goal_events assist references since player_stats is authoritative
+        for (const gId of entry.goalIds) {
+          await db.run('UPDATE match_goals SET assist_player_id = NULL WHERE id = ?', gId);
+          clearedCount++;
+        }
+      }
+    }
+
+    console.log(`[fix-assists] Cleared ${clearedCount} duplicate assist references from match_goals`);
+    res.json({ success: true, clearedCount, message: `Cleared ${clearedCount} duplicate assist references` });
+  } catch (error: any) {
+    console.error('Error fixing assists:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
 // Get all seasons
 app.get('/api/seasons', async (req, res) => {
   const seasons = await db.all("SELECT * FROM seasons ORDER BY CAST(SUBSTR(name, 1, 4) AS INTEGER) DESC, name DESC");
@@ -1205,17 +1257,9 @@ app.put('/api/matches/:id', async (req, res) => {
             const row = await tx.get('SELECT id FROM players WHERE name = ?', ge.player_name) as { id: number } | undefined;
             if (row) playerId = row.id;
           }
-          let assistPlayerId: number | null = null;
-          if (!ge.is_own_goal) {
-            if (ge.assist_player_name) {
-              const row = await tx.get('SELECT id FROM players WHERE name = ?', ge.assist_player_name) as { id: number } | undefined;
-              if (row) assistPlayerId = row.id;
-            } else if (ge.assist_player_id) {
-              assistPlayerId = ge.assist_player_id;
-            }
-          }
+          // Assists are managed only via player_stats, not goal_events (to avoid double-counting)
           await tx.run('INSERT INTO match_goals (match_id, player_id, minute, is_own_goal, is_penalty, og_player_name, assist_player_id) VALUES (?, ?, ?, ?, ?, ?, ?)',
-            matchId, playerId, ge.minute || null, ge.is_own_goal ? 1 : 0, ge.is_penalty ? 1 : 0, ogPlayerName, assistPlayerId);
+            matchId, playerId, ge.minute || null, ge.is_own_goal ? 1 : 0, ge.is_penalty ? 1 : 0, ogPlayerName, null);
         }
       }
     });
