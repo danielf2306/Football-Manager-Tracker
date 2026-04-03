@@ -6800,6 +6800,54 @@ export default function App() {
                     >
                       <TrendingUp className="w-3.5 h-3.5" /> Compare Across Seasons
                     </button>
+                    {selectedSeason && (
+                      <div className="mt-2 flex gap-2">
+                        <button
+                          className="text-xs px-3 py-1.5 rounded-lg border border-rose-700/50 text-rose-400/70 hover:text-rose-400 hover:border-rose-500 hover:bg-rose-500/10 transition-colors flex items-center gap-1.5 disabled:opacity-30 disabled:cursor-not-allowed"
+                          disabled={selectedPlayerTotalGoals === 0}
+                          onClick={() => {
+                            setNotificationModal({
+                              title: 'Reset Goals',
+                              message: `Reset all goals for ${selectedPlayerCard.name} in this season (${selectedSeason.name})? This cannot be undone.`,
+                              onConfirm: async () => {
+                                try {
+                                  await fetch(`/api/seasons/${selectedSeason.id}/players/${selectedPlayerCard.id}/reset`, {
+                                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                                    body: JSON.stringify({ resetGoals: true, resetAssists: false })
+                                  });
+                                  fetchSeasonStats(selectedSeason.id, selectedCompetition);
+                                  setSelectedPlayerCard(null);
+                                } catch (e) { console.error('Failed to reset goals:', e); }
+                              }
+                            });
+                          }}
+                        >
+                          <RotateCcw className="w-3 h-3" /> Reset Goals
+                        </button>
+                        <button
+                          className="text-xs px-3 py-1.5 rounded-lg border border-rose-700/50 text-rose-400/70 hover:text-rose-400 hover:border-rose-500 hover:bg-rose-500/10 transition-colors flex items-center gap-1.5 disabled:opacity-30 disabled:cursor-not-allowed"
+                          disabled={selectedPlayerTotalAssists === 0}
+                          onClick={() => {
+                            setNotificationModal({
+                              title: 'Reset Assists',
+                              message: `Reset all assists for ${selectedPlayerCard.name} in this season (${selectedSeason.name})? This cannot be undone.`,
+                              onConfirm: async () => {
+                                try {
+                                  await fetch(`/api/seasons/${selectedSeason.id}/players/${selectedPlayerCard.id}/reset`, {
+                                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                                    body: JSON.stringify({ resetGoals: false, resetAssists: true })
+                                  });
+                                  fetchSeasonStats(selectedSeason.id, selectedCompetition);
+                                  setSelectedPlayerCard(null);
+                                } catch (e) { console.error('Failed to reset assists:', e); }
+                              }
+                            });
+                          }}
+                        >
+                          <RotateCcw className="w-3 h-3" /> Reset Assists
+                        </button>
+                      </div>
+                    )}
                   </div>
                   <Button variant="ghost" size="sm" onClick={() => setSelectedPlayerCard(null)} className="flex-shrink-0">
                     <X className="w-5 h-5" />
