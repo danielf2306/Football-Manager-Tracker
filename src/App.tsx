@@ -6895,8 +6895,9 @@ export default function App() {
                                     method: 'POST', headers: { 'Content-Type': 'application/json' },
                                     body: JSON.stringify({ resetGoals: true, resetAssists: false })
                                   });
-                                  fetchSeasonStats(selectedSeason.id, selectedCompetition);
                                   setSelectedPlayerCard(null);
+                                  setViewingMatchId(null);
+                                  await fetchSeasonStats(selectedSeason.id, selectedCompetition);
                                   setNotificationModal({ title: 'Done', message: `Goals reset for ${selectedPlayerCard.name}.`, type: 'success' });
                                 } catch (e) { console.error('Failed to reset goals:', e); setNotificationModal(null); }
                               }
@@ -6920,8 +6921,9 @@ export default function App() {
                                     method: 'POST', headers: { 'Content-Type': 'application/json' },
                                     body: JSON.stringify({ resetGoals: false, resetAssists: true })
                                   });
-                                  fetchSeasonStats(selectedSeason.id, selectedCompetition);
                                   setSelectedPlayerCard(null);
+                                  setViewingMatchId(null);
+                                  await fetchSeasonStats(selectedSeason.id, selectedCompetition);
                                   setNotificationModal({ title: 'Done', message: `Assists reset for ${selectedPlayerCard.name}.`, type: 'success' });
                                 } catch (e) { console.error('Failed to reset assists:', e); setNotificationModal(null); }
                               }
