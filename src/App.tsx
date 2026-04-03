@@ -4451,6 +4451,18 @@ export default function App() {
                                 <label className="text-xs text-gray-500">Goals</label>
                                 <button
                                   type="button"
+                                  className="w-5 h-5 rounded bg-gray-700/50 border border-gray-600/40 text-gray-500 flex items-center justify-center hover:bg-rose-600/30 hover:text-rose-400 hover:border-rose-600/40 transition-colors text-[9px] font-bold disabled:opacity-20 disabled:cursor-not-allowed"
+                                  disabled={(Number(stat.goals) || 0) === 0}
+                                  onClick={() => {
+                                    const newStats = [...(editingMatch.player_stats || [])];
+                                    newStats[index] = { ...newStats[index], goals: 0 };
+                                    const newGoalEvents = (editingMatch.goal_events || []).filter(ge => ge.player_name !== stat.name || ge.is_own_goal);
+                                    setEditingMatch({ ...editingMatch, player_stats: newStats, goal_events: newGoalEvents });
+                                  }}
+                                  title="Reset goals to 0"
+                                >0</button>
+                                <button
+                                  type="button"
                                   className="w-6 h-6 rounded bg-rose-600/20 border border-rose-600/40 text-rose-400 flex items-center justify-center hover:bg-rose-600/30 transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
                                   disabled={(Number(stat.goals) || 0) === 0}
                                   onClick={() => {
@@ -4482,6 +4494,17 @@ export default function App() {
                               </div>
                               <div className="flex items-center gap-2">
                                 <label className="text-xs text-blue-400">Ast</label>
+                                <button
+                                  type="button"
+                                  className="w-5 h-5 rounded bg-gray-700/50 border border-gray-600/40 text-gray-500 flex items-center justify-center hover:bg-rose-600/30 hover:text-rose-400 hover:border-rose-600/40 transition-colors text-[9px] font-bold disabled:opacity-20 disabled:cursor-not-allowed"
+                                  disabled={(Number(stat.assists) || 0) === 0}
+                                  onClick={() => {
+                                    const newStats = [...(editingMatch.player_stats || [])];
+                                    newStats[index] = { ...newStats[index], assists: 0 };
+                                    setEditingMatch({ ...editingMatch, player_stats: newStats });
+                                  }}
+                                  title="Reset assists to 0"
+                                >0</button>
                                 <button
                                   type="button"
                                   className="w-6 h-6 rounded bg-rose-600/20 border border-rose-600/40 text-rose-400 flex items-center justify-center hover:bg-rose-600/30 transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
