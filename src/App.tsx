@@ -4522,16 +4522,65 @@ export default function App() {
                                 <button
                                   type="button"
                                   className="w-6 h-6 rounded bg-blue-600/20 border border-blue-600/40 text-blue-400 flex items-center justify-center hover:bg-blue-600/30 transition-colors"
-                                  onClick={() => {
-                                    const newStats = [...(editingMatch.player_stats || [])];
-                                    newStats[index] = { ...newStats[index], assists: (Number(stat.assists) || 0) + 1 };
-                                    setEditingMatch({ ...editingMatch, player_stats: newStats });
-                                  }}
-                                  title="Add assist"
+                                  onClick={() => setAddingAssistForPlayer(addingAssistForPlayer?.index === index ? null : { index, name: stat.name })}
+                                  title="Add assist - choose goal scorer"
                                 >
                                   <Plus className="w-3.5 h-3.5" />
                                 </button>
                               </div>
+                              {/* Assist attribution picker */}
+                              {addingAssistForPlayer?.index === index && (
+                                <div className="mt-2 pt-2 border-t border-gray-700/30">
+                                  <div className="text-xs text-blue-400 mb-2">Who scored the goal? (assist by {stat.name})</div>
+                                  {(() => {
+                                    const scorers = (editingMatch.player_stats || []).filter(ps => ps.name !== stat.name && (Number(ps.goals) || 0) > 0);
+                                    if (scorers.length === 0) {
+                                      return (
+                                        <div className="space-y-2">
+                                          <div className="text-[10px] text-gray-500">No goal scorers available. You can add without attribution:</div>
+                                          <button type="button" className="px-3 py-1.5 rounded bg-blue-600/20 border border-blue-600/40 text-blue-400 text-xs hover:bg-blue-600/30 transition-colors"
+                                            onClick={() => {
+                                              const newStats = [...(editingMatch.player_stats || [])];
+                                              newStats[index] = { ...newStats[index], assists: (Number(stat.assists) || 0) + 1 };
+                                              setEditingMatch({ ...editingMatch, player_stats: newStats });
+                                              setAddingAssistForPlayer(null);
+                                            }}>Add assist anyway</button>
+                                        </div>
+                                      );
+                                    }
+                                    return (
+                                      <div className="space-y-1 mb-2">
+                                        {scorers.map(scorer => (
+                                          <button
+                                            key={scorer.player_id}
+                                            type="button"
+                                            className="w-full flex items-center justify-between p-2 rounded bg-[#1a1a2e] border border-gray-700 hover:border-blue-500/50 text-xs transition-colors"
+                                            onClick={() => {
+                                              const newStats = [...(editingMatch.player_stats || [])];
+                                              newStats[index] = { ...newStats[index], assists: (Number(stat.assists) || 0) + 1 };
+                                              setEditingMatch({ ...editingMatch, player_stats: newStats });
+                                              setAddingAssistForPlayer(null);
+                                            }}
+                                          >
+                                            <span className="text-gray-300">{scorer.name} <span className="text-emerald-400">({scorer.goals} goals)</span></span>
+                                            <span className="text-blue-400">Assign</span>
+                                          </button>
+                                        ))}
+                                        <button type="button" className="w-full flex items-center justify-between p-2 rounded bg-[#1a1a2e] border border-gray-700/50 hover:border-gray-500 text-xs transition-colors text-gray-500"
+                                          onClick={() => {
+                                            const newStats = [...(editingMatch.player_stats || [])];
+                                            newStats[index] = { ...newStats[index], assists: (Number(stat.assists) || 0) + 1 };
+                                            setEditingMatch({ ...editingMatch, player_stats: newStats });
+                                            setAddingAssistForPlayer(null);
+                                          }}>
+                                          <span>Add without attribution</span>
+                                        </button>
+                                      </div>
+                                    );
+                                  })()}
+                                  <button type="button" className="text-xs text-gray-500 hover:text-white transition-colors" onClick={() => setAddingAssistForPlayer(null)}>Cancel</button>
+                                </div>
+                              )}
                               <div className="flex items-center gap-2">
                                 <label className="text-xs text-amber-400">Rtg</label>
                                 <input
