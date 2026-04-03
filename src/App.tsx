@@ -664,6 +664,7 @@ export default function App() {
   const [showLastMatchAdvanced, setShowLastMatchAdvanced] = useState(false);
   const [addingGoalForPlayer, setAddingGoalForPlayer] = useState<{ index: number; name: string } | null>(null);
   const [newGoalMinute, setNewGoalMinute] = useState('');
+  const [pendingGoalAssist, setPendingGoalAssist] = useState<{ playerIndex: number; playerName: string; minute: number; isPenalty: boolean } | null>(null);
   const [addingNewGoalEvent, setAddingNewGoalEvent] = useState<{ isOwnGoal: boolean } | null>(null);
   const [newGoalEventName, setNewGoalEventName] = useState('');
   const [newGoalEventMinute, setNewGoalEventMinute] = useState('');
@@ -2073,7 +2074,9 @@ export default function App() {
 
       if (res.ok) {
         const data = await res.json();
+        const savedMatchId = editingMatch.id;
         setEditingMatch(null);
+        setViewingMatchId(savedMatchId);
         if (selectedSeason) {
           await fetchSeasonStats(selectedSeason.id, selectedCompetition);
           fetchSeasonManagers(selectedSeason.id, selectedCompetition);
@@ -4535,12 +4538,12 @@ export default function App() {
                                   {(() => {
                                     const goals = (editingMatch.goal_events || [])
                                       .map((ge, i) => ({ ge, i }))
-                                      .filter(({ ge }) => !ge.is_own_goal && ge.player_name !== stat.name)
+                                      .filter(({ ge }) => !ge.is_own_goal && !ge.is_penalty && ge.player_name !== stat.name && !ge.assist_player_name)
                                       .sort((a, b) => (a.ge.minute || 0) - (b.ge.minute || 0));
                                     if (goals.length === 0) {
                                       return (
                                         <div className="space-y-2">
-                                          <div className="text-[10px] text-gray-500">No goal events available.</div>
+                                          <div className="text-[10px] text-gray-500">No unassigned goals available.</div>
                                           <button type="button" className="px-3 py-1.5 rounded bg-blue-600/20 border border-blue-600/40 text-blue-400 text-xs hover:bg-blue-600/30 transition-colors"
                                             onClick={() => {
                                               const newStats = [...(editingMatch.player_stats || [])];
@@ -4561,7 +4564,6 @@ export default function App() {
                                             onClick={() => {
                                               const newStats = [...(editingMatch.player_stats || [])];
                                               newStats[index] = { ...newStats[index], assists: (Number(stat.assists) || 0) + 1 };
-                                              // Link assist to this goal event
                                               const newEvents = [...(editingMatch.goal_events || [])];
                                               const player = (editingMatch.player_stats || []).find(ps => ps.name === stat.name);
                                               newEvents[i] = { ...newEvents[i], assist_player_name: stat.name, assist_player_id: player?.player_id || null };
@@ -4571,8 +4573,6 @@ export default function App() {
                                           >
                                             <span className="text-gray-300">
                                               <span className="text-white font-bold">{ge.minute}'</span> {ge.player_name}
-                                              {ge.is_penalty && <span className="text-amber-400 ml-1">(pen)</span>}
-                                              {ge.assist_player_name && <span className="text-blue-400/50 ml-1">({ge.assist_player_name})</span>}
                                             </span>
                                             <span className="text-blue-400">Assign</span>
                                           </button>
@@ -4634,56 +4634,85 @@ export default function App() {
                                 />
                               </div>
                             </div>
-                            {addingGoalForPlayer?.index === index && (
-                              <div className="flex items-center gap-2 mt-2 pt-2 border-t border-gray-700/30">
-                                <span className="text-xs text-gray-400">Minute:</span>
-                                <input
-                                  type="number"
-                                  min="1"
-                                  max="120"
-                                  autoFocus
-                                  className="w-16 border border-gray-600 bg-[#0f0f1a] text-white rounded-md px-2 py-1 text-sm focus:ring-2 focus:ring-emerald-500 outline-none"
-                                  value={newGoalMinute}
-                                  onChange={(e) => setNewGoalMinute(e.target.value)}
-                                  onKeyDown={(e) => {
-                                    if (e.key === 'Enter' && newGoalMinute) {
+                            {addingGoalForPlayer?.index === index && !pendingGoalAssist && (
+                              <div className="mt-2 pt-2 border-t border-gray-700/30">
+                                <div className="flex items-center gap-2">
+                                  <span className="text-xs text-gray-400">Minute:</span>
+                                  <input
+                                    type="number"
+                                    min="1"
+                                    max="120"
+                                    autoFocus
+                                    className="w-16 border border-gray-600 bg-[#0f0f1a] text-white rounded-md px-2 py-1 text-sm focus:ring-2 focus:ring-emerald-500 outline-none"
+                                    value={newGoalMinute}
+                                    onChange={(e) => setNewGoalMinute(e.target.value)}
+                                    onKeyDown={(e) => {
+                                      if (e.key === 'Enter' && newGoalMinute) {
+                                        setPendingGoalAssist({ playerIndex: index, playerName: stat.name, minute: Number(newGoalMinute) || 0, isPenalty: false });
+                                      } else if (e.key === 'Escape') {
+                                        setAddingGoalForPlayer(null);
+                                      }
+                                    }}
+                                  />
+                                  <button type="button" className="px-2 py-1 rounded bg-emerald-600 text-white text-xs font-medium hover:bg-emerald-700 transition-colors disabled:opacity-40" disabled={!newGoalMinute}
+                                    onClick={() => setPendingGoalAssist({ playerIndex: index, playerName: stat.name, minute: Number(newGoalMinute) || 0, isPenalty: false })}>
+                                    Next
+                                  </button>
+                                  <button type="button" className="px-2 py-1 rounded bg-amber-600/80 text-white text-xs font-medium hover:bg-amber-700 transition-colors disabled:opacity-40" disabled={!newGoalMinute}
+                                    onClick={() => {
+                                      // Penalty - add directly, no assist
                                       const minute = Number(newGoalMinute) || 0;
-                                      const newEvent = { player_name: addingGoalForPlayer.name, minute, is_own_goal: false, is_penalty: false };
+                                      const newEvent = { player_name: stat.name, minute, is_own_goal: false, is_penalty: true };
                                       const newGoalEvents = [...(editingMatch.goal_events || []), newEvent];
                                       const newStats = [...(editingMatch.player_stats || [])];
-                                      newStats[addingGoalForPlayer.index] = { ...newStats[addingGoalForPlayer.index], goals: (Number(newStats[addingGoalForPlayer.index].goals) || 0) + 1 };
+                                      newStats[index] = { ...newStats[index], goals: (Number(newStats[index].goals) || 0) + 1 };
                                       setEditingMatch({ ...editingMatch, goal_events: newGoalEvents, player_stats: newStats });
-                                      setAddingGoalForPlayer(null);
-                                      setNewGoalMinute('');
-                                    } else if (e.key === 'Escape') {
-                                      setAddingGoalForPlayer(null);
-                                    }
-                                  }}
-                                />
-                                <button
-                                  type="button"
-                                  className="px-2 py-1 rounded bg-emerald-600 text-white text-xs font-medium hover:bg-emerald-700 transition-colors disabled:opacity-40"
-                                  disabled={!newGoalMinute}
-                                  onClick={() => {
-                                    const minute = Number(newGoalMinute) || 0;
-                                    const newEvent = { player_name: addingGoalForPlayer.name, minute, is_own_goal: false, is_penalty: false };
-                                    const newGoalEvents = [...(editingMatch.goal_events || []), newEvent];
-                                    const newStats = [...(editingMatch.player_stats || [])];
-                                    newStats[addingGoalForPlayer.index] = { ...newStats[addingGoalForPlayer.index], goals: (Number(newStats[addingGoalForPlayer.index].goals) || 0) + 1 };
-                                    setEditingMatch({ ...editingMatch, goal_events: newGoalEvents, player_stats: newStats });
-                                    setAddingGoalForPlayer(null);
-                                    setNewGoalMinute('');
-                                  }}
-                                >
-                                  Add
-                                </button>
-                                <button
-                                  type="button"
-                                  className="px-2 py-1 rounded text-gray-400 text-xs hover:text-white transition-colors"
-                                  onClick={() => setAddingGoalForPlayer(null)}
-                                >
-                                  Cancel
-                                </button>
+                                      setAddingGoalForPlayer(null); setNewGoalMinute('');
+                                    }}>
+                                    Penalty
+                                  </button>
+                                  <button type="button" className="px-2 py-1 rounded text-gray-400 text-xs hover:text-white transition-colors" onClick={() => setAddingGoalForPlayer(null)}>Cancel</button>
+                                </div>
+                              </div>
+                            )}
+                            {/* Goal assist picker - shown after entering minute */}
+                            {pendingGoalAssist?.playerIndex === index && (
+                              <div className="mt-2 pt-2 border-t border-gray-700/30">
+                                <div className="text-xs text-emerald-400 mb-2">{pendingGoalAssist.playerName} ({pendingGoalAssist.minute}') — Who assisted?</div>
+                                <div className="space-y-1 mb-2">
+                                  {(editingMatch.player_stats || []).filter(ps => ps.name !== stat.name).map(ps => (
+                                    <button key={ps.player_id} type="button"
+                                      className="w-full flex items-center justify-between p-2 rounded bg-[#1a1a2e] border border-gray-700 hover:border-blue-500/50 text-xs transition-colors"
+                                      onClick={() => {
+                                        const newEvent = { player_name: pendingGoalAssist.playerName, minute: pendingGoalAssist.minute, is_own_goal: false, is_penalty: false, assist_player_name: ps.name, assist_player_id: ps.player_id };
+                                        const newGoalEvents = [...(editingMatch.goal_events || []), newEvent];
+                                        const newStats = [...(editingMatch.player_stats || [])];
+                                        newStats[pendingGoalAssist.playerIndex] = { ...newStats[pendingGoalAssist.playerIndex], goals: (Number(newStats[pendingGoalAssist.playerIndex].goals) || 0) + 1 };
+                                        const assistIdx = newStats.findIndex(s => s.player_id === ps.player_id);
+                                        if (assistIdx !== -1) newStats[assistIdx] = { ...newStats[assistIdx], assists: (Number(newStats[assistIdx].assists) || 0) + 1 };
+                                        setEditingMatch({ ...editingMatch, goal_events: newGoalEvents, player_stats: newStats });
+                                        setPendingGoalAssist(null); setAddingGoalForPlayer(null); setNewGoalMinute('');
+                                      }}>
+                                      <span className="text-gray-300">{ps.name}</span>
+                                      <span className="text-blue-400">Assist</span>
+                                    </button>
+                                  ))}
+                                  <button type="button"
+                                    className="w-full flex items-center justify-between p-2 rounded bg-[#1a1a2e] border border-gray-700/50 hover:border-gray-500 text-xs transition-colors text-gray-500"
+                                    onClick={() => {
+                                      const newEvent = { player_name: pendingGoalAssist.playerName, minute: pendingGoalAssist.minute, is_own_goal: false, is_penalty: false };
+                                      const newGoalEvents = [...(editingMatch.goal_events || []), newEvent];
+                                      const newStats = [...(editingMatch.player_stats || [])];
+                                      newStats[pendingGoalAssist.playerIndex] = { ...newStats[pendingGoalAssist.playerIndex], goals: (Number(newStats[pendingGoalAssist.playerIndex].goals) || 0) + 1 };
+                                      setEditingMatch({ ...editingMatch, goal_events: newGoalEvents, player_stats: newStats });
+                                      setPendingGoalAssist(null); setAddingGoalForPlayer(null); setNewGoalMinute('');
+                                    }}>
+                                    <span>No Assist</span>
+                                  </button>
+                                </div>
+                                <button type="button" className="text-xs text-gray-500 hover:text-white transition-colors" onClick={() => { setPendingGoalAssist(null); }}>Back</button>
+                              </div>
+                            )
                               </div>
                             )}
                           </div>
@@ -6860,6 +6889,8 @@ export default function App() {
                             setNotificationModal({
                               title: 'Reset Goals',
                               message: `Reset all goals for ${selectedPlayerCard.name} in this season (${selectedSeason.name})? This cannot be undone.`,
+                              showCancel: true,
+                              confirmLabel: 'Reset',
                               onConfirm: async () => {
                                 try {
                                   await fetch(`/api/seasons/${selectedSeason.id}/players/${selectedPlayerCard.id}/reset`, {
@@ -6868,7 +6899,8 @@ export default function App() {
                                   });
                                   fetchSeasonStats(selectedSeason.id, selectedCompetition);
                                   setSelectedPlayerCard(null);
-                                } catch (e) { console.error('Failed to reset goals:', e); }
+                                  setNotificationModal({ title: 'Done', message: `Goals reset for ${selectedPlayerCard.name}.`, type: 'success' });
+                                } catch (e) { console.error('Failed to reset goals:', e); setNotificationModal(null); }
                               }
                             });
                           }}
@@ -6882,6 +6914,8 @@ export default function App() {
                             setNotificationModal({
                               title: 'Reset Assists',
                               message: `Reset all assists for ${selectedPlayerCard.name} in this season (${selectedSeason.name})? This cannot be undone.`,
+                              showCancel: true,
+                              confirmLabel: 'Reset',
                               onConfirm: async () => {
                                 try {
                                   await fetch(`/api/seasons/${selectedSeason.id}/players/${selectedPlayerCard.id}/reset`, {
@@ -6890,7 +6924,8 @@ export default function App() {
                                   });
                                   fetchSeasonStats(selectedSeason.id, selectedCompetition);
                                   setSelectedPlayerCard(null);
-                                } catch (e) { console.error('Failed to reset assists:', e); }
+                                  setNotificationModal({ title: 'Done', message: `Assists reset for ${selectedPlayerCard.name}.`, type: 'success' });
+                                } catch (e) { console.error('Failed to reset assists:', e); setNotificationModal(null); }
                               }
                             });
                           }}
