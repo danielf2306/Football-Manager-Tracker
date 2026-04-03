@@ -892,6 +892,12 @@ export default function App() {
   // Dark/Light theme (Option 18)
   const [isDarkMode, setIsDarkMode] = useState(true);
 
+  // Custom background color
+  const [customBgColor, setCustomBgColor] = useState<string | null>(() => {
+    try { return localStorage.getItem('fm-custom-bg-color'); } catch { return null; }
+  });
+  const [showBgPicker, setShowBgPicker] = useState(false);
+
   // Section layout reorder
   const DEFAULT_SECTION_ORDER = ['section-totals', 'section-last-match', 'section-matches', 'section-advanced-stats', 'section-top-scorers', 'section-contributions', 'section-position-charts', 'section-streaks', 'section-ratings', 'section-momentum-form', 'section-home-away', 'section-home-away-detail', 'section-goals-timing', 'section-partnerships', 'section-impact', 'section-perf-month', 'section-milestones', 'section-rival-manager', 'section-rival-teams', 'section-clutch-players', 'section-timeline', 'section-projection', 'section-team-profile', 'section-dominance', 'section-half-season', 'section-appearances', 'section-upload'];
   const [sectionOrder, setSectionOrder] = useState<string[]>(() => {
@@ -2642,7 +2648,7 @@ export default function App() {
   const sectionStyle = (id: string): React.CSSProperties => ({ order: sectionOrder.indexOf(id) });
 
   return (
-    <div data-theme={isDarkMode ? 'dark' : 'light'} className={cn("min-h-[100dvh] font-sans pb-6 sm:pb-12 transition-colors duration-300", isDarkMode ? "bg-[#0a0a0f] text-gray-100" : "bg-[#f0f2f5] text-gray-900")}>
+    <div data-theme={isDarkMode ? 'dark' : 'light'} className={cn("min-h-[100dvh] font-sans pb-6 sm:pb-12 transition-colors duration-300", isDarkMode ? "text-gray-100" : "text-gray-900", !customBgColor && (isDarkMode ? "bg-[#0a0a0f]" : "bg-[#f0f2f5]"))} style={customBgColor ? { backgroundColor: customBgColor } : undefined} onClick={() => showBgPicker && setShowBgPicker(false)}>
       <header className="text-white sticky top-0 z-10 shadow-lg shadow-black/40 transition-colors duration-500 border-b border-white/10" style={{ backgroundColor: theme.primary }}>
         <div className="mx-auto px-1.5 sm:px-3 lg:px-8 xl:px-12 h-12 sm:h-16 flex items-center justify-between gap-1.5 sm:gap-2">
           <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
@@ -2676,6 +2682,66 @@ export default function App() {
             >
               {isDarkMode ? <Sun className="w-4 h-4 sm:w-5 sm:h-5" /> : <Moon className="w-4 h-4 sm:w-5 sm:h-5" />}
             </button>
+            <div className="relative">
+              <button
+                onClick={() => setShowBgPicker(!showBgPicker)}
+                className={cn("p-1.5 rounded-md transition-colors", showBgPicker ? "text-white bg-white/20" : "text-white/80 hover:text-white hover:bg-white/10")}
+                title="Change background color"
+              >
+                <Palette className="w-4 h-4 sm:w-5 sm:h-5" />
+              </button>
+              {showBgPicker && (
+                <div className="absolute right-0 top-full mt-2 bg-[#1a1a2e] border border-gray-700 rounded-xl p-3 shadow-2xl shadow-black/50 z-50 w-48" onClick={e => e.stopPropagation()}>
+                  <p className="text-[10px] text-gray-400 uppercase tracking-wider mb-2 font-semibold">Background Color</p>
+                  <div className="grid grid-cols-5 gap-1.5 mb-2">
+                    {[
+                      { color: '#0a0a0f', label: 'Default Dark' },
+                      { color: '#0f172a', label: 'Navy' },
+                      { color: '#0c1222', label: 'Deep Blue' },
+                      { color: '#0d1117', label: 'GitHub Dark' },
+                      { color: '#1a1a2e', label: 'Purple Night' },
+                      { color: '#0f0f0f', label: 'Pure Dark' },
+                      { color: '#071a0e', label: 'Forest' },
+                      { color: '#1a0a0a', label: 'Dark Red' },
+                      { color: '#141020', label: 'Indigo' },
+                      { color: '#1c1917', label: 'Warm Dark' },
+                    ].map(({ color, label }) => (
+                      <button
+                        key={color}
+                        onClick={() => {
+                          const val = color === '#0a0a0f' ? null : color;
+                          setCustomBgColor(val);
+                          if (val) localStorage.setItem('fm-custom-bg-color', val);
+                          else localStorage.removeItem('fm-custom-bg-color');
+                          if (!isDarkMode) setIsDarkMode(true);
+                        }}
+                        className={cn("w-7 h-7 rounded-lg border-2 transition-all hover:scale-110", customBgColor === color || (!customBgColor && color === '#0a0a0f') ? 'border-white ring-1 ring-white/30' : 'border-gray-600 hover:border-gray-400')}
+                        style={{ backgroundColor: color }}
+                        title={label}
+                      />
+                    ))}
+                  </div>
+                  <div className="border-t border-gray-700 pt-2 mt-1">
+                    <label className="flex items-center gap-2 cursor-pointer">
+                      <span className="text-[10px] text-gray-400">Custom:</span>
+                      <input
+                        type="color"
+                        value={customBgColor || '#0a0a0f'}
+                        onChange={e => {
+                          setCustomBgColor(e.target.value);
+                          localStorage.setItem('fm-custom-bg-color', e.target.value);
+                          if (!isDarkMode) setIsDarkMode(true);
+                        }}
+                        className="w-6 h-6 rounded cursor-pointer border-0 bg-transparent"
+                      />
+                      {customBgColor && (
+                        <button onClick={() => { setCustomBgColor(null); localStorage.removeItem('fm-custom-bg-color'); }} className="text-[10px] text-gray-500 hover:text-white ml-auto">Reset</button>
+                      )}
+                    </label>
+                  </div>
+                </div>
+              )}
+            </div>
             {selectedSeason && matches.length > 0 && (
               <button
                 onClick={() => { setIsEditingLayout(!isEditingLayout); setIsSideNavOpen(false); }}
