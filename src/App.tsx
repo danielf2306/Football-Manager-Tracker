@@ -5019,7 +5019,7 @@ export default function App() {
                                         newEvents[index] = { ...newEvents[index], assist_player_name: selectedName, assist_player_id: player?.player_id || null };
                                       }
                                       setEditingMatch({ ...editingMatch, goal_events: newEvents, player_stats: newStats });
-                                    }}}
+                                    }}
                                   >
                                     <option value="">No assist</option>
                                     {(() => {
