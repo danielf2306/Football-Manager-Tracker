@@ -5031,11 +5031,26 @@ export default function App() {
                                     }}
                                   >
                                     <option value="">No assist</option>
-                                    {(editingMatch.player_stats || [])
-                                      .filter(ps => ps.name !== ge.player_name)
-                                      .map(ps => (
-                                        <option key={ps.player_id} value={ps.name}>{ps.name}</option>
-                                      ))}
+                                    {(() => {
+                                      // Count how many assists are already assigned in goal events per player
+                                      const assignedCounts: Record<string, number> = {};
+                                      (editingMatch.goal_events || []).forEach((g, gi) => {
+                                        if (g.assist_player_name && gi !== index) assignedCounts[g.assist_player_name] = (assignedCounts[g.assist_player_name] || 0) + 1;
+                                      });
+                                      return (editingMatch.player_stats || [])
+                                        .filter(ps => {
+                                          if (ps.name === ge.player_name) return false;
+                                          // Show if this player is currently selected for this event
+                                          if (ps.name === ge.assist_player_name) return true;
+                                          // Show if player has more assists than already assigned
+                                          const totalAssists = Number(ps.assists) || 0;
+                                          const assigned = assignedCounts[ps.name] || 0;
+                                          return totalAssists > assigned;
+                                        })
+                                        .map(ps => (
+                                          <option key={ps.player_id} value={ps.name}>{ps.name}</option>
+                                        ));
+                                    })()}
                                   </select>
                                 )}
                               </div>
