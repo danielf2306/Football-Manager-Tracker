@@ -4712,8 +4712,6 @@ export default function App() {
                                 </div>
                                 <button type="button" className="text-xs text-gray-500 hover:text-white transition-colors" onClick={() => { setPendingGoalAssist(null); }}>Back</button>
                               </div>
-                            )
-                              </div>
                             )}
                           </div>
                         ))}
