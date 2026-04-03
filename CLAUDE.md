@@ -166,6 +166,15 @@ The app recognises Hebrew competition names. When working with competition filte
 - `text` can be used for manual stat input or as additional context alongside images.
 - The OCR prompt includes strict instructions against "autocorrecting" fictional player names — Claude must transcribe exactly what it reads.
 
+### Goal Scorer & Assister Recognition (OCR)
+
+When reading match screenshots that show goal events with scorer and assister:
+
+- **Home matches**: the **scorer** is on the **left** side, the **assister** is on the **right** side.
+- **Away matches**: the **scorer** is on the **right** side, the **assister** is on the **left** side.
+
+This is critical for correctly attributing goals and assists from Football Manager screenshots.
+
 ## Environment Variables
 
 | Variable | Required | In `.env.example` | Description |
