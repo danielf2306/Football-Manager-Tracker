@@ -612,6 +612,29 @@ app.post('/api/sync/push', async (_req, res) => {
   }
 });
 
+// Reset all assists for a specific season (sets all player assists to 0)
+app.post('/api/seasons/:id/reset-assists', async (req, res) => {
+  const seasonId = req.params.id;
+  try {
+    const result = await db.run(
+      `UPDATE match_player_stats SET assists = 0
+       WHERE match_id IN (SELECT id FROM matches WHERE season_id = ?)`,
+      seasonId
+    );
+    // Also clear assist_player_id from match_goals for this season
+    await db.run(
+      `UPDATE match_goals SET assist_player_id = NULL
+       WHERE match_id IN (SELECT id FROM matches WHERE season_id = ?)`,
+      seasonId
+    );
+    console.log(`[reset-assists] Reset all assists for season ${seasonId}`);
+    res.json({ success: true, message: `All assists reset for season ${seasonId}` });
+  } catch (error: any) {
+    console.error('Error resetting assists:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
 // Fix duplicate assists: clear assist_player_id from match_goals where it was manually added,
 // since assists are tracked via match_player_stats only
 app.post('/api/fix-duplicate-assists', async (req, res) => {
