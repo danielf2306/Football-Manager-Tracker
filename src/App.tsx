@@ -2828,20 +2828,21 @@ export default function App() {
               </button>
             )}
             <button
-              onClick={pushToCloud}
+              onClick={() => {
+                setNotificationModal({
+                  title: 'Cloud Sync',
+                  message: 'Push local data to cloud or pull from cloud?',
+                  showCancel: true,
+                  confirmLabel: 'Push to Cloud',
+                  onConfirm: () => { setNotificationModal(null); pushToCloud(); },
+                  secondaryAction: { label: 'Pull from Cloud', onClick: () => { setNotificationModal(null); syncFromCloud(); } },
+                });
+              }}
               disabled={isSyncing}
               className="p-1.5 rounded-md text-white/80 hover:text-white hover:bg-white/10 transition-colors disabled:opacity-50"
-              title="Push all data to cloud"
+              title="Cloud Sync"
             >
-              <Upload className={`w-4 h-4 sm:w-5 sm:h-5 ${isSyncing ? 'animate-spin' : ''}`} />
-            </button>
-            <button
-              onClick={syncFromCloud}
-              disabled={isSyncing}
-              className="p-1.5 rounded-md text-white/80 hover:text-white hover:bg-white/10 transition-colors disabled:opacity-50"
-              title="Pull from cloud"
-            >
-              <Download className={`w-4 h-4 sm:w-5 sm:h-5 ${isSyncing ? 'animate-spin' : ''}`} />
+              <RefreshCw className={`w-4 h-4 sm:w-5 sm:h-5 ${isSyncing ? 'animate-spin' : ''}`} />
             </button>
             {selectedSeason && (
               <button
@@ -2899,26 +2900,24 @@ export default function App() {
               <Plus className="w-4 h-4" /> <span className="hidden sm:inline ml-1">New Season</span>
             </Button>
             {!selectedSeason && (
-            <>
             <Button
               variant="outline"
               size="sm"
-              className="bg-emerald-500/20 border-emerald-400/50 text-emerald-100 hover:bg-emerald-500/30 hover:text-white p-1.5 sm:px-3"
-              onClick={handleExport}
-              title="Export Backup"
+              className="bg-gray-500/20 border-gray-400/50 text-gray-100 hover:bg-gray-500/30 hover:text-white p-1.5 sm:px-3"
+              onClick={() => {
+                setNotificationModal({
+                  title: 'Backup',
+                  message: 'Would you like to export (download) or import (upload) a backup file?',
+                  showCancel: true,
+                  confirmLabel: 'Export',
+                  onConfirm: () => { setNotificationModal(null); handleExport(); },
+                  secondaryAction: { label: 'Import', onClick: () => { setNotificationModal(null); handleImport(); } },
+                });
+              }}
+              title="Backup (Export / Import)"
             >
               <Download className="w-4 h-4" />
             </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              className="bg-blue-500/20 border-blue-400/50 text-blue-100 hover:bg-blue-500/30 hover:text-white p-1.5 sm:px-3"
-              onClick={handleImport}
-              title="Import Backup"
-            >
-              <Upload className="w-4 h-4" />
-            </Button>
-            </>
             )}
             {selectedSeason && (
             <Button
@@ -6715,6 +6714,11 @@ export default function App() {
                 <div className="flex justify-end gap-2 mt-5">
                   {notificationModal.showCancel && (
                     <Button variant="ghost" onClick={() => setNotificationModal(null)}>Close</Button>
+                  )}
+                  {notificationModal.secondaryAction && (
+                    <Button variant="outline" onClick={notificationModal.secondaryAction.onClick}>
+                      {notificationModal.secondaryAction.label}
+                    </Button>
                   )}
                   {notificationModal.onConfirm ? (
                     <Button onClick={notificationModal.onConfirm} style={{ backgroundColor: theme.primary }} className="text-white">
