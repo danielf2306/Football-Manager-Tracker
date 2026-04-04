@@ -3286,6 +3286,29 @@ app.get('/api/teams/:teamName/clutch-players', async (req, res) => {
   }
 });
 
+// Cross-season goal partnerships for a team
+app.get('/api/teams/:teamName/goal-partnerships', async (req, res) => {
+  const teamName = req.params.teamName;
+  try {
+    const seasons = await db.all('SELECT id FROM seasons WHERE team_name = ?', teamName) as any[];
+    if (seasons.length === 0) return res.json({ partnerships: [] });
+    const ids = seasons.map((s: any) => s.id);
+    const ph = ids.map(() => '?').join(',');
+    const partnerships = await db.all(
+      `SELECT mg.player_id, mg.assist_player_id, p.name as scorer_name, ap.name as assister_name, COUNT(*) as count
+       FROM match_goals mg
+       JOIN matches m ON mg.match_id = m.id
+       JOIN players p ON mg.player_id = p.id
+       JOIN players ap ON mg.assist_player_id = ap.id
+       WHERE m.season_id IN (${ph}) AND mg.is_own_goal = 0 AND mg.assist_player_id IS NOT NULL
+       GROUP BY mg.player_id, mg.assist_player_id ORDER BY count DESC`,
+      ...ids) as any[];
+    res.json({ partnerships });
+  } catch (error: any) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
 // Goal partnerships for a season
 app.get('/api/seasons/:id/goal-partnerships', async (req, res) => {
   const seasonId = req.params.id;
