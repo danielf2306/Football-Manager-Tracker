@@ -904,6 +904,9 @@ export default function App() {
   const [showAllHomeRivals, setShowAllHomeRivals] = useState(false);
   const [showAllClutchHome, setShowAllClutchHome] = useState(false);
   const [showAllClutchSeason, setShowAllClutchSeason] = useState(false);
+  const [showAllPartnerships, setShowAllPartnerships] = useState(false);
+  const [homePartnershipsData, setHomePartnershipsData] = useState<any>(null);
+  const [showAllHomePartnerships, setShowAllHomePartnerships] = useState(false);
 
   // Section layout reorder
   const DEFAULT_SECTION_ORDER = ['section-totals', 'section-last-match', 'section-matches', 'section-advanced-stats', 'section-top-scorers', 'section-contributions', 'section-position-charts', 'section-streaks', 'section-ratings', 'section-momentum-form', 'section-home-away', 'section-home-away-detail', 'section-goals-timing', 'section-partnerships', 'section-impact', 'section-perf-month', 'section-milestones', 'section-rival-manager', 'section-rival-teams', 'section-clutch-players', 'section-timeline', 'section-projection', 'section-team-profile', 'section-dominance', 'section-half-season', 'section-appearances', 'section-upload'];
@@ -1049,6 +1052,7 @@ export default function App() {
               // Also fetch rivals and clutch data for team home page
               fetch(`/api/teams/${encodeURIComponent(teamName)}/rivals`).then(r => r.json()).then(d => setRivalsData(d)).catch(() => {});
               fetch(`/api/teams/${encodeURIComponent(teamName)}/clutch-players`).then(r => r.json()).then(d => setClutchData(d)).catch(() => {});
+              fetch(`/api/teams/${encodeURIComponent(teamName)}/goal-partnerships`).then(r => r.json()).then(d => setHomePartnershipsData(d)).catch(() => {});
             }
           } catch (e) {
             console.error('Failed to fetch team overview:', e);
@@ -2656,6 +2660,18 @@ export default function App() {
 
   const sectionStyle = (id: string): React.CSSProperties => ({ order: sectionOrder.indexOf(id) });
 
+  const navigateToHome = () => {
+    setSelectedSeason(null);
+    setMatches([]);
+    setPlayerStats([]);
+    setStreaks(null);
+    setLastMatch(null);
+    setGoalPartnershipsData(null);
+    setClutchData(null);
+    setShowAllPartnerships(false);
+    if (!teamOverviewData) fetchTeamOverview();
+  };
+
   return (
     <div data-theme={isDarkMode ? 'dark' : 'light'} className={cn("min-h-[100dvh] font-sans pb-6 sm:pb-12 transition-colors duration-300", isDarkMode ? "text-gray-100" : "text-gray-900", !customBgColor && (isDarkMode ? "bg-[#0a0a0f]" : "bg-[#f0f2f5]"))} style={customBgColor ? { backgroundColor: customBgColor } : undefined} onClick={() => showBgPicker && setShowBgPicker(false)}>
       <header className="text-white sticky top-0 z-10 shadow-lg shadow-black/40 transition-colors duration-500 border-b border-white/10" style={{ backgroundColor: theme.primary }}>
@@ -2675,7 +2691,7 @@ export default function App() {
             </div>
             <h1 className="text-sm sm:text-lg font-bold tracking-tight truncate">
               {selectedSeason?.team_name ? (
-                <span className="cursor-pointer hover:underline transition-colors" onClick={() => { setSelectedSeason(null); if (!teamOverviewData) fetchTeamOverview(); }}>{selectedSeason.team_name} FM Stats</span>
+                <span className="cursor-pointer hover:underline transition-colors" onClick={() => navigateToHome()}>{selectedSeason.team_name} FM Stats</span>
               ) : teamOverviewData?.teamName ? (
                 <span>{teamOverviewData.teamName} FM Stats</span>
               ) : 'FM Stats Tracker'}
@@ -2780,7 +2796,7 @@ export default function App() {
             </button>
             {selectedSeason && (
               <button
-                onClick={() => { setSelectedSeason(null); if (!teamOverviewData) fetchTeamOverview(); }}
+                onClick={() => navigateToHome()}
                 className="p-1.5 rounded-md text-white/80 hover:text-white hover:bg-white/10 transition-colors"
                 title="Back to Home"
               >
@@ -2793,10 +2809,7 @@ export default function App() {
               value={selectedSeason?.id || 'home'}
               onChange={(e) => {
                 if (e.target.value === 'home') {
-                  setSelectedSeason(null);
-                  if (!teamOverviewData && seasons.length > 0 && seasons[0].team_name) {
-                    fetchTeamOverview();
-                  }
+                  navigateToHome();
                 } else {
                   const season = seasons.find(s => s.id === Number(e.target.value));
                   if (season) setSelectedSeason(season);
@@ -3587,6 +3600,39 @@ export default function App() {
                 </div>
               </div>
             )}
+            {/* All-Time Goal Partnerships */}
+            {homePartnershipsData?.partnerships?.length > 0 && (() => {
+              const filtered = homePartnershipsData.partnerships.filter((p: any) => Number(p.count) >= 2);
+              if (filtered.length === 0) return null;
+              return (
+                <div id="home-partnerships" className="bg-[#12121c] rounded-xl border border-gray-800 overflow-hidden">
+                  <div className="px-4 py-3 border-b border-gray-800 flex items-center gap-2">
+                    <GitBranch className="w-4 h-4" style={{ color: theme.primary }} />
+                    <p className="text-sm font-bold text-white">All-Time Goal Partnerships</p>
+                    <span className="text-[10px] text-gray-500 ml-auto">min 2 goals</span>
+                  </div>
+                  <div className="divide-y divide-gray-800/50">
+                    {filtered.slice(0, showAllHomePartnerships ? undefined : 5).map((p: any, i: number) => (
+                      <div key={i} className="px-4 py-2.5 flex items-center gap-2 hover:bg-gray-800/30 transition-colors">
+                        <span className="text-xs font-bold text-gray-600 w-5">#{i + 1}</span>
+                        <span className="text-sm text-blue-400 font-medium">{p.assister_name}</span>
+                        <span className="text-gray-600 text-xs">→</span>
+                        <span className="text-sm text-emerald-400 font-medium">{p.scorer_name}</span>
+                        <div className="ml-auto flex items-center gap-1">
+                          <span className="text-lg font-bold text-white">{p.count}</span>
+                          <span className="text-[9px] text-gray-500">goals</span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                  {!showAllHomePartnerships && filtered.length > 5 && (
+                    <button onClick={() => setShowAllHomePartnerships(true)} className="w-full p-3 text-sm font-medium hover:bg-gray-800/40 transition-colors flex items-center justify-center gap-1 border-t border-gray-800" style={{ color: theme.primary }}>
+                      <ChevronDown className="w-4 h-4" /> View All {filtered.length} Partnerships
+                    </button>
+                  )}
+                </div>
+              );
+            })()}
           </div>
         )}
 
@@ -8914,7 +8960,7 @@ export default function App() {
                   </h2>
                   <p className="text-[10px] text-gray-500 mb-3">Top scorer-assister combinations (min. 2 goals). Tap to see matches.</p>
                   <div className="space-y-1.5">
-                    {filtered.slice(0, 10).map((p: any, i: number) => (
+                    {filtered.slice(0, showAllPartnerships ? undefined : 5).map((p: any, i: number) => (
                       <div key={i}>
                         <div
                           className="flex items-center gap-2 bg-[#0a0a15] rounded-lg p-2.5 border border-gray-800/30 cursor-pointer hover:border-gray-600/50 transition-colors"
@@ -8957,12 +9003,13 @@ export default function App() {
                       </div>
                     ))}
                   </div>
-                  {filtered.length > 10 && (
+                  {!showAllPartnerships && filtered.length > 5 && (
                     <button
-                      className="w-full mt-2 py-2 text-xs text-gray-400 hover:text-white bg-[#0a0a15] rounded-lg border border-gray-800/30 hover:border-gray-600/50 transition-colors"
-                      onClick={() => { fetchGoalPartnerships(); setShowGoalPartnerships(true); }}
+                      className="w-full mt-2 py-2 text-sm font-medium hover:bg-gray-800/40 transition-colors flex items-center justify-center gap-1 rounded-lg"
+                      style={{ color: theme.primary }}
+                      onClick={() => setShowAllPartnerships(true)}
                     >
-                      Show All ({filtered.length} partnerships)
+                      <ChevronDown className="w-4 h-4" /> View All {filtered.length} Partnerships
                     </button>
                   )}
                 </div>
@@ -10572,6 +10619,7 @@ export default function App() {
                     { id: 'home-seasons', label: 'Season by Season', icon: <Calendar className="w-3.5 h-3.5" /> },
                     { id: 'home-rivals', label: 'Rival Teams', icon: <Swords className="w-3.5 h-3.5" /> },
                     { id: 'home-clutch', label: 'Clutch Players', icon: <Zap className="w-3.5 h-3.5" /> },
+                    { id: 'home-partnerships', label: 'Goal Partnerships', icon: <GitBranch className="w-3.5 h-3.5" /> },
                   ]).map(item => (
                     <button
                       key={item.id}
