@@ -3309,6 +3309,28 @@ app.get('/api/teams/:teamName/goal-partnerships', async (req, res) => {
   }
 });
 
+// Cross-season partnership detail (individual goals)
+app.get('/api/teams/:teamName/goal-partnerships/:scorerId/:assisterId', async (req, res) => {
+  const { teamName, scorerId, assisterId } = req.params;
+  try {
+    const seasons = await db.all('SELECT id FROM seasons WHERE team_name = ?', teamName) as any[];
+    if (seasons.length === 0) return res.json({ matches: [] });
+    const ids = seasons.map((s: any) => s.id);
+    const ph = ids.map(() => '?').join(',');
+    const matches = await db.all(
+      `SELECT m.opponent, m.goals_for, m.goals_against, m.match_date, m.competition, mg.minute, s.name as season_name
+       FROM match_goals mg
+       JOIN matches m ON mg.match_id = m.id
+       JOIN seasons s ON m.season_id = s.id
+       WHERE m.season_id IN (${ph}) AND mg.player_id = ? AND mg.assist_player_id = ? AND mg.is_own_goal = 0
+       ORDER BY m.match_date DESC, mg.minute ASC`,
+      ...ids, scorerId, assisterId) as any[];
+    res.json({ matches });
+  } catch (error: any) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
 // Goal partnerships for a season
 app.get('/api/seasons/:id/goal-partnerships', async (req, res) => {
   const seasonId = req.params.id;

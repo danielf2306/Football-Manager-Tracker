@@ -886,6 +886,7 @@ export default function App() {
   // Clutch Players
   const [clutchData, setClutchData] = useState<any>(null);
   const [clutchTab, setClutchTab] = useState<'overview' | 'late' | 'winning' | 'bigGame'>('overview');
+  const [expandedClutchPlayer, setExpandedClutchPlayer] = useState<string | null>(null);
 
   // Competition Analysis Modal
   const [showCompetitionAnalysis, setShowCompetitionAnalysis] = useState(false);
@@ -3612,18 +3613,50 @@ export default function App() {
                     <span className="text-[10px] text-gray-500 ml-auto">min 2 goals</span>
                   </div>
                   <div className="divide-y divide-gray-800/50">
-                    {filtered.slice(0, showAllHomePartnerships ? undefined : 5).map((p: any, i: number) => (
-                      <div key={i} className="px-4 py-2.5 flex items-center gap-2 hover:bg-gray-800/30 transition-colors">
-                        <span className="text-xs font-bold text-gray-600 w-5">#{i + 1}</span>
-                        <span className="text-sm text-blue-400 font-medium">{p.assister_name}</span>
-                        <span className="text-gray-600 text-xs">→</span>
-                        <span className="text-sm text-emerald-400 font-medium">{p.scorer_name}</span>
-                        <div className="ml-auto flex items-center gap-1">
-                          <span className="text-lg font-bold text-white">{p.count}</span>
-                          <span className="text-[9px] text-gray-500">goals</span>
+                    {filtered.slice(0, showAllHomePartnerships ? undefined : 5).map((p: any, i: number) => {
+                      const pKey = `${p.player_id}-${p.assist_player_id}`;
+                      const detailElId = `home-partnership-detail-${pKey}`;
+                      return (
+                      <div key={i}>
+                        <div className="px-4 py-2.5 flex items-center gap-2 hover:bg-gray-800/30 transition-colors cursor-pointer"
+                          onClick={async () => {
+                            const el = document.getElementById(detailElId);
+                            if (el && !el.classList.contains('hidden')) { el.classList.add('hidden'); return; }
+                            try {
+                              const teamName = teamOverviewData?.teamName;
+                              const res = await fetch(`/api/teams/${encodeURIComponent(teamName)}/goal-partnerships/${p.player_id}/${p.assist_player_id}`);
+                              const data = await res.json();
+                              const container = document.getElementById(detailElId);
+                              if (container) {
+                                container.innerHTML = (data.matches || []).map((m: any) =>
+                                  `<div class="flex items-center justify-between text-[10px] py-1.5 border-b border-gray-800/30 last:border-0">
+                                    <span class="text-purple-400 font-bold">${m.minute ? m.minute + "'" : ''}</span>
+                                    <span class="text-gray-300">${m.opponent}</span>
+                                    <span class="text-gray-500">${m.goals_for}-${m.goals_against}</span>
+                                    <span class="text-gray-500">${m.competition || ''}</span>
+                                    <span class="text-gray-600">${m.season_name || ''}</span>
+                                    <span class="text-gray-600">${m.match_date || ''}</span>
+                                  </div>`
+                                ).join('');
+                                container.classList.remove('hidden');
+                              }
+                            } catch (_) {}
+                          }}
+                        >
+                          <span className="text-xs font-bold text-gray-600 w-5">#{i + 1}</span>
+                          <span className="text-sm text-blue-400 font-medium">{p.assister_name}</span>
+                          <span className="text-gray-600 text-xs">→</span>
+                          <span className="text-sm text-emerald-400 font-medium">{p.scorer_name}</span>
+                          <div className="ml-auto flex items-center gap-1">
+                            <span className="text-lg font-bold text-white">{p.count}</span>
+                            <span className="text-[9px] text-gray-500">goals</span>
+                            <ChevronDown className="w-3.5 h-3.5 text-gray-600" />
+                          </div>
                         </div>
+                        <div id={detailElId} className="hidden bg-[#080812] rounded-b-lg px-3 py-2 border-x border-b border-gray-800/30 max-h-48 overflow-y-auto" />
                       </div>
-                    ))}
+                      );
+                    })}
                   </div>
                   {!showAllHomePartnerships && filtered.length > 5 && (
                     <button onClick={() => setShowAllHomePartnerships(true)} className="w-full p-3 text-sm font-medium hover:bg-gray-800/40 transition-colors flex items-center justify-center gap-1 border-t border-gray-800" style={{ color: theme.primary }}>
@@ -10026,54 +10059,135 @@ export default function App() {
                 ))}
               </div>
               <div className="divide-y divide-gray-800/50">
-                {clutchTab === 'overview' && clutchData.clutchPlayers?.slice(0, showAllClutchSeason ? undefined : 5).map((p: any, i: number) => (
-                  <div key={p.name} className="flex items-center justify-between py-2.5 px-1">
-                    <div className="flex items-center gap-2">
-                      <span className="text-gray-600 font-mono text-xs w-4">{i + 1}.</span>
-                      <button className="text-sm font-medium text-gray-200 hover:underline" style={{ color: i === 0 ? theme.primary : undefined }} onClick={() => navigateToPlayer(p.name)}>{p.name}</button>
+                {clutchTab === 'overview' && clutchData.clutchPlayers?.slice(0, showAllClutchSeason ? undefined : 5).map((p: any, i: number) => {
+                  const isExp = expandedClutchPlayer === `overview-${p.name}`;
+                  // Gather all details from sub-categories
+                  const late = clutchData.lateGoals?.find((x: any) => x.name === p.name);
+                  const winning = clutchData.winningGoals?.find((x: any) => x.name === p.name);
+                  const bigGame = clutchData.bigGamePlayers?.find((x: any) => x.name === p.name);
+                  const allDetails = [...(late?.details || []), ...(winning?.details || []), ...(bigGame?.details || [])];
+                  return (
+                  <div key={p.name}>
+                    <div className="flex items-center justify-between py-2.5 px-1 cursor-pointer hover:bg-gray-800/30 rounded transition-colors" onClick={() => setExpandedClutchPlayer(isExp ? null : `overview-${p.name}`)}>
+                      <div className="flex items-center gap-2">
+                        <span className="text-gray-600 font-mono text-xs w-4">{i + 1}.</span>
+                        <span className="text-sm font-medium text-gray-200" style={{ color: i === 0 ? theme.primary : undefined }}>{p.name}</span>
+                      </div>
+                      <div className="flex items-center gap-2 text-[10px]">
+                        {p.lateGoals > 0 && <span className="px-1.5 py-0.5 rounded bg-purple-500/15 text-purple-400 border border-purple-500/20">{p.lateGoals} late</span>}
+                        {p.winningGoals > 0 && <span className="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-400 border border-amber-500/20">{p.winningGoals} winners</span>}
+                        {p.bigGameGoals > 0 && <span className="px-1.5 py-0.5 rounded bg-cyan-500/15 text-cyan-400 border border-cyan-500/20">{p.bigGameGoals} big game</span>}
+                        <span className="font-bold text-white text-sm ml-1">{p.clutchScore}</span>
+                        <ChevronDown className={cn("w-3.5 h-3.5 text-gray-600 transition-transform", isExp && "rotate-180")} />
+                      </div>
                     </div>
-                    <div className="flex items-center gap-2 text-[10px]">
-                      {p.lateGoals > 0 && <span className="px-1.5 py-0.5 rounded bg-purple-500/15 text-purple-400 border border-purple-500/20">{p.lateGoals} late</span>}
-                      {p.winningGoals > 0 && <span className="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-400 border border-amber-500/20">{p.winningGoals} winners</span>}
-                      {p.bigGameGoals > 0 && <span className="px-1.5 py-0.5 rounded bg-cyan-500/15 text-cyan-400 border border-cyan-500/20">{p.bigGameGoals} big game</span>}
-                      <span className="font-bold text-white text-sm ml-1">{p.clutchScore}</span>
-                    </div>
+                    {isExp && allDetails.length > 0 && (
+                      <div className="ml-6 mb-2 bg-[#0a0a15] rounded-lg border border-gray-800/30 divide-y divide-gray-800/30 max-h-48 overflow-y-auto">
+                        {allDetails.map((d: any, di: number) => (
+                          <div key={di} className="flex items-center justify-between px-3 py-1.5 text-[10px]">
+                            <span className="text-gray-400">{d.minute ? `${d.minute}'` : ''}</span>
+                            <span className="text-gray-300">{d.opponent}</span>
+                            <span className="text-gray-500">{d.score}</span>
+                            <span className={cn("font-medium", d.competition?.includes('Cup') || d.competition?.includes('Champions') ? 'text-cyan-400' : 'text-gray-500')}>{d.competition}</span>
+                            <span className="text-gray-600">{d.match_date ? new Date(d.match_date + 'T00:00:00').toLocaleDateString('en-GB') : ''}</span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
                   </div>
-                ))}
-                {clutchTab === 'late' && clutchData.lateGoals?.slice(0, showAllClutchSeason ? undefined : 5).map((p: any, i: number) => (
-                  <div key={p.name} className="flex items-center justify-between py-2.5 px-1">
-                    <div className="flex items-center gap-2">
-                      <span className="text-gray-600 font-mono text-xs w-4">{i + 1}.</span>
-                      <button className="text-sm font-medium text-gray-200 hover:underline" onClick={() => navigateToPlayer(p.name)}>{p.name}</button>
+                  );
+                })}
+                {clutchTab === 'late' && clutchData.lateGoals?.slice(0, showAllClutchSeason ? undefined : 5).map((p: any, i: number) => {
+                  const isExp = expandedClutchPlayer === `late-${p.name}`;
+                  return (
+                  <div key={p.name}>
+                    <div className="flex items-center justify-between py-2.5 px-1 cursor-pointer hover:bg-gray-800/30 rounded transition-colors" onClick={() => setExpandedClutchPlayer(isExp ? null : `late-${p.name}`)}>
+                      <div className="flex items-center gap-2">
+                        <span className="text-gray-600 font-mono text-xs w-4">{i + 1}.</span>
+                        <span className="text-sm font-medium text-gray-200">{p.name}</span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span className="text-sm font-bold text-purple-400">{p.goals}</span>
+                        <span className="text-[10px] text-gray-500">{p.matches} matches</span>
+                        <ChevronDown className={cn("w-3.5 h-3.5 text-gray-600 transition-transform", isExp && "rotate-180")} />
+                      </div>
                     </div>
-                    <div className="flex items-center gap-2">
-                      <span className="text-sm font-bold text-purple-400">{p.goals}</span>
-                      <span className="text-[10px] text-gray-500">{p.matches} matches</span>
-                    </div>
+                    {isExp && p.details?.length > 0 && (
+                      <div className="ml-6 mb-2 bg-[#0a0a15] rounded-lg border border-gray-800/30 divide-y divide-gray-800/30 max-h-48 overflow-y-auto">
+                        {p.details.map((d: any, di: number) => (
+                          <div key={di} className="flex items-center justify-between px-3 py-1.5 text-[10px]">
+                            <span className="text-purple-400 font-bold">{d.minute}'</span>
+                            <span className="text-gray-300">{d.opponent}</span>
+                            <span className="text-gray-500">{d.score}</span>
+                            <span className="text-gray-600">{d.match_date ? new Date(d.match_date + 'T00:00:00').toLocaleDateString('en-GB') : ''}</span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
                   </div>
-                ))}
-                {clutchTab === 'winning' && clutchData.winningGoals?.slice(0, showAllClutchSeason ? undefined : 5).map((p: any, i: number) => (
-                  <div key={p.name} className="flex items-center justify-between py-2.5 px-1">
-                    <div className="flex items-center gap-2">
-                      <span className="text-gray-600 font-mono text-xs w-4">{i + 1}.</span>
-                      <button className="text-sm font-medium text-gray-200 hover:underline" onClick={() => navigateToPlayer(p.name)}>{p.name}</button>
+                  );
+                })}
+                {clutchTab === 'winning' && clutchData.winningGoals?.slice(0, showAllClutchSeason ? undefined : 5).map((p: any, i: number) => {
+                  const isExp = expandedClutchPlayer === `winning-${p.name}`;
+                  return (
+                  <div key={p.name}>
+                    <div className="flex items-center justify-between py-2.5 px-1 cursor-pointer hover:bg-gray-800/30 rounded transition-colors" onClick={() => setExpandedClutchPlayer(isExp ? null : `winning-${p.name}`)}>
+                      <div className="flex items-center gap-2">
+                        <span className="text-gray-600 font-mono text-xs w-4">{i + 1}.</span>
+                        <span className="text-sm font-medium text-gray-200">{p.name}</span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span className="text-sm font-bold text-amber-400">{p.goals} winners</span>
+                        <ChevronDown className={cn("w-3.5 h-3.5 text-gray-600 transition-transform", isExp && "rotate-180")} />
+                      </div>
                     </div>
-                    <span className="text-sm font-bold text-amber-400">{p.goals} winners</span>
+                    {isExp && p.details?.length > 0 && (
+                      <div className="ml-6 mb-2 bg-[#0a0a15] rounded-lg border border-gray-800/30 divide-y divide-gray-800/30 max-h-48 overflow-y-auto">
+                        {p.details.map((d: any, di: number) => (
+                          <div key={di} className="flex items-center justify-between px-3 py-1.5 text-[10px]">
+                            <span className="text-amber-400 font-bold">{d.minute ? `${d.minute}'` : ''}</span>
+                            <span className="text-gray-300">{d.opponent}</span>
+                            <span className="text-gray-500">{d.score}</span>
+                            <span className="text-gray-600">{d.match_date ? new Date(d.match_date + 'T00:00:00').toLocaleDateString('en-GB') : ''}</span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
                   </div>
-                ))}
-                {clutchTab === 'bigGame' && clutchData.bigGamePlayers?.slice(0, showAllClutchSeason ? undefined : 5).map((p: any, i: number) => (
-                  <div key={p.name} className="flex items-center justify-between py-2.5 px-1">
-                    <div className="flex items-center gap-2">
-                      <span className="text-gray-600 font-mono text-xs w-4">{i + 1}.</span>
-                      <button className="text-sm font-medium text-gray-200 hover:underline" onClick={() => navigateToPlayer(p.name)}>{p.name}</button>
+                  );
+                })}
+                {clutchTab === 'bigGame' && clutchData.bigGamePlayers?.slice(0, showAllClutchSeason ? undefined : 5).map((p: any, i: number) => {
+                  const isExp = expandedClutchPlayer === `bigGame-${p.name}`;
+                  return (
+                  <div key={p.name}>
+                    <div className="flex items-center justify-between py-2.5 px-1 cursor-pointer hover:bg-gray-800/30 rounded transition-colors" onClick={() => setExpandedClutchPlayer(isExp ? null : `bigGame-${p.name}`)}>
+                      <div className="flex items-center gap-2">
+                        <span className="text-gray-600 font-mono text-xs w-4">{i + 1}.</span>
+                        <span className="text-sm font-medium text-gray-200">{p.name}</span>
+                      </div>
+                      <div className="flex items-center gap-2 text-[10px]">
+                        <span className="text-cyan-400">{p.goals}G</span>
+                        <span className="text-blue-400">{p.assists}A</span>
+                        <span className="text-gray-500">{p.matches} matches</span>
+                        <ChevronDown className={cn("w-3.5 h-3.5 text-gray-600 transition-transform", isExp && "rotate-180")} />
+                      </div>
                     </div>
-                    <div className="flex items-center gap-2 text-[10px]">
-                      <span className="text-cyan-400">{p.goals}G</span>
-                      <span className="text-blue-400">{p.assists}A</span>
-                      <span className="text-gray-500">{p.matches} matches</span>
-                    </div>
+                    {isExp && p.details?.length > 0 && (
+                      <div className="ml-6 mb-2 bg-[#0a0a15] rounded-lg border border-gray-800/30 divide-y divide-gray-800/30 max-h-48 overflow-y-auto">
+                        {p.details.map((d: any, di: number) => (
+                          <div key={di} className="flex items-center justify-between px-3 py-1.5 text-[10px]">
+                            <span className="text-cyan-400 font-bold">{d.minute ? `${d.minute}'` : ''}</span>
+                            <span className="text-gray-300">{d.opponent}</span>
+                            <span className="text-gray-500">{d.score}</span>
+                            <span className="text-gray-500">{d.competition}</span>
+                            <span className="text-gray-600">{d.match_date ? new Date(d.match_date + 'T00:00:00').toLocaleDateString('en-GB') : ''}</span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
                   </div>
-                ))}
+                  );
+                })}
                 {!showAllClutchSeason && (() => {
                   const currentList = clutchTab === 'overview' ? clutchData.clutchPlayers : clutchTab === 'late' ? clutchData.lateGoals : clutchTab === 'winning' ? clutchData.winningGoals : clutchData.bigGamePlayers;
                   return currentList?.length > 5 ? (
