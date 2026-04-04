@@ -909,6 +909,16 @@ export default function App() {
   const [homePartnershipsData, setHomePartnershipsData] = useState<any>(null);
   const [showAllHomePartnerships, setShowAllHomePartnerships] = useState(false);
 
+  // Home page expand/sort states
+  const [showAllHomeScorers, setShowAllHomeScorers] = useState(false);
+  const [showAllHomeAssisters, setShowAllHomeAssisters] = useState(false);
+  const [showAllHomeRated, setShowAllHomeRated] = useState(false);
+  const [showAllHomeApps, setShowAllHomeApps] = useState(false);
+  const [homeScorerSort, setHomeScorerSort] = useState<'goals' | 'assists' | 'matches' | 'avgRating'>('goals');
+  const [homeAssisterSort, setHomeAssisterSort] = useState<'assists' | 'goals' | 'matches' | 'avgRating'>('assists');
+  const [homeRatedSort, setHomeRatedSort] = useState<'avgRating' | 'goals' | 'assists' | 'matches'>('avgRating');
+  const [homeAppsSort, setHomeAppsSort] = useState<'matches' | 'goals' | 'assists' | 'avgRating'>('matches');
+
   // Section layout reorder
   const DEFAULT_SECTION_ORDER = ['section-totals', 'section-last-match', 'section-matches', 'section-advanced-stats', 'section-top-scorers', 'section-contributions', 'section-position-charts', 'section-streaks', 'section-ratings', 'section-momentum-form', 'section-home-away', 'section-home-away-detail', 'section-goals-timing', 'section-partnerships', 'section-impact', 'section-perf-month', 'section-milestones', 'section-rival-manager', 'section-rival-teams', 'section-clutch-players', 'section-timeline', 'section-projection', 'section-team-profile', 'section-dominance', 'section-half-season', 'section-appearances', 'section-upload'];
   const [sectionOrder, setSectionOrder] = useState<string[]>(() => {
@@ -3294,74 +3304,90 @@ export default function App() {
 
             {/* Top Scorers & Top Assisters */}
             {teamOverviewData.topPlayers.length > 0 && (() => {
-              const topScorers = teamOverviewData.topPlayers.filter((p: any) => p.goals > 0).sort((a: any, b: any) => b.goals - a.goals).slice(0, 10);
-              const topAssisters = teamOverviewData.topPlayers.filter((p: any) => p.assists > 0).sort((a: any, b: any) => b.assists - a.assists).slice(0, 10);
-              const topRated = teamOverviewData.topPlayers.filter((p: any) => p.avgRating > 0 && p.matches >= 25).sort((a: any, b: any) => b.avgRating - a.avgRating).slice(0, 10);
+              const allPlayers = teamOverviewData.topPlayers;
+              const sortPlayers = (list: any[], sortKey: string) => [...list].sort((a: any, b: any) => {
+                if (sortKey === 'avgRating') return (b.avgRating || 0) - (a.avgRating || 0);
+                return (b[sortKey] || 0) - (a[sortKey] || 0);
+              });
+              const sortButtons = (current: string, setter: any, options: { key: string; label: string }[]) => (
+                <div className="flex gap-0.5 ml-auto">
+                  {options.map(o => (
+                    <button key={o.key} onClick={() => setter(o.key)}
+                      className={cn("text-[8px] px-1 py-0.5 rounded transition-colors", current === o.key ? 'bg-gray-600 text-white' : 'text-gray-600 hover:text-gray-400')}>
+                      {o.label}
+                    </button>
+                  ))}
+                </div>
+              );
+              const scorersList = sortPlayers(allPlayers.filter((p: any) => p.goals > 0), homeScorerSort);
+              const assistersList = sortPlayers(allPlayers.filter((p: any) => p.assists > 0), homeAssisterSort);
+              const ratedList = sortPlayers(allPlayers.filter((p: any) => p.avgRating > 0 && p.matches >= 25), homeRatedSort);
+              const appsList = sortPlayers(allPlayers, homeAppsSort);
+              const renderList = (list: any[], showAll: boolean, setShowAll: (v: boolean) => void, sortKey: string, color: string) => (
+                <>
+                  <div className="space-y-1">
+                    {list.slice(0, showAll ? undefined : 10).map((p: any, i: number) => (
+                      <div key={p.name} className="flex items-center justify-between px-3 py-1.5 rounded-lg bg-gray-800/30 hover:bg-gray-800/50 transition-colors">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span className="text-[10px] text-gray-600 w-4 text-right flex-shrink-0">{i + 1}</span>
+                          <span className="text-sm text-gray-300 truncate">{p.name}</span>
+                        </div>
+                        <div className="flex items-center gap-2 flex-shrink-0 text-[10px]">
+                          <span className={sortKey === 'goals' ? `font-bold ${color}` : 'text-gray-600'}>{p.goals}G</span>
+                          <span className={sortKey === 'assists' ? `font-bold ${color}` : 'text-gray-600'}>{p.assists}A</span>
+                          <span className={sortKey === 'matches' ? `font-bold ${color}` : 'text-gray-600'}>{p.matches}P</span>
+                          {p.avgRating > 0 && <span className={sortKey === 'avgRating' ? `font-bold ${color}` : 'text-gray-600'}>{p.avgRating}</span>}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                  {!showAll && list.length > 10 && (
+                    <button onClick={() => setShowAll(true)} className="w-full p-2 text-xs font-medium hover:bg-gray-800/40 transition-colors flex items-center justify-center gap-1 mt-1 rounded-lg" style={{ color: theme.primary }}>
+                      <ChevronDown className="w-3.5 h-3.5" /> View All {list.length}
+                    </button>
+                  )}
+                </>
+              );
               return (
+                <>
                 <div id="home-top-players" className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                  {/* Top Scorers */}
-                  {topScorers.length > 0 && (
+                  {scorersList.length > 0 && (
                     <div className="bg-[#12121c] rounded-xl border border-gray-800 p-4">
                       <p className="text-[10px] sm:text-xs text-gray-400 uppercase tracking-wider mb-3 flex items-center gap-1 font-semibold">
                         <Target className="w-3.5 h-3.5 text-emerald-400" /> Top Scorers
-                        <span className="ml-auto text-[10px] font-bold text-emerald-400 bg-emerald-500/10 px-1.5 py-0.5 rounded">{topScorers.reduce((a: number, p: any) => a + p.goals, 0)}</span>
+                        {sortButtons(homeScorerSort, setHomeScorerSort, [{ key: 'goals', label: 'G' }, { key: 'assists', label: 'A' }, { key: 'matches', label: 'P' }, { key: 'avgRating', label: 'Rtg' }])}
                       </p>
-                      <div className="space-y-1">
-                        {topScorers.map((p: any, i: number) => (
-                          <div key={p.name} className="flex items-center justify-between px-3 py-1.5 rounded-lg bg-gray-800/30 hover:bg-gray-800/50 transition-colors">
-                            <div className="flex items-center gap-2">
-                              <span className="text-[10px] text-gray-600 w-4 text-right">{i + 1}</span>
-                              <span className="text-sm text-gray-300">{p.name}</span>
-                              <span className="text-[10px] text-gray-600">{p.matches} apps</span>
-                            </div>
-                            <span className="text-xs text-emerald-400 font-bold">{p.goals}</span>
-                          </div>
-                        ))}
-                      </div>
+                      {renderList(scorersList, showAllHomeScorers, setShowAllHomeScorers, homeScorerSort, 'text-emerald-400')}
                     </div>
                   )}
-                  {/* Top Assisters */}
-                  {topAssisters.length > 0 && (
+                  {assistersList.length > 0 && (
                     <div className="bg-[#12121c] rounded-xl border border-gray-800 p-4">
                       <p className="text-[10px] sm:text-xs text-gray-400 uppercase tracking-wider mb-3 flex items-center gap-1 font-semibold">
                         <TrendingUp className="w-3.5 h-3.5 text-blue-400" /> Top Assisters
-                        <span className="ml-auto text-[10px] font-bold text-blue-400 bg-blue-500/10 px-1.5 py-0.5 rounded">{topAssisters.reduce((a: number, p: any) => a + p.assists, 0)}</span>
+                        {sortButtons(homeAssisterSort, setHomeAssisterSort, [{ key: 'assists', label: 'A' }, { key: 'goals', label: 'G' }, { key: 'matches', label: 'P' }, { key: 'avgRating', label: 'Rtg' }])}
                       </p>
-                      <div className="space-y-1">
-                        {topAssisters.map((p: any, i: number) => (
-                          <div key={p.name} className="flex items-center justify-between px-3 py-1.5 rounded-lg bg-gray-800/30 hover:bg-gray-800/50 transition-colors">
-                            <div className="flex items-center gap-2">
-                              <span className="text-[10px] text-gray-600 w-4 text-right">{i + 1}</span>
-                              <span className="text-sm text-gray-300">{p.name}</span>
-                              <span className="text-[10px] text-gray-600">{p.matches} apps</span>
-                            </div>
-                            <span className="text-xs text-blue-400 font-bold">{p.assists}</span>
-                          </div>
-                        ))}
-                      </div>
+                      {renderList(assistersList, showAllHomeAssisters, setShowAllHomeAssisters, homeAssisterSort, 'text-blue-400')}
                     </div>
                   )}
-                  {/* Top Players (by avg rating) */}
-                  {topRated.length > 0 && (
+                  {ratedList.length > 0 && (
                     <div className="bg-[#12121c] rounded-xl border border-gray-800 p-4">
                       <p className="text-[10px] sm:text-xs text-gray-400 uppercase tracking-wider mb-3 flex items-center gap-1 font-semibold">
-                        <Star className="w-3.5 h-3.5 text-amber-400" /> Top Players
+                        <Star className="w-3.5 h-3.5 text-amber-400" /> Top Rated (25+ apps)
+                        {sortButtons(homeRatedSort, setHomeRatedSort, [{ key: 'avgRating', label: 'Rtg' }, { key: 'goals', label: 'G' }, { key: 'assists', label: 'A' }, { key: 'matches', label: 'P' }])}
                       </p>
-                      <div className="space-y-1">
-                        {topRated.map((p: any, i: number) => (
-                          <div key={p.name} className="flex items-center justify-between px-3 py-1.5 rounded-lg bg-gray-800/30 hover:bg-gray-800/50 transition-colors">
-                            <div className="flex items-center gap-2">
-                              <span className="text-[10px] text-gray-600 w-4 text-right">{i + 1}</span>
-                              <span className="text-sm text-gray-300">{p.name}</span>
-                              <span className="text-[10px] text-gray-600">{p.matches} apps</span>
-                            </div>
-                            <span className="text-[10px] font-bold text-amber-400 bg-amber-400/10 px-1.5 py-0.5 rounded">{p.avgRating}</span>
-                          </div>
-                        ))}
-                      </div>
+                      {renderList(ratedList, showAllHomeRated, setShowAllHomeRated, homeRatedSort, 'text-amber-400')}
                     </div>
                   )}
                 </div>
+                {/* All-Time Appearances */}
+                <div id="home-appearances" className="bg-[#12121c] rounded-xl border border-gray-800 p-4">
+                  <p className="text-[10px] sm:text-xs text-gray-400 uppercase tracking-wider mb-3 flex items-center gap-1 font-semibold">
+                    <Users className="w-3.5 h-3.5" style={{ color: theme.primary }} /> All-Time Appearances
+                    {sortButtons(homeAppsSort, setHomeAppsSort, [{ key: 'matches', label: 'P' }, { key: 'goals', label: 'G' }, { key: 'assists', label: 'A' }, { key: 'avgRating', label: 'Rtg' }])}
+                  </p>
+                  {renderList(appsList, showAllHomeApps, setShowAllHomeApps, homeAppsSort, 'text-white')}
+                </div>
+                </>
               );
             })()}
 
@@ -10733,6 +10759,7 @@ export default function App() {
                     { id: 'home-seasons', label: 'Season by Season', icon: <Calendar className="w-3.5 h-3.5" /> },
                     { id: 'home-rivals', label: 'Rival Teams', icon: <Swords className="w-3.5 h-3.5" /> },
                     { id: 'home-clutch', label: 'Clutch Players', icon: <Zap className="w-3.5 h-3.5" /> },
+                    { id: 'home-appearances', label: 'Appearances', icon: <Users className="w-3.5 h-3.5" /> },
                     { id: 'home-partnerships', label: 'Goal Partnerships', icon: <GitBranch className="w-3.5 h-3.5" /> },
                   ]).map(item => (
                     <button

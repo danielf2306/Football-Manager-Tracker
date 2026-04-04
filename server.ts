@@ -3114,7 +3114,13 @@ app.get('/api/teams/:teamName/rivals', async (req, res) => {
           matchHistory: o.matches.slice(-10), // Last 10 matches
         };
       })
-      .sort((a, b) => b.rivalScore - a.rivalScore);
+      .sort((a, b) => {
+        // Sort by matches played first, then by loss rate (how tough they are)
+        if (b.matches !== a.matches) return b.matches - a.matches;
+        // Same matches: sort by losses (more losses = tougher rival)
+        if (b.losses !== a.losses) return b.losses - a.losses;
+        return b.rivalScore - a.rivalScore;
+      });
 
     res.json({ rivals });
   } catch (error: any) {
