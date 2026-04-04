@@ -937,6 +937,44 @@ export default function App() {
   });
   const [isEditingLayout, setIsEditingLayout] = useState(false);
 
+  // Home page section order
+  const DEFAULT_HOME_ORDER = ['home-record', 'home-advanced', 'home-trophies', 'home-streaks', 'home-competitions', 'home-top-players', 'home-appearances', 'home-seasons', 'home-rivals', 'home-clutch', 'home-partnerships'];
+  const HOME_SECTION_LABELS: Record<string, string> = {
+    'home-record': 'Overall Record',
+    'home-advanced': 'Advanced Stats',
+    'home-trophies': 'Trophies',
+    'home-streaks': 'All-Time Streaks',
+    'home-competitions': 'By Competition',
+    'home-top-players': 'Top Players',
+    'home-appearances': 'Appearances',
+    'home-seasons': 'Season by Season',
+    'home-rivals': 'Rival Teams',
+    'home-clutch': 'Clutch Players',
+    'home-partnerships': 'Goal Partnerships',
+  };
+  const [homeSectionOrder, setHomeSectionOrder] = useState<string[]>(() => {
+    try {
+      const saved = localStorage.getItem('fm-home-section-order');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        const allSections = new Set(DEFAULT_HOME_ORDER);
+        const validSaved = parsed.filter((s: string) => allSections.has(s));
+        const missing = DEFAULT_HOME_ORDER.filter(s => !validSaved.includes(s));
+        return [...validSaved, ...missing];
+      }
+    } catch {}
+    return DEFAULT_HOME_ORDER;
+  });
+  const saveHomeSectionOrder = (order: string[]) => {
+    setHomeSectionOrder(order);
+    localStorage.setItem('fm-home-section-order', JSON.stringify(order));
+    fetch('/api/preferences/home-section-order', {
+      method: 'PUT', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ value: JSON.stringify(order) })
+    }).catch(() => {});
+  };
+  const homeSectionStyle = (id: string): React.CSSProperties => ({ order: homeSectionOrder.indexOf(id) });
+
   // What If simulator (Option 15)
   const [showWhatIf, setShowWhatIf] = useState(false);
   const [whatIfChanges, setWhatIfChanges] = useState<Record<number, 'W' | 'D' | 'L' | null>>({});
@@ -2780,7 +2818,7 @@ export default function App() {
                 </div>
               )}
             </div>
-            {selectedSeason && matches.length > 0 && (
+            {((selectedSeason && matches.length > 0) || (!selectedSeason && teamOverviewData)) && (
               <button
                 onClick={() => { setIsEditingLayout(!isEditingLayout); setIsSideNavOpen(false); }}
                 className={cn("p-1.5 rounded-md transition-colors", isEditingLayout ? "text-blue-400 bg-blue-500/20 hover:bg-blue-500/30" : "text-white/80 hover:text-white hover:bg-white/10")}
@@ -2959,7 +2997,7 @@ export default function App() {
 
         {/* Team Home Page - All-Time Stats */}
         {!selectedSeason && teamOverviewData && (
-          <div className="space-y-4 sm:space-y-6">
+          <div className="flex flex-col gap-4 sm:gap-6">
             {/* Team Name Header */}
             <div className="text-center py-4">
               <h2 className="text-3xl sm:text-5xl font-extrabold text-white tracking-tight">
@@ -3015,7 +3053,7 @@ export default function App() {
             )}
 
             {/* Overall Record */}
-            <div id="home-record" className="grid grid-cols-4 gap-2 sm:gap-3">
+            <div id="home-record" style={homeSectionStyle('home-record')} className="grid grid-cols-4 gap-2 sm:gap-3">
               <div className="bg-[#12121c] rounded-xl border border-gray-800 p-3 sm:p-4 text-center">
                 <p className="text-[10px] sm:text-xs text-gray-400 font-semibold uppercase mb-1">Played</p>
                 <p className="text-xl sm:text-2xl font-bold text-white">{teamOverviewData.record.totalMatches}</p>
@@ -3058,7 +3096,7 @@ export default function App() {
 
             {/* Advanced Stats */}
             {teamOverviewData.stats.advancedMatchCount > 0 && (
-            <div id="home-advanced" className="bg-[#12121c] rounded-xl border border-gray-800 p-4">
+            <div id="home-advanced" style={homeSectionStyle('home-advanced')} className="bg-[#12121c] rounded-xl border border-gray-800 p-4">
               <p className="text-[10px] sm:text-xs text-gray-400 uppercase tracking-wider mb-3 flex items-center gap-1 font-semibold">
                 <Activity className="w-3.5 h-3.5" /> Advanced Stats (Averages)
               </p>
@@ -3093,7 +3131,7 @@ export default function App() {
             )}
 
             {/* Trophies - Summary by Competition */}
-            <div id="home-trophies" className="bg-[#12121c] rounded-xl border border-gray-800 p-4">
+            <div id="home-trophies" style={homeSectionStyle('home-trophies')} className="bg-[#12121c] rounded-xl border border-gray-800 p-4">
               <div
                 className="flex items-center justify-between cursor-pointer"
                 onClick={() => setTrophySectionExpanded(!trophySectionExpanded)}
@@ -3211,7 +3249,7 @@ export default function App() {
 
             {/* All-Time Best Streaks */}
             {teamOverviewData.allTimeStreaks && (
-              <div id="home-streaks" className="bg-[#12121c] rounded-xl border border-gray-800 overflow-hidden">
+              <div id="home-streaks" style={homeSectionStyle('home-streaks')} className="bg-[#12121c] rounded-xl border border-gray-800 overflow-hidden">
                 <div className="px-4 py-3 border-b border-gray-800 flex items-center gap-2">
                   <Flame className="w-4 h-4 text-orange-400" />
                   <p className="text-[10px] sm:text-xs text-gray-400 uppercase tracking-wider font-semibold">All-Time Best Streaks</p>
@@ -3270,7 +3308,7 @@ export default function App() {
             )}
 
             {/* Competition Breakdown */}
-            <div id="home-competitions" className="bg-[#12121c] rounded-xl border border-gray-800 p-4">
+            <div id="home-competitions" style={homeSectionStyle('home-competitions')} className="bg-[#12121c] rounded-xl border border-gray-800 p-4">
               <p className="text-[10px] sm:text-xs text-gray-400 uppercase tracking-wider mb-3 flex items-center gap-1 font-semibold">
                 <Shield className="w-3.5 h-3.5" /> By Competition
                 {homeCompetitionFilter !== 'All' && (
@@ -3350,7 +3388,7 @@ export default function App() {
               );
               return (
                 <>
-                <div id="home-top-players" className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div id="home-top-players" style={homeSectionStyle('home-top-players')} className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                   {scorersList.length > 0 && (
                     <div className="bg-[#12121c] rounded-xl border border-gray-800 p-4">
                       <p className="text-[10px] sm:text-xs text-gray-400 uppercase tracking-wider mb-3 flex items-center gap-1 font-semibold">
@@ -3380,7 +3418,7 @@ export default function App() {
                   )}
                 </div>
                 {/* All-Time Appearances */}
-                <div id="home-appearances" className="bg-[#12121c] rounded-xl border border-gray-800 p-4">
+                <div id="home-appearances" style={homeSectionStyle('home-appearances')} className="bg-[#12121c] rounded-xl border border-gray-800 p-4">
                   <p className="text-[10px] sm:text-xs text-gray-400 uppercase tracking-wider mb-3 flex items-center gap-1 font-semibold">
                     <Users className="w-3.5 h-3.5" style={{ color: theme.primary }} /> All-Time Appearances
                     {sortButtons(homeAppsSort, setHomeAppsSort, [{ key: 'matches', label: 'P' }, { key: 'goals', label: 'G' }, { key: 'assists', label: 'A' }, { key: 'avgRating', label: 'Rtg' }])}
@@ -3392,7 +3430,7 @@ export default function App() {
             })()}
 
             {/* Season by Season */}
-            <div id="home-seasons" className="bg-[#12121c] rounded-xl border border-gray-800 p-4">
+            <div id="home-seasons" style={homeSectionStyle('home-seasons')} className="bg-[#12121c] rounded-xl border border-gray-800 p-4">
               <p className="text-[10px] sm:text-xs text-gray-400 uppercase tracking-wider mb-3 flex items-center gap-1 font-semibold">
                 <Calendar className="w-3.5 h-3.5" /> Season by Season
               </p>
@@ -3431,7 +3469,7 @@ export default function App() {
 
             {/* Rival Teams (Cross-Season) */}
             {rivalsData?.rivals?.length > 0 && (
-              <div id="home-rivals" className="bg-[#12121c] rounded-xl border border-gray-800 overflow-hidden">
+              <div id="home-rivals" style={homeSectionStyle('home-rivals')} className="bg-[#12121c] rounded-xl border border-gray-800 overflow-hidden">
                 <div className="px-4 py-3 border-b border-gray-800 flex items-center gap-2">
                   <Swords className="w-4 h-4 text-rose-400" />
                   <p className="text-sm font-bold text-white">Rival Teams</p>
@@ -3553,7 +3591,7 @@ export default function App() {
 
             {/* Clutch Players (Cross-Season) */}
             {clutchData?.clutchPlayers?.length > 0 && !selectedSeason && (
-              <div id="home-clutch" className="bg-[#12121c] rounded-xl border border-gray-800 overflow-hidden">
+              <div id="home-clutch" style={homeSectionStyle('home-clutch')} className="bg-[#12121c] rounded-xl border border-gray-800 overflow-hidden">
                 <div className="px-4 py-3 border-b border-gray-800 flex items-center gap-2">
                   <Zap className="w-4 h-4 text-amber-400" />
                   <p className="text-sm font-bold text-white">Clutch Players</p>
@@ -3632,7 +3670,7 @@ export default function App() {
               const filtered = homePartnershipsData.partnerships.filter((p: any) => Number(p.count) >= 2);
               if (filtered.length === 0) return null;
               return (
-                <div id="home-partnerships" className="bg-[#12121c] rounded-xl border border-gray-800 overflow-hidden">
+                <div id="home-partnerships" style={homeSectionStyle('home-partnerships')} className="bg-[#12121c] rounded-xl border border-gray-800 overflow-hidden">
                   <div className="px-4 py-3 border-b border-gray-800 flex items-center gap-2">
                     <GitBranch className="w-4 h-4" style={{ color: theme.primary }} />
                     <p className="text-sm font-bold text-white">All-Time Goal Partnerships</p>
@@ -10703,6 +10741,85 @@ export default function App() {
             </motion.div>
           )}
         </AnimatePresence>
+
+          {/* Home Page Layout Editor */}
+          {isEditingLayout && !selectedSeason && teamOverviewData && (
+            <motion.div
+              initial={{ opacity: 0, x: 300 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: 300 }}
+              transition={{ type: 'spring', damping: 25, stiffness: 300 }}
+              className="fixed top-14 sm:top-20 right-2 sm:right-4 z-50 w-72 max-h-[80vh] bg-[#12121c] border border-gray-700 rounded-2xl shadow-2xl shadow-black/60 overflow-hidden"
+            >
+              <div className="px-4 py-3 border-b border-gray-800 flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Settings className="w-4 h-4 text-blue-400" />
+                  <span className="text-sm font-bold text-white">Edit Home Layout</span>
+                </div>
+                <div className="flex items-center gap-1">
+                  <button onClick={() => { setHomeSectionOrder(DEFAULT_HOME_ORDER); localStorage.removeItem('fm-home-section-order'); }} className="p-1.5 text-gray-500 hover:text-amber-400 transition-colors" title="Reset to default order"><RotateCcw className="w-3.5 h-3.5" /></button>
+                  <button onClick={() => setIsEditingLayout(false)} className="p-1.5 text-gray-500 hover:text-white transition-colors"><X className="w-4 h-4" /></button>
+                </div>
+              </div>
+              <div className="overflow-y-auto max-h-[calc(80vh-56px)]">
+                <div className="p-2 space-y-1">
+                  {homeSectionOrder.map((sectionId, idx) => {
+                    const label = HOME_SECTION_LABELS[sectionId];
+                    if (!label) return null;
+                    const homeNavIcons: Record<string, React.ReactNode> = {
+                      'home-record': <BarChart3 className="w-3.5 h-3.5" />,
+                      'home-advanced': <Activity className="w-3.5 h-3.5" />,
+                      'home-trophies': <Trophy className="w-3.5 h-3.5" />,
+                      'home-streaks': <Flame className="w-3.5 h-3.5" />,
+                      'home-competitions': <Shield className="w-3.5 h-3.5" />,
+                      'home-top-players': <Target className="w-3.5 h-3.5" />,
+                      'home-appearances': <Users className="w-3.5 h-3.5" />,
+                      'home-seasons': <Calendar className="w-3.5 h-3.5" />,
+                      'home-rivals': <Swords className="w-3.5 h-3.5" />,
+                      'home-clutch': <Zap className="w-3.5 h-3.5" />,
+                      'home-partnerships': <GitBranch className="w-3.5 h-3.5" />,
+                    };
+                    return (
+                      <div
+                        key={sectionId}
+                        draggable
+                        onDragStart={(e) => { e.dataTransfer.setData('text/plain', sectionId); (e.currentTarget as HTMLElement).style.opacity = '0.5'; }}
+                        onDragEnd={(e) => { (e.currentTarget as HTMLElement).style.opacity = '1'; }}
+                        onDragOver={(e) => { e.preventDefault(); (e.currentTarget as HTMLElement).classList.add('ring-2', 'ring-blue-500'); }}
+                        onDragLeave={(e) => { (e.currentTarget as HTMLElement).classList.remove('ring-2', 'ring-blue-500'); }}
+                        onDrop={(e) => {
+                          e.preventDefault();
+                          (e.currentTarget as HTMLElement).classList.remove('ring-2', 'ring-blue-500');
+                          const fromId = e.dataTransfer.getData('text/plain');
+                          if (fromId && fromId !== sectionId) {
+                            const newOrder = [...homeSectionOrder];
+                            const fromIndex = newOrder.indexOf(fromId);
+                            const toIndex = newOrder.indexOf(sectionId);
+                            newOrder.splice(fromIndex, 1);
+                            newOrder.splice(toIndex, 0, fromId);
+                            saveHomeSectionOrder(newOrder);
+                          }
+                        }}
+                        data-reorder-id={sectionId}
+                        className="flex items-center gap-2 px-3 py-2.5 bg-[#0f0f1a] border border-gray-800/50 rounded-xl cursor-grab active:cursor-grabbing hover:border-gray-600 transition-all select-none touch-none"
+                      >
+                        <GripVertical className="w-4 h-4 text-gray-600 flex-shrink-0" />
+                        <span className="text-gray-500 flex-shrink-0">{homeNavIcons[sectionId]}</span>
+                        <span className="text-sm text-gray-300 flex-1 truncate">{label}</span>
+                        <div className="flex items-center gap-0.5 flex-shrink-0">
+                          <button onClick={(e) => { e.stopPropagation(); const n = [...homeSectionOrder]; const i = n.indexOf(sectionId); if (i > 0) { [n[i-1], n[i]] = [n[i], n[i-1]]; saveHomeSectionOrder(n); } }} disabled={idx === 0} className="p-1 text-gray-500 hover:text-white disabled:opacity-20 transition-colors"><ChevronUp className="w-3.5 h-3.5" /></button>
+                          <button onClick={(e) => { e.stopPropagation(); const n = [...homeSectionOrder]; const i = n.indexOf(sectionId); if (i < n.length - 1) { [n[i], n[i+1]] = [n[i+1], n[i]]; saveHomeSectionOrder(n); } }} disabled={idx === homeSectionOrder.length - 1} className="p-1 text-gray-500 hover:text-white disabled:opacity-20 transition-colors"><ChevronDown className="w-3.5 h-3.5" /></button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+              <div className="px-4 py-2.5 border-t border-gray-800 text-center">
+                <p className="text-[10px] text-gray-600">Drag items or use arrows to reorder sections</p>
+              </div>
+            </motion.div>
+          )}
 
         {/* Side Navigation Menu (dropdown from header) */}
         {((selectedSeason && matches.length > 0) || (!selectedSeason && teamOverviewData)) && (
