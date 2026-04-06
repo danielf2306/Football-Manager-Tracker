@@ -810,11 +810,31 @@ app.post('/api/hall-of-fame/:teamName', async (req, res) => {
   const teamName = req.params.teamName;
   const { category, playerName, value, numericValue, detail, shirtNumber, isFromFm } = req.body;
   try {
-    const maxOrder = await db.get('SELECT MAX(sort_order) as max FROM hall_of_fame WHERE team_name = ? AND category = ?', teamName, category) as any;
-    await db.run(
-      'INSERT INTO hall_of_fame (team_name, category, player_name, value, numeric_value, detail, shirt_number, is_from_fm, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
-      teamName, category, playerName || null, value, numericValue || 0, detail || null, shirtNumber || null, isFromFm ? 1 : 0, (maxOrder?.max || 0) + 1
-    );
+    // Check if player already exists in this category - if so, update instead of duplicating
+    if (playerName) {
+      const existing = db.prepare('SELECT id FROM hall_of_fame WHERE team_name = ? AND category = ? AND player_name = ?').get(teamName, category, playerName) as any;
+      if (existing) {
+        db.prepare(
+          'UPDATE hall_of_fame SET value = ?, numeric_value = ?, detail = ?, shirt_number = COALESCE(?, shirt_number), is_from_fm = ? WHERE id = ?'
+        ).run(value, numericValue || 0, detail || null, shirtNumber || null, isFromFm ? 1 : 0, existing.id);
+        // Propagate shirt_number across all categories for same player
+        if (shirtNumber) {
+          db.prepare('UPDATE hall_of_fame SET shirt_number = ? WHERE team_name = ? AND player_name = ? AND shirt_number IS NOT ?')
+            .run(shirtNumber, teamName, playerName, shirtNumber);
+        }
+        res.json({ success: true, merged: true });
+        return;
+      }
+    }
+    const maxOrder = db.prepare('SELECT MAX(sort_order) as max FROM hall_of_fame WHERE team_name = ? AND category = ?').get(teamName, category) as any;
+    db.prepare(
+      'INSERT INTO hall_of_fame (team_name, category, player_name, value, numeric_value, detail, shirt_number, is_from_fm, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
+    ).run(teamName, category, playerName || null, value, numericValue || 0, detail || null, shirtNumber || null, isFromFm ? 1 : 0, (maxOrder?.max || 0) + 1);
+    // Propagate shirt_number across categories for same player
+    if (playerName && shirtNumber) {
+      db.prepare('UPDATE hall_of_fame SET shirt_number = ? WHERE team_name = ? AND player_name = ? AND shirt_number IS NOT ?')
+        .run(shirtNumber, teamName, playerName, shirtNumber);
+    }
     res.json({ success: true });
   } catch (error: any) {
     res.status(500).json({ error: error.message });
@@ -822,13 +842,20 @@ app.post('/api/hall-of-fame/:teamName', async (req, res) => {
 });
 
 // Update Hall of Fame entry
-app.put('/api/hall-of-fame/:id', async (req, res) => {
+app.put('/api/hall-of-fame/:id', (req, res) => {
   const { playerName, value, numericValue, detail, shirtNumber, category } = req.body;
   try {
-    await db.run(
-      'UPDATE hall_of_fame SET player_name = ?, value = ?, numeric_value = ?, detail = ?, shirt_number = ?, category = ? WHERE id = ?',
-      playerName || null, value, numericValue || 0, detail || null, shirtNumber || null, category, req.params.id
-    );
+    db.prepare(
+      'UPDATE hall_of_fame SET player_name = ?, value = ?, numeric_value = ?, detail = ?, shirt_number = ?, category = ? WHERE id = ?'
+    ).run(playerName || null, value, numericValue || 0, detail || null, shirtNumber || null, category, req.params.id);
+    // Propagate shirt_number across all categories for same player
+    if (playerName && shirtNumber) {
+      const entry = db.prepare('SELECT team_name FROM hall_of_fame WHERE id = ?').get(req.params.id) as any;
+      if (entry) {
+        db.prepare('UPDATE hall_of_fame SET shirt_number = ? WHERE team_name = ? AND player_name = ? AND id != ?')
+          .run(shirtNumber, entry.team_name, playerName, req.params.id);
+      }
+    }
     res.json({ success: true });
   } catch (error: any) {
     res.status(500).json({ error: error.message });
