@@ -834,9 +834,10 @@ app.get('/api/hall-of-fame/:teamName', async (req, res) => {
       founded: 1913,
       totalTrophies: Object.values(trophies).reduce((acc, t) => acc + t.years.length + t.fmYears.length, 0),
       trophies,
-      topScorers,
-      mostAppearances: mostApps,
-      topAssisters,
+      // Return top 20 + all above threshold for "Show More"
+      topScorers: topScorers.filter((p, i) => i < 20 || p.goals >= 50),
+      mostAppearances: mostApps.filter((p, i) => i < 20 || p.apps >= 100),
+      topAssisters: topAssisters.filter((p, i) => i < 20 || p.assists >= 50),
       legends,
       records,
       fmSeasons: seasons.length,
