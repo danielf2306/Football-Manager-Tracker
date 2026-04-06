@@ -3194,15 +3194,21 @@ export default function App() {
               </button>
             </div>
 
-            {/* Add Entry Form */}
-            {showHofAddForm && (
+            {/* Add Entry Form - Dynamic per category */}
+            {showHofAddForm && (() => {
+              const cat = hofNewEntry.category;
+              const isTrophy = cat.startsWith('trophy_');
+              const isPlayerStat = cat === 'top_scorer' || cat === 'most_appearances';
+              const isRecord = cat === 'record';
+              const isLegend = cat === 'legend';
+              return (
               <div className="bg-[#12121c] rounded-2xl border border-gray-800 p-5">
                 <h3 className="text-sm font-bold text-white mb-4 flex items-center gap-2"><Plus className="w-4 h-4" style={{ color: theme.primary }} /> Add Hall of Fame Entry</h3>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="space-y-3">
                   <div>
                     <label className="text-[10px] text-gray-500 uppercase mb-1 block">Category</label>
                     <select className="w-full bg-[#0f0f1a] border border-gray-700 text-white rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-emerald-500 outline-none"
-                      value={hofNewEntry.category} onChange={e => setHofNewEntry({ ...hofNewEntry, category: e.target.value })}>
+                      value={cat} onChange={e => setHofNewEntry({ ...hofNewEntry, category: e.target.value, value: '', numericValue: '', playerName: '', shirtNumber: '', detail: '' })}>
                       <option value="legend">Legend</option>
                       <option value="top_scorer">Top Scorer</option>
                       <option value="most_appearances">Most Appearances</option>
@@ -3213,43 +3219,98 @@ export default function App() {
                       <option value="trophy_super">Trophy - Super Cup</option>
                     </select>
                   </div>
-                  <div>
-                    <label className="text-[10px] text-gray-500 uppercase mb-1 block">Player Name</label>
-                    <input type="text" placeholder="e.g. Zahi Armeli" className="w-full bg-[#0f0f1a] border border-gray-700 text-white rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-emerald-500 outline-none placeholder-gray-600"
-                      value={hofNewEntry.playerName} onChange={e => setHofNewEntry({ ...hofNewEntry, playerName: e.target.value })} />
-                  </div>
-                  <div>
-                    <label className="text-[10px] text-gray-500 uppercase mb-1 block">Value / Title</label>
-                    <input type="text" placeholder="e.g. 90 league goals" className="w-full bg-[#0f0f1a] border border-gray-700 text-white rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-emerald-500 outline-none placeholder-gray-600"
-                      value={hofNewEntry.value} onChange={e => setHofNewEntry({ ...hofNewEntry, value: e.target.value })} />
-                  </div>
-                  <div>
-                    <label className="text-[10px] text-gray-500 uppercase mb-1 block">Numeric Value</label>
-                    <input type="number" placeholder="e.g. 90" className="w-full bg-[#0f0f1a] border border-gray-700 text-white rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-emerald-500 outline-none placeholder-gray-600"
-                      value={hofNewEntry.numericValue} onChange={e => setHofNewEntry({ ...hofNewEntry, numericValue: e.target.value })} />
-                  </div>
-                  <div>
-                    <label className="text-[10px] text-gray-500 uppercase mb-1 block">Shirt Number</label>
-                    <input type="number" placeholder="e.g. 9" className="w-full bg-[#0f0f1a] border border-gray-700 text-white rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-emerald-500 outline-none placeholder-gray-600"
-                      value={hofNewEntry.shirtNumber} onChange={e => setHofNewEntry({ ...hofNewEntry, shirtNumber: e.target.value })} />
-                  </div>
-                  <div>
-                    <label className="text-[10px] text-gray-500 uppercase mb-1 block">Details</label>
-                    <input type="text" placeholder="e.g. 1980-1992, 200 apps" className="w-full bg-[#0f0f1a] border border-gray-700 text-white rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-emerald-500 outline-none placeholder-gray-600"
-                      value={hofNewEntry.detail} onChange={e => setHofNewEntry({ ...hofNewEntry, detail: e.target.value })} />
-                  </div>
+
+                  {/* Player stats: name + count + shirt */}
+                  {isPlayerStat && (
+                    <div className="grid grid-cols-3 gap-3">
+                      <div>
+                        <label className="text-[10px] text-gray-500 uppercase mb-1 block">Player Name</label>
+                        <input type="text" placeholder="e.g. Zahi Armeli" className="w-full bg-[#0f0f1a] border border-gray-700 text-white rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-emerald-500 outline-none placeholder-gray-600"
+                          value={hofNewEntry.playerName} onChange={e => setHofNewEntry({ ...hofNewEntry, playerName: e.target.value })} />
+                      </div>
+                      <div>
+                        <label className="text-[10px] text-gray-500 uppercase mb-1 block">{cat === 'top_scorer' ? 'Goals' : 'Appearances'}</label>
+                        <input type="number" placeholder="e.g. 90" className="w-full bg-[#0f0f1a] border border-gray-700 text-white rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-emerald-500 outline-none placeholder-gray-600"
+                          value={hofNewEntry.numericValue} onChange={e => setHofNewEntry({ ...hofNewEntry, numericValue: e.target.value })} />
+                      </div>
+                      <div>
+                        <label className="text-[10px] text-gray-500 uppercase mb-1 block">Shirt #</label>
+                        <input type="number" placeholder="9" className="w-full bg-[#0f0f1a] border border-gray-700 text-white rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-emerald-500 outline-none placeholder-gray-600"
+                          value={hofNewEntry.shirtNumber} onChange={e => setHofNewEntry({ ...hofNewEntry, shirtNumber: e.target.value })} />
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Legend: name + shirt + detail */}
+                  {isLegend && (
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <div>
+                        <label className="text-[10px] text-gray-500 uppercase mb-1 block">Player Name</label>
+                        <input type="text" placeholder="e.g. Zahi Armeli" className="w-full bg-[#0f0f1a] border border-gray-700 text-white rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-emerald-500 outline-none placeholder-gray-600"
+                          value={hofNewEntry.playerName} onChange={e => setHofNewEntry({ ...hofNewEntry, playerName: e.target.value })} />
+                      </div>
+                      <div>
+                        <label className="text-[10px] text-gray-500 uppercase mb-1 block">Shirt #</label>
+                        <input type="number" placeholder="9" className="w-full bg-[#0f0f1a] border border-gray-700 text-white rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-emerald-500 outline-none placeholder-gray-600"
+                          value={hofNewEntry.shirtNumber} onChange={e => setHofNewEntry({ ...hofNewEntry, shirtNumber: e.target.value })} />
+                      </div>
+                      <div>
+                        <label className="text-[10px] text-gray-500 uppercase mb-1 block">Details</label>
+                        <input type="text" placeholder="e.g. 200 apps, 90 goals, 1980-1992" className="w-full bg-[#0f0f1a] border border-gray-700 text-white rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-emerald-500 outline-none placeholder-gray-600"
+                          value={hofNewEntry.detail} onChange={e => setHofNewEntry({ ...hofNewEntry, detail: e.target.value })} />
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Trophy: just the season/year */}
+                  {isTrophy && (
+                    <div>
+                      <label className="text-[10px] text-gray-500 uppercase mb-1 block">Season / Year</label>
+                      <input type="text" placeholder="e.g. 1994" className="w-full bg-[#0f0f1a] border border-gray-700 text-white rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-emerald-500 outline-none placeholder-gray-600"
+                        value={hofNewEntry.detail} onChange={e => setHofNewEntry({ ...hofNewEntry, detail: e.target.value })} />
+                    </div>
+                  )}
+
+                  {/* Record: description + value + season */}
+                  {isRecord && (
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <div>
+                        <label className="text-[10px] text-gray-500 uppercase mb-1 block">Record Description</label>
+                        <input type="text" placeholder="e.g. Most wins in a season" className="w-full bg-[#0f0f1a] border border-gray-700 text-white rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-emerald-500 outline-none placeholder-gray-600"
+                          value={hofNewEntry.value} onChange={e => setHofNewEntry({ ...hofNewEntry, value: e.target.value })} />
+                      </div>
+                      <div>
+                        <label className="text-[10px] text-gray-500 uppercase mb-1 block">Value</label>
+                        <input type="number" placeholder="e.g. 28" className="w-full bg-[#0f0f1a] border border-gray-700 text-white rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-emerald-500 outline-none placeholder-gray-600"
+                          value={hofNewEntry.numericValue} onChange={e => setHofNewEntry({ ...hofNewEntry, numericValue: e.target.value })} />
+                      </div>
+                      <div>
+                        <label className="text-[10px] text-gray-500 uppercase mb-1 block">Season</label>
+                        <input type="text" placeholder="e.g. 1993/94" className="w-full bg-[#0f0f1a] border border-gray-700 text-white rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-emerald-500 outline-none placeholder-gray-600"
+                          value={hofNewEntry.detail} onChange={e => setHofNewEntry({ ...hofNewEntry, detail: e.target.value })} />
+                      </div>
+                    </div>
+                  )}
                 </div>
                 <div className="flex justify-end gap-2 mt-4">
                   <button onClick={() => setShowHofAddForm(false)} className="px-3 py-1.5 text-sm text-gray-500 hover:text-white transition-colors">Cancel</button>
                   <button
-                    disabled={!hofNewEntry.value}
+                    disabled={isPlayerStat ? !hofNewEntry.playerName : isRecord ? !hofNewEntry.value : isLegend ? !hofNewEntry.playerName : isTrophy ? !hofNewEntry.detail : false}
                     className="px-4 py-1.5 rounded-lg text-sm font-medium text-white disabled:opacity-40 transition-colors"
                     style={{ backgroundColor: theme.primary }}
                     onClick={async () => {
                       const teamName = hallOfFameData?.teamName || teamOverviewData?.teamName;
                       const playerName = hofNewEntry.playerName?.trim();
                       const numVal = Number(hofNewEntry.numericValue) || 0;
-                      const isPlayerCategory = ['top_scorer', 'most_appearances', 'legend'].includes(hofNewEntry.category);
+                      // Auto-generate value if not set
+                      let autoValue = hofNewEntry.value;
+                      if (!autoValue) {
+                        if (cat === 'top_scorer') autoValue = `${numVal} goals`;
+                        else if (cat === 'most_appearances') autoValue = `${numVal} appearances`;
+                        else if (cat === 'legend') autoValue = 'Club Legend';
+                        else if (isTrophy) autoValue = { trophy_league: "Ligat Ha'Al", trophy_cup: 'State Cup', trophy_toto: 'Toto Cup', trophy_super: 'Super Cup' }[cat] || cat;
+                      }
+                      const isPlayerCategory = ['top_scorer', 'most_appearances', 'legend'].includes(cat);
 
                       // Check if player exists in FM data
                       const fmPlayer = isPlayerCategory && playerName ? teamOverviewData?.topPlayers?.find((p: any) => p.name === playerName) : null;
@@ -3258,7 +3319,7 @@ export default function App() {
                         try {
                           let finalNumVal = numVal;
                           let finalDetail = hofNewEntry.detail || '';
-                          let finalValue = hofNewEntry.value;
+                          let finalValue = autoValue;
                           if (mergeWithFm && fmPlayer) {
                             if (hofNewEntry.category === 'top_scorer') {
                               finalNumVal = numVal + (fmPlayer.goals || 0);
@@ -3307,7 +3368,8 @@ export default function App() {
                   >Add Entry</button>
                 </div>
               </div>
-            )}
+              );
+            })()}
           </div>
         )}
 
