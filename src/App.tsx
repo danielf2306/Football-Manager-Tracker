@@ -3538,6 +3538,23 @@ export default function App() {
                   </div>
                 )}
 
+                {/* Legend toggle */}
+                <div className="mb-4">
+                  <button
+                    onClick={() => setEditingHofEntry({ ...editingHofEntry, _is_legend: !editingHofEntry._is_legend })}
+                    className={cn("w-full flex items-center justify-between px-3 py-2.5 rounded-lg border text-sm font-medium transition-colors",
+                      editingHofEntry._is_legend
+                        ? "border-amber-500/50 bg-amber-500/10 text-amber-400"
+                        : "border-gray-700 bg-[#0a0a15] text-gray-500 hover:text-gray-300 hover:border-gray-600"
+                    )}>
+                    <span className="flex items-center gap-2">
+                      <Award className="w-4 h-4" />
+                      {editingHofEntry._is_legend ? 'Club Legend' : 'Mark as Legend'}
+                    </span>
+                    {editingHofEntry._is_legend && <span className="text-amber-500 text-xs">✓</span>}
+                  </button>
+                </div>
+
                 {/* Detail / description */}
                 <div className="mb-4">
                   <label className="text-[10px] text-gray-500 uppercase mb-1 block">Details / Description</label>
@@ -3629,15 +3646,28 @@ export default function App() {
                           }
                         }
                       }
-                      // Also save/update legend entry if player was a legend
-                      if (editingHofEntry._legend_id) {
-                        await fetch(`/api/hall-of-fame/${editingHofEntry._legend_id}`, {
-                          method: 'PUT', headers: { 'Content-Type': 'application/json' },
-                          body: JSON.stringify({
-                            category: 'legend', playerName, value: 'Club Legend',
-                            numericValue: 0, detail: editingHofEntry.detail || null, shirtNumber: shirtNum,
-                          }),
-                        });
+                      // Save/create/delete legend entry
+                      if (editingHofEntry._is_legend) {
+                        if (editingHofEntry._legend_id) {
+                          await fetch(`/api/hall-of-fame/${editingHofEntry._legend_id}`, {
+                            method: 'PUT', headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                              category: 'legend', playerName, value: 'Club Legend',
+                              numericValue: 0, detail: editingHofEntry.detail || null, shirtNumber: shirtNum,
+                            }),
+                          });
+                        } else {
+                          await fetch(`/api/hall-of-fame/${encodeURIComponent(teamName)}`, {
+                            method: 'POST', headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                              category: 'legend', playerName, value: 'Club Legend',
+                              numericValue: 0, detail: editingHofEntry.detail || null, shirtNumber: shirtNum, isFromFm: false,
+                            }),
+                          });
+                        }
+                      } else if (editingHofEntry._legend_id) {
+                        // Remove legend status
+                        await fetch(`/api/hall-of-fame/${editingHofEntry._legend_id}`, { method: 'DELETE' });
                       }
                     } else if (eIsTrophy) {
                       // Trophy: just update detail (season)
