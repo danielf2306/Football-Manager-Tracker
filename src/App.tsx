@@ -3533,7 +3533,6 @@ export default function App() {
                               isFromFm: mergeWithFm,
                             }),
                           });
-                          }
                           setHofNewEntry({ category: hofNewEntry.category, playerName: '', value: '', numericValue: '', detail: '', shirtNumber: '' });
                           fetchHallOfFame();
                           const successMsg = mergeWithFm ? `Added ${playerName} with merged FM stats!` : 'Entry added to Hall of Fame!';
