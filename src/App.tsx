@@ -3192,7 +3192,7 @@ export default function App() {
 
             {/* Edit Entry Modal */}
             {editingHofEntry && (
-              <div className="bg-[#12121c] rounded-2xl border border-blue-500/50 p-5" onKeyDown={e => { if (e.key === 'Enter') e.preventDefault(); }}>
+              <div className="bg-[#12121c] rounded-2xl border border-blue-500/50 p-5" onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); (document.getElementById('hof-save-btn') as HTMLButtonElement)?.click(); } }}>
                 <h3 className="text-sm font-bold text-white mb-4 flex items-center gap-2"><Edit2 className="w-4 h-4 text-blue-400" /> Edit Entry</h3>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
@@ -3266,7 +3266,7 @@ export default function App() {
                         fetchHallOfFame();
                         setNotificationModal({ title: 'Updated', message: 'Entry updated!', type: 'success' });
                       }}
-                    >Save</button>
+                    id="hof-save-btn">Save</button>
                   </div>
                 </div>
               </div>
@@ -3303,7 +3303,7 @@ export default function App() {
               const isRecord = cat === 'record';
               const isLegend = cat === 'legend';
               return (
-              <div className="bg-[#12121c] rounded-2xl border border-gray-800 p-5" onKeyDown={e => { if (e.key === 'Enter') e.preventDefault(); }}>
+              <div className="bg-[#12121c] rounded-2xl border border-gray-800 p-5" onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); (document.getElementById('hof-add-btn') as HTMLButtonElement)?.click(); } }}>
                 <h3 className="text-sm font-bold text-white mb-4 flex items-center gap-2"><Plus className="w-4 h-4" style={{ color: theme.primary }} /> Add Hall of Fame Entry</h3>
                 <div className="space-y-3">
                   <div>
@@ -3485,7 +3485,7 @@ export default function App() {
                         doAdd(false);
                       }
                     }}
-                  >Add Entry</button>
+                  id="hof-add-btn">Add Entry</button>
                 </div>
               </div>
               );
