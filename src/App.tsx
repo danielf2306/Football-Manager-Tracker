@@ -3303,7 +3303,7 @@ export default function App() {
                       } else {
                         doAdd(false);
                       }
-                    }
+                    }}
                   >Add Entry</button>
                 </div>
               </div>
