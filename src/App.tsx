@@ -3155,7 +3155,7 @@ export default function App() {
                 {allScorers.length > 20 && (
                   <button onClick={() => setHofShowAll({ ...hofShowAll, scorers: !showAll })}
                     className="w-full py-2.5 text-xs font-medium text-gray-400 hover:text-white hover:bg-gray-800/30 transition-colors border-t border-gray-800">
-                    {showAll ? 'Show Top 20' : `Show All (${allScorers.length} players with 50+ goals)`}
+                    {showAll ? 'Show Less' : `Show More (50+ goals)`}
                   </button>
                 )}
               </div>
@@ -3200,7 +3200,7 @@ export default function App() {
                 {allApps.length > 20 && (
                   <button onClick={() => setHofShowAll({ ...hofShowAll, appearances: !showAll })}
                     className="w-full py-2.5 text-xs font-medium text-gray-400 hover:text-white hover:bg-gray-800/30 transition-colors border-t border-gray-800">
-                    {showAll ? 'Show Top 20' : `Show All (${allApps.length} players with 100+ apps)`}
+                    {showAll ? 'Show Less' : `Show More (100+ apps)`}
                   </button>
                 )}
               </div>
@@ -3245,7 +3245,7 @@ export default function App() {
                 {allAssisters.length > 20 && (
                   <button onClick={() => setHofShowAll({ ...hofShowAll, assists: !showAll })}
                     className="w-full py-2.5 text-xs font-medium text-gray-400 hover:text-white hover:bg-gray-800/30 transition-colors border-t border-gray-800">
-                    {showAll ? 'Show Top 20' : `Show All (${allAssisters.length} players with 50+ assists)`}
+                    {showAll ? 'Show Less' : `Show More (50+ assists)`}
                   </button>
                 )}
               </div>
