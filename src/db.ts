@@ -221,6 +221,55 @@ const SQLITE_MIGRATIONS = [
   { sql: 'ALTER TABLE match_goals ADD COLUMN assist_player_id INTEGER', label: 'assist_player_id' },
 ];
 
+// Hall of Fame table creation (separate because it's a full CREATE TABLE, not ALTER)
+const HALL_OF_FAME_SCHEMA = `
+  CREATE TABLE IF NOT EXISTS hall_of_fame (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    team_name TEXT NOT NULL,
+    category TEXT NOT NULL,
+    player_name TEXT,
+    value TEXT,
+    numeric_value INTEGER DEFAULT 0,
+    detail TEXT,
+    shirt_number INTEGER,
+    is_from_fm INTEGER DEFAULT 0,
+    sort_order INTEGER DEFAULT 0,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+  );
+`;
+
+// Maccabi Haifa historical seed data
+const MACCABI_HAIFA_SEED = [
+  // Top Scorers All Time (league goals)
+  { team: 'מכבי חיפה', category: 'top_scorer', player: 'Zahi Armeli', value: '90 league goals', num: 90, shirt: 9, detail: '1980-1992' },
+  { team: 'מכבי חיפה', category: 'top_scorer', player: 'Yaniv Katan', value: '73 league goals', num: 73, shirt: 7, detail: '1998-2008, 2010-2013' },
+  { team: 'מכבי חיפה', category: 'top_scorer', player: 'Reuven Atar', value: '68 league goals', num: 68, shirt: 11, detail: '1990-1998' },
+
+  // Most Appearances
+  { team: 'מכבי חיפה', category: 'most_appearances', player: 'Alon Harazi', value: '495 league apps', num: 495, shirt: 3, detail: '1988-2006' },
+  { team: 'מכבי חיפה', category: 'most_appearances', player: 'Nir Davidovich', value: '378 league apps', num: 378, shirt: 1, detail: '1996-2014' },
+  { team: 'מכבי חיפה', category: 'most_appearances', player: 'Yaniv Katan', value: '350 league apps', num: 350, shirt: 7, detail: '1998-2008, 2010-2013' },
+
+  // Club Legends
+  { team: 'מכבי חיפה', category: 'legend', player: 'Alon Harazi', value: 'Club Legend', num: 0, shirt: 3, detail: 'Most appearances in club history - 495 apps, 29 goals' },
+  { team: 'מכבי חיפה', category: 'legend', player: 'Zahi Armeli', value: 'Club Legend', num: 0, shirt: 9, detail: 'All-time top scorer - 90 league goals' },
+  { team: 'מכבי חיפה', category: 'legend', player: 'Yaniv Katan', value: 'Club Legend', num: 0, shirt: 7, detail: 'Champions League hero, 350 apps, 73 goals' },
+  { team: 'מכבי חיפה', category: 'legend', player: 'Nir Davidovich', value: 'Club Legend', num: 0, shirt: 1, detail: 'Legendary goalkeeper - 378 league appearances' },
+  { team: 'מכבי חיפה', category: 'legend', player: 'Reuven Atar', value: 'Club Legend', num: 0, shirt: 11, detail: '68 league goals, part of the golden era' },
+
+  // Trophies
+  { team: 'מכבי חיפה', category: 'trophy_league', player: null, value: "Ligat Ha'Al", num: 15, shirt: null, detail: '1984, 1985, 1989, 1991, 1994, 2001, 2002, 2004, 2005, 2006, 2009, 2011, 2021, 2022, 2023' },
+  { team: 'מכבי חיפה', category: 'trophy_cup', player: null, value: 'State Cup', num: 6, shirt: null, detail: '1962, 1991, 1993, 1995, 1998, 2016' },
+  { team: 'מכבי חיפה', category: 'trophy_toto', player: null, value: 'Toto Cup', num: 5, shirt: null, detail: '1994, 2002, 2006, 2008, 2021' },
+  { team: 'מכבי חיפה', category: 'trophy_super', player: null, value: 'Super Cup', num: 5, shirt: null, detail: '1964, 1986, 1990, 2022, 2024' },
+
+  // Club Records
+  { team: 'מכבי חיפה', category: 'record', player: null, value: 'Most wins in a season', num: 28, shirt: null, detail: '1993/94 season' },
+  { team: 'מכבי חיפה', category: 'record', player: null, value: 'Longest unbeaten run (league)', num: 46, shirt: null, detail: '46 matches, 1993-1995' },
+  { team: 'מכבי חיפה', category: 'record', player: null, value: 'Best league win rate', num: 81, shirt: null, detail: '81% win rate, 1993/94' },
+  { team: 'מכבי חיפה', category: 'record', player: 'Zahi Armeli', value: 'Most goals in a season', num: 25, shirt: 9, detail: '25 goals, 1987/88' },
+];
+
 // ─── Data Migrations (venue/competition name translations) ──────────────────
 
 const VENUE_MIGRATIONS: [string, string][] = [
@@ -264,6 +313,26 @@ async function initSqliteDb(): Promise<Db> {
 
   // Create base tables
   await db.exec(SQLITE_SCHEMA);
+
+  // Create Hall of Fame table
+  await db.exec(HALL_OF_FAME_SCHEMA);
+
+  // Seed Hall of Fame data if empty
+  try {
+    const hofCount = sqliteDb.prepare('SELECT COUNT(*) as count FROM hall_of_fame').get() as any;
+    if (hofCount.count === 0 && MACCABI_HAIFA_SEED.length > 0) {
+      const insertStmt = sqliteDb.prepare('INSERT INTO hall_of_fame (team_name, category, player_name, value, numeric_value, detail, shirt_number, is_from_fm, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?)');
+      const insertMany = sqliteDb.transaction(() => {
+        MACCABI_HAIFA_SEED.forEach((s, i) => {
+          insertStmt.run(s.team, s.category, s.player, s.value, s.num, s.detail, s.shirt, i);
+        });
+      });
+      insertMany();
+      console.log(`[db] Seeded ${MACCABI_HAIFA_SEED.length} Hall of Fame records`);
+    }
+  } catch (e: any) {
+    console.warn('[db] Hall of Fame seed error:', e.message);
+  }
 
   // Run column migrations
   for (const migration of SQLITE_MIGRATIONS) {

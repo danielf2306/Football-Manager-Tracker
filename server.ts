@@ -666,6 +666,170 @@ app.post('/api/seasons/:id/players/:playerId/reset', async (req, res) => {
   }
 });
 
+// Hall of Fame - get all data merged with FM achievements
+app.get('/api/hall-of-fame/:teamName', async (req, res) => {
+  const teamName = req.params.teamName;
+  try {
+    // Get historical seed data
+    const historical = await db.all('SELECT * FROM hall_of_fame WHERE team_name = ? ORDER BY category, sort_order', teamName) as any[];
+
+    // Get FM data: seasons, trophies, player stats
+    const seasons = await db.all('SELECT * FROM seasons WHERE team_name = ? ORDER BY created_at ASC', teamName) as any[];
+    const seasonIds = seasons.map((s: any) => s.id);
+
+    let fmTrophies: any[] = [];
+    let fmPlayerStats: any[] = [];
+    let fmMatches: any[] = [];
+
+    if (seasonIds.length > 0) {
+      const ph = seasonIds.map(() => '?').join(',');
+      fmTrophies = await db.all(
+        `SELECT st.*, s.name as season_name FROM season_trophies st JOIN seasons s ON st.season_id = s.id WHERE st.season_id IN (${ph})`,
+        ...seasonIds) as any[];
+      fmPlayerStats = await db.all(
+        `SELECT p.name, p.id as player_id, SUM(mps.goals) as goals, SUM(mps.assists) as assists, COUNT(DISTINCT mps.match_id) as matches,
+         AVG(CASE WHEN mps.rating > 0 THEN mps.rating ELSE NULL END) as avg_rating
+         FROM match_player_stats mps JOIN players p ON mps.player_id = p.id JOIN matches m ON mps.match_id = m.id
+         WHERE m.season_id IN (${ph}) GROUP BY p.id ORDER BY goals DESC`,
+        ...seasonIds) as any[];
+      fmMatches = await db.all(
+        `SELECT * FROM matches WHERE season_id IN (${ph}) ORDER BY match_date ASC, id ASC`,
+        ...seasonIds) as any[];
+    }
+
+    // Parse historical trophies
+    const trophyCategories = ['trophy_league', 'trophy_cup', 'trophy_toto', 'trophy_super'];
+    const trophies: Record<string, { name: string; years: string[]; fmYears: string[] }> = {};
+    const trophyNameMap: Record<string, string> = {
+      'trophy_league': "Ligat Ha'Al",
+      'trophy_cup': 'State Cup',
+      'trophy_toto': 'Toto Cup',
+      'trophy_super': 'Super Cup',
+    };
+
+    for (const cat of trophyCategories) {
+      const hist = historical.find(h => h.category === cat);
+      const realYears = hist?.detail ? hist.detail.split(', ').map((y: string) => y.trim()) : [];
+      trophies[cat] = { name: trophyNameMap[cat] || cat, years: realYears, fmYears: [] };
+    }
+
+    // Add FM trophies (winners only)
+    fmTrophies.filter(t => t.result === 'winner' || t.result === 'position-1').forEach(t => {
+      const comp = t.competition;
+      const year = t.season_name || '';
+      const catKey = comp === "Ligat Ha'Al" ? 'trophy_league' : comp === 'State Cup' ? 'trophy_cup' : comp === 'Toto Cup' ? 'trophy_toto' : comp === 'Super Cup' ? 'trophy_super' : `trophy_${comp.toLowerCase().replace(/\s+/g, '_')}`;
+      if (!trophies[catKey]) trophies[catKey] = { name: comp, years: [], fmYears: [] };
+      if (!trophies[catKey].years.includes(year) && !trophies[catKey].fmYears.includes(year)) {
+        trophies[catKey].fmYears.push(year);
+      }
+    });
+
+    // Parse historical records
+    const records = historical.filter(h => h.category === 'record').map(h => ({
+      label: h.value, value: h.numeric_value, detail: h.detail, player: h.player_name, isFromFm: false,
+    }));
+
+    // Add FM records: check if any FM records beat historical ones
+    if (fmMatches.length > 0) {
+      // Best win streak
+      let bestWin = 0, curr = 0, bestSeason = '';
+      fmMatches.forEach(m => {
+        if (m.goals_for > m.goals_against) { curr++; if (curr > bestWin) { bestWin = curr; bestSeason = seasons.find((s: any) => s.id === m.season_id)?.name || ''; } }
+        else curr = 0;
+      });
+      const existingWinRecord = records.find(r => r.label === 'Most wins in a season');
+      if (bestWin > 0) records.push({ label: 'Best win streak (FM)', value: bestWin, detail: `${bestWin} consecutive wins, ${bestSeason}`, player: null, isFromFm: true });
+
+      // Best unbeaten
+      let bestUnbeaten = 0; curr = 0; bestSeason = '';
+      fmMatches.forEach(m => {
+        if (m.goals_for >= m.goals_against) { curr++; if (curr > bestUnbeaten) { bestUnbeaten = curr; bestSeason = seasons.find((s: any) => s.id === m.season_id)?.name || ''; } }
+        else curr = 0;
+      });
+      if (bestUnbeaten > 0) records.push({ label: 'Best unbeaten run (FM)', value: bestUnbeaten, detail: `${bestUnbeaten} matches, ${bestSeason}`, player: null, isFromFm: true });
+    }
+
+    // Historical top scorers
+    const topScorers = historical.filter(h => h.category === 'top_scorer').map(h => ({
+      name: h.player_name, goals: h.numeric_value, detail: h.detail, shirtNumber: h.shirt_number, isFromFm: false,
+    }));
+    // Add FM top scorers
+    fmPlayerStats.filter(p => p.goals > 0).slice(0, 20).forEach(p => {
+      const existing = topScorers.find(ts => ts.name === p.name);
+      if (existing) {
+        existing.goals += p.goals;
+        existing.detail += ` + FM: ${p.goals} goals`;
+        existing.isFromFm = true; // mixed
+      } else {
+        topScorers.push({ name: p.name, goals: p.goals, detail: `FM: ${p.matches} matches`, shirtNumber: null, isFromFm: true });
+      }
+    });
+    topScorers.sort((a, b) => b.goals - a.goals);
+
+    // Historical most appearances
+    const mostApps = historical.filter(h => h.category === 'most_appearances').map(h => ({
+      name: h.player_name, apps: h.numeric_value, detail: h.detail, shirtNumber: h.shirt_number, isFromFm: false,
+    }));
+    fmPlayerStats.slice(0, 20).forEach(p => {
+      const existing = mostApps.find(a => a.name === p.name);
+      if (existing) {
+        existing.apps += p.matches;
+        existing.detail += ` + FM: ${p.matches} apps`;
+        existing.isFromFm = true;
+      } else {
+        mostApps.push({ name: p.name, apps: p.matches, detail: `FM: ${p.goals}G ${p.assists}A`, shirtNumber: null, isFromFm: true });
+      }
+    });
+    mostApps.sort((a, b) => b.apps - a.apps);
+
+    // Legends
+    const legends = historical.filter(h => h.category === 'legend').map(h => ({
+      name: h.player_name, detail: h.detail, shirtNumber: h.shirt_number, isFromFm: false,
+    }));
+
+    res.json({
+      teamName,
+      founded: 1913,
+      totalTrophies: Object.values(trophies).reduce((acc, t) => acc + t.years.length + t.fmYears.length, 0),
+      trophies,
+      topScorers: topScorers.slice(0, 20),
+      mostAppearances: mostApps.slice(0, 20),
+      legends,
+      records,
+      fmSeasons: seasons.length,
+    });
+  } catch (error: any) {
+    console.error('Error getting hall of fame:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Add custom Hall of Fame entry
+app.post('/api/hall-of-fame/:teamName', async (req, res) => {
+  const teamName = req.params.teamName;
+  const { category, playerName, value, numericValue, detail, shirtNumber, isFromFm } = req.body;
+  try {
+    const maxOrder = await db.get('SELECT MAX(sort_order) as max FROM hall_of_fame WHERE team_name = ? AND category = ?', teamName, category) as any;
+    await db.run(
+      'INSERT INTO hall_of_fame (team_name, category, player_name, value, numeric_value, detail, shirt_number, is_from_fm, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      teamName, category, playerName || null, value, numericValue || 0, detail || null, shirtNumber || null, isFromFm ? 1 : 0, (maxOrder?.max || 0) + 1
+    );
+    res.json({ success: true });
+  } catch (error: any) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Delete Hall of Fame entry
+app.delete('/api/hall-of-fame/:id', async (req, res) => {
+  try {
+    await db.run('DELETE FROM hall_of_fame WHERE id = ?', req.params.id);
+    res.json({ success: true });
+  } catch (error: any) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
 // Reset all assists for a specific season (sets all player assists to 0)
 app.post('/api/seasons/:id/reset-assists', async (req, res) => {
   const seasonId = req.params.id;

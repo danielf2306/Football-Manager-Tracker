@@ -817,6 +817,12 @@ export default function App() {
   const [editTeamName, setEditTeamName] = useState('');
   const [editTeamColor, setEditTeamColor] = useState('#059669');
 
+  // Hall of Fame
+  const [showHallOfFame, setShowHallOfFame] = useState(true); // Default landing page
+  const [hallOfFameData, setHallOfFameData] = useState<any>(null);
+  const [loadingHallOfFame, setLoadingHallOfFame] = useState(false);
+  const [hofTab, setHofTab] = useState<'trophies' | 'scorers' | 'appearances' | 'legends' | 'records'>('trophies');
+
   // Team overview feature
   const [showTeamOverview, setShowTeamOverview] = useState(false);
   const [teamOverviewData, setTeamOverviewData] = useState<any>(null);
@@ -1102,6 +1108,7 @@ export default function App() {
               fetch(`/api/teams/${encodeURIComponent(teamName)}/rivals`).then(r => r.json()).then(d => setRivalsData(d)).catch(() => {});
               fetch(`/api/teams/${encodeURIComponent(teamName)}/clutch-players`).then(r => r.json()).then(d => setClutchData(d)).catch(() => {});
               fetch(`/api/teams/${encodeURIComponent(teamName)}/goal-partnerships`).then(r => r.json()).then(d => setHomePartnershipsData(d)).catch(() => {});
+              fetchHallOfFame(teamName);
             }
           } catch (e) {
             console.error('Failed to fetch team overview:', e);
@@ -1455,6 +1462,18 @@ export default function App() {
     } finally {
       setLoadingH2H(false);
     }
+  };
+
+  const fetchHallOfFame = async (teamNameOverride?: string) => {
+    const tn = teamNameOverride || selectedSeason?.team_name || teamOverviewData?.teamName;
+    if (!tn) return;
+    setLoadingHallOfFame(true);
+    try {
+      const res = await fetch(`/api/hall-of-fame/${encodeURIComponent(tn)}`);
+      const data = await res.json();
+      if (!data.error) setHallOfFameData(data);
+    } catch (e) { console.error('Failed to fetch hall of fame:', e); }
+    finally { setLoadingHallOfFame(false); }
   };
 
   const fetchTeamOverview = async (teamNameOverride?: string, competition?: string) => {
@@ -2844,9 +2863,16 @@ export default function App() {
             >
               <RefreshCw className={`w-4 h-4 sm:w-5 sm:h-5 ${isSyncing ? 'animate-spin' : ''}`} />
             </button>
-            {selectedSeason && (
+            <button
+              onClick={() => { setShowHallOfFame(!showHallOfFame); if (!hallOfFameData) fetchHallOfFame(); }}
+              className={cn("p-1.5 rounded-md transition-colors", showHallOfFame && !selectedSeason ? "text-amber-400 bg-amber-500/20" : "text-white/80 hover:text-white hover:bg-white/10")}
+              title="Hall of Fame"
+            >
+              <Medal className="w-4 h-4 sm:w-5 sm:h-5" />
+            </button>
+            {(selectedSeason || !showHallOfFame) && (
               <button
-                onClick={() => navigateToHome()}
+                onClick={() => { if (selectedSeason) navigateToHome(); setShowHallOfFame(false); }}
                 className="p-1.5 rounded-md text-white/80 hover:text-white hover:bg-white/10 transition-colors"
                 title="Back to Home"
               >
@@ -2994,8 +3020,177 @@ export default function App() {
         </div>
         )}
 
+        {/* Hall of Fame */}
+        {!selectedSeason && showHallOfFame && hallOfFameData && (
+          <div className="space-y-6">
+            {/* Header */}
+            <div className="text-center py-6">
+              <Medal className="w-12 h-12 mx-auto mb-3" style={{ color: theme.primary }} />
+              <h2 className="text-3xl sm:text-5xl font-extrabold text-white tracking-tight">Hall of Fame</h2>
+              <p className="text-lg mt-2" style={{ color: theme.primary }}>{TEAM_ENGLISH_NAMES[hallOfFameData.teamName] || hallOfFameData.teamName}</p>
+              <p className="text-xs text-gray-500 mt-1">Est. {hallOfFameData.founded} · {hallOfFameData.totalTrophies} Trophies</p>
+            </div>
+
+            {/* Tabs */}
+            <div className="flex justify-center gap-1 flex-wrap">
+              {([['trophies', 'Trophies'], ['scorers', 'Top Scorers'], ['appearances', 'Appearances'], ['legends', 'Legends'], ['records', 'Records']] as const).map(([key, label]) => (
+                <button key={key} onClick={() => setHofTab(key)}
+                  className={cn("px-4 py-2 rounded-xl text-sm font-medium transition-colors",
+                    hofTab === key ? 'text-white border' : 'text-gray-500 hover:text-gray-300 bg-gray-800/30'
+                  )} style={hofTab === key ? { backgroundColor: theme.primary + '25', borderColor: theme.primary + '50', color: theme.primary } : {}}>
+                  {label}
+                </button>
+              ))}
+            </div>
+
+            {/* Trophy Cabinet */}
+            {hofTab === 'trophies' && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                {Object.entries(hallOfFameData.trophies).map(([key, trophy]: [string, any]) => {
+                  const totalCount = trophy.years.length + trophy.fmYears.length;
+                  if (totalCount === 0) return null;
+                  return (
+                    <div key={key} className="bg-[#12121c] rounded-2xl border border-gray-800 p-5">
+                      <div className="flex items-center justify-between mb-4">
+                        <h3 className="text-lg font-bold text-white">{trophy.name}</h3>
+                        <span className="text-2xl font-extrabold" style={{ color: theme.primary }}>{totalCount}</span>
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        {trophy.years.map((y: string) => (
+                          <span key={y} className="px-2.5 py-1 rounded-lg bg-amber-500/15 text-amber-400 text-xs font-bold border border-amber-500/25">{y}</span>
+                        ))}
+                        {trophy.fmYears.map((y: string) => (
+                          <span key={y} className="px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-400 text-xs font-bold border border-emerald-500/25">{y} *</span>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            {/* Top Scorers */}
+            {hofTab === 'scorers' && (
+              <div className="bg-[#12121c] rounded-2xl border border-gray-800 overflow-hidden">
+                <div className="px-5 py-3 border-b border-gray-800">
+                  <h3 className="text-lg font-bold text-white flex items-center gap-2"><Target className="w-5 h-5 text-emerald-400" /> All-Time Top Scorers</h3>
+                </div>
+                <div className="divide-y divide-gray-800/50">
+                  {hallOfFameData.topScorers.map((p: any, i: number) => (
+                    <div key={p.name} className="flex items-center gap-3 px-5 py-3 hover:bg-gray-800/30 transition-colors">
+                      <span className="text-gray-600 font-mono text-sm w-6 text-right">{i + 1}.</span>
+                      {/* Jersey */}
+                      <div className="w-10 h-12 rounded-md flex flex-col items-center justify-center flex-shrink-0 relative" style={{ backgroundColor: theme.primary + '30', border: `1px solid ${theme.primary}50` }}>
+                        {p.shirtNumber && <span className="text-xs font-black text-white">{p.shirtNumber}</span>}
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <p className="text-sm font-bold text-white truncate">
+                          {p.name}
+                          {p.isFromFm && <span className="text-amber-400 text-[10px] ml-1">*</span>}
+                        </p>
+                        <p className="text-[10px] text-gray-500">{p.detail}</p>
+                      </div>
+                      <span className="text-xl font-extrabold text-emerald-400">{p.goals}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Most Appearances */}
+            {hofTab === 'appearances' && (
+              <div className="bg-[#12121c] rounded-2xl border border-gray-800 overflow-hidden">
+                <div className="px-5 py-3 border-b border-gray-800">
+                  <h3 className="text-lg font-bold text-white flex items-center gap-2"><Users className="w-5 h-5" style={{ color: theme.primary }} /> All-Time Most Appearances</h3>
+                </div>
+                <div className="divide-y divide-gray-800/50">
+                  {hallOfFameData.mostAppearances.map((p: any, i: number) => (
+                    <div key={p.name} className="flex items-center gap-3 px-5 py-3 hover:bg-gray-800/30 transition-colors">
+                      <span className="text-gray-600 font-mono text-sm w-6 text-right">{i + 1}.</span>
+                      <div className="w-10 h-12 rounded-md flex flex-col items-center justify-center flex-shrink-0" style={{ backgroundColor: theme.primary + '30', border: `1px solid ${theme.primary}50` }}>
+                        {p.shirtNumber && <span className="text-xs font-black text-white">{p.shirtNumber}</span>}
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <p className="text-sm font-bold text-white truncate">
+                          {p.name}
+                          {p.isFromFm && <span className="text-amber-400 text-[10px] ml-1">*</span>}
+                        </p>
+                        <p className="text-[10px] text-gray-500">{p.detail}</p>
+                      </div>
+                      <span className="text-xl font-extrabold" style={{ color: theme.primary }}>{p.apps}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Legends */}
+            {hofTab === 'legends' && (
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-4">
+                {hallOfFameData.legends.map((legend: any) => (
+                  <div key={legend.name} className="bg-[#12121c] rounded-2xl border border-gray-800 p-4 text-center hover:border-gray-600 transition-colors">
+                    {/* Jersey */}
+                    <div className="w-20 h-24 mx-auto rounded-lg flex flex-col items-center justify-center mb-3 relative" style={{ backgroundColor: theme.primary + '25', border: `2px solid ${theme.primary}60` }}>
+                      <span className="text-2xl font-black text-white">{legend.shirtNumber || '?'}</span>
+                    </div>
+                    <p className="text-sm font-bold text-white">{legend.name.split(' ').pop()}</p>
+                    <p className="text-[9px] text-gray-500 mt-0.5">{legend.name}</p>
+                    <p className="text-[9px] text-gray-600 mt-1 leading-relaxed">{legend.detail}</p>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* Records */}
+            {hofTab === 'records' && (
+              <div className="bg-[#12121c] rounded-2xl border border-gray-800 overflow-hidden">
+                <div className="px-5 py-3 border-b border-gray-800">
+                  <h3 className="text-lg font-bold text-white flex items-center gap-2"><Award className="w-5 h-5 text-amber-400" /> Club Records</h3>
+                </div>
+                <div className="divide-y divide-gray-800/50">
+                  {hallOfFameData.records.map((r: any, i: number) => (
+                    <div key={i} className="flex items-center justify-between px-5 py-3 hover:bg-gray-800/30 transition-colors">
+                      <div className="min-w-0">
+                        <p className="text-sm font-medium text-white">
+                          {r.label}
+                          {r.isFromFm && <span className="text-amber-400 text-[10px] ml-1">*</span>}
+                        </p>
+                        <p className="text-[10px] text-gray-500">{r.detail}</p>
+                        {r.player && <p className="text-[10px] text-gray-600">{r.player}</p>}
+                      </div>
+                      <span className="text-xl font-extrabold text-white ml-4 flex-shrink-0">{r.value}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Legend */}
+            <div className="text-center text-[10px] text-gray-600">
+              <span className="text-amber-400">*</span> = achieved in Football Manager
+            </div>
+
+            {/* Enter Stats Button */}
+            <div className="flex justify-center">
+              <button
+                onClick={() => setShowHallOfFame(false)}
+                className="px-6 py-3 rounded-xl text-sm font-medium transition-colors border border-gray-700 text-gray-300 hover:text-white hover:border-gray-500 bg-[#12121c] hover:bg-gray-800/50"
+              >
+                Go to Stats Tracker →
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Hall of Fame Loading */}
+        {!selectedSeason && showHallOfFame && !hallOfFameData && loadingHallOfFame && (
+          <div className="flex items-center justify-center py-20">
+            <RefreshCw className="w-8 h-8 text-gray-500 animate-spin" />
+          </div>
+        )}
+
         {/* Team Home Page - All-Time Stats */}
-        {!selectedSeason && teamOverviewData && (
+        {!selectedSeason && !showHallOfFame && teamOverviewData && (
           <div className="flex flex-col gap-4 sm:gap-6">
             {/* Team Name Header */}
             <div className="text-center py-4">
