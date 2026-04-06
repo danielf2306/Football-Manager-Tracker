@@ -701,17 +701,25 @@ app.get('/api/hall-of-fame/:teamName', async (req, res) => {
     const trophyCategories = ['trophy_league', 'trophy_cup', 'trophy_toto', 'trophy_super'];
     const trophies: Record<string, { name: string; years: string[]; fmYears: string[] }> = {};
     const trophyNameMap: Record<string, string> = {
-      'trophy_league': "Ligat Ha'Al",
-      'trophy_cup': 'State Cup',
-      'trophy_toto': 'Toto Cup',
-      'trophy_super': 'Super Cup',
+      'trophy_league': "ליגת העל",
+      'trophy_cup': 'גביע המדינה',
+      'trophy_toto': 'גביע הטוטו',
+      'trophy_super': 'אלוף האלופים',
     };
 
     for (const cat of trophyCategories) {
-      const hist = historical.find(h => h.category === cat);
-      const realYears = hist?.detail ? hist.detail.split(', ').map((y: string) => y.trim()) : [];
-      trophies[cat] = { name: trophyNameMap[cat] || cat, years: realYears, fmYears: [] };
+      trophies[cat] = { name: trophyNameMap[cat] || cat, years: [], fmYears: [] };
     }
+    // Collect ALL historical trophy entries (seed data has comma-separated years, manual adds have one year each)
+    historical.filter(h => h.category?.startsWith('trophy_')).forEach(h => {
+      const cat = h.category;
+      if (!trophies[cat]) trophies[cat] = { name: trophyNameMap[cat] || cat, years: [], fmYears: [] };
+      if (h.detail) {
+        h.detail.split(',').map((y: string) => y.trim()).filter(Boolean).forEach((y: string) => {
+          if (!trophies[cat].years.includes(y)) trophies[cat].years.push(y);
+        });
+      }
+    });
 
     // Add FM trophies (winners only)
     fmTrophies.filter(t => t.result === 'winner' || t.result === 'position-1').forEach(t => {
