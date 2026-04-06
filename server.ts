@@ -753,13 +753,12 @@ app.get('/api/hall-of-fame/:teamName', async (req, res) => {
     const topScorers = historical.filter(h => h.category === 'top_scorer').map(h => ({
       name: h.player_name, goals: h.numeric_value, detail: h.detail, shirtNumber: h.shirt_number, isFromFm: false,
     }));
-    // Add FM top scorers
+    // Add FM-only top scorers (don't add FM stats to players already in DB — DB value is the authoritative total)
     fmPlayerStats.filter(p => p.goals > 0).slice(0, 20).forEach(p => {
       const existing = topScorers.find(ts => ts.name === p.name);
       if (existing) {
-        existing.goals += p.goals;
-        existing.detail += ` + FM: ${p.goals} goals`;
-        existing.isFromFm = true; // mixed
+        // Player already in DB — DB value is the total, just flag as having FM data
+        existing.isFromFm = true;
       } else {
         topScorers.push({ name: p.name, goals: p.goals, detail: `FM: ${p.matches} matches`, shirtNumber: null, isFromFm: true });
       }
@@ -770,11 +769,10 @@ app.get('/api/hall-of-fame/:teamName', async (req, res) => {
     const mostApps = historical.filter(h => h.category === 'most_appearances').map(h => ({
       name: h.player_name, apps: h.numeric_value, detail: h.detail, shirtNumber: h.shirt_number, isFromFm: false,
     }));
+    // Add FM-only appearances (don't add FM stats to players already in DB)
     fmPlayerStats.slice(0, 20).forEach(p => {
       const existing = mostApps.find(a => a.name === p.name);
       if (existing) {
-        existing.apps += p.matches;
-        existing.detail += ` + FM: ${p.matches} apps`;
         existing.isFromFm = true;
       } else {
         mostApps.push({ name: p.name, apps: p.matches, detail: `FM: ${p.goals}G ${p.assists}A`, shirtNumber: null, isFromFm: true });
