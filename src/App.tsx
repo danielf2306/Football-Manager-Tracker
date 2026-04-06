@@ -2782,7 +2782,7 @@ export default function App() {
   return (
     <div data-theme={isDarkMode ? 'dark' : 'light'} className={cn("min-h-[100dvh] font-sans pb-6 sm:pb-12 transition-colors duration-300", isDarkMode ? "text-gray-100" : "text-gray-900", !customBgColor && (isDarkMode ? "bg-[#0a0a0f]" : "bg-[#f0f2f5]"))} style={customBgColor ? { backgroundColor: customBgColor } : undefined} onClick={() => showBgPicker && setShowBgPicker(false)}>
       <header className="text-white sticky top-0 z-10 shadow-lg shadow-black/40 transition-colors duration-500 border-b border-white/10" style={{ backgroundColor: theme.primary }}>
-        <div className="mx-auto px-1.5 sm:px-3 lg:px-8 xl:px-12 h-12 sm:h-16 flex items-center justify-between gap-1.5 sm:gap-2">
+        <div className="mx-auto px-1.5 sm:px-3 lg:px-8 xl:px-12 h-12 sm:h-16 flex items-center justify-between gap-1.5 sm:gap-2 max-w-full overflow-x-auto scrollbar-hide">
           <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
             {((selectedSeason && matches.length > 0) || (!selectedSeason && teamOverviewData)) && (
               <button
@@ -2923,7 +2923,7 @@ export default function App() {
               </button>
             )}
             <select
-              className="border-none text-white text-xs sm:text-sm rounded-md py-1 sm:py-1.5 pl-2 sm:pl-3 pr-6 sm:pr-8 focus:ring-2 focus:ring-white/20 max-w-[120px] sm:max-w-none"
+              className="border-none text-white text-xs sm:text-sm rounded-md py-1 sm:py-1.5 pl-2 sm:pl-3 pr-6 sm:pr-8 focus:ring-2 focus:ring-white/20 max-w-[120px] sm:max-w-none flex-shrink-0"
               style={{ backgroundColor: theme.primary + 'cc' }}
               value={selectedSeason?.id || 'home'}
               onChange={(e) => {
