@@ -755,23 +755,31 @@ app.get('/api/hall-of-fame/:teamName', async (req, res) => {
       fmStatsMap[p.name] = { goals: p.goals, assists: p.assists, matches: p.matches };
     });
 
+    // Build shirt number lookup from ANY DB entry for each player
+    const shirtMap: Record<string, number> = {};
+    historical.forEach(h => {
+      if (h.shirt_number && h.player_name && !shirtMap[h.player_name]) {
+        shirtMap[h.player_name] = h.shirt_number;
+      }
+    });
+
     // Historical top scorers — DB value = real-world stats, FM gets ADDED on top
     const topScorers = historical.filter(h => h.category === 'top_scorer').map(h => {
       const fm = fmStatsMap[h.player_name];
       return {
         name: h.player_name,
-        goals: h.numeric_value + (fm?.goals || 0), // Total = real-world + FM
+        goals: h.numeric_value + (fm?.goals || 0),
         realWorldGoals: h.numeric_value,
         fmGoals: fm?.goals || 0,
         detail: h.detail,
-        shirtNumber: h.shirt_number,
+        shirtNumber: shirtMap[h.player_name] || h.shirt_number,
         isFromFm: !!fm,
       };
     });
-    // Add FM-only top scorers (no DB entry)
+    // Add FM-only top scorers (no DB entry in this category)
     fmPlayerStats.filter(p => p.goals > 0).slice(0, 20).forEach(p => {
       if (!topScorers.find(ts => ts.name === p.name)) {
-        topScorers.push({ name: p.name, goals: p.goals, realWorldGoals: 0, fmGoals: p.goals, detail: `FM: ${p.matches} matches`, shirtNumber: null, isFromFm: true });
+        topScorers.push({ name: p.name, goals: p.goals, realWorldGoals: 0, fmGoals: p.goals, detail: `FM: ${p.matches} matches`, shirtNumber: shirtMap[p.name] || null, isFromFm: true });
       }
     });
     topScorers.sort((a, b) => b.goals - a.goals);
@@ -785,20 +793,20 @@ app.get('/api/hall-of-fame/:teamName', async (req, res) => {
         realWorldApps: h.numeric_value,
         fmApps: fm?.matches || 0,
         detail: h.detail,
-        shirtNumber: h.shirt_number,
+        shirtNumber: shirtMap[h.player_name] || h.shirt_number,
         isFromFm: !!fm,
       };
     });
     fmPlayerStats.slice(0, 20).forEach(p => {
       if (!mostApps.find(a => a.name === p.name)) {
-        mostApps.push({ name: p.name, apps: p.matches, realWorldApps: 0, fmApps: p.matches, detail: `FM: ${p.goals}G ${p.assists}A`, shirtNumber: null, isFromFm: true });
+        mostApps.push({ name: p.name, apps: p.matches, realWorldApps: 0, fmApps: p.matches, detail: `FM: ${p.goals}G ${p.assists}A`, shirtNumber: shirtMap[p.name] || null, isFromFm: true });
       }
     });
     mostApps.sort((a, b) => b.apps - a.apps);
 
     // Legends
     const legends = historical.filter(h => h.category === 'legend').map(h => ({
-      name: h.player_name, detail: h.detail, shirtNumber: h.shirt_number, isFromFm: false,
+      name: h.player_name, detail: h.detail, shirtNumber: shirtMap[h.player_name] || h.shirt_number, isFromFm: false,
     }));
 
     res.json({
