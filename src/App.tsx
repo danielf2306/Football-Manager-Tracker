@@ -1509,8 +1509,8 @@ export default function App() {
       _scorer_id: scorerEntry?.id || null,
       _apps_id: appsEntry?.id || null,
       _assist_id: assistEntry?.id || null,
-      // Whether this player is only a legend (no stats)
-      _is_legend: rawEntry?.category === 'legend' && !scorerEntry && !appsEntry,
+      // Whether this player is a legend
+      _is_legend: !!allDbEntries.find((e: any) => e.category === 'legend'),
       _legend_id: allDbEntries.find((e: any) => e.category === 'legend')?.id || null,
     });
   };
@@ -3500,7 +3500,7 @@ export default function App() {
                 <div className="flex items-center gap-4 mb-5">
                   <div className="w-14 h-16 rounded-lg flex flex-col items-center justify-center flex-shrink-0" style={{ backgroundColor: theme.primary + '30', border: `2px solid ${theme.primary}60` }}>
                     <input type="number" className="w-10 text-center text-lg font-black text-white bg-transparent outline-none appearance-none [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
-                      value={editingHofEntry.shirt_number || ''} placeholder="?"
+                      value={editingHofEntry.shirt_number ?? ''} placeholder="?"
                       onChange={e => setEditingHofEntry({ ...editingHofEntry, shirt_number: e.target.value === '' ? null : Number(e.target.value) })} />
                   </div>
                   <div>
@@ -3678,7 +3678,7 @@ export default function App() {
                         }
                       }
                       // If nothing was saved but shirt number is set, create a placeholder entry to store it
-                      if (!anySaved && !editingHofEntry._is_legend && !editingHofEntry._legend_id && shirtNum) {
+                      if (!anySaved && !editingHofEntry._is_legend && !editingHofEntry._legend_id && shirtNum != null) {
                         await fetch(`/api/hall-of-fame/${encodeURIComponent(teamName)}`, {
                           method: 'POST', headers: { 'Content-Type': 'application/json' },
                           body: JSON.stringify({

@@ -842,7 +842,7 @@ app.post('/api/hall-of-fame/:teamName', async (req, res) => {
           value, numericValue || 0, detail || null, shirtNumber ?? null, isFromFm ? 1 : 0, existing.id
         );
         // Propagate shirt_number across all categories for same player
-        if (shirtNumber) {
+        if (shirtNumber != null) {
           await db.run('UPDATE hall_of_fame SET shirt_number = ? WHERE team_name = ? AND player_name = ? AND shirt_number IS NOT ?',
             shirtNumber, teamName, playerName, shirtNumber);
         }
@@ -856,7 +856,7 @@ app.post('/api/hall-of-fame/:teamName', async (req, res) => {
       teamName, category, playerName || null, value, numericValue || 0, detail || null, shirtNumber ?? null, isFromFm ? 1 : 0, (maxOrder?.max || 0) + 1
     );
     // Propagate shirt_number across categories for same player
-    if (playerName && shirtNumber) {
+    if (playerName && shirtNumber != null) {
       await db.run('UPDATE hall_of_fame SET shirt_number = ? WHERE team_name = ? AND player_name = ? AND shirt_number IS NOT ?',
         shirtNumber, teamName, playerName, shirtNumber);
     }
@@ -875,7 +875,7 @@ app.put('/api/hall-of-fame/:id', async (req, res) => {
       playerName || null, value, numericValue || 0, detail || null, shirtNumber ?? null, category, req.params.id
     );
     // Propagate shirt_number across all categories for same player
-    if (playerName && shirtNumber) {
+    if (playerName && shirtNumber != null) {
       const entry = await db.get('SELECT team_name FROM hall_of_fame WHERE id = ?', req.params.id) as any;
       if (entry) {
         await db.run('UPDATE hall_of_fame SET shirt_number = ? WHERE team_name = ? AND player_name = ? AND id != ?',
