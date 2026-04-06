@@ -797,6 +797,7 @@ app.get('/api/hall-of-fame/:teamName', async (req, res) => {
       legends,
       records,
       fmSeasons: seasons.length,
+      rawEntries: historical, // All raw DB entries with IDs for editing
     });
   } catch (error: any) {
     console.error('Error getting hall of fame:', error);
@@ -813,6 +814,20 @@ app.post('/api/hall-of-fame/:teamName', async (req, res) => {
     await db.run(
       'INSERT INTO hall_of_fame (team_name, category, player_name, value, numeric_value, detail, shirt_number, is_from_fm, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
       teamName, category, playerName || null, value, numericValue || 0, detail || null, shirtNumber || null, isFromFm ? 1 : 0, (maxOrder?.max || 0) + 1
+    );
+    res.json({ success: true });
+  } catch (error: any) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Update Hall of Fame entry
+app.put('/api/hall-of-fame/:id', async (req, res) => {
+  const { playerName, value, numericValue, detail, shirtNumber, category } = req.body;
+  try {
+    await db.run(
+      'UPDATE hall_of_fame SET player_name = ?, value = ?, numeric_value = ?, detail = ?, shirt_number = ?, category = ? WHERE id = ?',
+      playerName || null, value, numericValue || 0, detail || null, shirtNumber || null, category, req.params.id
     );
     res.json({ success: true });
   } catch (error: any) {
