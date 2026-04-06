@@ -3458,9 +3458,10 @@ export default function App() {
                               } catch (_) {}
                             }
                           }
-                          setHofNewEntry({ category: 'legend', playerName: '', value: '', numericValue: '', detail: '', shirtNumber: '' });
+                          setHofNewEntry({ category: hofNewEntry.category, playerName: '', value: '', numericValue: '', detail: '', shirtNumber: '' });
                           fetchHallOfFame();
-                          setNotificationModal({ title: 'Added', message: mergeWithFm ? `Added ${playerName} with merged FM stats!` : 'Entry added to Hall of Fame!', type: 'success' });
+                          const successMsg = isTrophy && finalDetail ? `Trophy added! Season "${finalDetail.trim().includes('Season') ? finalDetail.trim() : finalDetail.trim() + ' Season'}" created.` : mergeWithFm ? `Added ${playerName} with merged FM stats!` : 'Entry added to Hall of Fame!';
+                          setNotificationModal({ title: 'Added', message: successMsg, type: 'success' });
                         } catch (e) { console.error(e); }
                       };
 
