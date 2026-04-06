@@ -1480,19 +1480,14 @@ export default function App() {
   };
 
   const editHofPlayer = (rawEntry: any, fallback: { name: string; category: string; goals?: number; apps?: number; shirtNumber?: number; detail?: string }) => {
-    // Calculate FM contribution so we can show the merged total but save only historical
-    const displayTotal = fallback.goals ?? fallback.apps ?? 0;
-    const dbValue = rawEntry?.numeric_value ?? 0;
-    const fmContribution = rawEntry ? Math.max(0, displayTotal - dbValue) : 0;
     if (rawEntry) {
       setEditingHofEntry({
         ...rawEntry,
-        numeric_value: displayTotal, // Show merged total in form
         shirt_number: rawEntry.shirt_number ?? fallback.shirtNumber ?? null,
-        _fm_contribution: fmContribution, // Track FM part to subtract on save
       });
     } else {
       // FM-only player - will be POSTed as new entry
+      const displayTotal = fallback.goals ?? fallback.apps ?? 0;
       setEditingHofEntry({
         id: null,
         team_name: hallOfFameData?.teamName || teamOverviewData?.teamName,
@@ -1503,7 +1498,6 @@ export default function App() {
         detail: fallback.detail || '',
         shirt_number: fallback.shirtNumber || null,
         is_from_fm: 0,
-        _fm_contribution: displayTotal, // Entire value is from FM
       });
     }
   };
@@ -3477,11 +3471,8 @@ export default function App() {
                       <input type="text" className={inputCls} value={editingHofEntry.player_name || ''} onChange={e => setEditingHofEntry({ ...editingHofEntry, player_name: e.target.value })} />
                     </div>
                     <div>
-                      <label className="text-[10px] text-gray-500 uppercase mb-1 block">{eCat === 'top_scorer' ? 'Goals (Total)' : 'Appearances (Total)'}</label>
+                      <label className="text-[10px] text-gray-500 uppercase mb-1 block">{eCat === 'top_scorer' ? 'Goals' : 'Appearances'}</label>
                       <input type="number" className={inputCls} value={editingHofEntry.numeric_value || ''} onChange={e => setEditingHofEntry({ ...editingHofEntry, numeric_value: Number(e.target.value) || 0 })} />
-                      {editingHofEntry._fm_contribution > 0 && (
-                        <p className="text-[9px] text-amber-400/70 mt-1">includes {editingHofEntry._fm_contribution} from FM</p>
-                      )}
                     </div>
                     <div>
                       <label className="text-[10px] text-gray-500 uppercase mb-1 block">Shirt #</label>
@@ -3549,11 +3540,9 @@ export default function App() {
                     className="px-4 py-1.5 rounded-lg text-sm font-medium text-white transition-colors"
                     style={{ backgroundColor: theme.primary }}
                     onClick={async () => {
-                      // Subtract FM contribution so DB stores only historical value
-                      const fmContrib = editingHofEntry._fm_contribution || 0;
-                      const historicalNumeric = Math.max(0, (editingHofEntry.numeric_value || 0) - fmContrib);
+                      const numericVal = editingHofEntry.numeric_value || 0;
                       let saveValue = editingHofEntry.value;
-                      if (eIsPlayerStat && !saveValue) saveValue = eCat === 'top_scorer' ? `${historicalNumeric} goals` : `${historicalNumeric} appearances`;
+                      if (eIsPlayerStat && !saveValue) saveValue = eCat === 'top_scorer' ? `${numericVal} goals` : `${numericVal} appearances`;
                       if (eIsLegend && !saveValue) saveValue = 'Club Legend';
                       if (eIsTrophy && !saveValue) saveValue = { trophy_league: "Ligat Ha'Al", trophy_cup: 'State Cup', trophy_toto: 'Toto Cup', trophy_super: 'Super Cup' }[eCat] || eCat;
                       const teamName = editingHofEntry.team_name || hallOfFameData?.teamName;
@@ -3564,7 +3553,7 @@ export default function App() {
                             category: editingHofEntry.category,
                             playerName: editingHofEntry.player_name,
                             value: saveValue,
-                            numericValue: historicalNumeric,
+                            numericValue: numericVal,
                             detail: editingHofEntry.detail,
                             shirtNumber: editingHofEntry.shirt_number,
                           }),
@@ -3576,7 +3565,7 @@ export default function App() {
                             category: editingHofEntry.category,
                             playerName: editingHofEntry.player_name || null,
                             value: saveValue,
-                            numericValue: historicalNumeric,
+                            numericValue: numericVal,
                             detail: editingHofEntry.detail || null,
                             shirtNumber: editingHofEntry.shirt_number || null,
                             isFromFm: false,
