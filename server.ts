@@ -732,6 +732,17 @@ app.get('/api/hall-of-fame/:teamName', async (req, res) => {
       }
     });
 
+    // Sort trophy years chronologically
+    const sortYears = (a: string, b: string) => {
+      const numA = parseInt(a.replace(/\D.*/, '')) || 0;
+      const numB = parseInt(b.replace(/\D.*/, '')) || 0;
+      return numA - numB;
+    };
+    for (const cat of Object.keys(trophies)) {
+      trophies[cat].years.sort(sortYears);
+      trophies[cat].fmYears.sort(sortYears);
+    }
+
     // Parse historical records
     const records = historical.filter(h => h.category === 'record').map(h => ({
       label: h.value, value: h.numeric_value, detail: h.detail, player: h.player_name, isFromFm: false,
