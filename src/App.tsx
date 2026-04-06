@@ -824,6 +824,7 @@ export default function App() {
   const [hofTab, setHofTab] = useState<'trophies' | 'scorers' | 'appearances' | 'legends' | 'records'>('trophies');
   const [showHofAddForm, setShowHofAddForm] = useState(false);
   const [hofNewEntry, setHofNewEntry] = useState({ category: 'legend', playerName: '', value: '', numericValue: '', detail: '', shirtNumber: '' });
+  const [editingHofEntry, setEditingHofEntry] = useState<any>(null);
 
   // Team overview feature
   const [showTeamOverview, setShowTeamOverview] = useState(false);
@@ -3166,6 +3167,113 @@ export default function App() {
                       </div>
                       <span className="text-xl font-extrabold text-white ml-4 flex-shrink-0">{r.value}</span>
                     </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Edit Entry Modal */}
+            {editingHofEntry && (
+              <div className="bg-[#12121c] rounded-2xl border border-blue-500/50 p-5">
+                <h3 className="text-sm font-bold text-white mb-4 flex items-center gap-2"><Edit2 className="w-4 h-4 text-blue-400" /> Edit Entry</h3>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="text-[10px] text-gray-500 uppercase mb-1 block">Category</label>
+                    <select className="w-full bg-[#0f0f1a] border border-gray-700 text-white rounded-lg px-3 py-2 text-sm outline-none"
+                      value={editingHofEntry.category} onChange={e => setEditingHofEntry({ ...editingHofEntry, category: e.target.value })}>
+                      <option value="legend">Legend</option>
+                      <option value="top_scorer">Top Scorer</option>
+                      <option value="most_appearances">Most Appearances</option>
+                      <option value="record">Record</option>
+                      <option value="trophy_league">Trophy - League</option>
+                      <option value="trophy_cup">Trophy - Cup</option>
+                      <option value="trophy_toto">Trophy - Toto Cup</option>
+                      <option value="trophy_super">Trophy - Super Cup</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="text-[10px] text-gray-500 uppercase mb-1 block">Player Name</label>
+                    <input type="text" className="w-full bg-[#0f0f1a] border border-gray-700 text-white rounded-lg px-3 py-2 text-sm outline-none"
+                      value={editingHofEntry.player_name || ''} onChange={e => setEditingHofEntry({ ...editingHofEntry, player_name: e.target.value })} />
+                  </div>
+                  <div>
+                    <label className="text-[10px] text-gray-500 uppercase mb-1 block">Value / Title</label>
+                    <input type="text" className="w-full bg-[#0f0f1a] border border-gray-700 text-white rounded-lg px-3 py-2 text-sm outline-none"
+                      value={editingHofEntry.value || ''} onChange={e => setEditingHofEntry({ ...editingHofEntry, value: e.target.value })} />
+                  </div>
+                  <div>
+                    <label className="text-[10px] text-gray-500 uppercase mb-1 block">Numeric Value</label>
+                    <input type="number" className="w-full bg-[#0f0f1a] border border-gray-700 text-white rounded-lg px-3 py-2 text-sm outline-none"
+                      value={editingHofEntry.numeric_value || ''} onChange={e => setEditingHofEntry({ ...editingHofEntry, numeric_value: Number(e.target.value) || 0 })} />
+                  </div>
+                  <div>
+                    <label className="text-[10px] text-gray-500 uppercase mb-1 block">Shirt Number</label>
+                    <input type="number" className="w-full bg-[#0f0f1a] border border-gray-700 text-white rounded-lg px-3 py-2 text-sm outline-none"
+                      value={editingHofEntry.shirt_number || ''} onChange={e => setEditingHofEntry({ ...editingHofEntry, shirt_number: Number(e.target.value) || null })} />
+                  </div>
+                  <div>
+                    <label className="text-[10px] text-gray-500 uppercase mb-1 block">Details</label>
+                    <input type="text" className="w-full bg-[#0f0f1a] border border-gray-700 text-white rounded-lg px-3 py-2 text-sm outline-none"
+                      value={editingHofEntry.detail || ''} onChange={e => setEditingHofEntry({ ...editingHofEntry, detail: e.target.value })} />
+                  </div>
+                </div>
+                <div className="flex justify-between mt-4">
+                  <button
+                    onClick={async () => {
+                      if (!confirm('Delete this entry?')) return;
+                      await fetch(`/api/hall-of-fame/${editingHofEntry.id}`, { method: 'DELETE' });
+                      setEditingHofEntry(null);
+                      fetchHallOfFame();
+                    }}
+                    className="px-3 py-1.5 text-sm text-rose-400 hover:text-rose-300 transition-colors"
+                  >Delete</button>
+                  <div className="flex gap-2">
+                    <button onClick={() => setEditingHofEntry(null)} className="px-3 py-1.5 text-sm text-gray-500 hover:text-white transition-colors">Cancel</button>
+                    <button
+                      className="px-4 py-1.5 rounded-lg text-sm font-medium text-white transition-colors"
+                      style={{ backgroundColor: theme.primary }}
+                      onClick={async () => {
+                        await fetch(`/api/hall-of-fame/${editingHofEntry.id}`, {
+                          method: 'PUT', headers: { 'Content-Type': 'application/json' },
+                          body: JSON.stringify({
+                            category: editingHofEntry.category,
+                            playerName: editingHofEntry.player_name,
+                            value: editingHofEntry.value,
+                            numericValue: editingHofEntry.numeric_value,
+                            detail: editingHofEntry.detail,
+                            shirtNumber: editingHofEntry.shirt_number,
+                          }),
+                        });
+                        setEditingHofEntry(null);
+                        fetchHallOfFame();
+                        setNotificationModal({ title: 'Updated', message: 'Entry updated!', type: 'success' });
+                      }}
+                    >Save</button>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Raw Entries List (editable) */}
+            {hallOfFameData.rawEntries?.length > 0 && (
+              <div className="bg-[#12121c] rounded-2xl border border-gray-800 overflow-hidden">
+                <div className="px-5 py-3 border-b border-gray-800">
+                  <h3 className="text-sm font-bold text-white flex items-center gap-2"><Edit2 className="w-4 h-4 text-gray-500" /> All Entries (tap to edit)</h3>
+                </div>
+                <div className="divide-y divide-gray-800/50 max-h-64 overflow-y-auto">
+                  {hallOfFameData.rawEntries.map((e: any) => (
+                    <button key={e.id} className="w-full text-left px-4 py-2 hover:bg-gray-800/40 transition-colors flex items-center gap-2"
+                      onClick={() => setEditingHofEntry({ ...e })}>
+                      <span className="text-[9px] text-gray-600 uppercase w-20 flex-shrink-0 truncate">{e.category.replace('trophy_', '').replace('_', ' ')}</span>
+                      {e.player_name && (
+                        <div className="w-6 h-7 rounded-sm flex items-center justify-center flex-shrink-0 text-[8px] font-black text-white" style={{ backgroundColor: theme.primary + '40' }}>
+                          {e.shirt_number || '?'}
+                        </div>
+                      )}
+                      <span className="text-xs text-gray-300 truncate flex-1">{e.player_name || e.value}</span>
+                      <span className="text-[10px] text-gray-600 flex-shrink-0">{e.numeric_value || ''}</span>
+                      <Edit2 className="w-3 h-3 text-gray-700 flex-shrink-0" />
+                    </button>
                   ))}
                 </div>
               </div>
