@@ -749,33 +749,49 @@ app.get('/api/hall-of-fame/:teamName', async (req, res) => {
       if (bestUnbeaten > 0) records.push({ label: 'Best unbeaten run (FM)', value: bestUnbeaten, detail: `${bestUnbeaten} matches, ${bestSeason}`, player: null, isFromFm: true });
     }
 
-    // Historical top scorers
-    const topScorers = historical.filter(h => h.category === 'top_scorer').map(h => ({
-      name: h.player_name, goals: h.numeric_value, detail: h.detail, shirtNumber: h.shirt_number, isFromFm: false,
-    }));
-    // Add FM-only top scorers (don't add FM stats to players already in DB — DB value is the authoritative total)
+    // Build FM stats lookup by player name
+    const fmStatsMap: Record<string, { goals: number; assists: number; matches: number }> = {};
+    fmPlayerStats.forEach((p: any) => {
+      fmStatsMap[p.name] = { goals: p.goals, assists: p.assists, matches: p.matches };
+    });
+
+    // Historical top scorers — DB value = real-world stats, FM gets ADDED on top
+    const topScorers = historical.filter(h => h.category === 'top_scorer').map(h => {
+      const fm = fmStatsMap[h.player_name];
+      return {
+        name: h.player_name,
+        goals: h.numeric_value + (fm?.goals || 0), // Total = real-world + FM
+        realWorldGoals: h.numeric_value,
+        fmGoals: fm?.goals || 0,
+        detail: h.detail,
+        shirtNumber: h.shirt_number,
+        isFromFm: !!fm,
+      };
+    });
+    // Add FM-only top scorers (no DB entry)
     fmPlayerStats.filter(p => p.goals > 0).slice(0, 20).forEach(p => {
-      const existing = topScorers.find(ts => ts.name === p.name);
-      if (existing) {
-        // Player already in DB — DB value is the total, just flag as having FM data
-        existing.isFromFm = true;
-      } else {
-        topScorers.push({ name: p.name, goals: p.goals, detail: `FM: ${p.matches} matches`, shirtNumber: null, isFromFm: true });
+      if (!topScorers.find(ts => ts.name === p.name)) {
+        topScorers.push({ name: p.name, goals: p.goals, realWorldGoals: 0, fmGoals: p.goals, detail: `FM: ${p.matches} matches`, shirtNumber: null, isFromFm: true });
       }
     });
     topScorers.sort((a, b) => b.goals - a.goals);
 
-    // Historical most appearances
-    const mostApps = historical.filter(h => h.category === 'most_appearances').map(h => ({
-      name: h.player_name, apps: h.numeric_value, detail: h.detail, shirtNumber: h.shirt_number, isFromFm: false,
-    }));
-    // Add FM-only appearances (don't add FM stats to players already in DB)
+    // Historical most appearances — same pattern
+    const mostApps = historical.filter(h => h.category === 'most_appearances').map(h => {
+      const fm = fmStatsMap[h.player_name];
+      return {
+        name: h.player_name,
+        apps: h.numeric_value + (fm?.matches || 0),
+        realWorldApps: h.numeric_value,
+        fmApps: fm?.matches || 0,
+        detail: h.detail,
+        shirtNumber: h.shirt_number,
+        isFromFm: !!fm,
+      };
+    });
     fmPlayerStats.slice(0, 20).forEach(p => {
-      const existing = mostApps.find(a => a.name === p.name);
-      if (existing) {
-        existing.isFromFm = true;
-      } else {
-        mostApps.push({ name: p.name, apps: p.matches, detail: `FM: ${p.goals}G ${p.assists}A`, shirtNumber: null, isFromFm: true });
+      if (!mostApps.find(a => a.name === p.name)) {
+        mostApps.push({ name: p.name, apps: p.matches, realWorldApps: 0, fmApps: p.matches, detail: `FM: ${p.goals}G ${p.assists}A`, shirtNumber: null, isFromFm: true });
       }
     });
     mostApps.sort((a, b) => b.apps - a.apps);
@@ -795,7 +811,8 @@ app.get('/api/hall-of-fame/:teamName', async (req, res) => {
       legends,
       records,
       fmSeasons: seasons.length,
-      rawEntries: historical, // All raw DB entries with IDs for editing
+      rawEntries: historical,
+      fmPlayerStats: fmStatsMap, // FM stats per player for edit modal
     });
   } catch (error: any) {
     console.error('Error getting hall of fame:', error);
