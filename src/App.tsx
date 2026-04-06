@@ -3432,6 +3432,10 @@ export default function App() {
                               finalDetail = (finalDetail ? finalDetail + ' | ' : '') + `FM: ${fmPlayer.goals}G ${fmPlayer.assists}A`;
                             }
                           }
+                          // If trophy, add "Season" suffix to detail
+                          if (isTrophy && finalDetail && !finalDetail.includes('Season')) {
+                            finalDetail = `${finalDetail.trim()} Season`;
+                          }
                           await fetch(`/api/hall-of-fame/${encodeURIComponent(teamName)}`, {
                             method: 'POST', headers: { 'Content-Type': 'application/json' },
                             body: JSON.stringify({
@@ -3446,8 +3450,8 @@ export default function App() {
                           });
                           // If trophy, also create a season if it doesn't exist
                           if (isTrophy && finalDetail) {
-                            const seasonName = finalDetail.trim().includes('Season') ? finalDetail.trim() : `${finalDetail.trim()} Season`;
-                            const existingSeason = seasons.find((s: any) => s.name === seasonName || s.name === finalDetail.trim());
+                            const seasonName = finalDetail.trim();
+                            const existingSeason = seasons.find((s: any) => s.name === seasonName);
                             if (!existingSeason) {
                               try {
                                 await fetch('/api/seasons', {
