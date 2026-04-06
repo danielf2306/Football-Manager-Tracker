@@ -3152,7 +3152,7 @@ export default function App() {
                     );
                   })}
                 </div>
-                {hallOfFameData.topScorers.length > 20 && (
+                {(hallOfFameData.totalScorers || hallOfFameData.topScorers.length) > 20 && (
                   <button onClick={() => setHofShowAll({ ...hofShowAll, scorers: !showAll })}
                     className="w-full py-2.5 text-xs font-medium text-gray-400 hover:text-white hover:bg-gray-800/30 transition-colors border-t border-gray-800">
                     {showAll ? 'Show Less' : `Show More (50+ goals)`}
@@ -3197,7 +3197,7 @@ export default function App() {
                     );
                   })}
                 </div>
-                {hallOfFameData.mostAppearances.length > 20 && (
+                {(hallOfFameData.totalAppearances || hallOfFameData.mostAppearances.length) > 20 && (
                   <button onClick={() => setHofShowAll({ ...hofShowAll, appearances: !showAll })}
                     className="w-full py-2.5 text-xs font-medium text-gray-400 hover:text-white hover:bg-gray-800/30 transition-colors border-t border-gray-800">
                     {showAll ? 'Show Less' : `Show More (100+ apps)`}
@@ -3242,7 +3242,7 @@ export default function App() {
                     );
                   })}
                 </div>
-                {(hallOfFameData.topAssisters || []).length > 20 && (
+                {(hallOfFameData.totalAssisters || (hallOfFameData.topAssisters || []).length) > 20 && (
                   <button onClick={() => setHofShowAll({ ...hofShowAll, assists: !showAll })}
                     className="w-full py-2.5 text-xs font-medium text-gray-400 hover:text-white hover:bg-gray-800/30 transition-colors border-t border-gray-800">
                     {showAll ? 'Show Less' : `Show More (50+ assists)`}
