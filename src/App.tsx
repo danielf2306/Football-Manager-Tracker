@@ -3301,10 +3301,22 @@ export default function App() {
             )}
 
 
-            {/* Legend */}
-            <div className="text-center text-[10px] text-gray-600">
-              <span className="text-amber-400">*</span> = FM only &nbsp; <span className="text-emerald-400">★</span> = FM + Real-World
-            </div>
+            {/* Tab-specific legends */}
+            {(hofTab === 'scorers' || hofTab === 'assists' || hofTab === 'appearances') && (
+              <div className="text-center text-[10px] text-gray-600">
+                <span className="text-amber-400">*</span> = FM only &nbsp; <span className="text-emerald-400">★</span> = FM + Real-World
+              </div>
+            )}
+            {hofTab === 'trophies' && (
+              <div className="text-center text-[10px] text-gray-600">
+                <span className="text-amber-400 font-bold">Yellow</span> = FM &nbsp; <span className="text-emerald-400 font-bold">Green</span> = Real-World
+              </div>
+            )}
+            {hofTab === 'records' && (
+              <div className="text-center text-[10px] text-gray-600">
+                <span className="text-amber-400">*</span> = FM &nbsp; No mark = Real-World
+              </div>
+            )}
 
             {/* Tab-specific action buttons */}
             <div className="flex justify-center gap-3 flex-wrap">
