@@ -3533,23 +3533,10 @@ export default function App() {
                               isFromFm: mergeWithFm,
                             }),
                           });
-                          // If trophy, also create a season if it doesn't exist
-                          if (isTrophy && finalDetail) {
-                            const seasonName = finalDetail.trim();
-                            const existingSeason = seasons.find((s: any) => s.name === seasonName);
-                            if (!existingSeason) {
-                              try {
-                                await fetch('/api/seasons', {
-                                  method: 'POST', headers: { 'Content-Type': 'application/json' },
-                                  body: JSON.stringify({ name: seasonName, team_name: teamName, team_color: theme.primary }),
-                                });
-                                fetchSeasons();
-                              } catch (_) {}
-                            }
                           }
                           setHofNewEntry({ category: hofNewEntry.category, playerName: '', value: '', numericValue: '', detail: '', shirtNumber: '' });
                           fetchHallOfFame();
-                          const successMsg = isTrophy && finalDetail ? `Trophy added! Season "${finalDetail.trim().includes('Season') ? finalDetail.trim() : finalDetail.trim() + ' Season'}" created.` : mergeWithFm ? `Added ${playerName} with merged FM stats!` : 'Entry added to Hall of Fame!';
+                          const successMsg = mergeWithFm ? `Added ${playerName} with merged FM stats!` : 'Entry added to Hall of Fame!';
                           setNotificationModal({ title: 'Added', message: successMsg, type: 'success' });
                         } catch (e) { console.error(e); }
                       };
