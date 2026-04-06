@@ -3135,7 +3135,9 @@ export default function App() {
                       <div className="flex-1 min-w-0">
                         <p className="text-sm font-bold text-white truncate">
                           {p.name}
-                          {p.isFromFm && <span className="text-amber-400 text-[10px] ml-1">*</span>}
+                          {p.realWorldGoals > 0 && p.fmGoals > 0
+                            ? <span className="text-emerald-400 text-[10px] ml-1">★</span>
+                            : p.isFromFm && <span className="text-amber-400 text-[10px] ml-1">*</span>}
                         </p>
                         <p className="text-[10px] text-gray-500">{p.detail}</p>
                         {p.realWorldGoals > 0 && p.fmGoals > 0 && <p className="text-[9px] text-emerald-500/60">{p.realWorldGoals} real-world + {p.fmGoals} FM</p>}
@@ -3167,7 +3169,9 @@ export default function App() {
                       <div className="flex-1 min-w-0">
                         <p className="text-sm font-bold text-white truncate">
                           {p.name}
-                          {p.isFromFm && <span className="text-amber-400 text-[10px] ml-1">*</span>}
+                          {p.realWorldApps > 0 && p.fmApps > 0
+                            ? <span className="text-emerald-400 text-[10px] ml-1">★</span>
+                            : p.isFromFm && <span className="text-amber-400 text-[10px] ml-1">*</span>}
                         </p>
                         <p className="text-[10px] text-gray-500">{p.detail}</p>
                         {p.realWorldApps > 0 && p.fmApps > 0 && <p className="text-[9px]" style={{ color: theme.primary + '90' }}>{p.realWorldApps} real-world + {p.fmApps} FM</p>}
@@ -3231,7 +3235,7 @@ export default function App() {
 
             {/* Legend */}
             <div className="text-center text-[10px] text-gray-600">
-              <span className="text-amber-400">*</span> = achieved in Football Manager
+              <span className="text-amber-400">*</span> = FM only &nbsp; <span className="text-emerald-400">★</span> = FM + Real-World
             </div>
 
             {/* Add Entry */}
