@@ -3451,6 +3451,20 @@ export default function App() {
                               isFromFm: mergeWithFm,
                             }),
                           });
+                          // If trophy, also create a season if it doesn't exist
+                          if (isTrophy && finalDetail) {
+                            const seasonName = finalDetail.trim().includes('Season') ? finalDetail.trim() : `${finalDetail.trim()} Season`;
+                            const existingSeason = seasons.find((s: any) => s.name === seasonName || s.name === finalDetail.trim());
+                            if (!existingSeason) {
+                              try {
+                                await fetch('/api/seasons', {
+                                  method: 'POST', headers: { 'Content-Type': 'application/json' },
+                                  body: JSON.stringify({ name: seasonName, team_name: teamName, team_color: theme.primary }),
+                                });
+                                fetchSeasons();
+                              } catch (_) {}
+                            }
+                          }
                           setHofNewEntry({ category: 'legend', playerName: '', value: '', numericValue: '', detail: '', shirtNumber: '' });
                           fetchHallOfFame();
                           setNotificationModal({ title: 'Added', message: mergeWithFm ? `Added ${playerName} with merged FM stats!` : 'Entry added to Hall of Fame!', type: 'success' });
