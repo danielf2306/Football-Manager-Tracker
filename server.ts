@@ -758,7 +758,7 @@ app.get('/api/hall-of-fame/:teamName', async (req, res) => {
     // Build shirt number lookup from ANY DB entry for each player
     const shirtMap: Record<string, number> = {};
     historical.forEach(h => {
-      if (h.shirt_number && h.player_name && !shirtMap[h.player_name]) {
+      if (h.shirt_number != null && h.player_name && !(h.player_name in shirtMap)) {
         shirtMap[h.player_name] = h.shirt_number;
       }
     });
@@ -839,7 +839,7 @@ app.post('/api/hall-of-fame/:teamName', async (req, res) => {
       if (existing) {
         await db.run(
           'UPDATE hall_of_fame SET value = ?, numeric_value = ?, detail = ?, shirt_number = COALESCE(?, shirt_number), is_from_fm = ? WHERE id = ?',
-          value, numericValue || 0, detail || null, shirtNumber || null, isFromFm ? 1 : 0, existing.id
+          value, numericValue || 0, detail || null, shirtNumber ?? null, isFromFm ? 1 : 0, existing.id
         );
         // Propagate shirt_number across all categories for same player
         if (shirtNumber) {
@@ -853,7 +853,7 @@ app.post('/api/hall-of-fame/:teamName', async (req, res) => {
     const maxOrder = await db.get('SELECT MAX(sort_order) as max FROM hall_of_fame WHERE team_name = ? AND category = ?', teamName, category) as any;
     await db.run(
       'INSERT INTO hall_of_fame (team_name, category, player_name, value, numeric_value, detail, shirt_number, is_from_fm, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
-      teamName, category, playerName || null, value, numericValue || 0, detail || null, shirtNumber || null, isFromFm ? 1 : 0, (maxOrder?.max || 0) + 1
+      teamName, category, playerName || null, value, numericValue || 0, detail || null, shirtNumber ?? null, isFromFm ? 1 : 0, (maxOrder?.max || 0) + 1
     );
     // Propagate shirt_number across categories for same player
     if (playerName && shirtNumber) {
@@ -872,7 +872,7 @@ app.put('/api/hall-of-fame/:id', async (req, res) => {
   try {
     await db.run(
       'UPDATE hall_of_fame SET player_name = ?, value = ?, numeric_value = ?, detail = ?, shirt_number = ?, category = ? WHERE id = ?',
-      playerName || null, value, numericValue || 0, detail || null, shirtNumber || null, category, req.params.id
+      playerName || null, value, numericValue || 0, detail || null, shirtNumber ?? null, category, req.params.id
     );
     // Propagate shirt_number across all categories for same player
     if (playerName && shirtNumber) {

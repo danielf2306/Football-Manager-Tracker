@@ -823,7 +823,7 @@ export default function App() {
   const [loadingHallOfFame, setLoadingHallOfFame] = useState(false);
   const [hofTab, setHofTab] = useState<'trophies' | 'scorers' | 'appearances' | 'legends' | 'records'>('trophies');
   const [showHofAddForm, setShowHofAddForm] = useState(false);
-  const [hofNewEntry, setHofNewEntry] = useState({ category: 'legend', playerName: '', value: '', numericValue: '', detail: '', shirtNumber: '' });
+  const [hofNewEntry, setHofNewEntry] = useState({ category: 'legend', playerName: '', value: '', numericValue: '', detail: '', shirtNumber: '', rwGoals: '', rwAssists: '', rwApps: '' });
   const [editingHofEntry, setEditingHofEntry] = useState<any>(null);
 
   // Team overview feature
@@ -1490,7 +1490,7 @@ export default function App() {
     const appsEntry = allDbEntries.find((e: any) => e.category === 'most_appearances');
     const assistEntry = allDbEntries.find((e: any) => e.category === 'top_assister');
     // Get shirt number from any entry
-    const shirtNum = rawEntry?.shirt_number ?? allDbEntries.find((e: any) => e.shirt_number)?.shirt_number ?? fallback.shirtNumber ?? null;
+    const shirtNum = rawEntry?.shirt_number ?? allDbEntries.find((e: any) => e.shirt_number != null)?.shirt_number ?? fallback.shirtNumber ?? null;
     setEditingHofEntry({
       player_name: playerName,
       team_name: teamName,
@@ -3130,7 +3130,7 @@ export default function App() {
                       onClick={() => editHofPlayer(rawEntry, { name: p.name, category: 'top_scorer', goals: p.goals, shirtNumber: p.shirtNumber, detail: p.detail })}>
                       <span className="text-gray-600 font-mono text-sm w-6 text-right flex-shrink-0">{i + 1}.</span>
                       <div className="w-10 h-12 rounded-md flex flex-col items-center justify-center flex-shrink-0" style={{ backgroundColor: theme.primary + '30', border: `1px solid ${theme.primary}50` }}>
-                        <span className="text-xs font-black text-white">{p.shirtNumber || '?'}</span>
+                        <span className="text-xs font-black text-white">{p.shirtNumber ?? '?'}</span>
                       </div>
                       <div className="flex-1 min-w-0">
                         <p className="text-sm font-bold text-white truncate">
@@ -3164,7 +3164,7 @@ export default function App() {
                       onClick={() => editHofPlayer(rawEntry, { name: p.name, category: 'most_appearances', apps: p.apps, shirtNumber: p.shirtNumber, detail: p.detail })}>
                       <span className="text-gray-600 font-mono text-sm w-6 text-right flex-shrink-0">{i + 1}.</span>
                       <div className="w-10 h-12 rounded-md flex flex-col items-center justify-center flex-shrink-0" style={{ backgroundColor: theme.primary + '30', border: `1px solid ${theme.primary}50` }}>
-                        <span className="text-xs font-black text-white">{p.shirtNumber || '?'}</span>
+                        <span className="text-xs font-black text-white">{p.shirtNumber ?? '?'}</span>
                       </div>
                       <div className="flex-1 min-w-0">
                         <p className="text-sm font-bold text-white truncate">
@@ -3193,7 +3193,7 @@ export default function App() {
                   <button key={legend.name} className="bg-[#12121c] rounded-2xl border border-gray-800 p-4 text-center hover:border-gray-600 transition-colors"
                     onClick={() => editHofPlayer(rawEntry, { name: legend.name, category: 'legend', shirtNumber: legend.shirtNumber, detail: legend.detail })}>
                     <div className="w-20 h-24 mx-auto rounded-lg flex flex-col items-center justify-center mb-3" style={{ backgroundColor: theme.primary + '25', border: `2px solid ${theme.primary}60` }}>
-                      <span className="text-2xl font-black text-white">{legend.shirtNumber || '?'}</span>
+                      <span className="text-2xl font-black text-white">{legend.shirtNumber ?? '?'}</span>
                     </div>
                     <p className="text-sm font-bold text-white">{legend.name.split(' ').pop()}</p>
                     <p className="text-[9px] text-gray-500 mt-0.5">{legend.name}</p>
@@ -3270,7 +3270,7 @@ export default function App() {
                   <div>
                     <label className="text-[10px] text-gray-500 uppercase mb-1 block">Category</label>
                     <select className="w-full bg-[#0f0f1a] border border-gray-700 text-white rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-emerald-500 outline-none"
-                      value={cat} onChange={e => setHofNewEntry({ ...hofNewEntry, category: e.target.value, value: '', numericValue: '', playerName: '', shirtNumber: '', detail: '' })}>
+                      value={cat} onChange={e => setHofNewEntry({ ...hofNewEntry, category: e.target.value, value: '', numericValue: '', playerName: '', shirtNumber: '', detail: '', rwGoals: '', rwAssists: '', rwApps: '' })}>
                       <option value="legend">Legend</option>
                       <option value="top_scorer">Top Scorer</option>
                       <option value="most_appearances">Most Appearances</option>
@@ -3282,18 +3282,14 @@ export default function App() {
                     </select>
                   </div>
 
-                  {/* Player stats: name + count + shirt */}
+                  {/* Player stats: name + shirt + all stats */}
                   {isPlayerStat && (
-                    <div className="grid grid-cols-3 gap-3">
+                    <>
+                    <div className="grid grid-cols-2 gap-3">
                       <div>
                         <label className="text-[10px] text-gray-500 uppercase mb-1 block">Player Name</label>
                         <input type="text" placeholder="e.g. Zahi Armeli" className="w-full bg-[#0f0f1a] border border-gray-700 text-white rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-emerald-500 outline-none placeholder-gray-600"
                           value={hofNewEntry.playerName} onChange={e => setHofNewEntry({ ...hofNewEntry, playerName: e.target.value })} />
-                      </div>
-                      <div>
-                        <label className="text-[10px] text-gray-500 uppercase mb-1 block">{cat === 'top_scorer' ? 'Goals' : 'Appearances'}</label>
-                        <input type="number" placeholder="e.g. 90" className="w-full bg-[#0f0f1a] border border-gray-700 text-white rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-emerald-500 outline-none placeholder-gray-600"
-                          value={hofNewEntry.numericValue} onChange={e => setHofNewEntry({ ...hofNewEntry, numericValue: e.target.value })} />
                       </div>
                       <div>
                         <label className="text-[10px] text-gray-500 uppercase mb-1 block">Shirt #</label>
@@ -3301,6 +3297,24 @@ export default function App() {
                           value={hofNewEntry.shirtNumber} onChange={e => setHofNewEntry({ ...hofNewEntry, shirtNumber: e.target.value })} />
                       </div>
                     </div>
+                    <div className="grid grid-cols-3 gap-3">
+                      <div>
+                        <label className="text-[10px] text-gray-500 uppercase mb-1 block">Goals</label>
+                        <input type="number" placeholder="0" className="w-full bg-[#0f0f1a] border border-gray-700 text-white rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-emerald-500 outline-none placeholder-gray-600"
+                          value={hofNewEntry.rwGoals} onChange={e => setHofNewEntry({ ...hofNewEntry, rwGoals: e.target.value })} />
+                      </div>
+                      <div>
+                        <label className="text-[10px] text-gray-500 uppercase mb-1 block">Assists</label>
+                        <input type="number" placeholder="0" className="w-full bg-[#0f0f1a] border border-gray-700 text-white rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-emerald-500 outline-none placeholder-gray-600"
+                          value={hofNewEntry.rwAssists} onChange={e => setHofNewEntry({ ...hofNewEntry, rwAssists: e.target.value })} />
+                      </div>
+                      <div>
+                        <label className="text-[10px] text-gray-500 uppercase mb-1 block">Appearances</label>
+                        <input type="number" placeholder="0" className="w-full bg-[#0f0f1a] border border-gray-700 text-white rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-emerald-500 outline-none placeholder-gray-600"
+                          value={hofNewEntry.rwApps} onChange={e => setHofNewEntry({ ...hofNewEntry, rwApps: e.target.value })} />
+                      </div>
+                    </div>
+                    </>
                   )}
                   {/* Existing player notice */}
                   {hofNewEntry.playerName?.trim() && (() => {
@@ -3375,37 +3389,59 @@ export default function App() {
                     onClick={async () => {
                       const teamName = hallOfFameData?.teamName || teamOverviewData?.teamName;
                       const playerName = hofNewEntry.playerName?.trim();
+                      const shirtNum = hofNewEntry.shirtNumber === '' ? null : Number(hofNewEntry.shirtNumber);
+
+                      if (isPlayerStat) {
+                        // Save all three stat categories at once
+                        const goals = Number(hofNewEntry.rwGoals) || 0;
+                        const assists = Number(hofNewEntry.rwAssists) || 0;
+                        const apps = Number(hofNewEntry.rwApps) || 0;
+                        const statsToPost = [
+                          { cat: 'top_scorer', val: goals, label: 'goals' },
+                          { cat: 'top_assister', val: assists, label: 'assists' },
+                          { cat: 'most_appearances', val: apps, label: 'appearances' },
+                        ];
+                        let anySaved = false;
+                        for (const stat of statsToPost) {
+                          if (stat.val > 0) {
+                            anySaved = true;
+                            await fetch(`/api/hall-of-fame/${encodeURIComponent(teamName)}`, {
+                              method: 'POST', headers: { 'Content-Type': 'application/json' },
+                              body: JSON.stringify({
+                                category: stat.cat, playerName, value: `${stat.val} ${stat.label}`,
+                                numericValue: stat.val, detail: hofNewEntry.detail || null,
+                                shirtNumber: shirtNum, isFromFm: false,
+                              }),
+                            });
+                          }
+                        }
+                        // Save shirt number even if no stats
+                        if (!anySaved && shirtNum != null) {
+                          await fetch(`/api/hall-of-fame/${encodeURIComponent(teamName)}`, {
+                            method: 'POST', headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                              category: 'most_appearances', playerName, value: '0 appearances',
+                              numericValue: 0, detail: hofNewEntry.detail || null,
+                              shirtNumber: shirtNum, isFromFm: false,
+                            }),
+                          });
+                        }
+                        setHofNewEntry({ ...hofNewEntry, playerName: '', rwGoals: '', rwAssists: '', rwApps: '', shirtNumber: '', detail: '' });
+                        await fetchHallOfFame(teamName);
+                        setNotificationModal({ title: 'Added', message: `${playerName} added to Hall of Fame!`, type: 'success' });
+                        return;
+                      }
+
                       const numVal = Number(hofNewEntry.numericValue) || 0;
-                      // Auto-generate value if not set
                       let autoValue = hofNewEntry.value;
                       if (!autoValue) {
-                        if (cat === 'top_scorer') autoValue = `${numVal} goals`;
-                        else if (cat === 'most_appearances') autoValue = `${numVal} appearances`;
-                        else if (cat === 'legend') autoValue = 'Club Legend';
+                        if (cat === 'legend') autoValue = 'Club Legend';
                         else if (isTrophy) autoValue = { trophy_league: "Ligat Ha'Al", trophy_cup: 'State Cup', trophy_toto: 'Toto Cup', trophy_super: 'Super Cup' }[cat] || cat;
                       }
-                      const isPlayerCategory = ['top_scorer', 'most_appearances', 'legend'].includes(cat);
 
-                      // Check if player exists in FM data
-                      const fmPlayer = isPlayerCategory && playerName ? teamOverviewData?.topPlayers?.find((p: any) => p.name === playerName) : null;
-
-                      const doAdd = async (mergeWithFm: boolean) => {
+                      const doAdd = async () => {
                         try {
-                          let finalNumVal = numVal;
                           let finalDetail = hofNewEntry.detail || '';
-                          let finalValue = autoValue;
-                          if (mergeWithFm && fmPlayer) {
-                            if (hofNewEntry.category === 'top_scorer') {
-                              finalNumVal = numVal + (fmPlayer.goals || 0);
-                              finalValue = `${finalNumVal} goals (${numVal} real + ${fmPlayer.goals} FM)`;
-                              finalDetail = (finalDetail ? finalDetail + ' | ' : '') + `FM: ${fmPlayer.matches} apps, ${fmPlayer.goals}G ${fmPlayer.assists}A`;
-                            } else if (hofNewEntry.category === 'most_appearances') {
-                              finalNumVal = numVal + (fmPlayer.matches || 0);
-                              finalValue = `${finalNumVal} apps (${numVal} real + ${fmPlayer.matches} FM)`;
-                              finalDetail = (finalDetail ? finalDetail + ' | ' : '') + `FM: ${fmPlayer.goals}G ${fmPlayer.assists}A`;
-                            }
-                          }
-                          // If trophy, add "Season" suffix to detail
                           if (isTrophy && finalDetail && !finalDetail.includes('Season')) {
                             finalDetail = `${finalDetail.trim()} Season`;
                           }
@@ -3414,35 +3450,26 @@ export default function App() {
                             body: JSON.stringify({
                               category: hofNewEntry.category,
                               playerName: playerName || null,
-                              value: finalValue,
-                              numericValue: finalNumVal,
+                              value: autoValue,
+                              numericValue: numVal,
                               detail: finalDetail || null,
-                              shirtNumber: Number(hofNewEntry.shirtNumber) || null,
-                              isFromFm: mergeWithFm,
+                              shirtNumber: shirtNum,
+                              isFromFm: false,
                             }),
                           });
-                          setHofNewEntry({ category: hofNewEntry.category, playerName: '', value: '', numericValue: '', detail: '', shirtNumber: '' });
-                          fetchHallOfFame();
-                          const successMsg = mergeWithFm ? `Added ${playerName} with merged FM stats!` : 'Entry added to Hall of Fame!';
-                          setNotificationModal({ title: 'Added', message: successMsg, type: 'success' });
+                          setHofNewEntry({ ...hofNewEntry, playerName: '', value: '', numericValue: '', detail: '', shirtNumber: '', rwGoals: '', rwAssists: '', rwApps: '' });
+                          await fetchHallOfFame(teamName);
+                          setNotificationModal({ title: 'Added', message: 'Entry added to Hall of Fame!', type: 'success' });
                         } catch (e) { console.error(e); }
                       };
 
-                      if (fmPlayer && (hofNewEntry.category === 'top_scorer' || hofNewEntry.category === 'most_appearances')) {
-                        const fmInfo = hofNewEntry.category === 'top_scorer'
-                          ? `${fmPlayer.goals} goals, ${fmPlayer.assists} assists in ${fmPlayer.matches} FM matches`
-                          : `${fmPlayer.matches} FM appearances, ${fmPlayer.goals}G ${fmPlayer.assists}A`;
-                        setNotificationModal({
-                          title: 'Player Found in FM Data',
-                          message: `${playerName} has FM stats:\n${fmInfo}\n\nReal: ${numVal} ${hofNewEntry.category === 'top_scorer' ? 'goals' : 'apps'}\nFM: ${hofNewEntry.category === 'top_scorer' ? fmPlayer.goals : fmPlayer.matches}\nCombined: ${numVal + (hofNewEntry.category === 'top_scorer' ? fmPlayer.goals : fmPlayer.matches)}\n\nWould you like to merge the stats?`,
-                          showCancel: true,
-                          confirmLabel: 'Merge Stats',
-                          onConfirm: () => { setNotificationModal(null); doAdd(true); },
-                          secondaryAction: { label: 'Add Without Merge', onClick: () => { setNotificationModal(null); doAdd(false); } },
-                        });
-                      } else {
-                        doAdd(false);
+                      // For non-player categories, just add directly
+                      if (!['top_scorer', 'most_appearances', 'legend'].includes(cat)) {
+                        doAdd();
+                        return;
                       }
+
+                      doAdd();
                     }}
                   id="hof-add-btn">Add Entry</button>
                 </div>
@@ -3474,7 +3501,7 @@ export default function App() {
                   <div className="w-14 h-16 rounded-lg flex flex-col items-center justify-center flex-shrink-0" style={{ backgroundColor: theme.primary + '30', border: `2px solid ${theme.primary}60` }}>
                     <input type="number" className="w-10 text-center text-lg font-black text-white bg-transparent outline-none appearance-none [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
                       value={editingHofEntry.shirt_number || ''} placeholder="?"
-                      onChange={e => setEditingHofEntry({ ...editingHofEntry, shirt_number: Number(e.target.value) || null })} />
+                      onChange={e => setEditingHofEntry({ ...editingHofEntry, shirt_number: e.target.value === '' ? null : Number(e.target.value) })} />
                   </div>
                   <div>
                     <input type="text" className="text-lg font-bold text-white bg-transparent outline-none border-b border-transparent hover:border-gray-700 focus:border-blue-500 transition-colors w-full"
