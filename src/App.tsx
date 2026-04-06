@@ -3369,10 +3369,10 @@ export default function App() {
                     <label className="text-[10px] text-gray-500 uppercase mb-1 block">Trophy Type</label>
                     <select className="w-full bg-[#0f0f1a] border border-gray-700 text-white rounded-lg px-3 py-2 text-sm outline-none"
                       value={hofNewEntry.category} onChange={e => setHofNewEntry({ ...hofNewEntry, category: e.target.value })}>
-                      <option value="trophy_league">ליגת העל</option>
-                      <option value="trophy_cup">גביע המדינה</option>
-                      <option value="trophy_toto">גביע הטוטו</option>
-                      <option value="trophy_super">אלוף האלופים</option>
+                      <option value="trophy_league">Ligat Ha'Al</option>
+                      <option value="trophy_cup">State Cup</option>
+                      <option value="trophy_toto">Toto Cup</option>
+                      <option value="trophy_super">Super Cup</option>
                     </select>
                   </div>
                   <div>
@@ -3390,7 +3390,7 @@ export default function App() {
                     id="hof-add-trophy-btn"
                     onClick={async () => {
                       const teamName = hallOfFameData?.teamName || teamOverviewData?.teamName;
-                      const trophyValue = { trophy_league: 'ליגת העל', trophy_cup: 'גביע המדינה', trophy_toto: 'גביע הטוטו', trophy_super: 'אלוף האלופים' }[hofNewEntry.category] || hofNewEntry.category;
+                      const trophyValue = { trophy_league: "Ligat Ha'Al", trophy_cup: 'State Cup', trophy_toto: 'Toto Cup', trophy_super: 'Super Cup' }[hofNewEntry.category] || hofNewEntry.category;
                       let detail = hofNewEntry.detail.trim();
                       if (detail && !detail.includes('Season')) detail = `${detail} Season`;
                       await fetch(`/api/hall-of-fame/${encodeURIComponent(teamName)}`, {
@@ -3685,7 +3685,7 @@ export default function App() {
                       }
                     } else if (eIsTrophy) {
                       // Trophy: just update detail (season)
-                      const trophyValue = { trophy_league: 'ליגת העל', trophy_cup: 'גביע המדינה', trophy_toto: 'גביע הטוטו', trophy_super: 'אלוף האלופים' }[eCat] || eCat;
+                      const trophyValue = { trophy_league: "Ligat Ha'Al", trophy_cup: 'State Cup', trophy_toto: 'Toto Cup', trophy_super: 'Super Cup' }[eCat] || eCat;
                       if (editingHofEntry.id) {
                         await fetch(`/api/hall-of-fame/${editingHofEntry.id}`, {
                           method: 'PUT', headers: { 'Content-Type': 'application/json' },
