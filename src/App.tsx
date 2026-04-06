@@ -3191,14 +3191,21 @@ export default function App() {
             )}
 
             {/* Edit Entry Modal */}
-            {editingHofEntry && (
+            {editingHofEntry && (() => {
+              const eCat = editingHofEntry.category;
+              const eIsTrophy = eCat.startsWith('trophy_');
+              const eIsPlayerStat = eCat === 'top_scorer' || eCat === 'most_appearances';
+              const eIsRecord = eCat === 'record';
+              const eIsLegend = eCat === 'legend';
+              const inputCls = "w-full bg-[#0f0f1a] border border-gray-700 text-white rounded-lg px-3 py-2 text-sm outline-none";
+              return (
               <div className="bg-[#12121c] rounded-2xl border border-blue-500/50 p-5" onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); (document.getElementById('hof-save-btn') as HTMLButtonElement)?.click(); } }}>
                 <h3 className="text-sm font-bold text-white mb-4 flex items-center gap-2"><Edit2 className="w-4 h-4 text-blue-400" /> Edit Entry</h3>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="space-y-3">
                   <div>
                     <label className="text-[10px] text-gray-500 uppercase mb-1 block">Category</label>
-                    <select className="w-full bg-[#0f0f1a] border border-gray-700 text-white rounded-lg px-3 py-2 text-sm outline-none"
-                      value={editingHofEntry.category} onChange={e => setEditingHofEntry({ ...editingHofEntry, category: e.target.value })}>
+                    <select className={inputCls}
+                      value={eCat} onChange={e => setEditingHofEntry({ ...editingHofEntry, category: e.target.value })}>
                       <option value="legend">Legend</option>
                       <option value="top_scorer">Top Scorer</option>
                       <option value="most_appearances">Most Appearances</option>
@@ -3209,31 +3216,64 @@ export default function App() {
                       <option value="trophy_super">Trophy - Super Cup</option>
                     </select>
                   </div>
-                  <div>
-                    <label className="text-[10px] text-gray-500 uppercase mb-1 block">Player Name</label>
-                    <input type="text" className="w-full bg-[#0f0f1a] border border-gray-700 text-white rounded-lg px-3 py-2 text-sm outline-none"
-                      value={editingHofEntry.player_name || ''} onChange={e => setEditingHofEntry({ ...editingHofEntry, player_name: e.target.value })} />
-                  </div>
-                  <div>
-                    <label className="text-[10px] text-gray-500 uppercase mb-1 block">Value / Title</label>
-                    <input type="text" className="w-full bg-[#0f0f1a] border border-gray-700 text-white rounded-lg px-3 py-2 text-sm outline-none"
-                      value={editingHofEntry.value || ''} onChange={e => setEditingHofEntry({ ...editingHofEntry, value: e.target.value })} />
-                  </div>
-                  <div>
-                    <label className="text-[10px] text-gray-500 uppercase mb-1 block">Numeric Value</label>
-                    <input type="number" className="w-full bg-[#0f0f1a] border border-gray-700 text-white rounded-lg px-3 py-2 text-sm outline-none"
-                      value={editingHofEntry.numeric_value || ''} onChange={e => setEditingHofEntry({ ...editingHofEntry, numeric_value: Number(e.target.value) || 0 })} />
-                  </div>
-                  <div>
-                    <label className="text-[10px] text-gray-500 uppercase mb-1 block">Shirt Number</label>
-                    <input type="number" className="w-full bg-[#0f0f1a] border border-gray-700 text-white rounded-lg px-3 py-2 text-sm outline-none"
-                      value={editingHofEntry.shirt_number || ''} onChange={e => setEditingHofEntry({ ...editingHofEntry, shirt_number: Number(e.target.value) || null })} />
-                  </div>
-                  <div>
-                    <label className="text-[10px] text-gray-500 uppercase mb-1 block">Details</label>
-                    <input type="text" className="w-full bg-[#0f0f1a] border border-gray-700 text-white rounded-lg px-3 py-2 text-sm outline-none"
-                      value={editingHofEntry.detail || ''} onChange={e => setEditingHofEntry({ ...editingHofEntry, detail: e.target.value })} />
-                  </div>
+
+                  {eIsPlayerStat && (
+                    <div className="grid grid-cols-3 gap-3">
+                      <div>
+                        <label className="text-[10px] text-gray-500 uppercase mb-1 block">Player Name</label>
+                        <input type="text" className={inputCls} value={editingHofEntry.player_name || ''} onChange={e => setEditingHofEntry({ ...editingHofEntry, player_name: e.target.value })} />
+                      </div>
+                      <div>
+                        <label className="text-[10px] text-gray-500 uppercase mb-1 block">{eCat === 'top_scorer' ? 'Goals' : 'Appearances'}</label>
+                        <input type="number" className={inputCls} value={editingHofEntry.numeric_value || ''} onChange={e => setEditingHofEntry({ ...editingHofEntry, numeric_value: Number(e.target.value) || 0 })} />
+                      </div>
+                      <div>
+                        <label className="text-[10px] text-gray-500 uppercase mb-1 block">Shirt #</label>
+                        <input type="number" className={inputCls} value={editingHofEntry.shirt_number || ''} onChange={e => setEditingHofEntry({ ...editingHofEntry, shirt_number: Number(e.target.value) || null })} />
+                      </div>
+                    </div>
+                  )}
+
+                  {eIsLegend && (
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <div>
+                        <label className="text-[10px] text-gray-500 uppercase mb-1 block">Player Name</label>
+                        <input type="text" className={inputCls} value={editingHofEntry.player_name || ''} onChange={e => setEditingHofEntry({ ...editingHofEntry, player_name: e.target.value })} />
+                      </div>
+                      <div>
+                        <label className="text-[10px] text-gray-500 uppercase mb-1 block">Shirt #</label>
+                        <input type="number" className={inputCls} value={editingHofEntry.shirt_number || ''} onChange={e => setEditingHofEntry({ ...editingHofEntry, shirt_number: Number(e.target.value) || null })} />
+                      </div>
+                      <div>
+                        <label className="text-[10px] text-gray-500 uppercase mb-1 block">Details</label>
+                        <input type="text" className={inputCls} value={editingHofEntry.detail || ''} onChange={e => setEditingHofEntry({ ...editingHofEntry, detail: e.target.value })} />
+                      </div>
+                    </div>
+                  )}
+
+                  {eIsTrophy && (
+                    <div>
+                      <label className="text-[10px] text-gray-500 uppercase mb-1 block">Season / Year</label>
+                      <input type="text" className={inputCls} value={editingHofEntry.detail || ''} onChange={e => setEditingHofEntry({ ...editingHofEntry, detail: e.target.value })} />
+                    </div>
+                  )}
+
+                  {eIsRecord && (
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <div>
+                        <label className="text-[10px] text-gray-500 uppercase mb-1 block">Record Description</label>
+                        <input type="text" className={inputCls} value={editingHofEntry.value || ''} onChange={e => setEditingHofEntry({ ...editingHofEntry, value: e.target.value })} />
+                      </div>
+                      <div>
+                        <label className="text-[10px] text-gray-500 uppercase mb-1 block">Value</label>
+                        <input type="number" className={inputCls} value={editingHofEntry.numeric_value || ''} onChange={e => setEditingHofEntry({ ...editingHofEntry, numeric_value: Number(e.target.value) || 0 })} />
+                      </div>
+                      <div>
+                        <label className="text-[10px] text-gray-500 uppercase mb-1 block">Season</label>
+                        <input type="text" className={inputCls} value={editingHofEntry.detail || ''} onChange={e => setEditingHofEntry({ ...editingHofEntry, detail: e.target.value })} />
+                      </div>
+                    </div>
+                  )}
                 </div>
                 <div className="flex justify-between mt-4">
                   <button
@@ -3251,12 +3291,17 @@ export default function App() {
                       className="px-4 py-1.5 rounded-lg text-sm font-medium text-white transition-colors"
                       style={{ backgroundColor: theme.primary }}
                       onClick={async () => {
+                        // Auto-generate value based on category
+                        let saveValue = editingHofEntry.value;
+                        if (eIsPlayerStat && !saveValue) saveValue = eCat === 'top_scorer' ? `${editingHofEntry.numeric_value || 0} goals` : `${editingHofEntry.numeric_value || 0} appearances`;
+                        if (eIsLegend && !saveValue) saveValue = 'Club Legend';
+                        if (eIsTrophy && !saveValue) saveValue = { trophy_league: "Ligat Ha'Al", trophy_cup: 'State Cup', trophy_toto: 'Toto Cup', trophy_super: 'Super Cup' }[eCat] || eCat;
                         await fetch(`/api/hall-of-fame/${editingHofEntry.id}`, {
                           method: 'PUT', headers: { 'Content-Type': 'application/json' },
                           body: JSON.stringify({
                             category: editingHofEntry.category,
                             playerName: editingHofEntry.player_name,
-                            value: editingHofEntry.value,
+                            value: saveValue,
                             numericValue: editingHofEntry.numeric_value,
                             detail: editingHofEntry.detail,
                             shirtNumber: editingHofEntry.shirt_number,
@@ -3270,7 +3315,8 @@ export default function App() {
                   </div>
                 </div>
               </div>
-            )}
+              );
+            })()}
 
             {/* Legend */}
             <div className="text-center text-[10px] text-gray-600">
