@@ -1468,7 +1468,7 @@ export default function App() {
   };
 
   const fetchHallOfFame = async (teamNameOverride?: string) => {
-    const tn = teamNameOverride || selectedSeason?.team_name || teamOverviewData?.teamName;
+    const tn = teamNameOverride || hallOfFameData?.teamName || selectedSeason?.team_name || teamOverviewData?.teamName;
     if (!tn) return;
     setLoadingHallOfFame(true);
     try {
@@ -3657,7 +3657,7 @@ export default function App() {
                       }
                     }
                     setEditingHofEntry(null);
-                    fetchHallOfFame();
+                    await fetchHallOfFame(teamName);
                     setNotificationModal({ title: 'Saved', message: 'Player data saved!', type: 'success' });
                   }}
                 id="hof-save-btn">Save</button>
