@@ -3192,7 +3192,7 @@ export default function App() {
 
             {/* Edit Entry Modal */}
             {editingHofEntry && (
-              <div className="bg-[#12121c] rounded-2xl border border-blue-500/50 p-5">
+              <div className="bg-[#12121c] rounded-2xl border border-blue-500/50 p-5" onKeyDown={e => { if (e.key === 'Enter') e.preventDefault(); }}>
                 <h3 className="text-sm font-bold text-white mb-4 flex items-center gap-2"><Edit2 className="w-4 h-4 text-blue-400" /> Edit Entry</h3>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
@@ -3303,7 +3303,7 @@ export default function App() {
               const isRecord = cat === 'record';
               const isLegend = cat === 'legend';
               return (
-              <div className="bg-[#12121c] rounded-2xl border border-gray-800 p-5">
+              <div className="bg-[#12121c] rounded-2xl border border-gray-800 p-5" onKeyDown={e => { if (e.key === 'Enter') e.preventDefault(); }}>
                 <h3 className="text-sm font-bold text-white mb-4 flex items-center gap-2"><Plus className="w-4 h-4" style={{ color: theme.primary }} /> Add Hall of Fame Entry</h3>
                 <div className="space-y-3">
                   <div>
