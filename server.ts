@@ -777,7 +777,7 @@ app.get('/api/hall-of-fame/:teamName', async (req, res) => {
       };
     });
     // Add FM-only top scorers (no DB entry in this category)
-    fmPlayerStats.filter(p => p.goals > 0).slice(0, 20).forEach(p => {
+    fmPlayerStats.filter(p => p.goals > 0).forEach(p => {
       if (!topScorers.find(ts => ts.name === p.name)) {
         topScorers.push({ name: p.name, goals: p.goals, realWorldGoals: 0, fmGoals: p.goals, detail: `FM: ${p.matches} matches`, shirtNumber: shirtMap[p.name] || null, isFromFm: true });
       }
@@ -797,12 +797,32 @@ app.get('/api/hall-of-fame/:teamName', async (req, res) => {
         isFromFm: !!fm,
       };
     });
-    fmPlayerStats.slice(0, 20).forEach(p => {
+    fmPlayerStats.forEach(p => {
       if (!mostApps.find(a => a.name === p.name)) {
         mostApps.push({ name: p.name, apps: p.matches, realWorldApps: 0, fmApps: p.matches, detail: `FM: ${p.goals}G ${p.assists}A`, shirtNumber: shirtMap[p.name] || null, isFromFm: true });
       }
     });
     mostApps.sort((a, b) => b.apps - a.apps);
+
+    // Top assisters — same pattern as scorers
+    const topAssisters = historical.filter(h => h.category === 'top_assister').map(h => {
+      const fm = fmStatsMap[h.player_name];
+      return {
+        name: h.player_name,
+        assists: h.numeric_value + (fm?.assists || 0),
+        realWorldAssists: h.numeric_value,
+        fmAssists: fm?.assists || 0,
+        detail: h.detail,
+        shirtNumber: shirtMap[h.player_name] || h.shirt_number,
+        isFromFm: !!fm,
+      };
+    });
+    fmPlayerStats.filter(p => p.assists > 0).forEach(p => {
+      if (!topAssisters.find(a => a.name === p.name)) {
+        topAssisters.push({ name: p.name, assists: p.assists, realWorldAssists: 0, fmAssists: p.assists, detail: `FM: ${p.matches} matches`, shirtNumber: shirtMap[p.name] || null, isFromFm: true });
+      }
+    });
+    topAssisters.sort((a, b) => b.assists - a.assists);
 
     // Legends
     const legends = historical.filter(h => h.category === 'legend').map(h => ({
@@ -814,8 +834,9 @@ app.get('/api/hall-of-fame/:teamName', async (req, res) => {
       founded: 1913,
       totalTrophies: Object.values(trophies).reduce((acc, t) => acc + t.years.length + t.fmYears.length, 0),
       trophies,
-      topScorers: topScorers.slice(0, 20),
-      mostAppearances: mostApps.slice(0, 20),
+      topScorers,
+      mostAppearances: mostApps,
+      topAssisters,
       legends,
       records,
       fmSeasons: seasons.length,

@@ -821,7 +821,8 @@ export default function App() {
   const [showHallOfFame, setShowHallOfFame] = useState(false);
   const [hallOfFameData, setHallOfFameData] = useState<any>(null);
   const [loadingHallOfFame, setLoadingHallOfFame] = useState(false);
-  const [hofTab, setHofTab] = useState<'trophies' | 'scorers' | 'appearances' | 'legends' | 'records'>('trophies');
+  const [hofTab, setHofTab] = useState<'trophies' | 'scorers' | 'assists' | 'appearances' | 'legends' | 'records'>('trophies');
+  const [hofShowAll, setHofShowAll] = useState<Record<string, boolean>>({});
   const [showHofAddForm, setShowHofAddForm] = useState(false);
   const [hofNewEntry, setHofNewEntry] = useState({ category: 'legend', playerName: '', value: '', numericValue: '', detail: '', shirtNumber: '', rwGoals: '', rwAssists: '', rwApps: '' });
   const [editingHofEntry, setEditingHofEntry] = useState<any>(null);
@@ -3076,7 +3077,7 @@ export default function App() {
 
             {/* Tabs */}
             <div className="flex justify-center gap-1 flex-wrap">
-              {([['trophies', 'Trophies'], ['scorers', 'Top Scorers'], ['appearances', 'Appearances'], ['legends', 'Legends'], ['records', 'Records']] as const).map(([key, label]) => (
+              {([['trophies', 'Trophies'], ['scorers', 'Top Scorers'], ['assists', 'Assists'], ['appearances', 'Appearances'], ['legends', 'Legends'], ['records', 'Records']] as const).map(([key, label]) => (
                 <button key={key} onClick={() => setHofTab(key)}
                   className={cn("px-4 py-2 rounded-xl text-sm font-medium transition-colors",
                     hofTab === key ? 'text-white border' : 'text-gray-500 hover:text-gray-300 bg-gray-800/30'
@@ -3117,13 +3118,17 @@ export default function App() {
             )}
 
             {/* Top Scorers */}
-            {hofTab === 'scorers' && (
+            {hofTab === 'scorers' && (() => {
+              const allScorers = hallOfFameData.topScorers.filter((p: any) => p.goals >= 50);
+              const showAll = hofShowAll.scorers;
+              const displayed = showAll ? allScorers : hallOfFameData.topScorers.slice(0, 20);
+              return (
               <div className="bg-[#12121c] rounded-2xl border border-gray-800 overflow-hidden">
                 <div className="px-5 py-3 border-b border-gray-800">
                   <h3 className="text-lg font-bold text-white flex items-center gap-2"><Target className="w-5 h-5 text-emerald-400" /> All-Time Top Scorers</h3>
                 </div>
                 <div className="divide-y divide-gray-800/50">
-                  {hallOfFameData.topScorers.map((p: any, i: number) => {
+                  {displayed.map((p: any, i: number) => {
                     const rawEntry = hallOfFameData.rawEntries?.find((e: any) => e.category === 'top_scorer' && e.player_name === p.name);
                     return (
                     <button key={p.name} className="w-full flex items-center gap-3 px-5 py-3 hover:bg-gray-800/30 transition-colors text-left"
@@ -3147,17 +3152,28 @@ export default function App() {
                     );
                   })}
                 </div>
+                {allScorers.length > 20 && (
+                  <button onClick={() => setHofShowAll({ ...hofShowAll, scorers: !showAll })}
+                    className="w-full py-2.5 text-xs font-medium text-gray-400 hover:text-white hover:bg-gray-800/30 transition-colors border-t border-gray-800">
+                    {showAll ? 'Show Top 20' : `Show All (${allScorers.length} players with 50+ goals)`}
+                  </button>
+                )}
               </div>
-            )}
+              );
+            })()}
 
             {/* Most Appearances */}
-            {hofTab === 'appearances' && (
+            {hofTab === 'appearances' && (() => {
+              const allApps = hallOfFameData.mostAppearances.filter((p: any) => p.apps >= 100);
+              const showAll = hofShowAll.appearances;
+              const displayed = showAll ? allApps : hallOfFameData.mostAppearances.slice(0, 20);
+              return (
               <div className="bg-[#12121c] rounded-2xl border border-gray-800 overflow-hidden">
                 <div className="px-5 py-3 border-b border-gray-800">
                   <h3 className="text-lg font-bold text-white flex items-center gap-2"><Users className="w-5 h-5" style={{ color: theme.primary }} /> All-Time Most Appearances</h3>
                 </div>
                 <div className="divide-y divide-gray-800/50">
-                  {hallOfFameData.mostAppearances.map((p: any, i: number) => {
+                  {displayed.map((p: any, i: number) => {
                     const rawEntry = hallOfFameData.rawEntries?.find((e: any) => e.category === 'most_appearances' && e.player_name === p.name);
                     return (
                     <button key={p.name} className="w-full flex items-center gap-3 px-5 py-3 hover:bg-gray-800/30 transition-colors text-left"
@@ -3181,8 +3197,60 @@ export default function App() {
                     );
                   })}
                 </div>
+                {allApps.length > 20 && (
+                  <button onClick={() => setHofShowAll({ ...hofShowAll, appearances: !showAll })}
+                    className="w-full py-2.5 text-xs font-medium text-gray-400 hover:text-white hover:bg-gray-800/30 transition-colors border-t border-gray-800">
+                    {showAll ? 'Show Top 20' : `Show All (${allApps.length} players with 100+ apps)`}
+                  </button>
+                )}
               </div>
-            )}
+              );
+            })()}
+
+            {/* Top Assisters */}
+            {hofTab === 'assists' && (() => {
+              const allAssisters = (hallOfFameData.topAssisters || []).filter((p: any) => p.assists >= 50);
+              const showAll = hofShowAll.assists;
+              const displayed = showAll ? allAssisters : (hallOfFameData.topAssisters || []).slice(0, 20);
+              return (
+              <div className="bg-[#12121c] rounded-2xl border border-gray-800 overflow-hidden">
+                <div className="px-5 py-3 border-b border-gray-800">
+                  <h3 className="text-lg font-bold text-white flex items-center gap-2"><Sparkles className="w-5 h-5 text-blue-400" /> All-Time Top Assisters</h3>
+                </div>
+                <div className="divide-y divide-gray-800/50">
+                  {displayed.map((p: any, i: number) => {
+                    const rawEntry = hallOfFameData.rawEntries?.find((e: any) => e.category === 'top_assister' && e.player_name === p.name);
+                    return (
+                    <button key={p.name} className="w-full flex items-center gap-3 px-5 py-3 hover:bg-gray-800/30 transition-colors text-left"
+                      onClick={() => editHofPlayer(rawEntry, { name: p.name, category: 'top_assister', shirtNumber: p.shirtNumber, detail: p.detail })}>
+                      <span className="text-gray-600 font-mono text-sm w-6 text-right flex-shrink-0">{i + 1}.</span>
+                      <div className="w-10 h-12 rounded-md flex flex-col items-center justify-center flex-shrink-0" style={{ backgroundColor: theme.primary + '30', border: `1px solid ${theme.primary}50` }}>
+                        <span className="text-xs font-black text-white">{p.shirtNumber ?? '?'}</span>
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <p className="text-sm font-bold text-white truncate">
+                          {p.name}
+                          {p.realWorldAssists > 0 && p.fmAssists > 0
+                            ? <span className="text-emerald-400 text-[10px] ml-1">★</span>
+                            : p.isFromFm && <span className="text-amber-400 text-[10px] ml-1">*</span>}
+                        </p>
+                        <p className="text-[10px] text-gray-500">{p.detail}</p>
+                        {p.realWorldAssists > 0 && p.fmAssists > 0 && <p className="text-[9px] text-blue-400/60">{p.realWorldAssists} real-world + {p.fmAssists} FM</p>}
+                      </div>
+                      <span className="text-xl font-extrabold text-blue-400 flex-shrink-0">{p.assists}</span>
+                    </button>
+                    );
+                  })}
+                </div>
+                {allAssisters.length > 20 && (
+                  <button onClick={() => setHofShowAll({ ...hofShowAll, assists: !showAll })}
+                    className="w-full py-2.5 text-xs font-medium text-gray-400 hover:text-white hover:bg-gray-800/30 transition-colors border-t border-gray-800">
+                    {showAll ? 'Show Top 20' : `Show All (${allAssisters.length} players with 50+ assists)`}
+                  </button>
+                )}
+              </div>
+              );
+            })()}
 
             {/* Legends */}
             {hofTab === 'legends' && (
