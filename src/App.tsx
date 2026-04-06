@@ -3246,25 +3246,64 @@ export default function App() {
                     className="px-4 py-1.5 rounded-lg text-sm font-medium text-white disabled:opacity-40 transition-colors"
                     style={{ backgroundColor: theme.primary }}
                     onClick={async () => {
-                      try {
-                        const teamName = hallOfFameData?.teamName || teamOverviewData?.teamName;
-                        await fetch(`/api/hall-of-fame/${encodeURIComponent(teamName)}`, {
-                          method: 'POST', headers: { 'Content-Type': 'application/json' },
-                          body: JSON.stringify({
-                            category: hofNewEntry.category,
-                            playerName: hofNewEntry.playerName || null,
-                            value: hofNewEntry.value,
-                            numericValue: Number(hofNewEntry.numericValue) || 0,
-                            detail: hofNewEntry.detail || null,
-                            shirtNumber: Number(hofNewEntry.shirtNumber) || null,
-                            isFromFm: false,
-                          }),
+                      const teamName = hallOfFameData?.teamName || teamOverviewData?.teamName;
+                      const playerName = hofNewEntry.playerName?.trim();
+                      const numVal = Number(hofNewEntry.numericValue) || 0;
+                      const isPlayerCategory = ['top_scorer', 'most_appearances', 'legend'].includes(hofNewEntry.category);
+
+                      // Check if player exists in FM data
+                      const fmPlayer = isPlayerCategory && playerName ? teamOverviewData?.topPlayers?.find((p: any) => p.name === playerName) : null;
+
+                      const doAdd = async (mergeWithFm: boolean) => {
+                        try {
+                          let finalNumVal = numVal;
+                          let finalDetail = hofNewEntry.detail || '';
+                          let finalValue = hofNewEntry.value;
+                          if (mergeWithFm && fmPlayer) {
+                            if (hofNewEntry.category === 'top_scorer') {
+                              finalNumVal = numVal + (fmPlayer.goals || 0);
+                              finalValue = `${finalNumVal} goals (${numVal} real + ${fmPlayer.goals} FM)`;
+                              finalDetail = (finalDetail ? finalDetail + ' | ' : '') + `FM: ${fmPlayer.matches} apps, ${fmPlayer.goals}G ${fmPlayer.assists}A`;
+                            } else if (hofNewEntry.category === 'most_appearances') {
+                              finalNumVal = numVal + (fmPlayer.matches || 0);
+                              finalValue = `${finalNumVal} apps (${numVal} real + ${fmPlayer.matches} FM)`;
+                              finalDetail = (finalDetail ? finalDetail + ' | ' : '') + `FM: ${fmPlayer.goals}G ${fmPlayer.assists}A`;
+                            }
+                          }
+                          await fetch(`/api/hall-of-fame/${encodeURIComponent(teamName)}`, {
+                            method: 'POST', headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                              category: hofNewEntry.category,
+                              playerName: playerName || null,
+                              value: finalValue,
+                              numericValue: finalNumVal,
+                              detail: finalDetail || null,
+                              shirtNumber: Number(hofNewEntry.shirtNumber) || null,
+                              isFromFm: mergeWithFm,
+                            }),
+                          });
+                          setHofNewEntry({ category: 'legend', playerName: '', value: '', numericValue: '', detail: '', shirtNumber: '' });
+                          fetchHallOfFame();
+                          setNotificationModal({ title: 'Added', message: mergeWithFm ? `Added ${playerName} with merged FM stats!` : 'Entry added to Hall of Fame!', type: 'success' });
+                        } catch (e) { console.error(e); }
+                      };
+
+                      if (fmPlayer && (hofNewEntry.category === 'top_scorer' || hofNewEntry.category === 'most_appearances')) {
+                        const fmInfo = hofNewEntry.category === 'top_scorer'
+                          ? `${fmPlayer.goals} goals, ${fmPlayer.assists} assists in ${fmPlayer.matches} FM matches`
+                          : `${fmPlayer.matches} FM appearances, ${fmPlayer.goals}G ${fmPlayer.assists}A`;
+                        setNotificationModal({
+                          title: 'Player Found in FM Data',
+                          message: `${playerName} has FM stats:\n${fmInfo}\n\nReal: ${numVal} ${hofNewEntry.category === 'top_scorer' ? 'goals' : 'apps'}\nFM: ${hofNewEntry.category === 'top_scorer' ? fmPlayer.goals : fmPlayer.matches}\nCombined: ${numVal + (hofNewEntry.category === 'top_scorer' ? fmPlayer.goals : fmPlayer.matches)}\n\nWould you like to merge the stats?`,
+                          showCancel: true,
+                          confirmLabel: 'Merge Stats',
+                          onConfirm: () => { setNotificationModal(null); doAdd(true); },
+                          secondaryAction: { label: 'Add Without Merge', onClick: () => { setNotificationModal(null); doAdd(false); } },
                         });
-                        setHofNewEntry({ category: 'legend', playerName: '', value: '', numericValue: '', detail: '', shirtNumber: '' });
-                        fetchHallOfFame();
-                        setNotificationModal({ title: 'Added', message: 'Entry added to Hall of Fame!', type: 'success' });
-                      } catch (e) { console.error(e); }
-                    }}
+                      } else {
+                        doAdd(false);
+                      }
+                    }
                   >Add Entry</button>
                 </div>
               </div>
