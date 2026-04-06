@@ -701,10 +701,10 @@ app.get('/api/hall-of-fame/:teamName', async (req, res) => {
     const trophyCategories = ['trophy_league', 'trophy_cup', 'trophy_toto', 'trophy_super'];
     const trophies: Record<string, { name: string; years: string[]; fmYears: string[] }> = {};
     const trophyNameMap: Record<string, string> = {
-      'trophy_league': "ליגת העל",
-      'trophy_cup': 'גביע המדינה',
-      'trophy_toto': 'גביע הטוטו',
-      'trophy_super': 'אלוף האלופים',
+      'trophy_league': "Ligat Ha'Al",
+      'trophy_cup': 'State Cup',
+      'trophy_toto': 'Toto Cup',
+      'trophy_super': 'Super Cup',
     };
 
     for (const cat of trophyCategories) {
