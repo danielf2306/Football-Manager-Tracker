@@ -3063,9 +3063,13 @@ export default function App() {
                         <span className="text-2xl font-extrabold" style={{ color: theme.primary }}>{totalCount}</span>
                       </div>
                       <div className="flex flex-wrap gap-2">
-                        {trophy.years.map((y: string) => (
-                          <span key={y} className="px-2.5 py-1 rounded-lg bg-amber-500/15 text-amber-400 text-xs font-bold border border-amber-500/25">{y}</span>
-                        ))}
+                        {trophy.years.map((y: string) => {
+                          const rawEntry = hallOfFameData.rawEntries?.find((e: any) => e.category === key && e.detail?.includes(y));
+                          return (
+                            <button key={y} onClick={() => rawEntry && setEditingHofEntry({ ...rawEntry })}
+                              className="px-2.5 py-1 rounded-lg bg-amber-500/15 text-amber-400 text-xs font-bold border border-amber-500/25 hover:bg-amber-500/25 transition-colors cursor-pointer">{y}</button>
+                          );
+                        })}
                         {trophy.fmYears.map((y: string) => (
                           <span key={y} className="px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-400 text-xs font-bold border border-emerald-500/25">{y} *</span>
                         ))}
@@ -3083,12 +3087,14 @@ export default function App() {
                   <h3 className="text-lg font-bold text-white flex items-center gap-2"><Target className="w-5 h-5 text-emerald-400" /> All-Time Top Scorers</h3>
                 </div>
                 <div className="divide-y divide-gray-800/50">
-                  {hallOfFameData.topScorers.map((p: any, i: number) => (
-                    <div key={p.name} className="flex items-center gap-3 px-5 py-3 hover:bg-gray-800/30 transition-colors">
-                      <span className="text-gray-600 font-mono text-sm w-6 text-right">{i + 1}.</span>
-                      {/* Jersey */}
-                      <div className="w-10 h-12 rounded-md flex flex-col items-center justify-center flex-shrink-0 relative" style={{ backgroundColor: theme.primary + '30', border: `1px solid ${theme.primary}50` }}>
-                        {p.shirtNumber && <span className="text-xs font-black text-white">{p.shirtNumber}</span>}
+                  {hallOfFameData.topScorers.map((p: any, i: number) => {
+                    const rawEntry = hallOfFameData.rawEntries?.find((e: any) => e.category === 'top_scorer' && e.player_name === p.name);
+                    return (
+                    <button key={p.name} className="w-full flex items-center gap-3 px-5 py-3 hover:bg-gray-800/30 transition-colors text-left"
+                      onClick={() => rawEntry ? setEditingHofEntry({ ...rawEntry }) : null}>
+                      <span className="text-gray-600 font-mono text-sm w-6 text-right flex-shrink-0">{i + 1}.</span>
+                      <div className="w-10 h-12 rounded-md flex flex-col items-center justify-center flex-shrink-0" style={{ backgroundColor: theme.primary + '30', border: `1px solid ${theme.primary}50` }}>
+                        <span className="text-xs font-black text-white">{p.shirtNumber || '?'}</span>
                       </div>
                       <div className="flex-1 min-w-0">
                         <p className="text-sm font-bold text-white truncate">
@@ -3097,9 +3103,10 @@ export default function App() {
                         </p>
                         <p className="text-[10px] text-gray-500">{p.detail}</p>
                       </div>
-                      <span className="text-xl font-extrabold text-emerald-400">{p.goals}</span>
-                    </div>
-                  ))}
+                      <span className="text-xl font-extrabold text-emerald-400 flex-shrink-0">{p.goals}</span>
+                    </button>
+                    );
+                  })}
                 </div>
               </div>
             )}
@@ -3111,11 +3118,14 @@ export default function App() {
                   <h3 className="text-lg font-bold text-white flex items-center gap-2"><Users className="w-5 h-5" style={{ color: theme.primary }} /> All-Time Most Appearances</h3>
                 </div>
                 <div className="divide-y divide-gray-800/50">
-                  {hallOfFameData.mostAppearances.map((p: any, i: number) => (
-                    <div key={p.name} className="flex items-center gap-3 px-5 py-3 hover:bg-gray-800/30 transition-colors">
-                      <span className="text-gray-600 font-mono text-sm w-6 text-right">{i + 1}.</span>
+                  {hallOfFameData.mostAppearances.map((p: any, i: number) => {
+                    const rawEntry = hallOfFameData.rawEntries?.find((e: any) => e.category === 'most_appearances' && e.player_name === p.name);
+                    return (
+                    <button key={p.name} className="w-full flex items-center gap-3 px-5 py-3 hover:bg-gray-800/30 transition-colors text-left"
+                      onClick={() => rawEntry ? setEditingHofEntry({ ...rawEntry }) : null}>
+                      <span className="text-gray-600 font-mono text-sm w-6 text-right flex-shrink-0">{i + 1}.</span>
                       <div className="w-10 h-12 rounded-md flex flex-col items-center justify-center flex-shrink-0" style={{ backgroundColor: theme.primary + '30', border: `1px solid ${theme.primary}50` }}>
-                        {p.shirtNumber && <span className="text-xs font-black text-white">{p.shirtNumber}</span>}
+                        <span className="text-xs font-black text-white">{p.shirtNumber || '?'}</span>
                       </div>
                       <div className="flex-1 min-w-0">
                         <p className="text-sm font-bold text-white truncate">
@@ -3124,9 +3134,10 @@ export default function App() {
                         </p>
                         <p className="text-[10px] text-gray-500">{p.detail}</p>
                       </div>
-                      <span className="text-xl font-extrabold" style={{ color: theme.primary }}>{p.apps}</span>
-                    </div>
-                  ))}
+                      <span className="text-xl font-extrabold flex-shrink-0" style={{ color: theme.primary }}>{p.apps}</span>
+                    </button>
+                    );
+                  })}
                 </div>
               </div>
             )}
@@ -3134,17 +3145,20 @@ export default function App() {
             {/* Legends */}
             {hofTab === 'legends' && (
               <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-4">
-                {hallOfFameData.legends.map((legend: any) => (
-                  <div key={legend.name} className="bg-[#12121c] rounded-2xl border border-gray-800 p-4 text-center hover:border-gray-600 transition-colors">
-                    {/* Jersey */}
-                    <div className="w-20 h-24 mx-auto rounded-lg flex flex-col items-center justify-center mb-3 relative" style={{ backgroundColor: theme.primary + '25', border: `2px solid ${theme.primary}60` }}>
+                {hallOfFameData.legends.map((legend: any) => {
+                  const rawEntry = hallOfFameData.rawEntries?.find((e: any) => e.category === 'legend' && e.player_name === legend.name);
+                  return (
+                  <button key={legend.name} className="bg-[#12121c] rounded-2xl border border-gray-800 p-4 text-center hover:border-gray-600 transition-colors"
+                    onClick={() => rawEntry ? setEditingHofEntry({ ...rawEntry }) : null}>
+                    <div className="w-20 h-24 mx-auto rounded-lg flex flex-col items-center justify-center mb-3" style={{ backgroundColor: theme.primary + '25', border: `2px solid ${theme.primary}60` }}>
                       <span className="text-2xl font-black text-white">{legend.shirtNumber || '?'}</span>
                     </div>
                     <p className="text-sm font-bold text-white">{legend.name.split(' ').pop()}</p>
                     <p className="text-[9px] text-gray-500 mt-0.5">{legend.name}</p>
                     <p className="text-[9px] text-gray-600 mt-1 leading-relaxed">{legend.detail}</p>
-                  </div>
-                ))}
+                  </button>
+                  );
+                })}
               </div>
             )}
 
@@ -3155,8 +3169,11 @@ export default function App() {
                   <h3 className="text-lg font-bold text-white flex items-center gap-2"><Award className="w-5 h-5 text-amber-400" /> Club Records</h3>
                 </div>
                 <div className="divide-y divide-gray-800/50">
-                  {hallOfFameData.records.map((r: any, i: number) => (
-                    <div key={i} className="flex items-center justify-between px-5 py-3 hover:bg-gray-800/30 transition-colors">
+                  {hallOfFameData.records.map((r: any, i: number) => {
+                    const rawEntry = !r.isFromFm ? hallOfFameData.rawEntries?.find((e: any) => e.category === 'record' && e.value === r.label) : null;
+                    return (
+                    <button key={i} className="w-full flex items-center justify-between px-5 py-3 hover:bg-gray-800/30 transition-colors text-left"
+                      onClick={() => rawEntry ? setEditingHofEntry({ ...rawEntry }) : null}>
                       <div className="min-w-0">
                         <p className="text-sm font-medium text-white">
                           {r.label}
@@ -3166,8 +3183,9 @@ export default function App() {
                         {r.player && <p className="text-[10px] text-gray-600">{r.player}</p>}
                       </div>
                       <span className="text-xl font-extrabold text-white ml-4 flex-shrink-0">{r.value}</span>
-                    </div>
-                  ))}
+                    </button>
+                    );
+                  })}
                 </div>
               </div>
             )}
@@ -3250,31 +3268,6 @@ export default function App() {
                       }}
                     >Save</button>
                   </div>
-                </div>
-              </div>
-            )}
-
-            {/* Raw Entries List (editable) */}
-            {hallOfFameData.rawEntries?.length > 0 && (
-              <div className="bg-[#12121c] rounded-2xl border border-gray-800 overflow-hidden">
-                <div className="px-5 py-3 border-b border-gray-800">
-                  <h3 className="text-sm font-bold text-white flex items-center gap-2"><Edit2 className="w-4 h-4 text-gray-500" /> All Entries (tap to edit)</h3>
-                </div>
-                <div className="divide-y divide-gray-800/50 max-h-64 overflow-y-auto">
-                  {hallOfFameData.rawEntries.map((e: any) => (
-                    <button key={e.id} className="w-full text-left px-4 py-2 hover:bg-gray-800/40 transition-colors flex items-center gap-2"
-                      onClick={() => setEditingHofEntry({ ...e })}>
-                      <span className="text-[9px] text-gray-600 uppercase w-20 flex-shrink-0 truncate">{e.category.replace('trophy_', '').replace('_', ' ')}</span>
-                      {e.player_name && (
-                        <div className="w-6 h-7 rounded-sm flex items-center justify-center flex-shrink-0 text-[8px] font-black text-white" style={{ backgroundColor: theme.primary + '40' }}>
-                          {e.shirt_number || '?'}
-                        </div>
-                      )}
-                      <span className="text-xs text-gray-300 truncate flex-1">{e.player_name || e.value}</span>
-                      <span className="text-[10px] text-gray-600 flex-shrink-0">{e.numeric_value || ''}</span>
-                      <Edit2 className="w-3 h-3 text-gray-700 flex-shrink-0" />
-                    </button>
-                  ))}
                 </div>
               </div>
             )}
