@@ -1480,26 +1480,39 @@ export default function App() {
   };
 
   const editHofPlayer = (rawEntry: any, fallback: { name: string; category: string; goals?: number; apps?: number; shirtNumber?: number; detail?: string }) => {
-    if (rawEntry) {
-      setEditingHofEntry({
-        ...rawEntry,
-        shirt_number: rawEntry.shirt_number ?? fallback.shirtNumber ?? null,
-      });
-    } else {
-      // FM-only player - will be POSTed as new entry
-      const displayTotal = fallback.goals ?? fallback.apps ?? 0;
-      setEditingHofEntry({
-        id: null,
-        team_name: hallOfFameData?.teamName || teamOverviewData?.teamName,
-        category: fallback.category,
-        player_name: fallback.name,
-        value: '',
-        numeric_value: displayTotal,
-        detail: fallback.detail || '',
-        shirt_number: fallback.shirtNumber || null,
-        is_from_fm: 0,
-      });
-    }
+    const playerName = rawEntry?.player_name || fallback.name;
+    const teamName = hallOfFameData?.teamName || teamOverviewData?.teamName;
+    // Get FM stats for this player
+    const fmStats = hallOfFameData?.fmPlayerStats?.[playerName] || { goals: 0, assists: 0, matches: 0 };
+    // Get all DB entries for this player to find real-world stats across categories
+    const allDbEntries = hallOfFameData?.rawEntries?.filter((e: any) => e.player_name === playerName) || [];
+    const scorerEntry = allDbEntries.find((e: any) => e.category === 'top_scorer');
+    const appsEntry = allDbEntries.find((e: any) => e.category === 'most_appearances');
+    const assistEntry = allDbEntries.find((e: any) => e.category === 'top_assister');
+    // Get shirt number from any entry
+    const shirtNum = rawEntry?.shirt_number ?? allDbEntries.find((e: any) => e.shirt_number)?.shirt_number ?? fallback.shirtNumber ?? null;
+    setEditingHofEntry({
+      player_name: playerName,
+      team_name: teamName,
+      shirt_number: shirtNum,
+      detail: rawEntry?.detail || fallback.detail || '',
+      category: rawEntry?.category || fallback.category,
+      // FM stats (read-only)
+      fm_goals: fmStats.goals,
+      fm_assists: fmStats.assists,
+      fm_apps: fmStats.matches,
+      // Real-world additions (editable) — from DB entries
+      rw_goals: scorerEntry?.numeric_value || 0,
+      rw_assists: assistEntry?.numeric_value || 0,
+      rw_apps: appsEntry?.numeric_value || 0,
+      // DB entry IDs for updating
+      _scorer_id: scorerEntry?.id || null,
+      _apps_id: appsEntry?.id || null,
+      _assist_id: assistEntry?.id || null,
+      // Whether this player is only a legend (no stats)
+      _is_legend: rawEntry?.category === 'legend' && !scorerEntry && !appsEntry,
+      _legend_id: allDbEntries.find((e: any) => e.category === 'legend')?.id || null,
+    });
   };
 
   const fetchTeamOverview = async (teamNameOverride?: string, competition?: string) => {
@@ -3125,6 +3138,7 @@ export default function App() {
                           {p.isFromFm && <span className="text-amber-400 text-[10px] ml-1">*</span>}
                         </p>
                         <p className="text-[10px] text-gray-500">{p.detail}</p>
+                        {p.realWorldGoals > 0 && p.fmGoals > 0 && <p className="text-[9px] text-emerald-500/60">{p.realWorldGoals} real-world + {p.fmGoals} FM</p>}
                       </div>
                       <span className="text-xl font-extrabold text-emerald-400 flex-shrink-0">{p.goals}</span>
                     </button>
@@ -3156,6 +3170,7 @@ export default function App() {
                           {p.isFromFm && <span className="text-amber-400 text-[10px] ml-1">*</span>}
                         </p>
                         <p className="text-[10px] text-gray-500">{p.detail}</p>
+                        {p.realWorldApps > 0 && p.fmApps > 0 && <p className="text-[9px]" style={{ color: theme.primary + '90' }}>{p.realWorldApps} real-world + {p.fmApps} FM</p>}
                       </div>
                       <span className="text-xl font-extrabold flex-shrink-0" style={{ color: theme.primary }}>{p.apps}</span>
                     </button>
@@ -3433,82 +3448,123 @@ export default function App() {
           </div>
         )}
 
-        {/* Hall of Fame Edit Entry Overlay Modal */}
+        {/* Hall of Fame Player Card Overlay */}
         {editingHofEntry && (() => {
           const eCat = editingHofEntry.category;
-          const eIsTrophy = eCat.startsWith('trophy_');
-          const eIsPlayerStat = eCat === 'top_scorer' || eCat === 'most_appearances';
+          const eIsTrophy = eCat?.startsWith('trophy_');
           const eIsRecord = eCat === 'record';
-          const eIsLegend = eCat === 'legend';
+          const eIsPlayer = !eIsTrophy && !eIsRecord;
           const inputCls = "w-full bg-[#0f0f1a] border border-gray-700 text-white rounded-lg px-3 py-2 text-sm outline-none";
+          const hasFm = editingHofEntry.fm_goals > 0 || editingHofEntry.fm_assists > 0 || editingHofEntry.fm_apps > 0;
           return (
           <div className="fixed inset-0 bg-black/70 z-[70] flex items-center justify-center p-4"
             onClick={() => setEditingHofEntry(null)}>
-            <div className="bg-[#12121c] rounded-2xl border border-blue-500/50 p-5 w-full max-w-lg"
+            <div className="bg-[#12121c] rounded-2xl border border-blue-500/50 p-5 w-full max-w-md"
               onClick={e => e.stopPropagation()}
               onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); (document.getElementById('hof-save-btn') as HTMLButtonElement)?.click(); } }}>
-              <h3 className="text-sm font-bold text-white mb-4 flex items-center gap-2"><Edit2 className="w-4 h-4 text-blue-400" /> Edit Entry</h3>
-              <div className="space-y-3">
-                <div>
-                  <label className="text-[10px] text-gray-500 uppercase mb-1 block">Category</label>
-                  <select className={inputCls}
-                    value={eCat} onChange={e => setEditingHofEntry({ ...editingHofEntry, category: e.target.value })}>
-                    <option value="legend">Legend</option>
-                    <option value="top_scorer">Top Scorer</option>
-                    <option value="most_appearances">Most Appearances</option>
-                    <option value="record">Record</option>
-                    <option value="trophy_league">Trophy - League</option>
-                    <option value="trophy_cup">Trophy - Cup</option>
-                    <option value="trophy_toto">Trophy - Toto Cup</option>
-                    <option value="trophy_super">Trophy - Super Cup</option>
-                  </select>
+
+              {/* Player header */}
+              {eIsPlayer && (
+                <>
+                <div className="flex items-center gap-4 mb-5">
+                  <div className="w-14 h-16 rounded-lg flex flex-col items-center justify-center flex-shrink-0" style={{ backgroundColor: theme.primary + '30', border: `2px solid ${theme.primary}60` }}>
+                    <input type="number" className="w-10 text-center text-lg font-black text-white bg-transparent outline-none appearance-none [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                      value={editingHofEntry.shirt_number || ''} placeholder="?"
+                      onChange={e => setEditingHofEntry({ ...editingHofEntry, shirt_number: Number(e.target.value) || null })} />
+                  </div>
+                  <div>
+                    <input type="text" className="text-lg font-bold text-white bg-transparent outline-none border-b border-transparent hover:border-gray-700 focus:border-blue-500 transition-colors w-full"
+                      value={editingHofEntry.player_name || ''} onChange={e => setEditingHofEntry({ ...editingHofEntry, player_name: e.target.value })} />
+                    <p className="text-[10px] text-gray-500 mt-0.5">Click shirt number or name to edit</p>
+                  </div>
                 </div>
 
-                {eIsPlayerStat && (
+                {/* FM Stats (read-only) */}
+                {hasFm && (
+                  <div className="mb-4">
+                    <p className="text-[10px] text-amber-400 uppercase tracking-wider mb-2 font-semibold flex items-center gap-1">
+                      <span>⚽</span> FM Game Stats
+                    </p>
+                    <div className="grid grid-cols-3 gap-2">
+                      <div className="bg-[#0a0a15] rounded-lg p-2 text-center border border-gray-800/30">
+                        <div className="text-xs text-gray-500">Goals</div>
+                        <div className="text-sm font-bold text-white">{editingHofEntry.fm_goals || 0}</div>
+                      </div>
+                      <div className="bg-[#0a0a15] rounded-lg p-2 text-center border border-gray-800/30">
+                        <div className="text-xs text-gray-500">Assists</div>
+                        <div className="text-sm font-bold text-white">{editingHofEntry.fm_assists || 0}</div>
+                      </div>
+                      <div className="bg-[#0a0a15] rounded-lg p-2 text-center border border-gray-800/30">
+                        <div className="text-xs text-gray-500">Apps</div>
+                        <div className="text-sm font-bold text-white">{editingHofEntry.fm_apps || 0}</div>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* Real-world stats (editable) */}
+                <div className="mb-4">
+                  <p className="text-[10px] text-emerald-400 uppercase tracking-wider mb-2 font-semibold flex items-center gap-1">
+                    <span>🌍</span> Real-World Stats
+                  </p>
                   <div className="grid grid-cols-3 gap-3">
                     <div>
-                      <label className="text-[10px] text-gray-500 uppercase mb-1 block">Player Name</label>
-                      <input type="text" className={inputCls} value={editingHofEntry.player_name || ''} onChange={e => setEditingHofEntry({ ...editingHofEntry, player_name: e.target.value })} />
+                      <label className="text-[10px] text-gray-500 mb-1 block">Goals</label>
+                      <input type="number" className={inputCls} value={editingHofEntry.rw_goals || ''} placeholder="0"
+                        onChange={e => setEditingHofEntry({ ...editingHofEntry, rw_goals: Number(e.target.value) || 0 })} />
                     </div>
                     <div>
-                      <label className="text-[10px] text-gray-500 uppercase mb-1 block">{eCat === 'top_scorer' ? 'Goals' : 'Appearances'}</label>
-                      <input type="number" className={inputCls} value={editingHofEntry.numeric_value || ''} onChange={e => setEditingHofEntry({ ...editingHofEntry, numeric_value: Number(e.target.value) || 0 })} />
+                      <label className="text-[10px] text-gray-500 mb-1 block">Assists</label>
+                      <input type="number" className={inputCls} value={editingHofEntry.rw_assists || ''} placeholder="0"
+                        onChange={e => setEditingHofEntry({ ...editingHofEntry, rw_assists: Number(e.target.value) || 0 })} />
                     </div>
                     <div>
-                      <label className="text-[10px] text-gray-500 uppercase mb-1 block">Shirt #</label>
-                      <input type="number" className={inputCls} value={editingHofEntry.shirt_number || ''} onChange={e => setEditingHofEntry({ ...editingHofEntry, shirt_number: Number(e.target.value) || null })} />
+                      <label className="text-[10px] text-gray-500 mb-1 block">Appearances</label>
+                      <input type="number" className={inputCls} value={editingHofEntry.rw_apps || ''} placeholder="0"
+                        onChange={e => setEditingHofEntry({ ...editingHofEntry, rw_apps: Number(e.target.value) || 0 })} />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Totals */}
+                {hasFm && (editingHofEntry.rw_goals > 0 || editingHofEntry.rw_assists > 0 || editingHofEntry.rw_apps > 0) && (
+                  <div className="mb-4 bg-[#0a0a15] rounded-lg p-3 border border-gray-800/30">
+                    <p className="text-[10px] text-gray-400 uppercase tracking-wider mb-1.5 font-semibold">Total (FM + Real-World)</p>
+                    <div className="flex gap-4 text-sm">
+                      {(editingHofEntry.fm_goals + editingHofEntry.rw_goals > 0) && <span className="text-white"><span className="text-gray-500">Goals:</span> <span className="font-bold">{editingHofEntry.fm_goals + editingHofEntry.rw_goals}</span></span>}
+                      {(editingHofEntry.fm_assists + editingHofEntry.rw_assists > 0) && <span className="text-white"><span className="text-gray-500">Assists:</span> <span className="font-bold">{editingHofEntry.fm_assists + editingHofEntry.rw_assists}</span></span>}
+                      {(editingHofEntry.fm_apps + editingHofEntry.rw_apps > 0) && <span className="text-white"><span className="text-gray-500">Apps:</span> <span className="font-bold">{editingHofEntry.fm_apps + editingHofEntry.rw_apps}</span></span>}
                     </div>
                   </div>
                 )}
 
-                {eIsLegend && (
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    <div>
-                      <label className="text-[10px] text-gray-500 uppercase mb-1 block">Player Name</label>
-                      <input type="text" className={inputCls} value={editingHofEntry.player_name || ''} onChange={e => setEditingHofEntry({ ...editingHofEntry, player_name: e.target.value })} />
-                    </div>
-                    <div>
-                      <label className="text-[10px] text-gray-500 uppercase mb-1 block">Shirt #</label>
-                      <input type="number" className={inputCls} value={editingHofEntry.shirt_number || ''} onChange={e => setEditingHofEntry({ ...editingHofEntry, shirt_number: Number(e.target.value) || null })} />
-                    </div>
-                    <div>
-                      <label className="text-[10px] text-gray-500 uppercase mb-1 block">Details</label>
-                      <input type="text" className={inputCls} value={editingHofEntry.detail || ''} onChange={e => setEditingHofEntry({ ...editingHofEntry, detail: e.target.value })} />
-                    </div>
-                  </div>
-                )}
+                {/* Detail / description */}
+                <div className="mb-4">
+                  <label className="text-[10px] text-gray-500 uppercase mb-1 block">Details / Description</label>
+                  <input type="text" className={inputCls} value={editingHofEntry.detail || ''} placeholder="e.g. Club legend, top scorer 2020-2024"
+                    onChange={e => setEditingHofEntry({ ...editingHofEntry, detail: e.target.value })} />
+                </div>
+                </>
+              )}
 
-                {eIsTrophy && (
+              {/* Trophy edit */}
+              {eIsTrophy && (
+                <div className="space-y-3 mb-4">
+                  <h3 className="text-sm font-bold text-white flex items-center gap-2"><Edit2 className="w-4 h-4 text-blue-400" /> Edit Trophy</h3>
                   <div>
                     <label className="text-[10px] text-gray-500 uppercase mb-1 block">Season / Year</label>
                     <input type="text" className={inputCls} value={editingHofEntry.detail || ''} onChange={e => setEditingHofEntry({ ...editingHofEntry, detail: e.target.value })} />
                   </div>
-                )}
+                </div>
+              )}
 
-                {eIsRecord && (
+              {/* Record edit */}
+              {eIsRecord && (
+                <div className="space-y-3 mb-4">
+                  <h3 className="text-sm font-bold text-white flex items-center gap-2"><Edit2 className="w-4 h-4 text-blue-400" /> Edit Record</h3>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div>
-                      <label className="text-[10px] text-gray-500 uppercase mb-1 block">Record Description</label>
+                      <label className="text-[10px] text-gray-500 uppercase mb-1 block">Description</label>
                       <input type="text" className={inputCls} value={editingHofEntry.value || ''} onChange={e => setEditingHofEntry({ ...editingHofEntry, value: e.target.value })} />
                     </div>
                     <div>
@@ -3520,64 +3576,91 @@ export default function App() {
                       <input type="text" className={inputCls} value={editingHofEntry.detail || ''} onChange={e => setEditingHofEntry({ ...editingHofEntry, detail: e.target.value })} />
                     </div>
                   </div>
-                )}
-              </div>
-              <div className="flex justify-between mt-4">
-                {editingHofEntry.id && (
+                </div>
+              )}
+
+              {/* Action buttons */}
+              <div className="flex justify-end gap-2">
+                <button onClick={() => setEditingHofEntry(null)} className="px-3 py-1.5 text-sm text-gray-500 hover:text-white transition-colors">Cancel</button>
                 <button
+                  className="px-4 py-1.5 rounded-lg text-sm font-medium text-white transition-colors"
+                  style={{ backgroundColor: theme.primary }}
                   onClick={async () => {
-                    if (!confirm('Delete this entry?')) return;
-                    await fetch(`/api/hall-of-fame/${editingHofEntry.id}`, { method: 'DELETE' });
-                    setEditingHofEntry(null);
-                    fetchHallOfFame();
-                  }}
-                  className="px-3 py-1.5 text-sm text-rose-400 hover:text-rose-300 transition-colors"
-                >Delete</button>
-                )}
-                <div className="flex gap-2 ml-auto">
-                  <button onClick={() => setEditingHofEntry(null)} className="px-3 py-1.5 text-sm text-gray-500 hover:text-white transition-colors">Cancel</button>
-                  <button
-                    className="px-4 py-1.5 rounded-lg text-sm font-medium text-white transition-colors"
-                    style={{ backgroundColor: theme.primary }}
-                    onClick={async () => {
-                      const numericVal = editingHofEntry.numeric_value || 0;
-                      let saveValue = editingHofEntry.value;
-                      if (eIsPlayerStat && !saveValue) saveValue = eCat === 'top_scorer' ? `${numericVal} goals` : `${numericVal} appearances`;
-                      if (eIsLegend && !saveValue) saveValue = 'Club Legend';
-                      if (eIsTrophy && !saveValue) saveValue = { trophy_league: "Ligat Ha'Al", trophy_cup: 'State Cup', trophy_toto: 'Toto Cup', trophy_super: 'Super Cup' }[eCat] || eCat;
-                      const teamName = editingHofEntry.team_name || hallOfFameData?.teamName;
-                      if (editingHofEntry.id) {
-                        await fetch(`/api/hall-of-fame/${editingHofEntry.id}`, {
+                    const teamName = editingHofEntry.team_name || hallOfFameData?.teamName;
+                    const playerName = editingHofEntry.player_name;
+                    const shirtNum = editingHofEntry.shirt_number;
+
+                    if (eIsPlayer) {
+                      // Save real-world stats as separate DB entries per category
+                      const statsToSave = [
+                        { cat: 'top_scorer', val: editingHofEntry.rw_goals || 0, id: editingHofEntry._scorer_id, label: 'goals' },
+                        { cat: 'top_assister', val: editingHofEntry.rw_assists || 0, id: editingHofEntry._assist_id, label: 'assists' },
+                        { cat: 'most_appearances', val: editingHofEntry.rw_apps || 0, id: editingHofEntry._apps_id, label: 'appearances' },
+                      ];
+                      for (const stat of statsToSave) {
+                        if (stat.val > 0 || stat.id) {
+                          if (stat.id) {
+                            // Update existing
+                            await fetch(`/api/hall-of-fame/${stat.id}`, {
+                              method: 'PUT', headers: { 'Content-Type': 'application/json' },
+                              body: JSON.stringify({
+                                category: stat.cat,
+                                playerName,
+                                value: `${stat.val} ${stat.label}`,
+                                numericValue: stat.val,
+                                detail: editingHofEntry.detail || null,
+                                shirtNumber: shirtNum,
+                              }),
+                            });
+                          } else if (stat.val > 0) {
+                            // Create new
+                            await fetch(`/api/hall-of-fame/${encodeURIComponent(teamName)}`, {
+                              method: 'POST', headers: { 'Content-Type': 'application/json' },
+                              body: JSON.stringify({
+                                category: stat.cat,
+                                playerName,
+                                value: `${stat.val} ${stat.label}`,
+                                numericValue: stat.val,
+                                detail: editingHofEntry.detail || null,
+                                shirtNumber: shirtNum,
+                                isFromFm: false,
+                              }),
+                            });
+                          }
+                        }
+                      }
+                      // Also save/update legend entry if player was a legend
+                      if (editingHofEntry._legend_id) {
+                        await fetch(`/api/hall-of-fame/${editingHofEntry._legend_id}`, {
                           method: 'PUT', headers: { 'Content-Type': 'application/json' },
                           body: JSON.stringify({
-                            category: editingHofEntry.category,
-                            playerName: editingHofEntry.player_name,
-                            value: saveValue,
-                            numericValue: numericVal,
-                            detail: editingHofEntry.detail,
-                            shirtNumber: editingHofEntry.shirt_number,
-                          }),
-                        });
-                      } else {
-                        await fetch(`/api/hall-of-fame/${encodeURIComponent(teamName)}`, {
-                          method: 'POST', headers: { 'Content-Type': 'application/json' },
-                          body: JSON.stringify({
-                            category: editingHofEntry.category,
-                            playerName: editingHofEntry.player_name || null,
-                            value: saveValue,
-                            numericValue: numericVal,
-                            detail: editingHofEntry.detail || null,
-                            shirtNumber: editingHofEntry.shirt_number || null,
-                            isFromFm: false,
+                            category: 'legend', playerName, value: 'Club Legend',
+                            numericValue: 0, detail: editingHofEntry.detail || null, shirtNumber: shirtNum,
                           }),
                         });
                       }
-                      setEditingHofEntry(null);
-                      fetchHallOfFame();
-                      setNotificationModal({ title: editingHofEntry.id ? 'Updated' : 'Added', message: editingHofEntry.id ? 'Entry updated!' : 'Entry added to Hall of Fame!', type: 'success' });
-                    }}
-                  id="hof-save-btn">Save</button>
-                </div>
+                    } else if (eIsTrophy) {
+                      // Trophy: just update detail (season)
+                      const trophyValue = { trophy_league: "Ligat Ha'Al", trophy_cup: 'State Cup', trophy_toto: 'Toto Cup', trophy_super: 'Super Cup' }[eCat] || eCat;
+                      if (editingHofEntry.id) {
+                        await fetch(`/api/hall-of-fame/${editingHofEntry.id}`, {
+                          method: 'PUT', headers: { 'Content-Type': 'application/json' },
+                          body: JSON.stringify({ category: eCat, playerName: null, value: trophyValue, numericValue: 0, detail: editingHofEntry.detail, shirtNumber: null }),
+                        });
+                      }
+                    } else if (eIsRecord) {
+                      if (editingHofEntry.id) {
+                        await fetch(`/api/hall-of-fame/${editingHofEntry.id}`, {
+                          method: 'PUT', headers: { 'Content-Type': 'application/json' },
+                          body: JSON.stringify({ category: 'record', playerName: null, value: editingHofEntry.value, numericValue: editingHofEntry.numeric_value || 0, detail: editingHofEntry.detail, shirtNumber: null }),
+                        });
+                      }
+                    }
+                    setEditingHofEntry(null);
+                    fetchHallOfFame();
+                    setNotificationModal({ title: 'Saved', message: 'Player data saved!', type: 'success' });
+                  }}
+                id="hof-save-btn">Save</button>
               </div>
             </div>
           </div>
