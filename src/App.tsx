@@ -3306,27 +3306,52 @@ export default function App() {
               <span className="text-amber-400">*</span> = FM only &nbsp; <span className="text-emerald-400">★</span> = FM + Real-World
             </div>
 
-            {/* Add Player / Navigation */}
-            <div className="flex justify-center gap-3">
-              <button
-                onClick={() => {
-                  const teamName = hallOfFameData?.teamName || teamOverviewData?.teamName;
-                  setEditingHofEntry({
-                    player_name: '',
-                    team_name: teamName,
-                    shirt_number: null,
-                    detail: '',
-                    category: 'legend',
-                    fm_goals: 0, fm_assists: 0, fm_apps: 0,
-                    rw_goals: 0, rw_assists: 0, rw_apps: 0,
-                    _scorer_id: null, _apps_id: null, _assist_id: null,
-                    _is_legend: false, _legend_id: null,
-                  });
-                }}
-                className="px-4 py-2 rounded-xl text-sm font-medium transition-colors border flex items-center gap-1.5 border-gray-700 text-gray-400 hover:text-white hover:border-gray-500 bg-[#12121c]"
-              >
-                <Plus className="w-4 h-4" /> Add Player
-              </button>
+            {/* Tab-specific action buttons */}
+            <div className="flex justify-center gap-3 flex-wrap">
+              {/* Add Player - only on scorers/assists/appearances */}
+              {(hofTab === 'scorers' || hofTab === 'assists' || hofTab === 'appearances') && (
+                <button
+                  onClick={() => {
+                    const teamName = hallOfFameData?.teamName || teamOverviewData?.teamName;
+                    setEditingHofEntry({
+                      player_name: '',
+                      team_name: teamName,
+                      shirt_number: null,
+                      detail: '',
+                      category: 'legend',
+                      fm_goals: 0, fm_assists: 0, fm_apps: 0,
+                      rw_goals: 0, rw_assists: 0, rw_apps: 0,
+                      _scorer_id: null, _apps_id: null, _assist_id: null,
+                      _is_legend: false, _legend_id: null,
+                    });
+                  }}
+                  className="px-4 py-2 rounded-xl text-sm font-medium transition-colors border flex items-center gap-1.5 border-gray-700 text-gray-400 hover:text-white hover:border-gray-500 bg-[#12121c]"
+                >
+                  <Plus className="w-4 h-4" /> Add Player
+                </button>
+              )}
+              {/* Add Trophy - only on trophies tab */}
+              {hofTab === 'trophies' && (
+                <button
+                  onClick={() => setShowHofAddForm(!showHofAddForm)}
+                  className={cn("px-4 py-2 rounded-xl text-sm font-medium transition-colors border flex items-center gap-1.5",
+                    showHofAddForm ? "border-amber-500 text-amber-400 bg-amber-500/10" : "border-gray-700 text-gray-400 hover:text-white hover:border-gray-500 bg-[#12121c]"
+                  )}
+                >
+                  <Plus className="w-4 h-4" /> Add Trophy
+                </button>
+              )}
+              {/* Add Record - only on records tab */}
+              {hofTab === 'records' && (
+                <button
+                  onClick={() => setShowHofAddForm(!showHofAddForm)}
+                  className={cn("px-4 py-2 rounded-xl text-sm font-medium transition-colors border flex items-center gap-1.5",
+                    showHofAddForm ? "border-amber-500 text-amber-400 bg-amber-500/10" : "border-gray-700 text-gray-400 hover:text-white hover:border-gray-500 bg-[#12121c]"
+                  )}
+                >
+                  <Plus className="w-4 h-4" /> Add Record
+                </button>
+              )}
               <button
                 onClick={() => setShowHallOfFame(false)}
                 className="px-4 py-2 rounded-xl text-sm font-medium transition-colors border border-gray-700 text-gray-300 hover:text-white hover:border-gray-500 bg-[#12121c] hover:bg-gray-800/50"
@@ -3334,6 +3359,95 @@ export default function App() {
                 Go to Stats Tracker →
               </button>
             </div>
+
+            {/* Add Trophy Form */}
+            {showHofAddForm && hofTab === 'trophies' && (
+              <div className="bg-[#12121c] rounded-2xl border border-gray-800 p-5" onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); (document.getElementById('hof-add-trophy-btn') as HTMLButtonElement)?.click(); } }}>
+                <h3 className="text-sm font-bold text-white mb-4 flex items-center gap-2"><Trophy className="w-4 h-4 text-amber-400" /> Add Trophy</h3>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="text-[10px] text-gray-500 uppercase mb-1 block">Trophy Type</label>
+                    <select className="w-full bg-[#0f0f1a] border border-gray-700 text-white rounded-lg px-3 py-2 text-sm outline-none"
+                      value={hofNewEntry.category} onChange={e => setHofNewEntry({ ...hofNewEntry, category: e.target.value })}>
+                      <option value="trophy_league">League</option>
+                      <option value="trophy_cup">State Cup</option>
+                      <option value="trophy_toto">Toto Cup</option>
+                      <option value="trophy_super">Super Cup</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="text-[10px] text-gray-500 uppercase mb-1 block">Season / Year</label>
+                    <input type="text" placeholder="e.g. 1994" className="w-full bg-[#0f0f1a] border border-gray-700 text-white rounded-lg px-3 py-2 text-sm outline-none placeholder-gray-600"
+                      value={hofNewEntry.detail} onChange={e => setHofNewEntry({ ...hofNewEntry, detail: e.target.value })} />
+                  </div>
+                </div>
+                <div className="flex justify-end gap-2 mt-4">
+                  <button onClick={() => setShowHofAddForm(false)} className="px-3 py-1.5 text-sm text-gray-500 hover:text-white transition-colors">Cancel</button>
+                  <button
+                    disabled={!hofNewEntry.detail}
+                    className="px-4 py-1.5 rounded-lg text-sm font-medium text-white disabled:opacity-40 transition-colors"
+                    style={{ backgroundColor: theme.primary }}
+                    id="hof-add-trophy-btn"
+                    onClick={async () => {
+                      const teamName = hallOfFameData?.teamName || teamOverviewData?.teamName;
+                      const trophyValue = { trophy_league: "Ligat Ha'Al", trophy_cup: 'State Cup', trophy_toto: 'Toto Cup', trophy_super: 'Super Cup' }[hofNewEntry.category] || hofNewEntry.category;
+                      let detail = hofNewEntry.detail.trim();
+                      if (detail && !detail.includes('Season')) detail = `${detail} Season`;
+                      await fetch(`/api/hall-of-fame/${encodeURIComponent(teamName)}`, {
+                        method: 'POST', headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ category: hofNewEntry.category, playerName: null, value: trophyValue, numericValue: 0, detail, shirtNumber: null, isFromFm: false }),
+                      });
+                      setHofNewEntry({ ...hofNewEntry, detail: '' });
+                      await fetchHallOfFame(teamName);
+                      setNotificationModal({ title: 'Added', message: 'Trophy added!', type: 'success' });
+                    }}
+                  >Add</button>
+                </div>
+              </div>
+            )}
+
+            {/* Add Record Form */}
+            {showHofAddForm && hofTab === 'records' && (
+              <div className="bg-[#12121c] rounded-2xl border border-gray-800 p-5" onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); (document.getElementById('hof-add-record-btn') as HTMLButtonElement)?.click(); } }}>
+                <h3 className="text-sm font-bold text-white mb-4 flex items-center gap-2"><Award className="w-4 h-4 text-amber-400" /> Add Record</h3>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label className="text-[10px] text-gray-500 uppercase mb-1 block">Record Description</label>
+                    <input type="text" placeholder="e.g. Most wins in a season" className="w-full bg-[#0f0f1a] border border-gray-700 text-white rounded-lg px-3 py-2 text-sm outline-none placeholder-gray-600"
+                      value={hofNewEntry.value} onChange={e => setHofNewEntry({ ...hofNewEntry, value: e.target.value })} />
+                  </div>
+                  <div>
+                    <label className="text-[10px] text-gray-500 uppercase mb-1 block">Value</label>
+                    <input type="number" placeholder="e.g. 28" className="w-full bg-[#0f0f1a] border border-gray-700 text-white rounded-lg px-3 py-2 text-sm outline-none placeholder-gray-600"
+                      value={hofNewEntry.numericValue} onChange={e => setHofNewEntry({ ...hofNewEntry, numericValue: e.target.value })} />
+                  </div>
+                  <div>
+                    <label className="text-[10px] text-gray-500 uppercase mb-1 block">Season</label>
+                    <input type="text" placeholder="e.g. 1993/94" className="w-full bg-[#0f0f1a] border border-gray-700 text-white rounded-lg px-3 py-2 text-sm outline-none placeholder-gray-600"
+                      value={hofNewEntry.detail} onChange={e => setHofNewEntry({ ...hofNewEntry, detail: e.target.value })} />
+                  </div>
+                </div>
+                <div className="flex justify-end gap-2 mt-4">
+                  <button onClick={() => setShowHofAddForm(false)} className="px-3 py-1.5 text-sm text-gray-500 hover:text-white transition-colors">Cancel</button>
+                  <button
+                    disabled={!hofNewEntry.value}
+                    className="px-4 py-1.5 rounded-lg text-sm font-medium text-white disabled:opacity-40 transition-colors"
+                    style={{ backgroundColor: theme.primary }}
+                    id="hof-add-record-btn"
+                    onClick={async () => {
+                      const teamName = hallOfFameData?.teamName || teamOverviewData?.teamName;
+                      await fetch(`/api/hall-of-fame/${encodeURIComponent(teamName)}`, {
+                        method: 'POST', headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ category: 'record', playerName: null, value: hofNewEntry.value, numericValue: Number(hofNewEntry.numericValue) || 0, detail: hofNewEntry.detail || null, shirtNumber: null, isFromFm: false }),
+                      });
+                      setHofNewEntry({ ...hofNewEntry, value: '', numericValue: '', detail: '' });
+                      await fetchHallOfFame(teamName);
+                      setNotificationModal({ title: 'Added', message: 'Record added!', type: 'success' });
+                    }}
+                  >Add</button>
+                </div>
+              </div>
+            )}
 
           </div>
         )}
