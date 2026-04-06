@@ -836,8 +836,11 @@ app.get('/api/hall-of-fame/:teamName', async (req, res) => {
       trophies,
       // Return top 20 + all above threshold for "Show More"
       topScorers: topScorers.filter((p, i) => i < 20 || p.goals >= 50),
+      totalScorers: topScorers.length,
       mostAppearances: mostApps.filter((p, i) => i < 20 || p.apps >= 100),
+      totalAppearances: mostApps.length,
       topAssisters: topAssisters.filter((p, i) => i < 20 || p.assists >= 50),
+      totalAssisters: topAssisters.length,
       legends,
       records,
       fmSeasons: seasons.length,
