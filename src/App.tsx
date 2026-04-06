@@ -3618,10 +3618,11 @@ export default function App() {
                         { cat: 'top_assister', val: editingHofEntry.rw_assists || 0, id: editingHofEntry._assist_id, label: 'assists' },
                         { cat: 'most_appearances', val: editingHofEntry.rw_apps || 0, id: editingHofEntry._apps_id, label: 'appearances' },
                       ];
+                      let anySaved = false;
                       for (const stat of statsToSave) {
                         if (stat.val > 0 || stat.id) {
+                          anySaved = true;
                           if (stat.id) {
-                            // Update existing
                             await fetch(`/api/hall-of-fame/${stat.id}`, {
                               method: 'PUT', headers: { 'Content-Type': 'application/json' },
                               body: JSON.stringify({
@@ -3634,7 +3635,6 @@ export default function App() {
                               }),
                             });
                           } else if (stat.val > 0) {
-                            // Create new
                             await fetch(`/api/hall-of-fame/${encodeURIComponent(teamName)}`, {
                               method: 'POST', headers: { 'Content-Type': 'application/json' },
                               body: JSON.stringify({
@@ -3649,6 +3649,16 @@ export default function App() {
                             });
                           }
                         }
+                      }
+                      // If nothing was saved but shirt number is set, create a placeholder entry to store it
+                      if (!anySaved && !editingHofEntry._is_legend && !editingHofEntry._legend_id && shirtNum) {
+                        await fetch(`/api/hall-of-fame/${encodeURIComponent(teamName)}`, {
+                          method: 'POST', headers: { 'Content-Type': 'application/json' },
+                          body: JSON.stringify({
+                            category: 'most_appearances', playerName, value: '0 appearances',
+                            numericValue: 0, detail: editingHofEntry.detail || null, shirtNumber: shirtNum, isFromFm: false,
+                          }),
+                        });
                       }
                       // Save/create/delete legend entry
                       if (editingHofEntry._is_legend) {
