@@ -3104,11 +3104,11 @@ export default function App() {
                           const rawEntry = hallOfFameData.rawEntries?.find((e: any) => e.category === key && e.detail?.includes(y));
                           return (
                             <button key={y} onClick={() => rawEntry && setEditingHofEntry({ ...rawEntry })}
-                              className="px-2.5 py-1 rounded-lg bg-amber-500/15 text-amber-400 text-xs font-bold border border-amber-500/25 hover:bg-amber-500/25 transition-colors cursor-pointer">{y}</button>
+                              className="px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-400 text-xs font-bold border border-emerald-500/25 hover:bg-emerald-500/25 transition-colors cursor-pointer">{y}</button>
                           );
                         })}
                         {trophy.fmYears.map((y: string) => (
-                          <span key={y} className="px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-400 text-xs font-bold border border-emerald-500/25">{y} *</span>
+                          <span key={y} className="px-2.5 py-1 rounded-lg bg-amber-500/15 text-amber-400 text-xs font-bold border border-amber-500/25">{y} *</span>
                         ))}
                       </div>
                     </div>
