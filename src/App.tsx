@@ -2968,9 +2968,22 @@ export default function App() {
             </button>
             {/* Missing data alert icon */}
             {(() => {
-              const tp = teamOverviewData?.topPlayers || hallOfFameData?.allPlayers || [];
-              if (tp.length === 0) return null;
-              const missingCount = tp.filter((p: any) => (p.matches || p.apps || 0) >= 5 && (!p.position || (p.shirtNumber ?? p.shirtNumber) == null)).length;
+              // Build combined player list from FM data + HoF historical entries
+              const fmPlayers = teamOverviewData?.topPlayers || hallOfFameData?.allPlayers || [];
+              const seen = new Set(fmPlayers.map((p: any) => p.name));
+              // Add historical HoF players not in FM data
+              const hofPlayers = (hallOfFameData?.rawEntries || [])
+                .filter((e: any) => e.player_name && !seen.has(e.player_name) && ['top_scorer', 'most_appearances', 'legend', 'top_assister'].includes(e.category))
+                .reduce((acc: any[], e: any) => {
+                  if (!acc.find((p: any) => p.name === e.player_name)) {
+                    acc.push({ name: e.player_name, position: null, shirtNumber: e.shirt_number, matches: e.numeric_value || 0, goals: 0, assists: 0 });
+                    seen.add(e.player_name);
+                  }
+                  return acc;
+                }, []);
+              const allCombined = [...fmPlayers, ...hofPlayers];
+              if (allCombined.length === 0) return null;
+              const missingCount = allCombined.filter((p: any) => !p.position || (p.shirtNumber ?? null) == null).length;
               if (missingCount === 0) return null;
               return (
                 <button
@@ -3114,9 +3127,19 @@ export default function App() {
 
       {/* Missing data players dropdown */}
       {showMissingDataPlayers && (() => {
-        const tp = teamOverviewData?.topPlayers || hallOfFameData?.allPlayers || [];
         const teamName = teamOverviewData?.teamName || hallOfFameData?.teamName || '';
-        const missing = tp.filter((p: any) => (p.matches || p.apps || 0) >= 5 && (!p.position || (p.shirtNumber ?? p.shirtNumber) == null));
+        const fmP = teamOverviewData?.topPlayers || hallOfFameData?.allPlayers || [];
+        const seenD = new Set(fmP.map((p: any) => p.name));
+        const hofP = (hallOfFameData?.rawEntries || [])
+          .filter((e: any) => e.player_name && !seenD.has(e.player_name) && ['top_scorer', 'most_appearances', 'legend', 'top_assister'].includes(e.category))
+          .reduce((acc: any[], e: any) => {
+            if (!acc.find((p: any) => p.name === e.player_name)) {
+              acc.push({ name: e.player_name, position: null, shirtNumber: e.shirt_number, matches: e.numeric_value || 0, goals: 0, assists: 0 });
+              seenD.add(e.player_name);
+            }
+            return acc;
+          }, []);
+        const missing = [...fmP, ...hofP].filter((p: any) => !p.position || (p.shirtNumber ?? null) == null);
         return (
           <div className="fixed inset-0 z-[60]" onClick={() => setShowMissingDataPlayers(false)}>
             <div className="fixed top-14 sm:top-20 right-2 sm:right-4 z-[60] w-80 max-h-[70vh] bg-[#12121c] border border-rose-500/30 rounded-2xl shadow-2xl shadow-black/60 overflow-hidden"
@@ -3700,7 +3723,7 @@ export default function App() {
                   </div>
                 </div>
                 {/* Missing data alert */}
-                {(editingHofEntry.shirt_number == null || !editingHofEntry.position) && hasFm && (
+                {(editingHofEntry.shirt_number == null || !editingHofEntry.position) && (
                   <div className="mb-3 px-3 py-2 rounded-lg bg-amber-500/10 border border-amber-500/30 text-[10px] text-amber-300 flex items-center gap-1.5">
                     <span>⚠</span>
                     {editingHofEntry.shirt_number == null && !editingHofEntry.position && 'Missing shirt number and position'}
