@@ -3404,7 +3404,7 @@ app.get('/api/teams/:teamName/overview', async (req, res) => {
         countCorners, countClearCutChances, countWoodwork,
       },
       trophies: allTrophies,
-      topPlayers: players.slice(0, 20),
+      topPlayers: players,
       competitionBreakdown: fullCompMap,
       opponents,
       allTimeStreaks: {
