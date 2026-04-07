@@ -3265,6 +3265,13 @@ export default function App() {
                     </div>
                     <p className="text-sm font-bold text-white">{(legend.name || '').split(' ').pop() || '?'}</p>
                     <p className="text-[9px] text-gray-500 mt-0.5">{legend.name || ''}</p>
+                    {(legend.goals > 0 || legend.assists > 0 || legend.apps > 0) && (
+                      <div className="flex justify-center gap-2 mt-2 text-[9px]">
+                        {legend.goals > 0 && <span className="text-emerald-400 font-bold">{legend.goals}G</span>}
+                        {legend.assists > 0 && <span className="text-blue-400 font-bold">{legend.assists}A</span>}
+                        {legend.apps > 0 && <span className="text-gray-400 font-bold">{legend.apps} Apps</span>}
+                      </div>
+                    )}
                     <p className="text-[9px] text-gray-600 mt-1 leading-relaxed">{legend.detail}</p>
                   </button>
                   );
