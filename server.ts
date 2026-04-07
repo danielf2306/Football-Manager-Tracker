@@ -1018,13 +1018,13 @@ app.post('/api/player-rename', async (req, res) => {
       await db.run('UPDATE hall_of_fame SET player_name = ? WHERE player_name = ?', newName, oldName);
     }
 
-    // Update position if provided
-    if (position !== undefined) {
-      await db.run('UPDATE players SET position = ? WHERE id = ?', position || null, player.id);
+    // Only update position if explicitly provided (non-null/non-empty)
+    if (position) {
+      await db.run('UPDATE players SET position = ? WHERE id = ?', position, player.id);
     }
 
-    // Update shirt_number in hall_of_fame if provided
-    if (shirtNumber !== undefined) {
+    // Only update shirt_number if explicitly provided (non-null, including 0)
+    if (shirtNumber != null) {
       await db.run('UPDATE hall_of_fame SET shirt_number = ? WHERE player_name = ?', shirtNumber, finalName);
     }
 
