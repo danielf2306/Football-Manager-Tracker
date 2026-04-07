@@ -3255,7 +3255,7 @@ export default function App() {
             {/* Legends */}
             {hofTab === 'legends' && (
               <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-4">
-                {hallOfFameData.legends.map((legend: any, i: number) => {
+                {hallOfFameData.legends.filter((l: any) => l.name).map((legend: any, i: number) => {
                   const rawEntry = hallOfFameData.rawEntries?.find((e: any) => e.category === 'legend' && e.player_name === legend.name);
                   return (
                   <button key={legend.name || i} className="bg-[#12121c] rounded-2xl border border-gray-800 p-4 text-center hover:border-gray-600 transition-colors"
@@ -3620,7 +3620,22 @@ export default function App() {
               )}
 
               {/* Action buttons */}
-              <div className="flex justify-end gap-2">
+              <div className="flex justify-between">
+                {eIsPlayer && (editingHofEntry._scorer_id || editingHofEntry._apps_id || editingHofEntry._assist_id || editingHofEntry._legend_id) && (
+                  <button
+                    onClick={async () => {
+                      if (!confirm('Delete this player from Hall of Fame? All their entries will be removed.')) return;
+                      const idsToDelete = [editingHofEntry._scorer_id, editingHofEntry._apps_id, editingHofEntry._assist_id, editingHofEntry._legend_id].filter(Boolean);
+                      for (const id of idsToDelete) {
+                        await fetch(`/api/hall-of-fame/${id}`, { method: 'DELETE' });
+                      }
+                      setEditingHofEntry(null);
+                      await fetchHallOfFame(editingHofEntry.team_name || hallOfFameData?.teamName);
+                    }}
+                    className="px-3 py-1.5 text-sm text-rose-400 hover:text-rose-300 transition-colors"
+                  >Delete</button>
+                )}
+                <div className="flex gap-2 ml-auto">
                 <button onClick={() => setEditingHofEntry(null)} className="px-3 py-1.5 text-sm text-gray-500 hover:text-white transition-colors">Cancel</button>
                 <button
                   className="px-4 py-1.5 rounded-lg text-sm font-medium text-white transition-colors"
@@ -3724,6 +3739,7 @@ export default function App() {
                     setNotificationModal({ title: 'Saved', message: 'Player data saved!', type: 'success' });
                   }}
                 id="hof-save-btn">Save</button>
+                </div>
               </div>
             </div>
           </div>
