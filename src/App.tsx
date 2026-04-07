@@ -700,6 +700,7 @@ export default function App() {
   const [isEditingPlayerName, setIsEditingPlayerName] = useState(false);
   const [editingPlayerName, setEditingPlayerName] = useState('');
   const [playerCardGoalFilter, setPlayerCardGoalFilter] = useState(false);
+  const [seasonPlayerSearch, setSeasonPlayerSearch] = useState('');
 
   // State for player merge conflict dialog
   const [mergeConflict, setMergeConflict] = useState<{
@@ -9185,6 +9186,48 @@ export default function App() {
                 />
               </div>
             </div>
+
+            {/* Player Search */}
+            {playerStats.length > 0 && (
+              <div id="section-player-search" style={sectionStyle('section-player-search')} className="bg-[#12121c] rounded-2xl border border-gray-800 overflow-hidden shadow-lg shadow-black/30">
+                <div className="px-5 py-3 border-b border-gray-800 flex items-center gap-2">
+                  <Search className="w-5 h-5 text-blue-400" />
+                  <input
+                    type="text"
+                    placeholder="Search players..."
+                    className="flex-1 bg-transparent text-white text-sm outline-none placeholder-gray-500"
+                    value={seasonPlayerSearch}
+                    onChange={e => setSeasonPlayerSearch(e.target.value)}
+                  />
+                  {seasonPlayerSearch && (
+                    <button onClick={() => setSeasonPlayerSearch('')} className="text-gray-500 hover:text-white"><X className="w-4 h-4" /></button>
+                  )}
+                </div>
+                {seasonPlayerSearch.trim() && (() => {
+                  const query = seasonPlayerSearch.toLowerCase().trim();
+                  const results = playerStats.filter(p => p.name.toLowerCase().includes(query));
+                  return results.length > 0 ? (
+                    <div className="divide-y divide-gray-800/50 max-h-60 overflow-y-auto">
+                      {results.map((p) => (
+                        <button key={p.name} className="w-full px-5 py-2.5 flex items-center gap-3 hover:bg-gray-800/30 transition-colors text-left"
+                          onClick={() => { handlePlayerClick(p); setSeasonPlayerSearch(''); }}>
+                          <div className="flex-1 min-w-0">
+                            <span className="text-sm font-medium text-white truncate block">{p.name}</span>
+                            <span className="text-[10px] text-gray-500">{p.matches_played} apps</span>
+                          </div>
+                          <div className="flex gap-2 text-[10px]">
+                            {p.goals > 0 && <span className="text-emerald-400 font-bold">{p.goals}G</span>}
+                            {p.assists > 0 && <span className="text-blue-400 font-bold">{p.assists}A</span>}
+                          </div>
+                        </button>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="px-5 py-4 text-center text-gray-500 text-sm">No players found</div>
+                  );
+                })()}
+              </div>
+            )}
 
             {/* Player Stats Section */}
             {(topScorers.length > 0 || topAssisters.length > 0) && (
