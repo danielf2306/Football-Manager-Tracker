@@ -2422,7 +2422,7 @@ app.post('/api/upload-stats', async (req, res) => {
     }
 
     // Check for ambiguous player names — names that partially match multiple existing DB players
-    const existingPlayers = await db.all('SELECT id, name FROM players') as { id: number; name: string }[];
+    const dbPlayersForAmbiguity = await db.all('SELECT id, name FROM players') as { id: number; name: string }[];
     const ambiguousNames: Record<string, string[]> = {};
     const playerNameResolutions = (req.body.playerNameResolutions || {}) as Record<string, string>; // Pre-resolved from frontend
 
@@ -2431,7 +2431,7 @@ app.post('/api/upload-stats', async (req, res) => {
       if (playerNameResolutions[ocrName]) continue;
       // Find existing DB players whose name ends with the OCR name (e.g. "M. Stoinov" ends with "Stoinov")
       // or the OCR name ends with the DB name
-      const matches = existingPlayers.filter(p =>
+      const matches = dbPlayersForAmbiguity.filter(p =>
         p.name !== ocrName && (
           p.name.toLowerCase().endsWith(ocrName.toLowerCase()) ||
           p.name.toLowerCase().includes(ocrName.toLowerCase() + ' ') ||
