@@ -4441,7 +4441,7 @@ export default function App() {
 
             {/* Missing data alert */}
             {teamOverviewData.topPlayers.length > 0 && (() => {
-              const missing = teamOverviewData.topPlayers.filter((p: any) => p.position == null || p.shirtNumber == null);
+              const missing = teamOverviewData.topPlayers.filter((p: any) => p.matches >= 5 && (p.position == null || p.shirtNumber == null));
               if (missing.length === 0) return null;
               return (
                 <div>
