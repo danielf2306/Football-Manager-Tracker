@@ -2967,9 +2967,10 @@ export default function App() {
               <RefreshCw className={`w-4 h-4 sm:w-5 sm:h-5 ${isSyncing ? 'animate-spin' : ''}`} />
             </button>
             {/* Missing data alert icon */}
-            {teamOverviewData?.topPlayers?.length > 0 && (() => {
-              const tp = teamOverviewData.topPlayers;
-              const missingCount = tp.filter((p: any) => p.matches >= 5 && (!p.position || p.shirtNumber == null)).length;
+            {(() => {
+              const tp = teamOverviewData?.topPlayers || hallOfFameData?.allPlayers || [];
+              if (tp.length === 0) return null;
+              const missingCount = tp.filter((p: any) => (p.matches || p.apps || 0) >= 5 && (!p.position || (p.shirtNumber ?? p.shirtNumber) == null)).length;
               if (missingCount === 0) return null;
               return (
                 <button
@@ -3112,8 +3113,10 @@ export default function App() {
       </header>
 
       {/* Missing data players dropdown */}
-      {showMissingDataPlayers && teamOverviewData && (() => {
-        const missing = (teamOverviewData.topPlayers || []).filter((p: any) => p.matches >= 5 && (!p.position || p.shirtNumber == null));
+      {showMissingDataPlayers && (() => {
+        const tp = teamOverviewData?.topPlayers || hallOfFameData?.allPlayers || [];
+        const teamName = teamOverviewData?.teamName || hallOfFameData?.teamName || '';
+        const missing = tp.filter((p: any) => (p.matches || p.apps || 0) >= 5 && (!p.position || (p.shirtNumber ?? p.shirtNumber) == null));
         return (
           <div className="fixed inset-0 z-[60]" onClick={() => setShowMissingDataPlayers(false)}>
             <div className="fixed top-14 sm:top-20 right-2 sm:right-4 z-[60] w-80 max-h-[70vh] bg-[#12121c] border border-rose-500/30 rounded-2xl shadow-2xl shadow-black/60 overflow-hidden"
@@ -3129,10 +3132,10 @@ export default function App() {
                   <button key={p.name} className="w-full px-4 py-2.5 flex items-center justify-between hover:bg-gray-800/30 transition-colors text-left"
                     onClick={() => {
                       setEditingHofEntry({
-                        player_name: p.name, _original_name: p.name, team_name: teamOverviewData.teamName,
+                        player_name: p.name, _original_name: p.name, team_name: teamName,
                         shirt_number: p.shirtNumber ?? null, position: p.position || null,
                         detail: '', category: 'most_appearances',
-                        fm_goals: p.goals, fm_assists: p.assists, fm_apps: p.matches,
+                        fm_goals: p.goals || 0, fm_assists: p.assists || 0, fm_apps: p.matches || p.apps || 0,
                         rw_goals: 0, rw_assists: 0, rw_apps: 0,
                         _scorer_id: null, _apps_id: null, _assist_id: null,
                         _is_legend: false, _legend_id: null,
@@ -3143,10 +3146,10 @@ export default function App() {
                     }}>
                     <div className="min-w-0">
                       <span className="text-sm text-white block truncate">{p.name}</span>
-                      <span className="text-[10px] text-gray-500">{p.matches} apps · {p.goals}G {p.assists}A</span>
+                      <span className="text-[10px] text-gray-500">{p.matches || p.apps || 0} apps · {p.goals || 0}G {p.assists || 0}A</span>
                     </div>
                     <div className="flex gap-1.5 flex-shrink-0 ml-2">
-                      {p.position == null && <span className="text-[9px] text-rose-400 bg-rose-500/15 px-1.5 py-0.5 rounded">No Pos</span>}
+                      {!p.position && <span className="text-[9px] text-rose-400 bg-rose-500/15 px-1.5 py-0.5 rounded">No Pos</span>}
                       {p.shirtNumber == null && <span className="text-[9px] text-rose-400 bg-rose-500/15 px-1.5 py-0.5 rounded">No #</span>}
                     </div>
                   </button>
