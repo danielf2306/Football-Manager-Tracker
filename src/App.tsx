@@ -825,6 +825,9 @@ export default function App() {
   const [hofPlayerSearch, setHofPlayerSearch] = useState('');
   const [hofPlayerMatches, setHofPlayerMatches] = useState<any[] | null>(null);
   const [hofPlayerMatchesLoading, setHofPlayerMatchesLoading] = useState(false);
+  const [hofSplitMode, setHofSplitMode] = useState(false);
+  const [hofSplitSelected, setHofSplitSelected] = useState<Set<number>>(new Set());
+  const [hofSplitNewName, setHofSplitNewName] = useState('');
   const [hofShowAll, setHofShowAll] = useState<Record<string, boolean>>({});
   const [showHofAddForm, setShowHofAddForm] = useState(false);
   const [hofNewEntry, setHofNewEntry] = useState({ category: 'legend', playerName: '', value: '', numericValue: '', detail: '', shirtNumber: '', rwGoals: '', rwAssists: '', rwApps: '' });
@@ -1496,6 +1499,7 @@ export default function App() {
     // Get shirt number from any entry
     const shirtNum = rawEntry?.shirt_number ?? allDbEntries.find((e: any) => e.shirt_number != null)?.shirt_number ?? fallback.shirtNumber ?? null;
     setHofPlayerMatches(null); // Reset match history when opening a new player
+    setHofSplitMode(false); setHofSplitSelected(new Set()); setHofSplitNewName('');
     setEditingHofEntry({
       player_name: playerName,
       team_name: teamName,
@@ -3671,16 +3675,77 @@ export default function App() {
                       <div>
                         <div className="flex items-center justify-between mb-2">
                           <p className="text-[10px] text-gray-400 uppercase tracking-wider font-semibold">Match History ({hofPlayerMatches.length})</p>
-                          <button onClick={() => setHofPlayerMatches(null)} className="text-[10px] text-gray-500 hover:text-white">Hide</button>
+                          <div className="flex gap-2">
+                            {!hofSplitMode && hofPlayerMatches.length > 0 && (
+                              <button onClick={() => { setHofSplitMode(true); setHofSplitSelected(new Set()); setHofSplitNewName(''); }}
+                                className="text-[10px] text-blue-400 hover:text-blue-300">Split Player</button>
+                            )}
+                            {hofSplitMode && (
+                              <button onClick={() => setHofSplitMode(false)}
+                                className="text-[10px] text-gray-500 hover:text-white">Cancel Split</button>
+                            )}
+                            <button onClick={() => { setHofPlayerMatches(null); setHofSplitMode(false); }} className="text-[10px] text-gray-500 hover:text-white">Hide</button>
+                          </div>
                         </div>
+
+                        {/* Split mode header */}
+                        {hofSplitMode && (
+                          <div className="mb-2 p-2.5 rounded-lg border border-blue-500/30 bg-blue-500/5">
+                            <p className="text-[10px] text-blue-300 mb-2">Select the matches that belong to the OTHER player, then enter their name:</p>
+                            <div className="flex gap-2">
+                              <input type="text" placeholder="New player name (e.g. D. Stoinov)"
+                                className="flex-1 bg-[#0a0a15] border border-gray-700 text-white rounded-lg px-2.5 py-1.5 text-xs outline-none focus:border-blue-500"
+                                value={hofSplitNewName} onChange={e => setHofSplitNewName(e.target.value)} />
+                              <button
+                                disabled={!hofSplitNewName.trim() || hofSplitSelected.size === 0}
+                                onClick={async () => {
+                                  if (!confirm(`Move ${hofSplitSelected.size} matches to "${hofSplitNewName.trim()}"?`)) return;
+                                  const res = await fetch('/api/player-split', {
+                                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                                    body: JSON.stringify({
+                                      originalPlayerName: editingHofEntry.player_name,
+                                      newPlayerName: hofSplitNewName.trim(),
+                                      matchIdsToMove: Array.from(hofSplitSelected),
+                                    }),
+                                  });
+                                  const data = await res.json();
+                                  if (data.success) {
+                                    setHofSplitMode(false);
+                                    setHofPlayerMatches(null);
+                                    setEditingHofEntry(null);
+                                    const teamName = hallOfFameData?.teamName;
+                                    if (teamName) await fetchHallOfFame(teamName);
+                                    setNotificationModal({ title: 'Split Complete', message: `Moved ${data.movedCount} matches to "${hofSplitNewName.trim()}"`, type: 'success' });
+                                  } else {
+                                    setNotificationModal({ title: 'Error', message: data.error || 'Split failed', type: 'error' });
+                                  }
+                                }}
+                                className="px-3 py-1.5 rounded-lg text-xs font-medium text-white bg-blue-600 hover:bg-blue-500 disabled:opacity-40 transition-colors"
+                              >Split ({hofSplitSelected.size})</button>
+                            </div>
+                          </div>
+                        )}
+
                         <div className="max-h-[30vh] overflow-y-auto rounded-lg border border-gray-800 divide-y divide-gray-800/50">
                           {hofPlayerMatches.map((m: any, i: number) => {
                             const isWin = m.goals_for > m.goals_against;
                             const isDraw = m.goals_for === m.goals_against;
                             const resultColor = isWin ? 'text-emerald-400' : isDraw ? 'text-gray-400' : 'text-rose-400';
+                            const isSelected = hofSplitSelected.has(m.id);
                             return (
-                              <div key={i} className="px-3 py-2 bg-[#0a0a15] hover:bg-gray-800/30 transition-colors">
+                              <div key={i}
+                                className={cn("px-3 py-2 bg-[#0a0a15] transition-colors", hofSplitMode ? "cursor-pointer" : "hover:bg-gray-800/30", isSelected && "bg-blue-500/15 border-l-2 border-l-blue-400")}
+                                onClick={hofSplitMode ? () => {
+                                  const next = new Set(hofSplitSelected);
+                                  if (next.has(m.id)) next.delete(m.id); else next.add(m.id);
+                                  setHofSplitSelected(next);
+                                } : undefined}>
                                 <div className="flex items-center justify-between">
+                                  {hofSplitMode && (
+                                    <div className={cn("w-4 h-4 rounded border mr-2 flex-shrink-0 flex items-center justify-center text-[10px]",
+                                      isSelected ? "bg-blue-500 border-blue-400 text-white" : "border-gray-600"
+                                    )}>{isSelected && '✓'}</div>
+                                  )}
                                   <div className="flex-1 min-w-0">
                                     <p className="text-xs text-white font-medium truncate">
                                       vs {m.opponent} <span className={cn("font-bold", resultColor)}>{m.goals_for}-{m.goals_against}</span>
