@@ -1499,13 +1499,13 @@ export default function App() {
     const scorerEntry = allDbEntries.find((e: any) => e.category === 'top_scorer');
     const appsEntry = allDbEntries.find((e: any) => e.category === 'most_appearances');
     const assistEntry = allDbEntries.find((e: any) => e.category === 'top_assister');
-    // Get shirt number from any entry
-    const shirtNum = rawEntry?.shirt_number ?? allDbEntries.find((e: any) => e.shirt_number != null)?.shirt_number ?? fallback.shirtNumber ?? null;
-    setHofPlayerMatches(null); // Reset match history when opening a new player
+    // Lookup position + shirt from ALL available data sources
+    const hofPlayer = hallOfFameData?.allPlayers?.find((p: any) => p.name === playerName);
+    const overviewPlayer = teamOverviewData?.topPlayers?.find((p: any) => p.name === playerName);
+    const shirtNum = rawEntry?.shirt_number ?? allDbEntries.find((e: any) => e.shirt_number != null)?.shirt_number ?? hofPlayer?.shirtNumber ?? overviewPlayer?.shirtNumber ?? fallback.shirtNumber ?? null;
+    const position = hofPlayer?.position || overviewPlayer?.position || null;
+    setHofPlayerMatches(null);
     setHofSplitMode(false); setHofSplitSelected(new Set()); setHofSplitNewName('');
-    // Get position from allPlayers or fmPlayerStats
-    const playerInfo = hallOfFameData?.allPlayers?.find((p: any) => p.name === playerName);
-    const position = playerInfo?.position || null;
     setEditingHofEntry({
       player_name: playerName,
       _original_name: playerName, // Track for rename detection
@@ -4533,9 +4533,10 @@ export default function App() {
                             const rawEntry = null;
                             const fmStats = { goals: p.goals, assists: p.assists, matches: p.matches };
                             setEditingHofEntry({
-                              player_name: p.name,
+                              player_name: p.name, _original_name: p.name,
                               team_name: teamOverviewData.teamName,
-                              shirt_number: null,
+                              shirt_number: p.shirtNumber ?? null,
+                              position: p.position || null,
                               detail: '',
                               category: 'most_appearances',
                               fm_goals: fmStats.goals, fm_assists: fmStats.assists, fm_apps: fmStats.matches,
