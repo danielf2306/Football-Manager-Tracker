@@ -3465,6 +3465,14 @@ app.get('/api/teams/:teamName/overview', async (req, res) => {
       }
     });
 
+    // Add shirt numbers from hall_of_fame to players
+    let playerShirtMap: Record<string, number> = {};
+    try {
+      const hofShirts = await db.all('SELECT player_name, shirt_number FROM hall_of_fame WHERE team_name = ? AND shirt_number IS NOT NULL', teamName) as any[];
+      hofShirts.forEach((h: any) => { if (h.player_name && !(h.player_name in playerShirtMap)) playerShirtMap[h.player_name] = h.shirt_number; });
+    } catch {}
+    const playersWithExtras = players.map(p => ({ ...p, shirtNumber: playerShirtMap[p.name] ?? null }));
+
     res.json({
       teamName,
       competitionFilter: competitionFilter || 'All',
@@ -3481,15 +3489,7 @@ app.get('/api/teams/:teamName/overview', async (req, res) => {
         countCorners, countClearCutChances, countWoodwork,
       },
       trophies: allTrophies,
-      topPlayers: await (async () => {
-        // Add shirt numbers from hall_of_fame
-        try {
-          const hofEntries = await db.all('SELECT player_name, shirt_number FROM hall_of_fame WHERE team_name = ? AND shirt_number IS NOT NULL', teamName) as any[];
-          const shirtLookup: Record<string, number> = {};
-          hofEntries.forEach((h: any) => { if (h.player_name && !(h.player_name in shirtLookup)) shirtLookup[h.player_name] = h.shirt_number; });
-          return players.map(p => ({ ...p, shirtNumber: shirtLookup[p.name] ?? null }));
-        } catch { return players.map(p => ({ ...p, shirtNumber: null })); }
-      })(),
+      topPlayers: playersWithExtras,
       competitionBreakdown: fullCompMap,
       opponents,
       allTimeStreaks: {
