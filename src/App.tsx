@@ -3255,16 +3255,16 @@ export default function App() {
             {/* Legends */}
             {hofTab === 'legends' && (
               <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-4">
-                {hallOfFameData.legends.map((legend: any) => {
+                {hallOfFameData.legends.map((legend: any, i: number) => {
                   const rawEntry = hallOfFameData.rawEntries?.find((e: any) => e.category === 'legend' && e.player_name === legend.name);
                   return (
-                  <button key={legend.name} className="bg-[#12121c] rounded-2xl border border-gray-800 p-4 text-center hover:border-gray-600 transition-colors"
+                  <button key={legend.name || i} className="bg-[#12121c] rounded-2xl border border-gray-800 p-4 text-center hover:border-gray-600 transition-colors"
                     onClick={() => editHofPlayer(rawEntry, { name: legend.name, category: 'legend', shirtNumber: legend.shirtNumber, detail: legend.detail })}>
                     <div className="w-20 h-24 mx-auto rounded-lg flex flex-col items-center justify-center mb-3" style={{ backgroundColor: theme.primary + '25', border: `2px solid ${theme.primary}60` }}>
                       <span className="text-2xl font-black text-white">{legend.shirtNumber ?? '?'}</span>
                     </div>
-                    <p className="text-sm font-bold text-white">{legend.name.split(' ').pop()}</p>
-                    <p className="text-[9px] text-gray-500 mt-0.5">{legend.name}</p>
+                    <p className="text-sm font-bold text-white">{(legend.name || '').split(' ').pop() || '?'}</p>
+                    <p className="text-[9px] text-gray-500 mt-0.5">{legend.name || ''}</p>
                     <p className="text-[9px] text-gray-600 mt-1 leading-relaxed">{legend.detail}</p>
                   </button>
                   );
