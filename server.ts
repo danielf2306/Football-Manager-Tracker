@@ -3472,6 +3472,8 @@ app.get('/api/teams/:teamName/overview', async (req, res) => {
       hofShirts.forEach((h: any) => { if (h.player_name && !(h.player_name in playerShirtMap)) playerShirtMap[h.player_name] = h.shirt_number; });
     } catch {}
     const playersWithExtras = players.map(p => ({ ...p, shirtNumber: playerShirtMap[p.name] ?? null }));
+    const missingDataCount = playersWithExtras.filter(p => p.matches >= 5 && (!p.position || p.shirtNumber == null)).length;
+    console.log(`[team-overview] topPlayers: ${playersWithExtras.length}, missing data (5+ apps): ${missingDataCount}, sample:`, playersWithExtras.slice(0, 3).map(p => ({ name: p.name, pos: p.position, shirt: p.shirtNumber, matches: p.matches })));
 
     res.json({
       teamName,

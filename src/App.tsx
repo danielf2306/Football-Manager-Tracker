@@ -2967,17 +2967,18 @@ export default function App() {
               <RefreshCw className={`w-4 h-4 sm:w-5 sm:h-5 ${isSyncing ? 'animate-spin' : ''}`} />
             </button>
             {/* Missing data alert icon */}
-            {teamOverviewData && (() => {
-              const missingCount = (teamOverviewData.topPlayers || []).filter((p: any) => p.matches >= 5 && (p.position == null || p.shirtNumber == null)).length;
+            {teamOverviewData?.topPlayers?.length > 0 && (() => {
+              const tp = teamOverviewData.topPlayers;
+              const missingCount = tp.filter((p: any) => p.matches >= 5 && (!p.position || p.shirtNumber == null)).length;
               if (missingCount === 0) return null;
               return (
                 <button
                   onClick={() => setShowMissingDataPlayers(!showMissingDataPlayers)}
-                  className="relative p-1.5 rounded-md text-rose-400 hover:text-rose-300 hover:bg-rose-500/10 transition-colors"
+                  className="relative p-1.5 rounded-md text-rose-400 hover:text-rose-300 hover:bg-rose-500/10 transition-colors flex-shrink-0"
                   title={`${missingCount} players missing position or shirt number`}
                 >
                   <span className="text-sm sm:text-base font-bold">!</span>
-                  <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-rose-500 text-white text-[8px] font-bold flex items-center justify-center">{missingCount > 99 ? '99+' : missingCount}</span>
+                  <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-rose-500 text-white text-[8px] font-bold flex items-center justify-center">{missingCount > 99 ? '99' : missingCount}</span>
                 </button>
               );
             })()}
@@ -3112,7 +3113,7 @@ export default function App() {
 
       {/* Missing data players dropdown */}
       {showMissingDataPlayers && teamOverviewData && (() => {
-        const missing = (teamOverviewData.topPlayers || []).filter((p: any) => p.matches >= 5 && (p.position == null || p.shirtNumber == null));
+        const missing = (teamOverviewData.topPlayers || []).filter((p: any) => p.matches >= 5 && (!p.position || p.shirtNumber == null));
         return (
           <div className="fixed inset-0 z-[60]" onClick={() => setShowMissingDataPlayers(false)}>
             <div className="fixed top-14 sm:top-20 right-2 sm:right-4 z-[60] w-80 max-h-[70vh] bg-[#12121c] border border-rose-500/30 rounded-2xl shadow-2xl shadow-black/60 overflow-hidden"
