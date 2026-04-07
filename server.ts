@@ -934,25 +934,32 @@ app.post('/api/player-split', async (req, res) => {
     }
 
     // Move match_player_stats for selected matches
-    const ph = matchIdsToMove.map(() => '?').join(',');
-    await db.run(
-      `UPDATE match_player_stats SET player_id = ? WHERE player_id = ? AND match_id IN (${ph})`,
-      newPlayer.id, origPlayer.id, ...matchIdsToMove
-    );
+    // Use individual updates to ensure each one works
+    let movedCount = 0;
+    for (const matchId of matchIdsToMove) {
+      const result = await db.run(
+        'UPDATE match_player_stats SET player_id = ? WHERE player_id = ? AND match_id = ?',
+        newPlayer.id, origPlayer.id, matchId
+      );
+      movedCount += (result as any).changes || 0;
+    }
 
     // Also move match_goals entries for those matches
     try {
-      await db.run(
-        `UPDATE match_goals SET scorer_player_id = ? WHERE scorer_player_id = ? AND match_id IN (${ph})`,
-        newPlayer.id, origPlayer.id, ...matchIdsToMove
-      );
-      await db.run(
-        `UPDATE match_goals SET assist_player_id = ? WHERE assist_player_id = ? AND match_id IN (${ph})`,
-        newPlayer.id, origPlayer.id, ...matchIdsToMove
-      );
+      for (const matchId of matchIdsToMove) {
+        await db.run(
+          'UPDATE match_goals SET scorer_player_id = ? WHERE scorer_player_id = ? AND match_id = ?',
+          newPlayer.id, origPlayer.id, matchId
+        );
+        await db.run(
+          'UPDATE match_goals SET assist_player_id = ? WHERE assist_player_id = ? AND match_id = ?',
+          newPlayer.id, origPlayer.id, matchId
+        );
+      }
     } catch (_) { /* match_goals might not exist */ }
 
-    res.json({ success: true, movedCount: matchIdsToMove.length, newPlayerId: newPlayer.id });
+    console.log(`[player-split] Split "${originalPlayerName}" -> "${newPlayerName}", moved ${movedCount} match stats for ${matchIdsToMove.length} matches (IDs: ${matchIdsToMove.join(', ')})`);
+    res.json({ success: true, movedCount, newPlayerId: newPlayer.id });
   } catch (error: any) {
     res.status(500).json({ error: error.message });
   }
