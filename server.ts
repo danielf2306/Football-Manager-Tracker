@@ -877,6 +877,15 @@ app.get('/api/hall-of-fame/:teamName', async (req, res) => {
       fmSeasons: seasons.length,
       rawEntries: historical,
       fmPlayerStats: fmStatsMap, // FM stats per player for edit modal
+      // All players for search tab
+      allPlayers: fmPlayerStats.map((p: any) => ({
+        name: p.name,
+        goals: p.goals,
+        assists: p.assists,
+        matches: p.matches,
+        avgRating: p.avg_rating ? Number(p.avg_rating).toFixed(2) : null,
+        shirtNumber: shirtMap[p.name] ?? null,
+      })),
     });
   } catch (error: any) {
     console.error('Error getting hall of fame:', error);

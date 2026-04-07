@@ -821,7 +821,8 @@ export default function App() {
   const [showHallOfFame, setShowHallOfFame] = useState(false);
   const [hallOfFameData, setHallOfFameData] = useState<any>(null);
   const [loadingHallOfFame, setLoadingHallOfFame] = useState(false);
-  const [hofTab, setHofTab] = useState<'trophies' | 'scorers' | 'assists' | 'appearances' | 'legends' | 'records'>('trophies');
+  const [hofTab, setHofTab] = useState<'trophies' | 'scorers' | 'assists' | 'appearances' | 'legends' | 'records' | 'players'>('trophies');
+  const [hofPlayerSearch, setHofPlayerSearch] = useState('');
   const [hofShowAll, setHofShowAll] = useState<Record<string, boolean>>({});
   const [showHofAddForm, setShowHofAddForm] = useState(false);
   const [hofNewEntry, setHofNewEntry] = useState({ category: 'legend', playerName: '', value: '', numericValue: '', detail: '', shirtNumber: '', rwGoals: '', rwAssists: '', rwApps: '' });
@@ -3077,7 +3078,7 @@ export default function App() {
 
             {/* Tabs */}
             <div className="flex justify-center gap-1 flex-wrap">
-              {([['trophies', 'Trophies'], ['scorers', 'Top Scorers'], ['assists', 'Assists'], ['appearances', 'Appearances'], ['legends', 'Legends'], ['records', 'Records']] as const).map(([key, label]) => (
+              {([['trophies', 'Trophies'], ['scorers', 'Top Scorers'], ['assists', 'Assists'], ['appearances', 'Appearances'], ['legends', 'Legends'], ['records', 'Records'], ['players', 'Search Players']] as const).map(([key, label]) => (
                 <button key={key} onClick={() => setHofTab(key)}
                   className={cn("px-4 py-2 rounded-xl text-sm font-medium transition-colors",
                     hofTab === key ? 'text-white border' : 'text-gray-500 hover:text-gray-300 bg-gray-800/30'
@@ -3307,6 +3308,64 @@ export default function App() {
               </div>
             )}
 
+
+            {/* Player Search */}
+            {hofTab === 'players' && (() => {
+              const allPlayers = hallOfFameData.allPlayers || [];
+              const query = hofPlayerSearch.toLowerCase().trim();
+              const filtered = query ? allPlayers.filter((p: any) => p.name.toLowerCase().includes(query)) : allPlayers;
+              return (
+              <div className="bg-[#12121c] rounded-2xl border border-gray-800 overflow-hidden">
+                <div className="px-5 py-3 border-b border-gray-800">
+                  <h3 className="text-lg font-bold text-white flex items-center gap-2"><Search className="w-5 h-5 text-blue-400" /> Player Search</h3>
+                  <div className="mt-2">
+                    <input
+                      type="text"
+                      placeholder="Search by name..."
+                      className="w-full bg-[#0a0a15] border border-gray-700 text-white rounded-lg px-3 py-2 text-sm outline-none focus:border-blue-500 placeholder-gray-600"
+                      value={hofPlayerSearch}
+                      onChange={e => setHofPlayerSearch(e.target.value)}
+                      autoFocus
+                    />
+                  </div>
+                  {query && <p className="text-[10px] text-gray-500 mt-1">{filtered.length} player{filtered.length !== 1 ? 's' : ''} found</p>}
+                </div>
+                <div className="divide-y divide-gray-800/50 max-h-[60vh] overflow-y-auto">
+                  {filtered.slice(0, 50).map((p: any, i: number) => (
+                    <button key={p.name} className="w-full flex items-center gap-3 px-5 py-3 hover:bg-gray-800/30 transition-colors text-left"
+                      onClick={() => {
+                        const rawEntry = hallOfFameData.rawEntries?.find((e: any) => e.player_name === p.name);
+                        editHofPlayer(rawEntry, { name: p.name, category: 'most_appearances', apps: p.matches, shirtNumber: p.shirtNumber, detail: '' });
+                      }}>
+                      <span className="text-gray-600 font-mono text-sm w-6 text-right flex-shrink-0">{i + 1}.</span>
+                      <div className="w-10 h-12 rounded-md flex flex-col items-center justify-center flex-shrink-0" style={{ backgroundColor: theme.primary + '30', border: `1px solid ${theme.primary}50` }}>
+                        <span className="text-xs font-black text-white">{p.shirtNumber ?? '?'}</span>
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <p className="text-sm font-bold text-white truncate">{p.name}</p>
+                        <div className="flex gap-3 text-[10px] mt-0.5">
+                          <span className="text-emerald-400">{p.goals}G</span>
+                          <span className="text-blue-400">{p.assists}A</span>
+                          <span className="text-gray-400">{p.matches} Apps</span>
+                          {p.avgRating && <span className="text-amber-400">★ {p.avgRating}</span>}
+                        </div>
+                      </div>
+                    </button>
+                  ))}
+                  {filtered.length === 0 && (
+                    <div className="px-5 py-8 text-center text-gray-500 text-sm">
+                      {query ? 'No players found' : 'No player data available'}
+                    </div>
+                  )}
+                  {filtered.length > 50 && (
+                    <div className="px-5 py-2 text-center text-[10px] text-gray-500">
+                      Showing first 50 of {filtered.length} results. Refine your search.
+                    </div>
+                  )}
+                </div>
+              </div>
+              );
+            })()}
 
             {/* Tab-specific legends */}
             {(hofTab === 'scorers' || hofTab === 'assists' || hofTab === 'appearances') && (
