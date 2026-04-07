@@ -893,6 +893,28 @@ app.get('/api/hall-of-fame/:teamName', async (req, res) => {
   }
 });
 
+// Get all matches for a specific player
+app.get('/api/player-matches/:playerName', async (req, res) => {
+  try {
+    const playerName = decodeURIComponent(req.params.playerName);
+    const matches = await db.all(
+      `SELECT m.id, m.opponent, m.competition, m.match_date, m.goals_for, m.goals_against,
+       m.possession, m.xg, s.name as season_name,
+       mps.goals, mps.assists, mps.rating, mps.mom
+       FROM match_player_stats mps
+       JOIN players p ON mps.player_id = p.id
+       JOIN matches m ON mps.match_id = m.id
+       JOIN seasons s ON m.season_id = s.id
+       WHERE p.name = ?
+       ORDER BY m.match_date DESC, m.id DESC`,
+      playerName
+    ) as any[];
+    res.json({ matches });
+  } catch (error: any) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
 // Add custom Hall of Fame entry
 app.post('/api/hall-of-fame/:teamName', async (req, res) => {
   const teamName = req.params.teamName;

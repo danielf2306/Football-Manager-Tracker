@@ -823,6 +823,8 @@ export default function App() {
   const [loadingHallOfFame, setLoadingHallOfFame] = useState(false);
   const [hofTab, setHofTab] = useState<'trophies' | 'scorers' | 'assists' | 'appearances' | 'legends' | 'records' | 'players'>('trophies');
   const [hofPlayerSearch, setHofPlayerSearch] = useState('');
+  const [hofPlayerMatches, setHofPlayerMatches] = useState<any[] | null>(null);
+  const [hofPlayerMatchesLoading, setHofPlayerMatchesLoading] = useState(false);
   const [hofShowAll, setHofShowAll] = useState<Record<string, boolean>>({});
   const [showHofAddForm, setShowHofAddForm] = useState(false);
   const [hofNewEntry, setHofNewEntry] = useState({ category: 'legend', playerName: '', value: '', numericValue: '', detail: '', shirtNumber: '', rwGoals: '', rwAssists: '', rwApps: '' });
@@ -1493,6 +1495,7 @@ export default function App() {
     const assistEntry = allDbEntries.find((e: any) => e.category === 'top_assister');
     // Get shirt number from any entry
     const shirtNum = rawEntry?.shirt_number ?? allDbEntries.find((e: any) => e.shirt_number != null)?.shirt_number ?? fallback.shirtNumber ?? null;
+    setHofPlayerMatches(null); // Reset match history when opening a new player
     setEditingHofEntry({
       player_name: playerName,
       team_name: teamName,
@@ -3541,7 +3544,7 @@ export default function App() {
           return (
           <div className="fixed inset-0 bg-black/70 z-[70] flex items-center justify-center p-4"
             onClick={() => setEditingHofEntry(null)}>
-            <div className="bg-[#12121c] rounded-2xl border border-blue-500/50 p-5 w-full max-w-md"
+            <div className="bg-[#12121c] rounded-2xl border border-blue-500/50 p-5 w-full max-w-md max-h-[90vh] overflow-y-auto"
               onClick={e => e.stopPropagation()}
               onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); (document.getElementById('hof-save-btn') as HTMLButtonElement)?.click(); } }}>
 
@@ -3643,6 +3646,65 @@ export default function App() {
                   <input type="text" className={inputCls} value={editingHofEntry.detail || ''} placeholder="e.g. Club legend, top scorer 2020-2024"
                     onChange={e => setEditingHofEntry({ ...editingHofEntry, detail: e.target.value })} />
                 </div>
+
+                {/* Match History */}
+                {hasFm && (
+                  <div className="mb-4">
+                    {hofPlayerMatches === null ? (
+                      <button
+                        disabled={hofPlayerMatchesLoading}
+                        onClick={async () => {
+                          setHofPlayerMatchesLoading(true);
+                          try {
+                            const res = await fetch(`/api/player-matches/${encodeURIComponent(editingHofEntry.player_name)}`);
+                            const data = await res.json();
+                            setHofPlayerMatches(data.matches || []);
+                          } catch { setHofPlayerMatches([]); }
+                          finally { setHofPlayerMatchesLoading(false); }
+                        }}
+                        className="w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-lg border border-gray-700 bg-[#0a0a15] text-gray-400 hover:text-white hover:border-gray-500 text-sm font-medium transition-colors"
+                      >
+                        {hofPlayerMatchesLoading ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Eye className="w-4 h-4" />}
+                        {hofPlayerMatchesLoading ? 'Loading...' : 'Show Match History'}
+                      </button>
+                    ) : (
+                      <div>
+                        <div className="flex items-center justify-between mb-2">
+                          <p className="text-[10px] text-gray-400 uppercase tracking-wider font-semibold">Match History ({hofPlayerMatches.length})</p>
+                          <button onClick={() => setHofPlayerMatches(null)} className="text-[10px] text-gray-500 hover:text-white">Hide</button>
+                        </div>
+                        <div className="max-h-[30vh] overflow-y-auto rounded-lg border border-gray-800 divide-y divide-gray-800/50">
+                          {hofPlayerMatches.map((m: any, i: number) => {
+                            const isWin = m.goals_for > m.goals_against;
+                            const isDraw = m.goals_for === m.goals_against;
+                            const resultColor = isWin ? 'text-emerald-400' : isDraw ? 'text-gray-400' : 'text-rose-400';
+                            return (
+                              <div key={i} className="px-3 py-2 bg-[#0a0a15] hover:bg-gray-800/30 transition-colors">
+                                <div className="flex items-center justify-between">
+                                  <div className="flex-1 min-w-0">
+                                    <p className="text-xs text-white font-medium truncate">
+                                      vs {m.opponent} <span className={cn("font-bold", resultColor)}>{m.goals_for}-{m.goals_against}</span>
+                                    </p>
+                                    <p className="text-[9px] text-gray-500">{m.season_name} · {m.competition || ''} {m.match_date ? `· ${m.match_date}` : ''}</p>
+                                  </div>
+                                  <div className="flex gap-2 text-[10px] flex-shrink-0 ml-2">
+                                    {m.goals > 0 && <span className="text-emerald-400 font-bold">{m.goals}G</span>}
+                                    {m.assists > 0 && <span className="text-blue-400 font-bold">{m.assists}A</span>}
+                                    {m.rating > 0 && <span className="text-amber-400">★{Number(m.rating).toFixed(1)}</span>}
+                                    {m.mom === 1 && <span className="text-yellow-400">MOM</span>}
+                                  </div>
+                                </div>
+                              </div>
+                            );
+                          })}
+                          {hofPlayerMatches.length === 0 && (
+                            <div className="px-3 py-4 text-center text-gray-500 text-xs">No matches found</div>
+                          )}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
                 </>
               )}
 
