@@ -3691,6 +3691,36 @@ export default function App() {
                   </button>
                 </div>
 
+                {/* Split Player */}
+                {hasFm && (
+                  <div className="mb-4">
+                    <button
+                      onClick={() => {
+                        if (!hofSplitMode) {
+                          // Auto-load match history if not loaded
+                          if (hofPlayerMatches === null) {
+                            setHofPlayerMatchesLoading(true);
+                            fetch(`/api/player-matches/${encodeURIComponent(editingHofEntry.player_name)}`)
+                              .then(r => r.json()).then(data => { setHofPlayerMatches(data.matches || []); })
+                              .catch(() => setHofPlayerMatches([]))
+                              .finally(() => setHofPlayerMatchesLoading(false));
+                          }
+                          setHofSplitMode(true); setHofSplitSelected(new Set()); setHofSplitNewName('');
+                        } else {
+                          setHofSplitMode(false);
+                        }
+                      }}
+                      className={cn("w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-lg border text-sm font-medium transition-colors",
+                        hofSplitMode
+                          ? "border-blue-500/50 bg-blue-500/10 text-blue-400"
+                          : "border-gray-700 bg-[#0a0a15] text-gray-500 hover:text-gray-300 hover:border-gray-600"
+                      )}>
+                      <GitBranch className="w-4 h-4" />
+                      {hofSplitMode ? 'Cancel Split' : 'Split Player'}
+                    </button>
+                  </div>
+                )}
+
                 {/* Detail / description */}
                 <div className="mb-4">
                   <label className="text-[10px] text-gray-500 uppercase mb-1 block">Details / Description</label>
