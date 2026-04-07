@@ -3268,7 +3268,7 @@ app.get('/api/teams/:teamName/overview', async (req, res) => {
     if (matchIds.length > 0) {
       const matchPlaceholders = matchIds.map(() => '?').join(',');
       allPlayerStats = await db.all(
-        `SELECT mps.*, p.name FROM match_player_stats mps
+        `SELECT mps.*, p.name, p.position FROM match_player_stats mps
          JOIN players p ON mps.player_id = p.id
          WHERE mps.match_id IN (${matchPlaceholders})`,
         ...matchIds) as any[];
@@ -3349,9 +3349,10 @@ app.get('/api/teams/:teamName/overview', async (req, res) => {
     const crossingAccuracy = totalCrossesTotal > 0 ? (totalCrossesCompleted / totalCrossesTotal) * 100 : 0;
 
     // Player all-time stats
-    const playerMap: Record<string, { name: string; goals: number; assists: number; matches: number; totalRating: number; ratedMatches: number }> = {};
+    const playerMap: Record<string, { name: string; position: string | null; goals: number; assists: number; matches: number; totalRating: number; ratedMatches: number }> = {};
     allPlayerStats.forEach((s: any) => {
-      if (!playerMap[s.name]) playerMap[s.name] = { name: s.name, goals: 0, assists: 0, matches: 0, totalRating: 0, ratedMatches: 0 };
+      if (!playerMap[s.name]) playerMap[s.name] = { name: s.name, position: s.position || null, goals: 0, assists: 0, matches: 0, totalRating: 0, ratedMatches: 0 };
+      if (s.position && !playerMap[s.name].position) playerMap[s.name].position = s.position;
       playerMap[s.name].goals += s.goals;
       playerMap[s.name].assists += s.assists;
       playerMap[s.name].matches += 1;
@@ -3476,7 +3477,15 @@ app.get('/api/teams/:teamName/overview', async (req, res) => {
         countCorners, countClearCutChances, countWoodwork,
       },
       trophies: allTrophies,
-      topPlayers: players,
+      topPlayers: await (async () => {
+        // Add shirt numbers from hall_of_fame
+        try {
+          const hofEntries = await db.all('SELECT player_name, shirt_number FROM hall_of_fame WHERE team_name = ? AND shirt_number IS NOT NULL', teamName) as any[];
+          const shirtLookup: Record<string, number> = {};
+          hofEntries.forEach((h: any) => { if (h.player_name && !(h.player_name in shirtLookup)) shirtLookup[h.player_name] = h.shirt_number; });
+          return players.map(p => ({ ...p, shirtNumber: shirtLookup[p.name] ?? null }));
+        } catch { return players.map(p => ({ ...p, shirtNumber: null })); }
+      })(),
       competitionBreakdown: fullCompMap,
       opponents,
       allTimeStreaks: {

@@ -701,6 +701,7 @@ export default function App() {
   const [editingPlayerName, setEditingPlayerName] = useState('');
   const [playerCardGoalFilter, setPlayerCardGoalFilter] = useState(false);
   const [seasonPlayerSearch, setSeasonPlayerSearch] = useState('');
+  const [showMissingDataPlayers, setShowMissingDataPlayers] = useState(false);
 
   // State for player merge conflict dialog
   const [mergeConflict, setMergeConflict] = useState<{
@@ -4435,7 +4436,54 @@ export default function App() {
               </div>
             </div>
 
-            {/* Top Scorers & Top Assisters */}
+            {/* Missing data alert */}
+            {teamOverviewData.topPlayers.length > 0 && (() => {
+              const missing = teamOverviewData.topPlayers.filter((p: any) => p.position == null || p.shirtNumber == null);
+              if (missing.length === 0) return null;
+              return (
+                <div>
+                  <button
+                    onClick={() => setShowMissingDataPlayers(!showMissingDataPlayers)}
+                    className="w-full flex items-center justify-between px-4 py-2.5 rounded-xl border border-amber-500/30 bg-amber-500/10 text-amber-300 text-sm font-medium hover:bg-amber-500/15 transition-colors"
+                  >
+                    <span className="flex items-center gap-2">
+                      <span>⚠</span> Missing position/shirt number: <span className="font-bold">{missing.length}</span> players
+                    </span>
+                    <ChevronDown className={cn("w-4 h-4 transition-transform", showMissingDataPlayers && "rotate-180")} />
+                  </button>
+                  {showMissingDataPlayers && (
+                    <div className="mt-2 bg-[#12121c] rounded-xl border border-gray-800 overflow-hidden max-h-60 overflow-y-auto">
+                      <div className="divide-y divide-gray-800/50">
+                        {missing.map((p: any) => (
+                          <button key={p.name} className="w-full px-4 py-2 flex items-center justify-between hover:bg-gray-800/30 transition-colors text-left"
+                            onClick={() => {
+                              const teamName = teamOverviewData.teamName;
+                              setEditingHofEntry({
+                                player_name: p.name, _original_name: p.name, team_name: teamName,
+                                shirt_number: p.shirtNumber ?? null, position: p.position || null,
+                                detail: '', category: 'most_appearances',
+                                fm_goals: p.goals, fm_assists: p.assists, fm_apps: p.matches,
+                                rw_goals: 0, rw_assists: 0, rw_apps: 0,
+                                _scorer_id: null, _apps_id: null, _assist_id: null,
+                                _is_legend: false, _legend_id: null,
+                              });
+                              setHofPlayerMatches(null);
+                              setHofSplitMode(false); setHofSplitSelected(new Set()); setHofSplitNewName('');
+                            }}>
+                            <span className="text-sm text-white">{p.name}</span>
+                            <div className="flex gap-2 text-[10px]">
+                              {p.position == null && <span className="text-amber-400 bg-amber-500/15 px-1.5 py-0.5 rounded">No Position</span>}
+                              {p.shirtNumber == null && <span className="text-amber-400 bg-amber-500/15 px-1.5 py-0.5 rounded">No Shirt #</span>}
+                            </div>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
+
             {/* Player Search - Home */}
             {teamOverviewData.topPlayers.length > 0 && (
               <div className="bg-[#12121c] rounded-xl border border-gray-800 overflow-hidden shadow-lg shadow-black/30">
