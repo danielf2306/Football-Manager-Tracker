@@ -2966,6 +2966,21 @@ export default function App() {
             >
               <RefreshCw className={`w-4 h-4 sm:w-5 sm:h-5 ${isSyncing ? 'animate-spin' : ''}`} />
             </button>
+            {/* Missing data alert icon */}
+            {teamOverviewData && (() => {
+              const missingCount = (teamOverviewData.topPlayers || []).filter((p: any) => p.matches >= 5 && (p.position == null || p.shirtNumber == null)).length;
+              if (missingCount === 0) return null;
+              return (
+                <button
+                  onClick={() => setShowMissingDataPlayers(!showMissingDataPlayers)}
+                  className="relative p-1.5 rounded-md text-rose-400 hover:text-rose-300 hover:bg-rose-500/10 transition-colors"
+                  title={`${missingCount} players missing position or shirt number`}
+                >
+                  <span className="text-sm sm:text-base font-bold">!</span>
+                  <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-rose-500 text-white text-[8px] font-bold flex items-center justify-center">{missingCount > 99 ? '99+' : missingCount}</span>
+                </button>
+              );
+            })()}
             <button
               onClick={() => {
                 if (selectedSeason) navigateToHome();
@@ -3094,6 +3109,55 @@ export default function App() {
           </button>
         </div>}
       </header>
+
+      {/* Missing data players dropdown */}
+      {showMissingDataPlayers && teamOverviewData && (() => {
+        const missing = (teamOverviewData.topPlayers || []).filter((p: any) => p.matches >= 5 && (p.position == null || p.shirtNumber == null));
+        return (
+          <div className="fixed inset-0 z-[60]" onClick={() => setShowMissingDataPlayers(false)}>
+            <div className="fixed top-14 sm:top-20 right-2 sm:right-4 z-[60] w-80 max-h-[70vh] bg-[#12121c] border border-rose-500/30 rounded-2xl shadow-2xl shadow-black/60 overflow-hidden"
+              onClick={e => e.stopPropagation()}>
+              <div className="px-4 py-3 border-b border-gray-800 flex items-center justify-between">
+                <span className="text-sm font-bold text-rose-400 flex items-center gap-2">
+                  <span>⚠</span> Missing Data ({missing.length})
+                </span>
+                <button onClick={() => setShowMissingDataPlayers(false)} className="text-gray-500 hover:text-white"><X className="w-4 h-4" /></button>
+              </div>
+              <div className="overflow-y-auto max-h-[60vh] divide-y divide-gray-800/50">
+                {missing.map((p: any) => (
+                  <button key={p.name} className="w-full px-4 py-2.5 flex items-center justify-between hover:bg-gray-800/30 transition-colors text-left"
+                    onClick={() => {
+                      setEditingHofEntry({
+                        player_name: p.name, _original_name: p.name, team_name: teamOverviewData.teamName,
+                        shirt_number: p.shirtNumber ?? null, position: p.position || null,
+                        detail: '', category: 'most_appearances',
+                        fm_goals: p.goals, fm_assists: p.assists, fm_apps: p.matches,
+                        rw_goals: 0, rw_assists: 0, rw_apps: 0,
+                        _scorer_id: null, _apps_id: null, _assist_id: null,
+                        _is_legend: false, _legend_id: null,
+                      });
+                      setHofPlayerMatches(null);
+                      setHofSplitMode(false); setHofSplitSelected(new Set()); setHofSplitNewName('');
+                      setShowMissingDataPlayers(false);
+                    }}>
+                    <div className="min-w-0">
+                      <span className="text-sm text-white block truncate">{p.name}</span>
+                      <span className="text-[10px] text-gray-500">{p.matches} apps · {p.goals}G {p.assists}A</span>
+                    </div>
+                    <div className="flex gap-1.5 flex-shrink-0 ml-2">
+                      {p.position == null && <span className="text-[9px] text-rose-400 bg-rose-500/15 px-1.5 py-0.5 rounded">No Pos</span>}
+                      {p.shirtNumber == null && <span className="text-[9px] text-rose-400 bg-rose-500/15 px-1.5 py-0.5 rounded">No #</span>}
+                    </div>
+                  </button>
+                ))}
+                {missing.length === 0 && (
+                  <div className="px-4 py-6 text-center text-gray-500 text-sm">All players have complete data!</div>
+                )}
+              </div>
+            </div>
+          </div>
+        );
+      })()}
 
       <main className="mx-auto px-1.5 sm:px-3 lg:px-8 xl:px-12 py-2 sm:py-6 flex flex-col gap-3 sm:gap-6" onClick={() => { if (expandedVenue) { setExpandedVenue(null); setVenueResultFilter(null); } }}>
         {/* Mobile-only Summary buttons */}
@@ -4439,53 +4503,6 @@ export default function App() {
               </div>
             </div>
 
-            {/* Missing data alert */}
-            {teamOverviewData.topPlayers.length > 0 && (() => {
-              const missing = teamOverviewData.topPlayers.filter((p: any) => p.matches >= 5 && (p.position == null || p.shirtNumber == null));
-              if (missing.length === 0) return null;
-              return (
-                <div>
-                  <button
-                    onClick={() => setShowMissingDataPlayers(!showMissingDataPlayers)}
-                    className="w-full flex items-center justify-between px-4 py-2.5 rounded-xl border border-amber-500/30 bg-amber-500/10 text-amber-300 text-sm font-medium hover:bg-amber-500/15 transition-colors"
-                  >
-                    <span className="flex items-center gap-2">
-                      <span>⚠</span> Missing position/shirt number: <span className="font-bold">{missing.length}</span> players
-                    </span>
-                    <ChevronDown className={cn("w-4 h-4 transition-transform", showMissingDataPlayers && "rotate-180")} />
-                  </button>
-                  {showMissingDataPlayers && (
-                    <div className="mt-2 bg-[#12121c] rounded-xl border border-gray-800 overflow-hidden max-h-60 overflow-y-auto">
-                      <div className="divide-y divide-gray-800/50">
-                        {missing.map((p: any) => (
-                          <button key={p.name} className="w-full px-4 py-2 flex items-center justify-between hover:bg-gray-800/30 transition-colors text-left"
-                            onClick={() => {
-                              const teamName = teamOverviewData.teamName;
-                              setEditingHofEntry({
-                                player_name: p.name, _original_name: p.name, team_name: teamName,
-                                shirt_number: p.shirtNumber ?? null, position: p.position || null,
-                                detail: '', category: 'most_appearances',
-                                fm_goals: p.goals, fm_assists: p.assists, fm_apps: p.matches,
-                                rw_goals: 0, rw_assists: 0, rw_apps: 0,
-                                _scorer_id: null, _apps_id: null, _assist_id: null,
-                                _is_legend: false, _legend_id: null,
-                              });
-                              setHofPlayerMatches(null);
-                              setHofSplitMode(false); setHofSplitSelected(new Set()); setHofSplitNewName('');
-                            }}>
-                            <span className="text-sm text-white">{p.name}</span>
-                            <div className="flex gap-2 text-[10px]">
-                              {p.position == null && <span className="text-amber-400 bg-amber-500/15 px-1.5 py-0.5 rounded">No Position</span>}
-                              {p.shirtNumber == null && <span className="text-amber-400 bg-amber-500/15 px-1.5 py-0.5 rounded">No Shirt #</span>}
-                            </div>
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                </div>
-              );
-            })()}
 
             {/* Player Search - Home */}
             {teamOverviewData.topPlayers.length > 0 && (
