@@ -876,7 +876,16 @@ app.get('/api/hall-of-fame/:teamName', async (req, res) => {
       records,
       fmSeasons: seasons.length,
       rawEntries: historical,
-      fmPlayerStats: fmStatsMap, // FM stats per player for edit modal
+      fmPlayerStats: fmStatsMap,
+      // Position lookup from players table for ALL players (including historical)
+      playerPositionMap: await (async () => {
+        try {
+          const allP = await db.all('SELECT name, position FROM players WHERE position IS NOT NULL') as any[];
+          const map: Record<string, string> = {};
+          allP.forEach((p: any) => { map[p.name] = p.position; });
+          return map;
+        } catch { return {}; }
+      })(),
       // All players for search tab
       allPlayers: fmPlayerStats.map((p: any) => ({
         name: p.name,
@@ -1001,11 +1010,17 @@ app.post('/api/player-rename', async (req, res) => {
     const { oldName, newName, position, shirtNumber } = req.body;
     if (!oldName) return res.status(400).json({ error: 'Missing fields' });
 
-    const player = await db.get('SELECT id FROM players WHERE name = ?', oldName) as any;
+    let player = await db.get('SELECT id FROM players WHERE name = ?', oldName) as any;
     if (!player) {
-      // If just updating position/shirt for a player that doesn't exist by exact name, skip gracefully
-      if (!newName) return res.json({ success: true, skipped: true });
-      return res.status(404).json({ error: 'Player not found' });
+      // Create the player if they don't exist (e.g. historical HoF players)
+      if (position || shirtNumber != null) {
+        await db.run('INSERT INTO players (name, position) VALUES (?, ?)', oldName, position || null);
+        player = await db.get('SELECT id FROM players WHERE name = ?', oldName) as any;
+      } else if (!newName) {
+        return res.json({ success: true, skipped: true });
+      } else {
+        return res.status(404).json({ error: 'Player not found' });
+      }
     }
 
     const finalName = newName || oldName;

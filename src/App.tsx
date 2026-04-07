@@ -1503,7 +1503,7 @@ export default function App() {
     const hofPlayer = hallOfFameData?.allPlayers?.find((p: any) => p.name === playerName);
     const overviewPlayer = teamOverviewData?.topPlayers?.find((p: any) => p.name === playerName);
     const shirtNum = rawEntry?.shirt_number ?? allDbEntries.find((e: any) => e.shirt_number != null)?.shirt_number ?? hofPlayer?.shirtNumber ?? overviewPlayer?.shirtNumber ?? fallback.shirtNumber ?? null;
-    const position = hofPlayer?.position || overviewPlayer?.position || null;
+    const position = hofPlayer?.position || overviewPlayer?.position || hallOfFameData?.playerPositionMap?.[playerName] || null;
     setHofPlayerMatches(null);
     setHofSplitMode(false); setHofSplitSelected(new Set()); setHofSplitNewName('');
     setEditingHofEntry({
@@ -2976,7 +2976,7 @@ export default function App() {
                 .filter((e: any) => e.player_name && !seen.has(e.player_name) && ['top_scorer', 'most_appearances', 'legend', 'top_assister'].includes(e.category))
                 .reduce((acc: any[], e: any) => {
                   if (!acc.find((p: any) => p.name === e.player_name)) {
-                    acc.push({ name: e.player_name, position: null, shirtNumber: e.shirt_number, matches: e.numeric_value || 0, goals: 0, assists: 0 });
+                    acc.push({ name: e.player_name, position: hallOfFameData?.playerPositionMap?.[e.player_name] || null, shirtNumber: e.shirt_number, matches: e.numeric_value || 0, goals: 0, assists: 0 });
                     seen.add(e.player_name);
                   }
                   return acc;
@@ -3134,7 +3134,7 @@ export default function App() {
           .filter((e: any) => e.player_name && !seenD.has(e.player_name) && ['top_scorer', 'most_appearances', 'legend', 'top_assister'].includes(e.category))
           .reduce((acc: any[], e: any) => {
             if (!acc.find((p: any) => p.name === e.player_name)) {
-              acc.push({ name: e.player_name, position: null, shirtNumber: e.shirt_number, matches: e.numeric_value || 0, goals: 0, assists: 0 });
+              acc.push({ name: e.player_name, position: hallOfFameData?.playerPositionMap?.[e.player_name] || null, shirtNumber: e.shirt_number, matches: e.numeric_value || 0, goals: 0, assists: 0 });
               seenD.add(e.player_name);
             }
             return acc;
