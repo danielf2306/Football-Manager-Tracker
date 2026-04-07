@@ -1002,7 +1002,11 @@ app.post('/api/player-rename', async (req, res) => {
     if (!oldName) return res.status(400).json({ error: 'Missing fields' });
 
     const player = await db.get('SELECT id FROM players WHERE name = ?', oldName) as any;
-    if (!player) return res.status(404).json({ error: 'Player not found' });
+    if (!player) {
+      // If just updating position/shirt for a player that doesn't exist by exact name, skip gracefully
+      if (!newName) return res.json({ success: true, skipped: true });
+      return res.status(404).json({ error: 'Player not found' });
+    }
 
     const finalName = newName || oldName;
 

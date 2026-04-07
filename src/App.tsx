@@ -3968,7 +3968,8 @@ export default function App() {
                       // Rename / update position / sync shirt number via unified endpoint
                       const origName = editingHofEntry._original_name || playerName;
                       const nameChanged = playerName !== origName;
-                      if (nameChanged || editingHofEntry.position !== undefined) {
+                      // Always update player name/position/shirt via rename endpoint
+                      try {
                         const renameRes = await fetch('/api/player-rename', {
                           method: 'POST', headers: { 'Content-Type': 'application/json' },
                           body: JSON.stringify({
@@ -3978,12 +3979,12 @@ export default function App() {
                             shirtNumber: shirtNum,
                           }),
                         });
-                        if (!renameRes.ok) {
+                        if (!renameRes.ok && nameChanged) {
                           const err = await renameRes.json();
-                          setNotificationModal({ title: 'Error', message: err.error || 'Failed to update player', type: 'error' });
+                          setNotificationModal({ title: 'Error', message: err.error || 'Failed to rename player', type: 'error' });
                           return;
                         }
-                      }
+                      } catch (_) {}
                       // Save real-world stats as separate DB entries per category
                       const statsToSave = [
                         { cat: 'top_scorer', val: editingHofEntry.rw_goals || 0, id: editingHofEntry._scorer_id, label: 'goals' },
@@ -4074,6 +4075,8 @@ export default function App() {
                     }
                     setEditingHofEntry(null);
                     await fetchHallOfFame(teamName);
+                    // Also refresh team overview so home page shows updated data
+                    if (teamOverviewData) fetchTeamOverview();
                     setNotificationModal({ title: 'Saved', message: 'Player data saved!', type: 'success' });
                   }}
                 id="hof-save-btn">Save</button>
