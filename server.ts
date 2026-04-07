@@ -900,7 +900,7 @@ app.get('/api/player-matches/:playerName', async (req, res) => {
     const matches = await db.all(
       `SELECT m.id, m.opponent, m.competition, m.match_date, m.goals_for, m.goals_against,
        m.possession, m.xg, s.name as season_name,
-       mps.goals, mps.assists, mps.rating, mps.mom
+       mps.goals, mps.assists, mps.rating
        FROM match_player_stats mps
        JOIN players p ON mps.player_id = p.id
        JOIN matches m ON mps.match_id = m.id

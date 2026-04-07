@@ -3691,7 +3691,6 @@ export default function App() {
                                     {m.goals > 0 && <span className="text-emerald-400 font-bold">{m.goals}G</span>}
                                     {m.assists > 0 && <span className="text-blue-400 font-bold">{m.assists}A</span>}
                                     {m.rating > 0 && <span className="text-amber-400">★{Number(m.rating).toFixed(1)}</span>}
-                                    {m.mom === 1 && <span className="text-yellow-400">MOM</span>}
                                   </div>
                                 </div>
                               </div>
