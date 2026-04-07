@@ -8064,6 +8064,12 @@ export default function App() {
                     >
                       <TrendingUp className="w-3.5 h-3.5" /> Compare Across Seasons
                     </button>
+                    <button
+                      className="mt-2 text-xs px-3 py-1.5 rounded-lg border border-blue-700/50 text-blue-400/70 hover:text-blue-400 hover:border-blue-500 hover:bg-blue-500/10 transition-colors flex items-center gap-1.5"
+                      onClick={() => { setHofSplitMode(!hofSplitMode); setHofSplitSelected(new Set()); setHofSplitNewName(''); }}
+                    >
+                      <GitBranch className="w-3.5 h-3.5" /> {hofSplitMode ? 'Cancel Split' : 'Split Player'}
+                    </button>
                     {selectedSeason && (
                       <div className="mt-2 flex gap-2">
                         <button
@@ -8287,6 +8293,39 @@ export default function App() {
                       {playerCardGoalFilter ? 'Show All' : 'Goals & Assists Only'}
                     </button>
                   </div>
+                  {/* Split mode controls */}
+                  {hofSplitMode && (
+                    <div className="mb-3 p-2.5 rounded-lg border border-blue-500/30 bg-blue-500/5">
+                      <p className="text-[10px] text-blue-300 mb-2">Select matches that belong to the OTHER player:</p>
+                      <div className="flex gap-2">
+                        <input type="text" placeholder="New player name"
+                          className="flex-1 bg-[#0a0a15] border border-gray-700 text-white rounded-lg px-2.5 py-1.5 text-xs outline-none focus:border-blue-500"
+                          value={hofSplitNewName} onChange={e => setHofSplitNewName(e.target.value)} />
+                        <button
+                          disabled={!hofSplitNewName.trim() || hofSplitSelected.size === 0}
+                          onClick={async () => {
+                            if (!confirm(`Move ${hofSplitSelected.size} matches to "${hofSplitNewName.trim()}"?`)) return;
+                            const res = await fetch('/api/player-split', {
+                              method: 'POST', headers: { 'Content-Type': 'application/json' },
+                              body: JSON.stringify({
+                                originalPlayerName: selectedPlayerCard.name,
+                                newPlayerName: hofSplitNewName.trim(),
+                                matchIdsToMove: Array.from(hofSplitSelected),
+                              }),
+                            });
+                            const data = await res.json();
+                            if (data.success) {
+                              setHofSplitMode(false);
+                              setSelectedPlayerCard(null);
+                              if (selectedSeason) await fetchSeasonStats(selectedSeason.id, selectedCompetition);
+                              setNotificationModal({ title: 'Split Complete', message: `Moved ${data.movedCount} matches to "${hofSplitNewName.trim()}"`, type: 'success' });
+                            }
+                          }}
+                          className="px-3 py-1.5 rounded-lg text-xs font-medium text-white bg-blue-600 hover:bg-blue-500 disabled:opacity-40 transition-colors"
+                        >Split ({hofSplitSelected.size})</button>
+                      </div>
+                    </div>
+                  )}
                   {(() => {
                     const filteredHistory = playerCardGoalFilter
                       ? selectedPlayerHistory.filter(m => m.goals > 0 || m.assists > 0)
@@ -8297,8 +8336,18 @@ export default function App() {
                         const isEditing = editingPlayerMatchId === match.match_id;
                         return (
                           <div key={match.match_id}>
-                            <div className="flex items-center justify-between p-2.5 sm:p-3 hover:bg-gray-800/50 transition-colors">
+                            <div className={cn("flex items-center justify-between p-2.5 sm:p-3 hover:bg-gray-800/50 transition-colors", hofSplitMode && "cursor-pointer", hofSplitSelected.has(match.match_id) && "bg-blue-500/15")}
+                              onClick={hofSplitMode ? () => {
+                                const next = new Set(hofSplitSelected);
+                                if (next.has(match.match_id)) next.delete(match.match_id); else next.add(match.match_id);
+                                setHofSplitSelected(next);
+                              } : undefined}>
                               <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
+                                {hofSplitMode && (
+                                  <div className={cn("w-4 h-4 rounded border flex-shrink-0 flex items-center justify-center text-[10px]",
+                                    hofSplitSelected.has(match.match_id) ? "bg-blue-500 border-blue-400 text-white" : "border-gray-600"
+                                  )}>{hofSplitSelected.has(match.match_id) && '✓'}</div>
+                                )}
                                 <span className="text-xs text-gray-500 w-16 sm:w-20 flex-shrink-0">
                                   {match.match_date ? new Date(match.match_date + 'T00:00:00').toLocaleDateString('en-GB') : '—'}
                                 </span>
