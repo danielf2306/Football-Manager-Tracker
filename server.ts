@@ -687,7 +687,7 @@ app.get('/api/hall-of-fame/:teamName', async (req, res) => {
         `SELECT st.*, s.name as season_name FROM season_trophies st JOIN seasons s ON st.season_id = s.id WHERE st.season_id IN (${ph})`,
         ...seasonIds) as any[];
       fmPlayerStats = await db.all(
-        `SELECT p.name, p.id as player_id, SUM(mps.goals) as goals, SUM(mps.assists) as assists, COUNT(DISTINCT mps.match_id) as matches,
+        `SELECT p.name, p.id as player_id, p.position, SUM(mps.goals) as goals, SUM(mps.assists) as assists, COUNT(DISTINCT mps.match_id) as matches,
          AVG(CASE WHEN mps.rating > 0 THEN mps.rating ELSE NULL END) as avg_rating
          FROM match_player_stats mps JOIN players p ON mps.player_id = p.id JOIN matches m ON mps.match_id = m.id
          WHERE m.season_id IN (${ph}) GROUP BY p.id ORDER BY goals DESC`,
@@ -880,6 +880,8 @@ app.get('/api/hall-of-fame/:teamName', async (req, res) => {
       // All players for search tab
       allPlayers: fmPlayerStats.map((p: any) => ({
         name: p.name,
+        playerId: p.player_id,
+        position: p.position || null,
         goals: p.goals,
         assists: p.assists,
         matches: p.matches,
@@ -899,8 +901,9 @@ app.get('/api/player-matches/:playerName', async (req, res) => {
     const playerName = decodeURIComponent(req.params.playerName);
     const matches = await db.all(
       `SELECT m.id, m.opponent, m.competition, m.match_date, m.goals_for, m.goals_against,
-       m.possession, m.xg, s.name as season_name,
-       mps.goals, mps.assists, mps.rating
+       m.possession, m.xg, s.name as season_name, m.season_id,
+       mps.goals, mps.assists, mps.rating,
+       p.position
        FROM match_player_stats mps
        JOIN players p ON mps.player_id = p.id
        JOIN matches m ON mps.match_id = m.id
@@ -960,6 +963,68 @@ app.post('/api/player-split', async (req, res) => {
 
     console.log(`[player-split] Split "${originalPlayerName}" -> "${newPlayerName}", moved ${movedCount} match stats for ${matchIdsToMove.length} matches (IDs: ${matchIdsToMove.join(', ')})`);
     res.json({ success: true, movedCount, newPlayerId: newPlayer.id });
+  } catch (error: any) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Merge two players: move all stats from source to target, then delete source
+app.post('/api/player-merge', async (req, res) => {
+  try {
+    const { sourcePlayerName, targetPlayerName } = req.body;
+    if (!sourcePlayerName || !targetPlayerName) return res.status(400).json({ error: 'Missing fields' });
+
+    const source = await db.get('SELECT id FROM players WHERE name = ?', sourcePlayerName) as any;
+    const target = await db.get('SELECT id FROM players WHERE name = ?', targetPlayerName) as any;
+    if (!source) return res.status(404).json({ error: 'Source player not found' });
+    if (!target) return res.status(404).json({ error: 'Target player not found' });
+
+    // Move all match_player_stats
+    await db.run('UPDATE match_player_stats SET player_id = ? WHERE player_id = ?', target.id, source.id);
+    // Move match_goals
+    try {
+      await db.run('UPDATE match_goals SET scorer_player_id = ? WHERE scorer_player_id = ?', target.id, source.id);
+      await db.run('UPDATE match_goals SET assist_player_id = ? WHERE assist_player_id = ?', target.id, source.id);
+    } catch (_) {}
+    // Delete source player
+    await db.run('DELETE FROM players WHERE id = ?', source.id);
+
+    res.json({ success: true });
+  } catch (error: any) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Rename a player and/or update position across the entire DB
+app.post('/api/player-rename', async (req, res) => {
+  try {
+    const { oldName, newName, position, shirtNumber } = req.body;
+    if (!oldName) return res.status(400).json({ error: 'Missing fields' });
+
+    const player = await db.get('SELECT id FROM players WHERE name = ?', oldName) as any;
+    if (!player) return res.status(404).json({ error: 'Player not found' });
+
+    const finalName = newName || oldName;
+
+    // Check if new name conflicts
+    if (newName && newName !== oldName) {
+      const existing = await db.get('SELECT id FROM players WHERE name = ? AND id != ?', newName, player.id) as any;
+      if (existing) return res.status(409).json({ error: 'A player with that name already exists' });
+      await db.run('UPDATE players SET name = ? WHERE id = ?', newName, player.id);
+      await db.run('UPDATE hall_of_fame SET player_name = ? WHERE player_name = ?', newName, oldName);
+    }
+
+    // Update position if provided
+    if (position !== undefined) {
+      await db.run('UPDATE players SET position = ? WHERE id = ?', position || null, player.id);
+    }
+
+    // Update shirt_number in hall_of_fame if provided
+    if (shirtNumber !== undefined) {
+      await db.run('UPDATE hall_of_fame SET shirt_number = ? WHERE player_name = ?', shirtNumber, finalName);
+    }
+
+    res.json({ success: true });
   } catch (error: any) {
     res.status(500).json({ error: error.message });
   }

@@ -829,6 +829,7 @@ export default function App() {
   const [hofSplitMode, setHofSplitMode] = useState(false);
   const [hofSplitSelected, setHofSplitSelected] = useState<Set<number>>(new Set());
   const [hofSplitNewName, setHofSplitNewName] = useState('');
+  const [hofMatchSort, setHofMatchSort] = useState<'date' | 'season'>('date');
   const [hofShowAll, setHofShowAll] = useState<Record<string, boolean>>({});
   const [showHofAddForm, setShowHofAddForm] = useState(false);
   const [hofNewEntry, setHofNewEntry] = useState({ category: 'legend', playerName: '', value: '', numericValue: '', detail: '', shirtNumber: '', rwGoals: '', rwAssists: '', rwApps: '' });
@@ -1501,10 +1502,15 @@ export default function App() {
     const shirtNum = rawEntry?.shirt_number ?? allDbEntries.find((e: any) => e.shirt_number != null)?.shirt_number ?? fallback.shirtNumber ?? null;
     setHofPlayerMatches(null); // Reset match history when opening a new player
     setHofSplitMode(false); setHofSplitSelected(new Set()); setHofSplitNewName('');
+    // Get position from allPlayers or fmPlayerStats
+    const playerInfo = hallOfFameData?.allPlayers?.find((p: any) => p.name === playerName);
+    const position = playerInfo?.position || null;
     setEditingHofEntry({
       player_name: playerName,
+      _original_name: playerName, // Track for rename detection
       team_name: teamName,
       shirt_number: shirtNum,
+      position: position,
       detail: rawEntry?.detail || fallback.detail || '',
       category: rawEntry?.category || fallback.category,
       // FM stats (read-only)
@@ -3603,18 +3609,36 @@ export default function App() {
               {/* Player header */}
               {eIsPlayer && (
                 <>
-                <div className="flex items-center gap-4 mb-5">
+                <div className="flex items-center gap-4 mb-3">
                   <div className="w-14 h-16 rounded-lg flex flex-col items-center justify-center flex-shrink-0" style={{ backgroundColor: theme.primary + '30', border: `2px solid ${theme.primary}60` }}>
                     <input type="number" className="w-10 text-center text-lg font-black text-white bg-transparent outline-none appearance-none [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
                       value={editingHofEntry.shirt_number ?? ''} placeholder="?"
                       onChange={e => setEditingHofEntry({ ...editingHofEntry, shirt_number: e.target.value === '' ? null : Number(e.target.value) })} />
                   </div>
-                  <div>
+                  <div className="flex-1">
                     <input type="text" className="text-lg font-bold text-white bg-transparent outline-none border-b border-transparent hover:border-gray-700 focus:border-blue-500 transition-colors w-full"
                       value={editingHofEntry.player_name || ''} onChange={e => setEditingHofEntry({ ...editingHofEntry, player_name: e.target.value })} />
-                    <p className="text-[10px] text-gray-500 mt-0.5">Click shirt number or name to edit</p>
+                    <div className="flex items-center gap-2 mt-1">
+                      <select className="bg-transparent text-[10px] text-gray-400 outline-none border-none cursor-pointer"
+                        value={editingHofEntry.position || ''} onChange={e => setEditingHofEntry({ ...editingHofEntry, position: e.target.value || null })}>
+                        <option value="">No Position</option>
+                        <option value="Goalkeeper">Goalkeeper</option>
+                        <option value="Defender">Defender</option>
+                        <option value="Midfielder">Midfielder</option>
+                        <option value="Attacker">Attacker</option>
+                      </select>
+                    </div>
                   </div>
                 </div>
+                {/* Missing data alert */}
+                {(editingHofEntry.shirt_number == null || !editingHofEntry.position) && hasFm && (
+                  <div className="mb-3 px-3 py-2 rounded-lg bg-amber-500/10 border border-amber-500/30 text-[10px] text-amber-300 flex items-center gap-1.5">
+                    <span>⚠</span>
+                    {editingHofEntry.shirt_number == null && !editingHofEntry.position && 'Missing shirt number and position'}
+                    {editingHofEntry.shirt_number == null && editingHofEntry.position && 'Missing shirt number'}
+                    {editingHofEntry.shirt_number != null && !editingHofEntry.position && 'Missing position'}
+                  </div>
+                )}
 
                 {/* FM Stats (read-only) */}
                 {hasFm && (
@@ -3692,13 +3716,12 @@ export default function App() {
                   </button>
                 </div>
 
-                {/* Split Player */}
+                {/* Split / Merge Player */}
                 {hasFm && (
-                  <div className="mb-4">
+                  <div className="mb-4 flex gap-2">
                     <button
                       onClick={() => {
                         if (!hofSplitMode) {
-                          // Auto-load match history if not loaded
                           if (hofPlayerMatches === null) {
                             setHofPlayerMatchesLoading(true);
                             fetch(`/api/player-matches/${encodeURIComponent(editingHofEntry.player_name)}`)
@@ -3711,13 +3734,36 @@ export default function App() {
                           setHofSplitMode(false);
                         }
                       }}
-                      className={cn("w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-lg border text-sm font-medium transition-colors",
+                      className={cn("flex-1 flex items-center justify-center gap-2 px-3 py-2.5 rounded-lg border text-sm font-medium transition-colors",
                         hofSplitMode
                           ? "border-blue-500/50 bg-blue-500/10 text-blue-400"
                           : "border-gray-700 bg-[#0a0a15] text-gray-500 hover:text-gray-300 hover:border-gray-600"
                       )}>
                       <GitBranch className="w-4 h-4" />
                       {hofSplitMode ? 'Cancel Split' : 'Split Player'}
+                    </button>
+                    <button
+                      onClick={() => {
+                        const mergeName = prompt('Enter the name of the player to merge INTO this player (all their matches will be moved here):');
+                        if (!mergeName?.trim()) return;
+                        if (!confirm(`Merge all matches from "${mergeName.trim()}" into "${editingHofEntry.player_name}"?`)) return;
+                        fetch('/api/player-merge', {
+                          method: 'POST', headers: { 'Content-Type': 'application/json' },
+                          body: JSON.stringify({ sourcePlayerName: mergeName.trim(), targetPlayerName: editingHofEntry.player_name }),
+                        }).then(r => r.json()).then(data => {
+                          if (data.success) {
+                            setEditingHofEntry(null);
+                            fetchHallOfFame(editingHofEntry.team_name || hallOfFameData?.teamName);
+                            if (selectedSeason) fetchSeasonStats(selectedSeason.id, selectedCompetition);
+                            setNotificationModal({ title: 'Merged', message: `All matches from "${mergeName.trim()}" merged into "${editingHofEntry.player_name}"`, type: 'success' });
+                          } else {
+                            setNotificationModal({ title: 'Error', message: data.error || 'Merge failed', type: 'error' });
+                          }
+                        });
+                      }}
+                      className="flex-1 flex items-center justify-center gap-2 px-3 py-2.5 rounded-lg border text-sm font-medium transition-colors border-gray-700 bg-[#0a0a15] text-gray-500 hover:text-gray-300 hover:border-gray-600"
+                    >
+                      <Users className="w-4 h-4" /> Merge Player
                     </button>
                   </div>
                 )}
@@ -3752,7 +3798,13 @@ export default function App() {
                     ) : (
                       <div>
                         <div className="flex items-center justify-between mb-2">
-                          <p className="text-[10px] text-gray-400 uppercase tracking-wider font-semibold">Match History ({hofPlayerMatches.length})</p>
+                          <div className="flex items-center gap-2">
+                            <p className="text-[10px] text-gray-400 uppercase tracking-wider font-semibold">Match History ({hofPlayerMatches.length})</p>
+                            <div className="flex gap-0.5">
+                              <button onClick={() => setHofMatchSort('date')} className={cn("text-[8px] px-1 py-0.5 rounded", hofMatchSort === 'date' ? 'bg-gray-600 text-white' : 'text-gray-600 hover:text-gray-400')}>Date</button>
+                              <button onClick={() => setHofMatchSort('season')} className={cn("text-[8px] px-1 py-0.5 rounded", hofMatchSort === 'season' ? 'bg-gray-600 text-white' : 'text-gray-600 hover:text-gray-400')}>Season</button>
+                            </div>
+                          </div>
                           <div className="flex gap-2">
                             {!hofSplitMode && hofPlayerMatches.length > 0 && (
                               <button onClick={() => { setHofSplitMode(true); setHofSplitSelected(new Set()); setHofSplitNewName(''); }}
@@ -3805,7 +3857,10 @@ export default function App() {
                         )}
 
                         <div className="max-h-[30vh] overflow-y-auto rounded-lg border border-gray-800 divide-y divide-gray-800/50">
-                          {hofPlayerMatches.map((m: any, i: number) => {
+                          {[...hofPlayerMatches].sort((a: any, b: any) => {
+                            if (hofMatchSort === 'season') return (a.season_name || '').localeCompare(b.season_name || '') || (a.match_date || '').localeCompare(b.match_date || '');
+                            return 0; // default is already sorted by date desc
+                          }).map((m: any, i: number) => {
                             const isWin = m.goals_for > m.goals_against;
                             const isDraw = m.goals_for === m.goals_against;
                             const resultColor = isWin ? 'text-emerald-400' : isDraw ? 'text-gray-400' : 'text-rose-400';
@@ -3909,6 +3964,25 @@ export default function App() {
                     const shirtNum = editingHofEntry.shirt_number;
 
                     if (eIsPlayer) {
+                      // Rename / update position / sync shirt number via unified endpoint
+                      const origName = editingHofEntry._original_name || playerName;
+                      const nameChanged = playerName !== origName;
+                      if (nameChanged || editingHofEntry.position !== undefined) {
+                        const renameRes = await fetch('/api/player-rename', {
+                          method: 'POST', headers: { 'Content-Type': 'application/json' },
+                          body: JSON.stringify({
+                            oldName: origName,
+                            newName: nameChanged ? playerName : undefined,
+                            position: editingHofEntry.position,
+                            shirtNumber: shirtNum,
+                          }),
+                        });
+                        if (!renameRes.ok) {
+                          const err = await renameRes.json();
+                          setNotificationModal({ title: 'Error', message: err.error || 'Failed to update player', type: 'error' });
+                          return;
+                        }
+                      }
                       // Save real-world stats as separate DB entries per category
                       const statsToSave = [
                         { cat: 'top_scorer', val: editingHofEntry.rw_goals || 0, id: editingHofEntry._scorer_id, label: 'goals' },
