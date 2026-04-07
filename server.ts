@@ -915,6 +915,49 @@ app.get('/api/player-matches/:playerName', async (req, res) => {
   }
 });
 
+// Split a player: create a new player and move selected match stats to them
+app.post('/api/player-split', async (req, res) => {
+  try {
+    const { originalPlayerName, newPlayerName, matchIdsToMove } = req.body;
+    if (!originalPlayerName || !newPlayerName || !matchIdsToMove?.length) {
+      return res.status(400).json({ error: 'Missing required fields' });
+    }
+    // Get original player id
+    const origPlayer = await db.get('SELECT id FROM players WHERE name = ?', originalPlayerName) as any;
+    if (!origPlayer) return res.status(404).json({ error: 'Original player not found' });
+
+    // Create or get the new player
+    let newPlayer = await db.get('SELECT id FROM players WHERE name = ?', newPlayerName) as any;
+    if (!newPlayer) {
+      await db.run('INSERT INTO players (name) VALUES (?)', newPlayerName);
+      newPlayer = await db.get('SELECT id FROM players WHERE name = ?', newPlayerName) as any;
+    }
+
+    // Move match_player_stats for selected matches
+    const ph = matchIdsToMove.map(() => '?').join(',');
+    await db.run(
+      `UPDATE match_player_stats SET player_id = ? WHERE player_id = ? AND match_id IN (${ph})`,
+      newPlayer.id, origPlayer.id, ...matchIdsToMove
+    );
+
+    // Also move match_goals entries for those matches
+    try {
+      await db.run(
+        `UPDATE match_goals SET scorer_player_id = ? WHERE scorer_player_id = ? AND match_id IN (${ph})`,
+        newPlayer.id, origPlayer.id, ...matchIdsToMove
+      );
+      await db.run(
+        `UPDATE match_goals SET assist_player_id = ? WHERE assist_player_id = ? AND match_id IN (${ph})`,
+        newPlayer.id, origPlayer.id, ...matchIdsToMove
+      );
+    } catch (_) { /* match_goals might not exist */ }
+
+    res.json({ success: true, movedCount: matchIdsToMove.length, newPlayerId: newPlayer.id });
+  } catch (error: any) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
 // Add custom Hall of Fame entry
 app.post('/api/hall-of-fame/:teamName', async (req, res) => {
   const teamName = req.params.teamName;
