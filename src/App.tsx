@@ -1787,6 +1787,53 @@ export default function App() {
 
       if (res.ok) {
         const result = await res.json();
+
+        // Handle ambiguous player names — ask user to resolve
+        if (result.needsResolution) {
+          stopUploadProgress(false);
+          const resolutions: Record<string, string> = {};
+          for (const [ocrName, options] of Object.entries(result.ambiguousNames as Record<string, string[]>)) {
+            const optionsList = options.map((o: string, i: number) => `${i + 1}. ${o}`).join('\n');
+            const choice = prompt(`Player "${ocrName}" found — who is this?\n\n${optionsList}\n\nEnter number (or press Cancel to create new):`);
+            const idx = choice ? parseInt(choice) - 1 : -1;
+            if (idx >= 0 && idx < options.length) {
+              resolutions[ocrName] = options[idx];
+            } else {
+              resolutions[ocrName] = `Create new "${ocrName}"`;
+            }
+          }
+          // Re-submit with resolutions
+          setIsUploading(true);
+          startUploadProgress();
+          const retryRes = await fetch('/api/upload-stats', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              seasonId: selectedSeason.id,
+              text: uploadText,
+              images: uploadImages,
+              playerNameResolutions: resolutions,
+            }),
+          });
+          if (retryRes.ok) {
+            const retryResult = await retryRes.json();
+            if (retryResult.needsResolution) {
+              stopUploadProgress(false);
+              setUploadError('Could not resolve all player names. Please try again.');
+              setIsUploading(false);
+              return;
+            }
+            // Continue with the result from retry
+            Object.assign(result, retryResult);
+          } else {
+            stopUploadProgress(false);
+            const errData = await retryRes.json();
+            setUploadError(errData.error || 'Upload failed after resolution');
+            setIsUploading(false);
+            return;
+          }
+        }
+
         stopUploadProgress(true);
         setUploadText('');
         setUploadImages([]);
