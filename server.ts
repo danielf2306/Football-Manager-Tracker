@@ -2421,6 +2421,66 @@ app.post('/api/upload-stats', async (req, res) => {
       }
     }
 
+    // Check for ambiguous player names — names that partially match multiple existing DB players
+    const existingPlayers = await db.all('SELECT id, name FROM players') as { id: number; name: string }[];
+    const ambiguousNames: Record<string, string[]> = {};
+    const playerNameResolutions = (req.body.playerNameResolutions || {}) as Record<string, string>; // Pre-resolved from frontend
+
+    for (const ocrName of allPlayerNames) {
+      // Skip if already resolved by the frontend
+      if (playerNameResolutions[ocrName]) continue;
+      // Find existing DB players whose name ends with the OCR name (e.g. "M. Stoinov" ends with "Stoinov")
+      // or the OCR name ends with the DB name
+      const matches = existingPlayers.filter(p =>
+        p.name !== ocrName && (
+          p.name.toLowerCase().endsWith(ocrName.toLowerCase()) ||
+          p.name.toLowerCase().includes(ocrName.toLowerCase() + ' ') ||
+          p.name.toLowerCase().includes(' ' + ocrName.toLowerCase())
+        )
+      );
+      if (matches.length > 0) {
+        ambiguousNames[ocrName] = [...matches.map(m => m.name), `Create new "${ocrName}"`];
+      }
+    }
+
+    // If there are ambiguous names and no resolutions provided, ask the frontend
+    if (Object.keys(ambiguousNames).length > 0) {
+      return res.json({
+        needsResolution: true,
+        ambiguousNames,
+        matchesData: matchesArray,
+        seasonId,
+      });
+    }
+
+    // Apply resolutions: rename OCR names to resolved names
+    for (const [ocrName, resolvedName] of Object.entries(playerNameResolutions)) {
+      if (resolvedName.startsWith('Create new')) continue; // Keep original name
+      // Replace in all matches data
+      for (const m of matchesArray) {
+        if (m.players) {
+          for (const p of m.players) {
+            if (p.name === ocrName) p.name = resolvedName;
+          }
+        }
+        if (m.goal_events) {
+          for (const ge of m.goal_events) {
+            if (ge.scorer === ocrName) ge.scorer = resolvedName;
+            if (ge.assister === ocrName) ge.assister = resolvedName;
+          }
+        }
+      }
+      // Update allPlayerNames
+      allPlayerNames.delete(ocrName);
+      allPlayerNames.add(resolvedName);
+      // Update positions
+      if (allPlayerPositions.has(ocrName)) {
+        const pos = allPlayerPositions.get(ocrName)!;
+        allPlayerPositions.delete(ocrName);
+        allPlayerPositions.set(resolvedName, pos);
+      }
+    }
+
     // Batch insert all players and fetch their IDs in minimal queries
     const playerIdMap = new Map<string, number>();
     if (allPlayerNames.size > 0) {
