@@ -843,10 +843,22 @@ app.get('/api/hall-of-fame/:teamName', async (req, res) => {
     });
     topAssisters.sort((a, b) => b.assists - a.assists);
 
-    // Legends
-    const legends = historical.filter(h => h.category === 'legend').map(h => ({
-      name: h.player_name, detail: h.detail, shirtNumber: shirtMap[h.player_name] || h.shirt_number, isFromFm: false,
-    }));
+    // Legends — enrich with stats from all categories
+    const legends = historical.filter(h => h.category === 'legend').map(h => {
+      const fm = fmStatsMap[h.player_name];
+      const rwGoalsEntry = historical.find(e => e.category === 'top_scorer' && e.player_name === h.player_name);
+      const rwAppsEntry = historical.find(e => e.category === 'most_appearances' && e.player_name === h.player_name);
+      const rwAssistsEntry = historical.find(e => e.category === 'top_assister' && e.player_name === h.player_name);
+      return {
+        name: h.player_name,
+        detail: h.detail,
+        shirtNumber: shirtMap[h.player_name] || h.shirt_number,
+        isFromFm: false,
+        goals: (rwGoalsEntry?.numeric_value || 0) + (fm?.goals || 0),
+        assists: (rwAssistsEntry?.numeric_value || 0) + (fm?.assists || 0),
+        apps: (rwAppsEntry?.numeric_value || 0) + (fm?.matches || 0),
+      };
+    });
 
     res.json({
       teamName,
