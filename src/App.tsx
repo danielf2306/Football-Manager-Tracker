@@ -4362,6 +4362,67 @@ export default function App() {
             </div>
 
             {/* Top Scorers & Top Assisters */}
+            {/* Player Search - Home */}
+            {teamOverviewData.topPlayers.length > 0 && (
+              <div className="bg-[#12121c] rounded-xl border border-gray-800 overflow-hidden shadow-lg shadow-black/30">
+                <div className="px-5 py-3 flex items-center gap-2">
+                  <Search className="w-5 h-5 text-blue-400 flex-shrink-0" />
+                  <input
+                    type="text"
+                    placeholder="Search players across all seasons..."
+                    className="flex-1 bg-transparent text-white text-sm outline-none placeholder-gray-500"
+                    value={seasonPlayerSearch}
+                    onChange={e => setSeasonPlayerSearch(e.target.value)}
+                  />
+                  {seasonPlayerSearch && (
+                    <button onClick={() => setSeasonPlayerSearch('')} className="text-gray-500 hover:text-white"><X className="w-4 h-4" /></button>
+                  )}
+                </div>
+                {seasonPlayerSearch.trim() && (() => {
+                  const query = seasonPlayerSearch.toLowerCase().trim();
+                  const results = teamOverviewData.topPlayers.filter((p: any) => p.name.toLowerCase().includes(query));
+                  return results.length > 0 ? (
+                    <div className="divide-y divide-gray-800/50 max-h-60 overflow-y-auto border-t border-gray-800">
+                      {results.map((p: any) => (
+                        <button key={p.name} className="w-full px-5 py-2.5 flex items-center gap-3 hover:bg-gray-800/30 transition-colors text-left"
+                          onClick={() => {
+                            // Navigate to HoF player card
+                            const rawEntry = null;
+                            const fmStats = { goals: p.goals, assists: p.assists, matches: p.matches };
+                            setEditingHofEntry({
+                              player_name: p.name,
+                              team_name: teamOverviewData.teamName,
+                              shirt_number: null,
+                              detail: '',
+                              category: 'most_appearances',
+                              fm_goals: fmStats.goals, fm_assists: fmStats.assists, fm_apps: fmStats.matches,
+                              rw_goals: 0, rw_assists: 0, rw_apps: 0,
+                              _scorer_id: null, _apps_id: null, _assist_id: null,
+                              _is_legend: false, _legend_id: null,
+                            });
+                            setHofPlayerMatches(null);
+                            setHofSplitMode(false); setHofSplitSelected(new Set()); setHofSplitNewName('');
+                            setSeasonPlayerSearch('');
+                          }}>
+                          <div className="flex-1 min-w-0">
+                            <span className="text-sm font-medium text-white truncate block">{p.name}</span>
+                            <span className="text-[10px] text-gray-500">{p.matches} apps</span>
+                          </div>
+                          <div className="flex gap-2 text-[10px]">
+                            {p.goals > 0 && <span className="text-emerald-400 font-bold">{p.goals}G</span>}
+                            {p.assists > 0 && <span className="text-blue-400 font-bold">{p.assists}A</span>}
+                            {p.avgRating && <span className="text-amber-400">★{p.avgRating}</span>}
+                          </div>
+                        </button>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="px-5 py-4 text-center text-gray-500 text-sm border-t border-gray-800">No players found</div>
+                  );
+                })()}
+              </div>
+            )}
+
             {teamOverviewData.topPlayers.length > 0 && (() => {
               const allPlayers = teamOverviewData.topPlayers;
               const sortPlayers = (list: any[], sortKey: string) => [...list].sort((a: any, b: any) => {
