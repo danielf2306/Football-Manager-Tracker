@@ -766,6 +766,28 @@ export default function App() {
     onConfirm?: () => void;
     confirmLabel?: string;
     showCancel?: boolean;
+    secondaryAction?: { label: string; onClick: () => void };
+  } | null>(null);
+
+  // Player name resolution modal (for OCR ambiguous names)
+  const [playerResolveModal, setPlayerResolveModal] = useState<{
+    queue: { name: string; options: string[] }[];
+    currentIndex: number;
+    resolutions: Record<string, string>;
+    onComplete: (resolutions: Record<string, string>) => void;
+    selectedOption: string;
+  } | null>(null);
+
+  // Generic confirm modal (for in-app confirm/prompt replacements)
+  const [confirmModal, setConfirmModal] = useState<{
+    title: string;
+    message: string;
+    confirmLabel?: string;
+    cancelLabel?: string;
+    danger?: boolean;
+    inputPlaceholder?: string;
+    inputValue?: string;
+    onConfirm: (value?: string) => void;
   } | null>(null);
 
   // Manager suggestions for edit modal
@@ -1499,11 +1521,12 @@ export default function App() {
     const scorerEntry = allDbEntries.find((e: any) => e.category === 'top_scorer');
     const appsEntry = allDbEntries.find((e: any) => e.category === 'most_appearances');
     const assistEntry = allDbEntries.find((e: any) => e.category === 'top_assister');
-    // Lookup position + shirt from ALL available data sources
+    // Lookup position + shirt + retired from ALL available data sources
     const hofPlayer = hallOfFameData?.allPlayers?.find((p: any) => p.name === playerName);
     const overviewPlayer = teamOverviewData?.topPlayers?.find((p: any) => p.name === playerName);
     const shirtNum = rawEntry?.shirt_number ?? allDbEntries.find((e: any) => e.shirt_number != null)?.shirt_number ?? hofPlayer?.shirtNumber ?? overviewPlayer?.shirtNumber ?? fallback.shirtNumber ?? null;
     const position = hofPlayer?.position || overviewPlayer?.position || hallOfFameData?.playerPositionMap?.[playerName] || null;
+    const retired = hofPlayer?.retired || hallOfFameData?.playerRetiredMap?.[playerName] || false;
     setHofPlayerMatches(null);
     setHofSplitMode(false); setHofSplitSelected(new Set()); setHofSplitNewName('');
     setEditingHofEntry({
@@ -1512,6 +1535,7 @@ export default function App() {
       team_name: teamName,
       shirt_number: shirtNum,
       position: position,
+      retired: retired,
       detail: rawEntry?.detail || fallback.detail || '',
       category: rawEntry?.category || fallback.category,
       // FM stats (read-only)
@@ -1796,20 +1820,21 @@ export default function App() {
       if (res.ok) {
         const result = await res.json();
 
-        // Handle ambiguous player names — ask user to resolve
+        // Handle ambiguous player names — ask user to resolve via in-app modal
         if (result.needsResolution) {
           stopUploadProgress(false);
-          const resolutions: Record<string, string> = {};
-          for (const [ocrName, options] of Object.entries(result.ambiguousNames as Record<string, string[]>)) {
-            const optionsList = options.map((o: string, i: number) => `${i + 1}. ${o}`).join('\n');
-            const choice = prompt(`Player "${ocrName}" found — who is this?\n\n${optionsList}\n\nEnter number (or press Cancel to create new):`);
-            const idx = choice ? parseInt(choice) - 1 : -1;
-            if (idx >= 0 && idx < options.length) {
-              resolutions[ocrName] = options[idx];
-            } else {
-              resolutions[ocrName] = `Create new "${ocrName}"`;
-            }
-          }
+          setIsUploading(false);
+          const queue = Object.entries(result.ambiguousNames as Record<string, string[]>).map(([name, options]) => ({ name, options }));
+          // Show in-app resolution modal and wait for user input
+          const resolutions = await new Promise<Record<string, string>>((resolve) => {
+            setPlayerResolveModal({
+              queue,
+              currentIndex: 0,
+              resolutions: {},
+              selectedOption: queue[0]?.options[0] || '',
+              onComplete: (final) => { setPlayerResolveModal(null); resolve(final); },
+            });
+          });
           // Re-submit with resolutions
           setIsUploading(true);
           startUploadProgress();
@@ -1869,6 +1894,11 @@ export default function App() {
         const unpositioned = result.playersWithoutPosition || [];
         if (unpositioned.length > 0) {
           successMsg += `\n\n⚠️ The following players have no position assigned:\n${unpositioned.map((n: string) => `• ${n}`).join('\n')}\n\nClick on a player's name to open their card and set their position.`;
+        }
+        // Notify about skipped retired players
+        const skippedRetired = result.skippedRetiredPlayers || [];
+        if (skippedRetired.length > 0) {
+          successMsg += `\n\n🔒 Skipped retired players (no data added):\n${skippedRetired.map((n: string) => `• ${n}`).join('\n')}`;
         }
 
         // Await data refresh before showing notification
@@ -2983,7 +3013,9 @@ export default function App() {
                 }, []);
               const allCombined = [...fmPlayers, ...hofPlayers];
               if (allCombined.length === 0) return null;
-              const missingCount = allCombined.filter((p: any) => !p.position || (p.shirtNumber ?? null) == null).length;
+              // Exclude retired players from missing-data alert
+              const retiredMap = hallOfFameData?.playerRetiredMap || {};
+              const missingCount = allCombined.filter((p: any) => !p.retired && !retiredMap[p.name] && (!p.position || (p.shirtNumber ?? null) == null)).length;
               if (missingCount === 0) return null;
               return (
                 <button
@@ -3139,7 +3171,8 @@ export default function App() {
             }
             return acc;
           }, []);
-        const missing = [...fmP, ...hofP].filter((p: any) => !p.position || (p.shirtNumber ?? null) == null);
+        const retiredMap = hallOfFameData?.playerRetiredMap || {};
+        const missing = [...fmP, ...hofP].filter((p: any) => !p.retired && !retiredMap[p.name] && (!p.position || (p.shirtNumber ?? null) == null));
         return (
           <div className="fixed inset-0 z-[60]" onClick={() => setShowMissingDataPlayers(false)}>
             <div className="fixed top-14 sm:top-20 right-2 sm:right-4 z-[60] w-80 max-h-[70vh] bg-[#12121c] border border-rose-500/30 rounded-2xl shadow-2xl shadow-black/60 overflow-hidden"
@@ -3808,6 +3841,23 @@ export default function App() {
                   </button>
                 </div>
 
+                {/* Retired toggle */}
+                <div className="mb-4">
+                  <button
+                    onClick={() => setEditingHofEntry({ ...editingHofEntry, retired: !editingHofEntry.retired })}
+                    className={cn("w-full flex items-center justify-between px-3 py-2.5 rounded-lg border text-sm font-medium transition-colors",
+                      editingHofEntry.retired
+                        ? "border-gray-500/50 bg-gray-500/10 text-gray-400"
+                        : "border-gray-700 bg-[#0a0a15] text-gray-500 hover:text-gray-300 hover:border-gray-600"
+                    )}>
+                    <span className="flex items-center gap-2">
+                      <Lock className="w-4 h-4" />
+                      {editingHofEntry.retired ? 'Retired (no new data)' : 'Mark as Retired'}
+                    </span>
+                    {editingHofEntry.retired && <span className="text-gray-400 text-xs">✓</span>}
+                  </button>
+                </div>
+
                 {/* Split / Merge Player */}
                 {hasFm && (
                   <div className="mb-4 flex gap-2">
@@ -3836,21 +3886,40 @@ export default function App() {
                     </button>
                     <button
                       onClick={() => {
-                        const mergeName = prompt('Enter the name of the player to merge INTO this player (all their matches will be moved here):');
-                        if (!mergeName?.trim()) return;
-                        if (!confirm(`Merge all matches from "${mergeName.trim()}" into "${editingHofEntry.player_name}"?`)) return;
-                        fetch('/api/player-merge', {
-                          method: 'POST', headers: { 'Content-Type': 'application/json' },
-                          body: JSON.stringify({ sourcePlayerName: mergeName.trim(), targetPlayerName: editingHofEntry.player_name }),
-                        }).then(r => r.json()).then(data => {
-                          if (data.success) {
-                            setEditingHofEntry(null);
-                            fetchHallOfFame(editingHofEntry.team_name || hallOfFameData?.teamName);
-                            if (selectedSeason) fetchSeasonStats(selectedSeason.id, selectedCompetition);
-                            setNotificationModal({ title: 'Merged', message: `All matches from "${mergeName.trim()}" merged into "${editingHofEntry.player_name}"`, type: 'success' });
-                          } else {
-                            setNotificationModal({ title: 'Error', message: data.error || 'Merge failed', type: 'error' });
-                          }
+                        setConfirmModal({
+                          title: 'Merge Player',
+                          message: `Enter the name of the player to merge INTO "${editingHofEntry.player_name}" (all their matches will be moved here):`,
+                          confirmLabel: 'Merge',
+                          inputPlaceholder: 'Player name',
+                          inputValue: '',
+                          onConfirm: (mergeName) => {
+                            if (!mergeName?.trim()) { setConfirmModal(null); return; }
+                            const sourceName = mergeName.trim();
+                            setConfirmModal(null);
+                            setNotificationModal({
+                              title: 'Confirm Merge',
+                              message: `Merge all matches from "${sourceName}" into "${editingHofEntry.player_name}"?`,
+                              type: 'warning',
+                              showCancel: true,
+                              confirmLabel: 'Merge',
+                              onConfirm: () => {
+                                setNotificationModal(null);
+                                fetch('/api/player-merge', {
+                                  method: 'POST', headers: { 'Content-Type': 'application/json' },
+                                  body: JSON.stringify({ sourcePlayerName: sourceName, targetPlayerName: editingHofEntry.player_name }),
+                                }).then(r => r.json()).then(data => {
+                                  if (data.success) {
+                                    setEditingHofEntry(null);
+                                    fetchHallOfFame(editingHofEntry.team_name || hallOfFameData?.teamName);
+                                    if (selectedSeason) fetchSeasonStats(selectedSeason.id, selectedCompetition);
+                                    setNotificationModal({ title: 'Merged', message: `All matches from "${sourceName}" merged into "${editingHofEntry.player_name}"`, type: 'success' });
+                                  } else {
+                                    setNotificationModal({ title: 'Error', message: data.error || 'Merge failed', type: 'error' });
+                                  }
+                                });
+                              },
+                            });
+                          },
                         });
                       }}
                       className="flex-1 flex items-center justify-center gap-2 px-3 py-2.5 rounded-lg border text-sm font-medium transition-colors border-gray-700 bg-[#0a0a15] text-gray-500 hover:text-gray-300 hover:border-gray-600"
@@ -3920,27 +3989,36 @@ export default function App() {
                                 value={hofSplitNewName} onChange={e => setHofSplitNewName(e.target.value)} />
                               <button
                                 disabled={!hofSplitNewName.trim() || hofSplitSelected.size === 0}
-                                onClick={async () => {
-                                  if (!confirm(`Move ${hofSplitSelected.size} matches to "${hofSplitNewName.trim()}"?`)) return;
-                                  const res = await fetch('/api/player-split', {
-                                    method: 'POST', headers: { 'Content-Type': 'application/json' },
-                                    body: JSON.stringify({
-                                      originalPlayerName: editingHofEntry.player_name,
-                                      newPlayerName: hofSplitNewName.trim(),
-                                      matchIdsToMove: Array.from(hofSplitSelected),
-                                    }),
+                                onClick={() => {
+                                  setNotificationModal({
+                                    title: 'Confirm Split',
+                                    message: `Move ${hofSplitSelected.size} matches to "${hofSplitNewName.trim()}"?`,
+                                    type: 'warning',
+                                    showCancel: true,
+                                    confirmLabel: 'Split',
+                                    onConfirm: async () => {
+                                      setNotificationModal(null);
+                                      const res = await fetch('/api/player-split', {
+                                        method: 'POST', headers: { 'Content-Type': 'application/json' },
+                                        body: JSON.stringify({
+                                          originalPlayerName: editingHofEntry.player_name,
+                                          newPlayerName: hofSplitNewName.trim(),
+                                          matchIdsToMove: Array.from(hofSplitSelected),
+                                        }),
+                                      });
+                                      const data = await res.json();
+                                      if (data.success) {
+                                        setHofSplitMode(false);
+                                        setHofPlayerMatches(null);
+                                        setEditingHofEntry(null);
+                                        const teamName = hallOfFameData?.teamName;
+                                        if (teamName) await fetchHallOfFame(teamName);
+                                        setNotificationModal({ title: 'Split Complete', message: `Moved ${data.movedCount} matches to "${hofSplitNewName.trim()}"`, type: 'success' });
+                                      } else {
+                                        setNotificationModal({ title: 'Error', message: data.error || 'Split failed', type: 'error' });
+                                      }
+                                    },
                                   });
-                                  const data = await res.json();
-                                  if (data.success) {
-                                    setHofSplitMode(false);
-                                    setHofPlayerMatches(null);
-                                    setEditingHofEntry(null);
-                                    const teamName = hallOfFameData?.teamName;
-                                    if (teamName) await fetchHallOfFame(teamName);
-                                    setNotificationModal({ title: 'Split Complete', message: `Moved ${data.movedCount} matches to "${hofSplitNewName.trim()}"`, type: 'success' });
-                                  } else {
-                                    setNotificationModal({ title: 'Error', message: data.error || 'Split failed', type: 'error' });
-                                  }
                                 }}
                                 className="px-3 py-1.5 rounded-lg text-xs font-medium text-white bg-blue-600 hover:bg-blue-500 disabled:opacity-40 transition-colors"
                               >Split ({hofSplitSelected.size})</button>
@@ -4033,14 +4111,23 @@ export default function App() {
               <div className="flex justify-between">
                 {eIsPlayer && (editingHofEntry._scorer_id || editingHofEntry._apps_id || editingHofEntry._assist_id || editingHofEntry._legend_id) && (
                   <button
-                    onClick={async () => {
-                      if (!confirm('Delete this player from Hall of Fame? All their entries will be removed.')) return;
-                      const idsToDelete = [editingHofEntry._scorer_id, editingHofEntry._apps_id, editingHofEntry._assist_id, editingHofEntry._legend_id].filter(Boolean);
-                      for (const id of idsToDelete) {
-                        await fetch(`/api/hall-of-fame/${id}`, { method: 'DELETE' });
-                      }
-                      setEditingHofEntry(null);
-                      await fetchHallOfFame(editingHofEntry.team_name || hallOfFameData?.teamName);
+                    onClick={() => {
+                      setNotificationModal({
+                        title: 'Delete Player',
+                        message: 'Delete this player from Hall of Fame? All their entries will be removed.',
+                        type: 'warning',
+                        showCancel: true,
+                        confirmLabel: 'Delete',
+                        onConfirm: async () => {
+                          setNotificationModal(null);
+                          const idsToDelete = [editingHofEntry._scorer_id, editingHofEntry._apps_id, editingHofEntry._assist_id, editingHofEntry._legend_id].filter(Boolean);
+                          for (const id of idsToDelete) {
+                            await fetch(`/api/hall-of-fame/${id}`, { method: 'DELETE' });
+                          }
+                          setEditingHofEntry(null);
+                          await fetchHallOfFame(editingHofEntry.team_name || hallOfFameData?.teamName);
+                        },
+                      });
                     }}
                     className="px-3 py-1.5 text-sm text-rose-400 hover:text-rose-300 transition-colors"
                   >Delete</button>
@@ -4068,6 +4155,7 @@ export default function App() {
                             newName: nameChanged ? playerName : undefined,
                             position: editingHofEntry.position,
                             shirtNumber: shirtNum,
+                            retired: editingHofEntry.retired,
                           }),
                         });
                         if (!renameRes.ok && nameChanged) {
@@ -7986,6 +8074,125 @@ export default function App() {
               </motion.div>
             </motion.div>
           )}
+
+          {/* Player Name Resolution Modal */}
+          {playerResolveModal && (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="fixed inset-0 bg-black/70 z-[80] flex items-center justify-center p-2 sm:p-4"
+            >
+              <motion.div
+                initial={{ scale: 0.9, opacity: 0, y: 20 }}
+                animate={{ scale: 1, opacity: 1, y: 0 }}
+                exit={{ scale: 0.9, opacity: 0, y: 20 }}
+                className="bg-[#1a1a2e] border border-blue-500/50 rounded-xl shadow-2xl shadow-black/50 p-6 w-full max-w-md max-h-[80vh] overflow-y-auto"
+                onClick={e => e.stopPropagation()}
+              >
+                {(() => {
+                  const current = playerResolveModal.queue[playerResolveModal.currentIndex];
+                  if (!current) return null;
+                  return (
+                    <>
+                      <div className="flex items-start gap-3 mb-4">
+                        <div className="p-2 rounded-lg flex-shrink-0 bg-blue-500/15">
+                          <Users className="w-5 h-5 text-blue-400" />
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <h3 className="text-lg font-bold text-blue-400">Player Found</h3>
+                          <p className="text-[10px] text-gray-500">{playerResolveModal.currentIndex + 1} of {playerResolveModal.queue.length}</p>
+                        </div>
+                      </div>
+                      <p className="text-sm text-gray-300 mb-4">
+                        Player <span className="font-bold text-white">"{current.name}"</span> matches multiple players. Who is this?
+                      </p>
+                      <div className="space-y-2 mb-5">
+                        {current.options.map((opt) => (
+                          <label key={opt} className="flex items-center gap-3 px-3 py-2.5 rounded-lg border border-gray-700 bg-[#0f0f1a] hover:bg-gray-800/50 cursor-pointer transition-colors">
+                            <input
+                              type="radio"
+                              name="player-resolve"
+                              value={opt}
+                              checked={playerResolveModal.selectedOption === opt}
+                              onChange={() => setPlayerResolveModal({ ...playerResolveModal, selectedOption: opt })}
+                              className="accent-blue-500"
+                            />
+                            <span className="text-sm text-white">{opt}</span>
+                          </label>
+                        ))}
+                      </div>
+                      <div className="flex justify-end gap-2">
+                        <Button
+                          onClick={() => {
+                            const newResolutions = { ...playerResolveModal.resolutions, [current.name]: playerResolveModal.selectedOption };
+                            const nextIndex = playerResolveModal.currentIndex + 1;
+                            if (nextIndex >= playerResolveModal.queue.length) {
+                              playerResolveModal.onComplete(newResolutions);
+                            } else {
+                              setPlayerResolveModal({
+                                ...playerResolveModal,
+                                currentIndex: nextIndex,
+                                resolutions: newResolutions,
+                                selectedOption: playerResolveModal.queue[nextIndex].options[0] || '',
+                              });
+                            }
+                          }}
+                          style={{ backgroundColor: theme.primary }}
+                          className="text-white"
+                        >
+                          {playerResolveModal.currentIndex + 1 < playerResolveModal.queue.length ? 'Next' : 'Done'}
+                        </Button>
+                      </div>
+                    </>
+                  );
+                })()}
+              </motion.div>
+            </motion.div>
+          )}
+
+          {/* Generic Confirm/Input Modal */}
+          {confirmModal && (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="fixed inset-0 bg-black/70 z-[80] flex items-center justify-center p-2 sm:p-4"
+              onClick={() => setConfirmModal(null)}
+            >
+              <motion.div
+                initial={{ scale: 0.9, opacity: 0, y: 20 }}
+                animate={{ scale: 1, opacity: 1, y: 0 }}
+                exit={{ scale: 0.9, opacity: 0, y: 20 }}
+                className="bg-[#1a1a2e] border border-gray-700/50 rounded-xl shadow-2xl shadow-black/50 p-6 w-full max-w-md"
+                onClick={e => e.stopPropagation()}
+              >
+                <h3 className="text-lg font-bold text-white mb-3">{confirmModal.title}</h3>
+                <p className="text-sm text-gray-300 mb-4 whitespace-pre-line">{confirmModal.message}</p>
+                {confirmModal.inputPlaceholder !== undefined && (
+                  <input
+                    type="text"
+                    autoFocus
+                    placeholder={confirmModal.inputPlaceholder}
+                    value={confirmModal.inputValue || ''}
+                    onChange={e => setConfirmModal({ ...confirmModal, inputValue: e.target.value })}
+                    onKeyDown={e => { if (e.key === 'Enter') confirmModal.onConfirm(confirmModal.inputValue); }}
+                    className="w-full bg-[#0f0f1a] border border-gray-700 text-white rounded-lg px-3 py-2 text-sm outline-none focus:border-blue-500 mb-4"
+                  />
+                )}
+                <div className="flex justify-end gap-2">
+                  <Button variant="ghost" onClick={() => setConfirmModal(null)}>{confirmModal.cancelLabel || 'Cancel'}</Button>
+                  <Button
+                    onClick={() => confirmModal.onConfirm(confirmModal.inputValue)}
+                    style={{ backgroundColor: confirmModal.danger ? '#e11d48' : theme.primary }}
+                    className="text-white"
+                  >
+                    {confirmModal.confirmLabel || 'OK'}
+                  </Button>
+                </div>
+              </motion.div>
+            </motion.div>
+          )}
         </AnimatePresence>
 
         {/* Season Settings Modal (Team Name, Color) */}
@@ -8565,23 +8772,32 @@ export default function App() {
                           value={hofSplitNewName} onChange={e => setHofSplitNewName(e.target.value)} />
                         <button
                           disabled={!hofSplitNewName.trim() || hofSplitSelected.size === 0}
-                          onClick={async () => {
-                            if (!confirm(`Move ${hofSplitSelected.size} matches to "${hofSplitNewName.trim()}"?`)) return;
-                            const res = await fetch('/api/player-split', {
-                              method: 'POST', headers: { 'Content-Type': 'application/json' },
-                              body: JSON.stringify({
-                                originalPlayerName: selectedPlayerCard.name,
-                                newPlayerName: hofSplitNewName.trim(),
-                                matchIdsToMove: Array.from(hofSplitSelected),
-                              }),
+                          onClick={() => {
+                            setNotificationModal({
+                              title: 'Confirm Split',
+                              message: `Move ${hofSplitSelected.size} matches to "${hofSplitNewName.trim()}"?`,
+                              type: 'warning',
+                              showCancel: true,
+                              confirmLabel: 'Split',
+                              onConfirm: async () => {
+                                setNotificationModal(null);
+                                const res = await fetch('/api/player-split', {
+                                  method: 'POST', headers: { 'Content-Type': 'application/json' },
+                                  body: JSON.stringify({
+                                    originalPlayerName: selectedPlayerCard.name,
+                                    newPlayerName: hofSplitNewName.trim(),
+                                    matchIdsToMove: Array.from(hofSplitSelected),
+                                  }),
+                                });
+                                const data = await res.json();
+                                if (data.success) {
+                                  setHofSplitMode(false);
+                                  setSelectedPlayerCard(null);
+                                  if (selectedSeason) await fetchSeasonStats(selectedSeason.id, selectedCompetition);
+                                  setNotificationModal({ title: 'Split Complete', message: `Moved ${data.movedCount} matches to "${hofSplitNewName.trim()}"`, type: 'success' });
+                                }
+                              },
                             });
-                            const data = await res.json();
-                            if (data.success) {
-                              setHofSplitMode(false);
-                              setSelectedPlayerCard(null);
-                              if (selectedSeason) await fetchSeasonStats(selectedSeason.id, selectedCompetition);
-                              setNotificationModal({ title: 'Split Complete', message: `Moved ${data.movedCount} matches to "${hofSplitNewName.trim()}"`, type: 'success' });
-                            }
                           }}
                           className="px-3 py-1.5 rounded-lg text-xs font-medium text-white bg-blue-600 hover:bg-blue-500 disabled:opacity-40 transition-colors"
                         >Split ({hofSplitSelected.size})</button>

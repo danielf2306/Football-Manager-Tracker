@@ -687,7 +687,7 @@ app.get('/api/hall-of-fame/:teamName', async (req, res) => {
         `SELECT st.*, s.name as season_name FROM season_trophies st JOIN seasons s ON st.season_id = s.id WHERE st.season_id IN (${ph})`,
         ...seasonIds) as any[];
       fmPlayerStats = await db.all(
-        `SELECT p.name, p.id as player_id, p.position, SUM(mps.goals) as goals, SUM(mps.assists) as assists, COUNT(DISTINCT mps.match_id) as matches,
+        `SELECT p.name, p.id as player_id, p.position, p.retired, SUM(mps.goals) as goals, SUM(mps.assists) as assists, COUNT(DISTINCT mps.match_id) as matches,
          AVG(CASE WHEN mps.rating > 0 THEN mps.rating ELSE NULL END) as avg_rating
          FROM match_player_stats mps JOIN players p ON mps.player_id = p.id JOIN matches m ON mps.match_id = m.id
          WHERE m.season_id IN (${ph}) GROUP BY p.id ORDER BY goals DESC`,
@@ -877,7 +877,7 @@ app.get('/api/hall-of-fame/:teamName', async (req, res) => {
       fmSeasons: seasons.length,
       rawEntries: historical,
       fmPlayerStats: fmStatsMap,
-      // Position lookup from players table for ALL players (including historical)
+      // Position + retired lookup from players table for ALL players (including historical)
       playerPositionMap: await (async () => {
         try {
           const allP = await db.all('SELECT name, position FROM players WHERE position IS NOT NULL') as any[];
@@ -886,11 +886,20 @@ app.get('/api/hall-of-fame/:teamName', async (req, res) => {
           return map;
         } catch { return {}; }
       })(),
+      playerRetiredMap: await (async () => {
+        try {
+          const allP = await db.all('SELECT name FROM players WHERE retired = 1') as any[];
+          const map: Record<string, boolean> = {};
+          allP.forEach((p: any) => { map[p.name] = true; });
+          return map;
+        } catch { return {}; }
+      })(),
       // All players for search tab
       allPlayers: fmPlayerStats.map((p: any) => ({
         name: p.name,
         playerId: p.player_id,
         position: p.position || null,
+        retired: !!p.retired,
         goals: p.goals,
         assists: p.assists,
         matches: p.matches,
@@ -1004,17 +1013,17 @@ app.post('/api/player-merge', async (req, res) => {
   }
 });
 
-// Rename a player and/or update position across the entire DB
+// Rename a player and/or update position/retired status across the entire DB
 app.post('/api/player-rename', async (req, res) => {
   try {
-    const { oldName, newName, position, shirtNumber } = req.body;
+    const { oldName, newName, position, shirtNumber, retired } = req.body;
     if (!oldName) return res.status(400).json({ error: 'Missing fields' });
 
     let player = await db.get('SELECT id FROM players WHERE name = ?', oldName) as any;
     if (!player) {
       // Create the player if they don't exist (e.g. historical HoF players)
-      if (position || shirtNumber != null) {
-        await db.run('INSERT INTO players (name, position) VALUES (?, ?)', oldName, position || null);
+      if (position || shirtNumber != null || retired !== undefined) {
+        await db.run('INSERT INTO players (name, position, retired) VALUES (?, ?, ?)', oldName, position || null, retired ? 1 : 0);
         player = await db.get('SELECT id FROM players WHERE name = ?', oldName) as any;
       } else if (!newName) {
         return res.json({ success: true, skipped: true });
@@ -1036,6 +1045,11 @@ app.post('/api/player-rename', async (req, res) => {
     // Only update position if explicitly provided (non-null/non-empty)
     if (position) {
       await db.run('UPDATE players SET position = ? WHERE id = ?', position, player.id);
+    }
+
+    // Update retired flag if explicitly provided
+    if (retired !== undefined) {
+      await db.run('UPDATE players SET retired = ? WHERE id = ?', retired ? 1 : 0, player.id);
     }
 
     // Only update shirt_number if explicitly provided (non-null, including 0)
@@ -2513,15 +2527,38 @@ app.post('/api/upload-stats', async (req, res) => {
     }
 
     // Check for ambiguous player names — names that partially match multiple existing DB players
-    const dbPlayersForAmbiguity = await db.all('SELECT id, name FROM players') as { id: number; name: string }[];
+    // Exclude retired players from candidates (they can't receive new data)
+    const dbPlayersForAmbiguity = await db.all('SELECT id, name, retired FROM players WHERE retired IS NULL OR retired = 0') as { id: number; name: string; retired: number }[];
+    const retiredPlayerNames = new Set(((await db.all('SELECT name FROM players WHERE retired = 1')) as any[]).map(p => p.name));
     const ambiguousNames: Record<string, string[]> = {};
     const playerNameResolutions = (req.body.playerNameResolutions || {}) as Record<string, string>; // Pre-resolved from frontend
+    const skippedRetiredNames: string[] = [];
+
+    // Filter out OCR names that exactly match a retired player
+    for (const ocrName of [...allPlayerNames]) {
+      if (retiredPlayerNames.has(ocrName)) {
+        allPlayerNames.delete(ocrName);
+        skippedRetiredNames.push(ocrName);
+      }
+    }
+    // Strip retired players from match data so their stats aren't inserted
+    if (skippedRetiredNames.length > 0) {
+      const skipSet = new Set(skippedRetiredNames);
+      for (const m of matchesArray) {
+        if (m.players && Array.isArray(m.players)) {
+          m.players = m.players.filter((p: any) => !skipSet.has(p.name));
+        }
+        if (m.goal_events && Array.isArray(m.goal_events)) {
+          m.goal_events = m.goal_events.filter((ge: any) => !skipSet.has(ge.scorer) && !skipSet.has(ge.assister));
+        }
+      }
+    }
 
     for (const ocrName of allPlayerNames) {
       // Skip if already resolved by the frontend
       if (playerNameResolutions[ocrName]) continue;
       // Find existing DB players whose name ends with the OCR name (e.g. "M. Stoinov" ends with "Stoinov")
-      // or the OCR name ends with the DB name
+      // or the OCR name ends with the DB name (excludes retired players)
       const matches = dbPlayersForAmbiguity.filter(p =>
         p.name !== ocrName && (
           p.name.toLowerCase().endsWith(ocrName.toLowerCase()) ||
@@ -2714,7 +2751,7 @@ app.post('/api/upload-stats', async (req, res) => {
     });
 
     // Send response immediately — propagation runs in background
-    res.json({ success: true, matchesInserted: insertedMatches.length, insertedMatches, playersWithoutPosition, duplicateMatches });
+    res.json({ success: true, matchesInserted: insertedMatches.length, insertedMatches, playersWithoutPosition, duplicateMatches, skippedRetiredPlayers: skippedRetiredNames });
 
     // Background: propagate opponent_manager and opponent_formation (fire-and-forget)
     (async () => {
