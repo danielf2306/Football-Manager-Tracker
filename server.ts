@@ -2530,6 +2530,60 @@ app.post('/api/upload-stats', async (req, res) => {
       }
     }
 
+    // Normalize names: strip "X. " initial prefix unless there are multiple players with that last name
+    // (e.g. "M. Bernal" -> "Bernal" if only one Bernal exists, but keep "M. Stoinov" if there are multiple Stoinovs)
+    {
+      const dbPlayersForInitial = await db.all('SELECT name FROM players') as { name: string }[];
+      const lastNameCount: Record<string, number> = {};
+      // Count occurrences of last names in DB (the part after "X. " if initial exists, else whole name)
+      for (const p of dbPlayersForInitial) {
+        const m = p.name.match(/^[A-Za-z]\.\s*(.+)$/);
+        const lastName = (m ? m[1] : p.name).toLowerCase();
+        lastNameCount[lastName] = (lastNameCount[lastName] || 0) + 1;
+      }
+      // Also count in the current OCR batch
+      for (const n of allPlayerNames) {
+        const m = n.match(/^[A-Za-z]\.\s*(.+)$/);
+        const lastName = (m ? m[1] : n).toLowerCase();
+        lastNameCount[lastName] = (lastNameCount[lastName] || 0) + 1;
+      }
+
+      const renames: Array<[string, string]> = []; // [oldName, newName]
+      for (const ocrName of [...allPlayerNames]) {
+        const m = ocrName.match(/^([A-Za-z])\.\s*(.+)$/);
+        if (!m) continue;
+        const lastName = m[2];
+        const count = lastNameCount[lastName.toLowerCase()] || 0;
+        // Only strip if this is the ONLY player with that last name
+        if (count <= 1) {
+          renames.push([ocrName, lastName]);
+        }
+      }
+      // Apply renames to allPlayerNames, positions, and match data
+      for (const [oldName, newName] of renames) {
+        allPlayerNames.delete(oldName);
+        allPlayerNames.add(newName);
+        if (allPlayerPositions.has(oldName)) {
+          const pos = allPlayerPositions.get(oldName)!;
+          allPlayerPositions.delete(oldName);
+          allPlayerPositions.set(newName, pos);
+        }
+        for (const m of matchesArray) {
+          if (m.players) {
+            for (const p of m.players) {
+              if (p.name === oldName) p.name = newName;
+            }
+          }
+          if (m.goal_events) {
+            for (const ge of m.goal_events) {
+              if (ge.scorer === oldName) ge.scorer = newName;
+              if (ge.assister === oldName) ge.assister = newName;
+            }
+          }
+        }
+      }
+    }
+
     // Check for ambiguous player names — names that partially match multiple existing DB players
     // Exclude retired players from candidates (they can't receive new data)
     const dbPlayersForAmbiguity = await db.all('SELECT id, name, retired FROM players WHERE retired IS NULL OR retired = 0') as { id: number; name: string; retired: number }[];
