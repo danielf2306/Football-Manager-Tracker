@@ -2557,15 +2557,24 @@ app.post('/api/upload-stats', async (req, res) => {
     for (const ocrName of allPlayerNames) {
       // Skip if already resolved by the frontend
       if (playerNameResolutions[ocrName]) continue;
-      // Find existing DB players whose name ends with the OCR name (e.g. "M. Stoinov" ends with "Stoinov")
-      // or the OCR name ends with the DB name (excludes retired players)
-      const matches = dbPlayersForAmbiguity.filter(p =>
-        p.name !== ocrName && (
-          p.name.toLowerCase().endsWith(ocrName.toLowerCase()) ||
-          p.name.toLowerCase().includes(ocrName.toLowerCase() + ' ') ||
-          p.name.toLowerCase().includes(' ' + ocrName.toLowerCase())
-        )
-      );
+      // Find existing DB players whose name contains the OCR name as a SEPARATE WORD
+      // (e.g. "M. Stoinov" matches "Stoinov", but "Harazi" must NOT match "Arazi")
+      const ocrLower = ocrName.toLowerCase();
+      const matches = dbPlayersForAmbiguity.filter(p => {
+        if (p.name === ocrName) return false;
+        const dbLower = p.name.toLowerCase();
+        const idx = dbLower.indexOf(ocrLower);
+        if (idx < 0) return false;
+        // Char before must be word boundary (start, space, dot) — NOT a letter
+        const charBefore = idx === 0 ? '' : dbLower[idx - 1];
+        const validBefore = !charBefore || charBefore === ' ' || charBefore === '.';
+        if (!validBefore) return false;
+        // Char after must also be word boundary
+        const endIdx = idx + ocrLower.length;
+        const charAfter = endIdx >= dbLower.length ? '' : dbLower[endIdx];
+        const validAfter = !charAfter || charAfter === ' ' || charAfter === '.';
+        return validAfter;
+      });
       if (matches.length > 0) {
         ambiguousNames[ocrName] = [...matches.map(m => m.name), `Create new "${ocrName}"`];
       }
