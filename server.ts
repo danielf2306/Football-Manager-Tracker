@@ -785,12 +785,14 @@ app.get('/api/hall-of-fame/:teamName', async (req, res) => {
     // Historical top scorers — DB value = real-world stats, FM gets ADDED on top
     const topScorers = historical.filter(h => h.category === 'top_scorer').map(h => {
       const fm = fmStatsMap[h.player_name];
+      // If historical entry is a placeholder (no real value) but FM data exists, show FM detail
+      const useFmDetail = fm && (!h.numeric_value || h.numeric_value === 0);
       return {
         name: h.player_name,
         goals: h.numeric_value + (fm?.goals || 0),
         realWorldGoals: h.numeric_value,
         fmGoals: fm?.goals || 0,
-        detail: h.detail,
+        detail: useFmDetail ? `FM: ${fm.matches} matches` : h.detail,
         shirtNumber: shirtMap[h.player_name] || h.shirt_number,
         isFromFm: !!fm,
       };
@@ -806,12 +808,13 @@ app.get('/api/hall-of-fame/:teamName', async (req, res) => {
     // Historical most appearances — same pattern
     const mostApps = historical.filter(h => h.category === 'most_appearances').map(h => {
       const fm = fmStatsMap[h.player_name];
+      const useFmDetail = fm && (!h.numeric_value || h.numeric_value === 0);
       return {
         name: h.player_name,
         apps: h.numeric_value + (fm?.matches || 0),
         realWorldApps: h.numeric_value,
         fmApps: fm?.matches || 0,
-        detail: h.detail,
+        detail: useFmDetail ? `FM: ${fm.goals}G ${fm.assists}A` : h.detail,
         shirtNumber: shirtMap[h.player_name] || h.shirt_number,
         isFromFm: !!fm,
       };
@@ -826,12 +829,13 @@ app.get('/api/hall-of-fame/:teamName', async (req, res) => {
     // Top assisters — same pattern as scorers
     const topAssisters = historical.filter(h => h.category === 'top_assister').map(h => {
       const fm = fmStatsMap[h.player_name];
+      const useFmDetail = fm && (!h.numeric_value || h.numeric_value === 0);
       return {
         name: h.player_name,
         assists: h.numeric_value + (fm?.assists || 0),
         realWorldAssists: h.numeric_value,
         fmAssists: fm?.assists || 0,
-        detail: h.detail,
+        detail: useFmDetail ? `FM: ${fm.matches} matches` : h.detail,
         shirtNumber: shirtMap[h.player_name] || h.shirt_number,
         isFromFm: !!fm,
       };
@@ -2575,8 +2579,12 @@ app.post('/api/upload-stats', async (req, res) => {
         const validAfter = !charAfter || charAfter === ' ' || charAfter === '.';
         return validAfter;
       });
-      if (matches.length > 0) {
+      // Only prompt if MULTIPLE candidates exist (ambiguous).
+      // If exactly 1 match, auto-resolve to that player.
+      if (matches.length >= 2) {
         ambiguousNames[ocrName] = [...matches.map(m => m.name), `Create new "${ocrName}"`];
+      } else if (matches.length === 1) {
+        playerNameResolutions[ocrName] = matches[0].name;
       }
     }
 
