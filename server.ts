@@ -3099,6 +3099,13 @@ app.post('/api/seasons/:id/trophies', async (req, res) => {
     } else {
       await db.run('INSERT INTO season_trophies (season_id, competition, result, details) VALUES (?, ?, ?, ?)', req.params.id, competition, result, details || null);
     }
+    // Auto-add competition to season_competitions if not already present
+    try {
+      const existingComp = await db.get('SELECT id FROM season_competitions WHERE season_id = ? AND competition = ?', req.params.id, competition) as any;
+      if (!existingComp) {
+        await db.run('INSERT INTO season_competitions (season_id, competition) VALUES (?, ?)', req.params.id, competition);
+      }
+    } catch (_) { /* season_competitions might not exist */ }
     const trophies = await db.all('SELECT * FROM season_trophies WHERE season_id = ?', req.params.id);
     res.json(trophies);
   } catch (error: any) {
@@ -3178,10 +3185,22 @@ app.get('/api/seasons/:id/summary', async (req, res) => {
     const season = await db.get('SELECT * FROM seasons WHERE id = ?', seasonId) as any;
     if (!season) return res.status(404).json({ error: 'Season not found' });
 
-    // Get previous season for the same team (by creation order)
-    const prevSeason = await db.get(
-      'SELECT * FROM seasons WHERE team_name = ? AND created_at < ? ORDER BY created_at DESC LIMIT 1',
-      season.team_name, season.created_at) as any;
+    // Get previous season for the same team — must be a season that has matches (already played)
+    // and comes BEFORE the current season by name ordering (e.g. "22/23" < "23/24")
+    const allTeamSeasons = await db.all(
+      'SELECT s.* FROM seasons s WHERE s.team_name = ? AND s.id != ? ORDER BY s.name DESC',
+      season.team_name, seasonId) as any[];
+    let prevSeason: any = null;
+    for (const s of allTeamSeasons) {
+      // Only consider seasons that come before the current one by name
+      if (s.name >= season.name) continue;
+      // Must have at least one match
+      const matchCount = await db.get('SELECT COUNT(*) as c FROM matches WHERE season_id = ?', s.id) as any;
+      if (matchCount?.c > 0) {
+        prevSeason = s;
+        break;
+      }
+    }
 
     const getSeasonData = async (sid: number) => {
       const matches = await db.all('SELECT * FROM matches WHERE season_id = ?', sid) as any[];

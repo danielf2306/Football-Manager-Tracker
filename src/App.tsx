@@ -7601,10 +7601,7 @@ export default function App() {
                       onChange={(e) => { setTrophyCompetition(e.target.value); setTrophyResult(''); }}
                     >
                       <option value="">Select competition...</option>
-                      {(seasonCompetitions.length > 0
-                        ? seasonCompetitions.map(c => c.competition)
-                        : KNOWN_COMPETITIONS
-                      ).map(comp => (
+                      {competitions.filter(c => c !== 'All').map(comp => (
                         <option key={comp} value={comp}>{comp}</option>
                       ))}
                     </select>
@@ -9052,7 +9049,7 @@ export default function App() {
         )}
 
         {/* Competition Analysis Button */}
-        {matches.length > 0 && seasonCompetitions.length > 1 && (
+        {matches.length > 0 && competitions.length > 2 && (
           <div className="flex justify-center">
             <button
               onClick={() => setShowCompetitionAnalysis(true)}
