@@ -5136,7 +5136,7 @@ export default function App() {
                         <button
                           type="button"
                           className="w-full p-4 rounded-lg border border-gray-700/50 bg-[#0f0f1a] hover:bg-gray-800/70 transition-colors text-right"
-                          onClick={() => {
+                          onClick={async () => {
                             if (previousSeasonWithTeam) {
                               const teamName = previousSeasonWithTeam.team_name!;
                               setNewSeasonTeam(teamName);
@@ -5145,7 +5145,25 @@ export default function App() {
                               const detectedCountry = TEAM_COUNTRY_MAP[teamName];
                               if (detectedCountry && COUNTRIES[detectedCountry]) {
                                 setNewSeasonCountry(detectedCountry);
-                                setNewSeasonCompetitions([...COUNTRIES[detectedCountry].localCompetitions]);
+                              }
+                              // Copy competitions from the previous season (includes local + european + custom)
+                              try {
+                                const res = await fetch(`/api/seasons/${previousSeasonWithTeam.id}/competitions`);
+                                if (res.ok) {
+                                  const comps = await res.json();
+                                  const compNames: string[] = (comps || []).map((c: any) => c.competition);
+                                  if (compNames.length > 0) {
+                                    setNewSeasonCompetitions(compNames);
+                                  } else if (detectedCountry && COUNTRIES[detectedCountry]) {
+                                    setNewSeasonCompetitions([...COUNTRIES[detectedCountry].localCompetitions]);
+                                  }
+                                } else if (detectedCountry && COUNTRIES[detectedCountry]) {
+                                  setNewSeasonCompetitions([...COUNTRIES[detectedCountry].localCompetitions]);
+                                }
+                              } catch {
+                                if (detectedCountry && COUNTRIES[detectedCountry]) {
+                                  setNewSeasonCompetitions([...COUNTRIES[detectedCountry].localCompetitions]);
+                                }
                               }
                             }
                             setSeasonCreateMode('from_previous');
@@ -7340,8 +7358,28 @@ export default function App() {
                       {seasonCompetitions.map(c => {
                         const ct = getCompetitionTheme(c.competition);
                         return (
-                        <span key={c.id} className={cn("px-3 py-1.5 rounded-lg text-xs font-medium border", ct.bg, ct.border, ct.color)}>
+                        <span key={c.id} className={cn("inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border", ct.bg, ct.border, ct.color)}>
                           {c.competition}
+                          <button
+                            onClick={() => {
+                              setNotificationModal({
+                                title: 'Remove Competition',
+                                message: `Remove "${c.competition}" from this season? (Matches won't be deleted, only the competition tag.)`,
+                                type: 'warning',
+                                showCancel: true,
+                                confirmLabel: 'Remove',
+                                onConfirm: async () => {
+                                  setNotificationModal(null);
+                                  const remaining = seasonCompetitions.filter(sc => sc.id !== c.id).map(sc => sc.competition);
+                                  await handleSaveCompetitions(remaining);
+                                },
+                              });
+                            }}
+                            className="hover:text-white transition-colors"
+                            title={`Remove ${c.competition}`}
+                          >
+                            <X className="w-3 h-3" />
+                          </button>
                         </span>
                         );
                       })}
