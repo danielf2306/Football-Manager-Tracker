@@ -10780,7 +10780,7 @@ export default function App() {
 
             {/* Option 7: Goal Partnerships (inline) */}
             {matches.length > 0 && goalPartnershipsData?.partnerships?.length > 0 && (() => {
-              const filtered = goalPartnershipsData.partnerships.filter((p: any) => Number(p.count) >= 2);
+              const filtered = goalPartnershipsData.partnerships.filter((p: any) => Number(p.count) >= 8);
               if (filtered.length === 0) return null;
               return (
                 <div id="section-partnerships" style={sectionStyle('section-partnerships')} className="bg-[#12121c] rounded-2xl border border-gray-800 p-3 sm:p-5 shadow-lg shadow-black/30">
@@ -13967,7 +13967,10 @@ export default function App() {
                       const avgXg = data.xgCount > 0 ? (data.xg / data.xgCount) : 0;
                       const compTheme = getCompetitionTheme(comp);
                       return (
-                        <div key={comp} className="bg-[#12121c] rounded-xl border border-gray-800 p-4">
+                        <button key={comp} type="button"
+                          className="bg-[#12121c] rounded-xl border border-gray-800 p-4 text-left w-full hover:border-gray-600 transition-colors"
+                          onClick={() => { setSelectedCompetition(comp); setShowCompetitionAnalysis(false); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
+                        >
                           <div className="flex items-center justify-between mb-3">
                             <span className={cn("text-sm font-bold", compTheme.color)}>{comp}</span>
                             <span className="text-xs text-gray-500">{data.matches} matches</span>
@@ -14009,7 +14012,7 @@ export default function App() {
                               </div>
                             ))}
                           </div>
-                        </div>
+                        </button>
                       );
                     })}
                   </div>
@@ -14698,10 +14701,12 @@ GOOGLE_API_KEY=your_api_key`}
                       }
                     }
 
-                    // Best Partnership
+                    // Best Partnership (minimum 8 shared goals)
                     if (goalPartnershipsData?.partnerships?.length > 0) {
                       const best = goalPartnershipsData.partnerships[0];
-                      awards.push({ title: 'Best Partnership', medal: '\u{1F91D}', playerName: `${best.assister_name} → ${best.scorer_name}`, stat: `${best.count} goal combinations`, icon: <Users className="w-5 h-5 text-pink-400" /> });
+                      if (Number(best.count) >= 8) {
+                        awards.push({ title: 'Best Partnership', medal: '\u{1F91D}', playerName: `${best.assister_name} → ${best.scorer_name}`, stat: `${best.count} goal combinations`, icon: <Users className="w-5 h-5 text-pink-400" /> });
+                      }
                     }
 
                     if (awards.length === 0) return <p className="text-sm text-gray-500 text-center py-8">Not enough data for awards (need 10+ appearances)</p>;
