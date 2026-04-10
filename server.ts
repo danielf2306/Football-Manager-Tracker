@@ -3562,7 +3562,48 @@ app.get('/api/teams/:teamName/overview', async (req, res) => {
       const sGF = sMatches.reduce((acc, m) => acc + m.goals_for, 0);
       const sGA = sMatches.reduce((acc, m) => acc + m.goals_against, 0);
       const sTrophies = allTrophies.filter(t => t.season_id === s.id);
-      return { id: s.id, name: s.name, matches: sMatches.length, wins: sWins, draws: sDraws, losses: sLosses, goalsFor: sGF, goalsAgainst: sGA, trophies: sTrophies };
+      // Per-season advanced stats
+      const sAdv = sMatches.filter(m => m.has_advanced_stats !== 0);
+      const sAdvCount = sAdv.length;
+      let sTotPos = 0, sCntPos = 0, sTotXg = 0, sCntXg = 0, sTotOppda = 0, sCntOppda = 0;
+      let sTotPass = 0, sCntPass = 0, sTotShots = 0, sTotSOT = 0;
+      let sTotCorners = 0, sCntCorners = 0, sTotClear = 0, sCntClear = 0, sTotFinal = 0;
+      let sTotFouls = 0, sTotOffsides = 0, sTotWood = 0, sCntWood = 0;
+      let sTotCrossC = 0, sTotCrossT = 0;
+      for (const m of sAdv) {
+        if (m.possession) { sTotPos += m.possession; sCntPos++; }
+        if (m.xg) { sTotXg += m.xg; sCntXg++; }
+        if (m.oppda) { sTotOppda += m.oppda; sCntOppda++; }
+        if (m.pass_accuracy) { sTotPass += m.pass_accuracy; sCntPass++; }
+        sTotShots += m.total_shots || 0;
+        sTotSOT += m.shots_on_target || 0;
+        if (m.corners != null) { sTotCorners += m.corners; sCntCorners++; }
+        if (m.clear_cut_chances != null) { sTotClear += m.clear_cut_chances; sCntClear++; }
+        sTotFinal += m.final_third_passes || 0;
+        sTotFouls += m.fouls || 0;
+        sTotOffsides += m.offsides || 0;
+        if (m.woodwork != null) { sTotWood += m.woodwork; sCntWood++; }
+        sTotCrossC += m.crosses_completed || 0;
+        sTotCrossT += m.crosses_total || 0;
+      }
+      const advStats = sAdvCount > 0 ? {
+        possession: sCntPos > 0 ? sTotPos / sCntPos : null,
+        xg: sCntXg > 0 ? sTotXg / sCntXg : null,
+        oppda: sCntOppda > 0 ? sTotOppda / sCntOppda : null,
+        passAccuracy: sCntPass > 0 ? sTotPass / sCntPass : null,
+        shotConversion: sTotShots > 0 ? (sGF / sTotShots) * 100 : null,
+        shotsOnTargetPct: sTotShots > 0 ? (sTotSOT / sTotShots) * 100 : null,
+        crossingAccuracy: sTotCrossT > 0 ? (sTotCrossC / sTotCrossT) * 100 : null,
+        shotsPerMatch: sAdvCount > 0 ? sTotShots / sAdvCount : null,
+        shotsOnTargetPerMatch: sAdvCount > 0 ? sTotSOT / sAdvCount : null,
+        cornersPerMatch: sCntCorners > 0 ? sTotCorners / sCntCorners : null,
+        clearCutChancesPerMatch: sCntClear > 0 ? sTotClear / sCntClear : null,
+        finalThirdPassesPerMatch: sAdvCount > 0 ? sTotFinal / sAdvCount : null,
+        foulsPerMatch: sAdvCount > 0 ? sTotFouls / sAdvCount : null,
+        offsidesPerMatch: sAdvCount > 0 ? sTotOffsides / sAdvCount : null,
+        woodworkPerMatch: sCntWood > 0 ? sTotWood / sCntWood : null,
+      } : null;
+      return { id: s.id, name: s.name, matches: sMatches.length, wins: sWins, draws: sDraws, losses: sLosses, goalsFor: sGF, goalsAgainst: sGA, trophies: sTrophies, advancedStats: advStats, advancedMatchCount: sAdvCount };
     });
 
     // Top opponents

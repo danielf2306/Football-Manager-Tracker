@@ -670,6 +670,7 @@ export default function App() {
   const [newGoalEventMinute, setNewGoalEventMinute] = useState('');
   const [addingAssistForPlayer, setAddingAssistForPlayer] = useState<{ index: number; name: string } | null>(null);
   const [streakDetail, setStreakDetail] = useState<{ title: string; matches: StreakMatch[]; playerName?: string; statKey?: 'goals' | 'assists' } | null>(null);
+  const [statDetailModal, setStatDetailModal] = useState<{ label: string; statKey: string; unit?: string; higherIsBetter: boolean } | null>(null);
   const [showAllRatings, setShowAllRatings] = useState(false);
   const [addingCardType, setAddingCardType] = useState<'yellow' | 'red' | null>(null);
   const [showMomentumOrForm, setShowMomentumOrForm] = useState<'momentum' | 'form'>('momentum');
@@ -4381,25 +4382,28 @@ export default function App() {
               </p>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                 {[
-                  { label: 'Possession', value: teamOverviewData.stats.avgPossession > 0 ? `${teamOverviewData.stats.avgPossession.toFixed(1)}%` : '-' },
-                  { label: 'xG', value: teamOverviewData.stats.avgXg > 0 ? teamOverviewData.stats.avgXg.toFixed(2) : '-' },
-                  { label: 'OPPDA', value: teamOverviewData.stats.avgOppda > 0 ? teamOverviewData.stats.avgOppda.toFixed(2) : '-', subtitle: 'lower is better' },
-                  { label: 'Shot Conversion', value: teamOverviewData.stats.shotConversion > 0 ? `${teamOverviewData.stats.shotConversion.toFixed(1)}%` : '-' },
-                  { label: 'Shots on Target', value: teamOverviewData.stats.shotsOnTargetPct > 0 ? `${teamOverviewData.stats.shotsOnTargetPct.toFixed(1)}%` : '-', subtitle: teamOverviewData.stats.totalShots ? `${teamOverviewData.stats.totalShotsOnTarget}/${teamOverviewData.stats.totalShots}` : undefined },
-                  { label: 'Pass Accuracy', value: teamOverviewData.stats.avgPassAccuracy > 0 ? `${teamOverviewData.stats.avgPassAccuracy.toFixed(1)}%` : '-' },
-                  { label: 'Crossing Accuracy', value: teamOverviewData.stats.crossingAccuracy > 0 ? `${teamOverviewData.stats.crossingAccuracy.toFixed(1)}%` : '-', subtitle: teamOverviewData.stats.totalCrossesTotal ? `${teamOverviewData.stats.totalCrossesCompleted}/${teamOverviewData.stats.totalCrossesTotal}` : undefined },
-                  { label: 'Shots/Match', value: teamOverviewData.stats.advancedMatchCount > 0 ? (teamOverviewData.stats.totalShots / teamOverviewData.stats.advancedMatchCount).toFixed(1) : '-' },
-                  { label: 'On Target/Match', value: teamOverviewData.stats.advancedMatchCount > 0 ? (teamOverviewData.stats.totalShotsOnTarget / teamOverviewData.stats.advancedMatchCount).toFixed(1) : '-' },
-                  { label: 'Corners/Match', value: teamOverviewData.stats.countCorners > 0 ? (teamOverviewData.stats.totalCorners / teamOverviewData.stats.countCorners).toFixed(1) : '-' },
-                  { label: 'Clear Cut Chances', value: teamOverviewData.stats.countClearCutChances > 0 ? (teamOverviewData.stats.totalClearCutChances / teamOverviewData.stats.countClearCutChances).toFixed(1) : '-', subtitle: 'per match avg' },
-                  { label: 'Final Third Passes', value: teamOverviewData.stats.totalFinalThirdPasses > 0 ? (teamOverviewData.stats.totalFinalThirdPasses / teamOverviewData.stats.advancedMatchCount).toFixed(1) : '-', subtitle: 'per match avg' },
-                  { label: 'Fouls/Match', value: teamOverviewData.stats.advancedMatchCount > 0 ? (teamOverviewData.stats.totalFouls / teamOverviewData.stats.advancedMatchCount).toFixed(1) : '-', subtitle: 'lower is better' },
-                  { label: 'Offsides/Match', value: teamOverviewData.stats.advancedMatchCount > 0 ? (teamOverviewData.stats.totalOffsides / teamOverviewData.stats.advancedMatchCount).toFixed(1) : '-', subtitle: 'lower is better' },
-                  { label: 'Woodwork/Match', value: teamOverviewData.stats.countWoodwork > 0 ? (teamOverviewData.stats.totalWoodwork / teamOverviewData.stats.countWoodwork).toFixed(1) : '-' },
+                  { label: 'Possession', value: teamOverviewData.stats.avgPossession > 0 ? `${teamOverviewData.stats.avgPossession.toFixed(1)}%` : '-', statKey: 'possession', unit: '%', higherIsBetter: true },
+                  { label: 'xG', value: teamOverviewData.stats.avgXg > 0 ? teamOverviewData.stats.avgXg.toFixed(2) : '-', statKey: 'xg', higherIsBetter: true },
+                  { label: 'OPPDA', value: teamOverviewData.stats.avgOppda > 0 ? teamOverviewData.stats.avgOppda.toFixed(2) : '-', subtitle: 'lower is better', statKey: 'oppda', higherIsBetter: false },
+                  { label: 'Shot Conversion', value: teamOverviewData.stats.shotConversion > 0 ? `${teamOverviewData.stats.shotConversion.toFixed(1)}%` : '-', statKey: 'shotConversion', unit: '%', higherIsBetter: true },
+                  { label: 'Shots on Target', value: teamOverviewData.stats.shotsOnTargetPct > 0 ? `${teamOverviewData.stats.shotsOnTargetPct.toFixed(1)}%` : '-', subtitle: teamOverviewData.stats.totalShots ? `${teamOverviewData.stats.totalShotsOnTarget}/${teamOverviewData.stats.totalShots}` : undefined, statKey: 'shotsOnTargetPct', unit: '%', higherIsBetter: true },
+                  { label: 'Pass Accuracy', value: teamOverviewData.stats.avgPassAccuracy > 0 ? `${teamOverviewData.stats.avgPassAccuracy.toFixed(1)}%` : '-', statKey: 'passAccuracy', unit: '%', higherIsBetter: true },
+                  { label: 'Crossing Accuracy', value: teamOverviewData.stats.crossingAccuracy > 0 ? `${teamOverviewData.stats.crossingAccuracy.toFixed(1)}%` : '-', subtitle: teamOverviewData.stats.totalCrossesTotal ? `${teamOverviewData.stats.totalCrossesCompleted}/${teamOverviewData.stats.totalCrossesTotal}` : undefined, statKey: 'crossingAccuracy', unit: '%', higherIsBetter: true },
+                  { label: 'Shots/Match', value: teamOverviewData.stats.advancedMatchCount > 0 ? (teamOverviewData.stats.totalShots / teamOverviewData.stats.advancedMatchCount).toFixed(1) : '-', statKey: 'shotsPerMatch', higherIsBetter: true },
+                  { label: 'On Target/Match', value: teamOverviewData.stats.advancedMatchCount > 0 ? (teamOverviewData.stats.totalShotsOnTarget / teamOverviewData.stats.advancedMatchCount).toFixed(1) : '-', statKey: 'shotsOnTargetPerMatch', higherIsBetter: true },
+                  { label: 'Corners/Match', value: teamOverviewData.stats.countCorners > 0 ? (teamOverviewData.stats.totalCorners / teamOverviewData.stats.countCorners).toFixed(1) : '-', statKey: 'cornersPerMatch', higherIsBetter: true },
+                  { label: 'Clear Cut Chances', value: teamOverviewData.stats.countClearCutChances > 0 ? (teamOverviewData.stats.totalClearCutChances / teamOverviewData.stats.countClearCutChances).toFixed(1) : '-', subtitle: 'per match avg', statKey: 'clearCutChancesPerMatch', higherIsBetter: true },
+                  { label: 'Final Third Passes', value: teamOverviewData.stats.totalFinalThirdPasses > 0 ? (teamOverviewData.stats.totalFinalThirdPasses / teamOverviewData.stats.advancedMatchCount).toFixed(1) : '-', subtitle: 'per match avg', statKey: 'finalThirdPassesPerMatch', higherIsBetter: true },
+                  { label: 'Fouls/Match', value: teamOverviewData.stats.advancedMatchCount > 0 ? (teamOverviewData.stats.totalFouls / teamOverviewData.stats.advancedMatchCount).toFixed(1) : '-', subtitle: 'lower is better', statKey: 'foulsPerMatch', higherIsBetter: false },
+                  { label: 'Offsides/Match', value: teamOverviewData.stats.advancedMatchCount > 0 ? (teamOverviewData.stats.totalOffsides / teamOverviewData.stats.advancedMatchCount).toFixed(1) : '-', subtitle: 'lower is better', statKey: 'offsidesPerMatch', higherIsBetter: false },
+                  { label: 'Woodwork/Match', value: teamOverviewData.stats.countWoodwork > 0 ? (teamOverviewData.stats.totalWoodwork / teamOverviewData.stats.countWoodwork).toFixed(1) : '-', statKey: 'woodworkPerMatch', higherIsBetter: true },
                   { label: 'Penalties', value: `${teamOverviewData.stats.totalPenaltiesScored}/${teamOverviewData.stats.totalPenaltiesWon}`, subtitle: 'scored / won' },
                   { label: 'Own Goals', value: teamOverviewData.stats.totalOwnGoals || 0, subtitle: 'opponent o.g.' },
-                ].filter(s => s.value !== '-' && s.value !== '0').map(s => (
-                  <div key={s.label} className="bg-[#0a0a15] rounded-lg p-2.5 text-center border border-gray-800/30">
+                ].filter(s => s.value !== '-' && s.value !== '0').map((s: any) => (
+                  <div key={s.label}
+                    className={cn("bg-[#0a0a15] rounded-lg p-2.5 text-center border border-gray-800/30", s.statKey && "hover:border-gray-600 cursor-pointer transition-colors")}
+                    onClick={s.statKey ? () => setStatDetailModal({ label: s.label, statKey: s.statKey, unit: s.unit, higherIsBetter: s.higherIsBetter }) : undefined}
+                  >
                     <div className="text-[9px] text-gray-500 uppercase tracking-wider">{s.label}</div>
                     <div className="text-sm font-bold text-white">{s.value}</div>
                     {s.subtitle && <div className="text-[8px] text-gray-600 mt-0.5">{s.subtitle}</div>}
@@ -12800,6 +12804,91 @@ export default function App() {
               </motion.div>
             </motion.div>
           )}
+
+          {/* Stat Detail Modal: best value + per-season averages (min 45 matches) */}
+          {statDetailModal && teamOverviewData && (() => {
+            const qualifyingSeasons = (teamOverviewData.seasons || [])
+              .filter((s: any) => s.matches >= 45 && s.advancedStats && s.advancedStats[statDetailModal.statKey] != null)
+              .map((s: any) => ({ name: s.name, matches: s.matches, value: s.advancedStats[statDetailModal.statKey] }));
+            const formatValue = (v: number) => {
+              if (statDetailModal.unit === '%') return `${v.toFixed(1)}%`;
+              if (['xg', 'oppda'].includes(statDetailModal.statKey)) return v.toFixed(2);
+              return v.toFixed(1);
+            };
+            // Find best value across qualifying seasons
+            const best = qualifyingSeasons.length > 0
+              ? qualifyingSeasons.reduce((b: any, s: any) =>
+                  statDetailModal.higherIsBetter
+                    ? (s.value > b.value ? s : b)
+                    : (s.value < b.value ? s : b)
+                , qualifyingSeasons[0])
+              : null;
+            // Sort seasons by season name ascending
+            const sortedSeasons = [...qualifyingSeasons].sort((a: any, b: any) => (a.name || '').localeCompare(b.name || ''));
+            return (
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4"
+                onClick={() => setStatDetailModal(null)}
+              >
+                <motion.div
+                  initial={{ scale: 0.9, opacity: 0 }}
+                  animate={{ scale: 1, opacity: 1 }}
+                  exit={{ scale: 0.9, opacity: 0 }}
+                  className="bg-[#12121c] rounded-2xl border border-gray-800 shadow-2xl max-w-md w-full max-h-[80vh] overflow-hidden"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <div className="px-5 py-4 border-b border-gray-800 flex items-center justify-between">
+                    <h3 className="text-lg font-bold text-white flex items-center gap-2">
+                      <Activity className="w-5 h-5" style={{ color: theme.primary }} />
+                      {statDetailModal.label}
+                    </h3>
+                    <button onClick={() => setStatDetailModal(null)} className="text-gray-500 hover:text-white transition-colors">
+                      <X className="w-5 h-5" />
+                    </button>
+                  </div>
+                  <div className="overflow-y-auto max-h-[60vh]">
+                    {best ? (
+                      <>
+                        {/* Best value */}
+                        <div className="px-5 py-4 bg-amber-500/5 border-b border-amber-500/20">
+                          <div className="text-[10px] text-amber-400 uppercase tracking-wider font-semibold mb-1 flex items-center gap-1">
+                            <Trophy className="w-3 h-3" /> All-Time Best
+                          </div>
+                          <div className="flex items-baseline gap-3">
+                            <span className="text-2xl font-extrabold text-amber-400">{formatValue(best.value)}</span>
+                            <span className="text-sm text-gray-400">{best.name}</span>
+                            <span className="text-[10px] text-gray-500 ml-auto">{best.matches} matches</span>
+                          </div>
+                        </div>
+                        {/* Per-season averages */}
+                        <div className="px-5 py-3">
+                          <div className="text-[10px] text-gray-500 uppercase tracking-wider font-semibold mb-2">Per-Season Averages <span className="text-gray-600 normal-case">(min 45 matches)</span></div>
+                          <div className="space-y-1.5">
+                            {sortedSeasons.map((s: any) => (
+                              <div key={s.name} className={cn("flex items-center justify-between px-3 py-2 rounded-lg", s.name === best.name ? "bg-amber-500/10 border border-amber-500/30" : "bg-[#0a0a15] border border-gray-800/50")}>
+                                <div>
+                                  <div className="text-sm font-medium text-white">{s.name}</div>
+                                  <div className="text-[10px] text-gray-500">{s.matches} matches</div>
+                                </div>
+                                <div className={cn("text-base font-bold", s.name === best.name ? "text-amber-400" : "text-white")}>{formatValue(s.value)}</div>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      </>
+                    ) : (
+                      <div className="px-5 py-8 text-center text-gray-500 text-sm">
+                        No seasons with 45+ matches have data for this stat yet.
+                      </div>
+                    )}
+                  </div>
+                </motion.div>
+              </motion.div>
+            );
+          })()}
 
           {statDrillDown && (
             <motion.div
