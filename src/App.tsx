@@ -9140,7 +9140,7 @@ export default function App() {
         )}
 
         {/* Feature Action Bar */}
-        {selectedSeason && matches.length > 0 && (
+        {selectedSeason && (
           <div style={{ order: -9 }} className="flex flex-wrap items-center gap-2 mb-2">
             <Button variant="ghost" size="sm" className="text-gray-400 hover:text-white bg-[#12121c] border border-gray-800 hover:border-gray-700 text-xs gap-1.5" onClick={() => { setShowPowerRankings(true); fetchPowerRankings(); }}>
               <TrendingUp className="w-3.5 h-3.5" /> Power Rankings
@@ -9222,7 +9222,7 @@ export default function App() {
         )}
 
         {/* Competition Analysis Button */}
-        {matches.length > 0 && competitions.length > 2 && (
+        {selectedSeason && competitions.length > 2 && (
           <div className="flex justify-center">
             <button
               onClick={() => setShowCompetitionAnalysis(true)}
