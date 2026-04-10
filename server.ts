@@ -3588,12 +3588,18 @@ app.get('/api/teams/:teamName/overview', async (req, res) => {
     // Win streak
     let bestWinStreak = 0, currWinStreak = 0;
     let bestWinStreakMatches: any[] = [], currWinStreakMatches: any[] = [];
+    // League win streak
+    let bestLeagueWinStreak = 0, currLeagueWinStreak = 0;
+    let bestLeagueWinStreakMatches: any[] = [], currLeagueWinStreakMatches: any[] = [];
     // Clean sheet streak
     let bestCSStreak = 0, currCSStreak = 0;
     let bestCSStreakMatches: any[] = [], currCSStreakMatches: any[] = [];
     // Unbeaten streak
     let bestUnbeatenStreak = 0, currUnbeatenStreak = 0;
     let bestUnbeatenStreakMatches: any[] = [], currUnbeatenStreakMatches: any[] = [];
+    // Scoring streak (at least 1 goal per match)
+    let bestScoringRun = 0, currScoringRun = 0;
+    let bestScoringRunMatches: any[] = [], currScoringRunMatches: any[] = [];
 
     sortedMatches.forEach((m: any) => {
       const info = { id: m.id, opponent: m.opponent, match_date: m.match_date, competition: m.competition, goals_for: m.goals_for, goals_against: m.goals_against };
@@ -3603,6 +3609,14 @@ app.get('/api/teams/:teamName/overview', async (req, res) => {
         currWinStreak++; currWinStreakMatches.push(info);
         if (currWinStreak > bestWinStreak) { bestWinStreak = currWinStreak; bestWinStreakMatches = [...currWinStreakMatches]; }
       } else { currWinStreak = 0; currWinStreakMatches = []; }
+
+      // League win streak (Ligat Ha'Al only)
+      if (m.competition === "Ligat Ha'Al") {
+        if (m.goals_for > m.goals_against) {
+          currLeagueWinStreak++; currLeagueWinStreakMatches.push(info);
+          if (currLeagueWinStreak > bestLeagueWinStreak) { bestLeagueWinStreak = currLeagueWinStreak; bestLeagueWinStreakMatches = [...currLeagueWinStreakMatches]; }
+        } else { currLeagueWinStreak = 0; currLeagueWinStreakMatches = []; }
+      }
 
       // Clean sheet streak
       if (m.goals_against === 0) {
@@ -3615,6 +3629,12 @@ app.get('/api/teams/:teamName/overview', async (req, res) => {
         currUnbeatenStreak++; currUnbeatenStreakMatches.push(info);
         if (currUnbeatenStreak > bestUnbeatenStreak) { bestUnbeatenStreak = currUnbeatenStreak; bestUnbeatenStreakMatches = [...currUnbeatenStreakMatches]; }
       } else { currUnbeatenStreak = 0; currUnbeatenStreakMatches = []; }
+
+      // Scoring run (at least 1 goal scored)
+      if (m.goals_for > 0) {
+        currScoringRun++; currScoringRunMatches.push(info);
+        if (currScoringRun > bestScoringRun) { bestScoringRun = currScoringRun; bestScoringRunMatches = [...currScoringRunMatches]; }
+      } else { currScoringRun = 0; currScoringRunMatches = []; }
     });
 
     // Player scoring streak (all-time best)
@@ -3677,9 +3697,17 @@ app.get('/api/teams/:teamName/overview', async (req, res) => {
       opponents,
       allTimeStreaks: {
         bestWinStreak, bestWinStreakMatches,
+        bestLeagueWinStreak, bestLeagueWinStreakMatches,
         bestCleanSheetStreak: bestCSStreak, bestCleanSheetStreakMatches: bestCSStreakMatches,
         bestUnbeatenStreak, bestUnbeatenStreakMatches,
+        bestScoringRun, bestScoringRunMatches,
         bestScoringStreak,
+        // Current active streaks across all seasons
+        currentWinStreak: currWinStreak, currentWinStreakMatches: currWinStreakMatches,
+        currentLeagueWinStreak: currLeagueWinStreak, currentLeagueWinStreakMatches: currLeagueWinStreakMatches,
+        currentCleanSheetStreak: currCSStreak, currentCleanSheetStreakMatches: currCSStreakMatches,
+        currentUnbeatenStreak: currUnbeatenStreak, currentUnbeatenStreakMatches: currUnbeatenStreakMatches,
+        currentScoringRun: currScoringRun, currentScoringRunMatches: currScoringRunMatches,
       },
     });
   } catch (error: any) {

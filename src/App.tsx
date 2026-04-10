@@ -4563,6 +4563,62 @@ export default function App() {
             {/* All-Time Best Streaks */}
             {teamOverviewData.allTimeStreaks && (
               <div id="home-streaks" style={homeSectionStyle('home-streaks')} className="bg-[#12121c] rounded-xl border border-gray-800 overflow-hidden">
+                {/* Current active streaks across all seasons */}
+                {(teamOverviewData.allTimeStreaks.currentWinStreak > 0 || teamOverviewData.allTimeStreaks.currentUnbeatenStreak > 0 || teamOverviewData.allTimeStreaks.currentCleanSheetStreak > 0 || teamOverviewData.allTimeStreaks.currentScoringRun > 0) && (
+                  <>
+                    <div className="px-4 py-3 border-b border-gray-800 flex items-center gap-2">
+                      <Flame className="w-4 h-4 text-emerald-400" />
+                      <p className="text-[10px] sm:text-xs text-gray-400 uppercase tracking-wider font-semibold">Current Streaks (Across Seasons)</p>
+                    </div>
+                    <div className="divide-y divide-gray-800/80">
+                      {teamOverviewData.allTimeStreaks.currentWinStreak > 0 && (
+                        <StreakItem
+                          label="Current Win Streak"
+                          value={teamOverviewData.allTimeStreaks.currentWinStreak}
+                          suffix="Matches"
+                          icon={<Trophy className="w-4 h-4 text-amber-500" />}
+                          onClick={teamOverviewData.allTimeStreaks.currentWinStreakMatches?.length > 0 ? () => setStreakDetail({ title: 'Current Win Streak', matches: teamOverviewData.allTimeStreaks.currentWinStreakMatches }) : undefined}
+                        />
+                      )}
+                      {teamOverviewData.allTimeStreaks.currentLeagueWinStreak > 0 && (
+                        <StreakItem
+                          label="Current League Win Streak"
+                          value={teamOverviewData.allTimeStreaks.currentLeagueWinStreak}
+                          suffix="Matches"
+                          icon={<Trophy className="w-4 h-4 text-amber-400" />}
+                          onClick={teamOverviewData.allTimeStreaks.currentLeagueWinStreakMatches?.length > 0 ? () => setStreakDetail({ title: 'Current League Win Streak', matches: teamOverviewData.allTimeStreaks.currentLeagueWinStreakMatches }) : undefined}
+                        />
+                      )}
+                      {teamOverviewData.allTimeStreaks.currentUnbeatenStreak > 0 && (
+                        <StreakItem
+                          label="Current Unbeaten Streak"
+                          value={teamOverviewData.allTimeStreaks.currentUnbeatenStreak}
+                          suffix="Matches"
+                          icon={<Shield className="w-4 h-4 text-emerald-500" />}
+                          onClick={teamOverviewData.allTimeStreaks.currentUnbeatenStreakMatches?.length > 0 ? () => setStreakDetail({ title: 'Current Unbeaten Streak', matches: teamOverviewData.allTimeStreaks.currentUnbeatenStreakMatches }) : undefined}
+                        />
+                      )}
+                      {teamOverviewData.allTimeStreaks.currentCleanSheetStreak > 0 && (
+                        <StreakItem
+                          label="Current Clean Sheet Streak"
+                          value={teamOverviewData.allTimeStreaks.currentCleanSheetStreak}
+                          suffix="Matches"
+                          icon={<Shield className="w-4 h-4 text-blue-500" />}
+                          onClick={teamOverviewData.allTimeStreaks.currentCleanSheetStreakMatches?.length > 0 ? () => setStreakDetail({ title: 'Current Clean Sheet Streak', matches: teamOverviewData.allTimeStreaks.currentCleanSheetStreakMatches }) : undefined}
+                        />
+                      )}
+                      {teamOverviewData.allTimeStreaks.currentScoringRun > 0 && (
+                        <StreakItem
+                          label="Current Scoring Run"
+                          value={teamOverviewData.allTimeStreaks.currentScoringRun}
+                          suffix="Matches"
+                          icon={<Target className="w-4 h-4 text-rose-400" />}
+                          onClick={teamOverviewData.allTimeStreaks.currentScoringRunMatches?.length > 0 ? () => setStreakDetail({ title: 'Current Scoring Run', matches: teamOverviewData.allTimeStreaks.currentScoringRunMatches }) : undefined}
+                        />
+                      )}
+                    </div>
+                  </>
+                )}
                 <div className="px-4 py-3 border-b border-gray-800 flex items-center gap-2">
                   <Flame className="w-4 h-4 text-orange-400" />
                   <p className="text-[10px] sm:text-xs text-gray-400 uppercase tracking-wider font-semibold">All-Time Best Streaks</p>
@@ -4575,6 +4631,15 @@ export default function App() {
                       suffix="Matches"
                       icon={<Trophy className="w-4 h-4 text-amber-500" />}
                       onClick={teamOverviewData.allTimeStreaks.bestWinStreakMatches?.length > 0 ? () => setStreakDetail({ title: 'All-Time Best Win Streak', matches: teamOverviewData.allTimeStreaks.bestWinStreakMatches }) : undefined}
+                    />
+                  )}
+                  {teamOverviewData.allTimeStreaks.bestLeagueWinStreak > 0 && (
+                    <StreakItem
+                      label="Best League Win Streak"
+                      value={teamOverviewData.allTimeStreaks.bestLeagueWinStreak}
+                      suffix="Matches"
+                      icon={<Trophy className="w-4 h-4 text-amber-400" />}
+                      onClick={teamOverviewData.allTimeStreaks.bestLeagueWinStreakMatches?.length > 0 ? () => setStreakDetail({ title: 'All-Time Best League Win Streak', matches: teamOverviewData.allTimeStreaks.bestLeagueWinStreakMatches }) : undefined}
                     />
                   )}
                   {teamOverviewData.allTimeStreaks.bestUnbeatenStreak > 0 && (
@@ -4593,6 +4658,15 @@ export default function App() {
                       suffix="Matches"
                       icon={<Shield className="w-4 h-4 text-blue-500" />}
                       onClick={teamOverviewData.allTimeStreaks.bestCleanSheetStreakMatches?.length > 0 ? () => setStreakDetail({ title: 'All-Time Best Clean Sheet Streak', matches: teamOverviewData.allTimeStreaks.bestCleanSheetStreakMatches }) : undefined}
+                    />
+                  )}
+                  {teamOverviewData.allTimeStreaks.bestScoringRun > 0 && (
+                    <StreakItem
+                      label="Best Scoring Run"
+                      value={teamOverviewData.allTimeStreaks.bestScoringRun}
+                      suffix="Matches"
+                      icon={<Target className="w-4 h-4 text-rose-400" />}
+                      onClick={teamOverviewData.allTimeStreaks.bestScoringRunMatches?.length > 0 ? () => setStreakDetail({ title: 'All-Time Best Scoring Run', matches: teamOverviewData.allTimeStreaks.bestScoringRunMatches }) : undefined}
                     />
                   )}
                   {teamOverviewData.allTimeStreaks.bestScoringStreak && teamOverviewData.allTimeStreaks.bestScoringStreak.maxMatches > 0 && (
