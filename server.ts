@@ -2114,12 +2114,22 @@ app.post('/api/upload-stats', async (req, res) => {
       - Pay careful attention to which COMPETITION each match belongs to. Different matches may be from different competitions.
 
       The competition for each match must be one of: 'CL Qualifiers', 'Champions League', 'Europa League', 'EL Qualifiers', 'Conference League', 'ECL Qualifiers', 'Toto Cup', 'Super Cup', 'Ligat Ha\\'Al', 'State Cup', 'Premier League', 'FA Cup', 'EFL Cup', 'Community Shield', 'La Liga', 'Copa del Rey', 'Supercopa de España', 'Bundesliga', 'DFB-Pokal', 'DFL-Supercup', 'Serie A', 'Coppa Italia', 'Supercoppa Italiana', 'Ligue 1', 'Coupe de France', 'Trophée des Champions', 'Liga Portugal', 'Taça de Portugal', 'Supertaça', 'Eredivisie', 'KNVB Cup', 'Johan Cruyff Shield', 'Scottish Premiership', 'Scottish Cup', 'Scottish League Cup', 'Süper Lig', 'Turkish Cup', 'Turkish Super Cup', 'Liga Profesional', 'Copa Argentina', 'Trofeo de Campeones', 'Brasileirão', 'Copa do Brasil', 'Supercopa do Brasil'.
-      NOTE: The screenshots are from the Israeli Football Manager. Map Hebrew competition names as follows:
-      'ליגת העל' → 'Ligat Ha'Al', 'גביע המדינה' → 'State Cup', 'גביע הטוטו' → 'Toto Cup',
-      'ליגת האלופות' → 'Champions League', 'מוקדמות ליגת האלופות' → 'CL Qualifiers',
-      'הליגה האירופית' / 'יורופה ליג' → 'Europa League', 'מוקדמות הליגה האירופית' / 'מוקדמות יורופה ליג' → 'EL Qualifiers',
-      'קונפרנס ליג' → 'Conference League', 'מוקדמות קונפרנס ליג' → 'ECL Qualifiers',
-      'אלוף האלופים' → 'Super Cup'.
+      NOTE: The screenshots are from the Israeli Football Manager. Map Hebrew competition names EXACTLY as follows. Read the Hebrew text CHARACTER-BY-CHARACTER — do NOT guess based on visual similarity:
+        • 'ליגת העל' (league, the premier Israeli league) → 'Ligat Ha\\'Al'
+        • 'גביע המדינה' (state cup, a knockout cup tournament — NOTE: this is NOT the league, it is the domestic cup. The word 'גביע' means "cup") → 'State Cup'
+        • 'גביע הטוטו' (toto cup, another knockout tournament — also contains 'גביע' meaning "cup") → 'Toto Cup'
+        • 'אלוף האלופים' (super cup, a one-match trophy between league and cup winners — the literal translation is "champion of champions") → 'Super Cup'
+        • 'ליגת האלופות' (European Champions League, contains 'אלופות' = "champions") → 'Champions League'
+        • 'מוקדמות ליגת האלופות' → 'CL Qualifiers'
+        • 'הליגה האירופית' / 'יורופה ליג' → 'Europa League'
+        • 'מוקדמות הליגה האירופית' / 'מוקדמות יורופה ליג' → 'EL Qualifiers'
+        • 'קונפרנס ליג' → 'Conference League'
+        • 'מוקדמות קונפרנס ליג' → 'ECL Qualifiers'
+      CRITICAL DISTINCTION RULES:
+        1. If the Hebrew text starts with 'גביע' (meaning "cup"), it is DEFINITELY a cup competition, NOT a league. 'גביע המדינה' is 'State Cup', NEVER 'Ligat Ha\\'Al'.
+        2. 'ליגת העל' and 'ליגת האלופות' both start with 'ליגת' but are DIFFERENT: 'העל' = domestic Israeli league ('Ligat Ha\\'Al'), 'האלופות' = European Champions League.
+        3. 'אלוף האלופים' (Super Cup) contains 'אלוף' which is similar to 'אלופות' (Champions League). They are DIFFERENT — 'אלוף האלופים' with 'האלופים' (plural with ה) is the Israeli Super Cup, 'ליגת האלופות' with 'האלופות' is European Champions League.
+        4. When in doubt, check the tournament format visible in the screenshot: leagues show a table/standings, cups show a bracket or single knockout match.
 
       ============================================================
       CRITICAL TEAM IDENTIFICATION RULES:
