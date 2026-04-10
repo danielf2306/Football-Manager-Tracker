@@ -3561,6 +3561,8 @@ app.get('/api/teams/:teamName/overview', async (req, res) => {
       const sLosses = sMatches.filter(m => m.goals_for < m.goals_against).length;
       const sGF = sMatches.reduce((acc, m) => acc + m.goals_for, 0);
       const sGA = sMatches.reduce((acc, m) => acc + m.goals_against, 0);
+      const sCleanSheets = sMatches.filter(m => m.goals_against === 0).length;
+      const sWinRate = sMatches.length > 0 ? (sWins / sMatches.length) * 100 : 0;
       const sTrophies = allTrophies.filter(t => t.season_id === s.id);
       // Per-season advanced stats
       const sAdv = sMatches.filter(m => m.has_advanced_stats !== 0);
@@ -3616,7 +3618,7 @@ app.get('/api/teams/:teamName/overview', async (req, res) => {
         advStats.offsidesPerMatch = sTotOffsides / sAdvCount;
         advStats.woodworkPerMatch = sCntWood > 0 ? sTotWood / sCntWood : null;
       }
-      return { id: s.id, name: s.name, matches: sMatches.length, wins: sWins, draws: sDraws, losses: sLosses, goalsFor: sGF, goalsAgainst: sGA, trophies: sTrophies, advancedStats: advStats, advancedMatchCount: sAdvCount };
+      return { id: s.id, name: s.name, matches: sMatches.length, wins: sWins, draws: sDraws, losses: sLosses, goalsFor: sGF, goalsAgainst: sGA, cleanSheets: sCleanSheets, winRate: sWinRate, trophies: sTrophies, advancedStats: advStats, advancedMatchCount: sAdvCount };
     });
 
     // Top opponents

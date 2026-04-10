@@ -4334,44 +4334,53 @@ export default function App() {
 
             {/* Overall Record */}
             <div id="home-record" style={homeSectionStyle('home-record')} className="grid grid-cols-4 gap-2 sm:gap-3">
-              <div className="bg-[#12121c] rounded-xl border border-gray-800 p-3 sm:p-4 text-center">
+              <button className="bg-[#12121c] rounded-xl border border-gray-800 p-3 sm:p-4 text-center hover:border-gray-600 transition-colors"
+                onClick={() => setStatDetailModal({ label: 'Matches Played', statKey: '__basic_matches', higherIsBetter: true })}>
                 <p className="text-[10px] sm:text-xs text-gray-400 font-semibold uppercase mb-1">Played</p>
                 <p className="text-xl sm:text-2xl font-bold text-white">{teamOverviewData.record.totalMatches}</p>
-              </div>
-              <div className="bg-emerald-500/10 rounded-xl border border-emerald-500/20 p-3 sm:p-4 text-center">
+              </button>
+              <button className="bg-emerald-500/10 rounded-xl border border-emerald-500/20 p-3 sm:p-4 text-center hover:border-emerald-500/40 transition-colors"
+                onClick={() => setStatDetailModal({ label: 'Wins', statKey: '__basic_wins', higherIsBetter: true })}>
                 <p className="text-[10px] sm:text-xs text-emerald-500 font-semibold uppercase mb-1">Wins</p>
                 <p className="text-xl sm:text-2xl font-bold text-emerald-400">{teamOverviewData.record.wins}</p>
-              </div>
-              <div className="bg-gray-500/10 rounded-xl border border-gray-600/20 p-3 sm:p-4 text-center">
+              </button>
+              <button className="bg-gray-500/10 rounded-xl border border-gray-600/20 p-3 sm:p-4 text-center hover:border-gray-500/40 transition-colors"
+                onClick={() => setStatDetailModal({ label: 'Draws', statKey: '__basic_draws', higherIsBetter: false })}>
                 <p className="text-[10px] sm:text-xs text-gray-400 font-semibold uppercase mb-1">Draws</p>
                 <p className="text-xl sm:text-2xl font-bold text-gray-300">{teamOverviewData.record.draws}</p>
-              </div>
-              <div className="bg-rose-500/10 rounded-xl border border-rose-500/20 p-3 sm:p-4 text-center">
+              </button>
+              <button className="bg-rose-500/10 rounded-xl border border-rose-500/20 p-3 sm:p-4 text-center hover:border-rose-500/40 transition-colors"
+                onClick={() => setStatDetailModal({ label: 'Losses', statKey: '__basic_losses', higherIsBetter: false })}>
                 <p className="text-[10px] sm:text-xs text-rose-500 font-semibold uppercase mb-1">Losses</p>
                 <p className="text-xl sm:text-2xl font-bold text-rose-400">{teamOverviewData.record.losses}</p>
-              </div>
+              </button>
             </div>
 
             {/* Goals & Win Rate */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3">
-              <div className="bg-[#12121c] rounded-xl border border-gray-800 p-3 sm:p-4 text-center">
+              <button className="bg-[#12121c] rounded-xl border border-gray-800 p-3 sm:p-4 text-center hover:border-gray-600 transition-colors"
+                onClick={() => setStatDetailModal({ label: 'Goals Scored', statKey: '__basic_goalsFor', higherIsBetter: true })}>
                 <p className="text-[10px] sm:text-xs text-gray-400 font-semibold uppercase mb-1">Goals Scored</p>
                 <p className="text-xl sm:text-2xl font-bold text-white">{teamOverviewData.record.goalsFor}</p>
                 <p className="text-[10px] text-gray-600">{(teamOverviewData.record.goalsFor / teamOverviewData.record.totalMatches).toFixed(2)}/match</p>
-              </div>
-              <div className="bg-[#12121c] rounded-xl border border-gray-800 p-3 sm:p-4 text-center">
+              </button>
+              <button className="bg-[#12121c] rounded-xl border border-gray-800 p-3 sm:p-4 text-center hover:border-gray-600 transition-colors"
+                onClick={() => setStatDetailModal({ label: 'Goals Against', statKey: '__basic_goalsAgainst', higherIsBetter: false })}>
                 <p className="text-[10px] sm:text-xs text-gray-400 font-semibold uppercase mb-1">Goals Against</p>
                 <p className="text-xl sm:text-2xl font-bold text-white">{teamOverviewData.record.goalsAgainst}</p>
                 <p className="text-[10px] text-gray-600">{(teamOverviewData.record.goalsAgainst / teamOverviewData.record.totalMatches).toFixed(2)}/match</p>
-              </div>
-              <div className="bg-[#12121c] rounded-xl border border-gray-800 p-3 sm:p-4 text-center">
+              </button>
+              <button className="bg-[#12121c] rounded-xl border border-gray-800 p-3 sm:p-4 text-center hover:border-gray-600 transition-colors"
+                onClick={() => setStatDetailModal({ label: 'Clean Sheets', statKey: '__basic_cleanSheets', higherIsBetter: true })}>
                 <p className="text-[10px] sm:text-xs text-gray-400 font-semibold uppercase mb-1">Clean Sheets</p>
                 <p className="text-xl sm:text-2xl font-bold text-white">{teamOverviewData.record.cleanSheets}</p>
-              </div>
-              <div className="rounded-xl border p-3 sm:p-4 text-center" style={{ backgroundColor: theme.primary + '15', borderColor: theme.primary + '30' }}>
+              </button>
+              <button className="rounded-xl border p-3 sm:p-4 text-center transition-colors"
+                style={{ backgroundColor: theme.primary + '15', borderColor: theme.primary + '30' }}
+                onClick={() => setStatDetailModal({ label: 'Win Rate', statKey: '__basic_winRate', unit: '%', higherIsBetter: true })}>
                 <p className="text-[10px] sm:text-xs font-semibold uppercase mb-1" style={{ color: theme.primary }}>Win Rate</p>
                 <p className="text-xl sm:text-2xl font-bold" style={{ color: theme.primary }}>{teamOverviewData.record.winRate.toFixed(1)}%</p>
-              </div>
+              </button>
             </div>
 
             {/* Advanced Stats */}
@@ -4814,11 +4823,23 @@ export default function App() {
               const assistersList = sortPlayers(allPlayers.filter((p: any) => p.assists > 0), homeAssisterSort);
               const ratedList = sortPlayers(allPlayers.filter((p: any) => p.avgRating > 0 && p.matches >= 25), homeRatedSort);
               const appsList = sortPlayers(allPlayers, homeAppsSort);
+              const openHomePlayerCard = (p: any) => {
+                const rawEntry = hallOfFameData?.rawEntries?.find((e: any) => e.player_name === p.name);
+                editHofPlayer(rawEntry, {
+                  name: p.name,
+                  category: 'most_appearances',
+                  goals: p.goals,
+                  apps: p.matches,
+                  shirtNumber: p.shirtNumber,
+                  detail: '',
+                });
+              };
               const renderList = (list: any[], showAll: boolean, setShowAll: (v: boolean) => void, sortKey: string, color: string) => (
                 <>
                   <div className="space-y-1">
                     {list.slice(0, showAll ? undefined : 10).map((p: any, i: number) => (
-                      <div key={p.name} className="flex items-center justify-between px-3 py-1.5 rounded-lg bg-gray-800/30 hover:bg-gray-800/50 transition-colors">
+                      <button key={p.name} className="w-full flex items-center justify-between px-3 py-1.5 rounded-lg bg-gray-800/30 hover:bg-gray-800/50 transition-colors text-left"
+                        onClick={() => openHomePlayerCard(p)}>
                         <div className="flex items-center gap-2 min-w-0">
                           <span className="text-[10px] text-gray-600 w-4 text-right flex-shrink-0">{i + 1}</span>
                           <span className="text-sm text-gray-300 truncate">{p.name}</span>
@@ -4829,12 +4850,12 @@ export default function App() {
                           <span className={sortKey === 'matches' ? `font-bold ${color}` : 'text-gray-600'}>{p.matches}P</span>
                           {p.avgRating > 0 && <span className={sortKey === 'avgRating' ? `font-bold ${color}` : 'text-gray-600'}>{p.avgRating}</span>}
                         </div>
-                      </div>
+                      </button>
                     ))}
                   </div>
-                  {!showAll && list.length > 10 && (
-                    <button onClick={() => setShowAll(true)} className="w-full p-2 text-xs font-medium hover:bg-gray-800/40 transition-colors flex items-center justify-center gap-1 mt-1 rounded-lg" style={{ color: theme.primary }}>
-                      <ChevronDown className="w-3.5 h-3.5" /> View All {list.length}
+                  {list.length > 10 && (
+                    <button onClick={() => setShowAll(!showAll)} className="w-full p-2 text-xs font-medium hover:bg-gray-800/40 transition-colors flex items-center justify-center gap-1 mt-1 rounded-lg" style={{ color: theme.primary }}>
+                      <ChevronDown className={cn("w-3.5 h-3.5 transition-transform", showAll && "rotate-180")} /> {showAll ? 'Show Less' : `View All ${list.length}`}
                     </button>
                   )}
                 </>
@@ -5033,9 +5054,9 @@ export default function App() {
                       </div>
                     );
                   })}
-                  {!showAllHomeRivals && rivalsData.rivals.length > 5 && (
-                    <button onClick={() => setShowAllHomeRivals(true)} className="w-full p-3 text-sm font-medium hover:bg-gray-800/40 transition-colors flex items-center justify-center gap-1 border-t border-gray-800" style={{ color: theme.primary }}>
-                      <ChevronDown className="w-4 h-4" /> View All {rivalsData.rivals.length} Rivals
+                  {rivalsData.rivals.length > 5 && (
+                    <button onClick={() => setShowAllHomeRivals(!showAllHomeRivals)} className="w-full p-3 text-sm font-medium hover:bg-gray-800/40 transition-colors flex items-center justify-center gap-1 border-t border-gray-800" style={{ color: theme.primary }}>
+                      <ChevronDown className={cn("w-4 h-4 transition-transform", showAllHomeRivals && "rotate-180")} /> {showAllHomeRivals ? 'Show Less' : `View All ${rivalsData.rivals.length} Rivals`}
                     </button>
                   )}
                 </div>
@@ -5106,11 +5127,11 @@ export default function App() {
                         </div>
                       </div>
                     ))}
-                    {!showAllClutchHome && (() => {
+                    {(() => {
                       const currentList = clutchTab === 'overview' ? clutchData.clutchPlayers : clutchTab === 'late' ? clutchData.lateGoals : clutchTab === 'winning' ? clutchData.winningGoals : clutchData.bigGamePlayers;
                       return currentList?.length > 5 ? (
-                        <button onClick={() => setShowAllClutchHome(true)} className="w-full p-2 text-xs font-medium hover:bg-gray-800/40 transition-colors flex items-center justify-center gap-1 rounded-lg" style={{ color: theme.primary }}>
-                          <ChevronDown className="w-3.5 h-3.5" /> View All {currentList.length}
+                        <button onClick={() => setShowAllClutchHome(!showAllClutchHome)} className="w-full p-2 text-xs font-medium hover:bg-gray-800/40 transition-colors flex items-center justify-center gap-1 rounded-lg" style={{ color: theme.primary }}>
+                          <ChevronDown className={cn("w-3.5 h-3.5 transition-transform", showAllClutchHome && "rotate-180")} /> {showAllClutchHome ? 'Show Less' : `View All ${currentList.length}`}
                         </button>
                       ) : null;
                     })()}
@@ -5175,9 +5196,9 @@ export default function App() {
                       );
                     })}
                   </div>
-                  {!showAllHomePartnerships && filtered.length > 5 && (
-                    <button onClick={() => setShowAllHomePartnerships(true)} className="w-full p-3 text-sm font-medium hover:bg-gray-800/40 transition-colors flex items-center justify-center gap-1 border-t border-gray-800" style={{ color: theme.primary }}>
-                      <ChevronDown className="w-4 h-4" /> View All {filtered.length} Partnerships
+                  {filtered.length > 5 && (
+                    <button onClick={() => setShowAllHomePartnerships(!showAllHomePartnerships)} className="w-full p-3 text-sm font-medium hover:bg-gray-800/40 transition-colors flex items-center justify-center gap-1 border-t border-gray-800" style={{ color: theme.primary }}>
+                      <ChevronDown className={cn("w-4 h-4 transition-transform", showAllHomePartnerships && "rotate-180")} /> {showAllHomePartnerships ? 'Show Less' : `View All ${filtered.length} Partnerships`}
                     </button>
                   )}
                 </div>
@@ -10812,13 +10833,13 @@ export default function App() {
                       </div>
                     ))}
                   </div>
-                  {!showAllPartnerships && filtered.length > 5 && (
+                  {filtered.length > 5 && (
                     <button
                       className="w-full mt-2 py-2 text-sm font-medium hover:bg-gray-800/40 transition-colors flex items-center justify-center gap-1 rounded-lg"
                       style={{ color: theme.primary }}
-                      onClick={() => setShowAllPartnerships(true)}
+                      onClick={() => setShowAllPartnerships(!showAllPartnerships)}
                     >
-                      <ChevronDown className="w-4 h-4" /> View All {filtered.length} Partnerships
+                      <ChevronDown className={cn("w-4 h-4 transition-transform", showAllPartnerships && "rotate-180")} /> {showAllPartnerships ? 'Show Less' : `View All ${filtered.length} Partnerships`}
                     </button>
                   )}
                 </div>
@@ -11784,11 +11805,6 @@ export default function App() {
                     </div>
                   );
                 })}
-                {seasonOpponents.length > 5 && !showAllRivals && (
-                  <button onClick={() => setShowAllRivals(true)} className="w-full p-3 text-sm font-medium hover:bg-gray-800/40 transition-colors flex items-center justify-center gap-1 border-t border-gray-800" style={{ color: theme.primary }}>
-                    <ChevronDown className="w-4 h-4" /> View All {seasonOpponents.length} Rivals
-                  </button>
-                )}
                 {showAllRivals && seasonOpponents.slice(5).map((o, idx) => {
                   const winRate = o.matches > 0 ? (o.w / o.matches * 100).toFixed(0) : '0';
                   const rColor = Number(winRate) >= 60 ? 'text-emerald-400' : Number(winRate) >= 40 ? 'text-amber-400' : 'text-rose-400';
@@ -11813,6 +11829,11 @@ export default function App() {
                     </div>
                   );
                 })}
+                {seasonOpponents.length > 5 && (
+                  <button onClick={() => setShowAllRivals(!showAllRivals)} className="w-full p-3 text-sm font-medium hover:bg-gray-800/40 transition-colors flex items-center justify-center gap-1 border-t border-gray-800" style={{ color: theme.primary }}>
+                    <ChevronDown className={cn("w-4 h-4 transition-transform", showAllRivals && "rotate-180")} /> {showAllRivals ? 'Show Less' : `View All ${seasonOpponents.length} Rivals`}
+                  </button>
+                )}
               </div>
             </div>
           );
@@ -12807,19 +12828,45 @@ export default function App() {
 
           {/* Stat Detail Modal: best value + per-season averages (min 45 matches) */}
           {statDetailModal && teamOverviewData && (() => {
+            const isBasic = statDetailModal.statKey.startsWith('__basic_');
             // Counter-type stats (totals, not averages) — keep full season data even with fewer matches
-            const isCounter = ['penaltiesScored', 'ownGoals'].includes(statDetailModal.statKey);
+            const isCounter = ['penaltiesScored', 'ownGoals', '__basic_matches', '__basic_wins', '__basic_draws', '__basic_losses', '__basic_goalsFor', '__basic_goalsAgainst', '__basic_cleanSheets'].includes(statDetailModal.statKey);
             const minMatches = isCounter ? 1 : 45;
+            const basicFieldMap: Record<string, string> = {
+              '__basic_matches': 'matches',
+              '__basic_wins': 'wins',
+              '__basic_draws': 'draws',
+              '__basic_losses': 'losses',
+              '__basic_goalsFor': 'goalsFor',
+              '__basic_goalsAgainst': 'goalsAgainst',
+              '__basic_cleanSheets': 'cleanSheets',
+              '__basic_winRate': 'winRate',
+            };
             const qualifyingSeasons = (teamOverviewData.seasons || [])
-              .filter((s: any) => s.matches >= minMatches && s.advancedStats && s.advancedStats[statDetailModal.statKey] != null)
+              .filter((s: any) => {
+                if (s.matches < minMatches) return false;
+                if (isBasic) {
+                  const field = basicFieldMap[statDetailModal.statKey];
+                  return s[field] != null;
+                }
+                return s.advancedStats && s.advancedStats[statDetailModal.statKey] != null;
+              })
               .map((s: any) => {
-                const base = { name: s.name, matches: s.matches, value: s.advancedStats[statDetailModal.statKey] };
+                if (isBasic) {
+                  const field = basicFieldMap[statDetailModal.statKey];
+                  const base: any = { name: s.name, matches: s.matches, value: s[field] };
+                  if (statDetailModal.statKey === '__basic_goalsFor') base.extra = `${(s.goalsFor / s.matches).toFixed(2)}/match`;
+                  if (statDetailModal.statKey === '__basic_goalsAgainst') base.extra = `${(s.goalsAgainst / s.matches).toFixed(2)}/match`;
+                  return base;
+                }
+                const base: any = { name: s.name, matches: s.matches, value: s.advancedStats[statDetailModal.statKey] };
                 if (statDetailModal.statKey === 'penaltiesScored') {
-                  return { ...base, extra: `${s.advancedStats.penaltiesScored}/${s.advancedStats.penaltiesWon} scored/won` };
+                  base.extra = `${s.advancedStats.penaltiesScored}/${s.advancedStats.penaltiesWon} scored/won`;
                 }
                 return base;
               });
             const formatValue = (v: number) => {
+              if (statDetailModal.statKey === '__basic_winRate') return `${v.toFixed(1)}%`;
               if (isCounter) return String(Math.round(v));
               if (statDetailModal.unit === '%') return `${v.toFixed(1)}%`;
               if (['xg', 'oppda'].includes(statDetailModal.statKey)) return v.toFixed(2);
