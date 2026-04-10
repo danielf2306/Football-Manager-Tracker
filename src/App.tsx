@@ -4397,8 +4397,8 @@ export default function App() {
                   { label: 'Fouls/Match', value: teamOverviewData.stats.advancedMatchCount > 0 ? (teamOverviewData.stats.totalFouls / teamOverviewData.stats.advancedMatchCount).toFixed(1) : '-', subtitle: 'lower is better', statKey: 'foulsPerMatch', higherIsBetter: false },
                   { label: 'Offsides/Match', value: teamOverviewData.stats.advancedMatchCount > 0 ? (teamOverviewData.stats.totalOffsides / teamOverviewData.stats.advancedMatchCount).toFixed(1) : '-', subtitle: 'lower is better', statKey: 'offsidesPerMatch', higherIsBetter: false },
                   { label: 'Woodwork/Match', value: teamOverviewData.stats.countWoodwork > 0 ? (teamOverviewData.stats.totalWoodwork / teamOverviewData.stats.countWoodwork).toFixed(1) : '-', statKey: 'woodworkPerMatch', higherIsBetter: true },
-                  { label: 'Penalties', value: `${teamOverviewData.stats.totalPenaltiesScored}/${teamOverviewData.stats.totalPenaltiesWon}`, subtitle: 'scored / won' },
-                  { label: 'Own Goals', value: teamOverviewData.stats.totalOwnGoals || 0, subtitle: 'opponent o.g.' },
+                  { label: 'Penalties', value: `${teamOverviewData.stats.totalPenaltiesScored}/${teamOverviewData.stats.totalPenaltiesWon}`, subtitle: 'scored / won', statKey: 'penaltiesScored', higherIsBetter: true },
+                  { label: 'Own Goals', value: teamOverviewData.stats.totalOwnGoals || 0, subtitle: 'opponent o.g.', statKey: 'ownGoals', higherIsBetter: true },
                 ].filter(s => s.value !== '-' && s.value !== '0').map((s: any) => (
                   <div key={s.label}
                     className={cn("bg-[#0a0a15] rounded-lg p-2.5 text-center border border-gray-800/30", s.statKey && "hover:border-gray-600 cursor-pointer transition-colors")}
@@ -12807,10 +12807,20 @@ export default function App() {
 
           {/* Stat Detail Modal: best value + per-season averages (min 45 matches) */}
           {statDetailModal && teamOverviewData && (() => {
+            // Counter-type stats (totals, not averages) — keep full season data even with fewer matches
+            const isCounter = ['penaltiesScored', 'ownGoals'].includes(statDetailModal.statKey);
+            const minMatches = isCounter ? 1 : 45;
             const qualifyingSeasons = (teamOverviewData.seasons || [])
-              .filter((s: any) => s.matches >= 45 && s.advancedStats && s.advancedStats[statDetailModal.statKey] != null)
-              .map((s: any) => ({ name: s.name, matches: s.matches, value: s.advancedStats[statDetailModal.statKey] }));
+              .filter((s: any) => s.matches >= minMatches && s.advancedStats && s.advancedStats[statDetailModal.statKey] != null)
+              .map((s: any) => {
+                const base = { name: s.name, matches: s.matches, value: s.advancedStats[statDetailModal.statKey] };
+                if (statDetailModal.statKey === 'penaltiesScored') {
+                  return { ...base, extra: `${s.advancedStats.penaltiesScored}/${s.advancedStats.penaltiesWon} scored/won` };
+                }
+                return base;
+              });
             const formatValue = (v: number) => {
+              if (isCounter) return String(Math.round(v));
               if (statDetailModal.unit === '%') return `${v.toFixed(1)}%`;
               if (['xg', 'oppda'].includes(statDetailModal.statKey)) return v.toFixed(2);
               return v.toFixed(1);
@@ -12855,23 +12865,27 @@ export default function App() {
                         {/* Best value */}
                         <div className="px-5 py-4 bg-amber-500/5 border-b border-amber-500/20">
                           <div className="text-[10px] text-amber-400 uppercase tracking-wider font-semibold mb-1 flex items-center gap-1">
-                            <Trophy className="w-3 h-3" /> All-Time Best
+                            <Trophy className="w-3 h-3" /> {isCounter ? 'Most in a Season' : 'All-Time Best'}
                           </div>
                           <div className="flex items-baseline gap-3">
                             <span className="text-2xl font-extrabold text-amber-400">{formatValue(best.value)}</span>
                             <span className="text-sm text-gray-400">{best.name}</span>
                             <span className="text-[10px] text-gray-500 ml-auto">{best.matches} matches</span>
                           </div>
+                          {best.extra && <div className="text-[10px] text-amber-400/70 mt-1">{best.extra}</div>}
                         </div>
-                        {/* Per-season averages */}
+                        {/* Per-season values */}
                         <div className="px-5 py-3">
-                          <div className="text-[10px] text-gray-500 uppercase tracking-wider font-semibold mb-2">Per-Season Averages <span className="text-gray-600 normal-case">(min 45 matches)</span></div>
+                          <div className="text-[10px] text-gray-500 uppercase tracking-wider font-semibold mb-2">
+                            {isCounter ? 'Per-Season Totals' : 'Per-Season Averages'}
+                            {!isCounter && <span className="text-gray-600 normal-case"> (min 45 matches)</span>}
+                          </div>
                           <div className="space-y-1.5">
                             {sortedSeasons.map((s: any) => (
                               <div key={s.name} className={cn("flex items-center justify-between px-3 py-2 rounded-lg", s.name === best.name ? "bg-amber-500/10 border border-amber-500/30" : "bg-[#0a0a15] border border-gray-800/50")}>
                                 <div>
                                   <div className="text-sm font-medium text-white">{s.name}</div>
-                                  <div className="text-[10px] text-gray-500">{s.matches} matches</div>
+                                  <div className="text-[10px] text-gray-500">{s.matches} matches{s.extra ? ` · ${s.extra}` : ''}</div>
                                 </div>
                                 <div className={cn("text-base font-bold", s.name === best.name ? "text-amber-400" : "text-white")}>{formatValue(s.value)}</div>
                               </div>
@@ -12881,7 +12895,7 @@ export default function App() {
                       </>
                     ) : (
                       <div className="px-5 py-8 text-center text-gray-500 text-sm">
-                        No seasons with 45+ matches have data for this stat yet.
+                        {isCounter ? 'No seasons have data for this stat yet.' : 'No seasons with 45+ matches have data for this stat yet.'}
                       </div>
                     )}
                   </div>

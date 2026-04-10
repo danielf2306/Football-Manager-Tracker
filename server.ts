@@ -3570,6 +3570,13 @@ app.get('/api/teams/:teamName/overview', async (req, res) => {
       let sTotCorners = 0, sCntCorners = 0, sTotClear = 0, sCntClear = 0, sTotFinal = 0;
       let sTotFouls = 0, sTotOffsides = 0, sTotWood = 0, sCntWood = 0;
       let sTotCrossC = 0, sTotCrossT = 0;
+      // Penalties and own goals come from all matches (not just advanced)
+      let sPenScored = 0, sPenWon = 0, sOwnGoals = 0;
+      for (const m of sMatches) {
+        sPenScored += m.penalties_scored || 0;
+        sPenWon += m.penalties_won || 0;
+        sOwnGoals += m.own_goals || 0;
+      }
       for (const m of sAdv) {
         if (m.possession) { sTotPos += m.possession; sCntPos++; }
         if (m.xg) { sTotXg += m.xg; sCntXg++; }
@@ -3586,23 +3593,29 @@ app.get('/api/teams/:teamName/overview', async (req, res) => {
         sTotCrossC += m.crosses_completed || 0;
         sTotCrossT += m.crosses_total || 0;
       }
-      const advStats = sAdvCount > 0 ? {
-        possession: sCntPos > 0 ? sTotPos / sCntPos : null,
-        xg: sCntXg > 0 ? sTotXg / sCntXg : null,
-        oppda: sCntOppda > 0 ? sTotOppda / sCntOppda : null,
-        passAccuracy: sCntPass > 0 ? sTotPass / sCntPass : null,
-        shotConversion: sTotShots > 0 ? (sGF / sTotShots) * 100 : null,
-        shotsOnTargetPct: sTotShots > 0 ? (sTotSOT / sTotShots) * 100 : null,
-        crossingAccuracy: sTotCrossT > 0 ? (sTotCrossC / sTotCrossT) * 100 : null,
-        shotsPerMatch: sAdvCount > 0 ? sTotShots / sAdvCount : null,
-        shotsOnTargetPerMatch: sAdvCount > 0 ? sTotSOT / sAdvCount : null,
-        cornersPerMatch: sCntCorners > 0 ? sTotCorners / sCntCorners : null,
-        clearCutChancesPerMatch: sCntClear > 0 ? sTotClear / sCntClear : null,
-        finalThirdPassesPerMatch: sAdvCount > 0 ? sTotFinal / sAdvCount : null,
-        foulsPerMatch: sAdvCount > 0 ? sTotFouls / sAdvCount : null,
-        offsidesPerMatch: sAdvCount > 0 ? sTotOffsides / sAdvCount : null,
-        woodworkPerMatch: sCntWood > 0 ? sTotWood / sCntWood : null,
-      } : null;
+      const advStats: any = {
+        penaltiesScored: sPenScored,
+        penaltiesWon: sPenWon,
+        penaltyConversion: sPenWon > 0 ? (sPenScored / sPenWon) * 100 : null,
+        ownGoals: sOwnGoals,
+      };
+      if (sAdvCount > 0) {
+        advStats.possession = sCntPos > 0 ? sTotPos / sCntPos : null;
+        advStats.xg = sCntXg > 0 ? sTotXg / sCntXg : null;
+        advStats.oppda = sCntOppda > 0 ? sTotOppda / sCntOppda : null;
+        advStats.passAccuracy = sCntPass > 0 ? sTotPass / sCntPass : null;
+        advStats.shotConversion = sTotShots > 0 ? (sGF / sTotShots) * 100 : null;
+        advStats.shotsOnTargetPct = sTotShots > 0 ? (sTotSOT / sTotShots) * 100 : null;
+        advStats.crossingAccuracy = sTotCrossT > 0 ? (sTotCrossC / sTotCrossT) * 100 : null;
+        advStats.shotsPerMatch = sTotShots / sAdvCount;
+        advStats.shotsOnTargetPerMatch = sTotSOT / sAdvCount;
+        advStats.cornersPerMatch = sCntCorners > 0 ? sTotCorners / sCntCorners : null;
+        advStats.clearCutChancesPerMatch = sCntClear > 0 ? sTotClear / sCntClear : null;
+        advStats.finalThirdPassesPerMatch = sTotFinal / sAdvCount;
+        advStats.foulsPerMatch = sTotFouls / sAdvCount;
+        advStats.offsidesPerMatch = sTotOffsides / sAdvCount;
+        advStats.woodworkPerMatch = sCntWood > 0 ? sTotWood / sCntWood : null;
+      }
       return { id: s.id, name: s.name, matches: sMatches.length, wins: sWins, draws: sDraws, losses: sLosses, goalsFor: sGF, goalsAgainst: sGA, trophies: sTrophies, advancedStats: advStats, advancedMatchCount: sAdvCount };
     });
 
