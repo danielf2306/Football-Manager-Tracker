@@ -1448,17 +1448,48 @@ app.get('/api/seasons/:id/stats', async (req, res) => {
     goalTimingDetails[period].push(detail);
   });
 
-  // Calculate Streaks
-  let overallWinStreak = 0, currentOverallWinStreak = 0;
-  let leagueWinStreak = 0, currentLeagueWinStreak = 0;
-  let cleanSheetStreak = 0, currentCleanSheetStreak = 0;
-  let unbeatenStreak = 0, currentUnbeatenStreak = 0;
-  let scoringStreak = 0, currentScoringStreak = 0;
-  let currentOverallWinStreakMatches: any[] = [];
-  let currentLeagueWinStreakMatches: any[] = [];
-  let currentCleanSheetStreakMatches: any[] = [];
-  let currentUnbeatenStreakMatches: any[] = [];
-  let currentScoringStreakMatches: any[] = [];
+  // Cross-season streak continuation:
+  // If the previous season ended on a streak (the last N matches were wins, clean sheets, unbeaten,
+  // or scoring), carry that streak into the current season so the streak counts continue naturally.
+  const currentSeasonRow = await db.get('SELECT team_name, name FROM seasons WHERE id = ?', seasonId) as any;
+  let priorWin = 0, priorLeagueWin = 0, priorCS = 0, priorUnbeaten = 0, priorScoring = 0;
+  let priorWinMatches: any[] = [], priorLeagueWinMatches: any[] = [], priorCSMatches: any[] = [];
+  let priorUnbeatenMatches: any[] = [], priorScoringMatches: any[] = [];
+  if (currentSeasonRow?.team_name) {
+    const prevSeasonMatches = await db.all(
+      `SELECT m.* FROM matches m JOIN seasons s ON m.season_id = s.id
+       WHERE s.team_name = ? AND s.id != ? AND s.name < ?
+       ORDER BY s.name ASC, COALESCE(m.match_date, '9999-12-31') ASC, m.id ASC`,
+      currentSeasonRow.team_name, seasonId, currentSeasonRow.name) as any[];
+    // Walk through all prior matches to find what streak was active at the end
+    let w = 0, lw = 0, cs = 0, un = 0, sc = 0;
+    let wM: any[] = [], lwM: any[] = [], csM: any[] = [], unM: any[] = [], scM: any[] = [];
+    for (const m of prevSeasonMatches) {
+      const info = { id: m.id, opponent: m.opponent, match_date: m.match_date, competition: m.competition, goals_for: m.goals_for, goals_against: m.goals_against };
+      if (m.goals_for > m.goals_against) { w++; wM.push(info); } else { w = 0; wM = []; }
+      if (m.competition === "Ligat Ha'Al") {
+        if (m.goals_for > m.goals_against) { lw++; lwM.push(info); } else { lw = 0; lwM = []; }
+      }
+      if (m.goals_against === 0) { cs++; csM.push(info); } else { cs = 0; csM = []; }
+      if (m.goals_for >= m.goals_against) { un++; unM.push(info); } else { un = 0; unM = []; }
+      if (m.goals_for > 0) { sc++; scM.push(info); } else { sc = 0; scM = []; }
+    }
+    priorWin = w; priorLeagueWin = lw; priorCS = cs; priorUnbeaten = un; priorScoring = sc;
+    priorWinMatches = wM; priorLeagueWinMatches = lwM; priorCSMatches = csM;
+    priorUnbeatenMatches = unM; priorScoringMatches = scM;
+  }
+
+  // Calculate Streaks (seeded with prior season's active streaks)
+  let overallWinStreak = priorWin, currentOverallWinStreak = priorWin;
+  let leagueWinStreak = priorLeagueWin, currentLeagueWinStreak = priorLeagueWin;
+  let cleanSheetStreak = priorCS, currentCleanSheetStreak = priorCS;
+  let unbeatenStreak = priorUnbeaten, currentUnbeatenStreak = priorUnbeaten;
+  let scoringStreak = priorScoring, currentScoringStreak = priorScoring;
+  let currentOverallWinStreakMatches: any[] = [...priorWinMatches];
+  let currentLeagueWinStreakMatches: any[] = [...priorLeagueWinMatches];
+  let currentCleanSheetStreakMatches: any[] = [...priorCSMatches];
+  let currentUnbeatenStreakMatches: any[] = [...priorUnbeatenMatches];
+  let currentScoringStreakMatches: any[] = [...priorScoringMatches];
 
   allMatches.forEach((m: any) => {
     const matchInfo = { id: m.id, opponent: m.opponent, match_date: m.match_date, competition: m.competition, goals_for: m.goals_for, goals_against: m.goals_against };

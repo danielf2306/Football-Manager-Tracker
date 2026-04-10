@@ -830,6 +830,7 @@ export default function App() {
 
   // Trophy section expansion on main page
   const [trophySectionExpanded, setTrophySectionExpanded] = useState(false);
+  const [expandedTrophyComp, setExpandedTrophyComp] = useState<string | null>(null);
 
   // Bulk delete mode for matches
   const [bulkDeleteMode, setBulkDeleteMode] = useState(false);
@@ -4442,31 +4443,65 @@ export default function App() {
                 const isLeague = (comp: string) => LEAGUE_COMPETITIONS.has(comp);
                 return (
                   <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    {Object.entries(grouped).sort(([,a], [,b]) => b.winners - a.winners || b.runnerUps - a.runnerUps).map(([comp, data]) => (
-                      <div key={comp} className={cn(
-                        "flex items-center gap-3 px-3 py-2.5 rounded-lg border",
+                    {Object.entries(grouped).sort(([,a], [,b]) => b.winners - a.winners || b.runnerUps - a.runnerUps).map(([comp, data]) => {
+                      const isExpanded = expandedTrophyComp === comp;
+                      const sortedTrophies = [...data.trophies].sort((a: any, b: any) => (a.season_name || '').localeCompare(b.season_name || ''));
+                      return (
+                      <div key={comp} className={cn("rounded-lg border overflow-hidden",
                         data.winners > 0 ? "bg-amber-500/10 border-amber-500/30" : "bg-[#0f0f1a] border-gray-800/50"
                       )}>
-                        <div className={cn("text-sm font-bold flex-1 truncate", getCompetitionTheme(comp).color)}>{comp}</div>
-                        <div className="flex items-center gap-1.5 flex-shrink-0">
-                          {isLeague(comp) ? (
-                            <>
-                              {data.winners > 0 && <span className="text-amber-400 text-xs font-bold">{data.winners}x {'\u{1F3C6}'}</span>}
-                              {data.runnerUps > 0 && <span className="text-gray-400 text-xs">{data.runnerUps}x {'\u{1F948}'}</span>}
-                              {data.others > 0 && <span className="text-gray-500 text-xs">{data.others}x</span>}
-                            </>
-                          ) : (
-                            <>
-                              {data.winners > 0 ? (
-                                <span className="text-amber-400 text-xs font-bold">{data.winners}x {'\u{1F3C6}'}</span>
-                              ) : (
-                                <span className="text-gray-400 text-xs font-medium">{CUP_RESULT_LABEL[data.bestResult] || data.bestResult.replace(/-/g, ' ')}</span>
-                              )}
-                            </>
+                        <button
+                          type="button"
+                          className="w-full flex items-center gap-3 px-3 py-2.5 hover:bg-white/5 transition-colors text-left cursor-pointer"
+                          onClick={() => setExpandedTrophyComp(isExpanded ? null : comp)}
+                        >
+                          <div className={cn("text-sm font-bold flex-1 truncate", getCompetitionTheme(comp).color)}>{comp}</div>
+                          <div className="flex items-center gap-1.5 flex-shrink-0">
+                            {isLeague(comp) ? (
+                              <>
+                                {data.winners > 0 && <span className="text-amber-400 text-xs font-bold">{data.winners}x {'\u{1F3C6}'}</span>}
+                                {data.runnerUps > 0 && <span className="text-gray-400 text-xs">{data.runnerUps}x {'\u{1F948}'}</span>}
+                                {data.others > 0 && <span className="text-gray-500 text-xs">{data.others}x</span>}
+                              </>
+                            ) : (
+                              <>
+                                {data.winners > 0 ? (
+                                  <span className="text-amber-400 text-xs font-bold">{data.winners}x {'\u{1F3C6}'}</span>
+                                ) : (
+                                  <span className="text-gray-400 text-xs font-medium">{CUP_RESULT_LABEL[data.bestResult] || data.bestResult.replace(/-/g, ' ')}</span>
+                                )}
+                              </>
+                            )}
+                            <ChevronDown className={cn("w-3.5 h-3.5 text-gray-500 transition-transform ml-1", isExpanded && "rotate-180")} />
+                          </div>
+                        </button>
+                        <AnimatePresence>
+                          {isExpanded && (
+                            <motion.div
+                              initial={{ height: 0, opacity: 0 }}
+                              animate={{ height: 'auto', opacity: 1 }}
+                              exit={{ height: 0, opacity: 0 }}
+                              className="overflow-hidden border-t border-gray-800/50"
+                            >
+                              <div className="px-3 py-2 space-y-1.5">
+                                {sortedTrophies.map((t: any, i: number) => (
+                                  <div key={i} className="flex items-center gap-2 text-xs">
+                                    <div className="text-sm flex-shrink-0">
+                                      {t.result === 'winner' || t.result === 'position-1' ? '\u{1F3C6}' : t.result === 'runner-up' || t.result === 'position-2' ? '\u{1F948}' : t.result === 'qualified' ? '\u2705' : t.result.startsWith('position-') ? `#${t.result.split('-')[1]}` : '\u{1F4CB}'}
+                                    </div>
+                                    <div className="text-gray-300 font-medium flex-1 truncate">{t.season_name}</div>
+                                    <div className="text-[10px] text-gray-500 capitalize flex-shrink-0">
+                                      {t.result === 'position-1' ? 'Winner' : t.result.startsWith('position-') ? `${t.result.split('-')[1]}${['1','21'].includes(t.result.split('-')[1]) ? 'st' : ['2','22'].includes(t.result.split('-')[1]) ? 'nd' : ['3','23'].includes(t.result.split('-')[1]) ? 'rd' : 'th'}` : (CUP_RESULT_LABEL[t.result] || t.result.replace(/-/g, ' '))}
+                                    </div>
+                                  </div>
+                                ))}
+                              </div>
+                            </motion.div>
                           )}
-                        </div>
+                        </AnimatePresence>
                       </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 );
               })()}
