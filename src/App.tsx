@@ -4719,13 +4719,14 @@ export default function App() {
               </p>
               <div className="space-y-1.5">
                 {Object.entries(teamOverviewData.competitionBreakdown).sort((a: any, b: any) => b[1].matches - a[1].matches).map(([comp, data]: [string, any]) => (
-                  <div key={comp} className={cn(
-                    "flex items-center justify-between px-3 py-2.5 rounded-lg border cursor-pointer hover:bg-[#15152a] transition-colors",
-                    homeCompetitionFilter === comp ? `bg-[#15152a] border-${getCompetitionTheme(comp).accent}` : "bg-[#0f0f1a] border-gray-800/30"
-                  )} style={homeCompetitionFilter === comp ? { borderColor: getCompetitionTheme(comp).accent + '50', backgroundColor: getCompetitionTheme(comp).accent + '10' } : {}} onClick={() => {
+                  <button key={comp} type="button" className={cn(
+                    "w-full flex items-center justify-between px-3 py-2.5 rounded-lg border cursor-pointer hover:bg-[#15152a] transition-colors text-left",
+                    homeCompetitionFilter === comp ? `bg-[#15152a] border-2` : "bg-[#0f0f1a] border-gray-800/30"
+                  )} style={homeCompetitionFilter === comp ? { borderColor: getCompetitionTheme(comp).accent + 'cc', backgroundColor: getCompetitionTheme(comp).accent + '15' } : {}} onClick={() => {
                     const newFilter = homeCompetitionFilter === comp ? 'All' : comp;
                     setHomeCompetitionFilter(newFilter);
                     fetchTeamOverview(undefined, newFilter);
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
                   }}>
                     <span className={cn("text-xs font-bold", getCompetitionTheme(comp).color)}>{comp}</span>
                     <div className="flex items-center gap-3 text-[10px]">
@@ -4735,7 +4736,7 @@ export default function App() {
                       <span className="text-rose-400">{data.losses}L</span>
                       <span className="text-gray-300">{data.gf}-{data.ga}</span>
                     </div>
-                  </div>
+                  </button>
                 ))}
               </div>
             </div>
@@ -5141,7 +5142,7 @@ export default function App() {
             )}
             {/* All-Time Goal Partnerships */}
             {homePartnershipsData?.partnerships?.length > 0 && (() => {
-              const filtered = homePartnershipsData.partnerships.filter((p: any) => Number(p.count) >= 2);
+              const filtered = homePartnershipsData.partnerships.filter((p: any) => Number(p.count) >= 8);
               if (filtered.length === 0) return null;
               return (
                 <div id="home-partnerships" style={homeSectionStyle('home-partnerships')} className="bg-[#12121c] rounded-xl border border-gray-800 overflow-hidden">
@@ -10780,7 +10781,7 @@ export default function App() {
 
             {/* Option 7: Goal Partnerships (inline) */}
             {matches.length > 0 && goalPartnershipsData?.partnerships?.length > 0 && (() => {
-              const filtered = goalPartnershipsData.partnerships.filter((p: any) => Number(p.count) >= 8);
+              const filtered = goalPartnershipsData.partnerships.filter((p: any) => Number(p.count) >= 2);
               if (filtered.length === 0) return null;
               return (
                 <div id="section-partnerships" style={sectionStyle('section-partnerships')} className="bg-[#12121c] rounded-2xl border border-gray-800 p-3 sm:p-5 shadow-lg shadow-black/30">
@@ -14701,12 +14702,10 @@ GOOGLE_API_KEY=your_api_key`}
                       }
                     }
 
-                    // Best Partnership (minimum 8 shared goals)
+                    // Best Partnership
                     if (goalPartnershipsData?.partnerships?.length > 0) {
                       const best = goalPartnershipsData.partnerships[0];
-                      if (Number(best.count) >= 8) {
-                        awards.push({ title: 'Best Partnership', medal: '\u{1F91D}', playerName: `${best.assister_name} → ${best.scorer_name}`, stat: `${best.count} goal combinations`, icon: <Users className="w-5 h-5 text-pink-400" /> });
-                      }
+                      awards.push({ title: 'Best Partnership', medal: '\u{1F91D}', playerName: `${best.assister_name} → ${best.scorer_name}`, stat: `${best.count} goal combinations`, icon: <Users className="w-5 h-5 text-pink-400" /> });
                     }
 
                     if (awards.length === 0) return <p className="text-sm text-gray-500 text-center py-8">Not enough data for awards (need 10+ appearances)</p>;
