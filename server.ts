@@ -1559,7 +1559,9 @@ app.get('/api/seasons/:id/stats', async (req, res) => {
         playerScoringStreaks.set(playerId, { currentMatches: 0, currentGoals: 0, maxMatches: 0, maxGoals: 0, name: allPlayerTotalsMap.get(playerId).name, currentMatchList: [] as any[], maxMatchList: [] as any[] });
       }
       const streak = playerScoringStreaks.get(playerId);
-      if (stat && stat.goals > 0) {
+      // If player didn't appear in this match, don't change streak (carry it forward)
+      if (!stat) return;
+      if (stat.goals > 0) {
         streak.currentMatches++;
         streak.currentGoals += stat.goals;
         streak.currentMatchList.push({ ...matchInfo, goals: stat.goals });
@@ -1569,6 +1571,7 @@ app.get('/api/seasons/:id/stats', async (req, res) => {
           streak.maxMatchList = [...streak.currentMatchList];
         }
       } else {
+        // Player played but didn't score — reset
         streak.currentMatches = 0;
         streak.currentGoals = 0;
         streak.currentMatchList = [];
@@ -1581,7 +1584,9 @@ app.get('/api/seasons/:id/stats', async (req, res) => {
         playerAssistStreaks.set(playerId, { currentMatches: 0, currentAssists: 0, maxMatches: 0, maxAssists: 0, name: allPlayerTotalsMap.get(playerId).name, currentMatchList: [] as any[], maxMatchList: [] as any[] });
       }
       const streak = playerAssistStreaks.get(playerId);
-      if (stat && stat.assists > 0) {
+      // If player didn't appear in this match, don't change streak (carry it forward)
+      if (!stat) return;
+      if (stat.assists > 0) {
         streak.currentMatches++;
         streak.currentAssists += stat.assists;
         streak.currentMatchList.push({ ...matchInfo, assists: stat.assists });
@@ -1591,6 +1596,7 @@ app.get('/api/seasons/:id/stats', async (req, res) => {
           streak.maxMatchList = [...streak.currentMatchList];
         }
       } else {
+        // Player played but didn't assist — reset
         streak.currentMatches = 0;
         streak.currentAssists = 0;
         streak.currentMatchList = [];
@@ -3707,11 +3713,16 @@ app.get('/api/teams/:teamName/overview', async (req, res) => {
         if (!scoringStreaks.has(pid)) scoringStreaks.set(pid, { current: 0, currentGoals: 0, max: 0, maxGoals: 0, currentList: [], maxList: [] });
         const s = scoringStreaks.get(pid)!;
         const stat = playersInMatch.find((ps: any) => ps.player_id === pid);
-        if (stat && stat.goals > 0) {
+        // If player didn't appear in this match, don't change streak (carry it forward)
+        if (!stat) return;
+        if (stat.goals > 0) {
           s.current++; s.currentGoals += stat.goals;
           s.currentList.push({ ...info, goals: stat.goals });
           if (s.current > s.max) { s.max = s.current; s.maxGoals = s.currentGoals; s.maxList = [...s.currentList]; }
-        } else { s.current = 0; s.currentGoals = 0; s.currentList = []; }
+        } else {
+          // Player played but didn't score — reset
+          s.current = 0; s.currentGoals = 0; s.currentList = [];
+        }
       });
     });
 
