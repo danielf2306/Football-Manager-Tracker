@@ -7041,18 +7041,28 @@ export default function App() {
                   </div>
                   {seasonTrophies.length > 0 ? (
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                      {seasonTrophies.map(t => (
+                      {seasonTrophies.map(t => {
+                        const isWinner = t.result === 'winner' || t.result === 'position-1';
+                        const isRunnerUp = t.result === 'runner-up' || t.result === 'position-2';
+                        const position = t.result.startsWith('position-') ? t.result.split('-')[1] : null;
+                        return (
                         <div key={t.id} className={cn(
                           "flex items-center gap-3 p-3 rounded-lg border",
-                          t.result === 'winner' || t.result === 'position-1' ? "bg-amber-500/10 border-amber-500/30" :
-                          t.result === 'runner-up' || t.result === 'position-2' ? "bg-gray-400/10 border-gray-400/30" :
+                          isWinner ? "bg-amber-500/10 border-amber-500/30" :
+                          isRunnerUp ? "bg-gray-400/10 border-gray-400/30" :
                           t.result === 'position-3' ? "bg-orange-500/10 border-orange-500/30" :
                           t.result === 'qualified' ? "bg-emerald-500/10 border-emerald-500/30" :
                           t.result === 'not-qualified' ? "bg-rose-500/10 border-rose-500/30" :
                           "bg-[#0f0f1a] border-gray-800/50"
                         )}>
-                          <div className="text-2xl">
-                            {t.result === 'winner' || t.result === 'position-1' ? '🏆' : t.result === 'runner-up' ? '🥈' : t.result === 'qualified' ? '✅' : t.result === 'not-qualified' ? '❌' : t.result.startsWith('position-') ? `#${t.result.split('-')[1]}` : t.result === 'semi-final' ? '4️⃣' : t.result === 'quarter-final' ? '8️⃣' : '📋'}
+                          <div className="flex items-center justify-center w-8 h-8 flex-shrink-0">
+                            {isWinner ? <Trophy className="w-6 h-6 text-amber-400" /> :
+                             isRunnerUp ? <Medal className="w-6 h-6 text-gray-300" /> :
+                             t.result === 'position-3' ? <Medal className="w-6 h-6 text-orange-400" /> :
+                             t.result === 'qualified' ? <Check className="w-6 h-6 text-emerald-400" /> :
+                             t.result === 'not-qualified' ? <X className="w-6 h-6 text-rose-400" /> :
+                             position ? <span className="text-base font-bold text-gray-300">#{position}</span> :
+                             <Medal className="w-6 h-6 text-gray-500" />}
                           </div>
                           <div className="flex-1 min-w-0">
                             <div className={cn("text-sm font-bold truncate", getCompetitionTheme(t.competition).color)}>{t.competition}</div>
@@ -7068,7 +7078,8 @@ export default function App() {
                             </button>
                           </div>
                         </div>
-                      ))}
+                        );
+                      })}
                     </div>
                   ) : (
                     <div className="text-center py-6 text-gray-500 bg-[#0f0f1a] rounded-xl border border-dashed border-gray-700/50">
@@ -9728,6 +9739,18 @@ export default function App() {
 
             {/* Option 2: Half-Season Comparison */}
             {matches.length >= 6 && (() => {
+              // Only show after mid-January - need at least one match dated Jan 15 or later (through July)
+              const hasPostMidSeasonData = matches.some(m => {
+                if (!m.match_date) return false;
+                const dt = new Date(m.match_date);
+                if (isNaN(dt.getTime())) return false;
+                const month = dt.getMonth(); // 0 = Jan
+                const day = dt.getDate();
+                if (month >= 1 && month <= 6) return true; // Feb-Jul
+                if (month === 0 && day >= 15) return true; // Jan 15+
+                return false;
+              });
+              if (!hasPostMidSeasonData) return null;
               const half = Math.ceil(matches.length / 2);
               const firstHalf = matches.slice(0, half);
               const secondHalf = matches.slice(half);
@@ -9747,7 +9770,7 @@ export default function App() {
               const h2 = calcHalf(secondHalf);
               const compare = (v1: number, v2: number, higherBetter = true) => {
                 const diff = v2 - v1;
-                if (Math.abs(diff) < 0.01) return <span className="text-gray-500">—</span>;
+                if (Math.abs(diff) < 0.01) return <span className="text-gray-500">Tie</span>;
                 const improved = higherBetter ? diff > 0 : diff < 0;
                 return <span className={improved ? 'text-emerald-400' : 'text-rose-400'}>{improved ? '▲' : '▼'} {Math.abs(diff).toFixed(1)}</span>;
               };
@@ -10169,7 +10192,7 @@ export default function App() {
                   </div>
                   <div className="flex items-center justify-center gap-3 sm:gap-4 mb-4">
                     <div className="text-center">
-                      <div className={cn("text-2xl sm:text-3xl font-bold", avgDom >= 65 ? 'text-emerald-400' : avgDom >= 40 ? 'text-amber-400' : 'text-rose-400')}>{avgDom.toFixed(1)}</div>
+                      <div className={cn("text-2xl sm:text-3xl font-bold", avgDom > 60 ? 'text-emerald-400' : avgDom >= 55 ? 'text-amber-400' : 'text-rose-400')}>{avgDom.toFixed(1)}</div>
                       <div className="text-[9px] sm:text-[10px] text-gray-400 uppercase">Season Average</div>
                     </div>
                     <div className="h-10 sm:h-12 w-px bg-gray-700" />
@@ -10196,7 +10219,7 @@ export default function App() {
                             content={({ active, payload }: any) => {
                               if (!active || !payload?.[0]) return null;
                               const d = payload[0].payload;
-                              const domColor = d.dominance >= 65 ? '#34d399' : d.dominance >= 40 ? '#fbbf24' : '#fb7185';
+                              const domColor = d.dominance > 60 ? '#34d399' : d.dominance >= 55 ? '#fbbf24' : '#fb7185';
                               return (
                                 <div className="bg-[#1a1a2e] border border-gray-700 rounded-lg p-2 text-xs">
                                   <div className="font-bold text-white text-sm">{d.fullOpponent}</div>
@@ -10235,7 +10258,7 @@ export default function App() {
                           </div>
                           <div className="flex items-center gap-2">
                             {d.match_date && <span className="text-[9px] text-gray-500">{d.match_date}</span>}
-                            <span className={cn("text-sm font-bold min-w-[32px] text-right", d.dominance >= 65 ? 'text-emerald-400' : d.dominance >= 40 ? 'text-amber-400' : 'text-rose-400')}>{d.dominance}</span>
+                            <span className={cn("text-sm font-bold min-w-[32px] text-right", d.dominance > 60 ? 'text-emerald-400' : d.dominance >= 55 ? 'text-amber-400' : 'text-rose-400')}>{d.dominance}</span>
                           </div>
                         </div>
                         <div id={`dom-detail-${d.id}`} className="hidden px-2 pb-2">
@@ -11017,11 +11040,9 @@ export default function App() {
           const leagueTotal = isIsraeliLeague ? 36 : 38;
           const estimatedLeagueTotal = Math.max(leagueTotal, leaguePlayed);
           const remainingMatches = Math.max(0, estimatedLeagueTotal - leaguePlayed);
-          const projGoals = Math.round(leagueGoals / leaguePlayed * estimatedLeagueTotal);
-          const projAssists = Math.round(leagueAssists / leaguePlayed * estimatedLeagueTotal);
-          const projPoints = Math.round(points / leaguePlayed * estimatedLeagueTotal);
-          const projWins = Math.round(wins / leaguePlayed * estimatedLeagueTotal);
-          // Top scorer projection (league goals only)
+          // Season is considered ended if a newer season exists in the system
+          const isSeasonEnded = !!(selectedSeason && seasons.some(s => s.id > selectedSeason.id));
+          // Top scorer (league goals only)
           const leaguePlayerGoals: Record<string, number> = {};
           leagueMatchesForProj.forEach(m => (m.player_stats || []).forEach(ps => {
             if (ps.goals > 0) leaguePlayerGoals[ps.name] = (leaguePlayerGoals[ps.name] || 0) + ps.goals;
@@ -11029,6 +11050,89 @@ export default function App() {
           const topScorerEntry = Object.entries(leaguePlayerGoals).sort((a, b) => b[1] - a[1])[0];
           const topScorerName = topScorerEntry?.[0];
           const topScorerGoals = topScorerEntry?.[1] || 0;
+
+          // If season is ended, compute the projection from the FIRST HALF of matches
+          // and check if the final actual totals met those targets
+          if (isSeasonEnded) {
+            const half = Math.max(3, Math.ceil(leaguePlayed / 2));
+            const firstHalf = leagueMatchesForProj.slice(0, half);
+            const fhPlayed = firstHalf.length;
+            if (fhPlayed < 3) return null;
+            const fhGoals = firstHalf.reduce((a, m) => a + m.goals_for, 0);
+            const fhAssists = firstHalf.reduce((a, m) => a + (m.player_stats || []).reduce((s, ps) => s + ps.assists, 0), 0);
+            const fhWins = firstHalf.filter(m => m.goals_for > m.goals_against).length;
+            const fhPoints = fhWins * 3 + firstHalf.filter(m => m.goals_for === m.goals_against).length;
+            const target = (val: number) => Math.round(val / fhPlayed * leaguePlayed);
+            const tPoints = target(fhPoints);
+            const tWins = target(fhWins);
+            const tGoals = target(fhGoals);
+            const tAssists = target(fhAssists);
+            // Top scorer first-half projection target
+            const fhPlayerGoals: Record<string, number> = {};
+            firstHalf.forEach(m => (m.player_stats || []).forEach(ps => {
+              if (ps.goals > 0) fhPlayerGoals[ps.name] = (fhPlayerGoals[ps.name] || 0) + ps.goals;
+            }));
+            const fhTopEntry = Object.entries(fhPlayerGoals).sort((a, b) => b[1] - a[1])[0];
+            const fhTopName = fhTopEntry?.[0];
+            const fhTopGoals = fhTopEntry?.[1] || 0;
+            const tTopScorerGoals = fhTopName ? Math.round(fhTopGoals / fhPlayed * leaguePlayed) : 0;
+            const targetTopActual = fhTopName ? (leaguePlayerGoals[fhTopName] || 0) : 0;
+            return (
+              <div id="section-projection" style={sectionStyle('section-projection')} className="bg-[#12121c] rounded-2xl border border-gray-800 p-3 sm:p-5 shadow-lg shadow-black/30">
+                <h2 className="text-lg font-bold mb-2 flex items-center gap-2 text-white">
+                  <Eye className="w-5 h-5" style={{ color: theme.primary }} />
+                  League Projection — Final Result
+                </h2>
+                <p className="text-[10px] text-gray-500 mb-4">Season ended. Targets below were projected from the first {fhPlayed} league matches. Check mark = target met or exceeded.</p>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  {[
+                    { label: 'Points', target: tPoints, actual: points, higherBetter: true },
+                    { label: 'Wins', target: tWins, actual: wins, higherBetter: true },
+                    { label: 'Goals', target: tGoals, actual: leagueGoals, higherBetter: true },
+                    { label: 'Assists', target: tAssists, actual: leagueAssists, higherBetter: true },
+                  ].map(p => {
+                    const met = p.higherBetter ? p.actual >= p.target : p.actual <= p.target;
+                    return (
+                      <div key={p.label} className={cn("rounded-lg p-3 text-center border", met ? "bg-emerald-500/5 border-emerald-500/30" : "bg-rose-500/5 border-rose-500/30")}>
+                        <div className="text-[9px] text-gray-500 uppercase tracking-wider">{p.label}</div>
+                        <div className="text-xl font-bold text-white flex items-center justify-center gap-1">
+                          {p.actual}
+                          {met ? <Check className="w-4 h-4 text-emerald-400" /> : <X className="w-4 h-4 text-rose-400" />}
+                        </div>
+                        <div className="text-[10px] text-gray-600">Target: {p.target}</div>
+                      </div>
+                    );
+                  })}
+                </div>
+                {fhTopName && (
+                  <div className={cn("mt-3 rounded-lg p-3 border", targetTopActual >= tTopScorerGoals ? "bg-emerald-500/5 border-emerald-500/30" : "bg-rose-500/5 border-rose-500/30")}>
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <span className="text-xs text-gray-400">Top League Scorer Target:</span>
+                        <span className="text-sm font-bold text-emerald-400 ml-2">{fhTopName}</span>
+                      </div>
+                      <div className="flex items-center gap-2 text-right">
+                        <div>
+                          <span className="text-lg font-bold text-white">{targetTopActual}</span>
+                          <span className="text-xs text-gray-500 ml-1">goals</span>
+                          <span className="text-[10px] text-gray-600 block">Target: {tTopScorerGoals}</span>
+                        </div>
+                        {targetTopActual >= tTopScorerGoals
+                          ? <Check className="w-5 h-5 text-emerald-400" />
+                          : <X className="w-5 h-5 text-rose-400" />}
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+            );
+          }
+
+          // Mid-season projection (original behaviour)
+          const projGoals = Math.round(leagueGoals / leaguePlayed * estimatedLeagueTotal);
+          const projAssists = Math.round(leagueAssists / leaguePlayed * estimatedLeagueTotal);
+          const projPoints = Math.round(points / leaguePlayed * estimatedLeagueTotal);
+          const projWins = Math.round(wins / leaguePlayed * estimatedLeagueTotal);
           const projTopScorerGoals = topScorerName ? Math.round(topScorerGoals / leaguePlayed * estimatedLeagueTotal) : 0;
 
           if (remainingMatches === 0) return null;
@@ -11134,14 +11238,21 @@ export default function App() {
               {/* Trophy markers */}
               {seasonTrophies.length > 0 && (
                 <div className="flex flex-wrap gap-2 mt-2">
-                  {seasonTrophies.map((t: any) => (
-                    <div key={t.id} className={cn(
-                      "text-xs px-2 py-1 rounded-lg border flex items-center gap-1",
-                      t.result === 'winner' || t.result === 'position-1' ? 'bg-amber-500/10 border-amber-500/30 text-amber-400' : 'bg-gray-800/50 border-gray-700 text-gray-400'
-                    )}>
-                      {t.result === 'winner' || t.result === 'position-1' ? '🏆' : '📋'} {t.competition}
-                    </div>
-                  ))}
+                  {seasonTrophies.map((t: any) => {
+                    const isWinner = t.result === 'winner' || t.result === 'position-1';
+                    const position = t.result.startsWith('position-') ? t.result.split('-')[1] : null;
+                    return (
+                      <div key={t.id} className={cn(
+                        "text-xs px-2 py-1 rounded-lg border flex items-center gap-1.5",
+                        isWinner ? 'bg-amber-500/10 border-amber-500/30 text-amber-400' : 'bg-gray-800/50 border-gray-700 text-gray-400'
+                      )}>
+                        {isWinner ? <Trophy className="w-3.5 h-3.5" /> : <Medal className="w-3.5 h-3.5" />}
+                        {t.competition}
+                        {position && !isWinner && <span className="text-[10px]">#{position}</span>}
+                        {!position && !isWinner && t.result && <span className="text-[10px]">{CUP_RESULT_LABEL[t.result] || t.result.replace(/-/g, ' ')}</span>}
+                      </div>
+                    );
+                  })}
                 </div>
               )}
             </div>
@@ -12418,17 +12529,41 @@ export default function App() {
                   </button>
                 </div>
                 <div className="overflow-y-auto max-h-[calc(80vh-60px)]">
-                  <table className="w-full text-sm table-fixed">
-                    <thead className="sticky top-0 bg-[#12121c]">
-                      <tr className="border-b border-gray-800">
-                        <th className="text-left px-3 py-2 text-gray-400 font-medium w-[35%]">Opponent</th>
-                        <th className="text-left px-2 py-2 text-gray-400 font-medium w-[40%]">Competition</th>
-                        <th className="text-right px-3 py-2 text-gray-400 font-medium w-[25%]">Value</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-gray-800/60">
-                      {matches.map((m) => {
-                        const key = statDrillDown.key;
+                  {(() => {
+                    const key = statDrillDown.key;
+                    const valueLabel = key === 'result' ? 'Result'
+                      : key === 'goals_for' ? 'Goals'
+                      : key === 'goals_against' ? 'Conceded'
+                      : key === 'assists' ? 'Assists'
+                      : key === 'possession' ? 'Possession'
+                      : key === 'shot_conversion' ? 'Conv %'
+                      : key === 'shots_on_target' ? 'SOT'
+                      : key === 'xg' ? 'xG'
+                      : key === 'oppda' ? 'OPPDA'
+                      : key === 'penalties' ? 'Pen'
+                      : key === 'corners' ? 'Corners'
+                      : key === 'fouls' ? 'Fouls'
+                      : key === 'crossing' ? 'Crosses'
+                      : key === 'clear_cut_chances' ? 'CCC'
+                      : key === 'pass_accuracy' ? 'Pass %'
+                      : key === 'woodwork' ? 'Woodwork'
+                      : key === 'final_third_passes' ? 'Final 3rd'
+                      : key === 'offsides' ? 'Offsides'
+                      : key === 'own_goals' ? 'Own Goals'
+                      : key === 'yellow_cards' ? 'Yellows'
+                      : key === 'red_cards' ? 'Reds'
+                      : 'Value';
+                    return (
+                    <table className="w-full text-sm table-fixed">
+                      <thead className="sticky top-0 bg-[#12121c]">
+                        <tr className="border-b border-gray-800">
+                          <th className="text-left px-3 py-2 text-gray-400 font-medium w-[35%]">Opponent</th>
+                          <th className="text-left px-2 py-2 text-gray-400 font-medium w-[40%]">Competition</th>
+                          <th className="text-right px-3 py-2 text-gray-400 font-medium w-[25%]">{valueLabel}</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-gray-800/60">
+                        {matches.map((m) => {
                         let displayValue: string = '-';
                         if (key === 'result') {
                           const r = m.goals_for > m.goals_against ? 'W' : m.goals_for < m.goals_against ? 'L' : 'D';
@@ -12510,8 +12645,10 @@ export default function App() {
                           </tr>
                         );
                       })}
-                    </tbody>
-                  </table>
+                      </tbody>
+                    </table>
+                    );
+                  })()}
                 </div>
               </motion.div>
             </motion.div>

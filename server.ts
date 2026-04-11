@@ -1578,32 +1578,51 @@ app.get('/api/seasons/:id/stats', async (req, res) => {
 
   const lastMatchData = matchesWithScorers.length > 0 ? matchesWithScorers[matchesWithScorers.length - 1] : null;
 
-  // Calculate per-player per-competition card accumulation for suspension tracking
-  const suspensionRules: Record<string, number> = {
-    "Ligat Ha'Al": 4,
-    'State Cup': 3,
-    'Toto Cup': 3,
-    'Champions League': 3,
-    'CL Qualifiers': 3,
-    'Super Cup': 3,
+  // Calculate per-player card accumulation for suspension tracking.
+  // Israeli domestic tier: Ligat Ha'Al + State Cup + Toto Cup + Super Cup share a combined yellow card count.
+  //   Yellow suspension thresholds (Israeli format): 5 / 9 / 11 yellows trigger 1st / 2nd / 3rd suspension.
+  // Other competitions (Champions League, Europa League, Conference League, qualifiers): tracked separately,
+  //   following UEFA-style 3-yellow threshold (1 suspension per 3 yellows).
+  // Red cards: each direct red suspends the player. 1st red = 1 match, 2nd red = 2 matches, etc.
+  const ISRAELI_DOMESTIC_TIER = new Set(["Ligat Ha'Al", 'State Cup', 'Toto Cup', 'Super Cup']);
+  const getCompBucket = (comp: string) => ISRAELI_DOMESTIC_TIER.has(comp) ? 'Israeli Domestic' : comp;
+
+  const israeliYellowsToSuspensions = (yellows: number): number => {
+    let count = 0;
+    if (yellows >= 5) count++;
+    if (yellows >= 9) count++;
+    if (yellows >= 11) count++;
+    // Every additional 2 yellows after 11 triggers another suspension
+    if (yellows > 11) count += Math.floor((yellows - 11) / 2);
+    return count;
+  };
+
+  const redCardsToSuspensions = (reds: number): number => {
+    // 1st red = 1 match, 2nd red = 2 matches, 3rd red = 3 matches, etc. (triangular sum)
+    return (reds * (reds + 1)) / 2;
   };
 
   const playerCardsByCompetition: Record<number, Record<string, { yellows: number; reds: number; threshold: number; suspended: number }>> = {};
   allMatchPlayerStats.forEach((mps: any) => {
     if ((mps.yellow_cards || 0) === 0 && (mps.red_cards || 0) === 0) return;
     if (!playerCardsByCompetition[mps.player_id]) playerCardsByCompetition[mps.player_id] = {};
-    const comp = mps.competition;
-    if (!playerCardsByCompetition[mps.player_id][comp]) {
-      playerCardsByCompetition[mps.player_id][comp] = {
-        yellows: 0, reds: 0, threshold: suspensionRules[comp] || 4, suspended: 0,
+    const bucket = getCompBucket(mps.competition);
+    if (!playerCardsByCompetition[mps.player_id][bucket]) {
+      playerCardsByCompetition[mps.player_id][bucket] = {
+        yellows: 0, reds: 0, threshold: bucket === 'Israeli Domestic' ? 5 : 3, suspended: 0,
       };
     }
-    playerCardsByCompetition[mps.player_id][comp].yellows += (mps.yellow_cards || 0);
-    playerCardsByCompetition[mps.player_id][comp].reds += (mps.red_cards || 0);
+    playerCardsByCompetition[mps.player_id][bucket].yellows += (mps.yellow_cards || 0);
+    playerCardsByCompetition[mps.player_id][bucket].reds += (mps.red_cards || 0);
   });
   Object.values(playerCardsByCompetition).forEach(comps => {
-    Object.values(comps).forEach(c => {
-      c.suspended = Math.floor(c.yellows / c.threshold) + c.reds;
+    Object.entries(comps).forEach(([bucket, c]) => {
+      if (bucket === 'Israeli Domestic') {
+        c.suspended = israeliYellowsToSuspensions(c.yellows) + redCardsToSuspensions(c.reds);
+      } else {
+        // UEFA / other: threshold yellows per suspension + triangular reds
+        c.suspended = Math.floor(c.yellows / c.threshold) + redCardsToSuspensions(c.reds);
+      }
     });
   });
 
