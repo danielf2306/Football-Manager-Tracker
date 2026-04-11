@@ -703,6 +703,8 @@ export default function App() {
   const [playerCardGoalFilter, setPlayerCardGoalFilter] = useState(false);
   const [seasonPlayerSearch, setSeasonPlayerSearch] = useState('');
   const [showMissingDataPlayers, setShowMissingDataPlayers] = useState(false);
+  const [showMatchCountAnomalies, setShowMatchCountAnomalies] = useState(false);
+  const [matchCountAnomalies, setMatchCountAnomalies] = useState<any[]>([]);
 
   // State for player merge conflict dialog
   const [mergeConflict, setMergeConflict] = useState<{
@@ -1130,6 +1132,8 @@ export default function App() {
       const data = await res.json();
       if (!Array.isArray(data)) throw new Error('Invalid response');
       setSeasons(data);
+      // Also refresh the match-count anomaly list whenever seasons reload
+      fetchMatchCountAnomalies();
       // Don't auto-select a season - show team home page
       if (data.length > 0 && !selectedSeason && !teamOverviewData) {
         // Auto-fetch team overview for the first team
@@ -1161,6 +1165,17 @@ export default function App() {
         console.log(`Retrying fetchSeasons in 1s (${retries} retries left)...`);
         setTimeout(() => fetchSeasons(retries - 1), 1000);
       }
+    }
+  };
+
+  const fetchMatchCountAnomalies = async () => {
+    try {
+      const res = await fetch('/api/admin/match-count-anomalies');
+      if (!res.ok) return;
+      const data = await res.json();
+      setMatchCountAnomalies(Array.isArray(data?.anomalies) ? data.anomalies : []);
+    } catch (error) {
+      console.error('Failed to fetch match count anomalies:', error);
     }
   };
 
@@ -1906,6 +1921,8 @@ export default function App() {
         // Await data refresh before showing notification
         await fetchSeasonStats(selectedSeason.id, selectedCompetition);
         fetchSeasonManagers(selectedSeason.id, selectedCompetition);
+        // Refresh anomaly badge — a new upload could have pushed a competition over its limit
+        fetchMatchCountAnomalies();
 
         // Auto-scroll to top after successful upload
         window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -2998,6 +3015,17 @@ export default function App() {
             >
               <RefreshCw className={`w-4 h-4 sm:w-5 sm:h-5 ${isSyncing ? 'animate-spin' : ''}`} />
             </button>
+            {/* Match-count anomaly alert icon */}
+            {matchCountAnomalies.length > 0 && (
+              <button
+                onClick={() => setShowMatchCountAnomalies(!showMatchCountAnomalies)}
+                className="relative p-1.5 rounded-md text-amber-400 hover:text-amber-300 hover:bg-amber-500/10 transition-colors flex-shrink-0"
+                title={`${matchCountAnomalies.length} season(s) with over-limit match counts`}
+              >
+                <AlertTriangle className="w-4 h-4 sm:w-5 sm:h-5" />
+                <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-amber-500 text-white text-[8px] font-bold flex items-center justify-center">{matchCountAnomalies.length > 99 ? '99' : matchCountAnomalies.length}</span>
+              </button>
+            )}
             {/* Missing data alert icon */}
             {(() => {
               // Build combined player list from FM data + HoF historical entries
@@ -3220,6 +3248,57 @@ export default function App() {
           </div>
         );
       })()}
+
+      {/* Match-count anomaly dropdown */}
+      {showMatchCountAnomalies && (
+        <div className="fixed inset-0 z-[60]" onClick={() => setShowMatchCountAnomalies(false)}>
+          <div className="fixed top-14 sm:top-20 right-2 sm:right-4 z-[60] w-80 sm:w-96 max-h-[70vh] bg-[#12121c] border border-amber-500/30 rounded-2xl shadow-2xl shadow-black/60 overflow-hidden"
+            onClick={e => e.stopPropagation()}>
+            <div className="px-4 py-3 border-b border-gray-800 flex items-center justify-between">
+              <span className="text-sm font-bold text-amber-400 flex items-center gap-2">
+                <AlertTriangle className="w-4 h-4" /> Match Count Anomalies ({matchCountAnomalies.length})
+              </span>
+              <button onClick={() => setShowMatchCountAnomalies(false)} className="text-gray-500 hover:text-white"><X className="w-4 h-4" /></button>
+            </div>
+            <div className="px-4 py-2 bg-amber-500/5 border-b border-amber-500/20">
+              <p className="text-[10px] text-amber-300/80 leading-relaxed">
+                Seasons where a competition has more matches than the realistic maximum. Usually means an OCR upload tagged a cup match as a league match.
+              </p>
+            </div>
+            <div className="overflow-y-auto max-h-[55vh] divide-y divide-gray-800/50">
+              {matchCountAnomalies.map((a: any, i: number) => (
+                <button
+                  key={i}
+                  className="w-full px-4 py-3 flex items-center justify-between hover:bg-gray-800/30 transition-colors text-left"
+                  onClick={() => {
+                    // Navigate to the anomalous season and close the dropdown
+                    const target = seasons.find(s => s.id === a.season_id);
+                    if (target) {
+                      setSelectedSeason(target);
+                      setSelectedCompetition(a.competition);
+                    }
+                    setShowMatchCountAnomalies(false);
+                  }}
+                >
+                  <div className="min-w-0">
+                    <span className="text-sm text-white block truncate">{a.season_name}</span>
+                    <span className="text-[10px] text-gray-400">{a.competition}</span>
+                  </div>
+                  <div className="flex items-center gap-2 flex-shrink-0 ml-2">
+                    <div className="text-right">
+                      <div className="text-xs text-white font-bold">{a.match_count} / {a.max_allowed}</div>
+                      <div className="text-[9px] text-amber-400">+{a.excess}</div>
+                    </div>
+                  </div>
+                </button>
+              ))}
+              {matchCountAnomalies.length === 0 && (
+                <div className="px-4 py-6 text-center text-gray-500 text-sm">No anomalies — all competitions within limits.</div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
 
       <main className="mx-auto px-1.5 sm:px-3 lg:px-8 xl:px-12 py-2 sm:py-6 flex flex-col gap-3 sm:gap-6" onClick={() => { if (expandedVenue) { setExpandedVenue(null); setVenueResultFilter(null); } }}>
         {/* Mobile-only Summary buttons */}
