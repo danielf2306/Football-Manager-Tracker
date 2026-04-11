@@ -1307,6 +1307,67 @@ app.get('/api/admin/match-count-anomaly-details', async (_req, res) => {
   }
 });
 
+// Admin: dump full match details for a list of match ids
+app.get('/api/admin/match-details', async (req, res) => {
+  try {
+    const idsParam = (req.query.ids as string) || '';
+    const ids = idsParam.split(',').map(s => Number(s.trim())).filter(n => !isNaN(n));
+    if (ids.length === 0) return res.status(400).json({ error: 'ids query param required (comma-separated)' });
+    const placeholders = ids.map(() => '?').join(',');
+    const matches: any[] = await db.all(
+      `SELECT m.*, s.name AS season_name FROM matches m JOIN seasons s ON s.id = m.season_id WHERE m.id IN (${placeholders}) ORDER BY m.match_date`,
+      ...ids
+    );
+    // Attach player stats for each match
+    const result = [];
+    for (const m of matches) {
+      const playerStats: any[] = await db.all(
+        `SELECT mps.*, p.name FROM match_player_stats mps JOIN players p ON p.id = mps.player_id WHERE mps.match_id = ? ORDER BY (mps.goals + mps.assists) DESC, mps.rating DESC`,
+        m.id
+      );
+      const scorers = playerStats.filter((p: any) => (p.goals || 0) > 0).map((p: any) => `${p.name} x${p.goals}`);
+      const assisters = playerStats.filter((p: any) => (p.assists || 0) > 0).map((p: any) => `${p.name} x${p.assists}`);
+      const yellowCards = playerStats.filter((p: any) => (p.yellow_cards || 0) > 0).map((p: any) => p.name);
+      const redCards = playerStats.filter((p: any) => (p.red_cards || 0) > 0).map((p: any) => p.name);
+      result.push({
+        id: m.id,
+        season_name: m.season_name,
+        match_date: m.match_date,
+        competition: m.competition,
+        opponent: m.opponent,
+        venue: m.venue,
+        score: `${m.goals_for}-${m.goals_against}`,
+        result: m.goals_for > m.goals_against ? 'W' : m.goals_for < m.goals_against ? 'L' : 'D',
+        opponent_manager: m.opponent_manager,
+        opponent_formation: m.opponent_formation,
+        possession: m.possession,
+        xg: m.xg,
+        oppda: m.oppda,
+        total_shots: m.total_shots,
+        shots_on_target: m.shots_on_target,
+        shot_conversion: m.shot_conversion,
+        pass_accuracy: m.pass_accuracy,
+        clear_cut_chances: m.clear_cut_chances,
+        corners: m.corners,
+        fouls: m.fouls,
+        offsides: m.offsides,
+        penalties_scored: m.penalties_scored,
+        penalties_won: m.penalties_won,
+        own_goals: m.own_goals,
+        scorers,
+        assisters,
+        yellow_cards: yellowCards,
+        red_cards: redCards,
+        player_count: playerStats.length,
+      });
+    }
+    res.json({ matches: result });
+  } catch (error: any) {
+    console.error('Error fetching match details:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
 // Admin: reclassify a match's competition only, without touching any other fields.
 // Used for fixing OCR mis-categorisations.
 app.post('/api/admin/reclassify-match', async (req, res) => {
