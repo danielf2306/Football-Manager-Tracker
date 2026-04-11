@@ -4412,7 +4412,7 @@ export default function App() {
                 });
                 const isLeague = (comp: string) => LEAGUE_COMPETITIONS.has(comp);
                 return (
-                  <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2 items-start">
                     {Object.entries(grouped).sort(([,a], [,b]) => b.winners - a.winners || b.runnerUps - a.runnerUps).map(([comp, data]) => {
                       const isExpanded = expandedTrophyComp === comp;
                       const sortedTrophies = [...data.trophies].sort((a: any, b: any) => (a.season_name || '').localeCompare(b.season_name || ''));
@@ -4777,8 +4777,8 @@ export default function App() {
                   ))}
                 </div>
               );
-              const scorersList = sortPlayers(allPlayers.filter((p: any) => p.goals > 0), homeScorerSort);
-              const assistersList = sortPlayers(allPlayers.filter((p: any) => p.assists > 0), homeAssisterSort);
+              const scorersList = sortPlayers(allPlayers.filter((p: any) => p.goals > 0 && p.matches >= 25), homeScorerSort);
+              const assistersList = sortPlayers(allPlayers.filter((p: any) => p.assists > 0 && p.matches >= 25), homeAssisterSort);
               const ratedList = sortPlayers(allPlayers.filter((p: any) => p.avgRating > 0 && p.matches >= 25), homeRatedSort);
               const appsList = sortPlayers(allPlayers, homeAppsSort);
               const openHomePlayerCard = (p: any) => {
@@ -4824,7 +4824,7 @@ export default function App() {
                   {scorersList.length > 0 && (
                     <div className="bg-[#12121c] rounded-xl border border-gray-800 p-4">
                       <p className="text-[10px] sm:text-xs text-gray-400 uppercase tracking-wider mb-3 flex items-center gap-1 font-semibold">
-                        <Target className="w-3.5 h-3.5 text-emerald-400" /> Top Scorers
+                        <Target className="w-3.5 h-3.5 text-emerald-400" /> Top Scorers <span className="text-gray-600 normal-case ml-1">(25+ apps)</span>
                         {sortButtons(homeScorerSort, setHomeScorerSort, [{ key: 'goals', label: 'G' }, { key: 'assists', label: 'A' }, { key: 'matches', label: 'P' }, { key: 'avgRating', label: 'Rtg' }])}
                       </p>
                       {renderList(scorersList, showAllHomeScorers, setShowAllHomeScorers, homeScorerSort, 'text-emerald-400')}
@@ -4833,7 +4833,7 @@ export default function App() {
                   {assistersList.length > 0 && (
                     <div className="bg-[#12121c] rounded-xl border border-gray-800 p-4">
                       <p className="text-[10px] sm:text-xs text-gray-400 uppercase tracking-wider mb-3 flex items-center gap-1 font-semibold">
-                        <TrendingUp className="w-3.5 h-3.5 text-blue-400" /> Top Assisters
+                        <TrendingUp className="w-3.5 h-3.5 text-blue-400" /> Top Assisters <span className="text-gray-600 normal-case ml-1">(25+ apps)</span>
                         {sortButtons(homeAssisterSort, setHomeAssisterSort, [{ key: 'assists', label: 'A' }, { key: 'goals', label: 'G' }, { key: 'matches', label: 'P' }, { key: 'avgRating', label: 'Rtg' }])}
                       </p>
                       {renderList(assistersList, showAllHomeAssisters, setShowAllHomeAssisters, homeAssisterSort, 'text-blue-400')}
@@ -4842,7 +4842,7 @@ export default function App() {
                   {ratedList.length > 0 && (
                     <div className="bg-[#12121c] rounded-xl border border-gray-800 p-4">
                       <p className="text-[10px] sm:text-xs text-gray-400 uppercase tracking-wider mb-3 flex items-center gap-1 font-semibold">
-                        <Star className="w-3.5 h-3.5 text-amber-400" /> Top Rated (25+ apps)
+                        <Star className="w-3.5 h-3.5 text-amber-400" /> Top Rated <span className="text-gray-600 normal-case ml-1">(25+ apps)</span>
                         {sortButtons(homeRatedSort, setHomeRatedSort, [{ key: 'avgRating', label: 'Rtg' }, { key: 'goals', label: 'G' }, { key: 'assists', label: 'A' }, { key: 'matches', label: 'P' }])}
                       </p>
                       {renderList(ratedList, showAllHomeRated, setShowAllHomeRated, homeRatedSort, 'text-amber-400')}
@@ -5106,7 +5106,7 @@ export default function App() {
                   <div className="px-4 py-3 border-b border-gray-800 flex items-center gap-2">
                     <GitBranch className="w-4 h-4" style={{ color: theme.primary }} />
                     <p className="text-sm font-bold text-white">All-Time Goal Partnerships</p>
-                    <span className="text-[10px] text-gray-500 ml-auto">min 2 goals</span>
+                    <span className="text-[10px] text-gray-500 ml-auto">min 8 goals</span>
                   </div>
                   <div className="divide-y divide-gray-800/50">
                     {filtered.slice(0, showAllHomePartnerships ? undefined : 5).map((p: any, i: number) => {
