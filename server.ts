@@ -1218,6 +1218,65 @@ app.get('/api/seasons', async (req, res) => {
   res.json(seasons);
 });
 
+// Admin: full opponent-count breakdown for a single season's Ligat Ha'Al
+// Flags opponents that have a non-standard meeting count (not 2 or 4).
+app.get('/api/admin/season-league-opponent-breakdown', async (req, res) => {
+  try {
+    const seasonIdRaw = req.query.season_id as string | undefined;
+    const seasonName = req.query.season_name as string | undefined;
+    let season: any;
+    if (seasonIdRaw) {
+      season = await db.get('SELECT * FROM seasons WHERE id = ?', Number(seasonIdRaw));
+    } else if (seasonName) {
+      season = await db.get('SELECT * FROM seasons WHERE name = ?', seasonName);
+    } else {
+      return res.status(400).json({ error: 'season_id or season_name required' });
+    }
+    if (!season) return res.status(404).json({ error: 'season not found' });
+    const matches: any[] = await db.all(
+      "SELECT id, opponent, match_date, venue, goals_for, goals_against FROM matches WHERE season_id = ? AND competition = \"Ligat Ha'Al\" ORDER BY COALESCE(match_date, '9999-12-31')",
+      season.id
+    );
+    // Group by opponent
+    const byOpp: Record<string, any[]> = {};
+    matches.forEach((m: any) => {
+      if (!byOpp[m.opponent]) byOpp[m.opponent] = [];
+      byOpp[m.opponent].push({
+        id: m.id,
+        date: m.match_date,
+        venue: m.venue,
+        score: `${m.goals_for}-${m.goals_against}`,
+      });
+    });
+    const opponents = Object.entries(byOpp).map(([name, ms]) => {
+      const homes = ms.filter((m: any) => (m.venue || 'home') === 'home').length;
+      const aways = ms.filter((m: any) => m.venue === 'away').length;
+      const count = ms.length;
+      const expectedTop6 = 4;
+      const expectedBottom8 = 2;
+      const isStandardCount = count === expectedTop6 || count === expectedBottom8;
+      const flag = !isStandardCount ? (count < expectedBottom8 ? 'BELOW_MIN' : count === 3 ? 'ODD_THREE' : 'OTHER') : null;
+      return { name, count, homes, aways, flag, matches: ms };
+    }).sort((a, b) => (a.flag ? 0 : 1) - (b.flag ? 0 : 1) || b.count - a.count);
+    const expectedTotal = 36;
+    const anomalies = opponents.filter(o => o.flag);
+    res.json({
+      season: { id: season.id, name: season.name, team_name: season.team_name },
+      competition: "Ligat Ha'Al",
+      total_matches: matches.length,
+      expected_total: expectedTotal,
+      diff_from_expected: matches.length - expectedTotal,
+      distinct_opponents: opponents.length,
+      anomaly_count: anomalies.length,
+      anomalies,
+      all_opponents: opponents,
+    });
+  } catch (error: any) {
+    console.error('Error computing league opponent breakdown:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
 // Admin: drill-down into the anomalous competitions — return each match with
 // "suspect" flags. The strongest signal for Ligat Ha'Al is an opponent that
 // appears 3+ times (you play every opponent twice, so the third match is
