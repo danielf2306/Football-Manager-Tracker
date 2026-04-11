@@ -4975,6 +4975,95 @@ export default function App() {
             })()}
 
             {/* Season by Season */}
+            {/* League Points Comparison (Ligat Ha'Al, PPM over 36-match season) */}
+            {teamOverviewData.seasons.some((s: any) => s.league?.matches > 0) && (() => {
+              const rows = teamOverviewData.seasons
+                .filter((s: any) => s.league && s.league.matches > 0)
+                .map((s: any) => ({
+                  id: s.id,
+                  name: s.name,
+                  matches: s.league.matches,
+                  wins: s.league.wins,
+                  draws: s.league.draws,
+                  losses: s.league.losses,
+                  points: s.league.points,
+                  ppm: s.league.pointsPerMatch,
+                  projected: s.league.projectedPoints,
+                  isFullSeason: s.league.matches >= 30,
+                }))
+                .sort((a: any, b: any) => (a.name || '').localeCompare(b.name || ''));
+              if (rows.length === 0) return null;
+              const fullSeasonRows = rows.filter((r: any) => r.isFullSeason);
+              const careerAvgPPM = fullSeasonRows.length > 0
+                ? fullSeasonRows.reduce((a: number, r: any) => a + r.ppm, 0) / fullSeasonRows.length
+                : rows.reduce((a: number, r: any) => a + r.ppm, 0) / rows.length;
+              const careerProjected = Math.round(careerAvgPPM * 36);
+              const bestPPM = Math.max(...rows.map((r: any) => r.ppm));
+              const worstPPM = Math.min(...rows.map((r: any) => r.ppm));
+              const barMax = Math.max(bestPPM, 3); // scale bars up to 3 PPM (perfect)
+              const ppmColor = (v: number) => v >= 2.2 ? 'text-emerald-400' : v >= 1.7 ? 'text-amber-400' : 'text-rose-400';
+              const barColor = (v: number) => v >= 2.2 ? 'bg-emerald-500' : v >= 1.7 ? 'bg-amber-500' : 'bg-rose-500';
+              return (
+                <div id="home-league-points" className="bg-[#12121c] rounded-xl border border-gray-800 p-4">
+                  <div className="flex items-center justify-between mb-3">
+                    <p className="text-[10px] sm:text-xs text-gray-400 uppercase tracking-wider flex items-center gap-1 font-semibold">
+                      <TrendingUp className="w-3.5 h-3.5" /> League Points per Match
+                    </p>
+                    <span className="text-[9px] text-gray-500">Ligat Ha'Al · 36 max</span>
+                  </div>
+                  <div className="grid grid-cols-3 gap-2 mb-4">
+                    <div className="bg-[#0a0a15] rounded-lg p-2 text-center border border-gray-800/30">
+                      <div className="text-[9px] text-gray-500 uppercase">Career PPM</div>
+                      <div className={cn("text-lg font-bold", ppmColor(careerAvgPPM))}>{careerAvgPPM.toFixed(2)}</div>
+                      <div className="text-[9px] text-gray-600">~{careerProjected} pts / 36</div>
+                    </div>
+                    <div className="bg-[#0a0a15] rounded-lg p-2 text-center border border-gray-800/30">
+                      <div className="text-[9px] text-emerald-500 uppercase">Best</div>
+                      <div className="text-lg font-bold text-emerald-400">{bestPPM.toFixed(2)}</div>
+                      <div className="text-[9px] text-gray-600">{rows.find((r: any) => r.ppm === bestPPM)?.name}</div>
+                    </div>
+                    <div className="bg-[#0a0a15] rounded-lg p-2 text-center border border-gray-800/30">
+                      <div className="text-[9px] text-rose-500 uppercase">Worst</div>
+                      <div className="text-lg font-bold text-rose-400">{worstPPM.toFixed(2)}</div>
+                      <div className="text-[9px] text-gray-600">{rows.find((r: any) => r.ppm === worstPPM)?.name}</div>
+                    </div>
+                  </div>
+                  <div className="space-y-1.5">
+                    {rows.map((r: any) => (
+                      <div
+                        key={r.id}
+                        className="group cursor-pointer"
+                        onClick={() => {
+                          const season = seasons.find(ss => ss.id === r.id);
+                          if (season) { setSelectedSeason(season); setSelectedCompetition("Ligat Ha'Al"); }
+                        }}
+                      >
+                        <div className="flex items-center gap-2 text-[11px]">
+                          <span className="text-white font-semibold w-20 flex-shrink-0 truncate">{r.name}</span>
+                          <div className="flex-1 h-4 bg-gray-800/50 rounded-sm relative overflow-hidden">
+                            <div
+                              className={cn("absolute left-0 top-0 bottom-0 rounded-sm transition-all group-hover:opacity-90", barColor(r.ppm))}
+                              style={{ width: `${Math.min(100, (r.ppm / barMax) * 100)}%` }}
+                            />
+                            <div className="absolute inset-0 flex items-center justify-between px-1.5">
+                              <span className="text-[9px] text-white/90 font-bold drop-shadow">{r.points} pts · {r.matches}M</span>
+                              <span className={cn("text-[10px] font-extrabold drop-shadow", r.ppm >= barMax * 0.7 ? 'text-white' : 'text-white/90')}>
+                                {r.ppm.toFixed(2)}
+                              </span>
+                            </div>
+                          </div>
+                          <span className="text-[9px] text-gray-500 w-10 text-right flex-shrink-0">{r.isFullSeason ? `~${r.projected}` : `${r.matches}/36`}</span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                  <p className="text-[9px] text-gray-600 mt-3 leading-relaxed">
+                    Tap a season to open it filtered to Ligat Ha'Al. "~N" on the right = projected points over a full 36-match season (shown only when the season is nearly complete).
+                  </p>
+                </div>
+              );
+            })()}
+
             <div id="home-seasons" style={homeSectionStyle('home-seasons')} className="bg-[#12121c] rounded-xl border border-gray-800 p-4">
               <p className="text-[10px] sm:text-xs text-gray-400 uppercase tracking-wider mb-3 flex items-center gap-1 font-semibold">
                 <Calendar className="w-3.5 h-3.5" /> Season by Season

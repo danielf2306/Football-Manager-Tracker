@@ -3813,6 +3813,15 @@ app.get('/api/teams/:teamName/overview', async (req, res) => {
       const sCleanSheets = sMatches.filter(m => m.goals_against === 0).length;
       const sWinRate = sMatches.length > 0 ? (sWins / sMatches.length) * 100 : 0;
       const sTrophies = allTrophies.filter(t => t.season_id === s.id);
+      // League-only summary (Ligat Ha'Al)
+      const sLeagueMatches = sMatches.filter(m => m.competition === "Ligat Ha'Al");
+      const sLeagueWins = sLeagueMatches.filter(m => m.goals_for > m.goals_against).length;
+      const sLeagueDraws = sLeagueMatches.filter(m => m.goals_for === m.goals_against).length;
+      const sLeagueLosses = sLeagueMatches.filter(m => m.goals_for < m.goals_against).length;
+      const sLeagueGF = sLeagueMatches.reduce((a, m) => a + m.goals_for, 0);
+      const sLeagueGA = sLeagueMatches.reduce((a, m) => a + m.goals_against, 0);
+      const sLeaguePoints = sLeagueWins * 3 + sLeagueDraws;
+      const sLeaguePPM = sLeagueMatches.length > 0 ? sLeaguePoints / sLeagueMatches.length : 0;
       // Per-season advanced stats
       const sAdv = sMatches.filter(m => m.has_advanced_stats !== 0);
       const sAdvCount = sAdv.length;
@@ -3867,7 +3876,22 @@ app.get('/api/teams/:teamName/overview', async (req, res) => {
         advStats.offsidesPerMatch = sTotOffsides / sAdvCount;
         advStats.woodworkPerMatch = sCntWood > 0 ? sTotWood / sCntWood : null;
       }
-      return { id: s.id, name: s.name, matches: sMatches.length, wins: sWins, draws: sDraws, losses: sLosses, goalsFor: sGF, goalsAgainst: sGA, cleanSheets: sCleanSheets, winRate: sWinRate, trophies: sTrophies, advancedStats: advStats, advancedMatchCount: sAdvCount };
+      return {
+        id: s.id, name: s.name, matches: sMatches.length, wins: sWins, draws: sDraws, losses: sLosses,
+        goalsFor: sGF, goalsAgainst: sGA, cleanSheets: sCleanSheets, winRate: sWinRate, trophies: sTrophies,
+        advancedStats: advStats, advancedMatchCount: sAdvCount,
+        league: {
+          matches: sLeagueMatches.length,
+          wins: sLeagueWins,
+          draws: sLeagueDraws,
+          losses: sLeagueLosses,
+          goalsFor: sLeagueGF,
+          goalsAgainst: sLeagueGA,
+          points: sLeaguePoints,
+          pointsPerMatch: sLeaguePPM,
+          projectedPoints: Math.round(sLeaguePPM * 36),
+        },
+      };
     });
 
     // Top opponents
