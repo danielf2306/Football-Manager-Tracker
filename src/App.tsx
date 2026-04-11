@@ -628,6 +628,122 @@ interface Match {
   goal_events?: { id?: number; player_name: string; minute: number; is_own_goal: boolean; is_penalty: boolean; assist_player_id?: number | null; assist_player_name?: string | null }[];
 }
 
+// ─── League Table Upload Modal ──────────────────────────────────────────────
+function LeagueTableUploadModal({ seasonName, leagueMatchCount, existingCheckpoints, uploading, onClose, onUpload }: {
+  seasonName: string;
+  leagueMatchCount: number;
+  existingCheckpoints: number[];
+  uploading: boolean;
+  onClose: () => void;
+  onUpload: (file: File, matchesPlayed: number, label?: string) => void;
+}) {
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const MILESTONES = [10, 20, 30, 36];
+  // Default to the highest milestone the user has reached that isn't already uploaded,
+  // falling back to the current match count.
+  const defaultMilestone = (() => {
+    const available = MILESTONES.filter(m => leagueMatchCount >= m && !existingCheckpoints.includes(m));
+    return available.length > 0 ? available[available.length - 1] : (MILESTONES.find(m => leagueMatchCount >= m) || leagueMatchCount || 10);
+  })();
+  const [matchesPlayed, setMatchesPlayed] = useState(defaultMilestone);
+  const [label, setLabel] = useState('');
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setSelectedFile(file);
+    const reader = new FileReader();
+    reader.onloadend = () => setPreviewUrl(reader.result as string);
+    reader.readAsDataURL(file);
+  };
+
+  return (
+    <div className="fixed inset-0 z-[70] bg-black/60 flex items-center justify-center p-4" onClick={onClose}>
+      <div className="bg-[#12121c] border border-gray-700 rounded-2xl shadow-2xl max-w-lg w-full max-h-[85vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
+        <div className="px-5 py-4 border-b border-gray-800 flex items-center justify-between">
+          <h3 className="text-lg font-bold text-white flex items-center gap-2">
+            <Trophy className="w-5 h-5 text-amber-400" />
+            Upload League Table
+          </h3>
+          <button onClick={onClose} className="text-gray-500 hover:text-white"><X className="w-5 h-5" /></button>
+        </div>
+        <div className="p-5 space-y-4">
+          <p className="text-xs text-gray-400">
+            Upload a screenshot of the Ligat Ha'Al standings table for <strong className="text-white">{seasonName}</strong>. Claude will extract every team's position, record, and points.
+          </p>
+          <div>
+            <label className="text-[10px] text-gray-500 uppercase mb-1 block">Matches checkpoint</label>
+            <div className="flex gap-2 flex-wrap">
+              {MILESTONES.map(m => (
+                <button
+                  key={m}
+                  type="button"
+                  disabled={leagueMatchCount < m}
+                  onClick={() => setMatchesPlayed(m)}
+                  className={cn(
+                    "px-3 py-1.5 rounded-md text-xs font-semibold border transition-colors",
+                    matchesPlayed === m
+                      ? "bg-emerald-500/20 border-emerald-500 text-emerald-300"
+                      : leagueMatchCount < m
+                      ? "bg-[#0a0a15] border-gray-800 text-gray-700 cursor-not-allowed"
+                      : existingCheckpoints.includes(m)
+                      ? "bg-amber-500/10 border-amber-500/30 text-amber-300"
+                      : "bg-[#0a0a15] border-gray-700 text-gray-400 hover:border-gray-500",
+                  )}
+                >
+                  {m} matches
+                  {existingCheckpoints.includes(m) && <span className="ml-1 text-[9px]">(replace)</span>}
+                </button>
+              ))}
+            </div>
+            <p className="text-[10px] text-gray-600 mt-1">You've played {leagueMatchCount} league matches so far.</p>
+          </div>
+          <div>
+            <label className="text-[10px] text-gray-500 uppercase mb-1 block">Label (optional)</label>
+            <input
+              type="text"
+              placeholder="e.g. After round 12, Before winter break"
+              value={label}
+              onChange={(e) => setLabel(e.target.value)}
+              className="w-full bg-[#0a0a15] border border-gray-700 rounded-md px-3 py-2 text-xs text-white focus:outline-none focus:border-gray-500"
+            />
+          </div>
+          <div>
+            <label className="text-[10px] text-gray-500 uppercase mb-1 block">Screenshot</label>
+            <input
+              type="file"
+              accept="image/*"
+              onChange={handleFileChange}
+              className="block w-full text-xs text-gray-400 file:mr-3 file:py-1.5 file:px-3 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-emerald-500/20 file:text-emerald-300 hover:file:bg-emerald-500/30 file:cursor-pointer"
+            />
+            {previewUrl && (
+              <div className="mt-2 bg-[#0a0a15] rounded-lg border border-gray-800 p-2">
+                <img src={previewUrl} alt="preview" className="w-full h-auto max-h-60 object-contain rounded" />
+              </div>
+            )}
+          </div>
+          <div className="flex gap-2 justify-end pt-2">
+            <Button variant="ghost" size="sm" onClick={onClose} disabled={uploading}>Cancel</Button>
+            <Button
+              size="sm"
+              onClick={() => selectedFile && onUpload(selectedFile, matchesPlayed, label || undefined)}
+              disabled={!selectedFile || uploading}
+              className="bg-emerald-600 hover:bg-emerald-500"
+            >
+              {uploading ? (
+                <span className="flex items-center gap-2"><RefreshCw className="w-3.5 h-3.5 animate-spin" /> Processing…</span>
+              ) : (
+                <span className="flex items-center gap-2"><Upload className="w-3.5 h-3.5" /> Upload & Extract</span>
+              )}
+            </Button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function App() {
   const [seasons, setSeasons] = useState<Season[]>([]);
   const [selectedSeason, setSelectedSeason] = useState<Season | null>(null);
@@ -705,6 +821,11 @@ export default function App() {
   const [showMissingDataPlayers, setShowMissingDataPlayers] = useState(false);
   const [showMatchCountAnomalies, setShowMatchCountAnomalies] = useState(false);
   const [matchCountAnomalies, setMatchCountAnomalies] = useState<any[]>([]);
+  // League table snapshots (per season)
+  const [leagueTableSnapshots, setLeagueTableSnapshots] = useState<any[]>([]);
+  const [selectedSnapshotId, setSelectedSnapshotId] = useState<number | null>(null);
+  const [showLeagueTableUploadModal, setShowLeagueTableUploadModal] = useState(false);
+  const [uploadingLeagueTable, setUploadingLeagueTable] = useState(false);
 
   // State for player merge conflict dialog
   const [mergeConflict, setMergeConflict] = useState<{
@@ -965,7 +1086,7 @@ export default function App() {
   const [homeAppsSort, setHomeAppsSort] = useState<'matches' | 'goals' | 'assists' | 'avgRating'>('matches');
 
   // Section layout reorder
-  const DEFAULT_SECTION_ORDER = ['section-totals', 'section-last-match', 'section-matches', 'section-advanced-stats', 'section-top-scorers', 'section-contributions', 'section-position-charts', 'section-streaks', 'section-ratings', 'section-momentum-form', 'section-home-away', 'section-home-away-detail', 'section-goals-timing', 'section-partnerships', 'section-impact', 'section-perf-month', 'section-milestones', 'section-rival-manager', 'section-rival-teams', 'section-clutch-players', 'section-timeline', 'section-projection', 'section-team-profile', 'section-dominance', 'section-half-season', 'section-appearances', 'section-upload'];
+  const DEFAULT_SECTION_ORDER = ['section-totals', 'section-last-match', 'section-matches', 'section-advanced-stats', 'section-top-scorers', 'section-contributions', 'section-position-charts', 'section-streaks', 'section-ratings', 'section-momentum-form', 'section-home-away', 'section-home-away-detail', 'section-goals-timing', 'section-partnerships', 'section-impact', 'section-perf-month', 'section-milestones', 'section-rival-manager', 'section-rival-teams', 'section-clutch-players', 'section-timeline', 'section-projection', 'section-team-profile', 'section-dominance', 'section-half-season', 'section-league-table', 'section-appearances', 'section-upload'];
   const [sectionOrder, setSectionOrder] = useState<string[]>(() => {
     try {
       const saved = localStorage.getItem('fm-section-order');
@@ -1059,6 +1180,7 @@ export default function App() {
     'section-team-profile': 'Team Profile',
     'section-dominance': 'Dominance Index',
     'section-half-season': 'Half-Season Comparison',
+    'section-league-table': 'League Table',
     'section-appearances': 'Appearances',
     'section-upload': 'Upload Stats',
   };
@@ -1125,6 +1247,18 @@ export default function App() {
     }
   }, [selectedSeason, selectedCompetition]);
 
+  useEffect(() => {
+    if (selectedSeason) {
+      setSelectedSnapshotId(null);
+      setLeagueTableSnapshots([]);
+      fetchLeagueTableSnapshots(selectedSeason.id);
+    } else {
+      setLeagueTableSnapshots([]);
+      setSelectedSnapshotId(null);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedSeason?.id]);
+
   const fetchSeasons = async (retries = 3) => {
     try {
       const res = await fetch('/api/seasons');
@@ -1176,6 +1310,59 @@ export default function App() {
       setMatchCountAnomalies(Array.isArray(data?.anomalies) ? data.anomalies : []);
     } catch (error) {
       console.error('Failed to fetch match count anomalies:', error);
+    }
+  };
+
+  const fetchLeagueTableSnapshots = async (seasonId: number) => {
+    try {
+      const res = await fetch(`/api/seasons/${seasonId}/league-tables`);
+      if (!res.ok) return;
+      const data = await res.json();
+      const snaps = Array.isArray(data?.snapshots) ? data.snapshots : [];
+      setLeagueTableSnapshots(snaps);
+      if (snaps.length > 0 && !snaps.some((s: any) => s.id === selectedSnapshotId)) {
+        setSelectedSnapshotId(snaps[snaps.length - 1].id);
+      }
+    } catch (error) {
+      console.error('Failed to fetch league table snapshots:', error);
+    }
+  };
+
+  const uploadLeagueTableScreenshot = async (file: File, matchesPlayed: number, label?: string) => {
+    if (!selectedSeason) return;
+    setUploadingLeagueTable(true);
+    try {
+      const image = await compressImageFile(file);
+      const res = await fetch(`/api/seasons/${selectedSeason.id}/league-tables`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ image, matches_played_at_upload: matchesPlayed, label: label || null }),
+      });
+      const data = await res.json();
+      if (!res.ok || data.error) {
+        setNotificationModal({ title: 'Upload Failed', message: data.error || 'Unknown error while processing the league table screenshot.', type: 'error' });
+        return;
+      }
+      await fetchLeagueTableSnapshots(selectedSeason.id);
+      setSelectedSnapshotId(data.snapshot_id);
+      setShowLeagueTableUploadModal(false);
+      setNotificationModal({ title: 'Success', message: `League table saved with ${data.entries?.length || 0} teams.`, type: 'success' });
+    } catch (e: any) {
+      setNotificationModal({ title: 'Upload Failed', message: e.message || String(e), type: 'error' });
+    } finally {
+      setUploadingLeagueTable(false);
+    }
+  };
+
+  const deleteLeagueTableSnapshot = async (snapshotId: number) => {
+    if (!selectedSeason) return;
+    try {
+      const res = await fetch(`/api/seasons/${selectedSeason.id}/league-tables/${snapshotId}`, { method: 'DELETE' });
+      if (!res.ok) throw new Error('Failed to delete');
+      await fetchLeagueTableSnapshots(selectedSeason.id);
+      if (selectedSnapshotId === snapshotId) setSelectedSnapshotId(null);
+    } catch (e: any) {
+      setNotificationModal({ title: 'Delete Failed', message: e.message || String(e), type: 'error' });
     }
   };
 
@@ -3298,6 +3485,18 @@ export default function App() {
             </div>
           </div>
         </div>
+      )}
+
+      {/* League table upload modal */}
+      {showLeagueTableUploadModal && selectedSeason && (
+        <LeagueTableUploadModal
+          seasonName={selectedSeason.name}
+          leagueMatchCount={matches.filter(m => m.competition === "Ligat Ha'Al").length}
+          existingCheckpoints={leagueTableSnapshots.map((s: any) => s.matches_played_at_upload)}
+          uploading={uploadingLeagueTable}
+          onClose={() => setShowLeagueTableUploadModal(false)}
+          onUpload={uploadLeagueTableScreenshot}
+        />
       )}
 
       <main className="mx-auto px-1.5 sm:px-3 lg:px-8 xl:px-12 py-2 sm:py-6 flex flex-col gap-3 sm:gap-6" onClick={() => { if (expandedVenue) { setExpandedVenue(null); setVenueResultFilter(null); } }}>
@@ -10419,6 +10618,124 @@ export default function App() {
               );
             })()}
 
+            {/* League Table Snapshots (Ligat Ha'Al only) */}
+            {selectedSeason && (() => {
+              const teamName = selectedSeason.team_name || '';
+              const leagueMatchCount = matches.filter(m => m.competition === "Ligat Ha'Al").length;
+              const MILESTONES = [10, 20, 30, 36];
+              const nextMilestone = MILESTONES.find(m => leagueMatchCount >= m && !leagueTableSnapshots.some((s: any) => s.matches_played_at_upload === m));
+              const activeSnapshot = leagueTableSnapshots.find((s: any) => s.id === selectedSnapshotId) || leagueTableSnapshots[leagueTableSnapshots.length - 1];
+              return (
+                <div id="section-league-table" style={sectionStyle('section-league-table')} className="bg-[#12121c] rounded-2xl border border-gray-800 p-3 sm:p-5 shadow-lg shadow-black/30">
+                  <div className="flex items-center justify-between mb-3">
+                    <h2 className="text-lg font-bold flex items-center gap-2 text-white">
+                      <Trophy className="w-5 h-5" style={{ color: theme.primary }} />
+                      League Table
+                      <span className="text-[10px] text-gray-500 ml-1 font-normal">Ligat Ha'Al</span>
+                    </h2>
+                    <Button size="sm" variant="outline" className="border-gray-700 text-gray-300 hover:bg-gray-800" onClick={() => setShowLeagueTableUploadModal(true)}>
+                      <Upload className="w-3.5 h-3.5 mr-1" /> Upload
+                    </Button>
+                  </div>
+
+                  {/* Upload reminder at 10/20/30/36 league matches */}
+                  {nextMilestone && (
+                    <div className="mb-3 px-3 py-2 rounded-lg bg-amber-500/10 border border-amber-500/30 text-xs text-amber-300 flex items-center gap-2">
+                      <AlertTriangle className="w-4 h-4 flex-shrink-0" />
+                      <span>You've played {leagueMatchCount} league matches. Upload a league table screenshot for the <strong>{nextMilestone}-match</strong> checkpoint to track your progress.</span>
+                    </div>
+                  )}
+
+                  {leagueTableSnapshots.length === 0 ? (
+                    <div className="px-4 py-6 text-center text-gray-500 text-sm bg-[#0f0f1a] rounded-xl border border-dashed border-gray-700/50">
+                      <Trophy className="w-8 h-8 mx-auto mb-2 opacity-20" />
+                      <p>No league table snapshots yet.</p>
+                      <p className="text-[10px] text-gray-600 mt-1">Recommended: upload at 10, 20, 30 and 36 league matches.</p>
+                    </div>
+                  ) : (
+                    <>
+                      {/* Snapshot selector */}
+                      <div className="flex flex-wrap gap-1.5 mb-3">
+                        {leagueTableSnapshots.map((s: any) => (
+                          <button
+                            key={s.id}
+                            onClick={() => setSelectedSnapshotId(s.id)}
+                            className={cn("px-2.5 py-1 rounded-full text-[10px] font-semibold border transition-colors flex items-center gap-1",
+                              (activeSnapshot?.id === s.id)
+                                ? "bg-emerald-500/20 border-emerald-500/50 text-emerald-300"
+                                : "bg-[#0f0f1a] border-gray-700 text-gray-400 hover:border-gray-500")}
+                          >
+                            {s.matches_played_at_upload}M
+                            {s.label && <span className="text-gray-500">· {s.label}</span>}
+                          </button>
+                        ))}
+                      </div>
+
+                      {/* Active snapshot table */}
+                      {activeSnapshot && (
+                        <div className="overflow-x-auto">
+                          <div className="flex items-center justify-between mb-2">
+                            <div className="text-[10px] text-gray-500">
+                              Uploaded: {activeSnapshot.uploaded_at ? new Date(activeSnapshot.uploaded_at).toLocaleDateString() : '—'}
+                              · Matches checkpoint: {activeSnapshot.matches_played_at_upload}
+                            </div>
+                            <button
+                              onClick={() => {
+                                setNotificationModal({
+                                  title: 'Delete Snapshot',
+                                  message: `Delete the league table snapshot from checkpoint ${activeSnapshot.matches_played_at_upload}?`,
+                                  type: 'warning',
+                                  showCancel: true,
+                                  confirmLabel: 'Delete',
+                                  onConfirm: () => { setNotificationModal(null); deleteLeagueTableSnapshot(activeSnapshot.id); },
+                                });
+                              }}
+                              className="text-[10px] text-rose-400 hover:text-rose-300"
+                            >
+                              Delete
+                            </button>
+                          </div>
+                          <table className="w-full text-xs">
+                            <thead>
+                              <tr className="border-b border-gray-800 text-gray-500 text-[9px] uppercase tracking-wider">
+                                <th className="text-left py-2 w-8">#</th>
+                                <th className="text-left py-2">Team</th>
+                                <th className="text-center py-2 w-8">P</th>
+                                <th className="text-center py-2 w-8">W</th>
+                                <th className="text-center py-2 w-8">D</th>
+                                <th className="text-center py-2 w-8">L</th>
+                                <th className="text-center py-2 w-10">GD</th>
+                                <th className="text-right py-2 w-10">Pts</th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-gray-800/50">
+                              {(activeSnapshot.entries || []).map((e: any) => {
+                                const isOurTeam = teamName && (e.team_name === teamName || e.team_name.includes(teamName.split(' ')[0]));
+                                const posColor = e.position === 1 ? 'text-amber-400' : e.position === 2 ? 'text-gray-300' : e.position === 3 ? 'text-orange-400' : e.position >= 12 ? 'text-rose-400' : 'text-gray-400';
+                                const gdColor = e.goal_difference > 0 ? 'text-emerald-400' : e.goal_difference < 0 ? 'text-rose-400' : 'text-gray-400';
+                                return (
+                                  <tr key={e.id} className={cn("transition-colors", isOurTeam ? "bg-emerald-500/10" : "hover:bg-gray-800/30")}>
+                                    <td className={cn("py-2 font-bold", posColor)}>{e.position}</td>
+                                    <td className={cn("py-2 font-medium", isOurTeam ? "text-emerald-400" : "text-white")}>{e.team_name}</td>
+                                    <td className="py-2 text-center text-gray-300">{e.matches_played}</td>
+                                    <td className="py-2 text-center text-gray-300">{e.wins}</td>
+                                    <td className="py-2 text-center text-gray-300">{e.draws}</td>
+                                    <td className="py-2 text-center text-gray-300">{e.losses}</td>
+                                    <td className={cn("py-2 text-center", gdColor)}>{e.goal_difference > 0 ? `+${e.goal_difference}` : e.goal_difference}</td>
+                                    <td className="py-2 text-right font-bold text-white">{e.points}</td>
+                                  </tr>
+                                );
+                              })}
+                            </tbody>
+                          </table>
+                        </div>
+                      )}
+                    </>
+                  )}
+                </div>
+              );
+            })()}
+
             {/* Option 3: Performance by Month Heatmap */}
             {matches.length > 0 && matches.some(m => m.match_date) && (() => {
               const monthMap: Record<string, { w: number; d: number; l: number; gf: number; ga: number; total: number }> = {};
@@ -12657,6 +12974,7 @@ export default function App() {
                       'section-team-profile': <Activity className="w-3.5 h-3.5" />,
                       'section-dominance': <Crown className="w-3.5 h-3.5" />,
                       'section-half-season': <BarChart3 className="w-3.5 h-3.5" />,
+                      'section-league-table': <Trophy className="w-3.5 h-3.5" />,
                       'section-appearances': <Users className="w-3.5 h-3.5" />,
                       'section-upload': <Upload className="w-3.5 h-3.5" />,
                     };
@@ -12885,6 +13203,7 @@ export default function App() {
                     { id: 'section-team-profile', label: 'Team Profile', icon: <Activity className="w-3.5 h-3.5" /> },
                     { id: 'section-dominance', label: 'Dominance Index', icon: <Crown className="w-3.5 h-3.5" /> },
                     { id: 'section-half-season', label: 'Half-Season Comparison', icon: <BarChart3 className="w-3.5 h-3.5" /> },
+                    { id: 'section-league-table', label: 'League Table', icon: <Trophy className="w-3.5 h-3.5" /> },
                     { id: 'section-appearances', label: 'Appearances', icon: <Users className="w-3.5 h-3.5" /> },
                     { id: 'section-upload', label: 'Upload Stats', icon: <Upload className="w-3.5 h-3.5" /> },
                   ] : [

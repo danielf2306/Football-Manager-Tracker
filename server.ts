@@ -3493,6 +3493,163 @@ app.get('/api/seasons/:id/trophies', async (req, res) => {
   }
 });
 
+// ─── League Table Snapshots ───────────────────────────────────────────────
+// List all snapshots for a season (Ligat Ha'Al only), with their entries
+app.get('/api/seasons/:id/league-tables', async (req, res) => {
+  try {
+    const seasonId = Number(req.params.id);
+    const snapshots: any[] = await db.all(
+      'SELECT * FROM league_table_snapshots WHERE season_id = ? ORDER BY matches_played_at_upload ASC, uploaded_at ASC',
+      seasonId
+    );
+    const result: any[] = [];
+    for (const snap of snapshots) {
+      const entries: any[] = await db.all(
+        'SELECT * FROM league_table_entries WHERE snapshot_id = ? ORDER BY position ASC',
+        snap.id
+      );
+      result.push({ ...snap, entries });
+    }
+    res.json({ snapshots: result });
+  } catch (error: any) {
+    console.error('Error fetching league tables:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Upload a league table screenshot and OCR it via Claude
+app.post('/api/seasons/:id/league-tables', async (req, res) => {
+  try {
+    const seasonId = Number(req.params.id);
+    const { image, matches_played_at_upload, label } = req.body || {};
+    if (!image) return res.status(400).json({ error: 'image required (base64 data URL)' });
+    if (matches_played_at_upload == null) return res.status(400).json({ error: 'matches_played_at_upload required' });
+
+    // Parse base64 image (data URL or raw base64)
+    let mediaType = 'image/jpeg';
+    let base64Data = image;
+    if (typeof image === 'string' && image.startsWith('data:')) {
+      const match = image.match(/^data:(image\/[a-zA-Z]+);base64,(.+)$/);
+      if (match) {
+        mediaType = match[1];
+        base64Data = match[2];
+      }
+    }
+
+    // Claude OCR with tool use for structured output
+    const leagueTableTool = {
+      name: 'extract_league_table',
+      description: 'Extract an Israeli Ligat Ha\'Al league table from a screenshot. Return an array of rows, one per team.',
+      input_schema: {
+        type: 'object' as const,
+        properties: {
+          entries: {
+            type: 'array' as const,
+            description: 'Array of league table rows, one per team, ordered by position (1 = top)',
+            items: {
+              type: 'object' as const,
+              properties: {
+                position: { type: 'number' as const, description: 'Position in the table (1-14)' },
+                team_name: { type: 'string' as const, description: 'Team name in English. Use standard English names: Maccabi Haifa, Maccabi Tel Aviv, Hapoel Tel Aviv, Hapoel Beer Sheva (write as "Hapoel Be\'er Sheva"), Beitar Jerusalem, Hapoel Jerusalem, Bnei Sakhnin, Bnei Yehuda Tel Aviv, Maccabi Netanya, Hapoel Petah Tikva, Maccabi Petah Tikva, Hapoel Ironi Kiryat Shmona, Ironi Tiberias, Hapoel Ramat Gan Giv\'atayim, Hapoel Nof HaGalil, Maccabi Jaffa, Hapoel Haifa, Bnei Reineh, Ashdod, Bnei Tira, etc.' },
+                matches_played: { type: 'number' as const, description: 'Total matches played' },
+                wins: { type: 'number' as const },
+                draws: { type: 'number' as const },
+                losses: { type: 'number' as const },
+                goals_for: { type: 'number' as const },
+                goals_against: { type: 'number' as const },
+                goal_difference: { type: 'number' as const, description: 'Goal difference (goals_for - goals_against). Usually labeled GD or +/-.' },
+                points: { type: 'number' as const },
+              },
+              required: ['position', 'team_name', 'matches_played', 'wins', 'draws', 'losses', 'goals_for', 'goals_against', 'points'],
+            },
+          },
+        },
+        required: ['entries'],
+      },
+    };
+
+    const response = await anthropic.messages.create({
+      model: 'claude-sonnet-4-6',
+      max_tokens: 4096,
+      tools: [leagueTableTool],
+      tool_choice: { type: 'tool', name: 'extract_league_table' },
+      messages: [{
+        role: 'user',
+        content: [
+          {
+            type: 'image',
+            source: { type: 'base64', media_type: mediaType as any, data: base64Data },
+          },
+          {
+            type: 'text',
+            text: 'Extract every row of this Israeli Ligat Ha\'Al league table. Return the teams in position order (1 = top, 14 = bottom). Convert Hebrew team names to standard English (e.g., מכבי חיפה → "Maccabi Haifa"). Do NOT invent rows — only return what you can actually see in the table.',
+          },
+        ],
+      }],
+    });
+
+    const toolUseBlock = response.content.find((b: any) => b.type === 'tool_use') as any;
+    if (!toolUseBlock) {
+      return res.status(500).json({ error: 'Claude did not return a tool use block' });
+    }
+    const entries = toolUseBlock.input?.entries as any[];
+    if (!Array.isArray(entries) || entries.length === 0) {
+      return res.status(500).json({ error: 'Claude returned no entries' });
+    }
+
+    // Insert snapshot + entries in a transaction
+    let snapshotId: number = 0;
+    await db.transaction(async (tx) => {
+      const result = await tx.run(
+        'INSERT INTO league_table_snapshots (season_id, matches_played_at_upload, label) VALUES (?, ?, ?)',
+        seasonId, Number(matches_played_at_upload), label || null
+      );
+      snapshotId = Number(result.lastInsertRowid);
+      for (const e of entries) {
+        const gd = e.goal_difference != null ? e.goal_difference : (Number(e.goals_for) - Number(e.goals_against));
+        await tx.run(
+          'INSERT INTO league_table_entries (snapshot_id, position, team_name, matches_played, wins, draws, losses, goals_for, goals_against, goal_difference, points) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+          snapshotId,
+          Number(e.position),
+          e.team_name,
+          Number(e.matches_played) || 0,
+          Number(e.wins) || 0,
+          Number(e.draws) || 0,
+          Number(e.losses) || 0,
+          Number(e.goals_for) || 0,
+          Number(e.goals_against) || 0,
+          Number(gd) || 0,
+          Number(e.points) || 0
+        );
+      }
+    });
+
+    const saved: any[] = await db.all(
+      'SELECT * FROM league_table_entries WHERE snapshot_id = ? ORDER BY position ASC',
+      snapshotId
+    );
+    res.json({ snapshot_id: snapshotId, entries: saved });
+  } catch (error: any) {
+    console.error('Error uploading league table:', error);
+    res.status(500).json({ error: error.message || 'Failed to process league table' });
+  }
+});
+
+// Delete a single league table snapshot
+app.delete('/api/seasons/:id/league-tables/:snapshotId', async (req, res) => {
+  try {
+    const snapshotId = Number(req.params.snapshotId);
+    await db.transaction(async (tx) => {
+      await tx.run('DELETE FROM league_table_entries WHERE snapshot_id = ?', snapshotId);
+      await tx.run('DELETE FROM league_table_snapshots WHERE id = ?', snapshotId);
+    });
+    res.json({ success: true });
+  } catch (error: any) {
+    console.error('Error deleting league table snapshot:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
 app.post('/api/seasons/:id/trophies', async (req, res) => {
   const { competition, result, details } = req.body;
   if (!competition || !result) return res.status(400).json({ error: 'competition and result are required' });

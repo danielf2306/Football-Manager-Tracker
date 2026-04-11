@@ -113,6 +113,31 @@ const PG_SCHEMA = `
     value TEXT NOT NULL,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
   );
+
+  CREATE TABLE IF NOT EXISTS league_table_snapshots (
+    id SERIAL PRIMARY KEY,
+    season_id INTEGER NOT NULL,
+    matches_played_at_upload INTEGER NOT NULL,
+    label TEXT,
+    uploaded_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (season_id) REFERENCES seasons (id)
+  );
+
+  CREATE TABLE IF NOT EXISTS league_table_entries (
+    id SERIAL PRIMARY KEY,
+    snapshot_id INTEGER NOT NULL,
+    position INTEGER NOT NULL,
+    team_name TEXT NOT NULL,
+    matches_played INTEGER NOT NULL DEFAULT 0,
+    wins INTEGER NOT NULL DEFAULT 0,
+    draws INTEGER NOT NULL DEFAULT 0,
+    losses INTEGER NOT NULL DEFAULT 0,
+    goals_for INTEGER NOT NULL DEFAULT 0,
+    goals_against INTEGER NOT NULL DEFAULT 0,
+    goal_difference INTEGER NOT NULL DEFAULT 0,
+    points INTEGER NOT NULL DEFAULT 0,
+    FOREIGN KEY (snapshot_id) REFERENCES league_table_snapshots (id) ON DELETE CASCADE
+  );
 `;
 
 // ─── SQLite Schema (base tables, migrations add columns) ────────────────────
@@ -240,6 +265,34 @@ const HALL_OF_FAME_SCHEMA = `
   );
 `;
 
+// League-table snapshot tables (new feature: OCR league table uploads)
+const LEAGUE_TABLE_SCHEMA = `
+  CREATE TABLE IF NOT EXISTS league_table_snapshots (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    season_id INTEGER NOT NULL,
+    matches_played_at_upload INTEGER NOT NULL,
+    label TEXT,
+    uploaded_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (season_id) REFERENCES seasons (id)
+  );
+
+  CREATE TABLE IF NOT EXISTS league_table_entries (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    snapshot_id INTEGER NOT NULL,
+    position INTEGER NOT NULL,
+    team_name TEXT NOT NULL,
+    matches_played INTEGER NOT NULL DEFAULT 0,
+    wins INTEGER NOT NULL DEFAULT 0,
+    draws INTEGER NOT NULL DEFAULT 0,
+    losses INTEGER NOT NULL DEFAULT 0,
+    goals_for INTEGER NOT NULL DEFAULT 0,
+    goals_against INTEGER NOT NULL DEFAULT 0,
+    goal_difference INTEGER NOT NULL DEFAULT 0,
+    points INTEGER NOT NULL DEFAULT 0,
+    FOREIGN KEY (snapshot_id) REFERENCES league_table_snapshots (id) ON DELETE CASCADE
+  );
+`;
+
 // Maccabi Haifa historical seed data
 const MACCABI_HAIFA_SEED = [
   // Top Scorers All Time (league goals)
@@ -318,6 +371,9 @@ async function initSqliteDb(): Promise<Db> {
 
   // Create Hall of Fame table
   await db.exec(HALL_OF_FAME_SCHEMA);
+
+  // Create league table snapshot tables
+  await db.exec(LEAGUE_TABLE_SCHEMA);
 
   // Seed Hall of Fame data if empty
   try {
