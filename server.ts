@@ -3733,6 +3733,140 @@ app.delete('/api/seasons/:id/league-tables/:snapshotId', async (req, res) => {
   }
 });
 
+// ─── Per-season league qualification rules ──────────────────────────────────
+// Tells the UI which competition each league position qualifies for in a given
+// season (e.g. pos 2 → CL Qualifiers, pos 3-4 → EL / ECL, etc.). Defaults are
+// applied client-side when no row exists for a given (season_id, position).
+app.get('/api/seasons/:id/league-qualifications', async (req, res) => {
+  try {
+    const seasonId = Number(req.params.id);
+    const rows = await db.all(
+      'SELECT position, competition FROM season_league_qualifications WHERE season_id = ? ORDER BY position ASC',
+      seasonId
+    );
+    res.json({ rules: rows });
+  } catch (error: any) {
+    console.error('Error fetching qualification rules:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+app.post('/api/seasons/:id/league-qualifications', async (req, res) => {
+  try {
+    const seasonId = Number(req.params.id);
+    const rules = Array.isArray(req.body?.rules) ? req.body.rules : [];
+    // Validate: each rule needs { position: number, competition: string }
+    const clean = rules
+      .map((r: any) => ({ position: Number(r.position), competition: String(r.competition || '').trim() }))
+      .filter((r: any) => r.position > 0 && r.competition);
+    await db.transaction(async (tx) => {
+      // Replace the entire rule set for this season
+      await tx.run('DELETE FROM season_league_qualifications WHERE season_id = ?', seasonId);
+      for (const r of clean) {
+        await tx.run(
+          'INSERT INTO season_league_qualifications (season_id, position, competition) VALUES (?, ?, ?)',
+          seasonId, r.position, r.competition
+        );
+      }
+    });
+    res.json({ success: true, rules: clean });
+  } catch (error: any) {
+    console.error('Error saving qualification rules:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// ─── Per-team European qualifications (manual overrides / additions) ────────
+// List every European competition that each team qualified for across every
+// season we have data for. Returned grouped by team, so the frontend can show
+// a team history modal with everything at once.
+app.get('/api/team-qualifications', async (_req, res) => {
+  try {
+    const rows = await db.all(
+      `SELECT tq.season_id, s.name AS season_name, tq.team_name, tq.competition
+       FROM team_season_qualifications tq
+       JOIN seasons s ON s.id = tq.season_id
+       ORDER BY s.name ASC`
+    );
+    res.json({ rules: rows });
+  } catch (error: any) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Add a European qualification for a team in a specific season
+app.post('/api/team-qualifications', async (req, res) => {
+  try {
+    const { season_id, team_name, competition } = req.body || {};
+    if (!season_id || !team_name || !competition) {
+      return res.status(400).json({ error: 'season_id, team_name and competition are required' });
+    }
+    await db.run(
+      'INSERT OR IGNORE INTO team_season_qualifications (season_id, team_name, competition) VALUES (?, ?, ?)',
+      Number(season_id), String(team_name), String(competition)
+    );
+    res.json({ success: true });
+  } catch (error: any) {
+    console.error('Error adding team qualification:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Remove a European qualification
+app.delete('/api/team-qualifications', async (req, res) => {
+  try {
+    const season_id = Number(req.query.season_id);
+    const team_name = String(req.query.team_name || '');
+    const competition = String(req.query.competition || '');
+    if (!season_id || !team_name || !competition) {
+      return res.status(400).json({ error: 'season_id, team_name and competition are required' });
+    }
+    await db.run(
+      'DELETE FROM team_season_qualifications WHERE season_id = ? AND team_name = ? AND competition = ?',
+      season_id, team_name, competition
+    );
+    res.json({ success: true });
+  } catch (error: any) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Update a single league-table entry (e.g. fix a position that was
+// mis-extracted by OCR, or manually override a team's finishing position).
+app.put('/api/league-table-entries/:id', async (req, res) => {
+  try {
+    const entryId = Number(req.params.id);
+    const { position, team_name, matches_played, wins, draws, losses, goals_for, goals_against, goal_difference, points, info_marker } = req.body || {};
+    const existing = await db.get('SELECT * FROM league_table_entries WHERE id = ?', entryId) as any;
+    if (!existing) return res.status(404).json({ error: 'entry not found' });
+    // Only overwrite fields that were passed in
+    const v = (cur: any, next: any) => (next == null ? cur : next);
+    await db.run(
+      `UPDATE league_table_entries
+       SET position = ?, team_name = ?, matches_played = ?, wins = ?, draws = ?, losses = ?,
+           goals_for = ?, goals_against = ?, goal_difference = ?, points = ?, info_marker = ?
+       WHERE id = ?`,
+      Number(v(existing.position, position)) || existing.position,
+      String(v(existing.team_name, team_name)),
+      Number(v(existing.matches_played, matches_played)) || 0,
+      Number(v(existing.wins, wins)) || 0,
+      Number(v(existing.draws, draws)) || 0,
+      Number(v(existing.losses, losses)) || 0,
+      Number(v(existing.goals_for, goals_for)) || 0,
+      Number(v(existing.goals_against, goals_against)) || 0,
+      Number(v(existing.goal_difference, goal_difference)) || 0,
+      Number(v(existing.points, points)) || 0,
+      v(existing.info_marker, info_marker),
+      entryId
+    );
+    const updated = await db.get('SELECT * FROM league_table_entries WHERE id = ?', entryId);
+    res.json({ entry: updated });
+  } catch (error: any) {
+    console.error('Error updating league table entry:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
 app.post('/api/seasons/:id/trophies', async (req, res) => {
   const { competition, result, details } = req.body;
   if (!competition || !result) return res.status(400).json({ error: 'competition and result are required' });

@@ -629,13 +629,26 @@ interface Match {
 }
 
 // ─── League Table Upload Modal ──────────────────────────────────────────────
-function LeagueTableUploadModal({ seasonName, leagueMatchCount, existingCheckpoints, uploading, onClose, onUpload }: {
+const LEAGUE_QUAL_OPTIONS = [
+  'None',
+  'Champion',
+  'Champions League Group Stage',
+  'Champions League Qualifiers',
+  'Europa League Group Stage',
+  'Europa League Qualifiers',
+  'Conference League Group Stage',
+  'Conference League Qualifiers',
+  'Relegation',
+];
+
+function LeagueTableUploadModal({ seasonName, leagueMatchCount, existingCheckpoints, existingRules, uploading, onClose, onUpload }: {
   seasonName: string;
   leagueMatchCount: number;
   existingCheckpoints: number[];
+  existingRules: Record<number, string>;
   uploading: boolean;
   onClose: () => void;
-  onUpload: (file: File, matchesPlayed: number, label?: string) => void;
+  onUpload: (file: File, matchesPlayed: number, label: string | undefined, qualRules: Record<number, string>) => void;
 }) {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
@@ -648,6 +661,15 @@ function LeagueTableUploadModal({ seasonName, leagueMatchCount, existingCheckpoi
   })();
   const [matchesPlayed, setMatchesPlayed] = useState(defaultMilestone);
   const [label, setLabel] = useState('');
+  // Qualification rules — positions 1, 2, 3, 4, 13, 14 for a 14-team league
+  const [qualRules, setQualRules] = useState<Record<number, string>>(() => ({
+    1: existingRules[1] || 'Champion',
+    2: existingRules[2] || 'Champions League Qualifiers',
+    3: existingRules[3] || 'Europa League Qualifiers',
+    4: existingRules[4] || 'Conference League Qualifiers',
+    13: existingRules[13] || 'Relegation',
+    14: existingRules[14] || 'Relegation',
+  }));
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -658,10 +680,24 @@ function LeagueTableUploadModal({ seasonName, leagueMatchCount, existingCheckpoi
     reader.readAsDataURL(file);
   };
 
+  const qualRow = (position: number, helpText: string) => (
+    <div key={position} className="flex items-center gap-2 text-[11px]">
+      <span className="text-gray-400 w-16 shrink-0">Pos {position}</span>
+      <select
+        className="flex-1 bg-[#0a0a15] border border-gray-700 rounded-md px-2 py-1 text-white text-xs focus:outline-none focus:border-gray-500"
+        value={qualRules[position] || 'None'}
+        onChange={e => setQualRules({ ...qualRules, [position]: e.target.value })}
+      >
+        {LEAGUE_QUAL_OPTIONS.map(o => <option key={o} value={o}>{o}</option>)}
+      </select>
+      <span className="text-[9px] text-gray-600 w-20 text-right shrink-0">{helpText}</span>
+    </div>
+  );
+
   return (
     <div className="fixed inset-0 z-[70] bg-black/60 flex items-center justify-center p-4" onClick={onClose}>
-      <div className="bg-[#12121c] border border-gray-700 rounded-2xl shadow-2xl max-w-lg w-full max-h-[85vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
-        <div className="px-5 py-4 border-b border-gray-800 flex items-center justify-between">
+      <div className="bg-[#12121c] border border-gray-700 rounded-2xl shadow-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
+        <div className="px-5 py-4 border-b border-gray-800 flex items-center justify-between sticky top-0 bg-[#12121c] z-10">
           <h3 className="text-lg font-bold text-white flex items-center gap-2">
             <Trophy className="w-5 h-5 text-amber-400" />
             Upload League Table
@@ -699,6 +735,22 @@ function LeagueTableUploadModal({ seasonName, leagueMatchCount, existingCheckpoi
             </div>
             <p className="text-[10px] text-gray-600 mt-1">You've played {leagueMatchCount} league matches so far.</p>
           </div>
+
+          {/* Qualification rules for this season */}
+          <div className="bg-[#0a0a15] rounded-lg border border-gray-800 p-3 space-y-2">
+            <div className="flex items-center gap-1.5">
+              <Trophy className="w-3.5 h-3.5 text-amber-400" />
+              <span className="text-[10px] text-gray-400 uppercase font-semibold">Qualification rules (per position)</span>
+            </div>
+            <p className="text-[9px] text-gray-600">Which competition does each position qualify for this season? The same rule will apply to every snapshot in this season.</p>
+            {qualRow(1, 'title')}
+            {qualRow(2, 'top 2')}
+            {qualRow(3, 'top 3')}
+            {qualRow(4, 'top 4')}
+            {qualRow(13, 'drop zone')}
+            {qualRow(14, 'drop zone')}
+          </div>
+
           <div>
             <label className="text-[10px] text-gray-500 uppercase mb-1 block">Label (optional)</label>
             <input
@@ -723,11 +775,11 @@ function LeagueTableUploadModal({ seasonName, leagueMatchCount, existingCheckpoi
               </div>
             )}
           </div>
-          <div className="flex gap-2 justify-end pt-2">
+          <div className="flex gap-2 justify-end pt-2 sticky bottom-0 bg-[#12121c] pb-1 -mx-5 px-5 border-t border-gray-800">
             <Button variant="ghost" size="sm" onClick={onClose} disabled={uploading}>Cancel</Button>
             <Button
               size="sm"
-              onClick={() => selectedFile && onUpload(selectedFile, matchesPlayed, label || undefined)}
+              onClick={() => selectedFile && onUpload(selectedFile, matchesPlayed, label || undefined, qualRules)}
               disabled={!selectedFile || uploading}
               className="bg-emerald-600 hover:bg-emerald-500"
             >
@@ -737,6 +789,243 @@ function LeagueTableUploadModal({ seasonName, leagueMatchCount, existingCheckpoi
                 <span className="flex items-center gap-2"><Upload className="w-3.5 h-3.5" /> Upload & Extract</span>
               )}
             </Button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ─── Team History Modal ─────────────────────────────────────────────────────
+function TeamHistoryModal({ teamName, seasonId, seasonName, snapshots, qualRules, onClose, onPositionUpdated }: {
+  teamName: string;
+  seasonId: number;
+  seasonName: string;
+  snapshots: any[];
+  qualRules: Record<number, string>;
+  onClose: () => void;
+  onPositionUpdated: () => Promise<void>;
+}) {
+  type HistoryRow = { snapshot_id: number; entry_id: number; matches_played: number; position: number; wins: number; draws: number; losses: number; points: number; gd: number; label?: string };
+  const [rows, setRows] = useState<HistoryRow[]>([]);
+  const [editingEntryId, setEditingEntryId] = useState<number | null>(null);
+  const [editPosition, setEditPosition] = useState<number>(0);
+  const [manualQuals, setManualQuals] = useState<string[]>([]);
+  const [newQual, setNewQual] = useState<string>('Europa League Group Stage');
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    // Build position history from current season's snapshots
+    const normalized: HistoryRow[] = [];
+    const lower = teamName.trim().toLowerCase();
+    for (const s of snapshots) {
+      const entry = (s.entries || []).find((e: any) => (e.team_name || '').trim().toLowerCase() === lower);
+      if (entry) {
+        normalized.push({
+          snapshot_id: s.id,
+          entry_id: entry.id,
+          matches_played: entry.matches_played,
+          position: entry.position,
+          wins: entry.wins,
+          draws: entry.draws,
+          losses: entry.losses,
+          points: entry.points,
+          gd: entry.goal_difference,
+          label: s.label,
+        });
+      }
+    }
+    normalized.sort((a, b) => a.matches_played - b.matches_played);
+    setRows(normalized);
+  }, [teamName, snapshots]);
+
+  // Fetch manual European qualifications for this team in this season
+  const refreshManualQuals = async () => {
+    try {
+      const res = await fetch('/api/team-qualifications');
+      if (!res.ok) return;
+      const data = await res.json();
+      const forThisTeam = (data.rules || []).filter((r: any) =>
+        r.season_id === seasonId && (r.team_name || '').trim().toLowerCase() === teamName.trim().toLowerCase()
+      );
+      setManualQuals(forThisTeam.map((r: any) => r.competition));
+    } catch (e) {
+      console.error('Failed to fetch team qualifications:', e);
+    }
+  };
+
+  useEffect(() => {
+    refreshManualQuals();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [teamName, seasonId]);
+
+  const handleStartEditPos = (row: HistoryRow) => {
+    setEditingEntryId(row.entry_id);
+    setEditPosition(row.position);
+  };
+
+  const handleSavePos = async (row: HistoryRow) => {
+    setLoading(true);
+    try {
+      const res = await fetch(`/api/league-table-entries/${row.entry_id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ position: editPosition }),
+      });
+      if (!res.ok) throw new Error('Failed to update');
+      setEditingEntryId(null);
+      await onPositionUpdated();
+    } catch (e: any) {
+      alert('Failed to save position: ' + (e.message || String(e)));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleAddQual = async () => {
+    if (!newQual || newQual === 'None') return;
+    setLoading(true);
+    try {
+      const res = await fetch('/api/team-qualifications', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ season_id: seasonId, team_name: teamName, competition: newQual }),
+      });
+      if (!res.ok) throw new Error('Failed to add');
+      await refreshManualQuals();
+    } catch (e: any) {
+      alert('Failed to add qualification: ' + (e.message || String(e)));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleRemoveQual = async (competition: string) => {
+    setLoading(true);
+    try {
+      const res = await fetch(`/api/team-qualifications?season_id=${seasonId}&team_name=${encodeURIComponent(teamName)}&competition=${encodeURIComponent(competition)}`, {
+        method: 'DELETE',
+      });
+      if (!res.ok) throw new Error('Failed to remove');
+      await refreshManualQuals();
+    } catch (e: any) {
+      alert('Failed to remove qualification: ' + (e.message || String(e)));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Derived list: auto-qualifications based on the team's final position in this season + the rules
+  const latestRow = rows[rows.length - 1];
+  const autoQualFromPosition = latestRow ? (qualRules[latestRow.position] || '') : '';
+  const allQuals = Array.from(new Set([
+    ...(autoQualFromPosition && autoQualFromPosition !== 'None' ? [autoQualFromPosition] : []),
+    ...manualQuals,
+  ]));
+
+  return (
+    <div className="fixed inset-0 z-[70] bg-black/60 flex items-center justify-center p-4" onClick={onClose}>
+      <div className="bg-[#12121c] border border-gray-700 rounded-2xl shadow-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
+        <div className="px-5 py-4 border-b border-gray-800 flex items-center justify-between sticky top-0 bg-[#12121c] z-10">
+          <h3 className="text-lg font-bold text-white flex items-center gap-2">
+            <Users className="w-5 h-5 text-emerald-400" />
+            {teamName}
+          </h3>
+          <button onClick={onClose} className="text-gray-500 hover:text-white"><X className="w-5 h-5" /></button>
+        </div>
+
+        <div className="p-5 space-y-5">
+          {/* Position history in current season */}
+          <div>
+            <div className="flex items-center gap-1.5 mb-2">
+              <BarChart3 className="w-3.5 h-3.5 text-emerald-400" />
+              <span className="text-[10px] text-gray-400 uppercase font-semibold">Position history — {seasonName}</span>
+            </div>
+            {rows.length === 0 ? (
+              <p className="text-xs text-gray-500 italic">No snapshots yet.</p>
+            ) : (
+              <div className="space-y-1.5">
+                {rows.map(row => {
+                  const isEditing = editingEntryId === row.entry_id;
+                  return (
+                    <div key={row.entry_id} className="bg-[#0a0a15] rounded-lg border border-gray-800 px-3 py-2 flex items-center gap-2">
+                      <span className="text-[10px] text-gray-500 w-10 shrink-0">M{row.matches_played}</span>
+                      {isEditing ? (
+                        <input
+                          type="number"
+                          min={1}
+                          max={14}
+                          value={editPosition}
+                          onChange={e => setEditPosition(Number(e.target.value))}
+                          className="w-14 bg-[#12121c] border border-emerald-500/50 rounded-md px-2 py-0.5 text-center text-sm font-bold text-white focus:outline-none"
+                        />
+                      ) : (
+                        <span className="w-14 text-center">
+                          <span className={cn("text-sm font-bold", row.position === 1 ? 'text-amber-400' : row.position === 2 ? 'text-gray-300' : row.position <= 4 ? 'text-orange-400' : row.position >= 13 ? 'text-rose-400' : 'text-white')}>
+                            #{row.position}
+                          </span>
+                        </span>
+                      )}
+                      <span className="text-[10px] text-gray-400 flex-1">
+                        {row.wins}W {row.draws}D {row.losses}L · {row.points}pts · GD {row.gd > 0 ? `+${row.gd}` : row.gd}
+                      </span>
+                      {isEditing ? (
+                        <>
+                          <button onClick={() => handleSavePos(row)} disabled={loading} className="text-[10px] text-emerald-400 hover:text-emerald-300 font-semibold">Save</button>
+                          <button onClick={() => setEditingEntryId(null)} className="text-[10px] text-gray-500 hover:text-white">Cancel</button>
+                        </>
+                      ) : (
+                        <button onClick={() => handleStartEditPos(row)} className="text-gray-500 hover:text-emerald-400 transition-colors">
+                          <Edit2 className="w-3 h-3" />
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          {/* European qualifications for this team in this season */}
+          <div>
+            <div className="flex items-center gap-1.5 mb-2">
+              <Trophy className="w-3.5 h-3.5 text-amber-400" />
+              <span className="text-[10px] text-gray-400 uppercase font-semibold">European qualifications — {seasonName}</span>
+            </div>
+            {allQuals.length === 0 ? (
+              <p className="text-xs text-gray-500 italic mb-2">No qualifications recorded.</p>
+            ) : (
+              <div className="space-y-1.5 mb-2">
+                {allQuals.map(comp => {
+                  const isAuto = comp === autoQualFromPosition && !manualQuals.includes(comp);
+                  return (
+                    <div key={comp} className="bg-[#0a0a15] rounded-lg border border-gray-800 px-3 py-2 flex items-center justify-between">
+                      <span className="text-xs text-white">{comp}</span>
+                      <div className="flex items-center gap-2">
+                        {isAuto && <span className="text-[9px] text-gray-500 italic">auto (pos {latestRow?.position})</span>}
+                        {!isAuto && (
+                          <button onClick={() => handleRemoveQual(comp)} disabled={loading} className="text-rose-400 hover:text-rose-300 transition-colors">
+                            <X className="w-3 h-3" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+            <div className="flex gap-2 items-center">
+              <select
+                value={newQual}
+                onChange={e => setNewQual(e.target.value)}
+                className="flex-1 bg-[#0a0a15] border border-gray-700 rounded-md px-2 py-1.5 text-xs text-white focus:outline-none focus:border-gray-500"
+              >
+                {LEAGUE_QUAL_OPTIONS.filter(o => o !== 'None' && o !== 'Champion' && o !== 'Relegation').map(o => <option key={o} value={o}>{o}</option>)}
+              </select>
+              <Button size="sm" onClick={handleAddQual} disabled={loading} className="bg-emerald-600 hover:bg-emerald-500">
+                <Plus className="w-3 h-3 mr-1" /> Add
+              </Button>
+            </div>
           </div>
         </div>
       </div>
@@ -826,6 +1115,10 @@ export default function App() {
   const [selectedSnapshotId, setSelectedSnapshotId] = useState<number | null>(null);
   const [showLeagueTableUploadModal, setShowLeagueTableUploadModal] = useState(false);
   const [uploadingLeagueTable, setUploadingLeagueTable] = useState(false);
+  // Per-season league qualification rules: { [position]: competition }
+  const [leagueQualRules, setLeagueQualRules] = useState<Record<number, string>>({});
+  // Team position history modal (clicking on a team name in the league table)
+  const [teamHistoryModal, setTeamHistoryModal] = useState<{ teamName: string } | null>(null);
 
   // State for player merge conflict dialog
   const [mergeConflict, setMergeConflict] = useState<{
@@ -1251,10 +1544,13 @@ export default function App() {
     if (selectedSeason) {
       setSelectedSnapshotId(null);
       setLeagueTableSnapshots([]);
+      setLeagueQualRules({});
       fetchLeagueTableSnapshots(selectedSeason.id);
+      fetchLeagueQualRules(selectedSeason.id);
     } else {
       setLeagueTableSnapshots([]);
       setSelectedSnapshotId(null);
+      setLeagueQualRules({});
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedSeason?.id]);
@@ -1328,7 +1624,38 @@ export default function App() {
     }
   };
 
-  const uploadLeagueTableScreenshot = async (file: File, matchesPlayed: number, label?: string) => {
+  const fetchLeagueQualRules = async (seasonId: number) => {
+    try {
+      const res = await fetch(`/api/seasons/${seasonId}/league-qualifications`);
+      if (!res.ok) return;
+      const data = await res.json();
+      const rules: Record<number, string> = {};
+      (data?.rules || []).forEach((r: any) => { rules[r.position] = r.competition; });
+      setLeagueQualRules(rules);
+    } catch (error) {
+      console.error('Failed to fetch qualification rules:', error);
+    }
+  };
+
+  const saveLeagueQualRules = async (seasonId: number, rules: Record<number, string>) => {
+    const payload = Object.entries(rules)
+      .filter(([_, comp]) => comp && comp !== 'None')
+      .map(([pos, comp]) => ({ position: Number(pos), competition: comp }));
+    try {
+      const res = await fetch(`/api/seasons/${seasonId}/league-qualifications`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ rules: payload }),
+      });
+      if (!res.ok) throw new Error('Failed to save');
+      setLeagueQualRules(rules);
+    } catch (error: any) {
+      console.error('Failed to save qualification rules:', error);
+      setNotificationModal({ title: 'Save Failed', message: error.message || String(error), type: 'error' });
+    }
+  };
+
+  const uploadLeagueTableScreenshot = async (file: File, matchesPlayed: number, label?: string, qualRules?: Record<number, string>) => {
     if (!selectedSeason) return;
     setUploadingLeagueTable(true);
     try {
@@ -1342,6 +1669,10 @@ export default function App() {
       if (!res.ok || data.error) {
         setNotificationModal({ title: 'Upload Failed', message: data.error || 'Unknown error while processing the league table screenshot.', type: 'error' });
         return;
+      }
+      // Save the qualification rules alongside the snapshot
+      if (qualRules && Object.keys(qualRules).length > 0) {
+        await saveLeagueQualRules(selectedSeason.id, qualRules);
       }
       await fetchLeagueTableSnapshots(selectedSeason.id);
       setSelectedSnapshotId(data.snapshot_id);
@@ -3493,9 +3824,25 @@ export default function App() {
           seasonName={selectedSeason.name}
           leagueMatchCount={matches.filter(m => m.competition === "Ligat Ha'Al").length}
           existingCheckpoints={leagueTableSnapshots.map((s: any) => s.matches_played_at_upload)}
+          existingRules={leagueQualRules}
           uploading={uploadingLeagueTable}
           onClose={() => setShowLeagueTableUploadModal(false)}
           onUpload={uploadLeagueTableScreenshot}
+        />
+      )}
+
+      {/* Team history modal (clicking on a team in the league table) */}
+      {teamHistoryModal && selectedSeason && (
+        <TeamHistoryModal
+          teamName={teamHistoryModal.teamName}
+          seasonId={selectedSeason.id}
+          seasonName={selectedSeason.name}
+          snapshots={leagueTableSnapshots}
+          qualRules={leagueQualRules}
+          onClose={() => setTeamHistoryModal(null)}
+          onPositionUpdated={async () => {
+            if (selectedSeason) await fetchLeagueTableSnapshots(selectedSeason.id);
+          }}
         />
       )}
 
@@ -10708,13 +11055,23 @@ export default function App() {
                             const topSection = shouldSplit ? allEntries.filter((e: any) => e.position <= 6) : allEntries;
                             const bottomSection = shouldSplit ? allEntries.filter((e: any) => e.position > 6) : [];
 
-                            // Qualification label per position (Israeli Ligat Ha'Al convention)
+                            // Qualification label per position — first checks the user-defined rules
+                            // stored in season_league_qualifications, then falls back to defaults.
                             const qualLabel = (position: number): { text: string; color: string; borderColor: string; rowBg: string } | null => {
-                              if (position === 1) return { text: 'Champion', color: 'text-amber-400', borderColor: 'border-l-amber-400', rowBg: 'bg-amber-500/5' };
-                              if (position === 2) return { text: 'CL Qualifiers', color: 'text-gray-300', borderColor: 'border-l-gray-300', rowBg: 'bg-gray-300/5' };
-                              if (position === 3 || position === 4) return { text: 'European Football', color: 'text-orange-400', borderColor: 'border-l-orange-400', rowBg: 'bg-orange-500/5' };
-                              if (position >= relegationStart) return { text: 'Relegation', color: 'text-rose-400', borderColor: 'border-l-rose-400', rowBg: 'bg-rose-500/5' };
-                              return null;
+                              const rule = leagueQualRules[position];
+                              if (position === 1) {
+                                return { text: rule || 'Champion', color: 'text-amber-400', borderColor: 'border-l-amber-400', rowBg: 'bg-amber-500/5' };
+                              }
+                              if (position === 2) {
+                                return { text: rule || 'CL Qualifiers', color: 'text-gray-300', borderColor: 'border-l-gray-300', rowBg: 'bg-gray-300/5' };
+                              }
+                              if (position === 3 || position === 4) {
+                                return { text: rule || 'European Football', color: 'text-orange-400', borderColor: 'border-l-orange-400', rowBg: 'bg-orange-500/5' };
+                              }
+                              if (position >= relegationStart) {
+                                return { text: rule || 'Relegation', color: 'text-rose-400', borderColor: 'border-l-rose-400', rowBg: 'bg-rose-500/5' };
+                              }
+                              return rule ? { text: rule, color: 'text-sky-400', borderColor: 'border-l-sky-400', rowBg: 'bg-sky-500/5' } : null;
                             };
 
                             const renderRow = (e: any) => {
@@ -10749,7 +11106,7 @@ export default function App() {
                                     {!isChampion && !isRelegated && e.info_marker && <span className="inline-flex items-center justify-center w-5 h-5 rounded bg-gray-700/30 text-gray-400 text-[9px] font-bold border border-gray-700/60">{e.info_marker}</span>}
                                   </td>
                                   <td className={cn("py-2 font-medium", teamColor)}>
-                                    <div>{e.team_name}</div>
+                                    <div className="cursor-pointer hover:underline" onClick={() => setTeamHistoryModal({ teamName: e.team_name })}>{e.team_name}</div>
                                     {qual && <div className={cn("text-[9px] italic opacity-80", qual.color)}>{qual.text}</div>}
                                   </td>
                                   <td className="py-2 text-center text-gray-300">{e.matches_played}</td>

@@ -139,6 +139,24 @@ const PG_SCHEMA = `
     info_marker TEXT,
     FOREIGN KEY (snapshot_id) REFERENCES league_table_snapshots (id) ON DELETE CASCADE
   );
+
+  CREATE TABLE IF NOT EXISTS season_league_qualifications (
+    id SERIAL PRIMARY KEY,
+    season_id INTEGER NOT NULL,
+    position INTEGER NOT NULL,
+    competition TEXT NOT NULL,
+    FOREIGN KEY (season_id) REFERENCES seasons (id),
+    UNIQUE(season_id, position)
+  );
+
+  CREATE TABLE IF NOT EXISTS team_season_qualifications (
+    id SERIAL PRIMARY KEY,
+    season_id INTEGER NOT NULL,
+    team_name TEXT NOT NULL,
+    competition TEXT NOT NULL,
+    FOREIGN KEY (season_id) REFERENCES seasons (id),
+    UNIQUE(season_id, team_name, competition)
+  );
 `;
 
 // ─── SQLite Schema (base tables, migrations add columns) ────────────────────
@@ -293,6 +311,24 @@ const LEAGUE_TABLE_SCHEMA = `
     points INTEGER NOT NULL DEFAULT 0,
     info_marker TEXT,
     FOREIGN KEY (snapshot_id) REFERENCES league_table_snapshots (id) ON DELETE CASCADE
+  );
+
+  CREATE TABLE IF NOT EXISTS season_league_qualifications (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    season_id INTEGER NOT NULL,
+    position INTEGER NOT NULL,
+    competition TEXT NOT NULL,
+    FOREIGN KEY (season_id) REFERENCES seasons (id),
+    UNIQUE(season_id, position)
+  );
+
+  CREATE TABLE IF NOT EXISTS team_season_qualifications (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    season_id INTEGER NOT NULL,
+    team_name TEXT NOT NULL,
+    competition TEXT NOT NULL,
+    FOREIGN KEY (season_id) REFERENCES seasons (id),
+    UNIQUE(season_id, team_name, competition)
   );
 `;
 
