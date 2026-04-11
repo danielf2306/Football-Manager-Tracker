@@ -12946,12 +12946,11 @@ export default function App() {
             </motion.div>
           )}
 
-          {/* Stat Detail Modal: best value + per-season averages (min 45 matches) */}
+          {/* Stat Detail Modal: best value + per-season averages */}
           {statDetailModal && teamOverviewData && (() => {
             const isBasic = statDetailModal.statKey.startsWith('__basic_');
             // Counter-type stats (totals, not averages) — keep full season data even with fewer matches
             const isCounter = ['penaltiesScored', 'ownGoals', '__basic_matches', '__basic_wins', '__basic_draws', '__basic_losses', '__basic_goalsFor', '__basic_goalsAgainst', '__basic_cleanSheets'].includes(statDetailModal.statKey);
-            const minMatches = isCounter ? 1 : 45;
             const basicFieldMap: Record<string, string> = {
               '__basic_matches': 'matches',
               '__basic_wins': 'wins',
@@ -12964,7 +12963,7 @@ export default function App() {
             };
             const qualifyingSeasons = (teamOverviewData.seasons || [])
               .filter((s: any) => {
-                if (s.matches < minMatches) return false;
+                if (s.matches < 1) return false;
                 if (isBasic) {
                   const field = basicFieldMap[statDetailModal.statKey];
                   return s[field] != null;
@@ -13045,7 +13044,6 @@ export default function App() {
                         <div className="px-5 py-3">
                           <div className="text-[10px] text-gray-500 uppercase tracking-wider font-semibold mb-2">
                             {isCounter ? 'Per-Season Totals' : 'Per-Season Averages'}
-                            {!isCounter && <span className="text-gray-600 normal-case"> (min 45 matches)</span>}
                           </div>
                           <div className="space-y-1.5">
                             {sortedSeasons.map((s: any) => (
@@ -13062,7 +13060,7 @@ export default function App() {
                       </>
                     ) : (
                       <div className="px-5 py-8 text-center text-gray-500 text-sm">
-                        {isCounter ? 'No seasons have data for this stat yet.' : 'No seasons with 45+ matches have data for this stat yet.'}
+                        No seasons have data for this stat yet.
                       </div>
                     )}
                   </div>
