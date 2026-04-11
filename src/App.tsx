@@ -4289,49 +4289,6 @@ export default function App() {
               <span className="text-xs text-gray-500">{teamOverviewData.totalSeasons} seasons tracked</span>
             </div>
 
-            {/* Competition Filter Pills */}
-            {teamOverviewData.competitionBreakdown && Object.keys(teamOverviewData.competitionBreakdown).length > 1 && (
-              <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-hide -mx-1.5 px-1.5">
-                <button
-                  className={cn(
-                    "flex-shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold border transition-all",
-                    homeCompetitionFilter === 'All'
-                      ? "text-white border-white/30"
-                      : "bg-[#0f0f1a] text-gray-400 border-gray-800/50 hover:border-gray-600 hover:text-gray-200"
-                  )}
-                  style={homeCompetitionFilter === 'All' ? { backgroundColor: theme.primary + '30', borderColor: theme.primary + '60' } : {}}
-                  onClick={() => { setHomeCompetitionFilter('All'); fetchTeamOverview(undefined, 'All'); }}
-                >
-                  All
-                </button>
-                {Object.entries(teamOverviewData.competitionBreakdown)
-                  .sort((a: any, b: any) => b[1].matches - a[1].matches)
-                  .map(([comp]: [string, any]) => {
-                    const compTheme = getCompetitionTheme(comp);
-                    const isActive = homeCompetitionFilter === comp;
-                    return (
-                      <button
-                        key={comp}
-                        className={cn(
-                          "flex-shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold border transition-all",
-                          isActive
-                            ? compTheme.color
-                            : "bg-[#0f0f1a] text-gray-400 border-gray-800/50 hover:border-gray-600 hover:text-gray-200"
-                        )}
-                        style={isActive ? { backgroundColor: compTheme.accent + '20', borderColor: compTheme.accent + '50' } : {}}
-                        onClick={() => {
-                          const newFilter = homeCompetitionFilter === comp ? 'All' : comp;
-                          setHomeCompetitionFilter(newFilter);
-                          fetchTeamOverview(undefined, newFilter);
-                        }}
-                      >
-                        {comp}
-                      </button>
-                    );
-                  })}
-              </div>
-            )}
-
             {/* Overall Record */}
             <div id="home-record" style={homeSectionStyle('home-record')} className="grid grid-cols-4 gap-2 sm:gap-3">
               <button className="bg-[#12121c] rounded-xl border border-gray-800 p-3 sm:p-4 text-center hover:border-gray-600 transition-colors"
