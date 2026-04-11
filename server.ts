@@ -1234,8 +1234,8 @@ app.get('/api/admin/season-league-opponent-breakdown', async (req, res) => {
     }
     if (!season) return res.status(404).json({ error: 'season not found' });
     const matches: any[] = await db.all(
-      "SELECT id, opponent, match_date, venue, goals_for, goals_against FROM matches WHERE season_id = ? AND competition = \"Ligat Ha'Al\" ORDER BY COALESCE(match_date, '9999-12-31')",
-      season.id
+      "SELECT id, opponent, match_date, venue, goals_for, goals_against FROM matches WHERE season_id = ? AND competition = ? ORDER BY COALESCE(match_date, '9999-12-31')",
+      season.id, "Ligat Ha'Al"
     );
     // Group by opponent
     const byOpp: Record<string, any[]> = {};
