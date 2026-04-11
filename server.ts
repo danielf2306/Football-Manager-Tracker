@@ -1283,29 +1283,25 @@ app.get('/api/admin/season-league-opponent-breakdown', async (req, res) => {
 // almost certainly a mis-categorised cup/European game).
 app.get('/api/admin/match-count-anomaly-details', async (_req, res) => {
   try {
-    const MAX_MATCHES: Record<string, number> = {
-      "Ligat Ha'Al": 36,
-      'State Cup': 10,
-      'Toto Cup': 10,
-      'Super Cup': 3,
-      'Champions League': 20,
-      'Europa League': 20,
-      'Conference League': 20,
-      'CL Qualifiers': 10,
-      'EL Qualifiers': 10,
-      'ECL Qualifiers': 10,
-    };
-    // Find anomalous (season_id, competition) pairs
+    // Find anomalous (season_id, competition) pairs using the dynamic resolver
     const grouped: any[] = await db.all(`
-      SELECT m.season_id, s.name AS season_name, m.competition, COUNT(*) AS match_count
+      SELECT m.season_id, s.name AS season_name, s.team_name, m.competition, COUNT(*) AS match_count
       FROM matches m
       JOIN seasons s ON s.id = m.season_id
-      GROUP BY m.season_id, s.name, m.competition
+      GROUP BY m.season_id, s.name, s.team_name, m.competition
     `);
-    const anomalous = grouped.filter((g: any) => {
-      const max = MAX_MATCHES[g.competition];
-      return max != null && Number(g.match_count) > max;
-    });
+    const anomalous: any[] = [];
+    for (const g of grouped) {
+      let max: number | null = null;
+      if (g.competition === "Ligat Ha'Al") {
+        max = await resolveLigatHaAlMaxForSeason(g.season_id, g.team_name);
+      } else if (STATIC_MAX_MATCHES[g.competition] != null) {
+        max = STATIC_MAX_MATCHES[g.competition];
+      }
+      if (max != null && Number(g.match_count) > max) {
+        anomalous.push({ ...g, max_allowed: max });
+      }
+    }
 
     // For each anomalous bucket, pull all matches and also every match in
     // the season (so we can look for duplicate opponents across competitions).
@@ -1353,8 +1349,8 @@ app.get('/api/admin/match-count-anomaly-details', async (_req, res) => {
         season_name: bucket.season_name,
         competition: bucket.competition,
         match_count: Number(bucket.match_count),
-        max_allowed: MAX_MATCHES[bucket.competition],
-        excess: Number(bucket.match_count) - MAX_MATCHES[bucket.competition],
+        max_allowed: bucket.max_allowed,
+        excess: Number(bucket.match_count) - bucket.max_allowed,
         suspect_count: annotated.filter((a: any) => a.suspect).length,
         matches: annotated,
       });
@@ -1546,22 +1542,56 @@ app.get('/api/admin/reclassify-state-cup-batch-2026', async (_req, res) => {
   }
 });
 
+// Static per-season max match counts for competitions that don't have a split
+// playoff format. Ligat Ha'Al is handled dynamically (36 for top-6, 33 for
+// bottom-8) — see resolveMaxMatchesForLeague() below.
+const STATIC_MAX_MATCHES: Record<string, number> = {
+  'State Cup': 10,
+  'Toto Cup': 10,
+  'Super Cup': 3,
+  'Champions League': 20,
+  'Europa League': 20,
+  'Conference League': 20,
+  'CL Qualifiers': 10,
+  'EL Qualifiers': 10,
+  'ECL Qualifiers': 10,
+  // Top-5 European leagues — full round-robins, no playoff split
+  'Premier League': 38,
+  'La Liga': 38,
+  'Serie A': 38,
+  'Bundesliga': 34,
+  'Ligue 1': 34,
+};
+
+// Resolve the league max for a specific season. For Ligat Ha'Al, if the user
+// finished the season in the bottom-8 (playoff relegation), the max is 33,
+// otherwise 36 (playoff championship). We detect the position from the most
+// recent league-table snapshot for that season; if there's no snapshot yet we
+// default to the best case (36).
+async function resolveLigatHaAlMaxForSeason(seasonId: number, userTeamName: string | null): Promise<number> {
+  const defaultMax = 36;
+  if (!userTeamName) return defaultMax;
+  try {
+    const snap = await db.get(
+      'SELECT id FROM league_table_snapshots WHERE season_id = ? ORDER BY matches_played_at_upload DESC, uploaded_at DESC LIMIT 1',
+      seasonId
+    ) as any;
+    if (!snap) return defaultMax;
+    const entry = await db.get(
+      'SELECT position FROM league_table_entries WHERE snapshot_id = ? AND team_name = ?',
+      snap.id, userTeamName
+    ) as any;
+    if (!entry) return defaultMax;
+    // Top-6 playoff championship → 36 matches. Bottom-8 → 33 matches.
+    return Number(entry.position) <= 6 ? 36 : 33;
+  } catch (_e) {
+    return defaultMax;
+  }
+}
+
 // Admin: find seasons/competitions where the number of matches exceeds the realistic maximum
 app.get('/api/admin/match-count-anomalies', async (_req, res) => {
   try {
-    // Realistic per-season max match count per competition
-    const MAX_MATCHES: Record<string, number> = {
-      "Ligat Ha'Al": 36,
-      'State Cup': 10,
-      'Toto Cup': 10,
-      'Super Cup': 3,
-      'Champions League': 20,
-      'Europa League': 20,
-      'Conference League': 20,
-      'CL Qualifiers': 10,
-      'EL Qualifiers': 10,
-      'ECL Qualifiers': 10,
-    };
     const rows: any[] = await db.all(`
       SELECT m.season_id, s.name AS season_name, s.team_name, m.competition, COUNT(*) AS match_count
       FROM matches m
@@ -1569,16 +1599,23 @@ app.get('/api/admin/match-count-anomalies', async (_req, res) => {
       GROUP BY m.season_id, s.name, s.team_name, m.competition
       ORDER BY s.name DESC, m.competition
     `);
-    const anomalies = rows
-      .map((r: any) => {
-        const max = MAX_MATCHES[r.competition];
-        if (max == null) return { ...r, max_allowed: null, excess: null, unknown_competition: true };
-        const count = Number(r.match_count);
-        return { ...r, match_count: count, max_allowed: max, excess: count - max };
-      })
-      .filter((r: any) => r.unknown_competition || (r.excess != null && r.excess > 0));
+    const anomalies: any[] = [];
+    for (const r of rows) {
+      const count = Number(r.match_count);
+      let max: number | null = null;
+      if (r.competition === "Ligat Ha'Al") {
+        max = await resolveLigatHaAlMaxForSeason(r.season_id, r.team_name);
+      } else if (STATIC_MAX_MATCHES[r.competition] != null) {
+        max = STATIC_MAX_MATCHES[r.competition];
+      }
+      if (max == null) {
+        anomalies.push({ ...r, match_count: count, max_allowed: null, excess: null, unknown_competition: true });
+      } else if (count > max) {
+        anomalies.push({ ...r, match_count: count, max_allowed: max, excess: count - max });
+      }
+    }
     res.json({
-      limits: MAX_MATCHES,
+      limits: { ...STATIC_MAX_MATCHES, "Ligat Ha'Al": '36 (top-6) / 33 (bottom-8) — dynamic' },
       anomaly_count: anomalies.length,
       anomalies,
     });
@@ -3539,7 +3576,7 @@ app.post('/api/seasons/:id/league-tables', async (req, res) => {
     // Claude OCR with tool use for structured output
     const leagueTableTool = {
       name: 'extract_league_table',
-      description: 'Extract an Israeli Ligat Ha\'Al league table from a screenshot. Return an array of rows, one per team.',
+      description: 'Extract a Football Manager league standings table from a screenshot. Return an array of rows, one per team.',
       input_schema: {
         type: 'object' as const,
         properties: {
@@ -3549,16 +3586,17 @@ app.post('/api/seasons/:id/league-tables', async (req, res) => {
             items: {
               type: 'object' as const,
               properties: {
-                position: { type: 'number' as const, description: 'Position in the table (1-14)' },
-                team_name: { type: 'string' as const, description: 'Team name in English. Use standard English names: Maccabi Haifa, Maccabi Tel Aviv, Hapoel Tel Aviv, Hapoel Beer Sheva (write as "Hapoel Be\'er Sheva"), Beitar Jerusalem, Hapoel Jerusalem, Bnei Sakhnin, Bnei Yehuda Tel Aviv, Maccabi Netanya, Hapoel Petah Tikva, Maccabi Petah Tikva, Hapoel Ironi Kiryat Shmona, Ironi Tiberias, Hapoel Ramat Gan Giv\'atayim, Hapoel Nof HaGalil, Maccabi Jaffa, Hapoel Haifa, Bnei Reineh, Ashdod, Bnei Tira, etc.' },
-                matches_played: { type: 'number' as const, description: 'Total matches played' },
-                wins: { type: 'number' as const },
-                draws: { type: 'number' as const },
-                losses: { type: 'number' as const },
-                goals_for: { type: 'number' as const },
-                goals_against: { type: 'number' as const },
-                goal_difference: { type: 'number' as const, description: 'Goal difference (goals_for - goals_against). Usually labeled GD or +/-.' },
-                points: { type: 'number' as const },
+                position: { type: 'number' as const, description: 'Position in the table (1-N). Read from the "Pos" column.' },
+                info_marker: { type: 'string' as const, description: 'Exact content of the "Inf" column, or empty string if blank. Common values: "C" (Champion), "R" (Relegated), "Q" (Qualified for continental competition), "P" (Promoted). Return exactly what you see, or empty string.' },
+                team_name: { type: 'string' as const, description: 'Team name in English. Use standard English names: Maccabi Haifa, Maccabi Tel Aviv, Hapoel Tel Aviv, Hapoel Be\'er Sheva, Beitar Jerusalem, Hapoel Jerusalem, Bnei Sakhnin, Bnei Yehuda Tel Aviv, Maccabi Netanya, Hapoel Petah Tikva, Maccabi Petah Tikva, Hapoel Ironi Kiryat Shmona, Ironi Tiberias, Hapoel Ramat Gan Giv\'atayim, Hapoel Nof HaGalil, Maccabi Jaffa, Hapoel Haifa, Bnei Reineh, Ashdod, Bnei Tira, etc. Convert Hebrew names to English. Transcribe exactly what you see — do NOT invent or correct team names.' },
+                matches_played: { type: 'number' as const, description: 'From the "Pld" column — total matches played.' },
+                wins: { type: 'number' as const, description: 'From the "Won" column.' },
+                draws: { type: 'number' as const, description: 'From the "Drn" column — draws. NOTE: the column header is "Drn", not "D".' },
+                losses: { type: 'number' as const, description: 'From the "Lst" column — losses. NOTE: the column header is "Lst", not "L".' },
+                goals_for: { type: 'number' as const, description: 'From the "For" column — goals scored by the team.' },
+                goals_against: { type: 'number' as const, description: 'From the "Ag" column — goals conceded by the team. NOTE: the column header is "Ag", not "GA".' },
+                goal_difference: { type: 'number' as const, description: 'From the "GD" column — goal difference. Negative numbers are allowed (e.g., -58). Preserve the sign.' },
+                points: { type: 'number' as const, description: 'From the "Pts" column — total points.' },
               },
               required: ['position', 'team_name', 'matches_played', 'wins', 'draws', 'losses', 'goals_for', 'goals_against', 'points'],
             },
@@ -3582,7 +3620,23 @@ app.post('/api/seasons/:id/league-tables', async (req, res) => {
           },
           {
             type: 'text',
-            text: 'Extract every row of this Israeli Ligat Ha\'Al league table. Return the teams in position order (1 = top, 14 = bottom). Convert Hebrew team names to standard English (e.g., מכבי חיפה → "Maccabi Haifa"). Do NOT invent rows — only return what you can actually see in the table.',
+            text: [
+              "Extract every row of this Football Manager league table screenshot. IMPORTANT column mapping:",
+              "- Pos = position in the standings",
+              "- Inf = info column (may contain 'C' for Champion, 'R' for Relegated, 'Q' for Qualified, 'P' for Promoted, or empty)",
+              "- Team = team name (convert Hebrew → English when needed; e.g., מכבי חיפה → Maccabi Haifa)",
+              "- Pld = matches played",
+              "- Won = wins",
+              "- Drn = DRAWS (not D)",
+              "- Lst = LOSSES (not L)",
+              "- For = goals scored",
+              "- Ag = goals conceded (not GA)",
+              "- GD = goal difference (preserve the sign, e.g., -58)",
+              "- Pts = points",
+              "- Form = visual bubbles — IGNORE, do not try to extract",
+              "",
+              "Return every row in exact position order (1 = top, last = bottom). Do NOT invent rows or correct team names — transcribe exactly what you see.",
+            ].join('\n'),
           },
         ],
       }],
@@ -3607,8 +3661,10 @@ app.post('/api/seasons/:id/league-tables', async (req, res) => {
       snapshotId = Number(result.lastInsertRowid);
       for (const e of entries) {
         const gd = e.goal_difference != null ? e.goal_difference : (Number(e.goals_for) - Number(e.goals_against));
+        const rawMarker = (e.info_marker || '').toString().trim().toUpperCase();
+        const marker = rawMarker && ['C', 'R', 'Q', 'P'].includes(rawMarker) ? rawMarker : null;
         await tx.run(
-          'INSERT INTO league_table_entries (snapshot_id, position, team_name, matches_played, wins, draws, losses, goals_for, goals_against, goal_difference, points) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+          'INSERT INTO league_table_entries (snapshot_id, position, team_name, matches_played, wins, draws, losses, goals_for, goals_against, goal_difference, points, info_marker) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
           snapshotId,
           Number(e.position),
           e.team_name,
@@ -3619,10 +3675,37 @@ app.post('/api/seasons/:id/league-tables', async (req, res) => {
           Number(e.goals_for) || 0,
           Number(e.goals_against) || 0,
           Number(gd) || 0,
-          Number(e.points) || 0
+          Number(e.points) || 0,
+          marker
         );
       }
     });
+
+    // If this is an end-of-season snapshot and the user's team is marked "C" (Champion),
+    // auto-create a Ligat Ha'Al trophy for the season if one doesn't already exist.
+    try {
+      const season = await db.get('SELECT team_name FROM seasons WHERE id = ?', seasonId) as any;
+      if (season?.team_name) {
+        const ourEntry = await db.get(
+          'SELECT position, info_marker FROM league_table_entries WHERE snapshot_id = ? AND team_name = ?',
+          snapshotId, season.team_name
+        ) as any;
+        if (ourEntry?.info_marker === 'C') {
+          const existingTrophy = await db.get(
+            "SELECT id FROM season_trophies WHERE season_id = ? AND competition = 'Ligat Ha\\'Al'",
+            seasonId
+          ) as any;
+          if (!existingTrophy) {
+            await db.run(
+              "INSERT INTO season_trophies (season_id, competition, result) VALUES (?, 'Ligat Ha''Al', 'winner')",
+              seasonId
+            );
+          }
+        }
+      }
+    } catch (e) {
+      console.warn('[league-table] Failed to auto-create championship trophy:', e);
+    }
 
     const saved: any[] = await db.all(
       'SELECT * FROM league_table_entries WHERE snapshot_id = ? ORDER BY position ASC',

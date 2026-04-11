@@ -136,6 +136,7 @@ const PG_SCHEMA = `
     goals_against INTEGER NOT NULL DEFAULT 0,
     goal_difference INTEGER NOT NULL DEFAULT 0,
     points INTEGER NOT NULL DEFAULT 0,
+    info_marker TEXT,
     FOREIGN KEY (snapshot_id) REFERENCES league_table_snapshots (id) ON DELETE CASCADE
   );
 `;
@@ -246,6 +247,7 @@ const SQLITE_MIGRATIONS = [
   { sql: 'ALTER TABLE matches ADD COLUMN opponent_formation TEXT', label: 'opponent_formation' },
   { sql: 'ALTER TABLE matches ADD COLUMN has_advanced_stats INTEGER DEFAULT 1', label: 'has_advanced_stats' },
   { sql: 'ALTER TABLE match_goals ADD COLUMN assist_player_id INTEGER', label: 'assist_player_id' },
+  { sql: 'ALTER TABLE league_table_entries ADD COLUMN info_marker TEXT', label: 'info_marker' },
 ];
 
 // Hall of Fame table creation (separate because it's a full CREATE TABLE, not ALTER)
@@ -289,6 +291,7 @@ const LEAGUE_TABLE_SCHEMA = `
     goals_against INTEGER NOT NULL DEFAULT 0,
     goal_difference INTEGER NOT NULL DEFAULT 0,
     points INTEGER NOT NULL DEFAULT 0,
+    info_marker TEXT,
     FOREIGN KEY (snapshot_id) REFERENCES league_table_snapshots (id) ON DELETE CASCADE
   );
 `;
@@ -494,6 +497,13 @@ async function initPgDb(): Promise<Db> {
   // Add assist_player_id to match_goals if missing (for existing PG databases)
   try {
     await db.run(`ALTER TABLE match_goals ADD COLUMN IF NOT EXISTS assist_player_id INTEGER`);
+  } catch (e: any) {
+    if (!e.message?.includes('already exists')) console.warn('[db] PG migration warning:', e.message);
+  }
+
+  // Add info_marker to league_table_entries if missing (for existing PG databases)
+  try {
+    await db.run(`ALTER TABLE league_table_entries ADD COLUMN IF NOT EXISTS info_marker TEXT`);
   } catch (e: any) {
     if (!e.message?.includes('already exists')) console.warn('[db] PG migration warning:', e.message);
   }

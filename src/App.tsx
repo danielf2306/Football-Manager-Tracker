@@ -10695,39 +10695,97 @@ export default function App() {
                               Delete
                             </button>
                           </div>
-                          <table className="w-full text-xs">
-                            <thead>
-                              <tr className="border-b border-gray-800 text-gray-500 text-[9px] uppercase tracking-wider">
-                                <th className="text-left py-2 w-8">#</th>
-                                <th className="text-left py-2">Team</th>
-                                <th className="text-center py-2 w-8">P</th>
-                                <th className="text-center py-2 w-8">W</th>
-                                <th className="text-center py-2 w-8">D</th>
-                                <th className="text-center py-2 w-8">L</th>
-                                <th className="text-center py-2 w-10">GD</th>
-                                <th className="text-right py-2 w-10">Pts</th>
-                              </tr>
-                            </thead>
-                            <tbody className="divide-y divide-gray-800/50">
-                              {(activeSnapshot.entries || []).map((e: any) => {
-                                const isOurTeam = teamName && (e.team_name === teamName || e.team_name.includes(teamName.split(' ')[0]));
-                                const posColor = e.position === 1 ? 'text-amber-400' : e.position === 2 ? 'text-gray-300' : e.position === 3 ? 'text-orange-400' : e.position >= 12 ? 'text-rose-400' : 'text-gray-400';
-                                const gdColor = e.goal_difference > 0 ? 'text-emerald-400' : e.goal_difference < 0 ? 'text-rose-400' : 'text-gray-400';
-                                return (
-                                  <tr key={e.id} className={cn("transition-colors", isOurTeam ? "bg-emerald-500/10" : "hover:bg-gray-800/30")}>
-                                    <td className={cn("py-2 font-bold", posColor)}>{e.position}</td>
-                                    <td className={cn("py-2 font-medium", isOurTeam ? "text-emerald-400" : "text-white")}>{e.team_name}</td>
-                                    <td className="py-2 text-center text-gray-300">{e.matches_played}</td>
-                                    <td className="py-2 text-center text-gray-300">{e.wins}</td>
-                                    <td className="py-2 text-center text-gray-300">{e.draws}</td>
-                                    <td className="py-2 text-center text-gray-300">{e.losses}</td>
-                                    <td className={cn("py-2 text-center", gdColor)}>{e.goal_difference > 0 ? `+${e.goal_difference}` : e.goal_difference}</td>
-                                    <td className="py-2 text-right font-bold text-white">{e.points}</td>
-                                  </tr>
-                                );
-                              })}
-                            </tbody>
-                          </table>
+                          {(() => {
+                            const allEntries = activeSnapshot.entries || [];
+                            // Show the playoff split (top-6 / bottom-8) once any team has played 26+ matches
+                            const anyAt26 = allEntries.some((e: any) => e.matches_played >= 26);
+                            const shouldSplit = anyAt26 && allEntries.length >= 12;
+                            const topSection = shouldSplit ? allEntries.filter((e: any) => e.position <= 6) : allEntries;
+                            const bottomSection = shouldSplit ? allEntries.filter((e: any) => e.position > 6) : [];
+                            const renderRow = (e: any) => {
+                              const isOurTeam = teamName && (e.team_name === teamName || e.team_name.includes(teamName.split(' ')[0]));
+                              const isChampion = e.info_marker === 'C';
+                              const isRelegated = e.info_marker === 'R';
+                              const posColor = e.position === 1 ? 'text-amber-400' : e.position === 2 ? 'text-gray-300' : e.position === 3 ? 'text-orange-400' : isRelegated ? 'text-rose-400' : 'text-gray-400';
+                              const gdColor = e.goal_difference > 0 ? 'text-emerald-400' : e.goal_difference < 0 ? 'text-rose-400' : 'text-gray-400';
+                              const rowBg = isOurTeam ? "bg-amber-500/10" : "hover:bg-gray-800/30";
+                              const teamColor = isOurTeam ? "text-amber-300" : isChampion ? "text-amber-400" : isRelegated ? "text-rose-300" : "text-white";
+                              return (
+                                <tr key={e.id} className={cn("transition-colors", rowBg)}>
+                                  <td className={cn("py-2 font-bold pl-2", posColor)}>{e.position}</td>
+                                  <td className="py-2 w-8 text-center">
+                                    {isChampion && <span className="inline-flex items-center justify-center w-5 h-5 rounded bg-amber-500/20 text-amber-400 text-[9px] font-bold border border-amber-500/40" title="Champion">C</span>}
+                                    {isRelegated && <span className="inline-flex items-center justify-center w-5 h-5 rounded bg-rose-500/20 text-rose-400 text-[9px] font-bold border border-rose-500/40" title="Relegated">R</span>}
+                                    {!isChampion && !isRelegated && e.info_marker && <span className="inline-flex items-center justify-center w-5 h-5 rounded bg-gray-700/30 text-gray-400 text-[9px] font-bold border border-gray-700/60">{e.info_marker}</span>}
+                                  </td>
+                                  <td className={cn("py-2 font-medium", teamColor)}>{e.team_name}</td>
+                                  <td className="py-2 text-center text-gray-300">{e.matches_played}</td>
+                                  <td className="py-2 text-center text-gray-300">{e.wins}</td>
+                                  <td className="py-2 text-center text-gray-300">{e.draws}</td>
+                                  <td className="py-2 text-center text-gray-300">{e.losses}</td>
+                                  <td className="py-2 text-center text-gray-300">{e.goals_for}</td>
+                                  <td className="py-2 text-center text-gray-300">{e.goals_against}</td>
+                                  <td className={cn("py-2 text-center", gdColor)}>{e.goal_difference > 0 ? `+${e.goal_difference}` : e.goal_difference}</td>
+                                  <td className="py-2 text-right font-bold text-white pr-2">{e.points}</td>
+                                </tr>
+                              );
+                            };
+                            const renderHeader = () => (
+                              <thead>
+                                <tr className="border-b border-gray-800 text-gray-500 text-[9px] uppercase tracking-wider">
+                                  <th className="text-left py-2 w-8 pl-2">Pos</th>
+                                  <th className="py-2 w-8 text-center">Inf</th>
+                                  <th className="text-left py-2">Team</th>
+                                  <th className="text-center py-2 w-8">Pld</th>
+                                  <th className="text-center py-2 w-8">Won</th>
+                                  <th className="text-center py-2 w-8">Drn</th>
+                                  <th className="text-center py-2 w-8">Lst</th>
+                                  <th className="text-center py-2 w-8">For</th>
+                                  <th className="text-center py-2 w-8">Ag</th>
+                                  <th className="text-center py-2 w-10">GD</th>
+                                  <th className="text-right py-2 w-10 pr-2">Pts</th>
+                                </tr>
+                              </thead>
+                            );
+                            if (!shouldSplit) {
+                              return (
+                                <table className="w-full text-xs">
+                                  {renderHeader()}
+                                  <tbody className="divide-y divide-gray-800/50">
+                                    {allEntries.map(renderRow)}
+                                  </tbody>
+                                </table>
+                              );
+                            }
+                            return (
+                              <div className="space-y-3">
+                                {/* Championship playoff — top 6 */}
+                                <div className="bg-[#0a0a15] rounded-lg border border-emerald-500/20 overflow-hidden">
+                                  <div className="px-3 py-1.5 bg-emerald-500/10 border-b border-emerald-500/20 text-[10px] font-bold text-emerald-400 uppercase tracking-wider flex items-center gap-1.5">
+                                    <Trophy className="w-3 h-3" /> Championship Playoff (Top 6)
+                                  </div>
+                                  <table className="w-full text-xs">
+                                    {renderHeader()}
+                                    <tbody className="divide-y divide-gray-800/50">
+                                      {topSection.map(renderRow)}
+                                    </tbody>
+                                  </table>
+                                </div>
+                                {/* Relegation playoff — bottom 8 */}
+                                <div className="bg-[#0a0a15] rounded-lg border border-rose-500/20 overflow-hidden">
+                                  <div className="px-3 py-1.5 bg-rose-500/10 border-b border-rose-500/20 text-[10px] font-bold text-rose-400 uppercase tracking-wider flex items-center gap-1.5">
+                                    <TrendingDown className="w-3 h-3" /> Relegation Playoff (Bottom 8)
+                                  </div>
+                                  <table className="w-full text-xs">
+                                    {renderHeader()}
+                                    <tbody className="divide-y divide-gray-800/50">
+                                      {bottomSection.map(renderRow)}
+                                    </tbody>
+                                  </table>
+                                </div>
+                              </div>
+                            );
+                          })()}
                         </div>
                       )}
                     </>
