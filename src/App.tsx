@@ -2240,8 +2240,8 @@ export default function App() {
           });
 
           if (res.ok) {
-            fetchSeasonStats(selectedSeason.id, selectedCompetition);
-            fetchSeasonManagers(selectedSeason.id, selectedCompetition);
+            await fetchSeasonStats(selectedSeason.id, selectedCompetition);
+            await fetchSeasonManagers(selectedSeason.id, selectedCompetition);
             setNotificationModal({ title: 'Success', message: 'Data deleted successfully.', type: 'success' });
           } else {
             console.error('Failed to delete data');
@@ -2303,7 +2303,7 @@ export default function App() {
         setViewingMatchId(savedMatchId);
         if (selectedSeason) {
           await fetchSeasonStats(selectedSeason.id, selectedCompetition);
-          fetchSeasonManagers(selectedSeason.id, selectedCompetition);
+          await fetchSeasonManagers(selectedSeason.id, selectedCompetition);
         }
         // Restore scroll position after re-render
         requestAnimationFrame(() => window.scrollTo(0, scrollY));
@@ -10853,7 +10853,7 @@ export default function App() {
                     const sorted = [...domMatches].sort((a, b) => b.dominance - a.dominance);
                     const top5 = sorted.slice(0, 5);
                     const rest = sorted.slice(5);
-                    const DomMatchRow = ({ d }: { d: typeof domMatches[0] }) => (
+                    const DomMatchRow: React.FC<{ d: typeof domMatches[0] }> = ({ d }) => (
                       <div className="bg-[#0a0a15] rounded-lg border border-gray-800/30 cursor-pointer hover:border-gray-600/50 transition-colors"
                         onClick={() => {
                           const el = document.getElementById(`dom-detail-${d.id}`);

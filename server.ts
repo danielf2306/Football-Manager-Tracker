@@ -1435,9 +1435,12 @@ app.post('/api/admin/reclassify-match', async (req, res) => {
     if (!match_id || !competition) {
       return res.status(400).json({ error: 'match_id and competition are required' });
     }
-    const existing = await db.get('SELECT id, competition, opponent, match_date FROM matches WHERE id = ?', match_id);
+    const existing = await db.get('SELECT id, competition, opponent, match_date, season_id FROM matches WHERE id = ?', match_id);
     if (!existing) return res.status(404).json({ error: 'match not found' });
     await db.run('UPDATE matches SET competition = ? WHERE id = ?', competition, match_id);
+    // Sync season_competitions: add the new competition if not already present,
+    // and remove the old competition if no matches remain in it for this season.
+    await syncSeasonCompetitionsAfterReclassify(existing.season_id, existing.competition, competition);
     const updated = await db.get('SELECT id, competition, opponent, match_date FROM matches WHERE id = ?', match_id);
     res.json({ before: existing, after: updated });
   } catch (error: any) {
@@ -1445,6 +1448,59 @@ app.post('/api/admin/reclassify-match', async (req, res) => {
     res.status(500).json({ error: error.message });
   }
 });
+
+// Admin: recompute season_competitions from the actual matches table.
+// Useful after a bulk reclassify to sync the list.
+app.get('/api/admin/resync-season-competitions', async (_req, res) => {
+  try {
+    const seasons: any[] = await db.all('SELECT id, name FROM seasons');
+    const results: any[] = [];
+    for (const s of seasons) {
+      const existing: any[] = await db.all('SELECT competition FROM season_competitions WHERE season_id = ?', s.id);
+      const existingSet = new Set(existing.map((r: any) => r.competition));
+      const actual: any[] = await db.all('SELECT DISTINCT competition FROM matches WHERE season_id = ?', s.id);
+      const actualSet = new Set(actual.map((r: any) => r.competition));
+      const toAdd: string[] = [];
+      const toRemove: string[] = [];
+      for (const c of actualSet) if (!existingSet.has(c)) toAdd.push(c);
+      for (const c of existingSet) if (!actualSet.has(c)) toRemove.push(c);
+      for (const c of toAdd) {
+        await db.run('INSERT INTO season_competitions (season_id, competition) VALUES (?, ?)', s.id, c);
+      }
+      for (const c of toRemove) {
+        await db.run('DELETE FROM season_competitions WHERE season_id = ? AND competition = ?', s.id, c);
+      }
+      if (toAdd.length > 0 || toRemove.length > 0) {
+        results.push({ season_id: s.id, season_name: s.name, added: toAdd, removed: toRemove });
+      }
+    }
+    res.json({ updated_seasons: results.length, details: results });
+  } catch (error: any) {
+    console.error('Error resyncing season_competitions:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Helper: keep season_competitions in sync when a match is reclassified.
+// Adds the destination competition if it isn't already listed for the season,
+// and removes the source competition if no matches remain in it for that season.
+async function syncSeasonCompetitionsAfterReclassify(seasonId: number, oldComp: string, newComp: string) {
+  if (!seasonId || oldComp === newComp) return;
+  try {
+    // Add the new competition if it isn't listed yet for this season
+    const existingNew = await db.get('SELECT id FROM season_competitions WHERE season_id = ? AND competition = ?', seasonId, newComp) as any;
+    if (!existingNew) {
+      await db.run('INSERT INTO season_competitions (season_id, competition) VALUES (?, ?)', seasonId, newComp);
+    }
+    // Remove the old competition if no matches remain in it for this season
+    const remaining = await db.get('SELECT COUNT(*) AS c FROM matches WHERE season_id = ? AND competition = ?', seasonId, oldComp) as any;
+    if (remaining && Number(remaining.c) === 0) {
+      await db.run('DELETE FROM season_competitions WHERE season_id = ? AND competition = ?', seasonId, oldComp);
+    }
+  } catch (e) {
+    console.error('[syncSeasonCompetitionsAfterReclassify] failed:', e);
+  }
+}
 
 // Admin: one-shot batch reclassify for the 6 OCR mis-categorised Ligat Ha'Al → State Cup matches
 // identified on 2026-04-11. Hit this once and it will update all of them.
@@ -1479,6 +1535,7 @@ app.get('/api/admin/reclassify-state-cup-batch-2026', async (_req, res) => {
         continue;
       }
       await db.run('UPDATE matches SET competition = ? WHERE id = ?', u.competition, u.match_id);
+      await syncSeasonCompetitionsAfterReclassify(existing.season_id, existing.competition, u.competition);
       const updated = await db.get('SELECT id, competition, opponent, match_date FROM matches WHERE id = ?', u.match_id);
       results.push({ match_id: u.match_id, status: 'UPDATED', before: existing, after: updated });
     }
