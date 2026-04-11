@@ -12913,7 +12913,7 @@ export default function App() {
                         {/* Best value */}
                         <div className="px-5 py-4 bg-amber-500/5 border-b border-amber-500/20">
                           <div className="text-[10px] text-amber-400 uppercase tracking-wider font-semibold mb-1 flex items-center gap-1">
-                            <Trophy className="w-3 h-3" /> {isCounter ? 'Most in a Season' : 'All-Time Best'}
+                            <Trophy className="w-3 h-3" /> {isCounter ? (statDetailModal.higherIsBetter ? 'Most in a Season' : 'Fewest in a Season (Best)') : 'All-Time Best'}
                           </div>
                           <div className="flex items-baseline gap-3">
                             <span className="text-2xl font-extrabold text-amber-400">{formatValue(best.value)}</span>
