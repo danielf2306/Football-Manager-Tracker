@@ -687,7 +687,7 @@ app.get('/api/hall-of-fame/:teamName', async (req, res) => {
         `SELECT st.*, s.name as season_name FROM season_trophies st JOIN seasons s ON st.season_id = s.id WHERE st.season_id IN (${ph})`,
         ...seasonIds) as any[];
       fmPlayerStats = await db.all(
-        `SELECT p.name, p.id as player_id, p.position, SUM(mps.goals) as goals, SUM(mps.assists) as assists, COUNT(DISTINCT mps.match_id) as matches,
+        `SELECT p.name, p.id as player_id, p.position, p.retired, SUM(mps.goals) as goals, SUM(mps.assists) as assists, COUNT(DISTINCT mps.match_id) as matches,
          AVG(CASE WHEN mps.rating > 0 THEN mps.rating ELSE NULL END) as avg_rating
          FROM match_player_stats mps JOIN players p ON mps.player_id = p.id JOIN matches m ON mps.match_id = m.id
          WHERE m.season_id IN (${ph}) GROUP BY p.id ORDER BY goals DESC`,
@@ -785,12 +785,14 @@ app.get('/api/hall-of-fame/:teamName', async (req, res) => {
     // Historical top scorers — DB value = real-world stats, FM gets ADDED on top
     const topScorers = historical.filter(h => h.category === 'top_scorer').map(h => {
       const fm = fmStatsMap[h.player_name];
+      // If historical entry is a placeholder (no real value) but FM data exists, show FM detail
+      const useFmDetail = fm && (!h.numeric_value || h.numeric_value === 0);
       return {
         name: h.player_name,
         goals: h.numeric_value + (fm?.goals || 0),
         realWorldGoals: h.numeric_value,
         fmGoals: fm?.goals || 0,
-        detail: h.detail,
+        detail: useFmDetail ? `FM: ${fm.matches} matches` : h.detail,
         shirtNumber: shirtMap[h.player_name] || h.shirt_number,
         isFromFm: !!fm,
       };
@@ -806,12 +808,13 @@ app.get('/api/hall-of-fame/:teamName', async (req, res) => {
     // Historical most appearances — same pattern
     const mostApps = historical.filter(h => h.category === 'most_appearances').map(h => {
       const fm = fmStatsMap[h.player_name];
+      const useFmDetail = fm && (!h.numeric_value || h.numeric_value === 0);
       return {
         name: h.player_name,
         apps: h.numeric_value + (fm?.matches || 0),
         realWorldApps: h.numeric_value,
         fmApps: fm?.matches || 0,
-        detail: h.detail,
+        detail: useFmDetail ? `FM: ${fm.goals}G ${fm.assists}A` : h.detail,
         shirtNumber: shirtMap[h.player_name] || h.shirt_number,
         isFromFm: !!fm,
       };
@@ -826,12 +829,13 @@ app.get('/api/hall-of-fame/:teamName', async (req, res) => {
     // Top assisters — same pattern as scorers
     const topAssisters = historical.filter(h => h.category === 'top_assister').map(h => {
       const fm = fmStatsMap[h.player_name];
+      const useFmDetail = fm && (!h.numeric_value || h.numeric_value === 0);
       return {
         name: h.player_name,
         assists: h.numeric_value + (fm?.assists || 0),
         realWorldAssists: h.numeric_value,
         fmAssists: fm?.assists || 0,
-        detail: h.detail,
+        detail: useFmDetail ? `FM: ${fm.matches} matches` : h.detail,
         shirtNumber: shirtMap[h.player_name] || h.shirt_number,
         isFromFm: !!fm,
       };
@@ -876,12 +880,30 @@ app.get('/api/hall-of-fame/:teamName', async (req, res) => {
       records,
       fmSeasons: seasons.length,
       rawEntries: historical,
-      fmPlayerStats: fmStatsMap, // FM stats per player for edit modal
+      fmPlayerStats: fmStatsMap,
+      // Position + retired lookup from players table for ALL players (including historical)
+      playerPositionMap: await (async () => {
+        try {
+          const allP = await db.all('SELECT name, position FROM players WHERE position IS NOT NULL') as any[];
+          const map: Record<string, string> = {};
+          allP.forEach((p: any) => { map[p.name] = p.position; });
+          return map;
+        } catch { return {}; }
+      })(),
+      playerRetiredMap: await (async () => {
+        try {
+          const allP = await db.all('SELECT name FROM players WHERE retired = 1') as any[];
+          const map: Record<string, boolean> = {};
+          allP.forEach((p: any) => { map[p.name] = true; });
+          return map;
+        } catch { return {}; }
+      })(),
       // All players for search tab
       allPlayers: fmPlayerStats.map((p: any) => ({
         name: p.name,
         playerId: p.player_id,
         position: p.position || null,
+        retired: !!p.retired,
         goals: p.goals,
         assists: p.assists,
         matches: p.matches,
@@ -995,14 +1017,24 @@ app.post('/api/player-merge', async (req, res) => {
   }
 });
 
-// Rename a player and/or update position across the entire DB
+// Rename a player and/or update position/retired status across the entire DB
 app.post('/api/player-rename', async (req, res) => {
   try {
-    const { oldName, newName, position, shirtNumber } = req.body;
+    const { oldName, newName, position, shirtNumber, retired } = req.body;
     if (!oldName) return res.status(400).json({ error: 'Missing fields' });
 
-    const player = await db.get('SELECT id FROM players WHERE name = ?', oldName) as any;
-    if (!player) return res.status(404).json({ error: 'Player not found' });
+    let player = await db.get('SELECT id FROM players WHERE name = ?', oldName) as any;
+    if (!player) {
+      // Create the player if they don't exist (e.g. historical HoF players)
+      if (position || shirtNumber != null || retired !== undefined) {
+        await db.run('INSERT INTO players (name, position, retired) VALUES (?, ?, ?)', oldName, position || null, retired ? 1 : 0);
+        player = await db.get('SELECT id FROM players WHERE name = ?', oldName) as any;
+      } else if (!newName) {
+        return res.json({ success: true, skipped: true });
+      } else {
+        return res.status(404).json({ error: 'Player not found' });
+      }
+    }
 
     const finalName = newName || oldName;
 
@@ -1014,13 +1046,18 @@ app.post('/api/player-rename', async (req, res) => {
       await db.run('UPDATE hall_of_fame SET player_name = ? WHERE player_name = ?', newName, oldName);
     }
 
-    // Update position if provided
-    if (position !== undefined) {
-      await db.run('UPDATE players SET position = ? WHERE id = ?', position || null, player.id);
+    // Only update position if explicitly provided (non-null/non-empty)
+    if (position) {
+      await db.run('UPDATE players SET position = ? WHERE id = ?', position, player.id);
     }
 
-    // Update shirt_number in hall_of_fame if provided
-    if (shirtNumber !== undefined) {
+    // Update retired flag if explicitly provided
+    if (retired !== undefined) {
+      await db.run('UPDATE players SET retired = ? WHERE id = ?', retired ? 1 : 0, player.id);
+    }
+
+    // Only update shirt_number if explicitly provided (non-null, including 0)
+    if (shirtNumber != null) {
       await db.run('UPDATE hall_of_fame SET shirt_number = ? WHERE player_name = ?', shirtNumber, finalName);
     }
 
@@ -1411,7 +1448,8 @@ app.get('/api/seasons/:id/stats', async (req, res) => {
     goalTimingDetails[period].push(detail);
   });
 
-  // Calculate Streaks
+  // Calculate per-season streaks (within this season only).
+  // Cross-season streaks are computed separately on the all-seasons home page.
   let overallWinStreak = 0, currentOverallWinStreak = 0;
   let leagueWinStreak = 0, currentLeagueWinStreak = 0;
   let cleanSheetStreak = 0, currentCleanSheetStreak = 0;
@@ -1491,7 +1529,9 @@ app.get('/api/seasons/:id/stats', async (req, res) => {
         playerScoringStreaks.set(playerId, { currentMatches: 0, currentGoals: 0, maxMatches: 0, maxGoals: 0, name: allPlayerTotalsMap.get(playerId).name, currentMatchList: [] as any[], maxMatchList: [] as any[] });
       }
       const streak = playerScoringStreaks.get(playerId);
-      if (stat && stat.goals > 0) {
+      // If player didn't appear in this match, don't change streak (carry it forward)
+      if (!stat) return;
+      if (stat.goals > 0) {
         streak.currentMatches++;
         streak.currentGoals += stat.goals;
         streak.currentMatchList.push({ ...matchInfo, goals: stat.goals });
@@ -1501,6 +1541,7 @@ app.get('/api/seasons/:id/stats', async (req, res) => {
           streak.maxMatchList = [...streak.currentMatchList];
         }
       } else {
+        // Player played but didn't score — reset
         streak.currentMatches = 0;
         streak.currentGoals = 0;
         streak.currentMatchList = [];
@@ -1513,7 +1554,9 @@ app.get('/api/seasons/:id/stats', async (req, res) => {
         playerAssistStreaks.set(playerId, { currentMatches: 0, currentAssists: 0, maxMatches: 0, maxAssists: 0, name: allPlayerTotalsMap.get(playerId).name, currentMatchList: [] as any[], maxMatchList: [] as any[] });
       }
       const streak = playerAssistStreaks.get(playerId);
-      if (stat && stat.assists > 0) {
+      // If player didn't appear in this match, don't change streak (carry it forward)
+      if (!stat) return;
+      if (stat.assists > 0) {
         streak.currentMatches++;
         streak.currentAssists += stat.assists;
         streak.currentMatchList.push({ ...matchInfo, assists: stat.assists });
@@ -1523,6 +1566,7 @@ app.get('/api/seasons/:id/stats', async (req, res) => {
           streak.maxMatchList = [...streak.currentMatchList];
         }
       } else {
+        // Player played but didn't assist — reset
         streak.currentMatches = 0;
         streak.currentAssists = 0;
         streak.currentMatchList = [];
@@ -2096,12 +2140,22 @@ app.post('/api/upload-stats', async (req, res) => {
       - Pay careful attention to which COMPETITION each match belongs to. Different matches may be from different competitions.
 
       The competition for each match must be one of: 'CL Qualifiers', 'Champions League', 'Europa League', 'EL Qualifiers', 'Conference League', 'ECL Qualifiers', 'Toto Cup', 'Super Cup', 'Ligat Ha\\'Al', 'State Cup', 'Premier League', 'FA Cup', 'EFL Cup', 'Community Shield', 'La Liga', 'Copa del Rey', 'Supercopa de España', 'Bundesliga', 'DFB-Pokal', 'DFL-Supercup', 'Serie A', 'Coppa Italia', 'Supercoppa Italiana', 'Ligue 1', 'Coupe de France', 'Trophée des Champions', 'Liga Portugal', 'Taça de Portugal', 'Supertaça', 'Eredivisie', 'KNVB Cup', 'Johan Cruyff Shield', 'Scottish Premiership', 'Scottish Cup', 'Scottish League Cup', 'Süper Lig', 'Turkish Cup', 'Turkish Super Cup', 'Liga Profesional', 'Copa Argentina', 'Trofeo de Campeones', 'Brasileirão', 'Copa do Brasil', 'Supercopa do Brasil'.
-      NOTE: The screenshots are from the Israeli Football Manager. Map Hebrew competition names as follows:
-      'ליגת העל' → 'Ligat Ha'Al', 'גביע המדינה' → 'State Cup', 'גביע הטוטו' → 'Toto Cup',
-      'ליגת האלופות' → 'Champions League', 'מוקדמות ליגת האלופות' → 'CL Qualifiers',
-      'הליגה האירופית' / 'יורופה ליג' → 'Europa League', 'מוקדמות הליגה האירופית' / 'מוקדמות יורופה ליג' → 'EL Qualifiers',
-      'קונפרנס ליג' → 'Conference League', 'מוקדמות קונפרנס ליג' → 'ECL Qualifiers',
-      'אלוף האלופים' → 'Super Cup'.
+      NOTE: The screenshots are from the Israeli Football Manager. Map Hebrew competition names EXACTLY as follows. Read the Hebrew text CHARACTER-BY-CHARACTER — do NOT guess based on visual similarity:
+        • 'ליגת העל' (league, the premier Israeli league) → 'Ligat Ha\\'Al'
+        • 'גביע המדינה' (state cup, a knockout cup tournament — NOTE: this is NOT the league, it is the domestic cup. The word 'גביע' means "cup") → 'State Cup'
+        • 'גביע הטוטו' (toto cup, another knockout tournament — also contains 'גביע' meaning "cup") → 'Toto Cup'
+        • 'אלוף האלופים' (super cup, a one-match trophy between league and cup winners — the literal translation is "champion of champions") → 'Super Cup'
+        • 'ליגת האלופות' (European Champions League, contains 'אלופות' = "champions") → 'Champions League'
+        • 'מוקדמות ליגת האלופות' → 'CL Qualifiers'
+        • 'הליגה האירופית' / 'יורופה ליג' → 'Europa League'
+        • 'מוקדמות הליגה האירופית' / 'מוקדמות יורופה ליג' → 'EL Qualifiers'
+        • 'קונפרנס ליג' → 'Conference League'
+        • 'מוקדמות קונפרנס ליג' → 'ECL Qualifiers'
+      CRITICAL DISTINCTION RULES:
+        1. If the Hebrew text starts with 'גביע' (meaning "cup"), it is DEFINITELY a cup competition, NOT a league. 'גביע המדינה' is 'State Cup', NEVER 'Ligat Ha\\'Al'.
+        2. 'ליגת העל' and 'ליגת האלופות' both start with 'ליגת' but are DIFFERENT: 'העל' = domestic Israeli league ('Ligat Ha\\'Al'), 'האלופות' = European Champions League.
+        3. 'אלוף האלופים' (Super Cup) contains 'אלוף' which is similar to 'אלופות' (Champions League). They are DIFFERENT — 'אלוף האלופים' with 'האלופים' (plural with ה) is the Israeli Super Cup, 'ליגת האלופות' with 'האלופות' is European Champions League.
+        4. When in doubt, check the tournament format visible in the screenshot: leagues show a table/standings, cups show a bracket or single knockout match.
 
       ============================================================
       CRITICAL TEAM IDENTIFICATION RULES:
@@ -2512,25 +2566,115 @@ app.post('/api/upload-stats', async (req, res) => {
       }
     }
 
+    // Normalize names: strip "X. " initial prefix unless there are multiple players with that last name
+    // (e.g. "M. Bernal" -> "Bernal" if only one Bernal exists, but keep "M. Stoinov" if there are multiple Stoinovs)
+    {
+      const dbPlayersForInitial = await db.all('SELECT name FROM players') as { name: string }[];
+      const lastNameCount: Record<string, number> = {};
+      // Count occurrences of last names in DB (the part after "X. " if initial exists, else whole name)
+      for (const p of dbPlayersForInitial) {
+        const m = p.name.match(/^[A-Za-z]\.\s*(.+)$/);
+        const lastName = (m ? m[1] : p.name).toLowerCase();
+        lastNameCount[lastName] = (lastNameCount[lastName] || 0) + 1;
+      }
+      // Also count in the current OCR batch
+      for (const n of allPlayerNames) {
+        const m = n.match(/^[A-Za-z]\.\s*(.+)$/);
+        const lastName = (m ? m[1] : n).toLowerCase();
+        lastNameCount[lastName] = (lastNameCount[lastName] || 0) + 1;
+      }
+
+      const renames: Array<[string, string]> = []; // [oldName, newName]
+      for (const ocrName of [...allPlayerNames]) {
+        const m = ocrName.match(/^([A-Za-z])\.\s*(.+)$/);
+        if (!m) continue;
+        const lastName = m[2];
+        const count = lastNameCount[lastName.toLowerCase()] || 0;
+        // Only strip if this is the ONLY player with that last name
+        if (count <= 1) {
+          renames.push([ocrName, lastName]);
+        }
+      }
+      // Apply renames to allPlayerNames, positions, and match data
+      for (const [oldName, newName] of renames) {
+        allPlayerNames.delete(oldName);
+        allPlayerNames.add(newName);
+        if (allPlayerPositions.has(oldName)) {
+          const pos = allPlayerPositions.get(oldName)!;
+          allPlayerPositions.delete(oldName);
+          allPlayerPositions.set(newName, pos);
+        }
+        for (const m of matchesArray) {
+          if (m.players) {
+            for (const p of m.players) {
+              if (p.name === oldName) p.name = newName;
+            }
+          }
+          if (m.goal_events) {
+            for (const ge of m.goal_events) {
+              if (ge.scorer === oldName) ge.scorer = newName;
+              if (ge.assister === oldName) ge.assister = newName;
+            }
+          }
+        }
+      }
+    }
+
     // Check for ambiguous player names — names that partially match multiple existing DB players
-    const dbPlayersForAmbiguity = await db.all('SELECT id, name FROM players') as { id: number; name: string }[];
+    // Exclude retired players from candidates (they can't receive new data)
+    const dbPlayersForAmbiguity = await db.all('SELECT id, name, retired FROM players WHERE retired IS NULL OR retired = 0') as { id: number; name: string; retired: number }[];
+    const retiredPlayerNames = new Set(((await db.all('SELECT name FROM players WHERE retired = 1')) as any[]).map(p => p.name));
     const ambiguousNames: Record<string, string[]> = {};
     const playerNameResolutions = (req.body.playerNameResolutions || {}) as Record<string, string>; // Pre-resolved from frontend
+    const skippedRetiredNames: string[] = [];
+
+    // Filter out OCR names that exactly match a retired player
+    for (const ocrName of [...allPlayerNames]) {
+      if (retiredPlayerNames.has(ocrName)) {
+        allPlayerNames.delete(ocrName);
+        skippedRetiredNames.push(ocrName);
+      }
+    }
+    // Strip retired players from match data so their stats aren't inserted
+    if (skippedRetiredNames.length > 0) {
+      const skipSet = new Set(skippedRetiredNames);
+      for (const m of matchesArray) {
+        if (m.players && Array.isArray(m.players)) {
+          m.players = m.players.filter((p: any) => !skipSet.has(p.name));
+        }
+        if (m.goal_events && Array.isArray(m.goal_events)) {
+          m.goal_events = m.goal_events.filter((ge: any) => !skipSet.has(ge.scorer) && !skipSet.has(ge.assister));
+        }
+      }
+    }
 
     for (const ocrName of allPlayerNames) {
       // Skip if already resolved by the frontend
       if (playerNameResolutions[ocrName]) continue;
-      // Find existing DB players whose name ends with the OCR name (e.g. "M. Stoinov" ends with "Stoinov")
-      // or the OCR name ends with the DB name
-      const matches = dbPlayersForAmbiguity.filter(p =>
-        p.name !== ocrName && (
-          p.name.toLowerCase().endsWith(ocrName.toLowerCase()) ||
-          p.name.toLowerCase().includes(ocrName.toLowerCase() + ' ') ||
-          p.name.toLowerCase().includes(' ' + ocrName.toLowerCase())
-        )
-      );
-      if (matches.length > 0) {
+      // Find existing DB players whose name contains the OCR name as a SEPARATE WORD
+      // (e.g. "M. Stoinov" matches "Stoinov", but "Harazi" must NOT match "Arazi")
+      const ocrLower = ocrName.toLowerCase();
+      const matches = dbPlayersForAmbiguity.filter(p => {
+        if (p.name === ocrName) return false;
+        const dbLower = p.name.toLowerCase();
+        const idx = dbLower.indexOf(ocrLower);
+        if (idx < 0) return false;
+        // Char before must be word boundary (start, space, dot) — NOT a letter
+        const charBefore = idx === 0 ? '' : dbLower[idx - 1];
+        const validBefore = !charBefore || charBefore === ' ' || charBefore === '.';
+        if (!validBefore) return false;
+        // Char after must also be word boundary
+        const endIdx = idx + ocrLower.length;
+        const charAfter = endIdx >= dbLower.length ? '' : dbLower[endIdx];
+        const validAfter = !charAfter || charAfter === ' ' || charAfter === '.';
+        return validAfter;
+      });
+      // Only prompt if MULTIPLE candidates exist (ambiguous).
+      // If exactly 1 match, auto-resolve to that player.
+      if (matches.length >= 2) {
         ambiguousNames[ocrName] = [...matches.map(m => m.name), `Create new "${ocrName}"`];
+      } else if (matches.length === 1) {
+        playerNameResolutions[ocrName] = matches[0].name;
       }
     }
 
@@ -2714,7 +2858,7 @@ app.post('/api/upload-stats', async (req, res) => {
     });
 
     // Send response immediately — propagation runs in background
-    res.json({ success: true, matchesInserted: insertedMatches.length, insertedMatches, playersWithoutPosition, duplicateMatches });
+    res.json({ success: true, matchesInserted: insertedMatches.length, insertedMatches, playersWithoutPosition, duplicateMatches, skippedRetiredPlayers: skippedRetiredNames });
 
     // Background: propagate opponent_manager and opponent_formation (fire-and-forget)
     (async () => {
@@ -2991,6 +3135,13 @@ app.post('/api/seasons/:id/trophies', async (req, res) => {
     } else {
       await db.run('INSERT INTO season_trophies (season_id, competition, result, details) VALUES (?, ?, ?, ?)', req.params.id, competition, result, details || null);
     }
+    // Auto-add competition to season_competitions if not already present
+    try {
+      const existingComp = await db.get('SELECT id FROM season_competitions WHERE season_id = ? AND competition = ?', req.params.id, competition) as any;
+      if (!existingComp) {
+        await db.run('INSERT INTO season_competitions (season_id, competition) VALUES (?, ?)', req.params.id, competition);
+      }
+    } catch (_) { /* season_competitions might not exist */ }
     const trophies = await db.all('SELECT * FROM season_trophies WHERE season_id = ?', req.params.id);
     res.json(trophies);
   } catch (error: any) {
@@ -3070,10 +3221,22 @@ app.get('/api/seasons/:id/summary', async (req, res) => {
     const season = await db.get('SELECT * FROM seasons WHERE id = ?', seasonId) as any;
     if (!season) return res.status(404).json({ error: 'Season not found' });
 
-    // Get previous season for the same team (by creation order)
-    const prevSeason = await db.get(
-      'SELECT * FROM seasons WHERE team_name = ? AND created_at < ? ORDER BY created_at DESC LIMIT 1',
-      season.team_name, season.created_at) as any;
+    // Get previous season for the same team — must be a season that has matches (already played)
+    // and comes BEFORE the current season by name ordering (e.g. "22/23" < "23/24")
+    const allTeamSeasons = await db.all(
+      'SELECT s.* FROM seasons s WHERE s.team_name = ? AND s.id != ? ORDER BY s.name DESC',
+      season.team_name, seasonId) as any[];
+    let prevSeason: any = null;
+    for (const s of allTeamSeasons) {
+      // Only consider seasons that come before the current one by name
+      if (s.name >= season.name) continue;
+      // Must have at least one match
+      const matchCount = await db.get('SELECT COUNT(*) as c FROM matches WHERE season_id = ?', s.id) as any;
+      if (matchCount?.c > 0) {
+        prevSeason = s;
+        break;
+      }
+    }
 
     const getSeasonData = async (sid: number) => {
       const matches = await db.all('SELECT * FROM matches WHERE season_id = ?', sid) as any[];
@@ -3393,8 +3556,64 @@ app.get('/api/teams/:teamName/overview', async (req, res) => {
       const sLosses = sMatches.filter(m => m.goals_for < m.goals_against).length;
       const sGF = sMatches.reduce((acc, m) => acc + m.goals_for, 0);
       const sGA = sMatches.reduce((acc, m) => acc + m.goals_against, 0);
+      const sCleanSheets = sMatches.filter(m => m.goals_against === 0).length;
+      const sWinRate = sMatches.length > 0 ? (sWins / sMatches.length) * 100 : 0;
       const sTrophies = allTrophies.filter(t => t.season_id === s.id);
-      return { id: s.id, name: s.name, matches: sMatches.length, wins: sWins, draws: sDraws, losses: sLosses, goalsFor: sGF, goalsAgainst: sGA, trophies: sTrophies };
+      // Per-season advanced stats
+      const sAdv = sMatches.filter(m => m.has_advanced_stats !== 0);
+      const sAdvCount = sAdv.length;
+      let sTotPos = 0, sCntPos = 0, sTotXg = 0, sCntXg = 0, sTotOppda = 0, sCntOppda = 0;
+      let sTotPass = 0, sCntPass = 0, sTotShots = 0, sTotSOT = 0;
+      let sTotCorners = 0, sCntCorners = 0, sTotClear = 0, sCntClear = 0, sTotFinal = 0;
+      let sTotFouls = 0, sTotOffsides = 0, sTotWood = 0, sCntWood = 0;
+      let sTotCrossC = 0, sTotCrossT = 0;
+      // Penalties and own goals come from all matches (not just advanced)
+      let sPenScored = 0, sPenWon = 0, sOwnGoals = 0;
+      for (const m of sMatches) {
+        sPenScored += m.penalties_scored || 0;
+        sPenWon += m.penalties_won || 0;
+        sOwnGoals += m.own_goals || 0;
+      }
+      for (const m of sAdv) {
+        if (m.possession) { sTotPos += m.possession; sCntPos++; }
+        if (m.xg) { sTotXg += m.xg; sCntXg++; }
+        if (m.oppda) { sTotOppda += m.oppda; sCntOppda++; }
+        if (m.pass_accuracy) { sTotPass += m.pass_accuracy; sCntPass++; }
+        sTotShots += m.total_shots || 0;
+        sTotSOT += m.shots_on_target || 0;
+        if (m.corners != null) { sTotCorners += m.corners; sCntCorners++; }
+        if (m.clear_cut_chances != null) { sTotClear += m.clear_cut_chances; sCntClear++; }
+        sTotFinal += m.final_third_passes || 0;
+        sTotFouls += m.fouls || 0;
+        sTotOffsides += m.offsides || 0;
+        if (m.woodwork != null) { sTotWood += m.woodwork; sCntWood++; }
+        sTotCrossC += m.crosses_completed || 0;
+        sTotCrossT += m.crosses_total || 0;
+      }
+      const advStats: any = {
+        penaltiesScored: sPenScored,
+        penaltiesWon: sPenWon,
+        penaltyConversion: sPenWon > 0 ? (sPenScored / sPenWon) * 100 : null,
+        ownGoals: sOwnGoals,
+      };
+      if (sAdvCount > 0) {
+        advStats.possession = sCntPos > 0 ? sTotPos / sCntPos : null;
+        advStats.xg = sCntXg > 0 ? sTotXg / sCntXg : null;
+        advStats.oppda = sCntOppda > 0 ? sTotOppda / sCntOppda : null;
+        advStats.passAccuracy = sCntPass > 0 ? sTotPass / sCntPass : null;
+        advStats.shotConversion = sTotShots > 0 ? (sGF / sTotShots) * 100 : null;
+        advStats.shotsOnTargetPct = sTotShots > 0 ? (sTotSOT / sTotShots) * 100 : null;
+        advStats.crossingAccuracy = sTotCrossT > 0 ? (sTotCrossC / sTotCrossT) * 100 : null;
+        advStats.shotsPerMatch = sTotShots / sAdvCount;
+        advStats.shotsOnTargetPerMatch = sTotSOT / sAdvCount;
+        advStats.cornersPerMatch = sCntCorners > 0 ? sTotCorners / sCntCorners : null;
+        advStats.clearCutChancesPerMatch = sCntClear > 0 ? sTotClear / sCntClear : null;
+        advStats.finalThirdPassesPerMatch = sTotFinal / sAdvCount;
+        advStats.foulsPerMatch = sTotFouls / sAdvCount;
+        advStats.offsidesPerMatch = sTotOffsides / sAdvCount;
+        advStats.woodworkPerMatch = sCntWood > 0 ? sTotWood / sCntWood : null;
+      }
+      return { id: s.id, name: s.name, matches: sMatches.length, wins: sWins, draws: sDraws, losses: sLosses, goalsFor: sGF, goalsAgainst: sGA, cleanSheets: sCleanSheets, winRate: sWinRate, trophies: sTrophies, advancedStats: advStats, advancedMatchCount: sAdvCount };
     });
 
     // Top opponents
@@ -3420,12 +3639,18 @@ app.get('/api/teams/:teamName/overview', async (req, res) => {
     // Win streak
     let bestWinStreak = 0, currWinStreak = 0;
     let bestWinStreakMatches: any[] = [], currWinStreakMatches: any[] = [];
+    // League win streak
+    let bestLeagueWinStreak = 0, currLeagueWinStreak = 0;
+    let bestLeagueWinStreakMatches: any[] = [], currLeagueWinStreakMatches: any[] = [];
     // Clean sheet streak
     let bestCSStreak = 0, currCSStreak = 0;
     let bestCSStreakMatches: any[] = [], currCSStreakMatches: any[] = [];
     // Unbeaten streak
     let bestUnbeatenStreak = 0, currUnbeatenStreak = 0;
     let bestUnbeatenStreakMatches: any[] = [], currUnbeatenStreakMatches: any[] = [];
+    // Scoring streak (at least 1 goal per match)
+    let bestScoringRun = 0, currScoringRun = 0;
+    let bestScoringRunMatches: any[] = [], currScoringRunMatches: any[] = [];
 
     sortedMatches.forEach((m: any) => {
       const info = { id: m.id, opponent: m.opponent, match_date: m.match_date, competition: m.competition, goals_for: m.goals_for, goals_against: m.goals_against };
@@ -3435,6 +3660,14 @@ app.get('/api/teams/:teamName/overview', async (req, res) => {
         currWinStreak++; currWinStreakMatches.push(info);
         if (currWinStreak > bestWinStreak) { bestWinStreak = currWinStreak; bestWinStreakMatches = [...currWinStreakMatches]; }
       } else { currWinStreak = 0; currWinStreakMatches = []; }
+
+      // League win streak (Ligat Ha'Al only)
+      if (m.competition === "Ligat Ha'Al") {
+        if (m.goals_for > m.goals_against) {
+          currLeagueWinStreak++; currLeagueWinStreakMatches.push(info);
+          if (currLeagueWinStreak > bestLeagueWinStreak) { bestLeagueWinStreak = currLeagueWinStreak; bestLeagueWinStreakMatches = [...currLeagueWinStreakMatches]; }
+        } else { currLeagueWinStreak = 0; currLeagueWinStreakMatches = []; }
+      }
 
       // Clean sheet streak
       if (m.goals_against === 0) {
@@ -3447,6 +3680,12 @@ app.get('/api/teams/:teamName/overview', async (req, res) => {
         currUnbeatenStreak++; currUnbeatenStreakMatches.push(info);
         if (currUnbeatenStreak > bestUnbeatenStreak) { bestUnbeatenStreak = currUnbeatenStreak; bestUnbeatenStreakMatches = [...currUnbeatenStreakMatches]; }
       } else { currUnbeatenStreak = 0; currUnbeatenStreakMatches = []; }
+
+      // Scoring run (at least 1 goal scored)
+      if (m.goals_for > 0) {
+        currScoringRun++; currScoringRunMatches.push(info);
+        if (currScoringRun > bestScoringRun) { bestScoringRun = currScoringRun; bestScoringRunMatches = [...currScoringRunMatches]; }
+      } else { currScoringRun = 0; currScoringRunMatches = []; }
     });
 
     // Player scoring streak (all-time best)
@@ -3463,11 +3702,16 @@ app.get('/api/teams/:teamName/overview', async (req, res) => {
         if (!scoringStreaks.has(pid)) scoringStreaks.set(pid, { current: 0, currentGoals: 0, max: 0, maxGoals: 0, currentList: [], maxList: [] });
         const s = scoringStreaks.get(pid)!;
         const stat = playersInMatch.find((ps: any) => ps.player_id === pid);
-        if (stat && stat.goals > 0) {
+        // If player didn't appear in this match, don't change streak (carry it forward)
+        if (!stat) return;
+        if (stat.goals > 0) {
           s.current++; s.currentGoals += stat.goals;
           s.currentList.push({ ...info, goals: stat.goals });
           if (s.current > s.max) { s.max = s.current; s.maxGoals = s.currentGoals; s.maxList = [...s.currentList]; }
-        } else { s.current = 0; s.currentGoals = 0; s.currentList = []; }
+        } else {
+          // Player played but didn't score — reset
+          s.current = 0; s.currentGoals = 0; s.currentList = [];
+        }
       });
     });
 
@@ -3479,6 +3723,14 @@ app.get('/api/teams/:teamName/overview', async (req, res) => {
         bestScoringStreak = { name: allTimePlayerMap.get(pid), maxMatches: s.max, maxGoals: s.maxGoals, matches: s.maxList };
       }
     });
+
+    // Add shirt numbers from hall_of_fame to players
+    let playerShirtMap: Record<string, number> = {};
+    try {
+      const hofShirts = await db.all('SELECT player_name, shirt_number FROM hall_of_fame WHERE team_name = ? AND shirt_number IS NOT NULL', teamName) as any[];
+      hofShirts.forEach((h: any) => { if (h.player_name && !(h.player_name in playerShirtMap)) playerShirtMap[h.player_name] = h.shirt_number; });
+    } catch {}
+    const playersWithExtras = players.map(p => ({ ...p, shirtNumber: playerShirtMap[p.name] ?? null }));
 
     res.json({
       teamName,
@@ -3496,22 +3748,22 @@ app.get('/api/teams/:teamName/overview', async (req, res) => {
         countCorners, countClearCutChances, countWoodwork,
       },
       trophies: allTrophies,
-      topPlayers: await (async () => {
-        // Add shirt numbers from hall_of_fame
-        try {
-          const hofEntries = await db.all('SELECT player_name, shirt_number FROM hall_of_fame WHERE team_name = ? AND shirt_number IS NOT NULL', teamName) as any[];
-          const shirtLookup: Record<string, number> = {};
-          hofEntries.forEach((h: any) => { if (h.player_name && !(h.player_name in shirtLookup)) shirtLookup[h.player_name] = h.shirt_number; });
-          return players.map(p => ({ ...p, shirtNumber: shirtLookup[p.name] ?? null }));
-        } catch { return players.map(p => ({ ...p, shirtNumber: null })); }
-      })(),
+      topPlayers: playersWithExtras,
       competitionBreakdown: fullCompMap,
       opponents,
       allTimeStreaks: {
         bestWinStreak, bestWinStreakMatches,
+        bestLeagueWinStreak, bestLeagueWinStreakMatches,
         bestCleanSheetStreak: bestCSStreak, bestCleanSheetStreakMatches: bestCSStreakMatches,
         bestUnbeatenStreak, bestUnbeatenStreakMatches,
+        bestScoringRun, bestScoringRunMatches,
         bestScoringStreak,
+        // Current active streaks across all seasons
+        currentWinStreak: currWinStreak, currentWinStreakMatches: currWinStreakMatches,
+        currentLeagueWinStreak: currLeagueWinStreak, currentLeagueWinStreakMatches: currLeagueWinStreakMatches,
+        currentCleanSheetStreak: currCSStreak, currentCleanSheetStreakMatches: currCSStreakMatches,
+        currentUnbeatenStreak: currUnbeatenStreak, currentUnbeatenStreakMatches: currUnbeatenStreakMatches,
+        currentScoringRun: currScoringRun, currentScoringRunMatches: currScoringRunMatches,
       },
     });
   } catch (error: any) {

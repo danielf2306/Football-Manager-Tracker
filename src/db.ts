@@ -26,7 +26,8 @@ const PG_SCHEMA = `
   CREATE TABLE IF NOT EXISTS players (
     id SERIAL PRIMARY KEY,
     name TEXT NOT NULL UNIQUE,
-    position TEXT
+    position TEXT,
+    retired INTEGER DEFAULT 0
   );
 
   CREATE TABLE IF NOT EXISTS matches (
@@ -193,6 +194,7 @@ const SQLITE_SCHEMA = `
 const SQLITE_MIGRATIONS = [
   { sql: 'ALTER TABLE matches ADD COLUMN match_date TEXT', label: 'match_date' },
   { sql: 'ALTER TABLE players ADD COLUMN position TEXT', label: 'position' },
+  { sql: 'ALTER TABLE players ADD COLUMN retired INTEGER DEFAULT 0', label: 'retired' },
   { sql: 'ALTER TABLE seasons ADD COLUMN team_name TEXT', label: 'team_name' },
   { sql: 'ALTER TABLE seasons ADD COLUMN team_color TEXT', label: 'team_color' },
   { sql: 'ALTER TABLE match_player_stats ADD COLUMN rating REAL DEFAULT 0', label: 'rating' },
@@ -348,7 +350,7 @@ async function initSqliteDb(): Promise<Db> {
   // Verify migration columns exist
   const expectedColumns: Record<string, string[]> = {
     matches: ['match_date', 'shots_on_target', 'total_shots', 'penalties_won', 'penalties_scored', 'corners', 'fouls', 'crosses_completed', 'crosses_total', 'clear_cut_chances', 'pass_accuracy', 'woodwork', 'final_third_passes', 'offsides', 'own_goals', 'venue', 'opponent_manager', 'opponent_formation', 'has_advanced_stats'],
-    players: ['position'],
+    players: ['position', 'retired'],
     seasons: ['team_name', 'team_color'],
     match_player_stats: ['rating', 'yellow_cards', 'red_cards'],
     match_goals: ['is_penalty', 'og_player_name', 'assist_player_id'],

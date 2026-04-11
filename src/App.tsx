@@ -670,6 +670,7 @@ export default function App() {
   const [newGoalEventMinute, setNewGoalEventMinute] = useState('');
   const [addingAssistForPlayer, setAddingAssistForPlayer] = useState<{ index: number; name: string } | null>(null);
   const [streakDetail, setStreakDetail] = useState<{ title: string; matches: StreakMatch[]; playerName?: string; statKey?: 'goals' | 'assists' } | null>(null);
+  const [statDetailModal, setStatDetailModal] = useState<{ label: string; statKey: string; unit?: string; higherIsBetter: boolean } | null>(null);
   const [showAllRatings, setShowAllRatings] = useState(false);
   const [addingCardType, setAddingCardType] = useState<'yellow' | 'red' | null>(null);
   const [showMomentumOrForm, setShowMomentumOrForm] = useState<'momentum' | 'form'>('momentum');
@@ -766,6 +767,28 @@ export default function App() {
     onConfirm?: () => void;
     confirmLabel?: string;
     showCancel?: boolean;
+    secondaryAction?: { label: string; onClick: () => void };
+  } | null>(null);
+
+  // Player name resolution modal (for OCR ambiguous names)
+  const [playerResolveModal, setPlayerResolveModal] = useState<{
+    queue: { name: string; options: string[] }[];
+    currentIndex: number;
+    resolutions: Record<string, string>;
+    onComplete: (resolutions: Record<string, string>) => void;
+    selectedOption: string;
+  } | null>(null);
+
+  // Generic confirm modal (for in-app confirm/prompt replacements)
+  const [confirmModal, setConfirmModal] = useState<{
+    title: string;
+    message: string;
+    confirmLabel?: string;
+    cancelLabel?: string;
+    danger?: boolean;
+    inputPlaceholder?: string;
+    inputValue?: string;
+    onConfirm: (value?: string) => void;
   } | null>(null);
 
   // Manager suggestions for edit modal
@@ -808,6 +831,7 @@ export default function App() {
 
   // Trophy section expansion on main page
   const [trophySectionExpanded, setTrophySectionExpanded] = useState(false);
+  const [expandedTrophyComp, setExpandedTrophyComp] = useState<string | null>(null);
 
   // Bulk delete mode for matches
   const [bulkDeleteMode, setBulkDeleteMode] = useState(false);
@@ -1499,19 +1523,21 @@ export default function App() {
     const scorerEntry = allDbEntries.find((e: any) => e.category === 'top_scorer');
     const appsEntry = allDbEntries.find((e: any) => e.category === 'most_appearances');
     const assistEntry = allDbEntries.find((e: any) => e.category === 'top_assister');
-    // Get shirt number from any entry
-    const shirtNum = rawEntry?.shirt_number ?? allDbEntries.find((e: any) => e.shirt_number != null)?.shirt_number ?? fallback.shirtNumber ?? null;
-    setHofPlayerMatches(null); // Reset match history when opening a new player
+    // Lookup position + shirt + retired from ALL available data sources
+    const hofPlayer = hallOfFameData?.allPlayers?.find((p: any) => p.name === playerName);
+    const overviewPlayer = teamOverviewData?.topPlayers?.find((p: any) => p.name === playerName);
+    const shirtNum = rawEntry?.shirt_number ?? allDbEntries.find((e: any) => e.shirt_number != null)?.shirt_number ?? hofPlayer?.shirtNumber ?? overviewPlayer?.shirtNumber ?? fallback.shirtNumber ?? null;
+    const position = hofPlayer?.position || overviewPlayer?.position || hallOfFameData?.playerPositionMap?.[playerName] || null;
+    const retired = hofPlayer?.retired || hallOfFameData?.playerRetiredMap?.[playerName] || false;
+    setHofPlayerMatches(null);
     setHofSplitMode(false); setHofSplitSelected(new Set()); setHofSplitNewName('');
-    // Get position from allPlayers or fmPlayerStats
-    const playerInfo = hallOfFameData?.allPlayers?.find((p: any) => p.name === playerName);
-    const position = playerInfo?.position || null;
     setEditingHofEntry({
       player_name: playerName,
       _original_name: playerName, // Track for rename detection
       team_name: teamName,
       shirt_number: shirtNum,
       position: position,
+      retired: retired,
       detail: rawEntry?.detail || fallback.detail || '',
       category: rawEntry?.category || fallback.category,
       // FM stats (read-only)
@@ -1796,20 +1822,21 @@ export default function App() {
       if (res.ok) {
         const result = await res.json();
 
-        // Handle ambiguous player names — ask user to resolve
+        // Handle ambiguous player names — ask user to resolve via in-app modal
         if (result.needsResolution) {
           stopUploadProgress(false);
-          const resolutions: Record<string, string> = {};
-          for (const [ocrName, options] of Object.entries(result.ambiguousNames as Record<string, string[]>)) {
-            const optionsList = options.map((o: string, i: number) => `${i + 1}. ${o}`).join('\n');
-            const choice = prompt(`Player "${ocrName}" found — who is this?\n\n${optionsList}\n\nEnter number (or press Cancel to create new):`);
-            const idx = choice ? parseInt(choice) - 1 : -1;
-            if (idx >= 0 && idx < options.length) {
-              resolutions[ocrName] = options[idx];
-            } else {
-              resolutions[ocrName] = `Create new "${ocrName}"`;
-            }
-          }
+          setIsUploading(false);
+          const queue = Object.entries(result.ambiguousNames as Record<string, string[]>).map(([name, options]) => ({ name, options }));
+          // Show in-app resolution modal and wait for user input
+          const resolutions = await new Promise<Record<string, string>>((resolve) => {
+            setPlayerResolveModal({
+              queue,
+              currentIndex: 0,
+              resolutions: {},
+              selectedOption: queue[0]?.options[0] || '',
+              onComplete: (final) => { setPlayerResolveModal(null); resolve(final); },
+            });
+          });
           // Re-submit with resolutions
           setIsUploading(true);
           startUploadProgress();
@@ -1869,6 +1896,11 @@ export default function App() {
         const unpositioned = result.playersWithoutPosition || [];
         if (unpositioned.length > 0) {
           successMsg += `\n\n⚠️ The following players have no position assigned:\n${unpositioned.map((n: string) => `• ${n}`).join('\n')}\n\nClick on a player's name to open their card and set their position.`;
+        }
+        // Notify about skipped retired players
+        const skippedRetired = result.skippedRetiredPlayers || [];
+        if (skippedRetired.length > 0) {
+          successMsg += `\n\n🔒 Skipped retired players (no data added):\n${skippedRetired.map((n: string) => `• ${n}`).join('\n')}`;
         }
 
         // Await data refresh before showing notification
@@ -2966,6 +2998,38 @@ export default function App() {
             >
               <RefreshCw className={`w-4 h-4 sm:w-5 sm:h-5 ${isSyncing ? 'animate-spin' : ''}`} />
             </button>
+            {/* Missing data alert icon */}
+            {(() => {
+              // Build combined player list from FM data + HoF historical entries
+              const fmPlayers = teamOverviewData?.topPlayers || hallOfFameData?.allPlayers || [];
+              const seen = new Set(fmPlayers.map((p: any) => p.name));
+              // Add historical HoF players not in FM data
+              const hofPlayers = (hallOfFameData?.rawEntries || [])
+                .filter((e: any) => e.player_name && !seen.has(e.player_name) && ['top_scorer', 'most_appearances', 'legend', 'top_assister'].includes(e.category))
+                .reduce((acc: any[], e: any) => {
+                  if (!acc.find((p: any) => p.name === e.player_name)) {
+                    acc.push({ name: e.player_name, position: hallOfFameData?.playerPositionMap?.[e.player_name] || null, shirtNumber: e.shirt_number, matches: e.numeric_value || 0, goals: 0, assists: 0 });
+                    seen.add(e.player_name);
+                  }
+                  return acc;
+                }, []);
+              const allCombined = [...fmPlayers, ...hofPlayers];
+              if (allCombined.length === 0) return null;
+              // Exclude retired players from missing-data alert
+              const retiredMap = hallOfFameData?.playerRetiredMap || {};
+              const missingCount = allCombined.filter((p: any) => !p.retired && !retiredMap[p.name] && (!p.position || (p.shirtNumber ?? null) == null)).length;
+              if (missingCount === 0) return null;
+              return (
+                <button
+                  onClick={() => setShowMissingDataPlayers(!showMissingDataPlayers)}
+                  className="relative p-1.5 rounded-md text-rose-400 hover:text-rose-300 hover:bg-rose-500/10 transition-colors flex-shrink-0"
+                  title={`${missingCount} players missing position or shirt number`}
+                >
+                  <span className="text-sm sm:text-base font-bold">!</span>
+                  <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-rose-500 text-white text-[8px] font-bold flex items-center justify-center">{missingCount > 99 ? '99' : missingCount}</span>
+                </button>
+              );
+            })()}
             <button
               onClick={() => {
                 if (selectedSeason) navigateToHome();
@@ -3094,6 +3158,68 @@ export default function App() {
           </button>
         </div>}
       </header>
+
+      {/* Missing data players dropdown */}
+      {showMissingDataPlayers && (() => {
+        const teamName = teamOverviewData?.teamName || hallOfFameData?.teamName || '';
+        const fmP = teamOverviewData?.topPlayers || hallOfFameData?.allPlayers || [];
+        const seenD = new Set(fmP.map((p: any) => p.name));
+        const hofP = (hallOfFameData?.rawEntries || [])
+          .filter((e: any) => e.player_name && !seenD.has(e.player_name) && ['top_scorer', 'most_appearances', 'legend', 'top_assister'].includes(e.category))
+          .reduce((acc: any[], e: any) => {
+            if (!acc.find((p: any) => p.name === e.player_name)) {
+              acc.push({ name: e.player_name, position: hallOfFameData?.playerPositionMap?.[e.player_name] || null, shirtNumber: e.shirt_number, matches: e.numeric_value || 0, goals: 0, assists: 0 });
+              seenD.add(e.player_name);
+            }
+            return acc;
+          }, []);
+        const retiredMap = hallOfFameData?.playerRetiredMap || {};
+        const missing = [...fmP, ...hofP].filter((p: any) => !p.retired && !retiredMap[p.name] && (!p.position || (p.shirtNumber ?? null) == null));
+        return (
+          <div className="fixed inset-0 z-[60]" onClick={() => setShowMissingDataPlayers(false)}>
+            <div className="fixed top-14 sm:top-20 right-2 sm:right-4 z-[60] w-80 max-h-[70vh] bg-[#12121c] border border-rose-500/30 rounded-2xl shadow-2xl shadow-black/60 overflow-hidden"
+              onClick={e => e.stopPropagation()}>
+              <div className="px-4 py-3 border-b border-gray-800 flex items-center justify-between">
+                <span className="text-sm font-bold text-rose-400 flex items-center gap-2">
+                  <span>⚠</span> Missing Data ({missing.length})
+                </span>
+                <button onClick={() => setShowMissingDataPlayers(false)} className="text-gray-500 hover:text-white"><X className="w-4 h-4" /></button>
+              </div>
+              <div className="overflow-y-auto max-h-[60vh] divide-y divide-gray-800/50">
+                {missing.map((p: any) => (
+                  <button key={p.name} className="w-full px-4 py-2.5 flex items-center justify-between hover:bg-gray-800/30 transition-colors text-left"
+                    onClick={() => {
+                      setEditingHofEntry({
+                        player_name: p.name, _original_name: p.name, team_name: teamName,
+                        shirt_number: p.shirtNumber ?? null, position: p.position || null,
+                        detail: '', category: 'most_appearances',
+                        fm_goals: p.goals || 0, fm_assists: p.assists || 0, fm_apps: p.matches || p.apps || 0,
+                        rw_goals: 0, rw_assists: 0, rw_apps: 0,
+                        _scorer_id: null, _apps_id: null, _assist_id: null,
+                        _is_legend: false, _legend_id: null,
+                      });
+                      setHofPlayerMatches(null);
+                      setHofSplitMode(false); setHofSplitSelected(new Set()); setHofSplitNewName('');
+                      setShowMissingDataPlayers(false);
+                    }}>
+                    <div className="min-w-0">
+                      <span className="text-sm text-white block truncate">{p.name}</span>
+                      <span className="text-[10px] text-gray-500">{p.matches || p.apps || 0} apps · {p.goals || 0}G {p.assists || 0}A</span>
+                    </div>
+                    <div className="flex gap-1.5 flex-shrink-0 ml-2">
+                      {!p.position && <span className="text-[9px] text-rose-400 bg-rose-500/15 px-1.5 py-0.5 rounded">No Pos</span>}
+                      {p.shirtNumber == null && <span className="text-[9px] text-rose-400 bg-rose-500/15 px-1.5 py-0.5 rounded">No #</span>}
+                    </div>
+                  </button>
+                ))}
+                {missing.length === 0 && (
+                  <div className="px-4 py-6 text-center text-gray-500 text-sm">All players have complete data!</div>
+                )}
+              </div>
+            </div>
+          </div>
+        );
+      })()}
 
       <main className="mx-auto px-1.5 sm:px-3 lg:px-8 xl:px-12 py-2 sm:py-6 flex flex-col gap-3 sm:gap-6" onClick={() => { if (expandedVenue) { setExpandedVenue(null); setVenueResultFilter(null); } }}>
         {/* Mobile-only Summary buttons */}
@@ -3632,7 +3758,7 @@ export default function App() {
                   </div>
                 </div>
                 {/* Missing data alert */}
-                {(editingHofEntry.shirt_number == null || !editingHofEntry.position) && hasFm && (
+                {(editingHofEntry.shirt_number == null || !editingHofEntry.position) && (
                   <div className="mb-3 px-3 py-2 rounded-lg bg-amber-500/10 border border-amber-500/30 text-[10px] text-amber-300 flex items-center gap-1.5">
                     <span>⚠</span>
                     {editingHofEntry.shirt_number == null && !editingHofEntry.position && 'Missing shirt number and position'}
@@ -3717,6 +3843,23 @@ export default function App() {
                   </button>
                 </div>
 
+                {/* Retired toggle */}
+                <div className="mb-4">
+                  <button
+                    onClick={() => setEditingHofEntry({ ...editingHofEntry, retired: !editingHofEntry.retired })}
+                    className={cn("w-full flex items-center justify-between px-3 py-2.5 rounded-lg border text-sm font-medium transition-colors",
+                      editingHofEntry.retired
+                        ? "border-gray-500/50 bg-gray-500/10 text-gray-400"
+                        : "border-gray-700 bg-[#0a0a15] text-gray-500 hover:text-gray-300 hover:border-gray-600"
+                    )}>
+                    <span className="flex items-center gap-2">
+                      <Lock className="w-4 h-4" />
+                      {editingHofEntry.retired ? 'Retired (no new data)' : 'Mark as Retired'}
+                    </span>
+                    {editingHofEntry.retired && <span className="text-gray-400 text-xs">✓</span>}
+                  </button>
+                </div>
+
                 {/* Split / Merge Player */}
                 {hasFm && (
                   <div className="mb-4 flex gap-2">
@@ -3745,21 +3888,40 @@ export default function App() {
                     </button>
                     <button
                       onClick={() => {
-                        const mergeName = prompt('Enter the name of the player to merge INTO this player (all their matches will be moved here):');
-                        if (!mergeName?.trim()) return;
-                        if (!confirm(`Merge all matches from "${mergeName.trim()}" into "${editingHofEntry.player_name}"?`)) return;
-                        fetch('/api/player-merge', {
-                          method: 'POST', headers: { 'Content-Type': 'application/json' },
-                          body: JSON.stringify({ sourcePlayerName: mergeName.trim(), targetPlayerName: editingHofEntry.player_name }),
-                        }).then(r => r.json()).then(data => {
-                          if (data.success) {
-                            setEditingHofEntry(null);
-                            fetchHallOfFame(editingHofEntry.team_name || hallOfFameData?.teamName);
-                            if (selectedSeason) fetchSeasonStats(selectedSeason.id, selectedCompetition);
-                            setNotificationModal({ title: 'Merged', message: `All matches from "${mergeName.trim()}" merged into "${editingHofEntry.player_name}"`, type: 'success' });
-                          } else {
-                            setNotificationModal({ title: 'Error', message: data.error || 'Merge failed', type: 'error' });
-                          }
+                        setConfirmModal({
+                          title: 'Merge Player',
+                          message: `Enter the name of the player to merge INTO "${editingHofEntry.player_name}" (all their matches will be moved here):`,
+                          confirmLabel: 'Merge',
+                          inputPlaceholder: 'Player name',
+                          inputValue: '',
+                          onConfirm: (mergeName) => {
+                            if (!mergeName?.trim()) { setConfirmModal(null); return; }
+                            const sourceName = mergeName.trim();
+                            setConfirmModal(null);
+                            setNotificationModal({
+                              title: 'Confirm Merge',
+                              message: `Merge all matches from "${sourceName}" into "${editingHofEntry.player_name}"?`,
+                              type: 'warning',
+                              showCancel: true,
+                              confirmLabel: 'Merge',
+                              onConfirm: () => {
+                                setNotificationModal(null);
+                                fetch('/api/player-merge', {
+                                  method: 'POST', headers: { 'Content-Type': 'application/json' },
+                                  body: JSON.stringify({ sourcePlayerName: sourceName, targetPlayerName: editingHofEntry.player_name }),
+                                }).then(r => r.json()).then(data => {
+                                  if (data.success) {
+                                    setEditingHofEntry(null);
+                                    fetchHallOfFame(editingHofEntry.team_name || hallOfFameData?.teamName);
+                                    if (selectedSeason) fetchSeasonStats(selectedSeason.id, selectedCompetition);
+                                    setNotificationModal({ title: 'Merged', message: `All matches from "${sourceName}" merged into "${editingHofEntry.player_name}"`, type: 'success' });
+                                  } else {
+                                    setNotificationModal({ title: 'Error', message: data.error || 'Merge failed', type: 'error' });
+                                  }
+                                });
+                              },
+                            });
+                          },
                         });
                       }}
                       className="flex-1 flex items-center justify-center gap-2 px-3 py-2.5 rounded-lg border text-sm font-medium transition-colors border-gray-700 bg-[#0a0a15] text-gray-500 hover:text-gray-300 hover:border-gray-600"
@@ -3829,27 +3991,36 @@ export default function App() {
                                 value={hofSplitNewName} onChange={e => setHofSplitNewName(e.target.value)} />
                               <button
                                 disabled={!hofSplitNewName.trim() || hofSplitSelected.size === 0}
-                                onClick={async () => {
-                                  if (!confirm(`Move ${hofSplitSelected.size} matches to "${hofSplitNewName.trim()}"?`)) return;
-                                  const res = await fetch('/api/player-split', {
-                                    method: 'POST', headers: { 'Content-Type': 'application/json' },
-                                    body: JSON.stringify({
-                                      originalPlayerName: editingHofEntry.player_name,
-                                      newPlayerName: hofSplitNewName.trim(),
-                                      matchIdsToMove: Array.from(hofSplitSelected),
-                                    }),
+                                onClick={() => {
+                                  setNotificationModal({
+                                    title: 'Confirm Split',
+                                    message: `Move ${hofSplitSelected.size} matches to "${hofSplitNewName.trim()}"?`,
+                                    type: 'warning',
+                                    showCancel: true,
+                                    confirmLabel: 'Split',
+                                    onConfirm: async () => {
+                                      setNotificationModal(null);
+                                      const res = await fetch('/api/player-split', {
+                                        method: 'POST', headers: { 'Content-Type': 'application/json' },
+                                        body: JSON.stringify({
+                                          originalPlayerName: editingHofEntry.player_name,
+                                          newPlayerName: hofSplitNewName.trim(),
+                                          matchIdsToMove: Array.from(hofSplitSelected),
+                                        }),
+                                      });
+                                      const data = await res.json();
+                                      if (data.success) {
+                                        setHofSplitMode(false);
+                                        setHofPlayerMatches(null);
+                                        setEditingHofEntry(null);
+                                        const teamName = hallOfFameData?.teamName;
+                                        if (teamName) await fetchHallOfFame(teamName);
+                                        setNotificationModal({ title: 'Split Complete', message: `Moved ${data.movedCount} matches to "${hofSplitNewName.trim()}"`, type: 'success' });
+                                      } else {
+                                        setNotificationModal({ title: 'Error', message: data.error || 'Split failed', type: 'error' });
+                                      }
+                                    },
                                   });
-                                  const data = await res.json();
-                                  if (data.success) {
-                                    setHofSplitMode(false);
-                                    setHofPlayerMatches(null);
-                                    setEditingHofEntry(null);
-                                    const teamName = hallOfFameData?.teamName;
-                                    if (teamName) await fetchHallOfFame(teamName);
-                                    setNotificationModal({ title: 'Split Complete', message: `Moved ${data.movedCount} matches to "${hofSplitNewName.trim()}"`, type: 'success' });
-                                  } else {
-                                    setNotificationModal({ title: 'Error', message: data.error || 'Split failed', type: 'error' });
-                                  }
                                 }}
                                 className="px-3 py-1.5 rounded-lg text-xs font-medium text-white bg-blue-600 hover:bg-blue-500 disabled:opacity-40 transition-colors"
                               >Split ({hofSplitSelected.size})</button>
@@ -3942,14 +4113,23 @@ export default function App() {
               <div className="flex justify-between">
                 {eIsPlayer && (editingHofEntry._scorer_id || editingHofEntry._apps_id || editingHofEntry._assist_id || editingHofEntry._legend_id) && (
                   <button
-                    onClick={async () => {
-                      if (!confirm('Delete this player from Hall of Fame? All their entries will be removed.')) return;
-                      const idsToDelete = [editingHofEntry._scorer_id, editingHofEntry._apps_id, editingHofEntry._assist_id, editingHofEntry._legend_id].filter(Boolean);
-                      for (const id of idsToDelete) {
-                        await fetch(`/api/hall-of-fame/${id}`, { method: 'DELETE' });
-                      }
-                      setEditingHofEntry(null);
-                      await fetchHallOfFame(editingHofEntry.team_name || hallOfFameData?.teamName);
+                    onClick={() => {
+                      setNotificationModal({
+                        title: 'Delete Player',
+                        message: 'Delete this player from Hall of Fame? All their entries will be removed.',
+                        type: 'warning',
+                        showCancel: true,
+                        confirmLabel: 'Delete',
+                        onConfirm: async () => {
+                          setNotificationModal(null);
+                          const idsToDelete = [editingHofEntry._scorer_id, editingHofEntry._apps_id, editingHofEntry._assist_id, editingHofEntry._legend_id].filter(Boolean);
+                          for (const id of idsToDelete) {
+                            await fetch(`/api/hall-of-fame/${id}`, { method: 'DELETE' });
+                          }
+                          setEditingHofEntry(null);
+                          await fetchHallOfFame(editingHofEntry.team_name || hallOfFameData?.teamName);
+                        },
+                      });
                     }}
                     className="px-3 py-1.5 text-sm text-rose-400 hover:text-rose-300 transition-colors"
                   >Delete</button>
@@ -3968,7 +4148,8 @@ export default function App() {
                       // Rename / update position / sync shirt number via unified endpoint
                       const origName = editingHofEntry._original_name || playerName;
                       const nameChanged = playerName !== origName;
-                      if (nameChanged || editingHofEntry.position !== undefined) {
+                      // Always update player name/position/shirt via rename endpoint
+                      try {
                         const renameRes = await fetch('/api/player-rename', {
                           method: 'POST', headers: { 'Content-Type': 'application/json' },
                           body: JSON.stringify({
@@ -3976,14 +4157,15 @@ export default function App() {
                             newName: nameChanged ? playerName : undefined,
                             position: editingHofEntry.position,
                             shirtNumber: shirtNum,
+                            retired: editingHofEntry.retired,
                           }),
                         });
-                        if (!renameRes.ok) {
+                        if (!renameRes.ok && nameChanged) {
                           const err = await renameRes.json();
-                          setNotificationModal({ title: 'Error', message: err.error || 'Failed to update player', type: 'error' });
+                          setNotificationModal({ title: 'Error', message: err.error || 'Failed to rename player', type: 'error' });
                           return;
                         }
-                      }
+                      } catch (_) {}
                       // Save real-world stats as separate DB entries per category
                       const statsToSave = [
                         { cat: 'top_scorer', val: editingHofEntry.rw_goals || 0, id: editingHofEntry._scorer_id, label: 'goals' },
@@ -4074,6 +4256,8 @@ export default function App() {
                     }
                     setEditingHofEntry(null);
                     await fetchHallOfFame(teamName);
+                    // Also refresh team overview so home page shows updated data
+                    if (teamOverviewData) fetchTeamOverview();
                     setNotificationModal({ title: 'Saved', message: 'Player data saved!', type: 'success' });
                   }}
                 id="hof-save-btn">Save</button>
@@ -4105,89 +4289,55 @@ export default function App() {
               <span className="text-xs text-gray-500">{teamOverviewData.totalSeasons} seasons tracked</span>
             </div>
 
-            {/* Competition Filter Pills */}
-            {teamOverviewData.competitionBreakdown && Object.keys(teamOverviewData.competitionBreakdown).length > 1 && (
-              <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-hide -mx-1.5 px-1.5">
-                <button
-                  className={cn(
-                    "flex-shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold border transition-all",
-                    homeCompetitionFilter === 'All'
-                      ? "text-white border-white/30"
-                      : "bg-[#0f0f1a] text-gray-400 border-gray-800/50 hover:border-gray-600 hover:text-gray-200"
-                  )}
-                  style={homeCompetitionFilter === 'All' ? { backgroundColor: theme.primary + '30', borderColor: theme.primary + '60' } : {}}
-                  onClick={() => { setHomeCompetitionFilter('All'); fetchTeamOverview(undefined, 'All'); }}
-                >
-                  All
-                </button>
-                {Object.entries(teamOverviewData.competitionBreakdown)
-                  .sort((a: any, b: any) => b[1].matches - a[1].matches)
-                  .map(([comp]: [string, any]) => {
-                    const compTheme = getCompetitionTheme(comp);
-                    const isActive = homeCompetitionFilter === comp;
-                    return (
-                      <button
-                        key={comp}
-                        className={cn(
-                          "flex-shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold border transition-all",
-                          isActive
-                            ? compTheme.color
-                            : "bg-[#0f0f1a] text-gray-400 border-gray-800/50 hover:border-gray-600 hover:text-gray-200"
-                        )}
-                        style={isActive ? { backgroundColor: compTheme.accent + '20', borderColor: compTheme.accent + '50' } : {}}
-                        onClick={() => {
-                          const newFilter = homeCompetitionFilter === comp ? 'All' : comp;
-                          setHomeCompetitionFilter(newFilter);
-                          fetchTeamOverview(undefined, newFilter);
-                        }}
-                      >
-                        {comp}
-                      </button>
-                    );
-                  })}
-              </div>
-            )}
-
             {/* Overall Record */}
             <div id="home-record" style={homeSectionStyle('home-record')} className="grid grid-cols-4 gap-2 sm:gap-3">
-              <div className="bg-[#12121c] rounded-xl border border-gray-800 p-3 sm:p-4 text-center">
+              <button className="bg-[#12121c] rounded-xl border border-gray-800 p-3 sm:p-4 text-center hover:border-gray-600 transition-colors"
+                onClick={() => setStatDetailModal({ label: 'Matches Played', statKey: '__basic_matches', higherIsBetter: true })}>
                 <p className="text-[10px] sm:text-xs text-gray-400 font-semibold uppercase mb-1">Played</p>
                 <p className="text-xl sm:text-2xl font-bold text-white">{teamOverviewData.record.totalMatches}</p>
-              </div>
-              <div className="bg-emerald-500/10 rounded-xl border border-emerald-500/20 p-3 sm:p-4 text-center">
+              </button>
+              <button className="bg-emerald-500/10 rounded-xl border border-emerald-500/20 p-3 sm:p-4 text-center hover:border-emerald-500/40 transition-colors"
+                onClick={() => setStatDetailModal({ label: 'Wins', statKey: '__basic_wins', higherIsBetter: true })}>
                 <p className="text-[10px] sm:text-xs text-emerald-500 font-semibold uppercase mb-1">Wins</p>
                 <p className="text-xl sm:text-2xl font-bold text-emerald-400">{teamOverviewData.record.wins}</p>
-              </div>
-              <div className="bg-gray-500/10 rounded-xl border border-gray-600/20 p-3 sm:p-4 text-center">
+              </button>
+              <button className="bg-gray-500/10 rounded-xl border border-gray-600/20 p-3 sm:p-4 text-center hover:border-gray-500/40 transition-colors"
+                onClick={() => setStatDetailModal({ label: 'Draws', statKey: '__basic_draws', higherIsBetter: false })}>
                 <p className="text-[10px] sm:text-xs text-gray-400 font-semibold uppercase mb-1">Draws</p>
                 <p className="text-xl sm:text-2xl font-bold text-gray-300">{teamOverviewData.record.draws}</p>
-              </div>
-              <div className="bg-rose-500/10 rounded-xl border border-rose-500/20 p-3 sm:p-4 text-center">
+              </button>
+              <button className="bg-rose-500/10 rounded-xl border border-rose-500/20 p-3 sm:p-4 text-center hover:border-rose-500/40 transition-colors"
+                onClick={() => setStatDetailModal({ label: 'Losses', statKey: '__basic_losses', higherIsBetter: false })}>
                 <p className="text-[10px] sm:text-xs text-rose-500 font-semibold uppercase mb-1">Losses</p>
                 <p className="text-xl sm:text-2xl font-bold text-rose-400">{teamOverviewData.record.losses}</p>
-              </div>
+              </button>
             </div>
 
             {/* Goals & Win Rate */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3">
-              <div className="bg-[#12121c] rounded-xl border border-gray-800 p-3 sm:p-4 text-center">
+              <button className="bg-[#12121c] rounded-xl border border-gray-800 p-3 sm:p-4 text-center hover:border-gray-600 transition-colors"
+                onClick={() => setStatDetailModal({ label: 'Goals Scored', statKey: '__basic_goalsFor', higherIsBetter: true })}>
                 <p className="text-[10px] sm:text-xs text-gray-400 font-semibold uppercase mb-1">Goals Scored</p>
                 <p className="text-xl sm:text-2xl font-bold text-white">{teamOverviewData.record.goalsFor}</p>
                 <p className="text-[10px] text-gray-600">{(teamOverviewData.record.goalsFor / teamOverviewData.record.totalMatches).toFixed(2)}/match</p>
-              </div>
-              <div className="bg-[#12121c] rounded-xl border border-gray-800 p-3 sm:p-4 text-center">
+              </button>
+              <button className="bg-[#12121c] rounded-xl border border-gray-800 p-3 sm:p-4 text-center hover:border-gray-600 transition-colors"
+                onClick={() => setStatDetailModal({ label: 'Goals Against', statKey: '__basic_goalsAgainst', higherIsBetter: false })}>
                 <p className="text-[10px] sm:text-xs text-gray-400 font-semibold uppercase mb-1">Goals Against</p>
                 <p className="text-xl sm:text-2xl font-bold text-white">{teamOverviewData.record.goalsAgainst}</p>
                 <p className="text-[10px] text-gray-600">{(teamOverviewData.record.goalsAgainst / teamOverviewData.record.totalMatches).toFixed(2)}/match</p>
-              </div>
-              <div className="bg-[#12121c] rounded-xl border border-gray-800 p-3 sm:p-4 text-center">
+              </button>
+              <button className="bg-[#12121c] rounded-xl border border-gray-800 p-3 sm:p-4 text-center hover:border-gray-600 transition-colors"
+                onClick={() => setStatDetailModal({ label: 'Clean Sheets', statKey: '__basic_cleanSheets', higherIsBetter: true })}>
                 <p className="text-[10px] sm:text-xs text-gray-400 font-semibold uppercase mb-1">Clean Sheets</p>
                 <p className="text-xl sm:text-2xl font-bold text-white">{teamOverviewData.record.cleanSheets}</p>
-              </div>
-              <div className="rounded-xl border p-3 sm:p-4 text-center" style={{ backgroundColor: theme.primary + '15', borderColor: theme.primary + '30' }}>
+              </button>
+              <button className="rounded-xl border p-3 sm:p-4 text-center transition-colors"
+                style={{ backgroundColor: theme.primary + '15', borderColor: theme.primary + '30' }}
+                onClick={() => setStatDetailModal({ label: 'Win Rate', statKey: '__basic_winRate', unit: '%', higherIsBetter: true })}>
                 <p className="text-[10px] sm:text-xs font-semibold uppercase mb-1" style={{ color: theme.primary }}>Win Rate</p>
                 <p className="text-xl sm:text-2xl font-bold" style={{ color: theme.primary }}>{teamOverviewData.record.winRate.toFixed(1)}%</p>
-              </div>
+              </button>
             </div>
 
             {/* Advanced Stats */}
@@ -4198,25 +4348,28 @@ export default function App() {
               </p>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                 {[
-                  { label: 'Possession', value: teamOverviewData.stats.avgPossession > 0 ? `${teamOverviewData.stats.avgPossession.toFixed(1)}%` : '-' },
-                  { label: 'xG', value: teamOverviewData.stats.avgXg > 0 ? teamOverviewData.stats.avgXg.toFixed(2) : '-' },
-                  { label: 'OPPDA', value: teamOverviewData.stats.avgOppda > 0 ? teamOverviewData.stats.avgOppda.toFixed(2) : '-', subtitle: 'lower is better' },
-                  { label: 'Shot Conversion', value: teamOverviewData.stats.shotConversion > 0 ? `${teamOverviewData.stats.shotConversion.toFixed(1)}%` : '-' },
-                  { label: 'Shots on Target', value: teamOverviewData.stats.shotsOnTargetPct > 0 ? `${teamOverviewData.stats.shotsOnTargetPct.toFixed(1)}%` : '-', subtitle: teamOverviewData.stats.totalShots ? `${teamOverviewData.stats.totalShotsOnTarget}/${teamOverviewData.stats.totalShots}` : undefined },
-                  { label: 'Pass Accuracy', value: teamOverviewData.stats.avgPassAccuracy > 0 ? `${teamOverviewData.stats.avgPassAccuracy.toFixed(1)}%` : '-' },
-                  { label: 'Crossing Accuracy', value: teamOverviewData.stats.crossingAccuracy > 0 ? `${teamOverviewData.stats.crossingAccuracy.toFixed(1)}%` : '-', subtitle: teamOverviewData.stats.totalCrossesTotal ? `${teamOverviewData.stats.totalCrossesCompleted}/${teamOverviewData.stats.totalCrossesTotal}` : undefined },
-                  { label: 'Shots/Match', value: teamOverviewData.stats.advancedMatchCount > 0 ? (teamOverviewData.stats.totalShots / teamOverviewData.stats.advancedMatchCount).toFixed(1) : '-' },
-                  { label: 'On Target/Match', value: teamOverviewData.stats.advancedMatchCount > 0 ? (teamOverviewData.stats.totalShotsOnTarget / teamOverviewData.stats.advancedMatchCount).toFixed(1) : '-' },
-                  { label: 'Corners/Match', value: teamOverviewData.stats.countCorners > 0 ? (teamOverviewData.stats.totalCorners / teamOverviewData.stats.countCorners).toFixed(1) : '-' },
-                  { label: 'Clear Cut Chances', value: teamOverviewData.stats.countClearCutChances > 0 ? (teamOverviewData.stats.totalClearCutChances / teamOverviewData.stats.countClearCutChances).toFixed(1) : '-', subtitle: 'per match avg' },
-                  { label: 'Final Third Passes', value: teamOverviewData.stats.totalFinalThirdPasses > 0 ? (teamOverviewData.stats.totalFinalThirdPasses / teamOverviewData.stats.advancedMatchCount).toFixed(1) : '-', subtitle: 'per match avg' },
-                  { label: 'Fouls/Match', value: teamOverviewData.stats.advancedMatchCount > 0 ? (teamOverviewData.stats.totalFouls / teamOverviewData.stats.advancedMatchCount).toFixed(1) : '-', subtitle: 'lower is better' },
-                  { label: 'Offsides/Match', value: teamOverviewData.stats.advancedMatchCount > 0 ? (teamOverviewData.stats.totalOffsides / teamOverviewData.stats.advancedMatchCount).toFixed(1) : '-', subtitle: 'lower is better' },
-                  { label: 'Woodwork/Match', value: teamOverviewData.stats.countWoodwork > 0 ? (teamOverviewData.stats.totalWoodwork / teamOverviewData.stats.countWoodwork).toFixed(1) : '-' },
-                  { label: 'Penalties', value: `${teamOverviewData.stats.totalPenaltiesScored}/${teamOverviewData.stats.totalPenaltiesWon}`, subtitle: 'scored / won' },
-                  { label: 'Own Goals', value: teamOverviewData.stats.totalOwnGoals || 0, subtitle: 'opponent o.g.' },
-                ].filter(s => s.value !== '-' && s.value !== '0').map(s => (
-                  <div key={s.label} className="bg-[#0a0a15] rounded-lg p-2.5 text-center border border-gray-800/30">
+                  { label: 'Possession', value: teamOverviewData.stats.avgPossession > 0 ? `${teamOverviewData.stats.avgPossession.toFixed(1)}%` : '-', statKey: 'possession', unit: '%', higherIsBetter: true },
+                  { label: 'xG', value: teamOverviewData.stats.avgXg > 0 ? teamOverviewData.stats.avgXg.toFixed(2) : '-', statKey: 'xg', higherIsBetter: true },
+                  { label: 'OPPDA', value: teamOverviewData.stats.avgOppda > 0 ? teamOverviewData.stats.avgOppda.toFixed(2) : '-', subtitle: 'lower is better', statKey: 'oppda', higherIsBetter: false },
+                  { label: 'Shot Conversion', value: teamOverviewData.stats.shotConversion > 0 ? `${teamOverviewData.stats.shotConversion.toFixed(1)}%` : '-', statKey: 'shotConversion', unit: '%', higherIsBetter: true },
+                  { label: 'Shots on Target', value: teamOverviewData.stats.shotsOnTargetPct > 0 ? `${teamOverviewData.stats.shotsOnTargetPct.toFixed(1)}%` : '-', subtitle: teamOverviewData.stats.totalShots ? `${teamOverviewData.stats.totalShotsOnTarget}/${teamOverviewData.stats.totalShots}` : undefined, statKey: 'shotsOnTargetPct', unit: '%', higherIsBetter: true },
+                  { label: 'Pass Accuracy', value: teamOverviewData.stats.avgPassAccuracy > 0 ? `${teamOverviewData.stats.avgPassAccuracy.toFixed(1)}%` : '-', statKey: 'passAccuracy', unit: '%', higherIsBetter: true },
+                  { label: 'Crossing Accuracy', value: teamOverviewData.stats.crossingAccuracy > 0 ? `${teamOverviewData.stats.crossingAccuracy.toFixed(1)}%` : '-', subtitle: teamOverviewData.stats.totalCrossesTotal ? `${teamOverviewData.stats.totalCrossesCompleted}/${teamOverviewData.stats.totalCrossesTotal}` : undefined, statKey: 'crossingAccuracy', unit: '%', higherIsBetter: true },
+                  { label: 'Shots/Match', value: teamOverviewData.stats.advancedMatchCount > 0 ? (teamOverviewData.stats.totalShots / teamOverviewData.stats.advancedMatchCount).toFixed(1) : '-', statKey: 'shotsPerMatch', higherIsBetter: true },
+                  { label: 'On Target/Match', value: teamOverviewData.stats.advancedMatchCount > 0 ? (teamOverviewData.stats.totalShotsOnTarget / teamOverviewData.stats.advancedMatchCount).toFixed(1) : '-', statKey: 'shotsOnTargetPerMatch', higherIsBetter: true },
+                  { label: 'Corners/Match', value: teamOverviewData.stats.countCorners > 0 ? (teamOverviewData.stats.totalCorners / teamOverviewData.stats.countCorners).toFixed(1) : '-', statKey: 'cornersPerMatch', higherIsBetter: true },
+                  { label: 'Clear Cut Chances', value: teamOverviewData.stats.countClearCutChances > 0 ? (teamOverviewData.stats.totalClearCutChances / teamOverviewData.stats.countClearCutChances).toFixed(1) : '-', subtitle: 'per match avg', statKey: 'clearCutChancesPerMatch', higherIsBetter: true },
+                  { label: 'Final Third Passes', value: teamOverviewData.stats.totalFinalThirdPasses > 0 ? (teamOverviewData.stats.totalFinalThirdPasses / teamOverviewData.stats.advancedMatchCount).toFixed(1) : '-', subtitle: 'per match avg', statKey: 'finalThirdPassesPerMatch', higherIsBetter: true },
+                  { label: 'Fouls/Match', value: teamOverviewData.stats.advancedMatchCount > 0 ? (teamOverviewData.stats.totalFouls / teamOverviewData.stats.advancedMatchCount).toFixed(1) : '-', subtitle: 'lower is better', statKey: 'foulsPerMatch', higherIsBetter: false },
+                  { label: 'Offsides/Match', value: teamOverviewData.stats.advancedMatchCount > 0 ? (teamOverviewData.stats.totalOffsides / teamOverviewData.stats.advancedMatchCount).toFixed(1) : '-', subtitle: 'lower is better', statKey: 'offsidesPerMatch', higherIsBetter: false },
+                  { label: 'Woodwork/Match', value: teamOverviewData.stats.countWoodwork > 0 ? (teamOverviewData.stats.totalWoodwork / teamOverviewData.stats.countWoodwork).toFixed(1) : '-', statKey: 'woodworkPerMatch', higherIsBetter: true },
+                  { label: 'Penalties', value: `${teamOverviewData.stats.totalPenaltiesScored}/${teamOverviewData.stats.totalPenaltiesWon}`, subtitle: 'scored / won', statKey: 'penaltiesScored', higherIsBetter: true },
+                  { label: 'Own Goals', value: teamOverviewData.stats.totalOwnGoals || 0, subtitle: 'opponent o.g.', statKey: 'ownGoals', higherIsBetter: true },
+                ].filter(s => s.value !== '-' && s.value !== '0').map((s: any) => (
+                  <div key={s.label}
+                    className={cn("bg-[#0a0a15] rounded-lg p-2.5 text-center border border-gray-800/30", s.statKey && "hover:border-gray-600 cursor-pointer transition-colors")}
+                    onClick={s.statKey ? () => setStatDetailModal({ label: s.label, statKey: s.statKey, unit: s.unit, higherIsBetter: s.higherIsBetter }) : undefined}
+                  >
                     <div className="text-[9px] text-gray-500 uppercase tracking-wider">{s.label}</div>
                     <div className="text-sm font-bold text-white">{s.value}</div>
                     {s.subtitle && <div className="text-[8px] text-gray-600 mt-0.5">{s.subtitle}</div>}
@@ -4259,32 +4412,66 @@ export default function App() {
                 });
                 const isLeague = (comp: string) => LEAGUE_COMPETITIONS.has(comp);
                 return (
-                  <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    {Object.entries(grouped).sort(([,a], [,b]) => b.winners - a.winners || b.runnerUps - a.runnerUps).map(([comp, data]) => (
-                      <div key={comp} className={cn(
-                        "flex items-center gap-3 px-3 py-2.5 rounded-lg border",
+                  <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2 items-start">
+                    {Object.entries(grouped).sort(([,a], [,b]) => b.winners - a.winners || b.runnerUps - a.runnerUps).map(([comp, data]) => {
+                      const isExpanded = expandedTrophyComp === comp;
+                      const sortedTrophies = [...data.trophies].sort((a: any, b: any) => (a.season_name || '').localeCompare(b.season_name || ''));
+                      return (
+                      <div key={comp} className={cn("rounded-lg border overflow-hidden",
                         data.winners > 0 ? "bg-amber-500/10 border-amber-500/30" : "bg-[#0f0f1a] border-gray-800/50"
                       )}>
-                        <div className={cn("text-sm font-bold flex-1 truncate", getCompetitionTheme(comp).color)}>{comp}</div>
-                        <div className="flex items-center gap-1.5 flex-shrink-0">
-                          {isLeague(comp) ? (
-                            <>
-                              {data.winners > 0 && <span className="text-amber-400 text-xs font-bold">{data.winners}x {'\u{1F3C6}'}</span>}
-                              {data.runnerUps > 0 && <span className="text-gray-400 text-xs">{data.runnerUps}x {'\u{1F948}'}</span>}
-                              {data.others > 0 && <span className="text-gray-500 text-xs">{data.others}x</span>}
-                            </>
-                          ) : (
-                            <>
-                              {data.winners > 0 ? (
-                                <span className="text-amber-400 text-xs font-bold">{data.winners}x {'\u{1F3C6}'}</span>
-                              ) : (
-                                <span className="text-gray-400 text-xs font-medium">{CUP_RESULT_LABEL[data.bestResult] || data.bestResult.replace(/-/g, ' ')}</span>
-                              )}
-                            </>
+                        <button
+                          type="button"
+                          className="w-full flex items-center gap-3 px-3 py-2.5 hover:bg-white/5 transition-colors text-left cursor-pointer"
+                          onClick={() => setExpandedTrophyComp(isExpanded ? null : comp)}
+                        >
+                          <div className={cn("text-sm font-bold flex-1 truncate", getCompetitionTheme(comp).color)}>{comp}</div>
+                          <div className="flex items-center gap-1.5 flex-shrink-0">
+                            {isLeague(comp) ? (
+                              <>
+                                {data.winners > 0 && <span className="text-amber-400 text-xs font-bold">{data.winners}x {'\u{1F3C6}'}</span>}
+                                {data.runnerUps > 0 && <span className="text-gray-400 text-xs">{data.runnerUps}x {'\u{1F948}'}</span>}
+                                {data.others > 0 && <span className="text-gray-500 text-xs">{data.others}x</span>}
+                              </>
+                            ) : (
+                              <>
+                                {data.winners > 0 ? (
+                                  <span className="text-amber-400 text-xs font-bold">{data.winners}x {'\u{1F3C6}'}</span>
+                                ) : (
+                                  <span className="text-gray-400 text-xs font-medium">{CUP_RESULT_LABEL[data.bestResult] || data.bestResult.replace(/-/g, ' ')}</span>
+                                )}
+                              </>
+                            )}
+                            <ChevronDown className={cn("w-3.5 h-3.5 text-gray-500 transition-transform ml-1", isExpanded && "rotate-180")} />
+                          </div>
+                        </button>
+                        <AnimatePresence>
+                          {isExpanded && (
+                            <motion.div
+                              initial={{ height: 0, opacity: 0 }}
+                              animate={{ height: 'auto', opacity: 1 }}
+                              exit={{ height: 0, opacity: 0 }}
+                              className="overflow-hidden border-t border-gray-800/50"
+                            >
+                              <div className="px-3 py-2 space-y-1.5">
+                                {sortedTrophies.map((t: any, i: number) => (
+                                  <div key={i} className="flex items-center gap-2 text-xs">
+                                    <div className="text-sm flex-shrink-0">
+                                      {t.result === 'winner' || t.result === 'position-1' ? '\u{1F3C6}' : t.result === 'runner-up' || t.result === 'position-2' ? '\u{1F948}' : t.result === 'qualified' ? '\u2705' : t.result.startsWith('position-') ? `#${t.result.split('-')[1]}` : '\u{1F4CB}'}
+                                    </div>
+                                    <div className="text-gray-300 font-medium flex-1 truncate">{t.season_name}</div>
+                                    <div className="text-[10px] text-gray-500 capitalize flex-shrink-0">
+                                      {t.result === 'position-1' ? 'Winner' : t.result.startsWith('position-') ? `${t.result.split('-')[1]}${['1','21'].includes(t.result.split('-')[1]) ? 'st' : ['2','22'].includes(t.result.split('-')[1]) ? 'nd' : ['3','23'].includes(t.result.split('-')[1]) ? 'rd' : 'th'}` : (CUP_RESULT_LABEL[t.result] || t.result.replace(/-/g, ' '))}
+                                    </div>
+                                  </div>
+                                ))}
+                              </div>
+                            </motion.div>
                           )}
-                        </div>
+                        </AnimatePresence>
                       </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 );
               })()}
@@ -4346,6 +4533,62 @@ export default function App() {
             {/* All-Time Best Streaks */}
             {teamOverviewData.allTimeStreaks && (
               <div id="home-streaks" style={homeSectionStyle('home-streaks')} className="bg-[#12121c] rounded-xl border border-gray-800 overflow-hidden">
+                {/* Current active streaks across all seasons */}
+                {(teamOverviewData.allTimeStreaks.currentWinStreak > 0 || teamOverviewData.allTimeStreaks.currentUnbeatenStreak > 0 || teamOverviewData.allTimeStreaks.currentCleanSheetStreak > 0 || teamOverviewData.allTimeStreaks.currentScoringRun > 0) && (
+                  <>
+                    <div className="px-4 py-3 border-b border-gray-800 flex items-center gap-2">
+                      <Flame className="w-4 h-4 text-emerald-400" />
+                      <p className="text-[10px] sm:text-xs text-gray-400 uppercase tracking-wider font-semibold">Current Streaks (Across Seasons)</p>
+                    </div>
+                    <div className="divide-y divide-gray-800/80">
+                      {teamOverviewData.allTimeStreaks.currentWinStreak > 0 && (
+                        <StreakItem
+                          label="Current Win Streak"
+                          value={teamOverviewData.allTimeStreaks.currentWinStreak}
+                          suffix="Matches"
+                          icon={<Trophy className="w-4 h-4 text-amber-500" />}
+                          onClick={teamOverviewData.allTimeStreaks.currentWinStreakMatches?.length > 0 ? () => setStreakDetail({ title: 'Current Win Streak', matches: teamOverviewData.allTimeStreaks.currentWinStreakMatches }) : undefined}
+                        />
+                      )}
+                      {teamOverviewData.allTimeStreaks.currentLeagueWinStreak > 0 && (
+                        <StreakItem
+                          label="Current League Win Streak"
+                          value={teamOverviewData.allTimeStreaks.currentLeagueWinStreak}
+                          suffix="Matches"
+                          icon={<Trophy className="w-4 h-4 text-amber-400" />}
+                          onClick={teamOverviewData.allTimeStreaks.currentLeagueWinStreakMatches?.length > 0 ? () => setStreakDetail({ title: 'Current League Win Streak', matches: teamOverviewData.allTimeStreaks.currentLeagueWinStreakMatches }) : undefined}
+                        />
+                      )}
+                      {teamOverviewData.allTimeStreaks.currentUnbeatenStreak > 0 && (
+                        <StreakItem
+                          label="Current Unbeaten Streak"
+                          value={teamOverviewData.allTimeStreaks.currentUnbeatenStreak}
+                          suffix="Matches"
+                          icon={<Shield className="w-4 h-4 text-emerald-500" />}
+                          onClick={teamOverviewData.allTimeStreaks.currentUnbeatenStreakMatches?.length > 0 ? () => setStreakDetail({ title: 'Current Unbeaten Streak', matches: teamOverviewData.allTimeStreaks.currentUnbeatenStreakMatches }) : undefined}
+                        />
+                      )}
+                      {teamOverviewData.allTimeStreaks.currentCleanSheetStreak > 0 && (
+                        <StreakItem
+                          label="Current Clean Sheet Streak"
+                          value={teamOverviewData.allTimeStreaks.currentCleanSheetStreak}
+                          suffix="Matches"
+                          icon={<Shield className="w-4 h-4 text-blue-500" />}
+                          onClick={teamOverviewData.allTimeStreaks.currentCleanSheetStreakMatches?.length > 0 ? () => setStreakDetail({ title: 'Current Clean Sheet Streak', matches: teamOverviewData.allTimeStreaks.currentCleanSheetStreakMatches }) : undefined}
+                        />
+                      )}
+                      {teamOverviewData.allTimeStreaks.currentScoringRun > 0 && (
+                        <StreakItem
+                          label="Current Scoring Run"
+                          value={teamOverviewData.allTimeStreaks.currentScoringRun}
+                          suffix="Matches"
+                          icon={<Target className="w-4 h-4 text-rose-400" />}
+                          onClick={teamOverviewData.allTimeStreaks.currentScoringRunMatches?.length > 0 ? () => setStreakDetail({ title: 'Current Scoring Run', matches: teamOverviewData.allTimeStreaks.currentScoringRunMatches }) : undefined}
+                        />
+                      )}
+                    </div>
+                  </>
+                )}
                 <div className="px-4 py-3 border-b border-gray-800 flex items-center gap-2">
                   <Flame className="w-4 h-4 text-orange-400" />
                   <p className="text-[10px] sm:text-xs text-gray-400 uppercase tracking-wider font-semibold">All-Time Best Streaks</p>
@@ -4358,6 +4601,15 @@ export default function App() {
                       suffix="Matches"
                       icon={<Trophy className="w-4 h-4 text-amber-500" />}
                       onClick={teamOverviewData.allTimeStreaks.bestWinStreakMatches?.length > 0 ? () => setStreakDetail({ title: 'All-Time Best Win Streak', matches: teamOverviewData.allTimeStreaks.bestWinStreakMatches }) : undefined}
+                    />
+                  )}
+                  {teamOverviewData.allTimeStreaks.bestLeagueWinStreak > 0 && (
+                    <StreakItem
+                      label="Best League Win Streak"
+                      value={teamOverviewData.allTimeStreaks.bestLeagueWinStreak}
+                      suffix="Matches"
+                      icon={<Trophy className="w-4 h-4 text-amber-400" />}
+                      onClick={teamOverviewData.allTimeStreaks.bestLeagueWinStreakMatches?.length > 0 ? () => setStreakDetail({ title: 'All-Time Best League Win Streak', matches: teamOverviewData.allTimeStreaks.bestLeagueWinStreakMatches }) : undefined}
                     />
                   )}
                   {teamOverviewData.allTimeStreaks.bestUnbeatenStreak > 0 && (
@@ -4376,6 +4628,15 @@ export default function App() {
                       suffix="Matches"
                       icon={<Shield className="w-4 h-4 text-blue-500" />}
                       onClick={teamOverviewData.allTimeStreaks.bestCleanSheetStreakMatches?.length > 0 ? () => setStreakDetail({ title: 'All-Time Best Clean Sheet Streak', matches: teamOverviewData.allTimeStreaks.bestCleanSheetStreakMatches }) : undefined}
+                    />
+                  )}
+                  {teamOverviewData.allTimeStreaks.bestScoringRun > 0 && (
+                    <StreakItem
+                      label="Best Scoring Run"
+                      value={teamOverviewData.allTimeStreaks.bestScoringRun}
+                      suffix="Matches"
+                      icon={<Target className="w-4 h-4 text-rose-400" />}
+                      onClick={teamOverviewData.allTimeStreaks.bestScoringRunMatches?.length > 0 ? () => setStreakDetail({ title: 'All-Time Best Scoring Run', matches: teamOverviewData.allTimeStreaks.bestScoringRunMatches }) : undefined}
                     />
                   )}
                   {teamOverviewData.allTimeStreaks.bestScoringStreak && teamOverviewData.allTimeStreaks.bestScoringStreak.maxMatches > 0 && (
@@ -4415,13 +4676,14 @@ export default function App() {
               </p>
               <div className="space-y-1.5">
                 {Object.entries(teamOverviewData.competitionBreakdown).sort((a: any, b: any) => b[1].matches - a[1].matches).map(([comp, data]: [string, any]) => (
-                  <div key={comp} className={cn(
-                    "flex items-center justify-between px-3 py-2.5 rounded-lg border cursor-pointer hover:bg-[#15152a] transition-colors",
-                    homeCompetitionFilter === comp ? `bg-[#15152a] border-${getCompetitionTheme(comp).accent}` : "bg-[#0f0f1a] border-gray-800/30"
-                  )} style={homeCompetitionFilter === comp ? { borderColor: getCompetitionTheme(comp).accent + '50', backgroundColor: getCompetitionTheme(comp).accent + '10' } : {}} onClick={() => {
+                  <button key={comp} type="button" className={cn(
+                    "w-full flex items-center justify-between px-3 py-2.5 rounded-lg border cursor-pointer hover:bg-[#15152a] transition-colors text-left",
+                    homeCompetitionFilter === comp ? `bg-[#15152a] border-2` : "bg-[#0f0f1a] border-gray-800/30"
+                  )} style={homeCompetitionFilter === comp ? { borderColor: getCompetitionTheme(comp).accent + 'cc', backgroundColor: getCompetitionTheme(comp).accent + '15' } : {}} onClick={() => {
                     const newFilter = homeCompetitionFilter === comp ? 'All' : comp;
                     setHomeCompetitionFilter(newFilter);
                     fetchTeamOverview(undefined, newFilter);
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
                   }}>
                     <span className={cn("text-xs font-bold", getCompetitionTheme(comp).color)}>{comp}</span>
                     <div className="flex items-center gap-3 text-[10px]">
@@ -4431,58 +4693,11 @@ export default function App() {
                       <span className="text-rose-400">{data.losses}L</span>
                       <span className="text-gray-300">{data.gf}-{data.ga}</span>
                     </div>
-                  </div>
+                  </button>
                 ))}
               </div>
             </div>
 
-            {/* Missing data alert */}
-            {teamOverviewData.topPlayers.length > 0 && (() => {
-              const missing = teamOverviewData.topPlayers.filter((p: any) => p.position == null || p.shirtNumber == null);
-              if (missing.length === 0) return null;
-              return (
-                <div>
-                  <button
-                    onClick={() => setShowMissingDataPlayers(!showMissingDataPlayers)}
-                    className="w-full flex items-center justify-between px-4 py-2.5 rounded-xl border border-amber-500/30 bg-amber-500/10 text-amber-300 text-sm font-medium hover:bg-amber-500/15 transition-colors"
-                  >
-                    <span className="flex items-center gap-2">
-                      <span>⚠</span> Missing position/shirt number: <span className="font-bold">{missing.length}</span> players
-                    </span>
-                    <ChevronDown className={cn("w-4 h-4 transition-transform", showMissingDataPlayers && "rotate-180")} />
-                  </button>
-                  {showMissingDataPlayers && (
-                    <div className="mt-2 bg-[#12121c] rounded-xl border border-gray-800 overflow-hidden max-h-60 overflow-y-auto">
-                      <div className="divide-y divide-gray-800/50">
-                        {missing.map((p: any) => (
-                          <button key={p.name} className="w-full px-4 py-2 flex items-center justify-between hover:bg-gray-800/30 transition-colors text-left"
-                            onClick={() => {
-                              const teamName = teamOverviewData.teamName;
-                              setEditingHofEntry({
-                                player_name: p.name, _original_name: p.name, team_name: teamName,
-                                shirt_number: p.shirtNumber ?? null, position: p.position || null,
-                                detail: '', category: 'most_appearances',
-                                fm_goals: p.goals, fm_assists: p.assists, fm_apps: p.matches,
-                                rw_goals: 0, rw_assists: 0, rw_apps: 0,
-                                _scorer_id: null, _apps_id: null, _assist_id: null,
-                                _is_legend: false, _legend_id: null,
-                              });
-                              setHofPlayerMatches(null);
-                              setHofSplitMode(false); setHofSplitSelected(new Set()); setHofSplitNewName('');
-                            }}>
-                            <span className="text-sm text-white">{p.name}</span>
-                            <div className="flex gap-2 text-[10px]">
-                              {p.position == null && <span className="text-amber-400 bg-amber-500/15 px-1.5 py-0.5 rounded">No Position</span>}
-                              {p.shirtNumber == null && <span className="text-amber-400 bg-amber-500/15 px-1.5 py-0.5 rounded">No Shirt #</span>}
-                            </div>
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                </div>
-              );
-            })()}
 
             {/* Player Search - Home */}
             {teamOverviewData.topPlayers.length > 0 && (
@@ -4512,9 +4727,10 @@ export default function App() {
                             const rawEntry = null;
                             const fmStats = { goals: p.goals, assists: p.assists, matches: p.matches };
                             setEditingHofEntry({
-                              player_name: p.name,
+                              player_name: p.name, _original_name: p.name,
                               team_name: teamOverviewData.teamName,
-                              shirt_number: null,
+                              shirt_number: p.shirtNumber ?? null,
+                              position: p.position || null,
                               detail: '',
                               category: 'most_appearances',
                               fm_goals: fmStats.goals, fm_assists: fmStats.assists, fm_apps: fmStats.matches,
@@ -4561,15 +4777,27 @@ export default function App() {
                   ))}
                 </div>
               );
-              const scorersList = sortPlayers(allPlayers.filter((p: any) => p.goals > 0), homeScorerSort);
-              const assistersList = sortPlayers(allPlayers.filter((p: any) => p.assists > 0), homeAssisterSort);
+              const scorersList = sortPlayers(allPlayers.filter((p: any) => p.goals > 0 && p.matches >= 25), homeScorerSort);
+              const assistersList = sortPlayers(allPlayers.filter((p: any) => p.assists > 0 && p.matches >= 25), homeAssisterSort);
               const ratedList = sortPlayers(allPlayers.filter((p: any) => p.avgRating > 0 && p.matches >= 25), homeRatedSort);
               const appsList = sortPlayers(allPlayers, homeAppsSort);
+              const openHomePlayerCard = (p: any) => {
+                const rawEntry = hallOfFameData?.rawEntries?.find((e: any) => e.player_name === p.name);
+                editHofPlayer(rawEntry, {
+                  name: p.name,
+                  category: 'most_appearances',
+                  goals: p.goals,
+                  apps: p.matches,
+                  shirtNumber: p.shirtNumber,
+                  detail: '',
+                });
+              };
               const renderList = (list: any[], showAll: boolean, setShowAll: (v: boolean) => void, sortKey: string, color: string) => (
                 <>
                   <div className="space-y-1">
                     {list.slice(0, showAll ? undefined : 10).map((p: any, i: number) => (
-                      <div key={p.name} className="flex items-center justify-between px-3 py-1.5 rounded-lg bg-gray-800/30 hover:bg-gray-800/50 transition-colors">
+                      <button key={p.name} className="w-full flex items-center justify-between px-3 py-1.5 rounded-lg bg-gray-800/30 hover:bg-gray-800/50 transition-colors text-left"
+                        onClick={() => openHomePlayerCard(p)}>
                         <div className="flex items-center gap-2 min-w-0">
                           <span className="text-[10px] text-gray-600 w-4 text-right flex-shrink-0">{i + 1}</span>
                           <span className="text-sm text-gray-300 truncate">{p.name}</span>
@@ -4580,12 +4808,12 @@ export default function App() {
                           <span className={sortKey === 'matches' ? `font-bold ${color}` : 'text-gray-600'}>{p.matches}P</span>
                           {p.avgRating > 0 && <span className={sortKey === 'avgRating' ? `font-bold ${color}` : 'text-gray-600'}>{p.avgRating}</span>}
                         </div>
-                      </div>
+                      </button>
                     ))}
                   </div>
-                  {!showAll && list.length > 10 && (
-                    <button onClick={() => setShowAll(true)} className="w-full p-2 text-xs font-medium hover:bg-gray-800/40 transition-colors flex items-center justify-center gap-1 mt-1 rounded-lg" style={{ color: theme.primary }}>
-                      <ChevronDown className="w-3.5 h-3.5" /> View All {list.length}
+                  {list.length > 10 && (
+                    <button onClick={() => setShowAll(!showAll)} className="w-full p-2 text-xs font-medium hover:bg-gray-800/40 transition-colors flex items-center justify-center gap-1 mt-1 rounded-lg" style={{ color: theme.primary }}>
+                      <ChevronDown className={cn("w-3.5 h-3.5 transition-transform", showAll && "rotate-180")} /> {showAll ? 'Show Less' : `View All ${list.length}`}
                     </button>
                   )}
                 </>
@@ -4596,7 +4824,7 @@ export default function App() {
                   {scorersList.length > 0 && (
                     <div className="bg-[#12121c] rounded-xl border border-gray-800 p-4">
                       <p className="text-[10px] sm:text-xs text-gray-400 uppercase tracking-wider mb-3 flex items-center gap-1 font-semibold">
-                        <Target className="w-3.5 h-3.5 text-emerald-400" /> Top Scorers
+                        <Target className="w-3.5 h-3.5 text-emerald-400" /> Top Scorers <span className="text-gray-600 normal-case ml-1">(25+ apps)</span>
                         {sortButtons(homeScorerSort, setHomeScorerSort, [{ key: 'goals', label: 'G' }, { key: 'assists', label: 'A' }, { key: 'matches', label: 'P' }, { key: 'avgRating', label: 'Rtg' }])}
                       </p>
                       {renderList(scorersList, showAllHomeScorers, setShowAllHomeScorers, homeScorerSort, 'text-emerald-400')}
@@ -4605,7 +4833,7 @@ export default function App() {
                   {assistersList.length > 0 && (
                     <div className="bg-[#12121c] rounded-xl border border-gray-800 p-4">
                       <p className="text-[10px] sm:text-xs text-gray-400 uppercase tracking-wider mb-3 flex items-center gap-1 font-semibold">
-                        <TrendingUp className="w-3.5 h-3.5 text-blue-400" /> Top Assisters
+                        <TrendingUp className="w-3.5 h-3.5 text-blue-400" /> Top Assisters <span className="text-gray-600 normal-case ml-1">(25+ apps)</span>
                         {sortButtons(homeAssisterSort, setHomeAssisterSort, [{ key: 'assists', label: 'A' }, { key: 'goals', label: 'G' }, { key: 'matches', label: 'P' }, { key: 'avgRating', label: 'Rtg' }])}
                       </p>
                       {renderList(assistersList, showAllHomeAssisters, setShowAllHomeAssisters, homeAssisterSort, 'text-blue-400')}
@@ -4614,7 +4842,7 @@ export default function App() {
                   {ratedList.length > 0 && (
                     <div className="bg-[#12121c] rounded-xl border border-gray-800 p-4">
                       <p className="text-[10px] sm:text-xs text-gray-400 uppercase tracking-wider mb-3 flex items-center gap-1 font-semibold">
-                        <Star className="w-3.5 h-3.5 text-amber-400" /> Top Rated (25+ apps)
+                        <Star className="w-3.5 h-3.5 text-amber-400" /> Top Rated <span className="text-gray-600 normal-case ml-1">(25+ apps)</span>
                         {sortButtons(homeRatedSort, setHomeRatedSort, [{ key: 'avgRating', label: 'Rtg' }, { key: 'goals', label: 'G' }, { key: 'assists', label: 'A' }, { key: 'matches', label: 'P' }])}
                       </p>
                       {renderList(ratedList, showAllHomeRated, setShowAllHomeRated, homeRatedSort, 'text-amber-400')}
@@ -4784,9 +5012,9 @@ export default function App() {
                       </div>
                     );
                   })}
-                  {!showAllHomeRivals && rivalsData.rivals.length > 5 && (
-                    <button onClick={() => setShowAllHomeRivals(true)} className="w-full p-3 text-sm font-medium hover:bg-gray-800/40 transition-colors flex items-center justify-center gap-1 border-t border-gray-800" style={{ color: theme.primary }}>
-                      <ChevronDown className="w-4 h-4" /> View All {rivalsData.rivals.length} Rivals
+                  {rivalsData.rivals.length > 5 && (
+                    <button onClick={() => setShowAllHomeRivals(!showAllHomeRivals)} className="w-full p-3 text-sm font-medium hover:bg-gray-800/40 transition-colors flex items-center justify-center gap-1 border-t border-gray-800" style={{ color: theme.primary }}>
+                      <ChevronDown className={cn("w-4 h-4 transition-transform", showAllHomeRivals && "rotate-180")} /> {showAllHomeRivals ? 'Show Less' : `View All ${rivalsData.rivals.length} Rivals`}
                     </button>
                   )}
                 </div>
@@ -4857,11 +5085,11 @@ export default function App() {
                         </div>
                       </div>
                     ))}
-                    {!showAllClutchHome && (() => {
+                    {(() => {
                       const currentList = clutchTab === 'overview' ? clutchData.clutchPlayers : clutchTab === 'late' ? clutchData.lateGoals : clutchTab === 'winning' ? clutchData.winningGoals : clutchData.bigGamePlayers;
                       return currentList?.length > 5 ? (
-                        <button onClick={() => setShowAllClutchHome(true)} className="w-full p-2 text-xs font-medium hover:bg-gray-800/40 transition-colors flex items-center justify-center gap-1 rounded-lg" style={{ color: theme.primary }}>
-                          <ChevronDown className="w-3.5 h-3.5" /> View All {currentList.length}
+                        <button onClick={() => setShowAllClutchHome(!showAllClutchHome)} className="w-full p-2 text-xs font-medium hover:bg-gray-800/40 transition-colors flex items-center justify-center gap-1 rounded-lg" style={{ color: theme.primary }}>
+                          <ChevronDown className={cn("w-3.5 h-3.5 transition-transform", showAllClutchHome && "rotate-180")} /> {showAllClutchHome ? 'Show Less' : `View All ${currentList.length}`}
                         </button>
                       ) : null;
                     })()}
@@ -4871,14 +5099,14 @@ export default function App() {
             )}
             {/* All-Time Goal Partnerships */}
             {homePartnershipsData?.partnerships?.length > 0 && (() => {
-              const filtered = homePartnershipsData.partnerships.filter((p: any) => Number(p.count) >= 2);
+              const filtered = homePartnershipsData.partnerships.filter((p: any) => Number(p.count) >= 8);
               if (filtered.length === 0) return null;
               return (
                 <div id="home-partnerships" style={homeSectionStyle('home-partnerships')} className="bg-[#12121c] rounded-xl border border-gray-800 overflow-hidden">
                   <div className="px-4 py-3 border-b border-gray-800 flex items-center gap-2">
                     <GitBranch className="w-4 h-4" style={{ color: theme.primary }} />
                     <p className="text-sm font-bold text-white">All-Time Goal Partnerships</p>
-                    <span className="text-[10px] text-gray-500 ml-auto">min 2 goals</span>
+                    <span className="text-[10px] text-gray-500 ml-auto">min 8 goals</span>
                   </div>
                   <div className="divide-y divide-gray-800/50">
                     {filtered.slice(0, showAllHomePartnerships ? undefined : 5).map((p: any, i: number) => {
@@ -4926,9 +5154,9 @@ export default function App() {
                       );
                     })}
                   </div>
-                  {!showAllHomePartnerships && filtered.length > 5 && (
-                    <button onClick={() => setShowAllHomePartnerships(true)} className="w-full p-3 text-sm font-medium hover:bg-gray-800/40 transition-colors flex items-center justify-center gap-1 border-t border-gray-800" style={{ color: theme.primary }}>
-                      <ChevronDown className="w-4 h-4" /> View All {filtered.length} Partnerships
+                  {filtered.length > 5 && (
+                    <button onClick={() => setShowAllHomePartnerships(!showAllHomePartnerships)} className="w-full p-3 text-sm font-medium hover:bg-gray-800/40 transition-colors flex items-center justify-center gap-1 border-t border-gray-800" style={{ color: theme.primary }}>
+                      <ChevronDown className={cn("w-4 h-4 transition-transform", showAllHomePartnerships && "rotate-180")} /> {showAllHomePartnerships ? 'Show Less' : `View All ${filtered.length} Partnerships`}
                     </button>
                   )}
                 </div>
@@ -5000,7 +5228,7 @@ export default function App() {
                         <button
                           type="button"
                           className="w-full p-4 rounded-lg border border-gray-700/50 bg-[#0f0f1a] hover:bg-gray-800/70 transition-colors text-right"
-                          onClick={() => {
+                          onClick={async () => {
                             if (previousSeasonWithTeam) {
                               const teamName = previousSeasonWithTeam.team_name!;
                               setNewSeasonTeam(teamName);
@@ -5009,7 +5237,25 @@ export default function App() {
                               const detectedCountry = TEAM_COUNTRY_MAP[teamName];
                               if (detectedCountry && COUNTRIES[detectedCountry]) {
                                 setNewSeasonCountry(detectedCountry);
-                                setNewSeasonCompetitions([...COUNTRIES[detectedCountry].localCompetitions]);
+                              }
+                              // Copy competitions from the previous season (includes local + european + custom)
+                              try {
+                                const res = await fetch(`/api/seasons/${previousSeasonWithTeam.id}/competitions`);
+                                if (res.ok) {
+                                  const comps = await res.json();
+                                  const compNames: string[] = (comps || []).map((c: any) => c.competition);
+                                  if (compNames.length > 0) {
+                                    setNewSeasonCompetitions(compNames);
+                                  } else if (detectedCountry && COUNTRIES[detectedCountry]) {
+                                    setNewSeasonCompetitions([...COUNTRIES[detectedCountry].localCompetitions]);
+                                  }
+                                } else if (detectedCountry && COUNTRIES[detectedCountry]) {
+                                  setNewSeasonCompetitions([...COUNTRIES[detectedCountry].localCompetitions]);
+                                }
+                              } catch {
+                                if (detectedCountry && COUNTRIES[detectedCountry]) {
+                                  setNewSeasonCompetitions([...COUNTRIES[detectedCountry].localCompetitions]);
+                                }
                               }
                             }
                             setSeasonCreateMode('from_previous');
@@ -7215,8 +7461,28 @@ export default function App() {
                       {seasonCompetitions.map(c => {
                         const ct = getCompetitionTheme(c.competition);
                         return (
-                        <span key={c.id} className={cn("px-3 py-1.5 rounded-lg text-xs font-medium border", ct.bg, ct.border, ct.color)}>
+                        <span key={c.id} className={cn("inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border", ct.bg, ct.border, ct.color)}>
                           {c.competition}
+                          <button
+                            onClick={() => {
+                              setNotificationModal({
+                                title: 'Remove Competition',
+                                message: `Remove "${c.competition}" from this season? (Matches won't be deleted, only the competition tag.)`,
+                                type: 'warning',
+                                showCancel: true,
+                                confirmLabel: 'Remove',
+                                onConfirm: async () => {
+                                  setNotificationModal(null);
+                                  const remaining = seasonCompetitions.filter(sc => sc.id !== c.id).map(sc => sc.competition);
+                                  await handleSaveCompetitions(remaining);
+                                },
+                              });
+                            }}
+                            className="hover:text-white transition-colors"
+                            title={`Remove ${c.competition}`}
+                          >
+                            <X className="w-3 h-3" />
+                          </button>
                         </span>
                         );
                       })}
@@ -7476,10 +7742,7 @@ export default function App() {
                       onChange={(e) => { setTrophyCompetition(e.target.value); setTrophyResult(''); }}
                     >
                       <option value="">Select competition...</option>
-                      {(seasonCompetitions.length > 0
-                        ? seasonCompetitions.map(c => c.competition)
-                        : KNOWN_COMPETITIONS
-                      ).map(comp => (
+                      {competitions.filter(c => c !== 'All').map(comp => (
                         <option key={comp} value={comp}>{comp}</option>
                       ))}
                     </select>
@@ -7945,6 +8208,125 @@ export default function App() {
                       OK
                     </Button>
                   )}
+                </div>
+              </motion.div>
+            </motion.div>
+          )}
+
+          {/* Player Name Resolution Modal */}
+          {playerResolveModal && (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="fixed inset-0 bg-black/70 z-[80] flex items-center justify-center p-2 sm:p-4"
+            >
+              <motion.div
+                initial={{ scale: 0.9, opacity: 0, y: 20 }}
+                animate={{ scale: 1, opacity: 1, y: 0 }}
+                exit={{ scale: 0.9, opacity: 0, y: 20 }}
+                className="bg-[#1a1a2e] border border-blue-500/50 rounded-xl shadow-2xl shadow-black/50 p-6 w-full max-w-md max-h-[80vh] overflow-y-auto"
+                onClick={e => e.stopPropagation()}
+              >
+                {(() => {
+                  const current = playerResolveModal.queue[playerResolveModal.currentIndex];
+                  if (!current) return null;
+                  return (
+                    <>
+                      <div className="flex items-start gap-3 mb-4">
+                        <div className="p-2 rounded-lg flex-shrink-0 bg-blue-500/15">
+                          <Users className="w-5 h-5 text-blue-400" />
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <h3 className="text-lg font-bold text-blue-400">Player Found</h3>
+                          <p className="text-[10px] text-gray-500">{playerResolveModal.currentIndex + 1} of {playerResolveModal.queue.length}</p>
+                        </div>
+                      </div>
+                      <p className="text-sm text-gray-300 mb-4">
+                        Player <span className="font-bold text-white">"{current.name}"</span> matches multiple players. Who is this?
+                      </p>
+                      <div className="space-y-2 mb-5">
+                        {current.options.map((opt) => (
+                          <label key={opt} className="flex items-center gap-3 px-3 py-2.5 rounded-lg border border-gray-700 bg-[#0f0f1a] hover:bg-gray-800/50 cursor-pointer transition-colors">
+                            <input
+                              type="radio"
+                              name="player-resolve"
+                              value={opt}
+                              checked={playerResolveModal.selectedOption === opt}
+                              onChange={() => setPlayerResolveModal({ ...playerResolveModal, selectedOption: opt })}
+                              className="accent-blue-500"
+                            />
+                            <span className="text-sm text-white">{opt}</span>
+                          </label>
+                        ))}
+                      </div>
+                      <div className="flex justify-end gap-2">
+                        <Button
+                          onClick={() => {
+                            const newResolutions = { ...playerResolveModal.resolutions, [current.name]: playerResolveModal.selectedOption };
+                            const nextIndex = playerResolveModal.currentIndex + 1;
+                            if (nextIndex >= playerResolveModal.queue.length) {
+                              playerResolveModal.onComplete(newResolutions);
+                            } else {
+                              setPlayerResolveModal({
+                                ...playerResolveModal,
+                                currentIndex: nextIndex,
+                                resolutions: newResolutions,
+                                selectedOption: playerResolveModal.queue[nextIndex].options[0] || '',
+                              });
+                            }
+                          }}
+                          style={{ backgroundColor: theme.primary }}
+                          className="text-white"
+                        >
+                          {playerResolveModal.currentIndex + 1 < playerResolveModal.queue.length ? 'Next' : 'Done'}
+                        </Button>
+                      </div>
+                    </>
+                  );
+                })()}
+              </motion.div>
+            </motion.div>
+          )}
+
+          {/* Generic Confirm/Input Modal */}
+          {confirmModal && (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="fixed inset-0 bg-black/70 z-[80] flex items-center justify-center p-2 sm:p-4"
+              onClick={() => setConfirmModal(null)}
+            >
+              <motion.div
+                initial={{ scale: 0.9, opacity: 0, y: 20 }}
+                animate={{ scale: 1, opacity: 1, y: 0 }}
+                exit={{ scale: 0.9, opacity: 0, y: 20 }}
+                className="bg-[#1a1a2e] border border-gray-700/50 rounded-xl shadow-2xl shadow-black/50 p-6 w-full max-w-md"
+                onClick={e => e.stopPropagation()}
+              >
+                <h3 className="text-lg font-bold text-white mb-3">{confirmModal.title}</h3>
+                <p className="text-sm text-gray-300 mb-4 whitespace-pre-line">{confirmModal.message}</p>
+                {confirmModal.inputPlaceholder !== undefined && (
+                  <input
+                    type="text"
+                    autoFocus
+                    placeholder={confirmModal.inputPlaceholder}
+                    value={confirmModal.inputValue || ''}
+                    onChange={e => setConfirmModal({ ...confirmModal, inputValue: e.target.value })}
+                    onKeyDown={e => { if (e.key === 'Enter') confirmModal.onConfirm(confirmModal.inputValue); }}
+                    className="w-full bg-[#0f0f1a] border border-gray-700 text-white rounded-lg px-3 py-2 text-sm outline-none focus:border-blue-500 mb-4"
+                  />
+                )}
+                <div className="flex justify-end gap-2">
+                  <Button variant="ghost" onClick={() => setConfirmModal(null)}>{confirmModal.cancelLabel || 'Cancel'}</Button>
+                  <Button
+                    onClick={() => confirmModal.onConfirm(confirmModal.inputValue)}
+                    style={{ backgroundColor: confirmModal.danger ? '#e11d48' : theme.primary }}
+                    className="text-white"
+                  >
+                    {confirmModal.confirmLabel || 'OK'}
+                  </Button>
                 </div>
               </motion.div>
             </motion.div>
@@ -8528,23 +8910,32 @@ export default function App() {
                           value={hofSplitNewName} onChange={e => setHofSplitNewName(e.target.value)} />
                         <button
                           disabled={!hofSplitNewName.trim() || hofSplitSelected.size === 0}
-                          onClick={async () => {
-                            if (!confirm(`Move ${hofSplitSelected.size} matches to "${hofSplitNewName.trim()}"?`)) return;
-                            const res = await fetch('/api/player-split', {
-                              method: 'POST', headers: { 'Content-Type': 'application/json' },
-                              body: JSON.stringify({
-                                originalPlayerName: selectedPlayerCard.name,
-                                newPlayerName: hofSplitNewName.trim(),
-                                matchIdsToMove: Array.from(hofSplitSelected),
-                              }),
+                          onClick={() => {
+                            setNotificationModal({
+                              title: 'Confirm Split',
+                              message: `Move ${hofSplitSelected.size} matches to "${hofSplitNewName.trim()}"?`,
+                              type: 'warning',
+                              showCancel: true,
+                              confirmLabel: 'Split',
+                              onConfirm: async () => {
+                                setNotificationModal(null);
+                                const res = await fetch('/api/player-split', {
+                                  method: 'POST', headers: { 'Content-Type': 'application/json' },
+                                  body: JSON.stringify({
+                                    originalPlayerName: selectedPlayerCard.name,
+                                    newPlayerName: hofSplitNewName.trim(),
+                                    matchIdsToMove: Array.from(hofSplitSelected),
+                                  }),
+                                });
+                                const data = await res.json();
+                                if (data.success) {
+                                  setHofSplitMode(false);
+                                  setSelectedPlayerCard(null);
+                                  if (selectedSeason) await fetchSeasonStats(selectedSeason.id, selectedCompetition);
+                                  setNotificationModal({ title: 'Split Complete', message: `Moved ${data.movedCount} matches to "${hofSplitNewName.trim()}"`, type: 'success' });
+                                }
+                              },
                             });
-                            const data = await res.json();
-                            if (data.success) {
-                              setHofSplitMode(false);
-                              setSelectedPlayerCard(null);
-                              if (selectedSeason) await fetchSeasonStats(selectedSeason.id, selectedCompetition);
-                              setNotificationModal({ title: 'Split Complete', message: `Moved ${data.movedCount} matches to "${hofSplitNewName.trim()}"`, type: 'success' });
-                            }
                           }}
                           className="px-3 py-1.5 rounded-lg text-xs font-medium text-white bg-blue-600 hover:bg-blue-500 disabled:opacity-40 transition-colors"
                         >Split ({hofSplitSelected.size})</button>
@@ -8717,7 +9108,7 @@ export default function App() {
         )}
 
         {/* Feature Action Bar */}
-        {selectedSeason && matches.length > 0 && (
+        {selectedSeason && (
           <div style={{ order: -9 }} className="flex flex-wrap items-center gap-2 mb-2">
             <Button variant="ghost" size="sm" className="text-gray-400 hover:text-white bg-[#12121c] border border-gray-800 hover:border-gray-700 text-xs gap-1.5" onClick={() => { setShowPowerRankings(true); fetchPowerRankings(); }}>
               <TrendingUp className="w-3.5 h-3.5" /> Power Rankings
@@ -8799,7 +9190,7 @@ export default function App() {
         )}
 
         {/* Competition Analysis Button */}
-        {matches.length > 0 && seasonCompetitions.length > 1 && (
+        {selectedSeason && competitions.length > 2 && (
           <div className="flex justify-center">
             <button
               onClick={() => setShowCompetitionAnalysis(true)}
@@ -10423,13 +10814,13 @@ export default function App() {
                       </div>
                     ))}
                   </div>
-                  {!showAllPartnerships && filtered.length > 5 && (
+                  {filtered.length > 5 && (
                     <button
                       className="w-full mt-2 py-2 text-sm font-medium hover:bg-gray-800/40 transition-colors flex items-center justify-center gap-1 rounded-lg"
                       style={{ color: theme.primary }}
-                      onClick={() => setShowAllPartnerships(true)}
+                      onClick={() => setShowAllPartnerships(!showAllPartnerships)}
                     >
-                      <ChevronDown className="w-4 h-4" /> View All {filtered.length} Partnerships
+                      <ChevronDown className={cn("w-4 h-4 transition-transform", showAllPartnerships && "rotate-180")} /> {showAllPartnerships ? 'Show Less' : `View All ${filtered.length} Partnerships`}
                     </button>
                   )}
                 </div>
@@ -11483,11 +11874,6 @@ export default function App() {
                     </div>
                   );
                 })}
-                {seasonOpponents.length > 5 && !showAllRivals && (
-                  <button onClick={() => setShowAllRivals(true)} className="w-full p-3 text-sm font-medium hover:bg-gray-800/40 transition-colors flex items-center justify-center gap-1 border-t border-gray-800" style={{ color: theme.primary }}>
-                    <ChevronDown className="w-4 h-4" /> View All {seasonOpponents.length} Rivals
-                  </button>
-                )}
                 {showAllRivals && seasonOpponents.slice(5).map((o, idx) => {
                   const winRate = o.matches > 0 ? (o.w / o.matches * 100).toFixed(0) : '0';
                   const rColor = Number(winRate) >= 60 ? 'text-emerald-400' : Number(winRate) >= 40 ? 'text-amber-400' : 'text-rose-400';
@@ -11512,6 +11898,11 @@ export default function App() {
                     </div>
                   );
                 })}
+                {seasonOpponents.length > 5 && (
+                  <button onClick={() => setShowAllRivals(!showAllRivals)} className="w-full p-3 text-sm font-medium hover:bg-gray-800/40 transition-colors flex items-center justify-center gap-1 border-t border-gray-800" style={{ color: theme.primary }}>
+                    <ChevronDown className={cn("w-4 h-4 transition-transform", showAllRivals && "rotate-180")} /> {showAllRivals ? 'Show Less' : `View All ${seasonOpponents.length} Rivals`}
+                  </button>
+                )}
               </div>
             </div>
           );
@@ -12503,6 +12894,131 @@ export default function App() {
               </motion.div>
             </motion.div>
           )}
+
+          {/* Stat Detail Modal: best value + per-season averages (min 45 matches) */}
+          {statDetailModal && teamOverviewData && (() => {
+            const isBasic = statDetailModal.statKey.startsWith('__basic_');
+            // Counter-type stats (totals, not averages) — keep full season data even with fewer matches
+            const isCounter = ['penaltiesScored', 'ownGoals', '__basic_matches', '__basic_wins', '__basic_draws', '__basic_losses', '__basic_goalsFor', '__basic_goalsAgainst', '__basic_cleanSheets'].includes(statDetailModal.statKey);
+            const minMatches = isCounter ? 1 : 45;
+            const basicFieldMap: Record<string, string> = {
+              '__basic_matches': 'matches',
+              '__basic_wins': 'wins',
+              '__basic_draws': 'draws',
+              '__basic_losses': 'losses',
+              '__basic_goalsFor': 'goalsFor',
+              '__basic_goalsAgainst': 'goalsAgainst',
+              '__basic_cleanSheets': 'cleanSheets',
+              '__basic_winRate': 'winRate',
+            };
+            const qualifyingSeasons = (teamOverviewData.seasons || [])
+              .filter((s: any) => {
+                if (s.matches < minMatches) return false;
+                if (isBasic) {
+                  const field = basicFieldMap[statDetailModal.statKey];
+                  return s[field] != null;
+                }
+                return s.advancedStats && s.advancedStats[statDetailModal.statKey] != null;
+              })
+              .map((s: any) => {
+                if (isBasic) {
+                  const field = basicFieldMap[statDetailModal.statKey];
+                  const base: any = { name: s.name, matches: s.matches, value: s[field] };
+                  if (statDetailModal.statKey === '__basic_goalsFor') base.extra = `${(s.goalsFor / s.matches).toFixed(2)}/match`;
+                  if (statDetailModal.statKey === '__basic_goalsAgainst') base.extra = `${(s.goalsAgainst / s.matches).toFixed(2)}/match`;
+                  return base;
+                }
+                const base: any = { name: s.name, matches: s.matches, value: s.advancedStats[statDetailModal.statKey] };
+                if (statDetailModal.statKey === 'penaltiesScored') {
+                  base.extra = `${s.advancedStats.penaltiesScored}/${s.advancedStats.penaltiesWon} scored/won`;
+                }
+                return base;
+              });
+            const formatValue = (v: number) => {
+              if (statDetailModal.statKey === '__basic_winRate') return `${v.toFixed(1)}%`;
+              if (isCounter) return String(Math.round(v));
+              if (statDetailModal.unit === '%') return `${v.toFixed(1)}%`;
+              if (['xg', 'oppda'].includes(statDetailModal.statKey)) return v.toFixed(2);
+              return v.toFixed(1);
+            };
+            // Find best value across qualifying seasons
+            const best = qualifyingSeasons.length > 0
+              ? qualifyingSeasons.reduce((b: any, s: any) =>
+                  statDetailModal.higherIsBetter
+                    ? (s.value > b.value ? s : b)
+                    : (s.value < b.value ? s : b)
+                , qualifyingSeasons[0])
+              : null;
+            // Sort seasons by season name ascending
+            const sortedSeasons = [...qualifyingSeasons].sort((a: any, b: any) => (a.name || '').localeCompare(b.name || ''));
+            return (
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4"
+                onClick={() => setStatDetailModal(null)}
+              >
+                <motion.div
+                  initial={{ scale: 0.9, opacity: 0 }}
+                  animate={{ scale: 1, opacity: 1 }}
+                  exit={{ scale: 0.9, opacity: 0 }}
+                  className="bg-[#12121c] rounded-2xl border border-gray-800 shadow-2xl max-w-md w-full max-h-[80vh] overflow-hidden"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <div className="px-5 py-4 border-b border-gray-800 flex items-center justify-between">
+                    <h3 className="text-lg font-bold text-white flex items-center gap-2">
+                      <Activity className="w-5 h-5" style={{ color: theme.primary }} />
+                      {statDetailModal.label}
+                    </h3>
+                    <button onClick={() => setStatDetailModal(null)} className="text-gray-500 hover:text-white transition-colors">
+                      <X className="w-5 h-5" />
+                    </button>
+                  </div>
+                  <div className="overflow-y-auto max-h-[60vh]">
+                    {best ? (
+                      <>
+                        {/* Best value */}
+                        <div className="px-5 py-4 bg-amber-500/5 border-b border-amber-500/20">
+                          <div className="text-[10px] text-amber-400 uppercase tracking-wider font-semibold mb-1 flex items-center gap-1">
+                            <Trophy className="w-3 h-3" /> {isCounter ? (statDetailModal.higherIsBetter ? 'Most in a Season' : 'Fewest in a Season (Best)') : 'All-Time Best'}
+                          </div>
+                          <div className="flex items-baseline gap-3">
+                            <span className="text-2xl font-extrabold text-amber-400">{formatValue(best.value)}</span>
+                            <span className="text-sm text-gray-400">{best.name}</span>
+                            <span className="text-[10px] text-gray-500 ml-auto">{best.matches} matches</span>
+                          </div>
+                          {best.extra && <div className="text-[10px] text-amber-400/70 mt-1">{best.extra}</div>}
+                        </div>
+                        {/* Per-season values */}
+                        <div className="px-5 py-3">
+                          <div className="text-[10px] text-gray-500 uppercase tracking-wider font-semibold mb-2">
+                            {isCounter ? 'Per-Season Totals' : 'Per-Season Averages'}
+                            {!isCounter && <span className="text-gray-600 normal-case"> (min 45 matches)</span>}
+                          </div>
+                          <div className="space-y-1.5">
+                            {sortedSeasons.map((s: any) => (
+                              <div key={s.name} className={cn("flex items-center justify-between px-3 py-2 rounded-lg", s.name === best.name ? "bg-amber-500/10 border border-amber-500/30" : "bg-[#0a0a15] border border-gray-800/50")}>
+                                <div>
+                                  <div className="text-sm font-medium text-white">{s.name}</div>
+                                  <div className="text-[10px] text-gray-500">{s.matches} matches{s.extra ? ` · ${s.extra}` : ''}</div>
+                                </div>
+                                <div className={cn("text-base font-bold", s.name === best.name ? "text-amber-400" : "text-white")}>{formatValue(s.value)}</div>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      </>
+                    ) : (
+                      <div className="px-5 py-8 text-center text-gray-500 text-sm">
+                        {isCounter ? 'No seasons have data for this stat yet.' : 'No seasons with 45+ matches have data for this stat yet.'}
+                      </div>
+                    )}
+                  </div>
+                </motion.div>
+              </motion.div>
+            );
+          })()}
 
           {statDrillDown && (
             <motion.div
@@ -13546,7 +14062,10 @@ export default function App() {
                       const avgXg = data.xgCount > 0 ? (data.xg / data.xgCount) : 0;
                       const compTheme = getCompetitionTheme(comp);
                       return (
-                        <div key={comp} className="bg-[#12121c] rounded-xl border border-gray-800 p-4">
+                        <button key={comp} type="button"
+                          className="bg-[#12121c] rounded-xl border border-gray-800 p-4 text-left w-full hover:border-gray-600 transition-colors"
+                          onClick={() => { setSelectedCompetition(comp); setShowCompetitionAnalysis(false); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
+                        >
                           <div className="flex items-center justify-between mb-3">
                             <span className={cn("text-sm font-bold", compTheme.color)}>{comp}</span>
                             <span className="text-xs text-gray-500">{data.matches} matches</span>
@@ -13588,7 +14107,7 @@ export default function App() {
                               </div>
                             ))}
                           </div>
-                        </div>
+                        </button>
                       );
                     })}
                   </div>
