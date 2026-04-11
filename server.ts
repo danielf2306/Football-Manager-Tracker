@@ -1387,6 +1387,49 @@ app.post('/api/admin/reclassify-match', async (req, res) => {
   }
 });
 
+// Admin: one-shot batch reclassify for the 6 OCR mis-categorised Ligat Ha'Al → State Cup matches
+// identified on 2026-04-11. Hit this once and it will update all of them.
+app.get('/api/admin/reclassify-state-cup-batch-2026', async (_req, res) => {
+  try {
+    const updates = [
+      { match_id: 430, competition: 'State Cup', expected_opponent: 'Bnei Tira' },
+      { match_id: 447, competition: 'State Cup', expected_opponent: 'Maccabi Jaffa' },
+      { match_id: 409, competition: 'State Cup', expected_opponent: 'Hapoel Petah Tikva' },
+      { match_id: 394, competition: 'State Cup', expected_opponent: 'Hapoel Tel Aviv' },
+      { match_id: 263, competition: 'State Cup', expected_opponent: 'Hapoel Jerusalem' },
+      { match_id: 364, competition: 'State Cup', expected_opponent: 'Bnei Sakhnin' },
+    ];
+    const results: any[] = [];
+    for (const u of updates) {
+      const existing = await db.get('SELECT id, competition, opponent, match_date, season_id FROM matches WHERE id = ?', u.match_id);
+      if (!existing) {
+        results.push({ match_id: u.match_id, status: 'NOT_FOUND' });
+        continue;
+      }
+      if (existing.opponent !== u.expected_opponent) {
+        results.push({
+          match_id: u.match_id,
+          status: 'OPPONENT_MISMATCH',
+          expected: u.expected_opponent,
+          found: existing.opponent,
+        });
+        continue;
+      }
+      if (existing.competition === u.competition) {
+        results.push({ match_id: u.match_id, status: 'ALREADY_UPDATED', current: existing });
+        continue;
+      }
+      await db.run('UPDATE matches SET competition = ? WHERE id = ?', u.competition, u.match_id);
+      const updated = await db.get('SELECT id, competition, opponent, match_date FROM matches WHERE id = ?', u.match_id);
+      results.push({ match_id: u.match_id, status: 'UPDATED', before: existing, after: updated });
+    }
+    res.json({ results });
+  } catch (error: any) {
+    console.error('Error running batch reclassify:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
 // Admin: find seasons/competitions where the number of matches exceeds the realistic maximum
 app.get('/api/admin/match-count-anomalies', async (_req, res) => {
   try {
