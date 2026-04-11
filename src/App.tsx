@@ -10620,10 +10620,13 @@ export default function App() {
 
             {/* League Table Snapshots (Ligat Ha'Al only) */}
             {selectedSeason && (() => {
-              const teamName = selectedSeason.team_name || '';
+              const teamName = (selectedSeason.team_name || '').trim().toLowerCase();
               const leagueMatchCount = matches.filter(m => m.competition === "Ligat Ha'Al").length;
               const MILESTONES = [10, 20, 30, 36];
-              const nextMilestone = MILESTONES.find(m => leagueMatchCount >= m && !leagueTableSnapshots.some((s: any) => s.matches_played_at_upload === m));
+              // Highest milestone the user has already uploaded for this season
+              const latestUploadedMilestone = leagueTableSnapshots.reduce((acc: number, s: any) => Math.max(acc, Number(s.matches_played_at_upload) || 0), 0);
+              // Only nag about a milestone that is HIGHER than anything uploaded yet
+              const nextMilestone = MILESTONES.find(m => leagueMatchCount >= m && m > latestUploadedMilestone);
               const activeSnapshot = leagueTableSnapshots.find((s: any) => s.id === selectedSnapshotId) || leagueTableSnapshots[leagueTableSnapshots.length - 1];
               return (
                 <div id="section-league-table" style={sectionStyle('section-league-table')} className="bg-[#12121c] rounded-2xl border border-gray-800 p-3 sm:p-5 shadow-lg shadow-black/30">
@@ -10697,28 +10700,58 @@ export default function App() {
                           </div>
                           {(() => {
                             const allEntries = activeSnapshot.entries || [];
+                            const totalTeams = allEntries.length;
+                            const relegationStart = Math.max(1, totalTeams - 1); // last 2 positions
                             // Show the playoff split (top-6 / bottom-8) once any team has played 26+ matches
                             const anyAt26 = allEntries.some((e: any) => e.matches_played >= 26);
                             const shouldSplit = anyAt26 && allEntries.length >= 12;
                             const topSection = shouldSplit ? allEntries.filter((e: any) => e.position <= 6) : allEntries;
                             const bottomSection = shouldSplit ? allEntries.filter((e: any) => e.position > 6) : [];
+
+                            // Qualification label per position (Israeli Ligat Ha'Al convention)
+                            const qualLabel = (position: number): { text: string; color: string; borderColor: string; rowBg: string } | null => {
+                              if (position === 1) return { text: 'Champion', color: 'text-amber-400', borderColor: 'border-l-amber-400', rowBg: 'bg-amber-500/5' };
+                              if (position === 2) return { text: 'CL Qualifiers', color: 'text-gray-300', borderColor: 'border-l-gray-300', rowBg: 'bg-gray-300/5' };
+                              if (position === 3 || position === 4) return { text: 'European Football', color: 'text-orange-400', borderColor: 'border-l-orange-400', rowBg: 'bg-orange-500/5' };
+                              if (position >= relegationStart) return { text: 'Relegation', color: 'text-rose-400', borderColor: 'border-l-rose-400', rowBg: 'bg-rose-500/5' };
+                              return null;
+                            };
+
                             const renderRow = (e: any) => {
-                              const isOurTeam = teamName && (e.team_name === teamName || e.team_name.includes(teamName.split(' ')[0]));
+                              // Exact-match only — previously "Maccabi Haifa".split(' ')[0] === "Maccabi"
+                              // made every "Maccabi *" team appear highlighted as the user's team
+                              const isOurTeam = teamName && (e.team_name || '').trim().toLowerCase() === teamName;
                               const isChampion = e.info_marker === 'C';
                               const isRelegated = e.info_marker === 'R';
-                              const posColor = e.position === 1 ? 'text-amber-400' : e.position === 2 ? 'text-gray-300' : e.position === 3 ? 'text-orange-400' : isRelegated ? 'text-rose-400' : 'text-gray-400';
+                              const qual = qualLabel(e.position);
                               const gdColor = e.goal_difference > 0 ? 'text-emerald-400' : e.goal_difference < 0 ? 'text-rose-400' : 'text-gray-400';
-                              const rowBg = isOurTeam ? "bg-amber-500/10" : "hover:bg-gray-800/30";
-                              const teamColor = isOurTeam ? "text-amber-300" : isChampion ? "text-amber-400" : isRelegated ? "text-rose-300" : "text-white";
+                              // User's team always takes priority for highlight colour (amber),
+                              // qualification colour is shown as a left border instead.
+                              const rowBg = isOurTeam ? "bg-amber-500/15" : qual ? qual.rowBg : "hover:bg-gray-800/30";
+                              const borderClass = qual ? `border-l-2 ${qual.borderColor}` : 'border-l-2 border-l-transparent';
+                              const teamColor = isOurTeam
+                                ? "text-amber-300"
+                                : isChampion
+                                ? "text-amber-400"
+                                : isRelegated
+                                ? "text-rose-300"
+                                : qual
+                                ? qual.color
+                                : "text-white";
                               return (
-                                <tr key={e.id} className={cn("transition-colors", rowBg)}>
-                                  <td className={cn("py-2 font-bold pl-2", posColor)}>{e.position}</td>
+                                <tr key={e.id} className={cn("transition-colors", rowBg, borderClass)}>
+                                  <td className={cn("py-2 font-bold pl-2")}>
+                                    <span className={qual ? qual.color : 'text-gray-400'}>{e.position}</span>
+                                  </td>
                                   <td className="py-2 w-8 text-center">
                                     {isChampion && <span className="inline-flex items-center justify-center w-5 h-5 rounded bg-amber-500/20 text-amber-400 text-[9px] font-bold border border-amber-500/40" title="Champion">C</span>}
                                     {isRelegated && <span className="inline-flex items-center justify-center w-5 h-5 rounded bg-rose-500/20 text-rose-400 text-[9px] font-bold border border-rose-500/40" title="Relegated">R</span>}
                                     {!isChampion && !isRelegated && e.info_marker && <span className="inline-flex items-center justify-center w-5 h-5 rounded bg-gray-700/30 text-gray-400 text-[9px] font-bold border border-gray-700/60">{e.info_marker}</span>}
                                   </td>
-                                  <td className={cn("py-2 font-medium", teamColor)}>{e.team_name}</td>
+                                  <td className={cn("py-2 font-medium", teamColor)}>
+                                    <div>{e.team_name}</div>
+                                    {qual && <div className={cn("text-[9px] italic opacity-80", qual.color)}>{qual.text}</div>}
+                                  </td>
                                   <td className="py-2 text-center text-gray-300">{e.matches_played}</td>
                                   <td className="py-2 text-center text-gray-300">{e.wins}</td>
                                   <td className="py-2 text-center text-gray-300">{e.draws}</td>
