@@ -1307,6 +1307,25 @@ app.get('/api/admin/match-count-anomaly-details', async (_req, res) => {
   }
 });
 
+// Admin: reclassify a match's competition only, without touching any other fields.
+// Used for fixing OCR mis-categorisations.
+app.post('/api/admin/reclassify-match', async (req, res) => {
+  try {
+    const { match_id, competition } = req.body || {};
+    if (!match_id || !competition) {
+      return res.status(400).json({ error: 'match_id and competition are required' });
+    }
+    const existing = await db.get('SELECT id, competition, opponent, match_date FROM matches WHERE id = ?', match_id);
+    if (!existing) return res.status(404).json({ error: 'match not found' });
+    await db.run('UPDATE matches SET competition = ? WHERE id = ?', competition, match_id);
+    const updated = await db.get('SELECT id, competition, opponent, match_date FROM matches WHERE id = ?', match_id);
+    res.json({ before: existing, after: updated });
+  } catch (error: any) {
+    console.error('Error reclassifying match:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
 // Admin: find seasons/competitions where the number of matches exceeds the realistic maximum
 app.get('/api/admin/match-count-anomalies', async (_req, res) => {
   try {
