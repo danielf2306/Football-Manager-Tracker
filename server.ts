@@ -1218,6 +1218,95 @@ app.get('/api/seasons', async (req, res) => {
   res.json(seasons);
 });
 
+// Admin: drill-down into the anomalous competitions — return each match with
+// "suspect" flags. The strongest signal for Ligat Ha'Al is an opponent that
+// appears 3+ times (you play every opponent twice, so the third match is
+// almost certainly a mis-categorised cup/European game).
+app.get('/api/admin/match-count-anomaly-details', async (_req, res) => {
+  try {
+    const MAX_MATCHES: Record<string, number> = {
+      "Ligat Ha'Al": 36,
+      'State Cup': 10,
+      'Toto Cup': 10,
+      'Super Cup': 3,
+      'Champions League': 20,
+      'Europa League': 20,
+      'Conference League': 20,
+      'CL Qualifiers': 10,
+      'EL Qualifiers': 10,
+      'ECL Qualifiers': 10,
+    };
+    // Find anomalous (season_id, competition) pairs
+    const grouped: any[] = await db.all(`
+      SELECT m.season_id, s.name AS season_name, m.competition, COUNT(*) AS match_count
+      FROM matches m
+      JOIN seasons s ON s.id = m.season_id
+      GROUP BY m.season_id, s.name, m.competition
+    `);
+    const anomalous = grouped.filter((g: any) => {
+      const max = MAX_MATCHES[g.competition];
+      return max != null && Number(g.match_count) > max;
+    });
+
+    // For each anomalous bucket, pull all matches and also every match in
+    // the season (so we can look for duplicate opponents across competitions).
+    const result: any[] = [];
+    for (const bucket of anomalous) {
+      const compMatches: any[] = await db.all(
+        'SELECT id, match_date, opponent, competition, goals_for, goals_against, venue FROM matches WHERE season_id = ? AND competition = ? ORDER BY COALESCE(match_date, \'9999-12-31\'), id',
+        bucket.season_id, bucket.competition
+      );
+      const allSeasonMatches: any[] = await db.all(
+        'SELECT id, match_date, opponent, competition FROM matches WHERE season_id = ? ORDER BY COALESCE(match_date, \'9999-12-31\'), id',
+        bucket.season_id
+      );
+      // Count opponent occurrences WITHIN this competition
+      const oppCountInComp: Record<string, number> = {};
+      compMatches.forEach((m: any) => {
+        oppCountInComp[m.opponent] = (oppCountInComp[m.opponent] || 0) + 1;
+      });
+      // Count opponent occurrences across the whole season (for context)
+      const oppCountInSeason: Record<string, number> = {};
+      allSeasonMatches.forEach((m: any) => {
+        oppCountInSeason[m.opponent] = (oppCountInSeason[m.opponent] || 0) + 1;
+      });
+      const annotated = compMatches.map((m: any) => {
+        const inCompCount = oppCountInComp[m.opponent];
+        const inSeasonCount = oppCountInSeason[m.opponent];
+        // In Ligat Ha'Al you face each opponent at most twice (regular season)
+        // or up to 3 times once playoff split is included, never 4.
+        const suspect =
+          (bucket.competition === "Ligat Ha'Al" && inCompCount >= 4) ||
+          (bucket.competition !== "Ligat Ha'Al" && inCompCount >= 3);
+        return {
+          id: m.id,
+          match_date: m.match_date,
+          opponent: m.opponent,
+          score: `${m.goals_for}-${m.goals_against}`,
+          venue: m.venue,
+          opponent_in_competition: inCompCount,
+          opponent_in_season: inSeasonCount,
+          suspect,
+        };
+      });
+      result.push({
+        season_id: bucket.season_id,
+        season_name: bucket.season_name,
+        competition: bucket.competition,
+        match_count: Number(bucket.match_count),
+        max_allowed: MAX_MATCHES[bucket.competition],
+        excess: Number(bucket.match_count) - MAX_MATCHES[bucket.competition],
+        suspect_count: annotated.filter((a: any) => a.suspect).length,
+        matches: annotated,
+      });
+    }
+    res.json({ anomalies: result });
+  } catch (error: any) {
+    console.error('Error computing match count anomaly details:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
 // Admin: find seasons/competitions where the number of matches exceeds the realistic maximum
 app.get('/api/admin/match-count-anomalies', async (_req, res) => {
   try {
