@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
-import { Upload, Download, Plus, Trophy, Activity, Target, Users, ChevronDown, ChevronUp, ChevronLeft, ChevronRight, Image as ImageIcon, X, Flame, Shield, Calendar, Trash2, Edit2, Star, Swords, TrendingUp, Award, Zap, Timer, Camera, RefreshCw, Home, Plane, UserCircle, ArrowUp, ArrowDown, Settings, Palette, Check, BarChart3, FileImage, Search, Lock, Unlock, Crown, Medal, Sun, Moon, GitBranch, Sparkles, TrendingDown, MapPin, Eye, Menu, GripVertical, RotateCcw } from 'lucide-react';
+import { Upload, Download, Plus, Trophy, Activity, Target, Users, ChevronDown, ChevronUp, ChevronLeft, ChevronRight, Image as ImageIcon, X, Flame, Shield, Calendar, Trash2, Edit2, Star, Swords, TrendingUp, Award, Zap, Timer, Camera, RefreshCw, Home, Plane, UserCircle, ArrowUp, ArrowDown, Settings, Palette, Check, BarChart3, FileImage, Search, Lock, Unlock, Crown, Medal, Sun, Moon, GitBranch, Sparkles, TrendingDown, MapPin, Eye, Menu, GripVertical, RotateCcw, Globe, AlertTriangle } from 'lucide-react';
 import { Button } from './components/ui/button';
 import { cn } from './lib/utils';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from './components/ui/card';
@@ -659,7 +659,7 @@ export default function App() {
   const [showAppearancesByMonth, setShowAppearancesByMonth] = useState(false);
   const [showAllImpact, setShowAllImpact] = useState(false);
   const [showTeamProfileInfo, setShowTeamProfileInfo] = useState(false);
-  const [statDrillDown, setStatDrillDown] = useState<{ title: string; key: string } | null>(null);
+  const [statDrillDown, setStatDrillDown] = useState<{ title: string; key: string; venue?: 'home' | 'away'; resultFilter?: 'W' | 'D' | 'L' } | null>(null);
   const [showGoalContribDetails, setShowGoalContribDetails] = useState(false);
   const [showLastMatchAdvanced, setShowLastMatchAdvanced] = useState(false);
   const [addingGoalForPlayer, setAddingGoalForPlayer] = useState<{ index: number; name: string } | null>(null);
@@ -3181,7 +3181,7 @@ export default function App() {
               onClick={e => e.stopPropagation()}>
               <div className="px-4 py-3 border-b border-gray-800 flex items-center justify-between">
                 <span className="text-sm font-bold text-rose-400 flex items-center gap-2">
-                  <span>⚠</span> Missing Data ({missing.length})
+                  <AlertTriangle className="w-4 h-4" /> Missing Data ({missing.length})
                 </span>
                 <button onClick={() => setShowMissingDataPlayers(false)} className="text-gray-500 hover:text-white"><X className="w-4 h-4" /></button>
               </div>
@@ -3760,7 +3760,7 @@ export default function App() {
                 {/* Missing data alert */}
                 {(editingHofEntry.shirt_number == null || !editingHofEntry.position) && (
                   <div className="mb-3 px-3 py-2 rounded-lg bg-amber-500/10 border border-amber-500/30 text-[10px] text-amber-300 flex items-center gap-1.5">
-                    <span>⚠</span>
+                    <AlertTriangle className="w-3 h-3" />
                     {editingHofEntry.shirt_number == null && !editingHofEntry.position && 'Missing shirt number and position'}
                     {editingHofEntry.shirt_number == null && editingHofEntry.position && 'Missing shirt number'}
                     {editingHofEntry.shirt_number != null && !editingHofEntry.position && 'Missing position'}
@@ -3771,7 +3771,7 @@ export default function App() {
                 {hasFm && (
                   <div className="mb-4">
                     <p className="text-[10px] text-amber-400 uppercase tracking-wider mb-2 font-semibold flex items-center gap-1">
-                      <span>⚽</span> FM Game Stats
+                      <Target className="w-3 h-3" /> FM Game Stats
                     </p>
                     <div className="grid grid-cols-3 gap-2">
                       <div className="bg-[#0a0a15] rounded-lg p-2 text-center border border-gray-800/30">
@@ -3793,7 +3793,7 @@ export default function App() {
                 {/* Real-world stats (editable) */}
                 <div className="mb-4">
                   <p className="text-[10px] text-emerald-400 uppercase tracking-wider mb-2 font-semibold flex items-center gap-1">
-                    <span>🌍</span> Real-World Stats
+                    <Globe className="w-3 h-3" /> Real-World Stats
                   </p>
                   <div className="grid grid-cols-3 gap-3">
                     <div>
@@ -4429,17 +4429,28 @@ export default function App() {
                           <div className="flex items-center gap-1.5 flex-shrink-0">
                             {isLeague(comp) ? (
                               <>
-                                {data.winners > 0 && <span className="text-amber-400 text-xs font-bold">{data.winners}x {'\u{1F3C6}'}</span>}
-                                {data.runnerUps > 0 && <span className="text-gray-400 text-xs">{data.runnerUps}x {'\u{1F948}'}</span>}
+                                {data.winners > 0 && <span className="text-amber-400 text-xs font-bold flex items-center gap-0.5">{data.winners}x <Trophy className="w-3 h-3" /></span>}
+                                {data.runnerUps > 0 && <span className="text-gray-400 text-xs flex items-center gap-0.5">{data.runnerUps}x <Medal className="w-3 h-3" /></span>}
                                 {data.others > 0 && <span className="text-gray-500 text-xs">{data.others}x</span>}
                               </>
                             ) : (
                               <>
                                 {data.winners > 0 ? (
-                                  <span className="text-amber-400 text-xs font-bold">{data.winners}x {'\u{1F3C6}'}</span>
-                                ) : (
-                                  <span className="text-gray-400 text-xs font-medium">{CUP_RESULT_LABEL[data.bestResult] || data.bestResult.replace(/-/g, ' ')}</span>
-                                )}
+                                  <span className="text-amber-400 text-xs font-bold flex items-center gap-0.5">{data.winners}x <Trophy className="w-3 h-3" /></span>
+                                ) : (() => {
+                                  const bestPos = data.bestResult?.startsWith('position-') ? data.bestResult.split('-')[1] : null;
+                                  return (
+                                    <span className="text-gray-400 text-xs font-medium flex items-center gap-1">
+                                      {bestPos ? (
+                                        <><Medal className={cn("w-3 h-3", bestPos === '2' ? 'text-gray-300' : bestPos === '3' ? 'text-orange-400' : 'text-gray-500')} /> #{bestPos}</>
+                                      ) : data.bestResult === 'runner-up' ? (
+                                        <><Medal className="w-3 h-3 text-gray-300" /> Runner-up</>
+                                      ) : (
+                                        <><Medal className="w-3 h-3 text-gray-500" /> {CUP_RESULT_LABEL[data.bestResult] || data.bestResult.replace(/-/g, ' ')}</>
+                                      )}
+                                    </span>
+                                  );
+                                })()}
                               </>
                             )}
                             <ChevronDown className={cn("w-3.5 h-3.5 text-gray-500 transition-transform ml-1", isExpanded && "rotate-180")} />
@@ -4454,17 +4465,27 @@ export default function App() {
                               className="overflow-hidden border-t border-gray-800/50"
                             >
                               <div className="px-3 py-2 space-y-1.5">
-                                {sortedTrophies.map((t: any, i: number) => (
+                                {sortedTrophies.map((t: any, i: number) => {
+                                  const isW = t.result === 'winner' || t.result === 'position-1';
+                                  const isRU = t.result === 'runner-up' || t.result === 'position-2';
+                                  const posNum = t.result.startsWith('position-') ? t.result.split('-')[1] : null;
+                                  return (
                                   <div key={i} className="flex items-center gap-2 text-xs">
-                                    <div className="text-sm flex-shrink-0">
-                                      {t.result === 'winner' || t.result === 'position-1' ? '\u{1F3C6}' : t.result === 'runner-up' || t.result === 'position-2' ? '\u{1F948}' : t.result === 'qualified' ? '\u2705' : t.result.startsWith('position-') ? `#${t.result.split('-')[1]}` : '\u{1F4CB}'}
+                                    <div className="flex items-center justify-center w-5 h-5 flex-shrink-0">
+                                      {isW ? <Trophy className="w-4 h-4 text-amber-400" /> :
+                                       isRU ? <Medal className="w-4 h-4 text-gray-300" /> :
+                                       t.result === 'position-3' ? <Medal className="w-4 h-4 text-orange-400" /> :
+                                       t.result === 'qualified' ? <Check className="w-4 h-4 text-emerald-400" /> :
+                                       posNum ? <span className="text-[10px] font-bold text-gray-300">#{posNum}</span> :
+                                       <Medal className="w-4 h-4 text-gray-500" />}
                                     </div>
                                     <div className="text-gray-300 font-medium flex-1 truncate">{t.season_name}</div>
                                     <div className="text-[10px] text-gray-500 capitalize flex-shrink-0">
                                       {t.result === 'position-1' ? 'Winner' : t.result.startsWith('position-') ? `${t.result.split('-')[1]}${['1','21'].includes(t.result.split('-')[1]) ? 'st' : ['2','22'].includes(t.result.split('-')[1]) ? 'nd' : ['3','23'].includes(t.result.split('-')[1]) ? 'rd' : 'th'}` : (CUP_RESULT_LABEL[t.result] || t.result.replace(/-/g, ' '))}
                                     </div>
                                   </div>
-                                ))}
+                                  );
+                                })}
                               </div>
                             </motion.div>
                           )}
@@ -4488,16 +4509,28 @@ export default function App() {
                       <p className="text-[10px] text-gray-500 uppercase font-semibold">All Results</p>
                       {teamOverviewData.trophies.length > 0 ? (
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                          {teamOverviewData.trophies.map((t: any, i: number) => (
+                          {teamOverviewData.trophies.map((t: any, i: number) => {
+                            const isW = t.result === 'winner' || t.result === 'position-1';
+                            const isRU = t.result === 'runner-up' || t.result === 'position-2';
+                            const posNum = t.result.startsWith('position-') ? t.result.split('-')[1] : null;
+                            return (
                             <div key={i} className={cn(
                               "flex items-center gap-2 px-3 py-2.5 rounded-lg border group",
-                              t.result === 'winner' || t.result === 'position-1' ? "bg-amber-500/10 border-amber-500/30" :
-                              t.result === 'runner-up' || t.result === 'position-2' ? "bg-gray-400/10 border-gray-400/30" :
+                              isW ? "bg-amber-500/10 border-amber-500/30" :
+                              isRU ? "bg-gray-400/10 border-gray-400/30" :
+                              t.result === 'position-3' ? "bg-orange-500/10 border-orange-500/30" :
                               t.result === 'qualified' ? "bg-emerald-500/10 border-emerald-500/30" :
+                              t.result === 'not-qualified' ? "bg-rose-500/10 border-rose-500/30" :
                               "bg-[#0f0f1a] border-gray-800/50"
                             )}>
-                              <div className="text-lg">
-                                {t.result === 'winner' || t.result === 'position-1' ? '\u{1F3C6}' : t.result === 'runner-up' ? '\u{1F948}' : t.result === 'qualified' ? '\u2705' : t.result.startsWith('position-') ? `#${t.result.split('-')[1]}` : '\u{1F4CB}'}
+                              <div className="flex items-center justify-center w-6 h-6 flex-shrink-0">
+                                {isW ? <Trophy className="w-5 h-5 text-amber-400" /> :
+                                 isRU ? <Medal className="w-5 h-5 text-gray-300" /> :
+                                 t.result === 'position-3' ? <Medal className="w-5 h-5 text-orange-400" /> :
+                                 t.result === 'qualified' ? <Check className="w-5 h-5 text-emerald-400" /> :
+                                 t.result === 'not-qualified' ? <X className="w-5 h-5 text-rose-400" /> :
+                                 posNum ? <span className="text-xs font-bold text-gray-300">#{posNum}</span> :
+                                 <Medal className="w-5 h-5 text-gray-500" />}
                               </div>
                               <div className="flex-1 min-w-0">
                                 <div className={cn("text-xs font-bold truncate", getCompetitionTheme(t.competition).color)}>{t.competition}</div>
@@ -4513,7 +4546,8 @@ export default function App() {
                                 </button>
                               </div>
                             </div>
-                          ))}
+                            );
+                          })}
                         </div>
                       ) : (
                         <div className="text-center py-4 text-gray-500 text-sm">No trophies recorded yet</div>
@@ -4885,11 +4919,22 @@ export default function App() {
                       <span className="text-xs text-gray-300">{s.goalsFor}-{s.goalsAgainst}</span>
                       {s.trophies.length > 0 && (
                         <div className="flex items-center gap-0.5">
-                          {s.trophies.map((t: any, i: number) => (
-                            <span key={i} className="text-xs" title={`${t.competition}: ${t.result}`}>
-                              {t.result === 'winner' || t.result === 'position-1' ? '\u{1F3C6}' : t.result === 'runner-up' ? '\u{1F948}' : t.result === 'qualified' ? '\u2705' : t.result.startsWith('position-') ? `#${t.result.split('-')[1]}` : '\u{1F4CB}'}
-                            </span>
-                          ))}
+                          {s.trophies.map((t: any, i: number) => {
+                            const isW = t.result === 'winner' || t.result === 'position-1';
+                            const isRU = t.result === 'runner-up' || t.result === 'position-2';
+                            const posNum = t.result.startsWith('position-') ? t.result.split('-')[1] : null;
+                            return (
+                              <span key={i} className="inline-flex items-center" title={`${t.competition}: ${t.result}`}>
+                                {isW ? <Trophy className="w-3 h-3 text-amber-400" /> :
+                                 isRU ? <Medal className="w-3 h-3 text-gray-300" /> :
+                                 t.result === 'position-3' ? <Medal className="w-3 h-3 text-orange-400" /> :
+                                 t.result === 'qualified' ? <Check className="w-3 h-3 text-emerald-400" /> :
+                                 t.result === 'not-qualified' ? <X className="w-3 h-3 text-rose-400" /> :
+                                 posNum ? <span className="text-[9px] font-bold text-gray-300">#{posNum}</span> :
+                                 <Medal className="w-3 h-3 text-gray-500" />}
+                              </span>
+                            );
+                          })}
                         </div>
                       )}
                       <ChevronRight className="w-4 h-4 text-gray-600" />
@@ -5721,15 +5766,15 @@ export default function App() {
                       <label className="text-sm font-semibold text-gray-400">Venue</label>
                       <div className="flex gap-1">
                         {[
-                          { value: 'home', label: 'Home', icon: '🏠' },
-                          { value: 'away', label: 'Away', icon: '✈️' },
-                          { value: 'neutral', label: 'Neutral', icon: '🏟️' },
+                          { value: 'home', label: 'Home', Icon: Home },
+                          { value: 'away', label: 'Away', Icon: Plane },
+                          { value: 'neutral', label: 'Neutral', Icon: MapPin },
                         ].map(v => (
                           <button
                             key={v.value}
                             type="button"
                             className={cn(
-                              "flex-1 px-2 py-2 rounded-md text-xs font-semibold border transition-all",
+                              "flex-1 px-2 py-2 rounded-md text-xs font-semibold border transition-all flex items-center justify-center gap-1",
                               (editingMatch.venue || 'home') === v.value
                                 ? v.value === 'home' ? 'bg-emerald-500/20 border-emerald-500 text-emerald-400'
                                   : v.value === 'away' ? 'bg-blue-500/20 border-blue-500 text-blue-400'
@@ -5738,7 +5783,7 @@ export default function App() {
                             )}
                             onClick={() => setEditingMatch({...editingMatch, venue: v.value})}
                           >
-                            {v.icon} {v.label}
+                            <v.Icon className="w-3.5 h-3.5" /> {v.label}
                           </button>
                         ))}
                       </div>
@@ -7224,8 +7269,8 @@ export default function App() {
                                           return (
                                             <span key={ps.player_id} className="text-xs bg-gray-800/50 border border-gray-700/50 px-2 py-0.5 rounded text-gray-300 cursor-pointer hover:bg-gray-700/50 transition-colors" onClick={() => navigateToPlayer(ps.name)}>
                                               {ps.name}
-                                              {ps.goals > 0 && <span className="text-emerald-400 font-bold ml-1">⚽{ps.goals}{penGoals > 0 ? <span className="text-amber-400 font-normal ml-0.5">({penGoals}P)</span> : ''}</span>}
-                                              {ps.assists > 0 && <span className="text-blue-400 font-bold ml-1">🅰{ps.assists}</span>}
+                                              {ps.goals > 0 && <span className="text-emerald-400 font-bold ml-1">G{ps.goals}{penGoals > 0 ? <span className="text-amber-400 font-normal ml-0.5">({penGoals}P)</span> : ''}</span>}
+                                              {ps.assists > 0 && <span className="text-blue-400 font-bold ml-1">A{ps.assists}</span>}
                                             </span>
                                           );
                                         })}
@@ -7585,8 +7630,8 @@ export default function App() {
                           <motion.div
                             animate={{ scale: [1, 1.2, 1] }}
                             transition={{ repeat: Infinity, duration: 2, ease: 'easeInOut' }}
-                            className="text-4xl mb-2"
-                          >⚽</motion.div>
+                            className="flex items-center justify-center mb-2"
+                          ><Target className="w-10 h-10 text-emerald-400" /></motion.div>
                           <div className="text-[10px] text-emerald-400 uppercase tracking-widest font-bold mb-2">Top Scorer</div>
                           <motion.div
                             initial={{ opacity: 0 }}
@@ -7610,8 +7655,8 @@ export default function App() {
                           <motion.div
                             animate={{ x: [0, 5, -5, 0] }}
                             transition={{ repeat: Infinity, duration: 3, ease: 'easeInOut' }}
-                            className="text-4xl mb-2"
-                          >👟</motion.div>
+                            className="flex items-center justify-center mb-2"
+                          ><Zap className="w-10 h-10 text-blue-400" /></motion.div>
                           <div className="text-[10px] text-blue-400 uppercase tracking-widest font-bold mb-2">Top Assister</div>
                           <motion.div
                             initial={{ opacity: 0 }}
@@ -8877,8 +8922,8 @@ export default function App() {
                                 </span>
                               )}
                               {isCloseToSuspension && (
-                                <span className="text-[10px] font-bold text-amber-400 bg-amber-500/15 px-1.5 py-0.5 rounded border border-amber-500/20 animate-pulse">
-                                  ⚠ {remaining} to ban
+                                <span className="text-[10px] font-bold text-amber-400 bg-amber-500/15 px-1.5 py-0.5 rounded border border-amber-500/20 animate-pulse inline-flex items-center gap-0.5">
+                                  <AlertTriangle className="w-3 h-3" /> {remaining} to ban
                                 </span>
                               )}
                             </div>
@@ -9619,8 +9664,8 @@ export default function App() {
                                 return (
                                   <span key={ps.player_id} className="text-xs bg-gray-800/50 border border-gray-700/50 px-2 py-0.5 rounded text-gray-300 cursor-pointer hover:bg-gray-700/50 transition-colors" onClick={() => navigateToPlayer(ps.name)}>
                                     {ps.name}
-                                    {ps.goals > 0 && <span className="text-emerald-400 font-bold ml-1">⚽{ps.goals}{penGoals > 0 ? <span className="text-amber-400 font-normal ml-0.5">({penGoals}P)</span> : ''}</span>}
-                                    {ps.assists > 0 && <span className="text-blue-400 font-bold ml-1">🅰{ps.assists}</span>}
+                                    {ps.goals > 0 && <span className="text-emerald-400 font-bold ml-1">G{ps.goals}{penGoals > 0 ? <span className="text-amber-400 font-normal ml-0.5">({penGoals}P)</span> : ''}</span>}
+                                    {ps.assists > 0 && <span className="text-blue-400 font-bold ml-1">A{ps.assists}</span>}
                                   </span>
                                 );
                               })}
@@ -10277,10 +10322,11 @@ export default function App() {
                     <MapPin className="w-5 h-5" style={{ color: theme.primary }} />
                     Home vs Away
                   </h2>
+                  <p className="text-[10px] text-gray-500 mb-3">Tap any stat to see the matches it came from.</p>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
                     {[
-                      { label: 'Home', icon: <Home className="w-4 h-4" />, data: home, color: 'emerald' },
-                      { label: 'Away', icon: <Plane className="w-4 h-4" />, data: away, color: 'blue' },
+                      { label: 'Home', venue: 'home' as const, icon: <Home className="w-4 h-4" />, data: home, color: 'emerald' },
+                      { label: 'Away', venue: 'away' as const, icon: <Plane className="w-4 h-4" />, data: away, color: 'blue' },
                     ].map(v => (
                       <div key={v.label} className="bg-[#0a0a15] rounded-xl p-3 sm:p-4 border border-gray-800/30">
                         <div className="flex items-center gap-2 mb-2 sm:mb-3">
@@ -10288,12 +10334,16 @@ export default function App() {
                           <span className="text-sm font-bold text-white">{v.label}</span>
                           <span className="text-xs text-gray-500 ml-auto">{v.data.total} games</span>
                         </div>
-                        <div className="text-xl sm:text-2xl font-bold text-white mb-1">{v.data.winRate.toFixed(0)}%<span className="text-xs text-gray-500 ml-1">win rate</span></div>
+                        <div className="text-xl sm:text-2xl font-bold text-white mb-1 cursor-pointer hover:text-emerald-400 transition-colors" onClick={() => setStatDrillDown({ title: `${v.label} — Results`, key: 'result', venue: v.venue })}>{v.data.winRate.toFixed(0)}%<span className="text-xs text-gray-500 ml-1">win rate</span></div>
                         <div className="text-xs text-gray-400 space-y-0.5">
-                          <div>{v.data.w}W {v.data.d}D {v.data.l}L</div>
-                          <div>Goals: {v.data.gf}:{v.data.ga} ({v.data.avgGF.toFixed(1)} avg)</div>
-                          <div>Clean Sheets: {v.data.cs}</div>
-                          {v.data.avgPoss > 0 && <div>Possession: {v.data.avgPoss.toFixed(1)}%</div>}
+                          <div className="flex items-center gap-2">
+                            <span className="cursor-pointer hover:text-emerald-400 transition-colors" onClick={() => setStatDrillDown({ title: `${v.label} — Wins`, key: 'result', venue: v.venue, resultFilter: 'W' })}>{v.data.w}W</span>
+                            <span className="cursor-pointer hover:text-amber-400 transition-colors" onClick={() => setStatDrillDown({ title: `${v.label} — Draws`, key: 'result', venue: v.venue, resultFilter: 'D' })}>{v.data.d}D</span>
+                            <span className="cursor-pointer hover:text-rose-400 transition-colors" onClick={() => setStatDrillDown({ title: `${v.label} — Losses`, key: 'result', venue: v.venue, resultFilter: 'L' })}>{v.data.l}L</span>
+                          </div>
+                          <div className="cursor-pointer hover:text-emerald-400 transition-colors" onClick={() => setStatDrillDown({ title: `${v.label} — Goals For`, key: 'goals_for', venue: v.venue })}>Goals: {v.data.gf}:{v.data.ga} ({v.data.avgGF.toFixed(1)} avg)</div>
+                          <div className="cursor-pointer hover:text-emerald-400 transition-colors" onClick={() => setStatDrillDown({ title: `${v.label} — Clean Sheets`, key: 'goals_against', venue: v.venue })}>Clean Sheets: {v.data.cs}</div>
+                          {v.data.avgPoss > 0 && <div className="cursor-pointer hover:text-emerald-400 transition-colors" onClick={() => setStatDrillDown({ title: `${v.label} — Possession`, key: 'possession', venue: v.venue })}>Possession: {v.data.avgPoss.toFixed(1)}%</div>}
                         </div>
                       </div>
                     ))}
@@ -11355,9 +11405,10 @@ export default function App() {
           const totalGoals = matches.reduce((a, m) => a + m.goals_for, 0);
           const totalWins = matches.filter(m => m.goals_for > m.goals_against).length;
           const totalCS = matches.filter(m => m.goals_against === 0).length;
+          const totalAssists = matches.reduce((a, m) => a + (m.player_stats || []).reduce((s: number, p: any) => s + (Number(p.assists) || 0), 0), 0);
           const milestones = [
             { label: 'Goals Scored', value: totalGoals, thresholds: [25, 50, 75, 100, 125, 150], icon: <Target className="w-4 h-4" />, drillKey: 'goals_for' },
-            { label: 'Matches Played', value: matches.length, thresholds: [10, 20, 30, 40, 50, 60], icon: <Calendar className="w-4 h-4" />, drillKey: 'result' },
+            { label: 'Assists', value: totalAssists, thresholds: [15, 30, 50, 75, 100, 125], icon: <Zap className="w-4 h-4" />, drillKey: 'assists' },
             { label: 'Wins', value: totalWins, thresholds: [10, 20, 30, 40, 50], icon: <Trophy className="w-4 h-4" />, drillKey: 'result' },
             { label: 'Clean Sheets', value: totalCS, thresholds: [5, 10, 15, 20, 25], icon: <Shield className="w-4 h-4" />, drillKey: 'goals_against' },
           ];
@@ -13079,7 +13130,16 @@ export default function App() {
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-gray-800/60">
-                        {matches.map((m) => {
+                        {matches.filter(m => {
+                          if (statDrillDown.venue === 'home' && m.venue && m.venue !== 'home') return false;
+                          if (statDrillDown.venue === 'home' && !m.venue) return true; // default
+                          if (statDrillDown.venue === 'away' && m.venue !== 'away') return false;
+                          if (statDrillDown.resultFilter) {
+                            const r = m.goals_for > m.goals_against ? 'W' : m.goals_for < m.goals_against ? 'L' : 'D';
+                            if (r !== statDrillDown.resultFilter) return false;
+                          }
+                          return true;
+                        }).map((m) => {
                         let displayValue: string = '-';
                         if (key === 'result') {
                           const r = m.goals_for > m.goals_against ? 'W' : m.goals_for < m.goals_against ? 'L' : 'D';
@@ -13313,7 +13373,7 @@ export default function App() {
                                     <span className="text-xs text-blue-400 ml-1.5">({ge.assist_player_name})</span>
                                   )}
                                 </div>
-                                <span className="text-[10px] text-gray-600 shrink-0">⚽</span>
+                                <Target className="w-3 h-3 text-gray-600 shrink-0" />
                               </div>
                             ))}
                         </div>
@@ -13416,8 +13476,8 @@ export default function App() {
                               <div key={ps.player_id} className="flex items-center justify-between px-3 py-1.5 rounded-lg bg-gray-800/30 hover:bg-gray-800/50 transition-colors cursor-pointer" onClick={() => { setViewingMatchId(null); navigateToPlayer(ps.name); }}>
                                 <span className="text-sm text-gray-300">{ps.name}</span>
                                 <div className="flex items-center gap-2">
-                                  {ps.goals > 0 && <span className="text-xs text-emerald-400 font-bold">⚽{ps.goals}{penGoals > 0 ? <span className="text-amber-400 font-normal ml-0.5">({penGoals}P)</span> : ''}</span>}
-                                  {ps.assists > 0 && <span className="text-xs text-blue-400 font-bold">🅰{ps.assists}</span>}
+                                  {ps.goals > 0 && <span className="text-xs text-emerald-400 font-bold">G{ps.goals}{penGoals > 0 ? <span className="text-amber-400 font-normal ml-0.5">({penGoals}P)</span> : ''}</span>}
+                                  {ps.assists > 0 && <span className="text-xs text-blue-400 font-bold">A{ps.assists}</span>}
                                   {(ps.yellow_cards || 0) > 0 && <div className="w-2.5 h-3.5 rounded-sm bg-yellow-400" />}
                                   {(ps.red_cards || 0) > 0 && <div className="w-2.5 h-3.5 rounded-sm bg-rose-500" />}
                                   {ps.rating && ps.rating > 0 && <span className={cn("text-xs font-bold px-1.5 py-0.5 rounded", getRatingColor(ps.rating), getRatingBg(ps.rating))}>{ps.rating.toFixed(1)}</span>}
@@ -14687,7 +14747,7 @@ GOOGLE_API_KEY=your_api_key`}
                         onClick={() => { setShowHotPlayers(false); navigateToPlayer(player.name); }}>
                         <div className="flex items-center gap-3">
                           <div className="flex-shrink-0 w-8 h-8 rounded-full flex items-center justify-center font-bold text-sm" style={{ backgroundColor: idx < 3 ? '#f97316' + '30' : '#1a1a2e', color: idx < 3 ? '#f97316' : '#6b7280' }}>
-                            {idx < 3 ? '\u{1F525}' : idx + 1}
+                            {idx < 3 ? <Flame className="w-4 h-4" /> : idx + 1}
                           </div>
                           <div className="flex-1 min-w-0">
                             <div className="flex items-center gap-2">
@@ -14754,27 +14814,27 @@ GOOGLE_API_KEY=your_api_key`}
                   {(() => {
                     if (playerStats.length === 0) return <p className="text-sm text-gray-500 text-center py-8">No player data available</p>;
 
-                    const awards: { title: string; medal: string; playerName: string; stat: string; icon: React.ReactNode }[] = [];
+                    const awards: { title: string; playerName: string; stat: string; icon: React.ReactNode }[] = [];
 
                     // Player of the Season: highest avg rating (min 10 appearances)
                     const ratedPlayers = playerStats.filter(p => p.avg_rating && p.avg_rating > 0 && p.matches_played >= 10);
                     if (ratedPlayers.length > 0) {
                       const best = [...ratedPlayers].sort((a, b) => (b.avg_rating || 0) - (a.avg_rating || 0))[0];
-                      awards.push({ title: 'Player of the Season', medal: '\u{1F947}', playerName: best.name, stat: `${(best.avg_rating || 0).toFixed(2)} avg rating (${best.matches_played} apps)`, icon: <Star className="w-5 h-5 text-amber-400" /> });
+                      awards.push({ title: 'Player of the Season', playerName: best.name, stat: `${(best.avg_rating || 0).toFixed(2)} avg rating (${best.matches_played} apps)`, icon: <Star className="w-5 h-5 text-amber-400" /> });
                     }
 
                     // Golden Boot
                     const scorers = playerStats.filter(p => p.goals > 0);
                     if (scorers.length > 0) {
                       const top = [...scorers].sort((a, b) => b.goals - a.goals)[0];
-                      awards.push({ title: 'Golden Boot', medal: '\u{1F948}', playerName: top.name, stat: `${top.goals} goals in ${top.matches_played} apps`, icon: <Target className="w-5 h-5 text-emerald-400" /> });
+                      awards.push({ title: 'Golden Boot', playerName: top.name, stat: `${top.goals} goals in ${top.matches_played} apps`, icon: <Target className="w-5 h-5 text-emerald-400" /> });
                     }
 
                     // Playmaker
                     const assisters = playerStats.filter(p => p.assists > 0);
                     if (assisters.length > 0) {
                       const top = [...assisters].sort((a, b) => b.assists - a.assists)[0];
-                      awards.push({ title: 'Playmaker of the Season', medal: '\u{1F949}', playerName: top.name, stat: `${top.assists} assists in ${top.matches_played} apps`, icon: <Zap className="w-5 h-5 text-blue-400" /> });
+                      awards.push({ title: 'Playmaker of the Season', playerName: top.name, stat: `${top.assists} assists in ${top.matches_played} apps`, icon: <Zap className="w-5 h-5 text-blue-400" /> });
                     }
 
                     // Mr. Consistent: lowest rating std deviation (min 10 apps)
@@ -14792,14 +14852,14 @@ GOOGLE_API_KEY=your_api_key`}
                         return { ...p, stdDev: Math.sqrt(variance) };
                       }).sort((a, b) => a.stdDev - b.stdDev);
                       if (withStdDev[0].stdDev < 999) {
-                        awards.push({ title: 'Mr. Consistent', medal: '\u{1F3C5}', playerName: withStdDev[0].name, stat: `Most reliable performer — rating varies by only ±${withStdDev[0].stdDev.toFixed(2)} per match (${withStdDev[0].matches_played} apps)`, icon: <Shield className="w-5 h-5 text-purple-400" /> });
+                        awards.push({ title: 'Mr. Consistent', playerName: withStdDev[0].name, stat: `Most reliable performer — rating varies by only ±${withStdDev[0].stdDev.toFixed(2)} per match (${withStdDev[0].matches_played} apps)`, icon: <Shield className="w-5 h-5 text-purple-400" /> });
                       }
                     }
 
                     // Best Partnership
                     if (goalPartnershipsData?.partnerships?.length > 0) {
                       const best = goalPartnershipsData.partnerships[0];
-                      awards.push({ title: 'Best Partnership', medal: '\u{1F91D}', playerName: `${best.assister_name} → ${best.scorer_name}`, stat: `${best.count} goal combinations`, icon: <Users className="w-5 h-5 text-pink-400" /> });
+                      awards.push({ title: 'Best Partnership', playerName: `${best.assister_name} → ${best.scorer_name}`, stat: `${best.count} goal combinations`, icon: <Users className="w-5 h-5 text-pink-400" /> });
                     }
 
                     if (awards.length === 0) return <p className="text-sm text-gray-500 text-center py-8">Not enough data for awards (need 10+ appearances)</p>;
@@ -14813,7 +14873,6 @@ GOOGLE_API_KEY=your_api_key`}
                           navigateToPlayer(name);
                         }}>
                         <div className="flex items-center gap-3">
-                          <div className="flex-shrink-0 text-2xl">{award.medal}</div>
                           <div className="flex-shrink-0 p-2 rounded-lg" style={{ backgroundColor: theme.primary + '20' }}>
                             {award.icon}
                           </div>
