@@ -661,9 +661,11 @@ function LeagueTableUploadModal({ seasonName, leagueMatchCount, existingCheckpoi
   })();
   const [matchesPlayed, setMatchesPlayed] = useState(defaultMilestone);
   const [label, setLabel] = useState('');
-  // Qualification rules — positions 1, 2, 3, 4, 13, 14 for a 14-team league
+  // Qualification rules — positions 1, 2, 3, 4, 13, 14 for a 14-team league.
+  // Position 1 is always the champion AND qualifies for CL (Qualifiers or
+  // Group Stage depending on the league's UEFA coefficient that season).
   const [qualRules, setQualRules] = useState<Record<number, string>>(() => ({
-    1: existingRules[1] || 'Champion',
+    1: existingRules[1] && existingRules[1] !== 'Champion' ? existingRules[1] : 'Champions League Qualifiers',
     2: existingRules[2] || 'Champions League Qualifiers',
     3: existingRules[3] || 'Europa League Qualifiers',
     4: existingRules[4] || 'Conference League Qualifiers',
@@ -742,8 +744,8 @@ function LeagueTableUploadModal({ seasonName, leagueMatchCount, existingCheckpoi
               <Trophy className="w-3.5 h-3.5 text-amber-400" />
               <span className="text-[10px] text-gray-400 uppercase font-semibold">Qualification rules (per position)</span>
             </div>
-            <p className="text-[9px] text-gray-600">Which competition does each position qualify for this season? The same rule will apply to every snapshot in this season.</p>
-            {qualRow(1, 'title')}
+            <p className="text-[9px] text-gray-600">Which competition does each position qualify for this season? The same rule will apply to every snapshot in this season. Position 1 is the champion AND qualifies for Champions League.</p>
+            {qualRow(1, 'champion + CL')}
             {qualRow(2, 'top 2')}
             {qualRow(3, 'top 3')}
             {qualRow(4, 'top 4')}
@@ -915,11 +917,22 @@ function TeamHistoryModal({ teamName, seasonId, seasonName, snapshots, qualRules
     }
   };
 
-  // Derived list: auto-qualifications based on the team's final position in this season + the rules
+  // Derived list: auto-qualifications based on the team's final position in this season + the rules.
+  // Position 1 (the champion) always earns BOTH the "Champion" title AND a CL qualification.
   const latestRow = rows[rows.length - 1];
-  const autoQualFromPosition = latestRow ? (qualRules[latestRow.position] || '') : '';
+  const autoQualFromPosition: string[] = (() => {
+    if (!latestRow) return [];
+    const pos = latestRow.position;
+    const rule = qualRules[pos];
+    if (pos === 1) {
+      const clRule = rule && rule !== 'Champion' ? rule : 'Champions League Qualifiers';
+      return ['Champion', clRule];
+    }
+    if (rule && rule !== 'None') return [rule];
+    return [];
+  })();
   const allQuals = Array.from(new Set([
-    ...(autoQualFromPosition && autoQualFromPosition !== 'None' ? [autoQualFromPosition] : []),
+    ...autoQualFromPosition,
     ...manualQuals,
   ]));
 
@@ -997,10 +1010,12 @@ function TeamHistoryModal({ teamName, seasonId, seasonName, snapshots, qualRules
             ) : (
               <div className="space-y-1.5 mb-2">
                 {allQuals.map(comp => {
-                  const isAuto = comp === autoQualFromPosition && !manualQuals.includes(comp);
+                  const isAuto = autoQualFromPosition.includes(comp) && !manualQuals.includes(comp);
+                  const isChampionBadge = comp === 'Champion';
                   return (
-                    <div key={comp} className="bg-[#0a0a15] rounded-lg border border-gray-800 px-3 py-2 flex items-center justify-between">
-                      <span className="text-xs text-white">{comp}</span>
+                    <div key={comp} className={cn("rounded-lg border px-3 py-2 flex items-center justify-between",
+                      isChampionBadge ? "bg-amber-500/10 border-amber-500/30" : "bg-[#0a0a15] border-gray-800")}>
+                      <span className={cn("text-xs", isChampionBadge ? "text-amber-300 font-bold" : "text-white")}>{comp}</span>
                       <div className="flex items-center gap-2">
                         {isAuto && <span className="text-[9px] text-gray-500 italic">auto (pos {latestRow?.position})</span>}
                         {!isAuto && (
@@ -11057,10 +11072,12 @@ export default function App() {
 
                             // Qualification label per position — first checks the user-defined rules
                             // stored in season_league_qualifications, then falls back to defaults.
-                            const qualLabel = (position: number): { text: string; color: string; borderColor: string; rowBg: string } | null => {
+                            // Position 1 gets TWO labels: "Champion" (the title) and the CL qualification.
+                            const qualLabel = (position: number): { text: string; secondary?: string; color: string; borderColor: string; rowBg: string } | null => {
                               const rule = leagueQualRules[position];
                               if (position === 1) {
-                                return { text: rule || 'Champion', color: 'text-amber-400', borderColor: 'border-l-amber-400', rowBg: 'bg-amber-500/5' };
+                                const clRule = rule && rule !== 'Champion' ? rule : 'Champions League Qualifiers';
+                                return { text: 'Champion', secondary: clRule, color: 'text-amber-400', borderColor: 'border-l-amber-400', rowBg: 'bg-amber-500/5' };
                               }
                               if (position === 2) {
                                 return { text: rule || 'CL Qualifiers', color: 'text-gray-300', borderColor: 'border-l-gray-300', rowBg: 'bg-gray-300/5' };
@@ -11107,7 +11124,12 @@ export default function App() {
                                   </td>
                                   <td className={cn("py-2 font-medium", teamColor)}>
                                     <div className="cursor-pointer hover:underline" onClick={() => setTeamHistoryModal({ teamName: e.team_name })}>{e.team_name}</div>
-                                    {qual && <div className={cn("text-[9px] italic opacity-80", qual.color)}>{qual.text}</div>}
+                                    {qual && (
+                                      <>
+                                        <div className={cn("text-[9px] italic opacity-80", qual.color)}>{qual.text}</div>
+                                        {qual.secondary && <div className={cn("text-[9px] italic opacity-70", qual.color)}>{qual.secondary}</div>}
+                                      </>
+                                    )}
                                   </td>
                                   <td className="py-2 text-center text-gray-300">{e.matches_played}</td>
                                   <td className="py-2 text-center text-gray-300">{e.wins}</td>
