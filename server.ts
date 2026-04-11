@@ -1218,6 +1218,48 @@ app.get('/api/seasons', async (req, res) => {
   res.json(seasons);
 });
 
+// Admin: find seasons/competitions where the number of matches exceeds the realistic maximum
+app.get('/api/admin/match-count-anomalies', async (_req, res) => {
+  try {
+    // Realistic per-season max match count per competition
+    const MAX_MATCHES: Record<string, number> = {
+      "Ligat Ha'Al": 36,
+      'State Cup': 10,
+      'Toto Cup': 10,
+      'Super Cup': 3,
+      'Champions League': 20,
+      'Europa League': 20,
+      'Conference League': 20,
+      'CL Qualifiers': 10,
+      'EL Qualifiers': 10,
+      'ECL Qualifiers': 10,
+    };
+    const rows: any[] = await db.all(`
+      SELECT m.season_id, s.name AS season_name, s.team_name, m.competition, COUNT(*) AS match_count
+      FROM matches m
+      JOIN seasons s ON s.id = m.season_id
+      GROUP BY m.season_id, s.name, s.team_name, m.competition
+      ORDER BY s.name DESC, m.competition
+    `);
+    const anomalies = rows
+      .map((r: any) => {
+        const max = MAX_MATCHES[r.competition];
+        if (max == null) return { ...r, max_allowed: null, excess: null, unknown_competition: true };
+        const count = Number(r.match_count);
+        return { ...r, match_count: count, max_allowed: max, excess: count - max };
+      })
+      .filter((r: any) => r.unknown_competition || (r.excess != null && r.excess > 0));
+    res.json({
+      limits: MAX_MATCHES,
+      anomaly_count: anomalies.length,
+      anomalies,
+    });
+  } catch (error: any) {
+    console.error('Error computing match count anomalies:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
 // Create a new season
 app.post('/api/seasons', async (req, res) => {
   const { name, team_name, team_color } = req.body;
