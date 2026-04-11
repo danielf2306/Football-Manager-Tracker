@@ -1625,6 +1625,150 @@ app.get('/api/admin/match-count-anomalies', async (_req, res) => {
   }
 });
 
+// Admin: one-time backup of local SQLite hall_of_fame table to Neon PostgreSQL.
+// Creates the table on Neon if missing, upserts every row preserving IDs, and
+// advances the id sequence so future SERIAL inserts don't collide. Idempotent.
+// Usage: POST /api/admin/backup-hall-of-fame-to-neon
+app.post('/api/admin/backup-hall-of-fame-to-neon', async (_req, res) => {
+  try {
+    if (!process.env.DATABASE_URL) {
+      return res.status(400).json({ error: 'DATABASE_URL not set — no Neon target configured' });
+    }
+    if (db.isPg) {
+      return res.status(400).json({
+        error: 'Current primary DB is already PostgreSQL. This script reads from SQLite.',
+      });
+    }
+
+    // Read every row from the local SQLite hall_of_fame table
+    const rows = await db.all('SELECT * FROM hall_of_fame ORDER BY id') as any[];
+    console.log(`[hof-backup] Read ${rows.length} row(s) from SQLite hall_of_fame`);
+
+    if (rows.length === 0) {
+      return res.json({
+        success: true,
+        message: 'SQLite hall_of_fame is empty — nothing to back up',
+        sqlite_rows: 0,
+      });
+    }
+
+    // Connect to Neon directly (independent from the background sync pool)
+    const { Pool } = await import('pg');
+    let connectionString = process.env.DATABASE_URL!;
+    connectionString = connectionString.replace(/[&?]channel_binding=[^&]*/g, '');
+    const pool = new Pool({
+      connectionString,
+      ssl: { rejectUnauthorized: false },
+      connectionTimeoutMillis: 10000,
+    });
+
+    const startTime = Date.now();
+    let insertedCount = 0;
+    let updatedCount = 0;
+    let neonBeforeCount = 0;
+    let neonAfterCount = 0;
+
+    const client = await pool.connect();
+    try {
+      // Ensure the table exists on Neon with a schema matching the SQLite version
+      await client.query(`
+        CREATE TABLE IF NOT EXISTS hall_of_fame (
+          id SERIAL PRIMARY KEY,
+          team_name TEXT NOT NULL,
+          category TEXT NOT NULL,
+          player_name TEXT,
+          value TEXT,
+          numeric_value INTEGER DEFAULT 0,
+          detail TEXT,
+          shirt_number INTEGER,
+          is_from_fm INTEGER DEFAULT 0,
+          sort_order INTEGER DEFAULT 0,
+          created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+      `);
+      await client.query('CREATE INDEX IF NOT EXISTS idx_hof_team_name ON hall_of_fame(team_name)');
+
+      // Capture pre-backup row count for the report
+      const beforeResult = await client.query('SELECT COUNT(*)::int AS count FROM hall_of_fame');
+      neonBeforeCount = beforeResult.rows[0].count;
+
+      // Upsert every SQLite row, preserving IDs. xmax=0 ⇒ this call inserted a new row.
+      await client.query('BEGIN');
+
+      for (const row of rows) {
+        const result = await client.query(
+          `INSERT INTO hall_of_fame
+             (id, team_name, category, player_name, value, numeric_value, detail, shirt_number, is_from_fm, sort_order, created_at)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10, COALESCE($11::timestamp, CURRENT_TIMESTAMP))
+           ON CONFLICT (id) DO UPDATE SET
+             team_name = EXCLUDED.team_name,
+             category = EXCLUDED.category,
+             player_name = EXCLUDED.player_name,
+             value = EXCLUDED.value,
+             numeric_value = EXCLUDED.numeric_value,
+             detail = EXCLUDED.detail,
+             shirt_number = EXCLUDED.shirt_number,
+             is_from_fm = EXCLUDED.is_from_fm,
+             sort_order = EXCLUDED.sort_order
+           RETURNING (xmax = 0) AS is_insert`,
+          [
+            row.id,
+            row.team_name,
+            row.category,
+            row.player_name,
+            row.value,
+            row.numeric_value ?? 0,
+            row.detail,
+            row.shirt_number,
+            row.is_from_fm ?? 0,
+            row.sort_order ?? 0,
+            row.created_at,
+          ]
+        );
+        if (result.rows[0]?.is_insert) insertedCount++;
+        else updatedCount++;
+      }
+
+      // Advance the SERIAL sequence past the largest backed-up ID so that future
+      // auto-generated inserts won't collide with existing rows
+      await client.query(
+        `SELECT setval(
+           pg_get_serial_sequence('hall_of_fame','id'),
+           GREATEST((SELECT COALESCE(MAX(id), 0) FROM hall_of_fame), 1),
+           true
+         )`
+      );
+
+      await client.query('COMMIT');
+
+      const afterResult = await client.query('SELECT COUNT(*)::int AS count FROM hall_of_fame');
+      neonAfterCount = afterResult.rows[0].count;
+    } catch (txErr) {
+      await client.query('ROLLBACK');
+      throw txErr;
+    } finally {
+      client.release();
+      await pool.end();
+    }
+
+    const elapsedMs = Date.now() - startTime;
+    console.log(`[hof-backup] Done in ${elapsedMs}ms — inserted=${insertedCount}, updated=${updatedCount}`);
+
+    res.json({
+      success: true,
+      elapsed_ms: elapsedMs,
+      sqlite_rows: rows.length,
+      neon_before_count: neonBeforeCount,
+      neon_after_count: neonAfterCount,
+      inserted: insertedCount,
+      updated: updatedCount,
+    });
+  } catch (err: any) {
+    console.error('[hof-backup] Error:', err);
+    res.status(500).json({ error: err.message || 'Unknown error' });
+  }
+});
+
 // Create a new season
 app.post('/api/seasons', async (req, res) => {
   const { name, team_name, team_color } = req.body;
