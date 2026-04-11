@@ -3831,6 +3831,130 @@ app.delete('/api/team-qualifications', async (req, res) => {
   }
 });
 
+// Cross-season history for a given team name. Returns one row per season
+// that either has a league-table entry for that team OR a manual historical
+// placement (e.g. "played in Liga Leumit this year"). Seasons with NEITHER
+// are still included with `has_data: false` so the UI can offer an 'add'
+// button.
+app.get('/api/team-history', async (req, res) => {
+  try {
+    const teamName = String(req.query.team_name || '').trim();
+    if (!teamName) return res.status(400).json({ error: 'team_name required' });
+    const seasons: any[] = await db.all(
+      'SELECT id, name, team_name AS user_team_name FROM seasons ORDER BY name ASC'
+    );
+    const result: any[] = [];
+    for (const s of seasons) {
+      // Find the latest league-table snapshot for this season
+      const snap = await db.get(
+        'SELECT id, matches_played_at_upload, uploaded_at FROM league_table_snapshots WHERE season_id = ? ORDER BY matches_played_at_upload DESC, uploaded_at DESC LIMIT 1',
+        s.id
+      ) as any;
+      let entry: any = null;
+      if (snap) {
+        entry = await db.get(
+          'SELECT * FROM league_table_entries WHERE snapshot_id = ? AND LOWER(TRIM(team_name)) = LOWER(TRIM(?))',
+          snap.id, teamName
+        );
+      }
+      // Manual historical placement (division / lower league)
+      const manual = await db.get(
+        'SELECT * FROM team_historical_placements WHERE season_id = ? AND LOWER(TRIM(team_name)) = LOWER(TRIM(?))',
+        s.id, teamName
+      ) as any;
+      // Manual qualifications for this team
+      const manualQuals: any[] = await db.all(
+        'SELECT competition FROM team_season_qualifications WHERE season_id = ? AND LOWER(TRIM(team_name)) = LOWER(TRIM(?))',
+        s.id, teamName
+      );
+      // Rule (auto-qualification based on position)
+      let rule: any = null;
+      if (entry) {
+        rule = await db.get(
+          'SELECT competition FROM season_league_qualifications WHERE season_id = ? AND position = ?',
+          s.id, entry.position
+        );
+      }
+      const hasData = !!entry || !!manual;
+      result.push({
+        season_id: s.id,
+        season_name: s.name,
+        is_user_team: (s.user_team_name || '').trim().toLowerCase() === teamName.toLowerCase(),
+        has_data: hasData,
+        entry: entry ? {
+          id: entry.id,
+          position: entry.position,
+          matches_played: entry.matches_played,
+          wins: entry.wins,
+          draws: entry.draws,
+          losses: entry.losses,
+          goals_for: entry.goals_for,
+          goals_against: entry.goals_against,
+          goal_difference: entry.goal_difference,
+          points: entry.points,
+          info_marker: entry.info_marker,
+        } : null,
+        placement: manual ? {
+          id: manual.id,
+          division: manual.division,
+          position: manual.position,
+          notes: manual.notes,
+        } : null,
+        auto_qualification: rule?.competition || null,
+        manual_qualifications: manualQuals.map((q: any) => q.competition),
+      });
+    }
+    res.json({ team_name: teamName, seasons: result });
+  } catch (error: any) {
+    console.error('Error fetching team history:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Manual historical placement (team played in a different division that season)
+app.post('/api/team-historical-placements', async (req, res) => {
+  try {
+    const { season_id, team_name, division, position, notes } = req.body || {};
+    if (!season_id || !team_name || !division) {
+      return res.status(400).json({ error: 'season_id, team_name and division are required' });
+    }
+    // Upsert: delete existing row for (season, team), then insert
+    await db.transaction(async (tx) => {
+      await tx.run(
+        'DELETE FROM team_historical_placements WHERE season_id = ? AND team_name = ?',
+        Number(season_id), String(team_name)
+      );
+      await tx.run(
+        'INSERT INTO team_historical_placements (season_id, team_name, division, position, notes) VALUES (?, ?, ?, ?, ?)',
+        Number(season_id), String(team_name), String(division),
+        position != null ? Number(position) : null,
+        notes != null ? String(notes) : null
+      );
+    });
+    res.json({ success: true });
+  } catch (error: any) {
+    console.error('Error saving historical placement:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+app.delete('/api/team-historical-placements', async (req, res) => {
+  try {
+    const season_id = Number(req.query.season_id);
+    const team_name = String(req.query.team_name || '');
+    if (!season_id || !team_name) {
+      return res.status(400).json({ error: 'season_id and team_name are required' });
+    }
+    await db.run(
+      'DELETE FROM team_historical_placements WHERE season_id = ? AND team_name = ?',
+      season_id, team_name
+    );
+    res.json({ success: true });
+  } catch (error: any) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
 // Update a single league-table entry (e.g. fix a position that was
 // mis-extracted by OCR, or manually override a team's finishing position).
 app.put('/api/league-table-entries/:id', async (req, res) => {

@@ -157,6 +157,17 @@ const PG_SCHEMA = `
     FOREIGN KEY (season_id) REFERENCES seasons (id),
     UNIQUE(season_id, team_name, competition)
   );
+
+  CREATE TABLE IF NOT EXISTS team_historical_placements (
+    id SERIAL PRIMARY KEY,
+    season_id INTEGER NOT NULL,
+    team_name TEXT NOT NULL,
+    division TEXT NOT NULL,
+    position INTEGER,
+    notes TEXT,
+    FOREIGN KEY (season_id) REFERENCES seasons (id),
+    UNIQUE(season_id, team_name)
+  );
 `;
 
 // ─── SQLite Schema (base tables, migrations add columns) ────────────────────
@@ -329,6 +340,17 @@ const LEAGUE_TABLE_SCHEMA = `
     competition TEXT NOT NULL,
     FOREIGN KEY (season_id) REFERENCES seasons (id),
     UNIQUE(season_id, team_name, competition)
+  );
+
+  CREATE TABLE IF NOT EXISTS team_historical_placements (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    season_id INTEGER NOT NULL,
+    team_name TEXT NOT NULL,
+    division TEXT NOT NULL,
+    position INTEGER,
+    notes TEXT,
+    FOREIGN KEY (season_id) REFERENCES seasons (id),
+    UNIQUE(season_id, team_name)
   );
 `;
 

@@ -798,147 +798,151 @@ function LeagueTableUploadModal({ seasonName, leagueMatchCount, existingCheckpoi
   );
 }
 
+// Israeli lower-division options (used when adding a historical placement for
+// a season where the team wasn't in the top flight). Other countries can be
+// added to this map later keyed by country code.
+const DIVISION_OPTIONS_BY_COUNTRY: Record<string, string[]> = {
+  israel: ["Ligat Ha'Al", 'Liga Leumit', 'Liga Alef', 'Liga Bet', 'Liga Gimel'],
+};
+const DEFAULT_DIVISION_OPTIONS = DIVISION_OPTIONS_BY_COUNTRY.israel;
+
 // ─── Team History Modal ─────────────────────────────────────────────────────
-function TeamHistoryModal({ teamName, seasonId, seasonName, snapshots, qualRules, onClose, onPositionUpdated }: {
+// Cross-season modal: fetches /api/team-history for the clicked team and
+// shows one row per season. Seasons with a league-table snapshot show the
+// team's position/record; seasons without show either a manual historical
+// placement (Liga Leumit / Liga Alef / etc.) or an "Add placement" CTA.
+function TeamHistoryModal({ teamName, onClose, onRefreshSnapshots }: {
   teamName: string;
-  seasonId: number;
-  seasonName: string;
-  snapshots: any[];
-  qualRules: Record<number, string>;
   onClose: () => void;
-  onPositionUpdated: () => Promise<void>;
+  onRefreshSnapshots?: () => Promise<void>;
 }) {
-  type HistoryRow = { snapshot_id: number; entry_id: number; matches_played: number; position: number; wins: number; draws: number; losses: number; points: number; gd: number; label?: string };
-  const [rows, setRows] = useState<HistoryRow[]>([]);
-  const [editingEntryId, setEditingEntryId] = useState<number | null>(null);
-  const [editPosition, setEditPosition] = useState<number>(0);
-  const [manualQuals, setManualQuals] = useState<string[]>([]);
-  const [newQual, setNewQual] = useState<string>('Europa League Group Stage');
+  type SeasonRow = {
+    season_id: number;
+    season_name: string;
+    is_user_team: boolean;
+    has_data: boolean;
+    entry: any;
+    placement: any;
+    auto_qualification: string | null;
+    manual_qualifications: string[];
+  };
+  const [seasonsData, setSeasonsData] = useState<SeasonRow[]>([]);
   const [loading, setLoading] = useState(false);
+  const [editingPositionFor, setEditingPositionFor] = useState<number | null>(null); // entry.id
+  const [editPositionValue, setEditPositionValue] = useState<number>(0);
+  const [placementForm, setPlacementForm] = useState<{ seasonId: number; division: string; position: string; notes: string } | null>(null);
+  const [qualForm, setQualForm] = useState<{ seasonId: number; competition: string } | null>(null);
 
-  useEffect(() => {
-    // Build position history from current season's snapshots
-    const normalized: HistoryRow[] = [];
-    const lower = teamName.trim().toLowerCase();
-    for (const s of snapshots) {
-      const entry = (s.entries || []).find((e: any) => (e.team_name || '').trim().toLowerCase() === lower);
-      if (entry) {
-        normalized.push({
-          snapshot_id: s.id,
-          entry_id: entry.id,
-          matches_played: entry.matches_played,
-          position: entry.position,
-          wins: entry.wins,
-          draws: entry.draws,
-          losses: entry.losses,
-          points: entry.points,
-          gd: entry.goal_difference,
-          label: s.label,
-        });
-      }
-    }
-    normalized.sort((a, b) => a.matches_played - b.matches_played);
-    setRows(normalized);
-  }, [teamName, snapshots]);
-
-  // Fetch manual European qualifications for this team in this season
-  const refreshManualQuals = async () => {
+  const fetchHistory = async () => {
     try {
-      const res = await fetch('/api/team-qualifications');
+      const res = await fetch(`/api/team-history?team_name=${encodeURIComponent(teamName)}`);
       if (!res.ok) return;
       const data = await res.json();
-      const forThisTeam = (data.rules || []).filter((r: any) =>
-        r.season_id === seasonId && (r.team_name || '').trim().toLowerCase() === teamName.trim().toLowerCase()
-      );
-      setManualQuals(forThisTeam.map((r: any) => r.competition));
+      setSeasonsData(Array.isArray(data?.seasons) ? data.seasons : []);
     } catch (e) {
-      console.error('Failed to fetch team qualifications:', e);
+      console.error('Failed to fetch team history:', e);
     }
   };
 
   useEffect(() => {
-    refreshManualQuals();
+    fetchHistory();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [teamName, seasonId]);
+  }, [teamName]);
 
-  const handleStartEditPos = (row: HistoryRow) => {
-    setEditingEntryId(row.entry_id);
-    setEditPosition(row.position);
-  };
-
-  const handleSavePos = async (row: HistoryRow) => {
+  const handleSavePosition = async (entryId: number) => {
     setLoading(true);
     try {
-      const res = await fetch(`/api/league-table-entries/${row.entry_id}`, {
+      const res = await fetch(`/api/league-table-entries/${entryId}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ position: editPosition }),
+        body: JSON.stringify({ position: editPositionValue }),
       });
-      if (!res.ok) throw new Error('Failed to update');
-      setEditingEntryId(null);
-      await onPositionUpdated();
+      if (!res.ok) throw new Error('Failed to update position');
+      setEditingPositionFor(null);
+      await fetchHistory();
+      if (onRefreshSnapshots) await onRefreshSnapshots();
     } catch (e: any) {
-      alert('Failed to save position: ' + (e.message || String(e)));
+      alert('Failed: ' + (e.message || String(e)));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleSavePlacement = async () => {
+    if (!placementForm) return;
+    setLoading(true);
+    try {
+      const res = await fetch('/api/team-historical-placements', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          season_id: placementForm.seasonId,
+          team_name: teamName,
+          division: placementForm.division,
+          position: placementForm.position ? Number(placementForm.position) : null,
+          notes: placementForm.notes || null,
+        }),
+      });
+      if (!res.ok) throw new Error('Failed to save placement');
+      setPlacementForm(null);
+      await fetchHistory();
+    } catch (e: any) {
+      alert('Failed: ' + (e.message || String(e)));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleDeletePlacement = async (seasonId: number) => {
+    setLoading(true);
+    try {
+      const res = await fetch(`/api/team-historical-placements?season_id=${seasonId}&team_name=${encodeURIComponent(teamName)}`, { method: 'DELETE' });
+      if (!res.ok) throw new Error('Failed to delete placement');
+      await fetchHistory();
+    } catch (e: any) {
+      alert('Failed: ' + (e.message || String(e)));
     } finally {
       setLoading(false);
     }
   };
 
   const handleAddQual = async () => {
-    if (!newQual || newQual === 'None') return;
+    if (!qualForm || !qualForm.competition) return;
     setLoading(true);
     try {
       const res = await fetch('/api/team-qualifications', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ season_id: seasonId, team_name: teamName, competition: newQual }),
+        body: JSON.stringify({ season_id: qualForm.seasonId, team_name: teamName, competition: qualForm.competition }),
       });
       if (!res.ok) throw new Error('Failed to add');
-      await refreshManualQuals();
+      setQualForm(null);
+      await fetchHistory();
     } catch (e: any) {
-      alert('Failed to add qualification: ' + (e.message || String(e)));
+      alert('Failed: ' + (e.message || String(e)));
     } finally {
       setLoading(false);
     }
   };
 
-  const handleRemoveQual = async (competition: string) => {
+  const handleRemoveQual = async (seasonId: number, competition: string) => {
     setLoading(true);
     try {
-      const res = await fetch(`/api/team-qualifications?season_id=${seasonId}&team_name=${encodeURIComponent(teamName)}&competition=${encodeURIComponent(competition)}`, {
-        method: 'DELETE',
-      });
-      if (!res.ok) throw new Error('Failed to remove');
-      await refreshManualQuals();
+      const res = await fetch(`/api/team-qualifications?season_id=${seasonId}&team_name=${encodeURIComponent(teamName)}&competition=${encodeURIComponent(competition)}`, { method: 'DELETE' });
+      if (!res.ok) throw new Error('Failed');
+      await fetchHistory();
     } catch (e: any) {
-      alert('Failed to remove qualification: ' + (e.message || String(e)));
+      alert('Failed: ' + (e.message || String(e)));
     } finally {
       setLoading(false);
     }
   };
 
-  // Derived list: auto-qualifications based on the team's final position in this season + the rules.
-  // Position 1 (the champion) always earns BOTH the "Champion" title AND a CL qualification.
-  const latestRow = rows[rows.length - 1];
-  const autoQualFromPosition: string[] = (() => {
-    if (!latestRow) return [];
-    const pos = latestRow.position;
-    const rule = qualRules[pos];
-    if (pos === 1) {
-      const clRule = rule && rule !== 'Champion' ? rule : 'Champions League Qualifiers';
-      return ['Champion', clRule];
-    }
-    if (rule && rule !== 'None') return [rule];
-    return [];
-  })();
-  const allQuals = Array.from(new Set([
-    ...autoQualFromPosition,
-    ...manualQuals,
-  ]));
+  const posColor = (pos: number) => pos === 1 ? 'text-amber-400' : pos === 2 ? 'text-gray-300' : pos <= 4 ? 'text-orange-400' : pos >= 13 ? 'text-rose-400' : 'text-white';
 
   return (
     <div className="fixed inset-0 z-[70] bg-black/60 flex items-center justify-center p-4" onClick={onClose}>
-      <div className="bg-[#12121c] border border-gray-700 rounded-2xl shadow-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
+      <div className="bg-[#12121c] border border-gray-700 rounded-2xl shadow-2xl max-w-xl w-full max-h-[90vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
         <div className="px-5 py-4 border-b border-gray-800 flex items-center justify-between sticky top-0 bg-[#12121c] z-10">
           <h3 className="text-lg font-bold text-white flex items-center gap-2">
             <Users className="w-5 h-5 text-emerald-400" />
@@ -947,101 +951,181 @@ function TeamHistoryModal({ teamName, seasonId, seasonName, snapshots, qualRules
           <button onClick={onClose} className="text-gray-500 hover:text-white"><X className="w-5 h-5" /></button>
         </div>
 
-        <div className="p-5 space-y-5">
-          {/* Position history in current season */}
-          <div>
-            <div className="flex items-center gap-1.5 mb-2">
-              <BarChart3 className="w-3.5 h-3.5 text-emerald-400" />
-              <span className="text-[10px] text-gray-400 uppercase font-semibold">Position history — {seasonName}</span>
-            </div>
-            {rows.length === 0 ? (
-              <p className="text-xs text-gray-500 italic">No snapshots yet.</p>
-            ) : (
-              <div className="space-y-1.5">
-                {rows.map(row => {
-                  const isEditing = editingEntryId === row.entry_id;
-                  return (
-                    <div key={row.entry_id} className="bg-[#0a0a15] rounded-lg border border-gray-800 px-3 py-2 flex items-center gap-2">
-                      <span className="text-[10px] text-gray-500 w-10 shrink-0">M{row.matches_played}</span>
-                      {isEditing ? (
-                        <input
-                          type="number"
-                          min={1}
-                          max={14}
-                          value={editPosition}
-                          onChange={e => setEditPosition(Number(e.target.value))}
-                          className="w-14 bg-[#12121c] border border-emerald-500/50 rounded-md px-2 py-0.5 text-center text-sm font-bold text-white focus:outline-none"
-                        />
-                      ) : (
-                        <span className="w-14 text-center">
-                          <span className={cn("text-sm font-bold", row.position === 1 ? 'text-amber-400' : row.position === 2 ? 'text-gray-300' : row.position <= 4 ? 'text-orange-400' : row.position >= 13 ? 'text-rose-400' : 'text-white')}>
-                            #{row.position}
-                          </span>
-                        </span>
-                      )}
-                      <span className="text-[10px] text-gray-400 flex-1">
-                        {row.wins}W {row.draws}D {row.losses}L · {row.points}pts · GD {row.gd > 0 ? `+${row.gd}` : row.gd}
-                      </span>
-                      {isEditing ? (
-                        <>
-                          <button onClick={() => handleSavePos(row)} disabled={loading} className="text-[10px] text-emerald-400 hover:text-emerald-300 font-semibold">Save</button>
-                          <button onClick={() => setEditingEntryId(null)} className="text-[10px] text-gray-500 hover:text-white">Cancel</button>
-                        </>
-                      ) : (
-                        <button onClick={() => handleStartEditPos(row)} className="text-gray-500 hover:text-emerald-400 transition-colors">
-                          <Edit2 className="w-3 h-3" />
-                        </button>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
+        <div className="p-5 space-y-3">
+          <p className="text-[10px] text-gray-500">Position history across every season we have data for. Click edit to change a position, or add a manual placement for seasons where this team wasn't in the top flight.</p>
 
-          {/* European qualifications for this team in this season */}
-          <div>
-            <div className="flex items-center gap-1.5 mb-2">
-              <Trophy className="w-3.5 h-3.5 text-amber-400" />
-              <span className="text-[10px] text-gray-400 uppercase font-semibold">European qualifications — {seasonName}</span>
-            </div>
-            {allQuals.length === 0 ? (
-              <p className="text-xs text-gray-500 italic mb-2">No qualifications recorded.</p>
-            ) : (
-              <div className="space-y-1.5 mb-2">
-                {allQuals.map(comp => {
-                  const isAuto = autoQualFromPosition.includes(comp) && !manualQuals.includes(comp);
-                  const isChampionBadge = comp === 'Champion';
-                  return (
-                    <div key={comp} className={cn("rounded-lg border px-3 py-2 flex items-center justify-between",
-                      isChampionBadge ? "bg-amber-500/10 border-amber-500/30" : "bg-[#0a0a15] border-gray-800")}>
-                      <span className={cn("text-xs", isChampionBadge ? "text-amber-300 font-bold" : "text-white")}>{comp}</span>
-                      <div className="flex items-center gap-2">
-                        {isAuto && <span className="text-[9px] text-gray-500 italic">auto (pos {latestRow?.position})</span>}
-                        {!isAuto && (
-                          <button onClick={() => handleRemoveQual(comp)} disabled={loading} className="text-rose-400 hover:text-rose-300 transition-colors">
-                            <X className="w-3 h-3" />
+          {seasonsData.length === 0 ? (
+            <p className="text-xs text-gray-500 italic py-4">Loading…</p>
+          ) : (
+            <div className="space-y-2">
+              {seasonsData.map(row => {
+                const entry = row.entry;
+                const placement = row.placement;
+                const editingThisRow = entry && editingPositionFor === entry.id;
+                const autoQuals: string[] = [];
+                if (entry) {
+                  if (entry.position === 1) {
+                    autoQuals.push('Champion');
+                    if (row.auto_qualification && row.auto_qualification !== 'Champion') {
+                      autoQuals.push(row.auto_qualification);
+                    } else {
+                      autoQuals.push('Champions League Qualifiers');
+                    }
+                  } else if (row.auto_qualification && row.auto_qualification !== 'None') {
+                    autoQuals.push(row.auto_qualification);
+                  }
+                }
+                const allQuals = Array.from(new Set([...autoQuals, ...(row.manual_qualifications || [])]));
+
+                return (
+                  <div key={row.season_id} className={cn("rounded-lg border p-3", row.is_user_team ? "border-emerald-500/30 bg-emerald-500/5" : "border-gray-800 bg-[#0a0a15]")}>
+                    <div className="flex items-center justify-between mb-2">
+                      <span className="text-sm font-bold text-white">{row.season_name}</span>
+                      {row.is_user_team && <span className="text-[9px] text-emerald-400 uppercase">user team</span>}
+                    </div>
+
+                    {/* Row body — one of: league entry / manual placement / empty */}
+                    {entry ? (
+                      <div className="flex items-center gap-3">
+                        {editingThisRow ? (
+                          <input
+                            type="number"
+                            min={1}
+                            max={24}
+                            value={editPositionValue}
+                            onChange={e => setEditPositionValue(Number(e.target.value))}
+                            className="w-14 bg-[#12121c] border border-emerald-500/50 rounded-md px-2 py-0.5 text-center text-sm font-bold text-white focus:outline-none"
+                          />
+                        ) : (
+                          <span className={cn("text-2xl font-extrabold w-12 text-center shrink-0", posColor(entry.position))}>#{entry.position}</span>
+                        )}
+                        <div className="flex-1 text-[11px] text-gray-300 space-y-0.5">
+                          <div>{entry.wins}W {entry.draws}D {entry.losses}L · <span className="font-bold text-white">{entry.points} pts</span></div>
+                          <div className="text-gray-500">Goals {entry.goals_for}:{entry.goals_against} · GD {entry.goal_difference > 0 ? `+${entry.goal_difference}` : entry.goal_difference} · {entry.matches_played} played</div>
+                        </div>
+                        {editingThisRow ? (
+                          <div className="flex gap-1">
+                            <button onClick={() => handleSavePosition(entry.id)} disabled={loading} className="text-[10px] text-emerald-400 hover:text-emerald-300 font-semibold">Save</button>
+                            <button onClick={() => setEditingPositionFor(null)} className="text-[10px] text-gray-500 hover:text-white">Cancel</button>
+                          </div>
+                        ) : (
+                          <button onClick={() => { setEditingPositionFor(entry.id); setEditPositionValue(entry.position); }} className="text-gray-500 hover:text-emerald-400 transition-colors" title="Edit position">
+                            <Edit2 className="w-3.5 h-3.5" />
                           </button>
                         )}
                       </div>
+                    ) : placement ? (
+                      <div className="flex items-center gap-3">
+                        <span className="text-base font-bold text-sky-400 shrink-0">{placement.division}</span>
+                        {placement.position != null && <span className="text-xs text-gray-400">#{placement.position}</span>}
+                        {placement.notes && <span className="text-[10px] text-gray-500 italic truncate">{placement.notes}</span>}
+                        <button onClick={() => setPlacementForm({ seasonId: row.season_id, division: placement.division, position: String(placement.position ?? ''), notes: placement.notes || '' })} className="text-gray-500 hover:text-emerald-400 ml-auto" title="Edit placement">
+                          <Edit2 className="w-3.5 h-3.5" />
+                        </button>
+                        <button onClick={() => handleDeletePlacement(row.season_id)} disabled={loading} className="text-gray-500 hover:text-rose-400" title="Delete placement">
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="flex items-center justify-between">
+                        <span className="text-[11px] text-gray-500 italic">No league data for this season.</span>
+                        <button
+                          onClick={() => setPlacementForm({ seasonId: row.season_id, division: DEFAULT_DIVISION_OPTIONS[1], position: '', notes: '' })}
+                          className="text-[10px] text-emerald-400 hover:text-emerald-300 font-semibold inline-flex items-center gap-1"
+                        >
+                          <Plus className="w-3 h-3" /> Add placement
+                        </button>
+                      </div>
+                    )}
+
+                    {/* Qualification chips */}
+                    {allQuals.length > 0 && (
+                      <div className="mt-2 flex flex-wrap gap-1">
+                        {allQuals.map(comp => {
+                          const isAuto = autoQuals.includes(comp) && !row.manual_qualifications.includes(comp);
+                          const isChamp = comp === 'Champion';
+                          return (
+                            <span key={comp} className={cn(
+                              "inline-flex items-center gap-1 text-[9px] px-1.5 py-0.5 rounded border",
+                              isChamp ? "bg-amber-500/15 border-amber-500/40 text-amber-300 font-bold" :
+                              isAuto ? "bg-gray-700/30 border-gray-700 text-gray-400" :
+                              "bg-sky-500/15 border-sky-500/30 text-sky-300"
+                            )}>
+                              {comp}
+                              {!isAuto && (
+                                <button onClick={() => handleRemoveQual(row.season_id, comp)} className="text-rose-400 hover:text-rose-300 ml-0.5">
+                                  <X className="w-2.5 h-2.5" />
+                                </button>
+                              )}
+                            </span>
+                          );
+                        })}
+                      </div>
+                    )}
+                    <div className="mt-2">
+                      <button onClick={() => setQualForm({ seasonId: row.season_id, competition: 'Europa League Group Stage' })} className="text-[9px] text-gray-500 hover:text-emerald-400 inline-flex items-center gap-0.5">
+                        <Plus className="w-2.5 h-2.5" /> Add European qualification
+                      </button>
                     </div>
-                  );
-                })}
-              </div>
-            )}
-            <div className="flex gap-2 items-center">
-              <select
-                value={newQual}
-                onChange={e => setNewQual(e.target.value)}
-                className="flex-1 bg-[#0a0a15] border border-gray-700 rounded-md px-2 py-1.5 text-xs text-white focus:outline-none focus:border-gray-500"
-              >
-                {LEAGUE_QUAL_OPTIONS.filter(o => o !== 'None' && o !== 'Champion' && o !== 'Relegation').map(o => <option key={o} value={o}>{o}</option>)}
-              </select>
-              <Button size="sm" onClick={handleAddQual} disabled={loading} className="bg-emerald-600 hover:bg-emerald-500">
-                <Plus className="w-3 h-3 mr-1" /> Add
-              </Button>
+
+                    {/* Inline placement form */}
+                    {placementForm?.seasonId === row.season_id && (
+                      <div className="mt-3 p-3 bg-[#12121c] border border-gray-700 rounded-lg space-y-2">
+                        <div className="text-[10px] text-gray-400 uppercase font-semibold">Add / Edit placement</div>
+                        <div className="flex gap-2">
+                          <select
+                            value={placementForm.division}
+                            onChange={e => setPlacementForm({ ...placementForm, division: e.target.value })}
+                            className="flex-1 bg-[#0a0a15] border border-gray-700 rounded-md px-2 py-1 text-xs text-white focus:outline-none"
+                          >
+                            {DEFAULT_DIVISION_OPTIONS.map(d => <option key={d} value={d}>{d}</option>)}
+                          </select>
+                          <input
+                            type="number"
+                            placeholder="Pos"
+                            min={1}
+                            max={30}
+                            value={placementForm.position}
+                            onChange={e => setPlacementForm({ ...placementForm, position: e.target.value })}
+                            className="w-16 bg-[#0a0a15] border border-gray-700 rounded-md px-2 py-1 text-xs text-white focus:outline-none"
+                          />
+                        </div>
+                        <input
+                          type="text"
+                          placeholder="Notes (optional)"
+                          value={placementForm.notes}
+                          onChange={e => setPlacementForm({ ...placementForm, notes: e.target.value })}
+                          className="w-full bg-[#0a0a15] border border-gray-700 rounded-md px-2 py-1 text-xs text-white focus:outline-none"
+                        />
+                        <div className="flex gap-2 justify-end">
+                          <button onClick={() => setPlacementForm(null)} className="text-[10px] text-gray-500 hover:text-white">Cancel</button>
+                          <button onClick={handleSavePlacement} disabled={loading} className="text-[10px] text-emerald-400 hover:text-emerald-300 font-semibold">Save</button>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Inline qualification form */}
+                    {qualForm?.seasonId === row.season_id && (
+                      <div className="mt-3 p-3 bg-[#12121c] border border-gray-700 rounded-lg space-y-2">
+                        <div className="text-[10px] text-gray-400 uppercase font-semibold">Add European qualification</div>
+                        <select
+                          value={qualForm.competition}
+                          onChange={e => setQualForm({ ...qualForm, competition: e.target.value })}
+                          className="w-full bg-[#0a0a15] border border-gray-700 rounded-md px-2 py-1 text-xs text-white focus:outline-none"
+                        >
+                          {LEAGUE_QUAL_OPTIONS.filter(o => o !== 'None' && o !== 'Champion' && o !== 'Relegation').map(o => <option key={o} value={o}>{o}</option>)}
+                        </select>
+                        <div className="flex gap-2 justify-end">
+                          <button onClick={() => setQualForm(null)} className="text-[10px] text-gray-500 hover:text-white">Cancel</button>
+                          <button onClick={handleAddQual} disabled={loading} className="text-[10px] text-emerald-400 hover:text-emerald-300 font-semibold">Add</button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
             </div>
-          </div>
+          )}
         </div>
       </div>
     </div>
@@ -3847,15 +3931,11 @@ export default function App() {
       )}
 
       {/* Team history modal (clicking on a team in the league table) */}
-      {teamHistoryModal && selectedSeason && (
+      {teamHistoryModal && (
         <TeamHistoryModal
           teamName={teamHistoryModal.teamName}
-          seasonId={selectedSeason.id}
-          seasonName={selectedSeason.name}
-          snapshots={leagueTableSnapshots}
-          qualRules={leagueQualRules}
           onClose={() => setTeamHistoryModal(null)}
-          onPositionUpdated={async () => {
+          onRefreshSnapshots={async () => {
             if (selectedSeason) await fetchLeagueTableSnapshots(selectedSeason.id);
           }}
         />
