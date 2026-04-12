@@ -1577,8 +1577,12 @@ async function resolveLigatHaAlMaxForSeason(seasonId: number, userTeamName: stri
       seasonId
     ) as any;
     if (!snap) return defaultMax;
+    // Case/whitespace-insensitive match: league-table entries parsed from
+    // OCR can differ in casing/whitespace from the user's configured team
+    // name. Without this, the anomaly detector silently falls back to the
+    // 36-match max for relegation-playoff seasons and mis-flags them.
     const entry = await db.get(
-      'SELECT position FROM league_table_entries WHERE snapshot_id = ? AND team_name = ?',
+      'SELECT position FROM league_table_entries WHERE snapshot_id = ? AND LOWER(TRIM(team_name)) = LOWER(TRIM(?))',
       snap.id, userTeamName
     ) as any;
     if (!entry) return defaultMax;
@@ -3692,7 +3696,7 @@ app.post('/api/seasons/:id/league-tables', async (req, res) => {
         ) as any;
         if (ourEntry?.info_marker === 'C') {
           const existingTrophy = await db.get(
-            "SELECT id FROM season_trophies WHERE season_id = ? AND competition = 'Ligat Ha\\'Al'",
+            "SELECT id FROM season_trophies WHERE season_id = ? AND competition = 'Ligat Ha''Al'",
             seasonId
           ) as any;
           if (!existingTrophy) {
@@ -3821,8 +3825,11 @@ app.delete('/api/team-qualifications', async (req, res) => {
     if (!season_id || !team_name || !competition) {
       return res.status(400).json({ error: 'season_id, team_name and competition are required' });
     }
+    // Case/whitespace-insensitive match so deletions line up with the
+    // reads in /api/team-history which normalise the team name via
+    // LOWER(TRIM(team_name)).
     await db.run(
-      'DELETE FROM team_season_qualifications WHERE season_id = ? AND team_name = ? AND competition = ?',
+      'DELETE FROM team_season_qualifications WHERE season_id = ? AND LOWER(TRIM(team_name)) = LOWER(TRIM(?)) AND competition = ?',
       season_id, team_name, competition
     );
     res.json({ success: true });
@@ -3918,15 +3925,21 @@ app.post('/api/team-historical-placements', async (req, res) => {
     if (!season_id || !team_name || !division) {
       return res.status(400).json({ error: 'season_id, team_name and division are required' });
     }
-    // Upsert: delete existing row for (season, team), then insert
+    // Upsert: delete any existing row for (season, team) — matched
+    // case-insensitively to stay consistent with the read side
+    // (/api/team-history uses LOWER(TRIM(team_name)) for lookups), then
+    // insert a fresh row. Without the case-insensitive match, an entry
+    // saved under one casing could not be updated/replaced via the UI,
+    // and the UNIQUE(season_id, team_name) constraint would either
+    // silently diverge into duplicates or fail on re-save.
     await db.transaction(async (tx) => {
       await tx.run(
-        'DELETE FROM team_historical_placements WHERE season_id = ? AND team_name = ?',
+        'DELETE FROM team_historical_placements WHERE season_id = ? AND LOWER(TRIM(team_name)) = LOWER(TRIM(?))',
         Number(season_id), String(team_name)
       );
       await tx.run(
         'INSERT INTO team_historical_placements (season_id, team_name, division, position, notes) VALUES (?, ?, ?, ?, ?)',
-        Number(season_id), String(team_name), String(division),
+        Number(season_id), String(team_name).trim(), String(division),
         position != null ? Number(position) : null,
         notes != null ? String(notes) : null
       );
@@ -3945,8 +3958,12 @@ app.delete('/api/team-historical-placements', async (req, res) => {
     if (!season_id || !team_name) {
       return res.status(400).json({ error: 'season_id and team_name are required' });
     }
+    // Match the read side (/api/team-history) which compares team names
+    // case-insensitively after trimming. Without this, a row saved as
+    // "Maccabi Haifa" could not be deleted via a UI that may pass
+    // "maccabi haifa" (or a trimmed variant from a different source).
     await db.run(
-      'DELETE FROM team_historical_placements WHERE season_id = ? AND team_name = ?',
+      'DELETE FROM team_historical_placements WHERE season_id = ? AND LOWER(TRIM(team_name)) = LOWER(TRIM(?))',
       season_id, team_name
     );
     res.json({ success: true });
