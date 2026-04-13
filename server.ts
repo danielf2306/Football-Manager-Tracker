@@ -973,7 +973,7 @@ app.post('/api/player-split', async (req, res) => {
     try {
       for (const matchId of matchIdsToMove) {
         await db.run(
-          'UPDATE match_goals SET scorer_player_id = ? WHERE scorer_player_id = ? AND match_id = ?',
+          'UPDATE match_goals SET player_id = ? WHERE player_id = ? AND match_id = ?',
           newPlayer.id, origPlayer.id, matchId
         );
         await db.run(
@@ -1005,7 +1005,7 @@ app.post('/api/player-merge', async (req, res) => {
     await db.run('UPDATE match_player_stats SET player_id = ? WHERE player_id = ?', target.id, source.id);
     // Move match_goals
     try {
-      await db.run('UPDATE match_goals SET scorer_player_id = ? WHERE scorer_player_id = ?', target.id, source.id);
+      await db.run('UPDATE match_goals SET player_id = ? WHERE player_id = ?', target.id, source.id);
       await db.run('UPDATE match_goals SET assist_player_id = ? WHERE assist_player_id = ?', target.id, source.id);
     } catch (_) {}
     // Delete source player
@@ -2755,7 +2755,7 @@ app.post('/api/upload-stats', async (req, res) => {
           - OWN GOALS: ONLY mark a goal as is_own_goal=true if you see the EXPLICIT text "o.g." or "o.g" next to a player's name in the match events timeline. This means one of YOUR players accidentally scored into their own net. The player_name should be YOUR player who scored the own goal. IMPORTANT: Regular goals scored by opponent players are NOT own goals — do NOT extract opponent goals at all. Only extract goals scored by YOUR team's players (and own goals explicitly marked with "o.g.").
           - ASSISTS IN GOAL EVENTS: In the match events timeline, each goal event may show TWO player names — the SCORER and the ASSISTER.
             * HOME matches: The scorer name appears on the LEFT side, the assister name on the RIGHT side.
-            * AWAY matches: The scorer name appears on the RIGHT side, the assister name also on the RIGHT side (below or next to the scorer).
+            * AWAY matches: The scorer name appears on the RIGHT side, the assister name on the LEFT side.
             * If you can identify the assister for a goal, set assist_player_name to that player's name.
             * The assist_player_name MUST be one of YOUR team's players (not an opponent).
             * If no assister is visible for a goal, omit assist_player_name or set it to null.
