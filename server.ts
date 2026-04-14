@@ -3822,7 +3822,7 @@ app.delete('/api/team-qualifications', async (req, res) => {
       return res.status(400).json({ error: 'season_id, team_name and competition are required' });
     }
     await db.run(
-      'DELETE FROM team_season_qualifications WHERE season_id = ? AND team_name = ? AND competition = ?',
+      'DELETE FROM team_season_qualifications WHERE season_id = ? AND LOWER(TRIM(team_name)) = LOWER(TRIM(?)) AND competition = ?',
       season_id, team_name, competition
     );
     res.json({ success: true });
@@ -3921,7 +3921,7 @@ app.post('/api/team-historical-placements', async (req, res) => {
     // Upsert: delete existing row for (season, team), then insert
     await db.transaction(async (tx) => {
       await tx.run(
-        'DELETE FROM team_historical_placements WHERE season_id = ? AND team_name = ?',
+        'DELETE FROM team_historical_placements WHERE season_id = ? AND LOWER(TRIM(team_name)) = LOWER(TRIM(?))',
         Number(season_id), String(team_name)
       );
       await tx.run(
@@ -3946,7 +3946,7 @@ app.delete('/api/team-historical-placements', async (req, res) => {
       return res.status(400).json({ error: 'season_id and team_name are required' });
     }
     await db.run(
-      'DELETE FROM team_historical_placements WHERE season_id = ? AND team_name = ?',
+      'DELETE FROM team_historical_placements WHERE season_id = ? AND LOWER(TRIM(team_name)) = LOWER(TRIM(?))',
       season_id, team_name
     );
     res.json({ success: true });

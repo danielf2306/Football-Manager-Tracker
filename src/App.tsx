@@ -682,19 +682,28 @@ function LeagueTableUploadModal({ seasonName, leagueMatchCount, existingCheckpoi
     reader.readAsDataURL(file);
   };
 
-  const qualRow = (position: number, helpText: string) => (
-    <div key={position} className="flex items-center gap-2 text-[11px]">
-      <span className="text-gray-400 w-16 shrink-0">Pos {position}</span>
-      <select
-        className="flex-1 bg-[#0a0a15] border border-gray-700 rounded-md px-2 py-1 text-white text-xs focus:outline-none focus:border-gray-500"
-        value={qualRules[position] || 'None'}
-        onChange={e => setQualRules({ ...qualRules, [position]: e.target.value })}
-      >
-        {LEAGUE_QUAL_OPTIONS.map(o => <option key={o} value={o}>{o}</option>)}
-      </select>
-      <span className="text-[9px] text-gray-600 w-20 text-right shrink-0">{helpText}</span>
-    </div>
-  );
+  const qualRow = (position: number, helpText: string) => {
+    // 'Champion' is implicit for position 1 — never show it in the dropdown.
+    // 'Relegation' only makes sense for the drop-zone positions (13/14).
+    const options = LEAGUE_QUAL_OPTIONS.filter(o => {
+      if (o === 'Champion') return false;
+      if (o === 'Relegation') return position >= 13;
+      return true;
+    });
+    return (
+      <div key={position} className="flex items-center gap-2 text-[11px]">
+        <span className="text-gray-400 w-16 shrink-0">Pos {position}</span>
+        <select
+          className="flex-1 bg-[#0a0a15] border border-gray-700 rounded-md px-2 py-1 text-white text-xs focus:outline-none focus:border-gray-500"
+          value={qualRules[position] || 'None'}
+          onChange={e => setQualRules({ ...qualRules, [position]: e.target.value })}
+        >
+          {options.map(o => <option key={o} value={o}>{o}</option>)}
+        </select>
+        <span className="text-[9px] text-gray-600 w-20 text-right shrink-0">{helpText}</span>
+      </div>
+    );
+  };
 
   return (
     <div className="fixed inset-0 z-[70] bg-black/60 flex items-center justify-center p-4" onClick={onClose}>
