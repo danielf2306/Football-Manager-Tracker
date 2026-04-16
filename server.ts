@@ -973,7 +973,7 @@ app.post('/api/player-split', async (req, res) => {
     try {
       for (const matchId of matchIdsToMove) {
         await db.run(
-          'UPDATE match_goals SET scorer_player_id = ? WHERE scorer_player_id = ? AND match_id = ?',
+          'UPDATE match_goals SET player_id = ? WHERE player_id = ? AND match_id = ?',
           newPlayer.id, origPlayer.id, matchId
         );
         await db.run(
@@ -1005,7 +1005,7 @@ app.post('/api/player-merge', async (req, res) => {
     await db.run('UPDATE match_player_stats SET player_id = ? WHERE player_id = ?', target.id, source.id);
     // Move match_goals
     try {
-      await db.run('UPDATE match_goals SET scorer_player_id = ? WHERE scorer_player_id = ?', target.id, source.id);
+      await db.run('UPDATE match_goals SET player_id = ? WHERE player_id = ?', target.id, source.id);
       await db.run('UPDATE match_goals SET assist_player_id = ? WHERE assist_player_id = ?', target.id, source.id);
     } catch (_) {}
     // Delete source player
@@ -3692,13 +3692,13 @@ app.post('/api/seasons/:id/league-tables', async (req, res) => {
         ) as any;
         if (ourEntry?.info_marker === 'C') {
           const existingTrophy = await db.get(
-            "SELECT id FROM season_trophies WHERE season_id = ? AND competition = 'Ligat Ha\\'Al'",
-            seasonId
+            "SELECT id FROM season_trophies WHERE season_id = ? AND competition = ?",
+            seasonId, "Ligat Ha'Al"
           ) as any;
           if (!existingTrophy) {
             await db.run(
-              "INSERT INTO season_trophies (season_id, competition, result) VALUES (?, 'Ligat Ha''Al', 'winner')",
-              seasonId
+              "INSERT INTO season_trophies (season_id, competition, result) VALUES (?, ?, ?)",
+              seasonId, "Ligat Ha'Al", "winner"
             );
           }
         }
