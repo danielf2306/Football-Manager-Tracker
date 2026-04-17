@@ -973,7 +973,7 @@ app.post('/api/player-split', async (req, res) => {
     try {
       for (const matchId of matchIdsToMove) {
         await db.run(
-          'UPDATE match_goals SET scorer_player_id = ? WHERE scorer_player_id = ? AND match_id = ?',
+          'UPDATE match_goals SET player_id = ? WHERE player_id = ? AND match_id = ?',
           newPlayer.id, origPlayer.id, matchId
         );
         await db.run(
@@ -1005,7 +1005,7 @@ app.post('/api/player-merge', async (req, res) => {
     await db.run('UPDATE match_player_stats SET player_id = ? WHERE player_id = ?', target.id, source.id);
     // Move match_goals
     try {
-      await db.run('UPDATE match_goals SET scorer_player_id = ? WHERE scorer_player_id = ?', target.id, source.id);
+      await db.run('UPDATE match_goals SET player_id = ? WHERE player_id = ?', target.id, source.id);
       await db.run('UPDATE match_goals SET assist_player_id = ? WHERE assist_player_id = ?', target.id, source.id);
     } catch (_) {}
     // Delete source player
@@ -3019,8 +3019,8 @@ app.post('/api/upload-stats', async (req, res) => {
           }
           if (m.goal_events) {
             for (const ge of m.goal_events) {
-              if (ge.scorer === oldName) ge.scorer = newName;
-              if (ge.assister === oldName) ge.assister = newName;
+              if (ge.player_name === oldName) ge.player_name = newName;
+              if (ge.assist_player_name === oldName) ge.assist_player_name = newName;
             }
           }
         }
@@ -3050,7 +3050,7 @@ app.post('/api/upload-stats', async (req, res) => {
           m.players = m.players.filter((p: any) => !skipSet.has(p.name));
         }
         if (m.goal_events && Array.isArray(m.goal_events)) {
-          m.goal_events = m.goal_events.filter((ge: any) => !skipSet.has(ge.scorer) && !skipSet.has(ge.assister));
+          m.goal_events = m.goal_events.filter((ge: any) => !skipSet.has(ge.player_name) && !skipSet.has(ge.assist_player_name));
         }
       }
     }
@@ -3107,8 +3107,8 @@ app.post('/api/upload-stats', async (req, res) => {
         }
         if (m.goal_events) {
           for (const ge of m.goal_events) {
-            if (ge.scorer === ocrName) ge.scorer = resolvedName;
-            if (ge.assister === ocrName) ge.assister = resolvedName;
+            if (ge.player_name === ocrName) ge.player_name = resolvedName;
+            if (ge.assist_player_name === ocrName) ge.assist_player_name = resolvedName;
           }
         }
       }
