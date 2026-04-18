@@ -5039,13 +5039,13 @@ export default function App() {
                 onClick={() => setStatDetailModal({ label: 'Goals Scored', statKey: '__basic_goalsFor', higherIsBetter: true })}>
                 <p className="text-[10px] sm:text-xs text-gray-400 font-semibold uppercase mb-1">Goals Scored</p>
                 <p className="text-xl sm:text-2xl font-bold text-white">{teamOverviewData.record.goalsFor}</p>
-                <p className="text-[10px] text-gray-600">{(teamOverviewData.record.goalsFor / teamOverviewData.record.totalMatches).toFixed(2)}/match</p>
+                <p className="text-[10px] text-gray-600">{teamOverviewData.record.totalMatches > 0 ? (teamOverviewData.record.goalsFor / teamOverviewData.record.totalMatches).toFixed(2) : '0.00'}/match</p>
               </button>
               <button className="bg-[#12121c] rounded-xl border border-gray-800 p-3 sm:p-4 text-center hover:border-gray-600 transition-colors"
                 onClick={() => setStatDetailModal({ label: 'Goals Against', statKey: '__basic_goalsAgainst', higherIsBetter: false })}>
                 <p className="text-[10px] sm:text-xs text-gray-400 font-semibold uppercase mb-1">Goals Against</p>
                 <p className="text-xl sm:text-2xl font-bold text-white">{teamOverviewData.record.goalsAgainst}</p>
-                <p className="text-[10px] text-gray-600">{(teamOverviewData.record.goalsAgainst / teamOverviewData.record.totalMatches).toFixed(2)}/match</p>
+                <p className="text-[10px] text-gray-600">{teamOverviewData.record.totalMatches > 0 ? (teamOverviewData.record.goalsAgainst / teamOverviewData.record.totalMatches).toFixed(2) : '0.00'}/match</p>
               </button>
               <button className="bg-[#12121c] rounded-xl border border-gray-800 p-3 sm:p-4 text-center hover:border-gray-600 transition-colors"
                 onClick={() => setStatDetailModal({ label: 'Clean Sheets', statKey: '__basic_cleanSheets', higherIsBetter: true })}>
