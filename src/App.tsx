@@ -2593,7 +2593,7 @@ export default function App() {
   };
 
   const compressImageFile = (file: File): Promise<string> => {
-    return new Promise<string>((resolve) => {
+    return new Promise<string>((resolve, reject) => {
       const reader = new FileReader();
       reader.onloadend = () => {
         const img = new window.Image();
@@ -2626,8 +2626,10 @@ export default function App() {
             resolve(reader.result as string);
           }
         };
+        img.onerror = () => reject(new Error('Failed to load image'));
         img.src = reader.result as string;
       };
+      reader.onerror = () => reject(new Error('Failed to read file'));
       reader.readAsDataURL(file);
     });
   };
@@ -3620,6 +3622,7 @@ export default function App() {
                 setNotificationModal({
                   title: 'Cloud Sync',
                   message: 'Push local data to cloud or pull from cloud?',
+                  type: 'info',
                   showCancel: true,
                   confirmLabel: 'Push to Cloud',
                   onConfirm: () => { setNotificationModal(null); pushToCloud(); },
@@ -3750,6 +3753,7 @@ export default function App() {
                 setNotificationModal({
                   title: 'Backup',
                   message: 'Would you like to export (download) or import (upload) a backup file?',
+                  type: 'info',
                   showCancel: true,
                   confirmLabel: 'Export',
                   onConfirm: () => { setNotificationModal(null); handleExport(); },
@@ -9540,6 +9544,7 @@ export default function App() {
                             setNotificationModal({
                               title: 'Reset Goals',
                               message: `Reset all goals for ${selectedPlayerCard.name} in this season (${selectedSeason.name})? This cannot be undone.`,
+                              type: 'warning',
                               showCancel: true,
                               confirmLabel: 'Reset',
                               onConfirm: async () => {
@@ -9566,6 +9571,7 @@ export default function App() {
                             setNotificationModal({
                               title: 'Reset Assists',
                               message: `Reset all assists for ${selectedPlayerCard.name} in this season (${selectedSeason.name})? This cannot be undone.`,
+                              type: 'warning',
                               showCancel: true,
                               confirmLabel: 'Reset',
                               onConfirm: async () => {

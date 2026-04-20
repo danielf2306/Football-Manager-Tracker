@@ -973,7 +973,7 @@ app.post('/api/player-split', async (req, res) => {
     try {
       for (const matchId of matchIdsToMove) {
         await db.run(
-          'UPDATE match_goals SET scorer_player_id = ? WHERE scorer_player_id = ? AND match_id = ?',
+          'UPDATE match_goals SET player_id = ? WHERE player_id = ? AND match_id = ?',
           newPlayer.id, origPlayer.id, matchId
         );
         await db.run(
@@ -1005,7 +1005,7 @@ app.post('/api/player-merge', async (req, res) => {
     await db.run('UPDATE match_player_stats SET player_id = ? WHERE player_id = ?', target.id, source.id);
     // Move match_goals
     try {
-      await db.run('UPDATE match_goals SET scorer_player_id = ? WHERE scorer_player_id = ?', target.id, source.id);
+      await db.run('UPDATE match_goals SET player_id = ? WHERE player_id = ?', target.id, source.id);
       await db.run('UPDATE match_goals SET assist_player_id = ? WHERE assist_player_id = ?', target.id, source.id);
     } catch (_) {}
     // Delete source player
@@ -1214,8 +1214,12 @@ app.post('/api/fix-duplicate-assists', async (req, res) => {
 
 // Get all seasons
 app.get('/api/seasons', async (req, res) => {
-  const seasons = await db.all("SELECT * FROM seasons ORDER BY CAST(SUBSTR(name, 1, 4) AS INTEGER) DESC, name DESC");
-  res.json(seasons);
+  try {
+    const seasons = await db.all("SELECT * FROM seasons ORDER BY CAST(SUBSTR(name, 1, 4) AS INTEGER) DESC, name DESC");
+    res.json(seasons);
+  } catch (error: any) {
+    res.status(500).json({ error: error.message });
+  }
 });
 
 // Admin: full opponent-count breakdown for a single season's Ligat Ha'Al
@@ -2478,18 +2482,22 @@ app.delete('/api/matches/:id', async (req, res) => {
 });
 
 // Restore a deleted match (for undo)
+const VALID_MATCH_COLS = new Set(['id','season_id','created_at','opponent','competition','goals_for','goals_against','possession','xg','oppda','shot_conversion','match_date','shots_on_target','total_shots','penalties_won','penalties_scored','corners','fouls','crosses_completed','crosses_total','clear_cut_chances','pass_accuracy','woodwork','final_third_passes','offsides','own_goals','venue','opponent_manager','opponent_formation','has_advanced_stats']);
+const VALID_MPS_COLS = new Set(['id','match_id','player_id','goals','assists','rating','yellow_cards','red_cards']);
+const VALID_MG_COLS = new Set(['id','match_id','player_id','minute','is_own_goal','is_penalty','og_player_name','assist_player_id']);
+
 app.post('/api/matches/restore', async (req, res) => {
   const { match, playerStats, goalEvents } = req.body;
   if (!match) return res.status(400).json({ error: 'match data is required' });
 
   try {
     await db.transaction(async (tx) => {
-      const cols = Object.keys(match);
+      const cols = Object.keys(match).filter(c => VALID_MATCH_COLS.has(c));
       const placeholders = cols.map(() => '?').join(', ');
       await tx.run(`INSERT OR REPLACE INTO matches (${cols.join(', ')}) VALUES (${placeholders})`, ...cols.map(c => match[c]));
 
       if (playerStats && playerStats.length > 0) {
-        const psCols = Object.keys(playerStats[0]);
+        const psCols = Object.keys(playerStats[0]).filter(c => VALID_MPS_COLS.has(c));
         const psPlaceholders = psCols.map(() => '?').join(', ');
         for (const ps of playerStats) {
           await tx.run(`INSERT OR REPLACE INTO match_player_stats (${psCols.join(', ')}) VALUES (${psPlaceholders})`, ...psCols.map(c => ps[c]));
@@ -2497,7 +2505,7 @@ app.post('/api/matches/restore', async (req, res) => {
       }
 
       if (goalEvents && goalEvents.length > 0) {
-        const geCols = Object.keys(goalEvents[0]);
+        const geCols = Object.keys(goalEvents[0]).filter(c => VALID_MG_COLS.has(c));
         const gePlaceholders = geCols.map(() => '?').join(', ');
         for (const ge of goalEvents) {
           await tx.run(`INSERT OR REPLACE INTO match_goals (${geCols.join(', ')}) VALUES (${gePlaceholders})`, ...geCols.map(c => ge[c]));
@@ -2520,6 +2528,7 @@ app.post('/api/upload-stats', async (req, res) => {
 
   // Get the season's team name for better Claude prompting
   const season = await db.get('SELECT * FROM seasons WHERE id = ?', seasonId) as any;
+  if (!season) return res.status(404).json({ error: 'Season not found' });
   const teamName = season?.team_name || 'the managed team';
 
   try {
@@ -3019,8 +3028,8 @@ app.post('/api/upload-stats', async (req, res) => {
           }
           if (m.goal_events) {
             for (const ge of m.goal_events) {
-              if (ge.scorer === oldName) ge.scorer = newName;
-              if (ge.assister === oldName) ge.assister = newName;
+              if (ge.player_name === oldName) ge.player_name = newName;
+              if (ge.assist_player_name === oldName) ge.assist_player_name = newName;
             }
           }
         }
@@ -3050,7 +3059,7 @@ app.post('/api/upload-stats', async (req, res) => {
           m.players = m.players.filter((p: any) => !skipSet.has(p.name));
         }
         if (m.goal_events && Array.isArray(m.goal_events)) {
-          m.goal_events = m.goal_events.filter((ge: any) => !skipSet.has(ge.scorer) && !skipSet.has(ge.assister));
+          m.goal_events = m.goal_events.filter((ge: any) => !skipSet.has(ge.player_name) && !skipSet.has(ge.assist_player_name));
         }
       }
     }
@@ -3107,8 +3116,8 @@ app.post('/api/upload-stats', async (req, res) => {
         }
         if (m.goal_events) {
           for (const ge of m.goal_events) {
-            if (ge.scorer === ocrName) ge.scorer = resolvedName;
-            if (ge.assister === ocrName) ge.assister = resolvedName;
+            if (ge.player_name === ocrName) ge.player_name = resolvedName;
+            if (ge.assist_player_name === ocrName) ge.assist_player_name = resolvedName;
           }
         }
       }
@@ -3692,7 +3701,7 @@ app.post('/api/seasons/:id/league-tables', async (req, res) => {
         ) as any;
         if (ourEntry?.info_marker === 'C') {
           const existingTrophy = await db.get(
-            "SELECT id FROM season_trophies WHERE season_id = ? AND competition = 'Ligat Ha\\'Al'",
+            "SELECT id FROM season_trophies WHERE season_id = ? AND competition = 'Ligat Ha''Al'",
             seasonId
           ) as any;
           if (!existingTrophy) {
@@ -5638,7 +5647,7 @@ app.get('/api/seasons/:id/achievements', async (req, res) => {
     });
 
     const topScorer = Object.entries(playerTotals).reduce((best, [name, p]) => p.goals > (best?.goals || 0) ? { name, ...p } : best, null as any);
-    const topAssister = Object.entries(playerTotals).reduce((best, [name, p]) => p.assists > (best?.goals || 0) ? { name, ...p } : best, null as any);
+    const topAssister = Object.entries(playerTotals).reduce((best, [name, p]) => p.assists > (best?.assists || 0) ? { name, ...p } : best, null as any);
 
     if (topScorer) {
       achievements.push({ id: 'scorer_20', title: 'Prolific Striker', description: `A player scores 20+ goals (${topScorer.name}: ${topScorer.goals})`, icon: 'target', unlocked: topScorer.goals >= 20, progress: topScorer.goals, target: 20 });
