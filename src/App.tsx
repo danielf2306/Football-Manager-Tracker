@@ -2894,6 +2894,71 @@ export default function App() {
     }
   };
 
+  const handleExportSave = async (saveId: number, saveName: string) => {
+    try {
+      const res = await fetch(`/api/saves/${saveId}/export`);
+      if (!res.ok) { setNotificationModal({ title: 'Error', message: 'Failed to export save', type: 'error' }); return; }
+      const data = await res.json();
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `fm_save_${saveName.replace(/\s+/g, '_')}_${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (e) {
+      setNotificationModal({ title: 'Error', message: 'Error exporting save', type: 'error' });
+    }
+  };
+
+  const handleImportSave = async () => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = '.json';
+    input.onchange = async (e) => {
+      const file = (e.target as HTMLInputElement).files?.[0];
+      if (!file) return;
+      try {
+        const text = await file.text();
+        const data = JSON.parse(text);
+        if (data.type !== 'save' || !data.save || !Array.isArray(data.tenures)) {
+          setNotificationModal({ title: 'Error', message: 'This file is not a save backup. Use the Backup button to import a full backup.', type: 'error' });
+          return;
+        }
+        const confirmMsg = `Import save "${data.save.name}"?\n\n${data.seasons?.length || 0} seasons · ${data.matches?.length || 0} matches\n\nThis will create a new save and won't affect existing data.`;
+        setNotificationModal({
+          title: 'Import Save',
+          message: confirmMsg,
+          type: 'warning',
+          showCancel: true,
+          confirmLabel: 'Import',
+          onConfirm: async () => {
+            setNotificationModal(null);
+            try {
+              const res = await fetch('/api/saves/import', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(data),
+              });
+              const result = await res.json();
+              if (res.ok) {
+                setNotificationModal({ title: 'Imported', message: `Save imported successfully!\n${result.seasons} seasons · ${result.matches} matches`, type: 'success' });
+                await fetchSaves();
+              } else {
+                setNotificationModal({ title: 'Error', message: result.error || 'Failed to import save', type: 'error' });
+              }
+            } catch (err) {
+              setNotificationModal({ title: 'Error', message: 'Failed to import save', type: 'error' });
+            }
+          },
+        });
+      } catch {
+        setNotificationModal({ title: 'Error', message: 'Could not read file', type: 'error' });
+      }
+    };
+    input.click();
+  };
+
   const handleImport = async () => {
     const input = document.createElement('input');
     input.type = 'file';
@@ -4157,6 +4222,14 @@ export default function App() {
               <div className="flex items-center gap-2">
                 <Button
                   variant="outline"
+                  onClick={() => handleImportSave()}
+                  className="border-gray-600 bg-transparent text-gray-300 hover:text-white hover:bg-white/10 flex items-center gap-2"
+                  title="Import a save from a save backup file"
+                >
+                  <Upload className="w-4 h-4" /> Import Save
+                </Button>
+                <Button
+                  variant="outline"
                   onClick={() => handleExport()}
                   className="border-gray-600 bg-transparent text-gray-300 hover:text-white hover:bg-white/10 flex items-center gap-2"
                   title="Download backup of all data"
@@ -4240,7 +4313,18 @@ export default function App() {
                           <p className="text-base font-bold text-white truncate group-hover:text-gray-100">{save.team_name}</p>
                           <p className="text-xs text-gray-500 mt-1">{save.season_count} {save.season_count === 1 ? 'season' : 'seasons'}</p>
                         </div>
-                        {!showCompareMode && <ChevronRight className="w-4 h-4 text-gray-600 group-hover:text-gray-400 flex-shrink-0 mt-3" />}
+                        {!showCompareMode && (
+                          <div className="flex items-center gap-1 flex-shrink-0 mt-2">
+                            <button
+                              onClick={(e) => { e.stopPropagation(); handleExportSave(save.id, save.name); }}
+                              className="p-1.5 rounded-md text-gray-600 hover:text-white hover:bg-white/10 transition-colors opacity-0 group-hover:opacity-100"
+                              title="Export this save"
+                            >
+                              <Download className="w-3.5 h-3.5" />
+                            </button>
+                            <ChevronRight className="w-4 h-4 text-gray-600 group-hover:text-gray-400" />
+                          </div>
+                        )}
                       </div>
                     </button>
                   );
