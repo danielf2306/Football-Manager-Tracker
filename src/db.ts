@@ -168,6 +168,20 @@ const PG_SCHEMA = `
     FOREIGN KEY (season_id) REFERENCES seasons (id),
     UNIQUE(season_id, team_name)
   );
+
+  CREATE TABLE IF NOT EXISTS hall_of_fame (
+    id SERIAL PRIMARY KEY,
+    team_name TEXT NOT NULL,
+    category TEXT NOT NULL,
+    player_name TEXT,
+    value TEXT,
+    numeric_value INTEGER DEFAULT 0,
+    detail TEXT,
+    shirt_number INTEGER,
+    is_from_fm INTEGER DEFAULT 0,
+    sort_order INTEGER DEFAULT 0,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+  );
 `;
 
 // ─── SQLite Schema (base tables, migrations add columns) ────────────────────
@@ -566,6 +580,23 @@ export async function initPgDb(): Promise<Db> {
     if (!e.message?.includes('already exists')) console.warn('[db] PG migration warning:', e.message);
   }
 
+  // Seed Hall of Fame if empty
+  try {
+    const hofCount = await db.get('SELECT COUNT(*) as count FROM hall_of_fame') as any;
+    if ((hofCount?.count ?? 0) == 0 && MACCABI_HAIFA_SEED.length > 0) {
+      for (let i = 0; i < MACCABI_HAIFA_SEED.length; i++) {
+        const s = MACCABI_HAIFA_SEED[i];
+        await db.run(
+          'INSERT INTO hall_of_fame (team_name, category, player_name, value, numeric_value, detail, shirt_number, is_from_fm, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?)',
+          s.team, s.category, s.player, s.value, s.num, s.detail, s.shirt, i
+        );
+      }
+      console.log(`[db] Seeded ${MACCABI_HAIFA_SEED.length} Hall of Fame records to PostgreSQL`);
+    }
+  } catch (e: any) {
+    console.warn('[db] PG Hall of Fame seed error:', e.message);
+  }
+
   // Run data migrations (safe to run on empty DB)
   await runDataMigrations(db);
 
@@ -601,115 +632,15 @@ async function runDataMigrations(db: Db): Promise<void> {
 // ─── Main Export ────────────────────────────────────────────────────────────
 
 export async function initDb(): Promise<Db> {
-  // Always use SQLite as the primary DB for instant local performance.
-  // If DATABASE_URL is set, Neon PG is used only for background sync (see server.ts).
-  dbStartupLog('[db] Using SQLite (local primary)');
+  if (process.env.DATABASE_URL) {
+    dbStartupLog('[db] DATABASE_URL set — using Neon PostgreSQL as primary');
+    const pgDb = await initPgDb();
+    dbStartupLog('[db] PostgreSQL initialized successfully');
+    return pgDb;
+  }
+  dbStartupLog('[db] No DATABASE_URL — using SQLite (local development)');
   const sqliteDb = await initSqliteDb();
   dbStartupLog('[db] SQLite initialized successfully');
-
-  // If DATABASE_URL is set and SQLite is empty, pull data from PG (with timeout)
-  if (process.env.DATABASE_URL) {
-    try {
-      const seasonCount = await sqliteDb.get('SELECT COUNT(*) as count FROM seasons') as { count: number };
-      dbStartupLog('[db] SQLite season count: ' + seasonCount.count);
-      if (seasonCount.count === 0) {
-        dbStartupLog('[db] SQLite is empty, attempting to pull data from PostgreSQL...');
-        // Race PG pull against a 15-second timeout to prevent hanging on slow/unreachable PG
-        const pgPullResult = await Promise.race([
-          (async () => {
-            const pgDb = await initPgDb();
-            await pullFromPg(pgDb, sqliteDb);
-            pgDb.close();
-            return 'success' as const;
-          })(),
-          new Promise<'timeout'>((resolve) => setTimeout(() => resolve('timeout'), 15000)),
-        ]);
-        if (pgPullResult === 'timeout') {
-          dbStartupLog('[db] PG pull timed out after 15s — continuing with empty SQLite');
-        } else {
-          dbStartupLog('[db] Successfully pulled data from PostgreSQL to SQLite');
-        }
-      } else {
-        dbStartupLog('[db] SQLite has data, skipping PG pull');
-      }
-    } catch (err: any) {
-      dbStartupLog('[db] PG pull failed (continuing with empty SQLite): ' + err.message);
-    }
-  }
-
-  dbStartupLog('[db] initDb complete');
   return sqliteDb;
 }
 
-// Convert PG values (Date objects, booleans) to SQLite-compatible types
-function toSqlite(val: any): string | number | null {
-  if (val === null || val === undefined) return null;
-  if (val instanceof Date) return val.toISOString();
-  if (typeof val === 'boolean') return val ? 1 : 0;
-  return val;
-}
-
-async function pullFromPg(pgDb: Db, sqliteDb: Db): Promise<void> {
-  // Pull all tables from PG into SQLite
-  const seasons = await pgDb.all('SELECT * FROM seasons') as any[];
-  const players = await pgDb.all('SELECT * FROM players') as any[];
-  const matches = await pgDb.all('SELECT * FROM matches') as any[];
-  const matchPlayerStats = await pgDb.all('SELECT * FROM match_player_stats') as any[];
-  const matchGoals = await pgDb.all('SELECT * FROM match_goals') as any[];
-
-  let seasonCompetitions: any[] = [];
-  let seasonTrophies: any[] = [];
-  let preferences: any[] = [];
-  try { seasonCompetitions = await pgDb.all('SELECT * FROM season_competitions') as any[]; } catch (_) {}
-  try { seasonTrophies = await pgDb.all('SELECT * FROM season_trophies') as any[]; } catch (_) {}
-  try { preferences = await pgDb.all('SELECT * FROM preferences') as any[]; } catch (_) {}
-
-  console.log(`[db] Pulling from PG: ${seasons.length} seasons, ${players.length} players, ${matches.length} matches`);
-
-  await sqliteDb.transaction(async (tx) => {
-    for (const s of seasons) {
-      await tx.run('INSERT OR IGNORE INTO seasons (id, name, created_at, team_name, team_color) VALUES (?, ?, ?, ?, ?)',
-        s.id, s.name, toSqlite(s.created_at), s.team_name || null, s.team_color || null);
-    }
-    for (const p of players) {
-      await tx.run('INSERT OR IGNORE INTO players (id, name, position) VALUES (?, ?, ?)',
-        p.id, p.name, p.position || null);
-    }
-    for (const m of matches) {
-      await tx.run(`INSERT OR IGNORE INTO matches (id, season_id, opponent, competition, goals_for, goals_against,
-        possession, xg, oppda, shot_conversion, match_date, created_at, shots_on_target, total_shots,
-        penalties_won, penalties_scored, corners, fouls, crosses_completed, crosses_total,
-        clear_cut_chances, pass_accuracy, woodwork, final_third_passes, offsides, own_goals,
-        venue, opponent_manager, opponent_formation, has_advanced_stats)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        m.id, m.season_id, m.opponent, m.competition,
-        m.goals_for || 0, m.goals_against || 0, m.possession || 0, m.xg || 0, m.oppda || 0, m.shot_conversion || 0,
-        toSqlite(m.match_date), toSqlite(m.created_at),
-        m.shots_on_target || 0, m.total_shots || 0, m.penalties_won || 0, m.penalties_scored || 0,
-        m.corners || 0, m.fouls || 0, m.crosses_completed || 0, m.crosses_total || 0,
-        m.clear_cut_chances || 0, m.pass_accuracy || 0, m.woodwork || 0, m.final_third_passes || 0,
-        m.offsides || 0, m.own_goals || 0,
-        m.venue || 'home', m.opponent_manager || null, m.opponent_formation || null, m.has_advanced_stats ?? 1);
-    }
-    for (const mps of matchPlayerStats) {
-      await tx.run('INSERT OR IGNORE INTO match_player_stats (id, match_id, player_id, goals, assists, rating, yellow_cards, red_cards) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-        mps.id, mps.match_id, mps.player_id, mps.goals || 0, mps.assists || 0, mps.rating || 0, mps.yellow_cards || 0, mps.red_cards || 0);
-    }
-    for (const g of matchGoals) {
-      await tx.run('INSERT OR IGNORE INTO match_goals (id, match_id, player_id, minute, is_own_goal, is_penalty, og_player_name, assist_player_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-        g.id, g.match_id, g.player_id || null, g.minute || null, g.is_own_goal || 0, g.is_penalty || 0, g.og_player_name || null, g.assist_player_id || null);
-    }
-    for (const c of seasonCompetitions) {
-      await tx.run('INSERT OR IGNORE INTO season_competitions (id, season_id, competition) VALUES (?, ?, ?)',
-        c.id, c.season_id, c.competition);
-    }
-    for (const t of seasonTrophies) {
-      await tx.run('INSERT OR IGNORE INTO season_trophies (id, season_id, competition, result, details, season_label) VALUES (?, ?, ?, ?, ?, ?)',
-        t.id, t.season_id, t.competition, t.result, t.details || null, t.season_label || null);
-    }
-    for (const pref of preferences) {
-      await tx.run('INSERT OR IGNORE INTO preferences (key, value, updated_at) VALUES (?, ?, ?)',
-        pref.key, pref.value, toSqlite(pref.updated_at));
-    }
-  });
-}
