@@ -2287,11 +2287,12 @@ export default function App() {
   };
 
   const fetchHallOfFame = async (teamNameOverride?: string) => {
-    const tn = teamNameOverride || hallOfFameData?.teamName || selectedSeason?.team_name || teamOverviewData?.teamName;
+    const tn = teamNameOverride || hallOfFameData?.teamName || selectedSave?.team_name || selectedSeason?.team_name || teamOverviewData?.teamName;
     if (!tn) return;
     setLoadingHallOfFame(true);
     try {
-      const res = await fetch(`/api/hall-of-fame/${encodeURIComponent(tn)}`);
+      const saveParam = selectedSave?.id ? `?saveId=${selectedSave.id}` : '';
+      const res = await fetch(`/api/hall-of-fame/${encodeURIComponent(tn)}${saveParam}`);
       const data = await res.json();
       if (!data.error) setHallOfFameData(data);
     } catch (e) { console.error('Failed to fetch hall of fame:', e); }
