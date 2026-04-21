@@ -3335,6 +3335,9 @@ app.post('/api/upload-stats', async (req, res) => {
         });
         insertedMatchData.push({ matchId: matchId as number, data });
 
+        // Track which player IDs already have a stats row for this match
+        const insertedPlayerStatIds = new Set<number>();
+
         if (data.players && Array.isArray(data.players)) {
           for (const player of data.players) {
             if (!player.name || !player.rating || player.rating === 0) continue;
@@ -3353,6 +3356,7 @@ app.post('/api/upload-stats', async (req, res) => {
               player.yellow_cards || 0,
               player.red_cards || 0
             );
+            insertedPlayerStatIds.add(playerId);
           }
         }
 
@@ -3377,6 +3381,17 @@ app.post('/api/upload-stats', async (req, res) => {
               INSERT INTO match_goals (match_id, player_id, minute, is_own_goal, is_penalty, og_player_name, assist_player_id)
               VALUES (?, ?, ?, ?, ?, ?, ?)
             `, matchId, playerId, event.minute || null, event.is_own_goal ? 1 : 0, event.is_penalty ? 1 : 0, ogPlayerName, assistPlayerId);
+
+            // Ensure scorer/assister has a match_player_stats row (in case they had rating=0)
+            for (const pid of [playerId, assistPlayerId]) {
+              if (pid && !insertedPlayerStatIds.has(pid)) {
+                await tx.run(`
+                  INSERT OR IGNORE INTO match_player_stats (match_id, player_id, goals, assists, rating, yellow_cards, red_cards)
+                  VALUES (?, ?, 0, 0, 0, 0, 0)
+                `, matchId, pid);
+                insertedPlayerStatIds.add(pid);
+              }
+            }
           }
         }
       }
