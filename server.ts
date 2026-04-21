@@ -1692,6 +1692,15 @@ app.post('/api/admin/backup-hall-of-fame-to-neon', async (_req, res) => {
       const beforeResult = await client.query('SELECT COUNT(*)::int AS count FROM hall_of_fame');
       neonBeforeCount = beforeResult.rows[0].count;
 
+      // SQLite has loose typing — coerce all integer columns to proper JS numbers
+      // before passing to Postgres, which is strict about INTEGER columns.
+      const toInt = (v: any): number | null => {
+        if (v === null || v === undefined) return null;
+        if (typeof v === 'boolean') return v ? 1 : 0;
+        const n = parseInt(String(v), 10);
+        return isNaN(n) ? null : n;
+      };
+
       // Upsert every SQLite row, preserving IDs. xmax=0 ⇒ this call inserted a new row.
       await client.query('BEGIN');
 
@@ -1712,17 +1721,17 @@ app.post('/api/admin/backup-hall-of-fame-to-neon', async (_req, res) => {
              sort_order = EXCLUDED.sort_order
            RETURNING (xmax = 0) AS is_insert`,
           [
-            row.id,
+            toInt(row.id),
             row.team_name,
             row.category,
-            row.player_name,
-            row.value,
-            row.numeric_value ?? 0,
-            row.detail,
-            row.shirt_number,
-            row.is_from_fm ?? 0,
-            row.sort_order ?? 0,
-            row.created_at,
+            row.player_name ?? null,
+            row.value ?? null,
+            toInt(row.numeric_value) ?? 0,
+            row.detail ?? null,
+            toInt(row.shirt_number),
+            toInt(row.is_from_fm) ?? 0,
+            toInt(row.sort_order) ?? 0,
+            row.created_at ?? null,
           ]
         );
         if (result.rows[0]?.is_insert) insertedCount++;
@@ -1765,7 +1774,11 @@ app.post('/api/admin/backup-hall-of-fame-to-neon', async (_req, res) => {
     });
   } catch (err: any) {
     console.error('[hof-backup] Error:', err);
-    res.status(500).json({ error: err.message || 'Unknown error' });
+    res.status(500).json({
+      error: err.message || 'Unknown error',
+      detail: err.detail || null,
+      hint: err.hint || null,
+    });
   }
 });
 
