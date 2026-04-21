@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
-import { Upload, Download, Plus, Trophy, Activity, Target, Users, ChevronDown, ChevronUp, ChevronLeft, ChevronRight, Image as ImageIcon, X, Flame, Shield, Calendar, Trash2, Edit2, Star, Swords, TrendingUp, Award, Zap, Timer, Camera, RefreshCw, Home, Plane, UserCircle, ArrowUp, ArrowDown, Settings, Palette, Check, BarChart3, FileImage, Search, Lock, Unlock, Crown, Medal, Sun, Moon, GitBranch, Sparkles, TrendingDown, MapPin, Eye, Menu, GripVertical, RotateCcw, Globe, AlertTriangle } from 'lucide-react';
+import { Upload, Download, Plus, Trophy, Activity, Target, Users, ChevronDown, ChevronUp, ChevronLeft, ChevronRight, Image as ImageIcon, X, Flame, Shield, Calendar, Trash2, Edit2, Star, Swords, TrendingUp, Award, Zap, Timer, Camera, RefreshCw, Home, Plane, UserCircle, ArrowUp, ArrowDown, Settings, Palette, Check, BarChart3, FileImage, Search, Lock, Unlock, Crown, Medal, Sun, Moon, GitBranch, Sparkles, TrendingDown, MapPin, Eye, Menu, GripVertical, RotateCcw, Globe, AlertTriangle, Archive, ArchiveRestore } from 'lucide-react';
 import { Button } from './components/ui/button';
 import { cn } from './lib/utils';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from './components/ui/card';
@@ -38,6 +38,7 @@ interface Save {
   team_color: string | null;
   season_count: number;
   last_match_at: string | null;
+  is_archived: number;
   created_at: string;
 }
 
@@ -1216,6 +1217,7 @@ export default function App() {
   const [showCompareMode, setShowCompareMode] = useState(false);
   const [compareSelection, setCompareSelection] = useState<number[]>([]);
   const [compareStats, setCompareStats] = useState<Record<number, any>>({});
+  const [showArchivedSaves, setShowArchivedSaves] = useState(false);
   const [showAllScorers, setShowAllScorers] = useState(false);
   const [showAllAssisters, setShowAllAssisters] = useState(false);
   const [showAllAppearances, setShowAllAppearances] = useState(false);
@@ -1762,12 +1764,26 @@ export default function App() {
 
   const fetchSaves = async () => {
     try {
-      const res = await fetch('/api/saves');
+      const res = await fetch('/api/saves?includeArchived=true');
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
       setSaves(data);
     } catch (error) {
       console.error('Failed to fetch saves:', error);
+    }
+  };
+
+  const archiveSave = async (saveId: number, archived: boolean) => {
+    try {
+      const res = await fetch(`/api/saves/${saveId}/archive`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ archived }),
+      });
+      if (!res.ok) throw new Error((await res.json()).error);
+      setSaves(prev => prev.map(s => s.id === saveId ? { ...s, is_archived: archived ? 1 : 0 } : s));
+    } catch (err) {
+      console.error('Failed to archive save:', err);
     }
   };
 
@@ -1791,6 +1807,7 @@ export default function App() {
         team_color: newSaveColor,
         season_count: 0,
         last_match_at: null,
+        is_archived: 0,
         created_at: new Date().toISOString(),
       };
       setSaves(prev => [newSave, ...prev]);
@@ -4253,7 +4270,7 @@ export default function App() {
 
             {!showCompareMode && (() => {
               const lastActive = saves
-                .filter(s => s.last_match_at)
+                .filter(s => !s.is_archived && s.last_match_at)
                 .sort((a, b) => new Date(b.last_match_at!).getTime() - new Date(a.last_match_at!).getTime())[0];
               if (!lastActive) return null;
               const saveTheme = getTeamTheme(lastActive.team_name, lastActive.team_color);
@@ -4275,62 +4292,100 @@ export default function App() {
               );
             })()}
 
-            {saves.length === 0 ? (
-              <div className="flex flex-col items-center justify-center py-16 text-center space-y-4 border border-dashed border-gray-700 rounded-2xl">
-                <Trophy className="w-12 h-12 text-gray-600" />
-                <p className="text-gray-400">No saves yet. Create your first save to get started.</p>
-                <Button onClick={() => setShowNewSaveDialog(true)}><Plus className="w-4 h-4 mr-2" /> Create Save</Button>
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                {saves.map(save => {
-                  const saveTheme = getTeamTheme(save.team_name, save.team_color);
-                  const isSelected = compareSelection.includes(save.id);
-                  return (
-                    <button
-                      key={save.id}
-                      onClick={() => showCompareMode ? toggleCompareSelection(save.id) : setSelectedSave(save)}
-                      className={cn(
-                        "text-left rounded-2xl border transition-all p-5 group",
-                        showCompareMode
-                          ? isSelected
-                            ? "border-blue-500/60 bg-blue-500/10 ring-1 ring-blue-500/40"
-                            : "border-gray-700/50 bg-[#12121c] hover:border-blue-500/30 hover:bg-blue-500/5"
-                          : "border-gray-700/50 bg-[#12121c] hover:border-gray-500/60 hover:bg-[#1a1a2e]"
-                      )}
-                    >
-                      <div className="flex items-start gap-3">
-                        <div className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 relative" style={{ backgroundColor: saveTheme.primary + '33' }}>
-                          <Trophy className="w-5 h-5" style={{ color: saveTheme.primary }} />
-                          {showCompareMode && isSelected && (
-                            <div className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-blue-500 flex items-center justify-center">
-                              <Check className="w-2.5 h-2.5 text-white" />
-                            </div>
-                          )}
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <p className="text-xs text-gray-500 font-medium mb-0.5">{save.name}</p>
-                          <p className="text-base font-bold text-white truncate group-hover:text-gray-100">{save.team_name}</p>
-                          <p className="text-xs text-gray-500 mt-1">{save.season_count} {save.season_count === 1 ? 'season' : 'seasons'}</p>
-                        </div>
-                        {!showCompareMode && (
-                          <div className="flex items-center gap-1 flex-shrink-0 mt-2">
-                            <button
-                              onClick={(e) => { e.stopPropagation(); handleExportSave(save.id, save.name); }}
-                              className="p-1.5 rounded-md text-gray-600 hover:text-white hover:bg-white/10 transition-colors opacity-0 group-hover:opacity-100"
-                              title="Export this save"
-                            >
-                              <Download className="w-3.5 h-3.5" />
-                            </button>
-                            <ChevronRight className="w-4 h-4 text-gray-600 group-hover:text-gray-400" />
+            {(() => {
+              const activeSaves = saves.filter(s => !s.is_archived);
+              const archivedSaves = saves.filter(s => s.is_archived);
+
+              const renderSaveCard = (save: Save, dimmed = false) => {
+                const saveTheme = getTeamTheme(save.team_name, save.team_color);
+                const isSelected = compareSelection.includes(save.id);
+                return (
+                  <button
+                    key={save.id}
+                    onClick={() => showCompareMode ? toggleCompareSelection(save.id) : setSelectedSave(save)}
+                    className={cn(
+                      "text-left rounded-2xl border transition-all p-5 group",
+                      dimmed && "opacity-50",
+                      showCompareMode
+                        ? isSelected
+                          ? "border-blue-500/60 bg-blue-500/10 ring-1 ring-blue-500/40"
+                          : "border-gray-700/50 bg-[#12121c] hover:border-blue-500/30 hover:bg-blue-500/5"
+                        : "border-gray-700/50 bg-[#12121c] hover:border-gray-500/60 hover:bg-[#1a1a2e]"
+                    )}
+                  >
+                    <div className="flex items-start gap-3">
+                      <div className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 relative" style={{ backgroundColor: saveTheme.primary + '33' }}>
+                        <Trophy className="w-5 h-5" style={{ color: saveTheme.primary }} />
+                        {showCompareMode && isSelected && (
+                          <div className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-blue-500 flex items-center justify-center">
+                            <Check className="w-2.5 h-2.5 text-white" />
                           </div>
                         )}
                       </div>
-                    </button>
-                  );
-                })}
-              </div>
-            )}
+                      <div className="min-w-0 flex-1">
+                        <p className="text-xs text-gray-500 font-medium mb-0.5">{save.name}</p>
+                        <p className="text-base font-bold text-white truncate group-hover:text-gray-100">{save.team_name}</p>
+                        <p className="text-xs text-gray-500 mt-1">{save.season_count} {save.season_count === 1 ? 'season' : 'seasons'}</p>
+                      </div>
+                      {!showCompareMode && (
+                        <div className="flex items-center gap-1 flex-shrink-0 mt-2">
+                          <button
+                            onClick={(e) => { e.stopPropagation(); handleExportSave(save.id, save.name); }}
+                            className="p-1.5 rounded-md text-gray-600 hover:text-white hover:bg-white/10 transition-colors opacity-0 group-hover:opacity-100"
+                            title="Export this save"
+                          >
+                            <Download className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            onClick={(e) => { e.stopPropagation(); archiveSave(save.id, !save.is_archived); }}
+                            className="p-1.5 rounded-md text-gray-600 hover:text-amber-400 hover:bg-amber-400/10 transition-colors opacity-0 group-hover:opacity-100"
+                            title={save.is_archived ? 'Unarchive save' : 'Archive save'}
+                          >
+                            {save.is_archived ? <ArchiveRestore className="w-3.5 h-3.5" /> : <Archive className="w-3.5 h-3.5" />}
+                          </button>
+                          <ChevronRight className="w-4 h-4 text-gray-600 group-hover:text-gray-400" />
+                        </div>
+                      )}
+                    </div>
+                  </button>
+                );
+              };
+
+              if (activeSaves.length === 0 && archivedSaves.length === 0) {
+                return (
+                  <div className="flex flex-col items-center justify-center py-16 text-center space-y-4 border border-dashed border-gray-700 rounded-2xl">
+                    <Trophy className="w-12 h-12 text-gray-600" />
+                    <p className="text-gray-400">No saves yet. Create your first save to get started.</p>
+                    <Button onClick={() => setShowNewSaveDialog(true)}><Plus className="w-4 h-4 mr-2" /> Create Save</Button>
+                  </div>
+                );
+              }
+
+              return (
+                <>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    {activeSaves.map(save => renderSaveCard(save, false))}
+                  </div>
+                  {archivedSaves.length > 0 && (
+                    <div className="mt-4">
+                      <button
+                        onClick={() => setShowArchivedSaves(!showArchivedSaves)}
+                        className="flex items-center gap-2 text-xs text-gray-500 hover:text-gray-300 transition-colors mb-3"
+                      >
+                        <Archive className="w-3.5 h-3.5" />
+                        {showArchivedSaves ? 'Hide Archived' : `Show Archived (${archivedSaves.length})`}
+                        {showArchivedSaves ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
+                      </button>
+                      {showArchivedSaves && (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                          {archivedSaves.map(save => renderSaveCard(save, true))}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </>
+              );
+            })()}
 
             {/* ── Compare Panel ── */}
             {showCompareMode && compareSelection.length === 2 && (() => {

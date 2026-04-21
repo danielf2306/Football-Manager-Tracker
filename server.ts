@@ -157,10 +157,12 @@ app.get('/api/sync/status', async (_req, res) => {
 
 // ==================== SAVES API ====================
 
-app.get('/api/saves', async (_req, res) => {
+app.get('/api/saves', async (req, res) => {
   try {
+    const includeArchived = req.query.includeArchived === 'true';
     const saves = await db.all(`
       SELECT s.id, s.name, s.created_at, s.current_tenure_id,
+        COALESCE(s.is_archived, 0) as is_archived,
         t.id as tenure_id, t.team_name, t.team_color,
         CAST((
           SELECT COUNT(DISTINCT se2.id) FROM seasons se2
@@ -175,11 +177,25 @@ app.get('/api/saves', async (_req, res) => {
         ) as last_match_at
       FROM saves s
       LEFT JOIN tenures t ON t.id = s.current_tenure_id
+      ${includeArchived ? '' : 'WHERE COALESCE(s.is_archived, 0) = 0'}
       ORDER BY s.created_at DESC
     `);
     res.json(saves);
   } catch (err: any) {
     console.error('[saves] GET error:', err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.patch('/api/saves/:saveId/archive', async (req, res) => {
+  const saveId = Number(req.params.saveId);
+  const { archived } = req.body;
+  if (typeof archived !== 'boolean') return res.status(400).json({ error: 'archived must be a boolean' });
+  try {
+    await db.run('UPDATE saves SET is_archived = ? WHERE id = ?', archived ? 1 : 0, saveId);
+    res.json({ success: true });
+  } catch (err: any) {
+    console.error('[saves] archive error:', err.message);
     res.status(500).json({ error: err.message });
   }
 });
