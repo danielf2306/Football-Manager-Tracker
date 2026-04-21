@@ -315,12 +315,15 @@ app.post('/api/seasons/:id/players/:playerId/reset', async (req, res) => {
 // Hall of Fame - get all data merged with FM achievements
 app.get('/api/hall-of-fame/:teamName', async (req, res) => {
   const teamName = req.params.teamName;
+  const saveId = req.query.saveId ? Number(req.query.saveId) : null;
   try {
     // Get historical seed data
     const historical = await db.all('SELECT * FROM hall_of_fame WHERE team_name = ? ORDER BY category, sort_order', teamName) as any[];
 
-    // Get FM data: seasons, trophies, player stats
-    const seasons = await db.all('SELECT * FROM seasons WHERE team_name = ? ORDER BY created_at ASC', teamName) as any[];
+    // Get FM data: seasons, trophies, player stats — scoped to save if provided
+    const seasons = saveId
+      ? await db.all('SELECT se.* FROM seasons se JOIN tenures t ON se.tenure_id = t.id WHERE se.team_name = ? AND t.save_id = ? ORDER BY se.created_at ASC', teamName, saveId) as any[]
+      : await db.all('SELECT * FROM seasons WHERE team_name = ? ORDER BY created_at ASC', teamName) as any[];
     const seasonIds = seasons.map((s: any) => s.id);
 
     let fmTrophies: any[] = [];
