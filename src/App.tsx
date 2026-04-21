@@ -1786,6 +1786,7 @@ export default function App() {
       });
       if (!res.ok) throw new Error((await res.json()).error);
       setSaves(prev => prev.map(s => s.id === saveId ? { ...s, is_archived: archived ? 1 : 0 } : s));
+      fetchOverviewStats();
     } catch (err) {
       console.error('Failed to archive save:', err);
     }
