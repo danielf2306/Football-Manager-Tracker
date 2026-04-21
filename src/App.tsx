@@ -25,6 +25,17 @@ interface Season {
   name: string;
   team_name?: string | null;
   team_color?: string | null;
+  tenure_id?: number | null;
+  created_at: string;
+}
+
+interface Save {
+  id: number;
+  name: string;
+  tenure_id: number | null;
+  team_name: string;
+  team_color: string | null;
+  season_count: number;
   created_at: string;
 }
 
@@ -1157,6 +1168,14 @@ export default function App() {
   const [newSeasonColor, setNewSeasonColor] = useState('#059669');
   const [isCreatingSeason, setIsCreatingSeason] = useState(false);
   const [seasonCreateMode, setSeasonCreateMode] = useState<'choose' | 'manual' | 'from_previous'>('choose');
+  const [saves, setSaves] = useState<Save[]>([]);
+  const [selectedSave, setSelectedSave] = useState<Save | null>(null);
+  const [showNewSaveDialog, setShowNewSaveDialog] = useState(false);
+  const [newSaveName, setNewSaveName] = useState('');
+  const [newSaveTeam, setNewSaveTeam] = useState('');
+  const [newSaveCountry, setNewSaveCountry] = useState('');
+  const [newSaveColor, setNewSaveColor] = useState('#059669');
+  const [isCreatingSave, setIsCreatingSave] = useState(false);
   const [showAllScorers, setShowAllScorers] = useState(false);
   const [showAllAssisters, setShowAllAssisters] = useState(false);
   const [showAllAppearances, setShowAllAppearances] = useState(false);
@@ -1618,9 +1637,8 @@ export default function App() {
   })();
 
   useEffect(() => {
-    fetchSeasons();
+    fetchSaves();
     fetch('/api/version').then(r => r.json()).then(d => setAppVersion(d.version)).catch(() => {});
-    // Load section order from server for cross-device sync
     fetch('/api/preferences/section-order').then(r => r.json()).then(data => {
       if (data.order && Array.isArray(data.order)) {
         const allSections = new Set(DEFAULT_SECTION_ORDER);
@@ -1632,6 +1650,35 @@ export default function App() {
       }
     }).catch(() => {});
   }, []);
+
+  useEffect(() => {
+    if (selectedSave) {
+      fetchSeasons(selectedSave.id);
+      setSelectedSeason(null);
+      setMatches([]);
+      setPlayerStats([]);
+      setStreaks(null);
+      setLastMatch(null);
+      setTeamOverviewData(null);
+      const teamName = selectedSave.team_name;
+      if (teamName) {
+        setLoadingTeamOverview(true);
+        fetch(`/api/teams/${encodeURIComponent(teamName)}/overview`)
+          .then(r => r.json())
+          .then(d => {
+            if (!d.error) {
+              setTeamOverviewData(d);
+              fetch(`/api/teams/${encodeURIComponent(teamName)}/rivals`).then(r => r.json()).then(d => setRivalsData(d)).catch(() => {});
+              fetch(`/api/teams/${encodeURIComponent(teamName)}/clutch-players`).then(r => r.json()).then(d => setClutchData(d)).catch(() => {});
+              fetch(`/api/teams/${encodeURIComponent(teamName)}/goal-partnerships`).then(r => r.json()).then(d => setHomePartnershipsData(d)).catch(() => {});
+              fetchHallOfFame(teamName);
+            }
+          })
+          .catch(() => {})
+          .finally(() => setLoadingTeamOverview(false));
+      }
+    }
+  }, [selectedSave?.id]);
 
   useEffect(() => {
     if (selectedSeason) {
@@ -1654,46 +1701,69 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedSeason?.id]);
 
-  const fetchSeasons = async (retries = 3) => {
+  const fetchSeasons = async (saveId?: number, retries = 3) => {
     try {
-      const res = await fetch('/api/seasons');
+      const url = saveId ? `/api/seasons?saveId=${saveId}` : '/api/seasons';
+      const res = await fetch(url);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
       if (!Array.isArray(data)) throw new Error('Invalid response');
       setSeasons(data);
-      // Also refresh the match-count anomaly list whenever seasons reload
       fetchMatchCountAnomalies();
-      // Don't auto-select a season - show team home page
-      if (data.length > 0 && !selectedSeason && !teamOverviewData) {
-        // Auto-fetch team overview for the first team
-        const teamName = data[0].team_name;
-        if (teamName) {
-          setLoadingTeamOverview(true);
-          try {
-            const overviewRes = await fetch(`/api/teams/${encodeURIComponent(teamName)}/overview`);
-            const overviewData = await overviewRes.json();
-            if (!overviewData.error) {
-              setTeamOverviewData(overviewData);
-              // Also fetch rivals and clutch data for team home page
-              fetch(`/api/teams/${encodeURIComponent(teamName)}/rivals`).then(r => r.json()).then(d => setRivalsData(d)).catch(() => {});
-              fetch(`/api/teams/${encodeURIComponent(teamName)}/clutch-players`).then(r => r.json()).then(d => setClutchData(d)).catch(() => {});
-              fetch(`/api/teams/${encodeURIComponent(teamName)}/goal-partnerships`).then(r => r.json()).then(d => setHomePartnershipsData(d)).catch(() => {});
-              fetchHallOfFame(teamName);
-            }
-          } catch (e) {
-            console.error('Failed to fetch team overview:', e);
-          } finally {
-            setLoadingTeamOverview(false);
-          }
-        }
-      }
     } catch (error) {
       console.error('Failed to fetch seasons:', error);
-      // Retry if server might not be ready yet (common in Electron startup)
       if (retries > 0) {
         console.log(`Retrying fetchSeasons in 1s (${retries} retries left)...`);
-        setTimeout(() => fetchSeasons(retries - 1), 1000);
+        setTimeout(() => fetchSeasons(saveId, retries - 1), 1000);
       }
+    }
+  };
+
+  const fetchSaves = async () => {
+    try {
+      const res = await fetch('/api/saves');
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      setSaves(data);
+      if (data.length === 1 && !selectedSave) {
+        setSelectedSave(data[0]);
+      }
+    } catch (error) {
+      console.error('Failed to fetch saves:', error);
+    }
+  };
+
+  const createSave = async () => {
+    if (!newSaveName.trim() || !newSaveTeam.trim()) return;
+    setIsCreatingSave(true);
+    try {
+      const res = await fetch('/api/saves', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: newSaveName.trim(), teamName: newSaveTeam.trim(), teamColor: newSaveColor }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error);
+      const newSave: Save = {
+        id: Number(data.saveId),
+        name: newSaveName.trim(),
+        tenure_id: Number(data.tenureId),
+        team_name: newSaveTeam.trim(),
+        team_color: newSaveColor,
+        season_count: 0,
+        created_at: new Date().toISOString(),
+      };
+      setSaves(prev => [newSave, ...prev]);
+      setShowNewSaveDialog(false);
+      setNewSaveName('');
+      setNewSaveTeam('');
+      setNewSaveCountry('');
+      setNewSaveColor('#059669');
+      setSelectedSave(newSave);
+    } catch (err: any) {
+      alert(`Failed to create save: ${err.message}`);
+    } finally {
+      setIsCreatingSave(false);
     }
   };
 
@@ -1872,7 +1942,7 @@ export default function App() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Sync failed');
       // Refresh all frontend data
-      await fetchSeasons();
+      await fetchSeasons(selectedSave?.id);
       if (selectedSeason) {
         await fetchSeasonStats(selectedSeason.id, selectedCompetition);
         await fetchSeasonManagers(selectedSeason.id, selectedCompetition);
@@ -1930,6 +2000,7 @@ export default function App() {
           name: `${newSeasonName} Season`,
           team_name: effectiveTeam,
           team_color: (effectiveTeam && !TEAM_THEMES[effectiveTeam]) ? newSeasonColor : null,
+          tenureId: selectedSave?.tenure_id ?? null,
         }),
       });
       
@@ -2748,7 +2819,7 @@ export default function App() {
               if (res.ok) {
                 const result = await res.json();
                 setNotificationModal({ title: 'Success', message: `Data restored successfully!\n${result.seasons} seasons, ${result.matches} matches`, type: 'success' });
-                fetchSeasons();
+                fetchSeasons(selectedSave?.id);
               } else {
                 const err = await res.json().catch(() => ({}));
                 setNotificationModal({ title: 'Error', message: err.error || 'Failed to import data', type: 'error' });
@@ -3514,6 +3585,22 @@ export default function App() {
       <header className="text-white sticky top-0 z-10 shadow-lg shadow-black/40 transition-colors duration-500 border-b border-white/10" style={{ backgroundColor: theme.primary }}>
         <div className="mx-auto px-1.5 sm:px-3 lg:px-8 xl:px-12 h-12 sm:h-16 flex items-center justify-between gap-1.5 sm:gap-2 max-w-full overflow-x-auto scrollbar-hide">
           <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
+            {selectedSave && (
+              <button
+                onClick={() => {
+                  setSelectedSave(null);
+                  setSelectedSeason(null);
+                  setTeamOverviewData(null);
+                  setMatches([]);
+                  setPlayerStats([]);
+                  setStreaks(null);
+                }}
+                className="p-1.5 rounded-md text-white/80 hover:text-white hover:bg-white/10 transition-colors flex-shrink-0"
+                title="Back to saves"
+              >
+                <ChevronLeft className="w-4 h-4 sm:w-5 sm:h-5" />
+              </button>
+            )}
             {((selectedSeason && matches.length > 0) || (!selectedSeason && teamOverviewData)) && (
               <button
                 onClick={() => setIsSideNavOpen(!isSideNavOpen)}
@@ -3531,6 +3618,8 @@ export default function App() {
                 <span className="cursor-pointer hover:underline transition-colors" onClick={() => navigateToHome()}>{selectedSeason.team_name} FM Stats</span>
               ) : teamOverviewData?.teamName ? (
                 <span>{teamOverviewData.teamName} FM Stats</span>
+              ) : selectedSave ? (
+                <span>{selectedSave.team_name} FM Stats</span>
               ) : 'FM Stats Tracker'}
             </h1>
             {appVersion && <span className="text-[10px] text-gray-500 font-normal ml-1 self-end mb-0.5">v{appVersion}</span>}
@@ -3942,6 +4031,160 @@ export default function App() {
       )}
 
       <main className="mx-auto px-1.5 sm:px-3 lg:px-8 xl:px-12 py-2 sm:py-6 flex flex-col gap-3 sm:gap-6" onClick={() => { if (expandedVenue) { setExpandedVenue(null); setVenueResultFilter(null); } }}>
+
+        {/* ── Save Picker ── */}
+        {!selectedSave && (
+          <div className="max-w-2xl mx-auto w-full py-8 px-2">
+            <div className="flex items-center justify-between mb-6">
+              <div>
+                <h2 className="text-2xl font-bold text-white">Your Saves</h2>
+                <p className="text-sm text-gray-500 mt-0.5">Select a save to continue, or start a new one</p>
+              </div>
+              <Button onClick={() => setShowNewSaveDialog(true)} className="flex items-center gap-2">
+                <Plus className="w-4 h-4" /> New Save
+              </Button>
+            </div>
+
+            {saves.length === 0 ? (
+              <div className="flex flex-col items-center justify-center py-16 text-center space-y-4 border border-dashed border-gray-700 rounded-2xl">
+                <Trophy className="w-12 h-12 text-gray-600" />
+                <p className="text-gray-400">No saves yet. Create your first save to get started.</p>
+                <Button onClick={() => setShowNewSaveDialog(true)}><Plus className="w-4 h-4 mr-2" /> Create Save</Button>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                {saves.map(save => {
+                  const saveTheme = getTeamTheme(save.team_name, save.team_color);
+                  return (
+                    <button
+                      key={save.id}
+                      onClick={() => setSelectedSave(save)}
+                      className="text-left rounded-2xl border border-gray-700/50 bg-[#12121c] hover:border-gray-500/60 hover:bg-[#1a1a2e] transition-all p-5 group"
+                    >
+                      <div className="flex items-start gap-3">
+                        <div className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0" style={{ backgroundColor: saveTheme.primary + '33' }}>
+                          <Trophy className="w-5 h-5" style={{ color: saveTheme.primary }} />
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <p className="text-xs text-gray-500 font-medium mb-0.5">{save.name}</p>
+                          <p className="text-base font-bold text-white truncate group-hover:text-gray-100">{save.team_name}</p>
+                          <p className="text-xs text-gray-500 mt-1">{save.season_count} {save.season_count === 1 ? 'season' : 'seasons'}</p>
+                        </div>
+                        <ChevronRight className="w-4 h-4 text-gray-600 group-hover:text-gray-400 flex-shrink-0 mt-3" />
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* ── New Save Dialog ── */}
+        <AnimatePresence>
+          {showNewSaveDialog && (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4"
+            >
+              <motion.div
+                initial={{ scale: 0.95, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                exit={{ scale: 0.95, opacity: 0 }}
+                className="bg-[#1a1a2e] border border-gray-700/50 rounded-2xl shadow-2xl p-6 w-full max-w-md"
+              >
+                <div className="flex items-center justify-between mb-5">
+                  <h3 className="text-lg font-bold text-white">New Save</h3>
+                  <button onClick={() => setShowNewSaveDialog(false)} className="text-gray-500 hover:text-white transition-colors"><X className="w-5 h-5" /></button>
+                </div>
+                <div className="space-y-4">
+                  <div>
+                    <label className="block text-xs font-medium text-gray-400 mb-1">Save Name</label>
+                    <input
+                      type="text"
+                      placeholder="e.g. Main Save, Career Mode..."
+                      value={newSaveName}
+                      onChange={e => setNewSaveName(e.target.value)}
+                      className="w-full border border-gray-600 bg-[#0f0f1a] text-white rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 placeholder-gray-500"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-gray-400 mb-1">Country</label>
+                    <select
+                      value={newSaveCountry}
+                      onChange={e => { setNewSaveCountry(e.target.value); setNewSaveTeam(''); }}
+                      className="w-full border border-gray-600 bg-[#0f0f1a] text-white rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                    >
+                      <option value="">Select country...</option>
+                      {Object.entries(COUNTRIES).map(([country, data]) => (
+                        <option key={country} value={country}>{data.flag} {country}</option>
+                      ))}
+                    </select>
+                  </div>
+                  {newSaveCountry && (
+                    <div>
+                      <label className="block text-xs font-medium text-gray-400 mb-1">Club</label>
+                      <select
+                        value={newSaveTeam}
+                        onChange={e => {
+                          setNewSaveTeam(e.target.value);
+                          const t = TEAM_THEMES[e.target.value];
+                          if (t) setNewSaveColor(t.primary);
+                        }}
+                        className="w-full border border-gray-600 bg-[#0f0f1a] text-white rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                      >
+                        <option value="">Select club...</option>
+                        {(COUNTRIES[newSaveCountry]?.teams || []).map(t => (
+                          <option key={t} value={t}>{t}</option>
+                        ))}
+                        <option value="__custom">Other (enter manually)</option>
+                      </select>
+                    </div>
+                  )}
+                  {newSaveTeam === '__custom' && (
+                    <div>
+                      <label className="block text-xs font-medium text-gray-400 mb-1">Club Name</label>
+                      <input
+                        type="text"
+                        placeholder="Enter club name..."
+                        value={newSaveTeam === '__custom' ? '' : newSaveTeam}
+                        onChange={e => setNewSaveTeam(e.target.value)}
+                        className="w-full border border-gray-600 bg-[#0f0f1a] text-white rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 placeholder-gray-500"
+                      />
+                    </div>
+                  )}
+                  <div>
+                    <label className="block text-xs font-medium text-gray-400 mb-1">Club Color</label>
+                    <div className="flex items-center gap-3">
+                      <input
+                        type="color"
+                        value={newSaveColor}
+                        onChange={e => setNewSaveColor(e.target.value)}
+                        className="w-10 h-10 rounded-lg border border-gray-600 cursor-pointer bg-transparent"
+                      />
+                      <span className="text-xs text-gray-400 font-mono">{newSaveColor}</span>
+                    </div>
+                  </div>
+                </div>
+                <div className="flex gap-3 mt-6">
+                  <Button variant="outline" className="flex-1 border-gray-600 text-gray-300 hover:text-white" onClick={() => setShowNewSaveDialog(false)}>Cancel</Button>
+                  <Button
+                    className="flex-1"
+                    disabled={!newSaveName.trim() || !newSaveTeam.trim() || newSaveTeam === '__custom' || isCreatingSave}
+                    onClick={createSave}
+                  >
+                    {isCreatingSave ? <RefreshCw className="w-4 h-4 animate-spin" /> : 'Create Save'}
+                  </Button>
+                </div>
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* ── End Save Picker ── */}
+
         {/* Mobile-only Summary buttons */}
         {selectedSeason && (
         <div className="md:hidden space-y-2">

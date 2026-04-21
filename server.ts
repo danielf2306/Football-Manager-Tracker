@@ -155,6 +155,53 @@ app.get('/api/sync/status', async (_req, res) => {
   });
 });
 
+// ==================== SAVES API ====================
+
+app.get('/api/saves', async (_req, res) => {
+  try {
+    const saves = await db.all(`
+      SELECT s.id, s.name, s.created_at,
+        t.id as tenure_id, t.team_name, t.team_color,
+        CAST(COUNT(DISTINCT se.id) AS INTEGER) as season_count
+      FROM saves s
+      LEFT JOIN tenures t ON t.save_id = s.id
+      LEFT JOIN seasons se ON se.tenure_id = t.id
+      GROUP BY s.id, s.name, s.created_at, t.id, t.team_name, t.team_color
+      ORDER BY s.created_at DESC
+    `);
+    res.json(saves);
+  } catch (err: any) {
+    console.error('[saves] GET error:', err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/saves', async (req, res) => {
+  const { name, teamName, teamColor } = req.body;
+  if (!name?.trim() || !teamName?.trim()) {
+    return res.status(400).json({ error: 'name and teamName are required' });
+  }
+  try {
+    let saveId: number | bigint = 0;
+    let tenureId: number | bigint = 0;
+    await db.transaction(async (tx) => {
+      const saveResult = await tx.run('INSERT INTO saves (name) VALUES (?)', name.trim());
+      saveId = saveResult.lastInsertRowid;
+      const tenureResult = await tx.run(
+        'INSERT INTO tenures (save_id, team_name, team_color) VALUES (?, ?, ?)',
+        saveId, teamName.trim(), teamColor || null
+      );
+      tenureId = tenureResult.lastInsertRowid;
+    });
+    res.json({ success: true, saveId, tenureId });
+  } catch (err: any) {
+    console.error('[saves] POST error:', err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ==================== END SAVES API ====================
+
 // Reset goals and/or assists for a specific player in a specific season
 app.post('/api/seasons/:id/players/:playerId/reset', async (req, res) => {
   const seasonId = req.params.id;
@@ -757,8 +804,15 @@ app.post('/api/fix-duplicate-assists', async (req, res) => {
 
 // Get all seasons
 app.get('/api/seasons', async (req, res) => {
-  const seasons = await db.all("SELECT * FROM seasons ORDER BY CAST(SUBSTR(name, 1, 4) AS INTEGER) DESC, name DESC");
-  res.json(seasons);
+  const saveId = req.query.saveId ? Number(req.query.saveId) : null;
+  try {
+    const seasons = saveId
+      ? await db.all(`SELECT se.* FROM seasons se JOIN tenures t ON se.tenure_id = t.id WHERE t.save_id = ? ORDER BY CAST(SUBSTR(se.name, 1, 4) AS INTEGER) DESC, se.name DESC`, saveId)
+      : await db.all("SELECT * FROM seasons ORDER BY CAST(SUBSTR(name, 1, 4) AS INTEGER) DESC, name DESC");
+    res.json(seasons);
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
 });
 
 // Admin: full opponent-count breakdown for a single season's Ligat Ha'Al
@@ -1345,12 +1399,15 @@ app.post('/api/admin/backup-hall-of-fame-to-neon', async (_req, res) => {
 
 // Create a new season
 app.post('/api/seasons', async (req, res) => {
-  const { name, team_name, team_color } = req.body;
+  const { name, team_name, team_color, tenureId } = req.body;
   if (!name) return res.status(400).json({ error: 'Name is required' });
 
   try {
-    const result = await db.run('INSERT INTO seasons (name, team_name, team_color) VALUES (?, ?, ?)', name, team_name || null, team_color || null);
-    res.json({ id: result.lastInsertRowid, name, team_name: team_name || null, team_color: team_color || null });
+    const result = await db.run(
+      'INSERT INTO seasons (name, team_name, team_color, tenure_id) VALUES (?, ?, ?, ?)',
+      name, team_name || null, team_color || null, tenureId || null
+    );
+    res.json({ id: result.lastInsertRowid, name, team_name: team_name || null, team_color: team_color || null, tenure_id: tenureId || null });
   } catch (error: any) {
     console.error('Error creating season in DB:', error);
     res.status(500).json({ error: `Failed to create season: ${error.message}` });
