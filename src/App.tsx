@@ -3910,7 +3910,7 @@ export default function App() {
                 <Palette className="w-4 h-4 sm:w-5 sm:h-5" />
               </button>
               {showBgPicker && (
-                <div className="absolute right-0 top-full mt-2 bg-[#1a1a2e] border border-gray-700 rounded-xl p-3 shadow-2xl shadow-black/50 z-50 w-48" onClick={e => e.stopPropagation()}>
+                <div className="fixed right-2 top-14 sm:top-16 bg-[#1a1a2e] border border-gray-700 rounded-xl p-3 shadow-2xl shadow-black/50 z-50 w-48" onClick={e => e.stopPropagation()}>
                   <p className="text-[10px] text-gray-400 uppercase tracking-wider mb-2 font-semibold">Background Color</p>
                   <div className="grid grid-cols-5 gap-1.5 mb-2">
                     {[
