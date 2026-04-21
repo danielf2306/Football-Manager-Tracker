@@ -696,7 +696,7 @@ app.get('/api/hall-of-fame/:teamName', async (req, res) => {
     // Build FM stats lookup by player name
     const fmStatsMap: Record<string, { goals: number; assists: number; matches: number }> = {};
     fmPlayerStats.forEach((p: any) => {
-      fmStatsMap[p.name] = { goals: p.goals, assists: p.assists, matches: p.matches };
+      fmStatsMap[p.name] = { goals: Number(p.goals) || 0, assists: Number(p.assists) || 0, matches: Number(p.matches) || 0 };
     });
 
     // Build shirt number lookup from ANY DB entry for each player
