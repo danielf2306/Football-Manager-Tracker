@@ -20,7 +20,7 @@ import express from 'express';
 import { fileURLToPath } from 'url';
 import path from 'path';
 import fs from 'fs';
-import { initDb, type Db } from './src/db.ts';
+import { initDb, initPgDb, type Db } from './src/db.ts';
 
 // Startup logger: writes critical startup events to a file Electron can read
 function startupLog(msg: string) {
@@ -1622,6 +1622,24 @@ app.get('/api/admin/match-count-anomalies', async (_req, res) => {
   } catch (error: any) {
     console.error('Error computing match count anomalies:', error);
     res.status(500).json({ error: error.message });
+  }
+});
+
+// Admin: initialize the full schema on the Neon PostgreSQL database.
+// Safe to run on an empty or existing DB — all statements use IF NOT EXISTS.
+// Must be called before any sync/push when pointing at a fresh Neon project.
+// Usage: POST /api/admin/init-neon-schema
+app.post('/api/admin/init-neon-schema', async (_req, res) => {
+  if (!process.env.DATABASE_URL) {
+    return res.status(400).json({ error: 'DATABASE_URL not set' });
+  }
+  try {
+    const pgDb = await initPgDb();
+    pgDb.close();
+    res.json({ success: true, message: 'Neon schema initialized successfully' });
+  } catch (err: any) {
+    console.error('[init-neon-schema] Error:', err);
+    res.status(500).json({ error: err.message, detail: err.detail || null });
   }
 });
 
