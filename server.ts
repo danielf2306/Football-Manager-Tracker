@@ -714,8 +714,8 @@ app.get('/api/hall-of-fame/:teamName', async (req, res) => {
       const useFmDetail = fm && (!h.numeric_value || h.numeric_value === 0);
       return {
         name: h.player_name,
-        goals: h.numeric_value + (fm?.goals || 0),
-        realWorldGoals: h.numeric_value,
+        goals: Number(h.numeric_value) + (fm?.goals || 0),
+        realWorldGoals: Number(h.numeric_value),
         fmGoals: fm?.goals || 0,
         detail: useFmDetail ? `FM: ${fm.matches} matches` : h.detail,
         shirtNumber: shirtMap[h.player_name] || h.shirt_number,
@@ -736,8 +736,8 @@ app.get('/api/hall-of-fame/:teamName', async (req, res) => {
       const useFmDetail = fm && (!h.numeric_value || h.numeric_value === 0);
       return {
         name: h.player_name,
-        apps: h.numeric_value + (fm?.matches || 0),
-        realWorldApps: h.numeric_value,
+        apps: Number(h.numeric_value) + (fm?.matches || 0),
+        realWorldApps: Number(h.numeric_value),
         fmApps: fm?.matches || 0,
         detail: useFmDetail ? `FM: ${fm.goals}G ${fm.assists}A` : h.detail,
         shirtNumber: shirtMap[h.player_name] || h.shirt_number,
@@ -757,8 +757,8 @@ app.get('/api/hall-of-fame/:teamName', async (req, res) => {
       const useFmDetail = fm && (!h.numeric_value || h.numeric_value === 0);
       return {
         name: h.player_name,
-        assists: h.numeric_value + (fm?.assists || 0),
-        realWorldAssists: h.numeric_value,
+        assists: Number(h.numeric_value) + (fm?.assists || 0),
+        realWorldAssists: Number(h.numeric_value),
         fmAssists: fm?.assists || 0,
         detail: useFmDetail ? `FM: ${fm.matches} matches` : h.detail,
         shirtNumber: shirtMap[h.player_name] || h.shirt_number,
@@ -783,9 +783,9 @@ app.get('/api/hall-of-fame/:teamName', async (req, res) => {
         detail: h.detail,
         shirtNumber: shirtMap[h.player_name] || h.shirt_number,
         isFromFm: false,
-        goals: (rwGoalsEntry?.numeric_value || 0) + (fm?.goals || 0),
-        assists: (rwAssistsEntry?.numeric_value || 0) + (fm?.assists || 0),
-        apps: (rwAppsEntry?.numeric_value || 0) + (fm?.matches || 0),
+        goals: Number(rwGoalsEntry?.numeric_value || 0) + (fm?.goals || 0),
+        assists: Number(rwAssistsEntry?.numeric_value || 0) + (fm?.assists || 0),
+        apps: Number(rwAppsEntry?.numeric_value || 0) + (fm?.matches || 0),
       };
     });
 
