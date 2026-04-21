@@ -2446,13 +2446,13 @@ export default function App() {
       detail: rawEntry?.detail || fallback.detail || '',
       category: rawEntry?.category || fallback.category,
       // FM stats (read-only)
-      fm_goals: fmStats.goals,
-      fm_assists: fmStats.assists,
-      fm_apps: fmStats.matches,
+      fm_goals: Number(fmStats.goals) || 0,
+      fm_assists: Number(fmStats.assists) || 0,
+      fm_apps: Number(fmStats.matches) || 0,
       // Real-world additions (editable) — from DB entries
-      rw_goals: scorerEntry?.numeric_value || 0,
-      rw_assists: assistEntry?.numeric_value || 0,
-      rw_apps: appsEntry?.numeric_value || 0,
+      rw_goals: Number(scorerEntry?.numeric_value) || 0,
+      rw_assists: Number(assistEntry?.numeric_value) || 0,
+      rw_apps: Number(appsEntry?.numeric_value) || 0,
       // DB entry IDs for updating
       _scorer_id: scorerEntry?.id || null,
       _apps_id: appsEntry?.id || null,
