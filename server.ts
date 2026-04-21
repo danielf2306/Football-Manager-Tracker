@@ -823,18 +823,26 @@ app.get('/api/hall-of-fame/:teamName', async (req, res) => {
           return map;
         } catch { return {}; }
       })(),
-      // All players for search tab
-      allPlayers: fmPlayerStats.map((p: any) => ({
-        name: p.name,
-        playerId: p.player_id,
-        position: p.position || null,
-        retired: !!p.retired,
-        goals: p.goals,
-        assists: p.assists,
-        matches: p.matches,
-        avgRating: p.avg_rating ? Number(p.avg_rating).toFixed(2) : null,
-        shirtNumber: shirtMap[p.name] ?? null,
-      })),
+      // All players for search tab — enrich with real-world stats
+      allPlayers: fmPlayerStats.map((p: any) => {
+        const rwGoals = historical.find(e => e.category === 'top_scorer' && e.player_name === p.name);
+        const rwAssists = historical.find(e => e.category === 'top_assister' && e.player_name === p.name);
+        const rwApps = historical.find(e => e.category === 'most_appearances' && e.player_name === p.name);
+        return {
+          name: p.name,
+          playerId: p.player_id,
+          position: p.position || null,
+          retired: !!p.retired,
+          goals: p.goals,
+          assists: p.assists,
+          matches: p.matches,
+          rwGoals: Number(rwGoals?.numeric_value) || 0,
+          rwAssists: Number(rwAssists?.numeric_value) || 0,
+          rwApps: Number(rwApps?.numeric_value) || 0,
+          avgRating: p.avg_rating ? Number(p.avg_rating).toFixed(2) : null,
+          shirtNumber: shirtMap[p.name] ?? null,
+        };
+      }),
     });
   } catch (error: any) {
     console.error('Error getting hall of fame:', error);
