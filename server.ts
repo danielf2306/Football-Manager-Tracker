@@ -3077,12 +3077,19 @@ app.post('/api/upload-stats', async (req, res) => {
       if (data.players && Array.isArray(data.players)) {
         for (const player of data.players) {
           if (!player.name) continue;
-          if ((!player.rating || player.rating === 0) && !player.goals && !player.assists && !player.yellow_cards && !player.red_cards) continue;
           allPlayerNames.add(player.name);
           if (player.position) {
             const mapped = mapFmPosition(player.position);
             if (mapped) allPlayerPositions.set(player.name, mapped);
           }
+        }
+      }
+      // Also collect players from goal_events (scorers + assisters)
+      if (data.goal_events && Array.isArray(data.goal_events)) {
+        for (const ge of data.goal_events) {
+          if (ge.scorer && !ge.is_own_goal) allPlayerNames.add(ge.scorer);
+          if (ge.player_name && !ge.is_own_goal) allPlayerNames.add(ge.player_name);
+          if (ge.assist_player_name) allPlayerNames.add(ge.assist_player_name);
         }
       }
     }
@@ -3330,7 +3337,6 @@ app.post('/api/upload-stats', async (req, res) => {
         if (data.players && Array.isArray(data.players)) {
           for (const player of data.players) {
             if (!player.name) continue;
-            if ((!player.rating || player.rating === 0) && !player.goals && !player.assists && !player.yellow_cards && !player.red_cards) continue;
             const playerId = playerIdMap.get(player.name);
             if (!playerId) continue;
 
