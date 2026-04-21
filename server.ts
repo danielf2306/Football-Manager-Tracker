@@ -160,15 +160,21 @@ app.get('/api/sync/status', async (_req, res) => {
 app.get('/api/saves', async (_req, res) => {
   try {
     const saves = await db.all(`
-      SELECT s.id, s.name, s.created_at,
+      SELECT s.id, s.name, s.created_at, s.current_tenure_id,
         t.id as tenure_id, t.team_name, t.team_color,
-        CAST(COUNT(DISTINCT se.id) AS INTEGER) as season_count,
-        MAX(m.created_at) as last_match_at
+        CAST((
+          SELECT COUNT(DISTINCT se2.id) FROM seasons se2
+          JOIN tenures tt ON se2.tenure_id = tt.id
+          WHERE tt.save_id = s.id
+        ) AS INTEGER) as season_count,
+        (
+          SELECT MAX(m2.created_at) FROM matches m2
+          JOIN seasons se2 ON m2.season_id = se2.id
+          JOIN tenures tt ON se2.tenure_id = tt.id
+          WHERE tt.save_id = s.id
+        ) as last_match_at
       FROM saves s
-      LEFT JOIN tenures t ON t.save_id = s.id
-      LEFT JOIN seasons se ON se.tenure_id = t.id
-      LEFT JOIN matches m ON m.season_id = se.id
-      GROUP BY s.id, s.name, s.created_at, t.id, t.team_name, t.team_color
+      LEFT JOIN tenures t ON t.id = s.current_tenure_id
       ORDER BY s.created_at DESC
     `);
     res.json(saves);
@@ -194,10 +200,58 @@ app.post('/api/saves', async (req, res) => {
         saveId, teamName.trim(), teamColor || null
       );
       tenureId = tenureResult.lastInsertRowid;
+      await tx.run('UPDATE saves SET current_tenure_id = ? WHERE id = ?', tenureId, saveId);
     });
     res.json({ success: true, saveId, tenureId });
   } catch (err: any) {
     console.error('[saves] POST error:', err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/saves/:saveId/switch-club', async (req, res) => {
+  const saveId = Number(req.params.saveId);
+  const { teamName, teamColor } = req.body;
+  if (!teamName?.trim()) return res.status(400).json({ error: 'teamName is required' });
+  try {
+    let tenureId: number | bigint = 0;
+    await db.transaction(async (tx) => {
+      const tenureResult = await tx.run(
+        'INSERT INTO tenures (save_id, team_name, team_color) VALUES (?, ?, ?)',
+        saveId, teamName.trim(), teamColor || null
+      );
+      tenureId = tenureResult.lastInsertRowid;
+      await tx.run('UPDATE saves SET current_tenure_id = ? WHERE id = ?', tenureId, saveId);
+    });
+    res.json({ success: true, tenureId, teamName: teamName.trim(), teamColor: teamColor || null });
+  } catch (err: any) {
+    console.error('[saves] switch-club error:', err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.get('/api/saves/:saveId/tenures', async (req, res) => {
+  const saveId = Number(req.params.saveId);
+  try {
+    const tenures = await db.all(`
+      SELECT t.id, t.team_name, t.team_color, t.started_at,
+        CAST(COUNT(DISTINCT se.id) AS INTEGER) as season_count,
+        CAST(COUNT(m.id) AS INTEGER) as total_matches,
+        CAST(SUM(CASE WHEN m.goals_for > m.goals_against THEN 1 ELSE 0 END) AS INTEGER) as wins,
+        CAST(SUM(CASE WHEN m.goals_for = m.goals_against THEN 1 ELSE 0 END) AS INTEGER) as draws,
+        CAST(SUM(CASE WHEN m.goals_for < m.goals_against THEN 1 ELSE 0 END) AS INTEGER) as losses,
+        CAST(COALESCE(SUM(m.goals_for), 0) AS INTEGER) as goals_for,
+        CAST(COALESCE(SUM(m.goals_against), 0) AS INTEGER) as goals_against
+      FROM tenures t
+      LEFT JOIN seasons se ON se.tenure_id = t.id
+      LEFT JOIN matches m ON m.season_id = se.id
+      WHERE t.save_id = ?
+      GROUP BY t.id, t.team_name, t.team_color, t.started_at
+      ORDER BY t.started_at ASC
+    `, saveId);
+    res.json(tenures);
+  } catch (err: any) {
+    console.error('[saves] tenures GET error:', err.message);
     res.status(500).json({ error: err.message });
   }
 });
