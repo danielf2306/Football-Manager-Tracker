@@ -34,7 +34,7 @@
     "artifactName": "FM-Stats-Tracker-${version}.${ext}",
     "win": {
       "target": "nsis",
-      "icon": "electron/icon.png"
+      "icon": "electron/icon.ico"
     },
     "nsis": {
       "oneClick": false,
