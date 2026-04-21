@@ -240,6 +240,8 @@ app.delete('/api/saves/:saveId', async (req, res) => {
           await tx.run(`DELETE FROM league_table_snapshots WHERE season_id IN (${ph})`, ...seasonIds);
           await tx.run(`DELETE FROM seasons WHERE id IN (${ph})`, ...seasonIds);
         }
+        // Null out current_tenure_id before deleting tenures (circular FK in PostgreSQL)
+        await tx.run('UPDATE saves SET current_tenure_id = NULL WHERE id = ?', saveId);
         await tx.run(`DELETE FROM tenures WHERE id IN (${tenureIds.map(() => '?').join(',')})`, ...tenureIds);
       }
       await tx.run('DELETE FROM saves WHERE id = ?', saveId);
