@@ -3886,7 +3886,7 @@ export default function App() {
                 <span className="cursor-pointer hover:underline transition-colors" onClick={() => navigateToHome()}>{selectedSeason.team_name} FM Stats</span>
               ) : teamOverviewData?.teamName ? (
                 <span>{teamOverviewData.teamName} FM Stats</span>
-              ) : selectedSave ? (
+              ) : selectedSave?.team_name ? (
                 <span>{selectedSave.team_name} FM Stats</span>
               ) : 'FM Stats Tracker'}
             </h1>
@@ -4379,7 +4379,7 @@ export default function App() {
                   </div>
                   <div className="min-w-0 flex-1">
                     <p className="text-xs text-emerald-400 font-medium mb-0.5">Continue where you left off</p>
-                    <p className="text-base font-bold text-white truncate">{lastActive.team_name}</p>
+                    <p className="text-base font-bold text-white truncate">{lastActive.team_name || lastActive.name}</p>
                     <p className="text-xs text-gray-500">{lastActive.name}</p>
                   </div>
                   <ChevronRight className="w-5 h-5 text-emerald-500 group-hover:translate-x-1 transition-transform flex-shrink-0" />
@@ -4560,7 +4560,7 @@ export default function App() {
                         <Trophy className="w-4 h-4" style={{ color: themeA.primary }} />
                       </div>
                       <p className="text-xs text-gray-400">{saveA.name}</p>
-                      <p className="text-sm font-bold text-white truncate">{saveA.team_name}</p>
+                      <p className="text-sm font-bold text-white truncate">{saveA.team_name || saveA.name}</p>
                     </div>
                     <div className="p-4 text-center flex items-center justify-center">
                       <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider">vs</p>
@@ -4570,7 +4570,7 @@ export default function App() {
                         <Trophy className="w-4 h-4" style={{ color: themeB.primary }} />
                       </div>
                       <p className="text-xs text-gray-400">{saveB.name}</p>
-                      <p className="text-sm font-bold text-white truncate">{saveB.team_name}</p>
+                      <p className="text-sm font-bold text-white truncate">{saveB.team_name || saveB.name}</p>
                     </div>
                   </div>
                   {/* Rows */}
