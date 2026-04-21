@@ -256,6 +256,171 @@ app.get('/api/saves/:saveId/tenures', async (req, res) => {
   }
 });
 
+app.get('/api/saves/:saveId/export', async (req, res) => {
+  const saveId = Number(req.params.saveId);
+  try {
+    const save = await db.get('SELECT * FROM saves WHERE id = ?', saveId) as any;
+    if (!save) return res.status(404).json({ error: 'Save not found' });
+    const tenures = await db.all('SELECT * FROM tenures WHERE save_id = ?', saveId) as any[];
+    const tenureIds = tenures.map((t: any) => t.id);
+    const seasons = tenureIds.length
+      ? await db.all(`SELECT * FROM seasons WHERE tenure_id IN (${tenureIds.map(() => '?').join(',')})`, ...tenureIds)
+      : [];
+    const seasonIds = (seasons as any[]).map((s: any) => s.id);
+    let matches: any[] = [], matchPlayerStats: any[] = [], matchGoals: any[] = [],
+        seasonComps: any[] = [], seasonTrophies: any[] = [], players: any[] = [];
+    if (seasonIds.length) {
+      const ph = seasonIds.map(() => '?').join(',');
+      matches = await db.all(`SELECT * FROM matches WHERE season_id IN (${ph})`, ...seasonIds) as any[];
+      const matchIds = matches.map((m: any) => m.id);
+      if (matchIds.length) {
+        const mph = matchIds.map(() => '?').join(',');
+        matchPlayerStats = await db.all(`SELECT * FROM match_player_stats WHERE match_id IN (${mph})`, ...matchIds) as any[];
+        matchGoals = await db.all(`SELECT * FROM match_goals WHERE match_id IN (${mph})`, ...matchIds) as any[];
+        const playerIds = [...new Set(matchPlayerStats.map((s: any) => s.player_id))];
+        if (playerIds.length) {
+          players = await db.all(`SELECT * FROM players WHERE id IN (${playerIds.map(() => '?').join(',')})`, ...playerIds) as any[];
+        }
+      }
+      seasonComps = await db.all(`SELECT * FROM season_competitions WHERE season_id IN (${ph})`, ...seasonIds) as any[];
+      seasonTrophies = await db.all(`SELECT * FROM season_trophies WHERE season_id IN (${ph})`, ...seasonIds) as any[];
+    }
+    const hofEntries = await db.all(
+      `SELECT * FROM hall_of_fame WHERE team_name IN (${tenures.map(() => '?').join(',')})`,
+      ...tenures.map((t: any) => t.team_name)
+    ) as any[];
+    const data = {
+      version: 1, type: 'save', exported_at: new Date().toISOString(),
+      save: { name: save.name },
+      tenures, seasons, players, matches, match_player_stats: matchPlayerStats,
+      match_goals: matchGoals, season_competitions: seasonComps,
+      season_trophies: seasonTrophies, hall_of_fame: hofEntries,
+    };
+    res.setHeader('Content-Disposition', `attachment; filename=fm_save_${save.name.replace(/\s+/g, '_')}_${new Date().toISOString().slice(0, 10)}.json`);
+    res.json(data);
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/saves/import', async (req, res) => {
+  const data = req.body;
+  if (!data || data.type !== 'save' || !data.save || !Array.isArray(data.tenures)) {
+    return res.status(400).json({ error: 'Invalid save backup file' });
+  }
+  try {
+    let newSaveId: number | bigint = 0;
+    const tenureIdMap: Record<number, number | bigint> = {};
+    const seasonIdMap: Record<number, number | bigint> = {};
+    const playerIdMap: Record<number, number | bigint> = {};
+    const matchIdMap: Record<number, number | bigint> = {};
+
+    await db.transaction(async (tx) => {
+      // Create save (append "(imported)" if name already taken)
+      const existing = await tx.get('SELECT id FROM saves WHERE name = ?', data.save.name) as any;
+      const saveName = existing ? `${data.save.name} (imported)` : data.save.name;
+      const saveRes = await tx.run('INSERT INTO saves (name) VALUES (?)', saveName);
+      newSaveId = saveRes.lastInsertRowid;
+
+      // Create tenures, preserving current_tenure_id logic
+      for (const t of (data.tenures || [])) {
+        const tRes = await tx.run('INSERT INTO tenures (save_id, team_name, team_color, started_at) VALUES (?, ?, ?, ?)',
+          newSaveId, t.team_name, t.team_color || null, t.started_at || new Date().toISOString());
+        tenureIdMap[t.id] = tRes.lastInsertRowid;
+      }
+      // Set current_tenure_id to the last (most recent) tenure
+      const lastNewTenureId = Object.values(tenureIdMap).at(-1);
+      if (lastNewTenureId) await tx.run('UPDATE saves SET current_tenure_id = ? WHERE id = ?', lastNewTenureId, newSaveId);
+
+      // Players — reuse by name to avoid duplicates
+      for (const p of (data.players || [])) {
+        const existing = await tx.get('SELECT id FROM players WHERE name = ?', p.name) as any;
+        if (existing) { playerIdMap[p.id] = existing.id; }
+        else {
+          const pRes = await tx.run('INSERT INTO players (name, position, retired) VALUES (?, ?, ?)',
+            p.name, p.position || null, p.retired || 0);
+          playerIdMap[p.id] = pRes.lastInsertRowid;
+        }
+      }
+
+      // Seasons
+      for (const s of (data.seasons || [])) {
+        const newTenureId = s.tenure_id != null ? tenureIdMap[s.tenure_id] ?? null : null;
+        const sRes = await tx.run(
+          'INSERT INTO seasons (name, team_name, team_color, tenure_id, created_at) VALUES (?, ?, ?, ?, ?)',
+          s.name, s.team_name || null, s.team_color || null, newTenureId ?? null, s.created_at || new Date().toISOString());
+        seasonIdMap[s.id] = sRes.lastInsertRowid;
+      }
+
+      // Matches
+      for (const m of (data.matches || [])) {
+        const newSeasonId = seasonIdMap[m.season_id];
+        if (!newSeasonId) continue;
+        const mRes = await tx.run(`INSERT INTO matches (season_id, created_at, opponent, competition,
+          goals_for, goals_against, possession, xg, oppda, shot_conversion, match_date,
+          shots_on_target, total_shots, penalties_won, penalties_scored, corners, fouls,
+          crosses_completed, crosses_total, clear_cut_chances, pass_accuracy, woodwork,
+          final_third_passes, offsides, own_goals, venue, opponent_manager, opponent_formation)
+          VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+          newSeasonId, m.created_at, m.opponent, m.competition,
+          m.goals_for||0, m.goals_against||0, m.possession||0, m.xg||0, m.oppda||0, m.shot_conversion||0, m.match_date||null,
+          m.shots_on_target||0, m.total_shots||0, m.penalties_won||0, m.penalties_scored||0, m.corners||0, m.fouls||0,
+          m.crosses_completed||0, m.crosses_total||0, m.clear_cut_chances||0, m.pass_accuracy||0, m.woodwork||0,
+          m.final_third_passes||0, m.offsides||0, m.own_goals||0, m.venue||'home', m.opponent_manager||null, m.opponent_formation||null);
+        matchIdMap[m.id] = mRes.lastInsertRowid;
+      }
+
+      // match_player_stats
+      for (const mps of (data.match_player_stats || [])) {
+        const nMatchId = matchIdMap[mps.match_id]; const nPlayerId = playerIdMap[mps.player_id];
+        if (!nMatchId || !nPlayerId) continue;
+        await tx.run('INSERT INTO match_player_stats (match_id, player_id, goals, assists, rating, yellow_cards, red_cards) VALUES (?,?,?,?,?,?,?)',
+          nMatchId, nPlayerId, mps.goals||0, mps.assists||0, mps.rating||0, mps.yellow_cards||0, mps.red_cards||0);
+      }
+
+      // match_goals
+      for (const g of (data.match_goals || [])) {
+        const nMatchId = matchIdMap[g.match_id];
+        if (!nMatchId) continue;
+        await tx.run('INSERT INTO match_goals (match_id, player_id, minute, is_own_goal, is_penalty, og_player_name, assist_player_id) VALUES (?,?,?,?,?,?,?)',
+          nMatchId, g.player_id ? (playerIdMap[g.player_id] ?? null) : null,
+          g.minute||null, g.is_own_goal||0, g.is_penalty||0, g.og_player_name||null,
+          g.assist_player_id ? (playerIdMap[g.assist_player_id] ?? null) : null);
+      }
+
+      // season_competitions
+      for (const c of (data.season_competitions || [])) {
+        const nSeasonId = seasonIdMap[c.season_id];
+        if (!nSeasonId) continue;
+        await tx.run('INSERT OR IGNORE INTO season_competitions (season_id, competition) VALUES (?, ?)', nSeasonId, c.competition);
+      }
+
+      // season_trophies
+      for (const t of (data.season_trophies || [])) {
+        const nSeasonId = seasonIdMap[t.season_id];
+        if (!nSeasonId) continue;
+        await tx.run('INSERT INTO season_trophies (season_id, competition, result, details, season_label) VALUES (?,?,?,?,?)',
+          nSeasonId, t.competition, t.result, t.details||null, t.season_label||null);
+      }
+
+      // hall_of_fame entries (team-scoped, not duplicated if already exist)
+      for (const h of (data.hall_of_fame || [])) {
+        const exists = await tx.get('SELECT id FROM hall_of_fame WHERE team_name = ? AND category = ? AND COALESCE(player_name,\'\') = COALESCE(?,\'\')',
+          h.team_name, h.category, h.player_name || null) as any;
+        if (!exists) {
+          await tx.run('INSERT INTO hall_of_fame (team_name, category, player_name, value, numeric_value, detail, shirt_number, is_from_fm, sort_order) VALUES (?,?,?,?,?,?,?,?,?)',
+            h.team_name, h.category, h.player_name||null, h.value, h.numeric_value||0, h.detail||null, h.shirt_number??null, h.is_from_fm||0, h.sort_order||0);
+        }
+      }
+    });
+
+    res.json({ success: true, saveId: newSaveId, seasons: Object.keys(seasonIdMap).length, matches: Object.keys(matchIdMap).length });
+  } catch (err: any) {
+    console.error('[saves] import error:', err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
 app.get('/api/saves/:saveId/stats', async (req, res) => {
   const saveId = Number(req.params.saveId);
   try {
