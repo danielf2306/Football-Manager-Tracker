@@ -1598,7 +1598,10 @@ export default function App() {
   const [showWhatIf, setShowWhatIf] = useState(false);
   const [whatIfChanges, setWhatIfChanges] = useState<Record<number, 'W' | 'D' | 'L' | null>>({});
 
-  const theme = getTeamTheme(selectedSeason?.team_name || teamOverviewData?.teamName, selectedSeason?.team_color);
+  const theme = getTeamTheme(
+    selectedSeason?.team_name || teamOverviewData?.teamName || selectedSave?.team_name,
+    selectedSeason?.team_color || selectedSave?.team_color
+  );
 
   // Chart theming based on light/dark mode
   const chartGrid = isDarkMode ? '#1e1e30' : '#e5e7eb';
