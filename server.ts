@@ -256,6 +256,31 @@ app.get('/api/saves/:saveId/tenures', async (req, res) => {
   }
 });
 
+app.get('/api/saves/:saveId/stats', async (req, res) => {
+  const saveId = Number(req.params.saveId);
+  try {
+    const stats = await db.get(`
+      SELECT
+        CAST(COUNT(m.id) AS INTEGER) as total_matches,
+        CAST(SUM(CASE WHEN m.goals_for > m.goals_against THEN 1 ELSE 0 END) AS INTEGER) as wins,
+        CAST(SUM(CASE WHEN m.goals_for = m.goals_against THEN 1 ELSE 0 END) AS INTEGER) as draws,
+        CAST(SUM(CASE WHEN m.goals_for < m.goals_against THEN 1 ELSE 0 END) AS INTEGER) as losses,
+        CAST(COALESCE(SUM(m.goals_for), 0) AS INTEGER) as goals_for,
+        CAST(COALESCE(SUM(m.goals_against), 0) AS INTEGER) as goals_against,
+        CAST(SUM(CASE WHEN m.goals_against = 0 THEN 1 ELSE 0 END) AS INTEGER) as clean_sheets,
+        CAST(COUNT(DISTINCT se.id) AS INTEGER) as season_count,
+        CAST(COUNT(DISTINCT t.id) AS INTEGER) as club_count
+      FROM tenures t
+      LEFT JOIN seasons se ON se.tenure_id = t.id
+      LEFT JOIN matches m ON m.season_id = se.id
+      WHERE t.save_id = ?
+    `, saveId) as any;
+    res.json(stats || {});
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 // ==================== END SAVES API ====================
 
 // Reset goals and/or assists for a specific player in a specific season

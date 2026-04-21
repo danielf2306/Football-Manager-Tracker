@@ -1213,6 +1213,9 @@ export default function App() {
   const [switchClubCountry, setSwitchClubCountry] = useState('');
   const [switchClubColor, setSwitchClubColor] = useState('#059669');
   const [isSwitchingClub, setIsSwitchingClub] = useState(false);
+  const [showCompareMode, setShowCompareMode] = useState(false);
+  const [compareSelection, setCompareSelection] = useState<number[]>([]);
+  const [compareStats, setCompareStats] = useState<Record<number, any>>({});
   const [showAllScorers, setShowAllScorers] = useState(false);
   const [showAllAssisters, setShowAllAssisters] = useState(false);
   const [showAllAppearances, setShowAllAppearances] = useState(false);
@@ -1812,6 +1815,27 @@ export default function App() {
     } catch (e) {
       console.error('Failed to fetch tenures:', e);
     }
+  };
+
+  const fetchCompareStats = async (saveId: number) => {
+    if (compareStats[saveId]) return;
+    try {
+      const res = await fetch(`/api/saves/${saveId}/stats`);
+      if (!res.ok) return;
+      const data = await res.json();
+      setCompareStats(prev => ({ ...prev, [saveId]: data }));
+    } catch (e) {
+      console.error('Failed to fetch compare stats:', e);
+    }
+  };
+
+  const toggleCompareSelection = (saveId: number) => {
+    setCompareSelection(prev => {
+      if (prev.includes(saveId)) return prev.filter(id => id !== saveId);
+      if (prev.length >= 2) return [prev[1], saveId];
+      return [...prev, saveId];
+    });
+    fetchCompareStats(saveId);
   };
 
   const switchClub = async () => {
@@ -4126,7 +4150,9 @@ export default function App() {
             <div className="flex items-center justify-between mb-6">
               <div>
                 <h2 className="text-2xl font-bold text-white">Your Saves</h2>
-                <p className="text-sm text-gray-500 mt-0.5">Select a save to continue, or start a new one</p>
+                <p className="text-sm text-gray-500 mt-0.5">
+                  {showCompareMode ? 'Select 2 saves to compare' : 'Select a save to continue, or start a new one'}
+                </p>
               </div>
               <div className="flex items-center gap-2">
                 <Button
@@ -4137,13 +4163,22 @@ export default function App() {
                 >
                   <Download className="w-4 h-4" /> Backup
                 </Button>
+                {saves.length >= 2 && (
+                  <Button
+                    variant="outline"
+                    onClick={() => { setShowCompareMode(!showCompareMode); setCompareSelection([]); }}
+                    className={cn("flex items-center gap-2", showCompareMode ? "border-blue-500/60 text-blue-300 bg-blue-500/10 hover:bg-blue-500/20" : "border-gray-600 bg-transparent text-gray-300 hover:text-white hover:bg-white/10")}
+                  >
+                    <BarChart3 className="w-4 h-4" /> Compare
+                  </Button>
+                )}
                 <Button onClick={() => setShowNewSaveDialog(true)} className="flex items-center gap-2">
                   <Plus className="w-4 h-4" /> New Save
                 </Button>
               </div>
             </div>
 
-            {(() => {
+            {!showCompareMode && (() => {
               const lastActive = saves
                 .filter(s => s.last_match_at)
                 .sort((a, b) => new Date(b.last_match_at!).getTime() - new Date(a.last_match_at!).getTime())[0];
@@ -4177,28 +4212,122 @@ export default function App() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 {saves.map(save => {
                   const saveTheme = getTeamTheme(save.team_name, save.team_color);
+                  const isSelected = compareSelection.includes(save.id);
                   return (
                     <button
                       key={save.id}
-                      onClick={() => setSelectedSave(save)}
-                      className="text-left rounded-2xl border border-gray-700/50 bg-[#12121c] hover:border-gray-500/60 hover:bg-[#1a1a2e] transition-all p-5 group"
+                      onClick={() => showCompareMode ? toggleCompareSelection(save.id) : setSelectedSave(save)}
+                      className={cn(
+                        "text-left rounded-2xl border transition-all p-5 group",
+                        showCompareMode
+                          ? isSelected
+                            ? "border-blue-500/60 bg-blue-500/10 ring-1 ring-blue-500/40"
+                            : "border-gray-700/50 bg-[#12121c] hover:border-blue-500/30 hover:bg-blue-500/5"
+                          : "border-gray-700/50 bg-[#12121c] hover:border-gray-500/60 hover:bg-[#1a1a2e]"
+                      )}
                     >
                       <div className="flex items-start gap-3">
-                        <div className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0" style={{ backgroundColor: saveTheme.primary + '33' }}>
+                        <div className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 relative" style={{ backgroundColor: saveTheme.primary + '33' }}>
                           <Trophy className="w-5 h-5" style={{ color: saveTheme.primary }} />
+                          {showCompareMode && isSelected && (
+                            <div className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-blue-500 flex items-center justify-center">
+                              <Check className="w-2.5 h-2.5 text-white" />
+                            </div>
+                          )}
                         </div>
                         <div className="min-w-0 flex-1">
                           <p className="text-xs text-gray-500 font-medium mb-0.5">{save.name}</p>
                           <p className="text-base font-bold text-white truncate group-hover:text-gray-100">{save.team_name}</p>
                           <p className="text-xs text-gray-500 mt-1">{save.season_count} {save.season_count === 1 ? 'season' : 'seasons'}</p>
                         </div>
-                        <ChevronRight className="w-4 h-4 text-gray-600 group-hover:text-gray-400 flex-shrink-0 mt-3" />
+                        {!showCompareMode && <ChevronRight className="w-4 h-4 text-gray-600 group-hover:text-gray-400 flex-shrink-0 mt-3" />}
                       </div>
                     </button>
                   );
                 })}
               </div>
             )}
+
+            {/* ── Compare Panel ── */}
+            {showCompareMode && compareSelection.length === 2 && (() => {
+              const [idA, idB] = compareSelection;
+              const saveA = saves.find(s => s.id === idA);
+              const saveB = saves.find(s => s.id === idB);
+              const statsA = compareStats[idA];
+              const statsB = compareStats[idB];
+              if (!saveA || !saveB || !statsA || !statsB) {
+                return (
+                  <div className="mt-6 flex items-center justify-center py-8 text-gray-500 text-sm">
+                    <RefreshCw className="w-4 h-4 animate-spin mr-2" /> Loading comparison...
+                  </div>
+                );
+              }
+              const themeA = getTeamTheme(saveA.team_name, saveA.team_color);
+              const themeB = getTeamTheme(saveB.team_name, saveB.team_color);
+              const winRateA = statsA.total_matches > 0 ? (statsA.wins / statsA.total_matches * 100) : 0;
+              const winRateB = statsB.total_matches > 0 ? (statsB.wins / statsB.total_matches * 100) : 0;
+              const gfPerA = statsA.total_matches > 0 ? statsA.goals_for / statsA.total_matches : 0;
+              const gfPerB = statsB.total_matches > 0 ? statsB.goals_for / statsB.total_matches : 0;
+              const gaPerA = statsA.total_matches > 0 ? statsA.goals_against / statsA.total_matches : 0;
+              const gaPerB = statsB.total_matches > 0 ? statsB.goals_against / statsB.total_matches : 0;
+
+              const rows: { label: string; a: string | number; b: string | number; higherIsBetter: boolean; aVal: number; bVal: number }[] = [
+                { label: 'Seasons', a: statsA.season_count, b: statsB.season_count, higherIsBetter: true, aVal: statsA.season_count, bVal: statsB.season_count },
+                { label: 'Matches', a: statsA.total_matches, b: statsB.total_matches, higherIsBetter: true, aVal: statsA.total_matches, bVal: statsB.total_matches },
+                { label: 'Record', a: `${statsA.wins}W ${statsA.draws}D ${statsA.losses}L`, b: `${statsB.wins}W ${statsB.draws}D ${statsB.losses}L`, higherIsBetter: true, aVal: statsA.wins, bVal: statsB.wins },
+                { label: 'Win Rate', a: `${winRateA.toFixed(1)}%`, b: `${winRateB.toFixed(1)}%`, higherIsBetter: true, aVal: winRateA, bVal: winRateB },
+                { label: 'Goals Scored', a: statsA.goals_for, b: statsB.goals_for, higherIsBetter: true, aVal: statsA.goals_for, bVal: statsB.goals_for },
+                { label: 'Goals Against', a: statsA.goals_against, b: statsB.goals_against, higherIsBetter: false, aVal: statsA.goals_against, bVal: statsB.goals_against },
+                { label: 'Goals / Match', a: gfPerA.toFixed(2), b: gfPerB.toFixed(2), higherIsBetter: true, aVal: gfPerA, bVal: gfPerB },
+                { label: 'GA / Match', a: gaPerA.toFixed(2), b: gaPerB.toFixed(2), higherIsBetter: false, aVal: gaPerA, bVal: gaPerB },
+                { label: 'Clean Sheets', a: statsA.clean_sheets, b: statsB.clean_sheets, higherIsBetter: true, aVal: statsA.clean_sheets, bVal: statsB.clean_sheets },
+              ];
+
+              return (
+                <div className="mt-6 bg-[#12121c] rounded-2xl border border-gray-800 overflow-hidden">
+                  {/* Header */}
+                  <div className="grid grid-cols-3 border-b border-gray-800">
+                    <div className="p-4 text-center border-r border-gray-800">
+                      <div className="w-8 h-8 rounded-lg mx-auto mb-1 flex items-center justify-center" style={{ backgroundColor: themeA.primary + '33' }}>
+                        <Trophy className="w-4 h-4" style={{ color: themeA.primary }} />
+                      </div>
+                      <p className="text-xs text-gray-400">{saveA.name}</p>
+                      <p className="text-sm font-bold text-white truncate">{saveA.team_name}</p>
+                    </div>
+                    <div className="p-4 text-center flex items-center justify-center">
+                      <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider">vs</p>
+                    </div>
+                    <div className="p-4 text-center border-l border-gray-800">
+                      <div className="w-8 h-8 rounded-lg mx-auto mb-1 flex items-center justify-center" style={{ backgroundColor: themeB.primary + '33' }}>
+                        <Trophy className="w-4 h-4" style={{ color: themeB.primary }} />
+                      </div>
+                      <p className="text-xs text-gray-400">{saveB.name}</p>
+                      <p className="text-sm font-bold text-white truncate">{saveB.team_name}</p>
+                    </div>
+                  </div>
+                  {/* Rows */}
+                  {rows.map((row, i) => {
+                    const aWins = row.higherIsBetter ? row.aVal > row.bVal : row.aVal < row.bVal;
+                    const bWins = row.higherIsBetter ? row.bVal > row.aVal : row.bVal < row.aVal;
+                    return (
+                      <div key={i} className={cn("grid grid-cols-3 border-b border-gray-800/50 last:border-0", i % 2 === 0 ? "bg-transparent" : "bg-white/[0.02]")}>
+                        <div className={cn("px-4 py-2.5 text-sm font-semibold text-center", aWins ? "text-white" : "text-gray-500")}>
+                          {row.a}
+                          {aWins && <span className="ml-1 text-[10px]" style={{ color: themeA.primary }}>▲</span>}
+                        </div>
+                        <div className="px-4 py-2.5 text-[10px] text-gray-500 uppercase tracking-wider text-center flex items-center justify-center font-medium">
+                          {row.label}
+                        </div>
+                        <div className={cn("px-4 py-2.5 text-sm font-semibold text-center", bWins ? "text-white" : "text-gray-500")}>
+                          {bWins && <span className="mr-1 text-[10px]" style={{ color: themeB.primary }}>▲</span>}
+                          {row.b}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              );
+            })()}
           </div>
         )}
 
