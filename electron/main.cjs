@@ -226,7 +226,8 @@ function startExpressServer() {
 function createWindow() {
   const localIP = getLocalIP();
 
-  const iconPath = path.join(__dirname, 'icon.png');
+  const iconExt = process.platform === 'win32' ? 'icon.ico' : 'icon.png';
+  const iconPath = path.join(__dirname, iconExt);
   mainWindow = new BrowserWindow({
     width: 1400,
     height: 900,
