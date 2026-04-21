@@ -4043,9 +4043,19 @@ export default function App() {
                 <h2 className="text-2xl font-bold text-white">Your Saves</h2>
                 <p className="text-sm text-gray-500 mt-0.5">Select a save to continue, or start a new one</p>
               </div>
-              <Button onClick={() => setShowNewSaveDialog(true)} className="flex items-center gap-2">
-                <Plus className="w-4 h-4" /> New Save
-              </Button>
+              <div className="flex items-center gap-2">
+                <Button
+                  variant="outline"
+                  onClick={() => handleExport()}
+                  className="border-gray-600 bg-transparent text-gray-300 hover:text-white hover:bg-white/10 flex items-center gap-2"
+                  title="Download backup of all data"
+                >
+                  <Download className="w-4 h-4" /> Backup
+                </Button>
+                <Button onClick={() => setShowNewSaveDialog(true)} className="flex items-center gap-2">
+                  <Plus className="w-4 h-4" /> New Save
+                </Button>
+              </div>
             </div>
 
             {(() => {
