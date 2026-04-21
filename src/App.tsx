@@ -1800,11 +1800,15 @@ export default function App() {
         setNotificationModal(null);
         try {
           const res = await fetch(`/api/saves/${save.id}`, { method: 'DELETE' });
-          if (!res.ok) throw new Error((await res.json()).error);
+          if (!res.ok) {
+            const err = await res.json().catch(() => ({}));
+            setNotificationModal({ title: 'Delete Failed', message: err.error || 'Failed to delete save', type: 'error' });
+            return;
+          }
           setSaves(prev => prev.filter(s => s.id !== save.id));
           fetchOverviewStats();
-        } catch (err) {
-          console.error('Failed to delete save:', err);
+        } catch (err: any) {
+          setNotificationModal({ title: 'Delete Failed', message: err.message || 'Network error', type: 'error' });
         }
       },
     });
