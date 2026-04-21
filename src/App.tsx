@@ -1218,6 +1218,9 @@ export default function App() {
   const [compareSelection, setCompareSelection] = useState<number[]>([]);
   const [compareStats, setCompareStats] = useState<Record<number, any>>({});
   const [showArchivedSaves, setShowArchivedSaves] = useState(false);
+  const [renamingSaveId, setRenamingSaveId] = useState<number | null>(null);
+  const [renameValue, setRenameValue] = useState('');
+  const [overviewStats, setOverviewStats] = useState<any>(null);
   const [showAllScorers, setShowAllScorers] = useState(false);
   const [showAllAssisters, setShowAllAssisters] = useState(false);
   const [showAllAppearances, setShowAllAppearances] = useState(false);
@@ -1680,6 +1683,7 @@ export default function App() {
 
   useEffect(() => {
     fetchSaves();
+    fetchOverviewStats();
     fetch('/api/version').then(r => r.json()).then(d => setAppVersion(d.version)).catch(() => {});
     fetch('/api/preferences/section-order').then(r => r.json()).then(data => {
       if (data.order && Array.isArray(data.order)) {
@@ -1784,6 +1788,54 @@ export default function App() {
       setSaves(prev => prev.map(s => s.id === saveId ? { ...s, is_archived: archived ? 1 : 0 } : s));
     } catch (err) {
       console.error('Failed to archive save:', err);
+    }
+  };
+
+  const deleteSave = (save: Save) => {
+    setNotificationModal({
+      title: 'Delete Save',
+      message: `Delete "${save.name}" (${save.team_name})? This will permanently remove all ${save.season_count} season${save.season_count !== 1 ? 's' : ''} and all match data. This cannot be undone.`,
+      type: 'warning',
+      showCancel: true,
+      confirmLabel: 'Delete',
+      onConfirm: async () => {
+        setNotificationModal(null);
+        try {
+          const res = await fetch(`/api/saves/${save.id}`, { method: 'DELETE' });
+          if (!res.ok) throw new Error((await res.json()).error);
+          setSaves(prev => prev.filter(s => s.id !== save.id));
+          fetchOverviewStats();
+        } catch (err) {
+          console.error('Failed to delete save:', err);
+        }
+      },
+    });
+  };
+
+  const renameSave = async (saveId: number, newName: string) => {
+    if (!newName.trim()) return;
+    try {
+      const res = await fetch(`/api/saves/${saveId}/rename`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: newName.trim() }),
+      });
+      if (!res.ok) throw new Error((await res.json()).error);
+      setSaves(prev => prev.map(s => s.id === saveId ? { ...s, name: newName.trim() } : s));
+    } catch (err) {
+      console.error('Failed to rename save:', err);
+    } finally {
+      setRenamingSaveId(null);
+    }
+  };
+
+  const fetchOverviewStats = async () => {
+    try {
+      const res = await fetch('/api/stats/overview');
+      if (!res.ok) return;
+      setOverviewStats(await res.json());
+    } catch (e) {
+      console.error('Failed to fetch overview stats:', e);
     }
   };
 
@@ -2961,6 +3013,7 @@ export default function App() {
               if (res.ok) {
                 setNotificationModal({ title: 'Imported', message: `Save imported successfully!\n${result.seasons} seasons · ${result.matches} matches`, type: 'success' });
                 await fetchSaves();
+                fetchOverviewStats();
               } else {
                 setNotificationModal({ title: 'Error', message: result.error || 'Failed to import save', type: 'error' });
               }
@@ -4268,6 +4321,23 @@ export default function App() {
               </div>
             </div>
 
+            {/* ── Overall Stats ── */}
+            {!showCompareMode && overviewStats && overviewStats.total_matches > 0 && (
+              <div className="mb-6 grid grid-cols-4 gap-2 rounded-2xl border border-gray-800 bg-[#0d0d18] p-4">
+                {[
+                  { label: 'Matches', value: overviewStats.total_matches },
+                  { label: 'Wins', value: overviewStats.wins },
+                  { label: 'Goals', value: overviewStats.goals_for },
+                  { label: 'Clean Sheets', value: overviewStats.clean_sheets },
+                ].map(({ label, value }) => (
+                  <div key={label} className="text-center">
+                    <p className="text-lg font-bold text-white">{value}</p>
+                    <p className="text-[10px] text-gray-500 uppercase tracking-wider mt-0.5">{label}</p>
+                  </div>
+                ))}
+              </div>
+            )}
+
             {!showCompareMode && (() => {
               const lastActive = saves
                 .filter(s => !s.is_archived && s.last_match_at)
@@ -4299,12 +4369,12 @@ export default function App() {
               const renderSaveCard = (save: Save, dimmed = false) => {
                 const saveTheme = getTeamTheme(save.team_name, save.team_color);
                 const isSelected = compareSelection.includes(save.id);
+                const isRenaming = renamingSaveId === save.id;
                 return (
-                  <button
+                  <div
                     key={save.id}
-                    onClick={() => showCompareMode ? toggleCompareSelection(save.id) : setSelectedSave(save)}
                     className={cn(
-                      "text-left rounded-2xl border transition-all p-5 group",
+                      "text-left rounded-2xl border transition-all p-5 group cursor-pointer",
                       dimmed && "opacity-50",
                       showCompareMode
                         ? isSelected
@@ -4312,6 +4382,7 @@ export default function App() {
                           : "border-gray-700/50 bg-[#12121c] hover:border-blue-500/30 hover:bg-blue-500/5"
                         : "border-gray-700/50 bg-[#12121c] hover:border-gray-500/60 hover:bg-[#1a1a2e]"
                     )}
+                    onClick={() => !isRenaming && (showCompareMode ? toggleCompareSelection(save.id) : setSelectedSave(save))}
                   >
                     <div className="flex items-start gap-3">
                       <div className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 relative" style={{ backgroundColor: saveTheme.primary + '33' }}>
@@ -4322,8 +4393,34 @@ export default function App() {
                           </div>
                         )}
                       </div>
-                      <div className="min-w-0 flex-1">
-                        <p className="text-xs text-gray-500 font-medium mb-0.5">{save.name}</p>
+                      <div className="min-w-0 flex-1" onClick={(e) => isRenaming && e.stopPropagation()}>
+                        {isRenaming ? (
+                          <input
+                            autoFocus
+                            value={renameValue}
+                            onChange={e => setRenameValue(e.target.value)}
+                            onKeyDown={e => {
+                              if (e.key === 'Enter') renameSave(save.id, renameValue);
+                              if (e.key === 'Escape') setRenamingSaveId(null);
+                            }}
+                            onBlur={() => renameSave(save.id, renameValue)}
+                            onClick={e => e.stopPropagation()}
+                            className="w-full text-xs bg-gray-800 border border-gray-600 rounded px-2 py-1 text-white focus:outline-none focus:border-blue-500 mb-1"
+                          />
+                        ) : (
+                          <p className="text-xs text-gray-500 font-medium mb-0.5 flex items-center gap-1">
+                            {save.name}
+                            {!showCompareMode && (
+                              <button
+                                onClick={(e) => { e.stopPropagation(); setRenamingSaveId(save.id); setRenameValue(save.name); }}
+                                className="opacity-0 group-hover:opacity-100 p-0.5 rounded hover:text-gray-300 transition-all"
+                                title="Rename save"
+                              >
+                                <Edit2 className="w-2.5 h-2.5" />
+                              </button>
+                            )}
+                          </p>
+                        )}
                         <p className="text-base font-bold text-white truncate group-hover:text-gray-100">{save.team_name}</p>
                         <p className="text-xs text-gray-500 mt-1">{save.season_count} {save.season_count === 1 ? 'season' : 'seasons'}</p>
                       </div>
@@ -4343,11 +4440,18 @@ export default function App() {
                           >
                             {save.is_archived ? <ArchiveRestore className="w-3.5 h-3.5" /> : <Archive className="w-3.5 h-3.5" />}
                           </button>
+                          <button
+                            onClick={(e) => { e.stopPropagation(); deleteSave(save); }}
+                            className="p-1.5 rounded-md text-gray-600 hover:text-red-400 hover:bg-red-400/10 transition-colors opacity-0 group-hover:opacity-100"
+                            title="Delete save"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
                           <ChevronRight className="w-4 h-4 text-gray-600 group-hover:text-gray-400" />
                         </div>
                       )}
                     </div>
-                  </button>
+                  </div>
                 );
               };
 
