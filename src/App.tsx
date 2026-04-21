@@ -5402,9 +5402,9 @@ export default function App() {
                   <div className="mb-4 bg-[#0a0a15] rounded-lg p-3 border border-gray-800/30">
                     <p className="text-[10px] text-gray-400 uppercase tracking-wider mb-1.5 font-semibold">Total (FM + Real-World)</p>
                     <div className="flex gap-4 text-sm">
-                      {(editingHofEntry.fm_goals + editingHofEntry.rw_goals > 0) && <span className="text-white"><span className="text-gray-500">Goals:</span> <span className="font-bold">{editingHofEntry.fm_goals + editingHofEntry.rw_goals}</span></span>}
-                      {(editingHofEntry.fm_assists + editingHofEntry.rw_assists > 0) && <span className="text-white"><span className="text-gray-500">Assists:</span> <span className="font-bold">{editingHofEntry.fm_assists + editingHofEntry.rw_assists}</span></span>}
-                      {(editingHofEntry.fm_apps + editingHofEntry.rw_apps > 0) && <span className="text-white"><span className="text-gray-500">Apps:</span> <span className="font-bold">{editingHofEntry.fm_apps + editingHofEntry.rw_apps}</span></span>}
+                      {(Number(editingHofEntry.fm_goals) + Number(editingHofEntry.rw_goals) > 0) && <span className="text-white"><span className="text-gray-500">Goals:</span> <span className="font-bold">{Number(editingHofEntry.fm_goals) + Number(editingHofEntry.rw_goals)}</span></span>}
+                      {(Number(editingHofEntry.fm_assists) + Number(editingHofEntry.rw_assists) > 0) && <span className="text-white"><span className="text-gray-500">Assists:</span> <span className="font-bold">{Number(editingHofEntry.fm_assists) + Number(editingHofEntry.rw_assists)}</span></span>}
+                      {(Number(editingHofEntry.fm_apps) + Number(editingHofEntry.rw_apps) > 0) && <span className="text-white"><span className="text-gray-500">Apps:</span> <span className="font-bold">{Number(editingHofEntry.fm_apps) + Number(editingHofEntry.rw_apps)}</span></span>}
                     </div>
                   </div>
                 )}
