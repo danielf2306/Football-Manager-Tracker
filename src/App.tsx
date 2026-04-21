@@ -3895,7 +3895,14 @@ export default function App() {
 
           <div className="flex items-center gap-1.5 sm:gap-2 flex-shrink-0">
             <button
-              onClick={() => setIsDarkMode(!isDarkMode)}
+              onClick={() => {
+                const newMode = !isDarkMode;
+                setIsDarkMode(newMode);
+                if (!newMode) {
+                  setCustomBgColor(null);
+                  localStorage.removeItem('fm-custom-bg-color');
+                }
+              }}
               className="p-1.5 rounded-md text-white/80 hover:text-white hover:bg-white/10 transition-colors"
               title={isDarkMode ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
             >
