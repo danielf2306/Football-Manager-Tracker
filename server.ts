@@ -560,6 +560,16 @@ app.get('/api/version', (_req, res) => {
   res.json({ version: APP_VERSION });
 });
 
+// Keep-alive ping — called internally every 3 min and externally by uptime monitors
+app.get('/api/keepalive', async (_req, res) => {
+  try {
+    await db.get('SELECT 1 AS ok');
+    res.json({ ok: true, db: db.isPg ? 'pg' : 'sqlite', ts: new Date().toISOString() });
+  } catch (err: any) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
 // Debug: check env vars (only shows if they exist, not their values)
 app.get('/api/debug-env', (_req, res) => {
   const apiKey = process.env.ANTHROPIC_API_KEY || '';
@@ -6226,6 +6236,18 @@ async function startServer() {
   startupLog('[startup] Database initialized successfully');
   // Initialize Neon PG pool for background sync (non-blocking)
   initNeonPool().catch(err => startupLog('[neon-sync] Init error: ' + err.message));
+
+  // Keep-alive: ping the DB every 3 minutes so Neon never scales to zero
+  if (process.env.DATABASE_URL) {
+    setInterval(async () => {
+      try {
+        await db.get('SELECT 1 AS ok');
+      } catch (err: any) {
+        console.warn('[keepalive] DB ping failed:', err.message);
+      }
+    }, 3 * 60 * 1000);
+    startupLog('[keepalive] DB keep-alive started (3 min interval)');
+  }
 
   // Determine if we should run in production mode:
   // - NODE_ENV=production, or
