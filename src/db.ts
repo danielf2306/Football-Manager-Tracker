@@ -531,7 +531,7 @@ async function initSqliteDb(): Promise<Db> {
   return db;
 }
 
-async function initPgDb(): Promise<Db> {
+export async function initPgDb(): Promise<Db> {
   const { Pool } = await import('pg');
 
   // Remove channel_binding from connection string (not supported by node-pg)
