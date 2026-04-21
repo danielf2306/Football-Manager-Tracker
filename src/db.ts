@@ -18,6 +18,7 @@ const PG_SCHEMA = `
   CREATE TABLE IF NOT EXISTS saves (
     id SERIAL PRIMARY KEY,
     name TEXT NOT NULL,
+    current_tenure_id INTEGER,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
   );
 
@@ -277,6 +278,7 @@ const SQLITE_SCHEMA = `
   CREATE TABLE IF NOT EXISTS saves (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     name TEXT NOT NULL,
+    current_tenure_id INTEGER,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP
   );
 
@@ -324,6 +326,7 @@ const SQLITE_MIGRATIONS = [
   { sql: 'ALTER TABLE match_goals ADD COLUMN assist_player_id INTEGER', label: 'assist_player_id' },
   { sql: 'ALTER TABLE league_table_entries ADD COLUMN info_marker TEXT', label: 'info_marker' },
   { sql: 'ALTER TABLE seasons ADD COLUMN tenure_id INTEGER', label: 'tenure_id' },
+  { sql: 'ALTER TABLE saves ADD COLUMN current_tenure_id INTEGER', label: 'current_tenure_id' },
 ];
 
 // Hall of Fame table creation (separate because it's a full CREATE TABLE, not ALTER)
@@ -620,6 +623,13 @@ export async function initPgDb(): Promise<Db> {
     if (!e.message?.includes('already exists')) console.warn('[db] PG migration warning:', e.message);
   }
 
+  // Add current_tenure_id to saves if missing (for existing PG databases)
+  try {
+    await db.run(`ALTER TABLE saves ADD COLUMN IF NOT EXISTS current_tenure_id INTEGER REFERENCES tenures(id)`);
+  } catch (e: any) {
+    if (!e.message?.includes('already exists')) console.warn('[db] PG migration warning:', e.message);
+  }
+
   // One-time migration: create a default Save + Tenure and assign all existing unlinked seasons
   try {
     const saveCount = await db.get('SELECT COUNT(*) as count FROM saves') as any;
@@ -641,11 +651,23 @@ export async function initPgDb(): Promise<Db> {
         );
         const tenureId = tenureResult.lastInsertRowid;
         await db.run('UPDATE seasons SET tenure_id = ? WHERE tenure_id IS NULL', tenureId);
+        await db.run('UPDATE saves SET current_tenure_id = ? WHERE id = ?', tenureId, saveId);
         console.log(`[db] Migration: created default Save #${saveId} + Tenure #${tenureId}, linked all existing seasons`);
       }
     }
   } catch (e: any) {
     console.warn('[db] Default save migration error:', e.message);
+  }
+
+  // Backfill current_tenure_id for any saves that are missing it
+  try {
+    await db.run(`
+      UPDATE saves SET current_tenure_id = (
+        SELECT id FROM tenures WHERE save_id = saves.id ORDER BY started_at DESC LIMIT 1
+      ) WHERE current_tenure_id IS NULL
+    `);
+  } catch (e: any) {
+    console.warn('[db] current_tenure_id backfill error:', e.message);
   }
 
   // Seed Hall of Fame if empty

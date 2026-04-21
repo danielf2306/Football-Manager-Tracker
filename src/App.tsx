@@ -33,11 +33,26 @@ interface Save {
   id: number;
   name: string;
   tenure_id: number | null;
+  current_tenure_id: number | null;
   team_name: string;
   team_color: string | null;
   season_count: number;
   last_match_at: string | null;
   created_at: string;
+}
+
+interface Tenure {
+  id: number;
+  team_name: string;
+  team_color: string | null;
+  started_at: string;
+  season_count: number;
+  total_matches: number;
+  wins: number;
+  draws: number;
+  losses: number;
+  goals_for: number;
+  goals_against: number;
 }
 
 interface TeamTheme {
@@ -1177,6 +1192,12 @@ export default function App() {
   const [newSaveCountry, setNewSaveCountry] = useState('');
   const [newSaveColor, setNewSaveColor] = useState('#059669');
   const [isCreatingSave, setIsCreatingSave] = useState(false);
+  const [saveTenures, setSaveTenures] = useState<Tenure[]>([]);
+  const [showSwitchClubDialog, setShowSwitchClubDialog] = useState(false);
+  const [switchClubTeam, setSwitchClubTeam] = useState('');
+  const [switchClubCountry, setSwitchClubCountry] = useState('');
+  const [switchClubColor, setSwitchClubColor] = useState('#059669');
+  const [isSwitchingClub, setIsSwitchingClub] = useState(false);
   const [showAllScorers, setShowAllScorers] = useState(false);
   const [showAllAssisters, setShowAllAssisters] = useState(false);
   const [showAllAppearances, setShowAllAppearances] = useState(false);
@@ -1655,6 +1676,7 @@ export default function App() {
   useEffect(() => {
     if (selectedSave) {
       fetchSeasons(selectedSave.id);
+      fetchSaveTenures(selectedSave.id);
       setSelectedSeason(null);
       setMatches([]);
       setPlayerStats([]);
@@ -1746,6 +1768,7 @@ export default function App() {
         id: Number(data.saveId),
         name: newSaveName.trim(),
         tenure_id: Number(data.tenureId),
+        current_tenure_id: Number(data.tenureId),
         team_name: newSaveTeam.trim(),
         team_color: newSaveColor,
         season_count: 0,
@@ -1763,6 +1786,51 @@ export default function App() {
       alert(`Failed to create save: ${err.message}`);
     } finally {
       setIsCreatingSave(false);
+    }
+  };
+
+  const fetchSaveTenures = async (saveId: number) => {
+    try {
+      const res = await fetch(`/api/saves/${saveId}/tenures`);
+      if (!res.ok) return;
+      setSaveTenures(await res.json());
+    } catch (e) {
+      console.error('Failed to fetch tenures:', e);
+    }
+  };
+
+  const switchClub = async () => {
+    if (!switchClubTeam.trim() || !selectedSave) return;
+    setIsSwitchingClub(true);
+    try {
+      const teamName = switchClubTeam === '__custom' ? '' : switchClubTeam;
+      if (!teamName) { setIsSwitchingClub(false); return; }
+      const res = await fetch(`/api/saves/${selectedSave.id}/switch-club`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ teamName, teamColor: switchClubColor }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error);
+      const updatedSave: Save = {
+        ...selectedSave,
+        tenure_id: Number(data.tenureId),
+        current_tenure_id: Number(data.tenureId),
+        team_name: data.teamName,
+        team_color: data.teamColor,
+      };
+      setSelectedSave(updatedSave);
+      setSaves(prev => prev.map(s => s.id === selectedSave.id ? updatedSave : s));
+      await fetchSaveTenures(selectedSave.id);
+      setTeamOverviewData(null);
+      setShowSwitchClubDialog(false);
+      setSwitchClubTeam('');
+      setSwitchClubCountry('');
+      setSwitchClubColor('#059669');
+    } catch (err: any) {
+      alert(`Failed to switch club: ${err.message}`);
+    } finally {
+      setIsSwitchingClub(false);
     }
   };
 
@@ -1999,7 +2067,7 @@ export default function App() {
           name: `${newSeasonName} Season`,
           team_name: effectiveTeam,
           team_color: (effectiveTeam && !TEAM_THEMES[effectiveTeam]) ? newSeasonColor : null,
-          tenureId: selectedSave?.tenure_id ?? null,
+          tenureId: selectedSave?.current_tenure_id ?? selectedSave?.tenure_id ?? null,
         }),
       });
       
@@ -3590,6 +3658,7 @@ export default function App() {
                   setSelectedSave(null);
                   setSelectedSeason(null);
                   setTeamOverviewData(null);
+                  setSaveTenures([]);
                   setMatches([]);
                   setPlayerStats([]);
                   setStreaks(null);
@@ -4213,6 +4282,98 @@ export default function App() {
                     onClick={createSave}
                   >
                     {isCreatingSave ? <RefreshCw className="w-4 h-4 animate-spin" /> : 'Create Save'}
+                  </Button>
+                </div>
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* ── Switch Club Dialog ── */}
+        <AnimatePresence>
+          {showSwitchClubDialog && (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4"
+            >
+              <motion.div
+                initial={{ scale: 0.95, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                exit={{ scale: 0.95, opacity: 0 }}
+                className="bg-[#1a1a2e] border border-gray-700/50 rounded-2xl shadow-2xl p-6 w-full max-w-md"
+              >
+                <div className="flex items-center justify-between mb-5">
+                  <h3 className="text-lg font-bold text-white">Switch Club</h3>
+                  <button onClick={() => setShowSwitchClubDialog(false)} className="text-gray-500 hover:text-white transition-colors"><X className="w-5 h-5" /></button>
+                </div>
+                <div className="space-y-4">
+                  <div>
+                    <label className="block text-xs font-medium text-gray-400 mb-1">Country</label>
+                    <select
+                      value={switchClubCountry}
+                      onChange={e => { setSwitchClubCountry(e.target.value); setSwitchClubTeam(''); }}
+                      className="w-full border border-gray-600 bg-[#0f0f1a] text-white rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                    >
+                      <option value="">Select country...</option>
+                      {Object.entries(COUNTRIES).map(([country, data]) => (
+                        <option key={country} value={country}>{(data as any).flag} {country}</option>
+                      ))}
+                    </select>
+                  </div>
+                  {switchClubCountry && (
+                    <div>
+                      <label className="block text-xs font-medium text-gray-400 mb-1">Club</label>
+                      <select
+                        value={switchClubTeam}
+                        onChange={e => {
+                          setSwitchClubTeam(e.target.value);
+                          const t = TEAM_THEMES[e.target.value];
+                          if (t) setSwitchClubColor(t.primary);
+                        }}
+                        className="w-full border border-gray-600 bg-[#0f0f1a] text-white rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                      >
+                        <option value="">Select club...</option>
+                        {((COUNTRIES as any)[switchClubCountry]?.teams || []).map((t: string) => (
+                          <option key={t} value={t}>{t}</option>
+                        ))}
+                        <option value="__custom">Other (enter manually)</option>
+                      </select>
+                    </div>
+                  )}
+                  {switchClubTeam === '__custom' && (
+                    <div>
+                      <label className="block text-xs font-medium text-gray-400 mb-1">Club Name</label>
+                      <input
+                        type="text"
+                        placeholder="Enter club name..."
+                        onChange={e => setSwitchClubTeam(e.target.value === '' ? '__custom' : e.target.value)}
+                        className="w-full border border-gray-600 bg-[#0f0f1a] text-white rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 placeholder-gray-500"
+                      />
+                    </div>
+                  )}
+                  <div>
+                    <label className="block text-xs font-medium text-gray-400 mb-1">Club Color</label>
+                    <div className="flex items-center gap-3">
+                      <input
+                        type="color"
+                        value={switchClubColor}
+                        onChange={e => setSwitchClubColor(e.target.value)}
+                        className="w-10 h-10 rounded-lg border border-gray-600 cursor-pointer bg-transparent"
+                      />
+                      <span className="text-xs text-gray-400 font-mono">{switchClubColor}</span>
+                    </div>
+                  </div>
+                </div>
+                <div className="flex gap-3 mt-6">
+                  <Button variant="outline" className="flex-1 border-gray-600 text-gray-300 hover:text-white" onClick={() => setShowSwitchClubDialog(false)}>Cancel</Button>
+                  <Button
+                    className="flex-1"
+                    disabled={!switchClubTeam.trim() || switchClubTeam === '__custom' || isSwitchingClub}
+                    onClick={switchClub}
+                  >
+                    {isSwitchingClub ? <RefreshCw className="w-4 h-4 animate-spin" /> : 'Switch Club'}
                   </Button>
                 </div>
               </motion.div>
@@ -5279,7 +5440,7 @@ export default function App() {
         {!selectedSeason && !showHallOfFame && teamOverviewData && (
           <div className="flex flex-col gap-4 sm:gap-6">
             {/* Team Name Header */}
-            <div className="text-center py-4">
+            <div className="text-center py-4 relative">
               <h2 className="text-3xl sm:text-5xl font-extrabold text-white tracking-tight">
                 {TEAM_ENGLISH_NAMES[teamOverviewData.teamName] || teamOverviewData.teamName}
               </h2>
@@ -5287,6 +5448,15 @@ export default function App() {
                 {homeCompetitionFilter !== 'All' ? homeCompetitionFilter : 'All Stats'}
               </p>
               <span className="text-xs text-gray-500">{teamOverviewData.totalSeasons} seasons tracked</span>
+              {selectedSave && (
+                <button
+                  onClick={() => setShowSwitchClubDialog(true)}
+                  className="absolute right-0 top-4 flex items-center gap-1.5 text-xs text-gray-400 hover:text-white border border-gray-700 hover:border-gray-500 bg-[#12121c] hover:bg-[#1a1a2e] px-3 py-1.5 rounded-lg transition-all"
+                  title="Switch to a new club"
+                >
+                  <RefreshCw className="w-3 h-3" /> Switch Club
+                </button>
+              )}
             </div>
 
             {/* Overall Record */}
@@ -6296,6 +6466,47 @@ export default function App() {
                 </div>
               );
             })()}
+
+            {/* Career History */}
+            {saveTenures.length > 1 && (
+              <div className="bg-[#12121c] rounded-xl border border-gray-800 overflow-hidden">
+                <div className="px-4 py-3 border-b border-gray-800 flex items-center gap-2">
+                  <RefreshCw className="w-4 h-4" style={{ color: theme.primary }} />
+                  <p className="text-sm font-bold text-white">Career History</p>
+                  <span className="text-[10px] text-gray-500 ml-auto">{saveTenures.length} clubs</span>
+                </div>
+                <div className="divide-y divide-gray-800/50">
+                  {saveTenures.map((tenure, idx) => {
+                    const tenureTheme = getTeamTheme(tenure.team_name, tenure.team_color);
+                    const isCurrentClub = tenure.id === (selectedSave?.current_tenure_id ?? selectedSave?.tenure_id);
+                    const nextTenure = saveTenures[idx + 1];
+                    const endLabel = nextTenure
+                      ? new Date(nextTenure.started_at).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' })
+                      : 'Present';
+                    const startLabel = new Date(tenure.started_at).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' });
+                    const winRate = tenure.total_matches > 0 ? ((tenure.wins / tenure.total_matches) * 100).toFixed(0) : '0';
+                    return (
+                      <div key={tenure.id} className="px-4 py-3 flex items-center gap-3">
+                        <div className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0" style={{ backgroundColor: tenureTheme.primary + '33' }}>
+                          <Trophy className="w-4 h-4" style={{ color: tenureTheme.primary }} />
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-2">
+                            <p className="text-sm font-bold text-white truncate">{tenure.team_name}</p>
+                            {isCurrentClub && <span className="text-[9px] font-semibold px-1.5 py-0.5 rounded-full" style={{ backgroundColor: tenureTheme.primary + '33', color: tenureTheme.primary }}>Current</span>}
+                          </div>
+                          <p className="text-[10px] text-gray-500">{startLabel} → {endLabel} · {tenure.season_count} {tenure.season_count === 1 ? 'season' : 'seasons'}</p>
+                        </div>
+                        <div className="text-right flex-shrink-0">
+                          <p className="text-xs font-bold text-white">{tenure.wins}W {tenure.draws}D {tenure.losses}L</p>
+                          <p className="text-[10px] text-gray-500">{winRate}% win rate</p>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
           </div>
         )}
 
