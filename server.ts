@@ -200,6 +200,79 @@ app.patch('/api/saves/:saveId/archive', async (req, res) => {
   }
 });
 
+app.patch('/api/saves/:saveId/rename', async (req, res) => {
+  const saveId = Number(req.params.saveId);
+  const { name } = req.body;
+  if (!name?.trim()) return res.status(400).json({ error: 'name is required' });
+  try {
+    await db.run('UPDATE saves SET name = ? WHERE id = ?', name.trim(), saveId);
+    res.json({ success: true });
+  } catch (err: any) {
+    console.error('[saves] rename error:', err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.delete('/api/saves/:saveId', async (req, res) => {
+  const saveId = Number(req.params.saveId);
+  try {
+    await db.transaction(async (tx) => {
+      const tenures = await tx.all('SELECT id FROM tenures WHERE save_id = ?', saveId) as any[];
+      const tenureIds = tenures.map((t: any) => t.id);
+      if (tenureIds.length) {
+        const seasons = await tx.all(`SELECT id FROM seasons WHERE tenure_id IN (${tenureIds.map(() => '?').join(',')})`, ...tenureIds) as any[];
+        const seasonIds = seasons.map((s: any) => s.id);
+        if (seasonIds.length) {
+          const ph = seasonIds.map(() => '?').join(',');
+          const matchRows = await tx.all(`SELECT id FROM matches WHERE season_id IN (${ph})`, ...seasonIds) as any[];
+          const matchIds = matchRows.map((m: any) => m.id);
+          if (matchIds.length) {
+            const mph = matchIds.map(() => '?').join(',');
+            await tx.run(`DELETE FROM match_goals WHERE match_id IN (${mph})`, ...matchIds);
+            await tx.run(`DELETE FROM match_player_stats WHERE match_id IN (${mph})`, ...matchIds);
+            await tx.run(`DELETE FROM matches WHERE id IN (${mph})`, ...matchIds);
+          }
+          await tx.run(`DELETE FROM season_competitions WHERE season_id IN (${ph})`, ...seasonIds);
+          await tx.run(`DELETE FROM season_trophies WHERE season_id IN (${ph})`, ...seasonIds);
+          await tx.run(`DELETE FROM league_table_snapshots WHERE season_id IN (${ph})`, ...seasonIds);
+          await tx.run(`DELETE FROM seasons WHERE id IN (${ph})`, ...seasonIds);
+        }
+        await tx.run(`DELETE FROM tenures WHERE id IN (${tenureIds.map(() => '?').join(',')})`, ...tenureIds);
+      }
+      await tx.run('DELETE FROM saves WHERE id = ?', saveId);
+    });
+    res.json({ success: true });
+  } catch (err: any) {
+    console.error('[saves] delete error:', err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.get('/api/stats/overview', async (_req, res) => {
+  try {
+    const stats = await db.get(`
+      SELECT
+        CAST(COUNT(m.id) AS INTEGER) as total_matches,
+        CAST(SUM(CASE WHEN m.goals_for > m.goals_against THEN 1 ELSE 0 END) AS INTEGER) as wins,
+        CAST(SUM(CASE WHEN m.goals_for = m.goals_against THEN 1 ELSE 0 END) AS INTEGER) as draws,
+        CAST(SUM(CASE WHEN m.goals_for < m.goals_against THEN 1 ELSE 0 END) AS INTEGER) as losses,
+        CAST(COALESCE(SUM(m.goals_for), 0) AS INTEGER) as goals_for,
+        CAST(COALESCE(SUM(m.goals_against), 0) AS INTEGER) as goals_against,
+        CAST(SUM(CASE WHEN m.goals_against = 0 THEN 1 ELSE 0 END) AS INTEGER) as clean_sheets,
+        CAST(COUNT(DISTINCT se.id) AS INTEGER) as season_count,
+        CAST(COUNT(DISTINCT s.id) AS INTEGER) as save_count
+      FROM saves s
+      JOIN tenures t ON t.save_id = s.id
+      LEFT JOIN seasons se ON se.tenure_id = t.id
+      LEFT JOIN matches m ON m.season_id = se.id
+      WHERE COALESCE(s.is_archived, 0) = 0
+    `) as any;
+    res.json(stats || {});
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 app.post('/api/saves', async (req, res) => {
   const { name, teamName, teamColor } = req.body;
   if (!name?.trim() || !teamName?.trim()) {
