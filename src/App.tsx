@@ -4314,48 +4314,48 @@ export default function App() {
         {/* ── Save Picker ── */}
         {!selectedSave && (
           <div className="max-w-2xl mx-auto w-full py-8 px-2">
-            <div className="flex items-center justify-between mb-6">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
               <div>
-                <h2 className="text-2xl font-bold text-white">Your Saves</h2>
-                <p className="text-sm text-gray-500 mt-0.5">
+                <h2 className="text-xl sm:text-2xl font-bold text-white">Your Saves</h2>
+                <p className="text-xs sm:text-sm text-gray-500 mt-0.5">
                   {showCompareMode ? 'Select 2 saves to compare' : 'Select a save to continue, or start a new one'}
                 </p>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
                 <Button
                   variant="outline"
                   onClick={() => handleImportSave()}
-                  className="border-gray-600 bg-transparent text-gray-300 hover:text-white hover:bg-white/10 flex items-center gap-2"
+                  className="border-gray-600 bg-transparent text-gray-300 hover:text-white hover:bg-white/10 flex items-center gap-1.5 text-xs sm:text-sm px-2.5 sm:px-3 py-1.5 sm:py-2"
                   title="Import a save from a save backup file"
                 >
-                  <Upload className="w-4 h-4" /> Import Save
+                  <Upload className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> Import
                 </Button>
                 <Button
                   variant="outline"
                   onClick={() => handleExport()}
-                  className="border-gray-600 bg-transparent text-gray-300 hover:text-white hover:bg-white/10 flex items-center gap-2"
+                  className="border-gray-600 bg-transparent text-gray-300 hover:text-white hover:bg-white/10 flex items-center gap-1.5 text-xs sm:text-sm px-2.5 sm:px-3 py-1.5 sm:py-2"
                   title="Download backup of all data"
                 >
-                  <Download className="w-4 h-4" /> Backup
+                  <Download className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> Backup
                 </Button>
                 {saves.length >= 2 && (
                   <Button
                     variant="outline"
                     onClick={() => { setShowCompareMode(!showCompareMode); setCompareSelection([]); }}
-                    className={cn("flex items-center gap-2", showCompareMode ? "border-blue-500/60 text-blue-300 bg-blue-500/10 hover:bg-blue-500/20" : "border-gray-600 bg-transparent text-gray-300 hover:text-white hover:bg-white/10")}
+                    className={cn("flex items-center gap-1.5 text-xs sm:text-sm px-2.5 sm:px-3 py-1.5 sm:py-2", showCompareMode ? "border-blue-500/60 text-blue-300 bg-blue-500/10 hover:bg-blue-500/20" : "border-gray-600 bg-transparent text-gray-300 hover:text-white hover:bg-white/10")}
                   >
-                    <BarChart3 className="w-4 h-4" /> Compare
+                    <BarChart3 className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> Compare
                   </Button>
                 )}
-                <Button onClick={() => setShowNewSaveDialog(true)} className="flex items-center gap-2">
-                  <Plus className="w-4 h-4" /> New Save
+                <Button onClick={() => setShowNewSaveDialog(true)} className="flex items-center gap-1.5 text-xs sm:text-sm px-2.5 sm:px-3 py-1.5 sm:py-2">
+                  <Plus className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> New Save
                 </Button>
               </div>
             </div>
 
             {/* ── Overall Stats ── */}
             {!showCompareMode && overviewStats && overviewStats.total_matches > 0 && (
-              <div className="mb-6 grid grid-cols-4 gap-2 rounded-2xl border border-gray-800 bg-[#0d0d18] p-4">
+              <div className="mb-6 grid grid-cols-4 gap-1.5 sm:gap-2 rounded-2xl border border-gray-800 bg-[#0d0d18] p-3 sm:p-4">
                 {[
                   { label: 'Matches', value: overviewStats.total_matches },
                   { label: 'Wins', value: overviewStats.wins },
@@ -4363,8 +4363,8 @@ export default function App() {
                   { label: 'Clean Sheets', value: overviewStats.clean_sheets },
                 ].map(({ label, value }) => (
                   <div key={label} className="text-center">
-                    <p className="text-lg font-bold text-white">{value}</p>
-                    <p className="text-[10px] text-gray-500 uppercase tracking-wider mt-0.5">{label}</p>
+                    <p className="text-base sm:text-lg font-bold text-white">{value}</p>
+                    <p className="text-[9px] sm:text-[10px] text-gray-500 uppercase tracking-wider mt-0.5">{label}</p>
                   </div>
                 ))}
               </div>
