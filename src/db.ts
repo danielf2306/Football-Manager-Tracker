@@ -15,12 +15,29 @@ function dbStartupLog(msg: string) {
 // ─── PostgreSQL Schema (all columns included from the start) ────────────────
 
 const PG_SCHEMA = `
+  CREATE TABLE IF NOT EXISTS saves (
+    id SERIAL PRIMARY KEY,
+    name TEXT NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+  );
+
+  CREATE TABLE IF NOT EXISTS tenures (
+    id SERIAL PRIMARY KEY,
+    save_id INTEGER NOT NULL,
+    team_name TEXT NOT NULL,
+    team_color TEXT,
+    started_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (save_id) REFERENCES saves (id)
+  );
+
   CREATE TABLE IF NOT EXISTS seasons (
     id SERIAL PRIMARY KEY,
     name TEXT NOT NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     team_name TEXT,
-    team_color TEXT
+    team_color TEXT,
+    tenure_id INTEGER,
+    FOREIGN KEY (tenure_id) REFERENCES tenures (id)
   );
 
   CREATE TABLE IF NOT EXISTS players (
@@ -256,6 +273,21 @@ const SQLITE_SCHEMA = `
     value TEXT NOT NULL,
     updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
   );
+
+  CREATE TABLE IF NOT EXISTS saves (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+  );
+
+  CREATE TABLE IF NOT EXISTS tenures (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    save_id INTEGER NOT NULL,
+    team_name TEXT NOT NULL,
+    team_color TEXT,
+    started_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (save_id) REFERENCES saves (id)
+  );
 `;
 
 // ─── SQLite Migrations ──────────────────────────────────────────────────────
@@ -291,6 +323,7 @@ const SQLITE_MIGRATIONS = [
   { sql: 'ALTER TABLE matches ADD COLUMN has_advanced_stats INTEGER DEFAULT 1', label: 'has_advanced_stats' },
   { sql: 'ALTER TABLE match_goals ADD COLUMN assist_player_id INTEGER', label: 'assist_player_id' },
   { sql: 'ALTER TABLE league_table_entries ADD COLUMN info_marker TEXT', label: 'info_marker' },
+  { sql: 'ALTER TABLE seasons ADD COLUMN tenure_id INTEGER', label: 'tenure_id' },
 ];
 
 // Hall of Fame table creation (separate because it's a full CREATE TABLE, not ALTER)
@@ -578,6 +611,41 @@ export async function initPgDb(): Promise<Db> {
     await db.run(`ALTER TABLE league_table_entries ADD COLUMN IF NOT EXISTS info_marker TEXT`);
   } catch (e: any) {
     if (!e.message?.includes('already exists')) console.warn('[db] PG migration warning:', e.message);
+  }
+
+  // Add tenure_id to seasons if missing (for existing PG databases)
+  try {
+    await db.run(`ALTER TABLE seasons ADD COLUMN IF NOT EXISTS tenure_id INTEGER REFERENCES tenures(id)`);
+  } catch (e: any) {
+    if (!e.message?.includes('already exists')) console.warn('[db] PG migration warning:', e.message);
+  }
+
+  // One-time migration: create a default Save + Tenure and assign all existing unlinked seasons
+  try {
+    const saveCount = await db.get('SELECT COUNT(*) as count FROM saves') as any;
+    if ((saveCount?.count ?? 0) == 0) {
+      const seasonCount = await db.get('SELECT COUNT(*) as count FROM seasons') as any;
+      if ((seasonCount?.count ?? 0) > 0) {
+        const teamRow = await db.get(`
+          SELECT team_name, team_color FROM seasons
+          WHERE team_name IS NOT NULL
+          GROUP BY team_name, team_color
+          ORDER BY COUNT(*) DESC
+          LIMIT 1
+        `) as any;
+        const saveResult = await db.run("INSERT INTO saves (name) VALUES ('Save 1')");
+        const saveId = saveResult.lastInsertRowid;
+        const tenureResult = await db.run(
+          'INSERT INTO tenures (save_id, team_name, team_color) VALUES (?, ?, ?)',
+          saveId, teamRow?.team_name || 'Unknown', teamRow?.team_color || null
+        );
+        const tenureId = tenureResult.lastInsertRowid;
+        await db.run('UPDATE seasons SET tenure_id = ? WHERE tenure_id IS NULL', tenureId);
+        console.log(`[db] Migration: created default Save #${saveId} + Tenure #${tenureId}, linked all existing seasons`);
+      }
+    }
+  } catch (e: any) {
+    console.warn('[db] Default save migration error:', e.message);
   }
 
   // Seed Hall of Fame if empty
