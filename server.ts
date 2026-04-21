@@ -3076,7 +3076,7 @@ app.post('/api/upload-stats', async (req, res) => {
       if (duplicateKeys.has(duplicateKey)) continue;
       if (data.players && Array.isArray(data.players)) {
         for (const player of data.players) {
-          if (!player.name) continue;
+          if (!player.name || !player.rating || player.rating === 0) continue;
           allPlayerNames.add(player.name);
           if (player.position) {
             const mapped = mapFmPosition(player.position);
@@ -3084,7 +3084,8 @@ app.post('/api/upload-stats', async (req, res) => {
           }
         }
       }
-      // Also collect players from goal_events (scorers + assisters)
+      // Safety net: also collect goal_events scorers/assisters who may have
+      // been missed in the players list (e.g. Claude listed them only in the timeline)
       if (data.goal_events && Array.isArray(data.goal_events)) {
         for (const ge of data.goal_events) {
           if (ge.scorer && !ge.is_own_goal) allPlayerNames.add(ge.scorer);
@@ -3336,7 +3337,7 @@ app.post('/api/upload-stats', async (req, res) => {
 
         if (data.players && Array.isArray(data.players)) {
           for (const player of data.players) {
-            if (!player.name) continue;
+            if (!player.name || !player.rating || player.rating === 0) continue;
             const playerId = playerIdMap.get(player.name);
             if (!playerId) continue;
 
