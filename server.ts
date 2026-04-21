@@ -3190,12 +3190,9 @@ app.post('/api/upload-stats', async (req, res) => {
         const validAfter = !charAfter || charAfter === ' ' || charAfter === '.';
         return validAfter;
       });
-      // Only prompt if MULTIPLE candidates exist (ambiguous).
-      // If exactly 1 match, auto-resolve to that player.
-      if (matches.length >= 2) {
+      // Prompt for ALL partial matches (even 1) — let the user confirm or create new
+      if (matches.length >= 1) {
         ambiguousNames[ocrName] = [...matches.map(m => m.name), `Create new "${ocrName}"`];
-      } else if (matches.length === 1) {
-        playerNameResolutions[ocrName] = matches[0].name;
       }
     }
 
@@ -5329,12 +5326,20 @@ app.post('/api/matches/:id/players', async (req, res) => {
 
     if (!finalPlayerId && name) {
       // Create new player or get existing
-      await db.run('INSERT OR IGNORE INTO players (name) VALUES (?)', name.trim());
+      try {
+        await db.run('INSERT OR IGNORE INTO players (name) VALUES (?)', name.trim());
+      } catch (insertErr: any) {
+        console.error('Player INSERT error:', insertErr.message);
+      }
       const row = await db.get('SELECT id FROM players WHERE name = ?', name.trim()) as { id: number } | undefined;
-      if (!row) return res.status(500).json({ error: 'Failed to create player' });
+      if (!row) return res.status(500).json({ error: `Failed to create player "${name.trim()}"` });
       finalPlayerId = row.id;
       if (position) {
-        await db.run('UPDATE players SET position = ? WHERE id = ?', position, finalPlayerId);
+        try {
+          await db.run('UPDATE players SET position = ? WHERE id = ?', position, finalPlayerId);
+        } catch (posErr: any) {
+          console.error('Player position UPDATE error:', posErr.message);
+        }
       }
     }
 

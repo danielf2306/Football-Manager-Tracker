@@ -640,6 +640,18 @@ export async function initPgDb(): Promise<Db> {
     if (!e.message?.includes('already exists')) console.warn('[db] PG migration warning:', e.message);
   }
 
+  // Add position and retired to players if missing (for existing PG databases)
+  try {
+    await db.run(`ALTER TABLE players ADD COLUMN IF NOT EXISTS position TEXT`);
+  } catch (e: any) {
+    if (!e.message?.includes('already exists')) console.warn('[db] PG migration warning:', e.message);
+  }
+  try {
+    await db.run(`ALTER TABLE players ADD COLUMN IF NOT EXISTS retired INTEGER DEFAULT 0`);
+  } catch (e: any) {
+    if (!e.message?.includes('already exists')) console.warn('[db] PG migration warning:', e.message);
+  }
+
   // One-time migration: create a default Save + Tenure and assign all existing unlinked seasons
   try {
     const saveCount = await db.get('SELECT COUNT(*) as count FROM saves') as any;
