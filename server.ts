@@ -2590,6 +2590,10 @@ app.delete('/api/matches/:id', async (req, res) => {
   }
 });
 
+const ALLOWED_MATCH_COLS = new Set(['id','season_id','created_at','opponent','competition','goals_for','goals_against','possession','xg','oppda','shot_conversion','match_date','shots_on_target','total_shots','penalties_won','penalties_scored','corners','fouls','crosses_completed','crosses_total','clear_cut_chances','pass_accuracy','woodwork','final_third_passes','offsides','own_goals','venue','opponent_manager','opponent_formation','has_advanced_stats']);
+const ALLOWED_PS_COLS = new Set(['id','match_id','player_id','goals','assists','rating','yellow_cards','red_cards']);
+const ALLOWED_GE_COLS = new Set(['id','match_id','player_id','minute','is_own_goal','is_penalty','og_player_name','assist_player_id']);
+
 // Restore a deleted match (for undo)
 app.post('/api/matches/restore', async (req, res) => {
   const { match, playerStats, goalEvents } = req.body;
@@ -2597,12 +2601,12 @@ app.post('/api/matches/restore', async (req, res) => {
 
   try {
     await db.transaction(async (tx) => {
-      const cols = Object.keys(match);
+      const cols = Object.keys(match).filter(c => ALLOWED_MATCH_COLS.has(c));
       const placeholders = cols.map(() => '?').join(', ');
       await tx.run(`INSERT OR REPLACE INTO matches (${cols.join(', ')}) VALUES (${placeholders})`, ...cols.map(c => match[c]));
 
       if (playerStats && playerStats.length > 0) {
-        const psCols = Object.keys(playerStats[0]);
+        const psCols = Object.keys(playerStats[0]).filter(c => ALLOWED_PS_COLS.has(c));
         const psPlaceholders = psCols.map(() => '?').join(', ');
         for (const ps of playerStats) {
           await tx.run(`INSERT OR REPLACE INTO match_player_stats (${psCols.join(', ')}) VALUES (${psPlaceholders})`, ...psCols.map(c => ps[c]));
@@ -2610,7 +2614,7 @@ app.post('/api/matches/restore', async (req, res) => {
       }
 
       if (goalEvents && goalEvents.length > 0) {
-        const geCols = Object.keys(goalEvents[0]);
+        const geCols = Object.keys(goalEvents[0]).filter(c => ALLOWED_GE_COLS.has(c));
         const gePlaceholders = geCols.map(() => '?').join(', ');
         for (const ge of goalEvents) {
           await tx.run(`INSERT OR REPLACE INTO match_goals (${geCols.join(', ')}) VALUES (${gePlaceholders})`, ...geCols.map(c => ge[c]));
