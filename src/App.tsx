@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
-import { Upload, Download, Plus, Trophy, Activity, Target, Users, ChevronDown, ChevronUp, ChevronLeft, ChevronRight, Image as ImageIcon, X, Flame, Shield, Calendar, Trash2, Edit2, Star, Swords, TrendingUp, Award, Zap, Timer, Camera, RefreshCw, Home, Plane, UserCircle, ArrowUp, ArrowDown, Settings, Palette, Check, BarChart3, FileImage, Search, Lock, Unlock, Crown, Medal, Sun, Moon, GitBranch, Sparkles, TrendingDown, MapPin, Eye, Menu, GripVertical, RotateCcw, Globe, AlertTriangle, Archive, ArchiveRestore } from 'lucide-react';
+import { Upload, Download, Plus, Trophy, Activity, Target, Users, ChevronDown, ChevronUp, ChevronLeft, ChevronRight, Image as ImageIcon, X, Flame, Shield, Calendar, Trash2, Edit2, Star, Swords, TrendingUp, Award, Zap, Timer, Camera, RefreshCw, Home, Plane, UserCircle, ArrowUp, ArrowDown, Settings, Palette, Check, BarChart3, FileImage, Search, Lock, Unlock, Crown, Medal, Sun, Moon, GitBranch, Sparkles, TrendingDown, MapPin, Eye, Menu, GripVertical, RotateCcw, Globe, AlertTriangle, Archive, ArchiveRestore, MoreVertical } from 'lucide-react';
 import { Button } from './components/ui/button';
 import { cn } from './lib/utils';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from './components/ui/card';
@@ -1518,6 +1518,7 @@ export default function App() {
     try { return localStorage.getItem('fm-custom-bg-color'); } catch { return null; }
   });
   const [showBgPicker, setShowBgPicker] = useState(false);
+  const [showMobileMenu, setShowMobileMenu] = useState(false);
 
   // Show All toggles for top-list sections
   const [showAllRivals, setShowAllRivals] = useState(false);
@@ -3848,7 +3849,7 @@ export default function App() {
   };
 
   return (
-    <div data-theme={isDarkMode ? 'dark' : 'light'} className={cn("min-h-[100dvh] font-sans pb-6 sm:pb-12 transition-colors duration-300", isDarkMode ? "text-gray-100" : "text-gray-900", !customBgColor && (isDarkMode ? "bg-[#0a0a0f]" : "bg-[#f0f2f5]"))} style={customBgColor ? { backgroundColor: customBgColor } : undefined} onClick={() => showBgPicker && setShowBgPicker(false)}>
+    <div data-theme={isDarkMode ? 'dark' : 'light'} className={cn("min-h-[100dvh] font-sans pb-6 sm:pb-12 transition-colors duration-300", isDarkMode ? "text-gray-100" : "text-gray-900", !customBgColor && (isDarkMode ? "bg-[#0a0a0f]" : "bg-[#f0f2f5]"))} style={customBgColor ? { backgroundColor: customBgColor } : undefined} onClick={() => { if (showBgPicker) setShowBgPicker(false); if (showMobileMenu) setShowMobileMenu(false); }}>
       <header className="text-white sticky top-0 z-10 shadow-lg shadow-black/40 transition-colors duration-500 border-b border-white/10" style={{ backgroundColor: theme.primary }}>
         <div className="mx-auto px-1.5 sm:px-3 lg:px-8 xl:px-12 h-12 sm:h-16 flex items-center justify-between gap-1.5 sm:gap-2 max-w-full overflow-x-auto scrollbar-hide">
           <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
@@ -4140,6 +4141,61 @@ export default function App() {
               <Trash2 className="w-4 h-4" />
             </Button>
             )}
+            {/* Mobile more menu */}
+            <div className="relative sm:hidden">
+              <button
+                onClick={(e) => { e.stopPropagation(); setShowMobileMenu(!showMobileMenu); }}
+                className="p-1.5 rounded-md text-white/80 hover:text-white hover:bg-white/10 transition-colors"
+                title="More options"
+              >
+                <MoreVertical className="w-4 h-4" />
+              </button>
+              {showMobileMenu && (
+                <div className="fixed right-2 top-14 bg-[#1a1a2e] border border-gray-700 rounded-xl p-2 shadow-2xl shadow-black/50 z-50 min-w-[180px]" onClick={e => e.stopPropagation()}>
+                  <button
+                    onClick={() => { const newMode = !isDarkMode; setIsDarkMode(newMode); if (!newMode) { setCustomBgColor(null); localStorage.removeItem('fm-custom-bg-color'); } setShowMobileMenu(false); }}
+                    className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-gray-300 hover:text-white hover:bg-white/10 transition-colors"
+                  >
+                    {isDarkMode ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+                    {isDarkMode ? 'Light Mode' : 'Dark Mode'}
+                  </button>
+                  <button
+                    onClick={() => { setShowBgPicker(!showBgPicker); setShowMobileMenu(false); }}
+                    className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-gray-300 hover:text-white hover:bg-white/10 transition-colors"
+                  >
+                    <Palette className="w-4 h-4" />
+                    Background Color
+                  </button>
+                  {((selectedSeason && matches.length > 0) || (!selectedSeason && teamOverviewData)) && (
+                    <button
+                      onClick={() => { setIsEditingLayout(!isEditingLayout); setIsSideNavOpen(false); setShowMobileMenu(false); }}
+                      className={cn("w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-colors", isEditingLayout ? "text-blue-400" : "text-gray-300 hover:text-white hover:bg-white/10")}
+                    >
+                      {isEditingLayout ? <Check className="w-4 h-4" /> : <Settings className="w-4 h-4" />}
+                      {isEditingLayout ? 'Done Editing' : 'Edit Layout'}
+                    </button>
+                  )}
+                  <button
+                    onClick={() => {
+                      setShowMobileMenu(false);
+                      setNotificationModal({
+                        title: 'Cloud Sync',
+                        message: 'Push local data to cloud or pull from cloud?',
+                        showCancel: true,
+                        confirmLabel: 'Push to Cloud',
+                        onConfirm: () => { setNotificationModal(null); pushToCloud(); },
+                        secondaryAction: { label: 'Pull from Cloud', onClick: () => { setNotificationModal(null); syncFromCloud(); } },
+                      });
+                    }}
+                    disabled={isSyncing}
+                    className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-gray-300 hover:text-white hover:bg-white/10 transition-colors disabled:opacity-50"
+                  >
+                    <RefreshCw className={`w-4 h-4 ${isSyncing ? 'animate-spin' : ''}`} />
+                    Cloud Sync
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
         </div>
         {/* Competition filter - secondary row below toolbar */}
@@ -5806,7 +5862,7 @@ export default function App() {
         {!selectedSeason && !showHallOfFame && teamOverviewData && (
           <div className="flex flex-col gap-4 sm:gap-6">
             {/* Team Name Header */}
-            <div className="text-center py-4 relative">
+            <div className="text-center py-4">
               <h2 className="text-3xl sm:text-5xl font-extrabold text-white tracking-tight">
                 {TEAM_ENGLISH_NAMES[teamOverviewData.teamName] || teamOverviewData.teamName}
               </h2>
@@ -5817,7 +5873,7 @@ export default function App() {
               {selectedSave && (
                 <button
                   onClick={() => setShowSwitchClubDialog(true)}
-                  className="absolute right-0 top-4 flex items-center gap-1.5 text-xs text-gray-400 hover:text-white border border-gray-700 hover:border-gray-500 bg-[#12121c] hover:bg-[#1a1a2e] px-3 py-1.5 rounded-lg transition-all"
+                  className="mx-auto mt-2 flex items-center gap-1.5 text-xs text-gray-400 hover:text-white border border-gray-700 hover:border-gray-500 bg-[#12121c] hover:bg-[#1a1a2e] px-3 py-1.5 rounded-lg transition-all"
                   title="Switch to a new club"
                 >
                   <RefreshCw className="w-3 h-3" /> Switch Club
