@@ -19,6 +19,7 @@ const PG_SCHEMA = `
     id SERIAL PRIMARY KEY,
     name TEXT NOT NULL,
     current_tenure_id INTEGER,
+    is_archived INTEGER DEFAULT 0,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
   );
 
@@ -279,6 +280,7 @@ const SQLITE_SCHEMA = `
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     name TEXT NOT NULL,
     current_tenure_id INTEGER,
+    is_archived INTEGER DEFAULT 0,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP
   );
 
@@ -327,6 +329,7 @@ const SQLITE_MIGRATIONS = [
   { sql: 'ALTER TABLE league_table_entries ADD COLUMN info_marker TEXT', label: 'info_marker' },
   { sql: 'ALTER TABLE seasons ADD COLUMN tenure_id INTEGER', label: 'tenure_id' },
   { sql: 'ALTER TABLE saves ADD COLUMN current_tenure_id INTEGER', label: 'current_tenure_id' },
+  { sql: 'ALTER TABLE saves ADD COLUMN is_archived INTEGER DEFAULT 0', label: 'is_archived' },
 ];
 
 // Hall of Fame table creation (separate because it's a full CREATE TABLE, not ALTER)
@@ -626,6 +629,13 @@ export async function initPgDb(): Promise<Db> {
   // Add current_tenure_id to saves if missing (for existing PG databases)
   try {
     await db.run(`ALTER TABLE saves ADD COLUMN IF NOT EXISTS current_tenure_id INTEGER REFERENCES tenures(id)`);
+  } catch (e: any) {
+    if (!e.message?.includes('already exists')) console.warn('[db] PG migration warning:', e.message);
+  }
+
+  // Add is_archived to saves if missing (for existing PG databases)
+  try {
+    await db.run(`ALTER TABLE saves ADD COLUMN IF NOT EXISTS is_archived INTEGER DEFAULT 0`);
   } catch (e: any) {
     if (!e.message?.includes('already exists')) console.warn('[db] PG migration warning:', e.message);
   }
