@@ -5113,7 +5113,10 @@ export default function App() {
                         <span className="text-xs font-black text-white">{p.shirtNumber ?? '?'}</span>
                       </div>
                       <div className="flex-1 min-w-0">
-                        <p className="text-sm font-bold text-white truncate">{p.name}</p>
+                        <p className="text-sm font-bold text-white truncate">
+                          {p.name}
+                          {(p.rwGoals > 0 || p.rwAssists > 0 || p.rwApps > 0) && <span className="text-emerald-400 text-[10px] ml-1">★</span>}
+                        </p>
                         <div className="flex gap-3 text-[10px] mt-0.5">
                           <span className="text-emerald-400">{Number(p.goals) + Number(p.rwGoals || 0)}G</span>
                           <span className="text-blue-400">{Number(p.assists) + Number(p.rwAssists || 0)}A</span>
@@ -5122,9 +5125,10 @@ export default function App() {
                         </div>
                         {(p.rwGoals > 0 || p.rwAssists > 0 || p.rwApps > 0) && (
                           <p className="text-[9px] text-emerald-500/60 mt-0.5">
-                            {p.rwGoals > 0 && <>{p.rwGoals} rw + {p.goals} fm goals &nbsp;</>}
-                            {p.rwAssists > 0 && <>{p.rwAssists} rw + {p.assists} fm assists &nbsp;</>}
-                            {p.rwApps > 0 && <>{p.rwApps} rw + {p.matches} fm apps</>}
+                            {p.rwGoals > 0 && <>{p.rwGoals}G </>}
+                            {p.rwAssists > 0 && <>{p.rwAssists}A </>}
+                            {p.rwApps > 0 && <>{p.rwApps} Apps </>}
+                            real-world
                           </p>
                         )}
                       </div>
