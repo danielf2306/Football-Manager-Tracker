@@ -36,6 +36,7 @@ interface Save {
   team_name: string;
   team_color: string | null;
   season_count: number;
+  last_match_at: string | null;
   created_at: string;
 }
 
@@ -1725,9 +1726,6 @@ export default function App() {
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
       setSaves(data);
-      if (data.length === 1 && !selectedSave) {
-        setSelectedSave(data[0]);
-      }
     } catch (error) {
       console.error('Failed to fetch saves:', error);
     }
@@ -1751,6 +1749,7 @@ export default function App() {
         team_name: newSaveTeam.trim(),
         team_color: newSaveColor,
         season_count: 0,
+        last_match_at: null,
         created_at: new Date().toISOString(),
       };
       setSaves(prev => [newSave, ...prev]);
@@ -3764,6 +3763,7 @@ export default function App() {
                 </button>
               );
             })()}
+            {selectedSave && (
             <button
               onClick={() => {
                 if (selectedSeason) navigateToHome();
@@ -3775,7 +3775,8 @@ export default function App() {
             >
               <Medal className="w-4 h-4 sm:w-5 sm:h-5" />
             </button>
-            {(selectedSeason || showHallOfFame) && (
+            )}
+            {selectedSave && (selectedSeason || showHallOfFame) && (
               <button
                 onClick={() => { if (selectedSeason) navigateToHome(); setShowHallOfFame(false); }}
                 className="p-1.5 rounded-md text-white/80 hover:text-white hover:bg-white/10 transition-colors"
@@ -3784,7 +3785,7 @@ export default function App() {
                 <Home className="w-4 h-4 sm:w-5 sm:h-5" />
               </button>
             )}
-            <select
+            {selectedSave && <select
               className="border-none text-white text-xs sm:text-sm rounded-md py-1 sm:py-1.5 pl-2 sm:pl-3 pr-6 sm:pr-8 focus:ring-2 focus:ring-white/20 max-w-[120px] sm:max-w-none flex-shrink-0"
               style={{ backgroundColor: theme.primary + 'cc' }}
               value={selectedSeason?.id || 'home'}
@@ -3801,8 +3802,8 @@ export default function App() {
               {seasons.map(season => (
                 <option key={season.id} value={season.id}>{season.name}</option>
               ))}
-            </select>
-            {selectedSeason && (
+            </select>}
+            {selectedSave && selectedSeason && (
             <>
             <Button
               variant="outline"
@@ -3822,6 +3823,7 @@ export default function App() {
             </Button>
             </>
             )}
+            {selectedSave && (
             <Button
               variant="outline"
               size="sm"
@@ -3830,7 +3832,8 @@ export default function App() {
             >
               <Plus className="w-4 h-4" /> <span className="hidden sm:inline ml-1">New Season</span>
             </Button>
-            {!selectedSeason && (
+            )}
+            {selectedSave && !selectedSeason && (
             <Button
               variant="outline"
               size="sm"
@@ -4044,6 +4047,30 @@ export default function App() {
                 <Plus className="w-4 h-4" /> New Save
               </Button>
             </div>
+
+            {(() => {
+              const lastActive = saves
+                .filter(s => s.last_match_at)
+                .sort((a, b) => new Date(b.last_match_at!).getTime() - new Date(a.last_match_at!).getTime())[0];
+              if (!lastActive) return null;
+              const saveTheme = getTeamTheme(lastActive.team_name, lastActive.team_color);
+              return (
+                <button
+                  onClick={() => setSelectedSave(lastActive)}
+                  className="w-full mb-6 flex items-center gap-3 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/20 transition-all p-4 text-left group"
+                >
+                  <div className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0" style={{ backgroundColor: saveTheme.primary + '33' }}>
+                    <Trophy className="w-5 h-5" style={{ color: saveTheme.primary }} />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs text-emerald-400 font-medium mb-0.5">Continue where you left off</p>
+                    <p className="text-base font-bold text-white truncate">{lastActive.team_name}</p>
+                    <p className="text-xs text-gray-500">{lastActive.name}</p>
+                  </div>
+                  <ChevronRight className="w-5 h-5 text-emerald-500 group-hover:translate-x-1 transition-transform flex-shrink-0" />
+                </button>
+              );
+            })()}
 
             {saves.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-16 text-center space-y-4 border border-dashed border-gray-700 rounded-2xl">
@@ -6270,7 +6297,7 @@ export default function App() {
         )}
 
         {/* Empty state - no season selected and no team overview */}
-        {!selectedSeason && !teamOverviewData && !loadingTeamOverview && (
+        {selectedSave && !selectedSeason && !teamOverviewData && !loadingTeamOverview && (
           <div className="flex flex-col items-center justify-center py-20 text-center space-y-4">
             <Trophy className="w-16 h-16 text-gray-600" />
             <h2 className="text-2xl font-bold text-white">Welcome to FM Stats Tracker</h2>

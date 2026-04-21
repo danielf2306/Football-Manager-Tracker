@@ -162,10 +162,12 @@ app.get('/api/saves', async (_req, res) => {
     const saves = await db.all(`
       SELECT s.id, s.name, s.created_at,
         t.id as tenure_id, t.team_name, t.team_color,
-        CAST(COUNT(DISTINCT se.id) AS INTEGER) as season_count
+        CAST(COUNT(DISTINCT se.id) AS INTEGER) as season_count,
+        MAX(m.created_at) as last_match_at
       FROM saves s
       LEFT JOIN tenures t ON t.save_id = s.id
       LEFT JOIN seasons se ON se.tenure_id = t.id
+      LEFT JOIN matches m ON m.season_id = se.id
       GROUP BY s.id, s.name, s.created_at, t.id, t.team_name, t.team_color
       ORDER BY s.created_at DESC
     `);
