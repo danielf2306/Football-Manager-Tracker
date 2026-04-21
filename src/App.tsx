@@ -3890,7 +3890,7 @@ export default function App() {
                 <span>{selectedSave.team_name} FM Stats</span>
               ) : 'FM Stats Tracker'}
             </h1>
-            {appVersion && <span className="text-[10px] text-gray-500 font-normal ml-1 self-end mb-0.5">v{appVersion}</span>}
+            {appVersion && <span className="text-[10px] text-gray-500 font-normal ml-1 self-end mb-0.5 hidden sm:inline">v{appVersion}</span>}
           </div>
 
           <div className="flex items-center gap-1.5 sm:gap-2 flex-shrink-0">
@@ -3903,12 +3903,12 @@ export default function App() {
                   localStorage.removeItem('fm-custom-bg-color');
                 }
               }}
-              className="p-1.5 rounded-md text-white/80 hover:text-white hover:bg-white/10 transition-colors"
+              className="p-1.5 rounded-md text-white/80 hover:text-white hover:bg-white/10 transition-colors hidden sm:block"
               title={isDarkMode ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
             >
               {isDarkMode ? <Sun className="w-4 h-4 sm:w-5 sm:h-5" /> : <Moon className="w-4 h-4 sm:w-5 sm:h-5" />}
             </button>
-            <div className="relative">
+            <div className="relative hidden sm:block">
               <button
                 onClick={() => setShowBgPicker(!showBgPicker)}
                 className={cn("p-1.5 rounded-md transition-colors", showBgPicker ? "text-white bg-white/20" : "text-white/80 hover:text-white hover:bg-white/10")}
@@ -3973,7 +3973,7 @@ export default function App() {
             {((selectedSeason && matches.length > 0) || (!selectedSeason && teamOverviewData)) && (
               <button
                 onClick={() => { setIsEditingLayout(!isEditingLayout); setIsSideNavOpen(false); }}
-                className={cn("p-1.5 rounded-md transition-colors", isEditingLayout ? "text-blue-400 bg-blue-500/20 hover:bg-blue-500/30" : "text-white/80 hover:text-white hover:bg-white/10")}
+                className={cn("p-1.5 rounded-md transition-colors hidden sm:block", isEditingLayout ? "text-blue-400 bg-blue-500/20 hover:bg-blue-500/30" : "text-white/80 hover:text-white hover:bg-white/10")}
                 title={isEditingLayout ? 'Done editing layout' : 'Edit section layout'}
               >
                 {isEditingLayout ? <Check className="w-4 h-4 sm:w-5 sm:h-5" /> : <Settings className="w-4 h-4 sm:w-5 sm:h-5" />}
@@ -3991,7 +3991,7 @@ export default function App() {
                 });
               }}
               disabled={isSyncing}
-              className="p-1.5 rounded-md text-white/80 hover:text-white hover:bg-white/10 transition-colors disabled:opacity-50"
+              className="p-1.5 rounded-md text-white/80 hover:text-white hover:bg-white/10 transition-colors disabled:opacity-50 hidden sm:block"
               title="Cloud Sync"
             >
               <RefreshCw className={`w-4 h-4 sm:w-5 sm:h-5 ${isSyncing ? 'animate-spin' : ''}`} />
