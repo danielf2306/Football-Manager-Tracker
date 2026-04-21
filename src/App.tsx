@@ -58,14 +58,14 @@ interface Tenure {
 interface TeamTheme {
   primary: string;
   light: string;
-  name_he: string;
+  name_he?: string;
 }
 
 // Country → teams mapping for season creation flow
 const COUNTRIES: Record<string, { flag: string; teams: string[]; localCompetitions: string[] }> = {
   'Israel': {
     flag: '🇮🇱',
-    teams: ['מכבי חיפה', 'מכבי תל אביב', 'הפועל תל אביב', "בית\"ר ירושלים", 'הפועל באר שבע', 'מכבי פתח תקווה', 'הפועל חיפה', 'בני יהודה', 'מכבי נתניה', 'אירוני קרית שמונה', 'הפועל ירושלים', 'הפועל חדרה', 'FC אשדוד', 'סקציה נס ציונה'],
+    teams: ['Maccabi Haifa', 'Maccabi Tel Aviv', 'Hapoel Tel Aviv', 'Beitar Jerusalem', 'Hapoel Beer Sheva', 'Maccabi Petah Tikva', 'Hapoel Haifa', 'Bnei Yehuda', 'Maccabi Netanya', 'Ironi Kiryat Shmona', 'Hapoel Jerusalem', 'Hapoel Hadera', 'FC Ashdod', 'Sektzia Nes Tziona'],
     localCompetitions: ["Ligat Ha'Al", 'State Cup', 'Toto Cup', 'Super Cup'],
   },
   'England': {
@@ -137,20 +137,35 @@ for (const [country, data] of Object.entries(COUNTRIES)) {
 
 const TEAM_THEMES: Record<string, TeamTheme> = {
   // Israeli teams
-  'מכבי חיפה':        { primary: '#006633', light: '#e6f4ec', name_he: 'מכבי חיפה' },
-  'מכבי תל אביב':     { primary: '#0057A8', light: '#e6f0fa', name_he: 'מכבי תל אביב' },
-  'הפועל תל אביב':    { primary: '#DC2626', light: '#fef2f2', name_he: 'הפועל תל אביב' },
-  "בית\"ר ירושלים":   { primary: '#92400E', light: '#fef9ee', name_he: "בית\"ר ירושלים" },
-  'הפועל באר שבע':    { primary: '#DC2626', light: '#fef2f2', name_he: 'הפועל באר שבע' },
-  'מכבי פתח תקווה':   { primary: '#B45309', light: '#fffbeb', name_he: 'מכבי פתח תקווה' },
-  'הפועל חיפה':       { primary: '#DC2626', light: '#fef2f2', name_he: 'הפועל חיפה' },
-  'בני יהודה':        { primary: '#B45309', light: '#fffbeb', name_he: 'בני יהודה' },
-  'מכבי נתניה':       { primary: '#1D4ED8', light: '#eff6ff', name_he: 'מכבי נתניה' },
-  'אירוני קרית שמונה': { primary: '#1D4ED8', light: '#eff6ff', name_he: 'אירוני קרית שמונה' },
-  'הפועל ירושלים':    { primary: '#DC2626', light: '#fef2f2', name_he: 'הפועל ירושלים' },
-  'הפועל חדרה':       { primary: '#DC2626', light: '#fef2f2', name_he: 'הפועל חדרה' },
-  'FC אשדוד':         { primary: '#7C3AED', light: '#f5f3ff', name_he: 'FC אשדוד' },
-  'סקציה נס ציונה':   { primary: '#DC2626', light: '#fef2f2', name_he: 'סקציה נס ציונה' },
+  'Maccabi Haifa':        { primary: '#006633', light: '#e6f4ec' },
+  'Maccabi Tel Aviv':     { primary: '#0057A8', light: '#e6f0fa' },
+  'Hapoel Tel Aviv':      { primary: '#DC2626', light: '#fef2f2' },
+  'Beitar Jerusalem':     { primary: '#92400E', light: '#fef9ee' },
+  'Hapoel Beer Sheva':    { primary: '#DC2626', light: '#fef2f2' },
+  'Maccabi Petah Tikva':  { primary: '#B45309', light: '#fffbeb' },
+  'Hapoel Haifa':         { primary: '#DC2626', light: '#fef2f2' },
+  'Bnei Yehuda':          { primary: '#B45309', light: '#fffbeb' },
+  'Maccabi Netanya':      { primary: '#1D4ED8', light: '#eff6ff' },
+  'Ironi Kiryat Shmona':  { primary: '#1D4ED8', light: '#eff6ff' },
+  'Hapoel Jerusalem':     { primary: '#DC2626', light: '#fef2f2' },
+  'Hapoel Hadera':        { primary: '#DC2626', light: '#fef2f2' },
+  'FC Ashdod':            { primary: '#7C3AED', light: '#f5f3ff' },
+  'Sektzia Nes Tziona':   { primary: '#DC2626', light: '#fef2f2' },
+  // Legacy Hebrew keys — kept so existing DB data still gets correct colours
+  'מכבי חיפה':        { primary: '#006633', light: '#e6f4ec' },
+  'מכבי תל אביב':     { primary: '#0057A8', light: '#e6f0fa' },
+  'הפועל תל אביב':    { primary: '#DC2626', light: '#fef2f2' },
+  "בית\"ר ירושלים":   { primary: '#92400E', light: '#fef9ee' },
+  'הפועל באר שבע':    { primary: '#DC2626', light: '#fef2f2' },
+  'מכבי פתח תקווה':   { primary: '#B45309', light: '#fffbeb' },
+  'הפועל חיפה':       { primary: '#DC2626', light: '#fef2f2' },
+  'בני יהודה':        { primary: '#B45309', light: '#fffbeb' },
+  'מכבי נתניה':       { primary: '#1D4ED8', light: '#eff6ff' },
+  'אירוני קרית שמונה': { primary: '#1D4ED8', light: '#eff6ff' },
+  'הפועל ירושלים':    { primary: '#DC2626', light: '#fef2f2' },
+  'הפועל חדרה':       { primary: '#DC2626', light: '#fef2f2' },
+  'FC אשדוד':         { primary: '#7C3AED', light: '#f5f3ff' },
+  'סקציה נס ציונה':   { primary: '#DC2626', light: '#fef2f2' },
   // England
   'Manchester United':  { primary: '#DA291C', light: '#fef2f2', name_he: 'מנצ\'סטר יונייטד' },
   'Manchester City':    { primary: '#6CABDD', light: '#eff6ff', name_he: 'מנצ\'סטר סיטי' },
