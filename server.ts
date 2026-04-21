@@ -234,6 +234,9 @@ app.delete('/api/saves/:saveId', async (req, res) => {
           }
           await tx.run(`DELETE FROM season_competitions WHERE season_id IN (${ph})`, ...seasonIds);
           await tx.run(`DELETE FROM season_trophies WHERE season_id IN (${ph})`, ...seasonIds);
+          await tx.run(`DELETE FROM season_league_qualifications WHERE season_id IN (${ph})`, ...seasonIds);
+          await tx.run(`DELETE FROM team_season_qualifications WHERE season_id IN (${ph})`, ...seasonIds);
+          await tx.run(`DELETE FROM team_historical_placements WHERE season_id IN (${ph})`, ...seasonIds);
           await tx.run(`DELETE FROM league_table_snapshots WHERE season_id IN (${ph})`, ...seasonIds);
           await tx.run(`DELETE FROM seasons WHERE id IN (${ph})`, ...seasonIds);
         }
@@ -274,24 +277,11 @@ app.get('/api/stats/overview', async (_req, res) => {
 });
 
 app.post('/api/saves', async (req, res) => {
-  const { name, teamName, teamColor } = req.body;
-  if (!name?.trim() || !teamName?.trim()) {
-    return res.status(400).json({ error: 'name and teamName are required' });
-  }
+  const { name } = req.body;
+  if (!name?.trim()) return res.status(400).json({ error: 'name is required' });
   try {
-    let saveId: number | bigint = 0;
-    let tenureId: number | bigint = 0;
-    await db.transaction(async (tx) => {
-      const saveResult = await tx.run('INSERT INTO saves (name) VALUES (?)', name.trim());
-      saveId = saveResult.lastInsertRowid;
-      const tenureResult = await tx.run(
-        'INSERT INTO tenures (save_id, team_name, team_color) VALUES (?, ?, ?)',
-        saveId, teamName.trim(), teamColor || null
-      );
-      tenureId = tenureResult.lastInsertRowid;
-      await tx.run('UPDATE saves SET current_tenure_id = ? WHERE id = ?', tenureId, saveId);
-    });
-    res.json({ success: true, saveId, tenureId });
+    const saveResult = await db.run('INSERT INTO saves (name) VALUES (?)', name.trim());
+    res.json({ success: true, saveId: saveResult.lastInsertRowid });
   } catch (err: any) {
     console.error('[saves] POST error:', err.message);
     res.status(500).json({ error: err.message });
