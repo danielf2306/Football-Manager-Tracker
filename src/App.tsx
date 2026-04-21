@@ -34,7 +34,7 @@ interface Save {
   name: string;
   tenure_id: number | null;
   current_tenure_id: number | null;
-  team_name: string;
+  team_name: string | null;
   team_color: string | null;
   season_count: number;
   last_match_at: string | null;
@@ -1204,9 +1204,6 @@ export default function App() {
   const [selectedSave, setSelectedSave] = useState<Save | null>(null);
   const [showNewSaveDialog, setShowNewSaveDialog] = useState(false);
   const [newSaveName, setNewSaveName] = useState('');
-  const [newSaveTeam, setNewSaveTeam] = useState('');
-  const [newSaveCountry, setNewSaveCountry] = useState('');
-  const [newSaveColor, setNewSaveColor] = useState('#059669');
   const [isCreatingSave, setIsCreatingSave] = useState(false);
   const [saveTenures, setSaveTenures] = useState<Tenure[]>([]);
   const [showSwitchClubDialog, setShowSwitchClubDialog] = useState(false);
@@ -1795,7 +1792,7 @@ export default function App() {
   const deleteSave = (save: Save) => {
     setNotificationModal({
       title: 'Delete Save',
-      message: `Delete "${save.name}" (${save.team_name})? This will permanently remove all ${save.season_count} season${save.season_count !== 1 ? 's' : ''} and all match data. This cannot be undone.`,
+      message: `Delete "${save.name}"${save.team_name ? ` (${save.team_name})` : ''}? This will permanently remove all ${save.season_count} season${save.season_count !== 1 ? 's' : ''} and all match data. This cannot be undone.`,
       type: 'warning',
       showCancel: true,
       confirmLabel: 'Delete',
@@ -1841,23 +1838,23 @@ export default function App() {
   };
 
   const createSave = async () => {
-    if (!newSaveName.trim() || !newSaveTeam.trim()) return;
+    if (!newSaveName.trim()) return;
     setIsCreatingSave(true);
     try {
       const res = await fetch('/api/saves', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: newSaveName.trim(), teamName: newSaveTeam.trim(), teamColor: newSaveColor }),
+        body: JSON.stringify({ name: newSaveName.trim() }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error);
       const newSave: Save = {
         id: Number(data.saveId),
         name: newSaveName.trim(),
-        tenure_id: Number(data.tenureId),
-        current_tenure_id: Number(data.tenureId),
-        team_name: newSaveTeam.trim(),
-        team_color: newSaveColor,
+        tenure_id: null,
+        current_tenure_id: null,
+        team_name: null,
+        team_color: null,
         season_count: 0,
         last_match_at: null,
         is_archived: 0,
@@ -1866,9 +1863,6 @@ export default function App() {
       setSaves(prev => [newSave, ...prev]);
       setShowNewSaveDialog(false);
       setNewSaveName('');
-      setNewSaveTeam('');
-      setNewSaveCountry('');
-      setNewSaveColor('#059669');
       setSelectedSave(newSave);
     } catch (err: any) {
       alert(`Failed to create save: ${err.message}`);
@@ -2168,7 +2162,30 @@ export default function App() {
     }
 
     const effectiveTeam = (newSeasonTeam && newSeasonTeam !== '__custom') ? newSeasonTeam : null;
+    const effectiveTeamColor = (effectiveTeam && !TEAM_THEMES[effectiveTeam]) ? newSeasonColor : (TEAM_THEMES[effectiveTeam || '']?.primary ?? null);
     try {
+      // If this save has no tenure yet, create one now from the selected team
+      let tenureId: number | null = selectedSave?.current_tenure_id ?? selectedSave?.tenure_id ?? null;
+      if (!tenureId && effectiveTeam && selectedSave) {
+        const tenureRes = await fetch(`/api/saves/${selectedSave.id}/switch-club`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ teamName: effectiveTeam, teamColor: effectiveTeamColor }),
+        });
+        const tenureData = await tenureRes.json();
+        if (!tenureRes.ok) throw new Error(tenureData.error);
+        tenureId = Number(tenureData.tenureId);
+        const updatedSave: Save = {
+          ...selectedSave,
+          tenure_id: tenureId,
+          current_tenure_id: tenureId,
+          team_name: effectiveTeam,
+          team_color: effectiveTeamColor,
+        };
+        setSelectedSave(updatedSave);
+        setSaves(prev => prev.map(s => s.id === selectedSave.id ? updatedSave : s));
+      }
+
       const res = await fetch('/api/seasons', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -2176,7 +2193,7 @@ export default function App() {
           name: `${newSeasonName} Season`,
           team_name: effectiveTeam,
           team_color: (effectiveTeam && !TEAM_THEMES[effectiveTeam]) ? newSeasonColor : null,
-          tenureId: selectedSave?.current_tenure_id ?? selectedSave?.tenure_id ?? null,
+          tenureId,
         }),
       });
       
@@ -4422,7 +4439,7 @@ export default function App() {
                             )}
                           </p>
                         )}
-                        <p className="text-base font-bold text-white truncate group-hover:text-gray-100">{save.team_name}</p>
+                        <p className="text-base font-bold text-white truncate group-hover:text-gray-100">{save.team_name ?? <span className="text-gray-500 italic font-normal text-sm">No club yet</span>}</p>
                         <p className="text-xs text-gray-500 mt-1">{save.season_count} {save.season_count === 1 ? 'season' : 'seasons'}</p>
                       </div>
                       {!showCompareMode && (
@@ -4602,72 +4619,18 @@ export default function App() {
                       placeholder="e.g. Main Save, Career Mode..."
                       value={newSaveName}
                       onChange={e => setNewSaveName(e.target.value)}
+                      onKeyDown={e => e.key === 'Enter' && newSaveName.trim() && !isCreatingSave && createSave()}
+                      autoFocus
                       className="w-full border border-gray-600 bg-[#0f0f1a] text-white rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 placeholder-gray-500"
                     />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-medium text-gray-400 mb-1">Country</label>
-                    <select
-                      value={newSaveCountry}
-                      onChange={e => { setNewSaveCountry(e.target.value); setNewSaveTeam(''); }}
-                      className="w-full border border-gray-600 bg-[#0f0f1a] text-white rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                    >
-                      <option value="">Select country...</option>
-                      {Object.entries(COUNTRIES).map(([country, data]) => (
-                        <option key={country} value={country}>{data.flag} {country}</option>
-                      ))}
-                    </select>
-                  </div>
-                  {newSaveCountry && (
-                    <div>
-                      <label className="block text-xs font-medium text-gray-400 mb-1">Club</label>
-                      <select
-                        value={newSaveTeam}
-                        onChange={e => {
-                          setNewSaveTeam(e.target.value);
-                          const t = TEAM_THEMES[e.target.value];
-                          if (t) setNewSaveColor(t.primary);
-                        }}
-                        className="w-full border border-gray-600 bg-[#0f0f1a] text-white rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                      >
-                        <option value="">Select club...</option>
-                        {(COUNTRIES[newSaveCountry]?.teams || []).map(t => (
-                          <option key={t} value={t}>{t}</option>
-                        ))}
-                        <option value="__custom">Other (enter manually)</option>
-                      </select>
-                    </div>
-                  )}
-                  {newSaveTeam === '__custom' && (
-                    <div>
-                      <label className="block text-xs font-medium text-gray-400 mb-1">Club Name</label>
-                      <input
-                        type="text"
-                        placeholder="Enter club name..."
-                        value={newSaveTeam === '__custom' ? '' : newSaveTeam}
-                        onChange={e => setNewSaveTeam(e.target.value)}
-                        className="w-full border border-gray-600 bg-[#0f0f1a] text-white rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 placeholder-gray-500"
-                      />
-                    </div>
-                  )}
-                  <div>
-                    <label className="block text-xs font-medium text-gray-400 mb-1">Club Color</label>
-                    <div className="flex items-center gap-3">
-                      <input
-                        type="color"
-                        value={newSaveColor}
-                        onChange={e => setNewSaveColor(e.target.value)}
-                        className="w-10 h-10 rounded-lg border border-gray-600 cursor-pointer bg-transparent"
-                      />
-                      <span className="text-xs text-gray-400 font-mono">{newSaveColor}</span>
-                    </div>
+                    <p className="text-xs text-gray-500 mt-1">You'll pick a club when creating your first season.</p>
                   </div>
                 </div>
                 <div className="flex gap-3 mt-6">
                   <Button variant="outline" className="flex-1 border-gray-600 text-gray-300 hover:text-white" onClick={() => setShowNewSaveDialog(false)}>Cancel</Button>
                   <Button
                     className="flex-1"
-                    disabled={!newSaveName.trim() || !newSaveTeam.trim() || newSaveTeam === '__custom' || isCreatingSave}
+                    disabled={!newSaveName.trim() || isCreatingSave}
                     onClick={createSave}
                   >
                     {isCreatingSave ? <RefreshCw className="w-4 h-4 animate-spin" /> : 'Create Save'}
