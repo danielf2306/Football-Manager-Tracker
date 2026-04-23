@@ -3860,17 +3860,37 @@ export default function App() {
             {(selectedSave || showSavesList) && (
               <button
                 onClick={() => {
-                  if (selectedSave) {
-                    setSelectedSave(null);
-                    setSelectedSeason(null);
-                    setTeamOverviewData(null);
-                    setSaveTenures([]);
-                    setMatches([]);
-                    setPlayerStats([]);
-                    setStreaks(null);
-                    setShowSavesList(true);
+                  const goBack = () => {
+                    if (selectedSave) {
+                      setSelectedSave(null);
+                      setSelectedSeason(null);
+                      setTeamOverviewData(null);
+                      setSaveTenures([]);
+                      setMatches([]);
+                      setPlayerStats([]);
+                      setStreaks(null);
+                      setUploadText('');
+                      setUploadImages([]);
+                      setEditingMatch(null);
+                      setShowSavesList(true);
+                    } else {
+                      setShowSavesList(false);
+                    }
+                  };
+                  const hasUnsaved = selectedSave && (uploadText.trim() || uploadImages.length > 0 || editingMatch);
+                  if (hasUnsaved) {
+                    setNotificationModal({
+                      title: 'Unsaved Changes',
+                      message: editingMatch
+                        ? 'You have unsaved match edits. Going back will discard them.'
+                        : 'You have unsaved upload data (text or images). Going back will discard it.',
+                      type: 'warning',
+                      showCancel: true,
+                      confirmLabel: 'Discard & Go Back',
+                      onConfirm: () => { setNotificationModal(null); goBack(); },
+                    });
                   } else {
-                    setShowSavesList(false);
+                    goBack();
                   }
                 }}
                 className="p-1.5 rounded-md text-white/80 hover:text-white hover:bg-white/10 transition-colors flex-shrink-0"
