@@ -3868,8 +3868,10 @@ export default function App() {
                     setMatches([]);
                     setPlayerStats([]);
                     setStreaks(null);
+                    setShowSavesList(true);
+                  } else {
+                    setShowSavesList(false);
                   }
-                  setShowSavesList(false);
                 }}
                 className="p-1.5 rounded-md text-white/80 hover:text-white hover:bg-white/10 transition-colors flex-shrink-0"
                 title="Back"
