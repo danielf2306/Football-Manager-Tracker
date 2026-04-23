@@ -4367,8 +4367,8 @@ export default function App() {
         {/* ── Welcome Screen ── */}
         {!selectedSave && !showSavesList && (
           <div className="max-w-lg mx-auto w-full py-12 sm:py-20 px-4 text-center">
-            <div className="inline-flex items-center justify-center w-20 h-20 rounded-2xl bg-emerald-500/15 mb-5">
-              <Trophy className="w-10 h-10 text-emerald-400" />
+            <div className="inline-flex items-center justify-center w-20 h-20 rounded-2xl mb-5" style={{ backgroundColor: theme.primary + '25' }}>
+              <Trophy className="w-10 h-10" style={{ color: theme.primary }} />
             </div>
             <h2 className="text-2xl sm:text-3xl font-bold text-white mb-3">FM Stats Tracker</h2>
             <p className="text-sm text-gray-400 max-w-md mx-auto mb-8">
@@ -4377,28 +4377,34 @@ export default function App() {
             <div className="bg-[#12121c] rounded-2xl border border-gray-800 p-5 text-left max-w-md mx-auto mb-8">
               <h3 className="text-sm font-bold text-white mb-3 flex items-center gap-2"><Zap className="w-4 h-4 text-amber-400" /> How It Works</h3>
               <ol className="space-y-2.5 text-xs text-gray-400">
-                <li className="flex gap-2"><span className="text-emerald-400 font-bold flex-shrink-0">1.</span> Create a save and add your first season</li>
-                <li className="flex gap-2"><span className="text-emerald-400 font-bold flex-shrink-0">2.</span> Upload screenshots from Football Manager match results</li>
-                <li className="flex gap-2"><span className="text-emerald-400 font-bold flex-shrink-0">3.</span> AI extracts scores, scorers, assists, and player ratings automatically</li>
-                <li className="flex gap-2"><span className="text-emerald-400 font-bold flex-shrink-0">4.</span> View detailed stats, charts, streaks, and player leaderboards</li>
+                <li className="flex gap-2"><span className="font-bold flex-shrink-0" style={{ color: theme.primary }}>1.</span> Create a save and add your first season</li>
+                <li className="flex gap-2"><span className="font-bold flex-shrink-0" style={{ color: theme.primary }}>2.</span> Upload screenshots from Football Manager match results</li>
+                <li className="flex gap-2"><span className="font-bold flex-shrink-0" style={{ color: theme.primary }}>3.</span> AI extracts scores, scorers, assists, and player ratings automatically</li>
+                <li className="flex gap-2"><span className="font-bold flex-shrink-0" style={{ color: theme.primary }}>4.</span> View detailed stats, charts, streaks, and player leaderboards</li>
               </ol>
             </div>
             <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
               {saves.length > 0 && (
-                <Button
+                <button
                   onClick={() => setShowSavesList(true)}
-                  className="px-6 py-3 text-sm font-bold w-full sm:w-auto"
+                  className="px-6 py-3 text-sm font-bold w-full sm:w-auto rounded-lg text-white flex items-center justify-center gap-2 transition-opacity hover:opacity-90"
+                  style={{ backgroundColor: theme.primary }}
                 >
-                  <Archive className="w-4 h-4 mr-2" /> My Saves ({saves.length})
-                </Button>
+                  <Archive className="w-4 h-4" /> My Saves ({saves.length})
+                </button>
               )}
-              <Button
+              <button
                 onClick={() => setShowNewSaveDialog(true)}
-                variant={saves.length > 0 ? 'outline' : 'default'}
-                className={cn("px-6 py-3 text-sm font-bold w-full sm:w-auto", saves.length > 0 && "border-gray-600 text-gray-300 hover:text-white hover:bg-white/10")}
+                className={cn(
+                  "px-6 py-3 text-sm font-bold w-full sm:w-auto rounded-lg flex items-center justify-center gap-2 transition-colors",
+                  saves.length > 0
+                    ? "border border-gray-600 text-gray-300 hover:text-white hover:bg-white/10"
+                    : "text-white hover:opacity-90"
+                )}
+                style={saves.length === 0 ? { backgroundColor: theme.primary } : undefined}
               >
-                <Plus className="w-4 h-4 mr-2" /> New Save
-              </Button>
+                <Plus className="w-4 h-4" /> New Save
+              </button>
             </div>
           </div>
         )}
@@ -4473,17 +4479,18 @@ export default function App() {
               return (
                 <button
                   onClick={() => setSelectedSave(lastActive)}
-                  className="w-full mb-6 flex items-center gap-3 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/20 transition-all p-4 text-left group"
+                  className="w-full mb-6 flex items-center gap-3 rounded-2xl transition-all p-4 text-left group"
+                  style={{ backgroundColor: saveTheme.primary + '18', border: `1px solid ${saveTheme.primary}40` }}
                 >
                   <div className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0" style={{ backgroundColor: saveTheme.primary + '33' }}>
                     <Trophy className="w-5 h-5" style={{ color: saveTheme.primary }} />
                   </div>
                   <div className="min-w-0 flex-1">
-                    <p className="text-xs text-emerald-400 font-medium mb-0.5">Continue where you left off</p>
+                    <p className="text-xs font-medium mb-0.5" style={{ color: saveTheme.primary }}>Continue where you left off</p>
                     <p className="text-base font-bold text-white truncate">{lastActive.team_name || lastActive.name}</p>
                     <p className="text-xs text-gray-500">{lastActive.name}</p>
                   </div>
-                  <ChevronRight className="w-5 h-5 text-emerald-500 group-hover:translate-x-1 transition-transform flex-shrink-0" />
+                  <ChevronRight className="w-5 h-5 group-hover:translate-x-1 transition-transform flex-shrink-0" style={{ color: saveTheme.primary }} />
                 </button>
               );
             })()}
