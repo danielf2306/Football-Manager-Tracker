@@ -4567,7 +4567,21 @@ export default function App() {
                             <Download className="w-3.5 h-3.5" />
                           </button>
                           <button
-                            onClick={(e) => { e.stopPropagation(); archiveSave(save.id, !save.is_archived); }}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              if (save.is_archived) {
+                                archiveSave(save.id, false);
+                              } else {
+                                setNotificationModal({
+                                  title: 'Archive Save',
+                                  message: `Archive "${save.name}"${save.team_name ? ` (${save.team_name})` : ''}? You can unarchive it later.`,
+                                  type: 'warning',
+                                  showCancel: true,
+                                  confirmLabel: 'Archive',
+                                  onConfirm: () => { setNotificationModal(null); archiveSave(save.id, true); },
+                                });
+                              }
+                            }}
                             className="p-1.5 rounded-md text-gray-600 hover:text-amber-400 hover:bg-amber-400/10 transition-colors opacity-0 group-hover:opacity-100"
                             title={save.is_archived ? 'Unarchive save' : 'Archive save'}
                           >
