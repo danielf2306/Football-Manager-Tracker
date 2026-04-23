@@ -371,6 +371,20 @@ app.get('/api/saves/:saveId/export', async (req, res) => {
       seasonComps = await db.all(`SELECT * FROM season_competitions WHERE season_id IN (${ph})`, ...seasonIds) as any[];
       seasonTrophies = await db.all(`SELECT * FROM season_trophies WHERE season_id IN (${ph})`, ...seasonIds) as any[];
     }
+    let leagueTableSnapshots: any[] = [], leagueTableEntries: any[] = [];
+    if (seasonIds.length) {
+      const ph = seasonIds.map(() => '?').join(',');
+      leagueTableSnapshots = await db.all(`SELECT * FROM league_table_snapshots WHERE season_id IN (${ph})`, ...seasonIds) as any[];
+      if (leagueTableSnapshots.length) {
+        const snapIds = leagueTableSnapshots.map((s: any) => s.id);
+        leagueTableEntries = await db.all(`SELECT * FROM league_table_entries WHERE snapshot_id IN (${snapIds.map(() => '?').join(',')})`, ...snapIds) as any[];
+      }
+    }
+    let teamPlacements: any[] = [];
+    if (seasonIds.length) {
+      const ph = seasonIds.map(() => '?').join(',');
+      teamPlacements = await db.all(`SELECT * FROM team_historical_placements WHERE season_id IN (${ph})`, ...seasonIds) as any[];
+    }
     const hofEntries = await db.all(
       `SELECT * FROM hall_of_fame WHERE team_name IN (${tenures.map(() => '?').join(',')})`,
       ...tenures.map((t: any) => t.team_name)
@@ -381,6 +395,8 @@ app.get('/api/saves/:saveId/export', async (req, res) => {
       tenures, seasons, players, matches, match_player_stats: matchPlayerStats,
       match_goals: matchGoals, season_competitions: seasonComps,
       season_trophies: seasonTrophies, hall_of_fame: hofEntries,
+      league_table_snapshots: leagueTableSnapshots, league_table_entries: leagueTableEntries,
+      team_historical_placements: teamPlacements,
     };
     res.setHeader('Content-Disposition', `attachment; filename=fm_save_${save.name.replace(/\s+/g, '_')}_${new Date().toISOString().slice(0, 10)}.json`);
     res.json(data);
@@ -497,6 +513,31 @@ app.post('/api/saves/import', async (req, res) => {
           await tx.run('INSERT INTO hall_of_fame (team_name, category, player_name, value, numeric_value, detail, shirt_number, is_from_fm, sort_order) VALUES (?,?,?,?,?,?,?,?,?)',
             h.team_name, h.category, h.player_name||null, h.value, h.numeric_value||0, h.detail||null, h.shirt_number??null, h.is_from_fm||0, h.sort_order||0);
         }
+      }
+
+      // league_table_snapshots + entries
+      const snapshotIdMap: Record<number, number | bigint> = {};
+      for (const snap of (data.league_table_snapshots || [])) {
+        const nSeasonId = seasonIdMap[snap.season_id];
+        if (!nSeasonId) continue;
+        const sRes = await tx.run('INSERT INTO league_table_snapshots (season_id, matches_played_at_upload, label, uploaded_at) VALUES (?,?,?,?)',
+          nSeasonId, snap.matches_played_at_upload || 0, snap.label || null, snap.uploaded_at || new Date().toISOString());
+        snapshotIdMap[snap.id] = sRes.lastInsertRowid;
+      }
+      for (const entry of (data.league_table_entries || [])) {
+        const nSnapId = snapshotIdMap[entry.snapshot_id];
+        if (!nSnapId) continue;
+        await tx.run('INSERT INTO league_table_entries (snapshot_id, position, team_name, matches_played, wins, draws, losses, goals_for, goals_against, goal_difference, points, info_marker, is_user_team) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)',
+          nSnapId, entry.position, entry.team_name, entry.matches_played||0, entry.wins||0, entry.draws||0, entry.losses||0,
+          entry.goals_for||0, entry.goals_against||0, entry.goal_difference||0, entry.points||0, entry.info_marker||null, entry.is_user_team||0);
+      }
+
+      // team_historical_placements
+      for (const p of (data.team_historical_placements || [])) {
+        const nSeasonId = seasonIdMap[p.season_id];
+        if (!nSeasonId) continue;
+        await tx.run('INSERT INTO team_historical_placements (season_id, team_name, division, position, notes) VALUES (?,?,?,?,?)',
+          nSeasonId, p.team_name, p.division||null, p.position||null, p.notes||null);
       }
     });
 
