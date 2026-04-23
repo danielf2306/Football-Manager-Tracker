@@ -1514,10 +1514,6 @@ export default function App() {
   // Dark/Light theme (Option 18)
   const [isDarkMode, setIsDarkMode] = useState(true);
 
-  // Custom background color
-  const [customBgColor, setCustomBgColor] = useState<string | null>(() => {
-    try { return localStorage.getItem('fm-custom-bg-color'); } catch { return null; }
-  });
   const [customToolbarColor, setCustomToolbarColor] = useState<string | null>(() => {
     try { return localStorage.getItem('fm-custom-toolbar-color'); } catch { return null; }
   });
@@ -3853,7 +3849,7 @@ export default function App() {
   };
 
   return (
-    <div data-theme={isDarkMode ? 'dark' : 'light'} className={cn("min-h-[100dvh] font-sans pb-6 sm:pb-12 transition-colors duration-300", isDarkMode ? "text-gray-100" : "text-gray-900", !customBgColor && (isDarkMode ? "bg-[#0a0a0f]" : "bg-[#f0f2f5]"))} style={customBgColor ? { backgroundColor: customBgColor } : undefined} onClick={() => { if (showBgPicker) setShowBgPicker(false); if (showMobileMenu) setShowMobileMenu(false); }}>
+    <div data-theme={isDarkMode ? 'dark' : 'light'} className={cn("min-h-[100dvh] font-sans pb-6 sm:pb-12 transition-colors duration-300", isDarkMode ? "text-gray-100 bg-[#0a0a0f]" : "text-gray-900 bg-white")} onClick={() => { if (showBgPicker) setShowBgPicker(false); if (showMobileMenu) setShowMobileMenu(false); }}>
       <header className="text-white sticky top-0 z-10 shadow-lg shadow-black/40 transition-colors duration-500 border-b border-white/10" style={{ backgroundColor: customToolbarColor || theme.primary }}>
         <div className="mx-auto px-1.5 sm:px-3 lg:px-8 xl:px-12 h-12 sm:h-16 flex items-center justify-between gap-1.5 sm:gap-2 max-w-full overflow-x-auto scrollbar-hide">
           <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
@@ -3904,12 +3900,7 @@ export default function App() {
           <div className="flex items-center gap-1.5 sm:gap-2 flex-shrink-0">
             <button
               onClick={() => {
-                const newMode = !isDarkMode;
-                setIsDarkMode(newMode);
-                if (!newMode) {
-                  setCustomBgColor(null);
-                  localStorage.removeItem('fm-custom-bg-color');
-                }
+                setIsDarkMode(!isDarkMode);
               }}
               className="p-1.5 rounded-md text-white/80 hover:text-white hover:bg-white/10 transition-colors hidden sm:block"
               title={isDarkMode ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
@@ -3925,103 +3916,52 @@ export default function App() {
             </button>
             {showBgPicker && (
               <div className="fixed right-2 top-14 sm:top-16 bg-[#1a1a2e] border border-gray-700 rounded-xl p-3 shadow-2xl shadow-black/50 z-50 w-52" onClick={e => e.stopPropagation()}>
-                <p className="text-[10px] text-gray-400 uppercase tracking-wider mb-2 font-semibold">Background Color</p>
+                <p className="text-[10px] text-gray-400 uppercase tracking-wider mb-2 font-semibold">Toolbar Color</p>
                 <div className="grid grid-cols-5 gap-1.5 mb-2">
                   {[
-                    { color: '#0a0a0f', label: 'Default Dark' },
-                    { color: '#0f172a', label: 'Navy' },
-                    { color: '#0c1222', label: 'Deep Blue' },
-                    { color: '#0d1117', label: 'GitHub Dark' },
+                    { color: '', label: 'Default (Team Color)' },
                     { color: '#1a1a2e', label: 'Purple Night' },
-                    { color: '#0f0f0f', label: 'Pure Dark' },
-                    { color: '#071a0e', label: 'Forest' },
-                    { color: '#1a0a0a', label: 'Dark Red' },
-                    { color: '#141020', label: 'Indigo' },
-                    { color: '#1c1917', label: 'Warm Dark' },
-                    { color: '#f0f2f5', label: 'White' },
+                    { color: '#0f172a', label: 'Navy' },
+                    { color: '#0d1117', label: 'GitHub Dark' },
+                    { color: '#1e3a5f', label: 'Steel Blue' },
+                    { color: '#2d1b4e', label: 'Deep Purple' },
+                    { color: '#1a3c34', label: 'Dark Teal' },
+                    { color: '#3b1c1c', label: 'Dark Maroon' },
+                    { color: '#1c1c1c', label: 'Charcoal' },
+                    { color: '#0a2540', label: 'Midnight' },
                   ].map(({ color, label }) => (
                     <button
-                      key={color}
+                      key={color || 'default'}
                       onClick={() => {
-                        const val = color === '#0a0a0f' ? null : color;
-                        setCustomBgColor(val);
-                        if (val) localStorage.setItem('fm-custom-bg-color', val);
-                        else localStorage.removeItem('fm-custom-bg-color');
-                        if (color === '#f0f2f5') setIsDarkMode(false);
-                        else if (!isDarkMode) setIsDarkMode(true);
+                        const val = color || null;
+                        setCustomToolbarColor(val);
+                        if (val) localStorage.setItem('fm-custom-toolbar-color', val);
+                        else localStorage.removeItem('fm-custom-toolbar-color');
                       }}
-                      className={cn("w-7 h-7 rounded-lg border-2 transition-all hover:scale-110", customBgColor === color || (!customBgColor && color === '#0a0a0f') ? 'border-white ring-1 ring-white/30' : 'border-gray-600 hover:border-gray-400')}
-                      style={{ backgroundColor: color }}
+                      className={cn("w-7 h-7 rounded-lg border-2 transition-all hover:scale-110",
+                        (customToolbarColor === color || (!customToolbarColor && !color))
+                          ? 'border-white ring-1 ring-white/30' : 'border-gray-600 hover:border-gray-400'
+                      )}
+                      style={{ backgroundColor: color || theme.primary }}
                       title={label}
                     />
                   ))}
                 </div>
-                <div className="border-t border-gray-700 pt-2 mt-1">
-                  <label className="flex items-center gap-2 cursor-pointer">
-                    <span className="text-[10px] text-gray-400">Custom:</span>
-                    <input
-                      type="color"
-                      value={customBgColor || '#0a0a0f'}
-                      onChange={e => {
-                        setCustomBgColor(e.target.value);
-                        localStorage.setItem('fm-custom-bg-color', e.target.value);
-                        if (!isDarkMode) setIsDarkMode(true);
-                      }}
-                      className="w-6 h-6 rounded cursor-pointer border-0 bg-transparent"
-                    />
-                    {customBgColor && (
-                      <button onClick={() => { setCustomBgColor(null); localStorage.removeItem('fm-custom-bg-color'); }} className="text-[10px] text-gray-500 hover:text-white ml-auto">Reset</button>
-                    )}
-                  </label>
-                </div>
-                <div className="border-t border-gray-700 pt-2 mt-2">
-                  <p className="text-[10px] text-gray-400 uppercase tracking-wider mb-2 font-semibold">Toolbar Color</p>
-                  <div className="grid grid-cols-5 gap-1.5 mb-2">
-                    {[
-                      { color: '', label: 'Team Default' },
-                      { color: '#1a1a2e', label: 'Purple Night' },
-                      { color: '#0f172a', label: 'Navy' },
-                      { color: '#0d1117', label: 'GitHub Dark' },
-                      { color: '#1e3a5f', label: 'Steel Blue' },
-                      { color: '#2d1b4e', label: 'Deep Purple' },
-                      { color: '#1a3c34', label: 'Dark Teal' },
-                      { color: '#3b1c1c', label: 'Dark Maroon' },
-                      { color: '#1c1c1c', label: 'Charcoal' },
-                      { color: '#0a2540', label: 'Midnight' },
-                    ].map(({ color, label }) => (
-                      <button
-                        key={color || 'default'}
-                        onClick={() => {
-                          const val = color || null;
-                          setCustomToolbarColor(val);
-                          if (val) localStorage.setItem('fm-custom-toolbar-color', val);
-                          else localStorage.removeItem('fm-custom-toolbar-color');
-                        }}
-                        className={cn("w-7 h-7 rounded-lg border-2 transition-all hover:scale-110",
-                          (customToolbarColor === color || (!customToolbarColor && !color))
-                            ? 'border-white ring-1 ring-white/30' : 'border-gray-600 hover:border-gray-400'
-                        )}
-                        style={{ backgroundColor: color || theme.primary }}
-                        title={label}
-                      />
-                    ))}
-                  </div>
-                  <label className="flex items-center gap-2 cursor-pointer">
-                    <span className="text-[10px] text-gray-400">Custom:</span>
-                    <input
-                      type="color"
-                      value={customToolbarColor || theme.primary}
-                      onChange={e => {
-                        setCustomToolbarColor(e.target.value);
-                        localStorage.setItem('fm-custom-toolbar-color', e.target.value);
-                      }}
-                      className="w-6 h-6 rounded cursor-pointer border-0 bg-transparent"
-                    />
-                    {customToolbarColor && (
-                      <button onClick={() => { setCustomToolbarColor(null); localStorage.removeItem('fm-custom-toolbar-color'); }} className="text-[10px] text-gray-500 hover:text-white ml-auto">Reset</button>
-                    )}
-                  </label>
-                </div>
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <span className="text-[10px] text-gray-400">Custom:</span>
+                  <input
+                    type="color"
+                    value={customToolbarColor || theme.primary}
+                    onChange={e => {
+                      setCustomToolbarColor(e.target.value);
+                      localStorage.setItem('fm-custom-toolbar-color', e.target.value);
+                    }}
+                    className="w-6 h-6 rounded cursor-pointer border-0 bg-transparent"
+                  />
+                  {customToolbarColor && (
+                    <button onClick={() => { setCustomToolbarColor(null); localStorage.removeItem('fm-custom-toolbar-color'); }} className="text-[10px] text-gray-500 hover:text-white ml-auto">Reset</button>
+                  )}
+                </label>
               </div>
             )}
             {((selectedSeason && matches.length > 0) || (!selectedSeason && teamOverviewData)) && (
@@ -4206,7 +4146,7 @@ export default function App() {
               {showMobileMenu && (
                 <div className="fixed right-2 top-14 bg-[#1a1a2e] border border-gray-700 rounded-xl p-2 shadow-2xl shadow-black/50 z-50 min-w-[180px]" onClick={e => e.stopPropagation()}>
                   <button
-                    onClick={() => { const newMode = !isDarkMode; setIsDarkMode(newMode); if (!newMode) { setCustomBgColor(null); localStorage.removeItem('fm-custom-bg-color'); } setShowMobileMenu(false); }}
+                    onClick={() => { setIsDarkMode(!isDarkMode); setShowMobileMenu(false); }}
                     className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-gray-300 hover:text-white hover:bg-white/10 transition-colors"
                   >
                     {isDarkMode ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
