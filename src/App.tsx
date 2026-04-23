@@ -1205,6 +1205,7 @@ export default function App() {
   const [showNewSaveDialog, setShowNewSaveDialog] = useState(false);
   const [newSaveName, setNewSaveName] = useState('');
   const [isCreatingSave, setIsCreatingSave] = useState(false);
+  const [showSavesList, setShowSavesList] = useState(false);
   const [saveTenures, setSaveTenures] = useState<Tenure[]>([]);
   const [showSwitchClubDialog, setShowSwitchClubDialog] = useState(false);
   const [switchClubTeam, setSwitchClubTeam] = useState('');
@@ -3856,19 +3857,22 @@ export default function App() {
       <header className="text-white sticky top-0 z-10 shadow-lg shadow-black/40 transition-colors duration-500 border-b border-white/10" style={{ backgroundColor: customToolbarColor || theme.primary }}>
         <div className="mx-auto px-1.5 sm:px-3 lg:px-8 xl:px-12 h-12 sm:h-16 flex items-center justify-between gap-1.5 sm:gap-2 max-w-full overflow-x-auto scrollbar-hide">
           <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
-            {selectedSave && (
+            {(selectedSave || showSavesList) && (
               <button
                 onClick={() => {
-                  setSelectedSave(null);
-                  setSelectedSeason(null);
-                  setTeamOverviewData(null);
-                  setSaveTenures([]);
-                  setMatches([]);
-                  setPlayerStats([]);
-                  setStreaks(null);
+                  if (selectedSave) {
+                    setSelectedSave(null);
+                    setSelectedSeason(null);
+                    setTeamOverviewData(null);
+                    setSaveTenures([]);
+                    setMatches([]);
+                    setPlayerStats([]);
+                    setStreaks(null);
+                  }
+                  setShowSavesList(false);
                 }}
                 className="p-1.5 rounded-md text-white/80 hover:text-white hover:bg-white/10 transition-colors flex-shrink-0"
-                title="Back to saves"
+                title="Back"
               >
                 <ChevronLeft className="w-4 h-4 sm:w-5 sm:h-5" />
               </button>
@@ -4416,34 +4420,48 @@ export default function App() {
 
       <main className="mx-auto px-1.5 sm:px-3 lg:px-8 xl:px-12 py-2 sm:py-6 flex flex-col gap-3 sm:gap-6" onClick={() => { if (expandedVenue) { setExpandedVenue(null); setVenueResultFilter(null); } }}>
 
-        {/* ── Save Picker ── */}
-        {!selectedSave && (
-          <div className="max-w-2xl mx-auto w-full py-8 px-2">
-            {/* Welcome / About Section */}
-            {saves.length === 0 && (
-              <div className="mb-8 text-center">
-                <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-emerald-500/15 mb-4">
-                  <Trophy className="w-8 h-8 text-emerald-400" />
-                </div>
-                <h2 className="text-2xl sm:text-3xl font-bold text-white mb-2">FM Stats Tracker</h2>
-                <p className="text-sm text-gray-400 max-w-md mx-auto mb-6">
-                  Track your Football Manager career stats, analyze player performance, and build your club's Hall of Fame — all powered by AI screenshot recognition.
-                </p>
-                <div className="bg-[#12121c] rounded-2xl border border-gray-800 p-5 text-left max-w-md mx-auto mb-6">
-                  <h3 className="text-sm font-bold text-white mb-3 flex items-center gap-2"><Zap className="w-4 h-4 text-amber-400" /> How It Works</h3>
-                  <ol className="space-y-2.5 text-xs text-gray-400">
-                    <li className="flex gap-2"><span className="text-emerald-400 font-bold flex-shrink-0">1.</span> Create a save and add your first season</li>
-                    <li className="flex gap-2"><span className="text-emerald-400 font-bold flex-shrink-0">2.</span> Upload screenshots from Football Manager match results</li>
-                    <li className="flex gap-2"><span className="text-emerald-400 font-bold flex-shrink-0">3.</span> AI extracts scores, scorers, assists, and player ratings automatically</li>
-                    <li className="flex gap-2"><span className="text-emerald-400 font-bold flex-shrink-0">4.</span> View detailed stats, charts, streaks, and player leaderboards</li>
-                  </ol>
-                </div>
-                <Button onClick={() => setShowNewSaveDialog(true)} className="px-6 py-3 text-sm font-bold">
-                  <Plus className="w-4 h-4 mr-2" /> Create Your First Save
+        {/* ── Welcome Screen ── */}
+        {!selectedSave && !showSavesList && (
+          <div className="max-w-lg mx-auto w-full py-12 sm:py-20 px-4 text-center">
+            <div className="inline-flex items-center justify-center w-20 h-20 rounded-2xl bg-emerald-500/15 mb-5">
+              <Trophy className="w-10 h-10 text-emerald-400" />
+            </div>
+            <h2 className="text-2xl sm:text-3xl font-bold text-white mb-3">FM Stats Tracker</h2>
+            <p className="text-sm text-gray-400 max-w-md mx-auto mb-8">
+              Track your Football Manager career stats, analyze player performance, and build your club's Hall of Fame — all powered by AI screenshot recognition.
+            </p>
+            <div className="bg-[#12121c] rounded-2xl border border-gray-800 p-5 text-left max-w-md mx-auto mb-8">
+              <h3 className="text-sm font-bold text-white mb-3 flex items-center gap-2"><Zap className="w-4 h-4 text-amber-400" /> How It Works</h3>
+              <ol className="space-y-2.5 text-xs text-gray-400">
+                <li className="flex gap-2"><span className="text-emerald-400 font-bold flex-shrink-0">1.</span> Create a save and add your first season</li>
+                <li className="flex gap-2"><span className="text-emerald-400 font-bold flex-shrink-0">2.</span> Upload screenshots from Football Manager match results</li>
+                <li className="flex gap-2"><span className="text-emerald-400 font-bold flex-shrink-0">3.</span> AI extracts scores, scorers, assists, and player ratings automatically</li>
+                <li className="flex gap-2"><span className="text-emerald-400 font-bold flex-shrink-0">4.</span> View detailed stats, charts, streaks, and player leaderboards</li>
+              </ol>
+            </div>
+            <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
+              {saves.length > 0 && (
+                <Button
+                  onClick={() => setShowSavesList(true)}
+                  className="px-6 py-3 text-sm font-bold w-full sm:w-auto"
+                >
+                  <Archive className="w-4 h-4 mr-2" /> My Saves ({saves.length})
                 </Button>
-              </div>
-            )}
+              )}
+              <Button
+                onClick={() => setShowNewSaveDialog(true)}
+                variant={saves.length > 0 ? 'outline' : 'default'}
+                className={cn("px-6 py-3 text-sm font-bold w-full sm:w-auto", saves.length > 0 && "border-gray-600 text-gray-300 hover:text-white hover:bg-white/10")}
+              >
+                <Plus className="w-4 h-4 mr-2" /> New Save
+              </Button>
+            </div>
+          </div>
+        )}
 
+        {/* ── Save Picker ── */}
+        {!selectedSave && showSavesList && (
+          <div className="max-w-2xl mx-auto w-full py-8 px-2">
             {saves.length > 0 && (
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
               <div>
