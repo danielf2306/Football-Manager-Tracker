@@ -1599,9 +1599,13 @@ export default function App() {
   const [showWhatIf, setShowWhatIf] = useState(false);
   const [whatIfChanges, setWhatIfChanges] = useState<Record<number, 'W' | 'D' | 'L' | null>>({});
 
+  const lastActiveSave = saves
+    .filter(s => !s.is_archived && s.last_match_at && s.team_name)
+    .sort((a, b) => new Date(b.last_match_at!).getTime() - new Date(a.last_match_at!).getTime())[0];
+
   const theme = getTeamTheme(
-    selectedSeason?.team_name || teamOverviewData?.teamName || selectedSave?.team_name,
-    selectedSeason?.team_color || selectedSave?.team_color
+    selectedSeason?.team_name || teamOverviewData?.teamName || selectedSave?.team_name || lastActiveSave?.team_name,
+    selectedSeason?.team_color || selectedSave?.team_color || lastActiveSave?.team_color
   );
 
   // Chart theming based on light/dark mode
