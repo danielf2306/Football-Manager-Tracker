@@ -12158,22 +12158,28 @@ export default function App() {
                             // Qualification label per position — first checks the user-defined rules
                             // stored in season_league_qualifications, then falls back to defaults.
                             // Position 1 gets TWO labels: "Champion" (the title) and the CL qualification.
+                            const qualColor = (comp: string): { color: string; borderColor: string; rowBg: string } => {
+                              if (/champion/i.test(comp) && !/league/i.test(comp)) return { color: 'text-amber-400', borderColor: 'border-l-amber-400', rowBg: 'bg-amber-500/5' };
+                              if (/champions\s*league/i.test(comp)) return { color: 'text-blue-400', borderColor: 'border-l-blue-400', rowBg: 'bg-blue-500/5' };
+                              if (/europa\s*league/i.test(comp)) return { color: 'text-orange-400', borderColor: 'border-l-orange-400', rowBg: 'bg-orange-500/5' };
+                              if (/conference/i.test(comp)) return { color: 'text-lime-400', borderColor: 'border-l-lime-400', rowBg: 'bg-lime-500/5' };
+                              if (/relegation/i.test(comp)) return { color: 'text-rose-400', borderColor: 'border-l-rose-400', rowBg: 'bg-rose-500/5' };
+                              return { color: 'text-sky-400', borderColor: 'border-l-sky-400', rowBg: 'bg-sky-500/5' };
+                            };
+
                             const qualLabel = (position: number): { text: string; secondary?: string; color: string; borderColor: string; rowBg: string } | null => {
                               const rule = leagueQualRules[position];
                               if (position === 1) {
                                 const clRule = rule && rule !== 'Champion' ? rule : 'Champions League Qualifiers';
+                                const clStyle = qualColor(clRule);
                                 return { text: 'Champion', secondary: clRule, color: 'text-amber-400', borderColor: 'border-l-amber-400', rowBg: 'bg-amber-500/5' };
                               }
-                              if (position === 2) {
-                                return { text: rule || 'CL Qualifiers', color: 'text-gray-300', borderColor: 'border-l-gray-300', rowBg: 'bg-gray-300/5' };
+                              if (position >= relegationStart && !rule) {
+                                return { text: 'Relegation', color: 'text-rose-400', borderColor: 'border-l-rose-400', rowBg: 'bg-rose-500/5' };
                               }
-                              if (position === 3 || position === 4) {
-                                return { text: rule || 'European Football', color: 'text-orange-400', borderColor: 'border-l-orange-400', rowBg: 'bg-orange-500/5' };
-                              }
-                              if (position >= relegationStart) {
-                                return { text: rule || 'Relegation', color: 'text-rose-400', borderColor: 'border-l-rose-400', rowBg: 'bg-rose-500/5' };
-                              }
-                              return rule ? { text: rule, color: 'text-sky-400', borderColor: 'border-l-sky-400', rowBg: 'bg-sky-500/5' } : null;
+                              if (!rule || rule === 'None') return null;
+                              const style = qualColor(rule);
+                              return { text: rule, ...style };
                             };
 
                             const renderRow = (e: any) => {
