@@ -435,17 +435,23 @@ app.post('/api/saves/import', async (req, res) => {
       if (lastNewTenureId) await tx.run('UPDATE saves SET current_tenure_id = ? WHERE id = ?', lastNewTenureId, newSaveId);
 
       // Players — reuse by name to avoid duplicates
+      const allExistingPlayers = await tx.all('SELECT id, name FROM players') as any[];
+      const existingPlayerMap = new Map(allExistingPlayers.map((p: any) => [p.name, p.id]));
+      const newPlayers = (data.players || []).filter((p: any) => !existingPlayerMap.has(p.name));
       for (const p of (data.players || [])) {
-        const existing = await tx.get('SELECT id FROM players WHERE name = ?', p.name) as any;
-        if (existing) { playerIdMap[p.id] = existing.id; }
-        else {
-          const pRes = await tx.run('INSERT INTO players (name, position, retired) VALUES (?, ?, ?)',
-            p.name, p.position || null, p.retired || 0);
-          playerIdMap[p.id] = pRes.lastInsertRowid;
+        if (existingPlayerMap.has(p.name)) {
+          playerIdMap[p.id] = existingPlayerMap.get(p.name)!;
         }
       }
+      // Batch insert new players
+      for (const p of newPlayers) {
+        const pRes = await tx.run('INSERT INTO players (name, position, retired) VALUES (?, ?, ?)',
+          p.name, p.position || null, p.retired || 0);
+        playerIdMap[p.id] = pRes.lastInsertRowid;
+        existingPlayerMap.set(p.name, pRes.lastInsertRowid);
+      }
 
-      // Seasons
+      // Seasons (small count, one-by-one is fine)
       for (const s of (data.seasons || [])) {
         const newTenureId = s.tenure_id != null ? tenureIdMap[s.tenure_id] ?? null : null;
         const sRes = await tx.run(
@@ -454,7 +460,7 @@ app.post('/api/saves/import', async (req, res) => {
         seasonIdMap[s.id] = sRes.lastInsertRowid;
       }
 
-      // Matches
+      // Matches — need ID map, insert one-by-one
       for (const m of (data.matches || [])) {
         const newSeasonId = seasonIdMap[m.season_id];
         if (!newSeasonId) continue;
@@ -472,38 +478,47 @@ app.post('/api/saves/import', async (req, res) => {
         matchIdMap[m.id] = mRes.lastInsertRowid;
       }
 
-      // match_player_stats
-      for (const mps of (data.match_player_stats || [])) {
-        const nMatchId = matchIdMap[mps.match_id]; const nPlayerId = playerIdMap[mps.player_id];
-        if (!nMatchId || !nPlayerId) continue;
-        await tx.run('INSERT INTO match_player_stats (match_id, player_id, goals, assists, rating, yellow_cards, red_cards) VALUES (?,?,?,?,?,?,?)',
-          nMatchId, nPlayerId, mps.goals||0, mps.assists||0, mps.rating||0, mps.yellow_cards||0, mps.red_cards||0);
-      }
+      // Batch helper — builds multi-row INSERT for tables that don't need returned IDs
+      const BATCH = 50;
+      const batchInsert = async (rows: any[][], sql: string, colCount: number) => {
+        for (let i = 0; i < rows.length; i += BATCH) {
+          const batch = rows.slice(i, i + BATCH);
+          const ph = batch.map((_, bi) => `(${Array.from({ length: colCount }, (_, ci) => '?').join(',')})`).join(',');
+          await tx.run(`${sql} VALUES ${ph}`, ...batch.flat());
+        }
+      };
 
-      // match_goals
-      for (const g of (data.match_goals || [])) {
-        const nMatchId = matchIdMap[g.match_id];
-        if (!nMatchId) continue;
-        await tx.run('INSERT INTO match_goals (match_id, player_id, minute, is_own_goal, is_penalty, og_player_name, assist_player_id) VALUES (?,?,?,?,?,?,?)',
-          nMatchId, g.player_id ? (playerIdMap[g.player_id] ?? null) : null,
-          g.minute||null, g.is_own_goal||0, g.is_penalty||0, g.og_player_name||null,
-          g.assist_player_id ? (playerIdMap[g.assist_player_id] ?? null) : null);
-      }
+      // match_player_stats — batched
+      const mpsRows = (data.match_player_stats || [])
+        .map((mps: any) => {
+          const nMatchId = matchIdMap[mps.match_id]; const nPlayerId = playerIdMap[mps.player_id];
+          if (!nMatchId || !nPlayerId) return null;
+          return [nMatchId, nPlayerId, mps.goals||0, mps.assists||0, mps.rating||0, mps.yellow_cards||0, mps.red_cards||0];
+        }).filter(Boolean) as any[][];
+      await batchInsert(mpsRows, 'INSERT INTO match_player_stats (match_id, player_id, goals, assists, rating, yellow_cards, red_cards)', 7);
 
-      // season_competitions
-      for (const c of (data.season_competitions || [])) {
-        const nSeasonId = seasonIdMap[c.season_id];
-        if (!nSeasonId) continue;
-        await tx.run('INSERT OR IGNORE INTO season_competitions (season_id, competition) VALUES (?, ?)', nSeasonId, c.competition);
-      }
+      // match_goals — batched
+      const mgRows = (data.match_goals || [])
+        .map((g: any) => {
+          const nMatchId = matchIdMap[g.match_id];
+          if (!nMatchId) return null;
+          return [nMatchId, g.player_id ? (playerIdMap[g.player_id] ?? null) : null,
+            g.minute||null, g.is_own_goal||0, g.is_penalty||0, g.og_player_name||null,
+            g.assist_player_id ? (playerIdMap[g.assist_player_id] ?? null) : null];
+        }).filter(Boolean) as any[][];
+      await batchInsert(mgRows, 'INSERT INTO match_goals (match_id, player_id, minute, is_own_goal, is_penalty, og_player_name, assist_player_id)', 7);
 
-      // season_trophies
-      for (const t of (data.season_trophies || [])) {
-        const nSeasonId = seasonIdMap[t.season_id];
-        if (!nSeasonId) continue;
-        await tx.run('INSERT INTO season_trophies (season_id, competition, result, details, season_label) VALUES (?,?,?,?,?)',
-          nSeasonId, t.competition, t.result, t.details||null, t.season_label||null);
-      }
+      // season_competitions — batched
+      const scRows = (data.season_competitions || [])
+        .map((c: any) => { const nId = seasonIdMap[c.season_id]; return nId ? [nId, c.competition] : null; })
+        .filter(Boolean) as any[][];
+      await batchInsert(scRows, 'INSERT OR IGNORE INTO season_competitions (season_id, competition)', 2);
+
+      // season_trophies — batched
+      const stRows = (data.season_trophies || [])
+        .map((t: any) => { const nId = seasonIdMap[t.season_id]; return nId ? [nId, t.competition, t.result, t.details||null, t.season_label||null] : null; })
+        .filter(Boolean) as any[][];
+      await batchInsert(stRows, 'INSERT INTO season_trophies (season_id, competition, result, details, season_label)', 5);
 
       // hall_of_fame entries (team-scoped, not duplicated if already exist)
       for (const h of (data.hall_of_fame || [])) {
@@ -515,7 +530,7 @@ app.post('/api/saves/import', async (req, res) => {
         }
       }
 
-      // league_table_snapshots + entries
+      // league_table_snapshots — need ID map, small count
       const snapshotIdMap: Record<number, number | bigint> = {};
       for (const snap of (data.league_table_snapshots || [])) {
         const nSeasonId = seasonIdMap[snap.season_id];
@@ -524,21 +539,22 @@ app.post('/api/saves/import', async (req, res) => {
           nSeasonId, snap.matches_played_at_upload || 0, snap.label || null, snap.uploaded_at || new Date().toISOString());
         snapshotIdMap[snap.id] = sRes.lastInsertRowid;
       }
-      for (const entry of (data.league_table_entries || [])) {
-        const nSnapId = snapshotIdMap[entry.snapshot_id];
-        if (!nSnapId) continue;
-        await tx.run('INSERT INTO league_table_entries (snapshot_id, position, team_name, matches_played, wins, draws, losses, goals_for, goals_against, goal_difference, points, info_marker, is_user_team) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)',
-          nSnapId, entry.position, entry.team_name, entry.matches_played||0, entry.wins||0, entry.draws||0, entry.losses||0,
-          entry.goals_for||0, entry.goals_against||0, entry.goal_difference||0, entry.points||0, entry.info_marker||null, entry.is_user_team||0);
-      }
 
-      // team_historical_placements
-      for (const p of (data.team_historical_placements || [])) {
-        const nSeasonId = seasonIdMap[p.season_id];
-        if (!nSeasonId) continue;
-        await tx.run('INSERT INTO team_historical_placements (season_id, team_name, division, position, notes) VALUES (?,?,?,?,?)',
-          nSeasonId, p.team_name, p.division||null, p.position||null, p.notes||null);
-      }
+      // league_table_entries — batched
+      const lteRows = (data.league_table_entries || [])
+        .map((entry: any) => {
+          const nSnapId = snapshotIdMap[entry.snapshot_id];
+          if (!nSnapId) return null;
+          return [nSnapId, entry.position, entry.team_name, entry.matches_played||0, entry.wins||0, entry.draws||0, entry.losses||0,
+            entry.goals_for||0, entry.goals_against||0, entry.goal_difference||0, entry.points||0, entry.info_marker||null, entry.is_user_team||0];
+        }).filter(Boolean) as any[][];
+      await batchInsert(lteRows, 'INSERT INTO league_table_entries (snapshot_id, position, team_name, matches_played, wins, draws, losses, goals_for, goals_against, goal_difference, points, info_marker, is_user_team)', 13);
+
+      // team_historical_placements — batched
+      const thpRows = (data.team_historical_placements || [])
+        .map((p: any) => { const nId = seasonIdMap[p.season_id]; return nId ? [nId, p.team_name, p.division||null, p.position||null, p.notes||null] : null; })
+        .filter(Boolean) as any[][];
+      await batchInsert(thpRows, 'INSERT INTO team_historical_placements (season_id, team_name, division, position, notes)', 5);
     });
 
     res.json({ success: true, saveId: newSaveId, seasons: Object.keys(seasonIdMap).length, matches: Object.keys(matchIdMap).length });
