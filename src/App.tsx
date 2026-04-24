@@ -707,14 +707,19 @@ function LeagueTableUploadModal({ seasonName, leagueMatchCount, existingCheckpoi
   // Qualification rules — positions 1, 2, 3, 4, 13, 14 for a 14-team league.
   // Position 1 is always the champion AND qualifies for CL (Qualifiers or
   // Group Stage depending on the league's UEFA coefficient that season).
-  const [qualRules, setQualRules] = useState<Record<number, string>>(() => ({
-    1: existingRules[1] && existingRules[1] !== 'Champion' ? existingRules[1] : 'Champions League Qualifiers',
-    2: existingRules[2] || 'Champions League Qualifiers',
-    3: existingRules[3] || 'Europa League Qualifiers',
-    4: existingRules[4] || 'Conference League Qualifiers',
-    13: existingRules[13] || 'Relegation',
-    14: existingRules[14] || 'Relegation',
-  }));
+  const [qualRules, setQualRules] = useState<Record<number, string>>(() => {
+    const rules: Record<number, string> = {};
+    for (let i = 1; i <= 14; i++) {
+      if (existingRules[i]) rules[i] = existingRules[i];
+    }
+    if (!rules[1]) rules[1] = 'Champions League Qualifiers';
+    if (!rules[2]) rules[2] = 'Champions League Qualifiers';
+    if (!rules[3]) rules[3] = 'Europa League Qualifiers';
+    if (!rules[4]) rules[4] = 'Conference League Qualifiers';
+    if (!rules[13]) rules[13] = 'Relegation';
+    if (!rules[14]) rules[14] = 'Relegation';
+    return rules;
+  });
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -787,13 +792,8 @@ function LeagueTableUploadModal({ seasonName, leagueMatchCount, existingCheckpoi
               <Trophy className="w-3.5 h-3.5 text-amber-400" />
               <span className="text-[10px] text-gray-400 uppercase font-semibold">Qualification rules (per position)</span>
             </div>
-            <p className="text-[9px] text-gray-600">Which competition does each position qualify for this season? The same rule will apply to every snapshot in this season. Position 1 is the champion AND qualifies for Champions League.</p>
-            {qualRow(1, 'champion + CL')}
-            {qualRow(2, 'top 2')}
-            {qualRow(3, 'top 3')}
-            {qualRow(4, 'top 4')}
-            {qualRow(13, 'drop zone')}
-            {qualRow(14, 'drop zone')}
+            <p className="text-[9px] text-gray-600">Which competition does each position qualify for this season? Position 1 is the champion AND qualifies for Champions League.</p>
+            {Array.from({ length: 14 }, (_, i) => i + 1).map(pos => qualRow(pos, pos === 1 ? 'champion' : pos <= 4 ? `top ${pos}` : pos >= 13 ? 'drop zone' : ''))}
           </div>
 
           <div>
