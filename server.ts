@@ -2822,6 +2822,11 @@ app.post('/api/upload-stats', async (req, res) => {
          - 'cl' vs 'd': Look carefully at whether the vertical stroke is connected to a 'c' shape.
          - 'vv' vs 'w': Check the bottom — 'w' has a single bottom point, 'vv' has two.
          - 'f' vs 't': 'f' descends below the baseline and curves, 't' does not descend and has a flat cross.
+         - *** DOUBLED LETTERS (VERY COMMON): ***
+           * 'll' vs 'il' vs 'li': In sequences of tall narrow letters, examine EACH character for dots above (i) vs no dots (l). "Muller" ≠ "Muiler" ≠ "Muller". Count the letters carefully.
+           * 'tt' vs 'ft' vs 'tf': Check whether the first stroke descends below the baseline (f) or stays above it (t).
+           * 'nn' vs 'nn' vs 'mn' vs 'nm': Check if any stroke has a closed loop at the bottom (m) vs two separate arches (nn).
+           * When in doubt with doubled letters, check the KNOWN PLAYERS list for the correct spelling.
          - 'h' vs 'b': 'h' has the bump on the right side, 'b' has the bump on the right but with a closed loop.
          - 'e' vs 'c': 'e' has a horizontal line in the middle creating a closed shape; 'c' is an open curve with no horizontal bar.
          - 'n' vs 'u': 'n' has the arch at the TOP (bump up), 'u' has the curve at the BOTTOM (bump down). They are mirror images.
