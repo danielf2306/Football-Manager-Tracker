@@ -330,6 +330,10 @@ const SQLITE_MIGRATIONS = [
   { sql: 'ALTER TABLE seasons ADD COLUMN tenure_id INTEGER', label: 'tenure_id' },
   { sql: 'ALTER TABLE saves ADD COLUMN current_tenure_id INTEGER', label: 'current_tenure_id' },
   { sql: 'ALTER TABLE saves ADD COLUMN is_archived INTEGER DEFAULT 0', label: 'is_archived' },
+  { sql: 'ALTER TABLE players ADD COLUMN signed_from TEXT', label: 'signed_from' },
+  { sql: 'ALTER TABLE players ADD COLUMN transfer_type TEXT', label: 'transfer_type' },
+  { sql: 'ALTER TABLE players ADD COLUMN transfer_fee TEXT', label: 'transfer_fee' },
+  { sql: 'ALTER TABLE players ADD COLUMN signed_season_id INTEGER', label: 'signed_season_id' },
 ];
 
 // Hall of Fame table creation (separate because it's a full CREATE TABLE, not ALTER)
@@ -650,6 +654,15 @@ export async function initPgDb(): Promise<Db> {
     await db.run(`ALTER TABLE players ADD COLUMN IF NOT EXISTS retired INTEGER DEFAULT 0`);
   } catch (e: any) {
     if (!e.message?.includes('already exists')) console.warn('[db] PG migration warning:', e.message);
+  }
+
+  // Add transfer info columns to players
+  for (const col of ['signed_from TEXT', 'transfer_type TEXT', 'transfer_fee TEXT', 'signed_season_id INTEGER']) {
+    try {
+      await db.run(`ALTER TABLE players ADD COLUMN IF NOT EXISTS ${col}`);
+    } catch (e: any) {
+      if (!e.message?.includes('already exists')) console.warn('[db] PG migration warning:', e.message);
+    }
   }
 
   // One-time migration: create a default Save + Tenure and assign all existing unlinked seasons

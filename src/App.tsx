@@ -2497,6 +2497,11 @@ export default function App() {
       _scorer_id: scorerEntry?.id || null,
       _apps_id: appsEntry?.id || null,
       _assist_id: assistEntry?.id || null,
+      // Transfer info
+      signed_from: hofPlayer?.signedFrom || null,
+      transfer_type: hofPlayer?.transferType || null,
+      transfer_fee: hofPlayer?.transferFee || null,
+      signed_season_id: hofPlayer?.signedSeasonId || null,
       // Whether this player is a legend
       _is_legend: !!allDbEntries.find((e: any) => e.category === 'legend'),
       _legend_id: allDbEntries.find((e: any) => e.category === 'legend')?.id || null,
@@ -5512,6 +5517,58 @@ export default function App() {
                   </div>
                 )}
 
+                {/* Transfer Info */}
+                <div className="mb-4">
+                  <p className="text-[10px] text-sky-400 uppercase tracking-wider mb-2 font-semibold flex items-center gap-1">
+                    <GitBranch className="w-3 h-3" /> Transfer Info
+                  </p>
+                  {/* Quick action buttons */}
+                  <div className="flex flex-wrap gap-1.5 mb-2">
+                    {[
+                      { label: 'Free Transfer', type: 'Free', fee: null },
+                      { label: 'Youth Academy', type: 'Youth', fee: null },
+                      { label: 'Loan', type: 'Loan', fee: null },
+                    ].map(btn => (
+                      <button key={btn.type}
+                        onClick={() => setEditingHofEntry({ ...editingHofEntry, transfer_type: btn.type, transfer_fee: btn.fee })}
+                        className={cn("px-2.5 py-1 rounded-lg text-[10px] font-medium border transition-colors",
+                          editingHofEntry.transfer_type === btn.type
+                            ? "border-sky-500/50 bg-sky-500/15 text-sky-300"
+                            : "border-gray-700 text-gray-500 hover:text-gray-300 hover:border-gray-500"
+                        )}>
+                        {btn.label}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="text-[10px] text-gray-500 mb-1 block">Signed From</label>
+                      <input type="text" className="w-full bg-[#0a0a15] border border-gray-700 text-white rounded-lg px-3 py-2 text-sm outline-none"
+                        value={editingHofEntry.signed_from || ''} placeholder="Club name"
+                        onChange={e => setEditingHofEntry({ ...editingHofEntry, signed_from: e.target.value || null })} />
+                    </div>
+                    <div>
+                      <label className="text-[10px] text-gray-500 mb-1 block">Type</label>
+                      <select className="w-full bg-[#0a0a15] border border-gray-700 text-white rounded-lg px-3 py-2 text-sm outline-none"
+                        value={editingHofEntry.transfer_type || ''}
+                        onChange={e => setEditingHofEntry({ ...editingHofEntry, transfer_type: e.target.value || null })}>
+                        <option value="">—</option>
+                        <option value="Bought">Bought</option>
+                        <option value="Free">Free Transfer</option>
+                        <option value="Loan">Loan</option>
+                        <option value="Youth">Youth Academy</option>
+                        <option value="Swap">Swap Deal</option>
+                      </select>
+                    </div>
+                    <div className={editingHofEntry.transfer_type === 'Bought' || editingHofEntry.transfer_type === 'Swap' ? '' : 'opacity-30 pointer-events-none'}>
+                      <label className="text-[10px] text-gray-500 mb-1 block">Fee</label>
+                      <input type="text" className="w-full bg-[#0a0a15] border border-gray-700 text-white rounded-lg px-3 py-2 text-sm outline-none"
+                        value={editingHofEntry.transfer_fee || ''} placeholder="e.g. €5M"
+                        onChange={e => setEditingHofEntry({ ...editingHofEntry, transfer_fee: e.target.value || null })} />
+                    </div>
+                  </div>
+                </div>
+
                 {/* FM Stats (read-only) */}
                 {hasFm && (
                   <div className="mb-4">
@@ -5903,6 +5960,10 @@ export default function App() {
                             position: editingHofEntry.position,
                             shirtNumber: shirtNum,
                             retired: editingHofEntry.retired,
+                            signed_from: editingHofEntry.signed_from,
+                            transfer_type: editingHofEntry.transfer_type,
+                            transfer_fee: editingHofEntry.transfer_fee,
+                            signed_season_id: editingHofEntry.signed_season_id,
                           }),
                         });
                         if (!renameRes.ok && nameChanged) {
@@ -14454,9 +14515,17 @@ export default function App() {
                   </p>
                   <div className="space-y-1.5 max-h-48 overflow-y-auto">
                     {transfersData.arrivals.map((p: any) => (
-                      <div key={p.name} className="flex items-center justify-between text-xs">
-                        <span className="text-white font-medium">{p.name}</span>
-                        <span className="text-gray-500">{p.apps} apps, {p.goals}G {p.assists}A</span>
+                      <div key={p.name} className="flex items-center justify-between text-xs gap-2">
+                        <div className="min-w-0">
+                          <span className="text-white font-medium">{p.name}</span>
+                          {(p.signed_from || p.transfer_type || p.transfer_fee) && (
+                            <span className="text-[9px] text-gray-500 ml-1">
+                              {p.transfer_type === 'Free' ? 'Free' : p.transfer_type === 'Loan' ? 'Loan' : p.transfer_type === 'Youth' ? 'Youth' : p.transfer_fee || ''}
+                              {p.signed_from ? ` from ${p.signed_from}` : ''}
+                            </span>
+                          )}
+                        </div>
+                        <span className="text-gray-500 flex-shrink-0">{p.apps} apps, {p.goals}G {p.assists}A</span>
                       </div>
                     ))}
                   </div>
