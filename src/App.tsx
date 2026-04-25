@@ -1278,6 +1278,8 @@ export default function App() {
   const [uploadingLeagueTable, setUploadingLeagueTable] = useState(false);
   // Per-season league qualification rules: { [position]: competition }
   const [leagueQualRules, setLeagueQualRules] = useState<Record<number, string>>({});
+  const [editingQualRules, setEditingQualRules] = useState(false);
+  const [editQualDraft, setEditQualDraft] = useState<Record<number, string>>({});
   // Team position history modal (clicking on a team name in the league table)
   const [teamHistoryModal, setTeamHistoryModal] = useState<{ teamName: string } | null>(null);
 
@@ -12083,10 +12085,53 @@ export default function App() {
                       League Table
                       <span className="text-[10px] text-gray-500 ml-1 font-normal">Ligat Ha'Al</span>
                     </h2>
-                    <Button size="sm" variant="outline" className="border-gray-700 text-gray-300 hover:bg-gray-800" onClick={() => setShowLeagueTableUploadModal(true)}>
-                      <Upload className="w-3.5 h-3.5 mr-1" /> Upload
-                    </Button>
+                    <div className="flex gap-1.5">
+                      {leagueTableSnapshots.length > 0 && (
+                        <Button size="sm" variant="outline" className="border-gray-700 text-gray-300 hover:bg-gray-800"
+                          onClick={() => { setEditQualDraft({ ...leagueQualRules }); setEditingQualRules(true); }}>
+                          <Settings className="w-3.5 h-3.5 mr-1" /> Rules
+                        </Button>
+                      )}
+                      <Button size="sm" variant="outline" className="border-gray-700 text-gray-300 hover:bg-gray-800" onClick={() => setShowLeagueTableUploadModal(true)}>
+                        <Upload className="w-3.5 h-3.5 mr-1" /> Upload
+                      </Button>
+                    </div>
                   </div>
+
+                  {/* Inline qualification rules editor */}
+                  {editingQualRules && (
+                    <div className="mb-3 bg-[#0a0a15] rounded-xl border border-gray-700 p-3">
+                      <div className="flex items-center justify-between mb-2">
+                        <span className="text-[10px] text-gray-400 uppercase font-semibold flex items-center gap-1.5">
+                          <Trophy className="w-3.5 h-3.5 text-amber-400" /> Qualification Rules
+                        </span>
+                        <div className="flex gap-2">
+                          <button onClick={() => setEditingQualRules(false)} className="text-[10px] text-gray-500 hover:text-white">Cancel</button>
+                          <button onClick={async () => {
+                            if (selectedSeason) {
+                              await saveLeagueQualRules(selectedSeason.id, editQualDraft);
+                              setLeagueQualRules(editQualDraft);
+                              setEditingQualRules(false);
+                            }
+                          }} className="text-[10px] text-emerald-400 hover:text-emerald-300 font-semibold">Save</button>
+                        </div>
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                        {Array.from({ length: 14 }, (_, i) => i + 1).map(pos => (
+                          <div key={pos} className="flex items-center gap-2 text-[11px]">
+                            <span className="text-gray-400 w-10 shrink-0">Pos {pos}</span>
+                            <select
+                              className="flex-1 bg-[#12121c] border border-gray-700 rounded-md px-2 py-1 text-white text-xs focus:outline-none"
+                              value={editQualDraft[pos] || 'None'}
+                              onChange={e => setEditQualDraft({ ...editQualDraft, [pos]: e.target.value })}
+                            >
+                              {['None', 'Champion', 'Champions League Group Stage', 'Champions League Qualifiers', 'Europa League Group Stage', 'Europa League Qualifiers', 'Conference League Group Stage', 'Conference League Qualifiers', 'Relegation'].map(o => <option key={o} value={o}>{o}</option>)}
+                            </select>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
 
                   {/* Upload reminder at 10/20/30/36 league matches */}
                   {nextMilestone && (

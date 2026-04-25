@@ -3269,6 +3269,25 @@ app.post('/api/upload-stats', async (req, res) => {
       }
     }
 
+    // Check for similar names WITHIN the same upload batch (e.g. "GUILLE FERNANDEZ" and "GIULLIERME")
+    const ocrNameList = [...allPlayerNames].filter(n => !playerNameResolutions[n] && !ambiguousNames[n]);
+    for (let i = 0; i < ocrNameList.length; i++) {
+      for (let j = i + 1; j < ocrNameList.length; j++) {
+        const a = ocrNameList[i], b = ocrNameList[j];
+        const aLower = a.toLowerCase(), bLower = b.toLowerCase();
+        if (aLower === bLower) continue;
+        // Check if one name's first word matches the start of the other (nickname vs full name)
+        const aFirst = aLower.split(/[\s.]+/)[0], bFirst = bLower.split(/[\s.]+/)[0];
+        const similar = (aFirst.length >= 4 && bFirst.length >= 4) && (
+          aFirst.startsWith(bFirst.slice(0, 4)) || bFirst.startsWith(aFirst.slice(0, 4)) ||
+          aLower.includes(bFirst) || bLower.includes(aFirst)
+        );
+        if (similar) {
+          ambiguousNames[b] = [a, `Create new "${b}"`];
+        }
+      }
+    }
+
     // If there are ambiguous names and no resolutions provided, ask the frontend
     if (Object.keys(ambiguousNames).length > 0) {
       return res.json({
