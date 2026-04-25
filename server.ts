@@ -5477,20 +5477,32 @@ app.get('/api/seasons/:id/transfers', async (req, res) => {
     const season = await db.get('SELECT * FROM seasons WHERE id = ?', seasonId) as any;
     if (!season) return res.status(404).json({ error: 'Season not found' });
 
-    // Find the previous season — same tenure (same save + club), or same team_name as fallback
+    // Find the previous season — same tenure first, then all seasons for the team ordered by name
     let prevSeason: any = null;
     if (season.tenure_id) {
-      prevSeason = await db.get(
-        `SELECT * FROM seasons WHERE tenure_id = ? AND id < ? ORDER BY id DESC LIMIT 1`,
-        season.tenure_id, seasonId
-      ) as any;
+      // Get all seasons in this tenure, ordered by name (which is the season label like "2029/30")
+      const tenureSeasons = await db.all(
+        `SELECT * FROM seasons WHERE tenure_id = ? ORDER BY name ASC`,
+        season.tenure_id
+      ) as any[];
+      const currentIdx = tenureSeasons.findIndex((s: any) => s.id === seasonId);
+      if (currentIdx > 0) {
+        prevSeason = tenureSeasons[currentIdx - 1];
+      }
     }
     if (!prevSeason) {
-      prevSeason = await db.get(
-        `SELECT * FROM seasons WHERE team_name = ? AND id < ? ORDER BY id DESC LIMIT 1`,
-        season.team_name, seasonId
-      ) as any;
+      // Fallback: all seasons for this team ordered by name
+      const teamSeasons = await db.all(
+        `SELECT * FROM seasons WHERE team_name = ? ORDER BY name ASC`,
+        season.team_name
+      ) as any[];
+      const currentIdx = teamSeasons.findIndex((s: any) => s.id === seasonId);
+      if (currentIdx > 0) {
+        prevSeason = teamSeasons[currentIdx - 1];
+      }
     }
+
+    console.log(`[transfers] Season ${season.name} (id=${seasonId}), prev=${prevSeason?.name || 'none'} (id=${prevSeason?.id || 'none'})`);
 
     // Current season players
     const currentPlayers = await db.all(
