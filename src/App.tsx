@@ -10657,9 +10657,9 @@ export default function App() {
           )}
         </AnimatePresence>
 
-        {/* Player Card Modal */}
+        {/* Player Card Modal — DISABLED, replaced by HoF card. Kept in code for reference/state but never renders. */}
         <AnimatePresence>
-          {selectedPlayerCard && (
+          {false && selectedPlayerCard && (
             <motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
