@@ -874,7 +874,7 @@ function TeamHistoryModal({ teamName, onClose, onRefreshSnapshots }: {
   const [editingPositionFor, setEditingPositionFor] = useState<number | null>(null); // entry.id
   const [editPositionValue, setEditPositionValue] = useState<number>(0);
   const [placementForm, setPlacementForm] = useState<{ seasonId: number; division: string; position: string; notes: string } | null>(null);
-  const [qualForm, setQualForm] = useState<{ seasonId: number; competition: string } | null>(null);
+  const [qualForm, setQualForm] = useState<{ seasonId: number; competition: string; replacing?: string } | null>(null);
 
   const fetchHistory = async () => {
     try {
@@ -953,6 +953,10 @@ function TeamHistoryModal({ teamName, onClose, onRefreshSnapshots }: {
     if (!qualForm || !qualForm.competition) return;
     setLoading(true);
     try {
+      // If replacing an existing qualification, remove the old one first
+      if (qualForm.replacing && qualForm.replacing !== qualForm.competition) {
+        await fetch(`/api/team-qualifications?season_id=${qualForm.seasonId}&team_name=${encodeURIComponent(teamName)}&competition=${encodeURIComponent(qualForm.replacing)}`, { method: 'DELETE' });
+      }
       const res = await fetch('/api/team-qualifications', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -1089,14 +1093,16 @@ function TeamHistoryModal({ teamName, onClose, onRefreshSnapshots }: {
                           const isChamp = comp === 'Champion';
                           return (
                             <span key={comp} className={cn(
-                              "inline-flex items-center gap-1 text-[9px] px-1.5 py-0.5 rounded border",
+                              "inline-flex items-center gap-1 text-[9px] px-1.5 py-0.5 rounded border cursor-pointer hover:brightness-125 transition-all",
                               isChamp ? "bg-amber-500/15 border-amber-500/40 text-amber-300 font-bold" :
                               isAuto ? "bg-gray-700/30 border-gray-700 text-gray-400" :
                               "bg-sky-500/15 border-sky-500/30 text-sky-300"
-                            )}>
+                            )}
+                              onClick={() => !isAuto && setQualForm({ seasonId: row.season_id, competition: comp, replacing: comp })}
+                            >
                               {comp}
                               {!isAuto && (
-                                <button onClick={() => handleRemoveQual(row.season_id, comp)} className="text-rose-400 hover:text-rose-300 ml-0.5">
+                                <button onClick={(e) => { e.stopPropagation(); handleRemoveQual(row.season_id, comp); }} className="text-rose-400 hover:text-rose-300 ml-0.5">
                                   <X className="w-2.5 h-2.5" />
                                 </button>
                               )}
@@ -1150,7 +1156,7 @@ function TeamHistoryModal({ teamName, onClose, onRefreshSnapshots }: {
                     {/* Inline qualification form */}
                     {qualForm?.seasonId === row.season_id && (
                       <div className="mt-3 p-3 bg-[#12121c] border border-gray-700 rounded-lg space-y-2">
-                        <div className="text-[10px] text-gray-400 uppercase font-semibold">Add European qualification</div>
+                        <div className="text-[10px] text-gray-400 uppercase font-semibold">{qualForm.replacing ? 'Edit European qualification' : 'Add European qualification'}</div>
                         <select
                           value={qualForm.competition}
                           onChange={e => setQualForm({ ...qualForm, competition: e.target.value })}
@@ -1160,7 +1166,7 @@ function TeamHistoryModal({ teamName, onClose, onRefreshSnapshots }: {
                         </select>
                         <div className="flex gap-2 justify-end">
                           <button onClick={() => setQualForm(null)} className="text-[10px] text-gray-500 hover:text-white">Cancel</button>
-                          <button onClick={handleAddQual} disabled={loading} className="text-[10px] text-emerald-400 hover:text-emerald-300 font-semibold">Add</button>
+                          <button onClick={handleAddQual} disabled={loading} className="text-[10px] text-emerald-400 hover:text-emerald-300 font-semibold">{qualForm.replacing ? 'Save' : 'Add'}</button>
                         </div>
                       </div>
                     )}
