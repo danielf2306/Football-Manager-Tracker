@@ -1188,6 +1188,7 @@ export default function App() {
   const [teamStats, setTeamStats] = useState<TeamStats | null>(null);
   const [playerStats, setPlayerStats] = useState<PlayerStat[]>([]);
   const [streaks, setStreaks] = useState<Streaks | null>(null);
+  const [transfersData, setTransfersData] = useState<{ arrivals: any[]; departures: any[]; prevSeasonName: string | null } | null>(null);
   const [lastMatch, setLastMatch] = useState<Match | null>(null);
   const [matches, setMatches] = useState<Match[]>([]);
   const [isUploading, setIsUploading] = useState(false);
@@ -1767,6 +1768,9 @@ export default function App() {
   useEffect(() => {
     if (selectedSeason) {
       fetchSeasonStats(selectedSeason.id, selectedCompetition);
+      fetch(`/api/seasons/${selectedSeason.id}/transfers`).then(r => r.json()).then(d => setTransfersData(d)).catch(() => setTransfersData(null));
+    } else {
+      setTransfersData(null);
     }
   }, [selectedSeason, selectedCompetition]);
 
@@ -2861,6 +2865,21 @@ export default function App() {
         const skippedRetired = result.skippedRetiredPlayers || [];
         if (skippedRetired.length > 0) {
           successMsg += `\n\n🔒 Skipped retired players (no data added):\n${skippedRetired.map((n: string) => `• ${n}`).join('\n')}`;
+        }
+
+        // Show milestones
+        const milestonesList = (result.milestones || []) as { playerName: string; type: string; value: number }[];
+        if (milestonesList.length > 0) {
+          const milestoneLabels: Record<string, (v: number) => string> = {
+            first_goal: () => 'scored their first goal for the club!',
+            goals: (v) => `reached ${v} goals!`,
+            first_assist: () => 'got their first assist for the club!',
+            assists: (v) => `reached ${v} assists!`,
+            debut: () => 'made their debut!',
+            appearances: (v) => `reached ${v} appearances!`,
+          };
+          const lines = milestonesList.map(m => `🏆 ${m.playerName} ${milestoneLabels[m.type]?.(m.value) || `milestone: ${m.value}`}`);
+          successMsg += `\n\n${lines.join('\n')}`;
         }
 
         // Await data refresh before showing notification
@@ -14418,6 +14437,49 @@ export default function App() {
             </div>
           );
         })()}
+
+        {/* Transfers Section */}
+        {transfersData && (transfersData.arrivals.length > 0 || transfersData.departures.length > 0) && (
+          <div id="section-transfers" style={sectionStyle('section-transfers')} className="bg-[#12121c] rounded-2xl border border-gray-800 p-3 sm:p-5 shadow-lg shadow-black/30">
+            <h2 className="text-lg font-bold flex items-center gap-2 text-white mb-3">
+              <GitBranch className="w-5 h-5" style={{ color: theme.primary }} />
+              Transfer Window
+              {transfersData.prevSeasonName && <span className="text-[10px] text-gray-500 font-normal ml-1">vs {transfersData.prevSeasonName}</span>}
+            </h2>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {transfersData.arrivals.length > 0 && (
+                <div className="bg-emerald-500/5 rounded-xl border border-emerald-500/20 p-3">
+                  <p className="text-[10px] text-emerald-400 uppercase font-semibold mb-2 flex items-center gap-1">
+                    <ArrowDown className="w-3 h-3" /> Arrivals ({transfersData.arrivals.length})
+                  </p>
+                  <div className="space-y-1.5 max-h-48 overflow-y-auto">
+                    {transfersData.arrivals.map((p: any) => (
+                      <div key={p.name} className="flex items-center justify-between text-xs">
+                        <span className="text-white font-medium">{p.name}</span>
+                        <span className="text-gray-500">{p.apps} apps, {p.goals}G {p.assists}A</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+              {transfersData.departures.length > 0 && (
+                <div className="bg-rose-500/5 rounded-xl border border-rose-500/20 p-3">
+                  <p className="text-[10px] text-rose-400 uppercase font-semibold mb-2 flex items-center gap-1">
+                    <ArrowUp className="w-3 h-3" /> Departures ({transfersData.departures.length})
+                  </p>
+                  <div className="space-y-1.5 max-h-48 overflow-y-auto">
+                    {transfersData.departures.map((p: any) => (
+                      <div key={p.name} className="flex items-center justify-between text-xs">
+                        <span className="text-white font-medium">{p.name}</span>
+                        <span className="text-gray-500">{p.apps} apps, {p.goals}G {p.assists}A <span className="text-gray-600">(prev season)</span></span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
 
         {/* Upload Section at the bottom */}
         <div

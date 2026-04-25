@@ -3495,8 +3495,35 @@ app.post('/api/upload-stats', async (req, res) => {
       }
     });
 
+    // Detect milestones for players in this upload
+    const milestones: { playerName: string; type: string; value: number }[] = [];
+    const GOAL_MILESTONES = [1, 25, 50, 75, 100, 150, 200, 250, 300, 400, 500];
+    const ASSIST_MILESTONES = [1, 25, 50, 75, 100, 150, 200];
+    const APP_MILESTONES = [1, 50, 100, 150, 200, 250, 300, 400, 500];
+    try {
+      const seasonIds = await db.all('SELECT id FROM seasons WHERE team_name = ?', season?.team_name) as any[];
+      if (seasonIds.length > 0) {
+        const ph = seasonIds.map(() => '?').join(',');
+        const sIds = seasonIds.map((s: any) => s.id);
+        for (const [playerName, playerId] of playerIdMap.entries()) {
+          const stats = await db.get(
+            `SELECT COALESCE(SUM(mps.goals),0) as goals, COALESCE(SUM(mps.assists),0) as assists, COUNT(DISTINCT mps.match_id) as apps
+             FROM match_player_stats mps JOIN matches m ON mps.match_id = m.id
+             WHERE mps.player_id = ? AND m.season_id IN (${ph})`,
+            playerId, ...sIds
+          ) as any;
+          const goals = Number(stats?.goals) || 0;
+          const assists = Number(stats?.assists) || 0;
+          const apps = Number(stats?.apps) || 0;
+          for (const m of GOAL_MILESTONES) { if (goals === m || (goals >= m && goals - m < 5)) { milestones.push({ playerName, type: goals === 1 ? 'first_goal' : 'goals', value: m }); break; } }
+          for (const m of ASSIST_MILESTONES) { if (assists === m || (assists >= m && assists - m < 5)) { milestones.push({ playerName, type: assists === 1 ? 'first_assist' : 'assists', value: m }); break; } }
+          for (const m of APP_MILESTONES) { if (apps === m || (apps >= m && apps - m < 3)) { milestones.push({ playerName, type: apps === 1 ? 'debut' : 'appearances', value: m }); break; } }
+        }
+      }
+    } catch (e) { console.error('[milestones] Error:', e); }
+
     // Send response immediately — propagation runs in background
-    res.json({ success: true, matchesInserted: insertedMatches.length, insertedMatches, playersWithoutPosition, duplicateMatches, skippedRetiredPlayers: skippedRetiredNames });
+    res.json({ success: true, matchesInserted: insertedMatches.length, insertedMatches, playersWithoutPosition, duplicateMatches, skippedRetiredPlayers: skippedRetiredNames, milestones });
 
     // Background: propagate opponent_manager and opponent_formation (fire-and-forget)
     (async () => {
@@ -5422,6 +5449,58 @@ app.put('/api/players/:id', async (req, res) => {
   } catch (error: any) {
     console.error('Error updating player:', error);
     res.status(500).json({ error: error.message || 'Failed to update player' });
+  }
+});
+
+// Detect transfers between seasons (new arrivals + departures)
+app.get('/api/seasons/:id/transfers', async (req, res) => {
+  const seasonId = Number(req.params.id);
+  try {
+    const season = await db.get('SELECT * FROM seasons WHERE id = ?', seasonId) as any;
+    if (!season) return res.status(404).json({ error: 'Season not found' });
+
+    // Find the previous season for the same team
+    const prevSeason = await db.get(
+      `SELECT * FROM seasons WHERE team_name = ? AND created_at < ? ORDER BY created_at DESC LIMIT 1`,
+      season.team_name, season.created_at
+    ) as any;
+
+    // Current season players
+    const currentPlayers = await db.all(
+      `SELECT DISTINCT p.name, p.id as player_id, p.position,
+       COALESCE(SUM(mps.goals),0) as goals, COALESCE(SUM(mps.assists),0) as assists, COUNT(DISTINCT mps.match_id) as apps
+       FROM match_player_stats mps JOIN players p ON mps.player_id = p.id JOIN matches m ON mps.match_id = m.id
+       WHERE m.season_id = ? GROUP BY p.id`,
+      seasonId
+    ) as any[];
+
+    if (!prevSeason) {
+      return res.json({ arrivals: currentPlayers.map((p: any) => ({ ...p, type: 'new' })), departures: [], prevSeasonName: null });
+    }
+
+    // Previous season players
+    const prevPlayers = await db.all(
+      `SELECT DISTINCT p.name, p.id as player_id, p.position,
+       COALESCE(SUM(mps.goals),0) as goals, COALESCE(SUM(mps.assists),0) as assists, COUNT(DISTINCT mps.match_id) as apps
+       FROM match_player_stats mps JOIN players p ON mps.player_id = p.id JOIN matches m ON mps.match_id = m.id
+       WHERE m.season_id = ? GROUP BY p.id`,
+      prevSeason.id
+    ) as any[];
+
+    const prevNames = new Set(prevPlayers.map((p: any) => p.name));
+    const currentNames = new Set(currentPlayers.map((p: any) => p.name));
+
+    const arrivals = currentPlayers
+      .filter((p: any) => !prevNames.has(p.name))
+      .map((p: any) => ({ ...p, goals: Number(p.goals), assists: Number(p.assists), apps: Number(p.apps) }));
+    const departures = prevPlayers
+      .filter((p: any) => !currentNames.has(p.name))
+      .map((p: any) => ({ ...p, goals: Number(p.goals), assists: Number(p.assists), apps: Number(p.apps) }));
+
+    res.json({ arrivals, departures, prevSeasonName: prevSeason.name });
+  } catch (error: any) {
+    console.error('Error getting transfers:', error);
+    res.status(500).json({ error: error.message });
   }
 });
 
