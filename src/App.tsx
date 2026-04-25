@@ -5568,7 +5568,7 @@ export default function App() {
                         <option value="Swap">Swap Deal</option>
                       </select>
                     </div>
-                    <div className={editingHofEntry.transfer_type === 'Bought' || editingHofEntry.transfer_type === 'Swap' ? '' : 'opacity-30 pointer-events-none'}>
+                    <div className={editingHofEntry.transfer_type === 'Bought' || editingHofEntry.transfer_type === 'Swap' || editingHofEntry.transfer_type === 'Loan' ? '' : 'opacity-30 pointer-events-none'}>
                       <label className="text-[10px] text-gray-500 mb-1 block">Fee</label>
                       <div className="flex gap-1">
                         <span className="flex items-center text-sm text-gray-400 px-2">€</span>
