@@ -1355,6 +1355,30 @@ export default function App() {
     secondaryAction?: { label: string; onClick: () => void };
   } | null>(null);
 
+  // Remembered player name resolutions (persisted in localStorage)
+  const [rememberedResolutions, setRememberedResolutions] = useState<Record<string, { resolvedName: string; until: string }>>(() => {
+    try {
+      const stored = localStorage.getItem('fm-player-resolutions');
+      if (!stored) return {};
+      const parsed = JSON.parse(stored);
+      const now = new Date().toISOString();
+      const valid: Record<string, { resolvedName: string; until: string }> = {};
+      for (const [k, v] of Object.entries(parsed as Record<string, { resolvedName: string; until: string }>)) {
+        if (v.until > now) valid[k] = v;
+      }
+      return valid;
+    } catch { return {}; }
+  });
+
+  const rememberResolution = (ocrName: string, resolvedName: string, untilMidJan: boolean) => {
+    const until = untilMidJan
+      ? `${new Date().getFullYear() + (new Date().getMonth() >= 6 ? 1 : 0)}-01-15T00:00:00.000Z`
+      : '2099-12-31T00:00:00.000Z';
+    const updated = { ...rememberedResolutions, [ocrName]: { resolvedName, until } };
+    setRememberedResolutions(updated);
+    localStorage.setItem('fm-player-resolutions', JSON.stringify(updated));
+  };
+
   // Player name resolution modal (for OCR ambiguous names)
   const [playerResolveModal, setPlayerResolveModal] = useState<{
     queue: { name: string; options: string[] }[];
@@ -2743,17 +2767,37 @@ export default function App() {
         if (result.needsResolution) {
           stopUploadProgress(false);
           setIsUploading(false);
-          const queue = Object.entries(result.ambiguousNames as Record<string, string[]>).map(([name, options]) => ({ name, options }));
-          // Show in-app resolution modal and wait for user input
-          const resolutions = await new Promise<Record<string, string>>((resolve) => {
-            setPlayerResolveModal({
-              queue,
-              currentIndex: 0,
-              resolutions: {},
-              selectedOption: queue[0]?.options[0] || '',
-              onComplete: (final) => { setPlayerResolveModal(null); resolve(final); },
+          // Auto-resolve remembered names
+          const autoResolved: Record<string, string> = {};
+          const ambiguous = result.ambiguousNames as Record<string, string[]>;
+          const now = new Date().toISOString();
+          for (const [name, options] of Object.entries(ambiguous)) {
+            const remembered = rememberedResolutions[name];
+            if (remembered && remembered.until > now && options.includes(remembered.resolvedName)) {
+              autoResolved[name] = remembered.resolvedName;
+            }
+          }
+          // Filter out auto-resolved from queue
+          const queue = Object.entries(ambiguous)
+            .filter(([name]) => !autoResolved[name])
+            .map(([name, options]) => ({ name, options }));
+          // Show in-app resolution modal (or skip if all auto-resolved)
+          let resolutions: Record<string, string>;
+          if (queue.length > 0) {
+            resolutions = await new Promise<Record<string, string>>((resolve) => {
+              setPlayerResolveModal({
+                queue,
+                currentIndex: 0,
+                resolutions: {},
+                selectedOption: queue[0]?.options[0] || '',
+                onComplete: (final) => { setPlayerResolveModal(null); resolve(final); },
+              });
             });
-          });
+          } else {
+            resolutions = {};
+          }
+          // Merge auto-resolved + user-resolved
+          const allResolutions = { ...autoResolved, ...resolutions };
           // Re-submit with resolutions
           setIsUploading(true);
           startUploadProgress();
@@ -2763,7 +2807,7 @@ export default function App() {
             body: JSON.stringify({
               seasonId: selectedSeason.id,
               cachedMatchesData: result.matchesData,
-              playerNameResolutions: resolutions,
+              playerNameResolutions: allResolutions,
             }),
           });
           if (retryRes.ok) {
@@ -10126,6 +10170,29 @@ export default function App() {
                           </label>
                         ))}
                       </div>
+                      {/* Don't ask again options */}
+                      {!playerResolveModal.selectedOption.startsWith('Create new') && (
+                        <div className="flex flex-wrap gap-2 mb-4">
+                          <button
+                            onClick={() => {
+                              rememberResolution(current.name, playerResolveModal.selectedOption, true);
+                              setNotificationModal({ title: 'Remembered', message: `"${current.name}" → "${playerResolveModal.selectedOption}" until mid-January`, type: 'success' });
+                            }}
+                            className="text-[10px] text-gray-500 hover:text-blue-400 transition-colors"
+                          >
+                            Don't ask again (until mid-Jan)
+                          </button>
+                          <button
+                            onClick={() => {
+                              rememberResolution(current.name, playerResolveModal.selectedOption, false);
+                              setNotificationModal({ title: 'Remembered', message: `"${current.name}" → "${playerResolveModal.selectedOption}" permanently`, type: 'success' });
+                            }}
+                            className="text-[10px] text-gray-500 hover:text-blue-400 transition-colors"
+                          >
+                            Don't ask again (forever)
+                          </button>
+                        </div>
+                      )}
                       <div className="flex justify-end gap-2">
                         <Button
                           onClick={() => {
