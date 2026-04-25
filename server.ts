@@ -5477,11 +5477,20 @@ app.get('/api/seasons/:id/transfers', async (req, res) => {
     const season = await db.get('SELECT * FROM seasons WHERE id = ?', seasonId) as any;
     if (!season) return res.status(404).json({ error: 'Season not found' });
 
-    // Find the previous season for the same team (by ID ordering as fallback)
-    const prevSeason = await db.get(
-      `SELECT * FROM seasons WHERE team_name = ? AND id < ? ORDER BY id DESC LIMIT 1`,
-      season.team_name, seasonId
-    ) as any;
+    // Find the previous season — same tenure (same save + club), or same team_name as fallback
+    let prevSeason: any = null;
+    if (season.tenure_id) {
+      prevSeason = await db.get(
+        `SELECT * FROM seasons WHERE tenure_id = ? AND id < ? ORDER BY id DESC LIMIT 1`,
+        season.tenure_id, seasonId
+      ) as any;
+    }
+    if (!prevSeason) {
+      prevSeason = await db.get(
+        `SELECT * FROM seasons WHERE team_name = ? AND id < ? ORDER BY id DESC LIMIT 1`,
+        season.team_name, seasonId
+      ) as any;
+    }
 
     // Current season players
     const currentPlayers = await db.all(

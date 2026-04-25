@@ -1573,7 +1573,7 @@ export default function App() {
   const [homeAppsSort, setHomeAppsSort] = useState<'matches' | 'goals' | 'assists' | 'avgRating'>('matches');
 
   // Section layout reorder
-  const DEFAULT_SECTION_ORDER = ['section-totals', 'section-last-match', 'section-matches', 'section-advanced-stats', 'section-top-scorers', 'section-contributions', 'section-position-charts', 'section-streaks', 'section-ratings', 'section-momentum-form', 'section-home-away', 'section-home-away-detail', 'section-goals-timing', 'section-partnerships', 'section-impact', 'section-perf-month', 'section-milestones', 'section-rival-manager', 'section-rival-teams', 'section-clutch-players', 'section-timeline', 'section-projection', 'section-team-profile', 'section-dominance', 'section-half-season', 'section-league-table', 'section-appearances', 'section-upload'];
+  const DEFAULT_SECTION_ORDER = ['section-totals', 'section-last-match', 'section-matches', 'section-advanced-stats', 'section-top-scorers', 'section-contributions', 'section-position-charts', 'section-streaks', 'section-ratings', 'section-momentum-form', 'section-home-away', 'section-home-away-detail', 'section-goals-timing', 'section-partnerships', 'section-impact', 'section-perf-month', 'section-milestones', 'section-rival-manager', 'section-rival-teams', 'section-clutch-players', 'section-timeline', 'section-projection', 'section-team-profile', 'section-dominance', 'section-half-season', 'section-league-table', 'section-appearances', 'section-transfers', 'section-upload'];
   const [sectionOrder, setSectionOrder] = useState<string[]>(() => {
     try {
       const saved = localStorage.getItem('fm-section-order');
@@ -1676,6 +1676,7 @@ export default function App() {
     'section-half-season': 'Half-Season Comparison',
     'section-league-table': 'League Table',
     'section-appearances': 'Appearances',
+    'section-transfers': 'Transfer Window',
     'section-upload': 'Upload Stats',
   };
 
@@ -2501,10 +2502,14 @@ export default function App() {
       signed_from: hofPlayer?.signedFrom || null,
       transfer_type: hofPlayer?.transferType || null,
       transfer_fee: hofPlayer?.transferFee || null,
+      _fee_amount: (() => { const m = (hofPlayer?.transferFee || '').match(/€?([\d.]+)/); return m ? m[1] : ''; })(),
+      _fee_unit: (hofPlayer?.transferFee || '').includes('K') ? 'K' : 'M',
       signed_season_id: hofPlayer?.signedSeasonId || null,
       left_to: hofPlayer?.leftTo || null,
       departure_type: hofPlayer?.departureType || null,
       departure_fee: hofPlayer?.departureFee || null,
+      _dep_fee_amount: (() => { const m = (hofPlayer?.departureFee || '').match(/€?([\d.]+)/); return m ? m[1] : ''; })(),
+      _dep_fee_unit: (hofPlayer?.departureFee || '').includes('K') ? 'K' : 'M',
       // Whether this player is a legend
       _is_legend: !!allDbEntries.find((e: any) => e.category === 'legend'),
       _legend_id: allDbEntries.find((e: any) => e.category === 'legend')?.id || null,
@@ -5565,9 +5570,26 @@ export default function App() {
                     </div>
                     <div className={editingHofEntry.transfer_type === 'Bought' || editingHofEntry.transfer_type === 'Swap' ? '' : 'opacity-30 pointer-events-none'}>
                       <label className="text-[10px] text-gray-500 mb-1 block">Fee</label>
-                      <input type="text" className="w-full bg-[#0a0a15] border border-gray-700 text-white rounded-lg px-3 py-2 text-sm outline-none"
-                        value={editingHofEntry.transfer_fee || ''} placeholder="e.g. €5M"
-                        onChange={e => setEditingHofEntry({ ...editingHofEntry, transfer_fee: e.target.value || null })} />
+                      <div className="flex gap-1">
+                        <span className="flex items-center text-sm text-gray-400 px-2">€</span>
+                        <input type="number" className="flex-1 bg-[#0a0a15] border border-gray-700 text-white rounded-lg px-3 py-2 text-sm outline-none [&::-webkit-inner-spin-button]:appearance-none"
+                          value={editingHofEntry._fee_amount ?? ''} placeholder="0"
+                          onChange={e => {
+                            const amt = e.target.value;
+                            const unit = editingHofEntry._fee_unit || 'M';
+                            setEditingHofEntry({ ...editingHofEntry, _fee_amount: amt, transfer_fee: amt ? `€${amt}${unit}` : null });
+                          }} />
+                        <select className="bg-[#0a0a15] border border-gray-700 text-white rounded-lg px-2 py-2 text-sm outline-none"
+                          value={editingHofEntry._fee_unit || 'M'}
+                          onChange={e => {
+                            const unit = e.target.value;
+                            const amt = editingHofEntry._fee_amount || '';
+                            setEditingHofEntry({ ...editingHofEntry, _fee_unit: unit, transfer_fee: amt ? `€${amt}${unit}` : null });
+                          }}>
+                          <option value="K">K</option>
+                          <option value="M">M</option>
+                        </select>
+                      </div>
                     </div>
                   </div>
                   {/* Departure Info */}
@@ -5595,14 +5617,31 @@ export default function App() {
                       ))}
                     </div>
                     {editingHofEntry.departure_type && editingHofEntry.departure_type !== 'Retired' && editingHofEntry.departure_type !== 'Returned' && (
-                      <div className="flex gap-2">
-                        <input type="text" className="flex-1 bg-[#0a0a15] border border-gray-700 text-white rounded-lg px-3 py-2 text-sm outline-none"
+                      <div className="space-y-2">
+                        <input type="text" className="w-full bg-[#0a0a15] border border-gray-700 text-white rounded-lg px-3 py-2 text-sm outline-none"
                           value={editingHofEntry.left_to || ''} placeholder="Destination club"
                           onChange={e => setEditingHofEntry({ ...editingHofEntry, left_to: e.target.value || null })} />
                         {editingHofEntry.departure_type !== 'Released' && (
-                          <input type="text" className="w-24 bg-[#0a0a15] border border-gray-700 text-white rounded-lg px-3 py-2 text-sm outline-none"
-                            value={editingHofEntry.departure_fee || ''} placeholder="Fee"
-                            onChange={e => setEditingHofEntry({ ...editingHofEntry, departure_fee: e.target.value || null })} />
+                          <div className="flex gap-1">
+                            <span className="flex items-center text-sm text-gray-400 px-2">€</span>
+                            <input type="number" className="flex-1 bg-[#0a0a15] border border-gray-700 text-white rounded-lg px-3 py-2 text-sm outline-none [&::-webkit-inner-spin-button]:appearance-none"
+                              value={editingHofEntry._dep_fee_amount ?? ''} placeholder="0"
+                              onChange={e => {
+                                const amt = e.target.value;
+                                const unit = editingHofEntry._dep_fee_unit || 'M';
+                                setEditingHofEntry({ ...editingHofEntry, _dep_fee_amount: amt, departure_fee: amt ? `€${amt}${unit}` : null });
+                              }} />
+                            <select className="bg-[#0a0a15] border border-gray-700 text-white rounded-lg px-2 py-2 text-sm outline-none"
+                              value={editingHofEntry._dep_fee_unit || 'M'}
+                              onChange={e => {
+                                const unit = e.target.value;
+                                const amt = editingHofEntry._dep_fee_amount || '';
+                                setEditingHofEntry({ ...editingHofEntry, _dep_fee_unit: unit, departure_fee: amt ? `€${amt}${unit}` : null });
+                              }}>
+                              <option value="K">K</option>
+                              <option value="M">M</option>
+                            </select>
+                          </div>
                         )}
                       </div>
                     )}
@@ -14845,6 +14884,7 @@ export default function App() {
                       'section-half-season': <BarChart3 className="w-3.5 h-3.5" />,
                       'section-league-table': <Trophy className="w-3.5 h-3.5" />,
                       'section-appearances': <Users className="w-3.5 h-3.5" />,
+                      'section-transfers': <GitBranch className="w-3.5 h-3.5" />,
                       'section-upload': <Upload className="w-3.5 h-3.5" />,
                     };
                     return (
@@ -15074,6 +15114,7 @@ export default function App() {
                     { id: 'section-half-season', label: 'Half-Season Comparison', icon: <BarChart3 className="w-3.5 h-3.5" /> },
                     { id: 'section-league-table', label: 'League Table', icon: <Trophy className="w-3.5 h-3.5" /> },
                     { id: 'section-appearances', label: 'Appearances', icon: <Users className="w-3.5 h-3.5" /> },
+                    { id: 'section-transfers', label: 'Transfer Window', icon: <GitBranch className="w-3.5 h-3.5" /> },
                     { id: 'section-upload', label: 'Upload Stats', icon: <Upload className="w-3.5 h-3.5" /> },
                   ] : [
                     { id: 'home-record', label: 'Overall Record', icon: <BarChart3 className="w-3.5 h-3.5" /> },
