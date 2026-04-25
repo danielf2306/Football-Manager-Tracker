@@ -1188,7 +1188,7 @@ export default function App() {
   const [teamStats, setTeamStats] = useState<TeamStats | null>(null);
   const [playerStats, setPlayerStats] = useState<PlayerStat[]>([]);
   const [streaks, setStreaks] = useState<Streaks | null>(null);
-  const [transfersData, setTransfersData] = useState<{ arrivals: any[]; departures: any[]; prevSeasonName: string | null } | null>(null);
+  const [transfersData, setTransfersData] = useState<{ arrivals: any[]; departures: any[]; seasonName: string } | null>(null);
   const [lastMatch, setLastMatch] = useState<Match | null>(null);
   const [matches, setMatches] = useState<Match[]>([]);
   const [isUploading, setIsUploading] = useState(false);
@@ -2498,22 +2498,19 @@ export default function App() {
       _scorer_id: scorerEntry?.id || null,
       _apps_id: appsEntry?.id || null,
       _assist_id: assistEntry?.id || null,
-      // Transfer info
-      signed_from: hofPlayer?.signedFrom || null,
-      transfer_type: hofPlayer?.transferType || null,
-      transfer_fee: hofPlayer?.transferFee || null,
-      _fee_amount: (() => { const m = (hofPlayer?.transferFee || '').match(/€?([\d.]+)/); return m ? m[1] : ''; })(),
-      _fee_unit: (hofPlayer?.transferFee || '').includes('K') ? 'K' : 'M',
-      signed_season_id: hofPlayer?.signedSeasonId || null,
-      left_to: hofPlayer?.leftTo || null,
-      departure_type: hofPlayer?.departureType || null,
-      departure_fee: hofPlayer?.departureFee || null,
-      _dep_fee_amount: (() => { const m = (hofPlayer?.departureFee || '').match(/€?([\d.]+)/); return m ? m[1] : ''; })(),
-      _dep_fee_unit: (hofPlayer?.departureFee || '').includes('K') ? 'K' : 'M',
+      // Transfer history
+      _playerId: hofPlayer?.playerId || null,
+      _transfers: [],
       // Whether this player is a legend
       _is_legend: !!allDbEntries.find((e: any) => e.category === 'legend'),
       _legend_id: allDbEntries.find((e: any) => e.category === 'legend')?.id || null,
     });
+    // Load transfer history async
+    if (hofPlayer?.playerId) {
+      fetch(`/api/players/${hofPlayer.playerId}/transfers`).then(r => r.json()).then(transfers => {
+        setEditingHofEntry((prev: any) => prev && prev.player_name === playerName ? { ...prev, _transfers: transfers } : prev);
+      }).catch(() => {});
+    }
   };
 
   const fetchTeamOverview = async (teamNameOverride?: string, competition?: string) => {
@@ -5525,127 +5522,102 @@ export default function App() {
                   </div>
                 )}
 
-                {/* Transfer Info */}
+                {/* Transfer History */}
                 <div className="mb-4">
                   <p className="text-[10px] text-sky-400 uppercase tracking-wider mb-2 font-semibold flex items-center gap-1">
-                    <GitBranch className="w-3 h-3" /> Transfer Info
+                    <GitBranch className="w-3 h-3" /> Transfer History
                   </p>
-                  {/* Quick action buttons */}
-                  <div className="flex flex-wrap gap-1.5 mb-2">
-                    {[
-                      { label: 'Free Transfer', type: 'Free', fee: null },
-                      { label: 'Youth Academy', type: 'Youth', fee: null },
-                      { label: 'Loan', type: 'Loan', fee: null },
-                    ].map(btn => (
-                      <button key={btn.type}
-                        onClick={() => setEditingHofEntry({ ...editingHofEntry, transfer_type: btn.type, transfer_fee: btn.fee })}
-                        className={cn("px-2.5 py-1 rounded-lg text-[10px] font-medium border transition-colors",
-                          editingHofEntry.transfer_type === btn.type
-                            ? "border-sky-500/50 bg-sky-500/15 text-sky-300"
-                            : "border-gray-700 text-gray-500 hover:text-gray-300 hover:border-gray-500"
-                        )}>
-                        {btn.label}
-                      </button>
-                    ))}
-                  </div>
-                  <div className="grid grid-cols-2 gap-2">
-                    <div>
-                      <label className="text-[10px] text-gray-500 mb-1 block">Signed From</label>
-                      <input type="text" className="w-full bg-[#0a0a15] border border-gray-700 text-white rounded-lg px-3 py-2 text-sm outline-none"
-                        value={editingHofEntry.signed_from || ''} placeholder="Club name"
-                        onChange={e => setEditingHofEntry({ ...editingHofEntry, signed_from: e.target.value || null })} />
-                    </div>
-                    <div>
-                      <label className="text-[10px] text-gray-500 mb-1 block">Type</label>
-                      <select className="w-full bg-[#0a0a15] border border-gray-700 text-white rounded-lg px-3 py-2 text-sm outline-none"
-                        value={editingHofEntry.transfer_type || ''}
-                        onChange={e => setEditingHofEntry({ ...editingHofEntry, transfer_type: e.target.value || null })}>
-                        <option value="">—</option>
-                        <option value="Bought">Bought</option>
-                        <option value="Free">Free Transfer</option>
-                        <option value="Loan">Loan</option>
-                        <option value="Youth">Youth Academy</option>
-                        <option value="Swap">Swap Deal</option>
-                      </select>
-                    </div>
-                    <div className={editingHofEntry.transfer_type === 'Bought' || editingHofEntry.transfer_type === 'Swap' || editingHofEntry.transfer_type === 'Loan' ? '' : 'opacity-30 pointer-events-none'}>
-                      <label className="text-[10px] text-gray-500 mb-1 block">Fee</label>
-                      <div className="flex gap-1">
-                        <span className="flex items-center text-sm text-gray-400 px-2">€</span>
-                        <input type="number" className="flex-1 bg-[#0a0a15] border border-gray-700 text-white rounded-lg px-3 py-2 text-sm outline-none [&::-webkit-inner-spin-button]:appearance-none"
-                          value={editingHofEntry._fee_amount ?? ''} placeholder="0"
-                          onChange={e => {
-                            const amt = e.target.value;
-                            const unit = editingHofEntry._fee_unit || 'M';
-                            setEditingHofEntry({ ...editingHofEntry, _fee_amount: amt, transfer_fee: amt ? `€${amt}${unit}` : null });
-                          }} />
-                        <select className="bg-[#0a0a15] border border-gray-700 text-white rounded-lg px-2 py-2 text-sm outline-none"
-                          value={editingHofEntry._fee_unit || 'M'}
-                          onChange={e => {
-                            const unit = e.target.value;
-                            const amt = editingHofEntry._fee_amount || '';
-                            setEditingHofEntry({ ...editingHofEntry, _fee_unit: unit, transfer_fee: amt ? `€${amt}${unit}` : null });
-                          }}>
-                          <option value="K">K</option>
-                          <option value="M">M</option>
-                        </select>
-                      </div>
-                    </div>
-                  </div>
-                  {/* Departure Info */}
-                  <div className="mt-3 pt-3 border-t border-gray-800/30">
-                    <p className="text-[10px] text-rose-400 uppercase tracking-wider mb-2 font-semibold flex items-center gap-1">
-                      <ArrowUp className="w-3 h-3" /> Departure
-                    </p>
-                    <div className="flex flex-wrap gap-1.5 mb-2">
-                      {[
-                        { label: 'Sold', type: 'Sold' },
-                        { label: 'Released', type: 'Released' },
-                        { label: 'Loan Out', type: 'Loan Out' },
-                        { label: 'Retired', type: 'Retired' },
-                        { label: 'Returned', type: 'Returned' },
-                      ].map(btn => (
-                        <button key={btn.type}
-                          onClick={() => setEditingHofEntry({ ...editingHofEntry, departure_type: editingHofEntry.departure_type === btn.type ? null : btn.type })}
-                          className={cn("px-2.5 py-1 rounded-lg text-[10px] font-medium border transition-colors",
-                            editingHofEntry.departure_type === btn.type
-                              ? "border-rose-500/50 bg-rose-500/15 text-rose-300"
-                              : "border-gray-700 text-gray-500 hover:text-gray-300 hover:border-gray-500"
-                          )}>
-                          {btn.label}
-                        </button>
-                      ))}
-                    </div>
-                    {editingHofEntry.departure_type && editingHofEntry.departure_type !== 'Retired' && editingHofEntry.departure_type !== 'Returned' && (
-                      <div className="space-y-2">
-                        <input type="text" className="w-full bg-[#0a0a15] border border-gray-700 text-white rounded-lg px-3 py-2 text-sm outline-none"
-                          value={editingHofEntry.left_to || ''} placeholder="Destination club"
-                          onChange={e => setEditingHofEntry({ ...editingHofEntry, left_to: e.target.value || null })} />
-                        {editingHofEntry.departure_type !== 'Released' && (
-                          <div className="flex gap-1">
-                            <span className="flex items-center text-sm text-gray-400 px-2">€</span>
-                            <input type="number" className="flex-1 bg-[#0a0a15] border border-gray-700 text-white rounded-lg px-3 py-2 text-sm outline-none [&::-webkit-inner-spin-button]:appearance-none"
-                              value={editingHofEntry._dep_fee_amount ?? ''} placeholder="0"
-                              onChange={e => {
-                                const amt = e.target.value;
-                                const unit = editingHofEntry._dep_fee_unit || 'M';
-                                setEditingHofEntry({ ...editingHofEntry, _dep_fee_amount: amt, departure_fee: amt ? `€${amt}${unit}` : null });
-                              }} />
-                            <select className="bg-[#0a0a15] border border-gray-700 text-white rounded-lg px-2 py-2 text-sm outline-none"
-                              value={editingHofEntry._dep_fee_unit || 'M'}
-                              onChange={e => {
-                                const unit = e.target.value;
-                                const amt = editingHofEntry._dep_fee_amount || '';
-                                setEditingHofEntry({ ...editingHofEntry, _dep_fee_unit: unit, departure_fee: amt ? `€${amt}${unit}` : null });
-                              }}>
-                              <option value="K">K</option>
-                              <option value="M">M</option>
-                            </select>
+                  {/* Existing transfer events */}
+                  {(editingHofEntry._transfers || []).length > 0 && (
+                    <div className="space-y-1.5 mb-2">
+                      {(editingHofEntry._transfers || []).map((t: any) => {
+                        const isArrival = ['Bought', 'Free', 'Loan', 'Youth', 'Returned'].includes(t.transfer_type);
+                        return (
+                          <div key={t.id} className={cn("flex items-center justify-between px-2.5 py-1.5 rounded-lg border text-[11px]",
+                            isArrival ? "bg-emerald-500/5 border-emerald-500/20" : "bg-rose-500/5 border-rose-500/20")}>
+                            <div className="flex items-center gap-1.5 min-w-0">
+                              {isArrival ? <ArrowDown className="w-3 h-3 text-emerald-400 flex-shrink-0" /> : <ArrowUp className="w-3 h-3 text-rose-400 flex-shrink-0" />}
+                              <span className={isArrival ? "text-emerald-300" : "text-rose-300"}>{t.transfer_type}</span>
+                              {t.club && <span className="text-gray-400">— {t.club}</span>}
+                              {t.fee && <span className="text-gray-500">({t.fee})</span>}
+                              {t.season_name && <span className="text-gray-600 text-[9px]">{t.season_name}</span>}
+                            </div>
+                            <button onClick={async () => {
+                              await fetch(`/api/player-transfers/${t.id}`, { method: 'DELETE' });
+                              setEditingHofEntry({ ...editingHofEntry, _transfers: editingHofEntry._transfers.filter((x: any) => x.id !== t.id) });
+                            }} className="text-gray-600 hover:text-rose-400 flex-shrink-0"><X className="w-3 h-3" /></button>
                           </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                  {/* Add new transfer event */}
+                  {editingHofEntry._addingTransfer ? (
+                    <div className="bg-[#0a0a15] rounded-lg border border-gray-700 p-2.5 space-y-2">
+                      <div className="flex flex-wrap gap-1.5">
+                        {['Bought', 'Free', 'Loan', 'Youth', 'Returned', 'Sold', 'Released', 'Loan Out', 'Retired'].map(type => (
+                          <button key={type}
+                            onClick={() => setEditingHofEntry({ ...editingHofEntry, _newTransferType: type })}
+                            className={cn("px-2 py-0.5 rounded text-[10px] font-medium border transition-colors",
+                              editingHofEntry._newTransferType === type
+                                ? (['Sold', 'Released', 'Loan Out', 'Retired'].includes(type) ? "border-rose-500/50 bg-rose-500/15 text-rose-300" : "border-emerald-500/50 bg-emerald-500/15 text-emerald-300")
+                                : "border-gray-700 text-gray-500 hover:text-gray-300"
+                            )}>
+                            {type}
+                          </button>
+                        ))}
+                      </div>
+                      <div className="flex gap-2">
+                        <select className="flex-1 bg-[#12121c] border border-gray-700 text-white rounded-lg px-2 py-1.5 text-xs outline-none"
+                          value={editingHofEntry._newTransferSeason || ''}
+                          onChange={e => setEditingHofEntry({ ...editingHofEntry, _newTransferSeason: e.target.value })}>
+                          <option value="">Season</option>
+                          {(seasons || []).map((s: any) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                        </select>
+                        {editingHofEntry._newTransferType !== 'Youth' && editingHofEntry._newTransferType !== 'Retired' && (
+                          <input type="text" className="flex-1 bg-[#12121c] border border-gray-700 text-white rounded-lg px-2 py-1.5 text-xs outline-none"
+                            value={editingHofEntry._newTransferClub || ''} placeholder="Club"
+                            onChange={e => setEditingHofEntry({ ...editingHofEntry, _newTransferClub: e.target.value })} />
                         )}
                       </div>
-                    )}
-                  </div>
+                      {editingHofEntry._newTransferType && !['Free', 'Youth', 'Released', 'Retired', 'Returned'].includes(editingHofEntry._newTransferType) && (
+                        <div className="flex gap-1">
+                          <span className="flex items-center text-xs text-gray-400 px-1.5">€</span>
+                          <input type="number" className="flex-1 bg-[#12121c] border border-gray-700 text-white rounded-lg px-2 py-1.5 text-xs outline-none [&::-webkit-inner-spin-button]:appearance-none"
+                            value={editingHofEntry._newTransferFeeAmt || ''} placeholder="0"
+                            onChange={e => setEditingHofEntry({ ...editingHofEntry, _newTransferFeeAmt: e.target.value })} />
+                          <select className="bg-[#12121c] border border-gray-700 text-white rounded-lg px-2 py-1.5 text-xs outline-none"
+                            value={editingHofEntry._newTransferFeeUnit || 'M'}
+                            onChange={e => setEditingHofEntry({ ...editingHofEntry, _newTransferFeeUnit: e.target.value })}>
+                            <option value="K">K</option>
+                            <option value="M">M</option>
+                          </select>
+                        </div>
+                      )}
+                      <div className="flex gap-2 justify-end">
+                        <button onClick={() => setEditingHofEntry({ ...editingHofEntry, _addingTransfer: false })} className="text-[10px] text-gray-500 hover:text-white">Cancel</button>
+                        <button disabled={!editingHofEntry._newTransferType || !editingHofEntry._newTransferSeason} onClick={async () => {
+                          const playerId = editingHofEntry._playerId;
+                          if (!playerId) return;
+                          const fee = editingHofEntry._newTransferFeeAmt ? `€${editingHofEntry._newTransferFeeAmt}${editingHofEntry._newTransferFeeUnit || 'M'}` : null;
+                          const res = await fetch(`/api/players/${playerId}/transfers`, {
+                            method: 'POST', headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ season_id: Number(editingHofEntry._newTransferSeason), transfer_type: editingHofEntry._newTransferType, club: editingHofEntry._newTransferClub || null, fee }),
+                          });
+                          if (res.ok) {
+                            const tRes = await fetch(`/api/players/${playerId}/transfers`);
+                            const transfers = await tRes.json();
+                            setEditingHofEntry({ ...editingHofEntry, _transfers: transfers, _addingTransfer: false, _newTransferType: '', _newTransferSeason: '', _newTransferClub: '', _newTransferFeeAmt: '', _newTransferFeeUnit: 'M' });
+                          }
+                        }} className="text-[10px] text-emerald-400 hover:text-emerald-300 font-semibold disabled:opacity-30">Add</button>
+                      </div>
+                    </div>
+                  ) : (
+                    <button onClick={() => setEditingHofEntry({ ...editingHofEntry, _addingTransfer: true, _newTransferType: '', _newTransferSeason: '', _newTransferClub: '', _newTransferFeeAmt: '', _newTransferFeeUnit: 'M' })}
+                      className="w-full py-2 rounded-lg border border-dashed border-gray-700 text-gray-500 hover:text-gray-300 hover:border-gray-500 text-[10px] font-medium transition-colors flex items-center justify-center gap-1">
+                      <Plus className="w-3 h-3" /> Add Transfer Event
+                    </button>
+                  )}
                 </div>
 
                 {/* FM Stats (read-only) */}
@@ -6039,13 +6011,6 @@ export default function App() {
                             position: editingHofEntry.position,
                             shirtNumber: shirtNum,
                             retired: editingHofEntry.retired,
-                            signed_from: editingHofEntry.signed_from,
-                            transfer_type: editingHofEntry.transfer_type,
-                            transfer_fee: editingHofEntry.transfer_fee,
-                            signed_season_id: editingHofEntry.signed_season_id,
-                            left_to: editingHofEntry.left_to,
-                            departure_type: editingHofEntry.departure_type,
-                            departure_fee: editingHofEntry.departure_fee,
                           }),
                         });
                         if (!renameRes.ok && nameChanged) {
@@ -6144,8 +6109,8 @@ export default function App() {
                     }
                     setEditingHofEntry(null);
                     await fetchHallOfFame(teamName);
-                    // Also refresh team overview so home page shows updated data
                     if (teamOverviewData) fetchTeamOverview();
+                    if (selectedSeason) fetch(`/api/seasons/${selectedSeason.id}/transfers`).then(r => r.json()).then(d => setTransfersData(d)).catch(() => {});
                     setNotificationModal({ title: 'Saved', message: 'Player data saved!', type: 'success' });
                   }}
                 id="hof-save-btn">Save</button>
@@ -14587,7 +14552,7 @@ export default function App() {
             <h2 className="text-lg font-bold flex items-center gap-2 text-white mb-3">
               <GitBranch className="w-5 h-5" style={{ color: theme.primary }} />
               Transfer Window
-              {transfersData.prevSeasonName && <span className="text-[10px] text-gray-500 font-normal ml-1">vs {transfersData.prevSeasonName}</span>}
+              {transfersData.seasonName && <span className="text-[10px] text-gray-500 font-normal ml-1">{transfersData.seasonName}</span>}
             </h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {transfersData.arrivals.length > 0 && (
@@ -14597,21 +14562,17 @@ export default function App() {
                   </p>
                   <div className="space-y-1.5 max-h-48 overflow-y-auto">
                     {transfersData.arrivals.map((p: any) => (
-                      <div key={p.name} className="flex items-center justify-between text-xs gap-2 hover:bg-gray-800/30 rounded px-1 py-0.5 -mx-1 cursor-pointer transition-colors"
+                      <div key={p.id} className="flex items-center justify-between text-xs gap-2 hover:bg-gray-800/30 rounded px-1 py-0.5 -mx-1 cursor-pointer transition-colors"
                         onClick={() => {
                           const rawEntry = hallOfFameData?.rawEntries?.find((e: any) => e.player_name === p.name);
-                          editHofPlayer(rawEntry, { name: p.name, category: 'most_appearances', apps: p.apps, shirtNumber: null, detail: '' });
+                          editHofPlayer(rawEntry, { name: p.name, category: 'most_appearances', shirtNumber: null, detail: '' });
                         }}>
                         <div className="min-w-0">
                           <span className="text-white font-medium hover:underline">{p.name}</span>
-                          {(p.signed_from || p.transfer_type || p.transfer_fee) && (
-                            <span className="text-[9px] text-gray-500 ml-1">
-                              {p.transfer_type === 'Free' ? 'Free' : p.transfer_type === 'Loan' ? 'Loan' : p.transfer_type === 'Youth' ? 'Youth' : p.transfer_fee || ''}
-                              {p.signed_from ? ` from ${p.signed_from}` : ''}
-                            </span>
-                          )}
+                          <span className="text-[9px] text-gray-500 ml-1">
+                            {p.transfer_type}{p.club ? ` from ${p.club}` : ''}{p.fee ? ` (${p.fee})` : ''}
+                          </span>
                         </div>
-                        <span className="text-gray-500 flex-shrink-0">{p.apps} apps, {p.goals}G {p.assists}A</span>
                       </div>
                     ))}
                   </div>
@@ -14624,22 +14585,17 @@ export default function App() {
                   </p>
                   <div className="space-y-1.5 max-h-48 overflow-y-auto">
                     {transfersData.departures.map((p: any) => (
-                      <div key={p.name} className="flex items-center justify-between text-xs hover:bg-gray-800/30 rounded px-1 py-0.5 -mx-1 cursor-pointer transition-colors"
+                      <div key={p.id} className="flex items-center justify-between text-xs hover:bg-gray-800/30 rounded px-1 py-0.5 -mx-1 cursor-pointer transition-colors"
                         onClick={() => {
                           const rawEntry = hallOfFameData?.rawEntries?.find((e: any) => e.player_name === p.name);
-                          editHofPlayer(rawEntry, { name: p.name, category: 'most_appearances', apps: p.apps, shirtNumber: null, detail: '' });
+                          editHofPlayer(rawEntry, { name: p.name, category: 'most_appearances', shirtNumber: null, detail: '' });
                         }}>
                         <div className="min-w-0">
                           <span className="text-white font-medium hover:underline">{p.name}</span>
-                          {(p.left_to || p.departure_type) && (
-                            <span className="text-[9px] text-gray-500 ml-1">
-                              {p.departure_type || ''}
-                              {p.left_to ? ` → ${p.left_to}` : ''}
-                              {p.departure_fee ? ` (${p.departure_fee})` : ''}
-                            </span>
-                          )}
+                          <span className="text-[9px] text-gray-500 ml-1">
+                            {p.transfer_type}{p.club ? ` → ${p.club}` : ''}{p.fee ? ` (${p.fee})` : ''}
+                          </span>
                         </div>
-                        <span className="text-gray-500 flex-shrink-0">{p.apps}apps {p.goals}G {p.assists}A</span>
                       </div>
                     ))}
                   </div>

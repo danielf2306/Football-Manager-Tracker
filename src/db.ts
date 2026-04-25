@@ -201,6 +201,18 @@ const PG_SCHEMA = `
     sort_order INTEGER DEFAULT 0,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
   );
+
+  CREATE TABLE IF NOT EXISTS player_transfers (
+    id SERIAL PRIMARY KEY,
+    player_id INTEGER NOT NULL,
+    season_id INTEGER,
+    transfer_type TEXT NOT NULL,
+    club TEXT,
+    fee TEXT,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (player_id) REFERENCES players (id),
+    FOREIGN KEY (season_id) REFERENCES seasons (id)
+  );
 `;
 
 // ─── SQLite Schema (base tables, migrations add columns) ────────────────────
@@ -411,6 +423,18 @@ const LEAGUE_TABLE_SCHEMA = `
     notes TEXT,
     FOREIGN KEY (season_id) REFERENCES seasons (id),
     UNIQUE(season_id, team_name)
+  );
+
+  CREATE TABLE IF NOT EXISTS player_transfers (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    player_id INTEGER NOT NULL,
+    season_id INTEGER,
+    transfer_type TEXT NOT NULL,
+    club TEXT,
+    fee TEXT,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (player_id) REFERENCES players (id),
+    FOREIGN KEY (season_id) REFERENCES seasons (id)
   );
 `;
 

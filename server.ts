@@ -5470,73 +5470,73 @@ app.put('/api/players/:id', async (req, res) => {
   }
 });
 
-// Detect transfers between seasons (new arrivals + departures)
+// ── Player Transfer History ────────────────────────────────────────────────
+
+// Get transfer history for a player
+app.get('/api/players/:id/transfers', async (req, res) => {
+  try {
+    const transfers = await db.all(
+      `SELECT pt.*, s.name as season_name FROM player_transfers pt LEFT JOIN seasons s ON pt.season_id = s.id WHERE pt.player_id = ? ORDER BY s.name ASC, pt.created_at ASC`,
+      Number(req.params.id)
+    ) as any[];
+    res.json(transfers);
+  } catch (error: any) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Add a transfer event
+app.post('/api/players/:id/transfers', async (req, res) => {
+  const playerId = Number(req.params.id);
+  const { season_id, transfer_type, club, fee } = req.body;
+  if (!transfer_type) return res.status(400).json({ error: 'transfer_type is required' });
+  try {
+    const result = await db.run(
+      'INSERT INTO player_transfers (player_id, season_id, transfer_type, club, fee) VALUES (?, ?, ?, ?, ?)',
+      playerId, season_id || null, transfer_type, club || null, fee || null
+    );
+    res.json({ success: true, id: result.lastInsertRowid });
+  } catch (error: any) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Delete a transfer event
+app.delete('/api/player-transfers/:id', async (req, res) => {
+  try {
+    await db.run('DELETE FROM player_transfers WHERE id = ?', Number(req.params.id));
+    res.json({ success: true });
+  } catch (error: any) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Get transfers for a season (arrivals + departures from player_transfers table)
 app.get('/api/seasons/:id/transfers', async (req, res) => {
   const seasonId = Number(req.params.id);
   try {
     const season = await db.get('SELECT * FROM seasons WHERE id = ?', seasonId) as any;
     if (!season) return res.status(404).json({ error: 'Season not found' });
 
-    // Find the previous season — same tenure first, then all seasons for the team ordered by name
-    let prevSeason: any = null;
-    if (season.tenure_id) {
-      // Get all seasons in this tenure, ordered by name (which is the season label like "2029/30")
-      const tenureSeasons = await db.all(
-        `SELECT * FROM seasons WHERE tenure_id = ? ORDER BY name ASC`,
-        season.tenure_id
-      ) as any[];
-      const currentIdx = tenureSeasons.findIndex((s: any) => s.id === seasonId);
-      if (currentIdx > 0) {
-        prevSeason = tenureSeasons[currentIdx - 1];
-      }
-    }
-    if (!prevSeason) {
-      // Fallback: all seasons for this team ordered by name
-      const teamSeasons = await db.all(
-        `SELECT * FROM seasons WHERE team_name = ? ORDER BY name ASC`,
-        season.team_name
-      ) as any[];
-      const currentIdx = teamSeasons.findIndex((s: any) => s.id === seasonId);
-      if (currentIdx > 0) {
-        prevSeason = teamSeasons[currentIdx - 1];
-      }
-    }
-
-    console.log(`[transfers] Season ${season.name} (id=${seasonId}), prev=${prevSeason?.name || 'none'} (id=${prevSeason?.id || 'none'})`);
-
-    // Current season players
-    const currentPlayers = await db.all(
-      `SELECT DISTINCT p.name, p.id as player_id, p.position, p.signed_from, p.transfer_type, p.transfer_fee,
-       COALESCE(SUM(mps.goals),0) as goals, COALESCE(SUM(mps.assists),0) as assists, COUNT(DISTINCT mps.match_id) as apps
-       FROM match_player_stats mps JOIN players p ON mps.player_id = p.id JOIN matches m ON mps.match_id = m.id
-       WHERE m.season_id = ? GROUP BY p.id`,
+    // Arrivals = transfer events in this season with arrival types
+    const arrivals = await db.all(
+      `SELECT pt.*, p.name, p.position, s.name as season_name
+       FROM player_transfers pt JOIN players p ON pt.player_id = p.id LEFT JOIN seasons s ON pt.season_id = s.id
+       WHERE pt.season_id = ? AND pt.transfer_type IN ('Bought', 'Free', 'Loan', 'Returned')
+       ORDER BY p.name ASC`,
       seasonId
     ) as any[];
 
-    if (!prevSeason) {
-      return res.json({ arrivals: currentPlayers.map((p: any) => ({ ...p, type: 'new' })), departures: [], prevSeasonName: null });
-    }
-
-    // Previous season players
-    const prevPlayers = await db.all(
-      `SELECT DISTINCT p.name, p.id as player_id, p.position, p.left_to, p.departure_type, p.departure_fee,
-       COALESCE(SUM(mps.goals),0) as goals, COALESCE(SUM(mps.assists),0) as assists, COUNT(DISTINCT mps.match_id) as apps
-       FROM match_player_stats mps JOIN players p ON mps.player_id = p.id JOIN matches m ON mps.match_id = m.id
-       WHERE m.season_id = ? GROUP BY p.id`,
-      prevSeason.id
+    // Departures = transfer events in this season with departure types
+    const departures = await db.all(
+      `SELECT pt.*, p.name, p.position, s.name as season_name
+       FROM player_transfers pt JOIN players p ON pt.player_id = p.id LEFT JOIN seasons s ON pt.season_id = s.id
+       WHERE pt.season_id = ? AND pt.transfer_type IN ('Sold', 'Released', 'Loan Out', 'Retired')
+       ORDER BY p.name ASC`,
+      seasonId
     ) as any[];
 
-    const prevNames = new Set(prevPlayers.map((p: any) => p.name));
-    const currentNames = new Set(currentPlayers.map((p: any) => p.name));
-
-    const arrivals = currentPlayers
-      .filter((p: any) => !prevNames.has(p.name) && p.transfer_type !== 'Youth')
-      .map((p: any) => ({ ...p, goals: Number(p.goals), assists: Number(p.assists), apps: Number(p.apps) }));
-    const departures = prevPlayers
-      .filter((p: any) => !currentNames.has(p.name))
-      .map((p: any) => ({ ...p, goals: Number(p.goals), assists: Number(p.assists), apps: Number(p.apps) }));
-
-    res.json({ arrivals, departures, prevSeasonName: prevSeason.name });
+    res.json({ arrivals, departures, seasonName: season.name });
   } catch (error: any) {
     console.error('Error getting transfers:', error);
     res.status(500).json({ error: error.message });
