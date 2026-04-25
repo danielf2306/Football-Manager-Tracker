@@ -334,6 +334,8 @@ const SQLITE_MIGRATIONS = [
   { sql: 'ALTER TABLE players ADD COLUMN transfer_type TEXT', label: 'transfer_type' },
   { sql: 'ALTER TABLE players ADD COLUMN transfer_fee TEXT', label: 'transfer_fee' },
   { sql: 'ALTER TABLE players ADD COLUMN signed_season_id INTEGER', label: 'signed_season_id' },
+  { sql: 'ALTER TABLE players ADD COLUMN left_to TEXT', label: 'left_to' },
+  { sql: 'ALTER TABLE players ADD COLUMN departure_type TEXT', label: 'departure_type' },
 ];
 
 // Hall of Fame table creation (separate because it's a full CREATE TABLE, not ALTER)
@@ -657,7 +659,7 @@ export async function initPgDb(): Promise<Db> {
   }
 
   // Add transfer info columns to players
-  for (const col of ['signed_from TEXT', 'transfer_type TEXT', 'transfer_fee TEXT', 'signed_season_id INTEGER']) {
+  for (const col of ['signed_from TEXT', 'transfer_type TEXT', 'transfer_fee TEXT', 'signed_season_id INTEGER', 'left_to TEXT', 'departure_type TEXT']) {
     try {
       await db.run(`ALTER TABLE players ADD COLUMN IF NOT EXISTS ${col}`);
     } catch (e: any) {

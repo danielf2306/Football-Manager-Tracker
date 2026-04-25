@@ -669,7 +669,7 @@ app.get('/api/hall-of-fame/:teamName', async (req, res) => {
         `SELECT st.*, s.name as season_name FROM season_trophies st JOIN seasons s ON st.season_id = s.id WHERE st.season_id IN (${ph})`,
         ...seasonIds) as any[];
       fmPlayerStats = await db.all(
-        `SELECT p.name, p.id as player_id, p.position, p.retired, p.signed_from, p.transfer_type, p.transfer_fee, p.signed_season_id,
+        `SELECT p.name, p.id as player_id, p.position, p.retired, p.signed_from, p.transfer_type, p.transfer_fee, p.signed_season_id, p.left_to, p.departure_type,
          SUM(mps.goals) as goals, SUM(mps.assists) as assists, COUNT(DISTINCT mps.match_id) as matches,
          AVG(CASE WHEN mps.rating > 0 THEN mps.rating ELSE NULL END) as avg_rating
          FROM match_player_stats mps JOIN players p ON mps.player_id = p.id JOIN matches m ON mps.match_id = m.id
@@ -903,6 +903,8 @@ app.get('/api/hall-of-fame/:teamName', async (req, res) => {
           transferType: p.transfer_type || null,
           transferFee: p.transfer_fee || null,
           signedSeasonId: p.signed_season_id || null,
+          leftTo: p.left_to || null,
+          departureType: p.departure_type || null,
         };
       }),
     });
@@ -1015,7 +1017,7 @@ app.post('/api/player-merge', async (req, res) => {
 // Rename a player and/or update position/retired status across the entire DB
 app.post('/api/player-rename', async (req, res) => {
   try {
-    const { oldName, newName, position, shirtNumber, retired, signed_from, transfer_type, transfer_fee, signed_season_id } = req.body;
+    const { oldName, newName, position, shirtNumber, retired, signed_from, transfer_type, transfer_fee, signed_season_id, left_to, departure_type } = req.body;
     if (!oldName) return res.status(400).json({ error: 'Missing fields' });
 
     let player = await db.get('SELECT id FROM players WHERE name = ?', oldName) as any;
@@ -1056,6 +1058,8 @@ app.post('/api/player-rename', async (req, res) => {
     if (transfer_type !== undefined) await db.run('UPDATE players SET transfer_type = ? WHERE id = ?', transfer_type || null, player.id);
     if (transfer_fee !== undefined) await db.run('UPDATE players SET transfer_fee = ? WHERE id = ?', transfer_fee || null, player.id);
     if (signed_season_id !== undefined) await db.run('UPDATE players SET signed_season_id = ? WHERE id = ?', signed_season_id || null, player.id);
+    if (left_to !== undefined) await db.run('UPDATE players SET left_to = ? WHERE id = ?', left_to || null, player.id);
+    if (departure_type !== undefined) await db.run('UPDATE players SET departure_type = ? WHERE id = ?', departure_type || null, player.id);
 
     // Only update shirt_number if explicitly provided (non-null, including 0)
     if (shirtNumber != null) {
@@ -5471,10 +5475,10 @@ app.get('/api/seasons/:id/transfers', async (req, res) => {
     const season = await db.get('SELECT * FROM seasons WHERE id = ?', seasonId) as any;
     if (!season) return res.status(404).json({ error: 'Season not found' });
 
-    // Find the previous season for the same team
+    // Find the previous season for the same team (by ID ordering as fallback)
     const prevSeason = await db.get(
-      `SELECT * FROM seasons WHERE team_name = ? AND created_at < ? ORDER BY created_at DESC LIMIT 1`,
-      season.team_name, season.created_at
+      `SELECT * FROM seasons WHERE team_name = ? AND id < ? ORDER BY id DESC LIMIT 1`,
+      season.team_name, seasonId
     ) as any;
 
     // Current season players
@@ -5492,7 +5496,7 @@ app.get('/api/seasons/:id/transfers', async (req, res) => {
 
     // Previous season players
     const prevPlayers = await db.all(
-      `SELECT DISTINCT p.name, p.id as player_id, p.position,
+      `SELECT DISTINCT p.name, p.id as player_id, p.position, p.left_to, p.departure_type,
        COALESCE(SUM(mps.goals),0) as goals, COALESCE(SUM(mps.assists),0) as assists, COUNT(DISTINCT mps.match_id) as apps
        FROM match_player_stats mps JOIN players p ON mps.player_id = p.id JOIN matches m ON mps.match_id = m.id
        WHERE m.season_id = ? GROUP BY p.id`,
