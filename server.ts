@@ -5530,7 +5530,7 @@ app.get('/api/seasons/:id/transfers', async (req, res) => {
     const currentNames = new Set(currentPlayers.map((p: any) => p.name));
 
     const arrivals = currentPlayers
-      .filter((p: any) => !prevNames.has(p.name))
+      .filter((p: any) => !prevNames.has(p.name) && p.transfer_type !== 'Youth')
       .map((p: any) => ({ ...p, goals: Number(p.goals), assists: Number(p.assists), apps: Number(p.apps) }));
     const departures = prevPlayers
       .filter((p: any) => !currentNames.has(p.name))
