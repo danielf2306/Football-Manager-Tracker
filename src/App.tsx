@@ -2504,6 +2504,7 @@ export default function App() {
       signed_season_id: hofPlayer?.signedSeasonId || null,
       left_to: hofPlayer?.leftTo || null,
       departure_type: hofPlayer?.departureType || null,
+      departure_fee: hofPlayer?.departureFee || null,
       // Whether this player is a legend
       _is_legend: !!allDbEntries.find((e: any) => e.category === 'legend'),
       _legend_id: allDbEntries.find((e: any) => e.category === 'legend')?.id || null,
@@ -5594,9 +5595,16 @@ export default function App() {
                       ))}
                     </div>
                     {editingHofEntry.departure_type && editingHofEntry.departure_type !== 'Retired' && editingHofEntry.departure_type !== 'Returned' && (
-                      <input type="text" className="w-full bg-[#0a0a15] border border-gray-700 text-white rounded-lg px-3 py-2 text-sm outline-none"
-                        value={editingHofEntry.left_to || ''} placeholder="Destination club"
-                        onChange={e => setEditingHofEntry({ ...editingHofEntry, left_to: e.target.value || null })} />
+                      <div className="flex gap-2">
+                        <input type="text" className="flex-1 bg-[#0a0a15] border border-gray-700 text-white rounded-lg px-3 py-2 text-sm outline-none"
+                          value={editingHofEntry.left_to || ''} placeholder="Destination club"
+                          onChange={e => setEditingHofEntry({ ...editingHofEntry, left_to: e.target.value || null })} />
+                        {editingHofEntry.departure_type !== 'Released' && (
+                          <input type="text" className="w-24 bg-[#0a0a15] border border-gray-700 text-white rounded-lg px-3 py-2 text-sm outline-none"
+                            value={editingHofEntry.departure_fee || ''} placeholder="Fee"
+                            onChange={e => setEditingHofEntry({ ...editingHofEntry, departure_fee: e.target.value || null })} />
+                        )}
+                      </div>
                     )}
                   </div>
                 </div>
@@ -5998,6 +6006,7 @@ export default function App() {
                             signed_season_id: editingHofEntry.signed_season_id,
                             left_to: editingHofEntry.left_to,
                             departure_type: editingHofEntry.departure_type,
+                            departure_fee: editingHofEntry.departure_fee,
                           }),
                         });
                         if (!renameRes.ok && nameChanged) {
@@ -14587,6 +14596,7 @@ export default function App() {
                             <span className="text-[9px] text-gray-500 ml-1">
                               {p.departure_type || ''}
                               {p.left_to ? ` → ${p.left_to}` : ''}
+                              {p.departure_fee ? ` (${p.departure_fee})` : ''}
                             </span>
                           )}
                         </div>

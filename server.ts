@@ -669,7 +669,7 @@ app.get('/api/hall-of-fame/:teamName', async (req, res) => {
         `SELECT st.*, s.name as season_name FROM season_trophies st JOIN seasons s ON st.season_id = s.id WHERE st.season_id IN (${ph})`,
         ...seasonIds) as any[];
       fmPlayerStats = await db.all(
-        `SELECT p.name, p.id as player_id, p.position, p.retired, p.signed_from, p.transfer_type, p.transfer_fee, p.signed_season_id, p.left_to, p.departure_type,
+        `SELECT p.name, p.id as player_id, p.position, p.retired, p.signed_from, p.transfer_type, p.transfer_fee, p.signed_season_id, p.left_to, p.departure_type, p.departure_fee,
          SUM(mps.goals) as goals, SUM(mps.assists) as assists, COUNT(DISTINCT mps.match_id) as matches,
          AVG(CASE WHEN mps.rating > 0 THEN mps.rating ELSE NULL END) as avg_rating
          FROM match_player_stats mps JOIN players p ON mps.player_id = p.id JOIN matches m ON mps.match_id = m.id
@@ -905,6 +905,7 @@ app.get('/api/hall-of-fame/:teamName', async (req, res) => {
           signedSeasonId: p.signed_season_id || null,
           leftTo: p.left_to || null,
           departureType: p.departure_type || null,
+          departureFee: p.departure_fee || null,
         };
       }),
     });
@@ -1017,7 +1018,7 @@ app.post('/api/player-merge', async (req, res) => {
 // Rename a player and/or update position/retired status across the entire DB
 app.post('/api/player-rename', async (req, res) => {
   try {
-    const { oldName, newName, position, shirtNumber, retired, signed_from, transfer_type, transfer_fee, signed_season_id, left_to, departure_type } = req.body;
+    const { oldName, newName, position, shirtNumber, retired, signed_from, transfer_type, transfer_fee, signed_season_id, left_to, departure_type, departure_fee } = req.body;
     if (!oldName) return res.status(400).json({ error: 'Missing fields' });
 
     let player = await db.get('SELECT id FROM players WHERE name = ?', oldName) as any;
@@ -1060,6 +1061,7 @@ app.post('/api/player-rename', async (req, res) => {
     if (signed_season_id !== undefined) await db.run('UPDATE players SET signed_season_id = ? WHERE id = ?', signed_season_id || null, player.id);
     if (left_to !== undefined) await db.run('UPDATE players SET left_to = ? WHERE id = ?', left_to || null, player.id);
     if (departure_type !== undefined) await db.run('UPDATE players SET departure_type = ? WHERE id = ?', departure_type || null, player.id);
+    if (departure_fee !== undefined) await db.run('UPDATE players SET departure_fee = ? WHERE id = ?', departure_fee || null, player.id);
 
     // Only update shirt_number if explicitly provided (non-null, including 0)
     if (shirtNumber != null) {
@@ -5496,7 +5498,7 @@ app.get('/api/seasons/:id/transfers', async (req, res) => {
 
     // Previous season players
     const prevPlayers = await db.all(
-      `SELECT DISTINCT p.name, p.id as player_id, p.position, p.left_to, p.departure_type,
+      `SELECT DISTINCT p.name, p.id as player_id, p.position, p.left_to, p.departure_type, p.departure_fee,
        COALESCE(SUM(mps.goals),0) as goals, COALESCE(SUM(mps.assists),0) as assists, COUNT(DISTINCT mps.match_id) as apps
        FROM match_player_stats mps JOIN players p ON mps.player_id = p.id JOIN matches m ON mps.match_id = m.id
        WHERE m.season_id = ? GROUP BY p.id`,
