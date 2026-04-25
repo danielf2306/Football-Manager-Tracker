@@ -14547,13 +14547,20 @@ export default function App() {
         })()}
 
         {/* Transfers Section */}
-        {transfersData && (transfersData.arrivals.length > 0 || transfersData.departures.length > 0) && (
+        {transfersData && (
           <div id="section-transfers" style={sectionStyle('section-transfers')} className="bg-[#12121c] rounded-2xl border border-gray-800 p-3 sm:p-5 shadow-lg shadow-black/30">
             <h2 className="text-lg font-bold flex items-center gap-2 text-white mb-3">
               <GitBranch className="w-5 h-5" style={{ color: theme.primary }} />
               Transfer Window
               {transfersData.seasonName && <span className="text-[10px] text-gray-500 font-normal ml-1">{transfersData.seasonName}</span>}
             </h2>
+            {transfersData.arrivals.length === 0 && transfersData.departures.length === 0 && (
+              <div className="px-4 py-5 text-center text-gray-500 text-sm bg-[#0f0f1a] rounded-xl border border-dashed border-gray-700/50">
+                <GitBranch className="w-6 h-6 mx-auto mb-2 opacity-20" />
+                <p className="text-xs">No transfers recorded for this season.</p>
+                <p className="text-[10px] text-gray-600 mt-1">Open a player's card and click "Add Transfer Event" to track arrivals and departures.</p>
+              </div>
+            )}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {transfersData.arrivals.length > 0 && (
                 <div className="bg-emerald-500/5 rounded-xl border border-emerald-500/20 p-3">
