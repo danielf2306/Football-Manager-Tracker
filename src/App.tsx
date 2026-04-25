@@ -2498,8 +2498,8 @@ export default function App() {
       _scorer_id: scorerEntry?.id || null,
       _apps_id: appsEntry?.id || null,
       _assist_id: assistEntry?.id || null,
-      // Transfer history
-      _playerId: hofPlayer?.playerId || null,
+      // Transfer history — get playerId from multiple sources
+      _playerId: hofPlayer?.playerId || overviewPlayer?.playerId || playerStats.find(p => p.name === playerName)?.id || null,
       _transfers: [],
       // Whether this player is a legend
       _is_legend: !!allDbEntries.find((e: any) => e.category === 'legend'),
@@ -3715,22 +3715,13 @@ export default function App() {
   };
 
   const handlePlayerClick = (player: PlayerStat) => {
-    setSelectedPlayerCard(player);
-    setEditingPlayerName(player.name);
-    setIsEditingPlayerName(false);
-    setAddingCardType(null);
-    setPlayerCardGoalFilter(false);
+    const rawEntry = hallOfFameData?.rawEntries?.find((e: any) => e.player_name === player.name);
+    editHofPlayer(rawEntry, { name: player.name, category: 'most_appearances', apps: player.matches_played, shirtNumber: undefined, detail: '' });
   };
 
   const navigateToPlayerGoals = (playerName: string) => {
     const player = playerStats.find(p => p.name === playerName);
-    if (player) {
-      setSelectedPlayerCard(player);
-      setEditingPlayerName(player.name);
-      setIsEditingPlayerName(false);
-      setAddingCardType(null);
-      setPlayerCardGoalFilter(true);
-    }
+    if (player) handlePlayerClick(player);
   };
 
   const handleUpdatePlayerName = async (mergeInto?: 'current' | 'existing') => {
@@ -5597,8 +5588,17 @@ export default function App() {
                       <div className="flex gap-2 justify-end">
                         <button onClick={() => setEditingHofEntry({ ...editingHofEntry, _addingTransfer: false })} className="text-[10px] text-gray-500 hover:text-white">Cancel</button>
                         <button disabled={!editingHofEntry._newTransferType || !editingHofEntry._newTransferSeason} onClick={async () => {
-                          const playerId = editingHofEntry._playerId;
-                          if (!playerId) return;
+                          let playerId = editingHofEntry._playerId;
+                          if (!playerId && editingHofEntry.player_name) {
+                            const pRes = await fetch(`/api/players`);
+                            const allP = await pRes.json();
+                            const found = allP.find((p: any) => p.name === editingHofEntry.player_name);
+                            if (found) {
+                              playerId = found.id;
+                              setEditingHofEntry((prev: any) => prev ? { ...prev, _playerId: found.id } : prev);
+                            }
+                          }
+                          if (!playerId) { setNotificationModal({ title: 'Error', message: 'Player not found in database', type: 'error' }); return; }
                           const fee = editingHofEntry._newTransferFeeAmt ? `€${editingHofEntry._newTransferFeeAmt}${editingHofEntry._newTransferFeeUnit || 'M'}` : null;
                           const res = await fetch(`/api/players/${playerId}/transfers`, {
                             method: 'POST', headers: { 'Content-Type': 'application/json' },
