@@ -2762,8 +2762,7 @@ export default function App() {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
               seasonId: selectedSeason.id,
-              text: uploadText,
-              images: uploadImages,
+              cachedMatchesData: result.matchesData,
               playerNameResolutions: resolutions,
             }),
           });
@@ -6866,7 +6865,7 @@ export default function App() {
                     ))}
                   </div>
                   <div className="space-y-1.5">
-                    {clutchTab === 'overview' && clutchData.clutchPlayers.slice(0, showAllClutchHome ? undefined : 5).map((p: any, i: number) => (
+                    {clutchTab === 'overview' && clutchData.clutchPlayers.filter((p: any) => p.clutchScore > 0).slice(0, showAllClutchHome ? undefined : 5).map((p: any, i: number) => (
                       <div key={p.name} className="flex items-center justify-between px-3 py-2 rounded-lg bg-gray-800/30">
                         <div className="flex items-center gap-2">
                           <span className="text-gray-600 font-mono text-xs w-4">{i + 1}.</span>
@@ -6880,7 +6879,7 @@ export default function App() {
                         </div>
                       </div>
                     ))}
-                    {clutchTab === 'late' && clutchData.lateGoals.slice(0, showAllClutchHome ? undefined : 5).map((p: any, i: number) => (
+                    {clutchTab === 'late' && clutchData.lateGoals.filter((p: any) => p.goals > 0).slice(0, showAllClutchHome ? undefined : 5).map((p: any, i: number) => (
                       <div key={p.name} className="flex items-center justify-between px-3 py-2 rounded-lg bg-gray-800/30">
                         <div className="flex items-center gap-2">
                           <span className="text-gray-600 font-mono text-xs w-4">{i + 1}.</span>
@@ -6889,7 +6888,7 @@ export default function App() {
                         <span className="text-sm font-bold text-purple-400">{p.goals} goals</span>
                       </div>
                     ))}
-                    {clutchTab === 'winning' && clutchData.winningGoals.slice(0, showAllClutchHome ? undefined : 5).map((p: any, i: number) => (
+                    {clutchTab === 'winning' && clutchData.winningGoals.filter((p: any) => p.goals > 0).slice(0, showAllClutchHome ? undefined : 5).map((p: any, i: number) => (
                       <div key={p.name} className="flex items-center justify-between px-3 py-2 rounded-lg bg-gray-800/30">
                         <div className="flex items-center gap-2">
                           <span className="text-gray-600 font-mono text-xs w-4">{i + 1}.</span>
@@ -6898,7 +6897,7 @@ export default function App() {
                         <span className="text-sm font-bold text-amber-400">{p.goals} winners</span>
                       </div>
                     ))}
-                    {clutchTab === 'bigGame' && clutchData.bigGamePlayers.slice(0, showAllClutchHome ? undefined : 5).map((p: any, i: number) => (
+                    {clutchTab === 'bigGame' && clutchData.bigGamePlayers.filter((p: any) => (p.goals + p.assists) > 0).slice(0, showAllClutchHome ? undefined : 5).map((p: any, i: number) => (
                       <div key={p.name} className="flex items-center justify-between px-3 py-2 rounded-lg bg-gray-800/30">
                         <div className="flex items-center gap-2">
                           <span className="text-gray-600 font-mono text-xs w-4">{i + 1}.</span>
@@ -14073,7 +14072,7 @@ export default function App() {
                 ))}
               </div>
               <div className="divide-y divide-gray-800/50">
-                {clutchTab === 'overview' && clutchData.clutchPlayers?.slice(0, showAllClutchSeason ? undefined : 5).map((p: any, i: number) => {
+                {clutchTab === 'overview' && clutchData.clutchPlayers?.filter((p: any) => p.clutchScore > 0).slice(0, showAllClutchSeason ? undefined : 5).map((p: any, i: number) => {
                   const isExp = expandedClutchPlayer === `overview-${p.name}`;
                   // Gather all details from sub-categories
                   const late = clutchData.lateGoals?.find((x: any) => x.name === p.name);
@@ -14111,7 +14110,7 @@ export default function App() {
                   </div>
                   );
                 })}
-                {clutchTab === 'late' && clutchData.lateGoals?.slice(0, showAllClutchSeason ? undefined : 5).map((p: any, i: number) => {
+                {clutchTab === 'late' && clutchData.lateGoals?.filter((p: any) => p.goals > 0).slice(0, showAllClutchSeason ? undefined : 5).map((p: any, i: number) => {
                   const isExp = expandedClutchPlayer === `late-${p.name}`;
                   return (
                   <div key={p.name}>
@@ -14141,7 +14140,7 @@ export default function App() {
                   </div>
                   );
                 })}
-                {clutchTab === 'winning' && clutchData.winningGoals?.slice(0, showAllClutchSeason ? undefined : 5).map((p: any, i: number) => {
+                {clutchTab === 'winning' && clutchData.winningGoals?.filter((p: any) => p.goals > 0).slice(0, showAllClutchSeason ? undefined : 5).map((p: any, i: number) => {
                   const isExp = expandedClutchPlayer === `winning-${p.name}`;
                   return (
                   <div key={p.name}>
@@ -14170,7 +14169,7 @@ export default function App() {
                   </div>
                   );
                 })}
-                {clutchTab === 'bigGame' && clutchData.bigGamePlayers?.slice(0, showAllClutchSeason ? undefined : 5).map((p: any, i: number) => {
+                {clutchTab === 'bigGame' && clutchData.bigGamePlayers?.filter((p: any) => (p.goals + p.assists) > 0).slice(0, showAllClutchSeason ? undefined : 5).map((p: any, i: number) => {
                   const isExp = expandedClutchPlayer === `bigGame-${p.name}`;
                   return (
                   <div key={p.name}>

@@ -2692,10 +2692,10 @@ app.post('/api/matches/restore', async (req, res) => {
 
 // Process natural language input and images with Claude to extract stats
 app.post('/api/upload-stats', async (req, res) => {
-  const { seasonId, text, images } = req.body;
+  const { seasonId, text, images, cachedMatchesData } = req.body;
 
   if (!seasonId) return res.status(400).json({ error: 'seasonId is required' });
-  if (!text && (!images || images.length === 0)) return res.status(400).json({ error: 'text or images are required' });
+  if (!cachedMatchesData && !text && (!images || images.length === 0)) return res.status(400).json({ error: 'text or images are required' });
 
   // Get the season's team name for better Claude prompting
   const season = await db.get('SELECT * FROM seasons WHERE id = ?', seasonId) as any;
@@ -3037,6 +3037,8 @@ app.post('/api/upload-stats', async (req, res) => {
       required: ['opponent', 'competition', 'goals_for', 'goals_against'],
     };
 
+    let rawData: any = {};
+    if (!cachedMatchesData) {
     const response = await anthropic.messages.create({
       model: 'claude-sonnet-4-6',
       max_tokens: 16384,
@@ -3060,22 +3062,29 @@ app.post('/api/upload-stats', async (req, res) => {
     });
 
     const toolUse = response.content.find((c): c is Anthropic.ToolUseBlock => c.type === 'tool_use');
-    const rawData = toolUse ? toolUse.input as any : {};
+    rawData = toolUse ? toolUse.input as any : {};
 
     // Log Claude's raw response for debugging
     console.log('[upload-stats] Claude raw response:', JSON.stringify(rawData, null, 2));
+    } // end if (!cachedMatchesData)
 
     // Support both new multi-match format and legacy single-match format
-    const rawMatchesArray: any[] = Array.isArray(rawData.matches) && rawData.matches.length > 0
-      ? rawData.matches
-      : [rawData];
+    const rawMatchesArray: any[] = cachedMatchesData
+      ? cachedMatchesData
+      : Array.isArray(rawData.matches) && rawData.matches.length > 0
+        ? rawData.matches
+        : [rawData];
+
+    if (cachedMatchesData) {
+      console.log(`[upload-stats] Using cached match data (${rawMatchesArray.length} matches), skipping Claude extraction`);
+    }
 
     // Deduplicate within the same upload batch — Claude may extract the same match multiple times
     // from different screenshot views (e.g., result screen + player ratings screen).
     // When duplicates are found, merge their data (prefer the one with more player info).
-    const matchesArray: any[] = [];
+    const matchesArray: any[] = cachedMatchesData ? [...rawMatchesArray] : [];
     const seenInBatch = new Map<string, number>(); // key -> index in matchesArray
-    for (const m of rawMatchesArray) {
+    for (const m of (cachedMatchesData ? [] : rawMatchesArray)) {
       const key = `${m.opponent || 'Unknown'}|${m.match_date || ''}|${m.goals_for || 0}|${m.goals_against || 0}`;
       const existingIdx = seenInBatch.get(key);
       if (existingIdx !== undefined) {
