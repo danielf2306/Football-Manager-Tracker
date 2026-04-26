@@ -4565,59 +4565,62 @@ export default function App() {
 
         {/* ── Welcome Screen ── */}
         {!selectedSave && !showSavesList && (
-          <div className="max-w-lg mx-auto w-full py-12 sm:py-20 px-4 text-center">
-            <div className="inline-flex items-center justify-center w-20 h-20 rounded-2xl mb-5" style={{ backgroundColor: theme.primary + '25' }}>
-              <Trophy className="w-10 h-10" style={{ color: theme.primary }} />
+          <div className="flex flex-col items-center justify-center min-h-[80vh] gap-8 px-6">
+            <div className="flex flex-col items-center gap-4 text-center">
+              <div className="w-24 h-24 rounded-3xl flex items-center justify-center text-5xl shadow-2xl"
+                style={{ background: `linear-gradient(135deg, ${theme.primary}33, ${theme.primary}11)`, border: `2px solid ${theme.primary}44` }}>
+                🏆
+              </div>
+              <div>
+                <h1 className="text-4xl font-black text-white tracking-tight">FM Stats</h1>
+                <h1 className="text-4xl font-black tracking-tight" style={{ color: theme.primary }}>Tracker</h1>
+              </div>
+              <p className="text-gray-400 text-sm max-w-xs leading-relaxed">
+                Track every goal, every trophy, every season.<br />Your Football Manager legacy, visualised.
+              </p>
             </div>
-            <h2 className="text-2xl sm:text-3xl font-bold text-white mb-3">FM Stats Tracker</h2>
-            <p className="text-sm text-gray-400 max-w-md mx-auto mb-8">
-              Track your Football Manager career stats, analyze player performance, and build your club's Hall of Fame — all powered by AI screenshot recognition.
-            </p>
-            <div className="bg-[#12121c] rounded-2xl border border-gray-800 p-5 text-left max-w-md mx-auto mb-8">
-              <h3 className="text-sm font-bold text-white mb-3 flex items-center gap-2"><Zap className="w-4 h-4 text-amber-400" /> How It Works</h3>
-              <ol className="space-y-2.5 text-xs text-gray-400">
-                <li className="flex gap-2"><span className="font-bold flex-shrink-0" style={{ color: theme.primary }}>1.</span> Create a save and add your first season</li>
-                <li className="flex gap-2"><span className="font-bold flex-shrink-0" style={{ color: theme.primary }}>2.</span> Upload screenshots from Football Manager match results</li>
-                <li className="flex gap-2"><span className="font-bold flex-shrink-0" style={{ color: theme.primary }}>3.</span> AI extracts scores, scorers, assists, and player ratings automatically</li>
-                <li className="flex gap-2"><span className="font-bold flex-shrink-0" style={{ color: theme.primary }}>4.</span> View detailed stats, charts, streaks, and player leaderboards</li>
-              </ol>
-            </div>
-            <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
+            <div className="flex flex-col gap-3 w-full max-w-xs">
               {saves.length > 0 && (
                 <button
                   onClick={() => setShowSavesList(true)}
-                  className="px-6 py-3 text-sm font-bold w-full sm:w-auto rounded-lg text-white flex items-center justify-center gap-2 transition-opacity hover:opacity-90"
-                  style={{ backgroundColor: theme.primary }}
+                  className="w-full py-4 rounded-2xl font-bold text-white text-base transition-all active:scale-95"
+                  style={{ background: theme.primary }}
                 >
-                  <Archive className="w-4 h-4" /> My Saves ({saves.length})
+                  My Saves ({saves.length})
                 </button>
               )}
               <button
                 onClick={() => setShowNewSaveDialog(true)}
-                className={cn(
-                  "px-6 py-3 text-sm font-bold w-full sm:w-auto rounded-lg flex items-center justify-center gap-2 transition-colors",
-                  saves.length > 0
-                    ? "border border-gray-600 text-gray-300 hover:text-white hover:bg-white/10"
-                    : "text-white hover:opacity-90"
-                )}
-                style={saves.length === 0 ? { backgroundColor: theme.primary } : undefined}
+                className="w-full py-4 rounded-2xl font-bold text-sm transition-all active:scale-95 border border-gray-700 text-gray-300 bg-[#12121c]"
               >
-                <Plus className="w-4 h-4" /> New Save
+                + New Save
               </button>
             </div>
+            {overviewStats && overviewStats.total_matches > 0 && (
+              <div className="flex gap-8 text-center mt-2">
+                {[
+                  [overviewStats.total_matches, 'Matches'],
+                  [overviewStats.wins, 'Wins'],
+                  [overviewStats.goals_for, 'Goals'],
+                ].map(([v, l]) => (
+                  <div key={l as string} className="flex flex-col gap-0.5">
+                    <span className="text-xl font-black text-white">{v}</span>
+                    <span className="uppercase tracking-widest text-[10px] text-gray-500 font-semibold">{l}</span>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         )}
 
         {/* ── Save Picker ── */}
         {!selectedSave && showSavesList && (
-          <div className="max-w-2xl mx-auto w-full py-8 px-2">
+          <div className="max-w-2xl mx-auto w-full py-8 px-3 sm:px-4">
             {saves.length > 0 && (
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
               <div>
-                <h2 className="text-xl sm:text-2xl font-bold text-white">Your Saves</h2>
-                <p className="text-xs sm:text-sm text-gray-500 mt-0.5">
-                  {showCompareMode ? 'Select 2 saves to compare' : 'Select a save to continue, or start a new one'}
-                </p>
+                <span className="uppercase tracking-widest text-[10px] text-gray-500 font-semibold">Your Saves</span>
+                <h2 className="text-2xl font-black text-white mt-1">Saves Library</h2>
               </div>
               <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
                 <Button
@@ -4654,16 +4657,16 @@ export default function App() {
 
             {/* ── Overall Stats ── */}
             {!showCompareMode && overviewStats && overviewStats.total_matches > 0 && (
-              <div className="mb-6 grid grid-cols-4 gap-1.5 sm:gap-2 rounded-2xl border border-gray-800 bg-[#0d0d18] p-3 sm:p-4">
+              <div className="mb-4 grid grid-cols-4 gap-2">
                 {[
                   { label: 'Matches', value: overviewStats.total_matches },
                   { label: 'Wins', value: overviewStats.wins },
                   { label: 'Goals', value: overviewStats.goals_for },
                   { label: 'Clean Sheets', value: overviewStats.clean_sheets },
                 ].map(({ label, value }) => (
-                  <div key={label} className="text-center">
-                    <p className="text-base sm:text-lg font-bold text-white">{value}</p>
-                    <p className="text-[9px] sm:text-[10px] text-gray-500 uppercase tracking-wider mt-0.5">{label}</p>
+                  <div key={label} className="rounded-xl border border-gray-800 p-2 text-center bg-[#12121c]">
+                    <div className="text-lg font-black text-white">{value}</div>
+                    <span className="uppercase tracking-widest text-[9px] text-gray-500 font-semibold">{label}</span>
                   </div>
                 ))}
               </div>
@@ -4676,21 +4679,21 @@ export default function App() {
               if (!lastActive) return null;
               const saveTheme = getTeamTheme(lastActive.team_name, lastActive.team_color);
               return (
-                <button
+                <div
                   onClick={() => setSelectedSave(lastActive)}
-                  className="w-full mb-6 flex items-center gap-3 rounded-2xl transition-all p-4 text-left group"
-                  style={{ backgroundColor: saveTheme.primary + '18', border: `1px solid ${saveTheme.primary}40` }}
+                  className="w-full mb-5 rounded-2xl p-4 relative overflow-hidden cursor-pointer transition-all active:scale-[0.98]"
+                  style={{ background: `linear-gradient(135deg, ${saveTheme.primary}cc, ${saveTheme.primary}88)` }}
                 >
-                  <div className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0" style={{ backgroundColor: saveTheme.primary + '33' }}>
-                    <Trophy className="w-5 h-5" style={{ color: saveTheme.primary }} />
+                  <span className="uppercase tracking-widest text-[10px] text-white/70 font-semibold">Continue Playing</span>
+                  <div className="flex items-center justify-between mt-1">
+                    <div>
+                      <div className="text-white font-black text-lg">{lastActive.team_name || lastActive.name}</div>
+                      <div className="text-white/70 text-sm">{lastActive.name}</div>
+                    </div>
+                    <span className="bg-white/20 text-white font-bold text-sm px-4 py-2 rounded-xl border border-white/30">Continue →</span>
                   </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="text-xs font-medium mb-0.5" style={{ color: saveTheme.primary }}>Continue where you left off</p>
-                    <p className="text-base font-bold text-white truncate">{lastActive.team_name || lastActive.name}</p>
-                    <p className="text-xs text-gray-500">{lastActive.name}</p>
-                  </div>
-                  <ChevronRight className="w-5 h-5 group-hover:translate-x-1 transition-transform flex-shrink-0" style={{ color: saveTheme.primary }} />
-                </button>
+                  <div className="absolute right-4 top-1/2 -translate-y-1/2 text-6xl opacity-20">⚽</div>
+                </div>
               );
             })()}
 
@@ -4717,8 +4720,8 @@ export default function App() {
                     onClick={() => !isRenaming && (showCompareMode ? toggleCompareSelection(save.id) : setSelectedSave(save))}
                   >
                     <div className="flex items-start gap-3">
-                      <div className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 relative" style={{ backgroundColor: saveTheme.primary + '33' }}>
-                        <Trophy className="w-5 h-5" style={{ color: saveTheme.primary }} />
+                      <div className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 relative text-lg" style={{ backgroundColor: saveTheme.primary + '22' }}>
+                        ⚽
                         {showCompareMode && isSelected && (
                           <div className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-blue-500 flex items-center justify-center">
                             <Check className="w-2.5 h-2.5 text-white" />
