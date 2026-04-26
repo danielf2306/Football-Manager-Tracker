@@ -5985,12 +5985,18 @@ export default function App() {
                                       });
                                       const data = await res.json();
                                       if (data.success) {
+                                        const splitNewName = hofSplitNewName.trim();
                                         setHofSplitMode(false);
                                         setHofPlayerMatches(null);
                                         setEditingHofEntry(null);
-                                        const teamName = hallOfFameData?.teamName;
-                                        if (teamName) await fetchHallOfFame(teamName);
-                                        setNotificationModal({ title: 'Split Complete', message: `Moved ${data.movedCount} matches to "${hofSplitNewName.trim()}"`, type: 'success' });
+                                        setHofPlayerSearch(splitNewName);
+                                        const teamName = hallOfFameData?.teamName || teamOverviewData?.teamName;
+                                        await Promise.all([
+                                          teamName ? fetchHallOfFame(teamName) : Promise.resolve(),
+                                          selectedSeason ? fetchSeasonStats(selectedSeason.id, selectedCompetition) : Promise.resolve(),
+                                          teamOverviewData ? fetchTeamOverview(teamName) : Promise.resolve(),
+                                        ]);
+                                        setNotificationModal({ title: 'Split Complete', message: `Moved ${data.movedCount} matches to "${splitNewName}"`, type: 'success' });
                                       } else {
                                         setNotificationModal({ title: 'Error', message: data.error || 'Split failed', type: 'error' });
                                       }
@@ -11146,7 +11152,12 @@ export default function App() {
                                 if (data.success) {
                                   setHofSplitMode(false);
                                   setSelectedPlayerCard(null);
-                                  if (selectedSeason) await fetchSeasonStats(selectedSeason.id, selectedCompetition);
+                                  const teamName = hallOfFameData?.teamName || teamOverviewData?.teamName;
+                                  await Promise.all([
+                                    selectedSeason ? fetchSeasonStats(selectedSeason.id, selectedCompetition) : Promise.resolve(),
+                                    teamName ? fetchHallOfFame(teamName) : Promise.resolve(),
+                                    teamOverviewData ? fetchTeamOverview(teamName) : Promise.resolve(),
+                                  ]);
                                   setNotificationModal({ title: 'Split Complete', message: `Moved ${data.movedCount} matches to "${hofSplitNewName.trim()}"`, type: 'success' });
                                 }
                               },
