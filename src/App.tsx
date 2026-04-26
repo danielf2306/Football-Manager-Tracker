@@ -1707,6 +1707,42 @@ export default function App() {
     saveSectionOrder([...DEFAULT_SECTION_ORDER]);
   };
 
+  // Section categories for collapsible groups
+  const ALWAYS_VISIBLE_SECTIONS = new Set(['section-totals', 'section-last-match', 'section-matches', 'section-advanced-stats', 'section-league-table', 'section-upload']);
+  const SECTION_CATEGORIES: { id: string; label: string; emoji: string; sections: string[] }[] = [
+    { id: 'cat-players', label: 'Players', emoji: '👤', sections: ['section-top-scorers', 'section-contributions', 'section-ratings', 'section-appearances', 'section-player-milestones', 'section-clutch-players', 'section-impact'] },
+    { id: 'cat-analysis', label: 'Match Analysis', emoji: '📊', sections: ['section-home-away', 'section-home-away-detail', 'section-goals-timing', 'section-perf-month', 'section-momentum-form'] },
+    { id: 'cat-streaks', label: 'Streaks & Records', emoji: '🔥', sections: ['section-streaks', 'section-milestones', 'section-timeline', 'section-dominance', 'section-half-season'] },
+    { id: 'cat-projections', label: 'Projections', emoji: '📐', sections: ['section-projection', 'section-team-profile'] },
+    { id: 'cat-lineup', label: 'Lineup & Partnerships', emoji: '🤝', sections: ['section-position-charts', 'section-partnerships'] },
+    { id: 'cat-rivals', label: 'Rivals', emoji: '⚔️', sections: ['section-rival-manager', 'section-rival-teams'] },
+    { id: 'cat-transfers', label: 'Transfers', emoji: '🔄', sections: ['section-transfers'] },
+  ];
+  const SECTION_TO_CATEGORY: Record<string, string> = {};
+  SECTION_CATEGORIES.forEach(cat => cat.sections.forEach(s => { SECTION_TO_CATEGORY[s] = cat.id; }));
+
+  const [expandedCategories, setExpandedCategories] = useState<Set<string>>(() => {
+    try {
+      const saved = localStorage.getItem('fm-expanded-categories');
+      if (saved) return new Set(JSON.parse(saved));
+    } catch {}
+    return new Set<string>();
+  });
+  const toggleCategory = (catId: string) => {
+    setExpandedCategories(prev => {
+      const next = new Set(prev);
+      if (next.has(catId)) next.delete(catId); else next.add(catId);
+      localStorage.setItem('fm-expanded-categories', JSON.stringify([...next]));
+      return next;
+    });
+  };
+  const isSectionVisible = (sectionId: string): boolean => {
+    if (ALWAYS_VISIBLE_SECTIONS.has(sectionId)) return true;
+    const cat = SECTION_TO_CATEGORY[sectionId];
+    if (!cat) return true;
+    return expandedCategories.has(cat);
+  };
+
   const competitions = (() => {
     // Only show competitions that have actual matches in the current season
     const matchCompetitions = new Set<string>(matches.map(m => m.competition).filter(Boolean) as string[]);
@@ -3949,7 +3985,13 @@ export default function App() {
       .map(([name, value]) => ({ name, value }));
   })();
 
-  const sectionStyle = (id: string): React.CSSProperties => ({ order: sectionOrder.indexOf(id) });
+  const sectionStyle = (id: string): React.CSSProperties => ({ order: sectionOrder.indexOf(id) * 2 + 1 });
+  const categoryHeaderOrder = (catId: string): number => {
+    const cat = SECTION_CATEGORIES.find(c => c.id === catId);
+    if (!cat) return 9999;
+    const minOrder = Math.min(...cat.sections.map(s => sectionOrder.indexOf(s)).filter(i => i >= 0));
+    return minOrder * 2;
+  };
 
   const navigateToHome = () => {
     setSelectedSeason(null);
@@ -12089,7 +12131,7 @@ export default function App() {
             )}
 
             {/* Player Stats Section */}
-            {(topScorers.length > 0 || topAssisters.length > 0) && (
+            {isSectionVisible('section-top-scorers') && (topScorers.length > 0 || topAssisters.length > 0) && (
               <div id="section-top-scorers" style={sectionStyle('section-top-scorers')} className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 {topScorers.length > 0 && (
                   <div className="bg-[#12121c] rounded-2xl border border-gray-800 overflow-hidden shadow-lg shadow-black/30">
@@ -12167,7 +12209,7 @@ export default function App() {
             )}
 
             {/* Player Ratings Table */}
-            {playerStats.some(p => p.avg_rating && p.avg_rating > 0 && p.matches_played >= 20) && (() => {
+            {isSectionVisible('section-ratings') && playerStats.some(p => p.avg_rating && p.avg_rating > 0 && p.matches_played >= 20) && (() => {
               const ratedPlayers = [...playerStats]
                 .filter(p => p.avg_rating && p.avg_rating > 0 && p.matches_played >= 20)
                 .sort((a, b) => (b.avg_rating || 0) - (a.avg_rating || 0))
@@ -12213,7 +12255,7 @@ export default function App() {
             })()}
 
             {/* Momentum / Form Toggle */}
-            {matches.length > 0 && (() => {
+            {isSectionVisible('section-momentum-form') && matches.length > 0 && (() => {
               return (
                 <div id="section-momentum-form" style={sectionStyle('section-momentum-form')} className="bg-[#12121c] rounded-2xl border border-gray-800 overflow-hidden shadow-lg shadow-black/30">
                   <div className="px-5 py-3 border-b border-gray-800 flex items-center justify-between">
@@ -12403,7 +12445,7 @@ export default function App() {
             })()}
 
             {/* Option 2: Half-Season Comparison */}
-            {matches.length >= 6 && (() => {
+            {isSectionVisible('section-half-season') && matches.length >= 6 && (() => {
               // Only show after mid-January - need at least one match dated Jan 15 or later (through July)
               const hasPostMidSeasonData = matches.some(m => {
                 if (!m.match_date) return false;
@@ -12756,7 +12798,7 @@ export default function App() {
             })()}
 
             {/* Option 3: Performance by Month Heatmap */}
-            {matches.length > 0 && matches.some(m => m.match_date) && (() => {
+            {isSectionVisible('section-perf-month') && matches.length > 0 && matches.some(m => m.match_date) && (() => {
               const monthMap: Record<string, { w: number; d: number; l: number; gf: number; ga: number; total: number }> = {};
               matches.filter(m => m.match_date).forEach(m => {
                 const month = m.match_date.substring(0, 7); // YYYY-MM
@@ -12803,7 +12845,7 @@ export default function App() {
             })()}
 
             {/* Option 4: Home vs Away Analysis */}
-            {matches.length > 0 && (() => {
+            {isSectionVisible('section-home-away') && matches.length > 0 && (() => {
               const homeMatches = matches.filter(m => (m.venue || 'home') === 'home');
               const awayMatches = matches.filter(m => m.venue === 'away');
               if (homeMatches.length === 0 && awayMatches.length === 0) return null;
@@ -12857,7 +12899,7 @@ export default function App() {
             })()}
 
             {/* Detailed Home/Away Stats */}
-            {matches.length > 0 && (() => {
+            {isSectionVisible('section-home-away-detail') && matches.length > 0 && (() => {
               const homeMatches = matches.filter(m => (m.venue || 'home') === 'home');
               const awayMatches = matches.filter(m => m.venue === 'away');
               if (homeMatches.length === 0 && awayMatches.length === 0) return null;
@@ -13098,7 +13140,7 @@ export default function App() {
             })()}
 
             {/* Option 5: Dominance Index */}
-            {matches.length > 0 && matches.some(m => m.possession > 0) && (() => {
+            {isSectionVisible('section-dominance') && matches.length > 0 && matches.some(m => m.possession > 0) && (() => {
               const abbreviateOpp = (name: string): string => {
                 if (name.length <= 14) return name;
                 const words = name.split(/\s+/);
@@ -13257,7 +13299,7 @@ export default function App() {
             })()}
 
             {/* Option 11: Spider/Radar Chart */}
-            {teamStats && matches.length > 0 && (() => {
+            {isSectionVisible('section-team-profile') && teamStats && matches.length > 0 && (() => {
               const radarData = [
                 { stat: 'Possession', value: parseFloat(teamStats.average_possession) || 0, max: 80, description: 'Average ball possession percentage. Higher means more time on the ball. Max reference: 80%.', drillKey: 'possession' },
                 { stat: 'xG', value: (parseFloat(teamStats.xg) || 0) * 20, max: 60, description: 'Expected Goals per match ×20 for scaling. Measures the quality of chances created based on shot positions. Higher = better chance creation.', drillKey: 'xg' },
@@ -13314,7 +13356,7 @@ export default function App() {
             })()}
 
             {/* Option 7: Goal Partnerships (inline) */}
-            {matches.length > 0 && goalPartnershipsData?.partnerships?.length > 0 && (() => {
+            {isSectionVisible('section-partnerships') && matches.length > 0 && goalPartnershipsData?.partnerships?.length > 0 && (() => {
               const filtered = goalPartnershipsData.partnerships.filter((p: any) => Number(p.count) >= 2);
               if (filtered.length === 0) return null;
               return (
@@ -13382,7 +13424,7 @@ export default function App() {
             })()}
 
             {/* Option 6: Player Impact Score */}
-            {playerStats.length > 0 && matches.length > 0 && (() => {
+            {isSectionVisible('section-impact') && playerStats.length > 0 && matches.length > 0 && (() => {
               const impactScores = playerStats.map(p => {
                 const playerMatches = matches.filter(m => (m.player_stats || []).some(ps => ps.name === p.name));
                 const winsWithPlayer = playerMatches.filter(m => m.goals_for > m.goals_against).length;
@@ -13439,7 +13481,7 @@ export default function App() {
             })()}
 
             {/* Chart Section */}
-            {playerStats.some(p => p.goals > 0 || p.assists > 0) && (() => {
+            {isSectionVisible('section-contributions') && playerStats.some(p => p.goals > 0 || p.assists > 0) && (() => {
               const allContributors = [...playerStats].filter(p => p.goals > 0 || p.assists > 0).sort((a,b) => (b.goals + b.assists) - (a.goals + a.assists));
               const chartData = allContributors.slice(0, 5);
               return (
@@ -13536,7 +13578,7 @@ export default function App() {
             })()}
 
             {/* Position Pie Charts */}
-            {playerStats.length > 0 && (
+            {isSectionVisible('section-position-charts') && playerStats.length > 0 && (
               <div id="section-position-charts" style={sectionStyle('section-position-charts')} className="bg-[#12121c] rounded-2xl border border-gray-800 overflow-hidden shadow-lg shadow-black/30">
                 <div className="px-5 py-3 border-b border-gray-800 flex items-center gap-2">
                   <Users className="w-5 h-5" style={{ color: theme.primary }} />
@@ -13697,7 +13739,7 @@ export default function App() {
               </div>
             )}
             {/* Goal Timing Chart */}
-            {hasGoalTimingData && goalTimingChartData.some(d => d.goals > 0) && (
+            {isSectionVisible('section-goals-timing') && hasGoalTimingData && goalTimingChartData.some(d => d.goals > 0) && (
               <div id="section-goals-timing" style={sectionStyle('section-goals-timing')} className="bg-[#12121c] rounded-2xl border border-gray-800 overflow-hidden shadow-lg shadow-black/30">
                 <div className="px-5 py-3 border-b border-gray-800 flex items-center gap-2">
                   <Timer className="w-5 h-5" style={{ color: theme.primary }} />
@@ -13786,7 +13828,7 @@ export default function App() {
             )}
 
             {/* Streaks Widget */}
-            <div id="section-streaks" style={sectionStyle('section-streaks')} className="bg-[#12121c] rounded-2xl border border-gray-800 overflow-hidden shadow-lg shadow-black/30">
+            {isSectionVisible('section-streaks') && <div id="section-streaks" style={sectionStyle('section-streaks')} className="bg-[#12121c] rounded-2xl border border-gray-800 overflow-hidden shadow-lg shadow-black/30">
               <div className="px-5 py-3 border-b border-gray-800 flex items-center gap-2">
                 <Flame className="w-5 h-5 text-orange-400" />
                 <h3 className="text-lg font-bold text-white">Active Streaks</h3>
@@ -13901,11 +13943,11 @@ export default function App() {
                   )}
                 </div>
               </div>
-            </div>
+            </div>}
 
 
         {/* Option 13: Milestones */}
-        {matches.length > 0 && (() => {
+        {isSectionVisible('section-milestones') && matches.length > 0 && (() => {
           const totalGoals = matches.reduce((a, m) => a + m.goals_for, 0);
           const totalWins = matches.filter(m => m.goals_for > m.goals_against).length;
           const totalCS = matches.filter(m => m.goals_against === 0).length;
@@ -13972,7 +14014,7 @@ export default function App() {
         })()}
 
         {/* Option 14: End of Season Prediction (League Only) */}
-        {matches.length >= 5 && matches.some(m => m.match_date) && (() => {
+        {isSectionVisible('section-projection') && matches.length >= 5 && matches.some(m => m.match_date) && (() => {
           // All projections are league-only to avoid inflating with CL/cup games
           const leagueMatchesForProj = matches.filter(m => LEAGUE_COMPETITIONS.has(m.competition));
           if (leagueMatchesForProj.length < 3) return null;
@@ -14135,7 +14177,7 @@ export default function App() {
         })()}
 
         {/* Option 10: Season Timeline */}
-        {matches.length > 0 && matches.some(m => m.match_date) && (() => {
+        {isSectionVisible('section-timeline') && matches.length > 0 && matches.some(m => m.match_date) && (() => {
           const timelineMatches = [...matches].filter(m => m.match_date).sort((a, b) => a.match_date.localeCompare(b.match_date));
           if (timelineMatches.length === 0) return null;
           let cumulativeForm = 0;
@@ -14206,7 +14248,7 @@ export default function App() {
         })()}
 
         {/* Rival Manager Widget */}
-        {seasonManagers.length > 0 && (() => {
+        {isSectionVisible('section-rival-manager') && seasonManagers.length > 0 && (() => {
           const bestManager = seasonManagers[0];
           if (!bestManager || bestManager.allTime.total < 2) return null;
           // Compute extra stats from matches for this manager
@@ -14377,7 +14419,7 @@ export default function App() {
         })()}
 
         {/* Rival Teams (Season) */}
-        {matches.length > 0 && (() => {
+        {isSectionVisible('section-rival-teams') && matches.length > 0 && (() => {
           // Build opponent stats from current season matches
           const oppMap: Record<string, { name: string; w: number; d: number; l: number; gf: number; ga: number; matches: number }> = {};
           matches.forEach(m => {
@@ -14464,7 +14506,7 @@ export default function App() {
         })()}
 
         {/* Clutch Players (Season) */}
-        {clutchData && selectedSeason && (clutchData.clutchPlayers?.length > 0 || clutchData.lateGoals?.length > 0) && (
+        {isSectionVisible('section-clutch-players') && clutchData && selectedSeason && (clutchData.clutchPlayers?.length > 0 || clutchData.lateGoals?.length > 0) && (
           <div id="section-clutch-players" style={sectionStyle('section-clutch-players')} className="bg-[#12121c] rounded-2xl border border-gray-800 overflow-hidden shadow-lg shadow-black/30">
             <div className="px-5 py-3 border-b border-gray-800 flex items-center gap-2">
               <Zap className="w-5 h-5 text-amber-400" />
@@ -14629,7 +14671,7 @@ export default function App() {
         )}
 
         {/* Player Appearances Section */}
-        {playerStats.length > 0 && (() => {
+        {isSectionVisible('section-appearances') && playerStats.length > 0 && (() => {
           const sortedByApps = [...playerStats].sort((a, b) => b.matches_played - a.matches_played);
           const displayedApps = sortedByApps.slice(0, 5);
 
@@ -14761,7 +14803,7 @@ export default function App() {
         })()}
 
         {/* Player Milestones */}
-        {matches.length > 0 && (() => {
+        {isSectionVisible('section-player-milestones') && matches.length > 0 && (() => {
           const goalThresholds = [10, 15, 20, 25, 30, 40, 50];
           const assistThresholds = [5, 10, 15, 20];
           const appThresholds = [25, 30, 40, 50];
@@ -14842,7 +14884,7 @@ export default function App() {
         })()}
 
         {/* Transfers Section */}
-        {transfersData && (
+        {isSectionVisible('section-transfers') && transfersData && (
           <div id="section-transfers" style={sectionStyle('section-transfers')} className="bg-[#12121c] rounded-2xl border border-gray-800 p-3 sm:p-5 shadow-lg shadow-black/30">
             <h2 className="text-lg font-bold flex items-center gap-2 text-white mb-3">
               <GitBranch className="w-5 h-5" style={{ color: theme.primary }} />
@@ -14944,6 +14986,21 @@ export default function App() {
             </div>
           </div>
         )}
+
+        {/* Category Headers */}
+        {selectedSeason && matches.length > 0 && SECTION_CATEGORIES.map(cat => (
+          <div key={cat.id} style={{ order: categoryHeaderOrder(cat.id) }}
+            className="w-full cursor-pointer select-none group"
+            onClick={() => toggleCategory(cat.id)}>
+            <div className="flex items-center gap-2 py-2.5 px-3 rounded-xl hover:bg-gray-800/40 transition-colors border border-transparent hover:border-gray-800">
+              <ChevronRight className={cn("w-4 h-4 text-gray-500 transition-transform duration-200", expandedCategories.has(cat.id) && "rotate-90")} />
+              <span className="text-base">{cat.emoji}</span>
+              <span className="text-sm font-semibold text-gray-300 group-hover:text-white transition-colors">{cat.label}</span>
+              <span className="text-[10px] text-gray-600">({cat.sections.length})</span>
+              <div className="flex-1 border-b border-gray-800/50 ml-2" />
+            </div>
+          </div>
+        ))}
 
         {/* Upload Section at the bottom */}
         <div
