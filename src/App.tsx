@@ -5220,7 +5220,7 @@ export default function App() {
 
             {/* Trophy Cabinet */}
             {hofTab === 'trophies' && (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                 {Object.entries(hallOfFameData.trophies).map(([key, trophy]: [string, any]) => {
                   const totalCount = trophy.years.length + trophy.fmYears.length;
                   if (totalCount === 0) return null;
@@ -5385,7 +5385,7 @@ export default function App() {
 
             {/* Legends */}
             {hofTab === 'legends' && (
-              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-4">
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 lg:grid-cols-6 gap-4">
                 {hallOfFameData.legends.filter((l: any) => l.name).map((legend: any, i: number) => {
                   const rawEntry = hallOfFameData.rawEntries?.find((e: any) => e.category === 'legend' && e.player_name === legend.name);
                   return (
@@ -5476,9 +5476,9 @@ export default function App() {
                 editHofPlayer(rawEntry, { name, category: 'most_appearances' });
               };
               return (
-              <div className="space-y-5">
+              <div className="space-y-5 lg:grid lg:grid-cols-2 lg:gap-6 lg:space-y-0">
                 {activeCats.length === 0 ? (
-                  <div className="bg-[#12121c] rounded-2xl border border-gray-800 px-5 py-8 text-center text-gray-500 text-sm">No milestones achieved yet</div>
+                  <div className="bg-[#12121c] rounded-2xl border border-gray-800 px-5 py-8 text-center text-gray-500 text-sm lg:col-span-2">No milestones achieved yet</div>
                 ) : activeCats.map(cat => {
                   const top3 = cat.players.slice(0, 3);
                   const rest = cat.players.slice(3, 10);
@@ -6568,11 +6568,12 @@ export default function App() {
               ))}
             </div>
 
-            {/* Advanced Stats */}
+            {/* Advanced Stats + Trophies (side-by-side on desktop) */}
+            <div className="lg:grid lg:grid-cols-3 lg:gap-4">
             {teamOverviewData.stats.advancedMatchCount > 0 && (
-            <div id="home-advanced" style={homeSectionStyle('home-advanced')} className="bg-[#12121c] rounded-2xl border border-gray-800 p-3 sm:p-4">
+            <div id="home-advanced" style={homeSectionStyle('home-advanced')} className="bg-[#12121c] rounded-2xl border border-gray-800 p-3 sm:p-4 lg:col-span-2">
               <span className="uppercase tracking-widest text-[10px] text-gray-500 font-semibold mb-3 block">Advanced Stats</span>
-              <div className="grid grid-cols-4 gap-2">
+              <div className="grid grid-cols-4 lg:grid-cols-5 gap-2">
                 {[
                   { label: 'Possession', value: teamOverviewData.stats.avgPossession > 0 ? `${teamOverviewData.stats.avgPossession.toFixed(1)}%` : '-', statKey: 'possession', unit: '%', higherIsBetter: true },
                   { label: 'xG', value: teamOverviewData.stats.avgXg > 0 ? teamOverviewData.stats.avgXg.toFixed(2) : '-', statKey: 'xg', higherIsBetter: true },
@@ -6786,6 +6787,7 @@ export default function App() {
                 )}
               </AnimatePresence>
             </div>
+            </div>{/* end advanced+trophies desktop grid */}
 
             {/* All-Time Best Streaks */}
             {teamOverviewData.allTimeStreaks && (
@@ -11639,8 +11641,10 @@ export default function App() {
         )}
 
         {selectedSeason && (<>
-        {/* Last Match Widget */}
-        <div id="section-last-match" style={sectionStyle('section-last-match')} className="bg-[#12121c] rounded-2xl border border-gray-800 overflow-hidden shadow-lg shadow-black/30 cursor-pointer hover:border-gray-700 transition-colors" onClick={() => lastMatch && setViewingMatchId(lastMatch.id)}>
+        {/* Desktop split: Match List (left) + Last Match & League Table (right) */}
+        <div style={sectionStyle('section-matches')} className="lg:grid lg:grid-cols-[3fr_2fr] lg:gap-4">
+        {/* Last Match Widget - on mobile appears first, on desktop goes to right column */}
+        <div id="section-last-match" className="bg-[#12121c] rounded-2xl border border-gray-800 overflow-hidden shadow-lg shadow-black/30 cursor-pointer hover:border-gray-700 transition-colors mb-3 sm:mb-5 lg:mb-0 lg:order-2" onClick={() => lastMatch && setViewingMatchId(lastMatch.id)}>
           <div className="px-5 py-3 border-b border-gray-800 flex items-center gap-2">
             <Swords className="w-5 h-5" style={{ color: theme.primary }} />
             <h2 className="text-lg font-bold text-white">Last Match</h2>
@@ -11758,7 +11762,7 @@ export default function App() {
         </div>
 
         {/* Matches List */}
-        <div id="section-matches" style={sectionStyle('section-matches')} className="bg-[#12121c] rounded-2xl border border-gray-800 overflow-hidden shadow-lg shadow-black/30">
+        <div id="section-matches" className="bg-[#12121c] rounded-2xl border border-gray-800 overflow-hidden shadow-lg shadow-black/30 lg:order-1">
           <div className="px-5 py-3 border-b border-gray-800 flex items-center gap-2">
             <Calendar className="w-5 h-5" style={{ color: theme.primary }} />
             <h2 className="text-lg font-bold text-white">Matches</h2>
@@ -12083,11 +12087,12 @@ export default function App() {
             )}
           </div>
         </div>
+        </div>{/* end desktop split wrapper */}
 
             {/* Team Stats Grid */}
             <div id="section-advanced-stats" style={sectionStyle('section-advanced-stats')} className="bg-[#12121c] rounded-2xl border border-gray-800 p-3 sm:p-4 shadow-lg shadow-black/30">
               <span className="uppercase tracking-widest text-[10px] text-gray-500 font-semibold mb-3 block">Advanced Stats</span>
-              <div className="grid grid-cols-4 sm:grid-cols-5 gap-2 sm:gap-3">
+              <div className="grid grid-cols-4 sm:grid-cols-5 lg:grid-cols-10 gap-2 sm:gap-3">
                 {[
                   { label: 'Possession', value: teamStats?.average_possession ? `${teamStats.average_possession}%` : '-', key: 'possession' },
                   { label: 'xG', value: teamStats?.xg || '-', key: 'xg' },
