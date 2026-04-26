@@ -6505,21 +6505,19 @@ export default function App() {
             )}
 
             {/* Trophies - Summary by Competition */}
-            <div id="home-trophies" style={homeSectionStyle('home-trophies')} className="bg-[#12121c] rounded-xl border border-gray-800 p-4">
-              <div
-                className="flex items-center justify-between cursor-pointer"
+            <div id="home-trophies" style={homeSectionStyle('home-trophies')} className="bg-[#12121c] rounded-2xl border border-gray-800 overflow-hidden">
+              <button
+                className="w-full flex items-center justify-between px-4 py-3 hover:bg-gray-800/30 transition-all"
                 onClick={() => setTrophySectionExpanded(!trophySectionExpanded)}
               >
-                <p className="text-[10px] sm:text-xs text-gray-400 uppercase tracking-wider flex items-center gap-1 font-semibold">
-                  <Trophy className="w-3.5 h-3.5 text-amber-400" /> Trophies & Achievements
-                </p>
-                <div className="flex items-center gap-2">
+                <span className="flex items-center gap-2 text-sm font-semibold text-white">
+                  🏆 Trophies & Achievements
                   {teamOverviewData.trophies.filter((t: any) => t.result === 'winner' || t.result === 'position-1').length > 0 && (
-                    <span className="text-amber-400 font-bold text-lg">{teamOverviewData.trophies.filter((t: any) => t.result === 'winner' || t.result === 'position-1').length} <span className="text-xs font-normal text-amber-500/60">titles</span></span>
+                    <span className="text-[10px] text-amber-400 bg-amber-500/15 px-2 py-0.5 rounded-full font-bold">{teamOverviewData.trophies.filter((t: any) => t.result === 'winner' || t.result === 'position-1').length} titles</span>
                   )}
-                  <ChevronDown className={cn("w-4 h-4 text-gray-500 transition-transform", trophySectionExpanded && "rotate-180")} />
-                </div>
-              </div>
+                </span>
+                <span className="text-gray-400 text-xs">{trophySectionExpanded ? '▾' : '▸'}</span>
+              </button>
 
               {/* Trophy summary by competition - always visible */}
               {teamOverviewData.trophies.length > 0 && (() => {
@@ -14947,100 +14945,76 @@ export default function App() {
         <div
           id="section-upload"
           style={sectionStyle('section-upload')}
-          className={`bg-[#12121c] rounded-2xl border-2 overflow-hidden shadow-lg shadow-black/30 transition-colors ${isDraggingOver ? 'border-emerald-500 bg-emerald-500/5' : 'border-gray-800'}`}
+          className={cn("rounded-2xl border-2 border-dashed overflow-hidden transition-colors bg-[#0a0a15]", isDraggingOver ? 'border-emerald-500 bg-emerald-500/5' : 'border-gray-700')}
           onDragEnter={handleDragEnter}
           onDragLeave={handleDragLeave}
           onDragOver={handleDragOver}
           onDrop={handleDrop}
           onPaste={handlePaste}
         >
-          <div className="p-4 sm:p-5 border-b border-gray-800" style={{ backgroundColor: theme.primary + '10' }}>
-            <h2 className="text-base sm:text-lg font-bold text-white flex items-center gap-2">
-              <Upload className="w-5 h-5" style={{ color: theme.primary }} />
-              Upload Match Stats
-            </h2>
-            <p className="text-xs sm:text-sm text-gray-400 mt-1">
-              Upload, drag & drop, or paste (Ctrl+V) screenshots. Claude will extract them automatically.
-            </p>
-          </div>
-          <div className="p-4 sm:p-5">
+          <div className="p-5 sm:p-6">
             <div className="space-y-4">
-              {isDraggingOver && (
-                <div className="flex items-center justify-center h-32 border-2 border-emerald-500 border-dashed rounded-lg bg-emerald-500/10">
+              {isDraggingOver ? (
+                <div className="flex items-center justify-center h-32">
                   <div className="text-center">
-                    <Upload className="w-10 h-10 mx-auto mb-2 text-emerald-400" />
+                    <div className="text-4xl mb-2">📷</div>
                     <p className="text-sm font-semibold text-emerald-400">Drop images here</p>
                   </div>
                 </div>
-              )}
-              {!isDraggingOver && uploadImages.length > 0 ? (
-                <div className="flex flex-wrap gap-4">
-                  {uploadImages.map((img, idx) => (
-                    <div key={idx} className="relative inline-block">
-                      <img
-                        src={img}
-                        alt={`Uploaded stats ${idx + 1}`}
-                        className="max-h-32 sm:max-h-48 rounded-md border border-gray-700 cursor-pointer hover:opacity-80 transition-opacity"
-                        onClick={(e) => { e.stopPropagation(); setLightboxImage(img); }}
-                      />
-                      <button
-                        onClick={() => setUploadImages(prev => prev.filter((_, i) => i !== idx))}
-                        className="absolute -top-2 -right-2 bg-gray-800 rounded-full p-1 shadow-md border border-gray-600 hover:bg-gray-700 text-gray-300"
-                      >
-                        <X className="w-4 h-4" />
-                      </button>
-                    </div>
-                  ))}
-                  {uploadImages.length < 20 && (
-                    <div className="flex items-center justify-center w-24 h-24 sm:w-32 sm:h-32 gap-1">
-                      <label className="flex flex-col items-center justify-center w-full h-full border-2 border-gray-700 border-dashed rounded-lg cursor-pointer bg-[#0f0f1a] hover:bg-gray-800/50 transition-colors">
+              ) : uploadImages.length > 0 ? (
+                <div>
+                  <div className="flex flex-wrap gap-3">
+                    {uploadImages.map((img, idx) => (
+                      <div key={idx} className="relative inline-block">
+                        <img
+                          src={img}
+                          alt={`Uploaded stats ${idx + 1}`}
+                          className="max-h-28 sm:max-h-40 rounded-lg border border-gray-700 cursor-pointer hover:opacity-80 transition-opacity"
+                          onClick={(e) => { e.stopPropagation(); setLightboxImage(img); }}
+                        />
+                        <button
+                          onClick={() => setUploadImages(prev => prev.filter((_, i) => i !== idx))}
+                          className="absolute -top-2 -right-2 bg-gray-800 rounded-full p-1 shadow-md border border-gray-600 hover:bg-gray-700 text-gray-300"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    ))}
+                    {uploadImages.length < 20 && (
+                      <label className="flex flex-col items-center justify-center w-20 h-20 border-2 border-gray-700 border-dashed rounded-xl cursor-pointer bg-[#12121c] hover:bg-gray-800/50 transition-colors">
                         <Plus className="w-5 h-5 text-gray-500" />
-                        <span className="text-[10px] text-gray-600 mt-0.5">Gallery</span>
+                        <span className="text-[9px] text-gray-600 mt-0.5">Add</span>
                         <input type="file" className="hidden" accept="image/*" multiple onChange={handleImageUpload} />
                       </label>
-                      <label className="flex flex-col items-center justify-center w-full h-full border-2 border-gray-700 border-dashed rounded-lg cursor-pointer bg-[#0f0f1a] hover:bg-gray-800/50 transition-colors">
-                        <Camera className="w-5 h-5 text-gray-500" />
-                        <span className="text-[10px] text-gray-600 mt-0.5">Camera</span>
-                        <input type="file" className="hidden" accept="image/*" capture="environment" onChange={handleImageUpload} />
-                      </label>
-                    </div>
-                  )}
+                    )}
+                  </div>
                 </div>
-              ) : !isDraggingOver && (
-                <div className="flex items-center justify-center w-full gap-3">
-                  <label className="flex flex-col items-center justify-center flex-1 h-32 border-2 border-gray-700 border-dashed rounded-lg cursor-pointer bg-[#0f0f1a] hover:bg-gray-800/50 transition-colors">
-                    <div className="flex flex-col items-center justify-center pt-5 pb-6">
-                      <ImageIcon className="w-8 h-8 mb-3 text-gray-500" />
-                      <p className="mb-2 text-sm text-gray-400"><span className="font-semibold">Upload, drop, or paste</span></p>
-                      <p className="text-xs text-gray-600">PNG, JPG up to 10MB</p>
-                    </div>
-                    <input type="file" className="hidden" accept="image/*" multiple onChange={handleImageUpload} />
-                  </label>
-                  <label className="flex flex-col items-center justify-center w-28 h-32 border-2 border-gray-700 border-dashed rounded-lg cursor-pointer bg-[#0f0f1a] hover:bg-gray-800/50 transition-colors">
-                    <Camera className="w-8 h-8 mb-2 text-gray-500" />
-                    <p className="text-sm text-gray-400 font-semibold">Camera</p>
-                    <input type="file" className="hidden" accept="image/*" capture="environment" onChange={handleImageUpload} />
-                  </label>
-                  <button
-                    onClick={() => setShowGoogleDriveModal(true)}
-                    className="flex flex-col items-center justify-center w-28 h-32 border-2 border-gray-700 border-dashed rounded-lg cursor-pointer bg-[#0f0f1a] hover:bg-gray-800/50 transition-colors"
-                  >
-                    <svg className="w-8 h-8 mb-2" viewBox="0 0 87.3 78" xmlns="http://www.w3.org/2000/svg">
-                      <path d="M6.6 66.85l3.85 6.65c.8 1.4 1.95 2.5 3.3 3.3l13.75-23.8H0c0 1.55.4 3.1 1.2 4.5z" fill="#0066DA"/>
-                      <path d="M43.65 25L29.9 1.2c-1.35.8-2.5 1.9-3.3 3.3l-25.4 44a9.06 9.06 0 0 0-1.2 4.5h27.5z" fill="#00AC47"/>
-                      <path d="M73.55 76.8c1.35-.8 2.5-1.9 3.3-3.3l1.6-2.75 7.65-13.25c.8-1.4 1.2-2.95 1.2-4.5H59.85L73.55 76.8z" fill="#EA4335"/>
-                      <path d="M43.65 25L57.4 1.2C56.05.4 54.5 0 52.85 0H34.4c-1.65 0-3.2.45-4.5 1.2L43.65 25z" fill="#00832D"/>
-                      <path d="M59.85 53h-32.2L13.9 76.8c1.35.8 2.9 1.2 4.5 1.2h22.5c1.65 0 3.2-.45 4.5-1.2L59.85 53z" fill="#2684FC"/>
-                      <path d="M73.4 26.5l-12.7-22c-.8-1.4-1.95-2.5-3.3-3.3L43.65 25l16.2 28h27.45c0-1.55-.4-3.1-1.2-4.5z" fill="#FFBA00"/>
-                    </svg>
-                    <p className="text-sm text-gray-400 font-semibold">Drive</p>
-                  </button>
+              ) : (
+                <div className="text-center py-4">
+                  <div className="text-3xl mb-2">📷</div>
+                  <div className="text-white font-bold text-sm mb-1">Upload Match Screenshot</div>
+                  <div className="text-gray-500 text-xs mb-3">Drag & drop, paste, or tap to select</div>
+                  <div className="flex items-center justify-center gap-2">
+                    <label className="px-4 py-2 rounded-xl text-xs font-semibold border border-gray-700 bg-[#12121c] text-gray-300 cursor-pointer hover:border-gray-500 transition-colors">
+                      📁 Gallery
+                      <input type="file" className="hidden" accept="image/*" multiple onChange={handleImageUpload} />
+                    </label>
+                    <label className="px-4 py-2 rounded-xl text-xs font-semibold border border-gray-700 bg-[#12121c] text-gray-300 cursor-pointer hover:border-gray-500 transition-colors">
+                      📸 Camera
+                      <input type="file" className="hidden" accept="image/*" capture="environment" onChange={handleImageUpload} />
+                    </label>
+                    <button onClick={() => setShowGoogleDriveModal(true)}
+                      className="px-4 py-2 rounded-xl text-xs font-semibold border border-gray-700 bg-[#12121c] text-gray-300 cursor-pointer hover:border-gray-500 transition-colors">
+                      ☁️ Drive
+                    </button>
+                  </div>
                 </div>
               )}
 
               <textarea
-                className="w-full h-24 border border-gray-700 bg-[#0f0f1a] text-white rounded-lg p-3 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent resize-none placeholder-gray-500"
-                placeholder="Or paste match stats here... e.g., 'Won 3-1 against Hapoel Tel Aviv in Ligat Ha'Al. Goals: David (2), Pierrot. Possession 60%...'"
+                className="w-full rounded-xl border border-gray-700 bg-[#12121c] text-sm text-gray-300 p-3 resize-none focus:outline-none focus:border-gray-500 placeholder-gray-600"
+                rows={2}
+                placeholder="Or paste match data here..."
                 value={uploadText}
                 onChange={(e) => setUploadText(e.target.value)}
                 onPaste={handlePaste}
