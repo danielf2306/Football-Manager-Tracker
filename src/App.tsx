@@ -5343,20 +5343,20 @@ export default function App() {
               };
               const categories = [
                 { key: 'goal', title: 'Goals', color: 'text-emerald-400', bg: 'bg-emerald-500', border: 'border-emerald-500/30', emoji: '⚽',
-                  players: allP.filter((p: any) => highestMilestone(p.goals, goalThresholds) > 0)
-                    .map((p: any) => ({ name: p.name, actual: p.goals, milestone: highestMilestone(p.goals, goalThresholds) }))
+                  players: allP.filter((p: any) => highestMilestone(Number(p.goals), goalThresholds) > 0)
+                    .map((p: any) => ({ name: p.name, actual: Number(p.goals), milestone: highestMilestone(Number(p.goals), goalThresholds) }))
                     .sort((a: any, b: any) => b.actual - a.actual) },
                 { key: 'assist', title: 'Assists', color: 'text-blue-400', bg: 'bg-blue-500', border: 'border-blue-500/30', emoji: '🅰️',
-                  players: allP.filter((p: any) => highestMilestone(p.assists, assistThresholds) > 0)
-                    .map((p: any) => ({ name: p.name, actual: p.assists, milestone: highestMilestone(p.assists, assistThresholds) }))
+                  players: allP.filter((p: any) => highestMilestone(Number(p.assists), assistThresholds) > 0)
+                    .map((p: any) => ({ name: p.name, actual: Number(p.assists), milestone: highestMilestone(Number(p.assists), assistThresholds) }))
                     .sort((a: any, b: any) => b.actual - a.actual) },
                 { key: 'appearance', title: 'Appearances', color: 'text-amber-400', bg: 'bg-amber-500', border: 'border-amber-500/30', emoji: '👕',
-                  players: allP.filter((p: any) => highestMilestone(p.matches, appThresholds) > 0)
-                    .map((p: any) => ({ name: p.name, actual: p.matches, milestone: highestMilestone(p.matches, appThresholds) }))
+                  players: allP.filter((p: any) => highestMilestone(Number(p.matches), appThresholds) > 0)
+                    .map((p: any) => ({ name: p.name, actual: Number(p.matches), milestone: highestMilestone(Number(p.matches), appThresholds) }))
                     .sort((a: any, b: any) => b.actual - a.actual) },
                 { key: 'contribution', title: 'Goal Contributions', color: 'text-purple-400', bg: 'bg-purple-500', border: 'border-purple-500/30', emoji: '🌟',
-                  players: allP.filter((p: any) => highestMilestone(p.goals + p.assists, contribThresholds) > 0)
-                    .map((p: any) => ({ name: p.name, actual: p.goals + p.assists, milestone: highestMilestone(p.goals + p.assists, contribThresholds) }))
+                  players: allP.filter((p: any) => highestMilestone(Number(p.goals) + Number(p.assists), contribThresholds) > 0)
+                    .map((p: any) => ({ name: p.name, actual: Number(p.goals) + Number(p.assists), milestone: highestMilestone(Number(p.goals) + Number(p.assists), contribThresholds) }))
                     .sort((a: any, b: any) => b.actual - a.actual) },
               ];
               const activeCats = categories.filter(c => c.players.length > 0);
