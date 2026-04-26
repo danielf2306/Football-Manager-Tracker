@@ -1574,7 +1574,7 @@ export default function App() {
   const [homeAppsSort, setHomeAppsSort] = useState<'matches' | 'goals' | 'assists' | 'avgRating'>('matches');
 
   // Section layout reorder
-  const DEFAULT_SECTION_ORDER = ['section-totals', 'section-last-match', 'section-matches', 'section-advanced-stats', 'section-top-scorers', 'section-contributions', 'section-position-charts', 'section-streaks', 'section-ratings', 'section-momentum-form', 'section-home-away', 'section-home-away-detail', 'section-goals-timing', 'section-partnerships', 'section-impact', 'section-perf-month', 'section-milestones', 'section-rival-manager', 'section-rival-teams', 'section-clutch-players', 'section-timeline', 'section-projection', 'section-team-profile', 'section-dominance', 'section-half-season', 'section-league-table', 'section-appearances', 'section-transfers', 'section-upload'];
+  const DEFAULT_SECTION_ORDER = ['section-totals', 'section-last-match', 'section-matches', 'section-advanced-stats', 'section-top-scorers', 'section-contributions', 'section-position-charts', 'section-streaks', 'section-ratings', 'section-momentum-form', 'section-home-away', 'section-home-away-detail', 'section-goals-timing', 'section-partnerships', 'section-impact', 'section-perf-month', 'section-milestones', 'section-rival-manager', 'section-rival-teams', 'section-clutch-players', 'section-timeline', 'section-projection', 'section-team-profile', 'section-dominance', 'section-half-season', 'section-league-table', 'section-appearances', 'section-player-milestones', 'section-transfers', 'section-upload'];
   const [sectionOrder, setSectionOrder] = useState<string[]>(() => {
     try {
       const saved = localStorage.getItem('fm-section-order');
@@ -1677,6 +1677,7 @@ export default function App() {
     'section-half-season': 'Half-Season Comparison',
     'section-league-table': 'League Table',
     'section-appearances': 'Appearances',
+    'section-player-milestones': 'Player Milestones',
     'section-transfers': 'Transfer Window',
     'section-upload': 'Upload Stats',
   };
@@ -5289,50 +5290,46 @@ export default function App() {
             {/* Milestones */}
             {hofTab === 'milestones' && (() => {
               const milestones = hallOfFameData.milestones || [];
-              const typeConfig: Record<string, { label: string; color: string; emoji: string }> = {
-                goal: { label: 'Goals', color: 'text-emerald-400', emoji: '⚽' },
-                assist: { label: 'Assists', color: 'text-blue-400', emoji: '🅰️' },
-                appearance: { label: 'Appearances', color: 'text-amber-400', emoji: '👕' },
-                contribution: { label: 'G+A', color: 'text-purple-400', emoji: '🌟' },
-              };
-              const topMilestones = milestones.slice(0, 30);
+              const categories = [
+                { key: 'goal', title: 'Goals', color: 'text-emerald-400', emoji: '⚽' },
+                { key: 'assist', title: 'Assists', color: 'text-blue-400', emoji: '🅰️' },
+                { key: 'appearance', title: 'Appearances', color: 'text-amber-400', emoji: '👕' },
+                { key: 'contribution', title: 'Goal Contributions', color: 'text-purple-400', emoji: '🌟' },
+              ];
+              const grouped: Record<string, any[]> = { goal: [], assist: [], appearance: [], contribution: [] };
+              milestones.forEach((m: any) => grouped[m.type]?.push(m));
+              Object.values(grouped).forEach(arr => arr.sort((a: any, b: any) => b.value - a.value));
+              const activeCats = categories.filter(c => grouped[c.key].length > 0);
               return (
-              <div className="bg-[#12121c] rounded-2xl border border-gray-800 overflow-hidden">
-                <div className="px-5 py-3 border-b border-gray-800">
-                  <h3 className="text-lg font-bold text-white flex items-center gap-2"><Target className="w-5 h-5 text-purple-400" /> Personal Milestones</h3>
-                  <p className="text-[10px] text-gray-500 mt-1">{milestones.length} milestones achieved · Showing top {Math.min(topMilestones.length, milestones.length)}</p>
+              <div className="space-y-4">
+                <div className="text-center">
+                  <p className="text-[10px] text-gray-500">{milestones.length} career milestones achieved</p>
                 </div>
-                {topMilestones.length === 0 ? (
-                  <div className="px-5 py-8 text-center text-gray-500 text-sm">No milestones achieved yet</div>
-                ) : (
-                  <div className="divide-y divide-gray-800/50 max-h-[60vh] overflow-y-auto">
-                    {topMilestones.map((m: any, i: number) => {
-                      const cfg = typeConfig[m.type] || typeConfig.goal;
-                      return (
-                      <div key={i} className="flex items-center gap-3 px-5 py-3 hover:bg-gray-800/30 transition-colors cursor-pointer"
-                        onClick={() => {
-                          const rawEntry = hallOfFameData.rawEntries?.find((e: any) => e.player_name === m.player);
-                          editHofPlayer(rawEntry, { name: m.player, category: 'most_appearances' });
-                        }}>
-                        <div className="flex-shrink-0 w-10 h-10 rounded-full flex items-center justify-center text-lg" style={{ backgroundColor: theme.primary + '15' }}>
-                          {cfg.emoji}
+                {activeCats.length === 0 ? (
+                  <div className="bg-[#12121c] rounded-2xl border border-gray-800 px-5 py-8 text-center text-gray-500 text-sm">No milestones achieved yet</div>
+                ) : activeCats.map(cat => (
+                  <div key={cat.key} className="bg-[#12121c] rounded-2xl border border-gray-800 overflow-hidden">
+                    <div className="px-5 py-3 border-b border-gray-800 flex items-center gap-2">
+                      <span className="text-lg">{cat.emoji}</span>
+                      <h3 className={cn("text-base font-bold", cat.color)}>{cat.title}</h3>
+                      <span className="text-[10px] text-gray-600 ml-auto">{grouped[cat.key].length}</span>
+                    </div>
+                    <div className="divide-y divide-gray-800/50 max-h-60 overflow-y-auto">
+                      {grouped[cat.key].map((m: any, i: number) => (
+                        <div key={i} className="flex items-center gap-3 px-5 py-2.5 hover:bg-gray-800/30 transition-colors cursor-pointer"
+                          onClick={() => {
+                            const rawEntry = hallOfFameData.rawEntries?.find((e: any) => e.player_name === m.player);
+                            editHofPlayer(rawEntry, { name: m.player, category: 'most_appearances' });
+                          }}>
+                          <span className={cn("text-sm font-extrabold w-10 text-right flex-shrink-0", cat.color)}>{m.value}</span>
+                          <span className="text-sm font-medium text-white truncate flex-1">{m.player}</span>
+                          <span className="text-[10px] text-gray-500 flex-shrink-0">vs {m.opponent} ({m.score})</span>
+                          <span className="text-[10px] text-gray-600 flex-shrink-0">{m.season}</span>
                         </div>
-                        <div className="flex-1 min-w-0">
-                          <p className="text-sm font-bold text-white truncate">
-                            {m.player} <span className={cn("font-extrabold", cfg.color)}>{m.value} {cfg.label}</span>
-                          </p>
-                          <p className="text-[10px] text-gray-500 truncate">
-                            vs {m.opponent} ({m.score}) · {m.date || m.season}
-                          </p>
-                        </div>
-                        <div className="flex-shrink-0 text-right">
-                          <span className="text-[10px] text-gray-600">{m.season}</span>
-                        </div>
-                      </div>
-                      );
-                    })}
+                      ))}
+                    </div>
                   </div>
-                )}
+                ))}
               </div>
               );
             })()}
@@ -14763,6 +14760,87 @@ export default function App() {
           );
         })()}
 
+        {/* Player Milestones */}
+        {matches.length > 0 && (() => {
+          const goalThresholds = [10, 15, 20, 25, 30, 40, 50];
+          const assistThresholds = [5, 10, 15, 20];
+          const appThresholds = [25, 30, 40, 50];
+          const contribThresholds = [15, 20, 25, 30, 40];
+          const sorted = [...matches].sort((a, b) => (a.match_date || '').localeCompare(b.match_date || '') || a.id - b.id);
+          const running: Record<string, { goals: number; assists: number; apps: number; nG: number; nA: number; nAp: number; nC: number }> = {};
+          const pMilestones: { player: string; type: string; value: number; label: string; opponent: string; date: string; score: string; color: string; emoji: string }[] = [];
+          const cfg: Record<string, { thresholds: number[]; tKey: string; label: string; color: string; emoji: string }> = {
+            goal: { thresholds: goalThresholds, tKey: 'nG', label: 'Goals', color: 'text-emerald-400', emoji: '⚽' },
+            assist: { thresholds: assistThresholds, tKey: 'nA', label: 'Assists', color: 'text-blue-400', emoji: '🅰️' },
+            appearance: { thresholds: appThresholds, tKey: 'nAp', label: 'Apps', color: 'text-amber-400', emoji: '👕' },
+            contribution: { thresholds: contribThresholds, tKey: 'nC', label: 'G+A', color: 'text-purple-400', emoji: '🌟' },
+          };
+          for (const m of sorted) {
+            (m.player_stats || []).forEach((ps: any) => {
+              if (!running[ps.name]) running[ps.name] = { goals: 0, assists: 0, apps: 0, nG: 0, nA: 0, nAp: 0, nC: 0 };
+              const r = running[ps.name];
+              r.goals += ps.goals || 0;
+              r.assists += ps.assists || 0;
+              r.apps += 1;
+              const contrib = r.goals + r.assists;
+              const score = `${m.goals_for}-${m.goals_against}`;
+              const check = (val: number, thresholds: number[], nKey: 'nG' | 'nA' | 'nAp' | 'nC', type: string) => {
+                const c = cfg[type];
+                while (r[nKey] < thresholds.length && val >= thresholds[r[nKey]]) {
+                  pMilestones.push({ player: ps.name, type, value: thresholds[r[nKey]], label: c.label, opponent: m.opponent, date: m.match_date, score, color: c.color, emoji: c.emoji });
+                  r[nKey]++;
+                }
+              };
+              check(r.goals, goalThresholds, 'nG', 'goal');
+              check(r.assists, assistThresholds, 'nA', 'assist');
+              check(r.apps, appThresholds, 'nAp', 'appearance');
+              check(contrib, contribThresholds, 'nC', 'contribution');
+            });
+          }
+          if (pMilestones.length === 0) return null;
+          const grouped: Record<string, typeof pMilestones> = { goal: [], assist: [], appearance: [], contribution: [] };
+          pMilestones.forEach(m => grouped[m.type]?.push(m));
+          Object.values(grouped).forEach(arr => arr.sort((a, b) => b.value - a.value));
+          const categories = [
+            { key: 'goal', title: 'Goals', emoji: '⚽', color: 'text-emerald-400' },
+            { key: 'assist', title: 'Assists', emoji: '🅰️', color: 'text-blue-400' },
+            { key: 'appearance', title: 'Appearances', emoji: '👕', color: 'text-amber-400' },
+            { key: 'contribution', title: 'Goal Contributions', emoji: '🌟', color: 'text-purple-400' },
+          ].filter(c => grouped[c.key].length > 0);
+          return (
+            <div id="section-player-milestones" style={sectionStyle('section-player-milestones')} className="bg-[#12121c] rounded-2xl border border-gray-800 p-3 sm:p-5 shadow-lg shadow-black/30">
+              <h2 className="text-lg font-bold mb-4 flex items-center gap-2 text-white">
+                <Sparkles className="w-5 h-5 text-purple-400" />
+                Player Milestones
+                <span className="text-[10px] text-gray-500 font-normal ml-1">{pMilestones.length} achieved</span>
+              </h2>
+              <div className="space-y-4">
+                {categories.map(cat => (
+                  <div key={cat.key}>
+                    <h3 className={cn("text-xs font-bold mb-2 flex items-center gap-1.5", cat.color)}>
+                      <span>{cat.emoji}</span> {cat.title}
+                    </h3>
+                    <div className="space-y-1">
+                      {grouped[cat.key].map((m, i) => (
+                        <div key={i} className="flex items-center gap-2 px-3 py-2 bg-[#0a0a15] rounded-lg hover:bg-gray-800/40 transition-colors cursor-pointer"
+                          onClick={() => {
+                            const p = playerStats.find(ps => ps.name === m.player);
+                            if (p) setSelectedPlayerCard(p);
+                          }}>
+                          <span className={cn("text-sm font-extrabold w-8 text-right flex-shrink-0", m.color)}>{m.value}</span>
+                          <span className="text-sm font-medium text-white truncate flex-1">{m.player}</span>
+                          <span className="text-[10px] text-gray-500 flex-shrink-0">vs {m.opponent} ({m.score})</span>
+                          {m.date && <span className="text-[10px] text-gray-600 flex-shrink-0">{m.date}</span>}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          );
+        })()}
+
         {/* Transfers Section */}
         {transfersData && (
           <div id="section-transfers" style={sectionStyle('section-transfers')} className="bg-[#12121c] rounded-2xl border border-gray-800 p-3 sm:p-5 shadow-lg shadow-black/30">
@@ -15102,6 +15180,7 @@ export default function App() {
                       'section-half-season': <BarChart3 className="w-3.5 h-3.5" />,
                       'section-league-table': <Trophy className="w-3.5 h-3.5" />,
                       'section-appearances': <Users className="w-3.5 h-3.5" />,
+                      'section-player-milestones': <Sparkles className="w-3.5 h-3.5" />,
                       'section-transfers': <GitBranch className="w-3.5 h-3.5" />,
                       'section-upload': <Upload className="w-3.5 h-3.5" />,
                     };
@@ -15332,6 +15411,7 @@ export default function App() {
                     { id: 'section-half-season', label: 'Half-Season Comparison', icon: <BarChart3 className="w-3.5 h-3.5" /> },
                     { id: 'section-league-table', label: 'League Table', icon: <Trophy className="w-3.5 h-3.5" /> },
                     { id: 'section-appearances', label: 'Appearances', icon: <Users className="w-3.5 h-3.5" /> },
+                    { id: 'section-player-milestones', label: 'Player Milestones', icon: <Sparkles className="w-3.5 h-3.5" /> },
                     { id: 'section-transfers', label: 'Transfer Window', icon: <GitBranch className="w-3.5 h-3.5" /> },
                     { id: 'section-upload', label: 'Upload Stats', icon: <Upload className="w-3.5 h-3.5" /> },
                   ] : [
