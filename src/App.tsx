@@ -14870,76 +14870,86 @@ export default function App() {
           const assistThresholds = [5, 10, 15, 20];
           const appThresholds = [25, 30, 40, 50];
           const contribThresholds = [15, 20, 25, 30, 40];
-          const sorted = [...matches].sort((a, b) => (a.match_date || '').localeCompare(b.match_date || '') || a.id - b.id);
-          const running: Record<string, { goals: number; assists: number; apps: number; nG: number; nA: number; nAp: number; nC: number }> = {};
-          const pMilestones: { player: string; type: string; value: number; label: string; opponent: string; date: string; score: string; color: string; emoji: string }[] = [];
-          const cfg: Record<string, { thresholds: number[]; tKey: string; label: string; color: string; emoji: string }> = {
-            goal: { thresholds: goalThresholds, tKey: 'nG', label: 'Goals', color: 'text-emerald-400', emoji: '⚽' },
-            assist: { thresholds: assistThresholds, tKey: 'nA', label: 'Assists', color: 'text-blue-400', emoji: '🅰️' },
-            appearance: { thresholds: appThresholds, tKey: 'nAp', label: 'Apps', color: 'text-amber-400', emoji: '👕' },
-            contribution: { thresholds: contribThresholds, tKey: 'nC', label: 'G+A', color: 'text-purple-400', emoji: '🌟' },
+          const highestMilestone = (val: number, thresholds: number[]) => {
+            let best = 0;
+            for (const t of thresholds) { if (val >= t) best = t; }
+            return best;
           };
-          for (const m of sorted) {
-            (m.player_stats || []).forEach((ps: any) => {
-              if (!running[ps.name]) running[ps.name] = { goals: 0, assists: 0, apps: 0, nG: 0, nA: 0, nAp: 0, nC: 0 };
-              const r = running[ps.name];
-              r.goals += ps.goals || 0;
-              r.assists += ps.assists || 0;
-              r.apps += 1;
-              const contrib = r.goals + r.assists;
-              const score = `${m.goals_for}-${m.goals_against}`;
-              const check = (val: number, thresholds: number[], nKey: 'nG' | 'nA' | 'nAp' | 'nC', type: string) => {
-                const c = cfg[type];
-                while (r[nKey] < thresholds.length && val >= thresholds[r[nKey]]) {
-                  pMilestones.push({ player: ps.name, type, value: thresholds[r[nKey]], label: c.label, opponent: m.opponent, date: m.match_date, score, color: c.color, emoji: c.emoji });
-                  r[nKey]++;
-                }
-              };
-              check(r.goals, goalThresholds, 'nG', 'goal');
-              check(r.assists, assistThresholds, 'nA', 'assist');
-              check(r.apps, appThresholds, 'nAp', 'appearance');
-              check(contrib, contribThresholds, 'nC', 'contribution');
-            });
-          }
-          if (pMilestones.length === 0) return null;
-          const grouped: Record<string, typeof pMilestones> = { goal: [], assist: [], appearance: [], contribution: [] };
-          pMilestones.forEach(m => grouped[m.type]?.push(m));
-          Object.values(grouped).forEach(arr => arr.sort((a, b) => b.value - a.value));
           const categories = [
-            { key: 'goal', title: 'Goals', emoji: '⚽', color: 'text-emerald-400' },
-            { key: 'assist', title: 'Assists', emoji: '🅰️', color: 'text-blue-400' },
-            { key: 'appearance', title: 'Appearances', emoji: '👕', color: 'text-amber-400' },
-            { key: 'contribution', title: 'Goal Contributions', emoji: '🌟', color: 'text-purple-400' },
-          ].filter(c => grouped[c.key].length > 0);
+            { key: 'goal', title: 'Goals', color: 'text-emerald-400', bg: 'bg-emerald-500', border: 'border-emerald-500/30', emoji: '⚽',
+              players: playerStats.filter(p => highestMilestone(p.goals, goalThresholds) > 0)
+                .map(p => ({ name: p.name, actual: p.goals, milestone: highestMilestone(p.goals, goalThresholds) }))
+                .sort((a, b) => b.actual - a.actual) },
+            { key: 'assist', title: 'Assists', color: 'text-blue-400', bg: 'bg-blue-500', border: 'border-blue-500/30', emoji: '🅰️',
+              players: playerStats.filter(p => highestMilestone(p.assists, assistThresholds) > 0)
+                .map(p => ({ name: p.name, actual: p.assists, milestone: highestMilestone(p.assists, assistThresholds) }))
+                .sort((a, b) => b.actual - a.actual) },
+            { key: 'appearance', title: 'Appearances', color: 'text-amber-400', bg: 'bg-amber-500', border: 'border-amber-500/30', emoji: '👕',
+              players: playerStats.filter(p => highestMilestone(p.matches_played, appThresholds) > 0)
+                .map(p => ({ name: p.name, actual: p.matches_played, milestone: highestMilestone(p.matches_played, appThresholds) }))
+                .sort((a, b) => b.actual - a.actual) },
+            { key: 'contribution', title: 'Goal Contributions', color: 'text-purple-400', bg: 'bg-purple-500', border: 'border-purple-500/30', emoji: '🌟',
+              players: playerStats.filter(p => highestMilestone(p.goals + p.assists, contribThresholds) > 0)
+                .map(p => ({ name: p.name, actual: p.goals + p.assists, milestone: highestMilestone(p.goals + p.assists, contribThresholds) }))
+                .sort((a, b) => b.actual - a.actual) },
+          ];
+          const activeCats = categories.filter(c => c.players.length > 0);
+          if (activeCats.length === 0) return null;
+          const openPlayer = (name: string) => {
+            const p = playerStats.find(ps => ps.name === name);
+            if (p) setSelectedPlayerCard(p);
+          };
           return (
             <div id="section-player-milestones" style={sectionStyle('section-player-milestones')} className="bg-[#12121c] rounded-2xl border border-gray-800 p-3 sm:p-5 shadow-lg shadow-black/30">
               <h2 className="text-lg font-bold mb-4 flex items-center gap-2 text-white">
                 <Sparkles className="w-5 h-5 text-purple-400" />
                 Player Milestones
-                <span className="text-[10px] text-gray-500 font-normal ml-1">{pMilestones.length} achieved</span>
               </h2>
-              <div className="space-y-4">
-                {categories.map(cat => (
-                  <div key={cat.key}>
-                    <h3 className={cn("text-xs font-bold mb-2 flex items-center gap-1.5", cat.color)}>
-                      <span>{cat.emoji}</span> {cat.title}
-                    </h3>
-                    <div className="space-y-1">
-                      {grouped[cat.key].map((m, i) => (
-                        <div key={i} className="flex items-center gap-2 px-2 sm:px-3 py-2 bg-[#0a0a15] rounded-lg hover:bg-gray-800/40 transition-colors cursor-pointer"
-                          onClick={() => {
-                            const p = playerStats.find(ps => ps.name === m.player);
-                            if (p) setSelectedPlayerCard(p);
-                          }}>
-                          <span className={cn("text-xs sm:text-sm font-extrabold w-7 sm:w-8 text-right flex-shrink-0", m.color)}>{m.value}</span>
-                          <span className="text-xs sm:text-sm font-medium text-white min-w-0 flex-1 break-words">{m.player}</span>
-                          <span className="text-[9px] sm:text-[10px] text-gray-500 flex-shrink-0 hidden sm:inline">vs {m.opponent} ({m.score})</span>
-                          {m.date && <span className="text-[9px] sm:text-[10px] text-gray-600 flex-shrink-0 hidden sm:inline">{m.date}</span>}
+              <div className="space-y-5">
+                {activeCats.map(cat => {
+                  const top3 = cat.players.slice(0, 3);
+                  const rest = cat.players.slice(3, 10);
+                  const podiumOrder = top3.length >= 3 ? [top3[1], top3[0], top3[2]] : top3.length === 2 ? [top3[1], top3[0]] : [top3[0]];
+                  return (
+                    <div key={cat.key} className="bg-[#0a0a15] rounded-xl border border-gray-800/30 overflow-hidden">
+                      <div className="px-3 sm:px-4 py-2 border-b border-gray-800/50 flex items-center gap-2">
+                        <span>{cat.emoji}</span>
+                        <h3 className={cn("text-sm font-bold", cat.color)}>{cat.title}</h3>
+                      </div>
+                      {/* Podium */}
+                      <div className="flex items-end justify-center gap-2 sm:gap-3 px-3 pt-4 pb-3">
+                        {podiumOrder.map((m: any) => {
+                          const rank = top3.indexOf(m);
+                          const isFirst = rank === 0;
+                          const medalEmoji = rank === 0 ? '🥇' : rank === 1 ? '🥈' : '🥉';
+                          const podiumH = isFirst ? 'h-20 sm:h-24' : rank === 1 ? 'h-14 sm:h-18' : 'h-10 sm:h-14';
+                          return (
+                            <div key={m.name} className={cn("flex flex-col items-center cursor-pointer", isFirst ? "w-24 sm:w-32" : "w-20 sm:w-26")} onClick={() => openPlayer(m.name)}>
+                              <span className="text-lg sm:text-xl mb-0.5">{medalEmoji}</span>
+                              <p className="text-[9px] sm:text-[10px] font-bold text-white text-center break-words max-w-full leading-tight">{m.name}</p>
+                              <p className={cn("text-sm sm:text-lg font-black mt-0.5", cat.color)}>{m.actual}</p>
+                              <span className="text-[7px] sm:text-[8px] text-gray-500">🏅 {m.milestone}+</span>
+                              <div className={cn("w-full rounded-t-lg mt-1.5", podiumH, cat.bg + '/15', cat.border, "border border-b-0")} />
+                            </div>
+                          );
+                        })}
+                      </div>
+                      {rest.length > 0 && (
+                        <div className="border-t border-gray-800/30 divide-y divide-gray-800/20">
+                          {rest.map((m: any, i: number) => (
+                            <div key={i} className="flex items-center gap-2 px-3 sm:px-4 py-1.5 hover:bg-gray-800/30 transition-colors cursor-pointer"
+                              onClick={() => openPlayer(m.name)}>
+                              <span className="text-[9px] text-gray-600 w-4 text-right flex-shrink-0">{i + 4}.</span>
+                              <span className="text-xs font-medium text-white min-w-0 flex-1 break-words">{m.name}</span>
+                              <span className="text-[8px] text-gray-500 flex-shrink-0 mr-1">🏅 {m.milestone}+</span>
+                              <span className={cn("text-xs font-extrabold flex-shrink-0", cat.color)}>{m.actual}</span>
+                            </div>
+                          ))}
                         </div>
-                      ))}
+                      )}
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
           );
