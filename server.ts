@@ -4678,10 +4678,11 @@ app.get('/api/teams/:teamName/overview', async (req, res) => {
     const crossingAccuracy = totalCrossesTotal > 0 ? (totalCrossesCompleted / totalCrossesTotal) * 100 : 0;
 
     // Player all-time stats
-    const playerMap: Record<string, { name: string; position: string | null; goals: number; assists: number; matches: number; totalRating: number; ratedMatches: number }> = {};
+    const playerMap: Record<string, { name: string; playerId: number | null; position: string | null; goals: number; assists: number; matches: number; totalRating: number; ratedMatches: number }> = {};
     allPlayerStats.forEach((s: any) => {
-      if (!playerMap[s.name]) playerMap[s.name] = { name: s.name, position: s.position || null, goals: 0, assists: 0, matches: 0, totalRating: 0, ratedMatches: 0 };
+      if (!playerMap[s.name]) playerMap[s.name] = { name: s.name, playerId: s.player_id ?? null, position: s.position || null, goals: 0, assists: 0, matches: 0, totalRating: 0, ratedMatches: 0 };
       if (s.position && !playerMap[s.name].position) playerMap[s.name].position = s.position;
+      if (s.player_id != null && playerMap[s.name].playerId == null) playerMap[s.name].playerId = s.player_id;
       playerMap[s.name].goals += s.goals;
       playerMap[s.name].assists += s.assists;
       playerMap[s.name].matches += 1;
@@ -4690,10 +4691,32 @@ app.get('/api/teams/:teamName/overview', async (req, res) => {
         playerMap[s.name].ratedMatches += 1;
       }
     });
-    const players = Object.values(playerMap).map(p => ({
-      ...p,
-      avgRating: p.ratedMatches > 0 ? Number((p.totalRating / p.ratedMatches).toFixed(2)) : 0,
-    })).sort((a, b) => (b.goals + b.assists) - (a.goals + a.assists));
+    // Look up transfer counts per player so the client can flag missing transfer history
+    const transferCountMap: Record<number, { total: number; youth: number }> = {};
+    try {
+      const playerIds = Object.values(playerMap).map(p => p.playerId).filter((id): id is number => id != null);
+      if (playerIds.length > 0) {
+        const tPlaceholders = playerIds.map(() => '?').join(',');
+        const tRows = await db.all(
+          `SELECT player_id, transfer_type FROM player_transfers WHERE player_id IN (${tPlaceholders})`,
+          ...playerIds
+        ) as any[];
+        tRows.forEach((r: any) => {
+          if (!transferCountMap[r.player_id]) transferCountMap[r.player_id] = { total: 0, youth: 0 };
+          transferCountMap[r.player_id].total += 1;
+          if (r.transfer_type === 'Youth') transferCountMap[r.player_id].youth += 1;
+        });
+      }
+    } catch {}
+    const players = Object.values(playerMap).map(p => {
+      const tc = p.playerId != null ? transferCountMap[p.playerId] : null;
+      return {
+        ...p,
+        avgRating: p.ratedMatches > 0 ? Number((p.totalRating / p.ratedMatches).toFixed(2)) : 0,
+        transferCount: tc?.total || 0,
+        isYouth: (tc?.youth || 0) > 0,
+      };
+    }).sort((a, b) => (b.goals + b.assists) - (a.goals + a.assists));
 
     // Per-season summary
     const seasonSummaries = seasons.map((s: any) => {

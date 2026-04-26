@@ -5590,6 +5590,9 @@ export default function App() {
                             <button onClick={async () => {
                               await fetch(`/api/player-transfers/${t.id}`, { method: 'DELETE' });
                               setEditingHofEntry((prev: any) => prev ? { ...prev, _transfers: prev._transfers.filter((x: any) => x.id !== t.id) } : prev);
+                              const teamName = editingHofEntry.team_name || hallOfFameData?.teamName || teamOverviewData?.teamName;
+                              if (teamOverviewData) fetchTeamOverview(teamName);
+                              if (hallOfFameData) fetchHallOfFame(teamName);
                             }} className="text-gray-600 hover:text-rose-400 flex-shrink-0"><X className="w-3 h-3" /></button>
                           </div>
                         );
@@ -5659,6 +5662,10 @@ export default function App() {
                             const tRes = await fetch(`/api/players/${playerId}/transfers`);
                             const transfers = await tRes.json();
                             setEditingHofEntry((prev: any) => prev ? { ...prev, _playerId: playerId, _transfers: transfers, _addingTransfer: false, _newTransferType: '', _newTransferSeason: '', _newTransferClub: '', _newTransferFeeAmt: '', _newTransferFeeUnit: 'M' } : prev);
+                            // Refresh team overview / HoF so the "No Transfer" badge updates
+                            const teamName = editingHofEntry.team_name || hallOfFameData?.teamName || teamOverviewData?.teamName;
+                            if (teamOverviewData) fetchTeamOverview(teamName);
+                            if (hallOfFameData) fetchHallOfFame(teamName);
                           } else {
                             const err = await res.json().catch(() => ({}));
                             setNotificationModal({ title: 'Error', message: err.error || 'Failed to save transfer', type: 'error' });
