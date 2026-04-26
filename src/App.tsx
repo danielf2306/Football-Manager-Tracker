@@ -4015,9 +4015,105 @@ export default function App() {
     if (!teamOverviewData) fetchTeamOverview();
   };
 
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const sidebarW = sidebarCollapsed ? 64 : 220;
+  const showDesktopSidebar = !!selectedSave;
+
   return (
-    <div data-theme={isDarkMode ? 'dark' : 'light'} className={cn("min-h-[100dvh] font-sans pb-20 sm:pb-12 transition-colors duration-300", isDarkMode ? "text-gray-100 bg-[#0a0a0f]" : "text-gray-900 bg-white")} onClick={() => { if (showBgPicker) setShowBgPicker(false); if (showMobileMenu) setShowMobileMenu(false); }}>
-      <header className="text-white sticky top-0 z-10 shadow-lg shadow-black/40 transition-colors duration-500 border-b border-white/10" style={{ backgroundColor: customToolbarColor || theme.primary }}>
+    <div data-theme={isDarkMode ? 'dark' : 'light'} className={cn("min-h-[100dvh] font-sans transition-colors duration-300", isDarkMode ? "text-gray-100 bg-[#0a0a0f]" : "text-gray-900 bg-white")} onClick={() => { if (showBgPicker) setShowBgPicker(false); if (showMobileMenu) setShowMobileMenu(false); }}>
+
+      {/* ── Desktop Sidebar ── */}
+      {showDesktopSidebar && (
+        <div className="hidden lg:flex flex-col fixed top-0 left-0 border-r border-gray-800 z-20 transition-all duration-200 overflow-hidden bg-[#12121c]" style={{ width: sidebarW, height: '100vh' }}>
+          {/* Logo */}
+          <div className="flex items-center gap-2.5 px-4 py-4 border-b border-gray-800" style={{ minHeight: 56 }}>
+            <span className="text-xl flex-shrink-0">🏆</span>
+            {!sidebarCollapsed && <span className="text-white font-black text-sm leading-tight">FM Stats<br /><span style={{ color: theme.primary }}>Tracker</span></span>}
+          </div>
+          {/* Nav */}
+          <nav className="flex flex-col gap-1 px-2 pt-3">
+            {[
+              { id: 'home', icon: '⊞', label: 'Dashboard', action: () => { navigateToHome(); setShowHallOfFame(false); } },
+              { id: 'season', icon: '📅', label: 'Season', action: () => { if (seasons.length > 0 && !selectedSeason) { setSelectedSeason(seasons[seasons.length - 1]); } } },
+              { id: 'hof', icon: '🏅', label: 'Hall of Fame', action: () => { setSelectedSeason(null); setShowHallOfFame(true); if (!hallOfFameData) fetchHallOfFame(); } },
+            ].map(nav => {
+              const active = nav.id === 'home' ? (!selectedSeason && !showHallOfFame && !!teamOverviewData)
+                : nav.id === 'season' ? !!selectedSeason
+                : showHallOfFame;
+              return (
+                <button key={nav.id} onClick={nav.action}
+                  className="flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all text-left"
+                  style={{ background: active ? theme.primary + '22' : 'transparent', color: active ? theme.primary : '#9ca3af', borderLeft: active ? `2px solid ${theme.primary}` : '2px solid transparent' }}>
+                  <span className="text-base flex-shrink-0">{nav.icon}</span>
+                  {!sidebarCollapsed && <span className="text-sm font-semibold">{nav.label}</span>}
+                </button>
+              );
+            })}
+          </nav>
+          <div className="border-t border-gray-800 my-3 mx-2" />
+          {/* Current Save */}
+          {!sidebarCollapsed && (
+            <div className="px-4 mb-2">
+              <span className="uppercase tracking-widest text-[10px] text-gray-500 font-semibold block mb-1.5">Current Save</span>
+              <div className="text-white font-bold text-sm">{selectedSave?.name}</div>
+              <div className="text-gray-400 text-xs flex items-center gap-1.5 mt-0.5">
+                <span className="w-2 h-2 rounded-full" style={{ background: theme.primary }} />
+                {selectedSave?.team_name || selectedSave?.name}
+              </div>
+            </div>
+          )}
+          {/* Seasons */}
+          {!sidebarCollapsed && seasons.length > 0 && (
+            <div className="px-4 mb-2">
+              <span className="uppercase tracking-widest text-[10px] text-gray-500 font-semibold block mb-1.5">Seasons</span>
+              <div className="flex flex-col gap-0.5 max-h-32 overflow-y-auto">
+                {seasons.slice().reverse().slice(0, 6).map((s, i) => {
+                  const isActive = selectedSeason?.id === s.id;
+                  return (
+                    <button key={s.id} onClick={() => setSelectedSeason(s)}
+                      className="flex items-center justify-between px-2 py-1.5 rounded-lg transition-all text-left hover:bg-white/5"
+                      style={{ background: isActive ? theme.primary + '11' : 'transparent' }}>
+                      <span className="text-xs" style={{ color: isActive ? theme.primary : '#6b7280', fontWeight: isActive ? 700 : 400 }}>{s.name}</span>
+                      {isActive && <span className="w-1.5 h-1.5 rounded-full" style={{ background: theme.primary }} />}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+          <div className="flex-1" />
+          <div className="border-t border-gray-800 my-2 mx-2" />
+          {/* Bottom actions */}
+          <div className="flex flex-col gap-1 px-2 pb-4">
+            <button onClick={() => setSidebarCollapsed(!sidebarCollapsed)}
+              className="flex items-center gap-3 px-3 py-2 rounded-xl transition-all text-gray-600 hover:text-gray-400 hover:bg-white/5">
+              <span className="text-xs">{sidebarCollapsed ? '▶' : '◀'}</span>
+              {!sidebarCollapsed && <span className="text-xs font-medium">Collapse</span>}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* ── Desktop TopBar ── */}
+      {showDesktopSidebar && (
+        <div className="hidden lg:flex items-center justify-between px-6 border-b border-gray-800 fixed top-0 right-0 z-10 bg-[#12121c]/80" style={{ left: sidebarW, height: 48, backdropFilter: 'blur(8px)' }}>
+          <div className="flex items-center gap-2 text-sm">
+            <span className="text-gray-500">{selectedSave?.team_name || selectedSave?.name}</span>
+            <span className="text-gray-700">/</span>
+            <span className="text-white font-bold">{selectedSeason ? selectedSeason.name : showHallOfFame ? 'Hall of Fame' : 'Dashboard'}</span>
+          </div>
+          <div className="flex items-center gap-2">
+            {selectedSeason && <span className="text-[10px] px-2 py-0.5 rounded-full font-bold" style={{ background: theme.primary + '22', color: theme.primary }}>{selectedSeason.name}</span>}
+          </div>
+        </div>
+      )}
+
+      {/* ── Main content wrapper ── */}
+      <div className={cn("pb-20 sm:pb-12", showDesktopSidebar && "lg:pb-6")} style={showDesktopSidebar ? { marginLeft: undefined } : undefined}>
+        {/* Desktop: offset for sidebar + topbar */}
+        <style>{showDesktopSidebar ? `@media (min-width: 1024px) { .fm-main-content { margin-left: ${sidebarW}px; padding-top: 48px; } }` : ''}</style>
+        <div className="fm-main-content">
+      <header className={cn("text-white sticky top-0 z-10 shadow-lg shadow-black/40 transition-colors duration-500 border-b border-white/10", showDesktopSidebar && "lg:hidden")} style={{ backgroundColor: customToolbarColor || theme.primary }}>
         <div className="mx-auto px-1.5 sm:px-3 lg:px-8 xl:px-12 h-12 sm:h-16 flex items-center justify-between gap-1.5 sm:gap-2 max-w-full overflow-x-auto scrollbar-hide">
           <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
             {(selectedSave || showSavesList) && (
@@ -4561,7 +4657,7 @@ export default function App() {
         />
       )}
 
-      <main className="mx-auto px-1.5 sm:px-3 lg:px-8 xl:px-12 py-2 sm:py-6 flex flex-col gap-3 sm:gap-6" onClick={() => { if (expandedVenue) { setExpandedVenue(null); setVenueResultFilter(null); } }}>
+      <main className="mx-auto px-1.5 sm:px-3 lg:px-6 py-2 sm:py-6 flex flex-col gap-3 sm:gap-5" onClick={() => { if (expandedVenue) { setExpandedVenue(null); setVenueResultFilter(null); } }}>
 
         {/* ── Welcome Screen ── */}
         {!selectedSave && !showSavesList && (
@@ -6437,15 +6533,19 @@ export default function App() {
             </div>
 
             {/* Overall Record */}
-            <div id="home-record" style={homeSectionStyle('home-record')} className="grid grid-cols-4 gap-2">
+            <div id="home-record" style={homeSectionStyle('home-record')} className="grid grid-cols-4 lg:grid-cols-8 gap-2">
               {[
-                { label: 'Played', value: teamOverviewData.record.totalMatches, color: undefined, key: '__basic_matches' },
-                { label: 'Wins', value: teamOverviewData.record.wins, color: '#34d399', key: '__basic_wins' },
-                { label: 'Draws', value: teamOverviewData.record.draws, color: '#9ca3af', key: '__basic_draws' },
-                { label: 'Losses', value: teamOverviewData.record.losses, color: '#f87171', key: '__basic_losses' },
-              ].map(s => (
-                <button key={s.label} className="bg-[#12121c] rounded-2xl border border-gray-800 p-3 flex flex-col gap-1 hover:border-gray-700 transition-colors"
-                  onClick={() => setStatDetailModal({ label: s.label, statKey: s.key, higherIsBetter: s.key !== '__basic_losses' && s.key !== '__basic_draws' })}>
+                { label: 'Played', value: teamOverviewData.record.totalMatches, color: undefined, key: '__basic_matches', higher: true },
+                { label: 'Wins', value: teamOverviewData.record.wins, color: '#34d399', key: '__basic_wins', higher: true },
+                { label: 'Draws', value: teamOverviewData.record.draws, color: '#9ca3af', key: '__basic_draws', higher: false },
+                { label: 'Losses', value: teamOverviewData.record.losses, color: '#f87171', key: '__basic_losses', higher: false },
+                { label: 'GF', value: teamOverviewData.record.goalsFor, color: undefined, key: '__basic_goalsFor', higher: true, desktopOnly: true },
+                { label: 'GA', value: teamOverviewData.record.goalsAgainst, color: '#f87171', key: '__basic_goalsAgainst', higher: false, desktopOnly: true },
+                { label: 'CS', value: teamOverviewData.record.cleanSheets, color: '#34d399', key: '__basic_cleanSheets', higher: true, desktopOnly: true },
+                { label: 'Win%', value: `${teamOverviewData.record.winRate.toFixed(1)}%`, color: theme.primary, key: '__basic_winRate', higher: true, desktopOnly: true },
+              ].map((s: any) => (
+                <button key={s.label} className={cn("bg-[#12121c] rounded-2xl border border-gray-800 p-3 flex flex-col gap-1 hover:border-gray-700 transition-colors", s.desktopOnly && "hidden lg:flex")}
+                  onClick={() => setStatDetailModal({ label: s.label, statKey: s.key, unit: s.key === '__basic_winRate' ? '%' : undefined, higherIsBetter: s.higher })}>
                   <span className="uppercase tracking-widest text-[9px] text-gray-500 font-semibold">{s.label}</span>
                   <span className="text-2xl font-black" style={{ color: s.color || 'white' }}>{s.value}</span>
                 </button>
@@ -6453,7 +6553,7 @@ export default function App() {
             </div>
 
             {/* Goals & Win Rate */}
-            <div className="grid grid-cols-4 gap-2">
+            <div className="grid grid-cols-4 gap-2 lg:hidden">
               {[
                 { label: 'GF', value: teamOverviewData.record.goalsFor, color: undefined, key: '__basic_goalsFor', higher: true },
                 { label: 'GA', value: teamOverviewData.record.goalsAgainst, color: '#f87171', key: '__basic_goalsAgainst', higher: false },
@@ -17928,6 +18028,8 @@ GOOGLE_API_KEY=your_api_key`}
       >
         {isNearBottom ? <ArrowUp className="w-5 h-5" /> : <ArrowDown className="w-5 h-5" />}
       </button>
+      </div>{/* end fm-main-content */}
+      </div>{/* end main content wrapper */}
 
       {/* Bottom Navigation - Mobile */}
       {selectedSave && (
