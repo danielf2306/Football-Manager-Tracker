@@ -671,7 +671,9 @@ app.get('/api/hall-of-fame/:teamName', async (req, res) => {
       fmPlayerStats = await db.all(
         `SELECT p.name, p.id as player_id, p.position, p.retired, p.signed_from, p.transfer_type, p.transfer_fee, p.signed_season_id, p.left_to, p.departure_type, p.departure_fee,
          SUM(mps.goals) as goals, SUM(mps.assists) as assists, COUNT(DISTINCT mps.match_id) as matches,
-         AVG(CASE WHEN mps.rating > 0 THEN mps.rating ELSE NULL END) as avg_rating
+         AVG(CASE WHEN mps.rating > 0 THEN mps.rating ELSE NULL END) as avg_rating,
+         (SELECT COUNT(*) FROM player_transfers pt WHERE pt.player_id = p.id) as transfer_count,
+         (SELECT COUNT(*) FROM player_transfers pt WHERE pt.player_id = p.id AND pt.transfer_type = 'Youth') as youth_count
          FROM match_player_stats mps JOIN players p ON mps.player_id = p.id JOIN matches m ON mps.match_id = m.id
          WHERE m.season_id IN (${ph}) GROUP BY p.id ORDER BY goals DESC`,
         ...seasonIds) as any[];
@@ -906,6 +908,8 @@ app.get('/api/hall-of-fame/:teamName', async (req, res) => {
           leftTo: p.left_to || null,
           departureType: p.departure_type || null,
           departureFee: p.departure_fee || null,
+          transferCount: Number(p.transfer_count) || 0,
+          isYouth: Number(p.youth_count) > 0,
         };
       }),
     });

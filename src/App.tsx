@@ -4117,13 +4117,19 @@ export default function App() {
               if (allCombined.length === 0) return null;
               // Exclude retired players from missing-data alert
               const retiredMap = hallOfFameData?.playerRetiredMap || {};
-              const missingCount = allCombined.filter((p: any) => !p.retired && !retiredMap[p.name] && (!p.position || (p.shirtNumber ?? null) == null)).length;
+              const missingCount = allCombined.filter((p: any) => {
+                if (p.retired || retiredMap[p.name]) return false;
+                const missingPosOrShirt = !p.position || (p.shirtNumber ?? null) == null;
+                // Missing transfer history (unless youth player)
+                const missingTransfer = !p.isYouth && (!p.transferCount || p.transferCount === 0);
+                return missingPosOrShirt || missingTransfer;
+              }).length;
               if (missingCount === 0) return null;
               return (
                 <button
                   onClick={() => setShowMissingDataPlayers(!showMissingDataPlayers)}
                   className="relative p-1.5 rounded-md text-rose-400 hover:text-rose-300 hover:bg-rose-500/10 transition-colors flex-shrink-0"
-                  title={`${missingCount} players missing position or shirt number`}
+                  title={`${missingCount} players missing position, shirt number, or transfer history`}
                 >
                   <span className="text-sm sm:text-base font-bold">!</span>
                   <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-rose-500 text-white text-[8px] font-bold flex items-center justify-center">{missingCount > 99 ? '99' : missingCount}</span>
@@ -4333,7 +4339,12 @@ export default function App() {
             return acc;
           }, []);
         const retiredMap = hallOfFameData?.playerRetiredMap || {};
-        const missing = [...fmP, ...hofP].filter((p: any) => !p.retired && !retiredMap[p.name] && (!p.position || (p.shirtNumber ?? null) == null));
+        const missing = [...fmP, ...hofP].filter((p: any) => {
+          if (p.retired || retiredMap[p.name]) return false;
+          const missingPosOrShirt = !p.position || (p.shirtNumber ?? null) == null;
+          const missingTransfer = !p.isYouth && (!p.transferCount || p.transferCount === 0);
+          return missingPosOrShirt || missingTransfer;
+        });
         return (
           <div className="fixed inset-0 z-[60]" onClick={() => setShowMissingDataPlayers(false)}>
             <div className="fixed top-14 sm:top-20 right-2 sm:right-4 z-[60] w-80 max-h-[70vh] bg-[#12121c] border border-rose-500/30 rounded-2xl shadow-2xl shadow-black/60 overflow-hidden"
@@ -4365,9 +4376,10 @@ export default function App() {
                       <span className="text-sm text-white block truncate">{p.name}</span>
                       <span className="text-[10px] text-gray-500">{p.matches || p.apps || 0} apps · {p.goals || 0}G {p.assists || 0}A</span>
                     </div>
-                    <div className="flex gap-1.5 flex-shrink-0 ml-2">
+                    <div className="flex gap-1.5 flex-shrink-0 ml-2 flex-wrap justify-end">
                       {!p.position && <span className="text-[9px] text-rose-400 bg-rose-500/15 px-1.5 py-0.5 rounded">No Pos</span>}
                       {p.shirtNumber == null && <span className="text-[9px] text-rose-400 bg-rose-500/15 px-1.5 py-0.5 rounded">No #</span>}
+                      {!p.isYouth && (!p.transferCount || p.transferCount === 0) && <span className="text-[9px] text-rose-400 bg-rose-500/15 px-1.5 py-0.5 rounded">No Transfer</span>}
                     </div>
                   </button>
                 ))}
@@ -5504,14 +5516,23 @@ export default function App() {
                   </div>
                 </div>
                 {/* Missing data alert */}
-                {(editingHofEntry.shirt_number == null || !editingHofEntry.position) && (
-                  <div className="mb-3 px-3 py-2 rounded-lg bg-amber-500/10 border border-amber-500/30 text-[10px] text-amber-300 flex items-center gap-1.5">
-                    <AlertTriangle className="w-3 h-3" />
-                    {editingHofEntry.shirt_number == null && !editingHofEntry.position && 'Missing shirt number and position'}
-                    {editingHofEntry.shirt_number == null && editingHofEntry.position && 'Missing shirt number'}
-                    {editingHofEntry.shirt_number != null && !editingHofEntry.position && 'Missing position'}
-                  </div>
-                )}
+                {(() => {
+                  const missingShirt = editingHofEntry.shirt_number == null;
+                  const missingPos = !editingHofEntry.position;
+                  const hasYouthTransfer = (editingHofEntry._transfers || []).some((t: any) => t.transfer_type === 'Youth');
+                  const missingTransfer = !hasYouthTransfer && (editingHofEntry._transfers || []).length === 0;
+                  if (!missingShirt && !missingPos && !missingTransfer) return null;
+                  const items: string[] = [];
+                  if (missingShirt) items.push('shirt number');
+                  if (missingPos) items.push('position');
+                  if (missingTransfer) items.push('transfer history');
+                  return (
+                    <div className="mb-3 px-3 py-2 rounded-lg bg-amber-500/10 border border-amber-500/30 text-[10px] text-amber-300 flex items-center gap-1.5">
+                      <AlertTriangle className="w-3 h-3" />
+                      Missing {items.join(', ')}
+                    </div>
+                  );
+                })()}
 
                 {/* Transfer History */}
                 <div className="mb-4">
