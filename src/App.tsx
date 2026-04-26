@@ -2459,6 +2459,39 @@ export default function App() {
     finally { setLoadingHallOfFame(false); }
   };
 
+  // Backfill _playerId and load transfers whenever the player card opens, regardless of how it was opened
+  useEffect(() => {
+    if (!editingHofEntry?.player_name) return;
+    if (editingHofEntry._transfersLoaded) return;
+    const playerName = editingHofEntry.player_name;
+    let cancelled = false;
+    (async () => {
+      let pid = editingHofEntry._playerId;
+      if (!pid) {
+        try {
+          const res = await fetch(`/api/players`);
+          const all = await res.json();
+          const found = Array.isArray(all) ? all.find((p: any) => p.name === playerName) : null;
+          if (found) pid = found.id;
+        } catch {}
+      }
+      if (cancelled) return;
+      if (!pid) {
+        setEditingHofEntry((prev: any) => prev && prev.player_name === playerName ? { ...prev, _transfers: prev._transfers || [], _transfersLoaded: true } : prev);
+        return;
+      }
+      try {
+        const tRes = await fetch(`/api/players/${pid}/transfers`);
+        const transfers = await tRes.json();
+        if (cancelled) return;
+        setEditingHofEntry((prev: any) => prev && prev.player_name === playerName ? { ...prev, _playerId: pid, _transfers: Array.isArray(transfers) ? transfers : [], _transfersLoaded: true } : prev);
+      } catch {
+        setEditingHofEntry((prev: any) => prev && prev.player_name === playerName ? { ...prev, _playerId: pid, _transfers: prev._transfers || [], _transfersLoaded: true } : prev);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [editingHofEntry?.player_name]);
+
   const editHofPlayer = (rawEntry: any, fallback: { name: string; category: string; goals?: number; apps?: number; shirtNumber?: number; detail?: string }) => {
     const playerName = rawEntry?.player_name || fallback.name;
     const teamName = hallOfFameData?.teamName || teamOverviewData?.teamName;
@@ -2506,12 +2539,6 @@ export default function App() {
       _is_legend: !!allDbEntries.find((e: any) => e.category === 'legend'),
       _legend_id: allDbEntries.find((e: any) => e.category === 'legend')?.id || null,
     });
-    // Load transfer history async for any player with a known DB id
-    if (playerId) {
-      fetch(`/api/players/${playerId}/transfers`).then(r => r.json()).then(transfers => {
-        setEditingHofEntry((prev: any) => prev && prev.player_name === playerName ? { ...prev, _transfers: transfers } : prev);
-      }).catch(() => {});
-    }
   };
 
   const fetchTeamOverview = async (teamNameOverride?: string, competition?: string) => {
@@ -5640,7 +5667,10 @@ export default function App() {
                       </div>
                     </div>
                   ) : (
-                    <button onClick={() => setEditingHofEntry({ ...editingHofEntry, _addingTransfer: true, _newTransferType: '', _newTransferSeason: '', _newTransferClub: '', _newTransferFeeAmt: '', _newTransferFeeUnit: 'M' })}
+                    <button onClick={() => {
+                      const defaultSeason = selectedSeason?.id ? String(selectedSeason.id) : (seasons && seasons[0]?.id ? String(seasons[0].id) : '');
+                      setEditingHofEntry({ ...editingHofEntry, _addingTransfer: true, _newTransferType: '', _newTransferSeason: defaultSeason, _newTransferClub: '', _newTransferFeeAmt: '', _newTransferFeeUnit: 'M' });
+                    }}
                       className="w-full py-2 rounded-lg border border-dashed border-gray-700 text-gray-500 hover:text-gray-300 hover:border-gray-500 text-[10px] font-medium transition-colors flex items-center justify-center gap-1">
                       <Plus className="w-3 h-3" /> Add Transfer Event
                     </button>
