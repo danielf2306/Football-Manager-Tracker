@@ -4016,7 +4016,7 @@ export default function App() {
   };
 
   return (
-    <div data-theme={isDarkMode ? 'dark' : 'light'} className={cn("min-h-[100dvh] font-sans pb-6 sm:pb-12 transition-colors duration-300", isDarkMode ? "text-gray-100 bg-[#0a0a0f]" : "text-gray-900 bg-white")} onClick={() => { if (showBgPicker) setShowBgPicker(false); if (showMobileMenu) setShowMobileMenu(false); }}>
+    <div data-theme={isDarkMode ? 'dark' : 'light'} className={cn("min-h-[100dvh] font-sans pb-20 sm:pb-12 transition-colors duration-300", isDarkMode ? "text-gray-100 bg-[#0a0a0f]" : "text-gray-900 bg-white")} onClick={() => { if (showBgPicker) setShowBgPicker(false); if (showMobileMenu) setShowMobileMenu(false); }}>
       <header className="text-white sticky top-0 z-10 shadow-lg shadow-black/40 transition-colors duration-500 border-b border-white/10" style={{ backgroundColor: customToolbarColor || theme.primary }}>
         <div className="mx-auto px-1.5 sm:px-3 lg:px-8 xl:px-12 h-12 sm:h-16 flex items-center justify-between gap-1.5 sm:gap-2 max-w-full overflow-x-auto scrollbar-hide">
           <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
@@ -4389,19 +4389,18 @@ export default function App() {
           </div>
         </div>
         {/* Competition filter - secondary row below toolbar */}
-        {selectedSeason && competitions.length > 1 && <div className="px-3 lg:px-8 pb-2 flex items-center gap-1 overflow-x-auto scrollbar-hide">
+        {selectedSeason && competitions.length > 1 && <div className="px-3 lg:px-8 pb-2 flex items-center gap-1.5 overflow-x-auto scrollbar-hide">
           {competitions.map(comp => {
             const isActive = selectedCompetition === comp;
             return (
               <button
                 key={comp}
-                className={cn(
-                  "flex-shrink-0 px-2.5 py-1 rounded-full text-xs font-semibold border transition-all",
-                  isActive
-                    ? "text-white border-white/30"
-                    : "text-white/60 border-transparent hover:text-white hover:bg-white/10"
-                )}
-                style={isActive ? { backgroundColor: 'rgba(255,255,255,0.2)', borderColor: 'rgba(255,255,255,0.4)' } : {}}
+                className="flex-shrink-0 px-3 py-1 rounded-full text-xs font-semibold border transition-all"
+                style={{
+                  background: isActive ? theme.primary : 'transparent',
+                  borderColor: isActive ? theme.primary : '#374151',
+                  color: isActive ? 'white' : '#9ca3af',
+                }}
                 onClick={() => setSelectedCompetition(isActive && comp !== 'All' ? 'All' : comp)}
               >
                 {comp === 'All' ? 'All' : comp}
@@ -5100,19 +5099,21 @@ export default function App() {
           <div className="space-y-6">
             {/* Header */}
             <div className="text-center py-6">
-              <Medal className="w-12 h-12 mx-auto mb-3" style={{ color: theme.primary }} />
-              <h2 className="text-3xl sm:text-5xl font-extrabold text-white tracking-tight">Hall of Fame</h2>
-              <p className="text-lg mt-2" style={{ color: theme.primary }}>{TEAM_ENGLISH_NAMES[hallOfFameData.teamName] || hallOfFameData.teamName}</p>
-              <p className="text-xs text-gray-500 mt-1">Est. {hallOfFameData.founded} · {hallOfFameData.totalTrophies} Trophies</p>
+              <div className="text-5xl mb-2">🏅</div>
+              <h2 className="text-3xl sm:text-4xl font-black text-white tracking-tight">Hall of Fame</h2>
+              <p className="text-sm mt-2 text-gray-400">{TEAM_ENGLISH_NAMES[hallOfFameData.teamName] || hallOfFameData.teamName} · {hallOfFameData.totalTrophies} Trophies</p>
             </div>
 
             {/* Tabs */}
-            <div className="flex justify-center gap-1 flex-wrap">
+            <div className="flex justify-center gap-1.5 flex-wrap">
               {([['trophies', 'Trophies'], ['scorers', 'Top Scorers'], ['assists', 'Assists'], ['appearances', 'Appearances'], ['legends', 'Legends'], ['records', 'Records'], ['milestones', 'Milestones'], ['players', 'Search Players']] as const).map(([key, label]) => (
                 <button key={key} onClick={() => setHofTab(key)}
-                  className={cn("px-4 py-2 rounded-xl text-sm font-medium transition-colors",
-                    hofTab === key ? 'text-white border' : 'text-gray-500 hover:text-gray-300 bg-gray-800/30'
-                  )} style={hofTab === key ? { backgroundColor: theme.primary + '25', borderColor: theme.primary + '50', color: theme.primary } : {}}>
+                  className="px-3 py-1.5 rounded-full text-xs font-semibold border transition-all"
+                  style={{
+                    background: hofTab === key ? theme.primary : 'transparent',
+                    borderColor: hofTab === key ? theme.primary : '#374151',
+                    color: hofTab === key ? 'white' : '#9ca3af',
+                  }}>
                   {label}
                 </button>
               ))}
@@ -15062,14 +15063,17 @@ export default function App() {
         {/* Category Headers */}
         {selectedSeason && matches.length > 0 && SECTION_CATEGORIES.map(cat => (
           <div key={cat.id} style={{ order: categoryHeaderOrder(cat.id) }}
-            className="w-full cursor-pointer select-none group"
+            className="w-full cursor-pointer select-none"
             onClick={() => toggleCategory(cat.id)}>
-            <div className="flex items-center gap-2 py-2.5 px-3 rounded-xl hover:bg-gray-800/40 transition-colors border border-transparent hover:border-gray-800">
-              <ChevronRight className={cn("w-4 h-4 text-gray-500 transition-transform duration-200", expandedCategories.has(cat.id) && "rotate-90")} />
-              <span className="text-base">{cat.emoji}</span>
-              <span className="text-sm font-semibold text-gray-300 group-hover:text-white transition-colors">{cat.label}</span>
-              <span className="text-[10px] text-gray-600">({cat.sections.length})</span>
-              <div className="flex-1 border-b border-gray-800/50 ml-2" />
+            <div className={cn(
+              "flex items-center justify-between px-4 py-3 rounded-2xl border transition-all",
+              expandedCategories.has(cat.id) ? "border-gray-700 bg-[#12121c]" : "border-gray-800 hover:border-gray-700 bg-[#12121c]"
+            )}>
+              <span className="flex items-center gap-2 text-sm font-semibold text-white">
+                <span>{cat.emoji}</span> {cat.label}
+                <span className="text-[10px] text-gray-500 bg-gray-800 px-2 py-0.5 rounded-full">{cat.sections.length}</span>
+              </span>
+              <span className="text-gray-400 text-xs">{expandedCategories.has(cat.id) ? '▾' : '▸'}</span>
             </div>
           </div>
         ))}
@@ -18085,6 +18089,31 @@ GOOGLE_API_KEY=your_api_key`}
       >
         {isNearBottom ? <ArrowUp className="w-5 h-5" /> : <ArrowDown className="w-5 h-5" />}
       </button>
+
+      {/* Bottom Navigation - Mobile */}
+      {selectedSave && (
+        <div className="fixed bottom-0 left-0 right-0 z-50 flex items-center border-t border-gray-800 sm:hidden" style={{ backgroundColor: '#12121cee', backdropFilter: 'blur(12px)' }}>
+          {[
+            { id: 'home', icon: '🏠', label: 'Home', action: () => { navigateToHome(); setShowHallOfFame(false); } },
+            { id: 'season', icon: '📅', label: 'Season', action: () => { if (seasons.length > 0 && !selectedSeason) { const last = seasons[seasons.length - 1]; setSelectedSeason(last); } } },
+            { id: 'hof', icon: '🏅', label: 'HoF', action: () => { setSelectedSeason(null); setShowHallOfFame(true); if (!hallOfFameData) fetchHallOfFame(); } },
+            { id: 'upload', icon: '📷', label: 'Upload', action: () => { const el = document.getElementById('section-upload'); if (el) el.scrollIntoView({ behavior: 'smooth' }); } },
+          ].map(nav => {
+            const isActive = nav.id === 'home' ? (!selectedSeason && !showHallOfFame && !!teamOverviewData)
+              : nav.id === 'season' ? !!selectedSeason
+              : nav.id === 'hof' ? showHallOfFame
+              : false;
+            return (
+              <button key={nav.id} onClick={nav.action}
+                className="flex-1 flex flex-col items-center gap-0.5 py-3 transition-all"
+                style={{ color: isActive ? theme.primary : '#6b7280' }}>
+                <span className="text-lg leading-none">{nav.icon}</span>
+                <span className="text-[9px] font-semibold uppercase tracking-wide">{nav.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }
