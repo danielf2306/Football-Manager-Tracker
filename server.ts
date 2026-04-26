@@ -931,6 +931,55 @@ app.get('/api/hall-of-fame/:teamName', async (req, res) => {
           isYouth: Number(p.youth_count) > 0,
         };
       }),
+      milestones: await (async () => {
+        if (seasonIds.length === 0) return [];
+        const ph2 = seasonIds.map(() => '?').join(',');
+        const matchStats = await db.all(
+          `SELECT p.name, p.id as player_id, m.opponent, m.match_date, m.goals_for, m.goals_against,
+           s.name as season_name, mps.goals, mps.assists
+           FROM match_player_stats mps
+           JOIN players p ON mps.player_id = p.id
+           JOIN matches m ON mps.match_id = m.id
+           JOIN seasons s ON m.season_id = s.id
+           WHERE m.season_id IN (${ph2})
+           ORDER BY m.match_date ASC, m.id ASC`,
+          ...seasonIds) as any[];
+        const goalThresholds = [25, 50, 75, 100, 150, 200, 250, 300, 400, 500];
+        const assistThresholds = [25, 50, 75, 100, 150, 200, 300];
+        const appThresholds = [50, 100, 150, 200, 250, 300, 400, 500];
+        const contribThresholds = [50, 100, 150, 200, 300, 400, 500];
+        const running: Record<number, { name: string; goals: number; assists: number; apps: number; nextG: number; nextA: number; nextApp: number; nextC: number }> = {};
+        const milestones: { player: string; type: string; value: number; opponent: string; date: string; season: string; score: string }[] = [];
+        for (const row of matchStats) {
+          if (!running[row.player_id]) {
+            running[row.player_id] = { name: row.name, goals: 0, assists: 0, apps: 0, nextG: 0, nextA: 0, nextApp: 0, nextC: 0 };
+          }
+          const r = running[row.player_id];
+          r.goals += row.goals || 0;
+          r.assists += row.assists || 0;
+          r.apps += 1;
+          const contrib = r.goals + r.assists;
+          const score = `${row.goals_for}-${row.goals_against}`;
+          while (r.nextG < goalThresholds.length && r.goals >= goalThresholds[r.nextG]) {
+            milestones.push({ player: r.name, type: 'goal', value: goalThresholds[r.nextG], opponent: row.opponent, date: row.match_date, season: row.season_name, score });
+            r.nextG++;
+          }
+          while (r.nextA < assistThresholds.length && r.assists >= assistThresholds[r.nextA]) {
+            milestones.push({ player: r.name, type: 'assist', value: assistThresholds[r.nextA], opponent: row.opponent, date: row.match_date, season: row.season_name, score });
+            r.nextA++;
+          }
+          while (r.nextApp < appThresholds.length && r.apps >= appThresholds[r.nextApp]) {
+            milestones.push({ player: r.name, type: 'appearance', value: appThresholds[r.nextApp], opponent: row.opponent, date: row.match_date, season: row.season_name, score });
+            r.nextApp++;
+          }
+          while (r.nextC < contribThresholds.length && contrib >= contribThresholds[r.nextC]) {
+            milestones.push({ player: r.name, type: 'contribution', value: contribThresholds[r.nextC], opponent: row.opponent, date: row.match_date, season: row.season_name, score });
+            r.nextC++;
+          }
+        }
+        milestones.sort((a, b) => b.value - a.value || a.date.localeCompare(b.date));
+        return milestones;
+      })(),
     });
   } catch (error: any) {
     console.error('Error getting hall of fame:', error);

@@ -1457,7 +1457,7 @@ export default function App() {
   const [showHallOfFame, setShowHallOfFame] = useState(false);
   const [hallOfFameData, setHallOfFameData] = useState<any>(null);
   const [loadingHallOfFame, setLoadingHallOfFame] = useState(false);
-  const [hofTab, setHofTab] = useState<'trophies' | 'scorers' | 'assists' | 'appearances' | 'legends' | 'records' | 'players'>('trophies');
+  const [hofTab, setHofTab] = useState<'trophies' | 'scorers' | 'assists' | 'appearances' | 'legends' | 'records' | 'players' | 'milestones'>('trophies');
   const [hofPlayerSearch, setHofPlayerSearch] = useState('');
   const [hofPlayerMatches, setHofPlayerMatches] = useState<any[] | null>(null);
   const [hofPlayerMatchesLoading, setHofPlayerMatchesLoading] = useState(false);
@@ -5055,7 +5055,7 @@ export default function App() {
 
             {/* Tabs */}
             <div className="flex justify-center gap-1 flex-wrap">
-              {([['trophies', 'Trophies'], ['scorers', 'Top Scorers'], ['assists', 'Assists'], ['appearances', 'Appearances'], ['legends', 'Legends'], ['records', 'Records'], ['players', 'Search Players']] as const).map(([key, label]) => (
+              {([['trophies', 'Trophies'], ['scorers', 'Top Scorers'], ['assists', 'Assists'], ['appearances', 'Appearances'], ['legends', 'Legends'], ['records', 'Records'], ['milestones', 'Milestones'], ['players', 'Search Players']] as const).map(([key, label]) => (
                 <button key={key} onClick={() => setHofTab(key)}
                   className={cn("px-4 py-2 rounded-xl text-sm font-medium transition-colors",
                     hofTab === key ? 'text-white border' : 'text-gray-500 hover:text-gray-300 bg-gray-800/30'
@@ -5285,6 +5285,57 @@ export default function App() {
               </div>
             )}
 
+
+            {/* Milestones */}
+            {hofTab === 'milestones' && (() => {
+              const milestones = hallOfFameData.milestones || [];
+              const typeConfig: Record<string, { label: string; color: string; emoji: string }> = {
+                goal: { label: 'Goals', color: 'text-emerald-400', emoji: '⚽' },
+                assist: { label: 'Assists', color: 'text-blue-400', emoji: '🅰️' },
+                appearance: { label: 'Appearances', color: 'text-amber-400', emoji: '👕' },
+                contribution: { label: 'G+A', color: 'text-purple-400', emoji: '🌟' },
+              };
+              const topMilestones = milestones.slice(0, 30);
+              return (
+              <div className="bg-[#12121c] rounded-2xl border border-gray-800 overflow-hidden">
+                <div className="px-5 py-3 border-b border-gray-800">
+                  <h3 className="text-lg font-bold text-white flex items-center gap-2"><Target className="w-5 h-5 text-purple-400" /> Personal Milestones</h3>
+                  <p className="text-[10px] text-gray-500 mt-1">{milestones.length} milestones achieved · Showing top {Math.min(topMilestones.length, milestones.length)}</p>
+                </div>
+                {topMilestones.length === 0 ? (
+                  <div className="px-5 py-8 text-center text-gray-500 text-sm">No milestones achieved yet</div>
+                ) : (
+                  <div className="divide-y divide-gray-800/50 max-h-[60vh] overflow-y-auto">
+                    {topMilestones.map((m: any, i: number) => {
+                      const cfg = typeConfig[m.type] || typeConfig.goal;
+                      return (
+                      <div key={i} className="flex items-center gap-3 px-5 py-3 hover:bg-gray-800/30 transition-colors cursor-pointer"
+                        onClick={() => {
+                          const rawEntry = hallOfFameData.rawEntries?.find((e: any) => e.player_name === m.player);
+                          editHofPlayer(rawEntry, { name: m.player, category: 'most_appearances' });
+                        }}>
+                        <div className="flex-shrink-0 w-10 h-10 rounded-full flex items-center justify-center text-lg" style={{ backgroundColor: theme.primary + '15' }}>
+                          {cfg.emoji}
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <p className="text-sm font-bold text-white truncate">
+                            {m.player} <span className={cn("font-extrabold", cfg.color)}>{m.value} {cfg.label}</span>
+                          </p>
+                          <p className="text-[10px] text-gray-500 truncate">
+                            vs {m.opponent} ({m.score}) · {m.date || m.season}
+                          </p>
+                        </div>
+                        <div className="flex-shrink-0 text-right">
+                          <span className="text-[10px] text-gray-600">{m.season}</span>
+                        </div>
+                      </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+              );
+            })()}
 
             {/* Player Search */}
             {hofTab === 'players' && (() => {
