@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
-import { Upload, Download, Plus, Trophy, Activity, Target, Users, ChevronDown, ChevronUp, ChevronLeft, ChevronRight, Image as ImageIcon, X, Flame, Shield, Calendar, Trash2, Edit2, Star, Swords, TrendingUp, Award, Zap, Timer, Camera, RefreshCw, Home, Plane, UserCircle, ArrowUp, ArrowDown, Settings, Palette, Check, BarChart3, FileImage, Search, Lock, Unlock, Crown, Medal, Sun, Moon, GitBranch, Sparkles, TrendingDown, MapPin, Eye, Menu, GripVertical, RotateCcw, Globe, AlertTriangle, Archive, ArchiveRestore, MoreVertical } from 'lucide-react';
+import { Upload, Download, Plus, Trophy, Activity, Target, Users, ChevronDown, ChevronUp, ChevronLeft, ChevronRight, Image as ImageIcon, X, Flame, Shield, Calendar, Trash2, Edit2, Star, Swords, TrendingUp, Award, Zap, Timer, Camera, RefreshCw, Home, Plane, UserCircle, ArrowUp, ArrowDown, Settings, Palette, Check, BarChart3, FileImage, Search, Lock, Unlock, Crown, Medal, Sun, Moon, GitBranch, Sparkles, TrendingDown, MapPin, Eye, Menu, GripVertical, RotateCcw, Globe, AlertTriangle, Archive, ArchiveRestore, MoreVertical, DollarSign } from 'lucide-react';
 import { Button } from './components/ui/button';
 import { cn } from './lib/utils';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from './components/ui/card';
@@ -1469,6 +1469,7 @@ export default function App() {
   const [showHofAddForm, setShowHofAddForm] = useState(false);
   const [hofNewEntry, setHofNewEntry] = useState({ category: 'legend', playerName: '', value: '', numericValue: '', detail: '', shirtNumber: '', rwGoals: '', rwAssists: '', rwApps: '' });
   const [editingHofEntry, setEditingHofEntry] = useState<any>(null);
+  const [knownClubs, setKnownClubs] = useState<string[]>([]);
 
   // Team overview feature
   const [showTeamOverview, setShowTeamOverview] = useState(false);
@@ -2482,14 +2483,24 @@ export default function App() {
       }
       try {
         const tRes = await fetch(`/api/players/${pid}/transfers`);
-        const transfers = await tRes.json();
+        const tData = await tRes.json();
         if (cancelled) return;
-        setEditingHofEntry((prev: any) => prev && prev.player_name === playerName ? { ...prev, _playerId: pid, _transfers: Array.isArray(transfers) ? transfers : [], _transfersLoaded: true } : prev);
+        const transfers = Array.isArray(tData) ? tData : (tData.transfers || []);
+        const tFinances = tData.finances || null;
+        setEditingHofEntry((prev: any) => prev && prev.player_name === playerName ? { ...prev, _playerId: pid, _transfers: transfers, _transferFinances: tFinances, _transfersLoaded: true } : prev);
       } catch {
         setEditingHofEntry((prev: any) => prev && prev.player_name === playerName ? { ...prev, _playerId: pid, _transfers: prev._transfers || [], _transfersLoaded: true } : prev);
       }
     })();
     return () => { cancelled = true; };
+  }, [editingHofEntry?.player_name]);
+
+  // Load known clubs for autocomplete (once)
+  useEffect(() => {
+    if (!editingHofEntry?.player_name || knownClubs.length > 0) return;
+    fetch('/api/known-clubs').then(r => r.json()).then(data => {
+      if (Array.isArray(data)) setKnownClubs(data.map((c: any) => c.name));
+    }).catch(() => {});
   }, [editingHofEntry?.player_name]);
 
   const editHofPlayer = (rawEntry: any, fallback: { name: string; category: string; goals?: number; apps?: number; shirtNumber?: number; detail?: string }) => {
@@ -5571,7 +5582,23 @@ export default function App() {
                 <div className="mb-4">
                   <p className="text-[10px] text-sky-400 uppercase tracking-wider mb-2 font-semibold flex items-center gap-1">
                     <GitBranch className="w-3 h-3" /> Transfer History
+                    {editingHofEntry._transferFinances && (
+                      <span className={cn("ml-auto text-[9px] font-medium px-1.5 py-0.5 rounded",
+                        editingHofEntry._transferFinances.net >= 0 ? "text-emerald-400 bg-emerald-500/10" : "text-rose-400 bg-rose-500/10")}>
+                        {editingHofEntry._transferFinances.net >= 0 ? '+' : '-'}€{Math.abs(editingHofEntry._transferFinances.net) >= 1_000_000 ? `${+(Math.abs(editingHofEntry._transferFinances.net) / 1_000_000).toFixed(1)}M` : Math.abs(editingHofEntry._transferFinances.net) >= 1_000 ? `${+(Math.abs(editingHofEntry._transferFinances.net) / 1_000).toFixed(0)}K` : `${Math.abs(editingHofEntry._transferFinances.net)}`}
+                      </span>
+                    )}
                   </p>
+                  {editingHofEntry._transferFinances && (editingHofEntry._transferFinances.spent > 0 || editingHofEntry._transferFinances.received > 0) && (
+                    <div className="flex items-center gap-3 mb-2 text-[9px]">
+                      {editingHofEntry._transferFinances.spent > 0 && (
+                        <span className="text-rose-400">Cost: €{editingHofEntry._transferFinances.spent >= 1_000_000 ? `${+(editingHofEntry._transferFinances.spent / 1_000_000).toFixed(1)}M` : editingHofEntry._transferFinances.spent >= 1_000 ? `${+(editingHofEntry._transferFinances.spent / 1_000).toFixed(0)}K` : editingHofEntry._transferFinances.spent}</span>
+                      )}
+                      {editingHofEntry._transferFinances.received > 0 && (
+                        <span className="text-emerald-400">Sold: €{editingHofEntry._transferFinances.received >= 1_000_000 ? `${+(editingHofEntry._transferFinances.received / 1_000_000).toFixed(1)}M` : editingHofEntry._transferFinances.received >= 1_000 ? `${+(editingHofEntry._transferFinances.received / 1_000).toFixed(0)}K` : editingHofEntry._transferFinances.received}</span>
+                      )}
+                    </div>
+                  )}
                   {/* Existing transfer events */}
                   {(editingHofEntry._transfers || []).length > 0 && (
                     <div className="space-y-1.5 mb-2">
@@ -5625,6 +5652,7 @@ export default function App() {
                         {editingHofEntry._newTransferType !== 'Youth' && editingHofEntry._newTransferType !== 'Retired' && (() => {
                           const clubVal = editingHofEntry._newTransferClub || '';
                           const allClubs = new Set<string>();
+                          knownClubs.forEach(c => allClubs.add(c));
                           matches.forEach(m => { if (m.opponent) allClubs.add(m.opponent); });
                           (teamOverviewData?.opponents || []).forEach((o: any) => { if (o.name) allClubs.add(o.name); });
                           (editingHofEntry._transfers || []).forEach((t: any) => { if (t.club) allClubs.add(t.club); });
@@ -5688,8 +5716,10 @@ export default function App() {
                           });
                           if (res.ok) {
                             const tRes = await fetch(`/api/players/${playerId}/transfers`);
-                            const transfers = await tRes.json();
-                            setEditingHofEntry((prev: any) => prev ? { ...prev, _playerId: playerId, _transfers: transfers, _addingTransfer: false, _newTransferType: '', _newTransferSeason: '', _newTransferClub: '', _newTransferFeeAmt: '', _newTransferFeeUnit: 'M' } : prev);
+                            const tData = await tRes.json();
+                            const transfers = Array.isArray(tData) ? tData : (tData.transfers || []);
+                            const tFinances = tData.finances || null;
+                            setEditingHofEntry((prev: any) => prev ? { ...prev, _playerId: playerId, _transfers: transfers, _transferFinances: tFinances, _addingTransfer: false, _newTransferType: '', _newTransferSeason: '', _newTransferClub: '', _newTransferFeeAmt: '', _newTransferFeeUnit: 'M' } : prev);
                             // Refresh team overview / HoF so the "No Transfer" badge updates
                             const teamName = editingHofEntry.team_name || hallOfFameData?.teamName || teamOverviewData?.teamName;
                             if (teamOverviewData) fetchTeamOverview(teamName);
@@ -6939,6 +6969,34 @@ export default function App() {
               );
             })()}
 
+            {teamOverviewData.transferFinances && (
+              <div id="home-finances" style={homeSectionStyle('home-seasons')} className="bg-[#12121c] rounded-xl border border-gray-800 p-4 mb-4">
+                <p className="text-[10px] sm:text-xs text-gray-400 uppercase tracking-wider mb-3 flex items-center gap-1 font-semibold">
+                  <DollarSign className="w-3.5 h-3.5" /> Transfer Finances (All Time)
+                </p>
+                <div className="grid grid-cols-3 gap-3">
+                  <div className="bg-rose-500/5 border border-rose-500/20 rounded-xl p-3 text-center">
+                    <div className="text-[9px] text-rose-400 uppercase font-semibold mb-1">Spent</div>
+                    <div className="text-lg font-bold text-rose-300">
+                      {teamOverviewData.transferFinances.spent >= 1_000_000 ? `€${+(teamOverviewData.transferFinances.spent / 1_000_000).toFixed(1)}M` : teamOverviewData.transferFinances.spent >= 1_000 ? `€${+(teamOverviewData.transferFinances.spent / 1_000).toFixed(0)}K` : `€${teamOverviewData.transferFinances.spent}`}
+                    </div>
+                  </div>
+                  <div className="bg-emerald-500/5 border border-emerald-500/20 rounded-xl p-3 text-center">
+                    <div className="text-[9px] text-emerald-400 uppercase font-semibold mb-1">Received</div>
+                    <div className="text-lg font-bold text-emerald-300">
+                      {teamOverviewData.transferFinances.received >= 1_000_000 ? `€${+(teamOverviewData.transferFinances.received / 1_000_000).toFixed(1)}M` : teamOverviewData.transferFinances.received >= 1_000 ? `€${+(teamOverviewData.transferFinances.received / 1_000).toFixed(0)}K` : `€${teamOverviewData.transferFinances.received}`}
+                    </div>
+                  </div>
+                  <div className={cn("rounded-xl p-3 text-center border", teamOverviewData.transferFinances.net <= 0 ? "bg-emerald-500/5 border-emerald-500/20" : "bg-rose-500/5 border-rose-500/20")}>
+                    <div className="text-[9px] text-gray-400 uppercase font-semibold mb-1">Net</div>
+                    <div className={cn("text-lg font-bold", teamOverviewData.transferFinances.net <= 0 ? "text-emerald-300" : "text-rose-300")}>
+                      {teamOverviewData.transferFinances.net <= 0 ? '+' : '-'}€{Math.abs(teamOverviewData.transferFinances.net) >= 1_000_000 ? `${+(Math.abs(teamOverviewData.transferFinances.net) / 1_000_000).toFixed(1)}M` : Math.abs(teamOverviewData.transferFinances.net) >= 1_000 ? `${+(Math.abs(teamOverviewData.transferFinances.net) / 1_000).toFixed(0)}K` : `${Math.abs(teamOverviewData.transferFinances.net)}`}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
             <div id="home-seasons" style={homeSectionStyle('home-seasons')} className="bg-[#12121c] rounded-xl border border-gray-800 p-4">
               <p className="text-[10px] sm:text-xs text-gray-400 uppercase tracking-wider mb-3 flex items-center gap-1 font-semibold">
                 <Calendar className="w-3.5 h-3.5" /> Season by Season
@@ -6960,6 +7018,11 @@ export default function App() {
                         <span className="text-rose-400">{s.losses}L</span>
                       </div>
                       <span className="text-xs text-gray-300">{s.goalsFor}-{s.goalsAgainst}</span>
+                      {s.finances && (
+                        <span className={cn("text-[9px] font-medium", s.finances.net <= 0 ? "text-emerald-400" : "text-rose-400")}>
+                          {s.finances.net <= 0 ? '+' : '-'}€{Math.abs(s.finances.net) >= 1_000_000 ? `${+(Math.abs(s.finances.net) / 1_000_000).toFixed(1)}M` : Math.abs(s.finances.net) >= 1_000 ? `${+(Math.abs(s.finances.net) / 1_000).toFixed(0)}K` : Math.abs(s.finances.net)}
+                        </span>
+                      )}
                       {s.trophies.length > 0 && (
                         <div className="flex items-center gap-0.5">
                           {s.trophies.map((t: any, i: number) => {
@@ -14646,6 +14709,28 @@ export default function App() {
               Transfer Window
               {transfersData.seasonName && <span className="text-[10px] text-gray-500 font-normal ml-1">{transfersData.seasonName}</span>}
             </h2>
+            {(transfersData as any).finances && (
+              <div className="grid grid-cols-3 gap-2 mb-3">
+                <div className="bg-rose-500/5 border border-rose-500/20 rounded-lg p-2 text-center">
+                  <div className="text-[8px] text-rose-400 uppercase font-semibold">Spent</div>
+                  <div className="text-sm font-bold text-rose-300">
+                    {(transfersData as any).finances.spent >= 1_000_000 ? `€${+((transfersData as any).finances.spent / 1_000_000).toFixed(1)}M` : (transfersData as any).finances.spent >= 1_000 ? `€${+((transfersData as any).finances.spent / 1_000).toFixed(0)}K` : `€${(transfersData as any).finances.spent}`}
+                  </div>
+                </div>
+                <div className="bg-emerald-500/5 border border-emerald-500/20 rounded-lg p-2 text-center">
+                  <div className="text-[8px] text-emerald-400 uppercase font-semibold">Received</div>
+                  <div className="text-sm font-bold text-emerald-300">
+                    {(transfersData as any).finances.received >= 1_000_000 ? `€${+((transfersData as any).finances.received / 1_000_000).toFixed(1)}M` : (transfersData as any).finances.received >= 1_000 ? `€${+((transfersData as any).finances.received / 1_000).toFixed(0)}K` : `€${(transfersData as any).finances.received}`}
+                  </div>
+                </div>
+                <div className={cn("rounded-lg p-2 text-center border", (transfersData as any).finances.net <= 0 ? "bg-emerald-500/5 border-emerald-500/20" : "bg-rose-500/5 border-rose-500/20")}>
+                  <div className="text-[8px] text-gray-400 uppercase font-semibold">Net</div>
+                  <div className={cn("text-sm font-bold", (transfersData as any).finances.net <= 0 ? "text-emerald-300" : "text-rose-300")}>
+                    {(transfersData as any).finances.net <= 0 ? '+' : '-'}€{Math.abs((transfersData as any).finances.net) >= 1_000_000 ? `${+(Math.abs((transfersData as any).finances.net) / 1_000_000).toFixed(1)}M` : Math.abs((transfersData as any).finances.net) >= 1_000 ? `${+(Math.abs((transfersData as any).finances.net) / 1_000).toFixed(0)}K` : `${Math.abs((transfersData as any).finances.net)}`}
+                  </div>
+                </div>
+              </div>
+            )}
             {transfersData.arrivals.length === 0 && transfersData.departures.length === 0 && (
               <div className="px-4 py-5 text-center text-gray-500 text-sm bg-[#0f0f1a] rounded-xl border border-dashed border-gray-700/50">
                 <GitBranch className="w-6 h-6 mx-auto mb-2 opacity-20" />
@@ -14660,7 +14745,9 @@ export default function App() {
                     <ArrowDown className="w-3 h-3" /> Arrivals ({transfersData.arrivals.length})
                   </p>
                   <div className="space-y-1.5 max-h-48 overflow-y-auto">
-                    {transfersData.arrivals.map((p: any) => (
+                    {transfersData.arrivals.map((p: any) => {
+                      const pf = (transfersData as any).playerFinances?.[p.player_id];
+                      return (
                       <div key={p.id} className="flex items-center justify-between text-xs gap-2 hover:bg-gray-800/30 rounded px-1 py-0.5 -mx-1 cursor-pointer transition-colors"
                         onClick={() => {
                           const rawEntry = hallOfFameData?.rawEntries?.find((e: any) => e.player_name === p.name);
@@ -14672,8 +14759,14 @@ export default function App() {
                             {p.transfer_type}{p.club ? ` from ${p.club}` : ''}{p.fee ? ` (${p.fee})` : ''}
                           </span>
                         </div>
+                        {pf && (pf.spent > 0 || pf.received > 0) && (
+                          <span className={cn("text-[8px] font-semibold flex-shrink-0 px-1 py-0.5 rounded", pf.net >= 0 ? "text-emerald-400 bg-emerald-500/10" : "text-rose-400 bg-rose-500/10")}>
+                            {pf.net >= 0 ? '+' : '-'}€{Math.abs(pf.net) >= 1_000_000 ? `${+(Math.abs(pf.net) / 1_000_000).toFixed(1)}M` : Math.abs(pf.net) >= 1_000 ? `${+(Math.abs(pf.net) / 1_000).toFixed(0)}K` : Math.abs(pf.net)}
+                          </span>
+                        )}
                       </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 </div>
               )}
@@ -14683,7 +14776,9 @@ export default function App() {
                     <ArrowUp className="w-3 h-3" /> Departures ({transfersData.departures.length})
                   </p>
                   <div className="space-y-1.5 max-h-48 overflow-y-auto">
-                    {transfersData.departures.map((p: any) => (
+                    {transfersData.departures.map((p: any) => {
+                      const pf = (transfersData as any).playerFinances?.[p.player_id];
+                      return (
                       <div key={p.id} className="flex items-center justify-between text-xs hover:bg-gray-800/30 rounded px-1 py-0.5 -mx-1 cursor-pointer transition-colors"
                         onClick={() => {
                           const rawEntry = hallOfFameData?.rawEntries?.find((e: any) => e.player_name === p.name);
@@ -14695,8 +14790,14 @@ export default function App() {
                             {p.transfer_type}{p.club ? ` → ${p.club}` : ''}{p.fee ? ` (${p.fee})` : ''}
                           </span>
                         </div>
+                        {pf && (pf.spent > 0 || pf.received > 0) && (
+                          <span className={cn("text-[8px] font-semibold flex-shrink-0 px-1 py-0.5 rounded", pf.net >= 0 ? "text-emerald-400 bg-emerald-500/10" : "text-rose-400 bg-rose-500/10")}>
+                            {pf.net >= 0 ? '+' : '-'}€{Math.abs(pf.net) >= 1_000_000 ? `${+(Math.abs(pf.net) / 1_000_000).toFixed(1)}M` : Math.abs(pf.net) >= 1_000 ? `${+(Math.abs(pf.net) / 1_000).toFixed(0)}K` : Math.abs(pf.net)}
+                          </span>
+                        )}
                       </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 </div>
               )}

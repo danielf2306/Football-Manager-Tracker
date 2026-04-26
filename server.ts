@@ -74,6 +74,25 @@ function mapFmPosition(fmPos: string): string | null {
   return null;
 }
 
+function parseFee(fee: string | null | undefined): number {
+  if (!fee) return 0;
+  const m = fee.match(/€?([\d.]+)\s*(M|K)?/i);
+  if (!m) return 0;
+  const val = parseFloat(m[1]);
+  if (isNaN(val)) return 0;
+  const unit = (m[2] || '').toUpperCase();
+  if (unit === 'M') return val * 1_000_000;
+  if (unit === 'K') return val * 1_000;
+  return val;
+}
+
+function formatFeeShort(amount: number): string {
+  if (amount >= 1_000_000) return `€${+(amount / 1_000_000).toFixed(1)}M`;
+  if (amount >= 1_000) return `€${+(amount / 1_000).toFixed(0)}K`;
+  if (amount > 0) return `€${amount}`;
+  return '€0';
+}
+
 app.use(express.json({ limit: '50mb' }));
 
 const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY || '' });
@@ -4718,6 +4737,17 @@ app.get('/api/teams/:teamName/overview', async (req, res) => {
       };
     }).sort((a, b) => (b.goals + b.assists) - (a.goals + a.assists));
 
+    // Fetch all transfers for financial calculations
+    let allTransfers: any[] = [];
+    try {
+      if (seasonIds.length > 0) {
+        allTransfers = await db.all(
+          `SELECT pt.*, p.name as player_name FROM player_transfers pt JOIN players p ON pt.player_id = p.id WHERE pt.season_id IN (${placeholders})`,
+          ...seasonIds
+        ) as any[];
+      }
+    } catch {}
+
     // Per-season summary
     const seasonSummaries = seasons.map((s: any) => {
       const sMatches = allMatches.filter(m => m.season_id === s.id);
@@ -4792,6 +4822,10 @@ app.get('/api/teams/:teamName/overview', async (req, res) => {
         advStats.offsidesPerMatch = sTotOffsides / sAdvCount;
         advStats.woodworkPerMatch = sCntWood > 0 ? sTotWood / sCntWood : null;
       }
+      // Transfer finances for this season
+      const sTransfers = allTransfers.filter(t => t.season_id === s.id);
+      const sSpent = sTransfers.filter(t => ['Bought', 'Loan'].includes(t.transfer_type)).reduce((sum: number, t: any) => sum + parseFee(t.fee), 0);
+      const sReceived = sTransfers.filter(t => ['Sold', 'Loan Out'].includes(t.transfer_type)).reduce((sum: number, t: any) => sum + parseFee(t.fee), 0);
       return {
         id: s.id, name: s.name, matches: sMatches.length, wins: sWins, draws: sDraws, losses: sLosses,
         goalsFor: sGF, goalsAgainst: sGA, cleanSheets: sCleanSheets, winRate: sWinRate, trophies: sTrophies,
@@ -4807,6 +4841,7 @@ app.get('/api/teams/:teamName/overview', async (req, res) => {
           pointsPerMatch: sLeaguePPM,
           projectedPoints: Math.round(sLeaguePPM * 36),
         },
+        finances: (sSpent > 0 || sReceived > 0) ? { spent: sSpent, received: sReceived, net: sSpent - sReceived } : null,
       };
     });
 
@@ -4945,6 +4980,11 @@ app.get('/api/teams/:teamName/overview', async (req, res) => {
       topPlayers: playersWithExtras,
       competitionBreakdown: fullCompMap,
       opponents,
+      transferFinances: (() => {
+        const totalSpent = allTransfers.filter(t => ['Bought', 'Loan'].includes(t.transfer_type)).reduce((sum: number, t: any) => sum + parseFee(t.fee), 0);
+        const totalReceived = allTransfers.filter(t => ['Sold', 'Loan Out'].includes(t.transfer_type)).reduce((sum: number, t: any) => sum + parseFee(t.fee), 0);
+        return (totalSpent > 0 || totalReceived > 0) ? { spent: totalSpent, received: totalReceived, net: totalSpent - totalReceived } : null;
+      })(),
       allTimeStreaks: {
         bestWinStreak, bestWinStreakMatches,
         bestLeagueWinStreak, bestLeagueWinStreakMatches,
@@ -5506,7 +5546,12 @@ app.get('/api/players/:id/transfers', async (req, res) => {
       `SELECT pt.*, s.name as season_name FROM player_transfers pt LEFT JOIN seasons s ON pt.season_id = s.id WHERE pt.player_id = ? ORDER BY s.name ASC, pt.created_at ASC`,
       Number(req.params.id)
     ) as any[];
-    res.json(transfers);
+    const totalSpent = transfers.filter((t: any) => ['Bought', 'Loan'].includes(t.transfer_type)).reduce((sum: number, t: any) => sum + parseFee(t.fee), 0);
+    const totalReceived = transfers.filter((t: any) => ['Sold', 'Loan Out'].includes(t.transfer_type)).reduce((sum: number, t: any) => sum + parseFee(t.fee), 0);
+    res.json({
+      transfers,
+      finances: (totalSpent > 0 || totalReceived > 0) ? { spent: totalSpent, received: totalReceived, net: totalReceived - totalSpent } : null,
+    });
   } catch (error: any) {
     res.status(500).json({ error: error.message });
   }
@@ -5522,7 +5567,28 @@ app.post('/api/players/:id/transfers', async (req, res) => {
       'INSERT INTO player_transfers (player_id, season_id, transfer_type, club, fee) VALUES (?, ?, ?, ?, ?)',
       playerId, season_id || null, transfer_type, club || null, fee || null
     );
+    // Auto-save club to known_clubs
+    if (club) {
+      try {
+        await db.run(
+          db.isPg
+            ? 'INSERT INTO known_clubs (name) VALUES (?) ON CONFLICT (name) DO NOTHING'
+            : 'INSERT OR IGNORE INTO known_clubs (name) VALUES (?)',
+          club
+        );
+      } catch {}
+    }
     res.json({ success: true, id: result.lastInsertRowid });
+  } catch (error: any) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Get all known clubs for autocomplete
+app.get('/api/known-clubs', async (_req, res) => {
+  try {
+    const clubs = await db.all('SELECT name, league, country FROM known_clubs ORDER BY name ASC');
+    res.json(clubs);
   } catch (error: any) {
     res.status(500).json({ error: error.message });
   }
@@ -5563,7 +5629,31 @@ app.get('/api/seasons/:id/transfers', async (req, res) => {
       seasonId
     ) as any[];
 
-    res.json({ arrivals, departures, seasonName: season.name });
+    // Financial summary
+    const spent = arrivals.filter((t: any) => ['Bought', 'Loan'].includes(t.transfer_type)).reduce((sum: number, t: any) => sum + parseFee(t.fee), 0);
+    const received = departures.filter((t: any) => ['Sold', 'Loan Out'].includes(t.transfer_type)).reduce((sum: number, t: any) => sum + parseFee(t.fee), 0);
+
+    // Per-player profit/loss (across ALL seasons, not just this one)
+    const allPlayerIds = [...new Set([...arrivals.map((a: any) => a.player_id), ...departures.map((d: any) => d.player_id)])];
+    const playerFinances: Record<number, { spent: number; received: number; net: number }> = {};
+    if (allPlayerIds.length > 0) {
+      const pPlaceholders = allPlayerIds.map(() => '?').join(',');
+      const allPlayerTransfers = await db.all(
+        `SELECT * FROM player_transfers WHERE player_id IN (${pPlaceholders})`, ...allPlayerIds
+      ) as any[];
+      for (const pid of allPlayerIds) {
+        const pt = allPlayerTransfers.filter((t: any) => t.player_id === pid);
+        const pSpent = pt.filter((t: any) => ['Bought', 'Loan'].includes(t.transfer_type)).reduce((sum: number, t: any) => sum + parseFee(t.fee), 0);
+        const pReceived = pt.filter((t: any) => ['Sold', 'Loan Out'].includes(t.transfer_type)).reduce((sum: number, t: any) => sum + parseFee(t.fee), 0);
+        if (pSpent > 0 || pReceived > 0) playerFinances[pid] = { spent: pSpent, received: pReceived, net: pReceived - pSpent };
+      }
+    }
+
+    res.json({
+      arrivals, departures, seasonName: season.name,
+      finances: (spent > 0 || received > 0) ? { spent, received, net: spent - received } : null,
+      playerFinances,
+    });
   } catch (error: any) {
     console.error('Error getting transfers:', error);
     res.status(500).json({ error: error.message });

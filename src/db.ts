@@ -213,6 +213,13 @@ const PG_SCHEMA = `
     FOREIGN KEY (player_id) REFERENCES players (id),
     FOREIGN KEY (season_id) REFERENCES seasons (id)
   );
+
+  CREATE TABLE IF NOT EXISTS known_clubs (
+    id SERIAL PRIMARY KEY,
+    name TEXT NOT NULL UNIQUE,
+    league TEXT,
+    country TEXT
+  );
 `;
 
 // ─── SQLite Schema (base tables, migrations add columns) ────────────────────
@@ -436,6 +443,13 @@ const LEAGUE_TABLE_SCHEMA = `
     FOREIGN KEY (player_id) REFERENCES players (id),
     FOREIGN KEY (season_id) REFERENCES seasons (id)
   );
+
+  CREATE TABLE IF NOT EXISTS known_clubs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL UNIQUE,
+    league TEXT,
+    country TEXT
+  );
 `;
 
 // Maccabi Haifa historical seed data
@@ -468,6 +482,32 @@ const MACCABI_HAIFA_SEED = [
   { team: 'מכבי חיפה', category: 'record', player: null, value: 'Longest unbeaten run (league)', num: 46, shirt: null, detail: '46 matches, 1993-1995' },
   { team: 'מכבי חיפה', category: 'record', player: null, value: 'Best league win rate', num: 81, shirt: null, detail: '81% win rate, 1993/94' },
   { team: 'מכבי חיפה', category: 'record', player: 'Zahi Armeli', value: 'Most goals in a season', num: 25, shirt: 9, detail: '25 goals, 1987/88' },
+];
+
+// Top 10 leagues clubs seed data
+const KNOWN_CLUBS_SEED: { name: string; league: string; country: string }[] = [
+  // Premier League (England)
+  ...['Arsenal', 'Aston Villa', 'Bournemouth', 'Brentford', 'Brighton', 'Chelsea', 'Crystal Palace', 'Everton', 'Fulham', 'Ipswich Town', 'Leicester City', 'Liverpool', 'Manchester City', 'Manchester United', 'Newcastle United', 'Nottingham Forest', 'Southampton', 'Tottenham', 'West Ham', 'Wolverhampton'].map(n => ({ name: n, league: 'Premier League', country: 'England' })),
+  // La Liga (Spain)
+  ...['Atletico Madrid', 'Athletic Bilbao', 'Barcelona', 'Real Betis', 'Celta Vigo', 'Espanyol', 'Getafe', 'Girona', 'Las Palmas', 'Leganes', 'Mallorca', 'Osasuna', 'Rayo Vallecano', 'Real Madrid', 'Real Sociedad', 'Sevilla', 'Valencia', 'Real Valladolid', 'Villarreal', 'Deportivo Alaves'].map(n => ({ name: n, league: 'La Liga', country: 'Spain' })),
+  // Bundesliga (Germany)
+  ...['Augsburg', 'Bayer Leverkusen', 'Bayern Munich', 'Borussia Dortmund', 'Borussia Monchengladbach', 'Eintracht Frankfurt', 'Freiburg', 'Heidenheim', 'Hoffenheim', 'Holstein Kiel', 'Mainz', 'RB Leipzig', 'St. Pauli', 'Stuttgart', 'Union Berlin', 'Werder Bremen', 'Wolfsburg', 'Bochum'].map(n => ({ name: n, league: 'Bundesliga', country: 'Germany' })),
+  // Serie A (Italy)
+  ...['AC Milan', 'Atalanta', 'Bologna', 'Cagliari', 'Como', 'Empoli', 'Fiorentina', 'Genoa', 'Hellas Verona', 'Inter Milan', 'Juventus', 'Lazio', 'Lecce', 'Monza', 'Napoli', 'Parma', 'Roma', 'Torino', 'Udinese', 'Venezia'].map(n => ({ name: n, league: 'Serie A', country: 'Italy' })),
+  // Ligue 1 (France)
+  ...['Angers', 'Auxerre', 'Brest', 'Le Havre', 'Lens', 'Lille', 'Lyon', 'Marseille', 'Monaco', 'Montpellier', 'Nantes', 'Nice', 'Paris Saint-Germain', 'Reims', 'Rennes', 'Saint-Etienne', 'Strasbourg', 'Toulouse'].map(n => ({ name: n, league: 'Ligue 1', country: 'France' })),
+  // Eredivisie (Netherlands)
+  ...['Ajax', 'AZ Alkmaar', 'Feyenoord', 'PSV Eindhoven', 'FC Twente', 'FC Utrecht', 'Sparta Rotterdam', 'Go Ahead Eagles', 'Heerenveen', 'NEC Nijmegen', 'PEC Zwolle', 'Heracles Almelo', 'Fortuna Sittard', 'RKC Waalwijk', 'Willem II', 'NAC Breda', 'Almere City', 'Groningen'].map(n => ({ name: n, league: 'Eredivisie', country: 'Netherlands' })),
+  // Primeira Liga (Portugal)
+  ...['Benfica', 'Porto', 'Sporting CP', 'Braga', 'Vitoria Guimaraes', 'Gil Vicente', 'Boavista', 'Famalicao', 'Casa Pia', 'Moreirense', 'Arouca', 'Estoril', 'Rio Ave', 'Estrela Amadora', 'Nacional', 'AVS'].map(n => ({ name: n, league: 'Primeira Liga', country: 'Portugal' })),
+  // Belgian Pro League
+  ...['Club Brugge', 'Anderlecht', 'Genk', 'Royal Antwerp', 'Gent', 'Union Saint-Gilloise', 'Standard Liege', 'Cercle Brugge', 'Mechelen', 'Westerlo', 'Charleroi', 'OH Leuven', 'Sint-Truiden', 'Kortrijk', 'Eupen', 'RWDM'].map(n => ({ name: n, league: 'Belgian Pro League', country: 'Belgium' })),
+  // Scottish Premiership
+  ...['Celtic', 'Rangers', 'Aberdeen', 'Hearts', 'Hibernian', 'Dundee United', 'Kilmarnock', 'Motherwell', 'St Mirren', 'Ross County', 'Dundee', 'St Johnstone'].map(n => ({ name: n, league: 'Scottish Premiership', country: 'Scotland' })),
+  // Turkish Super Lig
+  ...['Galatasaray', 'Fenerbahce', 'Besiktas', 'Trabzonspor', 'Istanbul Basaksehir', 'Antalyaspor', 'Adana Demirspor', 'Konyaspor', 'Alanyaspor', 'Sivasspor', 'Kasimpasa', 'Hatayspor', 'Kayserispor', 'Gaziantep', 'Rizespor', 'Samsunspor', 'Pendikspor', 'Fatih Karagumruk'].map(n => ({ name: n, league: 'Turkish Süper Lig', country: 'Turkey' })),
+  // Israeli Premier League
+  ...['מכבי חיפה', 'מכבי תל אביב', 'הפועל באר שבע', 'בית"ר ירושלים', 'הפועל תל אביב', 'מכבי נתניה', 'הפועל חיפה', 'עירוני קריית שמונה', 'בני סכנין', 'מכבי פתח תקווה', 'הפועל ירושלים', 'מ.ס אשדוד', 'הפועל חדרה', 'הפועל פתח תקווה', 'בני יהודה', 'עירוני טבריה'].map(n => ({ name: n, league: "Ligat Ha'Al", country: 'Israel' })),
 ];
 
 // ─── Data Migrations (venue/competition name translations) ──────────────────
@@ -535,6 +575,21 @@ async function initSqliteDb(): Promise<Db> {
     }
   } catch (e: any) {
     console.warn('[db] Hall of Fame seed error:', e.message);
+  }
+
+  // Seed known clubs if empty
+  try {
+    const clubCount = sqliteDb.prepare('SELECT COUNT(*) as count FROM known_clubs').get() as any;
+    if (clubCount.count === 0 && KNOWN_CLUBS_SEED.length > 0) {
+      const insertClub = sqliteDb.prepare('INSERT OR IGNORE INTO known_clubs (name, league, country) VALUES (?, ?, ?)');
+      const insertAll = sqliteDb.transaction(() => {
+        KNOWN_CLUBS_SEED.forEach(c => insertClub.run(c.name, c.league, c.country));
+      });
+      insertAll();
+      console.log(`[db] Seeded ${KNOWN_CLUBS_SEED.length} known clubs`);
+    }
+  } catch (e: any) {
+    console.warn('[db] Known clubs seed error:', e.message);
   }
 
   // Run column migrations
@@ -747,6 +802,19 @@ export async function initPgDb(): Promise<Db> {
     }
   } catch (e: any) {
     console.warn('[db] PG Hall of Fame seed error:', e.message);
+  }
+
+  // Seed known clubs if empty
+  try {
+    const clubCount = await db.get('SELECT COUNT(*) as count FROM known_clubs') as any;
+    if ((clubCount?.count ?? 0) == 0 && KNOWN_CLUBS_SEED.length > 0) {
+      for (const c of KNOWN_CLUBS_SEED) {
+        await db.run('INSERT INTO known_clubs (name, league, country) VALUES (?, ?, ?) ON CONFLICT (name) DO NOTHING', c.name, c.league, c.country);
+      }
+      console.log(`[db] Seeded ${KNOWN_CLUBS_SEED.length} known clubs to PostgreSQL`);
+    }
+  } catch (e: any) {
+    console.warn('[db] PG known clubs seed error:', e.message);
   }
 
   // Run data migrations (safe to run on empty DB)
