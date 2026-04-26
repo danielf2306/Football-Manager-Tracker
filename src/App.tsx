@@ -5152,23 +5152,23 @@ export default function App() {
                   {displayed.map((p: any, i: number) => {
                     const rawEntry = hallOfFameData.rawEntries?.find((e: any) => e.category === 'top_scorer' && e.player_name === p.name);
                     return (
-                    <button key={p.name} className="w-full flex items-center gap-3 px-5 py-3 hover:bg-gray-800/30 transition-colors text-left"
+                    <button key={p.name} className="w-full flex items-center gap-2 sm:gap-3 px-3 sm:px-5 py-3 hover:bg-gray-800/30 transition-colors text-left"
                       onClick={() => editHofPlayer(rawEntry, { name: p.name, category: 'top_scorer', goals: p.goals, shirtNumber: p.shirtNumber, detail: p.detail })}>
-                      <span className="text-gray-600 font-mono text-sm w-6 text-right flex-shrink-0">{i + 1}.</span>
-                      <div className="w-10 h-12 rounded-md flex flex-col items-center justify-center flex-shrink-0" style={{ backgroundColor: theme.primary + '30', border: `1px solid ${theme.primary}50` }}>
-                        <span className="text-xs font-black text-white">{p.shirtNumber ?? '?'}</span>
+                      <span className="text-gray-600 font-mono text-xs sm:text-sm w-5 sm:w-6 text-right flex-shrink-0">{i + 1}.</span>
+                      <div className="w-8 h-10 sm:w-10 sm:h-12 rounded-md flex flex-col items-center justify-center flex-shrink-0" style={{ backgroundColor: theme.primary + '30', border: `1px solid ${theme.primary}50` }}>
+                        <span className="text-[10px] sm:text-xs font-black text-white">{p.shirtNumber ?? '?'}</span>
                       </div>
                       <div className="flex-1 min-w-0">
-                        <p className="text-sm font-bold text-white truncate">
+                        <p className="text-xs sm:text-sm font-bold text-white break-words">
                           {p.name}
                           {p.realWorldGoals > 0 && p.fmGoals > 0
                             ? <span className="text-emerald-400 text-[10px] ml-1">★</span>
                             : p.isFromFm && <span className="text-amber-400 text-[10px] ml-1">*</span>}
                         </p>
-                        <p className="text-[10px] text-gray-500">{p.detail}</p>
+                        <p className="text-[9px] sm:text-[10px] text-gray-500">{p.detail}</p>
                         {p.realWorldGoals > 0 && p.fmGoals > 0 && <p className="text-[9px] text-emerald-500/60">{p.realWorldGoals} real-world + {p.fmGoals} FM</p>}
                       </div>
-                      <span className="text-xl font-extrabold text-emerald-400 flex-shrink-0">{p.goals}</span>
+                      <span className="text-lg sm:text-xl font-extrabold text-emerald-400 flex-shrink-0">{p.goals}</span>
                     </button>
                     );
                   })}
@@ -5197,23 +5197,23 @@ export default function App() {
                   {displayed.map((p: any, i: number) => {
                     const rawEntry = hallOfFameData.rawEntries?.find((e: any) => e.category === 'most_appearances' && e.player_name === p.name);
                     return (
-                    <button key={p.name} className="w-full flex items-center gap-3 px-5 py-3 hover:bg-gray-800/30 transition-colors text-left"
+                    <button key={p.name} className="w-full flex items-center gap-2 sm:gap-3 px-3 sm:px-5 py-3 hover:bg-gray-800/30 transition-colors text-left"
                       onClick={() => editHofPlayer(rawEntry, { name: p.name, category: 'most_appearances', apps: p.apps, shirtNumber: p.shirtNumber, detail: p.detail })}>
-                      <span className="text-gray-600 font-mono text-sm w-6 text-right flex-shrink-0">{i + 1}.</span>
-                      <div className="w-10 h-12 rounded-md flex flex-col items-center justify-center flex-shrink-0" style={{ backgroundColor: theme.primary + '30', border: `1px solid ${theme.primary}50` }}>
-                        <span className="text-xs font-black text-white">{p.shirtNumber ?? '?'}</span>
+                      <span className="text-gray-600 font-mono text-xs sm:text-sm w-5 sm:w-6 text-right flex-shrink-0">{i + 1}.</span>
+                      <div className="w-8 h-10 sm:w-10 sm:h-12 rounded-md flex flex-col items-center justify-center flex-shrink-0" style={{ backgroundColor: theme.primary + '30', border: `1px solid ${theme.primary}50` }}>
+                        <span className="text-[10px] sm:text-xs font-black text-white">{p.shirtNumber ?? '?'}</span>
                       </div>
                       <div className="flex-1 min-w-0">
-                        <p className="text-sm font-bold text-white truncate">
+                        <p className="text-xs sm:text-sm font-bold text-white break-words">
                           {p.name}
                           {p.realWorldApps > 0 && p.fmApps > 0
                             ? <span className="text-emerald-400 text-[10px] ml-1">★</span>
                             : p.isFromFm && <span className="text-amber-400 text-[10px] ml-1">*</span>}
                         </p>
-                        <p className="text-[10px] text-gray-500">{p.detail}</p>
+                        <p className="text-[9px] sm:text-[10px] text-gray-500">{p.detail}</p>
                         {p.realWorldApps > 0 && p.fmApps > 0 && <p className="text-[9px]" style={{ color: theme.primary + '90' }}>{p.realWorldApps} real-world + {p.fmApps} FM</p>}
                       </div>
-                      <span className="text-xl font-extrabold flex-shrink-0" style={{ color: theme.primary }}>{p.apps}</span>
+                      <span className="text-lg sm:text-xl font-extrabold flex-shrink-0" style={{ color: theme.primary }}>{p.apps}</span>
                     </button>
                     );
                   })}
@@ -5242,23 +5242,23 @@ export default function App() {
                   {displayed.map((p: any, i: number) => {
                     const rawEntry = hallOfFameData.rawEntries?.find((e: any) => e.category === 'top_assister' && e.player_name === p.name);
                     return (
-                    <button key={p.name} className="w-full flex items-center gap-3 px-5 py-3 hover:bg-gray-800/30 transition-colors text-left"
+                    <button key={p.name} className="w-full flex items-center gap-2 sm:gap-3 px-3 sm:px-5 py-3 hover:bg-gray-800/30 transition-colors text-left"
                       onClick={() => editHofPlayer(rawEntry, { name: p.name, category: 'top_assister', shirtNumber: p.shirtNumber, detail: p.detail })}>
-                      <span className="text-gray-600 font-mono text-sm w-6 text-right flex-shrink-0">{i + 1}.</span>
-                      <div className="w-10 h-12 rounded-md flex flex-col items-center justify-center flex-shrink-0" style={{ backgroundColor: theme.primary + '30', border: `1px solid ${theme.primary}50` }}>
-                        <span className="text-xs font-black text-white">{p.shirtNumber ?? '?'}</span>
+                      <span className="text-gray-600 font-mono text-xs sm:text-sm w-5 sm:w-6 text-right flex-shrink-0">{i + 1}.</span>
+                      <div className="w-8 h-10 sm:w-10 sm:h-12 rounded-md flex flex-col items-center justify-center flex-shrink-0" style={{ backgroundColor: theme.primary + '30', border: `1px solid ${theme.primary}50` }}>
+                        <span className="text-[10px] sm:text-xs font-black text-white">{p.shirtNumber ?? '?'}</span>
                       </div>
                       <div className="flex-1 min-w-0">
-                        <p className="text-sm font-bold text-white truncate">
+                        <p className="text-xs sm:text-sm font-bold text-white break-words">
                           {p.name}
                           {p.realWorldAssists > 0 && p.fmAssists > 0
                             ? <span className="text-emerald-400 text-[10px] ml-1">★</span>
                             : p.isFromFm && <span className="text-amber-400 text-[10px] ml-1">*</span>}
                         </p>
-                        <p className="text-[10px] text-gray-500">{p.detail}</p>
+                        <p className="text-[9px] sm:text-[10px] text-gray-500">{p.detail}</p>
                         {p.realWorldAssists > 0 && p.fmAssists > 0 && <p className="text-[9px] text-blue-400/60">{p.realWorldAssists} real-world + {p.fmAssists} FM</p>}
                       </div>
-                      <span className="text-xl font-extrabold text-blue-400 flex-shrink-0">{p.assists}</span>
+                      <span className="text-lg sm:text-xl font-extrabold text-blue-400 flex-shrink-0">{p.assists}</span>
                     </button>
                     );
                   })}
@@ -5339,7 +5339,14 @@ export default function App() {
                 { key: 'contribution', title: 'Goal Contributions', color: 'text-purple-400', emoji: '🌟' },
               ];
               const grouped: Record<string, any[]> = { goal: [], assist: [], appearance: [], contribution: [] };
-              milestones.forEach((m: any) => grouped[m.type]?.push(m));
+              milestones.forEach((m: any) => {
+                if (!grouped[m.type]) return;
+                const existing = grouped[m.type].find((e: any) => e.player === m.player);
+                if (!existing || m.value > existing.value) {
+                  grouped[m.type] = grouped[m.type].filter((e: any) => e.player !== m.player);
+                  grouped[m.type].push(m);
+                }
+              });
               Object.values(grouped).forEach(arr => arr.sort((a: any, b: any) => b.value - a.value));
               const activeCats = categories.filter(c => grouped[c.key].length > 0);
               return (
@@ -5351,22 +5358,21 @@ export default function App() {
                   <div className="bg-[#12121c] rounded-2xl border border-gray-800 px-5 py-8 text-center text-gray-500 text-sm">No milestones achieved yet</div>
                 ) : activeCats.map(cat => (
                   <div key={cat.key} className="bg-[#12121c] rounded-2xl border border-gray-800 overflow-hidden">
-                    <div className="px-5 py-3 border-b border-gray-800 flex items-center gap-2">
+                    <div className="px-4 sm:px-5 py-3 border-b border-gray-800 flex items-center gap-2">
                       <span className="text-lg">{cat.emoji}</span>
                       <h3 className={cn("text-base font-bold", cat.color)}>{cat.title}</h3>
-                      <span className="text-[10px] text-gray-600 ml-auto">{grouped[cat.key].length}</span>
+                      <span className="text-[10px] text-gray-600 ml-auto">Top {Math.min(grouped[cat.key].length, 10)}</span>
                     </div>
-                    <div className="divide-y divide-gray-800/50 max-h-60 overflow-y-auto">
-                      {grouped[cat.key].map((m: any, i: number) => (
-                        <div key={i} className="flex items-center gap-3 px-5 py-2.5 hover:bg-gray-800/30 transition-colors cursor-pointer"
+                    <div className="divide-y divide-gray-800/50">
+                      {grouped[cat.key].slice(0, 10).map((m: any, i: number) => (
+                        <div key={i} className="flex items-center gap-2 sm:gap-3 px-3 sm:px-5 py-2.5 hover:bg-gray-800/30 transition-colors cursor-pointer"
                           onClick={() => {
                             const rawEntry = hallOfFameData.rawEntries?.find((e: any) => e.player_name === m.player);
                             editHofPlayer(rawEntry, { name: m.player, category: 'most_appearances' });
                           }}>
-                          <span className={cn("text-sm font-extrabold w-10 text-right flex-shrink-0", cat.color)}>{m.value}</span>
-                          <span className="text-sm font-medium text-white truncate flex-1">{m.player}</span>
-                          <span className="text-[10px] text-gray-500 flex-shrink-0">vs {m.opponent} ({m.score})</span>
-                          <span className="text-[10px] text-gray-600 flex-shrink-0">{m.season}</span>
+                          <span className="text-[10px] text-gray-600 w-4 text-right flex-shrink-0">{i + 1}</span>
+                          <span className={cn("text-sm font-extrabold w-8 sm:w-10 text-right flex-shrink-0", cat.color)}>{m.value}</span>
+                          <span className="text-xs sm:text-sm font-medium text-white min-w-0 flex-1 break-words">{m.player}</span>
                         </div>
                       ))}
                     </div>
@@ -5399,17 +5405,17 @@ export default function App() {
                 </div>
                 <div className="divide-y divide-gray-800/50 max-h-[60vh] overflow-y-auto">
                   {filtered.slice(0, 50).map((p: any, i: number) => (
-                    <button key={p.name} className="w-full flex items-center gap-3 px-5 py-3 hover:bg-gray-800/30 transition-colors text-left"
+                    <button key={p.name} className="w-full flex items-center gap-2 sm:gap-3 px-3 sm:px-5 py-3 hover:bg-gray-800/30 transition-colors text-left"
                       onClick={() => {
                         const rawEntry = hallOfFameData.rawEntries?.find((e: any) => e.player_name === p.name);
                         editHofPlayer(rawEntry, { name: p.name, category: 'most_appearances', apps: p.matches, shirtNumber: p.shirtNumber, detail: '' });
                       }}>
-                      <span className="text-gray-600 font-mono text-sm w-6 text-right flex-shrink-0">{i + 1}.</span>
-                      <div className="w-10 h-12 rounded-md flex flex-col items-center justify-center flex-shrink-0" style={{ backgroundColor: theme.primary + '30', border: `1px solid ${theme.primary}50` }}>
-                        <span className="text-xs font-black text-white">{p.shirtNumber ?? '?'}</span>
+                      <span className="text-gray-600 font-mono text-xs sm:text-sm w-5 sm:w-6 text-right flex-shrink-0">{i + 1}.</span>
+                      <div className="w-8 h-10 sm:w-10 sm:h-12 rounded-md flex flex-col items-center justify-center flex-shrink-0" style={{ backgroundColor: theme.primary + '30', border: `1px solid ${theme.primary}50` }}>
+                        <span className="text-[10px] sm:text-xs font-black text-white">{p.shirtNumber ?? '?'}</span>
                       </div>
                       <div className="flex-1 min-w-0">
-                        <p className="text-sm font-bold text-white truncate">
+                        <p className="text-xs sm:text-sm font-bold text-white break-words">
                           {p.name}
                           {(p.rwGoals > 0 || p.rwAssists > 0 || p.rwApps > 0) && <span className="text-emerald-400 text-[10px] ml-1">★</span>}
                         </p>
@@ -14864,15 +14870,15 @@ export default function App() {
                     </h3>
                     <div className="space-y-1">
                       {grouped[cat.key].map((m, i) => (
-                        <div key={i} className="flex items-center gap-2 px-3 py-2 bg-[#0a0a15] rounded-lg hover:bg-gray-800/40 transition-colors cursor-pointer"
+                        <div key={i} className="flex items-center gap-2 px-2 sm:px-3 py-2 bg-[#0a0a15] rounded-lg hover:bg-gray-800/40 transition-colors cursor-pointer"
                           onClick={() => {
                             const p = playerStats.find(ps => ps.name === m.player);
                             if (p) setSelectedPlayerCard(p);
                           }}>
-                          <span className={cn("text-sm font-extrabold w-8 text-right flex-shrink-0", m.color)}>{m.value}</span>
-                          <span className="text-sm font-medium text-white truncate flex-1">{m.player}</span>
-                          <span className="text-[10px] text-gray-500 flex-shrink-0">vs {m.opponent} ({m.score})</span>
-                          {m.date && <span className="text-[10px] text-gray-600 flex-shrink-0">{m.date}</span>}
+                          <span className={cn("text-xs sm:text-sm font-extrabold w-7 sm:w-8 text-right flex-shrink-0", m.color)}>{m.value}</span>
+                          <span className="text-xs sm:text-sm font-medium text-white min-w-0 flex-1 break-words">{m.player}</span>
+                          <span className="text-[9px] sm:text-[10px] text-gray-500 flex-shrink-0 hidden sm:inline">vs {m.opponent} ({m.score})</span>
+                          {m.date && <span className="text-[9px] sm:text-[10px] text-gray-600 flex-shrink-0 hidden sm:inline">{m.date}</span>}
                         </div>
                       ))}
                     </div>
