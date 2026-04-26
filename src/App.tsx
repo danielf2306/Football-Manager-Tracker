@@ -5329,14 +5329,15 @@ export default function App() {
             )}
 
 
-            {/* Milestones */}
+            {/* Milestones - Podium */}
             {hofTab === 'milestones' && (() => {
               const milestones = hallOfFameData.milestones || [];
+              const allP = hallOfFameData.allPlayers || [];
               const categories = [
-                { key: 'goal', title: 'Goals', color: 'text-emerald-400', emoji: '⚽' },
-                { key: 'assist', title: 'Assists', color: 'text-blue-400', emoji: '🅰️' },
-                { key: 'appearance', title: 'Appearances', color: 'text-amber-400', emoji: '👕' },
-                { key: 'contribution', title: 'Goal Contributions', color: 'text-purple-400', emoji: '🌟' },
+                { key: 'goal', title: 'Goals', color: 'text-emerald-400', bg: 'bg-emerald-500', border: 'border-emerald-500/30', emoji: '⚽' },
+                { key: 'assist', title: 'Assists', color: 'text-blue-400', bg: 'bg-blue-500', border: 'border-blue-500/30', emoji: '🅰️' },
+                { key: 'appearance', title: 'Appearances', color: 'text-amber-400', bg: 'bg-amber-500', border: 'border-amber-500/30', emoji: '👕' },
+                { key: 'contribution', title: 'Goal Contributions', color: 'text-purple-400', bg: 'bg-purple-500', border: 'border-purple-500/30', emoji: '🌟' },
               ];
               const grouped: Record<string, any[]> = { goal: [], assist: [], appearance: [], contribution: [] };
               milestones.forEach((m: any) => {
@@ -5349,35 +5350,69 @@ export default function App() {
               });
               Object.values(grouped).forEach(arr => arr.sort((a: any, b: any) => b.value - a.value));
               const activeCats = categories.filter(c => grouped[c.key].length > 0);
+              const getPlayerInfo = (name: string) => allP.find((p: any) => p.name === name) || {};
+              const openPlayer = (name: string) => {
+                const rawEntry = hallOfFameData.rawEntries?.find((e: any) => e.player_name === name);
+                editHofPlayer(rawEntry, { name, category: 'most_appearances' });
+              };
               return (
-              <div className="space-y-4">
-                <div className="text-center">
-                  <p className="text-[10px] text-gray-500">{milestones.length} career milestones achieved</p>
-                </div>
+              <div className="space-y-5">
                 {activeCats.length === 0 ? (
                   <div className="bg-[#12121c] rounded-2xl border border-gray-800 px-5 py-8 text-center text-gray-500 text-sm">No milestones achieved yet</div>
-                ) : activeCats.map(cat => (
+                ) : activeCats.map(cat => {
+                  const items = grouped[cat.key];
+                  const top3 = items.slice(0, 3);
+                  const rest = items.slice(3, 10);
+                  const podiumOrder = top3.length >= 3 ? [top3[1], top3[0], top3[2]] : top3.length === 2 ? [top3[1], top3[0]] : [top3[0]];
+                  return (
                   <div key={cat.key} className="bg-[#12121c] rounded-2xl border border-gray-800 overflow-hidden">
                     <div className="px-4 sm:px-5 py-3 border-b border-gray-800 flex items-center gap-2">
                       <span className="text-lg">{cat.emoji}</span>
                       <h3 className={cn("text-base font-bold", cat.color)}>{cat.title}</h3>
-                      <span className="text-[10px] text-gray-600 ml-auto">Top {Math.min(grouped[cat.key].length, 10)}</span>
                     </div>
-                    <div className="divide-y divide-gray-800/50">
-                      {grouped[cat.key].slice(0, 10).map((m: any, i: number) => (
-                        <div key={i} className="flex items-center gap-2 sm:gap-3 px-3 sm:px-5 py-2.5 hover:bg-gray-800/30 transition-colors cursor-pointer"
-                          onClick={() => {
-                            const rawEntry = hallOfFameData.rawEntries?.find((e: any) => e.player_name === m.player);
-                            editHofPlayer(rawEntry, { name: m.player, category: 'most_appearances' });
-                          }}>
-                          <span className="text-[10px] text-gray-600 w-4 text-right flex-shrink-0">{i + 1}</span>
-                          <span className={cn("text-sm font-extrabold w-8 sm:w-10 text-right flex-shrink-0", cat.color)}>{m.value}</span>
-                          <span className="text-xs sm:text-sm font-medium text-white min-w-0 flex-1 break-words">{m.player}</span>
-                        </div>
-                      ))}
+
+                    {/* Podium */}
+                    <div className="flex items-end justify-center gap-2 sm:gap-3 px-4 pt-6 pb-4">
+                      {podiumOrder.map((m: any, idx: number) => {
+                        const rank = top3.indexOf(m);
+                        const isFirst = rank === 0;
+                        const medalEmoji = rank === 0 ? '🥇' : rank === 1 ? '🥈' : '🥉';
+                        const info = getPlayerInfo(m.player);
+                        const podiumH = isFirst ? 'h-28 sm:h-32' : rank === 1 ? 'h-20 sm:h-24' : 'h-16 sm:h-20';
+                        return (
+                          <div key={m.player} className={cn("flex flex-col items-center", isFirst ? "w-28 sm:w-36" : "w-22 sm:w-28")} onClick={() => openPlayer(m.player)}>
+                            <div className="cursor-pointer hover:scale-105 transition-transform flex flex-col items-center">
+                              <span className="text-xl sm:text-2xl mb-1">{medalEmoji}</span>
+                              <div className={cn("w-10 h-12 sm:w-12 sm:h-14 rounded-lg flex flex-col items-center justify-center mb-1.5", cat.border, "border")}
+                                style={{ backgroundColor: theme.primary + '20' }}>
+                                <span className="text-[10px] sm:text-xs font-black text-white">{info.shirtNumber ?? '?'}</span>
+                                {info.position && <span className="text-[8px] text-gray-400">{info.position}</span>}
+                              </div>
+                              <p className="text-[10px] sm:text-xs font-bold text-white text-center break-words max-w-full leading-tight">{m.player}</p>
+                              <p className={cn("text-base sm:text-xl font-black mt-0.5", cat.color)}>{m.value}</p>
+                            </div>
+                            <div className={cn("w-full rounded-t-lg mt-2", podiumH, cat.bg + '/20', cat.border, "border border-b-0")} />
+                          </div>
+                        );
+                      })}
                     </div>
+
+                    {/* Rest of top 10 */}
+                    {rest.length > 0 && (
+                      <div className="border-t border-gray-800/50 divide-y divide-gray-800/30">
+                        {rest.map((m: any, i: number) => (
+                          <div key={i} className="flex items-center gap-2 px-4 sm:px-5 py-2 hover:bg-gray-800/30 transition-colors cursor-pointer"
+                            onClick={() => openPlayer(m.player)}>
+                            <span className="text-[10px] text-gray-600 w-5 text-right flex-shrink-0">{i + 4}.</span>
+                            <span className="text-xs sm:text-sm font-medium text-white min-w-0 flex-1 break-words">{m.player}</span>
+                            <span className={cn("text-xs sm:text-sm font-extrabold flex-shrink-0", cat.color)}>{m.value}</span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
                   </div>
-                ))}
+                  );
+                })}
               </div>
               );
             })()}
