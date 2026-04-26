@@ -3985,13 +3985,23 @@ export default function App() {
       .map(([name, value]) => ({ name, value }));
   })();
 
-  const sectionStyle = (id: string): React.CSSProperties => ({ order: sectionOrder.indexOf(id) * 2 + 1 });
-  const categoryHeaderOrder = (catId: string): number => {
-    const cat = SECTION_CATEGORIES.find(c => c.id === catId);
-    if (!cat) return 9999;
-    const minOrder = Math.min(...cat.sections.map(s => sectionOrder.indexOf(s)).filter(i => i >= 0));
-    return minOrder * 2;
-  };
+  const sectionOrderMap = useMemo(() => {
+    const orderMap: Record<string, number> = {};
+    let idx = 0;
+    const alwaysVisible = sectionOrder.filter(s => ALWAYS_VISIBLE_SECTIONS.has(s));
+    alwaysVisible.forEach(s => { orderMap[s] = idx++; });
+    const allCategorized = new Set(SECTION_CATEGORIES.flatMap(c => c.sections));
+    sectionOrder.filter(s => !ALWAYS_VISIBLE_SECTIONS.has(s) && !allCategorized.has(s) && s !== 'section-upload').forEach(s => { orderMap[s] = idx++; });
+    for (const cat of SECTION_CATEGORIES) {
+      orderMap[`__cat_${cat.id}`] = idx++;
+      const catSections = sectionOrder.filter(s => cat.sections.includes(s));
+      catSections.forEach(s => { orderMap[s] = idx++; });
+    }
+    orderMap['section-upload'] = idx++;
+    return orderMap;
+  }, [sectionOrder]);
+  const sectionStyle = (id: string): React.CSSProperties => ({ order: sectionOrderMap[id] ?? 9999 });
+  const categoryHeaderOrder = (catId: string): number => sectionOrderMap[`__cat_${catId}`] ?? 9999;
 
   const navigateToHome = () => {
     setSelectedSeason(null);
