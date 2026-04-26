@@ -6416,83 +6416,63 @@ export default function App() {
         {!selectedSeason && !showHallOfFame && teamOverviewData && (
           <div className="flex flex-col gap-4 sm:gap-6">
             {/* Team Name Header */}
-            <div className="text-center py-4">
-              <h2 className="text-3xl sm:text-5xl font-extrabold text-white tracking-tight">
-                {TEAM_ENGLISH_NAMES[teamOverviewData.teamName] || teamOverviewData.teamName}
-              </h2>
-              <p className="text-sm sm:text-base font-medium mt-2" style={{ color: homeCompetitionFilter !== 'All' ? getCompetitionTheme(homeCompetitionFilter).accent : theme.primary }}>
-                {homeCompetitionFilter !== 'All' ? homeCompetitionFilter : 'All Stats'}
-              </p>
-              <span className="text-xs text-gray-500">{teamOverviewData.totalSeasons} seasons tracked</span>
-              {selectedSave && (
-                <button
-                  onClick={() => setShowSwitchClubDialog(true)}
-                  className="mx-auto mt-2 flex items-center gap-1.5 text-xs text-gray-400 hover:text-white border border-gray-700 hover:border-gray-500 bg-[#12121c] hover:bg-[#1a1a2e] px-3 py-1.5 rounded-lg transition-all"
-                  title="Switch to a new club"
-                >
-                  <RefreshCw className="w-3 h-3" /> Switch Club
+            <div className="flex items-center justify-between px-1">
+              <div>
+                <span className="uppercase tracking-widest text-[10px] text-gray-500 font-semibold">Current Save</span>
+                <h2 className="text-2xl font-black text-white">{TEAM_ENGLISH_NAMES[teamOverviewData.teamName] || teamOverviewData.teamName}</h2>
+                <span className="text-xs text-gray-400">{teamOverviewData.totalSeasons} seasons · {homeCompetitionFilter !== 'All' ? homeCompetitionFilter : 'All Stats'}</span>
+              </div>
+              <div className="flex items-center gap-2">
+                {selectedSave && (
+                  <button onClick={() => setShowSwitchClubDialog(true)}
+                    className="text-xs text-gray-400 hover:text-white border border-gray-700 hover:border-gray-500 bg-[#12121c] px-3 py-1.5 rounded-lg transition-all">
+                    <RefreshCw className="w-3 h-3 inline mr-1" /> Switch
+                  </button>
+                )}
+                <button onClick={() => { setSelectedSeason(null); setShowHallOfFame(true); if (!hallOfFameData) fetchHallOfFame(); }}
+                  className="text-2xl p-2 rounded-xl border border-gray-800 bg-[#12121c] hover:border-amber-500/50 transition-all" title="Hall of Fame">
+                  🏆
                 </button>
-              )}
+              </div>
             </div>
 
             {/* Overall Record */}
-            <div id="home-record" style={homeSectionStyle('home-record')} className="grid grid-cols-4 gap-2 sm:gap-3">
-              <button className="bg-[#12121c] rounded-xl border border-gray-800 p-3 sm:p-4 text-center hover:border-gray-600 transition-colors"
-                onClick={() => setStatDetailModal({ label: 'Matches Played', statKey: '__basic_matches', higherIsBetter: true })}>
-                <p className="text-[10px] sm:text-xs text-gray-400 font-semibold uppercase mb-1">Played</p>
-                <p className="text-xl sm:text-2xl font-bold text-white">{teamOverviewData.record.totalMatches}</p>
-              </button>
-              <button className="bg-emerald-500/10 rounded-xl border border-emerald-500/20 p-3 sm:p-4 text-center hover:border-emerald-500/40 transition-colors"
-                onClick={() => setStatDetailModal({ label: 'Wins', statKey: '__basic_wins', higherIsBetter: true })}>
-                <p className="text-[10px] sm:text-xs text-emerald-500 font-semibold uppercase mb-1">Wins</p>
-                <p className="text-xl sm:text-2xl font-bold text-emerald-400">{teamOverviewData.record.wins}</p>
-              </button>
-              <button className="bg-gray-500/10 rounded-xl border border-gray-600/20 p-3 sm:p-4 text-center hover:border-gray-500/40 transition-colors"
-                onClick={() => setStatDetailModal({ label: 'Draws', statKey: '__basic_draws', higherIsBetter: false })}>
-                <p className="text-[10px] sm:text-xs text-gray-400 font-semibold uppercase mb-1">Draws</p>
-                <p className="text-xl sm:text-2xl font-bold text-gray-300">{teamOverviewData.record.draws}</p>
-              </button>
-              <button className="bg-rose-500/10 rounded-xl border border-rose-500/20 p-3 sm:p-4 text-center hover:border-rose-500/40 transition-colors"
-                onClick={() => setStatDetailModal({ label: 'Losses', statKey: '__basic_losses', higherIsBetter: false })}>
-                <p className="text-[10px] sm:text-xs text-rose-500 font-semibold uppercase mb-1">Losses</p>
-                <p className="text-xl sm:text-2xl font-bold text-rose-400">{teamOverviewData.record.losses}</p>
-              </button>
+            <div id="home-record" style={homeSectionStyle('home-record')} className="grid grid-cols-4 gap-2">
+              {[
+                { label: 'Played', value: teamOverviewData.record.totalMatches, color: undefined, key: '__basic_matches' },
+                { label: 'Wins', value: teamOverviewData.record.wins, color: '#34d399', key: '__basic_wins' },
+                { label: 'Draws', value: teamOverviewData.record.draws, color: '#9ca3af', key: '__basic_draws' },
+                { label: 'Losses', value: teamOverviewData.record.losses, color: '#f87171', key: '__basic_losses' },
+              ].map(s => (
+                <button key={s.label} className="bg-[#12121c] rounded-2xl border border-gray-800 p-3 flex flex-col gap-1 hover:border-gray-700 transition-colors"
+                  onClick={() => setStatDetailModal({ label: s.label, statKey: s.key, higherIsBetter: s.key !== '__basic_losses' && s.key !== '__basic_draws' })}>
+                  <span className="uppercase tracking-widest text-[9px] text-gray-500 font-semibold">{s.label}</span>
+                  <span className="text-2xl font-black" style={{ color: s.color || 'white' }}>{s.value}</span>
+                </button>
+              ))}
             </div>
 
             {/* Goals & Win Rate */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3">
-              <button className="bg-[#12121c] rounded-xl border border-gray-800 p-3 sm:p-4 text-center hover:border-gray-600 transition-colors"
-                onClick={() => setStatDetailModal({ label: 'Goals Scored', statKey: '__basic_goalsFor', higherIsBetter: true })}>
-                <p className="text-[10px] sm:text-xs text-gray-400 font-semibold uppercase mb-1">Goals Scored</p>
-                <p className="text-xl sm:text-2xl font-bold text-white">{teamOverviewData.record.goalsFor}</p>
-                <p className="text-[10px] text-gray-600">{(teamOverviewData.record.goalsFor / teamOverviewData.record.totalMatches).toFixed(2)}/match</p>
-              </button>
-              <button className="bg-[#12121c] rounded-xl border border-gray-800 p-3 sm:p-4 text-center hover:border-gray-600 transition-colors"
-                onClick={() => setStatDetailModal({ label: 'Goals Against', statKey: '__basic_goalsAgainst', higherIsBetter: false })}>
-                <p className="text-[10px] sm:text-xs text-gray-400 font-semibold uppercase mb-1">Goals Against</p>
-                <p className="text-xl sm:text-2xl font-bold text-white">{teamOverviewData.record.goalsAgainst}</p>
-                <p className="text-[10px] text-gray-600">{(teamOverviewData.record.goalsAgainst / teamOverviewData.record.totalMatches).toFixed(2)}/match</p>
-              </button>
-              <button className="bg-[#12121c] rounded-xl border border-gray-800 p-3 sm:p-4 text-center hover:border-gray-600 transition-colors"
-                onClick={() => setStatDetailModal({ label: 'Clean Sheets', statKey: '__basic_cleanSheets', higherIsBetter: true })}>
-                <p className="text-[10px] sm:text-xs text-gray-400 font-semibold uppercase mb-1">Clean Sheets</p>
-                <p className="text-xl sm:text-2xl font-bold text-white">{teamOverviewData.record.cleanSheets}</p>
-              </button>
-              <button className="rounded-xl border p-3 sm:p-4 text-center transition-colors"
-                style={{ backgroundColor: theme.primary + '15', borderColor: theme.primary + '30' }}
-                onClick={() => setStatDetailModal({ label: 'Win Rate', statKey: '__basic_winRate', unit: '%', higherIsBetter: true })}>
-                <p className="text-[10px] sm:text-xs font-semibold uppercase mb-1" style={{ color: theme.primary }}>Win Rate</p>
-                <p className="text-xl sm:text-2xl font-bold" style={{ color: theme.primary }}>{teamOverviewData.record.winRate.toFixed(1)}%</p>
-              </button>
+            <div className="grid grid-cols-4 gap-2">
+              {[
+                { label: 'GF', value: teamOverviewData.record.goalsFor, color: undefined, key: '__basic_goalsFor', higher: true },
+                { label: 'GA', value: teamOverviewData.record.goalsAgainst, color: '#f87171', key: '__basic_goalsAgainst', higher: false },
+                { label: 'CS', value: teamOverviewData.record.cleanSheets, color: '#34d399', key: '__basic_cleanSheets', higher: true },
+                { label: 'Win%', value: `${teamOverviewData.record.winRate.toFixed(1)}%`, color: theme.primary, key: '__basic_winRate', higher: true },
+              ].map(s => (
+                <button key={s.label} className="bg-[#12121c] rounded-2xl border border-gray-800 p-3 flex flex-col gap-1 hover:border-gray-700 transition-colors"
+                  onClick={() => setStatDetailModal({ label: s.label, statKey: s.key, unit: s.key === '__basic_winRate' ? '%' : undefined, higherIsBetter: s.higher })}>
+                  <span className="uppercase tracking-widest text-[9px] text-gray-500 font-semibold">{s.label}</span>
+                  <span className="text-2xl font-black" style={{ color: s.color || 'white' }}>{s.value}</span>
+                </button>
+              ))}
             </div>
 
             {/* Advanced Stats */}
             {teamOverviewData.stats.advancedMatchCount > 0 && (
-            <div id="home-advanced" style={homeSectionStyle('home-advanced')} className="bg-[#12121c] rounded-xl border border-gray-800 p-4">
-              <p className="text-[10px] sm:text-xs text-gray-400 uppercase tracking-wider mb-3 flex items-center gap-1 font-semibold">
-                <Activity className="w-3.5 h-3.5" /> Advanced Stats (Averages)
-              </p>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <div id="home-advanced" style={homeSectionStyle('home-advanced')} className="bg-[#12121c] rounded-2xl border border-gray-800 p-3 sm:p-4">
+              <span className="uppercase tracking-widest text-[10px] text-gray-500 font-semibold mb-3 block">Advanced Stats</span>
+              <div className="grid grid-cols-4 gap-2">
                 {[
                   { label: 'Possession', value: teamOverviewData.stats.avgPossession > 0 ? `${teamOverviewData.stats.avgPossession.toFixed(1)}%` : '-', statKey: 'possession', unit: '%', higherIsBetter: true },
                   { label: 'xG', value: teamOverviewData.stats.avgXg > 0 ? teamOverviewData.stats.avgXg.toFixed(2) : '-', statKey: 'xg', higherIsBetter: true },
@@ -6513,12 +6493,11 @@ export default function App() {
                   { label: 'Own Goals', value: teamOverviewData.stats.totalOwnGoals || 0, subtitle: 'opponent o.g.', statKey: 'ownGoals', higherIsBetter: true },
                 ].filter(s => s.value !== '-' && s.value !== '0').map((s: any) => (
                   <div key={s.label}
-                    className={cn("bg-[#0a0a15] rounded-lg p-2.5 text-center border border-gray-800/30", s.statKey && "hover:border-gray-600 cursor-pointer transition-colors")}
+                    className="text-center rounded-xl p-2 border border-gray-800 bg-[#0a0a15] hover:border-gray-700 cursor-pointer transition-colors"
                     onClick={s.statKey ? () => setStatDetailModal({ label: s.label, statKey: s.statKey, unit: s.unit, higherIsBetter: s.higherIsBetter }) : undefined}
                   >
-                    <div className="text-[9px] text-gray-500 uppercase tracking-wider">{s.label}</div>
-                    <div className="text-sm font-bold text-white">{s.value}</div>
-                    {s.subtitle && <div className="text-[8px] text-gray-600 mt-0.5">{s.subtitle}</div>}
+                    <div className="text-white font-bold text-sm">{s.value}</div>
+                    <span className="uppercase tracking-widest text-[8px] sm:text-[9px] text-gray-500 font-semibold">{s.label}</span>
                   </div>
                 ))}
               </div>
