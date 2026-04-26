@@ -5622,11 +5622,39 @@ export default function App() {
                           <option value="">Season</option>
                           {(seasons || []).map((s: any) => <option key={s.id} value={s.id}>{s.name}</option>)}
                         </select>
-                        {editingHofEntry._newTransferType !== 'Youth' && editingHofEntry._newTransferType !== 'Retired' && (
-                          <input type="text" className="flex-1 bg-[#12121c] border border-gray-700 text-white rounded-lg px-2 py-1.5 text-xs outline-none"
-                            value={editingHofEntry._newTransferClub || ''} placeholder="Club"
-                            onChange={e => setEditingHofEntry({ ...editingHofEntry, _newTransferClub: e.target.value })} />
-                        )}
+                        {editingHofEntry._newTransferType !== 'Youth' && editingHofEntry._newTransferType !== 'Retired' && (() => {
+                          const clubVal = editingHofEntry._newTransferClub || '';
+                          const allClubs = new Set<string>();
+                          matches.forEach(m => { if (m.opponent) allClubs.add(m.opponent); });
+                          (teamOverviewData?.opponents || []).forEach((o: any) => { if (o.name) allClubs.add(o.name); });
+                          (editingHofEntry._transfers || []).forEach((t: any) => { if (t.club) allClubs.add(t.club); });
+                          const query = clubVal.toLowerCase().trim();
+                          const filtered = query ? [...allClubs].filter(c => c.toLowerCase().includes(query)).sort() : [];
+                          return (
+                            <div className="flex-1 relative">
+                              <input type="text" className="w-full bg-[#12121c] border border-gray-700 text-white rounded-lg px-2 py-1.5 text-xs outline-none"
+                                value={clubVal} placeholder="Club"
+                                onChange={e => setEditingHofEntry({ ...editingHofEntry, _newTransferClub: e.target.value, _showClubSuggestions: true })}
+                                onFocus={() => setEditingHofEntry({ ...editingHofEntry, _showClubSuggestions: true })}
+                                onBlur={() => setTimeout(() => setEditingHofEntry((prev: any) => prev ? { ...prev, _showClubSuggestions: false } : prev), 150)}
+                              />
+                              {editingHofEntry._showClubSuggestions && filtered.length > 0 && (
+                                <div className="absolute left-0 right-0 top-full mt-0.5 z-50 bg-[#1a1a2e] border border-gray-700 rounded-lg shadow-xl max-h-32 overflow-y-auto">
+                                  {filtered.slice(0, 8).map(club => (
+                                    <button key={club} type="button"
+                                      className="w-full text-left px-2.5 py-1.5 text-xs text-gray-300 hover:bg-gray-700/50 hover:text-white transition-colors"
+                                      onMouseDown={e => {
+                                        e.preventDefault();
+                                        setEditingHofEntry({ ...editingHofEntry, _newTransferClub: club, _showClubSuggestions: false });
+                                      }}>
+                                      {club}
+                                    </button>
+                                  ))}
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })()}
                       </div>
                       {editingHofEntry._newTransferType && !['Free', 'Youth', 'Released', 'Retired', 'Returned'].includes(editingHofEntry._newTransferType) && (
                         <div className="flex gap-1">
