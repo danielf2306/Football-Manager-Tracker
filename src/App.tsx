@@ -2475,6 +2475,7 @@ export default function App() {
     const shirtNum = rawEntry?.shirt_number ?? allDbEntries.find((e: any) => e.shirt_number != null)?.shirt_number ?? hofPlayer?.shirtNumber ?? overviewPlayer?.shirtNumber ?? fallback.shirtNumber ?? null;
     const position = hofPlayer?.position || overviewPlayer?.position || hallOfFameData?.playerPositionMap?.[playerName] || null;
     const retired = hofPlayer?.retired || hallOfFameData?.playerRetiredMap?.[playerName] || false;
+    const playerId = hofPlayer?.playerId || overviewPlayer?.playerId || playerStats.find(p => p.name === playerName)?.id || null;
     setHofPlayerMatches(null);
     setHofSplitMode(false); setHofSplitSelected(new Set()); setHofSplitNewName('');
     setEditingHofEntry({
@@ -2499,15 +2500,15 @@ export default function App() {
       _apps_id: appsEntry?.id || null,
       _assist_id: assistEntry?.id || null,
       // Transfer history — get playerId from multiple sources
-      _playerId: hofPlayer?.playerId || overviewPlayer?.playerId || playerStats.find(p => p.name === playerName)?.id || null,
+      _playerId: playerId,
       _transfers: [],
       // Whether this player is a legend
       _is_legend: !!allDbEntries.find((e: any) => e.category === 'legend'),
       _legend_id: allDbEntries.find((e: any) => e.category === 'legend')?.id || null,
     });
-    // Load transfer history async
-    if (hofPlayer?.playerId) {
-      fetch(`/api/players/${hofPlayer.playerId}/transfers`).then(r => r.json()).then(transfers => {
+    // Load transfer history async for any player with a known DB id
+    if (playerId) {
+      fetch(`/api/players/${playerId}/transfers`).then(r => r.json()).then(transfers => {
         setEditingHofEntry((prev: any) => prev && prev.player_name === playerName ? { ...prev, _transfers: transfers } : prev);
       }).catch(() => {});
     }
@@ -5561,7 +5562,7 @@ export default function App() {
                             </div>
                             <button onClick={async () => {
                               await fetch(`/api/player-transfers/${t.id}`, { method: 'DELETE' });
-                              setEditingHofEntry({ ...editingHofEntry, _transfers: editingHofEntry._transfers.filter((x: any) => x.id !== t.id) });
+                              setEditingHofEntry((prev: any) => prev ? { ...prev, _transfers: prev._transfers.filter((x: any) => x.id !== t.id) } : prev);
                             }} className="text-gray-600 hover:text-rose-400 flex-shrink-0"><X className="w-3 h-3" /></button>
                           </div>
                         );
@@ -5619,10 +5620,7 @@ export default function App() {
                             const pRes = await fetch(`/api/players`);
                             const allP = await pRes.json();
                             const found = allP.find((p: any) => p.name === editingHofEntry.player_name);
-                            if (found) {
-                              playerId = found.id;
-                              setEditingHofEntry((prev: any) => prev ? { ...prev, _playerId: found.id } : prev);
-                            }
+                            if (found) playerId = found.id;
                           }
                           if (!playerId) { setNotificationModal({ title: 'Error', message: 'Player not found in database', type: 'error' }); return; }
                           const fee = editingHofEntry._newTransferFeeAmt ? `€${editingHofEntry._newTransferFeeAmt}${editingHofEntry._newTransferFeeUnit || 'M'}` : null;
@@ -5633,7 +5631,10 @@ export default function App() {
                           if (res.ok) {
                             const tRes = await fetch(`/api/players/${playerId}/transfers`);
                             const transfers = await tRes.json();
-                            setEditingHofEntry({ ...editingHofEntry, _transfers: transfers, _addingTransfer: false, _newTransferType: '', _newTransferSeason: '', _newTransferClub: '', _newTransferFeeAmt: '', _newTransferFeeUnit: 'M' });
+                            setEditingHofEntry((prev: any) => prev ? { ...prev, _playerId: playerId, _transfers: transfers, _addingTransfer: false, _newTransferType: '', _newTransferSeason: '', _newTransferClub: '', _newTransferFeeAmt: '', _newTransferFeeUnit: 'M' } : prev);
+                          } else {
+                            const err = await res.json().catch(() => ({}));
+                            setNotificationModal({ title: 'Error', message: err.error || 'Failed to save transfer', type: 'error' });
                           }
                         }} className="text-[10px] text-emerald-400 hover:text-emerald-300 font-semibold disabled:opacity-30">Add</button>
                       </div>
