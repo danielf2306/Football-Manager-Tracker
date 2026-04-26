@@ -18043,7 +18043,10 @@ GOOGLE_API_KEY=your_api_key`}
             { id: 'home', icon: '🏠', label: 'Home', action: () => { navigateToHome(); setShowHallOfFame(false); } },
             { id: 'season', icon: '📅', label: 'Season', action: () => { if (seasons.length > 0 && !selectedSeason) { const last = seasons[seasons.length - 1]; setSelectedSeason(last); } } },
             { id: 'hof', icon: '🏅', label: 'HoF', action: () => { setSelectedSeason(null); setShowHallOfFame(true); if (!hallOfFameData) fetchHallOfFame(); } },
-            { id: 'upload', icon: '📷', label: 'Upload', action: () => { const el = document.getElementById('section-upload'); if (el) el.scrollIntoView({ behavior: 'smooth' }); } },
+            { id: 'upload', icon: '📷', label: 'Upload', action: () => {
+              if (!selectedSeason && seasons.length > 0) { setSelectedSeason(seasons[seasons.length - 1]); setShowHallOfFame(false); }
+              setTimeout(() => { const el = document.getElementById('section-upload'); if (el) el.scrollIntoView({ behavior: 'smooth' }); }, 300);
+            } },
           ].map(nav => {
             const isActive = nav.id === 'home' ? (!selectedSeason && !showHallOfFame && !!teamOverviewData)
               : nav.id === 'season' ? !!selectedSeason
