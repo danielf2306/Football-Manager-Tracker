@@ -4101,14 +4101,15 @@ export default function App() {
             {/* Missing data alert icon */}
             {(() => {
               // Build combined player list from FM data + HoF historical entries
-              const fmPlayers = teamOverviewData?.topPlayers || hallOfFameData?.allPlayers || [];
+              const fmPlayersRaw = teamOverviewData?.topPlayers || hallOfFameData?.allPlayers || [];
+              const fmPlayers = fmPlayersRaw.map((p: any) => ({ ...p, _isFmPlayer: true }));
               const seen = new Set(fmPlayers.map((p: any) => p.name));
               // Add historical HoF players not in FM data
               const hofPlayers = (hallOfFameData?.rawEntries || [])
                 .filter((e: any) => e.player_name && !seen.has(e.player_name) && ['top_scorer', 'most_appearances', 'legend', 'top_assister'].includes(e.category))
                 .reduce((acc: any[], e: any) => {
                   if (!acc.find((p: any) => p.name === e.player_name)) {
-                    acc.push({ name: e.player_name, position: hallOfFameData?.playerPositionMap?.[e.player_name] || null, shirtNumber: e.shirt_number, matches: e.numeric_value || 0, goals: 0, assists: 0 });
+                    acc.push({ name: e.player_name, position: hallOfFameData?.playerPositionMap?.[e.player_name] || null, shirtNumber: e.shirt_number, matches: e.numeric_value || 0, goals: 0, assists: 0, _isFmPlayer: false });
                     seen.add(e.player_name);
                   }
                   return acc;
@@ -4120,8 +4121,9 @@ export default function App() {
               const missingCount = allCombined.filter((p: any) => {
                 if (p.retired || retiredMap[p.name]) return false;
                 const missingPosOrShirt = !p.position || (p.shirtNumber ?? null) == null;
-                // Missing transfer history (unless youth player)
-                const missingTransfer = !p.isYouth && (!p.transferCount || p.transferCount === 0);
+                // Missing transfer history — only check for FM-data players (not historical HoF entries),
+                // and skip youth players
+                const missingTransfer = p._isFmPlayer && !p.isYouth && (!p.transferCount || p.transferCount === 0);
                 return missingPosOrShirt || missingTransfer;
               }).length;
               if (missingCount === 0) return null;
@@ -4327,13 +4329,14 @@ export default function App() {
       {/* Missing data players dropdown */}
       {showMissingDataPlayers && (() => {
         const teamName = teamOverviewData?.teamName || hallOfFameData?.teamName || '';
-        const fmP = teamOverviewData?.topPlayers || hallOfFameData?.allPlayers || [];
+        const fmPRaw = teamOverviewData?.topPlayers || hallOfFameData?.allPlayers || [];
+        const fmP = fmPRaw.map((p: any) => ({ ...p, _isFmPlayer: true }));
         const seenD = new Set(fmP.map((p: any) => p.name));
         const hofP = (hallOfFameData?.rawEntries || [])
           .filter((e: any) => e.player_name && !seenD.has(e.player_name) && ['top_scorer', 'most_appearances', 'legend', 'top_assister'].includes(e.category))
           .reduce((acc: any[], e: any) => {
             if (!acc.find((p: any) => p.name === e.player_name)) {
-              acc.push({ name: e.player_name, position: hallOfFameData?.playerPositionMap?.[e.player_name] || null, shirtNumber: e.shirt_number, matches: e.numeric_value || 0, goals: 0, assists: 0 });
+              acc.push({ name: e.player_name, position: hallOfFameData?.playerPositionMap?.[e.player_name] || null, shirtNumber: e.shirt_number, matches: e.numeric_value || 0, goals: 0, assists: 0, _isFmPlayer: false });
               seenD.add(e.player_name);
             }
             return acc;
@@ -4342,7 +4345,7 @@ export default function App() {
         const missing = [...fmP, ...hofP].filter((p: any) => {
           if (p.retired || retiredMap[p.name]) return false;
           const missingPosOrShirt = !p.position || (p.shirtNumber ?? null) == null;
-          const missingTransfer = !p.isYouth && (!p.transferCount || p.transferCount === 0);
+          const missingTransfer = p._isFmPlayer && !p.isYouth && (!p.transferCount || p.transferCount === 0);
           return missingPosOrShirt || missingTransfer;
         });
         return (
@@ -4379,7 +4382,7 @@ export default function App() {
                     <div className="flex gap-1.5 flex-shrink-0 ml-2 flex-wrap justify-end">
                       {!p.position && <span className="text-[9px] text-rose-400 bg-rose-500/15 px-1.5 py-0.5 rounded">No Pos</span>}
                       {p.shirtNumber == null && <span className="text-[9px] text-rose-400 bg-rose-500/15 px-1.5 py-0.5 rounded">No #</span>}
-                      {!p.isYouth && (!p.transferCount || p.transferCount === 0) && <span className="text-[9px] text-rose-400 bg-rose-500/15 px-1.5 py-0.5 rounded">No Transfer</span>}
+                      {p._isFmPlayer && !p.isYouth && (!p.transferCount || p.transferCount === 0) && <span className="text-[9px] text-rose-400 bg-rose-500/15 px-1.5 py-0.5 rounded">No Transfer</span>}
                     </div>
                   </button>
                 ))}
@@ -5519,8 +5522,10 @@ export default function App() {
                 {(() => {
                   const missingShirt = editingHofEntry.shirt_number == null;
                   const missingPos = !editingHofEntry.position;
+                  // Only check transfer history for FM-data players (with a real DB player id, not historical HoF-only entries)
+                  const isFmPlayer = !!editingHofEntry._playerId;
                   const hasYouthTransfer = (editingHofEntry._transfers || []).some((t: any) => t.transfer_type === 'Youth');
-                  const missingTransfer = !hasYouthTransfer && (editingHofEntry._transfers || []).length === 0;
+                  const missingTransfer = isFmPlayer && !hasYouthTransfer && (editingHofEntry._transfers || []).length === 0;
                   if (!missingShirt && !missingPos && !missingTransfer) return null;
                   const items: string[] = [];
                   if (missingShirt) items.push('shirt number');
