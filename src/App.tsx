@@ -5032,19 +5032,24 @@ export default function App() {
                   <div
                     key={save.id}
                     className={cn(
-                      "text-left rounded-2xl border transition-all p-4 group cursor-pointer relative overflow-hidden hover:-translate-y-0.5",
+                      "text-left rounded-2xl border transition-all p-4 group cursor-pointer relative overflow-hidden hover:-translate-y-1",
                       dimmed && "opacity-50",
                       showCompareMode
                         ? isSelected
                           ? "border-blue-500/60 bg-blue-500/10 ring-1 ring-blue-500/40"
                           : "border-gray-700/50 bg-[#0e0e1a] hover:border-blue-500/30"
-                        : "border-gray-700/50 bg-[#0e0e1a] hover:border-gray-500/60"
+                        : "border-gray-700/50 bg-[#0e0e1a]"
                     )}
-                    style={{ boxShadow: `0 2px 8px #00000033` }}
+                    style={{ boxShadow: '0 2px 8px #00000033', transition: 'border-color 0.25s, box-shadow 0.25s, transform 0.2s' }}
                     onClick={() => !isRenaming && (showCompareMode ? toggleCompareSelection(save.id) : setSelectedSave(save))}
+                    onMouseEnter={(e) => { if (!showCompareMode) { (e.currentTarget as HTMLElement).style.borderColor = tp + '66'; (e.currentTarget as HTMLElement).style.boxShadow = `0 0 32px ${tp}22, 0 8px 32px #00000044`; } }}
+                    onMouseLeave={(e) => { if (!showCompareMode) { (e.currentTarget as HTMLElement).style.borderColor = '#374151'; (e.currentTarget as HTMLElement).style.boxShadow = '0 2px 8px #00000033'; } }}
                   >
+                    {/* Inner glow on hover */}
+                    <div className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none" style={{ background: `radial-gradient(ellipse 80% 60% at 50% 0%, ${tp}12, transparent 65%)` }} />
                     {/* Hover shimmer top */}
                     <div className="absolute top-0 left-0 right-0 h-px opacity-0 group-hover:opacity-100 transition-opacity duration-300" style={{ background: `linear-gradient(90deg, transparent, ${tp}88, transparent)` }} />
+
                     <div className="relative z-10">
                     {/* Top: Badge + Season */}
                     <div className="flex items-start justify-between mb-3">
@@ -5083,7 +5088,7 @@ export default function App() {
                     </div>
                     {/* Actions */}
                     {!showCompareMode && (
-                      <div className="flex items-center gap-0.5 mb-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                      <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity mb-2">
                         <button onClick={(e) => { e.stopPropagation(); handleExportSave(save.id, save.name); }} className="p-1 rounded-md text-gray-600 hover:text-white hover:bg-white/10 transition-colors" title="Export"><Download className="w-3 h-3" /></button>
                         <button onClick={(e) => { e.stopPropagation(); if (save.is_archived) archiveSave(save.id, false); else setNotificationModal({ title: 'Archive Save', message: `Archive "${save.name}"?`, type: 'warning', showCancel: true, confirmLabel: 'Archive', onConfirm: () => { setNotificationModal(null); archiveSave(save.id, true); } }); }} className="p-1 rounded-md text-gray-600 hover:text-amber-400 hover:bg-amber-400/10 transition-colors" title={save.is_archived ? 'Unarchive' : 'Archive'}>{save.is_archived ? <ArchiveRestore className="w-3 h-3" /> : <Archive className="w-3 h-3" />}</button>
                         <button onClick={(e) => { e.stopPropagation(); deleteSave(save); }} className="p-1 rounded-md text-gray-600 hover:text-red-400 hover:bg-red-400/10 transition-colors" title="Delete"><Trash2 className="w-3 h-3" /></button>
@@ -5106,6 +5111,12 @@ export default function App() {
 
               return (
                 <>
+                  {/* All Saves header */}
+                  <div className="flex items-center gap-3 mb-4">
+                    <div className="text-[10px] uppercase tracking-widest font-bold" style={{ color: theme.primary }}>All Saves</div>
+                    <div className="flex-1 h-px" style={{ background: `linear-gradient(90deg, ${theme.primary}44, transparent)` }} />
+                    <span className="text-[10px] text-gray-600">{activeSaves.length} saves</span>
+                  </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                     {activeSaves.map(save => renderSaveCard(save, false))}
                   </div>
