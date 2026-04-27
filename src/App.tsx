@@ -2445,11 +2445,19 @@ export default function App() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ competitions: comps }),
       });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        setNotificationModal({ title: 'Error', message: err.error || 'Failed to save competitions', type: 'error' });
+        return;
+      }
       const data = await res.json();
       setSeasonCompetitions(Array.isArray(data) ? data : []);
       setShowCompetitionSetup(false);
+      // Refetch season stats to update everything
+      await fetchSeasonStats(selectedSeason.id, selectedCompetition);
     } catch (e) {
       console.error('Failed to save competitions:', e);
+      setNotificationModal({ title: 'Error', message: 'Failed to save competitions', type: 'error' });
     }
   };
 
