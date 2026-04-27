@@ -2471,7 +2471,7 @@ export default function App() {
       });
       const data = await res.json();
       if (!res.ok) {
-        console.error('Failed to save trophy:', data.error);
+        setNotificationModal({ title: 'Error', message: data.error || 'Failed to save result', type: 'error' });
         return;
       }
       if (Array.isArray(data)) {
@@ -2481,8 +2481,11 @@ export default function App() {
       setTrophyCompetition('');
       setTrophyResult('');
       setTrophyDetails('');
+      // Refresh season stats to update trophy chips
+      await fetchSeasonStats(selectedSeason.id, selectedCompetition);
     } catch (e) {
       console.error('Failed to save trophy:', e);
+      setNotificationModal({ title: 'Error', message: 'Failed to save result', type: 'error' });
     }
   };
 
@@ -10601,12 +10604,14 @@ export default function App() {
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               className="fixed inset-0 bg-black/70 z-[60] flex items-center justify-center p-2 sm:p-4"
+              onClick={() => { setShowTrophyForm(false); setTrophyCompetition(''); setTrophyResult(''); setTrophyDetails(''); }}
             >
               <motion.div
                 initial={{ scale: 0.95, opacity: 0 }}
                 animate={{ scale: 1, opacity: 1 }}
                 exit={{ scale: 0.95, opacity: 0 }}
                 className="bg-[#1a1a2e] border border-gray-700/50 rounded-xl shadow-2xl shadow-black/50 p-6 w-full max-w-sm"
+                onClick={(e) => e.stopPropagation()}
               >
                 <h3 className="text-lg font-bold text-white mb-4 flex items-center gap-2">
                   <Trophy className="w-5 h-5 text-amber-400" /> Add Competition Result
@@ -16944,7 +16949,7 @@ export default function App() {
                     </button>
                   </div>
                   {opponentH2HData && !loadingH2H && (
-                    <p className="text-xs text-gray-500 mt-1">All-time record across {opponentH2HData.matches.length} matches</p>
+                    <p className="text-xs text-gray-500 mt-1">All-time record across {opponentH2HData.matches?.length || 0} matches</p>
                   )}
                 </div>
 
@@ -16956,6 +16961,7 @@ export default function App() {
                   ) : opponentH2HData ? (
                     <>
                       {/* Record */}
+                      {opponentH2HData.record && (<>
                       <div className="grid grid-cols-3 gap-2">
                         <div className="bg-emerald-500/10 rounded-lg p-3 text-center border border-emerald-500/15">
                           <div className="text-[10px] text-emerald-500 uppercase tracking-wider">Wins</div>
@@ -16970,8 +16976,6 @@ export default function App() {
                           <div className="text-2xl font-bold text-rose-400">{opponentH2HData.record.losses}</div>
                         </div>
                       </div>
-
-                      {/* Goals */}
                       <div className="grid grid-cols-2 gap-2">
                         <div className="bg-[#0f0f1a] rounded-lg p-3 text-center border border-gray-800/50">
                           <div className="text-[10px] text-gray-500 uppercase tracking-wider">Goals Scored</div>
@@ -16984,11 +16988,12 @@ export default function App() {
                           <div className="text-[10px] text-gray-600">{opponentH2HData.record.totalMatches > 0 ? (opponentH2HData.record.goalsAgainst / opponentH2HData.record.totalMatches).toFixed(2) : '0'}/match</div>
                         </div>
                       </div>
+                      </>)}
 
                       {/* Top scorers against this opponent */}
                       {(() => {
                         const scorerMap: Record<string, { name: string; goals: number; assists: number }> = {};
-                        opponentH2HData.matches.forEach((m: any) => {
+                        (opponentH2HData.matches || []).forEach((m: any) => {
                           (m.player_stats || []).forEach((ps: any) => {
                             if (!scorerMap[ps.name]) scorerMap[ps.name] = { name: ps.name, goals: 0, assists: 0 };
                             scorerMap[ps.name].goals += ps.goals;
@@ -17020,10 +17025,10 @@ export default function App() {
                       {/* Match List */}
                       <div>
                         <p className="text-[10px] text-gray-400 uppercase tracking-wider mb-2 flex items-center gap-1">
-                          <Calendar className="w-3 h-3" /> All Matches ({opponentH2HData.matches.length})
+                          <Calendar className="w-3 h-3" /> All Matches ({opponentH2HData.matches?.length || 0})
                         </p>
                         <div className="divide-y divide-gray-800/50 rounded-lg border border-gray-800/30 overflow-hidden max-h-72 overflow-y-auto">
-                          {opponentH2HData.matches.map((m: any) => {
+                          {(opponentH2HData.matches || []).map((m: any) => {
                             const r = m.goals_for > m.goals_against ? 'W' : m.goals_for < m.goals_against ? 'L' : 'D';
                             const rColor = r === 'W' ? 'text-emerald-400 bg-emerald-500/15' : r === 'L' ? 'text-rose-400 bg-rose-500/15' : 'text-gray-400 bg-gray-700/50';
                             return (
