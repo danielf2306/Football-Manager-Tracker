@@ -4183,57 +4183,49 @@ export default function App() {
               </div>
             </div>
           )}
-          {/* Seasons */}
-          {!sidebarCollapsed && seasons.length > 0 && (
-            <div className="px-4 mb-2">
-              <span className="uppercase tracking-widest text-[10px] text-gray-500 font-semibold block mb-1.5">Seasons</span>
-              <div className="flex flex-col relative max-h-48 overflow-y-auto">
-                <div className="absolute left-[10px] top-0 bottom-0 w-px bg-gray-800" />
-                {seasons.slice().reverse().map((s) => {
-                  const isActive = selectedSeason?.id === s.id;
-                  const trophyCount = (teamOverviewData?.seasonsList || []).find((ss: any) => ss.id === s.id)?.trophyCount || 0;
-                  const sMood = getSeasonMood(trophyCount, s.league_position || undefined, !!s.is_ended);
-                  const smc = isActive ? sMood.color : '#374151';
-                  return (
-                    <button key={s.id} onClick={() => setSelectedSeason(s)}
-                      className="flex items-start gap-2.5 pl-1 pr-2 py-2 transition-all text-left"
-                      style={{ background: isActive ? smc + '0e' : 'transparent' }}>
-                      <div className="flex items-center justify-center flex-shrink-0 mt-0.5" style={{ width: 20 }}>
-                        <div className="rounded-full relative z-10 transition-all"
-                          style={{ width: isActive ? 11 : 6, height: isActive ? 11 : 6, background: isActive ? sMood.color : '#374151', boxShadow: isActive ? `0 0 8px ${sMood.color}88` : 'none' }} />
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-1.5">
-                          <span className="text-xs font-black" style={{ color: isActive ? sMood.color : '#9ca3af' }}>{getSeasonYear(s.name)}</span>
-                          {s.id === seasons[0]?.id && <span className="text-[8px] font-bold px-1 py-0.5 rounded" style={{ background: theme.primary + '33', color: theme.primary }}>NOW</span>}
-                        </div>
-                        {isActive && <div className="text-[10px] font-bold mt-0.5" style={{ color: sMood.color }}>{sMood.label}</div>}
-                        {isActive && matches.length > 0 && (
-                          <div className="flex gap-0.5 items-end mt-1.5">
-                            {matches.slice(-10).map((m, mi) => {
-                              const r = m.goals_for > m.goals_against ? 'W' : m.goals_for < m.goals_against ? 'L' : 'D';
-                              const c = r === 'W' ? '#34d399' : r === 'L' ? '#f87171' : '#9ca3af';
-                              return <div key={mi} className="rounded-sm" style={{ width: 6, height: 14, background: c + '99', borderBottom: `2px solid ${c}` }} />;
-                            })}
-                          </div>
-                        )}
-                        {isActive && trophyCount > 0 && <div className="flex gap-1 mt-1">{Array.from({length: Math.min(trophyCount, 3)}).map((_, ti) => <span key={ti} className="text-[9px] px-1 py-0.5 rounded font-bold" style={{ background: sMood.color + '22', color: sMood.color }}>🏆</span>)}</div>}
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
+          {/* Saves */}
+          {!sidebarCollapsed && (
+            <div className="px-3">
+              <div className="text-[9px] uppercase tracking-widest font-semibold px-2 mb-2" style={{ color: '#374151' }}>Saves</div>
+              {saves.filter(s => !s.is_archived).map(save => {
+                const isCurrent = save.id === selectedSave?.id;
+                const saveTheme = getTeamTheme(save.team_name, save.team_color);
+                return (
+                  <button key={save.id} onClick={() => setSelectedSave(save)}
+                    className="w-full flex items-start gap-2.5 px-2 py-2 rounded-xl transition-all text-left hover:bg-white/5"
+                    style={{ background: isCurrent ? saveTheme.primary + '0d' : 'transparent' }}>
+                    <div className="w-1.5 h-1.5 rounded-full mt-1.5 flex-shrink-0" style={{ background: isCurrent ? saveTheme.primary : '#1f2937' }} />
+                    <div className="min-w-0">
+                      <div className="text-xs font-semibold leading-tight truncate" style={{ color: isCurrent ? '#fff' : '#6b7280' }}>{save.name}</div>
+                      <div className="text-[9px]" style={{ color: '#374151' }}>{save.team_name ? (TEAM_ENGLISH_NAMES[save.team_name] || save.team_name) : ''} · S{save.season_count}</div>
+                    </div>
+                  </button>
+                );
+              })}
             </div>
           )}
           <div className="flex-1" />
-          <div className="border-t border-gray-800 my-2 mx-2" />
-          {/* Bottom actions */}
-          <div className="flex flex-col gap-1 px-2 pb-4">
-            <button onClick={() => { const next = !sidebarCollapsed; setSidebarCollapsed(next); try { localStorage.setItem('fm-sidebar-collapsed', String(next)); } catch {} }}
-              className="flex items-center gap-3 px-3 py-2 rounded-xl transition-all text-gray-600 hover:text-gray-400 hover:bg-white/5">
-              <span className="text-xs">{sidebarCollapsed ? '▶' : '◀'}</span>
-              {!sidebarCollapsed && <span className="text-xs font-medium">Collapse</span>}
-            </button>
+          {/* Bottom utils */}
+          <div className="border-t px-2 py-3 flex flex-col gap-0.5" style={{ borderColor: '#1f2937' }}>
+            {!sidebarCollapsed ? (
+              <>
+                <button onClick={() => { setIsDarkMode(!isDarkMode); }} className="flex items-center gap-2.5 px-3 py-2 rounded-xl transition-all hover:bg-white/5 text-left" style={{ color: '#4b5563' }}>
+                  <span className="text-sm">{isDarkMode ? '☀️' : '🌙'}</span><span className="text-xs font-medium">{isDarkMode ? 'Light Mode' : 'Dark Mode'}</span>
+                </button>
+                <button onClick={() => setShowBgPicker(true)} className="flex items-center gap-2.5 px-3 py-2 rounded-xl transition-all hover:bg-white/5 text-left" style={{ color: '#4b5563' }}>
+                  <span className="text-sm">🎨</span><span className="text-xs font-medium">Theme</span>
+                </button>
+                <button onClick={() => handleExport()} className="flex items-center gap-2.5 px-3 py-2 rounded-xl transition-all hover:bg-white/5 text-left" style={{ color: '#4b5563' }}>
+                  <span className="text-sm">📤</span><span className="text-xs font-medium">Export</span>
+                </button>
+              </>
+            ) : (
+              <>
+                <button onClick={() => setIsDarkMode(!isDarkMode)} className="flex items-center justify-center p-2 rounded-xl hover:bg-white/5" style={{ color: '#4b5563' }} title={isDarkMode ? 'Light Mode' : 'Dark Mode'}><span className="text-sm">{isDarkMode ? '☀️' : '🌙'}</span></button>
+                <button onClick={() => setShowBgPicker(true)} className="flex items-center justify-center p-2 rounded-xl hover:bg-white/5" style={{ color: '#4b5563' }} title="Theme"><span className="text-sm">🎨</span></button>
+                <button onClick={() => handleExport()} className="flex items-center justify-center p-2 rounded-xl hover:bg-white/5" style={{ color: '#4b5563' }} title="Export"><span className="text-sm">📤</span></button>
+              </>
+            )}
           </div>
         </div>
       )}
@@ -6813,19 +6805,24 @@ export default function App() {
                 <circle cx="400" cy="270" r="70" fill="none" stroke={theme.primary} strokeWidth="2" />
               </svg>
               <div className="absolute top-0 left-0 right-0 h-px" style={{ background: `linear-gradient(90deg, transparent, ${theme.primary}88, transparent)`, backgroundSize: '200% auto', animation: 'shimmer 2.5s linear infinite' }} />
-              <div className="relative z-10 px-4 pt-6 pb-5">
-                <div className="flex items-center gap-3 mb-4">
+              <div className="relative z-10 px-4 lg:px-8 pt-6 lg:pt-8 pb-5 lg:pb-7">
+                <div className="flex items-center gap-3 lg:gap-5 mb-4">
                   <div style={{ animation: 'crownFloat 4s ease-in-out infinite' }}>
-                    <TeamBadge teamName={teamOverviewData.teamName} size={58} glow spin />
+                    <TeamBadge teamName={teamOverviewData.teamName} size={58} glow spin className="lg:hidden" />
+                    <TeamBadge teamName={teamOverviewData.teamName} size={88} glow spin className="hidden lg:block" />
                   </div>
                   <div className="flex-1 min-w-0">
-                    <h1 className="font-black text-white leading-tight" style={{ fontSize: '1.5rem', fontFamily: 'Georgia, serif' }}>
+                    <div className="text-[10px] uppercase tracking-[0.3em] font-semibold mb-1 hidden lg:block" style={{ color: theme.primary + '99' }}>Dashboard · All Time Stats</div>
+                    <h1 className="font-black text-white leading-tight" style={{ fontSize: 'clamp(1.5rem, 3vw, 2.6rem)', fontFamily: 'Georgia, serif', letterSpacing: '-0.02em' }}>
                       {TEAM_ENGLISH_NAMES[teamOverviewData.teamName] || teamOverviewData.teamName}
                     </h1>
-                    <div className="text-xs mt-0.5" style={{ color: '#4b5563' }}>{teamOverviewData.totalSeasons} seasons · {homeCompetitionFilter !== 'All' ? homeCompetitionFilter : 'All Stats'}</div>
+                    <div className="text-xs lg:text-sm mt-0.5" style={{ color: '#4b5563' }}>{teamOverviewData.totalSeasons} seasons · {homeCompetitionFilter !== 'All' ? homeCompetitionFilter : 'All Stats'}</div>
                   </div>
-                  <div className="flex items-center gap-1.5 flex-shrink-0">
-                    <button className="w-8 h-8 rounded-xl flex items-center justify-center text-sm transition-all hover:bg-white/10" style={{ background: '#12121c', border: '1px solid #1f2937', color: '#9ca3af' }} onClick={() => handleExport()} title="Export">⬇️</button>
+                  <div className="flex items-center gap-1.5 lg:gap-2 flex-shrink-0">
+                    <button onClick={() => { setIsCreatingSeason(true); setSeasonCreateMode('choose'); }}
+                      className="hidden lg:flex items-center px-4 py-2.5 rounded-xl border font-bold text-sm transition-all hover:border-gray-600 hover:text-white"
+                      style={{ background: '#12121c', borderColor: '#1f2937', color: '#6b7280' }}>+ Add Season</button>
+                    <button className="w-8 h-8 lg:w-10 lg:h-10 rounded-xl flex items-center justify-center text-sm transition-all hover:bg-white/10" style={{ background: '#12121c', border: '1px solid #1f2937', color: '#9ca3af' }} onClick={() => handleExport()} title="Export">📤</button>
                     <div className="relative">
                       <button onClick={(e) => { e.stopPropagation(); setShowHeroMenu(!showHeroMenu); }}
                         className="w-8 h-8 rounded-xl flex items-center justify-center font-black text-base transition-all hover:bg-white/10"
@@ -6884,7 +6881,7 @@ export default function App() {
             </div>
 
             {/* Overall Record - 2 cols mobile, 8 cols desktop */}
-            <div id="home-record" style={homeSectionStyle('home-record')} className="grid grid-cols-2 lg:grid-cols-8 gap-2">
+            <div id="home-record" style={homeSectionStyle('home-record')} className="grid grid-cols-2 lg:grid-cols-4 gap-2 lg:gap-3">
               {[
                 { label: 'Played', value: teamOverviewData.record.totalMatches, color: undefined, key: '__basic_matches', higher: true },
                 { label: 'Wins', value: teamOverviewData.record.wins, color: '#34d399', key: '__basic_wins', higher: true },
@@ -6898,7 +6895,7 @@ export default function App() {
                 <button key={s.label} className="bg-[#12121c] rounded-2xl border border-gray-800 p-4 flex flex-col gap-2 hover:border-gray-700 transition-colors"
                   onClick={() => setStatDetailModal({ label: s.label, statKey: s.key, unit: s.key === '__basic_winRate' ? '%' : undefined, higherIsBetter: s.higher })}>
                   <span className="uppercase tracking-widest text-[10px] text-gray-500 font-semibold">{s.label}</span>
-                  <span className="font-black leading-none" style={{ fontSize: '2.1rem', color: s.color || 'white' }}>{s.value}</span>
+                  <span className="font-black leading-none" style={{ fontSize: 'clamp(2.1rem, 3vw, 2.4rem)', color: s.color || 'white', fontFamily: 'Georgia, serif' }}>{s.value}</span>
                 </button>
               ))}
             </div>
@@ -6924,7 +6921,7 @@ export default function App() {
             {teamOverviewData.stats.advancedMatchCount > 0 && (
             <div id="home-advanced" style={homeSectionStyle('home-advanced')} className="bg-[#12121c] rounded-2xl border border-gray-800 p-3 sm:p-4 lg:col-span-2">
               <span className="uppercase tracking-widest text-[10px] text-gray-500 font-semibold mb-3 block">Advanced Stats</span>
-              <div className="grid grid-cols-4 lg:grid-cols-5 gap-2">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 lg:gap-3">
                 {[
                   { label: 'Possession', value: teamOverviewData.stats.avgPossession > 0 ? `${teamOverviewData.stats.avgPossession.toFixed(1)}%` : '-', statKey: 'possession', unit: '%', higherIsBetter: true },
                   { label: 'xG', value: teamOverviewData.stats.avgXg > 0 ? teamOverviewData.stats.avgXg.toFixed(2) : '-', statKey: 'xg', higherIsBetter: true },
