@@ -2284,7 +2284,7 @@ export default function App() {
     try {
       const res = await fetch(`/api/seasons/${seasonId}/managers?competition=${encodeURIComponent(competition)}`);
       const data = await res.json();
-      setSeasonManagers(data);
+      setSeasonManagers(Array.isArray(data) ? data : []);
     } catch (e) {
       console.error('Failed to fetch season managers:', e);
     }
@@ -2510,7 +2510,7 @@ export default function App() {
               if (restoreRes.ok) {
                 if (selectedSeason) {
                   const tRes = await fetch(`/api/seasons/${selectedSeason.id}/trophies`);
-                  setSeasonTrophies(await tRes.json());
+                  const tData = await tRes.json(); setSeasonTrophies(Array.isArray(tData) ? tData : []);
                 }
                 if (teamOverviewData) fetchTeamOverview();
               }
@@ -2536,7 +2536,7 @@ export default function App() {
         setEditingTrophy(null);
         if (selectedSeason) {
           const tRes = await fetch(`/api/seasons/${selectedSeason.id}/trophies`);
-          setSeasonTrophies(await tRes.json());
+          const tData2 = await tRes.json(); setSeasonTrophies(Array.isArray(tData2) ? tData2 : []);
         }
         if (teamOverviewData) fetchTeamOverview();
       }
@@ -16709,7 +16709,7 @@ export default function App() {
                         <h3 className="text-lg font-bold text-white">Match Details</h3>
                       </div>
                       <div className="flex items-center gap-1">
-                        <button onClick={() => { setViewingMatchId(null); setEditingMatch(vm); setIsAddingPlayer(false); }} className="text-gray-400 hover:text-white transition-colors p-1 rounded-lg hover:bg-gray-800" title="Edit match">
+                        <button onClick={() => { setViewingMatchId(null); setEditingMatch({...vm, player_stats: vm.player_stats || [], goal_events: vm.goal_events || []}); setIsAddingPlayer(false); }} className="text-gray-400 hover:text-white transition-colors p-1 rounded-lg hover:bg-gray-800" title="Edit match">
                           <Edit2 className="w-4 h-4" />
                         </button>
                         <button onClick={() => setViewingMatchId(null)} className="text-gray-400 hover:text-white transition-colors">
