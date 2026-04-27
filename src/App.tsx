@@ -4244,7 +4244,7 @@ export default function App() {
         {/* Desktop: offset for sidebar + topbar */}
         <style>{showDesktopSidebar ? `@media (min-width: 1024px) { .fm-main-content { margin-left: ${sidebarW}px; padding-top: 48px; } }` : ''}</style>
         <div className="fm-main-content">
-      <header className={cn("text-white sticky top-0 z-10 shadow-lg shadow-black/40 transition-colors duration-500 border-b border-white/10", showDesktopSidebar && "lg:hidden")} style={{ backgroundColor: customToolbarColor || theme.primary }}>
+      <header className={cn("text-white sticky top-0 z-10 shadow-lg shadow-black/40 transition-colors duration-500 border-b border-white/10", showDesktopSidebar && "lg:hidden", !selectedSave && !showSavesList && "hidden", !selectedSave && showSavesList && "hidden")} style={{ backgroundColor: customToolbarColor || theme.primary }}>
         <div className="mx-auto px-1.5 sm:px-3 lg:px-8 xl:px-12 h-12 sm:h-16 flex items-center justify-between gap-1.5 sm:gap-2 max-w-full overflow-x-auto scrollbar-hide">
           <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
             {(selectedSave || showSavesList) && (
@@ -4922,9 +4922,17 @@ export default function App() {
 
         {/* ── Save Picker ── */}
         {!selectedSave && showSavesList && (
-          <div className="max-w-2xl mx-auto w-full py-8 px-3 sm:px-4">
+          <div className="relative max-w-4xl mx-auto w-full py-8 px-3 sm:px-4">
+            {/* Pitch lines bg */}
+            <div className="absolute inset-0 pointer-events-none overflow-hidden" style={{ opacity: 0.03 }}>
+              <svg viewBox="0 0 800 540" className="w-full h-full" preserveAspectRatio="xMidYMid slice">
+                <rect x="40" y="30" width="720" height="480" fill="none" stroke={theme.primary} strokeWidth="2" />
+                <line x1="400" y1="30" x2="400" y2="510" stroke={theme.primary} strokeWidth="2" />
+                <circle cx="400" cy="270" r="70" fill="none" stroke={theme.primary} strokeWidth="2" />
+              </svg>
+            </div>
             {saves.length > 0 && (
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
+            <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
               <div>
                 <span className="uppercase tracking-widest text-[10px] text-gray-500 font-semibold">Your Saves</span>
                 <h2 className="text-2xl font-black text-white mt-1">Saves Library</h2>
@@ -4988,18 +4996,23 @@ export default function App() {
               return (
                 <div
                   onClick={() => setSelectedSave(lastActive)}
-                  className="w-full mb-5 rounded-2xl p-4 relative overflow-hidden cursor-pointer transition-all active:scale-[0.98]"
-                  style={{ background: `linear-gradient(135deg, ${saveTheme.primary}cc, ${saveTheme.primary}88)` }}
+                  className="w-full mb-5 rounded-3xl relative overflow-hidden cursor-pointer transition-all active:scale-[0.98] hover:-translate-y-0.5"
+                  style={{ background: `linear-gradient(135deg, ${saveTheme.primary}cc 0%, ${saveTheme.primary}44 50%, #0a0a18 100%)`, border: `1px solid ${saveTheme.primary}33`, boxShadow: `0 0 40px ${saveTheme.primary}18` }}
                 >
-                  <span className="uppercase tracking-widest text-[10px] text-white/70 font-semibold">Continue Playing</span>
-                  <div className="flex items-center justify-between mt-1">
-                    <div>
-                      <div className="text-white font-black text-lg">{lastActive.team_name || lastActive.name}</div>
-                      <div className="text-white/70 text-sm">{lastActive.name}</div>
+                  {/* Shimmer top */}
+                  <div className="absolute top-0 left-0 right-0 h-px" style={{ background: 'linear-gradient(90deg, transparent, rgba(255,255,255,0.4), transparent)', backgroundSize: '200% auto', animation: 'shimmer 2.5s linear infinite' }} />
+                  <div className="relative z-10 flex items-center gap-4 p-5 sm:p-6">
+                    <div style={{ animation: 'crownFloat 4s ease-in-out infinite' }}>
+                      <TeamBadge teamName={lastActive.team_name} teamColor={lastActive.team_color} size={70} glow spin />
                     </div>
-                    <span className="bg-white/20 text-white font-bold text-sm px-4 py-2 rounded-xl border border-white/30">Continue →</span>
+                    <div className="flex-1 min-w-0">
+                      <span className="text-white/60 text-[10px] uppercase tracking-[0.3em]">Continue Playing</span>
+                      <div className="text-white font-black text-lg sm:text-xl mt-0.5" style={{ fontFamily: 'Georgia, serif' }}>{lastActive.name}</div>
+                      <div className="text-white/60 text-sm">{lastActive.team_name ? (TEAM_ENGLISH_NAMES[lastActive.team_name] || lastActive.team_name) : ''}</div>
+                    </div>
+                    <button className="bg-white/20 hover:bg-white/30 text-white font-bold text-sm px-5 py-2.5 rounded-xl border border-white/30 transition-all flex-shrink-0">Continue →</button>
                   </div>
-                  <div className="absolute right-4 top-1/2 -translate-y-1/2 text-6xl opacity-20">⚽</div>
+                  <div className="absolute bottom-0 left-0 right-0 h-px" style={{ background: `linear-gradient(90deg, transparent, rgba(255,255,255,0.2), transparent)` }} />
                 </div>
               );
             })()}
@@ -5027,10 +5040,10 @@ export default function App() {
                     onClick={() => !isRenaming && (showCompareMode ? toggleCompareSelection(save.id) : setSelectedSave(save))}
                   >
                     <div className="flex items-start gap-3">
-                      <div className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 relative text-lg" style={{ backgroundColor: saveTheme.primary + '22' }}>
-                        ⚽
+                      <div className="relative flex-shrink-0">
+                        <TeamBadge teamName={save.team_name} teamColor={save.team_color} size={40} ring />
                         {showCompareMode && isSelected && (
-                          <div className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-blue-500 flex items-center justify-center">
+                          <div className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-blue-500 flex items-center justify-center z-10">
                             <Check className="w-2.5 h-2.5 text-white" />
                           </div>
                         )}
@@ -5123,7 +5136,7 @@ export default function App() {
 
               return (
                 <>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                     {activeSaves.map(save => renderSaveCard(save, false))}
                   </div>
                   {archivedSaves.length > 0 && (
