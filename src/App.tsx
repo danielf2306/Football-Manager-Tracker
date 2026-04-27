@@ -4255,7 +4255,7 @@ export default function App() {
         {/* Desktop: offset for sidebar + topbar */}
         <style>{showDesktopSidebar ? `@media (min-width: 1024px) { .fm-main-content { margin-left: ${sidebarW}px; padding-top: 48px; } }` : ''}</style>
         <div className="fm-main-content">
-      <header className={cn("text-white sticky top-0 z-10 shadow-lg shadow-black/40 transition-colors duration-500 border-b border-white/10", showDesktopSidebar && "lg:hidden", !selectedSave && !showSavesList && "hidden", !selectedSave && showSavesList && "hidden")} style={{ backgroundColor: customToolbarColor || theme.primary }}>
+      <header className={cn("text-white sticky top-0 z-10 shadow-lg shadow-black/40 transition-colors duration-500 border-b border-white/10", showDesktopSidebar && "lg:hidden", (!selectedSave || selectedSeason) && "hidden")} style={{ backgroundColor: customToolbarColor || theme.primary }}>
         <div className="mx-auto px-1.5 sm:px-3 lg:px-8 xl:px-12 h-12 sm:h-16 flex items-center justify-between gap-1.5 sm:gap-2 max-w-full overflow-x-auto scrollbar-hide">
           <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
             {(selectedSave || showSavesList) && (
@@ -11825,26 +11825,7 @@ export default function App() {
         {/* Club Name + Season Hero */}
         {selectedSeason && (
           <div style={{ order: -10 }}>
-            {/* Mobile Season Strip */}
-            <div className="flex gap-2 overflow-x-auto px-3 py-2.5 border-b flex-shrink-0 lg:hidden" style={{ background: '#0a0a0f', borderColor: '#1f2937', scrollbarWidth: 'none' }}>
-              {seasons.slice().reverse().map(s => {
-                const active = s.id === selectedSeason.id;
-                const trophyCount = (teamOverviewData?.seasonsList || []).find((ss: any) => ss.id === s.id)?.trophyCount || 0;
-                const sMood = getSeasonMood(trophyCount);
-                const mc = active ? sMood.color : '#6b7280';
-                return (
-                  <button key={s.id} onClick={() => setSelectedSeason(s)}
-                    className="flex flex-col items-center gap-0.5 px-3 py-2 rounded-xl flex-shrink-0 border transition-all"
-                    style={{ background: active ? mc + '18' : 'transparent', borderColor: active ? mc + '66' : '#1f2937', minWidth: 52 }}>
-                    <span className="font-black text-xs" style={{ color: mc }}>{getSeasonYear(s.name)}</span>
-                    {trophyCount > 0 && <span className="text-[9px]">{'🏆'.repeat(Math.min(trophyCount, 3))}</span>}
-                    <div className="w-1.5 h-1.5 rounded-full mt-0.5" style={{ background: active ? mc : 'transparent' }} />
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* Season Hero */}
+            {/* Season Hero (includes season pills + nav) */}
             {(() => {
               const winnerCount = seasonTrophies.filter(t => t.result === 'winner' || t.result === 'position-1').length;
               const mood = getSeasonMood(winnerCount);
@@ -11943,94 +11924,93 @@ export default function App() {
                   )}
                   {/* Form bar */}
                   {matches.length > 0 && (
-                    <div className="flex items-center gap-2 mt-2">
+                    <div className="flex items-center gap-2 mt-2 mb-4">
                       <span className="text-[9px] uppercase tracking-widest text-gray-600 font-semibold">Form</span>
-                      <div className="flex gap-1 items-end">
-                        {matches.slice(-10).map((m, i) => {
+                      <div className="flex gap-0.5 items-end">
+                        {matches.slice(-11).map((m, i) => {
                           const r = m.goals_for > m.goals_against ? 'W' : m.goals_for < m.goals_against ? 'L' : 'D';
                           const c = r === 'W' ? '#34d399' : r === 'L' ? '#f87171' : '#9ca3af';
-                          return <div key={i} className="rounded-sm flex-shrink-0" style={{ width: 8, height: 20, background: c + '99', borderBottom: `2px solid ${c}`, opacity: 0, animation: `dotPop 0.3s ease ${0.05 * i}s forwards` }} />;
+                          return <div key={i} className="rounded-sm flex-shrink-0" style={{ width: 9, height: 22, background: c + '88', borderBottom: `2px solid ${c}` }} />;
                         })}
                       </div>
+                      <div className="ml-auto w-1.5 h-1.5 rounded-full" style={{ background: mc }} />
                     </div>
                   )}
+
+                  {/* Season prev/next + pills — INSIDE hero */}
+                  {seasons.length > 1 && (() => {
+                    const sIdx = seasons.findIndex(s => s.id === selectedSeason.id);
+                    const prev = sIdx > 0 ? seasons[sIdx - 1] : null;
+                    const next = sIdx < seasons.length - 1 ? seasons[sIdx + 1] : null;
+                    return (
+                      <div>
+                        <div className="flex items-center justify-between mb-2">
+                          <button onClick={() => prev && setSelectedSeason(prev)} disabled={!prev}
+                            className="flex items-center gap-1 text-xs font-semibold transition-all disabled:opacity-20" style={{ color: '#9ca3af' }}>
+                            ← {prev ? getSeasonYear(prev.name) : '—'}
+                          </button>
+                          <div className="flex gap-1">
+                            {seasons.slice().reverse().map(s => {
+                              const sMood2 = getSeasonMood((teamOverviewData?.seasonsList || []).find((ss: any) => ss.id === s.id)?.trophyCount || 0);
+                              const act = s.id === selectedSeason.id;
+                              return <button key={s.id} onClick={() => setSelectedSeason(s)} title={s.name} className="rounded-full transition-all" style={{ width: act ? 16 : 5, height: 5, background: act ? sMood2.color : '#1f2937' }} />;
+                            })}
+                          </div>
+                          <button onClick={() => next && setSelectedSeason(next)} disabled={!next}
+                            className="flex items-center gap-1 text-xs font-semibold transition-all disabled:opacity-20" style={{ color: '#9ca3af' }}>
+                            {next ? getSeasonYear(next.name) : '—'} →
+                          </button>
+                        </div>
+                        <div className="flex gap-2 overflow-x-auto pb-0.5" style={{ scrollbarWidth: 'none' }}>
+                          {seasons.slice().reverse().map(s => {
+                            const act = s.id === selectedSeason.id;
+                            const sMood2 = getSeasonMood((teamOverviewData?.seasonsList || []).find((ss: any) => ss.id === s.id)?.trophyCount || 0);
+                            const smc2 = act ? sMood2.color : '#4b5563';
+                            return (
+                              <button key={s.id} onClick={() => setSelectedSeason(s)}
+                                className="flex-shrink-0 px-3 py-1.5 rounded-xl border font-black text-xs transition-all"
+                                style={{ background: act ? smc2 + '22' : '#0a0a0f88', borderColor: act ? smc2 + '66' : '#1f293766', color: smc2 }}>
+                                {getSeasonYear(s.name)}
+                                {s.id === seasons[seasons.length - 1]?.id && <span className="ml-1 w-1.5 h-1.5 rounded-full inline-block align-middle" style={{ background: mc }} />}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    );
+                  })()}
                 </div>
                 {/* Shimmer bottom border */}
                 <div className="absolute bottom-0 left-0 right-0 h-px" style={{ background: `linear-gradient(90deg, transparent, ${mc}44, transparent)`, backgroundSize: '200% auto', animation: 'shimmer 2s linear 0.8s infinite' }} />
               </div>
               );
             })()}
-
-            {/* Prev/Next Season Nav */}
-            {seasons.length > 1 && (
-              <div className="flex items-center justify-between px-4 py-2 border-b border-gray-800" style={{ background: '#0c0c14' }}>
-                {(() => {
-                  const idx = seasons.findIndex(s => s.id === selectedSeason.id);
-                  const prev = idx > 0 ? seasons[idx - 1] : null;
-                  const next = idx < seasons.length - 1 ? seasons[idx + 1] : null;
-                  return (<>
-                    <button onClick={() => prev && setSelectedSeason(prev)} disabled={!prev}
-                      className="flex items-center gap-1.5 text-xs font-semibold transition-all disabled:opacity-20 text-gray-400 hover:text-white">
-                      ← {prev ? getSeasonYear(prev.name) : ''}
-                    </button>
-                    <div className="flex items-center gap-1">
-                      {seasons.slice().reverse().map(s => {
-                        const sMood = getSeasonMood((teamOverviewData?.seasonsList || []).find((ss: any) => ss.id === s.id)?.trophyCount || 0);
-                        const active = s.id === selectedSeason.id;
-                        return (
-                          <button key={s.id} onClick={() => setSelectedSeason(s)} title={s.name}
-                            className="rounded-full transition-all"
-                            style={{ width: active ? 16 : 5, height: 5, background: active ? sMood.color : '#1f2937' }} />
-                        );
-                      })}
-                    </div>
-                    <button onClick={() => next && setSelectedSeason(next)} disabled={!next}
-                      className="flex items-center gap-1.5 text-xs font-semibold transition-all disabled:opacity-20 text-gray-400 hover:text-white">
-                      {next ? getSeasonYear(next.name) : ''} →
-                    </button>
-                  </>);
-                })()}
-              </div>
-            )}
           </div>
         )}
 
-        {/* Feature Action Bar */}
+        {/* Quick Actions Grid */}
         {selectedSeason && (
-          <div style={{ order: -9 }} className="flex flex-wrap items-center gap-2 mb-2">
-            <Button variant="ghost" size="sm" className="text-gray-400 hover:text-white bg-[#12121c] border border-gray-800 hover:border-gray-700 text-xs gap-1.5" onClick={() => { setShowPowerRankings(true); fetchPowerRankings(); }}>
-              <TrendingUp className="w-3.5 h-3.5" /> Power Rankings
-            </Button>
-            <Button variant="ghost" size="sm" className="text-gray-400 hover:text-white bg-[#12121c] border border-gray-800 hover:border-gray-700 text-xs gap-1.5" onClick={() => { setShowAchievements(true); fetchAchievements(); }}>
-              <Medal className="w-3.5 h-3.5" /> Achievements
-            </Button>
-            <Button variant="ghost" size="sm" className="text-gray-400 hover:text-white bg-[#12121c] border border-gray-800 hover:border-gray-700 text-xs gap-1.5" onClick={() => { setShowScoutReport(true); setScoutReportOpponent(''); setScoutReportData(null); }}>
-              <Search className="w-3.5 h-3.5" /> Scout Report
-            </Button>
-            <Button variant="ghost" size="sm" className="text-gray-400 hover:text-white bg-[#12121c] border border-gray-800 hover:border-gray-700 text-xs gap-1.5" onClick={() => { setShowSeasonComparison(true); setComparisonSeasonIds([selectedSeason.id]); setSeasonComparisonData(null); }}>
-              <BarChart3 className="w-3.5 h-3.5" /> Compare Seasons
-            </Button>
-            <Button variant="ghost" size="sm" className="text-gray-400 hover:text-white bg-[#12121c] border border-gray-800 hover:border-gray-700 text-xs gap-1.5" onClick={() => setShowExportModal(true)}>
-              <FileImage className="w-3.5 h-3.5" /> Export & Share
-            </Button>
-            <Button variant="ghost" size="sm" className="text-gray-400 hover:text-white bg-[#12121c] border border-gray-800 hover:border-gray-700 text-xs gap-1.5" onClick={() => setShowWhatIf(true)}>
-              <Sparkles className="w-3.5 h-3.5" /> What If
-            </Button>
-            <Button variant="ghost" size="sm" className="text-gray-400 hover:text-white bg-[#12121c] border border-gray-800 hover:border-gray-700 text-xs gap-1.5" onClick={() => setShowHotPlayers(true)}>
-              <Flame className="w-3.5 h-3.5" /> Hot Players
-            </Button>
-            <Button variant="ghost" size="sm" className="text-gray-400 hover:text-white bg-[#12121c] border border-gray-800 hover:border-gray-700 text-xs gap-1.5" onClick={() => setShowSeasonAwards(true)}>
-              <Award className="w-3.5 h-3.5" /> Season Awards
-            </Button>
-            <Button variant="ghost" size="sm" className="text-gray-400 hover:text-white bg-[#12121c] border border-gray-800 hover:border-gray-700 text-xs gap-1.5" onClick={() => setShowTacticalDNA(true)}>
-              <Activity className="w-3.5 h-3.5" /> Tactical DNA
-            </Button>
-            <Button variant="ghost" size="sm" className="text-gray-400 hover:text-white bg-[#12121c] border border-gray-800 hover:border-gray-700 text-xs gap-1.5" onClick={() => { setShowPlayerCompare(true); setComparePlayer1(''); setComparePlayer2(''); }}>
-              <Swords className="w-3.5 h-3.5" /> Compare Players
-            </Button>
-            <Button variant="ghost" size="sm" className="text-gray-400 hover:text-white bg-[#12121c] border border-gray-800 hover:border-gray-700 text-xs gap-1.5" onClick={() => { setShowSeasonRace(true); fetchSeasonRace(); }}>
-              <BarChart3 className="w-3.5 h-3.5" /> Season Race
-            </Button>
+          <div style={{ order: -9 }} className="grid grid-cols-2 gap-2">
+            {[
+              { icon: '📈', label: 'Power Rankings', action: () => { setShowPowerRankings(true); fetchPowerRankings(); } },
+              { icon: '🏅', label: 'Achievements', action: () => { setShowAchievements(true); fetchAchievements(); } },
+              { icon: '🔍', label: 'Scout Report', action: () => { setShowScoutReport(true); setScoutReportOpponent(''); setScoutReportData(null); } },
+              { icon: '📊', label: 'Compare Seasons', action: () => { setShowSeasonComparison(true); setComparisonSeasonIds([selectedSeason.id]); setSeasonComparisonData(null); } },
+              { icon: '📤', label: 'Export & Share', action: () => setShowExportModal(true) },
+              { icon: '✨', label: 'What If', action: () => setShowWhatIf(true) },
+              { icon: '🔥', label: 'Hot Players', action: () => setShowHotPlayers(true) },
+              { icon: '🎖️', label: 'Season Awards', action: () => setShowSeasonAwards(true) },
+              { icon: '🧬', label: 'Tactical DNA', action: () => setShowTacticalDNA(true) },
+              { icon: '⚔️', label: 'Compare Players', action: () => { setShowPlayerCompare(true); setComparePlayer1(''); setComparePlayer2(''); } },
+              { icon: '🏁', label: 'Season Race', action: () => { setShowSeasonRace(true); fetchSeasonRace(); } },
+            ].map(qa => (
+              <button key={qa.label} onClick={qa.action}
+                className="flex items-center gap-3 px-4 py-3 rounded-2xl border text-left transition-all hover:border-gray-600 hover:bg-white/5"
+                style={{ background: '#12121c', borderColor: '#1f2937' }}>
+                <span className="text-base">{qa.icon}</span>
+                <span className="text-sm font-semibold text-white">{qa.label}</span>
+              </button>
+            ))}
           </div>
         )}
 
@@ -18465,12 +18445,12 @@ GOOGLE_API_KEY=your_api_key`}
 
       {/* Bottom Navigation - Mobile */}
       {selectedSave && (
-        <div className="fixed bottom-0 left-0 right-0 z-50 flex items-center border-t border-gray-800 sm:hidden" style={{ backgroundColor: '#12121cee', backdropFilter: 'blur(12px)' }}>
+        <div className="fixed bottom-0 left-0 right-0 z-50 flex border-t flex-shrink-0 sm:hidden" style={{ background: '#0a0a0f', borderColor: '#1f2937' }}>
           {[
-            { id: 'home', icon: '🏠', label: 'Home', action: () => { navigateToHome(); setShowHallOfFame(false); } },
-            { id: 'season', icon: '📅', label: 'Season', action: () => { if (seasons.length > 0 && !selectedSeason) { const last = seasons[seasons.length - 1]; setSelectedSeason(last); } } },
-            { id: 'hof', icon: '🏅', label: 'HoF', action: () => { setSelectedSeason(null); setShowHallOfFame(true); if (!hallOfFameData) fetchHallOfFame(); } },
-            { id: 'upload', icon: '📷', label: 'Upload', action: () => {
+            { id: 'home', icon: '🏠', label: 'HOME', action: () => { navigateToHome(); setShowHallOfFame(false); } },
+            { id: 'season', icon: '📅', label: 'SEASON', action: () => { if (seasons.length > 0 && !selectedSeason) { const last = seasons[seasons.length - 1]; setSelectedSeason(last); } } },
+            { id: 'hof', icon: '🏅', label: 'HOF', action: () => { setSelectedSeason(null); setShowHallOfFame(true); if (!hallOfFameData) fetchHallOfFame(); } },
+            { id: 'upload', icon: '📷', label: 'UPLOAD', action: () => {
               if (!selectedSeason && seasons.length > 0) { setSelectedSeason(seasons[seasons.length - 1]); setShowHallOfFame(false); }
               setTimeout(() => { const el = document.getElementById('section-upload'); if (el) el.scrollIntoView({ behavior: 'smooth' }); }, 300);
             } },
@@ -18481,10 +18461,10 @@ GOOGLE_API_KEY=your_api_key`}
               : false;
             return (
               <button key={nav.id} onClick={nav.action}
-                className="flex-1 flex flex-col items-center gap-0.5 py-3 transition-all"
-                style={{ color: isActive ? theme.primary : '#6b7280' }}>
-                <span className="text-lg leading-none">{nav.icon}</span>
-                <span className="text-[9px] font-semibold uppercase tracking-wide">{nav.label}</span>
+                className="flex-1 flex flex-col items-center gap-1 py-3 transition-all"
+                style={{ color: isActive ? theme.primary : '#374151' }}>
+                <span className="text-xl leading-none">{nav.icon}</span>
+                <span className="text-[9px] font-bold uppercase tracking-wide">{nav.label}</span>
               </button>
             );
           })}
