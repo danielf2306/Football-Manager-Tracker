@@ -12062,7 +12062,7 @@ export default function App() {
                   )}
                   {/* Competition filter - only competitions without trophy results */}
                   {(() => {
-                    const compsWithTrophies = new Set(seasonTrophies.map((t: any) => t.competition));
+                    const compsWithTrophies = new Set((seasonTrophies || []).map((t: any) => t.competition));
                     const unfinishedComps = competitions.filter(c => c === 'All' || !compsWithTrophies.has(c));
                     const allFinished = competitions.filter(c => c !== 'All').every(c => compsWithTrophies.has(c));
                     return (

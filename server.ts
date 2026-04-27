@@ -3878,14 +3878,29 @@ app.post('/api/seasons/:id/competitions', async (req, res) => {
   if (!Array.isArray(competitions)) return res.status(400).json({ error: 'competitions must be an array' });
 
   try {
+    const seasonId = req.params.id;
     const uniqueComps = [...new Set(competitions.filter((c: any) => c && typeof c === 'string'))] as string[];
-    await db.transaction(async (tx) => {
-      await tx.run('DELETE FROM season_competitions WHERE season_id = ?', req.params.id);
-      for (const comp of uniqueComps) {
-        await tx.run('INSERT INTO season_competitions (season_id, competition) VALUES (?, ?)', req.params.id, comp);
+
+    // Get current competitions
+    const current = await db.all('SELECT competition FROM season_competitions WHERE season_id = ?', seasonId) as any[];
+    const currentSet = new Set(current.map((c: any) => c.competition));
+    const newSet = new Set(uniqueComps);
+
+    // Delete removed competitions
+    for (const c of current) {
+      if (!newSet.has(c.competition)) {
+        await db.run('DELETE FROM season_competitions WHERE season_id = ? AND competition = ?', seasonId, c.competition);
       }
-    });
-    const comps = await db.all('SELECT * FROM season_competitions WHERE season_id = ?', req.params.id);
+    }
+
+    // Add new competitions
+    for (const comp of uniqueComps) {
+      if (!currentSet.has(comp)) {
+        await db.run('INSERT INTO season_competitions (season_id, competition) VALUES (?, ?)', seasonId, comp);
+      }
+    }
+
+    const comps = await db.all('SELECT * FROM season_competitions WHERE season_id = ?', seasonId);
     res.json(comps);
   } catch (error: any) {
     res.status(500).json({ error: error.message });
