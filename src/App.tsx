@@ -11975,75 +11975,84 @@ export default function App() {
                       <Button variant="ghost" size="sm" className="text-gray-500 hover:text-white p-1.5" onClick={() => { setEditSeasonName(selectedSeason.name || ''); setEditTeamName(selectedSeason.team_name || ''); setEditTeamColor(selectedSeason.team_color || theme.primary); setShowSeasonSettings(true); }} title="Season Settings"><Settings className="w-4 h-4" /></Button>
                     </div>
                   </div>
-                  {/* Trophy chips */}
+                  {/* Trophy chips - display only */}
                   {seasonTrophies.length > 0 && (
                     <div className="flex flex-wrap gap-1.5 mb-2">
                       {seasonTrophies.map((t: any, i: number) => {
                         const isWinner = t.result === 'winner' || t.result === 'position-1';
                         return (
-                          <button key={i} onClick={() => setSelectedCompetition(selectedCompetition === t.competition ? 'All' : t.competition)}
-                            className="text-xs px-2.5 py-1 rounded-xl font-bold border cursor-pointer transition-all hover:brightness-110"
-                            style={{ background: isWinner ? mc + '18' : '#9ca3af18', color: isWinner ? mc : '#9ca3af', borderColor: selectedCompetition === t.competition ? '#fff' : (isWinner ? mc + '44' : '#9ca3af44') }}>
+                          <span key={i} className="text-xs px-2.5 py-1 rounded-xl font-bold border"
+                            style={{ background: isWinner ? mc + '18' : '#9ca3af18', color: isWinner ? mc : '#9ca3af', borderColor: isWinner ? mc + '44' : '#9ca3af44' }}>
                             {isWinner ? '🏆' : '🥈'} {t.competition}
-                          </button>
+                          </span>
                         );
                       })}
                     </div>
                   )}
-                  {/* Competition filter - inside hero */}
-                  {competitions.length > 1 && (
-                    <div className="flex gap-1.5 overflow-x-auto mb-3" style={{ scrollbarWidth: 'none' }}>
-                      {competitions.map(comp => {
-                        const isActive = selectedCompetition === comp;
-                        return (
-                          <button key={comp} onClick={() => setSelectedCompetition(isActive && comp !== 'All' ? 'All' : comp)}
-                            className="flex-shrink-0 px-3 py-1 rounded-full text-xs font-semibold border transition-all"
-                            style={{ background: isActive ? theme.primary : 'transparent', borderColor: isActive ? theme.primary : '#374151', color: isActive ? 'white' : '#9ca3af' }}>
-                            {comp}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
-                  {/* End/Reopen Season button */}
-                  {!selectedSeason.is_ended ? (
-                    <button onClick={async () => {
-                      const leagueWinner = seasonTrophies.some(t => (t.result === 'winner' || t.result === 'position-1') && (t.competition?.includes("Ligat") || t.competition?.includes("Premier") || t.competition?.includes("Liga") || t.competition?.includes("Serie") || t.competition?.includes("Bundesliga") || t.competition?.includes("Ligue") || t.competition?.includes("Eredivisie")));
-                      const posFromTrophies = leagueWinner ? 1 : null;
-                      try {
-                        const res = await fetch(`/api/seasons/${selectedSeason.id}/end`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ league_position: posFromTrophies }) });
-                        if (res.ok) {
-                          const updated = await res.json();
-                          setSeasons(prev => prev.map(s => s.id === updated.id ? { ...s, is_ended: 1, league_position: updated.league_position } : s));
-                          setSelectedSeason(prev => prev ? { ...prev, is_ended: 1, league_position: updated.league_position } : prev);
-                          if (teamOverviewData) fetchTeamOverview();
-                          setNotificationModal({ title: 'Season Ended', message: `${selectedSeason.name} marked as ended${posFromTrophies ? ' · 1st Place 🏆' : ''}.`, type: 'success' });
-                        }
-                      } catch {}
-                    }}
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-[10px] font-semibold transition-all hover:border-amber-500/40 mb-3"
-                    style={{ background: '#12121c', borderColor: '#1f2937', color: '#6b7280' }}>
-                    🏁 End Season
-                  </button>
-                  ) : (
-                    <div className="flex items-center gap-2 mb-3">
-                      <span className="text-[10px] px-2 py-0.5 rounded-full font-bold" style={{ background: '#6b728022', color: '#6b7280' }}>
-                        ✓ Season Ended {selectedSeason.league_position ? `· ${selectedSeason.league_position}${['','st','nd','rd'][selectedSeason.league_position] || 'th'} Place` : ''}
-                      </span>
-                      <button onClick={async () => {
-                        try {
-                          const res = await fetch(`/api/seasons/${selectedSeason.id}/reopen`, { method: 'PUT' });
-                          if (res.ok) {
-                            setSeasons(prev => prev.map(s => s.id === selectedSeason.id ? { ...s, is_ended: 0, league_position: null } : s));
-                            setSelectedSeason(prev => prev ? { ...prev, is_ended: 0, league_position: null } : prev);
-                          }
-                        } catch {}
-                      }}
-                      className="text-[9px] text-gray-600 hover:text-gray-400 transition-colors underline">
-                        Reopen
-                      </button>
-                    </div>
-                  )}
+                  {/* Competition filter - only competitions without trophy results */}
+                  {(() => {
+                    const compsWithTrophies = new Set(seasonTrophies.map((t: any) => t.competition));
+                    const unfinishedComps = competitions.filter(c => c === 'All' || !compsWithTrophies.has(c));
+                    const allFinished = competitions.filter(c => c !== 'All').every(c => compsWithTrophies.has(c));
+                    return (
+                      <>
+                        {unfinishedComps.length > 1 && (
+                          <div className="flex gap-1.5 overflow-x-auto mb-3" style={{ scrollbarWidth: 'none' }}>
+                            {unfinishedComps.map(comp => {
+                              const isActive = selectedCompetition === comp;
+                              return (
+                                <button key={comp} onClick={() => setSelectedCompetition(isActive && comp !== 'All' ? 'All' : comp)}
+                                  className="flex-shrink-0 px-3 py-1 rounded-full text-xs font-semibold border transition-all"
+                                  style={{ background: isActive ? theme.primary : 'transparent', borderColor: isActive ? theme.primary : '#374151', color: isActive ? 'white' : '#9ca3af' }}>
+                                  {comp}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        )}
+                        {/* End Season - shows only when all competitions have results */}
+                        {allFinished && competitions.length > 1 && !selectedSeason.is_ended && (
+                          <button onClick={async () => {
+                            const leagueWinner = seasonTrophies.some(t => (t.result === 'winner' || t.result === 'position-1') && (t.competition?.includes("Ligat") || t.competition?.includes("Premier") || t.competition?.includes("Liga") || t.competition?.includes("Serie") || t.competition?.includes("Bundesliga") || t.competition?.includes("Ligue") || t.competition?.includes("Eredivisie")));
+                            const posFromTrophies = leagueWinner ? 1 : null;
+                            try {
+                              const res = await fetch(`/api/seasons/${selectedSeason.id}/end`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ league_position: posFromTrophies }) });
+                              if (res.ok) {
+                                const updated = await res.json();
+                                setSeasons(prev => prev.map(s => s.id === updated.id ? { ...s, is_ended: 1, league_position: updated.league_position } : s));
+                                setSelectedSeason((prev: any) => prev ? { ...prev, is_ended: 1, league_position: updated.league_position } : prev);
+                                if (teamOverviewData) fetchTeamOverview();
+                                setNotificationModal({ title: 'Season Ended', message: `${selectedSeason.name} marked as ended${posFromTrophies ? ' · 1st Place 🏆' : ''}.`, type: 'success' });
+                              }
+                            } catch {}
+                          }}
+                          className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-[10px] font-semibold transition-all hover:border-amber-500/40 mb-3"
+                          style={{ background: '#12121c', borderColor: '#1f2937', color: '#6b7280' }}>
+                          🏁 End Season
+                        </button>
+                        )}
+                        {selectedSeason.is_ended && (
+                          <div className="flex items-center gap-2 mb-3">
+                            <span className="text-[10px] px-2 py-0.5 rounded-full font-bold" style={{ background: '#6b728022', color: '#6b7280' }}>
+                              ✓ Season Ended {selectedSeason.league_position ? `· ${selectedSeason.league_position}${['','st','nd','rd'][selectedSeason.league_position] || 'th'} Place` : ''}
+                            </span>
+                            <button onClick={async () => {
+                              try {
+                                const res = await fetch(`/api/seasons/${selectedSeason.id}/reopen`, { method: 'PUT' });
+                                if (res.ok) {
+                                  setSeasons(prev => prev.map(s => s.id === selectedSeason.id ? { ...s, is_ended: 0, league_position: null } : s));
+                                  setSelectedSeason((prev: any) => prev ? { ...prev, is_ended: 0, league_position: null } : prev);
+                                }
+                              } catch {}
+                            }}
+                            className="text-[9px] text-gray-600 hover:text-gray-400 transition-colors underline">
+                              Reopen
+                            </button>
+                          </div>
+                        )}
+                      </>
+                    );
+                  })()}
                   {/* Stat grid - Mobile */}
                   {matches.length > 0 && (
                     <div className="grid grid-cols-8 gap-px rounded-xl overflow-hidden lg:hidden" style={{ background: '#1f2937' }}>
