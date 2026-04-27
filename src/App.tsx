@@ -4670,54 +4670,150 @@ export default function App() {
       <main className="mx-auto px-1.5 sm:px-3 lg:px-6 py-2 sm:py-6 flex flex-col gap-3 sm:gap-5" onClick={() => { if (expandedVenue) { setExpandedVenue(null); setVenueResultFilter(null); } }}>
 
         {/* ── Welcome Screen ── */}
-        {!selectedSave && !showSavesList && (
-          <div className="flex flex-col items-center justify-center min-h-[80vh] gap-8 px-6">
-            <div className="flex flex-col items-center gap-4 text-center">
-              <div className="w-24 h-24 rounded-3xl flex items-center justify-center text-5xl shadow-2xl"
-                style={{ background: `linear-gradient(135deg, ${theme.primary}33, ${theme.primary}11)`, border: `2px solid ${theme.primary}44` }}>
-                🏆
-              </div>
-              <div>
-                <h1 className="text-4xl font-black text-white tracking-tight">FM Stats</h1>
-                <h1 className="text-4xl font-black tracking-tight" style={{ color: theme.primary }}>Tracker</h1>
-              </div>
-              <p className="text-gray-400 text-sm max-w-xs leading-relaxed">
-                Track every goal, every trophy, every season.<br />Your Football Manager legacy, visualised.
-              </p>
+        {!selectedSave && !showSavesList && (() => {
+          const p = theme.primary;
+          const teamName = lastActiveSave?.team_name || '';
+          const shortName = teamName ? teamName.split(' ').map(w => w[0]).join('').slice(0, 3).toUpperCase() : 'FM';
+          const englishName = TEAM_ENGLISH_NAMES[teamName] || teamName;
+          return (
+          <div className="relative flex flex-col items-center justify-center overflow-hidden select-none -mx-1.5 sm:-mx-3 lg:-mx-6 -my-2 sm:-my-6" style={{ minHeight: '100vh', background: `radial-gradient(ellipse 80% 60% at 50% 40%, ${p}18 0%, #060608 70%)` }}>
+            <style>{`
+              @keyframes floatUp { 0% { opacity:0; transform:translateY(0) scale(1); } 10% { opacity:0.7; } 80% { opacity:0.4; } 100% { opacity:0; transform:translateY(-100vh) scale(0.3); } }
+              @keyframes slideUp { to { opacity:1; transform:translateY(0); } }
+              @keyframes ringPulse { 0% { opacity:0.6; transform:scale(1); } 100% { opacity:0; transform:scale(2.2); } }
+              @keyframes badgeSpin { from { transform:rotate(0deg); } to { transform:rotate(360deg); } }
+              @keyframes shimmer { 0% { background-position:-200% center; } 100% { background-position:200% center; } }
+              @keyframes fadeIn { from { opacity:0; } to { opacity:1; } }
+              @keyframes glowPulse { 0%,100% { box-shadow:0 0 40px ${p}44, 0 0 80px ${p}22; } 50% { box-shadow:0 0 60px ${p}66, 0 0 120px ${p}33; } }
+              @keyframes heartbeat { 0%,100% { transform:scale(1); } 14% { transform:scale(1.04); } 28% { transform:scale(1); } 42% { transform:scale(1.02); } 70% { transform:scale(1); } }
+              @keyframes lineGrow { from { transform:scaleX(0); } to { transform:scaleX(1); } }
+            `}</style>
+
+            {/* Pitch lines bg */}
+            <svg viewBox="0 0 800 540" className="absolute inset-0 w-full h-full" preserveAspectRatio="xMidYMid slice" style={{ opacity: 0.07 }}>
+              <rect x="40" y="30" width="720" height="480" fill="none" stroke={p} strokeWidth="2" />
+              <line x1="400" y1="30" x2="400" y2="510" stroke={p} strokeWidth="2" />
+              <circle cx="400" cy="270" r="70" fill="none" stroke={p} strokeWidth="2" />
+              <circle cx="400" cy="270" r="3" fill={p} />
+              <rect x="40" y="150" width="130" height="240" fill="none" stroke={p} strokeWidth="2" />
+              <rect x="630" y="150" width="130" height="240" fill="none" stroke={p} strokeWidth="2" />
+            </svg>
+
+            {/* Scanlines */}
+            <div className="absolute inset-0 pointer-events-none" style={{ backgroundImage: 'repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,0.03) 2px, rgba(0,0,0,0.03) 4px)' }} />
+
+            {/* Floating particles */}
+            <div className="absolute inset-0 pointer-events-none overflow-hidden" style={{ zIndex: 2 }}>
+              {Array.from({ length: 16 }, (_, i) => (
+                <div key={i} className="absolute rounded-full" style={{
+                  left: `${(i * 37 + 7) % 95}%`, bottom: '-10px',
+                  width: `${3 + (i % 4)}px`, height: `${3 + (i % 4)}px`,
+                  background: i % 3 === 0 ? 'white' : p,
+                  opacity: 0, animation: `floatUp ${4 + (i % 4)}s ease-in ${(i * 0.4) % 6}s infinite`,
+                }} />
+              ))}
             </div>
-            <div className="flex flex-col gap-3 w-full max-w-xs">
-              {saves.length > 0 && (
-                <button
-                  onClick={() => setShowSavesList(true)}
-                  className="w-full py-4 rounded-2xl font-bold text-white text-base transition-all active:scale-95"
-                  style={{ background: theme.primary }}
-                >
-                  My Saves ({saves.length})
-                </button>
-              )}
-              <button
-                onClick={() => setShowNewSaveDialog(true)}
-                className="w-full py-4 rounded-2xl font-bold text-sm transition-all active:scale-95 border border-gray-700 text-gray-300 bg-[#12121c]"
-              >
-                + New Save
-              </button>
+
+            {/* League + Season badge */}
+            {lastActiveSave && (
+              <div className="relative mb-8 flex items-center gap-2" style={{ zIndex: 10, opacity: 0, animation: 'fadeIn 0.5s ease 0.2s forwards' }}>
+                <div className="h-px" style={{ width: 40, background: `linear-gradient(90deg, transparent, ${p})`, animation: 'lineGrow 0.6s ease 0.4s both', transformOrigin: 'right' }} />
+                <span className="text-[10px] font-bold tracking-widest uppercase px-3 py-1 rounded-full" style={{ color: 'white', background: 'rgba(255,255,255,0.1)', border: '1px solid rgba(255,255,255,0.2)' }}>
+                  {lastActiveSave.name}
+                </span>
+                <div className="h-px" style={{ width: 40, background: `linear-gradient(90deg, ${p}, transparent)`, animation: 'lineGrow 0.6s ease 0.4s both', transformOrigin: 'left' }} />
+              </div>
+            )}
+
+            {/* Central badge */}
+            <div className="relative mb-8 flex-shrink-0" style={{ zIndex: 10, width: 160, height: 160 }}>
+              <div className="absolute inset-0 rounded-full border-2 border-dashed" style={{ borderColor: p + '33', animation: 'badgeSpin 20s linear infinite' }} />
+              <div className="absolute inset-4">
+                {[1, 2, 3].map(i => (
+                  <div key={i} className="absolute inset-0 rounded-full border" style={{ borderColor: p, opacity: 0, animation: `ringPulse 3s ease-out ${i * 0.8}s infinite` }} />
+                ))}
+              </div>
+              <div className="absolute inset-6 rounded-full flex items-center justify-center" style={{
+                background: `radial-gradient(circle at 35% 35%, ${p}33, ${p}11)`,
+                border: `2px solid ${p}66`,
+                animation: 'glowPulse 3s ease-in-out infinite, heartbeat 4s ease-in-out 1.5s infinite',
+              }}>
+                <div className="relative z-10 font-black text-xl leading-none text-center" style={{
+                  color: 'white', textShadow: `0 0 20px rgba(255,255,255,0.5)`,
+                  fontFamily: 'Georgia, serif', letterSpacing: '0.05em',
+                  opacity: 0, animation: 'fadeIn 0.5s ease 1.8s forwards',
+                }}>{shortName}</div>
+              </div>
             </div>
+
+            {/* App name */}
+            <div className="text-center mb-2" style={{ zIndex: 10 }}>
+              <div className="text-[10px] font-bold tracking-[0.3em] uppercase mb-3" style={{ color: p, opacity: 0, animation: 'fadeIn 0.5s ease 1.0s forwards' }}>Football Manager</div>
+              <h1 className="font-black leading-none overflow-hidden" style={{ fontSize: 'clamp(2.4rem, 6vw, 4.5rem)' }}>
+                <span className="inline-block" style={{ opacity: 0, transform: 'translateY(24px)', animation: 'slideUp 0.7s cubic-bezier(0.16,1,0.3,1) 1.1s forwards', color: 'white' }}>Stats&nbsp;</span>
+                <span className="inline-block" style={{ opacity: 0, transform: 'translateY(24px)', animation: 'slideUp 0.7s cubic-bezier(0.16,1,0.3,1) 1.25s forwards', color: p }}>Tracker</span>
+              </h1>
+              <div className="mx-auto mt-3 h-0.5 rounded-full" style={{ width: 120, background: `linear-gradient(90deg, transparent, ${p}, white, ${p}, transparent)`, backgroundSize: '200% auto', animation: 'shimmer 2s linear 1.8s infinite', opacity: 0, animationFillMode: 'forwards' }} />
+            </div>
+
+            {/* Team name */}
+            {englishName && (
+              <div className="mb-10 font-bold text-lg tracking-wide" style={{ color: 'white', textShadow: `0 0 20px rgba(255,255,255,0.3)`, opacity: 0, animation: 'fadeIn 0.6s ease 1.5s forwards', zIndex: 10 }}>
+                {englishName}
+              </div>
+            )}
+
+            {/* Stat pills */}
             {overviewStats && overviewStats.total_matches > 0 && (
-              <div className="flex gap-8 text-center mt-2">
+              <div className="flex gap-3 mb-10 flex-wrap justify-center px-4" style={{ zIndex: 10, opacity: 0, animation: 'fadeIn 0.6s ease 1.9s forwards' }}>
                 {[
-                  [overviewStats.total_matches, 'Matches'],
-                  [overviewStats.wins, 'Wins'],
-                  [overviewStats.goals_for, 'Goals'],
-                ].map(([v, l]) => (
-                  <div key={l as string} className="flex flex-col gap-0.5">
-                    <span className="text-xl font-black text-white">{v}</span>
-                    <span className="uppercase tracking-widest text-[10px] text-gray-500 font-semibold">{l}</span>
+                  ['⚽', 'Matches', overviewStats.total_matches],
+                  ['✅', 'Wins', overviewStats.wins],
+                  ['🏆', 'Trophies', overviewStats.trophies || 0],
+                  ['🎯', 'Goals', overviewStats.goals_for],
+                ].map(([icon, label, value]) => (
+                  <div key={label as string} className="flex flex-col items-center px-4 py-3 rounded-2xl border" style={{ background: p + '0d', borderColor: p + '33', minWidth: 72 }}>
+                    <span className="text-base mb-0.5">{icon}</span>
+                    <span className="font-black text-xl leading-none text-white">{value}</span>
+                    <span className="text-[9px] uppercase tracking-widest mt-0.5" style={{ color: p }}>{label}</span>
                   </div>
                 ))}
               </div>
             )}
+
+            {/* CTA buttons */}
+            <div className="flex flex-col sm:flex-row gap-3 px-6 w-full max-w-xs sm:max-w-sm" style={{ zIndex: 10, opacity: 0, animation: 'fadeIn 0.6s ease 2.3s forwards' }}>
+              {saves.length > 0 && (
+                <button onClick={() => setShowSavesList(true)}
+                  className="flex-1 py-4 rounded-2xl font-black text-sm tracking-wide transition-all hover:brightness-110 active:scale-95"
+                  style={{ background: `linear-gradient(135deg, ${p}, ${p}cc)`, color: 'white', boxShadow: `0 4px 24px ${p}55`, border: `1px solid ${p}` }}>
+                  My Saves
+                </button>
+              )}
+              <button onClick={() => setShowNewSaveDialog(true)}
+                className="flex-1 py-4 rounded-2xl font-bold text-sm tracking-wide transition-all border border-gray-700 text-gray-300 hover:border-gray-500 hover:text-white"
+                style={{ background: 'transparent' }}>
+                + New Save
+              </button>
+            </div>
+
+            {/* Version */}
+            <div className="absolute bottom-6 text-[10px] tracking-widest uppercase" style={{ color: '#3a3a4a', zIndex: 10, opacity: 0, animation: 'fadeIn 0.6s ease 2.8s forwards' }}>
+              FM Stats Tracker {appVersion ? `· v${appVersion}` : ''}
+            </div>
+
+            {/* Corner accent lines */}
+            {[
+              { top: 16, left: 16, borderTop: `2px solid ${p}44`, borderLeft: `2px solid ${p}44` },
+              { top: 16, right: 16, borderTop: `2px solid ${p}44`, borderRight: `2px solid ${p}44` },
+              { bottom: 16, left: 16, borderBottom: `2px solid ${p}44`, borderLeft: `2px solid ${p}44` },
+              { bottom: 16, right: 16, borderBottom: `2px solid ${p}44`, borderRight: `2px solid ${p}44` },
+            ].map((style, i) => (
+              <div key={i} className="absolute pointer-events-none" style={{ ...style, width: 28, height: 28, zIndex: 5, opacity: 0, animation: `fadeIn 0.4s ease ${0.3 + i * 0.08}s forwards` } as any} />
+            ))}
           </div>
-        )}
+          );
+        })()}
 
         {/* ── Save Picker ── */}
         {!selectedSave && showSavesList && (
