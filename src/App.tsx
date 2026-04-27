@@ -4183,25 +4183,50 @@ export default function App() {
               </div>
             </div>
           )}
-          {/* Saves */}
+          {/* Context list: Seasons when in season view, Saves otherwise */}
           {!sidebarCollapsed && (
-            <div className="px-3">
-              <div className="text-[9px] uppercase tracking-widest font-semibold px-2 mb-2" style={{ color: '#374151' }}>Saves</div>
-              {saves.filter(s => !s.is_archived).map(save => {
-                const isCurrent = save.id === selectedSave?.id;
-                const saveTheme = getTeamTheme(save.team_name, save.team_color);
-                return (
-                  <button key={save.id} onClick={() => setSelectedSave(save)}
-                    className="w-full flex items-start gap-2.5 px-2 py-2 rounded-xl transition-all text-left hover:bg-white/5"
-                    style={{ background: isCurrent ? saveTheme.primary + '0d' : 'transparent' }}>
-                    <div className="w-1.5 h-1.5 rounded-full mt-1.5 flex-shrink-0" style={{ background: isCurrent ? saveTheme.primary : '#1f2937' }} />
-                    <div className="min-w-0">
-                      <div className="text-xs font-semibold leading-tight truncate" style={{ color: isCurrent ? '#fff' : '#6b7280' }}>{save.name}</div>
-                      <div className="text-[9px]" style={{ color: '#374151' }}>{save.team_name ? (TEAM_ENGLISH_NAMES[save.team_name] || save.team_name) : ''} · S{save.season_count}</div>
-                    </div>
+            <div className="px-3 flex-1 overflow-y-auto">
+              {selectedSeason ? (
+                <>
+                  <div className="text-[9px] uppercase tracking-widest font-semibold px-2 mb-2" style={{ color: '#374151' }}>Seasons</div>
+                  {seasons.map(s => {
+                    const isActive = selectedSeason?.id === s.id;
+                    return (
+                      <button key={s.id} onClick={() => setSelectedSeason(s)}
+                        className="w-full flex items-center gap-2.5 px-2 py-2 rounded-xl transition-all text-left hover:bg-white/5"
+                        style={{ background: isActive ? theme.primary + '0d' : 'transparent' }}>
+                        <div className="w-1.5 h-1.5 rounded-full flex-shrink-0" style={{ background: isActive ? theme.primary : '#1f2937' }} />
+                        <span className="text-xs font-semibold" style={{ color: isActive ? '#fff' : '#6b7280' }}>{getSeasonYear(s.name)}</span>
+                        {s.id === seasons[0]?.id && <span className="ml-auto text-[8px] px-1.5 py-0.5 rounded font-bold" style={{ background: theme.primary + '33', color: theme.primary }}>NOW</span>}
+                      </button>
+                    );
+                  })}
+                  <button onClick={() => { setIsCreatingSeason(true); setSeasonCreateMode('choose'); }}
+                    className="w-full flex items-center gap-2.5 px-2 py-2 rounded-xl transition-all text-left hover:bg-white/5 mt-1" style={{ color: '#374151' }}>
+                    <div className="w-1.5 h-1.5 rounded-full border flex-shrink-0" style={{ borderColor: '#1f2937' }} />
+                    <span className="text-xs">+ Add Season</span>
                   </button>
-                );
-              })}
+                </>
+              ) : (
+                <>
+                  <div className="text-[9px] uppercase tracking-widest font-semibold px-2 mb-2" style={{ color: '#374151' }}>Saves</div>
+                  {saves.filter(s => !s.is_archived).map(save => {
+                    const isCurrent = save.id === selectedSave?.id;
+                    const saveTheme = getTeamTheme(save.team_name, save.team_color);
+                    return (
+                      <button key={save.id} onClick={() => setSelectedSave(save)}
+                        className="w-full flex items-start gap-2.5 px-2 py-2 rounded-xl transition-all text-left hover:bg-white/5"
+                        style={{ background: isCurrent ? saveTheme.primary + '0d' : 'transparent' }}>
+                        <div className="w-1.5 h-1.5 rounded-full mt-1.5 flex-shrink-0" style={{ background: isCurrent ? saveTheme.primary : '#1f2937' }} />
+                        <div className="min-w-0">
+                          <div className="text-xs font-semibold leading-tight truncate" style={{ color: isCurrent ? '#fff' : '#6b7280' }}>{save.name}</div>
+                          <div className="text-[9px]" style={{ color: '#374151' }}>{save.team_name ? (TEAM_ENGLISH_NAMES[save.team_name] || save.team_name) : ''} · S{save.season_count}</div>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </>
+              )}
             </div>
           )}
           <div className="flex-1" />
@@ -11924,15 +11949,19 @@ export default function App() {
                 <div className="absolute right-0 top-0 bottom-0 items-center pr-5 select-none pointer-events-none hidden lg:flex" style={{ fontSize: '5rem', fontWeight: 900, color: mc + '08', fontFamily: 'Georgia,serif', lineHeight: 1 }}>
                   {selectedSeason.name}
                 </div>
-                <div className="relative z-10 px-4 sm:px-6 py-3 sm:py-4">
+                <div className="relative z-10 px-4 sm:px-6 lg:px-8 py-3 sm:py-4 lg:pt-8 lg:pb-6">
                   {/* Main row */}
                   <div className="flex items-center gap-3 sm:gap-4 mb-2">
                     {/* Team badge */}
-                    <TeamBadge teamName={selectedSeason.team_name} teamColor={selectedSeason.team_color} size={48} ring spin />
+                    <div style={{ animation: 'crownFloat 4s ease-in-out infinite' }}>
+                      <TeamBadge teamName={selectedSeason.team_name} teamColor={selectedSeason.team_color} size={48} ring spin className="lg:hidden" />
+                      <TeamBadge teamName={selectedSeason.team_name} teamColor={selectedSeason.team_color} size={82} glow spin className="hidden lg:block" />
+                    </div>
                     {/* Title */}
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2 flex-wrap mb-0.5">
-                        <h2 className="font-black text-xl sm:text-2xl text-white tracking-tight" style={{ fontFamily: 'Georgia, serif', letterSpacing: '-0.03em' }}>{selectedSeason.name}</h2>
+                        <div className="text-[10px] uppercase tracking-[0.3em] font-semibold mb-1 hidden lg:block" style={{ color: mc + '99' }}>{selectedSeason.team_name ? (TEAM_ENGLISH_NAMES[selectedSeason.team_name] || selectedSeason.team_name) : ''}</div>
+                        <h2 className="font-black text-white tracking-tight" style={{ fontSize: 'clamp(1.3rem, 3vw, 2.4rem)', fontFamily: 'Georgia, serif', letterSpacing: '-0.02em' }}>{selectedSeason.name} Season</h2>
                         <div className="px-2 py-0.5 rounded-lg font-black text-[10px] tracking-widest uppercase" style={{ background: mc + '22', color: mc, border: `1px solid ${mc}44` }}>{mood.label}</div>
                       </div>
                       <div className="text-xs italic hidden sm:block" style={{ color: '#6b7280', fontFamily: 'Georgia,serif' }}>
@@ -12105,7 +12134,7 @@ export default function App() {
 
         {/* Quick Actions Grid */}
         {selectedSeason && (
-          <div style={{ order: -9 }} className="grid grid-cols-2 gap-2">
+          <div style={{ order: -9 }} className="grid grid-cols-2 lg:grid-cols-3 gap-2">
             {[
               { icon: '📈', label: 'Power Rankings', action: () => { setShowPowerRankings(true); fetchPowerRankings(); } },
               { icon: '🏅', label: 'Achievements', action: () => { setShowAchievements(true); fetchAchievements(); } },
