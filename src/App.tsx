@@ -4255,7 +4255,7 @@ export default function App() {
         {/* Desktop: offset for sidebar + topbar */}
         <style>{showDesktopSidebar ? `@media (min-width: 1024px) { .fm-main-content { margin-left: ${sidebarW}px; padding-top: 48px; } }` : ''}</style>
         <div className="fm-main-content">
-      <header className={cn("text-white sticky top-0 z-10 shadow-lg shadow-black/40 transition-colors duration-500 border-b border-white/10", showDesktopSidebar && "lg:hidden", (!selectedSave || selectedSeason) && "hidden")} style={{ backgroundColor: customToolbarColor || theme.primary }}>
+      <header className={cn("text-white sticky top-0 z-10 shadow-lg shadow-black/40 transition-colors duration-500 border-b border-white/10", "hidden lg:flex", showDesktopSidebar && "lg:hidden")} style={{ backgroundColor: customToolbarColor || theme.primary }}>
         <div className="mx-auto px-1.5 sm:px-3 lg:px-8 xl:px-12 h-12 sm:h-16 flex items-center justify-between gap-1.5 sm:gap-2 max-w-full overflow-x-auto scrollbar-hide">
           <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
             {(selectedSave || showSavesList) && (
@@ -6790,49 +6790,69 @@ export default function App() {
         {/* Team Home Page - All-Time Stats */}
         {!selectedSeason && !showHallOfFame && teamOverviewData && (
           <div className="flex flex-col gap-4 sm:gap-6">
-            {/* Team Name Header */}
-            <div className="flex items-center justify-between px-1">
-              <div>
-                <span className="uppercase tracking-widest text-[10px] text-gray-500 font-semibold">Current Save</span>
-                <h2 className="text-2xl font-black text-white">{TEAM_ENGLISH_NAMES[teamOverviewData.teamName] || teamOverviewData.teamName}</h2>
-                <span className="text-xs text-gray-400">{teamOverviewData.totalSeasons} seasons · {homeCompetitionFilter !== 'All' ? homeCompetitionFilter : 'All Stats'}</span>
-              </div>
-              <div className="flex items-center gap-2">
-                {selectedSave && (
-                  <button onClick={() => setShowSwitchClubDialog(true)}
-                    className="text-xs text-gray-400 hover:text-white border border-gray-700 hover:border-gray-500 bg-[#12121c] px-3 py-1.5 rounded-lg transition-all">
-                    <RefreshCw className="w-3 h-3 inline mr-1" /> Switch
+            {/* Team Overview Hero */}
+            <div className="relative overflow-hidden rounded-none -mx-1.5 sm:-mx-3 lg:-mx-6 mb-4" style={{ background: `linear-gradient(180deg, #0d1a12 0%, #0a0a0f 100%)`, borderBottom: `1px solid ${theme.primary}22` }}>
+              <svg viewBox="0 0 800 540" className="absolute inset-0 w-full h-full" preserveAspectRatio="xMidYMid slice" style={{ opacity: 0.05 }}>
+                <rect x="40" y="30" width="720" height="480" fill="none" stroke={theme.primary} strokeWidth="2" />
+                <line x1="400" y1="30" x2="400" y2="510" stroke={theme.primary} strokeWidth="2" />
+                <circle cx="400" cy="270" r="70" fill="none" stroke={theme.primary} strokeWidth="2" />
+              </svg>
+              <div className="absolute top-0 left-0 right-0 h-px" style={{ background: `linear-gradient(90deg, transparent, ${theme.primary}88, transparent)`, backgroundSize: '200% auto', animation: 'shimmer 2.5s linear infinite' }} />
+              <div className="relative z-10 px-4 pt-6 pb-5">
+                <div className="flex items-center gap-3 mb-4">
+                  <div style={{ animation: 'crownFloat 4s ease-in-out infinite' }}>
+                    <TeamBadge teamName={teamOverviewData.teamName} size={58} glow spin />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <h1 className="font-black text-white leading-tight" style={{ fontSize: '1.5rem', fontFamily: 'Georgia, serif' }}>
+                      {TEAM_ENGLISH_NAMES[teamOverviewData.teamName] || teamOverviewData.teamName}
+                    </h1>
+                    <div className="text-xs mt-0.5" style={{ color: '#4b5563' }}>{teamOverviewData.totalSeasons} seasons · {homeCompetitionFilter !== 'All' ? homeCompetitionFilter : 'All Stats'}</div>
+                  </div>
+                  <div className="flex items-center gap-1.5 flex-shrink-0">
+                    <button className="w-8 h-8 rounded-xl flex items-center justify-center text-sm transition-all hover:bg-white/10" style={{ background: '#12121c', border: '1px solid #1f2937', color: '#9ca3af' }} onClick={() => handleExport()} title="Export">⬇️</button>
+                    <button className="w-8 h-8 rounded-xl flex items-center justify-center font-black text-base transition-all hover:bg-white/10" style={{ background: '#12121c', border: '1px solid #1f2937', color: '#9ca3af' }}>⋯</button>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2">
+                  {selectedSave && (
+                    <button onClick={() => setShowSwitchClubDialog(true)}
+                      className="flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-semibold transition-all hover:border-gray-500"
+                      style={{ background: '#12121c', borderColor: '#1f2937', color: '#6b7280' }}>
+                      🔄 Switch Save
+                    </button>
+                  )}
+                  <button onClick={() => { setSelectedSeason(null); setShowHallOfFame(true); if (!hallOfFameData) fetchHallOfFame(); }}
+                    className="flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-semibold transition-all hover:border-amber-500/40"
+                    style={{ background: '#12121c', borderColor: '#1f2937', color: '#6b7280' }}>
+                    🏛️ Hall of Fame
                   </button>
-                )}
-                <button onClick={() => { setSelectedSeason(null); setShowHallOfFame(true); if (!hallOfFameData) fetchHallOfFame(); }}
-                  className="text-2xl p-2 rounded-xl border border-gray-800 bg-[#12121c] hover:border-amber-500/50 transition-all" title="Hall of Fame">
-                  🏆
-                </button>
+                </div>
               </div>
             </div>
 
-            {/* Overall Record */}
-            <div id="home-record" style={homeSectionStyle('home-record')} className="grid grid-cols-4 lg:grid-cols-8 gap-2">
+            {/* Overall Record - 2 cols mobile, 8 cols desktop */}
+            <div id="home-record" style={homeSectionStyle('home-record')} className="grid grid-cols-2 lg:grid-cols-8 gap-2">
               {[
                 { label: 'Played', value: teamOverviewData.record.totalMatches, color: undefined, key: '__basic_matches', higher: true },
                 { label: 'Wins', value: teamOverviewData.record.wins, color: '#34d399', key: '__basic_wins', higher: true },
                 { label: 'Draws', value: teamOverviewData.record.draws, color: '#9ca3af', key: '__basic_draws', higher: false },
                 { label: 'Losses', value: teamOverviewData.record.losses, color: '#f87171', key: '__basic_losses', higher: false },
-                { label: 'GF', value: teamOverviewData.record.goalsFor, color: undefined, key: '__basic_goalsFor', higher: true, desktopOnly: true },
-                { label: 'GA', value: teamOverviewData.record.goalsAgainst, color: '#f87171', key: '__basic_goalsAgainst', higher: false, desktopOnly: true },
-                { label: 'CS', value: teamOverviewData.record.cleanSheets, color: '#34d399', key: '__basic_cleanSheets', higher: true, desktopOnly: true },
-                { label: 'Win%', value: `${teamOverviewData.record.winRate.toFixed(1)}%`, color: theme.primary, key: '__basic_winRate', higher: true, desktopOnly: true },
+                { label: 'GF', value: teamOverviewData.record.goalsFor, color: undefined, key: '__basic_goalsFor', higher: true },
+                { label: 'GA', value: teamOverviewData.record.goalsAgainst, color: '#f87171', key: '__basic_goalsAgainst', higher: false },
+                { label: 'CS', value: teamOverviewData.record.cleanSheets, color: '#34d399', key: '__basic_cleanSheets', higher: true },
+                { label: 'Win%', value: `${teamOverviewData.record.winRate.toFixed(1)}%`, color: theme.primary, key: '__basic_winRate', higher: true },
               ].map((s: any) => (
-                <button key={s.label} className={cn("bg-[#12121c] rounded-2xl border border-gray-800 p-3 flex flex-col gap-1 hover:border-gray-700 transition-colors", s.desktopOnly && "hidden lg:flex")}
+                <button key={s.label} className="bg-[#12121c] rounded-2xl border border-gray-800 p-4 flex flex-col gap-2 hover:border-gray-700 transition-colors"
                   onClick={() => setStatDetailModal({ label: s.label, statKey: s.key, unit: s.key === '__basic_winRate' ? '%' : undefined, higherIsBetter: s.higher })}>
-                  <span className="uppercase tracking-widest text-[9px] text-gray-500 font-semibold">{s.label}</span>
-                  <span className="text-2xl font-black" style={{ color: s.color || 'white' }}>{s.value}</span>
+                  <span className="uppercase tracking-widest text-[10px] text-gray-500 font-semibold">{s.label}</span>
+                  <span className="font-black leading-none" style={{ fontSize: '2.1rem', color: s.color || 'white' }}>{s.value}</span>
                 </button>
               ))}
             </div>
 
-            {/* Goals & Win Rate */}
-            <div className="grid grid-cols-4 gap-2 lg:hidden">
+            {/* Goals & Win Rate - desktop only (merged into 8-col above) */}
+            <div className="hidden">
               {[
                 { label: 'GF', value: teamOverviewData.record.goalsFor, color: undefined, key: '__basic_goalsFor', higher: true },
                 { label: 'GA', value: teamOverviewData.record.goalsAgainst, color: '#f87171', key: '__basic_goalsAgainst', higher: false },
