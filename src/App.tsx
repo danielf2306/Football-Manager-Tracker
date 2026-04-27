@@ -4152,7 +4152,7 @@ export default function App() {
           <nav className="flex flex-col gap-1 px-2 pt-3">
             {[
               { id: 'home', icon: '⊞', label: 'Dashboard', action: () => { navigateToHome(); setShowHallOfFame(false); } },
-              { id: 'season', icon: '📅', label: 'Season', action: () => { if (seasons.length > 0) { setSelectedSeason(seasons[seasons.length - 1]); setShowHallOfFame(false); } } },
+              { id: 'season', icon: '📅', label: 'Season', action: () => { if (seasons.length > 0) { setSelectedSeason(seasons[0]); setShowHallOfFame(false); } } },
               { id: 'hof', icon: '🏅', label: 'Hall of Fame', action: () => { setSelectedSeason(null); setShowHallOfFame(true); if (!hallOfFameData) fetchHallOfFame(); } },
             ].map(nav => {
               const active = nav.id === 'home' ? (!selectedSeason && !showHallOfFame && !!teamOverviewData)
@@ -4202,7 +4202,7 @@ export default function App() {
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-1.5">
                           <span className="text-xs font-black" style={{ color: isActive ? sMood.color : '#9ca3af' }}>{getSeasonYear(s.name)}</span>
-                          {s.id === seasons[seasons.length - 1]?.id && <span className="text-[8px] font-bold px-1 py-0.5 rounded" style={{ background: theme.primary + '33', color: theme.primary }}>NOW</span>}
+                          {s.id === seasons[0]?.id && <span className="text-[8px] font-bold px-1 py-0.5 rounded" style={{ background: theme.primary + '33', color: theme.primary }}>NOW</span>}
                         </div>
                         {isActive && <div className="text-[10px] font-bold mt-0.5" style={{ color: sMood.color }}>{sMood.label}</div>}
                         {isActive && matches.length > 0 && (
@@ -4251,7 +4251,7 @@ export default function App() {
           </div>
           <div className="flex items-center gap-2">
             {!selectedSeason && seasons.length > 0 && (
-              <button onClick={() => setSelectedSeason(seasons[seasons.length - 1])}
+              <button onClick={() => setSelectedSeason(seasons[0])}
                 className="text-[10px] px-3 py-1 rounded-full font-bold transition-all hover:brightness-110"
                 style={{ background: theme.primary, color: 'white' }}>
                 📅 Latest Season
@@ -6824,7 +6824,7 @@ export default function App() {
                   <div className="flex items-center gap-1.5 flex-shrink-0">
                     <button className="w-8 h-8 rounded-xl flex items-center justify-center text-sm transition-all hover:bg-white/10" style={{ background: '#12121c', border: '1px solid #1f2937', color: '#9ca3af' }} onClick={() => handleExport()} title="Export">⬇️</button>
                     <div className="relative">
-                      <button onClick={() => setShowHeroMenu(!showHeroMenu)}
+                      <button onClick={(e) => { e.stopPropagation(); setShowHeroMenu(!showHeroMenu); }}
                         className="w-8 h-8 rounded-xl flex items-center justify-center font-black text-base transition-all hover:bg-white/10"
                         style={{ background: showHeroMenu ? theme.primary + '22' : '#12121c', border: `1px solid ${showHeroMenu ? theme.primary + '66' : '#1f2937'}`, color: showHeroMenu ? theme.primary : '#9ca3af' }}>⋯</button>
                       {showHeroMenu && (
@@ -6858,7 +6858,7 @@ export default function App() {
                 </div>
                 <div className="flex items-center gap-2 flex-wrap">
                   {seasons.length > 0 && (
-                    <button onClick={() => setSelectedSeason(seasons[seasons.length - 1])}
+                    <button onClick={() => setSelectedSeason(seasons[0])}
                       className="flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-semibold transition-all hover:border-green-500/40"
                       style={{ background: theme.primary + '15', borderColor: theme.primary + '44', color: theme.primary }}>
                       📅 Latest Season
@@ -12040,7 +12040,7 @@ export default function App() {
                                 className="flex-shrink-0 px-3 py-1.5 rounded-xl border font-black text-xs transition-all"
                                 style={{ background: act ? smc2 + '22' : '#0a0a0f88', borderColor: act ? smc2 + '66' : '#1f293766', color: smc2 }}>
                                 {getSeasonYear(s.name)}
-                                {s.id === seasons[seasons.length - 1]?.id && <span className="ml-1 w-1.5 h-1.5 rounded-full inline-block align-middle" style={{ background: mc }} />}
+                                {s.id === seasons[0]?.id && <span className="ml-1 w-1.5 h-1.5 rounded-full inline-block align-middle" style={{ background: mc }} />}
                               </button>
                             );
                           })}
@@ -18527,10 +18527,10 @@ GOOGLE_API_KEY=your_api_key`}
         <div className="fixed bottom-0 left-0 right-0 z-50 flex border-t flex-shrink-0 sm:hidden" style={{ background: '#0a0a0f', borderColor: '#1f2937' }}>
           {[
             { id: 'home', icon: '🏠', label: 'HOME', action: () => { navigateToHome(); setShowHallOfFame(false); } },
-            { id: 'season', icon: '📅', label: 'SEASON', action: () => { if (seasons.length > 0 && !selectedSeason) { const last = seasons[seasons.length - 1]; setSelectedSeason(last); } } },
+            { id: 'season', icon: '📅', label: 'SEASON', action: () => { if (seasons.length > 0 && !selectedSeason) { const last = seasons[0]; setSelectedSeason(last); } } },
             { id: 'hof', icon: '🏅', label: 'HOF', action: () => { setSelectedSeason(null); setShowHallOfFame(true); if (!hallOfFameData) fetchHallOfFame(); } },
             { id: 'upload', icon: '📷', label: 'UPLOAD', action: () => {
-              if (!selectedSeason && seasons.length > 0) { setSelectedSeason(seasons[seasons.length - 1]); setShowHallOfFame(false); }
+              if (!selectedSeason && seasons.length > 0) { setSelectedSeason(seasons[0]); setShowHallOfFame(false); }
               setTimeout(() => { const el = document.getElementById('section-upload'); if (el) el.scrollIntoView({ behavior: 'smooth' }); }, 300);
             } },
           ].map(nav => {
