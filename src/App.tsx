@@ -3857,7 +3857,7 @@ export default function App() {
   // Lookup map: manager name → { season: {wins,draws,losses}, allTime: {wins,draws,losses} }
   const managerRecordMap = useMemo(() => {
     const map: Record<string, { season: { wins: number; draws: number; losses: number }; allTime: { wins: number; draws: number; losses: number } }> = {};
-    for (const m of seasonManagers) {
+    for (const m of (Array.isArray(seasonManagers) ? seasonManagers : [])) {
       map[m.name] = { season: m.season, allTime: m.allTime };
     }
     return map;
@@ -5669,7 +5669,7 @@ export default function App() {
                     );
                   })}
                 </div>
-                {(hallOfFameData.totalScorers || hallOfFameData.topScorers.length) > 20 && (
+                {(hallOfFameData.totalScorers || hallOfFameData.topScorers?.length || 0) > 20 && (
                   <button onClick={() => setHofShowAll({ ...hofShowAll, scorers: !showAll })}
                     className="w-full py-2.5 text-xs font-medium text-gray-400 hover:text-white hover:bg-gray-800/30 transition-colors border-t border-gray-800">
                     {showAll ? 'Show Less' : `Show More (50+ goals)`}
@@ -5714,7 +5714,7 @@ export default function App() {
                     );
                   })}
                 </div>
-                {(hallOfFameData.totalAppearances || hallOfFameData.mostAppearances.length) > 20 && (
+                {(hallOfFameData.totalAppearances || hallOfFameData.mostAppearances?.length || 0) > 20 && (
                   <button onClick={() => setHofShowAll({ ...hofShowAll, appearances: !showAll })}
                     className="w-full py-2.5 text-xs font-medium text-gray-400 hover:text-white hover:bg-gray-800/30 transition-colors border-t border-gray-800">
                     {showAll ? 'Show Less' : `Show More (100+ apps)`}
@@ -7069,7 +7069,7 @@ export default function App() {
               </button>
 
               {/* Trophy summary by competition - always visible */}
-              {teamOverviewData.trophies.length > 0 && (() => {
+              {teamOverviewData.trophies?.length || 0 > 0 && (() => {
                 const grouped: Record<string, { winners: number; runnerUps: number; others: number; trophies: any[]; bestResult: string }> = {};
                 teamOverviewData.trophies.forEach((t: any) => {
                   if (!grouped[t.competition]) grouped[t.competition] = { winners: 0, runnerUps: 0, others: 0, trophies: [], bestResult: t.result };
@@ -7179,7 +7179,7 @@ export default function App() {
                   >
                     <div className="mt-3 space-y-2">
                       <p className="text-[10px] text-gray-500 uppercase font-semibold">All Results</p>
-                      {teamOverviewData.trophies.length > 0 ? (
+                      {teamOverviewData.trophies?.length || 0 > 0 ? (
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                           {teamOverviewData.trophies.map((t: any, i: number) => {
                             const isW = t.result === 'winner' || t.result === 'position-1';
@@ -7407,7 +7407,7 @@ export default function App() {
 
 
             {/* Player Search - Home */}
-            {teamOverviewData.topPlayers.length > 0 && (
+            {teamOverviewData.topPlayers?.length || 0 > 0 && (
               <div className="bg-[#12121c] rounded-xl border border-gray-800 overflow-hidden shadow-lg shadow-black/30">
                 <div className="px-5 py-3 flex items-center gap-2">
                   <Search className="w-5 h-5 text-blue-400 flex-shrink-0" />
@@ -7468,7 +7468,7 @@ export default function App() {
               </div>
             )}
 
-            {teamOverviewData.topPlayers.length > 0 && (() => {
+            {teamOverviewData.topPlayers?.length || 0 > 0 && (() => {
               const allPlayers = teamOverviewData.topPlayers;
               const sortPlayers = (list: any[], sortKey: string) => [...list].sort((a: any, b: any) => {
                 if (sortKey === 'avgRating') return (b.avgRating || 0) - (a.avgRating || 0);
@@ -7852,9 +7852,9 @@ export default function App() {
                       </div>
                     );
                   })}
-                  {rivalsData.rivals.length > 5 && (
+                  {rivalsData.rivals?.length || 0 > 5 && (
                     <button onClick={() => setShowAllHomeRivals(!showAllHomeRivals)} className="w-full p-3 text-sm font-medium hover:bg-gray-800/40 transition-colors flex items-center justify-center gap-1 border-t border-gray-800" style={{ color: theme.primary }}>
-                      <ChevronDown className={cn("w-4 h-4 transition-transform", showAllHomeRivals && "rotate-180")} /> {showAllHomeRivals ? 'Show Less' : `View All ${rivalsData.rivals.length} Rivals`}
+                      <ChevronDown className={cn("w-4 h-4 transition-transform", showAllHomeRivals && "rotate-180")} /> {showAllHomeRivals ? 'Show Less' : `View All ${rivalsData.rivals?.length || 0} Rivals`}
                     </button>
                   )}
                 </div>
@@ -11426,7 +11426,7 @@ export default function App() {
                     )}
 
                     {/* Best & Worst Match */}
-                    {managerData.matches.length > 0 && (() => {
+                    {managerData.matches?.length > 0 && (() => {
                       const mgrMatches = managerData.matches;
                       let best = mgrMatches[0], worst = mgrMatches[0];
                       let bestScore = -Infinity, worstScore = Infinity;
@@ -15600,7 +15600,7 @@ export default function App() {
                 </div>
               </div>
             )}
-            {transfersData.arrivals.length === 0 && transfersData.departures.length === 0 && (
+            {transfersData.arrivals?.length || 0 === 0 && transfersData.departures?.length || 0 === 0 && (
               <div className="px-4 py-5 text-center text-gray-500 text-sm bg-[#0f0f1a] rounded-xl border border-dashed border-gray-700/50">
                 <GitBranch className="w-6 h-6 mx-auto mb-2 opacity-20" />
                 <p className="text-xs">No transfers recorded for this season.</p>
@@ -15608,10 +15608,10 @@ export default function App() {
               </div>
             )}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {transfersData.arrivals.length > 0 && (
+              {transfersData.arrivals?.length || 0 > 0 && (
                 <div className="bg-emerald-500/5 rounded-xl border border-emerald-500/20 p-3">
                   <p className="text-[10px] text-emerald-400 uppercase font-semibold mb-2 flex items-center gap-1">
-                    <ArrowDown className="w-3 h-3" /> Arrivals ({transfersData.arrivals.length})
+                    <ArrowDown className="w-3 h-3" /> Arrivals ({transfersData.arrivals?.length || 0})
                   </p>
                   <div className="space-y-1.5 max-h-48 overflow-y-auto">
                     {transfersData.arrivals.map((p: any) => {
@@ -15639,10 +15639,10 @@ export default function App() {
                   </div>
                 </div>
               )}
-              {transfersData.departures.length > 0 && (
+              {transfersData.departures?.length || 0 > 0 && (
                 <div className="bg-rose-500/5 rounded-xl border border-rose-500/20 p-3">
                   <p className="text-[10px] text-rose-400 uppercase font-semibold mb-2 flex items-center gap-1">
-                    <ArrowUp className="w-3 h-3" /> Departures ({transfersData.departures.length})
+                    <ArrowUp className="w-3 h-3" /> Departures ({transfersData.departures?.length || 0})
                   </p>
                   <div className="space-y-1.5 max-h-48 overflow-y-auto">
                     {transfersData.departures.map((p: any) => {
@@ -17987,7 +17987,7 @@ GOOGLE_API_KEY=your_api_key`}
                   </table>
                 </div>
                 {/* Goals+Assists chart across seasons */}
-                {playerComparisonData.seasons.length > 1 && (
+                {playerComparisonData.seasons?.length || 0 > 1 && (
                   <div className="h-48">
                     <ResponsiveContainer width="100%" height="100%">
                       <BarChart data={playerComparisonData.seasons} margin={{ top: 10, right: 10, left: -15, bottom: 5 }}>
