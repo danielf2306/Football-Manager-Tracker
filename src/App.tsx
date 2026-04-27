@@ -297,6 +297,26 @@ const TEAM_ENGLISH_NAMES: Record<string, string> = {
   'דורטמונד': 'Borussia Dortmund',
 };
 
+const TEAM_SHORT_NAMES: Record<string, string> = {
+  'מכבי חיפה': 'MHFC', 'מכבי תל אביב': 'MTAFC', 'הפועל תל אביב': 'HTAFC',
+  "בית\"ר ירושלים": 'BJFC', 'הפועל באר שבע': 'HBSFC', 'מכבי פתח תקווה': 'MPTFC',
+  'הפועל חיפה': 'HHFC', 'בני יהודה': 'BYFC', 'מכבי נתניה': 'MNFC',
+  'ליברפול': 'LFC', 'מנצ\'סטר יונייטד': 'MUFC', 'מנצ\'סטר סיטי': 'MCFC',
+  'ארסנל': 'AFC', 'צ\'לסי': 'CFC', 'טוטנהאם': 'THFC',
+  'ריאל מדריד': 'RMCF', 'ברצלונה': 'FCB', 'באיירן מינכן': 'FCB',
+  'יובנטוס': 'JUVE', 'פריז סן ז\'רמן': 'PSG', 'אינטר מילאן': 'INTER',
+  'מילאן': 'ACM', 'נאפולי': 'SSC', 'דורטמונד': 'BVB',
+};
+const getTeamShortName = (teamName: string): string => {
+  if (TEAM_SHORT_NAMES[teamName]) return TEAM_SHORT_NAMES[teamName];
+  const english = TEAM_ENGLISH_NAMES[teamName] || teamName;
+  const words = english.split(/\s+/).filter(w => w.length > 1);
+  const initials = words.map(w => w[0]).join('').toUpperCase();
+  if (initials.length <= 1) return english.slice(0, 3).toUpperCase();
+  if (!english.toLowerCase().includes('fc') && !english.toLowerCase().includes('cf')) return initials + 'FC';
+  return initials;
+};
+
 // Core competitions always shown in competition selector
 const CORE_COMPETITIONS = ["Ligat Ha'Al", 'State Cup', 'Toto Cup', 'Super Cup', 'Champions League', 'CL Qualifiers', 'Europa League', 'EL Qualifiers', 'Conference League', 'ECL Qualifiers'];
 
@@ -4673,7 +4693,7 @@ export default function App() {
         {!selectedSave && !showSavesList && (() => {
           const p = theme.primary;
           const teamName = lastActiveSave?.team_name || '';
-          const shortName = teamName ? teamName.split(' ').map(w => w[0]).join('').slice(0, 3).toUpperCase() : 'FM';
+          const shortName = teamName ? getTeamShortName(teamName) : 'FM';
           const englishName = TEAM_ENGLISH_NAMES[teamName] || teamName;
           return (
           <div className="relative flex flex-col items-center justify-center overflow-hidden select-none -mx-1.5 sm:-mx-3 lg:-mx-6 -my-2 sm:-my-6" style={{ minHeight: '100vh', background: `radial-gradient(ellipse 80% 60% at 50% 40%, ${p}18 0%, #060608 70%)` }}>
