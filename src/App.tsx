@@ -6814,7 +6814,14 @@ export default function App() {
                     <button className="w-8 h-8 rounded-xl flex items-center justify-center font-black text-base transition-all hover:bg-white/10" style={{ background: '#12121c', border: '1px solid #1f2937', color: '#9ca3af' }}>⋯</button>
                   </div>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 flex-wrap">
+                  {seasons.length > 0 && (
+                    <button onClick={() => setSelectedSeason(seasons[seasons.length - 1])}
+                      className="flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-semibold transition-all hover:border-green-500/40"
+                      style={{ background: theme.primary + '15', borderColor: theme.primary + '44', color: theme.primary }}>
+                      📅 Latest Season
+                    </button>
+                  )}
                   {selectedSave && (
                     <button onClick={() => setShowSwitchClubDialog(true)}
                       className="flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-semibold transition-all hover:border-gray-500"
