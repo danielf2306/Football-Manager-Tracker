@@ -4997,22 +4997,46 @@ export default function App() {
 
         {/* ── Save Picker ── */}
         {!selectedSave && showSavesList && (
-          <div className="relative max-w-4xl lg:max-w-6xl mx-auto w-full py-8 px-3 sm:px-4 lg:px-8">
+          <div className="relative max-w-4xl lg:max-w-7xl mx-auto w-full py-8 px-3 sm:px-4 lg:px-8">
             {/* Pitch lines bg */}
             <div className="absolute inset-0 pointer-events-none overflow-hidden" style={{ opacity: 0.03 }}>
-              <svg viewBox="0 0 800 540" className="w-full h-full" preserveAspectRatio="xMidYMid slice">
+              <svg viewBox="0 0 800 540" className="w-full h-full pointer-events-none" preserveAspectRatio="xMidYMid slice">
                 <rect x="40" y="30" width="720" height="480" fill="none" stroke={theme.primary} strokeWidth="2" />
                 <line x1="400" y1="30" x2="400" y2="510" stroke={theme.primary} strokeWidth="2" />
                 <circle cx="400" cy="270" r="70" fill="none" stroke={theme.primary} strokeWidth="2" />
               </svg>
             </div>
+            {/* Top glow */}
+            <div className="absolute top-0 left-0 right-0 h-60 pointer-events-none" style={{ background: `radial-gradient(ellipse 80% 100% at 50% 0%, ${theme.primary}12, transparent 70%)` }} />
             {saves.length > 0 && (
-            <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
+            <div className="relative z-10 flex flex-col lg:flex-row lg:items-end justify-between gap-3 mb-6 lg:mb-8">
               <div>
-                <span className="uppercase tracking-widest text-[10px] text-gray-500 font-semibold">Your Saves</span>
-                <h2 className="text-2xl font-black text-white mt-1">Saves Library</h2>
+                {/* Desktop wordmark */}
+                <div className="hidden lg:flex items-center gap-3 mb-2">
+                  <div className="w-8 h-8 rounded-xl flex items-center justify-center text-lg" style={{ background: theme.primary + '22', border: `1px solid ${theme.primary}44` }}>🏆</div>
+                  <span className="font-black text-sm" style={{ color: theme.primary, letterSpacing: '0.05em' }}>FM STATS TRACKER</span>
+                </div>
+                {/* Mobile label */}
+                <span className="uppercase tracking-widest text-[10px] text-gray-500 font-semibold lg:hidden">Your Saves</span>
+                <h2 className="text-2xl lg:text-[2.8rem] font-black text-white mt-1" style={{ fontFamily: 'Georgia, serif', letterSpacing: '-0.02em' }}>My Saves</h2>
+                <p className="text-sm mt-1 hidden lg:block" style={{ color: '#374151' }}>{saves.length} saves · {overviewStats?.total_matches || 0} matches tracked</p>
               </div>
-              <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+              <div className="flex items-center gap-1.5 sm:gap-2 lg:gap-3 flex-wrap">
+                {/* Desktop totals */}
+                {!showCompareMode && overviewStats && overviewStats.total_matches > 0 && (
+                  <div className="hidden lg:flex items-center gap-3">
+                    {[
+                      [overviewStats.total_matches, 'Matches'],
+                      [overviewStats.wins, 'Wins'],
+                      [overviewStats.trophies || 0, '🏆 Trophies'],
+                    ].map(([v, l]) => (
+                      <div key={l as string} className="flex flex-col items-center px-4 py-2.5 rounded-2xl border" style={{ background: '#0e0e1a', borderColor: '#1f2937' }}>
+                        <span className="font-black text-xl text-white leading-none">{v}</span>
+                        <span className="text-[9px] uppercase tracking-widest mt-0.5" style={{ color: '#374151' }}>{l}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
                 <Button
                   variant="outline"
                   onClick={() => handleImportSave()}
@@ -5038,7 +5062,7 @@ export default function App() {
                     <BarChart3 className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> Compare
                   </Button>
                 )}
-                <Button onClick={() => setShowNewSaveDialog(true)} className="flex items-center gap-1.5 text-xs sm:text-sm px-2.5 sm:px-3 py-1.5 sm:py-2">
+                <Button onClick={() => setShowNewSaveDialog(true)} className="flex items-center gap-1.5 text-xs sm:text-sm px-2.5 sm:px-3 lg:px-6 py-1.5 sm:py-2 lg:py-3 lg:rounded-2xl lg:font-black lg:text-sm" style={{ background: theme.primary }}>
                   <Plus className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> New Save
                 </Button>
               </div>
@@ -5047,7 +5071,7 @@ export default function App() {
 
             {/* ── Overall Stats ── */}
             {!showCompareMode && overviewStats && overviewStats.total_matches > 0 && (
-              <div className="mb-4 grid grid-cols-4 gap-2">
+              <div className="mb-4 grid grid-cols-4 gap-2 lg:hidden">
                 {[
                   { label: 'Matches', value: overviewStats.total_matches },
                   { label: 'Wins', value: overviewStats.wins },
@@ -5076,16 +5100,32 @@ export default function App() {
                 >
                   {/* Shimmer top */}
                   <div className="absolute top-0 left-0 right-0 h-px" style={{ background: 'linear-gradient(90deg, transparent, rgba(255,255,255,0.4), transparent)', backgroundSize: '200% auto', animation: 'shimmer 2.5s linear infinite' }} />
-                  <div className="relative z-10 flex items-center gap-4 p-5 sm:p-6">
-                    <div style={{ animation: 'crownFloat 4s ease-in-out infinite' }}>
-                      <TeamBadge teamName={lastActive.team_name} teamColor={lastActive.team_color} size={90} glow spin />
+                  <div className="relative z-10 flex flex-col lg:flex-row items-center gap-4 lg:gap-10 p-5 sm:p-6 lg:p-10">
+                    <div className="flex-shrink-0" style={{ animation: 'crownFloat 4s ease-in-out infinite' }}>
+                      <TeamBadge teamName={lastActive.team_name} teamColor={lastActive.team_color} size={90} glow spin className="lg:hidden" />
+                      <TeamBadge teamName={lastActive.team_name} teamColor={lastActive.team_color} size={130} glow spin className="hidden lg:block" />
                     </div>
-                    <div className="flex-1 min-w-0">
-                      <span className="text-white/60 text-[10px] uppercase tracking-[0.3em]">Continue Playing</span>
-                      <div className="text-white font-black text-lg sm:text-xl mt-0.5" style={{ fontFamily: 'Georgia, serif' }}>{lastActive.name}</div>
-                      <div className="text-white/60 text-sm">{lastActive.team_name ? (TEAM_ENGLISH_NAMES[lastActive.team_name] || lastActive.team_name) : ''}</div>
+                    <div className="flex-1 min-w-0 text-center lg:text-left">
+                      <span className="text-white/50 text-[10px] uppercase tracking-[0.35em]">Continue Playing</span>
+                      <div className="text-white font-black text-lg sm:text-xl lg:text-[2.8rem] mt-0.5 lg:leading-none" style={{ fontFamily: 'Georgia, serif' }}>{lastActive.name}</div>
+                      <div className="text-white/60 text-sm lg:mt-1">{lastActive.team_name ? (TEAM_ENGLISH_NAMES[lastActive.team_name] || lastActive.team_name) : ''} · {lastActive.season_count} seasons</div>
+                      {/* Desktop stats row */}
+                      <div className="hidden lg:flex gap-8 mt-5 mb-6">
+                        {[
+                          [lastActive.season_count, 'Seasons'],
+                        ].map(([v, l]) => (
+                          <div key={l as string} className="text-center">
+                            <div className="font-black text-white leading-none text-2xl" style={{ fontFamily: 'Georgia, serif' }}>{v}</div>
+                            <div className="text-[9px] uppercase tracking-widest text-white/40 mt-0.5">{l}</div>
+                          </div>
+                        ))}
+                      </div>
+                      <button className="bg-white/20 hover:bg-white/30 text-white font-bold text-sm px-5 py-2.5 lg:px-8 lg:py-3.5 rounded-xl lg:rounded-2xl border border-white/30 transition-all lg:bg-white lg:text-current lg:border-0 lg:font-black hover:lg:brightness-105 hover:lg:-translate-y-0.5" style={{ color: saveTheme.primary }}>Continue →</button>
                     </div>
-                    <button className="bg-white/20 hover:bg-white/30 text-white font-bold text-sm px-5 py-2.5 rounded-xl border border-white/30 transition-all flex-shrink-0">Continue →</button>
+                    {/* Season watermark - desktop only */}
+                    <div className="hidden lg:block flex-shrink-0 select-none pointer-events-none" style={{ fontSize: '8rem', fontWeight: 900, color: '#ffffff08', fontFamily: 'Georgia, serif', lineHeight: 1 }}>
+                      S{lastActive.season_count}
+                    </div>
                   </div>
                   <div className="absolute bottom-0 left-0 right-0 h-px" style={{ background: `linear-gradient(90deg, transparent, rgba(255,255,255,0.2), transparent)` }} />
                 </div>
