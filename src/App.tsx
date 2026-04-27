@@ -11990,26 +11990,19 @@ export default function App() {
                   )}
                   {/* End/Reopen Season button */}
                   {!selectedSeason.is_ended ? (
-                    <button onClick={() => {
-                      setNotificationModal({
-                        title: 'End Season',
-                        message: 'Mark this season as ended? You can enter your final league position.',
-                        type: 'warning', showCancel: true, confirmLabel: 'End Season',
-                        onConfirm: async () => {
-                          setNotificationModal(null);
-                          const pos = prompt('Final league position (number):');
-                          const posNum = pos ? parseInt(pos) : null;
-                          try {
-                            const res = await fetch(`/api/seasons/${selectedSeason.id}/end`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ league_position: posNum }) });
-                            if (res.ok) {
-                              const updated = await res.json();
-                              setSeasons(prev => prev.map(s => s.id === updated.id ? { ...s, is_ended: 1, league_position: updated.league_position } : s));
-                              setSelectedSeason(prev => prev ? { ...prev, is_ended: 1, league_position: updated.league_position } : prev);
-                              if (teamOverviewData) fetchTeamOverview();
-                            }
-                          } catch {}
-                        },
-                      });
+                    <button onClick={async () => {
+                      const leagueWinner = seasonTrophies.some(t => (t.result === 'winner' || t.result === 'position-1') && (t.competition?.includes("Ligat") || t.competition?.includes("Premier") || t.competition?.includes("Liga") || t.competition?.includes("Serie") || t.competition?.includes("Bundesliga") || t.competition?.includes("Ligue") || t.competition?.includes("Eredivisie")));
+                      const posFromTrophies = leagueWinner ? 1 : null;
+                      try {
+                        const res = await fetch(`/api/seasons/${selectedSeason.id}/end`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ league_position: posFromTrophies }) });
+                        if (res.ok) {
+                          const updated = await res.json();
+                          setSeasons(prev => prev.map(s => s.id === updated.id ? { ...s, is_ended: 1, league_position: updated.league_position } : s));
+                          setSelectedSeason(prev => prev ? { ...prev, is_ended: 1, league_position: updated.league_position } : prev);
+                          if (teamOverviewData) fetchTeamOverview();
+                          setNotificationModal({ title: 'Season Ended', message: `${selectedSeason.name} marked as ended${posFromTrophies ? ' · 1st Place 🏆' : ''}.`, type: 'success' });
+                        }
+                      } catch {}
                     }}
                     className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-[10px] font-semibold transition-all hover:border-amber-500/40 mb-3"
                     style={{ background: '#12121c', borderColor: '#1f2937', color: '#6b7280' }}>
