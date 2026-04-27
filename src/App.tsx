@@ -4153,7 +4153,7 @@ export default function App() {
           <nav className="flex flex-col gap-1 px-2 pt-3">
             {[
               { id: 'home', icon: '⊞', label: 'Dashboard', action: () => { navigateToHome(); setShowHallOfFame(false); } },
-              { id: 'season', icon: '📅', label: 'Season', action: () => { if (seasons.length > 0 && !selectedSeason) { setSelectedSeason(seasons[seasons.length - 1]); } } },
+              { id: 'season', icon: '📅', label: 'Season', action: () => { if (seasons.length > 0) { setSelectedSeason(seasons[seasons.length - 1]); setShowHallOfFame(false); } } },
               { id: 'hof', icon: '🏅', label: 'Hall of Fame', action: () => { setSelectedSeason(null); setShowHallOfFame(true); if (!hallOfFameData) fetchHallOfFame(); } },
             ].map(nav => {
               const active = nav.id === 'home' ? (!selectedSeason && !showHallOfFame && !!teamOverviewData)
@@ -4240,7 +4240,7 @@ export default function App() {
       {showDesktopSidebar && (
         <div className="hidden lg:flex items-center justify-between px-6 border-b border-gray-800 fixed top-0 right-0 z-10 bg-[#12121c]/80" style={{ left: sidebarW, height: 48, backdropFilter: 'blur(8px)' }}>
           <div className="flex items-center gap-2 text-sm">
-            <span className="text-gray-500">{selectedSave?.team_name || selectedSave?.name}</span>
+            <span className="text-gray-500 cursor-pointer hover:text-gray-300 transition-colors" onClick={() => { navigateToHome(); setShowHallOfFame(false); }}>{selectedSave?.team_name || selectedSave?.name}</span>
             <span className="text-gray-700">/</span>
             <span className="text-white font-bold">{selectedSeason ? selectedSeason.name : showHallOfFame ? 'Hall of Fame' : 'Dashboard'}</span>
           </div>
