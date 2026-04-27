@@ -26,6 +26,8 @@ interface Season {
   team_name?: string | null;
   team_color?: string | null;
   tenure_id?: number | null;
+  is_ended?: number;
+  league_position?: number | null;
   created_at: string;
 }
 
@@ -393,12 +395,13 @@ function TeamBadge({ teamName, teamColor, size = 64, glow = false, spin = false,
 }
 
 // Season mood detection
-const getSeasonMood = (trophyCount: number, pos?: number): { color: string; label: string } => {
+const getSeasonMood = (trophyCount: number, pos?: number, isEnded?: boolean): { color: string; label: string } => {
   if (trophyCount >= 3) return { color: '#f59e0b', label: 'TREBLE WINNERS' };
   if (trophyCount >= 2) return { color: '#f59e0b', label: 'DOUBLE WINNERS' };
   if (pos === 1 || trophyCount >= 1) return { color: '#34d399', label: trophyCount > 0 ? 'CHAMPIONS' : 'CUP WINNERS' };
   if (pos && pos <= 3) return { color: '#94a3b8', label: `${pos}${['','st','nd','rd'][pos] || 'th'} PLACE` };
   if (pos && pos <= 6) return { color: '#6b7280', label: `${pos}th PLACE` };
+  if (isEnded) return { color: '#6b7280', label: 'SEASON ENDED' };
   return { color: '#6b7280', label: 'IN PROGRESS' };
 };
 
@@ -4189,7 +4192,7 @@ export default function App() {
                 {seasons.slice().reverse().map((s) => {
                   const isActive = selectedSeason?.id === s.id;
                   const trophyCount = (teamOverviewData?.seasonsList || []).find((ss: any) => ss.id === s.id)?.trophyCount || 0;
-                  const sMood = getSeasonMood(trophyCount);
+                  const sMood = getSeasonMood(trophyCount, s.league_position || undefined, !!s.is_ended);
                   const smc = isActive ? sMood.color : '#374151';
                   return (
                     <button key={s.id} onClick={() => setSelectedSeason(s)}
@@ -11897,7 +11900,7 @@ export default function App() {
             {/* Season Hero (includes season pills + nav) */}
             {(() => {
               const winnerCount = seasonTrophies.filter(t => t.result === 'winner' || t.result === 'position-1').length;
-              const mood = getSeasonMood(winnerCount);
+              const mood = getSeasonMood(winnerCount, selectedSeason.league_position || undefined, !!selectedSeason.is_ended);
               const mc = mood.color;
               return (
               <div className="relative overflow-hidden border-b border-gray-800" style={{ background: '#080810' }}>
@@ -11957,6 +11960,52 @@ export default function App() {
                           </span>
                         );
                       })}
+                    </div>
+                  )}
+                  {/* End/Reopen Season button */}
+                  {!selectedSeason.is_ended ? (
+                    <button onClick={() => {
+                      setNotificationModal({
+                        title: 'End Season',
+                        message: 'Mark this season as ended? You can enter your final league position.',
+                        type: 'warning', showCancel: true, confirmLabel: 'End Season',
+                        onConfirm: async () => {
+                          setNotificationModal(null);
+                          const pos = prompt('Final league position (number):');
+                          const posNum = pos ? parseInt(pos) : null;
+                          try {
+                            const res = await fetch(`/api/seasons/${selectedSeason.id}/end`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ league_position: posNum }) });
+                            if (res.ok) {
+                              const updated = await res.json();
+                              setSeasons(prev => prev.map(s => s.id === updated.id ? { ...s, is_ended: 1, league_position: updated.league_position } : s));
+                              setSelectedSeason(prev => prev ? { ...prev, is_ended: 1, league_position: updated.league_position } : prev);
+                              if (teamOverviewData) fetchTeamOverview();
+                            }
+                          } catch {}
+                        },
+                      });
+                    }}
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-[10px] font-semibold transition-all hover:border-amber-500/40 mb-3"
+                    style={{ background: '#12121c', borderColor: '#1f2937', color: '#6b7280' }}>
+                    🏁 End Season
+                  </button>
+                  ) : (
+                    <div className="flex items-center gap-2 mb-3">
+                      <span className="text-[10px] px-2 py-0.5 rounded-full font-bold" style={{ background: '#6b728022', color: '#6b7280' }}>
+                        ✓ Season Ended {selectedSeason.league_position ? `· ${selectedSeason.league_position}${['','st','nd','rd'][selectedSeason.league_position] || 'th'} Place` : ''}
+                      </span>
+                      <button onClick={async () => {
+                        try {
+                          const res = await fetch(`/api/seasons/${selectedSeason.id}/reopen`, { method: 'PUT' });
+                          if (res.ok) {
+                            setSeasons(prev => prev.map(s => s.id === selectedSeason.id ? { ...s, is_ended: 0, league_position: null } : s));
+                            setSelectedSeason(prev => prev ? { ...prev, is_ended: 0, league_position: null } : prev);
+                          }
+                        } catch {}
+                      }}
+                      className="text-[9px] text-gray-600 hover:text-gray-400 transition-colors underline">
+                        Reopen
+                      </button>
                     </div>
                   )}
                   {/* Stat grid - Mobile */}
@@ -12020,7 +12069,7 @@ export default function App() {
                           </button>
                           <div className="flex gap-1">
                             {seasons.slice().reverse().map(s => {
-                              const sMood2 = getSeasonMood((teamOverviewData?.seasonsList || []).find((ss: any) => ss.id === s.id)?.trophyCount || 0);
+                              const sMood2 = getSeasonMood((teamOverviewData?.seasonsList || []).find((ss: any) => ss.id === s.id)?.trophyCount || 0, s.league_position || undefined, !!s.is_ended);
                               const act = s.id === selectedSeason.id;
                               return <button key={s.id} onClick={() => setSelectedSeason(s)} title={s.name} className="rounded-full transition-all" style={{ width: act ? 16 : 5, height: 5, background: act ? sMood2.color : '#1f2937' }} />;
                             })}
@@ -12033,7 +12082,7 @@ export default function App() {
                         <div className="flex gap-2 overflow-x-auto pb-0.5" style={{ scrollbarWidth: 'none' }}>
                           {seasons.slice().reverse().map(s => {
                             const act = s.id === selectedSeason.id;
-                            const sMood2 = getSeasonMood((teamOverviewData?.seasonsList || []).find((ss: any) => ss.id === s.id)?.trophyCount || 0);
+                            const sMood2 = getSeasonMood((teamOverviewData?.seasonsList || []).find((ss: any) => ss.id === s.id)?.trophyCount || 0, s.league_position || undefined, !!s.is_ended);
                             const smc2 = act ? sMood2.color : '#4b5563';
                             return (
                               <button key={s.id} onClick={() => setSelectedSeason(s)}

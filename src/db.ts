@@ -356,6 +356,8 @@ const SQLITE_MIGRATIONS = [
   { sql: 'ALTER TABLE players ADD COLUMN left_to TEXT', label: 'left_to' },
   { sql: 'ALTER TABLE players ADD COLUMN departure_type TEXT', label: 'departure_type' },
   { sql: 'ALTER TABLE players ADD COLUMN departure_fee TEXT', label: 'departure_fee' },
+  { sql: 'ALTER TABLE seasons ADD COLUMN is_ended INTEGER DEFAULT 0', label: 'is_ended' },
+  { sql: 'ALTER TABLE seasons ADD COLUMN league_position INTEGER', label: 'league_position' },
 ];
 
 // Hall of Fame table creation (separate because it's a full CREATE TABLE, not ALTER)

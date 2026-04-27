@@ -2724,6 +2724,28 @@ app.put('/api/seasons/:id', async (req, res) => {
   }
 });
 
+app.put('/api/seasons/:id/end', async (req, res) => {
+  const { league_position } = req.body;
+  try {
+    await db.run('UPDATE seasons SET is_ended = 1, league_position = ? WHERE id = ?',
+      league_position || null, req.params.id);
+    const season = await db.get('SELECT * FROM seasons WHERE id = ?', req.params.id);
+    res.json(season);
+  } catch (error: any) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+app.put('/api/seasons/:id/reopen', async (req, res) => {
+  try {
+    await db.run('UPDATE seasons SET is_ended = 0 WHERE id = ?', req.params.id);
+    const season = await db.get('SELECT * FROM seasons WHERE id = ?', req.params.id);
+    res.json(season);
+  } catch (error: any) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
 // Delete a specific match
 app.delete('/api/matches/:id', async (req, res) => {
   const matchId = req.params.id;
