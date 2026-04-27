@@ -4066,15 +4066,25 @@ export default function App() {
           {!sidebarCollapsed && seasons.length > 0 && (
             <div className="px-4 mb-2">
               <span className="uppercase tracking-widest text-[10px] text-gray-500 font-semibold block mb-1.5">Seasons</span>
-              <div className="flex flex-col gap-0.5 max-h-32 overflow-y-auto">
-                {seasons.slice().reverse().slice(0, 6).map((s, i) => {
+              <div className="flex flex-col relative max-h-48 overflow-y-auto">
+                <div className="absolute left-[10px] top-0 bottom-0 w-px bg-gray-800" />
+                {seasons.slice().reverse().map((s) => {
                   const isActive = selectedSeason?.id === s.id;
+                  const trophyCount = (teamOverviewData?.seasonsList || []).find((ss: any) => ss.id === s.id)?.trophyCount || 0;
                   return (
                     <button key={s.id} onClick={() => setSelectedSeason(s)}
-                      className="flex items-center justify-between px-2 py-1.5 rounded-lg transition-all text-left hover:bg-white/5"
-                      style={{ background: isActive ? theme.primary + '11' : 'transparent' }}>
-                      <span className="text-xs" style={{ color: isActive ? theme.primary : '#6b7280', fontWeight: isActive ? 700 : 400 }}>{s.name}</span>
-                      {isActive && <span className="w-1.5 h-1.5 rounded-full" style={{ background: theme.primary }} />}
+                      className="flex items-center gap-2.5 pl-1 pr-2 py-1.5 transition-all text-left"
+                      style={{ background: isActive ? theme.primary + '0d' : 'transparent' }}>
+                      <div className="flex items-center justify-center flex-shrink-0" style={{ width: 20 }}>
+                        <div className="rounded-full relative z-10 transition-all"
+                          style={{ width: isActive ? 10 : 6, height: isActive ? 10 : 6, background: isActive ? theme.primary : '#1f2937', boxShadow: isActive ? `0 0 6px ${theme.primary}77` : 'none' }} />
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-1">
+                          <span className="text-xs font-bold" style={{ color: isActive ? theme.primary : '#6b7280' }}>{s.name}</span>
+                          {trophyCount > 0 && <span className="text-[8px]">{'🏆'.repeat(Math.min(trophyCount, 2))}</span>}
+                        </div>
+                      </div>
                     </button>
                   );
                 })}
@@ -11543,28 +11553,127 @@ export default function App() {
           )}
         </AnimatePresence>
 
-        {/* Club Name + Season Header */}
+        {/* Club Name + Season Hero */}
         {selectedSeason && (
-          <div style={{ order: -10 }} className="text-center py-2 relative">
-            <h2 className="text-2xl sm:text-4xl font-extrabold text-white tracking-tight">
-              {selectedSeason.team_name ? (TEAM_ENGLISH_NAMES[selectedSeason.team_name] || selectedSeason.team_name) : 'My Club'}
-            </h2>
-            <p className="text-sm sm:text-base font-medium mt-1" style={{ color: theme.primary }}>
-              {selectedSeason.name}
-            </p>
-            <div className="absolute right-0 top-1/2 -translate-y-1/2 flex items-center gap-1">
-              <Button variant="ghost" size="sm" className="text-gray-500 hover:text-white p-1.5" onClick={() => setShowCompetitionSetup(true)} title="Edit Competitions">
-                <Swords className="w-4 h-4" />
-              </Button>
-              <Button variant="ghost" size="sm" className="text-gray-500 hover:text-white p-1.5" onClick={() => {
-                setEditSeasonName(selectedSeason.name || '');
-                setEditTeamName(selectedSeason.team_name || '');
-                setEditTeamColor(selectedSeason.team_color || theme.primary);
-                setShowSeasonSettings(true);
-              }} title="Season Settings">
-                <Settings className="w-4 h-4" />
-              </Button>
+          <div style={{ order: -10 }}>
+            {/* Mobile Season Strip */}
+            <div className="flex gap-2 overflow-x-auto px-3 py-2 border-b border-gray-800 bg-[#12121c] lg:hidden" style={{ scrollbarWidth: 'none' }}>
+              {seasons.slice().reverse().map(s => {
+                const active = s.id === selectedSeason.id;
+                const trophyCount = (teamOverviewData?.seasonsList || []).find((ss: any) => ss.id === s.id)?.trophyCount || 0;
+                return (
+                  <button key={s.id} onClick={() => setSelectedSeason(s)}
+                    className="flex flex-col items-center gap-0.5 px-3 py-2 rounded-xl flex-shrink-0 transition-all border"
+                    style={{ background: active ? theme.primary + '18' : 'transparent', borderColor: active ? theme.primary + '66' : '#1f2937', minWidth: 56 }}>
+                    <span className="text-xs font-black" style={{ color: active ? theme.primary : '#6b7280' }}>{s.name.length > 7 ? s.name.slice(-5) : s.name}</span>
+                    {trophyCount > 0 && <span className="text-[9px]">{'🏆'.repeat(Math.min(trophyCount, 3))}</span>}
+                    <div className="w-1.5 h-1.5 rounded-full" style={{ background: active ? theme.primary : 'transparent' }} />
+                  </button>
+                );
+              })}
             </div>
+
+            {/* Season Hero */}
+            <div className="relative overflow-hidden bg-[#12121c] border-b border-gray-800">
+              <div className="absolute inset-0 pointer-events-none">
+                <div className="absolute -top-16 -right-16 w-80 h-80 rounded-full blur-3xl opacity-[0.07]" style={{ background: theme.primary }} />
+                <div className="absolute top-0 left-0 right-0 h-px" style={{ background: `linear-gradient(90deg, transparent, ${theme.primary}55, transparent)` }} />
+              </div>
+              <div className="relative z-10 px-4 sm:px-6 py-3 sm:py-4">
+                <div className="flex items-center justify-between gap-3 mb-2">
+                  <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
+                    <h1 className="text-xl sm:text-2xl font-black text-white tracking-tight" style={{ fontFamily: 'Georgia, serif' }}>
+                      {selectedSeason.name}
+                    </h1>
+                    {seasonTrophies.filter(t => t.result === 'winner' || t.result === 'position-1').length > 0 && (
+                      <span className="px-2 py-0.5 rounded-lg font-black text-[10px] tracking-widest uppercase" style={{ background: '#f59e0b22', color: '#f59e0b', border: '1px solid #f59e0b44' }}>
+                        🏆 {seasonTrophies.filter(t => t.result === 'winner' || t.result === 'position-1').length}x CHAMPION
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-1">
+                    <Button variant="ghost" size="sm" className="text-gray-500 hover:text-white p-1.5" onClick={() => setShowCompetitionSetup(true)} title="Edit Competitions">
+                      <Swords className="w-4 h-4" />
+                    </Button>
+                    <Button variant="ghost" size="sm" className="text-gray-500 hover:text-white p-1.5" onClick={() => {
+                      setEditSeasonName(selectedSeason.name || '');
+                      setEditTeamName(selectedSeason.team_name || '');
+                      setEditTeamColor(selectedSeason.team_color || theme.primary);
+                      setShowSeasonSettings(true);
+                    }} title="Season Settings">
+                      <Settings className="w-4 h-4" />
+                    </Button>
+                  </div>
+                </div>
+                {/* Trophy chips */}
+                {seasonTrophies.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5 mb-2">
+                    {seasonTrophies.map((t: any, i: number) => (
+                      <span key={i} className="rounded-lg font-bold border text-[10px] px-2 py-0.5"
+                        style={{ background: (t.result === 'winner' || t.result === 'position-1') ? '#f59e0b18' : '#9ca3af18', color: (t.result === 'winner' || t.result === 'position-1') ? '#f59e0b' : '#9ca3af', borderColor: (t.result === 'winner' || t.result === 'position-1') ? '#f59e0b44' : '#9ca3af44' }}>
+                        {(t.result === 'winner' || t.result === 'position-1') ? '🏆' : '🥈'} {t.competition}
+                      </span>
+                    ))}
+                  </div>
+                )}
+                {/* Stat grid */}
+                {matches.length > 0 && (
+                  <div className="grid grid-cols-8 gap-px rounded-lg overflow-hidden" style={{ background: '#1f2937' }}>
+                    {[
+                      ['W', seasonWins, '#34d399'], ['D', seasonDraws, '#9ca3af'], ['L', seasonLosses, '#f87171'], ['Pts', seasonWins * 3 + seasonDraws, theme.primary],
+                      ['GF', seasonTotalGoalsFor, '#34d399'], ['GA', seasonTotalGoalsAgainst, '#f87171'], ['CS', matches.filter(m => m.goals_against === 0).length, '#34d399'],
+                      ['Win%', matches.length > 0 ? `${Math.round(seasonWins / matches.length * 100)}%` : '0%', '#f59e0b'],
+                    ].map(([label, value, color]) => (
+                      <div key={label as string} className="flex flex-col items-center justify-center py-2" style={{ background: '#0a0a15' }}>
+                        <div className="font-black text-xs sm:text-sm leading-none" style={{ color: color as string }}>{value}</div>
+                        <span className="uppercase tracking-widest text-[7px] sm:text-[8px] text-gray-500 font-semibold mt-0.5">{label}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+                {/* Form bar */}
+                {matches.length > 0 && (
+                  <div className="flex items-center gap-2 mt-2">
+                    <span className="uppercase tracking-widest text-[9px] text-gray-500 font-semibold">Form</span>
+                    <div className="flex gap-0.5">
+                      {matches.slice(-10).map((m, i) => {
+                        const r = m.goals_for > m.goals_against ? 'W' : m.goals_for < m.goals_against ? 'L' : 'D';
+                        const c = r === 'W' ? '#34d399' : r === 'L' ? '#f87171' : '#9ca3af';
+                        return <div key={i} className="rounded-sm flex-shrink-0" style={{ width: 6, height: 16, background: c + '88', borderBottom: `2px solid ${c}` }} />;
+                      })}
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Prev/Next Season Nav */}
+            {seasons.length > 1 && (
+              <div className="flex items-center justify-between px-4 py-2 border-b border-gray-800 bg-[#12121c]">
+                {(() => {
+                  const idx = seasons.findIndex(s => s.id === selectedSeason.id);
+                  const prev = idx > 0 ? seasons[idx - 1] : null;
+                  const next = idx < seasons.length - 1 ? seasons[idx + 1] : null;
+                  return (<>
+                    <button onClick={() => prev && setSelectedSeason(prev)} disabled={!prev}
+                      className="flex items-center gap-1.5 text-xs font-semibold transition-all disabled:opacity-20 text-gray-400 hover:text-white">
+                      ← {prev?.name || ''}
+                    </button>
+                    <div className="flex items-center gap-1">
+                      {seasons.slice().reverse().map(s => (
+                        <button key={s.id} onClick={() => setSelectedSeason(s)} title={s.name}
+                          className="rounded-full transition-all"
+                          style={{ width: s.id === selectedSeason.id ? 18 : 5, height: 5, background: s.id === selectedSeason.id ? theme.primary : '#1f2937' }} />
+                      ))}
+                    </div>
+                    <button onClick={() => next && setSelectedSeason(next)} disabled={!next}
+                      className="flex items-center gap-1.5 text-xs font-semibold transition-all disabled:opacity-20 text-gray-400 hover:text-white">
+                      {next?.name || ''} →
+                    </button>
+                  </>);
+                })()}
+              </div>
+            )}
           </div>
         )}
 
