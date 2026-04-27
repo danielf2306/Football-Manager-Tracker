@@ -4245,6 +4245,13 @@ export default function App() {
             <span className="text-white font-bold">{selectedSeason ? selectedSeason.name : showHallOfFame ? 'Hall of Fame' : 'Dashboard'}</span>
           </div>
           <div className="flex items-center gap-2">
+            {!selectedSeason && seasons.length > 0 && (
+              <button onClick={() => setSelectedSeason(seasons[seasons.length - 1])}
+                className="text-[10px] px-3 py-1 rounded-full font-bold transition-all hover:brightness-110"
+                style={{ background: theme.primary, color: 'white' }}>
+                📅 Latest Season
+              </button>
+            )}
             {selectedSeason && <span className="text-[10px] px-2 py-0.5 rounded-full font-bold" style={{ background: theme.primary + '22', color: theme.primary }}>{selectedSeason.name}</span>}
           </div>
         </div>
