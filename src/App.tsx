@@ -316,6 +316,14 @@ const getTeamShortName = (teamName: string): string => {
   if (!english.toLowerCase().includes('fc') && !english.toLowerCase().includes('cf')) return initials + 'FC';
   return initials;
 };
+const getSeasonYear = (name: string): string => {
+  const m = name.match(/(\d{2,4}\/\d{2,4}|\d{4})/);
+  if (m) {
+    const y = m[1];
+    return y.replace(/^20(\d{2})\/20(\d{2})$/, '$1/$2').replace(/^20(\d{2})\/(\d{2})$/, '$1/$2');
+  }
+  return name.length > 6 ? name.slice(-5) : name;
+};
 
 // Season mood detection
 const getSeasonMood = (trophyCount: number, pos?: number): { color: string; label: string } => {
@@ -4125,7 +4133,7 @@ export default function App() {
                       </div>
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-1.5">
-                          <span className="text-xs font-black" style={{ color: isActive ? sMood.color : '#9ca3af' }}>{s.name}</span>
+                          <span className="text-xs font-black" style={{ color: isActive ? sMood.color : '#9ca3af' }}>{getSeasonYear(s.name)}</span>
                           {s.id === seasons[seasons.length - 1]?.id && <span className="text-[8px] font-bold px-1 py-0.5 rounded" style={{ background: theme.primary + '33', color: theme.primary }}>NOW</span>}
                         </div>
                         {isActive && <div className="text-[10px] font-bold mt-0.5" style={{ color: sMood.color }}>{sMood.label}</div>}
@@ -4722,7 +4730,7 @@ export default function App() {
           const shortName = teamName ? getTeamShortName(teamName) : 'FM';
           const englishName = TEAM_ENGLISH_NAMES[teamName] || teamName;
           return (
-          <div className="relative flex flex-col items-center justify-center overflow-hidden select-none -mx-1.5 sm:-mx-3 lg:-mx-6 -my-2 sm:-my-6" style={{ minHeight: '100vh', background: `radial-gradient(ellipse 80% 60% at 50% 40%, ${p}18 0%, #060608 70%)` }}>
+          <div className="fixed inset-0 z-30 flex flex-col items-center justify-center overflow-hidden select-none" style={{ background: `radial-gradient(ellipse 80% 60% at 50% 40%, ${p}18 0%, #060608 70%)` }}>
             <style>{`
               @keyframes floatUp { 0% { opacity:0; transform:translateY(0) scale(1); } 10% { opacity:0.7; } 80% { opacity:0.4; } 100% { opacity:0; transform:translateY(-100vh) scale(0.3); } }
               @keyframes slideUp { to { opacity:1; transform:translateY(0); } }
@@ -4818,10 +4826,10 @@ export default function App() {
                   ['🏆', 'Trophies', overviewStats.trophies || 0],
                   ['🎯', 'Goals', overviewStats.goals_for],
                 ].map(([icon, label, value]) => (
-                  <div key={label as string} className="flex flex-col items-center px-4 py-3 rounded-2xl border" style={{ background: p + '0d', borderColor: p + '33', minWidth: 72 }}>
-                    <span className="text-base mb-0.5">{icon}</span>
-                    <span className="font-black text-xl leading-none text-white">{value}</span>
-                    <span className="text-[9px] uppercase tracking-widest mt-0.5" style={{ color: p }}>{label}</span>
+                  <div key={label as string} className="flex flex-col items-center px-3 sm:px-4 py-2 sm:py-3 rounded-2xl border" style={{ background: p + '0d', borderColor: p + '33', minWidth: 64 }}>
+                    <span className="text-sm sm:text-base mb-0.5">{icon}</span>
+                    <span className="font-black text-lg sm:text-xl leading-none text-white">{value}</span>
+                    <span className="text-[8px] sm:text-[9px] uppercase tracking-widest mt-0.5" style={{ color: p }}>{label}</span>
                   </div>
                 ))}
               </div>
@@ -11775,7 +11783,7 @@ export default function App() {
                   <button key={s.id} onClick={() => setSelectedSeason(s)}
                     className="flex flex-col items-center gap-0.5 px-3 py-2 rounded-xl flex-shrink-0 transition-all border"
                     style={{ background: active ? theme.primary + '18' : 'transparent', borderColor: active ? theme.primary + '66' : '#1f2937', minWidth: 56 }}>
-                    <span className="text-xs font-black" style={{ color: active ? theme.primary : '#6b7280' }}>{s.name.length > 7 ? s.name.slice(-5) : s.name}</span>
+                    <span className="text-[10px] font-black" style={{ color: active ? theme.primary : '#6b7280' }}>{getSeasonYear(s.name)}</span>
                     {trophyCount > 0 && <span className="text-[9px]">{'🏆'.repeat(Math.min(trophyCount, 3))}</span>}
                     <div className="w-1.5 h-1.5 rounded-full" style={{ background: active ? theme.primary : 'transparent' }} />
                   </button>
@@ -11904,7 +11912,7 @@ export default function App() {
                   return (<>
                     <button onClick={() => prev && setSelectedSeason(prev)} disabled={!prev}
                       className="flex items-center gap-1.5 text-xs font-semibold transition-all disabled:opacity-20 text-gray-400 hover:text-white">
-                      ← {prev?.name || ''}
+                      ← {prev ? getSeasonYear(prev.name) : ''}
                     </button>
                     <div className="flex items-center gap-1">
                       {seasons.slice().reverse().map(s => (
@@ -11915,7 +11923,7 @@ export default function App() {
                     </div>
                     <button onClick={() => next && setSelectedSeason(next)} disabled={!next}
                       className="flex items-center gap-1.5 text-xs font-semibold transition-all disabled:opacity-20 text-gray-400 hover:text-white">
-                      {next?.name || ''} →
+                      {next ? getSeasonYear(next.name) : ''} →
                     </button>
                   </>);
                 })()}

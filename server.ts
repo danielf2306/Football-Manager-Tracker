@@ -296,7 +296,11 @@ app.get('/api/stats/overview', async (_req, res) => {
       LEFT JOIN matches m ON m.season_id = se.id
       WHERE COALESCE(s.is_archived, 0) = 0
     `) as any;
-    res.json(stats || {});
+    const trophyCount = await db.get(`
+      SELECT CAST(COUNT(*) AS INTEGER) as cnt FROM season_trophies
+      WHERE (result = 'winner' OR result = 'position-1')
+    `) as any;
+    res.json({ ...(stats || {}), trophies: trophyCount?.cnt || 0 });
   } catch (err: any) {
     res.status(500).json({ error: err.message });
   }
