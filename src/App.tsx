@@ -5003,7 +5003,7 @@ export default function App() {
                   <div className="absolute top-0 left-0 right-0 h-px" style={{ background: 'linear-gradient(90deg, transparent, rgba(255,255,255,0.4), transparent)', backgroundSize: '200% auto', animation: 'shimmer 2.5s linear infinite' }} />
                   <div className="relative z-10 flex items-center gap-4 p-5 sm:p-6">
                     <div style={{ animation: 'crownFloat 4s ease-in-out infinite' }}>
-                      <TeamBadge teamName={lastActive.team_name} teamColor={lastActive.team_color} size={70} glow spin />
+                      <TeamBadge teamName={lastActive.team_name} teamColor={lastActive.team_color} size={90} glow spin />
                     </div>
                     <div className="flex-1 min-w-0">
                       <span className="text-white/60 text-[10px] uppercase tracking-[0.3em]">Continue Playing</span>
@@ -5023,102 +5023,70 @@ export default function App() {
 
               const renderSaveCard = (save: Save, dimmed = false) => {
                 const saveTheme = getTeamTheme(save.team_name, save.team_color);
+                const tp = saveTheme.primary;
                 const isSelected = compareSelection.includes(save.id);
                 const isRenaming = renamingSaveId === save.id;
                 return (
                   <div
                     key={save.id}
                     className={cn(
-                      "text-left rounded-2xl border transition-all p-5 group cursor-pointer",
+                      "text-left rounded-2xl border transition-all p-4 group cursor-pointer relative overflow-hidden hover:-translate-y-0.5",
                       dimmed && "opacity-50",
                       showCompareMode
                         ? isSelected
                           ? "border-blue-500/60 bg-blue-500/10 ring-1 ring-blue-500/40"
-                          : "border-gray-700/50 bg-[#12121c] hover:border-blue-500/30 hover:bg-blue-500/5"
-                        : "border-gray-700/50 bg-[#12121c] hover:border-gray-500/60 hover:bg-[#1a1a2e]"
+                          : "border-gray-700/50 bg-[#0e0e1a] hover:border-blue-500/30"
+                        : "border-gray-700/50 bg-[#0e0e1a] hover:border-gray-500/60"
                     )}
+                    style={{ boxShadow: `0 2px 8px #00000033` }}
                     onClick={() => !isRenaming && (showCompareMode ? toggleCompareSelection(save.id) : setSelectedSave(save))}
                   >
-                    <div className="flex items-start gap-3">
+                    {/* Hover shimmer top */}
+                    <div className="absolute top-0 left-0 right-0 h-px opacity-0 group-hover:opacity-100 transition-opacity duration-300" style={{ background: `linear-gradient(90deg, transparent, ${tp}88, transparent)` }} />
+                    <div className="relative z-10">
+                    {/* Top: Badge + Season */}
+                    <div className="flex items-start justify-between mb-3">
                       <div className="relative flex-shrink-0">
-                        <TeamBadge teamName={save.team_name} teamColor={save.team_color} size={40} ring />
+                        <TeamBadge teamName={save.team_name} teamColor={save.team_color} size={48} ring />
                         {showCompareMode && isSelected && (
                           <div className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-blue-500 flex items-center justify-center z-10">
                             <Check className="w-2.5 h-2.5 text-white" />
                           </div>
                         )}
                       </div>
-                      <div className="min-w-0 flex-1" onClick={(e) => isRenaming && e.stopPropagation()}>
-                        {isRenaming ? (
-                          <input
-                            autoFocus
-                            value={renameValue}
-                            onChange={e => setRenameValue(e.target.value)}
-                            onKeyDown={e => {
-                              if (e.key === 'Enter') renameSave(save.id, renameValue);
-                              if (e.key === 'Escape') setRenamingSaveId(null);
-                            }}
-                            onBlur={() => renameSave(save.id, renameValue)}
-                            onClick={e => e.stopPropagation()}
-                            className="w-full text-xs bg-gray-800 border border-gray-600 rounded px-2 py-1 text-white focus:outline-none focus:border-blue-500 mb-1"
-                          />
-                        ) : (
-                          <p className="text-xs text-gray-500 font-medium mb-0.5 flex items-center gap-1">
-                            {save.name}
-                            {!showCompareMode && (
-                              <button
-                                onClick={(e) => { e.stopPropagation(); setRenamingSaveId(save.id); setRenameValue(save.name); }}
-                                className="opacity-0 group-hover:opacity-100 p-0.5 rounded hover:text-gray-300 transition-all"
-                                title="Rename save"
-                              >
-                                <Edit2 className="w-2.5 h-2.5" />
-                              </button>
-                            )}
-                          </p>
-                        )}
-                        <p className="text-base font-bold text-white truncate group-hover:text-gray-100">{save.team_name ?? <span className="text-gray-500 italic font-normal text-sm">No club yet</span>}</p>
-                        <p className="text-xs text-gray-500 mt-1">{save.season_count} {save.season_count === 1 ? 'season' : 'seasons'}</p>
+                      <div className="text-right">
+                        <div className="font-black text-2xl leading-none group-hover:opacity-100 opacity-40 transition-opacity" style={{ color: tp, fontFamily: 'Georgia, serif' }}>S{save.season_count}</div>
+                        <div className="text-[8px] uppercase tracking-widest text-gray-600">{save.season_count} {save.season_count === 1 ? 'season' : 'seasons'}</div>
                       </div>
-                      {!showCompareMode && (
-                        <div className="flex items-center gap-1 flex-shrink-0 mt-2">
-                          <button
-                            onClick={(e) => { e.stopPropagation(); handleExportSave(save.id, save.name); }}
-                            className="p-1.5 rounded-md text-gray-600 hover:text-white hover:bg-white/10 transition-colors opacity-0 group-hover:opacity-100"
-                            title="Export this save"
-                          >
-                            <Download className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              if (save.is_archived) {
-                                archiveSave(save.id, false);
-                              } else {
-                                setNotificationModal({
-                                  title: 'Archive Save',
-                                  message: `Archive "${save.name}"${save.team_name ? ` (${save.team_name})` : ''}? You can unarchive it later.`,
-                                  type: 'warning',
-                                  showCancel: true,
-                                  confirmLabel: 'Archive',
-                                  onConfirm: () => { setNotificationModal(null); archiveSave(save.id, true); },
-                                });
-                              }
-                            }}
-                            className="p-1.5 rounded-md text-gray-600 hover:text-amber-400 hover:bg-amber-400/10 transition-colors opacity-0 group-hover:opacity-100"
-                            title={save.is_archived ? 'Unarchive save' : 'Archive save'}
-                          >
-                            {save.is_archived ? <ArchiveRestore className="w-3.5 h-3.5" /> : <Archive className="w-3.5 h-3.5" />}
-                          </button>
-                          <button
-                            onClick={(e) => { e.stopPropagation(); deleteSave(save); }}
-                            className="p-1.5 rounded-md text-gray-600 hover:text-red-400 hover:bg-red-400/10 transition-colors opacity-0 group-hover:opacity-100"
-                            title="Delete save"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                          <ChevronRight className="w-4 h-4 text-gray-600 group-hover:text-gray-400" />
-                        </div>
+                    </div>
+                    {/* Name */}
+                    <div className="min-w-0 mb-1" onClick={(e) => isRenaming && e.stopPropagation()}>
+                      {isRenaming ? (
+                        <input autoFocus value={renameValue} onChange={e => setRenameValue(e.target.value)}
+                          onKeyDown={e => { if (e.key === 'Enter') renameSave(save.id, renameValue); if (e.key === 'Escape') setRenamingSaveId(null); }}
+                          onBlur={() => renameSave(save.id, renameValue)} onClick={e => e.stopPropagation()}
+                          className="w-full text-xs bg-gray-800 border border-gray-600 rounded px-2 py-1 text-white focus:outline-none focus:border-blue-500 mb-1" />
+                      ) : (
+                        <p className="text-xs text-gray-500 font-medium mb-0.5 flex items-center gap-1">
+                          {save.name}
+                          {!showCompareMode && (
+                            <button onClick={(e) => { e.stopPropagation(); setRenamingSaveId(save.id); setRenameValue(save.name); }}
+                              className="opacity-0 group-hover:opacity-100 p-0.5 rounded hover:text-gray-300 transition-all" title="Rename save">
+                              <Edit2 className="w-2.5 h-2.5" />
+                            </button>
+                          )}
+                        </p>
                       )}
+                      <p className="font-black text-white text-base leading-tight truncate" style={{ fontFamily: 'Georgia, serif' }}>{save.team_name ? (TEAM_ENGLISH_NAMES[save.team_name] || save.team_name) : <span className="text-gray-500 italic font-normal text-sm">No club yet</span>}</p>
+                    </div>
+                    {/* Actions */}
+                    {!showCompareMode && (
+                      <div className="flex items-center gap-0.5 mb-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                        <button onClick={(e) => { e.stopPropagation(); handleExportSave(save.id, save.name); }} className="p-1 rounded-md text-gray-600 hover:text-white hover:bg-white/10 transition-colors" title="Export"><Download className="w-3 h-3" /></button>
+                        <button onClick={(e) => { e.stopPropagation(); if (save.is_archived) archiveSave(save.id, false); else setNotificationModal({ title: 'Archive Save', message: `Archive "${save.name}"?`, type: 'warning', showCancel: true, confirmLabel: 'Archive', onConfirm: () => { setNotificationModal(null); archiveSave(save.id, true); } }); }} className="p-1 rounded-md text-gray-600 hover:text-amber-400 hover:bg-amber-400/10 transition-colors" title={save.is_archived ? 'Unarchive' : 'Archive'}>{save.is_archived ? <ArchiveRestore className="w-3 h-3" /> : <Archive className="w-3 h-3" />}</button>
+                        <button onClick={(e) => { e.stopPropagation(); deleteSave(save); }} className="p-1 rounded-md text-gray-600 hover:text-red-400 hover:bg-red-400/10 transition-colors" title="Delete"><Trash2 className="w-3 h-3" /></button>
+                      </div>
+                    )}
                     </div>
                   </div>
                 );
