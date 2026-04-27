@@ -1658,6 +1658,7 @@ export default function App() {
   });
   const [showBgPicker, setShowBgPicker] = useState(false);
   const [showMobileMenu, setShowMobileMenu] = useState(false);
+  const [showHeroMenu, setShowHeroMenu] = useState(false);
 
   // Show All toggles for top-list sections
   const [showAllRivals, setShowAllRivals] = useState(false);
@@ -4125,7 +4126,7 @@ export default function App() {
   const showDesktopSidebar = !!selectedSave;
 
   return (
-    <div data-theme={isDarkMode ? 'dark' : 'light'} className={cn("min-h-[100dvh] font-sans transition-colors duration-300", isDarkMode ? "text-gray-100 bg-[#0a0a0f]" : "text-gray-900 bg-white")} onClick={() => { if (showBgPicker) setShowBgPicker(false); if (showMobileMenu) setShowMobileMenu(false); }}>
+    <div data-theme={isDarkMode ? 'dark' : 'light'} className={cn("min-h-[100dvh] font-sans transition-colors duration-300", isDarkMode ? "text-gray-100 bg-[#0a0a0f]" : "text-gray-900 bg-white")} onClick={() => { if (showBgPicker) setShowBgPicker(false); if (showMobileMenu) setShowMobileMenu(false); if (showHeroMenu) setShowHeroMenu(false); }}>
       <style>{`
         @keyframes floatUp{0%{opacity:0;transform:translateY(0) scale(1)}10%{opacity:.6}85%{opacity:.3}100%{opacity:0;transform:translateY(-110vh) scale(.2)}}
         @keyframes fadeSlideUp{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:translateY(0)}}
@@ -6822,7 +6823,37 @@ export default function App() {
                   </div>
                   <div className="flex items-center gap-1.5 flex-shrink-0">
                     <button className="w-8 h-8 rounded-xl flex items-center justify-center text-sm transition-all hover:bg-white/10" style={{ background: '#12121c', border: '1px solid #1f2937', color: '#9ca3af' }} onClick={() => handleExport()} title="Export">⬇️</button>
-                    <button className="w-8 h-8 rounded-xl flex items-center justify-center font-black text-base transition-all hover:bg-white/10" style={{ background: '#12121c', border: '1px solid #1f2937', color: '#9ca3af' }}>⋯</button>
+                    <div className="relative">
+                      <button onClick={() => setShowHeroMenu(!showHeroMenu)}
+                        className="w-8 h-8 rounded-xl flex items-center justify-center font-black text-base transition-all hover:bg-white/10"
+                        style={{ background: showHeroMenu ? theme.primary + '22' : '#12121c', border: `1px solid ${showHeroMenu ? theme.primary + '66' : '#1f2937'}`, color: showHeroMenu ? theme.primary : '#9ca3af' }}>⋯</button>
+                      {showHeroMenu && (
+                        <div className="absolute right-0 top-full mt-1 rounded-xl border overflow-hidden z-50" style={{ background: '#0d0d1c', borderColor: '#1f2937', minWidth: 180, boxShadow: '0 8px 32px #00000088' }}>
+                          <button onClick={() => { setIsDarkMode(!isDarkMode); setShowHeroMenu(false); }}
+                            className="w-full flex items-center gap-3 px-4 py-3 text-sm text-left transition-all hover:bg-white/5" style={{ color: '#e5e7eb', borderBottom: '1px solid #1f2937' }}>
+                            <span>{isDarkMode ? '☀️' : '🌙'}</span> {isDarkMode ? 'Light Mode' : 'Dark Mode'}
+                          </button>
+                          <button onClick={() => { setShowBgPicker(true); setShowHeroMenu(false); }}
+                            className="w-full flex items-center gap-3 px-4 py-3 text-sm text-left transition-all hover:bg-white/5" style={{ color: '#e5e7eb', borderBottom: '1px solid #1f2937' }}>
+                            <span>🎨</span> Theme Color
+                          </button>
+                          <button onClick={() => { handleExport(); setShowHeroMenu(false); }}
+                            className="w-full flex items-center gap-3 px-4 py-3 text-sm text-left transition-all hover:bg-white/5" style={{ color: '#e5e7eb', borderBottom: '1px solid #1f2937' }}>
+                            <span>📤</span> Export Backup
+                          </button>
+                          <button onClick={() => { setShowSwitchClubDialog(true); setShowHeroMenu(false); }}
+                            className="w-full flex items-center gap-3 px-4 py-3 text-sm text-left transition-all hover:bg-white/5" style={{ color: '#e5e7eb', borderBottom: '1px solid #1f2937' }}>
+                            <span>🔄</span> Switch Club
+                          </button>
+                          {selectedSave && (
+                            <button onClick={() => { setSelectedSave(null); setShowSavesList(true); setShowHeroMenu(false); }}
+                              className="w-full flex items-center gap-3 px-4 py-3 text-sm text-left transition-all hover:bg-white/5" style={{ color: '#e5e7eb' }}>
+                              <span>💾</span> Change Save
+                            </button>
+                          )}
+                        </div>
+                      )}
+                    </div>
                   </div>
                 </div>
                 <div className="flex items-center gap-2 flex-wrap">
