@@ -15436,7 +15436,16 @@ export default function App() {
         )}
 
         {/* Category Headers */}
-        {selectedSeason && matches.length > 0 && SECTION_CATEGORIES.map(cat => (
+        {selectedSeason && matches.length > 0 && SECTION_CATEGORIES.map(cat => {
+          const visibleCount = cat.sections.filter(s => {
+            if (s === 'section-partnerships') return goalPartnershipsData?.partnerships?.some((p: any) => Number(p.count) >= 2);
+            if (s === 'section-rival-manager') return seasonManagers.length > 0 && seasonManagers[0]?.allTime?.total >= 2;
+            if (s === 'section-position-charts') return playerStats.length > 0;
+            if (s === 'section-rival-teams') return matches.length > 0;
+            return true;
+          }).length;
+          if (visibleCount === 0) return null;
+          return (
           <div key={cat.id} style={{ order: categoryHeaderOrder(cat.id) }}
             className="w-full cursor-pointer select-none"
             onClick={() => toggleCategory(cat.id)}>
@@ -15446,12 +15455,13 @@ export default function App() {
             )}>
               <span className="flex items-center gap-2 text-sm font-semibold text-white">
                 <span>{cat.emoji}</span> {cat.label}
-                <span className="text-[10px] text-gray-500 bg-gray-800 px-2 py-0.5 rounded-full">{cat.sections.length}</span>
+                <span className="text-[10px] text-gray-500 bg-gray-800 px-2 py-0.5 rounded-full">{visibleCount}</span>
               </span>
               <span className="text-gray-400 text-xs">{expandedCategories.has(cat.id) ? '▾' : '▸'}</span>
             </div>
           </div>
-        ))}
+          );
+        })}
 
         {/* Upload Section at the bottom */}
         <div
