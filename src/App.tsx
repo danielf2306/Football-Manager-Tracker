@@ -395,14 +395,15 @@ function TeamBadge({ teamName, teamColor, size = 64, glow = false, spin = false,
 }
 
 // Season mood detection
-const getSeasonMood = (trophyCount: number, pos?: number, isEnded?: boolean): { color: string; label: string } => {
-  if (trophyCount >= 3) return { color: '#f59e0b', label: 'TREBLE WINNERS' };
-  if (trophyCount >= 2) return { color: '#f59e0b', label: 'DOUBLE WINNERS' };
-  if (pos === 1 || trophyCount >= 1) return { color: '#34d399', label: trophyCount > 0 ? 'CHAMPIONS' : 'CUP WINNERS' };
+const getSeasonMood = (trophyCount: number, pos?: number, isEnded?: boolean, teamColor?: string): { color: string; label: string } => {
+  const tc = teamColor || '#34d399';
+  if (trophyCount >= 3) return { color: tc, label: 'TREBLE WINNERS' };
+  if (trophyCount >= 2) return { color: tc, label: 'DOUBLE WINNERS' };
+  if (pos === 1 || trophyCount >= 1) return { color: tc, label: trophyCount > 0 ? 'CHAMPIONS' : 'CUP WINNERS' };
   if (pos && pos <= 3) return { color: '#94a3b8', label: `${pos}${['','st','nd','rd'][pos] || 'th'} PLACE` };
   if (pos && pos <= 6) return { color: '#6b7280', label: `${pos}th PLACE` };
   if (isEnded) return { color: '#6b7280', label: 'SEASON ENDED' };
-  return { color: '#6b7280', label: 'IN PROGRESS' };
+  return { color: tc, label: 'IN PROGRESS' };
 };
 
 // Core competitions always shown in competition selector
@@ -11922,7 +11923,7 @@ export default function App() {
             {/* Season Hero (includes season pills + nav) */}
             {(() => {
               const winnerCount = seasonTrophies.filter(t => t.result === 'winner' || t.result === 'position-1').length;
-              const mood = getSeasonMood(winnerCount, selectedSeason.league_position || undefined, !!selectedSeason.is_ended);
+              const mood = getSeasonMood(winnerCount, selectedSeason.league_position || undefined, !!selectedSeason.is_ended, theme.primary);
               const mc = mood.color;
               return (
               <div className="relative overflow-hidden border-b border-gray-800" style={{ background: '#080810' }}>
@@ -11961,7 +11962,7 @@ export default function App() {
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2 flex-wrap mb-0.5">
                         <div className="text-[10px] uppercase tracking-[0.3em] font-semibold mb-1 hidden lg:block" style={{ color: mc + '99' }}>{selectedSeason.team_name ? (TEAM_ENGLISH_NAMES[selectedSeason.team_name] || selectedSeason.team_name) : ''}</div>
-                        <h2 className="font-black text-white tracking-tight" style={{ fontSize: 'clamp(1.3rem, 3vw, 2.4rem)', fontFamily: 'Georgia, serif', letterSpacing: '-0.02em' }}>{selectedSeason.name} Season</h2>
+                        <h2 className="font-black text-white tracking-tight" style={{ fontSize: 'clamp(1.3rem, 3vw, 2.4rem)', fontFamily: 'Georgia, serif', letterSpacing: '-0.02em' }}>{selectedSeason.name}</h2>
                         <div className="px-2 py-0.5 rounded-lg font-black text-[10px] tracking-widest uppercase" style={{ background: mc + '22', color: mc, border: `1px solid ${mc}44` }}>{mood.label}</div>
                       </div>
                       <div className="text-xs italic hidden sm:block" style={{ color: '#6b7280', fontFamily: 'Georgia,serif' }}>
@@ -11980,10 +11981,26 @@ export default function App() {
                       {seasonTrophies.map((t: any, i: number) => {
                         const isWinner = t.result === 'winner' || t.result === 'position-1';
                         return (
-                          <span key={i} className="text-xs px-2.5 py-1 rounded-xl font-bold border"
-                            style={{ background: isWinner ? mc + '18' : '#9ca3af18', color: isWinner ? mc : '#9ca3af', borderColor: isWinner ? mc + '44' : '#9ca3af44', animation: isWinner && winnerCount > 0 ? `trophyBounce 2.5s ease-in-out ${1.2 + i * 0.2}s infinite` : undefined }}>
+                          <button key={i} onClick={() => setSelectedCompetition(selectedCompetition === t.competition ? 'All' : t.competition)}
+                            className="text-xs px-2.5 py-1 rounded-xl font-bold border cursor-pointer transition-all hover:brightness-110"
+                            style={{ background: isWinner ? mc + '18' : '#9ca3af18', color: isWinner ? mc : '#9ca3af', borderColor: selectedCompetition === t.competition ? '#fff' : (isWinner ? mc + '44' : '#9ca3af44') }}>
                             {isWinner ? '🏆' : '🥈'} {t.competition}
-                          </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                  {/* Competition filter - inside hero */}
+                  {competitions.length > 1 && (
+                    <div className="flex gap-1.5 overflow-x-auto mb-3" style={{ scrollbarWidth: 'none' }}>
+                      {competitions.map(comp => {
+                        const isActive = selectedCompetition === comp;
+                        return (
+                          <button key={comp} onClick={() => setSelectedCompetition(isActive && comp !== 'All' ? 'All' : comp)}
+                            className="flex-shrink-0 px-3 py-1 rounded-full text-xs font-semibold border transition-all"
+                            style={{ background: isActive ? theme.primary : 'transparent', borderColor: isActive ? theme.primary : '#374151', color: isActive ? 'white' : '#9ca3af' }}>
+                            {comp}
+                          </button>
                         );
                       })}
                     </div>
@@ -12088,7 +12105,7 @@ export default function App() {
                           </button>
                           <div className="flex gap-1">
                             {seasons.slice().reverse().map(s => {
-                              const sMood2 = getSeasonMood((teamOverviewData?.seasonsList || []).find((ss: any) => ss.id === s.id)?.trophyCount || 0, s.league_position || undefined, !!s.is_ended);
+                              const sMood2 = getSeasonMood((teamOverviewData?.seasonsList || []).find((ss: any) => ss.id === s.id)?.trophyCount || 0, s.league_position || undefined, !!s.is_ended, theme.primary);
                               const act = s.id === selectedSeason.id;
                               return <button key={s.id} onClick={() => setSelectedSeason(s)} title={s.name} className="rounded-full transition-all" style={{ width: act ? 16 : 5, height: 5, background: act ? sMood2.color : '#1f2937' }} />;
                             })}
@@ -12101,7 +12118,7 @@ export default function App() {
                         <div className="flex gap-2 overflow-x-auto pb-0.5" style={{ scrollbarWidth: 'none' }}>
                           {seasons.slice().reverse().map(s => {
                             const act = s.id === selectedSeason.id;
-                            const sMood2 = getSeasonMood((teamOverviewData?.seasonsList || []).find((ss: any) => ss.id === s.id)?.trophyCount || 0, s.league_position || undefined, !!s.is_ended);
+                            const sMood2 = getSeasonMood((teamOverviewData?.seasonsList || []).find((ss: any) => ss.id === s.id)?.trophyCount || 0, s.league_position || undefined, !!s.is_ended, theme.primary);
                             const smc2 = act ? sMood2.color : '#4b5563';
                             return (
                               <button key={s.id} onClick={() => setSelectedSeason(s)}
