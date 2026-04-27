@@ -4142,6 +4142,21 @@ export default function App() {
         @keyframes starTwinkle{0%,100%{opacity:.2;transform:scale(1)}50%{opacity:1;transform:scale(1.4)}}
         @keyframes crownFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
         @keyframes trophySway{0%,100%{transform:rotate(-3deg) translateY(0)}50%{transform:rotate(3deg) translateY(-5px)}}
+        [data-theme="light"] .bg-\\[\\#12121c\\]{background:#ffffff !important}
+        [data-theme="light"] .bg-\\[\\#0a0a15\\]{background:#f9fafb !important}
+        [data-theme="light"] .bg-\\[\\#0a0a0f\\]{background:#f3f4f6 !important}
+        [data-theme="light"] .bg-\\[\\#0e0e1a\\]{background:#ffffff !important}
+        [data-theme="light"] .bg-\\[\\#0f0f1a\\]{background:#f9fafb !important}
+        [data-theme="light"] .bg-\\[\\#0d0d1c\\]{background:#ffffff !important}
+        [data-theme="light"] .border-gray-800{border-color:#e5e7eb !important}
+        [data-theme="light"] .border-gray-700{border-color:#d1d5db !important}
+        [data-theme="light"] .text-gray-500{color:#6b7280 !important}
+        [data-theme="light"] .text-gray-400{color:#9ca3af !important}
+        [data-theme="light"] .text-gray-600{color:#4b5563 !important}
+        [data-theme="light"] .text-white{color:#111827 !important}
+        [data-theme="light"] .hover\\:bg-white\\/5:hover{background:rgba(0,0,0,0.05) !important}
+        [data-theme="light"] .hover\\:bg-gray-800\\/30:hover{background:rgba(0,0,0,0.05) !important}
+        [data-theme="light"] .hover\\:bg-gray-800\\/40:hover{background:rgba(0,0,0,0.05) !important}
       `}</style>
 
       {/* ── Desktop Sidebar ── */}
@@ -6854,26 +6869,26 @@ export default function App() {
                         className="w-8 h-8 rounded-xl flex items-center justify-center font-black text-base transition-all hover:bg-white/10"
                         style={{ background: showHeroMenu ? theme.primary + '22' : '#12121c', border: `1px solid ${showHeroMenu ? theme.primary + '66' : '#1f2937'}`, color: showHeroMenu ? theme.primary : '#9ca3af' }}>⋯</button>
                       {showHeroMenu && (
-                        <div className="absolute right-0 top-full mt-1 rounded-xl border overflow-hidden z-50" style={{ background: '#0d0d1c', borderColor: '#1f2937', minWidth: 180, boxShadow: '0 8px 32px #00000088' }}>
+                        <div className="fixed right-4 rounded-xl border overflow-hidden z-50" style={{ background: isDarkMode ? '#0d0d1c' : '#ffffff', borderColor: isDarkMode ? '#1f2937' : '#e5e7eb', minWidth: 200, boxShadow: '0 8px 32px #00000044', top: 'auto', marginTop: 4 }}>
                           <button onClick={() => { setIsDarkMode(!isDarkMode); setShowHeroMenu(false); }}
-                            className="w-full flex items-center gap-3 px-4 py-3 text-sm text-left transition-all hover:bg-white/5" style={{ color: '#e5e7eb', borderBottom: '1px solid #1f2937' }}>
+                            className="w-full flex items-center gap-3 px-4 py-3 text-sm text-left transition-all hover:bg-black/5" style={{ color: isDarkMode ? '#e5e7eb' : '#1f2937', borderBottom: `1px solid ${isDarkMode ? '#1f2937' : '#e5e7eb'}` }}>
                             <span>{isDarkMode ? '☀️' : '🌙'}</span> {isDarkMode ? 'Light Mode' : 'Dark Mode'}
                           </button>
                           <button onClick={() => { setShowBgPicker(true); setShowHeroMenu(false); }}
-                            className="w-full flex items-center gap-3 px-4 py-3 text-sm text-left transition-all hover:bg-white/5" style={{ color: '#e5e7eb', borderBottom: '1px solid #1f2937' }}>
+                            className="w-full flex items-center gap-3 px-4 py-3 text-sm text-left transition-all hover:bg-black/5" style={{ color: isDarkMode ? '#e5e7eb' : '#1f2937', borderBottom: `1px solid ${isDarkMode ? '#1f2937' : '#e5e7eb'}` }}>
                             <span>🎨</span> Theme Color
                           </button>
                           <button onClick={() => { handleExport(); setShowHeroMenu(false); }}
-                            className="w-full flex items-center gap-3 px-4 py-3 text-sm text-left transition-all hover:bg-white/5" style={{ color: '#e5e7eb', borderBottom: '1px solid #1f2937' }}>
+                            className="w-full flex items-center gap-3 px-4 py-3 text-sm text-left transition-all hover:bg-black/5" style={{ color: isDarkMode ? '#e5e7eb' : '#1f2937', borderBottom: `1px solid ${isDarkMode ? '#1f2937' : '#e5e7eb'}` }}>
                             <span>📤</span> Export Backup
                           </button>
                           <button onClick={() => { setShowSwitchClubDialog(true); setShowHeroMenu(false); }}
-                            className="w-full flex items-center gap-3 px-4 py-3 text-sm text-left transition-all hover:bg-white/5" style={{ color: '#e5e7eb', borderBottom: '1px solid #1f2937' }}>
+                            className="w-full flex items-center gap-3 px-4 py-3 text-sm text-left transition-all hover:bg-black/5" style={{ color: isDarkMode ? '#e5e7eb' : '#1f2937', borderBottom: `1px solid ${isDarkMode ? '#1f2937' : '#e5e7eb'}` }}>
                             <span>🔄</span> Switch Club
                           </button>
                           {selectedSave && (
                             <button onClick={() => { setSelectedSave(null); setShowSavesList(true); setShowHeroMenu(false); }}
-                              className="w-full flex items-center gap-3 px-4 py-3 text-sm text-left transition-all hover:bg-white/5" style={{ color: '#e5e7eb' }}>
+                              className="w-full flex items-center gap-3 px-4 py-3 text-sm text-left transition-all hover:bg-black/5" style={{ color: isDarkMode ? '#e5e7eb' : '#1f2937' }}>
                               <span>💾</span> Change Save
                             </button>
                           )}
