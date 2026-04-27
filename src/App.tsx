@@ -4120,7 +4120,9 @@ export default function App() {
     if (!teamOverviewData) fetchTeamOverview();
   };
 
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
+    try { return localStorage.getItem('fm-sidebar-collapsed') === 'true'; } catch { return false; }
+  });
   const sidebarW = sidebarCollapsed ? 64 : 220;
   const showDesktopSidebar = !!selectedSave;
 
@@ -4216,7 +4218,7 @@ export default function App() {
           <div className="border-t border-gray-800 my-2 mx-2" />
           {/* Bottom actions */}
           <div className="flex flex-col gap-1 px-2 pb-4">
-            <button onClick={() => setSidebarCollapsed(!sidebarCollapsed)}
+            <button onClick={() => { const next = !sidebarCollapsed; setSidebarCollapsed(next); try { localStorage.setItem('fm-sidebar-collapsed', String(next)); } catch {} }}
               className="flex items-center gap-3 px-3 py-2 rounded-xl transition-all text-gray-600 hover:text-gray-400 hover:bg-white/5">
               <span className="text-xs">{sidebarCollapsed ? '▶' : '◀'}</span>
               {!sidebarCollapsed && <span className="text-xs font-medium">Collapse</span>}
@@ -4797,7 +4799,7 @@ export default function App() {
           const shortName = teamName ? getTeamShortName(teamName) : 'FM';
           const englishName = TEAM_ENGLISH_NAMES[teamName] || teamName;
           return (
-          <div className="fixed inset-0 z-30 flex flex-col items-center justify-center overflow-hidden select-none" style={{ background: `radial-gradient(ellipse 80% 60% at 50% 40%, ${p}18 0%, #060608 70%)` }}>
+          <div className="fixed inset-0 z-20 flex flex-col items-center justify-center overflow-hidden select-none" style={{ background: `radial-gradient(ellipse 80% 60% at 50% 40%, ${p}18 0%, #060608 70%)` }}>
             <style>{`
               @keyframes floatUp { 0% { opacity:0; transform:translateY(0) scale(1); } 10% { opacity:0.7; } 80% { opacity:0.4; } 100% { opacity:0; transform:translateY(-100vh) scale(0.3); } }
               @keyframes slideUp { to { opacity:1; transform:translateY(0); } }
@@ -11885,23 +11887,34 @@ export default function App() {
                       })}
                     </div>
                   )}
-                  {/* Stat grid */}
+                  {/* Stat grid - Mobile */}
                   {matches.length > 0 && (
-                    <div className="grid grid-cols-8 lg:grid-cols-7 gap-px rounded-xl overflow-hidden" style={{ background: '#1f2937' }}>
-                      {(window.innerWidth >= 1024 ? [
+                    <div className="grid grid-cols-8 gap-px rounded-xl overflow-hidden lg:hidden" style={{ background: '#1f2937' }}>
+                      {([
+                        ['W', seasonWins, '#34d399'], ['D', seasonDraws, '#9ca3af'], ['L', seasonLosses, '#f87171'], ['Pts', seasonWins * 3 + seasonDraws, mc],
+                        ['GF', seasonTotalGoalsFor, '#34d399'], ['GA', seasonTotalGoalsAgainst, '#f87171'], ['CS', matches.filter(m => m.goals_against === 0).length, '#34d399'],
+                        ['Win%', `${Math.round(seasonWins / matches.length * 100)}%`, '#f59e0b'],
+                      ] as [string, any, string | null][]).map(([label, value, color]) => (
+                        <div key={label} className="flex flex-col items-center justify-center py-2" style={{ background: '#0a0a0f' }}>
+                          <div className="font-black text-xs leading-none mb-0.5" style={{ color: color || '#fff' }}>{value}</div>
+                          <div className="uppercase tracking-widest font-semibold text-center text-[7px]" style={{ color: '#4b5563' }}>{label}</div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  {/* Stat grid - Desktop */}
+                  {matches.length > 0 && (
+                    <div className="hidden lg:grid grid-cols-7 gap-px rounded-xl overflow-hidden" style={{ background: '#1f2937' }}>
+                      {([
                         ['W–D–L', `${seasonWins}–${seasonDraws}–${seasonLosses}`, null], ['Points', seasonWins * 3 + seasonDraws, mc],
                         ['Goals For', seasonTotalGoalsFor, '#34d399'], ['Goals Against', seasonTotalGoalsAgainst, '#f87171'],
                         ['Clean Sheets', matches.filter(m => m.goals_against === 0).length, '#34d399'],
                         ['Win Rate', `${Math.round(seasonWins / matches.length * 100)}%`, mc],
                         ['Season Rtg', teamStats?.avg_rating ? Number(teamStats.avg_rating).toFixed(1) : '—', '#f59e0b'],
-                      ] : [
-                        ['W', seasonWins, '#34d399'], ['D', seasonDraws, '#9ca3af'], ['L', seasonLosses, '#f87171'], ['Pts', seasonWins * 3 + seasonDraws, mc],
-                        ['GF', seasonTotalGoalsFor, '#34d399'], ['GA', seasonTotalGoalsAgainst, '#f87171'], ['CS', matches.filter(m => m.goals_against === 0).length, '#34d399'],
-                        ['Win%', `${Math.round(seasonWins / matches.length * 100)}%`, '#f59e0b'],
-                      ]).map(([label, value, color]) => (
-                        <div key={label as string} className="flex flex-col items-center justify-center py-2 sm:py-2.5" style={{ background: '#0a0a0f' }}>
-                          <div className="font-black leading-none mb-0.5" style={{ fontSize: window.innerWidth >= 1024 ? '1.1rem' : '0.85rem', color: (color as string) || '#fff' }}>{value}</div>
-                          <div className="uppercase tracking-widest font-semibold text-center" style={{ fontSize: '0.55rem', color: '#4b5563' }}>{label}</div>
+                      ] as [string, any, string | null][]).map(([label, value, color]) => (
+                        <div key={label} className="flex flex-col items-center justify-center py-2.5" style={{ background: '#0a0a0f' }}>
+                          <div className="font-black text-lg leading-none mb-0.5" style={{ color: color || '#fff' }}>{value}</div>
+                          <div className="uppercase tracking-widest font-semibold text-center text-[9px]" style={{ color: '#4b5563' }}>{label}</div>
                         </div>
                       ))}
                     </div>
@@ -14167,11 +14180,11 @@ export default function App() {
                 <div className="p-3 sm:p-5">
                   <div className="h-52 sm:h-64">
                     <ResponsiveContainer width="100%" height="100%">
-                      <BarChart data={goalTimingChartData} barSize={window.innerWidth < 640 ? 18 : 28}>
+                      <BarChart data={goalTimingChartData} barSize={22}>
                         <CartesianGrid strokeDasharray="3 3" stroke={chartGrid} />
                         <XAxis
                           dataKey="period"
-                          tick={{ fill: '#9ca3af', fontSize: window.innerWidth < 640 ? 8 : 11 }}
+                          tick={{ fill: '#9ca3af', fontSize: 10 }}
                           axisLine={{ stroke: '#374151' }}
                           tickLine={false}
                           interval={0}
