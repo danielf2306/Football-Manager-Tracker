@@ -2836,7 +2836,7 @@ export default function App() {
           raceData.push({ seasonId: season.id, seasonName: season.name, points });
         }
       }
-      setSeasonRaceData(raceData);
+      setSeasonRaceData(Array.isArray(raceData) ? raceData : []);
     } catch (e) { console.error('Failed to fetch season race:', e); }
     finally { setLoadingSeasonRace(false); }
   };
@@ -7880,7 +7880,7 @@ export default function App() {
                     ))}
                   </div>
                   <div className="space-y-1.5">
-                    {clutchTab === 'overview' && clutchData.clutchPlayers.filter((p: any) => p.clutchScore > 0).slice(0, showAllClutchHome ? undefined : 5).map((p: any, i: number) => (
+                    {clutchTab === 'overview' && clutchData.clutchPlayers?.filter((p: any) => p.clutchScore > 0).slice(0, showAllClutchHome ? undefined : 5).map((p: any, i: number) => (
                       <div key={p.name} className="flex items-center justify-between px-3 py-2 rounded-lg bg-gray-800/30">
                         <div className="flex items-center gap-2">
                           <span className="text-gray-600 font-mono text-xs w-4">{i + 1}.</span>
@@ -7894,7 +7894,7 @@ export default function App() {
                         </div>
                       </div>
                     ))}
-                    {clutchTab === 'late' && clutchData.lateGoals.filter((p: any) => p.goals > 0).slice(0, showAllClutchHome ? undefined : 5).map((p: any, i: number) => (
+                    {clutchTab === 'late' && clutchData.lateGoals?.filter((p: any) => p.goals > 0).slice(0, showAllClutchHome ? undefined : 5).map((p: any, i: number) => (
                       <div key={p.name} className="flex items-center justify-between px-3 py-2 rounded-lg bg-gray-800/30">
                         <div className="flex items-center gap-2">
                           <span className="text-gray-600 font-mono text-xs w-4">{i + 1}.</span>
@@ -7903,7 +7903,7 @@ export default function App() {
                         <span className="text-sm font-bold text-purple-400">{p.goals} goals</span>
                       </div>
                     ))}
-                    {clutchTab === 'winning' && clutchData.winningGoals.filter((p: any) => p.goals > 0).slice(0, showAllClutchHome ? undefined : 5).map((p: any, i: number) => (
+                    {clutchTab === 'winning' && clutchData.winningGoals?.filter((p: any) => p.goals > 0).slice(0, showAllClutchHome ? undefined : 5).map((p: any, i: number) => (
                       <div key={p.name} className="flex items-center justify-between px-3 py-2 rounded-lg bg-gray-800/30">
                         <div className="flex items-center gap-2">
                           <span className="text-gray-600 font-mono text-xs w-4">{i + 1}.</span>
@@ -7912,7 +7912,7 @@ export default function App() {
                         <span className="text-sm font-bold text-amber-400">{p.goals} winners</span>
                       </div>
                     ))}
-                    {clutchTab === 'bigGame' && clutchData.bigGamePlayers.filter((p: any) => (p.goals + p.assists) > 0).slice(0, showAllClutchHome ? undefined : 5).map((p: any, i: number) => (
+                    {clutchTab === 'bigGame' && clutchData.bigGamePlayers?.filter((p: any) => (p.goals + p.assists) > 0).slice(0, showAllClutchHome ? undefined : 5).map((p: any, i: number) => (
                       <div key={p.name} className="flex items-center justify-between px-3 py-2 rounded-lg bg-gray-800/30">
                         <div className="flex items-center gap-2">
                           <span className="text-gray-600 font-mono text-xs w-4">{i + 1}.</span>
@@ -17077,7 +17077,7 @@ export default function App() {
                   {loadingPowerRankings ? (
                     <div className="text-center py-12"><RefreshCw className="w-6 h-6 text-gray-500 animate-spin mx-auto" /><p className="text-sm text-gray-500 mt-2">Loading rankings...</p></div>
                   ) : powerRankingsData?.rankings?.length > 0 ? (
-                    powerRankingsData.rankings.map((player: any, idx: number) => (
+                    powerRankingsData.rankings?.map((player: any, idx: number) => (
                       <div key={player.playerId} className="bg-[#12121c] border border-gray-800 rounded-xl p-4 hover:border-gray-700 transition-colors">
                         <div className="flex items-center gap-3">
                           <div className="flex-shrink-0 w-8 h-8 rounded-full flex items-center justify-center font-bold text-sm" style={{ backgroundColor: idx < 3 ? theme.primary + '30' : '#1a1a2e', color: idx < 3 ? theme.primary : '#6b7280' }}>
@@ -17309,7 +17309,7 @@ export default function App() {
                         <div className="bg-[#12121c] rounded-xl border border-gray-800 p-4">
                           <h3 className="text-xs text-gray-400 uppercase tracking-wider mb-3 flex items-center gap-1.5"><Star className="w-3.5 h-3.5" /> Key Players vs {scoutReportData.opponent}</h3>
                           <div className="space-y-1.5">
-                            {scoutReportData.topPerformers.map((p: any) => (
+                            {scoutReportData.topPerformers?.map((p: any) => (
                               <div key={p.name} className="flex items-center justify-between px-3 py-2 rounded-lg bg-[#0f0f1a]">
                                 <span className="text-sm text-white">{p.name}</span>
                                 <div className="flex items-center gap-2 text-[10px]">
@@ -17328,7 +17328,7 @@ export default function App() {
                         <div className="bg-[#12121c] rounded-xl border border-gray-800 p-4">
                           <h3 className="text-xs text-gray-400 uppercase tracking-wider mb-3 flex items-center gap-1.5"><Calendar className="w-3.5 h-3.5" /> Recent Meetings</h3>
                           <div className="space-y-1.5">
-                            {scoutReportData.recentMatches.map((m: any, i: number) => (
+                            {scoutReportData.recentMatches?.map((m: any, i: number) => (
                               <div key={i} className="flex items-center justify-between px-3 py-2 rounded-lg bg-[#0f0f1a]">
                                 <div className="flex items-center gap-2">
                                   <span className={cn('text-[10px] font-bold px-1.5 py-0.5 rounded', m.result === 'W' ? 'bg-emerald-500/20 text-emerald-400' : m.result === 'L' ? 'bg-rose-500/20 text-rose-400' : 'bg-gray-700/50 text-gray-400')}>{m.result}</span>
@@ -17418,7 +17418,7 @@ export default function App() {
                         <thead>
                           <tr className="border-b border-gray-800">
                             <th className="text-left p-2 sm:p-3 text-gray-500 text-[10px] sm:text-xs">Stat</th>
-                            {seasonComparisonData.seasons.map((s: any) => (
+                            {seasonComparisonData.seasons?.map((s: any) => (
                               <th key={s.id} className="p-2 sm:p-3 text-center text-[10px] sm:text-xs font-bold" style={{ color: s.teamColor || theme.primary }}>{s.name}</th>
                             ))}
                           </tr>
@@ -17437,14 +17437,14 @@ export default function App() {
                             { label: 'Avg xG', key: 'avgXg', from: 'stats' },
                             { label: 'Avg Pass Accuracy', key: 'avgPassAccuracy', from: 'stats', suffix: '%' },
                           ].map(stat => {
-                            const values = seasonComparisonData.seasons.map((s: any) => s[stat.from]?.[stat.key] ?? 0);
+                            const values = seasonComparisonData.seasons?.map((s: any) => s[stat.from]?.[stat.key] ?? 0);
                             const bestIdx = stat.key === 'goalsAgainst' || stat.key === 'losses'
                               ? values.indexOf(Math.min(...values))
                               : values.indexOf(Math.max(...values));
                             return (
                               <tr key={stat.key}>
                                 <td className="p-3 text-gray-400 text-xs">{stat.label}</td>
-                                {seasonComparisonData.seasons.map((s: any, i: number) => {
+                                {seasonComparisonData.seasons?.map((s: any, i: number) => {
                                   const val = s[stat.from]?.[stat.key] ?? 0;
                                   return (
                                     <td key={s.id} className={cn('p-3 text-center font-bold', i === bestIdx ? 'text-emerald-400' : 'text-white')}>
@@ -17463,7 +17463,7 @@ export default function App() {
                     <div className="bg-[#12121c] rounded-xl border border-gray-800 p-3 sm:p-4">
                       <h3 className="text-xs text-gray-400 uppercase tracking-wider mb-3">Top Performers</h3>
                       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 sm:gap-3">
-                        {seasonComparisonData.seasons.map((s: any) => (
+                        {seasonComparisonData.seasons?.map((s: any) => (
                           <div key={s.id} className="bg-[#0f0f1a] rounded-lg p-3">
                             <div className="text-[10px] font-bold mb-2" style={{ color: s.teamColor || theme.primary }}>{s.name}</div>
                             {s.topScorer && <div className="text-xs text-white mb-1">Top Scorer: <span className="text-emerald-400 font-bold">{s.topScorer.name} ({s.topScorer.goals}G)</span></div>}
@@ -17479,11 +17479,11 @@ export default function App() {
                         <h3 className="text-xs text-gray-400 uppercase tracking-wider mb-3">Points Progression</h3>
                         <ResponsiveContainer width="100%" height={200}>
                           <BarChart data={(() => {
-                            const maxMatches = Math.max(...seasonComparisonData.seasons.map((s: any) => s.pointsProgression.length));
+                            const maxMatches = Math.max(...seasonComparisonData.seasons?.map((s: any) => s.pointsProgression.length));
                             const data: any[] = [];
                             for (let i = 0; i < maxMatches; i++) {
                               const point: any = { matchNumber: i + 1 };
-                              seasonComparisonData.seasons.forEach((s: any, idx: number) => {
+                              seasonComparisonData.seasons?.forEach((s: any, idx: number) => {
                                 point[`season_${idx}`] = s.pointsProgression[i]?.points ?? null;
                               });
                               data.push(point);
@@ -17494,7 +17494,7 @@ export default function App() {
                             <XAxis dataKey="matchNumber" tick={{ fontSize: 10, fill: chartAxisFill }} />
                             <YAxis tick={{ fontSize: 10, fill: chartAxisFill }} />
                             <RechartsTooltip contentStyle={{ backgroundColor: '#0a0a15', border: '1px solid #1f2937', borderRadius: 8, fontSize: 12 }} />
-                            {seasonComparisonData.seasons.map((s: any, idx: number) => {
+                            {seasonComparisonData.seasons?.map((s: any, idx: number) => {
                               const colors = ['#8b5cf6', '#10b981', '#f59e0b'];
                               return <Bar key={s.id} dataKey={`season_${idx}`} name={s.name} fill={colors[idx] || '#6b7280'} radius={[2, 2, 0, 0]} />;
                             })}
