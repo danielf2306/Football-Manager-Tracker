@@ -325,6 +325,73 @@ const getSeasonYear = (name: string): string => {
   return name.length > 6 ? name.slice(-5) : name;
 };
 
+// Team logo URLs (try in order, first that loads wins)
+const TEAM_LOGOS: Record<string, string[]> = {
+  'מכבי חיפה': ['https://upload.wikimedia.org/wikipedia/en/8/89/Maccabi_Haifa_FC.png', 'https://api.sofascore.com/api/v1/team/14021/image'],
+  'מכבי תל אביב': ['https://upload.wikimedia.org/wikipedia/he/0/04/Maccabi_Tel-Aviv.png'],
+  'הפועל תל אביב': ['https://upload.wikimedia.org/wikipedia/en/1/10/Hapoel_Tel_Aviv_FC.png'],
+  "בית\"ר ירושלים": ['https://upload.wikimedia.org/wikipedia/en/b/b1/Beitar_Jerusalem_FC.png'],
+  'הפועל באר שבע': ['https://upload.wikimedia.org/wikipedia/en/1/11/Hapoel_Be%27er_Sheva_FC.png'],
+  'ליברפול': ['https://upload.wikimedia.org/wikipedia/en/0/0c/Liverpool_FC.svg', 'https://crests.football-data.org/64.svg'],
+  'מנצ\'סטר יונייטד': ['https://crests.football-data.org/66.svg'],
+  'מנצ\'סטר סיטי': ['https://crests.football-data.org/65.svg'],
+  'ארסנל': ['https://crests.football-data.org/57.svg'],
+  'צ\'לסי': ['https://crests.football-data.org/61.svg'],
+  'ריאל מדריד': ['https://crests.football-data.org/86.svg'],
+  'ברצלונה': ['https://crests.football-data.org/81.svg'],
+  'באיירן מינכן': ['https://crests.football-data.org/5.svg'],
+  'יובנטוס': ['https://crests.football-data.org/109.svg'],
+  'דורטמונד': ['https://crests.football-data.org/4.svg'],
+};
+
+function TeamBadge({ teamName, teamColor, size = 64, glow = false, spin = false, ring = false, className = '', style: extraStyle = {} }: {
+  teamName?: string | null; teamColor?: string | null; size?: number; glow?: boolean; spin?: boolean; ring?: boolean; className?: string; style?: React.CSSProperties;
+}) {
+  const [imgSrc, setImgSrc] = useState<string | null>(null);
+  const [urlIdx, setUrlIdx] = useState(0);
+  const [failed, setFailed] = useState(false);
+  const logos = teamName ? TEAM_LOGOS[teamName] : undefined;
+  const thm = getTeamTheme(teamName, teamColor);
+  const p = thm.primary;
+  const shortName = teamName ? getTeamShortName(teamName) : 'FM';
+  const isMaccabi = teamName?.includes('מכבי');
+
+  useEffect(() => { setImgSrc(logos?.[0] || null); setUrlIdx(0); setFailed(false); }, [teamName]);
+
+  const tryNext = () => {
+    const next = urlIdx + 1;
+    if (logos && next < logos.length) { setUrlIdx(next); setImgSrc(logos[next]); }
+    else setFailed(true);
+  };
+
+  const glowFilter = glow ? { filter: `drop-shadow(0 0 ${size * 0.15}px ${p}88)` } : {};
+
+  return (
+    <div className={cn("relative flex-shrink-0", className)} style={{ width: size, height: size, ...extraStyle }}>
+      {spin && <div className="absolute inset-0 rounded-full border-2 border-dashed pointer-events-none" style={{ borderColor: p + '33', animation: 'spinSlow 20s linear infinite' }} />}
+      {ring && <div className="absolute inset-0 rounded-full border-2 pointer-events-none" style={{ borderColor: p + '66' }} />}
+      <div className="absolute rounded-full overflow-hidden flex items-center justify-center" style={{ inset: spin ? size * 0.05 : 0, ...glowFilter, background: p + '11' }}>
+        {!failed && imgSrc ? (
+          <img src={imgSrc} alt="" onError={tryNext} style={{ width: '80%', height: '80%', objectFit: 'contain' }} />
+        ) : (
+          <svg width={size * 0.9} height={size * 0.9} viewBox={`0 0 100 100`}>
+            <circle cx="50" cy="50" r="48" fill={p} stroke="white" strokeWidth="3" opacity="0.9" />
+            <circle cx="50" cy="50" r="40" fill="none" stroke="white" strokeWidth="1" opacity="0.3" />
+            {isMaccabi ? (
+              <>
+                <polygon points="50,28 58,42 72,42 62,52 65,66 50,58 35,66 38,52 28,42 42,42" fill="none" stroke="white" strokeWidth="2" opacity="0.8" />
+                <text x="50" y="82" textAnchor="middle" fontSize="10" fontWeight="900" fill="white" fontFamily="Georgia,serif">{shortName}</text>
+              </>
+            ) : (
+              <text x="50" y="55" textAnchor="middle" dominantBaseline="middle" fontSize="22" fontWeight="900" fill="white" fontFamily="Georgia,serif">{shortName}</text>
+            )}
+          </svg>
+        )}
+      </div>
+    </div>
+  );
+}
+
 // Season mood detection
 const getSeasonMood = (trophyCount: number, pos?: number): { color: string; label: string } => {
   if (trophyCount >= 3) return { color: '#f59e0b', label: 'TREBLE WINNERS' };
@@ -4077,7 +4144,7 @@ export default function App() {
         <div className="hidden lg:flex flex-col fixed top-0 left-0 border-r border-gray-800 z-20 transition-all duration-200 overflow-hidden bg-[#12121c]" style={{ width: sidebarW, height: '100vh' }}>
           {/* Logo */}
           <div className="flex items-center gap-2.5 px-4 py-4 border-b border-gray-800" style={{ minHeight: 56 }}>
-            <span className="text-xl flex-shrink-0">🏆</span>
+            <TeamBadge teamName={selectedSave?.team_name} teamColor={selectedSave?.team_color} size={sidebarCollapsed ? 32 : 28} ring />
             {!sidebarCollapsed && <span className="text-white font-black text-sm leading-tight">FM Stats<br /><span style={{ color: theme.primary }}>Tracker</span></span>}
           </div>
           {/* Nav */}
@@ -4780,24 +4847,8 @@ export default function App() {
             )}
 
             {/* Central badge */}
-            <div className="relative mb-8 flex-shrink-0" style={{ zIndex: 10, width: 160, height: 160 }}>
-              <div className="absolute inset-0 rounded-full border-2 border-dashed" style={{ borderColor: p + '33', animation: 'badgeSpin 20s linear infinite' }} />
-              <div className="absolute inset-4">
-                {[1, 2, 3].map(i => (
-                  <div key={i} className="absolute inset-0 rounded-full border" style={{ borderColor: p, opacity: 0, animation: `ringPulse 3s ease-out ${i * 0.8}s infinite` }} />
-                ))}
-              </div>
-              <div className="absolute inset-6 rounded-full flex items-center justify-center" style={{
-                background: `radial-gradient(circle at 35% 35%, ${p}33, ${p}11)`,
-                border: `2px solid ${p}66`,
-                animation: 'glowPulse 3s ease-in-out infinite, heartbeat 4s ease-in-out 1.5s infinite',
-              }}>
-                <div className="relative z-10 font-black text-xl leading-none text-center" style={{
-                  color: 'white', textShadow: `0 0 20px rgba(255,255,255,0.5)`,
-                  fontFamily: 'Georgia, serif', letterSpacing: '0.05em',
-                  opacity: 0, animation: 'fadeIn 0.5s ease 1.8s forwards',
-                }}>{shortName}</div>
-              </div>
+            <div className="relative mb-8 flex-shrink-0" style={{ zIndex: 10, animation: 'crownFloat 4s ease-in-out 1.5s infinite' }}>
+              <TeamBadge teamName={teamName} teamColor={lastActiveSave?.team_color} size={140} glow spin style={{ animation: 'glowPulse 3s ease-in-out infinite, heartbeat 5s ease-in-out 2s infinite' }} />
             </div>
 
             {/* App name */}
@@ -5386,16 +5437,13 @@ export default function App() {
               <div className="absolute top-0 left-0 right-0 h-px" style={{ background: 'linear-gradient(90deg, transparent, #f59e0b88, transparent)', backgroundSize: '200% auto', animation: 'shimmer 3s linear infinite' }} />
 
               <div className="relative z-10 text-center px-4 sm:px-8 py-6 sm:py-8">
-                {/* Crown icon */}
+                {/* Team badge */}
                 <div className="flex justify-center mb-3">
-                  <div className="relative">
+                  <div className="relative" style={{ animation: 'crownFloat 4s ease-in-out infinite' }}>
                     {[0, 1, 2].map(i => (
-                      <div key={i} className="absolute inset-0 rounded-full border" style={{ borderColor: '#f59e0b', opacity: 0, animation: `ringPulse 2.5s ease-out ${i * 0.7}s infinite` }} />
+                      <div key={i} className="absolute inset-0 rounded-full border pointer-events-none" style={{ borderColor: '#f59e0b', opacity: 0, animation: `ringPulse 2.5s ease-out ${i * 0.7}s infinite` }} />
                     ))}
-                    <div className="relative w-20 h-20 rounded-full flex items-center justify-center"
-                      style={{ background: 'radial-gradient(circle at 40% 35%, #f59e0b33, #f59e0b11)', border: '2px solid #f59e0b55', boxShadow: '0 0 40px #f59e0b33', animation: 'crownFloat 4s ease-in-out infinite' }}>
-                      <span style={{ fontSize: '2.5rem', animation: 'trophySway 3s ease-in-out 1s infinite' }}>🏅</span>
-                    </div>
+                    <TeamBadge teamName={hallOfFameData.teamName} size={80} glow style={{ filter: 'drop-shadow(0 0 16px #f59e0b66)' }} />
                   </div>
                 </div>
                 {/* Team name */}
@@ -11824,13 +11872,8 @@ export default function App() {
                 <div className="relative z-10 px-4 sm:px-6 py-3 sm:py-4">
                   {/* Main row */}
                   <div className="flex items-center gap-3 sm:gap-4 mb-2">
-                    {/* Animated badge */}
-                    <div className="relative flex-shrink-0" style={{ width: 48, height: 48 }}>
-                      <div className="absolute inset-0 rounded-full border-2 border-dashed" style={{ borderColor: mc + '33', animation: 'spinSlow 20s linear infinite' }} />
-                      <div className="absolute inset-1 rounded-full flex items-center justify-center" style={{ background: mc + '11', border: `1.5px solid ${mc}55` }}>
-                        <span className="font-black text-xs" style={{ color: mc, fontFamily: 'Georgia,serif' }}>{winnerCount > 0 ? '🏆' : seasonWins > seasonLosses ? '📈' : '📋'}</span>
-                      </div>
-                    </div>
+                    {/* Team badge */}
+                    <TeamBadge teamName={selectedSeason.team_name} teamColor={selectedSeason.team_color} size={48} ring spin />
                     {/* Title */}
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2 flex-wrap mb-0.5">
