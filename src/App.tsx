@@ -4120,9 +4120,7 @@ export default function App() {
     if (!teamOverviewData) fetchTeamOverview();
   };
 
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
-    try { return localStorage.getItem('fm-sidebar-collapsed') === 'true'; } catch { return false; }
-  });
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const sidebarW = sidebarCollapsed ? 64 : 220;
   const showDesktopSidebar = !!selectedSave;
 
@@ -4240,6 +4238,12 @@ export default function App() {
       {showDesktopSidebar && (
         <div className="hidden lg:flex items-center justify-between px-6 border-b border-gray-800 fixed top-0 right-0 z-10 bg-[#12121c]/80" style={{ left: sidebarW, height: 48, backdropFilter: 'blur(8px)' }}>
           <div className="flex items-center gap-2 text-sm">
+            {(selectedSeason || showHallOfFame) && (
+              <button onClick={() => { navigateToHome(); setShowHallOfFame(false); }}
+                className="text-gray-500 hover:text-white transition-colors mr-1" title="Back to Dashboard">
+                ←
+              </button>
+            )}
             <span className="text-gray-500 cursor-pointer hover:text-gray-300 transition-colors" onClick={() => { navigateToHome(); setShowHallOfFame(false); }}>{selectedSave?.team_name || selectedSave?.name}</span>
             <span className="text-gray-700">/</span>
             <span className="text-white font-bold">{selectedSeason ? selectedSeason.name : showHallOfFame ? 'Hall of Fame' : 'Dashboard'}</span>
