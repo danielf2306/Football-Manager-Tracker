@@ -4854,7 +4854,7 @@ export default function App() {
             `}</style>
 
             {/* Pitch lines bg */}
-            <svg viewBox="0 0 800 540" className="absolute inset-0 w-full h-full" preserveAspectRatio="xMidYMid slice" style={{ opacity: 0.07 }}>
+            <svg viewBox="0 0 800 540" className="absolute inset-0 w-full h-full pointer-events-none" preserveAspectRatio="xMidYMid slice" style={{ opacity: 0.07 }}>
               <rect x="40" y="30" width="720" height="480" fill="none" stroke={p} strokeWidth="2" />
               <line x1="400" y1="30" x2="400" y2="510" stroke={p} strokeWidth="2" />
               <circle cx="400" cy="270" r="70" fill="none" stroke={p} strokeWidth="2" />
@@ -6824,7 +6824,7 @@ export default function App() {
           <div className="flex flex-col gap-4 sm:gap-6">
             {/* Team Overview Hero */}
             <div className="relative overflow-hidden rounded-none -mx-1.5 sm:-mx-3 lg:-mx-6 mb-4" style={{ background: `linear-gradient(180deg, #0d1a12 0%, #0a0a0f 100%)`, borderBottom: `1px solid ${theme.primary}22` }}>
-              <svg viewBox="0 0 800 540" className="absolute inset-0 w-full h-full" preserveAspectRatio="xMidYMid slice" style={{ opacity: 0.05 }}>
+              <svg viewBox="0 0 800 540" className="absolute inset-0 w-full h-full pointer-events-none" preserveAspectRatio="xMidYMid slice" style={{ opacity: 0.05 }}>
                 <rect x="40" y="30" width="720" height="480" fill="none" stroke={theme.primary} strokeWidth="2" />
                 <line x1="400" y1="30" x2="400" y2="510" stroke={theme.primary} strokeWidth="2" />
                 <circle cx="400" cy="270" r="70" fill="none" stroke={theme.primary} strokeWidth="2" />
@@ -11928,11 +11928,11 @@ export default function App() {
               <div className="relative overflow-hidden border-b border-gray-800" style={{ background: '#080810' }}>
                 {/* Radial atmosphere */}
                 <div className="absolute inset-0 pointer-events-none">
-                  <div className="absolute inset-0" style={{ background: `radial-gradient(ellipse 90% 120% at 50% -10%, ${mc}18 0%, transparent 65%)` }} />
+                  <div className="absolute inset-0 pointer-events-none" style={{ background: `radial-gradient(ellipse 90% 120% at 50% -10%, ${mc}18 0%, transparent 65%)` }} />
                   <div className="absolute top-0 left-0 right-0 h-px" style={{ background: `linear-gradient(90deg, transparent, ${mc}66, transparent)`, animation: 'lineExpand 0.8s ease 0.1s both', transformOrigin: 'left' }} />
                 </div>
                 {/* Pitch lines bg */}
-                <svg viewBox="0 0 800 540" className="absolute inset-0 w-full h-full" preserveAspectRatio="xMidYMid slice" style={{ opacity: 0.05 }}>
+                <svg viewBox="0 0 800 540" className="absolute inset-0 w-full h-full pointer-events-none" preserveAspectRatio="xMidYMid slice" style={{ opacity: 0.05 }}>
                   <rect x="40" y="30" width="720" height="480" fill="none" stroke={mc} strokeWidth="2" />
                   <line x1="400" y1="30" x2="400" y2="510" stroke={mc} strokeWidth="2" />
                   <circle cx="400" cy="270" r="70" fill="none" stroke={mc} strokeWidth="2" />
