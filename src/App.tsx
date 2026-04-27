@@ -1857,7 +1857,7 @@ export default function App() {
     // Only show competitions that have actual matches in the current season
     const matchCompetitions = new Set<string>(matches.map(m => m.competition).filter(Boolean) as string[]);
     // Also include competitions from seasonCompetitions (defined for this season)
-    for (const sc of seasonCompetitions) {
+    for (const sc of (Array.isArray(seasonCompetitions) ? seasonCompetitions : [])) {
       matchCompetitions.add(sc.competition);
     }
     // Order: known competitions first (in their defined order), then custom ones
@@ -2253,7 +2253,7 @@ export default function App() {
       setSelectedGoalPeriod(null);
       setHasGoalTimingData(data.hasGoalTimingData || false);
       setPlayerCardsByCompetition(data.playerCardsByCompetition || {});
-      setSeasonCompetitions(data.seasonCompetitions || []);
+      setSeasonCompetitions(Array.isArray(data.seasonCompetitions) ? data.seasonCompetitions : []);
       setSeasonTrophies(data.seasonTrophies || []);
       // Auto-fetch goal partnerships and clutch players
       try {
@@ -2446,7 +2446,7 @@ export default function App() {
         body: JSON.stringify({ competitions: comps }),
       });
       const data = await res.json();
-      setSeasonCompetitions(data);
+      setSeasonCompetitions(Array.isArray(data) ? data : []);
       setShowCompetitionSetup(false);
     } catch (e) {
       console.error('Failed to save competitions:', e);
