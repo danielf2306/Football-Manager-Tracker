@@ -4206,6 +4206,15 @@ export default function App() {
                           {s.id === seasons[seasons.length - 1]?.id && <span className="text-[8px] font-bold px-1 py-0.5 rounded" style={{ background: theme.primary + '33', color: theme.primary }}>NOW</span>}
                         </div>
                         {isActive && <div className="text-[10px] font-bold mt-0.5" style={{ color: sMood.color }}>{sMood.label}</div>}
+                        {isActive && matches.length > 0 && (
+                          <div className="flex gap-0.5 items-end mt-1.5">
+                            {matches.slice(-10).map((m, mi) => {
+                              const r = m.goals_for > m.goals_against ? 'W' : m.goals_for < m.goals_against ? 'L' : 'D';
+                              const c = r === 'W' ? '#34d399' : r === 'L' ? '#f87171' : '#9ca3af';
+                              return <div key={mi} className="rounded-sm" style={{ width: 6, height: 14, background: c + '99', borderBottom: `2px solid ${c}` }} />;
+                            })}
+                          </div>
+                        )}
                         {isActive && trophyCount > 0 && <div className="flex gap-1 mt-1">{Array.from({length: Math.min(trophyCount, 3)}).map((_, ti) => <span key={ti} className="text-[9px] px-1 py-0.5 rounded font-bold" style={{ background: sMood.color + '22', color: sMood.color }}>🏆</span>)}</div>}
                       </div>
                     </button>
@@ -11817,17 +11826,19 @@ export default function App() {
         {selectedSeason && (
           <div style={{ order: -10 }}>
             {/* Mobile Season Strip */}
-            <div className="flex gap-2 overflow-x-auto px-3 py-2 border-b border-gray-800 bg-[#12121c] lg:hidden" style={{ scrollbarWidth: 'none' }}>
+            <div className="flex gap-2 overflow-x-auto px-3 py-2.5 border-b flex-shrink-0 lg:hidden" style={{ background: '#0a0a0f', borderColor: '#1f2937', scrollbarWidth: 'none' }}>
               {seasons.slice().reverse().map(s => {
                 const active = s.id === selectedSeason.id;
                 const trophyCount = (teamOverviewData?.seasonsList || []).find((ss: any) => ss.id === s.id)?.trophyCount || 0;
+                const sMood = getSeasonMood(trophyCount);
+                const mc = active ? sMood.color : '#6b7280';
                 return (
                   <button key={s.id} onClick={() => setSelectedSeason(s)}
-                    className="flex flex-col items-center gap-0.5 px-3 py-2 rounded-xl flex-shrink-0 transition-all border"
-                    style={{ background: active ? theme.primary + '18' : 'transparent', borderColor: active ? theme.primary + '66' : '#1f2937', minWidth: 56 }}>
-                    <span className="text-[10px] font-black" style={{ color: active ? theme.primary : '#6b7280' }}>{getSeasonYear(s.name)}</span>
+                    className="flex flex-col items-center gap-0.5 px-3 py-2 rounded-xl flex-shrink-0 border transition-all"
+                    style={{ background: active ? mc + '18' : 'transparent', borderColor: active ? mc + '66' : '#1f2937', minWidth: 52 }}>
+                    <span className="font-black text-xs" style={{ color: mc }}>{getSeasonYear(s.name)}</span>
                     {trophyCount > 0 && <span className="text-[9px]">{'🏆'.repeat(Math.min(trophyCount, 3))}</span>}
-                    <div className="w-1.5 h-1.5 rounded-full" style={{ background: active ? theme.primary : 'transparent' }} />
+                    <div className="w-1.5 h-1.5 rounded-full mt-0.5" style={{ background: active ? mc : 'transparent' }} />
                   </button>
                 );
               })}
@@ -11952,7 +11963,7 @@ export default function App() {
 
             {/* Prev/Next Season Nav */}
             {seasons.length > 1 && (
-              <div className="flex items-center justify-between px-4 py-2 border-b border-gray-800 bg-[#12121c]">
+              <div className="flex items-center justify-between px-4 py-2 border-b border-gray-800" style={{ background: '#0c0c14' }}>
                 {(() => {
                   const idx = seasons.findIndex(s => s.id === selectedSeason.id);
                   const prev = idx > 0 ? seasons[idx - 1] : null;
@@ -11963,11 +11974,15 @@ export default function App() {
                       ← {prev ? getSeasonYear(prev.name) : ''}
                     </button>
                     <div className="flex items-center gap-1">
-                      {seasons.slice().reverse().map(s => (
-                        <button key={s.id} onClick={() => setSelectedSeason(s)} title={s.name}
-                          className="rounded-full transition-all"
-                          style={{ width: s.id === selectedSeason.id ? 18 : 5, height: 5, background: s.id === selectedSeason.id ? theme.primary : '#1f2937' }} />
-                      ))}
+                      {seasons.slice().reverse().map(s => {
+                        const sMood = getSeasonMood((teamOverviewData?.seasonsList || []).find((ss: any) => ss.id === s.id)?.trophyCount || 0);
+                        const active = s.id === selectedSeason.id;
+                        return (
+                          <button key={s.id} onClick={() => setSelectedSeason(s)} title={s.name}
+                            className="rounded-full transition-all"
+                            style={{ width: active ? 16 : 5, height: 5, background: active ? sMood.color : '#1f2937' }} />
+                        );
+                      })}
                     </div>
                     <button onClick={() => next && setSelectedSeason(next)} disabled={!next}
                       className="flex items-center gap-1.5 text-xs font-semibold transition-all disabled:opacity-20 text-gray-400 hover:text-white">
