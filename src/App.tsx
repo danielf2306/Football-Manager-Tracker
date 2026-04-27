@@ -4059,6 +4059,9 @@ export default function App() {
         @keyframes lineExpand{from{transform:scaleX(0)}to{transform:scaleX(1)}}
         @keyframes spinSlow{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
         @keyframes trophyBounce{0%,100%{transform:translateY(0) rotate(-4deg)}50%{transform:translateY(-6px) rotate(4deg)}}
+        @keyframes starTwinkle{0%,100%{opacity:.2;transform:scale(1)}50%{opacity:1;transform:scale(1.4)}}
+        @keyframes crownFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+        @keyframes trophySway{0%,100%{transform:rotate(-3deg) translateY(0)}50%{transform:rotate(3deg) translateY(-5px)}}
       `}</style>
 
       {/* ── Desktop Sidebar ── */}
@@ -5344,28 +5347,96 @@ export default function App() {
 
         {/* Hall of Fame */}
         {!selectedSeason && showHallOfFame && hallOfFameData && (
-          <div className="space-y-6">
-            {/* Header */}
-            <div className="text-center py-6">
-              <div className="text-5xl mb-2">🏅</div>
-              <h2 className="text-3xl sm:text-4xl font-black text-white tracking-tight">Hall of Fame</h2>
-              <p className="text-sm mt-2 text-gray-400">{TEAM_ENGLISH_NAMES[hallOfFameData.teamName] || hallOfFameData.teamName} · {hallOfFameData.totalTrophies} Trophies</p>
+          <div className="space-y-0">
+            {/* Cinematic Hall Header */}
+            <div className="relative overflow-hidden" style={{ background: '#05050e', borderBottom: '1px solid #1a1a2e' }}>
+              {/* Starfield */}
+              <div className="absolute inset-0 pointer-events-none overflow-hidden">
+                {Array.from({ length: 40 }, (_, i) => (
+                  <div key={i} className="absolute rounded-full" style={{
+                    left: `${(i * 73 + 11) % 100}%`, top: `${(i * 57 + 23) % 100}%`,
+                    width: 1 + (i % 3) * 0.5, height: 1 + (i % 3) * 0.5,
+                    background: i % 5 === 0 ? '#f59e0b' : i % 7 === 0 ? theme.primary : '#fff',
+                    animation: `starTwinkle ${2 + (i % 4)}s ease-in-out ${(i * 0.3) % 5}s infinite`,
+                  }} />
+                ))}
+              </div>
+              {/* Gold particles */}
+              <div className="absolute inset-0 pointer-events-none overflow-hidden">
+                {Array.from({ length: 12 }, (_, i) => (
+                  <div key={i} className="absolute rounded-full" style={{
+                    left: `${(i * 43 + 7) % 94}%`, bottom: -6,
+                    width: 2 + (i % 3), height: 2 + (i % 3),
+                    background: i % 3 === 0 ? '#f59e0b' : theme.primary,
+                    opacity: 0, animation: `floatUp ${6 + (i % 5)}s ease-in ${(i * 0.6) % 8}s infinite`,
+                  }} />
+                ))}
+              </div>
+              {/* Radial glow */}
+              <div className="absolute inset-0 pointer-events-none" style={{ background: 'radial-gradient(ellipse 70% 100% at 50% 0%, #f59e0b12 0%, transparent 60%)' }} />
+              {/* Shimmer top line */}
+              <div className="absolute top-0 left-0 right-0 h-px" style={{ background: 'linear-gradient(90deg, transparent, #f59e0b88, transparent)', backgroundSize: '200% auto', animation: 'shimmer 3s linear infinite' }} />
+
+              <div className="relative z-10 text-center px-4 sm:px-8 py-6 sm:py-8">
+                {/* Crown icon */}
+                <div className="flex justify-center mb-3">
+                  <div className="relative">
+                    {[0, 1, 2].map(i => (
+                      <div key={i} className="absolute inset-0 rounded-full border" style={{ borderColor: '#f59e0b', opacity: 0, animation: `ringPulse 2.5s ease-out ${i * 0.7}s infinite` }} />
+                    ))}
+                    <div className="relative w-20 h-20 rounded-full flex items-center justify-center"
+                      style={{ background: 'radial-gradient(circle at 40% 35%, #f59e0b33, #f59e0b11)', border: '2px solid #f59e0b55', boxShadow: '0 0 40px #f59e0b33', animation: 'crownFloat 4s ease-in-out infinite' }}>
+                      <span style={{ fontSize: '2.5rem', animation: 'trophySway 3s ease-in-out 1s infinite' }}>🏅</span>
+                    </div>
+                  </div>
+                </div>
+                {/* Team name */}
+                <div className="text-[10px] uppercase tracking-[0.4em] font-bold mb-2" style={{ color: '#f59e0b' }}>
+                  {TEAM_ENGLISH_NAMES[hallOfFameData.teamName] || hallOfFameData.teamName}
+                </div>
+                {/* Title with gold gradient */}
+                <h1 className="font-black leading-none mb-1" style={{
+                  fontSize: 'clamp(2rem, 5vw, 3rem)', fontFamily: 'Georgia,serif',
+                  background: 'linear-gradient(135deg, #fbbf24 0%, #fff 40%, #f59e0b 70%, #fbbf24 100%)',
+                  backgroundClip: 'text', WebkitBackgroundClip: 'text', color: 'transparent',
+                  backgroundSize: '200% auto', animation: 'shimmer 4s linear infinite',
+                }}>Hall of Fame</h1>
+                <p className="text-sm italic mb-5" style={{ color: '#4b5563', fontFamily: 'Georgia,serif' }}>"Where legends are eternal"</p>
+                {/* Summary stats */}
+                <div className="flex items-center justify-center gap-6 sm:gap-8">
+                  {[
+                    ['🏆', hallOfFameData.totalTrophies, 'Trophies'],
+                    ['👤', hallOfFameData.allPlayers?.length || 0, 'Players'],
+                    ['⚽', hallOfFameData.topScorers?.[0]?.goals || 0, 'Top Goals'],
+                    ['📋', hallOfFameData.mostAppearances?.[0]?.apps || 0, 'Most Apps'],
+                  ].map(([icon, val, label]) => (
+                    <div key={label as string} className="flex flex-col items-center gap-0.5">
+                      <span className="text-lg">{icon}</span>
+                      <span className="font-black text-xl sm:text-2xl leading-none" style={{ color: '#f59e0b', fontFamily: 'Georgia,serif' }}>{val}</span>
+                      <span className="text-[9px] uppercase tracking-widest" style={{ color: '#374151' }}>{label}</span>
+                    </div>
+                  ))}
+                </div>
+                {/* Bottom shimmer */}
+                <div className="absolute bottom-0 left-0 right-0 h-px" style={{ background: 'linear-gradient(90deg, transparent, #f59e0b55, transparent)', backgroundSize: '200% auto', animation: 'shimmer 2.5s linear infinite' }} />
+              </div>
             </div>
 
-            {/* Tabs */}
-            <div className="flex justify-center gap-1.5 flex-wrap">
+            {/* Tabs - gold theme */}
+            <div className="flex justify-center gap-1.5 flex-wrap px-4 py-2.5 border-b" style={{ background: '#080812', borderColor: '#1a1a2e' }}>
               {([['trophies', 'Trophies'], ['scorers', 'Top Scorers'], ['assists', 'Assists'], ['appearances', 'Appearances'], ['legends', 'Legends'], ['records', 'Records'], ['milestones', 'Milestones'], ['players', 'Search Players']] as const).map(([key, label]) => (
                 <button key={key} onClick={() => setHofTab(key)}
-                  className="px-3 py-1.5 rounded-full text-xs font-semibold border transition-all"
+                  className="px-3 py-1.5 rounded-lg text-xs font-bold transition-all whitespace-nowrap"
                   style={{
-                    background: hofTab === key ? theme.primary : 'transparent',
-                    borderColor: hofTab === key ? theme.primary : '#374151',
-                    color: hofTab === key ? 'white' : '#9ca3af',
+                    background: hofTab === key ? '#f59e0b22' : 'transparent',
+                    color: hofTab === key ? '#f59e0b' : '#4b5563',
+                    borderBottom: hofTab === key ? '2px solid #f59e0b' : '2px solid transparent',
                   }}>
                   {label}
                 </button>
               ))}
             </div>
+
 
             {/* Trophy Cabinet */}
             {hofTab === 'trophies' && (
