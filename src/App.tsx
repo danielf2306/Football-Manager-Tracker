@@ -317,6 +317,16 @@ const getTeamShortName = (teamName: string): string => {
   return initials;
 };
 
+// Season mood detection
+const getSeasonMood = (trophyCount: number, pos?: number): { color: string; label: string } => {
+  if (trophyCount >= 3) return { color: '#f59e0b', label: 'TREBLE WINNERS' };
+  if (trophyCount >= 2) return { color: '#f59e0b', label: 'DOUBLE WINNERS' };
+  if (pos === 1 || trophyCount >= 1) return { color: '#34d399', label: trophyCount > 0 ? 'CHAMPIONS' : 'CUP WINNERS' };
+  if (pos && pos <= 3) return { color: '#94a3b8', label: `${pos}${['','st','nd','rd'][pos] || 'th'} PLACE` };
+  if (pos && pos <= 6) return { color: '#6b7280', label: `${pos}th PLACE` };
+  return { color: '#6b7280', label: 'IN PROGRESS' };
+};
+
 // Core competitions always shown in competition selector
 const CORE_COMPETITIONS = ["Ligat Ha'Al", 'State Cup', 'Toto Cup', 'Super Cup', 'Champions League', 'CL Qualifiers', 'Europa League', 'EL Qualifiers', 'Conference League', 'ECL Qualifiers'];
 
@@ -4041,6 +4051,15 @@ export default function App() {
 
   return (
     <div data-theme={isDarkMode ? 'dark' : 'light'} className={cn("min-h-[100dvh] font-sans transition-colors duration-300", isDarkMode ? "text-gray-100 bg-[#0a0a0f]" : "text-gray-900 bg-white")} onClick={() => { if (showBgPicker) setShowBgPicker(false); if (showMobileMenu) setShowMobileMenu(false); }}>
+      <style>{`
+        @keyframes floatUp{0%{opacity:0;transform:translateY(0) scale(1)}10%{opacity:.6}85%{opacity:.3}100%{opacity:0;transform:translateY(-110vh) scale(.2)}}
+        @keyframes fadeSlideUp{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:translateY(0)}}
+        @keyframes barGrow{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+        @keyframes dotPop{0%{opacity:0;transform:scale(0)}60%{transform:scale(1.3)}100%{opacity:1;transform:scale(1)}}
+        @keyframes lineExpand{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+        @keyframes spinSlow{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
+        @keyframes trophyBounce{0%,100%{transform:translateY(0) rotate(-4deg)}50%{transform:translateY(-6px) rotate(4deg)}}
+      `}</style>
 
       {/* ── Desktop Sidebar ── */}
       {showDesktopSidebar && (
@@ -4091,19 +4110,23 @@ export default function App() {
                 {seasons.slice().reverse().map((s) => {
                   const isActive = selectedSeason?.id === s.id;
                   const trophyCount = (teamOverviewData?.seasonsList || []).find((ss: any) => ss.id === s.id)?.trophyCount || 0;
+                  const sMood = getSeasonMood(trophyCount);
+                  const smc = isActive ? sMood.color : '#374151';
                   return (
                     <button key={s.id} onClick={() => setSelectedSeason(s)}
-                      className="flex items-center gap-2.5 pl-1 pr-2 py-1.5 transition-all text-left"
-                      style={{ background: isActive ? theme.primary + '0d' : 'transparent' }}>
-                      <div className="flex items-center justify-center flex-shrink-0" style={{ width: 20 }}>
+                      className="flex items-start gap-2.5 pl-1 pr-2 py-2 transition-all text-left"
+                      style={{ background: isActive ? smc + '0e' : 'transparent' }}>
+                      <div className="flex items-center justify-center flex-shrink-0 mt-0.5" style={{ width: 20 }}>
                         <div className="rounded-full relative z-10 transition-all"
-                          style={{ width: isActive ? 10 : 6, height: isActive ? 10 : 6, background: isActive ? theme.primary : '#1f2937', boxShadow: isActive ? `0 0 6px ${theme.primary}77` : 'none' }} />
+                          style={{ width: isActive ? 11 : 6, height: isActive ? 11 : 6, background: isActive ? sMood.color : '#374151', boxShadow: isActive ? `0 0 8px ${sMood.color}88` : 'none' }} />
                       </div>
                       <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-1">
-                          <span className="text-xs font-bold" style={{ color: isActive ? theme.primary : '#6b7280' }}>{s.name}</span>
-                          {trophyCount > 0 && <span className="text-[8px]">{'🏆'.repeat(Math.min(trophyCount, 2))}</span>}
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-xs font-black" style={{ color: isActive ? sMood.color : '#9ca3af' }}>{s.name}</span>
+                          {s.id === seasons[seasons.length - 1]?.id && <span className="text-[8px] font-bold px-1 py-0.5 rounded" style={{ background: theme.primary + '33', color: theme.primary }}>NOW</span>}
                         </div>
+                        {isActive && <div className="text-[10px] font-bold mt-0.5" style={{ color: sMood.color }}>{sMood.label}</div>}
+                        {isActive && trophyCount > 0 && <div className="flex gap-1 mt-1">{Array.from({length: Math.min(trophyCount, 3)}).map((_, ti) => <span key={ti} className="text-[9px] px-1 py-0.5 rounded font-bold" style={{ background: sMood.color + '22', color: sMood.color }}>🏆</span>)}</div>}
                       </div>
                     </button>
                   );
@@ -11690,78 +11713,115 @@ export default function App() {
             </div>
 
             {/* Season Hero */}
-            <div className="relative overflow-hidden bg-[#12121c] border-b border-gray-800">
-              <div className="absolute inset-0 pointer-events-none">
-                <div className="absolute -top-16 -right-16 w-80 h-80 rounded-full blur-3xl opacity-[0.07]" style={{ background: theme.primary }} />
-                <div className="absolute top-0 left-0 right-0 h-px" style={{ background: `linear-gradient(90deg, transparent, ${theme.primary}55, transparent)` }} />
-              </div>
-              <div className="relative z-10 px-4 sm:px-6 py-3 sm:py-4">
-                <div className="flex items-center justify-between gap-3 mb-2">
-                  <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
-                    <h1 className="text-xl sm:text-2xl font-black text-white tracking-tight" style={{ fontFamily: 'Georgia, serif' }}>
-                      {selectedSeason.name}
-                    </h1>
-                    {seasonTrophies.filter(t => t.result === 'winner' || t.result === 'position-1').length > 0 && (
-                      <span className="px-2 py-0.5 rounded-lg font-black text-[10px] tracking-widest uppercase" style={{ background: '#f59e0b22', color: '#f59e0b', border: '1px solid #f59e0b44' }}>
-                        🏆 {seasonTrophies.filter(t => t.result === 'winner' || t.result === 'position-1').length}x CHAMPION
-                      </span>
-                    )}
-                  </div>
-                  <div className="flex items-center gap-1">
-                    <Button variant="ghost" size="sm" className="text-gray-500 hover:text-white p-1.5" onClick={() => setShowCompetitionSetup(true)} title="Edit Competitions">
-                      <Swords className="w-4 h-4" />
-                    </Button>
-                    <Button variant="ghost" size="sm" className="text-gray-500 hover:text-white p-1.5" onClick={() => {
-                      setEditSeasonName(selectedSeason.name || '');
-                      setEditTeamName(selectedSeason.team_name || '');
-                      setEditTeamColor(selectedSeason.team_color || theme.primary);
-                      setShowSeasonSettings(true);
-                    }} title="Season Settings">
-                      <Settings className="w-4 h-4" />
-                    </Button>
-                  </div>
+            {(() => {
+              const winnerCount = seasonTrophies.filter(t => t.result === 'winner' || t.result === 'position-1').length;
+              const mood = getSeasonMood(winnerCount);
+              const mc = mood.color;
+              return (
+              <div className="relative overflow-hidden border-b border-gray-800" style={{ background: '#080810' }}>
+                {/* Radial atmosphere */}
+                <div className="absolute inset-0 pointer-events-none">
+                  <div className="absolute inset-0" style={{ background: `radial-gradient(ellipse 90% 120% at 50% -10%, ${mc}18 0%, transparent 65%)` }} />
+                  <div className="absolute top-0 left-0 right-0 h-px" style={{ background: `linear-gradient(90deg, transparent, ${mc}66, transparent)`, animation: 'lineExpand 0.8s ease 0.1s both', transformOrigin: 'left' }} />
                 </div>
-                {/* Trophy chips */}
-                {seasonTrophies.length > 0 && (
-                  <div className="flex flex-wrap gap-1.5 mb-2">
-                    {seasonTrophies.map((t: any, i: number) => (
-                      <span key={i} className="rounded-lg font-bold border text-[10px] px-2 py-0.5"
-                        style={{ background: (t.result === 'winner' || t.result === 'position-1') ? '#f59e0b18' : '#9ca3af18', color: (t.result === 'winner' || t.result === 'position-1') ? '#f59e0b' : '#9ca3af', borderColor: (t.result === 'winner' || t.result === 'position-1') ? '#f59e0b44' : '#9ca3af44' }}>
-                        {(t.result === 'winner' || t.result === 'position-1') ? '🏆' : '🥈'} {t.competition}
-                      </span>
-                    ))}
-                  </div>
-                )}
-                {/* Stat grid */}
-                {matches.length > 0 && (
-                  <div className="grid grid-cols-8 gap-px rounded-lg overflow-hidden" style={{ background: '#1f2937' }}>
-                    {[
-                      ['W', seasonWins, '#34d399'], ['D', seasonDraws, '#9ca3af'], ['L', seasonLosses, '#f87171'], ['Pts', seasonWins * 3 + seasonDraws, theme.primary],
-                      ['GF', seasonTotalGoalsFor, '#34d399'], ['GA', seasonTotalGoalsAgainst, '#f87171'], ['CS', matches.filter(m => m.goals_against === 0).length, '#34d399'],
-                      ['Win%', matches.length > 0 ? `${Math.round(seasonWins / matches.length * 100)}%` : '0%', '#f59e0b'],
-                    ].map(([label, value, color]) => (
-                      <div key={label as string} className="flex flex-col items-center justify-center py-2" style={{ background: '#0a0a15' }}>
-                        <div className="font-black text-xs sm:text-sm leading-none" style={{ color: color as string }}>{value}</div>
-                        <span className="uppercase tracking-widest text-[7px] sm:text-[8px] text-gray-500 font-semibold mt-0.5">{label}</span>
+                {/* Pitch lines bg */}
+                <svg viewBox="0 0 800 540" className="absolute inset-0 w-full h-full" preserveAspectRatio="xMidYMid slice" style={{ opacity: 0.05 }}>
+                  <rect x="40" y="30" width="720" height="480" fill="none" stroke={mc} strokeWidth="2" />
+                  <line x1="400" y1="30" x2="400" y2="510" stroke={mc} strokeWidth="2" />
+                  <circle cx="400" cy="270" r="70" fill="none" stroke={mc} strokeWidth="2" />
+                  <rect x="40" y="150" width="130" height="240" fill="none" stroke={mc} strokeWidth="2" />
+                  <rect x="630" y="150" width="130" height="240" fill="none" stroke={mc} strokeWidth="2" />
+                </svg>
+                {/* Particles */}
+                <div className="absolute inset-0 pointer-events-none overflow-hidden">
+                  {Array.from({ length: 10 }, (_, i) => (
+                    <div key={i} className="absolute rounded-full" style={{ left: `${(i * 41 + 5) % 94}%`, bottom: -8, width: 2 + (i % 3), height: 2 + (i % 3), background: i % 3 === 0 ? 'white' : mc, opacity: 0, animation: `floatUp ${5 + (i % 4)}s ease-in ${(i * 0.5) % 7}s infinite` }} />
+                  ))}
+                </div>
+                {/* Watermark year - desktop */}
+                <div className="absolute right-0 top-0 bottom-0 items-center pr-5 select-none pointer-events-none hidden lg:flex" style={{ fontSize: '5rem', fontWeight: 900, color: mc + '08', fontFamily: 'Georgia,serif', lineHeight: 1 }}>
+                  {selectedSeason.name}
+                </div>
+                <div className="relative z-10 px-4 sm:px-6 py-3 sm:py-4">
+                  {/* Main row */}
+                  <div className="flex items-center gap-3 sm:gap-4 mb-2">
+                    {/* Animated badge */}
+                    <div className="relative flex-shrink-0" style={{ width: 48, height: 48 }}>
+                      <div className="absolute inset-0 rounded-full border-2 border-dashed" style={{ borderColor: mc + '33', animation: 'spinSlow 20s linear infinite' }} />
+                      <div className="absolute inset-1 rounded-full flex items-center justify-center" style={{ background: mc + '11', border: `1.5px solid ${mc}55` }}>
+                        <span className="font-black text-xs" style={{ color: mc, fontFamily: 'Georgia,serif' }}>{winnerCount > 0 ? '🏆' : seasonWins > seasonLosses ? '📈' : '📋'}</span>
                       </div>
-                    ))}
-                  </div>
-                )}
-                {/* Form bar */}
-                {matches.length > 0 && (
-                  <div className="flex items-center gap-2 mt-2">
-                    <span className="uppercase tracking-widest text-[9px] text-gray-500 font-semibold">Form</span>
-                    <div className="flex gap-0.5">
-                      {matches.slice(-10).map((m, i) => {
-                        const r = m.goals_for > m.goals_against ? 'W' : m.goals_for < m.goals_against ? 'L' : 'D';
-                        const c = r === 'W' ? '#34d399' : r === 'L' ? '#f87171' : '#9ca3af';
-                        return <div key={i} className="rounded-sm flex-shrink-0" style={{ width: 6, height: 16, background: c + '88', borderBottom: `2px solid ${c}` }} />;
-                      })}
+                    </div>
+                    {/* Title */}
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap mb-0.5">
+                        <h2 className="font-black text-xl sm:text-2xl text-white tracking-tight" style={{ fontFamily: 'Georgia, serif', letterSpacing: '-0.03em' }}>{selectedSeason.name}</h2>
+                        <div className="px-2 py-0.5 rounded-lg font-black text-[10px] tracking-widest uppercase" style={{ background: mc + '22', color: mc, border: `1px solid ${mc}44` }}>{mood.label}</div>
+                      </div>
+                      <div className="text-xs italic hidden sm:block" style={{ color: '#6b7280', fontFamily: 'Georgia,serif' }}>
+                        {selectedSeason.team_name ? (TEAM_ENGLISH_NAMES[selectedSeason.team_name] || selectedSeason.team_name) : ''}
+                      </div>
+                    </div>
+                    {/* Settings */}
+                    <div className="flex items-center gap-1 flex-shrink-0">
+                      <Button variant="ghost" size="sm" className="text-gray-500 hover:text-white p-1.5" onClick={() => setShowCompetitionSetup(true)} title="Edit Competitions"><Swords className="w-4 h-4" /></Button>
+                      <Button variant="ghost" size="sm" className="text-gray-500 hover:text-white p-1.5" onClick={() => { setEditSeasonName(selectedSeason.name || ''); setEditTeamName(selectedSeason.team_name || ''); setEditTeamColor(selectedSeason.team_color || theme.primary); setShowSeasonSettings(true); }} title="Season Settings"><Settings className="w-4 h-4" /></Button>
                     </div>
                   </div>
-                )}
+                  {/* Trophy chips */}
+                  {seasonTrophies.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5 mb-2">
+                      {seasonTrophies.map((t: any, i: number) => {
+                        const isWinner = t.result === 'winner' || t.result === 'position-1';
+                        return (
+                          <span key={i} className="text-xs px-2.5 py-1 rounded-xl font-bold border"
+                            style={{ background: isWinner ? mc + '18' : '#9ca3af18', color: isWinner ? mc : '#9ca3af', borderColor: isWinner ? mc + '44' : '#9ca3af44', animation: isWinner && winnerCount > 0 ? `trophyBounce 2.5s ease-in-out ${1.2 + i * 0.2}s infinite` : undefined }}>
+                            {isWinner ? '🏆' : '🥈'} {t.competition}
+                          </span>
+                        );
+                      })}
+                    </div>
+                  )}
+                  {/* Stat grid */}
+                  {matches.length > 0 && (
+                    <div className="grid grid-cols-8 lg:grid-cols-7 gap-px rounded-xl overflow-hidden" style={{ background: '#1f2937' }}>
+                      {(window.innerWidth >= 1024 ? [
+                        ['W–D–L', `${seasonWins}–${seasonDraws}–${seasonLosses}`, null], ['Points', seasonWins * 3 + seasonDraws, mc],
+                        ['Goals For', seasonTotalGoalsFor, '#34d399'], ['Goals Against', seasonTotalGoalsAgainst, '#f87171'],
+                        ['Clean Sheets', matches.filter(m => m.goals_against === 0).length, '#34d399'],
+                        ['Win Rate', `${Math.round(seasonWins / matches.length * 100)}%`, mc],
+                        ['Season Rtg', teamStats?.avg_rating ? Number(teamStats.avg_rating).toFixed(1) : '—', '#f59e0b'],
+                      ] : [
+                        ['W', seasonWins, '#34d399'], ['D', seasonDraws, '#9ca3af'], ['L', seasonLosses, '#f87171'], ['Pts', seasonWins * 3 + seasonDraws, mc],
+                        ['GF', seasonTotalGoalsFor, '#34d399'], ['GA', seasonTotalGoalsAgainst, '#f87171'], ['CS', matches.filter(m => m.goals_against === 0).length, '#34d399'],
+                        ['Win%', `${Math.round(seasonWins / matches.length * 100)}%`, '#f59e0b'],
+                      ]).map(([label, value, color]) => (
+                        <div key={label as string} className="flex flex-col items-center justify-center py-2 sm:py-2.5" style={{ background: '#0a0a0f' }}>
+                          <div className="font-black leading-none mb-0.5" style={{ fontSize: window.innerWidth >= 1024 ? '1.1rem' : '0.85rem', color: (color as string) || '#fff' }}>{value}</div>
+                          <div className="uppercase tracking-widest font-semibold text-center" style={{ fontSize: '0.55rem', color: '#4b5563' }}>{label}</div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  {/* Form bar */}
+                  {matches.length > 0 && (
+                    <div className="flex items-center gap-2 mt-2">
+                      <span className="text-[9px] uppercase tracking-widest text-gray-600 font-semibold">Form</span>
+                      <div className="flex gap-1 items-end">
+                        {matches.slice(-10).map((m, i) => {
+                          const r = m.goals_for > m.goals_against ? 'W' : m.goals_for < m.goals_against ? 'L' : 'D';
+                          const c = r === 'W' ? '#34d399' : r === 'L' ? '#f87171' : '#9ca3af';
+                          return <div key={i} className="rounded-sm flex-shrink-0" style={{ width: 8, height: 20, background: c + '99', borderBottom: `2px solid ${c}`, opacity: 0, animation: `dotPop 0.3s ease ${0.05 * i}s forwards` }} />;
+                        })}
+                      </div>
+                    </div>
+                  )}
+                </div>
+                {/* Shimmer bottom border */}
+                <div className="absolute bottom-0 left-0 right-0 h-px" style={{ background: `linear-gradient(90deg, transparent, ${mc}44, transparent)`, backgroundSize: '200% auto', animation: 'shimmer 2s linear 0.8s infinite' }} />
               </div>
-            </div>
+              );
+            })()}
 
             {/* Prev/Next Season Nav */}
             {seasons.length > 1 && (
