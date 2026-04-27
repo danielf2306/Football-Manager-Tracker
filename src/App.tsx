@@ -18494,26 +18494,6 @@ GOOGLE_API_KEY=your_api_key`}
   );
 }
 
-function StatCard({ title, value, icon, subtitle, trend, onClick }: { title: string, value: string | number, icon: React.ReactNode, subtitle?: string, trend?: string, onClick?: () => void }) {
-  return (
-    <div
-      className={`bg-[#12121c] rounded-xl border border-gray-800 hover:border-gray-700 transition-colors shadow-lg shadow-black/20 p-5 ${onClick ? 'cursor-pointer' : ''}`}
-      onClick={onClick}
-    >
-      <div className="flex justify-between items-start mb-4">
-        <p className="text-sm font-medium text-gray-400">{title}</p>
-        <div className="p-2 bg-gray-800/50 rounded-lg">
-          {icon}
-        </div>
-      </div>
-      <div className="flex items-baseline gap-2">
-        <h3 className="text-2xl font-bold text-white">{value}</h3>
-      </div>
-      {subtitle && <p className="text-xs text-gray-500 mt-1">{subtitle}</p>}
-    </div>
-  );
-}
-
 function StreakItem({ label, value, suffix, icon, onClick }: { label: string, value: number, suffix: string, icon: React.ReactNode, onClick?: () => void }) {
   return (
     <div className={`p-4 flex items-center justify-between hover:bg-gray-800/40 transition-colors ${onClick ? 'cursor-pointer' : ''}`} onClick={onClick}>
