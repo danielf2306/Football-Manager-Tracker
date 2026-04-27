@@ -3878,12 +3878,11 @@ app.post('/api/seasons/:id/competitions', async (req, res) => {
   if (!Array.isArray(competitions)) return res.status(400).json({ error: 'competitions must be an array' });
 
   try {
+    const uniqueComps = [...new Set(competitions.filter((c: any) => c && typeof c === 'string'))] as string[];
     await db.transaction(async (tx) => {
       await tx.run('DELETE FROM season_competitions WHERE season_id = ?', req.params.id);
-      for (const comp of competitions) {
-        if (comp && typeof comp === 'string') {
-          await tx.run('INSERT INTO season_competitions (season_id, competition) VALUES (?, ?)', req.params.id, comp);
-        }
+      for (const comp of uniqueComps) {
+        await tx.run('INSERT INTO season_competitions (season_id, competition) VALUES (?, ?)', req.params.id, comp);
       }
     });
     const comps = await db.all('SELECT * FROM season_competitions WHERE season_id = ?', req.params.id);

@@ -4156,6 +4156,14 @@ export default function App() {
         [data-theme="light"] .bg-\\[\\#0e0e1a\\]{background:#ffffff !important}
         [data-theme="light"] .bg-\\[\\#0f0f1a\\]{background:#f9fafb !important}
         [data-theme="light"] .bg-\\[\\#0d0d1c\\]{background:#ffffff !important}
+        [data-theme="light"] .bg-\\[\\#1a1a2e\\]{background:#ffffff !important}
+        [data-theme="light"] .bg-\\[\\#10101c\\]{background:#f9fafb !important}
+        [data-theme="light"] .bg-\\[\\#080810\\]{background:#f3f4f6 !important}
+        [data-theme="light"] .bg-\\[\\#070710\\]{background:#f3f4f6 !important}
+        [data-theme="light"] .bg-\\[\\#0c0c14\\]{background:#f9fafb !important}
+        [data-theme="light"] .bg-\\[\\#05050e\\]{background:#f3f4f6 !important}
+        [data-theme="light"] .bg-\\[\\#060610\\]{background:#f3f4f6 !important}
+        [data-theme="light"] .bg-\\[\\#08080f\\]{background:#f3f4f6 !important}
         [data-theme="light"] .border-gray-800{border-color:#e5e7eb !important}
         [data-theme="light"] .border-gray-700{border-color:#d1d5db !important}
         [data-theme="light"] .text-gray-500{color:#6b7280 !important}
@@ -4989,7 +4997,7 @@ export default function App() {
 
         {/* ── Save Picker ── */}
         {!selectedSave && showSavesList && (
-          <div className="relative max-w-4xl mx-auto w-full py-8 px-3 sm:px-4">
+          <div className="relative max-w-4xl lg:max-w-6xl mx-auto w-full py-8 px-3 sm:px-4 lg:px-8">
             {/* Pitch lines bg */}
             <div className="absolute inset-0 pointer-events-none overflow-hidden" style={{ opacity: 0.03 }}>
               <svg viewBox="0 0 800 540" className="w-full h-full" preserveAspectRatio="xMidYMid slice">
@@ -11988,7 +11996,7 @@ export default function App() {
                         <h2 className="font-black text-white tracking-tight" style={{ fontSize: 'clamp(1.3rem, 3vw, 2.4rem)', fontFamily: 'Georgia, serif', letterSpacing: '-0.02em' }}>{selectedSeason.name}</h2>
                         <div className="px-2 py-0.5 rounded-lg font-black text-[10px] tracking-widest uppercase" style={{ background: mc + '22', color: mc, border: `1px solid ${mc}44` }}>{mood.label}</div>
                       </div>
-                      <div className="text-xs italic hidden sm:block" style={{ color: '#6b7280', fontFamily: 'Georgia,serif' }}>
+                      <div className="text-xs italic hidden sm:block lg:hidden" style={{ color: '#6b7280', fontFamily: 'Georgia,serif' }}>
                         {selectedSeason.team_name ? (TEAM_ENGLISH_NAMES[selectedSeason.team_name] || selectedSeason.team_name) : ''}
                       </div>
                     </div>
