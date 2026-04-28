@@ -4152,7 +4152,7 @@ export default function App() {
   const showDesktopSidebar = !!selectedSave;
 
   return (
-    <div data-theme={isDarkMode ? 'dark' : 'light'} className={cn("min-h-[100dvh] font-sans transition-colors duration-300", isDarkMode ? "text-gray-100 bg-[#0a0a0f]" : "text-gray-900")} style={{ '--team-color': theme.primary, ...(isDarkMode ? {} : { background: `linear-gradient(135deg, ${theme.primary}08 0%, #f8faf9 30%, #ffffff 60%, ${theme.primary}05 100%)` }) } as any} onClick={() => { if (showBgPicker) setShowBgPicker(false); if (showMobileMenu) setShowMobileMenu(false); if (showHeroMenu) setShowHeroMenu(false); }}>
+    <div data-theme={isDarkMode ? 'dark' : 'light'} className={cn("min-h-[100dvh] font-sans transition-colors duration-300", isDarkMode ? "text-gray-100 bg-[#0a0a0f]" : "text-gray-900")} style={{ '--team-color': theme.primary, ...(isDarkMode ? {} : { background: '#f0f4f8' }) } as any} onClick={() => { if (showBgPicker) setShowBgPicker(false); if (showMobileMenu) setShowMobileMenu(false); if (showHeroMenu) setShowHeroMenu(false); }}>
       <style>{`
         ::-webkit-scrollbar{width:6px;height:6px}
         ::-webkit-scrollbar-track{background:transparent}
@@ -4172,37 +4172,39 @@ export default function App() {
         @keyframes starTwinkle{0%,100%{opacity:.2;transform:scale(1)}50%{opacity:1;transform:scale(1.4)}}
         @keyframes crownFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
         @keyframes trophySway{0%,100%{transform:rotate(-3deg) translateY(0)}50%{transform:rotate(3deg) translateY(-5px)}}
-        [data-theme="light"] .bg-\\[\\#12121c\\]{background:color-mix(in srgb, var(--team-color) 3%, #ffffff) !important}
-        [data-theme="light"] .bg-\\[\\#12121c\\]\\/80{background:color-mix(in srgb, var(--team-color) 3%, rgba(255,255,255,0.95)) !important}
-        [data-theme="light"] .bg-\\[\\#0a0a15\\]{background:color-mix(in srgb, var(--team-color) 4%, #f8faf9) !important}
-        [data-theme="light"] .bg-\\[\\#0a0a0f\\]{background:color-mix(in srgb, var(--team-color) 3%, #f5f7f6) !important}
-        [data-theme="light"] .bg-\\[\\#0e0e1a\\]{background:color-mix(in srgb, var(--team-color) 3%, #ffffff) !important}
-        [data-theme="light"] .bg-\\[\\#0f0f1a\\]{background:color-mix(in srgb, var(--team-color) 4%, #f8faf9) !important}
-        [data-theme="light"] .bg-\\[\\#0d0d1c\\]{background:color-mix(in srgb, var(--team-color) 3%, #ffffff) !important}
-        [data-theme="light"] .bg-\\[\\#1a1a2e\\]{background:color-mix(in srgb, var(--team-color) 3%, #ffffff) !important}
-        [data-theme="light"] .bg-\\[\\#10101c\\]{background:color-mix(in srgb, var(--team-color) 4%, #f8faf9) !important}
-        [data-theme="light"] .bg-\\[\\#080810\\]{background:color-mix(in srgb, var(--team-color) 3%, #f5f7f6) !important}
-        [data-theme="light"] .bg-\\[\\#070710\\]{background:#f3f4f6 !important}
-        [data-theme="light"] .bg-\\[\\#0c0c14\\]{background:#f9fafb !important}
-        [data-theme="light"] .bg-\\[\\#05050e\\]{background:#f3f4f6 !important}
-        [data-theme="light"] .bg-\\[\\#060610\\]{background:#f3f4f6 !important}
-        [data-theme="light"] .bg-\\[\\#08080f\\]{background:#f3f4f6 !important}
-        [data-theme="light"] .border-gray-800{border-color:color-mix(in srgb, var(--team-color) 8%, #e5e7eb) !important}
-        [data-theme="light"] .border-gray-700{border-color:color-mix(in srgb, var(--team-color) 8%, #d1d5db) !important}
-        [data-theme="light"] .text-gray-500{color:#6b7280 !important}
-        [data-theme="light"] .text-gray-400{color:#6b7280 !important}
-        [data-theme="light"] .text-gray-300{color:#4b5563 !important}
-        [data-theme="light"] [style*="background: #12121c"],[data-theme="light"] [style*="background:#12121c"],[data-theme="light"] [style*="background: rgb(18, 18, 28)"]{background:#ffffff !important}
-        [data-theme="light"] [style*="background: #0a0a0f"],[data-theme="light"] [style*="background:#0a0a0f"]{background:#f3f4f6 !important}
+        [data-theme="light"] .bg-\\[\\#12121c\\]{background:#ffffff !important}
+        [data-theme="light"] .bg-\\[\\#12121c\\]\\/80{background:rgba(255,255,255,0.92) !important}
+        [data-theme="light"] .bg-\\[\\#0a0a15\\]{background:#e8eef5 !important}
+        [data-theme="light"] .bg-\\[\\#0a0a0f\\]{background:#f0f4f8 !important}
+        [data-theme="light"] .bg-\\[\\#0e0e1a\\]{background:#ffffff !important}
+        [data-theme="light"] .bg-\\[\\#0f0f1a\\]{background:#f8fafc !important}
+        [data-theme="light"] .bg-\\[\\#0d0d1c\\]{background:#ffffff !important}
+        [data-theme="light"] .bg-\\[\\#1a1a2e\\]{background:#ffffff !important}
+        [data-theme="light"] .bg-\\[\\#10101c\\]{background:#f8fafc !important}
+        [data-theme="light"] .bg-\\[\\#080810\\]{background:#e8eef5 !important}
+        [data-theme="light"] .bg-\\[\\#070710\\]{background:#f0f4f8 !important}
+        [data-theme="light"] .bg-\\[\\#0c0c14\\]{background:#f8fafc !important}
+        [data-theme="light"] .bg-\\[\\#05050e\\]{background:#f0f4f8 !important}
+        [data-theme="light"] .bg-\\[\\#060610\\]{background:#f0f4f8 !important}
+        [data-theme="light"] .bg-\\[\\#08080f\\]{background:#e8eef5 !important}
+        [data-theme="light"] .border-gray-800{border-color:#dde3ec !important}
+        [data-theme="light"] .border-gray-700{border-color:#d1d5db !important}
+        [data-theme="light"] .text-gray-500{color:#475569 !important}
+        [data-theme="light"] .text-gray-400{color:#475569 !important}
+        [data-theme="light"] .text-gray-300{color:#334155 !important}
+        [data-theme="light"] .text-gray-600{color:#334155 !important}
+        [data-theme="light"] .text-white{color:#0f172a !important}
+        [data-theme="light"] .hover\\:bg-white\\/5:hover{background:rgba(0,0,0,0.04) !important}
+        [data-theme="light"] .hover\\:bg-white\\/10:hover{background:rgba(0,0,0,0.06) !important}
+        [data-theme="light"] .hover\\:bg-gray-800\\/30:hover{background:rgba(0,0,0,0.04) !important}
+        [data-theme="light"] .hover\\:bg-gray-800\\/40:hover{background:rgba(0,0,0,0.04) !important}
+        [data-theme="light"] .shadow-lg{box-shadow:0 1px 4px rgba(0,0,0,0.06),0 4px 20px rgba(0,0,0,0.04) !important}
+        [data-theme="light"] .shadow-black\\/30,[data-theme="light"] .shadow-black\\/20{box-shadow:0 1px 4px rgba(0,0,0,0.06) !important}
+        [data-theme="light"] [style*="background: #12121c"],[data-theme="light"] [style*="background:#12121c"]{background:#ffffff !important}
+        [data-theme="light"] [style*="background: #0a0a0f"],[data-theme="light"] [style*="background:#0a0a0f"]{background:#f0f4f8 !important}
         [data-theme="light"] [style*="background: #0e0e1a"],[data-theme="light"] [style*="background:#0e0e1a"]{background:#ffffff !important}
         [data-theme="light"] [style*="background: #1a1a2e"],[data-theme="light"] [style*="background:#1a1a2e"]{background:#ffffff !important}
-        [data-theme="light"] [style*="background: #0f0f1a"],[data-theme="light"] [style*="background:#0f0f1a"]{background:#f9fafb !important}
-        [data-theme="light"] [style*="border-color: #1f2937"],[data-theme="light"] [style*="borderColor:#1f2937"]{border-color:#e5e7eb !important}
-        [data-theme="light"] .text-gray-600{color:#4b5563 !important}
-        [data-theme="light"] .text-white{color:#111827 !important}
-        [data-theme="light"] .hover\\:bg-white\\/5:hover{background:rgba(0,0,0,0.05) !important}
-        [data-theme="light"] .hover\\:bg-gray-800\\/30:hover{background:rgba(0,0,0,0.05) !important}
-        [data-theme="light"] .hover\\:bg-gray-800\\/40:hover{background:rgba(0,0,0,0.05) !important}
+        [data-theme="light"] [style*="background: #0f0f1a"],[data-theme="light"] [style*="background:#0f0f1a"]{background:#f8fafc !important}
       `}</style>
 
       {/* ── Desktop Sidebar ── */}
@@ -6945,6 +6947,7 @@ export default function App() {
                     <button onClick={() => { setIsCreatingSeason(true); setSeasonCreateMode('choose'); }}
                       className="hidden lg:flex items-center px-4 py-2.5 rounded-xl border font-bold text-sm transition-all hover:border-gray-600 hover:text-white"
                       style={{ background: isDarkMode ? '#12121c' : '#f9fafb', borderColor: isDarkMode ? '#1f2937' : '#d1d5db', color: isDarkMode ? '#6b7280' : '#4b5563' }}>+ Add Season</button>
+                    <button onClick={() => setIsDarkMode(!isDarkMode)} className="w-8 h-8 lg:w-10 lg:h-10 rounded-xl flex items-center justify-center text-sm transition-all hover:scale-110" style={{ background: isDarkMode ? '#12121c' : '#f9fafb', border: `1px solid ${isDarkMode ? '#1f2937' : '#d1d5db'}` }} title={isDarkMode ? 'Light Mode' : 'Dark Mode'}>{isDarkMode ? '☀️' : '🌙'}</button>
                     <button className="w-8 h-8 lg:w-10 lg:h-10 rounded-xl flex items-center justify-center text-sm transition-all hover:bg-white/10" style={{ background: isDarkMode ? '#12121c' : '#f9fafb', border: `1px solid ${isDarkMode ? '#1f2937' : '#d1d5db'}`, color: isDarkMode ? '#9ca3af' : '#4b5563' }} onClick={() => handleExport()} title="Export">📤</button>
                     <div className="relative">
                       <button onClick={(e) => { e.stopPropagation(); setShowHeroMenu(!showHeroMenu); }}
