@@ -18022,28 +18022,28 @@ GOOGLE_API_KEY=your_api_key`}
               <div className="px-5 py-4 border-b border-gray-800 flex items-center justify-between">
                 <h3 className="text-lg font-bold text-white flex items-center gap-2">
                   <Sparkles className="w-5 h-5" style={{ color: theme.primary }} />
-                  What If Simulator
+                  What If — League Only
                 </h3>
                 <button onClick={() => setShowWhatIf(false)} className="text-gray-500 hover:text-white"><X className="w-5 h-5" /></button>
               </div>
               <div className="p-5 max-h-[75vh] overflow-y-auto">
                 {(() => {
-                  const currentWins = matches.filter(m => m.goals_for > m.goals_against).length;
-                  const currentDraws = matches.filter(m => m.goals_for === m.goals_against).length;
-                  const currentLosses = matches.filter(m => m.goals_for < m.goals_against).length;
+                  const leagueMatches = matches.filter(m => LEAGUE_COMPETITIONS.has(m.competition));
+                  const leagueName = leagueMatches.length > 0 ? leagueMatches[0].competition : 'League';
+                  const currentWins = leagueMatches.filter(m => m.goals_for > m.goals_against).length;
+                  const currentDraws = leagueMatches.filter(m => m.goals_for === m.goals_against).length;
+                  const currentLosses = leagueMatches.filter(m => m.goals_for < m.goals_against).length;
                   const currentPoints = currentWins * 3 + currentDraws;
 
                   let simWins = currentWins, simDraws = currentDraws, simLosses = currentLosses;
-                  matches.forEach(m => {
+                  leagueMatches.forEach(m => {
                     const change = whatIfChanges[m.id];
                     if (!change) return;
                     const origResult = m.goals_for > m.goals_against ? 'W' : m.goals_for < m.goals_against ? 'L' : 'D';
                     if (origResult === change) return;
-                    // Remove original
                     if (origResult === 'W') simWins--;
                     else if (origResult === 'D') simDraws--;
                     else simLosses--;
-                    // Add new
                     if (change === 'W') simWins++;
                     else if (change === 'D') simDraws++;
                     else simLosses++;
@@ -18070,9 +18070,9 @@ GOOGLE_API_KEY=your_api_key`}
                           )}
                         </div>
                       </div>
-                      <p className="text-xs text-gray-500">Click on a result to change it:</p>
+                      <p className="text-xs text-gray-500">{leagueName} matches only — click on a result to change it:</p>
                       <div className="space-y-1 max-h-96 overflow-y-auto">
-                        {matches.map(m => {
+                        {leagueMatches.map(m => {
                           const origResult = m.goals_for > m.goals_against ? 'W' : m.goals_for < m.goals_against ? 'L' : 'D';
                           const change = whatIfChanges[m.id];
                           const activeResult = change || origResult;
