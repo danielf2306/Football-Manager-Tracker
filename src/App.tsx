@@ -4206,6 +4206,9 @@ export default function App() {
         [data-theme="light"] .hover\\:bg-gray-800\\/40:hover{background:rgba(0,0,0,0.04) !important}
         [data-theme="light"] .shadow-lg{box-shadow:0 1px 4px rgba(0,0,0,0.06),0 4px 20px rgba(0,0,0,0.04) !important}
         [data-theme="light"] .shadow-black\\/30,[data-theme="light"] .shadow-black\\/20{box-shadow:0 1px 4px rgba(0,0,0,0.06) !important}
+        [data-theme="light"] .divide-gray-800\\/50>:not(:first-child){border-color:rgba(221,227,236,0.5) !important}
+        [data-theme="light"] .divide-gray-800\\/30>:not(:first-child){border-color:rgba(221,227,236,0.3) !important}
+        [data-theme="light"] .divide-gray-800\\/80>:not(:first-child){border-color:rgba(221,227,236,0.8) !important}
         [data-theme="light"] [style*="background: #12121c"],[data-theme="light"] [style*="background:#12121c"]{background:#ffffff !important}
         [data-theme="light"] [style*="background: #0a0a0f"],[data-theme="light"] [style*="background:#0a0a0f"]{background:#f0f4f8 !important}
         [data-theme="light"] [style*="background: #0e0e1a"],[data-theme="light"] [style*="background:#0e0e1a"]{background:#ffffff !important}
@@ -5556,7 +5559,7 @@ export default function App() {
                   <div key={i} className="absolute rounded-full" style={{
                     left: `${(i * 73 + 11) % 100}%`, top: `${(i * 57 + 23) % 100}%`,
                     width: 1 + (i % 3) * 0.5, height: 1 + (i % 3) * 0.5,
-                    background: i % 5 === 0 ? '#f59e0b' : i % 7 === 0 ? theme.primary : '#fff',
+                    background: i % 5 === 0 ? (isDarkMode ? '#f59e0b' : '#d97706') : i % 7 === 0 ? theme.primary : (isDarkMode ? '#fff' : '#d97706'),
                     animation: `starTwinkle ${2 + (i % 4)}s ease-in-out ${(i * 0.3) % 5}s infinite`,
                   }} />
                 ))}
@@ -5567,7 +5570,7 @@ export default function App() {
                   <div key={i} className="absolute rounded-full" style={{
                     left: `${(i * 43 + 7) % 94}%`, bottom: -6,
                     width: 2 + (i % 3), height: 2 + (i % 3),
-                    background: i % 3 === 0 ? '#f59e0b' : theme.primary,
+                    background: i % 3 === 0 ? (isDarkMode ? '#f59e0b' : '#d97706') : theme.primary,
                     opacity: 0, animation: `floatUp ${6 + (i % 5)}s ease-in ${(i * 0.6) % 8}s infinite`,
                   }} />
                 ))}
@@ -5582,23 +5585,23 @@ export default function App() {
                 <div className="flex justify-center mb-3">
                   <div className="relative" style={{ animation: 'crownFloat 4s ease-in-out infinite' }}>
                     {[0, 1, 2].map(i => (
-                      <div key={i} className="absolute inset-0 rounded-full border pointer-events-none" style={{ borderColor: '#f59e0b', opacity: 0, animation: `ringPulse 2.5s ease-out ${i * 0.7}s infinite` }} />
+                      <div key={i} className="absolute inset-0 rounded-full border pointer-events-none" style={{ borderColor: isDarkMode ? '#f59e0b' : '#d97706', opacity: 0, animation: `ringPulse 2.5s ease-out ${i * 0.7}s infinite` }} />
                     ))}
-                    <TeamBadge teamName={hallOfFameData.teamName} size={80} glow style={{ filter: 'drop-shadow(0 0 16px #f59e0b66)' }} />
+                    <TeamBadge teamName={hallOfFameData.teamName} size={80} glow style={{ filter: isDarkMode ? 'drop-shadow(0 0 16px #f59e0b66)' : 'drop-shadow(0 0 12px #d9770644)' }} />
                   </div>
                 </div>
                 {/* Team name */}
-                <div className="text-[10px] uppercase tracking-[0.4em] font-bold mb-2" style={{ color: '#f59e0b' }}>
+                <div className="text-[10px] uppercase tracking-[0.4em] font-bold mb-2" style={{ color: isDarkMode ? '#f59e0b' : '#d97706' }}>
                   {TEAM_ENGLISH_NAMES[hallOfFameData.teamName] || hallOfFameData.teamName}
                 </div>
                 {/* Title with gold gradient */}
                 <h1 className="font-black leading-none mb-1" style={{
                   fontSize: 'clamp(2rem, 5vw, 3rem)', fontFamily: 'Georgia,serif',
-                  background: 'linear-gradient(135deg, #fbbf24 0%, #fff 40%, #f59e0b 70%, #fbbf24 100%)',
+                  background: isDarkMode ? 'linear-gradient(135deg, #fbbf24 0%, #fff 40%, #f59e0b 70%, #fbbf24 100%)' : 'linear-gradient(135deg, #d97706 0%, #b45309 40%, #d97706 70%, #92400e 100%)',
                   backgroundClip: 'text', WebkitBackgroundClip: 'text', color: 'transparent',
                   backgroundSize: '200% auto', animation: 'shimmer 4s linear infinite',
                 }}>Hall of Fame</h1>
-                <p className="text-sm italic mb-5" style={{ color: '#4b5563', fontFamily: 'Georgia,serif' }}>"Where legends are eternal"</p>
+                <p className="text-sm italic mb-5" style={{ color: isDarkMode ? '#4b5563' : '#64748b', fontFamily: 'Georgia,serif' }}>"Where legends are eternal"</p>
                 {/* Summary stats */}
                 <div className="flex items-center justify-center gap-6 sm:gap-8">
                   {[
@@ -5609,8 +5612,8 @@ export default function App() {
                   ].map(([icon, val, label]) => (
                     <div key={label as string} className="flex flex-col items-center gap-0.5">
                       <span className="text-lg">{icon}</span>
-                      <span className="font-black text-xl sm:text-2xl leading-none" style={{ color: '#f59e0b', fontFamily: 'Georgia,serif' }}>{val}</span>
-                      <span className="text-[9px] uppercase tracking-widest" style={{ color: '#374151' }}>{label}</span>
+                      <span className="font-black text-xl sm:text-2xl leading-none" style={{ color: isDarkMode ? '#f59e0b' : '#d97706', fontFamily: 'Georgia,serif' }}>{val}</span>
+                      <span className="text-[9px] uppercase tracking-widest" style={{ color: isDarkMode ? '#374151' : '#64748b' }}>{label}</span>
                     </div>
                   ))}
                 </div>
@@ -5620,14 +5623,14 @@ export default function App() {
             </div>
 
             {/* Tabs - gold theme */}
-            <div className="flex justify-center gap-1.5 flex-wrap px-4 py-2.5 border-b" style={{ background: '#080812', borderColor: '#1a1a2e' }}>
+            <div className="flex justify-center gap-1.5 flex-wrap px-4 py-2.5 border-b" style={{ background: isDarkMode ? '#080812' : '#f8f5ee', borderColor: isDarkMode ? '#1a1a2e' : '#dde3ec' }}>
               {([['trophies', 'Trophies'], ['scorers', 'Top Scorers'], ['assists', 'Assists'], ['appearances', 'Appearances'], ['legends', 'Legends'], ['records', 'Records'], ['milestones', 'Milestones'], ['players', 'Search Players']] as const).map(([key, label]) => (
                 <button key={key} onClick={() => setHofTab(key)}
                   className="px-3 py-1.5 rounded-lg text-xs font-bold transition-all whitespace-nowrap"
                   style={{
-                    background: hofTab === key ? '#f59e0b22' : 'transparent',
+                    background: hofTab === key ? (isDarkMode ? '#f59e0b22' : '#d9770622') : 'transparent',
                     color: hofTab === key ? (isDarkMode ? '#f59e0b' : '#d97706') : (isDarkMode ? '#4b5563' : '#475569'),
-                    borderBottom: hofTab === key ? '2px solid #f59e0b' : '2px solid transparent',
+                    borderBottom: hofTab === key ? `2px solid ${isDarkMode ? '#f59e0b' : '#d97706'}` : '2px solid transparent',
                   }}>
                   {label}
                 </button>
