@@ -6944,8 +6944,8 @@ export default function App() {
                   <div className="flex items-center gap-1.5 lg:gap-2 flex-shrink-0">
                     <button onClick={() => { setIsCreatingSeason(true); setSeasonCreateMode('choose'); }}
                       className="hidden lg:flex items-center px-4 py-2.5 rounded-xl border font-bold text-sm transition-all hover:border-gray-600 hover:text-white"
-                      style={{ background: '#12121c', borderColor: '#1f2937', color: '#6b7280' }}>+ Add Season</button>
-                    <button className="w-8 h-8 lg:w-10 lg:h-10 rounded-xl flex items-center justify-center text-sm transition-all hover:bg-white/10" style={{ background: '#12121c', border: '1px solid #1f2937', color: '#9ca3af' }} onClick={() => handleExport()} title="Export">📤</button>
+                      style={{ background: isDarkMode ? '#12121c' : '#f9fafb', borderColor: isDarkMode ? '#1f2937' : '#d1d5db', color: isDarkMode ? '#6b7280' : '#4b5563' }}>+ Add Season</button>
+                    <button className="w-8 h-8 lg:w-10 lg:h-10 rounded-xl flex items-center justify-center text-sm transition-all hover:bg-white/10" style={{ background: isDarkMode ? '#12121c' : '#f9fafb', border: `1px solid ${isDarkMode ? '#1f2937' : '#d1d5db'}`, color: isDarkMode ? '#9ca3af' : '#4b5563' }} onClick={() => handleExport()} title="Export">📤</button>
                     <div className="relative">
                       <button onClick={(e) => { e.stopPropagation(); setShowHeroMenu(!showHeroMenu); }}
                         className="w-8 h-8 rounded-xl flex items-center justify-center font-black text-base transition-all hover:bg-white/10"
@@ -6986,13 +6986,13 @@ export default function App() {
                   {selectedSave && (
                     <button onClick={() => setShowSwitchClubDialog(true)}
                       className="flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-semibold transition-all hover:border-gray-500"
-                      style={{ background: '#12121c', borderColor: '#1f2937', color: '#6b7280' }}>
+                      style={{ background: isDarkMode ? '#12121c' : '#f9fafb', borderColor: isDarkMode ? '#1f2937' : '#d1d5db', color: isDarkMode ? '#6b7280' : '#4b5563' }}>
                       🔄 Switch Save
                     </button>
                   )}
                   <button onClick={() => { setSelectedSeason(null); setShowHallOfFame(true); if (!hallOfFameData) fetchHallOfFame(); }}
                     className="flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-semibold transition-all hover:border-amber-500/40"
-                    style={{ background: '#12121c', borderColor: '#1f2937', color: '#6b7280' }}>
+                    style={{ background: isDarkMode ? '#12121c' : '#f9fafb', borderColor: isDarkMode ? '#1f2937' : '#d1d5db', color: isDarkMode ? '#6b7280' : '#4b5563' }}>
                     🏛️ Hall of Fame
                   </button>
                 </div>
@@ -7014,7 +7014,7 @@ export default function App() {
                 <button key={s.label} className="bg-[#12121c] rounded-2xl border border-gray-800 p-4 flex flex-col gap-2 hover:border-gray-700 transition-colors"
                   onClick={() => setStatDetailModal({ label: s.label, statKey: s.key, unit: s.key === '__basic_winRate' ? '%' : undefined, higherIsBetter: s.higher })}>
                   <span className="uppercase tracking-widest text-[10px] text-gray-500 font-semibold">{s.label}</span>
-                  <span className="font-black leading-none" style={{ fontSize: 'clamp(2.1rem, 3vw, 2.4rem)', color: s.color || 'white', fontFamily: 'Georgia, serif' }}>{s.value}</span>
+                  <span className="font-black leading-none" style={{ fontSize: 'clamp(2.1rem, 3vw, 2.4rem)', color: s.color || undefined, fontFamily: 'Georgia, serif' }}>{s.value}</span>
                 </button>
               ))}
             </div>
@@ -7030,7 +7030,7 @@ export default function App() {
                 <button key={s.label} className="bg-[#12121c] rounded-2xl border border-gray-800 p-3 flex flex-col gap-1 hover:border-gray-700 transition-colors"
                   onClick={() => setStatDetailModal({ label: s.label, statKey: s.key, unit: s.key === '__basic_winRate' ? '%' : undefined, higherIsBetter: s.higher })}>
                   <span className="uppercase tracking-widest text-[9px] text-gray-500 font-semibold">{s.label}</span>
-                  <span className="text-2xl font-black" style={{ color: s.color || 'white' }}>{s.value}</span>
+                  <span className="text-2xl font-black" style={{ color: s.color || undefined }}>{s.value}</span>
                 </button>
               ))}
             </div>
@@ -12122,7 +12122,7 @@ export default function App() {
                             } catch {}
                           }}
                           className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-[10px] font-semibold transition-all hover:border-amber-500/40 mb-3"
-                          style={{ background: '#12121c', borderColor: '#1f2937', color: '#6b7280' }}>
+                          style={{ background: isDarkMode ? '#12121c' : '#f9fafb', borderColor: isDarkMode ? '#1f2937' : '#d1d5db', color: isDarkMode ? '#6b7280' : '#4b5563' }}>
                           🏁 End Season
                         </button>
                         )}
@@ -12264,7 +12264,7 @@ export default function App() {
             ].map(qa => (
               <button key={qa.label} onClick={qa.action}
                 className="flex items-center gap-3 px-4 py-3 rounded-2xl border text-left transition-all hover:border-gray-600 hover:bg-white/5"
-                style={{ background: '#12121c', borderColor: '#1f2937' }}>
+                style={{ background: isDarkMode ? '#12121c' : '#f9fafb', borderColor: isDarkMode ? '#1f2937' : '#d1d5db' }}>
                 <span className="text-base">{qa.icon}</span>
                 <span className="text-sm font-semibold text-white">{qa.label}</span>
               </button>
@@ -18713,7 +18713,7 @@ GOOGLE_API_KEY=your_api_key`}
 
       {/* Bottom Navigation - Mobile */}
       {selectedSave && (
-        <div className="fixed bottom-0 left-0 right-0 z-50 flex border-t flex-shrink-0 sm:hidden" style={{ background: '#0a0a0f', borderColor: '#1f2937' }}>
+        <div className="fixed bottom-0 left-0 right-0 z-50 flex border-t flex-shrink-0 sm:hidden" style={{ background: isDarkMode ? '#0a0a0f' : '#ffffff', borderColor: isDarkMode ? '#1f2937' : '#e5e7eb' }}>
           {[
             { id: 'home', icon: '🏠', label: 'HOME', action: () => { navigateToHome(); setShowHallOfFame(false); } },
             { id: 'season', icon: '📅', label: 'SEASON', action: () => { if (seasons.length > 0 && !selectedSeason) { const last = seasons[0]; setSelectedSeason(last); } } },
