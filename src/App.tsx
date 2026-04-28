@@ -4154,14 +4154,14 @@ export default function App() {
   return (
     <div data-theme={isDarkMode ? 'dark' : 'light'} className={cn("min-h-[100dvh] font-sans transition-colors duration-300", isDarkMode ? "text-gray-100 bg-[#0a0a0f]" : "text-gray-900")} style={{ '--team-color': theme.primary, ...(isDarkMode ? {} : { background: '#f0f4f8' }) } as any} onClick={() => { if (showBgPicker) setShowBgPicker(false); if (showMobileMenu) setShowMobileMenu(false); if (showHeroMenu) setShowHeroMenu(false); }}>
       <style>{`
-        ::-webkit-scrollbar{width:6px;height:6px}
+        ::-webkit-scrollbar{width:5px;height:5px}
         ::-webkit-scrollbar-track{background:transparent}
-        ::-webkit-scrollbar-thumb{background:#1f2937;border-radius:3px}
-        ::-webkit-scrollbar-thumb:hover{background:#374151}
-        [data-theme="light"] ::-webkit-scrollbar-thumb{background:#d1d5db}
-        [data-theme="light"] ::-webkit-scrollbar-thumb:hover{background:#9ca3af}
-        *{scrollbar-width:thin;scrollbar-color:#1f2937 transparent}
-        [data-theme="light"] *{scrollbar-color:#d1d5db transparent}
+        ::-webkit-scrollbar-thumb{background:rgba(0,0,0,0.15);border-radius:3px}
+        ::-webkit-scrollbar-thumb:hover{background:rgba(0,0,0,0.25)}
+        *{scrollbar-width:thin;scrollbar-color:rgba(0,0,0,0.15) transparent}
+        [data-theme="dark"] ::-webkit-scrollbar-thumb{background:#1f2937}
+        [data-theme="dark"] ::-webkit-scrollbar-thumb:hover{background:#374151}
+        [data-theme="dark"] *{scrollbar-color:#1f2937 transparent}
         @keyframes floatUp{0%{opacity:0;transform:translateY(0) scale(1)}10%{opacity:.6}85%{opacity:.3}100%{opacity:0;transform:translateY(-110vh) scale(.2)}}
         @keyframes fadeSlideUp{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:translateY(0)}}
         @keyframes barGrow{from{transform:scaleY(0)}to{transform:scaleY(1)}}
@@ -4900,7 +4900,7 @@ export default function App() {
           const shortName = teamName ? getTeamShortName(teamName) : 'FM';
           const englishName = TEAM_ENGLISH_NAMES[teamName] || teamName;
           return (
-          <div className="fixed inset-0 z-20 flex flex-col items-center justify-center overflow-hidden select-none" style={{ background: `radial-gradient(ellipse 80% 60% at 50% 40%, ${p}18 0%, #060608 70%)` }}>
+          <div className="fixed inset-0 z-20 flex flex-col items-center justify-center overflow-hidden select-none" style={{ background: isDarkMode ? `radial-gradient(ellipse 80% 60% at 50% 40%, ${p}18 0%, #060608 70%)` : `radial-gradient(ellipse 80% 60% at 50% 40%, ${p}14 0%, #f0f4f8 70%)` }}>
             <style>{`
               @keyframes floatUp { 0% { opacity:0; transform:translateY(0) scale(1); } 10% { opacity:0.7; } 80% { opacity:0.4; } 100% { opacity:0; transform:translateY(-100vh) scale(0.3); } }
               @keyframes slideUp { to { opacity:1; transform:translateY(0); } }
@@ -5543,7 +5543,7 @@ export default function App() {
         {!selectedSeason && showHallOfFame && hallOfFameData && (
           <div className="space-y-0">
             {/* Cinematic Hall Header */}
-            <div className="relative overflow-hidden" data-theme="dark" style={{ background: '#05050e', borderBottom: '1px solid #1a1a2e' }}>
+            <div className="relative overflow-hidden" style={{ background: isDarkMode ? '#05050e' : 'linear-gradient(180deg, #fef9ec 0%, #f0f4f8 100%)', borderBottom: isDarkMode ? '1px solid #1a1a2e' : '1px solid #dde3ec' }}>
               {/* Starfield */}
               <div className="absolute inset-0 pointer-events-none overflow-hidden">
                 {Array.from({ length: 40 }, (_, i) => (
@@ -6923,7 +6923,7 @@ export default function App() {
         {!selectedSeason && !showHallOfFame && teamOverviewData && (
           <div className="flex flex-col gap-4 sm:gap-6">
             {/* Team Overview Hero */}
-            <div className="relative overflow-hidden rounded-none -mx-1.5 sm:-mx-3 lg:-mx-6 mb-4" data-theme="dark" style={{ background: `linear-gradient(180deg, #0d1a12 0%, #0a0a0f 100%)`, borderBottom: `1px solid ${theme.primary}22` }}>
+            <div className="relative overflow-hidden rounded-none -mx-1.5 sm:-mx-3 lg:-mx-6 mb-4" style={{ background: isDarkMode ? `linear-gradient(180deg, #0d1a12 0%, #0a0a0f 100%)` : `linear-gradient(180deg, ${theme.primary}18 0%, #f0f4f8 100%)`, borderBottom: `1px solid ${isDarkMode ? theme.primary + '22' : '#dde3ec'}` }}>
               <svg viewBox="0 0 800 540" className="absolute inset-0 w-full h-full pointer-events-none" preserveAspectRatio="xMidYMid slice" style={{ opacity: 0.05 }}>
                 <rect x="40" y="30" width="720" height="480" fill="none" stroke={theme.primary} strokeWidth="2" />
                 <line x1="400" y1="30" x2="400" y2="510" stroke={theme.primary} strokeWidth="2" />
@@ -12024,7 +12024,7 @@ export default function App() {
               const mood = getSeasonMood(winnerCount, selectedSeason.league_position || undefined, !!selectedSeason.is_ended, theme.primary);
               const mc = mood.color;
               return (
-              <div className="relative overflow-hidden border-b border-gray-800" data-theme="dark" style={{ background: '#080810' }}>
+              <div className="relative overflow-hidden border-b border-gray-800" style={{ background: isDarkMode ? '#080810' : `linear-gradient(180deg, ${theme.primary}15 0%, #f0f4f8 100%)` }}>
                 {/* Radial atmosphere */}
                 <div className="absolute inset-0 pointer-events-none">
                   <div className="absolute inset-0 pointer-events-none" style={{ background: `radial-gradient(ellipse 90% 120% at 50% -10%, ${mc}18 0%, transparent 65%)` }} />
