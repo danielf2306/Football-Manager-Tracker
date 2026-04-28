@@ -3098,6 +3098,8 @@ export default function App() {
             assists: (v) => `reached ${v} assists!`,
             debut: () => 'made their debut!',
             appearances: (v) => `reached ${v} appearances!`,
+            first_clean_sheet: () => 'kept their first clean sheet!',
+            clean_sheets: (v) => `reached ${v} clean sheets!`,
           };
           const lines = milestonesList.map(m => `🏆 ${m.playerName} ${milestoneLabels[m.type]?.(m.value) || `milestone: ${m.value}`}`);
           successMsg += `\n\n${lines.join('\n')}`;

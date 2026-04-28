@@ -3612,27 +3612,75 @@ app.post('/api/upload-stats', async (req, res) => {
 
     // Detect milestones for players in this upload
     const milestones: { playerName: string; type: string; value: number }[] = [];
-    const GOAL_MILESTONES = [1, 25, 50, 75, 100, 150, 200, 250, 300, 400, 500];
-    const ASSIST_MILESTONES = [1, 25, 50, 75, 100, 150, 200];
-    const APP_MILESTONES = [1, 50, 100, 150, 200, 250, 300, 400, 500];
+    const GOAL_MILESTONES = [1, 10, 15, 20, 25, 50, 75, 100, 150, 200, 250, 300, 400, 500];
+    const ASSIST_MILESTONES = [1, 10, 15, 20, 25, 50, 75, 100, 150, 200];
+    const APP_MILESTONES = [1, 25, 50, 100, 150, 200, 250, 300, 400, 500];
+    const CS_MILESTONES = [1, 10, 25, 50, 75, 100, 150, 200];
     try {
       const seasonIds = await db.all('SELECT id FROM seasons WHERE team_name = ?', season?.team_name) as any[];
       if (seasonIds.length > 0) {
         const ph = seasonIds.map(() => '?').join(',');
         const sIds = seasonIds.map((s: any) => s.id);
-        for (const [playerName, playerId] of playerIdMap.entries()) {
-          const stats = await db.get(
-            `SELECT COALESCE(SUM(mps.goals),0) as goals, COALESCE(SUM(mps.assists),0) as assists, COUNT(DISTINCT mps.match_id) as apps
-             FROM match_player_stats mps JOIN matches m ON mps.match_id = m.id
-             WHERE mps.player_id = ? AND m.season_id IN (${ph})`,
-            playerId, ...sIds
-          ) as any;
-          const goals = Number(stats?.goals) || 0;
-          const assists = Number(stats?.assists) || 0;
-          const apps = Number(stats?.apps) || 0;
-          for (const m of GOAL_MILESTONES) { if (goals === m || (goals >= m && goals - m < 5)) { milestones.push({ playerName, type: goals === 1 ? 'first_goal' : 'goals', value: m }); break; } }
-          for (const m of ASSIST_MILESTONES) { if (assists === m || (assists >= m && assists - m < 5)) { milestones.push({ playerName, type: assists === 1 ? 'first_assist' : 'assists', value: m }); break; } }
-          for (const m of APP_MILESTONES) { if (apps === m || (apps >= m && apps - m < 3)) { milestones.push({ playerName, type: apps === 1 ? 'debut' : 'appearances', value: m }); break; } }
+        const insertedMatchIds = insertedMatches.map((m: any) => m.id);
+        if (insertedMatchIds.length > 0) {
+          const mph = insertedMatchIds.map(() => '?').join(',');
+          for (const [playerName, playerId] of playerIdMap.entries()) {
+            const totalStats = await db.get(
+              `SELECT COALESCE(SUM(mps.goals),0) as goals, COALESCE(SUM(mps.assists),0) as assists, COUNT(DISTINCT mps.match_id) as apps
+               FROM match_player_stats mps JOIN matches m ON mps.match_id = m.id
+               WHERE mps.player_id = ? AND m.season_id IN (${ph})`,
+              playerId, ...sIds
+            ) as any;
+            const uploadStats = await db.get(
+              `SELECT COALESCE(SUM(mps.goals),0) as goals, COALESCE(SUM(mps.assists),0) as assists, COUNT(DISTINCT mps.match_id) as apps
+               FROM match_player_stats mps
+               WHERE mps.player_id = ? AND mps.match_id IN (${mph})`,
+              playerId, ...insertedMatchIds
+            ) as any;
+            const now = { goals: Number(totalStats?.goals) || 0, assists: Number(totalStats?.assists) || 0, apps: Number(totalStats?.apps) || 0 };
+            const before = { goals: now.goals - (Number(uploadStats?.goals) || 0), assists: now.assists - (Number(uploadStats?.assists) || 0), apps: now.apps - (Number(uploadStats?.apps) || 0) };
+
+            for (const m of GOAL_MILESTONES) {
+              if (before.goals < m && now.goals >= m) {
+                milestones.push({ playerName, type: m === 1 ? 'first_goal' : 'goals', value: m });
+                break;
+              }
+            }
+            for (const m of ASSIST_MILESTONES) {
+              if (before.assists < m && now.assists >= m) {
+                milestones.push({ playerName, type: m === 1 ? 'first_assist' : 'assists', value: m });
+                break;
+              }
+            }
+            for (const m of APP_MILESTONES) {
+              if (before.apps < m && now.apps >= m) {
+                milestones.push({ playerName, type: m === 1 ? 'debut' : 'appearances', value: m });
+                break;
+              }
+            }
+
+            const playerRow = await db.get('SELECT position FROM players WHERE id = ?', playerId) as any;
+            if (playerRow?.position === 'GK') {
+              const csTotal = await db.get(
+                `SELECT COUNT(*) as cs FROM match_player_stats mps JOIN matches m ON mps.match_id = m.id
+                 WHERE mps.player_id = ? AND m.season_id IN (${ph}) AND m.goals_against = 0`,
+                playerId, ...sIds
+              ) as any;
+              const csUpload = await db.get(
+                `SELECT COUNT(*) as cs FROM match_player_stats mps JOIN matches m ON mps.match_id = m.id
+                 WHERE mps.player_id = ? AND mps.match_id IN (${mph}) AND m.goals_against = 0`,
+                playerId, ...insertedMatchIds
+              ) as any;
+              const csNow = Number(csTotal?.cs) || 0;
+              const csBefore = csNow - (Number(csUpload?.cs) || 0);
+              for (const m of CS_MILESTONES) {
+                if (csBefore < m && csNow >= m) {
+                  milestones.push({ playerName, type: m === 1 ? 'first_clean_sheet' : 'clean_sheets', value: m });
+                  break;
+                }
+              }
+            }
+          }
         }
       }
     } catch (e) { console.error('[milestones] Error:', e); }
