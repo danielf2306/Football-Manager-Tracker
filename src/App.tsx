@@ -12210,14 +12210,14 @@ export default function App() {
                   {/* Season prev/next + pills — INSIDE hero */}
                   {seasons.length > 1 && (() => {
                     const sIdx = seasons.findIndex(s => s.id === selectedSeason.id);
-                    const prev = sIdx > 0 ? seasons[sIdx - 1] : null;
-                    const next = sIdx < seasons.length - 1 ? seasons[sIdx + 1] : null;
+                    const older = sIdx < seasons.length - 1 ? seasons[sIdx + 1] : null;
+                    const newer = sIdx > 0 ? seasons[sIdx - 1] : null;
                     return (
                       <div>
                         <div className="flex items-center justify-between mb-2">
-                          <button onClick={() => prev && setSelectedSeason(prev)} disabled={!prev}
+                          <button onClick={() => older && setSelectedSeason(older)} disabled={!older}
                             className="flex items-center gap-1 text-xs font-semibold transition-all disabled:opacity-20" style={{ color: '#9ca3af' }}>
-                            ← {prev ? getSeasonYear(prev.name) : '—'}
+                            ← {older ? getSeasonYear(older.name) : '—'}
                           </button>
                           <div className="flex gap-1">
                             {seasons.slice().reverse().map(s => {
@@ -12226,9 +12226,9 @@ export default function App() {
                               return <button key={s.id} onClick={() => setSelectedSeason(s)} title={s.name} className="rounded-full transition-all" style={{ width: act ? 16 : 5, height: 5, background: act ? sMood2.color : '#1f2937' }} />;
                             })}
                           </div>
-                          <button onClick={() => next && setSelectedSeason(next)} disabled={!next}
+                          <button onClick={() => newer && setSelectedSeason(newer)} disabled={!newer}
                             className="flex items-center gap-1 text-xs font-semibold transition-all disabled:opacity-20" style={{ color: '#9ca3af' }}>
-                            {next ? getSeasonYear(next.name) : '—'} →
+                            {newer ? getSeasonYear(newer.name) : '—'} →
                           </button>
                         </div>
                         <div className="flex gap-2 overflow-x-auto pb-0.5" style={{ scrollbarWidth: 'none' }}>
