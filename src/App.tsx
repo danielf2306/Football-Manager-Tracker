@@ -2274,7 +2274,9 @@ export default function App() {
     try {
       const res = await fetch(`/api/managers/${encodeURIComponent(managerName)}`);
       const data = await res.json();
-      setManagerData(data);
+      if (data && !data.error) {
+        setManagerData({ ...data, matches: data.matches || [], teams: data.teams || [] });
+      }
     } catch (e) {
       console.error('Failed to fetch manager data:', e);
     }
@@ -3391,7 +3393,10 @@ export default function App() {
     try {
       const res = await fetch(`/api/manager-suggestions?opponent=${encodeURIComponent(opponent)}`);
       const data = await res.json();
-      setManagerSuggestions(data);
+      setManagerSuggestions({
+        opponentManagers: Array.isArray(data?.opponentManagers) ? data.opponentManagers : [],
+        allManagers: Array.isArray(data?.allManagers) ? data.allManagers : [],
+      });
     } catch (e) {
       console.error('Failed to fetch manager suggestions:', e);
     }
