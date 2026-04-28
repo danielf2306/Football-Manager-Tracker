@@ -4152,7 +4152,7 @@ export default function App() {
   const showDesktopSidebar = !!selectedSave;
 
   return (
-    <div data-theme={isDarkMode ? 'dark' : 'light'} className={cn("min-h-[100dvh] font-sans transition-colors duration-300", isDarkMode ? "text-gray-100 bg-[#0a0a0f]" : "text-gray-900 bg-white")} onClick={() => { if (showBgPicker) setShowBgPicker(false); if (showMobileMenu) setShowMobileMenu(false); if (showHeroMenu) setShowHeroMenu(false); }}>
+    <div data-theme={isDarkMode ? 'dark' : 'light'} className={cn("min-h-[100dvh] font-sans transition-colors duration-300", isDarkMode ? "text-gray-100 bg-[#0a0a0f]" : "text-gray-900")} style={{ '--team-color': theme.primary, ...(isDarkMode ? {} : { background: `linear-gradient(135deg, ${theme.primary}08 0%, #f8faf9 30%, #ffffff 60%, ${theme.primary}05 100%)` }) } as any} onClick={() => { if (showBgPicker) setShowBgPicker(false); if (showMobileMenu) setShowMobileMenu(false); if (showHeroMenu) setShowHeroMenu(false); }}>
       <style>{`
         ::-webkit-scrollbar{width:6px;height:6px}
         ::-webkit-scrollbar-track{background:transparent}
@@ -4172,23 +4172,23 @@ export default function App() {
         @keyframes starTwinkle{0%,100%{opacity:.2;transform:scale(1)}50%{opacity:1;transform:scale(1.4)}}
         @keyframes crownFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
         @keyframes trophySway{0%,100%{transform:rotate(-3deg) translateY(0)}50%{transform:rotate(3deg) translateY(-5px)}}
-        [data-theme="light"] .bg-\\[\\#12121c\\]{background:#ffffff !important}
-        [data-theme="light"] .bg-\\[\\#12121c\\]\\/80{background:rgba(255,255,255,0.9) !important}
-        [data-theme="light"] .bg-\\[\\#0a0a15\\]{background:#f9fafb !important}
-        [data-theme="light"] .bg-\\[\\#0a0a0f\\]{background:#f3f4f6 !important}
-        [data-theme="light"] .bg-\\[\\#0e0e1a\\]{background:#ffffff !important}
-        [data-theme="light"] .bg-\\[\\#0f0f1a\\]{background:#f9fafb !important}
-        [data-theme="light"] .bg-\\[\\#0d0d1c\\]{background:#ffffff !important}
-        [data-theme="light"] .bg-\\[\\#1a1a2e\\]{background:#ffffff !important}
-        [data-theme="light"] .bg-\\[\\#10101c\\]{background:#f9fafb !important}
-        [data-theme="light"] .bg-\\[\\#080810\\]{background:#f3f4f6 !important}
+        [data-theme="light"] .bg-\\[\\#12121c\\]{background:color-mix(in srgb, var(--team-color) 3%, #ffffff) !important}
+        [data-theme="light"] .bg-\\[\\#12121c\\]\\/80{background:color-mix(in srgb, var(--team-color) 3%, rgba(255,255,255,0.95)) !important}
+        [data-theme="light"] .bg-\\[\\#0a0a15\\]{background:color-mix(in srgb, var(--team-color) 4%, #f8faf9) !important}
+        [data-theme="light"] .bg-\\[\\#0a0a0f\\]{background:color-mix(in srgb, var(--team-color) 3%, #f5f7f6) !important}
+        [data-theme="light"] .bg-\\[\\#0e0e1a\\]{background:color-mix(in srgb, var(--team-color) 3%, #ffffff) !important}
+        [data-theme="light"] .bg-\\[\\#0f0f1a\\]{background:color-mix(in srgb, var(--team-color) 4%, #f8faf9) !important}
+        [data-theme="light"] .bg-\\[\\#0d0d1c\\]{background:color-mix(in srgb, var(--team-color) 3%, #ffffff) !important}
+        [data-theme="light"] .bg-\\[\\#1a1a2e\\]{background:color-mix(in srgb, var(--team-color) 3%, #ffffff) !important}
+        [data-theme="light"] .bg-\\[\\#10101c\\]{background:color-mix(in srgb, var(--team-color) 4%, #f8faf9) !important}
+        [data-theme="light"] .bg-\\[\\#080810\\]{background:color-mix(in srgb, var(--team-color) 3%, #f5f7f6) !important}
         [data-theme="light"] .bg-\\[\\#070710\\]{background:#f3f4f6 !important}
         [data-theme="light"] .bg-\\[\\#0c0c14\\]{background:#f9fafb !important}
         [data-theme="light"] .bg-\\[\\#05050e\\]{background:#f3f4f6 !important}
         [data-theme="light"] .bg-\\[\\#060610\\]{background:#f3f4f6 !important}
         [data-theme="light"] .bg-\\[\\#08080f\\]{background:#f3f4f6 !important}
-        [data-theme="light"] .border-gray-800{border-color:#e5e7eb !important}
-        [data-theme="light"] .border-gray-700{border-color:#d1d5db !important}
+        [data-theme="light"] .border-gray-800{border-color:color-mix(in srgb, var(--team-color) 8%, #e5e7eb) !important}
+        [data-theme="light"] .border-gray-700{border-color:color-mix(in srgb, var(--team-color) 8%, #d1d5db) !important}
         [data-theme="light"] .text-gray-500{color:#6b7280 !important}
         [data-theme="light"] .text-gray-400{color:#6b7280 !important}
         [data-theme="light"] .text-gray-300{color:#4b5563 !important}
@@ -18713,7 +18713,7 @@ GOOGLE_API_KEY=your_api_key`}
 
       {/* Bottom Navigation - Mobile */}
       {selectedSave && (
-        <div className="fixed bottom-0 left-0 right-0 z-50 flex border-t flex-shrink-0 sm:hidden" style={{ background: isDarkMode ? '#0a0a0f' : '#ffffff', borderColor: isDarkMode ? '#1f2937' : '#e5e7eb' }}>
+        <div className="fixed bottom-0 left-0 right-0 z-50 flex border-t flex-shrink-0 sm:hidden" style={{ background: isDarkMode ? '#0a0a0f' : `color-mix(in srgb, ${theme.primary} 3%, #ffffff)`, borderColor: isDarkMode ? '#1f2937' : `color-mix(in srgb, ${theme.primary} 8%, #e5e7eb)` }}>
           {[
             { id: 'home', icon: '🏠', label: 'HOME', action: () => { navigateToHome(); setShowHallOfFame(false); } },
             { id: 'season', icon: '📅', label: 'SEASON', action: () => { if (seasons.length > 0 && !selectedSeason) { const last = seasons[0]; setSelectedSeason(last); } } },
