@@ -4148,6 +4148,14 @@ export default function App() {
   return (
     <div data-theme={isDarkMode ? 'dark' : 'light'} className={cn("min-h-[100dvh] font-sans transition-colors duration-300", isDarkMode ? "text-gray-100 bg-[#0a0a0f]" : "text-gray-900 bg-white")} onClick={() => { if (showBgPicker) setShowBgPicker(false); if (showMobileMenu) setShowMobileMenu(false); if (showHeroMenu) setShowHeroMenu(false); }}>
       <style>{`
+        ::-webkit-scrollbar{width:6px;height:6px}
+        ::-webkit-scrollbar-track{background:transparent}
+        ::-webkit-scrollbar-thumb{background:#1f2937;border-radius:3px}
+        ::-webkit-scrollbar-thumb:hover{background:#374151}
+        [data-theme="light"] ::-webkit-scrollbar-thumb{background:#d1d5db}
+        [data-theme="light"] ::-webkit-scrollbar-thumb:hover{background:#9ca3af}
+        *{scrollbar-width:thin;scrollbar-color:#1f2937 transparent}
+        [data-theme="light"] *{scrollbar-color:#d1d5db transparent}
         @keyframes floatUp{0%{opacity:0;transform:translateY(0) scale(1)}10%{opacity:.6}85%{opacity:.3}100%{opacity:0;transform:translateY(-110vh) scale(.2)}}
         @keyframes fadeSlideUp{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:translateY(0)}}
         @keyframes barGrow{from{transform:scaleY(0)}to{transform:scaleY(1)}}
@@ -4176,6 +4184,12 @@ export default function App() {
         [data-theme="light"] .border-gray-700{border-color:#d1d5db !important}
         [data-theme="light"] .text-gray-500{color:#6b7280 !important}
         [data-theme="light"] .text-gray-400{color:#9ca3af !important}
+        [data-theme="light"] [style*="background: #12121c"],[data-theme="light"] [style*="background:#12121c"],[data-theme="light"] [style*="background: rgb(18, 18, 28)"]{background:#ffffff !important}
+        [data-theme="light"] [style*="background: #0a0a0f"],[data-theme="light"] [style*="background:#0a0a0f"]{background:#f3f4f6 !important}
+        [data-theme="light"] [style*="background: #0e0e1a"],[data-theme="light"] [style*="background:#0e0e1a"]{background:#ffffff !important}
+        [data-theme="light"] [style*="background: #1a1a2e"],[data-theme="light"] [style*="background:#1a1a2e"]{background:#ffffff !important}
+        [data-theme="light"] [style*="background: #0f0f1a"],[data-theme="light"] [style*="background:#0f0f1a"]{background:#f9fafb !important}
+        [data-theme="light"] [style*="border-color: #1f2937"],[data-theme="light"] [style*="borderColor:#1f2937"]{border-color:#e5e7eb !important}
         [data-theme="light"] .text-gray-600{color:#4b5563 !important}
         [data-theme="light"] .text-white{color:#111827 !important}
         [data-theme="light"] .hover\\:bg-white\\/5:hover{background:rgba(0,0,0,0.05) !important}
@@ -4277,7 +4291,7 @@ export default function App() {
                 <button onClick={() => { setIsDarkMode(!isDarkMode); }} className="flex items-center gap-2.5 px-3 py-2 rounded-xl transition-all hover:bg-white/5 text-left" style={{ color: '#4b5563' }}>
                   <span className="text-sm">{isDarkMode ? '☀️' : '🌙'}</span><span className="text-xs font-medium">{isDarkMode ? 'Light Mode' : 'Dark Mode'}</span>
                 </button>
-                <button onClick={() => setShowBgPicker(true)} className="flex items-center gap-2.5 px-3 py-2 rounded-xl transition-all hover:bg-white/5 text-left" style={{ color: '#4b5563' }}>
+                <button onClick={(e) => { e.stopPropagation(); setShowBgPicker(!showBgPicker); }} className="flex items-center gap-2.5 px-3 py-2 rounded-xl transition-all hover:bg-white/5 text-left" style={{ color: '#4b5563' }}>
                   <span className="text-sm">🎨</span><span className="text-xs font-medium">Theme</span>
                 </button>
                 <button onClick={() => handleExport()} className="flex items-center gap-2.5 px-3 py-2 rounded-xl transition-all hover:bg-white/5 text-left" style={{ color: '#4b5563' }}>
@@ -4287,7 +4301,7 @@ export default function App() {
             ) : (
               <>
                 <button onClick={() => setIsDarkMode(!isDarkMode)} className="flex items-center justify-center p-2 rounded-xl hover:bg-white/5" style={{ color: '#4b5563' }} title={isDarkMode ? 'Light Mode' : 'Dark Mode'}><span className="text-sm">{isDarkMode ? '☀️' : '🌙'}</span></button>
-                <button onClick={() => setShowBgPicker(true)} className="flex items-center justify-center p-2 rounded-xl hover:bg-white/5" style={{ color: '#4b5563' }} title="Theme"><span className="text-sm">🎨</span></button>
+                <button onClick={(e) => { e.stopPropagation(); setShowBgPicker(!showBgPicker); }} className="flex items-center justify-center p-2 rounded-xl hover:bg-white/5" style={{ color: '#4b5563' }} title="Theme"><span className="text-sm">🎨</span></button>
                 <button onClick={() => handleExport()} className="flex items-center justify-center p-2 rounded-xl hover:bg-white/5" style={{ color: '#4b5563' }} title="Export"><span className="text-sm">📤</span></button>
               </>
             )}
@@ -7074,7 +7088,7 @@ export default function App() {
               </button>
 
               {/* Trophy summary by competition - always visible */}
-              {teamOverviewData.trophies?.length || 0 > 0 && (() => {
+              {(teamOverviewData.trophies?.length || 0) > 0 && (() => {
                 const grouped: Record<string, { winners: number; runnerUps: number; others: number; trophies: any[]; bestResult: string }> = {};
                 teamOverviewData.trophies.forEach((t: any) => {
                   if (!grouped[t.competition]) grouped[t.competition] = { winners: 0, runnerUps: 0, others: 0, trophies: [], bestResult: t.result };
@@ -7184,7 +7198,7 @@ export default function App() {
                   >
                     <div className="mt-3 space-y-2">
                       <p className="text-[10px] text-gray-500 uppercase font-semibold">All Results</p>
-                      {teamOverviewData.trophies?.length || 0 > 0 ? (
+                      {(teamOverviewData.trophies?.length || 0) > 0 ? (
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                           {teamOverviewData.trophies.map((t: any, i: number) => {
                             const isW = t.result === 'winner' || t.result === 'position-1';
@@ -7412,7 +7426,7 @@ export default function App() {
 
 
             {/* Player Search - Home */}
-            {teamOverviewData.topPlayers?.length || 0 > 0 && (
+            {(teamOverviewData.topPlayers?.length || 0) > 0 && (
               <div className="bg-[#12121c] rounded-xl border border-gray-800 overflow-hidden shadow-lg shadow-black/30">
                 <div className="px-5 py-3 flex items-center gap-2">
                   <Search className="w-5 h-5 text-blue-400 flex-shrink-0" />
@@ -7473,7 +7487,7 @@ export default function App() {
               </div>
             )}
 
-            {teamOverviewData.topPlayers?.length || 0 > 0 && (() => {
+            {(teamOverviewData.topPlayers?.length || 0) > 0 && (() => {
               const allPlayers = teamOverviewData.topPlayers;
               const sortPlayers = (list: any[], sortKey: string) => [...list].sort((a: any, b: any) => {
                 if (sortKey === 'avgRating') return (b.avgRating || 0) - (a.avgRating || 0);
@@ -7857,7 +7871,7 @@ export default function App() {
                       </div>
                     );
                   })}
-                  {rivalsData.rivals?.length || 0 > 5 && (
+                  {(rivalsData.rivals?.length || 0) > 5 && (
                     <button onClick={() => setShowAllHomeRivals(!showAllHomeRivals)} className="w-full p-3 text-sm font-medium hover:bg-gray-800/40 transition-colors flex items-center justify-center gap-1 border-t border-gray-800" style={{ color: theme.primary }}>
                       <ChevronDown className={cn("w-4 h-4 transition-transform", showAllHomeRivals && "rotate-180")} /> {showAllHomeRivals ? 'Show Less' : `View All ${rivalsData.rivals?.length || 0} Rivals`}
                     </button>
@@ -15613,7 +15627,7 @@ export default function App() {
               </div>
             )}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {transfersData.arrivals?.length || 0 > 0 && (
+              {(transfersData.arrivals?.length || 0) > 0 && (
                 <div className="bg-emerald-500/5 rounded-xl border border-emerald-500/20 p-3">
                   <p className="text-[10px] text-emerald-400 uppercase font-semibold mb-2 flex items-center gap-1">
                     <ArrowDown className="w-3 h-3" /> Arrivals ({transfersData.arrivals?.length || 0})
@@ -15644,7 +15658,7 @@ export default function App() {
                   </div>
                 </div>
               )}
-              {transfersData.departures?.length || 0 > 0 && (
+              {(transfersData.departures?.length || 0) > 0 && (
                 <div className="bg-rose-500/5 rounded-xl border border-rose-500/20 p-3">
                   <p className="text-[10px] text-rose-400 uppercase font-semibold mb-2 flex items-center gap-1">
                     <ArrowUp className="w-3 h-3" /> Departures ({transfersData.departures?.length || 0})
@@ -17992,7 +18006,7 @@ GOOGLE_API_KEY=your_api_key`}
                   </table>
                 </div>
                 {/* Goals+Assists chart across seasons */}
-                {playerComparisonData.seasons?.length || 0 > 1 && (
+                {(playerComparisonData.seasons?.length || 0) > 1 && (
                   <div className="h-48">
                     <ResponsiveContainer width="100%" height="100%">
                       <BarChart data={playerComparisonData.seasons} margin={{ top: 10, right: 10, left: -15, bottom: 5 }}>
