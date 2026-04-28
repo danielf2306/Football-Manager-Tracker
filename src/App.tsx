@@ -5352,7 +5352,7 @@ export default function App() {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4"
+              className="fixed inset-0 bg-black/60 z-[55] flex items-center justify-center p-4"
             >
               <motion.div
                 initial={{ scale: 0.95, opacity: 0 }}
@@ -5401,7 +5401,7 @@ export default function App() {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4"
+              className="fixed inset-0 bg-black/60 z-[55] flex items-center justify-center p-4"
             >
               <motion.div
                 initial={{ scale: 0.95, opacity: 0 }}
@@ -8084,7 +8084,7 @@ export default function App() {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-2 sm:p-4"
+              className="fixed inset-0 bg-black/60 z-[55] flex items-center justify-center p-2 sm:p-4"
             >
               <motion.div 
                 initial={{ scale: 0.95, opacity: 0 }}
@@ -8554,7 +8554,7 @@ export default function App() {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-2 sm:p-4"
+              className="fixed inset-0 bg-black/60 z-[55] flex items-center justify-center p-2 sm:p-4"
               onClick={() => setEditingMatch(null)}
             >
               <motion.div
@@ -9665,7 +9665,7 @@ export default function App() {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-2 sm:p-4"
+              className="fixed inset-0 bg-black/60 z-[55] flex items-center justify-center p-2 sm:p-4"
             >
               <motion.div 
                 initial={{ scale: 0.95, opacity: 0 }}
@@ -10144,7 +10144,7 @@ export default function App() {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-2 sm:p-4"
+              className="fixed inset-0 bg-black/60 z-[55] flex items-center justify-center p-2 sm:p-4"
             >
               <motion.div
                 initial={{ scale: 0.95, opacity: 0 }}
@@ -11354,7 +11354,7 @@ export default function App() {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-2 sm:p-4"
+              className="fixed inset-0 bg-black/60 z-[55] flex items-center justify-center p-2 sm:p-4"
               onClick={() => { setSelectedManager(null); setManagerData(null); }}
             >
               <motion.div
@@ -11515,7 +11515,7 @@ export default function App() {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-2 sm:p-4"
+              className="fixed inset-0 bg-black/60 z-[55] flex items-center justify-center p-2 sm:p-4"
               onClick={() => setSelectedPlayerCard(null)}
             >
               <motion.div
@@ -14211,7 +14211,7 @@ export default function App() {
                     initial={{ opacity: 0 }}
                     animate={{ opacity: 1 }}
                     exit={{ opacity: 0 }}
-                    className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4"
+                    className="fixed inset-0 bg-black/60 z-[55] flex items-center justify-center p-4"
                     onClick={() => setShowGoalContribDetails(false)}
                   >
                     <motion.div
@@ -16193,7 +16193,7 @@ export default function App() {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4"
+              className="fixed inset-0 bg-black/60 z-[55] flex items-center justify-center p-4"
               onClick={() => setShowAllRatings(false)}
             >
               <motion.div
@@ -16257,7 +16257,7 @@ export default function App() {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4"
+              className="fixed inset-0 bg-black/60 z-[55] flex items-center justify-center p-4"
               onClick={() => setShowAllAppearances(false)}
             >
               <motion.div
@@ -16324,7 +16324,7 @@ export default function App() {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4"
+              className="fixed inset-0 bg-black/60 z-[55] flex items-center justify-center p-4"
               onClick={() => setStreakDetail(null)}
             >
               <motion.div
@@ -16439,7 +16439,7 @@ export default function App() {
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
-                className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4"
+                className="fixed inset-0 bg-black/60 z-[55] flex items-center justify-center p-4"
                 onClick={() => setStatDetailModal(null)}
               >
                 <motion.div
@@ -16507,7 +16507,7 @@ export default function App() {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-2 sm:p-4"
+              className="fixed inset-0 bg-black/60 z-[55] flex items-center justify-center p-2 sm:p-4"
               onClick={() => setStatDrillDown(null)}
             >
               <motion.div
@@ -16681,7 +16681,7 @@ export default function App() {
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
-                className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-2 sm:p-4"
+                className="fixed inset-0 bg-black/60 z-[55] flex items-center justify-center p-2 sm:p-4"
                 onClick={() => setViewingMatchId(null)}
               >
                 {/* Left navigation arrow */}
@@ -16933,7 +16933,7 @@ export default function App() {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-2 sm:p-4"
+              className="fixed inset-0 bg-black/60 z-[55] flex items-center justify-center p-2 sm:p-4"
               onClick={() => { setSelectedOpponent(null); setOpponentH2HData(null); }}
             >
               <motion.div
@@ -17064,7 +17064,7 @@ export default function App() {
         {/* ============================================================ */}
         <AnimatePresence>
           {showPowerRankings && (
-            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 bg-black/70 z-50 flex items-start justify-center p-2 sm:p-4 overflow-y-auto" onClick={() => setShowPowerRankings(false)}>
+            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 bg-black/70 z-[55] flex items-start justify-center p-2 sm:p-4 overflow-y-auto" onClick={() => setShowPowerRankings(false)}>
               <motion.div initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.95, opacity: 0 }} className="bg-[#0a0a15] border border-gray-800 rounded-2xl w-full max-w-2xl my-4 sm:my-8 overflow-hidden" onClick={e => e.stopPropagation()}>
                 <div className="p-4 sm:p-6 border-b border-gray-800 flex items-center justify-between">
                   <div className="flex items-center gap-3">
@@ -17146,7 +17146,7 @@ export default function App() {
         {/* ============================================================ */}
         <AnimatePresence>
           {showAchievements && (
-            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 bg-black/70 z-50 flex items-start justify-center p-2 sm:p-4 overflow-y-auto" onClick={() => setShowAchievements(false)}>
+            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 bg-black/70 z-[55] flex items-start justify-center p-2 sm:p-4 overflow-y-auto" onClick={() => setShowAchievements(false)}>
               <motion.div initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.95, opacity: 0 }} className="bg-[#0a0a15] border border-gray-800 rounded-2xl w-full max-w-2xl my-4 sm:my-8 overflow-hidden" onClick={e => e.stopPropagation()}>
                 <div className="p-4 sm:p-6 border-b border-gray-800 flex items-center justify-between">
                   <div className="flex items-center gap-3">
@@ -17216,7 +17216,7 @@ export default function App() {
         {/* ============================================================ */}
         <AnimatePresence>
           {showScoutReport && (
-            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 bg-black/70 z-50 flex items-start justify-center p-2 sm:p-4 overflow-y-auto" onClick={() => setShowScoutReport(false)}>
+            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 bg-black/70 z-[55] flex items-start justify-center p-2 sm:p-4 overflow-y-auto" onClick={() => setShowScoutReport(false)}>
               <motion.div initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.95, opacity: 0 }} className="bg-[#0a0a15] border border-gray-800 rounded-2xl w-full max-w-2xl my-4 sm:my-8 overflow-hidden" onClick={e => e.stopPropagation()}>
                 <div className="p-4 sm:p-6 border-b border-gray-800 flex items-center justify-between">
                   <div className="flex items-center gap-3">
@@ -17369,7 +17369,7 @@ export default function App() {
         {/* ============================================================ */}
         <AnimatePresence>
           {showSeasonComparison && (
-            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 bg-black/70 z-50 flex items-start justify-center p-2 sm:p-4 overflow-y-auto" onClick={() => setShowSeasonComparison(false)}>
+            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 bg-black/70 z-[55] flex items-start justify-center p-2 sm:p-4 overflow-y-auto" onClick={() => setShowSeasonComparison(false)}>
               <motion.div initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.95, opacity: 0 }} className="bg-[#0a0a15] border border-gray-800 rounded-2xl w-full max-w-3xl my-4 sm:my-8 overflow-hidden" onClick={e => e.stopPropagation()}>
                 <div className="p-4 sm:p-6 border-b border-gray-800 flex items-center justify-between">
                   <div className="flex items-center gap-3">
@@ -17535,7 +17535,7 @@ export default function App() {
             });
             const comps = Object.entries(compMap).sort((a, b) => b[1].matches - a[1].matches);
             return (
-              <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-2 sm:p-4" onClick={() => setShowCompetitionAnalysis(false)}>
+              <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 bg-black/70 z-[55] flex items-center justify-center p-2 sm:p-4" onClick={() => setShowCompetitionAnalysis(false)}>
                 <motion.div initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.95, opacity: 0 }} className="bg-[#0a0a15] border border-gray-800 rounded-2xl w-full max-w-xl max-h-[85vh] overflow-hidden flex flex-col" onClick={e => e.stopPropagation()}>
                   <div className="p-4 border-b border-gray-800 flex items-center justify-between flex-shrink-0">
                     <div className="flex items-center gap-2">
@@ -17612,7 +17612,7 @@ export default function App() {
         {/* ============================================================ */}
         <AnimatePresence>
           {showExportModal && (
-            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-2 sm:p-4" onClick={() => setShowExportModal(false)}>
+            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 bg-black/70 z-[55] flex items-center justify-center p-2 sm:p-4" onClick={() => setShowExportModal(false)}>
               <motion.div initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.95, opacity: 0 }} className="bg-[#0a0a15] border border-gray-800 rounded-2xl w-full max-w-md overflow-hidden" onClick={e => e.stopPropagation()}>
                 <div className="p-4 sm:p-6 border-b border-gray-800 flex items-center justify-between">
                   <div className="flex items-center gap-3">
@@ -17800,7 +17800,7 @@ export default function App() {
         {/* ============================================================ */}
         <AnimatePresence>
           {showGoogleDriveModal && (
-            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-2 sm:p-4" onClick={() => setShowGoogleDriveModal(false)}>
+            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 bg-black/70 z-[55] flex items-center justify-center p-2 sm:p-4" onClick={() => setShowGoogleDriveModal(false)}>
               <motion.div initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.95, opacity: 0 }} className="bg-[#0a0a15] border border-gray-800 rounded-2xl w-full max-w-md overflow-hidden" onClick={e => e.stopPropagation()}>
                 <div className="p-4 sm:p-6 border-b border-gray-800 flex items-center justify-between">
                   <div className="flex items-center gap-3">
@@ -17886,7 +17886,7 @@ GOOGLE_API_KEY=your_api_key`}
       {/* ============================================================ */}
       <AnimatePresence>
         {showGoalPartnerships && goalPartnershipsData && (
-          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 bg-black/70 z-50 flex items-start justify-center p-2 sm:p-4 overflow-y-auto" onClick={() => setShowGoalPartnerships(false)}>
+          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 bg-black/70 z-[55] flex items-start justify-center p-2 sm:p-4 overflow-y-auto" onClick={() => setShowGoalPartnerships(false)}>
             <motion.div initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.95, opacity: 0 }} className="bg-[#0a0a15] border border-gray-800 rounded-2xl w-full max-w-2xl my-4 sm:my-8 overflow-hidden" onClick={e => e.stopPropagation()}>
               <div className="px-5 py-4 border-b border-gray-800 flex items-center justify-between">
                 <h3 className="text-lg font-bold text-white flex items-center gap-2">
@@ -17943,7 +17943,7 @@ GOOGLE_API_KEY=your_api_key`}
       {/* ============================================================ */}
       <AnimatePresence>
         {showPlayerComparison && playerComparisonData && (
-          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 bg-black/70 z-50 flex items-start justify-center p-2 sm:p-4 overflow-y-auto" onClick={() => setShowPlayerComparison(false)}>
+          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 bg-black/70 z-[55] flex items-start justify-center p-2 sm:p-4 overflow-y-auto" onClick={() => setShowPlayerComparison(false)}>
             <motion.div initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.95, opacity: 0 }} className="bg-[#0a0a15] border border-gray-800 rounded-2xl w-full max-w-3xl my-4 sm:my-8 overflow-hidden" onClick={e => e.stopPropagation()}>
               <div className="px-5 py-4 border-b border-gray-800 flex items-center justify-between">
                 <h3 className="text-lg font-bold text-white flex items-center gap-2">
@@ -18017,7 +18017,7 @@ GOOGLE_API_KEY=your_api_key`}
       {/* ============================================================ */}
       <AnimatePresence>
         {showWhatIf && selectedSeason && (
-          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 bg-black/70 z-50 flex items-start justify-center p-2 sm:p-4 overflow-y-auto" onClick={() => setShowWhatIf(false)}>
+          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 bg-black/70 z-[55] flex items-start justify-center p-2 sm:p-4 overflow-y-auto" onClick={() => setShowWhatIf(false)}>
             <motion.div initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.95, opacity: 0 }} className="bg-[#0a0a15] border border-gray-800 rounded-2xl w-full max-w-2xl my-4 sm:my-8 overflow-hidden" onClick={e => e.stopPropagation()}>
               <div className="px-5 py-4 border-b border-gray-800 flex items-center justify-between">
                 <h3 className="text-lg font-bold text-white flex items-center gap-2">
@@ -18125,7 +18125,7 @@ GOOGLE_API_KEY=your_api_key`}
         {/* ============================================================ */}
         <AnimatePresence>
           {showHotPlayers && (
-            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 bg-black/70 z-50 flex items-start justify-center p-2 sm:p-4 overflow-y-auto" onClick={() => setShowHotPlayers(false)}>
+            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 bg-black/70 z-[55] flex items-start justify-center p-2 sm:p-4 overflow-y-auto" onClick={() => setShowHotPlayers(false)}>
               <motion.div initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.95, opacity: 0 }} className="bg-[#0a0a15] border border-gray-800 rounded-2xl w-full max-w-2xl my-4 sm:my-8 overflow-hidden" onClick={e => e.stopPropagation()}>
                 <div className="p-4 sm:p-6 border-b border-gray-800 flex items-center justify-between">
                   <div className="flex items-center gap-3">
@@ -18227,7 +18227,7 @@ GOOGLE_API_KEY=your_api_key`}
         {/* ============================================================ */}
         <AnimatePresence>
           {showSeasonAwards && (
-            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 bg-black/70 z-50 flex items-start justify-center p-2 sm:p-4 overflow-y-auto" onClick={() => setShowSeasonAwards(false)}>
+            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 bg-black/70 z-[55] flex items-start justify-center p-2 sm:p-4 overflow-y-auto" onClick={() => setShowSeasonAwards(false)}>
               <motion.div initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.95, opacity: 0 }} className="bg-[#0a0a15] border border-gray-800 rounded-2xl w-full max-w-2xl my-4 sm:my-8 overflow-hidden" onClick={e => e.stopPropagation()}>
                 <div className="p-4 sm:p-6 border-b border-gray-800 flex items-center justify-between">
                   <div className="flex items-center gap-3">
@@ -18328,7 +18328,7 @@ GOOGLE_API_KEY=your_api_key`}
         {/* ============================================================ */}
         <AnimatePresence>
           {showTacticalDNA && (
-            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 bg-black/70 z-50 flex items-start justify-center p-2 sm:p-4 overflow-y-auto" onClick={() => setShowTacticalDNA(false)}>
+            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 bg-black/70 z-[55] flex items-start justify-center p-2 sm:p-4 overflow-y-auto" onClick={() => setShowTacticalDNA(false)}>
               <motion.div initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.95, opacity: 0 }} className="bg-[#0a0a15] border border-gray-800 rounded-2xl w-full max-w-2xl my-4 sm:my-8 overflow-hidden" onClick={e => e.stopPropagation()}>
                 <div className="p-4 sm:p-6 border-b border-gray-800 flex items-center justify-between">
                   <div className="flex items-center gap-3">
@@ -18496,7 +18496,7 @@ GOOGLE_API_KEY=your_api_key`}
         {/* ============================================================ */}
         <AnimatePresence>
           {showPlayerCompare && (
-            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 bg-black/70 z-50 flex items-start justify-center p-2 sm:p-4 overflow-y-auto" onClick={() => setShowPlayerCompare(false)}>
+            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 bg-black/70 z-[55] flex items-start justify-center p-2 sm:p-4 overflow-y-auto" onClick={() => setShowPlayerCompare(false)}>
               <motion.div initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.95, opacity: 0 }} className="bg-[#0a0a15] border border-gray-800 rounded-2xl w-full max-w-2xl my-4 sm:my-8 overflow-hidden" onClick={e => e.stopPropagation()}>
                 <div className="p-4 sm:p-6 border-b border-gray-800 flex items-center justify-between">
                   <div className="flex items-center gap-3">
@@ -18602,7 +18602,7 @@ GOOGLE_API_KEY=your_api_key`}
         {/* ============================================================ */}
         <AnimatePresence>
           {showSeasonRace && (
-            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 bg-black/70 z-50 flex items-start justify-center p-2 sm:p-4 overflow-y-auto" onClick={() => setShowSeasonRace(false)}>
+            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 bg-black/70 z-[55] flex items-start justify-center p-2 sm:p-4 overflow-y-auto" onClick={() => setShowSeasonRace(false)}>
               <motion.div initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.95, opacity: 0 }} className="bg-[#0a0a15] border border-gray-800 rounded-2xl w-full max-w-3xl my-4 sm:my-8 overflow-hidden" onClick={e => e.stopPropagation()}>
                 <div className="p-4 sm:p-6 border-b border-gray-800 flex items-center justify-between">
                   <div className="flex items-center gap-3">
