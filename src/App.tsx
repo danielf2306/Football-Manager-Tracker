@@ -565,6 +565,12 @@ function getRatingBg(rating: number): string {
   return 'bg-rose-500/15';
 }
 
+function getResultColor(result: string, dark: boolean): string {
+  if (result === 'W') return dark ? '#34d399' : '#059669';
+  if (result === 'L') return dark ? '#f87171' : '#dc2626';
+  return dark ? '#9ca3af' : '#94a3b8';
+}
+
 function CompetitionEditor({ initial, onSave, onCancel, theme, seasons, currentSeasonId, teamName, onNotify }: {
   initial: string[];
   onSave: (comps: string[]) => void;
@@ -5620,7 +5626,7 @@ export default function App() {
                   className="px-3 py-1.5 rounded-lg text-xs font-bold transition-all whitespace-nowrap"
                   style={{
                     background: hofTab === key ? '#f59e0b22' : 'transparent',
-                    color: hofTab === key ? '#f59e0b' : '#4b5563',
+                    color: hofTab === key ? (isDarkMode ? '#f59e0b' : '#d97706') : (isDarkMode ? '#4b5563' : '#475569'),
                     borderBottom: hofTab === key ? '2px solid #f59e0b' : '2px solid transparent',
                   }}>
                   {label}
@@ -12153,13 +12159,13 @@ export default function App() {
                   })()}
                   {/* Stat grid - Mobile */}
                   {matches.length > 0 && (
-                    <div className="grid grid-cols-8 gap-px rounded-xl overflow-hidden lg:hidden" style={{ background: '#1f2937' }}>
+                    <div className="grid grid-cols-8 gap-px rounded-xl overflow-hidden lg:hidden" style={{ background: isDarkMode ? '#1f2937' : '#dde3ec' }}>
                       {([
-                        ['W', seasonWins, '#34d399'], ['D', seasonDraws, '#9ca3af'], ['L', seasonLosses, '#f87171'], ['Pts', seasonWins * 3 + seasonDraws, mc],
-                        ['GF', seasonTotalGoalsFor, '#34d399'], ['GA', seasonTotalGoalsAgainst, '#f87171'], ['CS', matches.filter(m => m.goals_against === 0).length, '#34d399'],
+                        ['W', seasonWins, getResultColor('W', isDarkMode)], ['D', seasonDraws, getResultColor('D', isDarkMode)], ['L', seasonLosses, getResultColor('L', isDarkMode)], ['Pts', seasonWins * 3 + seasonDraws, mc],
+                        ['GF', seasonTotalGoalsFor, isDarkMode ? undefined : '#0f172a'], ['GA', seasonTotalGoalsAgainst, getResultColor('L', isDarkMode)], ['CS', matches.filter(m => m.goals_against === 0).length, getResultColor('W', isDarkMode)],
                         ['Win%', `${Math.round(seasonWins / matches.length * 100)}%`, '#f59e0b'],
                       ] as [string, any, string | null][]).map(([label, value, color]) => (
-                        <div key={label} className="flex flex-col items-center justify-center py-2" style={{ background: '#0a0a0f' }}>
+                        <div key={label} className="flex flex-col items-center justify-center py-2" style={{ background: isDarkMode ? '#0a0a0f' : '#e8eef5' }}>
                           <div className="font-black text-xs leading-none mb-0.5" style={{ color: color || '#fff' }}>{value}</div>
                           <div className="uppercase tracking-widest font-semibold text-center text-[7px]" style={{ color: '#4b5563' }}>{label}</div>
                         </div>
@@ -12168,15 +12174,15 @@ export default function App() {
                   )}
                   {/* Stat grid - Desktop */}
                   {matches.length > 0 && (
-                    <div className="hidden lg:grid grid-cols-7 gap-px rounded-xl overflow-hidden" style={{ background: '#1f2937' }}>
+                    <div className="hidden lg:grid grid-cols-7 gap-px rounded-xl overflow-hidden" style={{ background: isDarkMode ? '#1f2937' : '#dde3ec' }}>
                       {([
                         ['W–D–L', `${seasonWins}–${seasonDraws}–${seasonLosses}`, null], ['Points', seasonWins * 3 + seasonDraws, mc],
-                        ['Goals For', seasonTotalGoalsFor, '#34d399'], ['Goals Against', seasonTotalGoalsAgainst, '#f87171'],
-                        ['Clean Sheets', matches.filter(m => m.goals_against === 0).length, '#34d399'],
+                        ['Goals For', seasonTotalGoalsFor, getResultColor('W', isDarkMode)], ['Goals Against', seasonTotalGoalsAgainst, getResultColor('L', isDarkMode)],
+                        ['Clean Sheets', matches.filter(m => m.goals_against === 0).length, getResultColor('W', isDarkMode)],
                         ['Win Rate', `${Math.round(seasonWins / matches.length * 100)}%`, mc],
                         ['Season Rtg', (() => { const rated = playerStats.filter(p => p.avg_rating && p.avg_rating > 0); return rated.length > 0 ? (rated.reduce((s, p) => s + (p.avg_rating || 0), 0) / rated.length).toFixed(1) : '—'; })(), (() => { const rated = playerStats.filter(p => p.avg_rating && p.avg_rating > 0); const avg = rated.length > 0 ? rated.reduce((s, p) => s + (p.avg_rating || 0), 0) / rated.length : 0; return getRatingHex(avg); })()],
                       ] as [string, any, string | null][]).map(([label, value, color]) => (
-                        <div key={label} className="flex flex-col items-center justify-center py-2.5" style={{ background: '#0a0a0f' }}>
+                        <div key={label} className="flex flex-col items-center justify-center py-2.5" style={{ background: isDarkMode ? '#0a0a0f' : '#e8eef5' }}>
                           <div className="font-black text-lg leading-none mb-0.5" style={{ color: color || '#fff' }}>{value}</div>
                           <div className="uppercase tracking-widest font-semibold text-center text-[9px]" style={{ color: '#4b5563' }}>{label}</div>
                         </div>
@@ -12190,7 +12196,7 @@ export default function App() {
                       <div className="flex gap-0.5 items-end">
                         {matches.slice(-11).map((m, i) => {
                           const r = m.goals_for > m.goals_against ? 'W' : m.goals_for < m.goals_against ? 'L' : 'D';
-                          const c = r === 'W' ? '#34d399' : r === 'L' ? '#f87171' : '#9ca3af';
+                          const c = getResultColor(r, isDarkMode);
                           return <div key={i} className="rounded-sm flex-shrink-0" style={{ width: 9, height: 22, background: c + '88', borderBottom: `2px solid ${c}` }} />;
                         })}
                       </div>
