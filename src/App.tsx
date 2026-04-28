@@ -553,6 +553,12 @@ function getRatingColor(rating: number): string {
   return 'text-rose-400';
 }
 
+function getRatingHex(rating: number): string {
+  if (rating >= 7) return '#34d399';
+  if (rating >= 6) return '#f59e0b';
+  return '#f87171';
+}
+
 function getRatingBg(rating: number): string {
   if (rating >= 7) return 'bg-emerald-500/15';
   if (rating >= 6) return 'bg-amber-500/15';
@@ -4167,6 +4173,7 @@ export default function App() {
         @keyframes crownFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
         @keyframes trophySway{0%,100%{transform:rotate(-3deg) translateY(0)}50%{transform:rotate(3deg) translateY(-5px)}}
         [data-theme="light"] .bg-\\[\\#12121c\\]{background:#ffffff !important}
+        [data-theme="light"] .bg-\\[\\#12121c\\]\\/80{background:rgba(255,255,255,0.9) !important}
         [data-theme="light"] .bg-\\[\\#0a0a15\\]{background:#f9fafb !important}
         [data-theme="light"] .bg-\\[\\#0a0a0f\\]{background:#f3f4f6 !important}
         [data-theme="light"] .bg-\\[\\#0e0e1a\\]{background:#ffffff !important}
@@ -4183,7 +4190,8 @@ export default function App() {
         [data-theme="light"] .border-gray-800{border-color:#e5e7eb !important}
         [data-theme="light"] .border-gray-700{border-color:#d1d5db !important}
         [data-theme="light"] .text-gray-500{color:#6b7280 !important}
-        [data-theme="light"] .text-gray-400{color:#9ca3af !important}
+        [data-theme="light"] .text-gray-400{color:#6b7280 !important}
+        [data-theme="light"] .text-gray-300{color:#4b5563 !important}
         [data-theme="light"] [style*="background: #12121c"],[data-theme="light"] [style*="background:#12121c"],[data-theme="light"] [style*="background: rgb(18, 18, 28)"]{background:#ffffff !important}
         [data-theme="light"] [style*="background: #0a0a0f"],[data-theme="light"] [style*="background:#0a0a0f"]{background:#f3f4f6 !important}
         [data-theme="light"] [style*="background: #0e0e1a"],[data-theme="light"] [style*="background:#0e0e1a"]{background:#ffffff !important}
@@ -4291,9 +4299,6 @@ export default function App() {
                 <button onClick={() => { setIsDarkMode(!isDarkMode); }} className="flex items-center gap-2.5 px-3 py-2 rounded-xl transition-all hover:bg-white/5 text-left" style={{ color: '#4b5563' }}>
                   <span className="text-sm">{isDarkMode ? '☀️' : '🌙'}</span><span className="text-xs font-medium">{isDarkMode ? 'Light Mode' : 'Dark Mode'}</span>
                 </button>
-                <button onClick={(e) => { e.stopPropagation(); setShowBgPicker(!showBgPicker); }} className="flex items-center gap-2.5 px-3 py-2 rounded-xl transition-all hover:bg-white/5 text-left" style={{ color: '#4b5563' }}>
-                  <span className="text-sm">🎨</span><span className="text-xs font-medium">Theme</span>
-                </button>
                 <button onClick={() => handleExport()} className="flex items-center gap-2.5 px-3 py-2 rounded-xl transition-all hover:bg-white/5 text-left" style={{ color: '#4b5563' }}>
                   <span className="text-sm">📤</span><span className="text-xs font-medium">Export</span>
                 </button>
@@ -4301,7 +4306,6 @@ export default function App() {
             ) : (
               <>
                 <button onClick={() => setIsDarkMode(!isDarkMode)} className="flex items-center justify-center p-2 rounded-xl hover:bg-white/5" style={{ color: '#4b5563' }} title={isDarkMode ? 'Light Mode' : 'Dark Mode'}><span className="text-sm">{isDarkMode ? '☀️' : '🌙'}</span></button>
-                <button onClick={(e) => { e.stopPropagation(); setShowBgPicker(!showBgPicker); }} className="flex items-center justify-center p-2 rounded-xl hover:bg-white/5" style={{ color: '#4b5563' }} title="Theme"><span className="text-sm">🎨</span></button>
                 <button onClick={() => handleExport()} className="flex items-center justify-center p-2 rounded-xl hover:bg-white/5" style={{ color: '#4b5563' }} title="Export"><span className="text-sm">📤</span></button>
               </>
             )}
@@ -5984,7 +5988,7 @@ export default function App() {
                           <span className="text-emerald-400">{Number(p.goals) + Number(p.rwGoals || 0)}G</span>
                           <span className="text-blue-400">{Number(p.assists) + Number(p.rwAssists || 0)}A</span>
                           <span className="text-gray-400">{Number(p.matches) + Number(p.rwApps || 0)} Apps</span>
-                          {p.avgRating && <span className="text-amber-400">★ {p.avgRating}</span>}
+                          {p.avgRating && <span className={getRatingColor(Number(p.avgRating))}>★ {p.avgRating}</span>}
                         </div>
                         {(p.rwGoals > 0 || p.rwAssists > 0 || p.rwApps > 0) && (
                           <p className="text-[9px] text-emerald-500/60 mt-0.5">
@@ -6698,7 +6702,7 @@ export default function App() {
                                   <div className="flex gap-2 text-[10px] flex-shrink-0 ml-2">
                                     {m.goals > 0 && <span className="text-emerald-400 font-bold">{m.goals}G</span>}
                                     {m.assists > 0 && <span className="text-blue-400 font-bold">{m.assists}A</span>}
-                                    {m.rating > 0 && <span className="text-amber-400">★{Number(m.rating).toFixed(1)}</span>}
+                                    {m.rating > 0 && <span className={getRatingColor(Number(m.rating))}>★{Number(m.rating).toFixed(1)}</span>}
                                   </div>
                                 </div>
                               </div>
@@ -6951,10 +6955,6 @@ export default function App() {
                           <button onClick={() => { setIsDarkMode(!isDarkMode); setShowHeroMenu(false); }}
                             className="w-full flex items-center gap-3 px-4 py-3 text-sm text-left transition-all hover:bg-black/5" style={{ color: isDarkMode ? '#e5e7eb' : '#1f2937', borderBottom: `1px solid ${isDarkMode ? '#1f2937' : '#e5e7eb'}` }}>
                             <span>{isDarkMode ? '☀️' : '🌙'}</span> {isDarkMode ? 'Light Mode' : 'Dark Mode'}
-                          </button>
-                          <button onClick={() => { setShowBgPicker(true); setShowHeroMenu(false); }}
-                            className="w-full flex items-center gap-3 px-4 py-3 text-sm text-left transition-all hover:bg-black/5" style={{ color: isDarkMode ? '#e5e7eb' : '#1f2937', borderBottom: `1px solid ${isDarkMode ? '#1f2937' : '#e5e7eb'}` }}>
-                            <span>🎨</span> Theme Color
                           </button>
                           <button onClick={() => { handleExport(); setShowHeroMenu(false); }}
                             className="w-full flex items-center gap-3 px-4 py-3 text-sm text-left transition-all hover:bg-black/5" style={{ color: isDarkMode ? '#e5e7eb' : '#1f2937', borderBottom: `1px solid ${isDarkMode ? '#1f2937' : '#e5e7eb'}` }}>
@@ -7475,7 +7475,7 @@ export default function App() {
                           <div className="flex gap-2 text-[10px]">
                             {p.goals > 0 && <span className="text-emerald-400 font-bold">{p.goals}G</span>}
                             {p.assists > 0 && <span className="text-blue-400 font-bold">{p.assists}A</span>}
-                            {p.avgRating && <span className="text-amber-400">★{p.avgRating}</span>}
+                            {p.avgRating && <span className={getRatingColor(Number(p.avgRating))}>★{p.avgRating}</span>}
                           </div>
                         </button>
                       ))}
@@ -10028,7 +10028,7 @@ export default function App() {
                                   )}
                                 </div>
                                 {monthlySummary.playerOfTheMonth.avgRating && (
-                                  <p className="text-xs text-gray-500">Avg Rating: <span className="text-amber-400 font-semibold">{monthlySummary.playerOfTheMonth.avgRating}</span></p>
+                                  <p className="text-xs text-gray-500">Avg Rating: <span className={cn(getRatingColor(Number(monthlySummary.playerOfTheMonth.avgRating)), "font-semibold")}>{monthlySummary.playerOfTheMonth.avgRating}</span></p>
                                 )}
                                 <p className="text-xs text-gray-600">{monthlySummary.playerOfTheMonth.matches} matches</p>
                               </div>
@@ -10469,7 +10469,7 @@ export default function App() {
                             transition={{ delay: 1.0 }}
                             className="text-xl font-extrabold text-white mb-1"
                           >{data.current.topRated.name}</motion.div>
-                          <div className="text-2xl font-black text-amber-400">{data.current.topRated.avgRating}</div>
+                          <div className={cn("text-2xl font-black", getRatingColor(Number(data.current.topRated.avgRating)))}>{data.current.topRated.avgRating}</div>
                           <div className="text-[10px] text-gray-500">Avg Rating</div>
                         </motion.div>
                       )}
@@ -10558,7 +10558,7 @@ export default function App() {
                                   {cl.topRated ? (
                                     <>
                                       <div className="text-xs font-bold text-white truncate mt-0.5">{cl.topRated.name}</div>
-                                      <div className="text-[10px] text-amber-400 font-bold">{cl.topRated.avgRating}</div>
+                                      <div className={cn("text-[10px] font-bold", getRatingColor(Number(cl.topRated.avgRating)))}>{cl.topRated.avgRating}</div>
                                     </>
                                   ) : (
                                     <div className="text-[10px] text-gray-600 mt-0.5">—</div>
@@ -12171,7 +12171,7 @@ export default function App() {
                         ['Goals For', seasonTotalGoalsFor, '#34d399'], ['Goals Against', seasonTotalGoalsAgainst, '#f87171'],
                         ['Clean Sheets', matches.filter(m => m.goals_against === 0).length, '#34d399'],
                         ['Win Rate', `${Math.round(seasonWins / matches.length * 100)}%`, mc],
-                        ['Season Rtg', (() => { const rated = playerStats.filter(p => p.avg_rating && p.avg_rating > 0); return rated.length > 0 ? (rated.reduce((s, p) => s + (p.avg_rating || 0), 0) / rated.length).toFixed(1) : '—'; })(), '#f59e0b'],
+                        ['Season Rtg', (() => { const rated = playerStats.filter(p => p.avg_rating && p.avg_rating > 0); return rated.length > 0 ? (rated.reduce((s, p) => s + (p.avg_rating || 0), 0) / rated.length).toFixed(1) : '—'; })(), (() => { const rated = playerStats.filter(p => p.avg_rating && p.avg_rating > 0); const avg = rated.length > 0 ? rated.reduce((s, p) => s + (p.avg_rating || 0), 0) / rated.length : 0; return getRatingHex(avg); })()],
                       ] as [string, any, string | null][]).map(([label, value, color]) => (
                         <div key={label} className="flex flex-col items-center justify-center py-2.5" style={{ background: '#0a0a0f' }}>
                           <div className="font-black text-lg leading-none mb-0.5" style={{ color: color || '#fff' }}>{value}</div>
@@ -17116,7 +17116,7 @@ export default function App() {
                             </div>
                             <div className="flex items-center gap-4 mt-1.5">
                               <span className="text-[10px] text-gray-500">
-                                Recent: <span className="text-amber-400 font-bold">{player.recentAvgRating}</span>
+                                Recent: <span className={cn("font-bold", getRatingColor(Number(player.recentAvgRating)))}>{player.recentAvgRating}</span>
                                 <span className="text-gray-600 mx-1">|</span>
                                 Season: <span className="text-gray-300">{player.seasonAvgRating}</span>
                                 {player.ratingDiff !== 0 && (
@@ -17134,7 +17134,7 @@ export default function App() {
                             <div className="flex items-end gap-[2px] mt-2 h-5">
                               {player.ratingHistory.slice(-10).map((h: any, i: number) => {
                                 const height = h.rating > 0 ? Math.max(4, (h.rating / 10) * 20) : 2;
-                                const color = h.rating >= 7.5 ? '#10b981' : h.rating >= 6.5 ? '#f59e0b' : h.rating > 0 ? '#ef4444' : '#1f2937';
+                                const color = h.rating > 0 ? getRatingHex(h.rating) : '#1f2937';
                                 return <div key={i} className="rounded-sm flex-shrink-0" style={{ width: 4, height, backgroundColor: color }} title={`Rating: ${h.rating}`} />;
                               })}
                             </div>
@@ -18205,7 +18205,7 @@ GOOGLE_API_KEY=your_api_key`}
                             </div>
                             <div className="flex items-center gap-4 mt-1.5">
                               <span className="text-[10px] text-gray-500">
-                                Avg Rating: <span className="text-amber-400 font-bold">{player.avgRating}</span>
+                                Avg Rating: <span className={cn("font-bold", getRatingColor(Number(player.avgRating)))}>{player.avgRating}</span>
                                 <span className="text-gray-600 mx-1">|</span>
                                 <span className="text-emerald-400 font-bold">{player.goals}G</span>{' '}
                                 <span className="text-blue-400 font-bold">{player.assists}A</span>
