@@ -3842,22 +3842,21 @@ app.get('/api/seasons/:id/managers', async (req, res) => {
 app.get('/api/manager-suggestions', async (req, res) => {
   const opponent = req.query.opponent as string;
   try {
-    // Get managers associated with this opponent first, then all other managers
     const opponentManagers = opponent
-      ? await db.all(
+      ? (await db.all(
           `SELECT DISTINCT opponent_manager FROM matches
            WHERE opponent = ? AND opponent_manager IS NOT NULL AND opponent_manager != ''
            ORDER BY id DESC`,
-          opponent) as any[]
+          opponent) as any[]).map((m: any) => m.opponent_manager)
       : [];
-    const allManagers = await db.all(
+    const allManagerRows = await db.all(
       `SELECT DISTINCT opponent_manager FROM matches
        WHERE opponent_manager IS NOT NULL AND opponent_manager != ''
        ORDER BY opponent_manager ASC`
     ) as any[];
-    const opponentNames = opponentManagers.map((m: any) => m.opponent_manager);
-    const otherNames = allManagers.map((m: any) => m.opponent_manager).filter((n: string) => !opponentNames.includes(n));
-    res.json({ opponentManagers: opponentNames, allManagers: otherNames });
+    const allNames = allManagerRows.map((m: any) => m.opponent_manager);
+    const otherNames = allNames.filter((n: string) => !opponentManagers.includes(n));
+    res.json({ opponentManagers, allManagers: otherNames });
   } catch (error: any) {
     res.status(500).json({ error: error.message });
   }

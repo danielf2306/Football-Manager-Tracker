@@ -8636,9 +8636,9 @@ export default function App() {
                         placeholder="e.g., José Mourinho"
                         className="w-full border border-gray-600 bg-[#0f0f1a] text-white rounded-md px-3 py-2 focus:ring-2 focus:ring-emerald-500 outline-none placeholder-gray-500"
                         value={editingMatch.opponent_manager || ''}
-                        onChange={(e) => setEditingMatch({...editingMatch, opponent_manager: e.target.value})}
+                        onChange={(e) => { setEditingMatch({...editingMatch, opponent_manager: e.target.value}); setShowManagerSuggestions(true); }}
                         onFocus={() => {
-                          if (editingMatch.opponent) fetchManagerSuggestions(editingMatch.opponent);
+                          fetchManagerSuggestions(editingMatch.opponent || '');
                           setShowManagerSuggestions(true);
                         }}
                         onBlur={() => setTimeout(() => setShowManagerSuggestions(false), 200)}
