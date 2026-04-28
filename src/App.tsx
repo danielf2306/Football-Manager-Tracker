@@ -12157,7 +12157,7 @@ export default function App() {
                         ['Goals For', seasonTotalGoalsFor, '#34d399'], ['Goals Against', seasonTotalGoalsAgainst, '#f87171'],
                         ['Clean Sheets', matches.filter(m => m.goals_against === 0).length, '#34d399'],
                         ['Win Rate', `${Math.round(seasonWins / matches.length * 100)}%`, mc],
-                        ['Season Rtg', teamStats?.avg_rating ? Number(teamStats.avg_rating).toFixed(1) : '—', '#f59e0b'],
+                        ['Season Rtg', (() => { const rated = playerStats.filter(p => p.avg_rating && p.avg_rating > 0); return rated.length > 0 ? (rated.reduce((s, p) => s + (p.avg_rating || 0), 0) / rated.length).toFixed(1) : '—'; })(), '#f59e0b'],
                       ] as [string, any, string | null][]).map(([label, value, color]) => (
                         <div key={label} className="flex flex-col items-center justify-center py-2.5" style={{ background: '#0a0a0f' }}>
                           <div className="font-black text-lg leading-none mb-0.5" style={{ color: color || '#fff' }}>{value}</div>
