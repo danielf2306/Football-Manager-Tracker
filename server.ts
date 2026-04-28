@@ -2471,19 +2471,29 @@ app.put('/api/matches/:id', async (req, res) => {
 
       if (player_stats && Array.isArray(player_stats)) {
         for (const stat of player_stats) {
-          await tx.run(`
-            UPDATE match_player_stats
-            SET goals = ?, assists = ?, rating = ?, yellow_cards = ?, red_cards = ?
-            WHERE match_id = ? AND player_id = ?
-          `,
-            Number(stat.goals) || 0,
-            Number(stat.assists) || 0,
-            Number(stat.rating) || 0,
-            Number(stat.yellow_cards) || 0,
-            Number(stat.red_cards) || 0,
-            matchId,
-            stat.player_id
-          );
+          const existing = await tx.get('SELECT id FROM match_player_stats WHERE match_id = ? AND player_id = ?', matchId, stat.player_id);
+          if (existing) {
+            await tx.run(`
+              UPDATE match_player_stats
+              SET goals = ?, assists = ?, rating = ?, yellow_cards = ?, red_cards = ?
+              WHERE match_id = ? AND player_id = ?
+            `,
+              Number(stat.goals) || 0,
+              Number(stat.assists) || 0,
+              Number(stat.rating) || 0,
+              Number(stat.yellow_cards) || 0,
+              Number(stat.red_cards) || 0,
+              matchId,
+              stat.player_id
+            );
+          } else {
+            await tx.run(
+              'INSERT INTO match_player_stats (match_id, player_id, goals, assists, rating, yellow_cards, red_cards) VALUES (?, ?, ?, ?, ?, ?, ?)',
+              matchId, stat.player_id,
+              Number(stat.goals) || 0, Number(stat.assists) || 0, Number(stat.rating) || 0,
+              Number(stat.yellow_cards) || 0, Number(stat.red_cards) || 0
+            );
+          }
         }
         // Remove players that were deleted from the match
         const submittedPlayerIds = player_stats.map((s: any) => s.player_id).filter(Boolean);
@@ -5836,9 +5846,12 @@ app.post('/api/matches/:id/players', async (req, res) => {
 
     if (!finalPlayerId) return res.status(400).json({ error: 'Player ID or name is required' });
 
-    // Check if player already exists in this match
+    // Check if player already exists in this match — if so, just return success (re-adding after removal in edit)
     const existing = await db.get('SELECT id FROM match_player_stats WHERE match_id = ? AND player_id = ?', matchId, finalPlayerId);
-    if (existing) return res.status(400).json({ error: 'Player already in this match' });
+    if (existing) {
+      const player = await db.get('SELECT id, name, position FROM players WHERE id = ?', finalPlayerId) as any;
+      return res.json({ success: true, player_id: finalPlayerId, name: player?.name, position: player?.position });
+    }
 
     await db.run(
       'INSERT INTO match_player_stats (match_id, player_id, goals, assists, rating, yellow_cards, red_cards) VALUES (?, ?, 0, 0, 0, 0, 0)',
