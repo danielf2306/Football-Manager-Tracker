@@ -1325,6 +1325,7 @@ export default function App() {
   const [newSeasonName, setNewSeasonName] = useState('');
   const [newSeasonCountry, setNewSeasonCountry] = useState('');
   const [newSeasonTeam, setNewSeasonTeam] = useState('');
+  const [newSeasonCustomTeam, setNewSeasonCustomTeam] = useState('');
   const [newSeasonColor, setNewSeasonColor] = useState('#059669');
   const [isCreatingSeason, setIsCreatingSeason] = useState(false);
   const [seasonCreateMode, setSeasonCreateMode] = useState<'choose' | 'manual' | 'from_previous'>('choose');
@@ -1337,6 +1338,7 @@ export default function App() {
   const [saveTenures, setSaveTenures] = useState<Tenure[]>([]);
   const [showSwitchClubDialog, setShowSwitchClubDialog] = useState(false);
   const [switchClubTeam, setSwitchClubTeam] = useState('');
+  const [switchClubCustomName, setSwitchClubCustomName] = useState('');
   const [switchClubCountry, setSwitchClubCountry] = useState('');
   const [switchClubColor, setSwitchClubColor] = useState('#059669');
   const [isSwitchingClub, setIsSwitchingClub] = useState(false);
@@ -2112,11 +2114,11 @@ export default function App() {
   };
 
   const switchClub = async () => {
-    if (!switchClubTeam.trim() || !selectedSave) return;
+    const effectiveTeam = switchClubTeam === '__custom' ? switchClubCustomName.trim() : switchClubTeam.trim();
+    if (!effectiveTeam || !selectedSave) return;
     setIsSwitchingClub(true);
     try {
-      const teamName = switchClubTeam === '__custom' ? '' : switchClubTeam;
-      if (!teamName) { setIsSwitchingClub(false); return; }
+      const teamName = effectiveTeam;
       const res = await fetch(`/api/saves/${selectedSave.id}/switch-club`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -2137,6 +2139,7 @@ export default function App() {
       setTeamOverviewData(null);
       setShowSwitchClubDialog(false);
       setSwitchClubTeam('');
+      setSwitchClubCustomName('');
       setSwitchClubCountry('');
       setSwitchClubColor('#059669');
     } catch (err: any) {
@@ -2372,7 +2375,7 @@ export default function App() {
       return;
     }
 
-    const effectiveTeam = (newSeasonTeam && newSeasonTeam !== '__custom') ? newSeasonTeam : null;
+    const effectiveTeam = (newSeasonTeam === '__custom' ? newSeasonCustomTeam.trim() : newSeasonTeam) || null;
     const effectiveTeamColor = (effectiveTeam && !TEAM_THEMES[effectiveTeam]) ? newSeasonColor : (TEAM_THEMES[effectiveTeam || '']?.primary ?? null);
     try {
       // If this save has no tenure yet, create one now from the selected team
@@ -2421,7 +2424,7 @@ export default function App() {
         throw new Error(responseData.error || `Server error: ${res.status}`);
       }
       
-      setSeasons([responseData, ...seasons]);
+      setSeasons(prev => [responseData, ...prev]);
 
       // Save competitions BEFORE setting selectedSeason, because the useEffect
       // triggered by setSelectedSeason calls fetchSeasonStats which reads competitions
@@ -2840,7 +2843,7 @@ export default function App() {
         const res = await fetch(`/api/seasons/${season.id}/stats`);
         const data = await res.json();
         if (data.matches && data.matches.length > 0) {
-          const sortedM = [...data.matches].sort((a: any, b: any) => new Date(a.match_date).getTime() - new Date(b.match_date).getTime());
+          const sortedM = [...data.matches].sort((a: any, b: any) => new Date(a.match_date || '1970-01-01').getTime() - new Date(b.match_date || '1970-01-01').getTime());
           let cumForm = 0;
           const points = sortedM.map((m: any, idx: number) => {
             if (m.goals_for > m.goals_against) cumForm += 1;
@@ -3163,10 +3166,12 @@ export default function App() {
   };
 
   const compressImageFile = (file: File): Promise<string> => {
-    return new Promise<string>((resolve) => {
+    return new Promise<string>((resolve, reject) => {
       const reader = new FileReader();
+      reader.onerror = () => reject(new Error('Failed to read file'));
       reader.onloadend = () => {
         const img = new window.Image();
+        img.onerror = () => reject(new Error('Failed to load image'));
         img.onload = () => {
           const canvas = document.createElement('canvas');
           const MAX_WIDTH = 1600;
@@ -5484,7 +5489,8 @@ export default function App() {
                       <input
                         type="text"
                         placeholder="Enter club name..."
-                        onChange={e => setSwitchClubTeam(e.target.value === '' ? '__custom' : e.target.value)}
+                        value={switchClubCustomName}
+                        onChange={e => setSwitchClubCustomName(e.target.value)}
                         className="w-full border border-gray-600 bg-[#0f0f1a] text-white rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 placeholder-gray-500"
                       />
                     </div>
@@ -5506,7 +5512,7 @@ export default function App() {
                   <Button variant="outline" className="flex-1 border-gray-600 text-gray-300 hover:text-white" onClick={() => setShowSwitchClubDialog(false)}>Cancel</Button>
                   <Button
                     className="flex-1"
-                    disabled={!switchClubTeam.trim() || switchClubTeam === '__custom' || isSwitchingClub}
+                    disabled={(!switchClubTeam.trim() || (switchClubTeam === '__custom' && !switchClubCustomName.trim())) || isSwitchingClub}
                     onClick={switchClub}
                   >
                     {isSwitchingClub ? <RefreshCw className="w-4 h-4 animate-spin" /> : 'Switch Club'}
@@ -8391,10 +8397,9 @@ export default function App() {
                           <input
                             type="text"
                             placeholder="Type team name..."
+                            value={newSeasonCustomTeam}
                             className="w-full mt-2 border border-gray-600 bg-[#0f0f1a] text-white rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 placeholder-gray-500"
-                            onChange={(e) => {
-                              if (e.target.value.trim()) setNewSeasonTeam(e.target.value.trim());
-                            }}
+                            onChange={(e) => setNewSeasonCustomTeam(e.target.value)}
                           />
                         )}
                       </>
@@ -18169,7 +18174,7 @@ GOOGLE_API_KEY=your_api_key`}
                 </div>
                 <div className="p-4 sm:p-6 space-y-3 max-h-[70vh] overflow-y-auto">
                   {(() => {
-                    const sortedMatches = [...matches].sort((a, b) => new Date(b.match_date).getTime() - new Date(a.match_date).getTime());
+                    const sortedMatches = [...matches].sort((a, b) => new Date(b.match_date || '1970-01-01').getTime() - new Date(a.match_date || '1970-01-01').getTime());
                     const last5 = sortedMatches.slice(0, 5);
                     if (last5.length === 0) return <p className="text-sm text-gray-500 text-center py-8">No matches yet</p>;
 

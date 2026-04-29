@@ -408,10 +408,12 @@ app.get('/api/saves/:saveId/export', async (req, res) => {
       const ph = seasonIds.map(() => '?').join(',');
       teamPlacements = await db.all(`SELECT * FROM team_historical_placements WHERE season_id IN (${ph})`, ...seasonIds) as any[];
     }
-    const hofEntries = await db.all(
-      `SELECT * FROM hall_of_fame WHERE team_name IN (${tenures.map(() => '?').join(',')})`,
-      ...tenures.map((t: any) => t.team_name)
-    ) as any[];
+    const hofEntries = tenures.length > 0
+      ? await db.all(
+          `SELECT * FROM hall_of_fame WHERE team_name IN (${tenures.map(() => '?').join(',')})`,
+          ...tenures.map((t: any) => t.team_name)
+        ) as any[]
+      : [];
     const data = {
       version: 1, type: 'save', exported_at: new Date().toISOString(),
       save: { name: save.name },
@@ -981,7 +983,7 @@ app.get('/api/hall-of-fame/:teamName', async (req, res) => {
             r.nextC++;
           }
         }
-        milestones.sort((a, b) => b.value - a.value || a.date.localeCompare(b.date));
+        milestones.sort((a, b) => b.value - a.value || (a.date || '').localeCompare(b.date || ''));
         return milestones;
       })(),
     });
@@ -1047,7 +1049,7 @@ app.post('/api/player-split', async (req, res) => {
     try {
       for (const matchId of matchIdsToMove) {
         await db.run(
-          'UPDATE match_goals SET scorer_player_id = ? WHERE scorer_player_id = ? AND match_id = ?',
+          'UPDATE match_goals SET player_id = ? WHERE player_id = ? AND match_id = ?',
           newPlayer.id, origPlayer.id, matchId
         );
         await db.run(
@@ -1075,11 +1077,26 @@ app.post('/api/player-merge', async (req, res) => {
     if (!source) return res.status(404).json({ error: 'Source player not found' });
     if (!target) return res.status(404).json({ error: 'Target player not found' });
 
-    // Move all match_player_stats
+    // Handle overlapping matches (both players have stats for the same match)
+    const overlapping = await db.all(
+      'SELECT match_id FROM match_player_stats WHERE player_id = ? AND match_id IN (SELECT match_id FROM match_player_stats WHERE player_id = ?)',
+      source.id, target.id
+    ) as any[];
+    for (const row of overlapping) {
+      const srcStats = await db.get('SELECT goals, assists, rating FROM match_player_stats WHERE player_id = ? AND match_id = ?', source.id, row.match_id) as any;
+      if (srcStats) {
+        await db.run(
+          'UPDATE match_player_stats SET goals = goals + ?, assists = assists + ? WHERE player_id = ? AND match_id = ?',
+          srcStats.goals || 0, srcStats.assists || 0, target.id, row.match_id
+        );
+        await db.run('DELETE FROM match_player_stats WHERE player_id = ? AND match_id = ?', source.id, row.match_id);
+      }
+    }
+    // Move remaining (non-overlapping) match_player_stats
     await db.run('UPDATE match_player_stats SET player_id = ? WHERE player_id = ?', target.id, source.id);
     // Move match_goals
     try {
-      await db.run('UPDATE match_goals SET scorer_player_id = ? WHERE scorer_player_id = ?', target.id, source.id);
+      await db.run('UPDATE match_goals SET player_id = ? WHERE player_id = ?', target.id, source.id);
       await db.run('UPDATE match_goals SET assist_player_id = ? WHERE assist_player_id = ?', target.id, source.id);
     } catch (_) {}
     // Delete source player
@@ -1120,9 +1137,8 @@ app.post('/api/player-rename', async (req, res) => {
       await db.run('UPDATE hall_of_fame SET player_name = ? WHERE player_name = ?', newName, oldName);
     }
 
-    // Only update position if explicitly provided (non-null/non-empty)
-    if (position) {
-      await db.run('UPDATE players SET position = ? WHERE id = ?', position, player.id);
+    if (position !== undefined) {
+      await db.run('UPDATE players SET position = ? WHERE id = ?', position || null, player.id);
     }
 
     // Update retired flag if explicitly provided
@@ -1133,8 +1149,8 @@ app.post('/api/player-rename', async (req, res) => {
     // Update transfer info if provided
     if (signed_from !== undefined) await db.run('UPDATE players SET signed_from = ? WHERE id = ?', signed_from || null, player.id);
     if (transfer_type !== undefined) await db.run('UPDATE players SET transfer_type = ? WHERE id = ?', transfer_type || null, player.id);
-    if (transfer_fee !== undefined) await db.run('UPDATE players SET transfer_fee = ? WHERE id = ?', transfer_fee || null, player.id);
-    if (signed_season_id !== undefined) await db.run('UPDATE players SET signed_season_id = ? WHERE id = ?', signed_season_id || null, player.id);
+    if (transfer_fee !== undefined) await db.run('UPDATE players SET transfer_fee = ? WHERE id = ?', transfer_fee ?? null, player.id);
+    if (signed_season_id !== undefined) await db.run('UPDATE players SET signed_season_id = ? WHERE id = ?', signed_season_id ?? null, player.id);
     if (left_to !== undefined) await db.run('UPDATE players SET left_to = ? WHERE id = ?', left_to || null, player.id);
     if (departure_type !== undefined) await db.run('UPDATE players SET departure_type = ? WHERE id = ?', departure_type || null, player.id);
     if (departure_fee !== undefined) await db.run('UPDATE players SET departure_fee = ? WHERE id = ?', departure_fee || null, player.id);
@@ -1537,7 +1553,7 @@ app.post('/api/admin/reclassify-match', async (req, res) => {
 
 // Admin: recompute season_competitions from the actual matches table.
 // Useful after a bulk reclassify to sync the list.
-app.get('/api/admin/resync-season-competitions', async (_req, res) => {
+app.post('/api/admin/resync-season-competitions', async (_req, res) => {
   try {
     const seasons: any[] = await db.all('SELECT id, name FROM seasons');
     const results: any[] = [];
@@ -1590,7 +1606,7 @@ async function syncSeasonCompetitionsAfterReclassify(seasonId: number, oldComp: 
 
 // Admin: one-shot batch reclassify for the 6 OCR mis-categorised Ligat Ha'Al → State Cup matches
 // identified on 2026-04-11. Hit this once and it will update all of them.
-app.get('/api/admin/reclassify-state-cup-batch-2026', async (_req, res) => {
+app.post('/api/admin/reclassify-state-cup-batch-2026', async (_req, res) => {
   try {
     const updates = [
       { match_id: 430, competition: 'State Cup', expected_opponent: 'Bnei Tira' },
@@ -1975,7 +1991,7 @@ app.get('/api/seasons/:id/stats', async (req, res) => {
     totalOwnGoals += (m.own_goals || 0);
 
     // Only include matches with advanced stats in average calculations
-    if (m.has_advanced_stats !== 0) {
+    if (m.has_advanced_stats != null && m.has_advanced_stats !== 0) {
       advancedMatchCount++;
 
       // For fouls and offsides: always count (even when 0)
@@ -2011,7 +2027,7 @@ app.get('/api/seasons/:id/stats', async (req, res) => {
     average_possession: countPossession > 0 ? (totalPossession / countPossession).toFixed(1) : '0.0',
     xg: countXg > 0 ? (totalXg / countXg).toFixed(2) : '0.00',
     oppda: countOppda > 0 ? (totalOppda / countOppda).toFixed(2) : '0.00',
-    shot_conversion: totalShots > 0 ? ((goalsFor / totalShots) * 100).toFixed(1) : '0.0',
+    shot_conversion: countShotConv > 0 ? (totalShotConv / countShotConv).toFixed(1) : '0.0',
     goals_for: goalsFor,
     goals_against: goalsAgainst,
     matches_played: matchCount,
@@ -2108,7 +2124,8 @@ app.get('/api/seasons/:id/stats', async (req, res) => {
   };
   goalEvents.forEach((g: any) => {
     if (g.is_own_goal) return; // Don't count opposition own goals in our timing
-    const min = g.minute || 0;
+    if (!g.minute && g.minute !== 0) return; // Skip goals with no recorded minute
+    const min = g.minute;
     const detail = { player_name: g.player_name || 'Unknown', minute: min, opponent: g.opponent, match_date: g.match_date, score: `${g.goals_for}-${g.goals_against}`, is_penalty: !!g.is_penalty };
     let period: string;
     if (min <= 15) period = '0-15';
@@ -3292,7 +3309,6 @@ app.post('/api/upload-stats', async (req, res) => {
       // been missed in the players list (e.g. Claude listed them only in the timeline)
       if (data.goal_events && Array.isArray(data.goal_events)) {
         for (const ge of data.goal_events) {
-          if (ge.scorer && !ge.is_own_goal) allPlayerNames.add(ge.scorer);
           if (ge.player_name && !ge.is_own_goal) allPlayerNames.add(ge.player_name);
           if (ge.assist_player_name) allPlayerNames.add(ge.assist_player_name);
         }
@@ -3345,8 +3361,8 @@ app.post('/api/upload-stats', async (req, res) => {
           }
           if (m.goal_events) {
             for (const ge of m.goal_events) {
-              if (ge.scorer === oldName) ge.scorer = newName;
-              if (ge.assister === oldName) ge.assister = newName;
+              if (ge.player_name === oldName) ge.player_name = newName;
+              if (ge.assist_player_name === oldName) ge.assist_player_name = newName;
             }
           }
         }
@@ -3376,7 +3392,7 @@ app.post('/api/upload-stats', async (req, res) => {
           m.players = m.players.filter((p: any) => !skipSet.has(p.name));
         }
         if (m.goal_events && Array.isArray(m.goal_events)) {
-          m.goal_events = m.goal_events.filter((ge: any) => !skipSet.has(ge.scorer) && !skipSet.has(ge.assister));
+          m.goal_events = m.goal_events.filter((ge: any) => !skipSet.has(ge.player_name) && !skipSet.has(ge.assist_player_name));
         }
       }
     }
@@ -3449,8 +3465,8 @@ app.post('/api/upload-stats', async (req, res) => {
         }
         if (m.goal_events) {
           for (const ge of m.goal_events) {
-            if (ge.scorer === ocrName) ge.scorer = resolvedName;
-            if (ge.assister === ocrName) ge.assister = resolvedName;
+            if (ge.player_name === ocrName) ge.player_name = resolvedName;
+            if (ge.assist_player_name === ocrName) ge.assist_player_name = resolvedName;
           }
         }
       }
@@ -3631,7 +3647,7 @@ app.post('/api/upload-stats', async (req, res) => {
       if (seasonIds.length > 0) {
         const ph = seasonIds.map(() => '?').join(',');
         const sIds = seasonIds.map((s: any) => s.id);
-        const insertedMatchIds = insertedMatches.map((m: any) => m.id);
+        const insertedMatchIds = insertedMatchData.map((m: any) => m.matchId);
         if (insertedMatchIds.length > 0) {
           const mph = insertedMatchIds.map(() => '?').join(',');
           for (const [playerName, playerId] of playerIdMap.entries()) {
@@ -4136,7 +4152,7 @@ app.post('/api/seasons/:id/league-tables', async (req, res) => {
         ) as any;
         if (ourEntry?.info_marker === 'C') {
           const existingTrophy = await db.get(
-            "SELECT id FROM season_trophies WHERE season_id = ? AND competition = 'Ligat Ha\\'Al'",
+            "SELECT id FROM season_trophies WHERE season_id = ? AND competition = 'Ligat Ha''Al'",
             seasonId
           ) as any;
           if (!existingTrophy) {
@@ -4814,7 +4830,7 @@ app.get('/api/teams/:teamName/overview', async (req, res) => {
     let advancedMatchCount = 0;
 
     allMatches.forEach((m: any) => {
-      if (m.has_advanced_stats !== 0) {
+      if (m.has_advanced_stats != null && m.has_advanced_stats !== 0) {
         advancedMatchCount++;
         totalFouls += (m.fouls || 0);
         totalOffsides += (m.offsides || 0);
@@ -4915,7 +4931,7 @@ app.get('/api/teams/:teamName/overview', async (req, res) => {
       const sLeaguePoints = sLeagueWins * 3 + sLeagueDraws;
       const sLeaguePPM = sLeagueMatches.length > 0 ? sLeaguePoints / sLeagueMatches.length : 0;
       // Per-season advanced stats
-      const sAdv = sMatches.filter(m => m.has_advanced_stats !== 0);
+      const sAdv = sMatches.filter(m => m.has_advanced_stats != null && m.has_advanced_stats !== 0);
       const sAdvCount = sAdv.length;
       let sTotPos = 0, sCntPos = 0, sTotXg = 0, sCntXg = 0, sTotOppda = 0, sCntOppda = 0;
       let sTotPass = 0, sCntPass = 0, sTotShots = 0, sTotSOT = 0;
@@ -6261,7 +6277,7 @@ app.get('/api/seasons/:id/achievements', async (req, res) => {
     });
 
     const topScorer = Object.entries(playerTotals).reduce((best, [name, p]) => p.goals > (best?.goals || 0) ? { name, ...p } : best, null as any);
-    const topAssister = Object.entries(playerTotals).reduce((best, [name, p]) => p.assists > (best?.goals || 0) ? { name, ...p } : best, null as any);
+    const topAssister = Object.entries(playerTotals).reduce((best, [name, p]) => p.assists > (best?.assists || 0) ? { name, ...p } : best, null as any);
 
     if (topScorer) {
       achievements.push({ id: 'scorer_20', title: 'Prolific Striker', description: `A player scores 20+ goals (${topScorer.name}: ${topScorer.goals})`, icon: 'target', unlocked: topScorer.goals >= 20, progress: topScorer.goals, target: 20 });
@@ -6586,13 +6602,14 @@ app.post('/api/migrate-to-pg', async (req, res) => {
       for (const mg of batch) {
         const newMatchId = idMap.matches[mg.match_id] || mg.match_id;
         const newPlayerId = mg.player_id ? (idMap.players[mg.player_id] || mg.player_id) : null;
-        const params = [newMatchId, newPlayerId, mg.minute || null, mg.is_own_goal || 0, mg.is_penalty || 0, mg.og_player_name || null];
+        const newAssistPlayerId = mg.assist_player_id ? (idMap.players[mg.assist_player_id] || mg.assist_player_id) : null;
+        const params = [newMatchId, newPlayerId, mg.minute ?? null, mg.is_own_goal || 0, mg.is_penalty || 0, mg.og_player_name || null, newAssistPlayerId];
         const ph = params.map(() => `$${++paramIdx}`);
         placeholders.push(`(${ph.join(', ')})`);
         values.push(...params);
       }
       await client.query(
-        `INSERT INTO match_goals (match_id, player_id, minute, is_own_goal, is_penalty, og_player_name) VALUES ${placeholders.join(', ')}`,
+        `INSERT INTO match_goals (match_id, player_id, minute, is_own_goal, is_penalty, og_player_name, assist_player_id) VALUES ${placeholders.join(', ')}`,
         values
       );
     }
@@ -6672,18 +6689,6 @@ async function startServer() {
   startupLog('[startup] Initializing database...');
   db = await initDb();
   startupLog('[startup] Database initialized successfully');
-
-  // Keep-alive: ping the DB every 3 minutes so Neon never scales to zero
-  if (process.env.DATABASE_URL) {
-    setInterval(async () => {
-      try {
-        await db.get('SELECT 1 AS ok');
-      } catch (err: any) {
-        console.warn('[keepalive] DB ping failed:', err.message);
-      }
-    }, 3 * 60 * 1000);
-    startupLog('[keepalive] DB keep-alive started (3 min interval)');
-  }
 
   // Keep-alive: ping the DB every 3 minutes so Neon never scales to zero
   if (process.env.DATABASE_URL) {
