@@ -1091,6 +1091,8 @@ app.post('/api/player-merge', async (req, res) => {
       // Move match_goals (scorer and assist)
       await tx.run('UPDATE match_goals SET player_id = ? WHERE player_id = ?', target.id, source.id);
       await tx.run('UPDATE match_goals SET assist_player_id = ? WHERE assist_player_id = ?', target.id, source.id);
+      // Move player_transfers
+      await tx.run('UPDATE player_transfers SET player_id = ? WHERE player_id = ?', target.id, source.id);
       // Delete source player
       await tx.run('DELETE FROM players WHERE id = ?', source.id);
     });
@@ -5662,6 +5664,8 @@ app.put('/api/players/:id', async (req, res) => {
         // Update match_goals (scorer and assist references)
         await tx.run('UPDATE match_goals SET player_id = ? WHERE player_id = ?', targetId, sourceId);
         await tx.run('UPDATE match_goals SET assist_player_id = ? WHERE assist_player_id = ?', targetId, sourceId);
+        // Move player_transfers
+        await tx.run('UPDATE player_transfers SET player_id = ? WHERE player_id = ?', targetId, sourceId);
 
         // Update target player's position if missing
         if (mergeInto === 'existing') {
