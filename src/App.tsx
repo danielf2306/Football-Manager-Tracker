@@ -6824,7 +6824,37 @@ export default function App() {
                         });
                         if (!renameRes.ok && nameChanged) {
                           const err = await renameRes.json();
-                          setNotificationModal({ title: 'Error', message: err.error || 'Failed to rename player', type: 'error' });
+                          if (renameRes.status === 409) {
+                            setNotificationModal({
+                              title: 'Player Already Exists',
+                              message: `A player named "${playerName}" already exists. Do you want to merge "${origName}" into "${playerName}"?`,
+                              type: 'warning',
+                              showCancel: true,
+                              confirmLabel: 'Merge',
+                              onConfirm: async () => {
+                                setNotificationModal(null);
+                                try {
+                                  const mergeRes = await fetch('/api/player-merge', {
+                                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                                    body: JSON.stringify({ sourcePlayerName: origName, targetPlayerName: playerName }),
+                                  });
+                                  if (mergeRes.ok) {
+                                    setNotificationModal({ title: 'Merged', message: `"${origName}" merged into "${playerName}"`, type: 'success' });
+                                    setEditingHofEntry(null);
+                                    fetchHallOfFame();
+                                    if (selectedSeason) fetchSeasonStats(selectedSeason.id, selectedCompetition);
+                                  } else {
+                                    const mergeErr = await mergeRes.json().catch(() => ({}));
+                                    setNotificationModal({ title: 'Error', message: mergeErr.error || 'Failed to merge', type: 'error' });
+                                  }
+                                } catch (_) {
+                                  setNotificationModal({ title: 'Error', message: 'Failed to merge players', type: 'error' });
+                                }
+                              },
+                            });
+                          } else {
+                            setNotificationModal({ title: 'Error', message: err.error || 'Failed to rename player', type: 'error' });
+                          }
                           return;
                         }
                       } catch (_) {}
