@@ -1075,15 +1075,25 @@ app.post('/api/player-merge', async (req, res) => {
     if (!source) return res.status(404).json({ error: 'Source player not found' });
     if (!target) return res.status(404).json({ error: 'Target player not found' });
 
-    // Move all match_player_stats
-    await db.run('UPDATE match_player_stats SET player_id = ? WHERE player_id = ?', target.id, source.id);
-    // Move match_goals
-    try {
-      await db.run('UPDATE match_goals SET scorer_player_id = ? WHERE scorer_player_id = ?', target.id, source.id);
-      await db.run('UPDATE match_goals SET assist_player_id = ? WHERE assist_player_id = ?', target.id, source.id);
-    } catch (_) {}
-    // Delete source player
-    await db.run('DELETE FROM players WHERE id = ?', source.id);
+    await db.transaction(async (tx) => {
+      // Handle match_player_stats — merge duplicates for same match
+      const sourceStats = await tx.all('SELECT * FROM match_player_stats WHERE player_id = ?', source.id) as any[];
+      for (const ss of sourceStats) {
+        const targetStat = await tx.get('SELECT * FROM match_player_stats WHERE player_id = ? AND match_id = ?', target.id, ss.match_id) as any;
+        if (targetStat) {
+          await tx.run(`UPDATE match_player_stats SET goals = goals + ?, assists = assists + ?, rating = CASE WHEN rating > 0 THEN rating ELSE ? END, yellow_cards = yellow_cards + ?, red_cards = red_cards + ? WHERE id = ?`,
+            ss.goals, ss.assists, ss.rating, ss.yellow_cards, ss.red_cards, targetStat.id);
+          await tx.run('DELETE FROM match_player_stats WHERE id = ?', ss.id);
+        } else {
+          await tx.run('UPDATE match_player_stats SET player_id = ? WHERE id = ?', target.id, ss.id);
+        }
+      }
+      // Move match_goals (scorer and assist)
+      await tx.run('UPDATE match_goals SET player_id = ? WHERE player_id = ?', target.id, source.id);
+      await tx.run('UPDATE match_goals SET assist_player_id = ? WHERE assist_player_id = ?', target.id, source.id);
+      // Delete source player
+      await tx.run('DELETE FROM players WHERE id = ?', source.id);
+    });
 
     res.json({ success: true });
   } catch (error: any) {
@@ -5649,8 +5659,9 @@ app.put('/api/players/:id', async (req, res) => {
           }
         }
 
-        // Update match_goals
+        // Update match_goals (scorer and assist references)
         await tx.run('UPDATE match_goals SET player_id = ? WHERE player_id = ?', targetId, sourceId);
+        await tx.run('UPDATE match_goals SET assist_player_id = ? WHERE assist_player_id = ?', targetId, sourceId);
 
         // Update target player's position if missing
         if (mergeInto === 'existing') {
