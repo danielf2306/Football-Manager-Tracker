@@ -2978,6 +2978,11 @@ app.post('/api/upload-stats', async (req, res) => {
          Apply fuzzy matching: if 70%+ of the characters match a known player, use the known spelling.
          This overrides your own OCR reading — the known list is the ground truth for previously seen players.
       6. Extract ONLY the surname/main name. Remove first-name initials (e.g., 'M. Jaber' → 'Jaber').
+         Exception: keep the initial ONLY when it is necessary to distinguish between two players with the same surname (e.g., "Y. Stoinov" vs "D. Stoinov").
+      6b. PLAYER NAME SOURCE — CRITICAL:
+         - Extract player names ONLY from the SQUAD/RATINGS LIST panel (the panel showing all your team's players with their position, rating, goals, assists).
+         - Do NOT use the match events timeline to discover new player names. The timeline contains BOTH teams' players and will cause you to include opponent players by mistake.
+         - The timeline should ONLY be used to cross-validate goal/assist attribution for players you already found in the squad list.
       7. GOAL AND ASSIST ATTRIBUTION IS CRITICAL — DO NOT GUESS:
          - The SUM of all players' goals MUST EXACTLY equal goals_for. No more, no less.
          - ONLY assign goals to a player if you can CLEARLY see in the screenshot that they scored (goal icon, goal event, or explicit stat showing goals > 0).
@@ -3075,11 +3080,13 @@ app.post('/api/upload-stats', async (req, res) => {
           - Each event = ONE goal_event entry. If a player scored twice, add two entries.
           - OWN GOALS: ONLY mark a goal as is_own_goal=true if you see the EXPLICIT text "o.g." or "o.g" next to a player's name in the match events timeline. This means one of YOUR players accidentally scored into their own net. The player_name should be YOUR player who scored the own goal. IMPORTANT: Regular goals scored by opponent players are NOT own goals — do NOT extract opponent goals at all. Only extract goals scored by YOUR team's players (and own goals explicitly marked with "o.g.").
           - ASSISTS IN GOAL EVENTS: In the match events timeline, each goal event may show TWO player names — the SCORER and the ASSISTER.
-            * HOME matches: The scorer name appears on the LEFT side, the assister name on the RIGHT side.
-            * AWAY matches: The scorer name appears on the RIGHT side, the assister name also on the RIGHT side (below or next to the scorer).
-            * If you can identify the assister for a goal, set assist_player_name to that player's name.
+            * HOME matches (your team on the LEFT): The scorer name appears on the LEFT side, the assister name on the RIGHT side.
+            * AWAY matches (your team on the RIGHT): The scorer name appears on the RIGHT side, the assister name on the LEFT side.
+            * The goal event timeline shows BOTH teams' goals. ONLY extract goals scored by YOUR team ("${teamName}"). Skip all goals scored by the opponent.
+            * If you can identify the assister for a goal, set assist_player_name to that player's SURNAME ONLY (no first-name initial).
             * The assist_player_name MUST be one of YOUR team's players (not an opponent).
             * If no assister is visible for a goal, omit assist_player_name or set it to null.
+            * FIRST-NAME INITIALS: The goal event timeline may show initials like "J. Gonstad" or "A. Borgersen". Always extract ONLY the surname (e.g., "Gonstad", "Borgersen"). The only exception is when the initial is needed to disambiguate between two players with the same surname (e.g., "Y. Stoinov" vs "D. Stoinov").
           - Do NOT skip any goal events. ALL goals in the timeline must be extracted — regular goals, penalties, AND own goals.
           - is_penalty is ONLY true when you see the specific goal/net icon with a mark inside.
             If you are unsure whether it's a penalty, default to is_penalty=false (regular goal).

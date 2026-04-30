@@ -1492,10 +1492,17 @@ export default function App() {
     } catch { return {}; }
   });
 
-  const rememberResolution = (ocrName: string, resolvedName: string, untilMidJan: boolean) => {
-    const until = untilMidJan
-      ? `${new Date().getFullYear() + (new Date().getMonth() >= 6 ? 1 : 0)}-01-15T00:00:00.000Z`
-      : '2099-12-31T00:00:00.000Z';
+  const rememberResolution = (ocrName: string, resolvedName: string, duration: 'season' | 'mid-jan' | 'forever') => {
+    let until: string;
+    if (duration === 'season') {
+      const now = new Date();
+      const endYear = now.getMonth() >= 6 ? now.getFullYear() + 1 : now.getFullYear();
+      until = `${endYear}-07-01T00:00:00.000Z`;
+    } else if (duration === 'mid-jan') {
+      until = `${new Date().getFullYear() + (new Date().getMonth() >= 6 ? 1 : 0)}-01-15T00:00:00.000Z`;
+    } else {
+      until = '2099-12-31T00:00:00.000Z';
+    }
     const updated = { ...rememberedResolutions, [ocrName]: { resolvedName, until } };
     setRememberedResolutions(updated);
     localStorage.setItem('fm-player-resolutions', JSON.stringify(updated));
@@ -11181,7 +11188,16 @@ export default function App() {
                         <div className="flex flex-wrap gap-2 mb-4">
                           <button
                             onClick={() => {
-                              rememberResolution(current.name, playerResolveModal.selectedOption, true);
+                              rememberResolution(current.name, playerResolveModal.selectedOption, 'season');
+                              setNotificationModal({ title: 'Remembered', message: `"${current.name}" → "${playerResolveModal.selectedOption}" until end of season`, type: 'success' });
+                            }}
+                            className="text-[10px] text-gray-500 hover:text-blue-400 transition-colors"
+                          >
+                            Don't ask again (this season)
+                          </button>
+                          <button
+                            onClick={() => {
+                              rememberResolution(current.name, playerResolveModal.selectedOption, 'mid-jan');
                               setNotificationModal({ title: 'Remembered', message: `"${current.name}" → "${playerResolveModal.selectedOption}" until mid-January`, type: 'success' });
                             }}
                             className="text-[10px] text-gray-500 hover:text-blue-400 transition-colors"
@@ -11190,7 +11206,7 @@ export default function App() {
                           </button>
                           <button
                             onClick={() => {
-                              rememberResolution(current.name, playerResolveModal.selectedOption, false);
+                              rememberResolution(current.name, playerResolveModal.selectedOption, 'forever');
                               setNotificationModal({ title: 'Remembered', message: `"${current.name}" → "${playerResolveModal.selectedOption}" permanently`, type: 'success' });
                             }}
                             className="text-[10px] text-gray-500 hover:text-blue-400 transition-colors"
