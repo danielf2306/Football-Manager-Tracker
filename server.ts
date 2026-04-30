@@ -3630,7 +3630,7 @@ app.post('/api/upload-stats', async (req, res) => {
       if (seasonIds.length > 0) {
         const ph = seasonIds.map(() => '?').join(',');
         const sIds = seasonIds.map((s: any) => s.id);
-        const insertedMatchIds = insertedMatches.map((m: any) => m.id);
+        const insertedMatchIds = insertedMatchData.map((m: any) => m.matchId);
         if (insertedMatchIds.length > 0) {
           const mph = insertedMatchIds.map(() => '?').join(',');
           for (const [playerName, playerId] of playerIdMap.entries()) {
@@ -4135,8 +4135,8 @@ app.post('/api/seasons/:id/league-tables', async (req, res) => {
         ) as any;
         if (ourEntry?.info_marker === 'C') {
           const existingTrophy = await db.get(
-            "SELECT id FROM season_trophies WHERE season_id = ? AND competition = 'Ligat Ha\\'Al'",
-            seasonId
+            "SELECT id FROM season_trophies WHERE season_id = ? AND competition = ?",
+            seasonId, "Ligat Ha'Al"
           ) as any;
           if (!existingTrophy) {
             await db.run(
@@ -4164,10 +4164,11 @@ app.post('/api/seasons/:id/league-tables', async (req, res) => {
 // Delete a single league table snapshot
 app.delete('/api/seasons/:id/league-tables/:snapshotId', async (req, res) => {
   try {
+    const seasonId = Number(req.params.id);
     const snapshotId = Number(req.params.snapshotId);
     await db.transaction(async (tx) => {
       await tx.run('DELETE FROM league_table_entries WHERE snapshot_id = ?', snapshotId);
-      await tx.run('DELETE FROM league_table_snapshots WHERE id = ?', snapshotId);
+      await tx.run('DELETE FROM league_table_snapshots WHERE id = ? AND season_id = ?', snapshotId, seasonId);
     });
     res.json({ success: true });
   } catch (error: any) {
