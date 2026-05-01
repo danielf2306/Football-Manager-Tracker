@@ -6897,9 +6897,9 @@ export default function App() {
                             secondary_positions: editingHofEntry.secondary_positions,
                           }),
                         });
-                        if (!renameRes.ok && nameChanged) {
-                          const err = await renameRes.json();
-                          if (renameRes.status === 409) {
+                        if (!renameRes.ok) {
+                          const err = await renameRes.json().catch(() => ({}));
+                          if (renameRes.status === 409 && nameChanged) {
                             setNotificationModal({
                               title: 'Player Already Exists',
                               message: `A player named "${playerName}" already exists. Do you want to merge "${origName}" into "${playerName}"?`,
@@ -6932,7 +6932,9 @@ export default function App() {
                           }
                           return;
                         }
-                      } catch (_) {}
+                      } catch (renameErr: any) {
+                        console.error('Error calling player-rename:', renameErr);
+                      }
                       // Save real-world stats as separate DB entries per category
                       const statsToSave = [
                         { cat: 'top_scorer', val: editingHofEntry.rw_goals || 0, id: editingHofEntry._scorer_id, label: 'goals' },

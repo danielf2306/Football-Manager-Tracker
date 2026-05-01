@@ -1181,9 +1181,13 @@ app.post('/api/player-rename', async (req, res) => {
     if (departure_type !== undefined) await db.run('UPDATE players SET departure_type = ? WHERE id = ?', departure_type || null, player.id);
     if (departure_fee !== undefined) await db.run('UPDATE players SET departure_fee = ? WHERE id = ?', departure_fee || null, player.id);
 
-    // Update birth_date if provided
-    if (birth_date !== undefined) await db.run('UPDATE players SET birth_date = ? WHERE id = ?', birth_date || null, player.id);
-    if (secondary_positions !== undefined) await db.run('UPDATE players SET secondary_positions = ? WHERE id = ?', secondary_positions || null, player.id);
+    // Update birth_date and secondary_positions if provided
+    if (birth_date !== undefined) {
+      try { await db.run('UPDATE players SET birth_date = ? WHERE id = ?', birth_date || null, player.id); } catch (e: any) { console.error('[player-rename] birth_date update error:', e.message); }
+    }
+    if (secondary_positions !== undefined) {
+      try { await db.run('UPDATE players SET secondary_positions = ? WHERE id = ?', secondary_positions || null, player.id); } catch (e: any) { console.error('[player-rename] secondary_positions update error:', e.message); }
+    }
 
     // Only update shirt_number if explicitly provided (non-null, including 0)
     if (shirtNumber != null) {

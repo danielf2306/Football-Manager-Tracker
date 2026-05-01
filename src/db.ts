@@ -47,7 +47,8 @@ const PG_SCHEMA = `
     name TEXT NOT NULL UNIQUE,
     position TEXT,
     retired INTEGER DEFAULT 0,
-    birth_date TEXT
+    birth_date TEXT,
+    secondary_positions TEXT
   );
 
   CREATE TABLE IF NOT EXISTS matches (
