@@ -3170,10 +3170,12 @@ export default function App() {
   };
 
   const compressImageFile = (file: File): Promise<string> => {
-    return new Promise<string>((resolve) => {
+    return new Promise<string>((resolve, reject) => {
       const reader = new FileReader();
+      reader.onerror = () => reject(new Error('Failed to read file'));
       reader.onloadend = () => {
         const img = new window.Image();
+        img.onerror = () => resolve(reader.result as string);
         img.onload = () => {
           const canvas = document.createElement('canvas');
           const MAX_WIDTH = 1600;
@@ -6700,7 +6702,7 @@ export default function App() {
                             const resultColor = isWin ? 'text-emerald-400' : isDraw ? 'text-gray-400' : 'text-rose-400';
                             const isSelected = hofSplitSelected.has(m.id);
                             return (
-                              <div key={i}
+                              <div key={m.id}
                                 className={cn("px-3 py-2 bg-[#0a0a15] transition-colors", hofSplitMode ? "cursor-pointer" : "hover:bg-gray-800/30", isSelected && "bg-blue-500/15 border-l-2 border-l-blue-400")}
                                 onClick={hofSplitMode ? () => {
                                   const next = new Set(hofSplitSelected);
@@ -12245,10 +12247,10 @@ export default function App() {
                     <div className="flex items-center gap-2 mt-2 mb-4">
                       <span className="text-[9px] uppercase tracking-widest text-gray-600 font-semibold">Form</span>
                       <div className="flex gap-0.5 items-end">
-                        {matches.slice(-11).map((m, i) => {
+                        {matches.slice(-11).map((m) => {
                           const r = m.goals_for > m.goals_against ? 'W' : m.goals_for < m.goals_against ? 'L' : 'D';
                           const c = getResultColor(r, isDarkMode);
-                          return <div key={i} className="rounded-sm flex-shrink-0" style={{ width: 9, height: 22, background: c + '88', borderBottom: `2px solid ${c}` }} />;
+                          return <div key={m.id} className="rounded-sm flex-shrink-0" style={{ width: 9, height: 22, background: c + '88', borderBottom: `2px solid ${c}` }} />;
                         })}
                       </div>
                       <div className="ml-auto w-1.5 h-1.5 rounded-full" style={{ background: mc }} />

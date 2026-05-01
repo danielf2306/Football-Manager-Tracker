@@ -27,7 +27,7 @@ function convertPlaceholders(sql: string): string {
   let result = '';
   for (let i = 0; i < sql.length; i++) {
     const ch = sql[i];
-    if (ch === "'" && (i === 0 || sql[i - 1] !== '\\')) {
+    if (ch === "'") {
       inString = !inString;
       result += ch;
     } else if (ch === '?' && !inString) {
