@@ -6248,34 +6248,28 @@ export default function App() {
                   <div className="flex-1">
                     <input type="text" className="text-lg font-bold text-white bg-transparent outline-none border-b border-transparent hover:border-gray-700 focus:border-blue-500 transition-colors w-full"
                       value={editingHofEntry.player_name || ''} onChange={e => setEditingHofEntry({ ...editingHofEntry, player_name: e.target.value })} />
-                    <div className="flex items-center gap-2 mt-1">
-                      <select className="bg-transparent text-[10px] text-gray-400 outline-none border-none cursor-pointer"
-                        value={editingHofEntry.position || ''} onChange={e => setEditingHofEntry({ ...editingHofEntry, position: e.target.value || null })}>
-                        <option value="">No Position</option>
-                        <optgroup label="Goalkeeper">
-                          <option value="GK">GK</option>
-                        </optgroup>
-                        <optgroup label="Defenders">
-                          <option value="CB">CB</option>
-                          <option value="LB">LB</option>
-                          <option value="RB">RB</option>
-                          <option value="LWB">LWB</option>
-                          <option value="RWB">RWB</option>
-                        </optgroup>
-                        <optgroup label="Midfielders">
-                          <option value="CDM">CDM</option>
-                          <option value="CM">CM</option>
-                          <option value="CAM">CAM</option>
-                          <option value="LM">LM</option>
-                          <option value="RM">RM</option>
-                        </optgroup>
-                        <optgroup label="Attackers">
-                          <option value="LW">LW</option>
-                          <option value="RW">RW</option>
-                          <option value="CF">CF</option>
-                          <option value="ST">ST</option>
-                        </optgroup>
-                      </select>
+                    {/* Primary position - custom toggle buttons */}
+                    <div className="flex flex-wrap gap-1 mt-2">
+                      {[
+                        { group: 'GK', positions: ['GK'] },
+                        { group: 'DEF', positions: ['CB','LB','RB','LWB','RWB'] },
+                        { group: 'MID', positions: ['CDM','CM','CAM','LM','RM'] },
+                        { group: 'ATT', positions: ['LW','RW','CF','ST'] },
+                      ].flatMap(g => g.positions).map(pos => (
+                        <button key={pos} type="button" onClick={() => {
+                          const newPos = editingHofEntry.position === pos ? null : pos;
+                          const secs = (editingHofEntry.secondary_positions || '').split(',').filter(Boolean).filter(s => s !== pos);
+                          setEditingHofEntry({ ...editingHofEntry, position: newPos, secondary_positions: secs.join(',') || null });
+                        }}
+                        className="px-2 py-1 rounded text-[10px] font-bold transition-all"
+                        style={{
+                          background: editingHofEntry.position === pos ? theme.primary : 'transparent',
+                          color: editingHofEntry.position === pos ? 'white' : '#6b7280',
+                          border: `1px solid ${editingHofEntry.position === pos ? theme.primary : '#374151'}`,
+                        }}>
+                          {pos}
+                        </button>
+                      ))}
                     </div>
                     {editingHofEntry.position && (
                       <div className="flex flex-wrap gap-1 mt-1.5">
@@ -6299,11 +6293,24 @@ export default function App() {
                       </div>
                     )}
                   </div>
-                  {/* Birth date */}
-                  <div className="flex items-center gap-2 mb-1">
+                  {/* Birth date - manual text input to avoid native date picker */}
+                  <div className="flex items-center gap-2 mb-1 flex-wrap">
                     <span className="text-[10px] text-gray-500">Born:</span>
-                    <input type="date" className="bg-transparent text-[10px] text-gray-300 outline-none border-b border-transparent hover:border-gray-700 focus:border-blue-500 transition-colors"
-                      value={editingHofEntry.birth_date || ''} onChange={e => setEditingHofEntry({ ...editingHofEntry, birth_date: e.target.value || null })} />
+                    <input type="text" inputMode="numeric" placeholder="DD/MM/YYYY"
+                      className="bg-transparent text-[10px] text-gray-300 outline-none border-b border-gray-700 focus:border-blue-500 transition-colors w-24 text-center"
+                      value={editingHofEntry._birthDateDisplay ?? (editingHofEntry.birth_date ? (() => { const d = editingHofEntry.birth_date.split('-'); return d.length === 3 ? `${d[2]}/${d[1]}/${d[0]}` : ''; })() : '')}
+                      onChange={e => {
+                        const raw = e.target.value;
+                        setEditingHofEntry({ ...editingHofEntry, _birthDateDisplay: raw });
+                        const match = raw.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+                        if (match) {
+                          const iso = `${match[3]}-${match[2].padStart(2, '0')}-${match[1].padStart(2, '0')}`;
+                          setEditingHofEntry((prev: any) => ({ ...prev, birth_date: iso, _birthDateDisplay: raw }));
+                        } else if (raw === '') {
+                          setEditingHofEntry((prev: any) => ({ ...prev, birth_date: null, _birthDateDisplay: '' }));
+                        }
+                      }}
+                    />
                     {editingHofEntry.birth_date && editingHofEntry._latestMatchDate && (
                       <span className="text-[10px] text-gray-500">
                         (Age: {Math.floor((new Date(editingHofEntry._latestMatchDate).getTime() - new Date(editingHofEntry.birth_date).getTime()) / (365.25 * 24 * 60 * 60 * 1000))})
