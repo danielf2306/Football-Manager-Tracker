@@ -7200,34 +7200,35 @@ export default function App() {
             {/* Advanced Stats + Trophies (side-by-side on desktop) */}
             <div className="lg:grid lg:grid-cols-3 lg:gap-4">
             {teamOverviewData.stats.advancedMatchCount > 0 && (
-            <div id="home-advanced" style={homeSectionStyle('home-advanced')} className="bg-[#12121c] rounded-2xl border border-gray-800 p-3 sm:p-4 lg:col-span-2">
-              <span className="uppercase tracking-widest text-[10px] text-gray-500 font-semibold mb-3 block">Advanced Stats</span>
+            <div id="home-advanced" style={{ ...homeSectionStyle('home-advanced'), background: isDarkMode ? '#12121c' : '#ffffff', borderColor: isDarkMode ? '#1f2937' : '#dde3ec', boxShadow: isDarkMode ? 'none' : '0 1px 4px rgba(0,0,0,0.06),0 4px 16px rgba(0,0,0,0.04)' }} className="rounded-2xl border p-3 sm:p-4 lg:col-span-2">
+              <span className="uppercase tracking-widest text-[10px] font-black mb-3 block" style={{ color: isDarkMode ? '#4b5563' : '#94a3b8' }}>📊 Advanced Stats</span>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 lg:gap-3">
                 {[
-                  { label: 'Possession', value: teamOverviewData.stats.avgPossession > 0 ? `${teamOverviewData.stats.avgPossession.toFixed(1)}%` : '-', statKey: 'possession', unit: '%', higherIsBetter: true },
-                  { label: 'xG', value: teamOverviewData.stats.avgXg > 0 ? teamOverviewData.stats.avgXg.toFixed(2) : '-', statKey: 'xg', higherIsBetter: true },
-                  { label: 'OPPDA', value: teamOverviewData.stats.avgOppda > 0 ? teamOverviewData.stats.avgOppda.toFixed(2) : '-', subtitle: 'lower is better', statKey: 'oppda', higherIsBetter: false },
-                  { label: 'Shot Conversion', value: teamOverviewData.stats.shotConversion > 0 ? `${teamOverviewData.stats.shotConversion.toFixed(1)}%` : '-', statKey: 'shotConversion', unit: '%', higherIsBetter: true },
-                  { label: 'Shots on Target', value: teamOverviewData.stats.shotsOnTargetPct > 0 ? `${teamOverviewData.stats.shotsOnTargetPct.toFixed(1)}%` : '-', subtitle: teamOverviewData.stats.totalShots ? `${teamOverviewData.stats.totalShotsOnTarget}/${teamOverviewData.stats.totalShots}` : undefined, statKey: 'shotsOnTargetPct', unit: '%', higherIsBetter: true },
-                  { label: 'Pass Accuracy', value: teamOverviewData.stats.avgPassAccuracy > 0 ? `${teamOverviewData.stats.avgPassAccuracy.toFixed(1)}%` : '-', statKey: 'passAccuracy', unit: '%', higherIsBetter: true },
-                  { label: 'Crossing Accuracy', value: teamOverviewData.stats.crossingAccuracy > 0 ? `${teamOverviewData.stats.crossingAccuracy.toFixed(1)}%` : '-', subtitle: teamOverviewData.stats.totalCrossesTotal ? `${teamOverviewData.stats.totalCrossesCompleted}/${teamOverviewData.stats.totalCrossesTotal}` : undefined, statKey: 'crossingAccuracy', unit: '%', higherIsBetter: true },
-                  { label: 'Shots/Match', value: teamOverviewData.stats.advancedMatchCount > 0 ? (teamOverviewData.stats.totalShots / teamOverviewData.stats.advancedMatchCount).toFixed(1) : '-', statKey: 'shotsPerMatch', higherIsBetter: true },
-                  { label: 'On Target/Match', value: teamOverviewData.stats.advancedMatchCount > 0 ? (teamOverviewData.stats.totalShotsOnTarget / teamOverviewData.stats.advancedMatchCount).toFixed(1) : '-', statKey: 'shotsOnTargetPerMatch', higherIsBetter: true },
-                  { label: 'Corners/Match', value: teamOverviewData.stats.countCorners > 0 ? (teamOverviewData.stats.totalCorners / teamOverviewData.stats.countCorners).toFixed(1) : '-', statKey: 'cornersPerMatch', higherIsBetter: true },
-                  { label: 'Clear Cut Chances', value: teamOverviewData.stats.countClearCutChances > 0 ? (teamOverviewData.stats.totalClearCutChances / teamOverviewData.stats.countClearCutChances).toFixed(1) : '-', subtitle: 'per match avg', statKey: 'clearCutChancesPerMatch', higherIsBetter: true },
-                  { label: 'Final Third Passes', value: teamOverviewData.stats.totalFinalThirdPasses > 0 ? (teamOverviewData.stats.totalFinalThirdPasses / teamOverviewData.stats.advancedMatchCount).toFixed(1) : '-', subtitle: 'per match avg', statKey: 'finalThirdPassesPerMatch', higherIsBetter: true },
-                  { label: 'Fouls/Match', value: teamOverviewData.stats.advancedMatchCount > 0 ? (teamOverviewData.stats.totalFouls / teamOverviewData.stats.advancedMatchCount).toFixed(1) : '-', subtitle: 'lower is better', statKey: 'foulsPerMatch', higherIsBetter: false },
-                  { label: 'Offsides/Match', value: teamOverviewData.stats.advancedMatchCount > 0 ? (teamOverviewData.stats.totalOffsides / teamOverviewData.stats.advancedMatchCount).toFixed(1) : '-', subtitle: 'lower is better', statKey: 'offsidesPerMatch', higherIsBetter: false },
-                  { label: 'Woodwork/Match', value: teamOverviewData.stats.countWoodwork > 0 ? (teamOverviewData.stats.totalWoodwork / teamOverviewData.stats.countWoodwork).toFixed(1) : '-', statKey: 'woodworkPerMatch', higherIsBetter: true },
-                  { label: 'Penalties', value: `${teamOverviewData.stats.totalPenaltiesScored}/${teamOverviewData.stats.totalPenaltiesWon}`, subtitle: 'scored / won', statKey: 'penaltiesScored', higherIsBetter: true },
-                  { label: 'Own Goals', value: teamOverviewData.stats.totalOwnGoals || 0, subtitle: 'opponent o.g.', statKey: 'ownGoals', higherIsBetter: true },
+                  { label: 'Possession', value: teamOverviewData.stats.avgPossession > 0 ? `${teamOverviewData.stats.avgPossession.toFixed(1)}%` : '-', statKey: 'possession', unit: '%', higherIsBetter: true, color: '#34d399' },
+                  { label: 'xG', value: teamOverviewData.stats.avgXg > 0 ? teamOverviewData.stats.avgXg.toFixed(2) : '-', statKey: 'xg', higherIsBetter: true, color: '#60a5fa' },
+                  { label: 'OPPDA', value: teamOverviewData.stats.avgOppda > 0 ? teamOverviewData.stats.avgOppda.toFixed(2) : '-', subtitle: 'lower is better', statKey: 'oppda', higherIsBetter: false, color: '#f87171' },
+                  { label: 'Shot Conversion', value: teamOverviewData.stats.shotConversion > 0 ? `${teamOverviewData.stats.shotConversion.toFixed(1)}%` : '-', statKey: 'shotConversion', unit: '%', higherIsBetter: true, color: '#a78bfa' },
+                  { label: 'Shots on Target', value: teamOverviewData.stats.shotsOnTargetPct > 0 ? `${teamOverviewData.stats.shotsOnTargetPct.toFixed(1)}%` : '-', subtitle: teamOverviewData.stats.totalShots ? `${teamOverviewData.stats.totalShotsOnTarget}/${teamOverviewData.stats.totalShots}` : undefined, statKey: 'shotsOnTargetPct', unit: '%', higherIsBetter: true, color: '#34d399' },
+                  { label: 'Pass Accuracy', value: teamOverviewData.stats.avgPassAccuracy > 0 ? `${teamOverviewData.stats.avgPassAccuracy.toFixed(1)}%` : '-', statKey: 'passAccuracy', unit: '%', higherIsBetter: true, color: '#60a5fa' },
+                  { label: 'Crossing Accuracy', value: teamOverviewData.stats.crossingAccuracy > 0 ? `${teamOverviewData.stats.crossingAccuracy.toFixed(1)}%` : '-', subtitle: teamOverviewData.stats.totalCrossesTotal ? `${teamOverviewData.stats.totalCrossesCompleted}/${teamOverviewData.stats.totalCrossesTotal}` : undefined, statKey: 'crossingAccuracy', unit: '%', higherIsBetter: true, color: '#fbbf24' },
+                  { label: 'Shots/Match', value: teamOverviewData.stats.advancedMatchCount > 0 ? (teamOverviewData.stats.totalShots / teamOverviewData.stats.advancedMatchCount).toFixed(1) : '-', statKey: 'shotsPerMatch', higherIsBetter: true, color: '#a78bfa' },
+                  { label: 'On Target/Match', value: teamOverviewData.stats.advancedMatchCount > 0 ? (teamOverviewData.stats.totalShotsOnTarget / teamOverviewData.stats.advancedMatchCount).toFixed(1) : '-', statKey: 'shotsOnTargetPerMatch', higherIsBetter: true, color: '#34d399' },
+                  { label: 'Corners/Match', value: teamOverviewData.stats.countCorners > 0 ? (teamOverviewData.stats.totalCorners / teamOverviewData.stats.countCorners).toFixed(1) : '-', statKey: 'cornersPerMatch', higherIsBetter: true, color: '#60a5fa' },
+                  { label: 'Clear Cut Chances', value: teamOverviewData.stats.countClearCutChances > 0 ? (teamOverviewData.stats.totalClearCutChances / teamOverviewData.stats.countClearCutChances).toFixed(1) : '-', subtitle: 'per match avg', statKey: 'clearCutChancesPerMatch', higherIsBetter: true, color: '#fbbf24' },
+                  { label: 'Final Third Passes', value: teamOverviewData.stats.totalFinalThirdPasses > 0 ? (teamOverviewData.stats.totalFinalThirdPasses / teamOverviewData.stats.advancedMatchCount).toFixed(1) : '-', subtitle: 'per match avg', statKey: 'finalThirdPassesPerMatch', higherIsBetter: true, color: '#60a5fa' },
+                  { label: 'Fouls/Match', value: teamOverviewData.stats.advancedMatchCount > 0 ? (teamOverviewData.stats.totalFouls / teamOverviewData.stats.advancedMatchCount).toFixed(1) : '-', subtitle: 'lower is better', statKey: 'foulsPerMatch', higherIsBetter: false, color: '#f87171' },
+                  { label: 'Offsides/Match', value: teamOverviewData.stats.advancedMatchCount > 0 ? (teamOverviewData.stats.totalOffsides / teamOverviewData.stats.advancedMatchCount).toFixed(1) : '-', subtitle: 'lower is better', statKey: 'offsidesPerMatch', higherIsBetter: false, color: '#f87171' },
+                  { label: 'Woodwork/Match', value: teamOverviewData.stats.countWoodwork > 0 ? (teamOverviewData.stats.totalWoodwork / teamOverviewData.stats.countWoodwork).toFixed(1) : '-', statKey: 'woodworkPerMatch', higherIsBetter: true, color: '#fbbf24' },
+                  { label: 'Penalties', value: `${teamOverviewData.stats.totalPenaltiesScored}/${teamOverviewData.stats.totalPenaltiesWon}`, subtitle: 'scored / won', statKey: 'penaltiesScored', higherIsBetter: true, color: '#a78bfa' },
+                  { label: 'Own Goals', value: teamOverviewData.stats.totalOwnGoals || 0, subtitle: 'opponent o.g.', statKey: 'ownGoals', higherIsBetter: true, color: '#9ca3af' },
                 ].filter(s => s.value !== '-' && s.value !== '0').map((s: any) => (
                   <div key={s.label}
-                    className="text-center rounded-xl p-2 border border-gray-800 bg-[#0a0a15] hover:border-gray-700 cursor-pointer transition-colors"
+                    className="text-center rounded-xl p-2 cursor-pointer transition-colors hover:opacity-80"
+                    style={{ background: isDarkMode ? '#070710' : '#e8eef5', borderWidth: 1, borderStyle: 'solid', borderColor: isDarkMode ? '#1f2937' : '#dde3ec' }}
                     onClick={s.statKey ? () => setStatDetailModal({ label: s.label, statKey: s.statKey, unit: s.unit, higherIsBetter: s.higherIsBetter }) : undefined}
                   >
-                    <div className="text-white font-bold text-sm">{s.value}</div>
-                    <span className="uppercase tracking-widest text-[8px] sm:text-[9px] text-gray-500 font-semibold">{s.label}</span>
+                    <div className="font-bold text-sm" style={{ color: s.color, fontFamily: 'Georgia,serif' }}>{s.value}</div>
+                    <span className="uppercase tracking-widest text-[8px] sm:text-[9px] font-semibold" style={{ color: isDarkMode ? '#4b5563' : '#94a3b8' }}>{s.label}</span>
                   </div>
                 ))}
               </div>
@@ -7235,18 +7236,18 @@ export default function App() {
             )}
 
             {/* Trophies - Summary by Competition */}
-            <div id="home-trophies" style={homeSectionStyle('home-trophies')} className="bg-[#12121c] rounded-2xl border border-gray-800 overflow-hidden">
+            <div id="home-trophies" style={{ ...homeSectionStyle('home-trophies'), background: isDarkMode ? '#12121c' : '#ffffff', borderColor: isDarkMode ? '#1f2937' : '#dde3ec', boxShadow: isDarkMode ? 'none' : '0 1px 4px rgba(0,0,0,0.06),0 4px 16px rgba(0,0,0,0.04)' }} className="rounded-2xl border overflow-hidden">
               <button
-                className="w-full flex items-center justify-between px-4 py-3 hover:bg-gray-800/30 transition-all"
+                className="w-full flex items-center justify-between px-4 py-3 hover:bg-white/5 transition-all"
                 onClick={() => setTrophySectionExpanded(!trophySectionExpanded)}
               >
-                <span className="flex items-center gap-2 text-sm font-semibold text-white">
+                <span className="flex items-center gap-2 text-sm font-black uppercase tracking-wide" style={{ color: isDarkMode ? '#ffffff' : '#0f172a' }}>
                   🏆 Trophies & Achievements
                   {teamOverviewData.trophies.filter((t: any) => t.result === 'winner' || t.result === 'position-1').length > 0 && (
                     <span className="text-[10px] text-amber-400 bg-amber-500/15 px-2 py-0.5 rounded-full font-bold">{teamOverviewData.trophies.filter((t: any) => t.result === 'winner' || t.result === 'position-1').length} titles</span>
                   )}
                 </span>
-                <span className="text-gray-400 text-xs">{trophySectionExpanded ? '▾' : '▸'}</span>
+                <span className="text-xs" style={{ color: isDarkMode ? '#9ca3af' : '#475569' }}>{trophySectionExpanded ? '▾' : '▸'}</span>
               </button>
 
               {/* Trophy summary by competition - always visible */}
@@ -7269,10 +7270,9 @@ export default function App() {
                     {Object.entries(grouped).sort(([,a], [,b]) => b.winners - a.winners || b.runnerUps - a.runnerUps).map(([comp, data]) => {
                       const isExpanded = expandedTrophyComp === comp;
                       const sortedTrophies = [...data.trophies].sort((a: any, b: any) => (a.season_name || '').localeCompare(b.season_name || ''));
+                      const tileColor = data.winners > 0 ? '#f59e0b' : '#6b7280';
                       return (
-                      <div key={comp} className={cn("rounded-lg border overflow-hidden",
-                        data.winners > 0 ? "bg-amber-500/10 border-amber-500/30" : "bg-[#0f0f1a] border-gray-800/50"
-                      )}>
+                      <div key={comp} className="rounded-lg border overflow-hidden" style={data.winners > 0 ? { background: tileColor + '18', borderColor: tileColor + '44' } : { background: isDarkMode ? '#070710' : '#e8eef5', borderColor: isDarkMode ? '#1f2937' : '#dde3ec' }}>
                         <button
                           type="button"
                           className="w-full flex items-center gap-3 px-3 py-2.5 hover:bg-white/5 transition-colors text-left cursor-pointer"
@@ -7315,9 +7315,10 @@ export default function App() {
                               initial={{ height: 0, opacity: 0 }}
                               animate={{ height: 'auto', opacity: 1 }}
                               exit={{ height: 0, opacity: 0 }}
-                              className="overflow-hidden border-t border-gray-800/50"
+                              className="overflow-hidden"
+                              style={{ borderTopWidth: 1, borderTopStyle: 'solid', borderTopColor: isDarkMode ? '#1f2937' : '#dde3ec' }}
                             >
-                              <div className="px-3 py-2 space-y-1.5">
+                              <div className="px-3 py-2 space-y-1.5" style={{ background: isDarkMode ? '#070710' : '#e8eef5' }}>
                                 {sortedTrophies.map((t: any, i: number) => {
                                   const isW = t.result === 'winner' || t.result === 'position-1';
                                   const isRU = t.result === 'runner-up' || t.result === 'position-2';
@@ -7332,8 +7333,8 @@ export default function App() {
                                        posNum ? <span className="text-[10px] font-bold text-gray-300">#{posNum}</span> :
                                        <Medal className="w-4 h-4 text-gray-500" />}
                                     </div>
-                                    <div className="text-gray-300 font-medium flex-1 truncate">{t.season_name}</div>
-                                    <div className="text-[10px] text-gray-500 capitalize flex-shrink-0">
+                                    <div className="font-medium flex-1 truncate" style={{ color: isDarkMode ? '#9ca3af' : '#475569' }}>{t.season_name}</div>
+                                    <div className="text-[10px] capitalize flex-shrink-0" style={{ color: isDarkMode ? '#4b5563' : '#94a3b8' }}>
                                       {t.result === 'position-1' ? 'Winner' : t.result.startsWith('position-') ? `${t.result.split('-')[1]}${['1','21'].includes(t.result.split('-')[1]) ? 'st' : ['2','22'].includes(t.result.split('-')[1]) ? 'nd' : ['3','23'].includes(t.result.split('-')[1]) ? 'rd' : 'th'}` : (CUP_RESULT_LABEL[t.result] || t.result.replace(/-/g, ' '))}
                                     </div>
                                   </div>
