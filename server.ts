@@ -712,7 +712,7 @@ app.get('/api/hall-of-fame/:teamName', async (req, res) => {
         `SELECT st.*, s.name as season_name FROM season_trophies st JOIN seasons s ON st.season_id = s.id WHERE st.season_id IN (${ph})`,
         ...seasonIds) as any[];
       fmPlayerStats = await db.all(
-        `SELECT p.name, p.id as player_id, p.position, p.retired, p.birth_date, p.signed_from, p.transfer_type, p.transfer_fee, p.signed_season_id, p.left_to, p.departure_type, p.departure_fee,
+        `SELECT p.name, p.id as player_id, p.position, p.secondary_positions, p.retired, p.birth_date, p.signed_from, p.transfer_type, p.transfer_fee, p.signed_season_id, p.left_to, p.departure_type, p.departure_fee,
          SUM(mps.goals) as goals, SUM(mps.assists) as assists, COUNT(DISTINCT mps.match_id) as matches,
          AVG(CASE WHEN mps.rating > 0 THEN mps.rating ELSE NULL END) as avg_rating,
          (SELECT COUNT(*) FROM player_transfers pt WHERE pt.player_id = p.id) as transfer_count,
@@ -945,6 +945,7 @@ app.get('/api/hall-of-fame/:teamName', async (req, res) => {
           position: p.position || null,
           retired: !!p.retired,
           birthDate: p.birth_date || null,
+          secondaryPositions: p.secondary_positions || null,
           goals: p.goals,
           assists: p.assists,
           matches: p.matches,
@@ -1135,7 +1136,7 @@ app.post('/api/player-merge', async (req, res) => {
 // Rename a player and/or update position/retired status across the entire DB
 app.post('/api/player-rename', async (req, res) => {
   try {
-    const { oldName, newName, position, shirtNumber, retired, signed_from, transfer_type, transfer_fee, signed_season_id, left_to, departure_type, departure_fee, birth_date } = req.body;
+    const { oldName, newName, position, shirtNumber, retired, signed_from, transfer_type, transfer_fee, signed_season_id, left_to, departure_type, departure_fee, birth_date, secondary_positions } = req.body;
     if (!oldName) return res.status(400).json({ error: 'Missing fields' });
 
     let player = await db.get('SELECT id FROM players WHERE name = ?', oldName) as any;
@@ -1182,6 +1183,7 @@ app.post('/api/player-rename', async (req, res) => {
 
     // Update birth_date if provided
     if (birth_date !== undefined) await db.run('UPDATE players SET birth_date = ? WHERE id = ?', birth_date || null, player.id);
+    if (secondary_positions !== undefined) await db.run('UPDATE players SET secondary_positions = ? WHERE id = ?', secondary_positions || null, player.id);
 
     // Only update shirt_number if explicitly provided (non-null, including 0)
     if (shirtNumber != null) {
@@ -1991,9 +1993,10 @@ app.get('/api/seasons/:id/stats', async (req, res) => {
   // Fetch player extra data separately (migration columns - may not exist)
   let playerPositions: Record<number, string | null> = {};
   let playerBirthDates: Record<number, string | null> = {};
+  let playerSecondaryPositions: Record<number, string | null> = {};
   try {
-    const players = await db.all('SELECT id, position, birth_date FROM players') as any[];
-    players.forEach((p: any) => { playerPositions[p.id] = p.position || null; playerBirthDates[p.id] = p.birth_date || null; });
+    const players = await db.all('SELECT id, position, birth_date, secondary_positions FROM players') as any[];
+    players.forEach((p: any) => { playerPositions[p.id] = p.position || null; playerBirthDates[p.id] = p.birth_date || null; playerSecondaryPositions[p.id] = p.secondary_positions || null; });
   } catch (e) {
     try {
       const positions = await db.all('SELECT id, position FROM players') as any[];
@@ -2091,6 +2094,7 @@ app.get('/api/seasons/:id/stats', async (req, res) => {
         id: mps.player_id,
         name: mps.name,
         position: playerPositions[mps.player_id] || null,
+        secondary_positions: playerSecondaryPositions[mps.player_id] || null,
         birth_date: playerBirthDates[mps.player_id] || null,
         goals: 0,
         assists: 0,

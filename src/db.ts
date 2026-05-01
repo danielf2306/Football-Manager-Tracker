@@ -362,6 +362,7 @@ const SQLITE_MIGRATIONS = [
   { sql: 'ALTER TABLE seasons ADD COLUMN league_position INTEGER', label: 'league_position' },
   { sql: 'ALTER TABLE match_player_stats ADD COLUMN position TEXT', label: 'mps_position' },
   { sql: 'ALTER TABLE players ADD COLUMN birth_date TEXT', label: 'birth_date' },
+  { sql: 'ALTER TABLE players ADD COLUMN secondary_positions TEXT', label: 'secondary_positions' },
 ];
 
 // Hall of Fame table creation (separate because it's a full CREATE TABLE, not ALTER)
@@ -612,7 +613,7 @@ async function initSqliteDb(): Promise<Db> {
   // Verify migration columns exist
   const expectedColumns: Record<string, string[]> = {
     matches: ['match_date', 'shots_on_target', 'total_shots', 'penalties_won', 'penalties_scored', 'corners', 'fouls', 'crosses_completed', 'crosses_total', 'clear_cut_chances', 'pass_accuracy', 'woodwork', 'final_third_passes', 'offsides', 'own_goals', 'venue', 'opponent_manager', 'opponent_formation', 'has_advanced_stats'],
-    players: ['position', 'retired', 'birth_date'],
+    players: ['position', 'retired', 'birth_date', 'secondary_positions'],
     seasons: ['team_name', 'team_color'],
     match_player_stats: ['rating', 'yellow_cards', 'red_cards', 'position'],
     match_goals: ['is_penalty', 'og_player_name', 'assist_player_id'],
@@ -757,6 +758,7 @@ export async function initPgDb(): Promise<Db> {
   for (const stmt of [
     'ALTER TABLE match_player_stats ADD COLUMN IF NOT EXISTS position TEXT',
     'ALTER TABLE players ADD COLUMN IF NOT EXISTS birth_date TEXT',
+    'ALTER TABLE players ADD COLUMN IF NOT EXISTS secondary_positions TEXT',
   ]) {
     try { await db.run(stmt); } catch (e: any) {
       if (!e.message?.includes('already exists')) console.warn('[db] PG migration warning:', e.message);

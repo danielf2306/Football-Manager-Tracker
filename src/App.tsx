@@ -2700,6 +2700,7 @@ export default function App() {
     const retired = hofPlayer?.retired || hallOfFameData?.playerRetiredMap?.[playerName] || false;
     const playerId = hofPlayer?.playerId || overviewPlayer?.playerId || playerStats.find(p => p.name === playerName)?.id || null;
     const birthDate = hofPlayer?.birthDate || overviewPlayer?.birth_date || hallOfFameData?.playerBirthDateMap?.[playerName] || playerStats.find(p => p.name === playerName)?.birth_date || null;
+    const secondaryPositions = hofPlayer?.secondaryPositions || overviewPlayer?.secondary_positions || playerStats.find(p => p.name === playerName)?.secondary_positions || null;
     const latestMatchDate = matches.length > 0 ? matches[matches.length - 1]?.match_date : null;
     setHofPlayerMatches(null);
     setHofSplitMode(false); setHofSplitSelected(new Set()); setHofSplitNewName('');
@@ -2724,8 +2725,9 @@ export default function App() {
       _scorer_id: scorerEntry?.id || null,
       _apps_id: appsEntry?.id || null,
       _assist_id: assistEntry?.id || null,
-      // Birth date
+      // Birth date & secondary positions
       birth_date: birthDate,
+      secondary_positions: secondaryPositions,
       _latestMatchDate: latestMatchDate,
       // Transfer history — get playerId from multiple sources
       _playerId: playerId,
@@ -6273,6 +6275,27 @@ export default function App() {
                         </optgroup>
                       </select>
                     </div>
+                    {editingHofEntry.position && (
+                      <div className="flex flex-wrap gap-1 mt-1.5">
+                        <span className="text-[9px] text-gray-600 self-center mr-0.5">Also:</span>
+                        {['GK','CB','LB','RB','LWB','RWB','CDM','CM','CAM','LM','RM','LW','RW','CF','ST']
+                          .filter(p => p !== editingHofEntry.position)
+                          .map(pos => {
+                            const secs = (editingHofEntry.secondary_positions || '').split(',').filter(Boolean);
+                            const active = secs.includes(pos);
+                            return (
+                              <button key={pos} type="button" onClick={() => {
+                                const updated = active ? secs.filter(s => s !== pos) : [...secs, pos];
+                                setEditingHofEntry({ ...editingHofEntry, secondary_positions: updated.join(',') || null });
+                              }}
+                              className="px-1.5 py-0.5 rounded text-[9px] font-bold transition-all"
+                              style={{ background: active ? theme.primary + '25' : 'transparent', color: active ? theme.primary : '#4b5563', border: `1px solid ${active ? theme.primary + '50' : '#1f2937'}` }}>
+                                {pos}
+                              </button>
+                            );
+                          })}
+                      </div>
+                    )}
                   </div>
                   {/* Birth date */}
                   <div className="flex items-center gap-2 mb-1">
@@ -6871,6 +6894,7 @@ export default function App() {
                             shirtNumber: shirtNum,
                             retired: editingHofEntry.retired,
                             birth_date: editingHofEntry.birth_date,
+                            secondary_positions: editingHofEntry.secondary_positions,
                           }),
                         });
                         if (!renameRes.ok && nameChanged) {
