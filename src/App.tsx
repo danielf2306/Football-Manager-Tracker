@@ -975,10 +975,11 @@ const DEFAULT_DIVISION_OPTIONS = DIVISION_OPTIONS_BY_COUNTRY.israel;
 // shows one row per season. Seasons with a league-table snapshot show the
 // team's position/record; seasons without show either a manual historical
 // placement (Liga Leumit / Liga Alef / etc.) or an "Add placement" CTA.
-function TeamHistoryModal({ teamName, onClose, onRefreshSnapshots }: {
+function TeamHistoryModal({ teamName, onClose, onRefreshSnapshots, onNotify }: {
   teamName: string;
   onClose: () => void;
   onRefreshSnapshots?: () => Promise<void>;
+  onNotify?: (msg: string) => void;
 }) {
   type SeasonRow = {
     season_id: number;
@@ -1026,7 +1027,7 @@ function TeamHistoryModal({ teamName, onClose, onRefreshSnapshots }: {
       await fetchHistory();
       if (onRefreshSnapshots) await onRefreshSnapshots();
     } catch (e: any) {
-      alert('Failed: ' + (e.message || String(e)));
+      onNotify?.('Failed: ' + (e.message || String(e)));
     } finally {
       setLoading(false);
     }
@@ -1051,7 +1052,7 @@ function TeamHistoryModal({ teamName, onClose, onRefreshSnapshots }: {
       setPlacementForm(null);
       await fetchHistory();
     } catch (e: any) {
-      alert('Failed: ' + (e.message || String(e)));
+      onNotify?.('Failed: ' + (e.message || String(e)));
     } finally {
       setLoading(false);
     }
@@ -1064,7 +1065,7 @@ function TeamHistoryModal({ teamName, onClose, onRefreshSnapshots }: {
       if (!res.ok) throw new Error('Failed to delete placement');
       await fetchHistory();
     } catch (e: any) {
-      alert('Failed: ' + (e.message || String(e)));
+      onNotify?.('Failed: ' + (e.message || String(e)));
     } finally {
       setLoading(false);
     }
@@ -1087,7 +1088,7 @@ function TeamHistoryModal({ teamName, onClose, onRefreshSnapshots }: {
       setQualForm(null);
       await fetchHistory();
     } catch (e: any) {
-      alert('Failed: ' + (e.message || String(e)));
+      onNotify?.('Failed: ' + (e.message || String(e)));
     } finally {
       setLoading(false);
     }
@@ -1100,7 +1101,7 @@ function TeamHistoryModal({ teamName, onClose, onRefreshSnapshots }: {
       if (!res.ok) throw new Error('Failed');
       await fetchHistory();
     } catch (e: any) {
-      alert('Failed: ' + (e.message || String(e)));
+      onNotify?.('Failed: ' + (e.message || String(e)));
     } finally {
       setLoading(false);
     }
@@ -2081,7 +2082,7 @@ export default function App() {
       setNewSaveName('');
       setSelectedSave(newSave);
     } catch (err: any) {
-      alert(`Failed to create save: ${err.message}`);
+      setNotificationModal({ title: 'Error', message: `Failed to create save: ${err.message}`, type: 'error' });
     } finally {
       setIsCreatingSave(false);
     }
@@ -2147,7 +2148,7 @@ export default function App() {
       setSwitchClubCountry('');
       setSwitchClubColor('#059669');
     } catch (err: any) {
-      alert(`Failed to switch club: ${err.message}`);
+      setNotificationModal({ title: 'Error', message: `Failed to switch club: ${err.message}`, type: 'error' });
     } finally {
       setIsSwitchingClub(false);
     }
@@ -4926,6 +4927,7 @@ export default function App() {
           onRefreshSnapshots={async () => {
             if (selectedSeason) await fetchLeagueTableSnapshots(selectedSeason.id);
           }}
+          onNotify={(msg) => setNotificationModal({ title: 'Error', message: msg, type: 'error' })}
         />
       )}
 
@@ -7157,10 +7159,10 @@ export default function App() {
                 { label: 'Wins', value: teamOverviewData.record.wins, color: '#34d399', key: '__basic_wins', higher: true },
                 { label: 'Draws', value: teamOverviewData.record.draws, color: '#9ca3af', key: '__basic_draws', higher: false },
                 { label: 'Losses', value: teamOverviewData.record.losses, color: '#f87171', key: '__basic_losses', higher: false },
-                { label: 'GF', value: teamOverviewData.record.goalsFor, color: undefined, key: '__basic_goalsFor', higher: true },
-                { label: 'GA', value: teamOverviewData.record.goalsAgainst, color: '#f87171', key: '__basic_goalsAgainst', higher: false },
-                { label: 'CS', value: teamOverviewData.record.cleanSheets, color: '#34d399', key: '__basic_cleanSheets', higher: true },
-                { label: 'Win%', value: `${teamOverviewData.record.winRate.toFixed(1)}%`, color: theme.primary, key: '__basic_winRate', higher: true },
+                { label: 'Goals For', value: teamOverviewData.record.goalsFor, color: undefined, key: '__basic_goalsFor', higher: true },
+                { label: 'Goals Against', value: teamOverviewData.record.goalsAgainst, color: '#f87171', key: '__basic_goalsAgainst', higher: false },
+                { label: 'Clean Sheets', value: teamOverviewData.record.cleanSheets, color: '#34d399', key: '__basic_cleanSheets', higher: true },
+                { label: 'Win Rate', value: `${teamOverviewData.record.winRate.toFixed(1)}%`, color: theme.primary, key: '__basic_winRate', higher: true },
               ].map((s: any) => (
                 <button key={s.label} className="bg-[#12121c] rounded-2xl border border-gray-800 p-4 flex flex-col gap-2 hover:border-gray-700 transition-colors"
                   onClick={() => setStatDetailModal({ label: s.label, statKey: s.key, unit: s.key === '__basic_winRate' ? '%' : undefined, higherIsBetter: s.higher })}>
@@ -7173,10 +7175,10 @@ export default function App() {
             {/* Goals & Win Rate - desktop only (merged into 8-col above) */}
             <div className="hidden">
               {[
-                { label: 'GF', value: teamOverviewData.record.goalsFor, color: undefined, key: '__basic_goalsFor', higher: true },
-                { label: 'GA', value: teamOverviewData.record.goalsAgainst, color: '#f87171', key: '__basic_goalsAgainst', higher: false },
-                { label: 'CS', value: teamOverviewData.record.cleanSheets, color: '#34d399', key: '__basic_cleanSheets', higher: true },
-                { label: 'Win%', value: `${teamOverviewData.record.winRate.toFixed(1)}%`, color: theme.primary, key: '__basic_winRate', higher: true },
+                { label: 'Goals For', value: teamOverviewData.record.goalsFor, color: undefined, key: '__basic_goalsFor', higher: true },
+                { label: 'Goals Against', value: teamOverviewData.record.goalsAgainst, color: '#f87171', key: '__basic_goalsAgainst', higher: false },
+                { label: 'Clean Sheets', value: teamOverviewData.record.cleanSheets, color: '#34d399', key: '__basic_cleanSheets', higher: true },
+                { label: 'Win Rate', value: `${teamOverviewData.record.winRate.toFixed(1)}%`, color: theme.primary, key: '__basic_winRate', higher: true },
               ].map(s => (
                 <button key={s.label} className="bg-[#12121c] rounded-2xl border border-gray-800 p-3 flex flex-col gap-1 hover:border-gray-700 transition-colors"
                   onClick={() => setStatDetailModal({ label: s.label, statKey: s.key, unit: s.key === '__basic_winRate' ? '%' : undefined, higherIsBetter: s.higher })}>
