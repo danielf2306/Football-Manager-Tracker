@@ -8778,29 +8778,23 @@ export default function App() {
                       />
                     </div>
                     <div className="space-y-2">
-                      <label className="text-sm font-semibold text-gray-400">Venue</label>
-                      <div className="flex gap-1">
-                        {[
-                          { value: 'home', label: 'Home', Icon: Home },
-                          { value: 'away', label: 'Away', Icon: Plane },
-                          { value: 'neutral', label: 'Neutral', Icon: MapPin },
-                        ].map(v => (
-                          <button
-                            key={v.value}
-                            type="button"
-                            className={cn(
-                              "flex-1 px-2 py-2 rounded-md text-xs font-semibold border transition-all flex items-center justify-center gap-1",
-                              (editingMatch.venue || 'home') === v.value
-                                ? v.value === 'home' ? 'bg-emerald-500/20 border-emerald-500 text-emerald-400'
-                                  : v.value === 'away' ? 'bg-blue-500/20 border-blue-500 text-blue-400'
-                                  : 'bg-gray-500/20 border-gray-500 text-gray-300'
-                                : 'bg-[#0f0f1a] border-gray-600 text-gray-500 hover:border-gray-400'
-                            )}
-                            onClick={() => setEditingMatch({...editingMatch, venue: v.value})}
-                          >
-                            <v.Icon className="w-3.5 h-3.5" /> {v.label}
-                          </button>
-                        ))}
+                      <label className="text-sm font-semibold" style={{ color: isDarkMode ? '#9ca3af' : '#475569' }}>Venue</label>
+                      <div className="grid grid-cols-3 gap-2">
+                        {['home','away','neutral'].map(v => {
+                          const icon = v === 'home' ? '🏠' : v === 'away' ? '✈️' : '📍';
+                          const active = (editingMatch.venue || 'home') === v;
+                          return (
+                            <button key={v} type="button" onClick={() => setEditingMatch({...editingMatch, venue: v})}
+                              className="py-2.5 rounded-xl border font-bold text-sm transition-all capitalize"
+                              style={{
+                                background: active ? theme.primary : (isDarkMode ? '#12121c' : '#ffffff'),
+                                borderColor: active ? theme.primary : (isDarkMode ? '#1f2937' : '#dde3ec'),
+                                color: active ? '#fff' : (isDarkMode ? '#9ca3af' : '#475569'),
+                              }}>
+                              {icon} {v}
+                            </button>
+                          );
+                        })}
                       </div>
                     </div>
                     <div className="space-y-2 relative">
@@ -9863,43 +9857,51 @@ export default function App() {
                 <div className="space-y-6">
                   {/* Quick select: Full Season / individual months */}
                   <div className="flex flex-wrap gap-2 mb-2">
-                    <button
-                      className={cn(
-                        "px-3 py-1.5 rounded-lg text-sm font-medium transition-colors border",
-                        summaryStartMonth === availableMonths[0] && summaryEndMonth === availableMonths[availableMonths.length - 1]
-                          ? "bg-emerald-500/20 border-emerald-500/50 text-emerald-400"
-                          : "bg-gray-800/50 border-gray-700/30 text-gray-400 hover:bg-gray-700/50 hover:text-white"
-                      )}
-                      onClick={() => {
-                        if (availableMonths.length > 0) {
-                          setSummaryStartMonth(availableMonths[0]);
-                          setSummaryMonth(availableMonths[0]);
-                          setSummaryEndMonth(availableMonths[availableMonths.length - 1]);
-                          setSummaryExpandedMatchId(null); setSummaryHighlightMatchId(null);
-                        }
-                      }}
-                    >
-                      Full Season
-                    </button>
-                    {availableMonths.map(m => (
-                      <button
-                        key={m}
-                        className={cn(
-                          "px-3 py-1.5 rounded-lg text-sm font-medium transition-colors border",
-                          (summaryStartMonth === m && !summaryEndMonth) || (summaryMonth === m && !summaryEndMonth)
-                            ? "bg-emerald-500/20 border-emerald-500/50 text-emerald-400"
-                            : "bg-gray-800/50 border-gray-700/30 text-gray-400 hover:bg-gray-700/50 hover:text-white"
-                        )}
-                        onClick={() => {
-                          setSummaryStartMonth(m);
-                          setSummaryMonth(m);
-                          setSummaryEndMonth('');
-                          setSummaryExpandedMatchId(null); setSummaryHighlightMatchId(null);
-                        }}
-                      >
-                        {formatMonthLabel(m)}
-                      </button>
-                    ))}
+                    {(() => {
+                      const active = summaryStartMonth === availableMonths[0] && summaryEndMonth === availableMonths[availableMonths.length - 1];
+                      return (
+                        <button
+                          className="px-3 py-1.5 rounded-lg text-sm font-medium transition-colors border"
+                          style={{
+                            background: active ? theme.primary + '22' : (isDarkMode ? '#12121c' : '#ffffff'),
+                            borderColor: active ? theme.primary + '66' : (isDarkMode ? '#1f2937' : '#dde3ec'),
+                            color: active ? theme.primary : (isDarkMode ? '#9ca3af' : '#475569'),
+                          }}
+                          onClick={() => {
+                            if (availableMonths.length > 0) {
+                              setSummaryStartMonth(availableMonths[0]);
+                              setSummaryMonth(availableMonths[0]);
+                              setSummaryEndMonth(availableMonths[availableMonths.length - 1]);
+                              setSummaryExpandedMatchId(null); setSummaryHighlightMatchId(null);
+                            }
+                          }}
+                        >
+                          Full Season
+                        </button>
+                      );
+                    })()}
+                    {availableMonths.map(m => {
+                      const active = (summaryStartMonth === m && !summaryEndMonth) || (summaryMonth === m && !summaryEndMonth);
+                      return (
+                        <button
+                          key={m}
+                          className="px-3 py-1.5 rounded-lg text-sm font-medium transition-colors border"
+                          style={{
+                            background: active ? theme.primary + '22' : (isDarkMode ? '#12121c' : '#ffffff'),
+                            borderColor: active ? theme.primary + '66' : (isDarkMode ? '#1f2937' : '#dde3ec'),
+                            color: active ? theme.primary : (isDarkMode ? '#9ca3af' : '#475569'),
+                          }}
+                          onClick={() => {
+                            setSummaryStartMonth(m);
+                            setSummaryMonth(m);
+                            setSummaryEndMonth('');
+                            setSummaryExpandedMatchId(null); setSummaryHighlightMatchId(null);
+                          }}
+                        >
+                          {formatMonthLabel(m)}
+                        </button>
+                      );
+                    })}
                   </div>
 
                   {/* Range selectors */}
@@ -16896,37 +16898,39 @@ export default function App() {
                   onClick={e => e.stopPropagation()}
                 >
                   {/* Header */}
-                  <div className="px-5 py-4 border-b border-gray-800">
-                    <div className="flex items-center justify-between mb-2">
+                  <div className="px-5 py-4 border-b" style={{ borderColor: isDarkMode ? '#1f2937' : '#dde3ec' }}>
+                    <div className="flex items-center justify-between mb-3">
                       <div className="flex items-center gap-2">
                         <Trophy className="w-5 h-5" style={{ color: theme.primary }} />
-                        <h3 className="text-lg font-bold text-white">Match Details</h3>
+                        <h3 className="text-lg font-bold" style={{ color: isDarkMode ? '#ffffff' : '#0f172a' }}>Match Details</h3>
                       </div>
                       <div className="flex items-center gap-1">
-                        <button onClick={() => { setViewingMatchId(null); setEditingMatch({...vm, player_stats: vm.player_stats || [], goal_events: vm.goal_events || []}); setIsAddingPlayer(false); }} className="text-gray-400 hover:text-white transition-colors p-1 rounded-lg hover:bg-gray-800" title="Edit match">
+                        <button onClick={() => { setViewingMatchId(null); setEditingMatch({...vm, player_stats: vm.player_stats || [], goal_events: vm.goal_events || []}); setIsAddingPlayer(false); }} className="transition-colors p-1 rounded-lg" style={{ color: isDarkMode ? '#9ca3af' : '#475569' }} title="Edit match">
                           <Edit2 className="w-4 h-4" />
                         </button>
-                        <button onClick={() => setViewingMatchId(null)} className="text-gray-400 hover:text-white transition-colors">
+                        <button onClick={() => setViewingMatchId(null)} className="transition-colors" style={{ color: isDarkMode ? '#9ca3af' : '#475569' }}>
                           <X className="w-5 h-5" />
                         </button>
                       </div>
                     </div>
-                    <div className="flex items-center justify-between">
-                      <div>
-                        <p className="text-sm text-gray-400 cursor-pointer hover:text-white hover:underline transition-colors" onClick={() => { setViewingMatchId(null); fetchOpponentH2H(vm.opponent); }}>{vm.opponent}</p>
-                        <p className={cn("text-xs", getCompetitionTheme(vm.competition).color)}>{vm.competition}</p>
-                      </div>
-                      <div className="text-right">
-                        <p className={`text-2xl font-bold ${resultColor}`}>{vm.goals_for}–{vm.goals_against}</p>
-                        <span className={`text-xs font-bold px-2 py-0.5 rounded border ${resultBg} ${resultColor}`}>{resultLabel}</span>
+                    {/* Score Hero */}
+                    <div className="rounded-2xl p-4 mb-3 text-center" style={{ background: isDarkMode ? '#0d1a12' : '#dcf0e6', border: `1px solid ${theme.primary}33` }}>
+                      <p className="text-sm mb-1 cursor-pointer hover:underline transition-colors font-semibold" style={{ color: isDarkMode ? '#9ca3af' : '#475569' }} onClick={() => { setViewingMatchId(null); fetchOpponentH2H(vm.opponent); }}>vs {vm.opponent}</p>
+                      <p className={cn("text-xs mb-2", getCompetitionTheme(vm.competition).color)}>{vm.competition}</p>
+                      <p style={{ fontFamily: 'Georgia,serif', fontSize: 'clamp(2rem, 5vw, 2.8rem)', fontWeight: 700, color: theme.primary, lineHeight: 1 }}>{vm.goals_for}–{vm.goals_against}</p>
+                      <div className="mt-2">
+                        <span className="text-xs font-bold px-3 py-1 rounded-full" style={{
+                          background: result === 'W' ? '#16a34a33' : result === 'L' ? '#dc262633' : '#6b728033',
+                          color: result === 'W' ? '#4ade80' : result === 'L' ? '#f87171' : '#9ca3af',
+                        }}>{resultLabel}</span>
                       </div>
                     </div>
-                    <div className="flex items-center justify-between mt-2">
-                      <div className="flex items-center gap-3 text-xs text-gray-500">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-3 text-xs" style={{ color: isDarkMode ? '#4b5563' : '#94a3b8' }}>
                         {vm.match_date && <span>{new Date(vm.match_date + 'T00:00:00').toLocaleDateString('en-GB')}</span>}
-                        {vm.venue && <span className="capitalize">{vm.venue === 'home' ? 'Home' : vm.venue === 'away' ? 'Away' : 'Neutral'}</span>}
+                        {vm.venue && <span className="capitalize">{vm.venue === 'home' ? '🏠 Home' : vm.venue === 'away' ? '✈️ Away' : '📍 Neutral'}</span>}
                       </div>
-                      <span className="text-[10px] text-gray-600">{currentIdx + 1} / {sortedForNav.length}</span>
+                      <span className="text-[10px]" style={{ color: isDarkMode ? '#4b5563' : '#94a3b8' }}>{currentIdx + 1} / {sortedForNav.length}</span>
                     </div>
                   </div>
 
@@ -16963,32 +16967,34 @@ export default function App() {
                     {/* Goal Events */}
                     {vm.goal_events && vm.goal_events.filter((ge: any) => !ge.is_penalty_missed).length > 0 && (
                       <div>
-                        <p className="text-xs font-semibold text-gray-400 uppercase mb-2">Goal Events</p>
+                        <p className="text-xs font-semibold uppercase mb-2" style={{ color: isDarkMode ? '#9ca3af' : '#475569' }}>Goal Events</p>
                         <div className="space-y-1.5">
                           {[...vm.goal_events]
                             .filter((ge: any) => !ge.is_penalty_missed)
                             .sort((a: any, b: any) => (a.minute || 0) - (b.minute || 0))
                             .map((ge: any, i: number) => (
-                              <div key={i} className="flex items-center gap-2 px-3 py-2 rounded-lg bg-gray-800/30">
+                              <div key={i} className="flex items-center gap-2 px-3 py-2 rounded-xl" style={{ background: isDarkMode ? '#070710' : '#e8eef5' }}>
+                                <div className="w-6 h-6 rounded-full flex items-center justify-center shrink-0" style={{ background: '#16a34a33' }}>
+                                  <span className="text-xs">⚽</span>
+                                </div>
                                 {ge.minute ? (
-                                  <span className="text-xs text-gray-500 font-mono w-8 shrink-0">{ge.minute}'</span>
+                                  <span className="text-xs font-mono w-8 shrink-0" style={{ color: isDarkMode ? '#4b5563' : '#94a3b8' }}>{ge.minute}'</span>
                                 ) : (
-                                  <span className="text-xs text-gray-600 font-mono w-8 shrink-0">—</span>
+                                  <span className="text-xs font-mono w-8 shrink-0" style={{ color: isDarkMode ? '#4b5563' : '#94a3b8' }}>—</span>
                                 )}
                                 <div className="flex-1 min-w-0">
                                   {ge.is_own_goal ? (
                                     <span className="text-sm text-rose-400">{ge.player_name || 'Unknown'} <span className="text-[10px] text-rose-500">(o.g.)</span></span>
                                   ) : (
-                                    <span className="text-sm text-emerald-400 font-medium">{ge.player_name || 'Unknown'}</span>
+                                    <span className="text-sm font-medium" style={{ color: '#4ade80' }}>{ge.player_name || 'Unknown'}</span>
                                   )}
                                   {ge.is_penalty && !ge.is_own_goal && (
                                     <span className="text-[10px] text-amber-400 ml-1">(Pen)</span>
                                   )}
                                   {ge.assist_player_name && (
-                                    <span className="text-xs text-blue-400 ml-1.5">({ge.assist_player_name})</span>
+                                    <span className="text-xs ml-1.5" style={{ color: isDarkMode ? '#4b5563' : '#94a3b8' }}>({ge.assist_player_name})</span>
                                   )}
                                 </div>
-                                <Target className="w-3 h-3 text-gray-600 shrink-0" />
                               </div>
                             ))}
                         </div>
