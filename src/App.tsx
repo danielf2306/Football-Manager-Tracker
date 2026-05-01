@@ -7696,8 +7696,6 @@ export default function App() {
                   detail: '',
                 });
               };
-              // Avatar circle helper
-              const avatarInitials = (name: string) => name.slice(0, 2).toUpperCase();
               // Medal helpers
               const medals = ['🥇', '🥈', '🥉'];
               const medalColors = ['#f59e0b', '#9ca3af', '#cd7c3a'];
@@ -7707,45 +7705,34 @@ export default function App() {
                 'linear-gradient(135deg, #b45309, #cd7c3a)',
               ];
 
-              // Podium for top 3 (display order: Silver, Gold, Bronze)
+              // Format value: ratings get 2 decimals, others integer
+              const fmtVal = (v: any, key: string) => key === 'avgRating' ? Number(v || 0).toFixed(2) : String(v || 0);
+              // Unit suffix per key
+              const valUnit = (key: string) => key === 'avgRating' ? '' : key === 'matches' ? ' apps' : key === 'goals' ? ' goals' : ' assists';
+
+              // Podium for top 3 (display order: Silver, Gold, Bronze) — no avatars
               const renderPodium = (list: any[], mainKey: string, statColor: string) => {
                 if (list.length < 2) return null;
                 const gold = list[0];
                 const silver = list[1];
                 const bronze = list[2] || null;
-                const maxVal = gold ? (gold[mainKey] || 1) : 1;
-                // Podium heights
-                const heights = { gold: 72, silver: 52, bronze: 40 };
+                const podiumHeights = { gold: 88, silver: 64, bronze: 50 };
                 const renderPodiumPlayer = (p: any, pos: 0 | 1 | 2, isGold: boolean) => (
-                  <div key={p.name} className="flex flex-col items-center" style={{ flex: isGold ? '1.15' : '1', minWidth: 0 }}>
-                    {isGold && <span className="text-base mb-0.5">👑</span>}
+                  <div key={p.name} className="flex flex-col items-center" style={{ flex: isGold ? '1.2' : '1', minWidth: 0 }}>
+                    {isGold && <span className="text-base mb-0.5 leading-none">👑</span>}
                     <button onClick={() => openHomePlayerCard(p)} className="flex flex-col items-center w-full" style={{ background: 'none', border: 'none', padding: 0 }}>
-                      {/* Avatar */}
-                      <div
-                        className="rounded-full flex items-center justify-center font-black flex-shrink-0 mb-1 border"
-                        style={{
-                          width: isGold ? 44 : 34,
-                          height: isGold ? 44 : 34,
-                          background: `radial-gradient(circle at 35% 35%, ${medalColors[pos]}33, ${medalColors[pos]}11)`,
-                          borderColor: medalColors[pos] + '66',
-                          fontSize: isGold ? 14 : 11,
-                          color: medalColors[pos],
-                        }}
-                      >
-                        {avatarInitials(p.name)}
-                      </div>
                       {/* Medal emoji */}
-                      <span className="text-xs leading-none mb-0.5">{medals[pos]}</span>
+                      <span className={isGold ? 'text-base leading-none mb-0.5' : 'text-sm leading-none mb-0.5'}>{medals[pos]}</span>
                       {/* Name */}
-                      <span className="text-[9px] font-semibold text-center leading-tight mb-0.5 w-full truncate px-1" style={{ color: isDarkMode ? '#e5e7eb' : '#1e293b' }}>{p.name}</span>
+                      <span className={`font-black text-center leading-tight w-full truncate px-1 ${isGold ? 'text-[10px]' : 'text-[9px]'}`} style={{ color: isDarkMode ? '#e5e7eb' : '#1e293b' }}>{p.name}</span>
                       {/* Value */}
-                      <span className="font-black text-center leading-none mb-1" style={{ fontFamily: 'Georgia,serif', fontSize: isGold ? 18 : 14, color: statColor }}>{p[mainKey]}</span>
+                      <span className="font-black text-center leading-none mb-1" style={{ fontFamily: 'Georgia,serif', fontSize: isGold ? 20 : 15, color: statColor }}>{fmtVal(p[mainKey], mainKey)}</span>
                     </button>
                     {/* Podium block */}
                     <div
                       className="w-full rounded-t-xl relative overflow-hidden"
                       style={{
-                        height: isGold ? heights.gold : pos === 1 ? heights.silver : heights.bronze,
+                        height: isGold ? podiumHeights.gold : pos === 1 ? podiumHeights.silver : podiumHeights.bronze,
                         background: medalGradients[pos],
                         opacity: 0.85,
                       }}
@@ -7770,51 +7757,40 @@ export default function App() {
                 );
               };
 
-              // Progress rows for ranks 4+
-              const renderProgressRows = (list: any[], mainKey: string, statColor: string, showAll: boolean, setShowAll: (v: boolean) => void) => {
+              // Simple rows for ranks 4+: rank | name | value | gap-to-leader — no avatars, no progress bars
+              const renderSimpleRows = (list: any[], mainKey: string, statColor: string, showAll: boolean, setShowAll: (v: boolean) => void, limit = 7) => {
                 const rows = list.slice(3);
-                const displayRows = showAll ? rows : rows.slice(0, 7);
-                const maxVal = list[0] ? (list[0][mainKey] || 1) : 1;
+                const displayRows = showAll ? rows : rows.slice(0, limit);
+                const maxVal = list[0] ? (Number(list[0][mainKey]) || 1) : 1;
                 if (rows.length === 0) return null;
                 return (
-                  <div className="space-y-1 mt-2">
+                  <div className="mt-1">
                     {displayRows.map((p: any, idx: number) => {
                       const rank = idx + 4;
-                      const val = p[mainKey] || 0;
-                      const pct = Math.min(100, (val / maxVal) * 100);
-                      const rankLabel = rank <= 3 ? medals[rank - 1] : String(rank);
-                      const barColor = rank <= 3
-                        ? medalColors[rank - 1]
-                        : statColor;
+                      const val = Number(p[mainKey] || 0);
+                      const gap = val - maxVal;
+                      const gapStr = mainKey === 'avgRating' ? gap.toFixed(2) : String(Math.round(gap));
+                      const unit = valUnit(mainKey);
                       return (
-                        <button key={p.name} onClick={() => openHomePlayerCard(p)} className="w-full flex items-center gap-2 px-2 py-1.5 rounded-lg text-left transition-colors" style={{ background: isDarkMode ? 'rgba(31,41,55,0.25)' : 'rgba(221,227,236,0.35)' }}>
+                        <button
+                          key={p.name}
+                          onClick={() => openHomePlayerCard(p)}
+                          className="w-full flex items-center gap-2 px-2 py-3 border-b text-left transition-colors"
+                          style={{ borderColor: isDarkMode ? '#1f2937' : '#e2e8f0', background: 'none' }}
+                        >
                           {/* Rank */}
-                          <span className="text-[10px] w-5 text-center flex-shrink-0 font-bold" style={{ color: isDarkMode ? '#6b7280' : '#94a3b8' }}>{rankLabel}</span>
-                          {/* Avatar */}
-                          <div className="rounded-full flex items-center justify-center font-black flex-shrink-0 border" style={{ width: 24, height: 24, background: statColor + '1a', borderColor: statColor + '44', fontSize: 8, color: statColor }}>
-                            {avatarInitials(p.name)}
-                          </div>
-                          {/* Name + bar + secondary */}
-                          <div className="flex-1 min-w-0">
-                            <div className="flex items-baseline justify-between gap-1">
-                              <span className="text-[11px] font-semibold truncate" style={{ color: isDarkMode ? '#f1f5f9' : '#0f172a' }}>{p.name}</span>
-                              <span className="text-[11px] font-black flex-shrink-0" style={{ color: statColor, fontFamily: 'Georgia,serif' }}>{val}</span>
-                            </div>
-                            <div className="h-1.5 rounded-full mt-0.5 overflow-hidden" style={{ background: isDarkMode ? 'rgba(31,41,55,0.6)' : 'rgba(203,213,225,0.7)' }}>
-                              <div className="h-full rounded-full transition-all" style={{ width: `${pct}%`, background: `linear-gradient(90deg, ${barColor}cc, ${barColor})` }} />
-                            </div>
-                            <div className="flex gap-1.5 mt-0.5">
-                              {mainKey !== 'goals' && <span className="text-[9px]" style={{ color: isDarkMode ? '#4b5563' : '#94a3b8' }}>{p.goals}G</span>}
-                              {mainKey !== 'assists' && <span className="text-[9px]" style={{ color: isDarkMode ? '#4b5563' : '#94a3b8' }}>{p.assists}A</span>}
-                              {mainKey !== 'matches' && <span className="text-[9px]" style={{ color: isDarkMode ? '#4b5563' : '#94a3b8' }}>{p.matches}P</span>}
-                              {mainKey !== 'avgRating' && p.avgRating > 0 && <span className="text-[9px]" style={{ color: isDarkMode ? '#4b5563' : '#94a3b8' }}>★{p.avgRating}</span>}
-                            </div>
-                          </div>
+                          <span className="text-sm font-black w-5 text-center flex-shrink-0" style={{ color: statColor }}>{rank}</span>
+                          {/* Name */}
+                          <span className="flex-1 text-sm font-semibold truncate" style={{ color: isDarkMode ? '#f1f5f9' : '#0f172a' }}>{p.name}</span>
+                          {/* Value */}
+                          <span className="text-sm font-black flex-shrink-0" style={{ color: statColor, fontFamily: 'Georgia,serif' }}>{fmtVal(p[mainKey], mainKey)}{unit}</span>
+                          {/* Gap to leader */}
+                          <span className="text-[10px] font-semibold flex-shrink-0 w-10 text-right" style={{ color: isDarkMode ? '#6b7280' : '#94a3b8' }}>{gapStr}</span>
                         </button>
                       );
                     })}
-                    {rows.length > 7 && (
-                      <button onClick={() => setShowAll(!showAll)} className="w-full p-2 text-xs font-medium flex items-center justify-center gap-1 rounded-lg" style={{ color: statColor }}>
+                    {rows.length > limit && (
+                      <button onClick={() => setShowAll(!showAll)} className="w-full p-2 text-xs font-medium flex items-center justify-center gap-1 rounded-lg mt-1" style={{ color: statColor }}>
                         <ChevronDown className={cn("w-3.5 h-3.5 transition-transform", showAll && "rotate-180")} />
                         {showAll ? 'Show Less' : `View All ${rows.length + 3}`}
                       </button>
@@ -7823,20 +7799,23 @@ export default function App() {
                 );
               };
 
-              // Full panel: podium + rows
+              // Full panel: header + podium + divider + simple rows
               const renderPanel = (list: any[], mainKey: string, statColor: string, label: string, icon: React.ReactNode, sortOpts: { key: string; label: string }[], currentSort: string, setSort: any, showAll: boolean, setShowAll: (v: boolean) => void) => (
-                <div className="rounded-2xl border p-4 shadow flex flex-col" style={{ background: isDarkMode ? '#12121c' : '#ffffff', borderColor: isDarkMode ? '#1f2937' : '#dde3ec' }}>
-                  <div className="flex items-center gap-1 mb-1">
+                <div className="rounded-2xl border overflow-hidden shadow flex flex-col" style={{ background: isDarkMode ? '#12121c' : '#ffffff', borderColor: isDarkMode ? '#1f2937' : '#dde3ec' }}>
+                  {/* Header — deep bg */}
+                  <div className="flex items-center gap-1.5 px-4 py-3" style={{ background: isDarkMode ? '#070710' : '#e8eef5', borderBottom: `1px solid ${isDarkMode ? '#1f2937' : '#dde3ec'}` }}>
                     <span style={{ color: statColor }}>{icon}</span>
-                    <span className="text-[10px] sm:text-xs uppercase tracking-wider font-semibold" style={{ color: isDarkMode ? '#9ca3af' : '#475569' }}>{label} <span className="normal-case font-normal" style={{ color: isDarkMode ? '#4b5563' : '#94a3b8' }}>(25+ apps)</span></span>
+                    <span className="text-[10px] sm:text-xs uppercase tracking-wider font-semibold flex-1" style={{ color: statColor }}>{label}</span>
+                    <span className="text-[9px] px-1.5 py-0.5 rounded font-semibold" style={{ background: statColor + '22', color: statColor }}>25+ apps</span>
                     {sortButtons(currentSort, setSort, sortOpts, statColor)}
                   </div>
                   {list.length === 0
                     ? <p className="text-xs text-center py-4" style={{ color: isDarkMode ? '#4b5563' : '#94a3b8' }}>No data</p>
-                    : <>
+                    : <div className="px-2 pb-2">
                       {renderPodium(list, mainKey, statColor)}
-                      {renderProgressRows(list, mainKey, statColor, showAll, setShowAll)}
-                    </>
+                      <div className="mt-3 border-t" style={{ borderColor: isDarkMode ? '#1f2937' : '#e2e8f0' }} />
+                      {renderSimpleRows(list, mainKey, statColor, showAll, setShowAll, 7)}
+                    </div>
                   }
                 </div>
               );
@@ -7876,49 +7855,51 @@ export default function App() {
                       })}
                     </div>
                     {/* Active panel content */}
-                    <div className="p-3">
+                    <div className="px-2 pb-2">
                       {homeLeaderboardTab === 'goals' && (
                         <>
-                          <div className="flex items-center justify-between mb-1">
-                            <span className="text-[10px] uppercase tracking-wider font-semibold" style={{ color: isDarkMode ? '#9ca3af' : '#475569' }}>Top Scorers <span className="normal-case font-normal" style={{ color: isDarkMode ? '#4b5563' : '#94a3b8' }}>(25+ apps)</span></span>
+                          <div className="flex items-center justify-between px-2 pt-2 pb-1">
+                            <span className="text-[10px] uppercase tracking-wider font-semibold" style={{ color: '#34d399' }}>Top Scorers <span className="text-[9px] px-1 py-0.5 rounded ml-1 font-semibold" style={{ background: '#34d39922', color: '#34d399' }}>25+ apps</span></span>
                             {sortButtons(homeScorerSort, setHomeScorerSort, [{ key: 'goals', label: 'G' }, { key: 'assists', label: 'A' }, { key: 'matches', label: 'P' }, { key: 'avgRating', label: 'Rtg' }], '#34d399')}
                           </div>
                           {scorersList.length === 0
                             ? <p className="text-xs text-center py-4" style={{ color: isDarkMode ? '#4b5563' : '#94a3b8' }}>No data</p>
-                            : <>{renderPodium(scorersList, homeScorerSort, '#34d399')}{renderProgressRows(scorersList, homeScorerSort, '#34d399', showAllHomeScorers, setShowAllHomeScorers)}</>}
+                            : <>{renderPodium(scorersList, homeScorerSort, '#34d399')}<div className="mt-3 border-t" style={{ borderColor: isDarkMode ? '#1f2937' : '#e2e8f0' }} />{renderSimpleRows(scorersList, homeScorerSort, '#34d399', showAllHomeScorers, setShowAllHomeScorers)}</>}
                         </>
                       )}
                       {homeLeaderboardTab === 'assists' && (
                         <>
-                          <div className="flex items-center justify-between mb-1">
-                            <span className="text-[10px] uppercase tracking-wider font-semibold" style={{ color: isDarkMode ? '#9ca3af' : '#475569' }}>Top Assisters <span className="normal-case font-normal" style={{ color: isDarkMode ? '#4b5563' : '#94a3b8' }}>(25+ apps)</span></span>
+                          <div className="flex items-center justify-between px-2 pt-2 pb-1">
+                            <span className="text-[10px] uppercase tracking-wider font-semibold" style={{ color: '#60a5fa' }}>Top Assisters <span className="text-[9px] px-1 py-0.5 rounded ml-1 font-semibold" style={{ background: '#60a5fa22', color: '#60a5fa' }}>25+ apps</span></span>
                             {sortButtons(homeAssisterSort, setHomeAssisterSort, [{ key: 'assists', label: 'A' }, { key: 'goals', label: 'G' }, { key: 'matches', label: 'P' }, { key: 'avgRating', label: 'Rtg' }], '#60a5fa')}
                           </div>
                           {assistersList.length === 0
                             ? <p className="text-xs text-center py-4" style={{ color: isDarkMode ? '#4b5563' : '#94a3b8' }}>No data</p>
-                            : <>{renderPodium(assistersList, homeAssisterSort, '#60a5fa')}{renderProgressRows(assistersList, homeAssisterSort, '#60a5fa', showAllHomeAssisters, setShowAllHomeAssisters)}</>}
+                            : <>{renderPodium(assistersList, homeAssisterSort, '#60a5fa')}<div className="mt-3 border-t" style={{ borderColor: isDarkMode ? '#1f2937' : '#e2e8f0' }} />{renderSimpleRows(assistersList, homeAssisterSort, '#60a5fa', showAllHomeAssisters, setShowAllHomeAssisters)}</>}
                         </>
                       )}
                       {homeLeaderboardTab === 'rated' && (
                         <>
-                          <div className="flex items-center justify-between mb-1">
-                            <span className="text-[10px] uppercase tracking-wider font-semibold" style={{ color: isDarkMode ? '#9ca3af' : '#475569' }}>Top Rated <span className="normal-case font-normal" style={{ color: isDarkMode ? '#4b5563' : '#94a3b8' }}>(25+ apps)</span></span>
+                          <div className="flex items-center justify-between px-2 pt-2 pb-1">
+                            <span className="text-[10px] uppercase tracking-wider font-semibold" style={{ color: '#f59e0b' }}>Top Rated <span className="text-[9px] px-1 py-0.5 rounded ml-1 font-semibold" style={{ background: '#f59e0b22', color: '#f59e0b' }}>25+ apps</span></span>
                             {sortButtons(homeRatedSort, setHomeRatedSort, [{ key: 'avgRating', label: 'Rtg' }, { key: 'goals', label: 'G' }, { key: 'assists', label: 'A' }, { key: 'matches', label: 'P' }], '#f59e0b')}
                           </div>
                           {ratedList.length === 0
                             ? <p className="text-xs text-center py-4" style={{ color: isDarkMode ? '#4b5563' : '#94a3b8' }}>No data</p>
-                            : <>{renderPodium(ratedList, homeRatedSort, '#f59e0b')}{renderProgressRows(ratedList, homeRatedSort, '#f59e0b', showAllHomeRated, setShowAllHomeRated)}</>}
+                            : <>{renderPodium(ratedList, homeRatedSort, '#f59e0b')}<div className="mt-3 border-t" style={{ borderColor: isDarkMode ? '#1f2937' : '#e2e8f0' }} />{renderSimpleRows(ratedList, homeRatedSort, '#f59e0b', showAllHomeRated, setShowAllHomeRated)}</>}
                         </>
                       )}
                       {homeLeaderboardTab === 'apps' && (
                         <>
-                          <div className="flex items-center justify-between mb-1">
-                            <span className="text-[10px] uppercase tracking-wider font-semibold" style={{ color: isDarkMode ? '#9ca3af' : '#475569' }}>All-Time Appearances</span>
+                          <div className="flex items-center justify-between px-2 pt-2 pb-1">
+                            <span className="text-[10px] uppercase tracking-wider font-semibold flex items-center gap-1" style={{ color: theme.primary }}>
+                              <span>👤</span> All-Time Appearances
+                            </span>
                             {sortButtons(homeAppsSort, setHomeAppsSort, [{ key: 'matches', label: 'P' }, { key: 'goals', label: 'G' }, { key: 'assists', label: 'A' }, { key: 'avgRating', label: 'Rtg' }], theme.primary)}
                           </div>
                           {appsList.length === 0
                             ? <p className="text-xs text-center py-4" style={{ color: isDarkMode ? '#4b5563' : '#94a3b8' }}>No data</p>
-                            : <>{renderPodium(appsList, homeAppsSort, theme.primary)}{renderProgressRows(appsList, homeAppsSort, theme.primary, showAllHomeApps, setShowAllHomeApps)}</>}
+                            : <>{renderPodium(appsList, homeAppsSort, theme.primary)}<div className="mt-3 border-t" style={{ borderColor: isDarkMode ? '#1f2937' : '#e2e8f0' }} />{renderSimpleRows(appsList, homeAppsSort, theme.primary, showAllHomeApps, setShowAllHomeApps)}</>}
                         </>
                       )}
                     </div>
@@ -7934,69 +7915,19 @@ export default function App() {
 
                 {/* ── ALL-TIME APPEARANCES ── */}
                 <div id="home-appearances" style={{ ...homeSectionStyle('home-appearances'), background: isDarkMode ? '#12121c' : '#ffffff', borderColor: isDarkMode ? '#1f2937' : '#dde3ec' }} className="rounded-2xl border overflow-hidden shadow">
-                  <div className="px-4 pt-4 pb-2 flex items-center gap-1">
-                    <p className="text-[10px] sm:text-xs uppercase tracking-wider flex items-center gap-1 font-semibold" style={{ color: isDarkMode ? '#9ca3af' : '#475569' }}>
-                      <Users className="w-3.5 h-3.5" style={{ color: theme.primary }} /> All-Time Appearances
-                    </p>
+                  {/* Header */}
+                  <div className="flex items-center gap-1.5 px-4 py-3" style={{ background: isDarkMode ? '#070710' : '#e8eef5', borderBottom: `1px solid ${isDarkMode ? '#1f2937' : '#dde3ec'}` }}>
+                    <span style={{ color: '#34d399' }}>👤</span>
+                    <span className="text-[10px] sm:text-xs uppercase tracking-wider font-semibold flex-1" style={{ color: '#34d399' }}>All-Time Appearances</span>
                     {sortButtons(homeAppsSort, setHomeAppsSort, [{ key: 'matches', label: 'P' }, { key: 'goals', label: 'G' }, { key: 'assists', label: 'A' }, { key: 'avgRating', label: 'Rtg' }], theme.primary)}
                   </div>
-                  {/* Top 3 podium */}
-                  <div className="px-4">
+                  <div className="px-2 pb-2">
+                    {/* Top 3 podium */}
                     {renderPodium(appsList, homeAppsSort, theme.primary)}
-                  </div>
-                  {/* Rest as progress rows — wide table on desktop */}
-                  <div className="px-4 pb-4">
-                    {(() => {
-                      const rows = appsList.slice(3);
-                      const displayRows = showAllHomeApps ? rows : rows.slice(0, 10);
-                      const maxVal = appsList[0] ? (appsList[0][homeAppsSort] || 1) : 1;
-                      if (rows.length === 0) return null;
-                      return (
-                        <div className="mt-2 space-y-1">
-                          {displayRows.map((p: any, idx: number) => {
-                            const rank = idx + 4;
-                            const val = p[homeAppsSort] || 0;
-                            const pct = Math.min(100, (val / maxVal) * 100);
-                            return (
-                              <button key={p.name} onClick={() => openHomePlayerCard(p)} className="w-full flex items-center gap-2 px-2 py-1.5 rounded-lg text-left transition-colors" style={{ background: isDarkMode ? 'rgba(31,41,55,0.25)' : 'rgba(221,227,236,0.35)' }}>
-                                {/* Rank / medal */}
-                                <span className="text-[10px] w-5 text-center flex-shrink-0 font-bold" style={{ color: isDarkMode ? '#6b7280' : '#94a3b8' }}>{rank <= 3 ? medals[rank - 1] : rank}</span>
-                                {/* Avatar */}
-                                <div className="rounded-full flex items-center justify-center font-black flex-shrink-0 border" style={{ width: 26, height: 26, background: theme.primary + '1a', borderColor: theme.primary + '44', fontSize: 8, color: theme.primary }}>
-                                  {avatarInitials(p.name)}
-                                </div>
-                                {/* Name + bar + stats */}
-                                <div className="flex-1 min-w-0">
-                                  <div className="flex items-baseline justify-between gap-1">
-                                    <span className="text-[11px] font-semibold truncate" style={{ color: isDarkMode ? '#f1f5f9' : '#0f172a' }}>{p.name}</span>
-                                    <div className="flex items-center gap-2 flex-shrink-0">
-                                      <span className="text-[11px] font-black" style={{ color: theme.primary, fontFamily: 'Georgia,serif' }}>{val}</span>
-                                      {p.avgRating > 0 && (
-                                        <span className="text-[9px] px-1 py-0.5 rounded font-bold" style={{ background: '#f59e0b22', color: '#f59e0b' }}>★{p.avgRating}</span>
-                                      )}
-                                    </div>
-                                  </div>
-                                  <div className="h-1.5 rounded-full mt-0.5 overflow-hidden" style={{ background: isDarkMode ? 'rgba(31,41,55,0.6)' : 'rgba(203,213,225,0.7)' }}>
-                                    <div className="h-full rounded-full transition-all" style={{ width: `${pct}%`, background: `linear-gradient(90deg, ${theme.primary}cc, ${theme.primary})` }} />
-                                  </div>
-                                  <div className="flex gap-2 mt-0.5">
-                                    {homeAppsSort !== 'goals' && <span className="text-[9px]" style={{ color: isDarkMode ? '#4b5563' : '#94a3b8' }}>{p.goals}G</span>}
-                                    {homeAppsSort !== 'assists' && <span className="text-[9px]" style={{ color: isDarkMode ? '#4b5563' : '#94a3b8' }}>{p.assists}A</span>}
-                                    {homeAppsSort !== 'matches' && <span className="text-[9px]" style={{ color: isDarkMode ? '#4b5563' : '#94a3b8' }}>{p.matches}P</span>}
-                                  </div>
-                                </div>
-                              </button>
-                            );
-                          })}
-                          {rows.length > 10 && (
-                            <button onClick={() => setShowAllHomeApps(!showAllHomeApps)} className="w-full p-2 text-xs font-medium flex items-center justify-center gap-1 rounded-lg" style={{ color: theme.primary }}>
-                              <ChevronDown className={cn("w-3.5 h-3.5 transition-transform", showAllHomeApps && "rotate-180")} />
-                              {showAllHomeApps ? 'Show Less' : `View All ${appsList.length}`}
-                            </button>
-                          )}
-                        </div>
-                      );
-                    })()}
+                    {/* Divider */}
+                    <div className="mt-3 border-t" style={{ borderColor: isDarkMode ? '#1f2937' : '#e2e8f0' }} />
+                    {/* Simple rows for ranks 4+ */}
+                    {renderSimpleRows(appsList, homeAppsSort, theme.primary, showAllHomeApps, setShowAllHomeApps, 10)}
                   </div>
                 </div>
                 </>
