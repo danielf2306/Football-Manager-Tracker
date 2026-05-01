@@ -4577,7 +4577,7 @@ export default function App() {
               const missingCount = allCombined.filter((p: any) => {
                 if (p.retired || retiredMap[p.name]) return false;
                 const missingPosOrShirt = !p.position || (p.shirtNumber ?? null) == null;
-                const missingBirthDate = !p.birthDate && !p.birth_date;
+                const missingBirthDate = p._isFmPlayer && !p.birthDate && !p.birth_date;
                 // Missing transfer history — only check for FM-data players (not historical HoF entries),
                 // and skip youth players
                 const missingTransfer = p._isFmPlayer && !p.isYouth && (!p.transferCount || p.transferCount === 0);
@@ -4801,7 +4801,7 @@ export default function App() {
         const missing = [...fmP, ...hofP].filter((p: any) => {
           if (p.retired || retiredMap[p.name]) return false;
           const missingPosOrShirt = !p.position || (p.shirtNumber ?? null) == null;
-          const missingBirthDate = !p.birthDate && !p.birth_date;
+          const missingBirthDate = p._isFmPlayer && !p.birthDate && !p.birth_date;
           const missingTransfer = p._isFmPlayer && !p.isYouth && (!p.transferCount || p.transferCount === 0);
           return missingPosOrShirt || missingTransfer || missingBirthDate;
         });
@@ -6294,7 +6294,7 @@ export default function App() {
                   const isFmPlayer = !!editingHofEntry._playerId;
                   const hasYouthTransfer = (editingHofEntry._transfers || []).some((t: any) => t.transfer_type === 'Youth');
                   const missingTransfer = isFmPlayer && !hasYouthTransfer && (editingHofEntry._transfers || []).length === 0;
-                  const missingBirthDate = !editingHofEntry.birth_date;
+                  const missingBirthDate = isFmPlayer && !editingHofEntry.birth_date;
                   if (!missingShirt && !missingPos && !missingTransfer && !missingBirthDate) return null;
                   const items: string[] = [];
                   if (missingShirt) items.push('shirt number');
@@ -7052,7 +7052,8 @@ export default function App() {
                       const allP = (teamOverviewData?.topPlayers || hallOfFameData?.allPlayers || []);
                       const mc = allP.filter((p: any) => {
                         if (p.retired || retiredMap[p.name]) return false;
-                        return !p.position || (p.shirtNumber ?? null) == null || (!p.birthDate && !p.birth_date && !birthDateMap[p.name]);
+                        const hasFmData = p.matches > 0 || p.goals > 0 || p.assists > 0;
+                        return !p.position || (p.shirtNumber ?? null) == null || (hasFmData && !p.birthDate && !p.birth_date && !birthDateMap[p.name]);
                       }).length;
                       if (mc === 0) return null;
                       return (
