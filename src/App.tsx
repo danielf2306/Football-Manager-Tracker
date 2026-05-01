@@ -7360,23 +7360,17 @@ export default function App() {
                     className="overflow-hidden"
                   >
                     <div className="mt-3 space-y-2">
-                      <p className="text-[10px] text-gray-500 uppercase font-semibold">All Results</p>
+                      <p className="text-[10px] uppercase font-semibold" style={{ color: isDarkMode ? '#4b5563' : '#94a3b8' }}>All Results</p>
                       {(teamOverviewData.trophies?.length || 0) > 0 ? (
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                           {teamOverviewData.trophies.map((t: any, i: number) => {
                             const isW = t.result === 'winner' || t.result === 'position-1';
                             const isRU = t.result === 'runner-up' || t.result === 'position-2';
                             const posNum = t.result.startsWith('position-') ? t.result.split('-')[1] : null;
+                            const rowColor = isW ? '#f59e0b' : isRU ? '#9ca3af' : t.result === 'position-3' ? '#f97316' : t.result === 'qualified' ? '#34d399' : t.result === 'not-qualified' ? '#f87171' : null;
                             return (
-                            <div key={i} className={cn(
-                              "flex items-center gap-2 px-3 py-2.5 rounded-lg border group",
-                              isW ? "bg-amber-500/10 border-amber-500/30" :
-                              isRU ? "bg-gray-400/10 border-gray-400/30" :
-                              t.result === 'position-3' ? "bg-orange-500/10 border-orange-500/30" :
-                              t.result === 'qualified' ? "bg-emerald-500/10 border-emerald-500/30" :
-                              t.result === 'not-qualified' ? "bg-rose-500/10 border-rose-500/30" :
-                              "bg-[#0f0f1a] border-gray-800/50"
-                            )}>
+                            <div key={i} className="flex items-center gap-2 px-3 py-2.5 rounded-lg border group"
+                              style={rowColor ? { background: rowColor + '18', borderColor: rowColor + '44' } : { background: isDarkMode ? '#070710' : '#e8eef5', borderColor: isDarkMode ? '#1f2937' : '#dde3ec' }}>
                               <div className="flex items-center justify-center w-6 h-6 flex-shrink-0">
                                 {isW ? <Trophy className="w-5 h-5 text-amber-400" /> :
                                  isRU ? <Medal className="w-5 h-5 text-gray-300" /> :
@@ -7388,9 +7382,9 @@ export default function App() {
                               </div>
                               <div className="flex-1 min-w-0">
                                 <div className={cn("text-xs font-bold truncate", getCompetitionTheme(t.competition).color)}>{t.competition}</div>
-                                <div className="text-[10px] text-gray-500">{t.season_name}</div>
+                                <div className="text-[10px]" style={{ color: isDarkMode ? '#4b5563' : '#94a3b8' }}>{t.season_name}</div>
                               </div>
-                              <div className="text-[10px] text-gray-400 capitalize flex-shrink-0">{t.result === 'position-1' ? 'Winner' : t.result.startsWith('position-') ? `${t.result.split('-')[1]}${['1','21'].includes(t.result.split('-')[1]) ? 'st' : ['2','22'].includes(t.result.split('-')[1]) ? 'nd' : ['3','23'].includes(t.result.split('-')[1]) ? 'rd' : 'th'}` : (CUP_RESULT_LABEL[t.result] || t.result.replace(/-/g, ' '))}</div>
+                              <div className="text-[10px] capitalize flex-shrink-0" style={{ color: isDarkMode ? '#9ca3af' : '#475569' }}>{t.result === 'position-1' ? 'Winner' : t.result.startsWith('position-') ? `${t.result.split('-')[1]}${['1','21'].includes(t.result.split('-')[1]) ? 'st' : ['2','22'].includes(t.result.split('-')[1]) ? 'nd' : ['3','23'].includes(t.result.split('-')[1]) ? 'rd' : 'th'}` : (CUP_RESULT_LABEL[t.result] || t.result.replace(/-/g, ' '))}</div>
                               <div className="flex-shrink-0 opacity-0 group-hover:opacity-100 transition-opacity flex gap-1">
                                 <button onClick={(e) => { e.stopPropagation(); setEditingTrophy(t); setEditTrophyResult(t.result); setEditTrophyDetails(t.details || ''); }} className="text-gray-500 hover:text-blue-400 transition-colors">
                                   <Edit2 className="w-3 h-3" />
@@ -7404,10 +7398,11 @@ export default function App() {
                           })}
                         </div>
                       ) : (
-                        <div className="text-center py-4 text-gray-500 text-sm">No trophies recorded yet</div>
+                        <div className="text-center py-4 text-sm" style={{ color: isDarkMode ? '#4b5563' : '#94a3b8' }}>No trophies recorded yet</div>
                       )}
                       <button
-                        className="w-full flex items-center justify-center gap-1 text-xs text-emerald-400 hover:text-emerald-300 py-2 border border-dashed border-gray-700 rounded-lg hover:border-emerald-500/30 transition-colors"
+                        className="w-full flex items-center justify-center gap-1 text-xs text-emerald-400 hover:text-emerald-300 py-2 rounded-lg border border-dashed hover:border-emerald-500/30 transition-colors"
+                        style={{ borderColor: isDarkMode ? '#374151' : '#dde3ec' }}
                         onClick={() => setShowStandaloneTrophyForm(true)}
                       >
                         <Plus className="w-3.5 h-3.5" /> Add Trophy / Result
@@ -7421,15 +7416,15 @@ export default function App() {
 
             {/* All-Time Best Streaks */}
             {teamOverviewData.allTimeStreaks && (
-              <div id="home-streaks" style={homeSectionStyle('home-streaks')} className="bg-[#12121c] rounded-xl border border-gray-800 overflow-hidden">
+              <div id="home-streaks" style={{ ...homeSectionStyle('home-streaks'), background: isDarkMode ? '#12121c' : '#ffffff', borderColor: isDarkMode ? '#1f2937' : '#dde3ec', boxShadow: isDarkMode ? 'none' : '0 1px 4px rgba(0,0,0,0.06),0 4px 16px rgba(0,0,0,0.04)' }} className="rounded-xl border overflow-hidden">
                 {/* Current active streaks across all seasons */}
                 {(teamOverviewData.allTimeStreaks.currentWinStreak > 0 || teamOverviewData.allTimeStreaks.currentUnbeatenStreak > 0 || teamOverviewData.allTimeStreaks.currentCleanSheetStreak > 0 || teamOverviewData.allTimeStreaks.currentScoringRun > 0) && (
                   <>
-                    <div className="px-4 py-3 border-b border-gray-800 flex items-center gap-2">
+                    <div className="px-4 py-3 flex items-center gap-2" style={{ borderBottomWidth: 1, borderBottomStyle: 'solid', borderBottomColor: isDarkMode ? '#1f2937' : '#dde3ec' }}>
                       <Flame className="w-4 h-4 text-emerald-400" />
-                      <p className="text-[10px] sm:text-xs text-gray-400 uppercase tracking-wider font-semibold">Current Streaks (Across Seasons)</p>
+                      <p className="text-[10px] sm:text-xs uppercase tracking-wider font-black" style={{ color: isDarkMode ? '#4b5563' : '#94a3b8' }}>🔥 Current Streaks (Across Seasons)</p>
                     </div>
-                    <div className="divide-y divide-gray-800/80">
+                    <div className="divide-y" style={{ borderColor: isDarkMode ? '#1f2937' : '#dde3ec' }}>
                       {teamOverviewData.allTimeStreaks.currentWinStreak > 0 && (
                         <StreakItem
                           label="Current Win Streak"
@@ -7437,6 +7432,7 @@ export default function App() {
                           suffix="Matches"
                           icon={<Trophy className="w-4 h-4 text-amber-500" />}
                           onClick={teamOverviewData.allTimeStreaks.currentWinStreakMatches?.length > 0 ? () => setStreakDetail({ title: 'Current Win Streak', matches: teamOverviewData.allTimeStreaks.currentWinStreakMatches }) : undefined}
+                          isDarkMode={isDarkMode}
                         />
                       )}
                       {teamOverviewData.allTimeStreaks.currentLeagueWinStreak > 0 && (
@@ -7446,6 +7442,7 @@ export default function App() {
                           suffix="Matches"
                           icon={<Trophy className="w-4 h-4 text-amber-400" />}
                           onClick={teamOverviewData.allTimeStreaks.currentLeagueWinStreakMatches?.length > 0 ? () => setStreakDetail({ title: 'Current League Win Streak', matches: teamOverviewData.allTimeStreaks.currentLeagueWinStreakMatches }) : undefined}
+                          isDarkMode={isDarkMode}
                         />
                       )}
                       {teamOverviewData.allTimeStreaks.currentUnbeatenStreak > 0 && (
@@ -7455,6 +7452,7 @@ export default function App() {
                           suffix="Matches"
                           icon={<Shield className="w-4 h-4 text-emerald-500" />}
                           onClick={teamOverviewData.allTimeStreaks.currentUnbeatenStreakMatches?.length > 0 ? () => setStreakDetail({ title: 'Current Unbeaten Streak', matches: teamOverviewData.allTimeStreaks.currentUnbeatenStreakMatches }) : undefined}
+                          isDarkMode={isDarkMode}
                         />
                       )}
                       {teamOverviewData.allTimeStreaks.currentCleanSheetStreak > 0 && (
@@ -7464,6 +7462,7 @@ export default function App() {
                           suffix="Matches"
                           icon={<Shield className="w-4 h-4 text-blue-500" />}
                           onClick={teamOverviewData.allTimeStreaks.currentCleanSheetStreakMatches?.length > 0 ? () => setStreakDetail({ title: 'Current Clean Sheet Streak', matches: teamOverviewData.allTimeStreaks.currentCleanSheetStreakMatches }) : undefined}
+                          isDarkMode={isDarkMode}
                         />
                       )}
                       {teamOverviewData.allTimeStreaks.currentScoringRun > 0 && (
@@ -7473,16 +7472,17 @@ export default function App() {
                           suffix="Matches"
                           icon={<Target className="w-4 h-4 text-rose-400" />}
                           onClick={teamOverviewData.allTimeStreaks.currentScoringRunMatches?.length > 0 ? () => setStreakDetail({ title: 'Current Scoring Run', matches: teamOverviewData.allTimeStreaks.currentScoringRunMatches }) : undefined}
+                          isDarkMode={isDarkMode}
                         />
                       )}
                     </div>
                   </>
                 )}
-                <div className="px-4 py-3 border-b border-gray-800 flex items-center gap-2">
+                <div className="px-4 py-3 flex items-center gap-2" style={{ borderBottomWidth: 1, borderBottomStyle: 'solid', borderBottomColor: isDarkMode ? '#1f2937' : '#dde3ec' }}>
                   <Flame className="w-4 h-4 text-orange-400" />
-                  <p className="text-[10px] sm:text-xs text-gray-400 uppercase tracking-wider font-semibold">All-Time Best Streaks</p>
+                  <p className="text-[10px] sm:text-xs uppercase tracking-wider font-black" style={{ color: isDarkMode ? '#4b5563' : '#94a3b8' }}>🏅 All-Time Best Streaks</p>
                 </div>
-                <div className="divide-y divide-gray-800/80">
+                <div className="divide-y" style={{ borderColor: isDarkMode ? '#1f2937' : '#dde3ec' }}>
                   {teamOverviewData.allTimeStreaks.bestWinStreak > 0 && (
                     <StreakItem
                       label="Best Win Streak"
@@ -7490,6 +7490,7 @@ export default function App() {
                       suffix="Matches"
                       icon={<Trophy className="w-4 h-4 text-amber-500" />}
                       onClick={teamOverviewData.allTimeStreaks.bestWinStreakMatches?.length > 0 ? () => setStreakDetail({ title: 'All-Time Best Win Streak', matches: teamOverviewData.allTimeStreaks.bestWinStreakMatches }) : undefined}
+                      isDarkMode={isDarkMode}
                     />
                   )}
                   {teamOverviewData.allTimeStreaks.bestLeagueWinStreak > 0 && (
@@ -7499,6 +7500,7 @@ export default function App() {
                       suffix="Matches"
                       icon={<Trophy className="w-4 h-4 text-amber-400" />}
                       onClick={teamOverviewData.allTimeStreaks.bestLeagueWinStreakMatches?.length > 0 ? () => setStreakDetail({ title: 'All-Time Best League Win Streak', matches: teamOverviewData.allTimeStreaks.bestLeagueWinStreakMatches }) : undefined}
+                      isDarkMode={isDarkMode}
                     />
                   )}
                   {teamOverviewData.allTimeStreaks.bestUnbeatenStreak > 0 && (
@@ -7508,6 +7510,7 @@ export default function App() {
                       suffix="Matches"
                       icon={<Shield className="w-4 h-4 text-emerald-500" />}
                       onClick={teamOverviewData.allTimeStreaks.bestUnbeatenStreakMatches?.length > 0 ? () => setStreakDetail({ title: 'All-Time Best Unbeaten Streak', matches: teamOverviewData.allTimeStreaks.bestUnbeatenStreakMatches }) : undefined}
+                      isDarkMode={isDarkMode}
                     />
                   )}
                   {teamOverviewData.allTimeStreaks.bestCleanSheetStreak > 0 && (
@@ -7517,6 +7520,7 @@ export default function App() {
                       suffix="Matches"
                       icon={<Shield className="w-4 h-4 text-blue-500" />}
                       onClick={teamOverviewData.allTimeStreaks.bestCleanSheetStreakMatches?.length > 0 ? () => setStreakDetail({ title: 'All-Time Best Clean Sheet Streak', matches: teamOverviewData.allTimeStreaks.bestCleanSheetStreakMatches }) : undefined}
+                      isDarkMode={isDarkMode}
                     />
                   )}
                   {teamOverviewData.allTimeStreaks.bestScoringRun > 0 && (
@@ -7526,26 +7530,28 @@ export default function App() {
                       suffix="Matches"
                       icon={<Target className="w-4 h-4 text-rose-400" />}
                       onClick={teamOverviewData.allTimeStreaks.bestScoringRunMatches?.length > 0 ? () => setStreakDetail({ title: 'All-Time Best Scoring Run', matches: teamOverviewData.allTimeStreaks.bestScoringRunMatches }) : undefined}
+                      isDarkMode={isDarkMode}
                     />
                   )}
                   {teamOverviewData.allTimeStreaks.bestScoringStreak && teamOverviewData.allTimeStreaks.bestScoringStreak.maxMatches > 0 && (
                     <div
-                      className="p-4 flex items-center justify-between hover:bg-gray-800/40 transition-colors cursor-pointer"
+                      className="p-4 flex items-center justify-between transition-colors cursor-pointer hover:opacity-80"
+                      style={{ background: 'transparent' }}
                       onClick={() => setStreakDetail({ title: 'All-Time Best Scoring Streak', matches: teamOverviewData.allTimeStreaks.bestScoringStreak.matches, playerName: teamOverviewData.allTimeStreaks.bestScoringStreak.name, statKey: 'goals' })}
                     >
                       <div className="flex items-center gap-3">
                         <div className="p-2 bg-rose-500/15 rounded-lg"><Target className="w-4 h-4 text-rose-400" /></div>
                         <div>
-                          <p className="text-sm font-medium text-white">Best Scoring Streak</p>
-                          <p className="text-xs text-gray-500">{teamOverviewData.allTimeStreaks.bestScoringStreak.name}</p>
+                          <p className="text-sm font-medium" style={{ color: isDarkMode ? '#ffffff' : '#0f172a' }}>Best Scoring Streak</p>
+                          <p className="text-xs" style={{ color: isDarkMode ? '#4b5563' : '#94a3b8' }}>{teamOverviewData.allTimeStreaks.bestScoringStreak.name}</p>
                         </div>
                       </div>
                       <div className="flex items-center gap-2">
                         <div className="text-right">
-                          <p className="font-bold text-white">{teamOverviewData.allTimeStreaks.bestScoringStreak.maxMatches} <span className="text-xs font-normal text-gray-500">Matches</span></p>
+                          <p className="font-black text-2xl" style={{ color: isDarkMode ? '#ffffff' : '#0f172a', fontFamily: 'Georgia,serif' }}>{teamOverviewData.allTimeStreaks.bestScoringStreak.maxMatches} <span className="text-xs font-normal" style={{ color: isDarkMode ? '#4b5563' : '#94a3b8' }}>Matches</span></p>
                           <p className="text-xs font-medium text-emerald-400">{teamOverviewData.allTimeStreaks.bestScoringStreak.maxGoals} Goals</p>
                         </div>
-                        <ChevronDown className="w-3.5 h-3.5 text-gray-600" />
+                        <ChevronDown className="w-3.5 h-3.5" style={{ color: isDarkMode ? '#4b5563' : '#94a3b8' }} />
                       </div>
                     </div>
                   )}
@@ -7554,33 +7560,34 @@ export default function App() {
             )}
 
             {/* Competition Breakdown */}
-            <div id="home-competitions" style={homeSectionStyle('home-competitions')} className="bg-[#12121c] rounded-xl border border-gray-800 p-4">
-              <p className="text-[10px] sm:text-xs text-gray-400 uppercase tracking-wider mb-3 flex items-center gap-1 font-semibold">
-                <Shield className="w-3.5 h-3.5" /> By Competition
+            <div id="home-competitions" style={{ ...homeSectionStyle('home-competitions'), background: isDarkMode ? '#12121c' : '#ffffff', borderColor: isDarkMode ? '#1f2937' : '#dde3ec', boxShadow: isDarkMode ? 'none' : '0 1px 4px rgba(0,0,0,0.06),0 4px 16px rgba(0,0,0,0.04)' }} className="rounded-xl border p-4">
+              <p className="text-[10px] sm:text-xs uppercase tracking-wider mb-3 flex items-center gap-1 font-black" style={{ color: isDarkMode ? '#4b5563' : '#94a3b8' }}>
+                <Shield className="w-3.5 h-3.5" /> 🏟️ By Competition
                 {homeCompetitionFilter !== 'All' && (
-                  <button className="ml-auto text-[10px] text-gray-500 hover:text-white px-2 py-0.5 rounded bg-gray-800 hover:bg-gray-700 transition-colors" onClick={() => { setHomeCompetitionFilter('All'); fetchTeamOverview(undefined, 'All'); }}>
+                  <button className="ml-auto text-[10px] px-2 py-0.5 rounded transition-colors hover:opacity-80" style={{ color: isDarkMode ? '#9ca3af' : '#475569', background: isDarkMode ? '#1f2937' : '#dde3ec' }} onClick={() => { setHomeCompetitionFilter('All'); fetchTeamOverview(undefined, 'All'); }}>
                     Show All
                   </button>
                 )}
               </p>
               <div className="space-y-1.5">
                 {Object.entries(teamOverviewData.competitionBreakdown).sort((a: any, b: any) => b[1].matches - a[1].matches).map(([comp, data]: [string, any]) => (
-                  <button key={comp} type="button" className={cn(
-                    "w-full flex items-center justify-between px-3 py-2.5 rounded-lg border cursor-pointer hover:bg-[#15152a] transition-colors text-left",
-                    homeCompetitionFilter === comp ? `bg-[#15152a] border-2` : "bg-[#0f0f1a] border-gray-800/30"
-                  )} style={homeCompetitionFilter === comp ? { borderColor: getCompetitionTheme(comp).accent + 'cc', backgroundColor: getCompetitionTheme(comp).accent + '15' } : {}} onClick={() => {
-                    const newFilter = homeCompetitionFilter === comp ? 'All' : comp;
-                    setHomeCompetitionFilter(newFilter);
-                    fetchTeamOverview(undefined, newFilter);
-                    window.scrollTo({ top: 0, behavior: 'smooth' });
-                  }}>
+                  <button key={comp} type="button" className="w-full flex items-center justify-between px-3 py-2.5 rounded-lg border cursor-pointer transition-colors text-left hover:opacity-80"
+                    style={homeCompetitionFilter === comp
+                      ? { borderColor: getCompetitionTheme(comp).accent + 'cc', backgroundColor: getCompetitionTheme(comp).accent + '15', borderWidth: 2 }
+                      : { background: isDarkMode ? '#070710' : '#e8eef5', borderColor: isDarkMode ? '#1f2937' : '#dde3ec' }}
+                    onClick={() => {
+                      const newFilter = homeCompetitionFilter === comp ? 'All' : comp;
+                      setHomeCompetitionFilter(newFilter);
+                      fetchTeamOverview(undefined, newFilter);
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }}>
                     <span className={cn("text-xs font-bold", getCompetitionTheme(comp).color)}>{comp}</span>
                     <div className="flex items-center gap-3 text-[10px]">
-                      <span className="text-gray-500">{data.matches}P</span>
+                      <span style={{ color: isDarkMode ? '#4b5563' : '#94a3b8' }}>{data.matches}P</span>
                       <span className="text-emerald-400">{data.wins}W</span>
-                      <span className="text-gray-400">{data.draws}D</span>
+                      <span style={{ color: isDarkMode ? '#9ca3af' : '#475569' }}>{data.draws}D</span>
                       <span className="text-rose-400">{data.losses}L</span>
-                      <span className="text-gray-300">{data.gf}-{data.ga}</span>
+                      <span style={{ color: isDarkMode ? '#ffffff' : '#0f172a' }}>{data.gf}-{data.ga}</span>
                     </div>
                   </button>
                 ))}
@@ -7656,16 +7663,22 @@ export default function App() {
                 if (sortKey === 'avgRating') return (b.avgRating || 0) - (a.avgRating || 0);
                 return (b[sortKey] || 0) - (a[sortKey] || 0);
               });
-              const sortButtons = (current: string, setter: any, options: { key: string; label: string }[]) => (
-                <div className="flex gap-0.5 ml-auto">
-                  {options.map(o => (
-                    <button key={o.key} onClick={() => setter(o.key)}
-                      className={cn("text-[8px] px-1 py-0.5 rounded transition-colors", current === o.key ? 'bg-gray-600 text-white' : 'text-gray-600 hover:text-gray-400')}>
-                      {o.label}
-                    </button>
-                  ))}
-                </div>
-              );
+              const sortButtons = (current: string, setter: any, options: { key: string; label: string }[], color?: string) => {
+                const activeColor = color || theme.primary;
+                return (
+                  <div className="flex gap-0.5 ml-auto">
+                    {options.map(o => (
+                      <button key={o.key} onClick={() => setter(o.key)}
+                        className="text-[8px] px-1 py-0.5 rounded border transition-colors"
+                        style={current === o.key
+                          ? { background: activeColor + '22', borderColor: activeColor + '66', color: activeColor }
+                          : { background: 'transparent', borderColor: 'transparent', color: isDarkMode ? '#4b5563' : '#94a3b8' }}>
+                        {o.label}
+                      </button>
+                    ))}
+                  </div>
+                );
+              };
               const scorersList = sortPlayers(allPlayers.filter((p: any) => p.goals > 0 && p.matches >= 25), homeScorerSort);
               const assistersList = sortPlayers(allPlayers.filter((p: any) => p.assists > 0 && p.matches >= 25), homeAssisterSort);
               const ratedList = sortPlayers(allPlayers.filter((p: any) => p.avgRating > 0 && p.matches >= 25), homeRatedSort);
@@ -7681,27 +7694,32 @@ export default function App() {
                   detail: '',
                 });
               };
-              const renderList = (list: any[], showAll: boolean, setShowAll: (v: boolean) => void, sortKey: string, color: string) => (
+              const renderList = (list: any[], showAll: boolean, setShowAll: (v: boolean) => void, sortKey: string, statColor: string) => (
                 <>
                   <div className="space-y-1">
                     {list.slice(0, showAll ? undefined : 10).map((p: any, i: number) => (
-                      <button key={p.name} className="w-full flex items-center justify-between px-3 py-1.5 rounded-lg bg-gray-800/30 hover:bg-gray-800/50 transition-colors text-left"
+                      <button key={p.name} className="w-full flex items-center justify-between px-3 py-1.5 rounded-lg transition-colors text-left"
+                        style={{ background: isDarkMode ? 'rgba(31,41,55,0.3)' : 'rgba(221,227,236,0.4)' }}
                         onClick={() => openHomePlayerCard(p)}>
                         <div className="flex items-center gap-2 min-w-0">
-                          <span className="text-[10px] text-gray-600 w-4 text-right flex-shrink-0">{i + 1}</span>
-                          <span className="text-sm text-gray-300 truncate">{p.name}</span>
+                          <span className="text-[10px] w-4 text-right flex-shrink-0" style={{ color: isDarkMode ? '#4b5563' : '#94a3b8' }}>{i + 1}</span>
+                          <span className="text-sm truncate" style={{ color: isDarkMode ? '#ffffff' : '#0f172a' }}>{p.name}</span>
                         </div>
                         <div className="flex items-center gap-2 flex-shrink-0 text-[10px]">
-                          <span className={sortKey === 'goals' ? `font-bold ${color}` : 'text-gray-600'}>{p.goals}G</span>
-                          <span className={sortKey === 'assists' ? `font-bold ${color}` : 'text-gray-600'}>{p.assists}A</span>
-                          <span className={sortKey === 'matches' ? `font-bold ${color}` : 'text-gray-600'}>{p.matches}P</span>
-                          {p.avgRating > 0 && <span className={sortKey === 'avgRating' ? `font-bold ${color}` : 'text-gray-600'}>{p.avgRating}</span>}
+                          <span style={{ color: sortKey === 'goals' ? statColor : (isDarkMode ? '#4b5563' : '#94a3b8'), fontWeight: sortKey === 'goals' ? 700 : 400 }}>{p.goals}G</span>
+                          <span style={{ color: sortKey === 'assists' ? statColor : (isDarkMode ? '#4b5563' : '#94a3b8'), fontWeight: sortKey === 'assists' ? 700 : 400 }}>{p.assists}A</span>
+                          <span style={{ color: sortKey === 'matches' ? statColor : (isDarkMode ? '#4b5563' : '#94a3b8'), fontWeight: sortKey === 'matches' ? 700 : 400 }}>{p.matches}P</span>
+                          {p.avgRating > 0 && (
+                            sortKey === 'avgRating'
+                              ? <span className="px-1.5 py-0.5 rounded text-[9px] font-bold" style={{ background: '#f59e0b22', color: '#f59e0b' }}>{p.avgRating}</span>
+                              : <span style={{ color: isDarkMode ? '#4b5563' : '#94a3b8' }}>{p.avgRating}</span>
+                          )}
                         </div>
                       </button>
                     ))}
                   </div>
                   {list.length > 10 && (
-                    <button onClick={() => setShowAll(!showAll)} className="w-full p-2 text-xs font-medium hover:bg-gray-800/40 transition-colors flex items-center justify-center gap-1 mt-1 rounded-lg" style={{ color: theme.primary }}>
+                    <button onClick={() => setShowAll(!showAll)} className="w-full p-2 text-xs font-medium transition-colors flex items-center justify-center gap-1 mt-1 rounded-lg" style={{ color: theme.primary }}>
                       <ChevronDown className={cn("w-3.5 h-3.5 transition-transform", showAll && "rotate-180")} /> {showAll ? 'Show Less' : `View All ${list.length}`}
                     </button>
                   )}
@@ -7711,40 +7729,44 @@ export default function App() {
                 <>
                 <div id="home-top-players" style={homeSectionStyle('home-top-players')} className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                   {scorersList.length > 0 && (
-                    <div className="bg-[#12121c] rounded-xl border border-gray-800 p-4">
-                      <p className="text-[10px] sm:text-xs text-gray-400 uppercase tracking-wider mb-3 flex items-center gap-1 font-semibold">
-                        <Target className="w-3.5 h-3.5 text-emerald-400" /> Top Scorers <span className="text-gray-600 normal-case ml-1">(25+ apps)</span>
-                        {sortButtons(homeScorerSort, setHomeScorerSort, [{ key: 'goals', label: 'G' }, { key: 'assists', label: 'A' }, { key: 'matches', label: 'P' }, { key: 'avgRating', label: 'Rtg' }])}
+                    <div className="rounded-2xl border p-4 shadow" style={{ background: isDarkMode ? '#12121c' : '#ffffff', borderColor: isDarkMode ? '#1f2937' : '#dde3ec' }}>
+                      <p className="text-[10px] sm:text-xs uppercase tracking-wider mb-3 flex items-center gap-1 font-semibold" style={{ color: isDarkMode ? '#9ca3af' : '#475569' }}>
+                        <Target className="w-3.5 h-3.5" style={{ color: '#34d399' }} /> Top Scorers <span className="normal-case ml-1" style={{ color: isDarkMode ? '#4b5563' : '#94a3b8' }}>(25+ apps)</span>
+                        {sortButtons(homeScorerSort, setHomeScorerSort, [{ key: 'goals', label: 'G' }, { key: 'assists', label: 'A' }, { key: 'matches', label: 'P' }, { key: 'avgRating', label: 'Rtg' }], '#34d399')}
                       </p>
-                      {renderList(scorersList, showAllHomeScorers, setShowAllHomeScorers, homeScorerSort, 'text-emerald-400')}
+                      {renderList(scorersList, showAllHomeScorers, setShowAllHomeScorers, homeScorerSort, '#34d399')}
                     </div>
                   )}
                   {assistersList.length > 0 && (
-                    <div className="bg-[#12121c] rounded-xl border border-gray-800 p-4">
-                      <p className="text-[10px] sm:text-xs text-gray-400 uppercase tracking-wider mb-3 flex items-center gap-1 font-semibold">
-                        <TrendingUp className="w-3.5 h-3.5 text-blue-400" /> Top Assisters <span className="text-gray-600 normal-case ml-1">(25+ apps)</span>
-                        {sortButtons(homeAssisterSort, setHomeAssisterSort, [{ key: 'assists', label: 'A' }, { key: 'goals', label: 'G' }, { key: 'matches', label: 'P' }, { key: 'avgRating', label: 'Rtg' }])}
+                    <div className="rounded-2xl border p-4 shadow" style={{ background: isDarkMode ? '#12121c' : '#ffffff', borderColor: isDarkMode ? '#1f2937' : '#dde3ec' }}>
+                      <p className="text-[10px] sm:text-xs uppercase tracking-wider mb-3 flex items-center gap-1 font-semibold" style={{ color: isDarkMode ? '#9ca3af' : '#475569' }}>
+                        <TrendingUp className="w-3.5 h-3.5" style={{ color: '#60a5fa' }} /> Top Assisters <span className="normal-case ml-1" style={{ color: isDarkMode ? '#4b5563' : '#94a3b8' }}>(25+ apps)</span>
+                        {sortButtons(homeAssisterSort, setHomeAssisterSort, [{ key: 'assists', label: 'A' }, { key: 'goals', label: 'G' }, { key: 'matches', label: 'P' }, { key: 'avgRating', label: 'Rtg' }], '#60a5fa')}
                       </p>
-                      {renderList(assistersList, showAllHomeAssisters, setShowAllHomeAssisters, homeAssisterSort, 'text-blue-400')}
+                      {renderList(assistersList, showAllHomeAssisters, setShowAllHomeAssisters, homeAssisterSort, '#60a5fa')}
                     </div>
                   )}
                   {ratedList.length > 0 && (
-                    <div className="bg-[#12121c] rounded-xl border border-gray-800 p-4">
-                      <p className="text-[10px] sm:text-xs text-gray-400 uppercase tracking-wider mb-3 flex items-center gap-1 font-semibold">
-                        <Star className="w-3.5 h-3.5 text-amber-400" /> Top Rated <span className="text-gray-600 normal-case ml-1">(25+ apps)</span>
-                        {sortButtons(homeRatedSort, setHomeRatedSort, [{ key: 'avgRating', label: 'Rtg' }, { key: 'goals', label: 'G' }, { key: 'assists', label: 'A' }, { key: 'matches', label: 'P' }])}
+                    <div className="rounded-2xl border p-4 shadow" style={{ background: isDarkMode ? '#12121c' : '#ffffff', borderColor: isDarkMode ? '#1f2937' : '#dde3ec' }}>
+                      <p className="text-[10px] sm:text-xs uppercase tracking-wider mb-3 flex items-center gap-1 font-semibold" style={{ color: isDarkMode ? '#9ca3af' : '#475569' }}>
+                        <Star className="w-3.5 h-3.5" style={{ color: '#f59e0b' }} /> Top Rated <span className="normal-case ml-1" style={{ color: isDarkMode ? '#4b5563' : '#94a3b8' }}>(25+ apps)</span>
+                        {sortButtons(homeRatedSort, setHomeRatedSort, [{ key: 'avgRating', label: 'Rtg' }, { key: 'goals', label: 'G' }, { key: 'assists', label: 'A' }, { key: 'matches', label: 'P' }], '#f59e0b')}
                       </p>
-                      {renderList(ratedList, showAllHomeRated, setShowAllHomeRated, homeRatedSort, 'text-amber-400')}
+                      {renderList(ratedList, showAllHomeRated, setShowAllHomeRated, homeRatedSort, '#f59e0b')}
                     </div>
                   )}
                 </div>
                 {/* All-Time Appearances */}
-                <div id="home-appearances" style={homeSectionStyle('home-appearances')} className="bg-[#12121c] rounded-xl border border-gray-800 p-4">
-                  <p className="text-[10px] sm:text-xs text-gray-400 uppercase tracking-wider mb-3 flex items-center gap-1 font-semibold">
-                    <Users className="w-3.5 h-3.5" style={{ color: theme.primary }} /> All-Time Appearances
-                    {sortButtons(homeAppsSort, setHomeAppsSort, [{ key: 'matches', label: 'P' }, { key: 'goals', label: 'G' }, { key: 'assists', label: 'A' }, { key: 'avgRating', label: 'Rtg' }])}
-                  </p>
-                  {renderList(appsList, showAllHomeApps, setShowAllHomeApps, homeAppsSort, 'text-white')}
+                <div id="home-appearances" style={{ ...homeSectionStyle('home-appearances'), background: isDarkMode ? '#12121c' : '#ffffff', borderColor: isDarkMode ? '#1f2937' : '#dde3ec' }} className="rounded-2xl border overflow-hidden shadow">
+                  <div className="px-4 pt-4 pb-3 flex items-center gap-1">
+                    <p className="text-[10px] sm:text-xs uppercase tracking-wider flex items-center gap-1 font-semibold" style={{ color: isDarkMode ? '#9ca3af' : '#475569' }}>
+                      <Users className="w-3.5 h-3.5" style={{ color: theme.primary }} /> All-Time Appearances
+                    </p>
+                    {sortButtons(homeAppsSort, setHomeAppsSort, [{ key: 'matches', label: 'P' }, { key: 'goals', label: 'G' }, { key: 'assists', label: 'A' }, { key: 'avgRating', label: 'Rtg' }], theme.primary)}
+                  </div>
+                  <div className="px-4 pb-4">
+                    {renderList(appsList, showAllHomeApps, setShowAllHomeApps, homeAppsSort, theme.primary)}
+                  </div>
                 </div>
                 </>
               );
@@ -7777,63 +7799,71 @@ export default function App() {
               const bestPPM = Math.max(...rows.map((r: any) => r.ppm));
               const worstPPM = Math.min(...rows.map((r: any) => r.ppm));
               const barMax = Math.max(bestPPM, 3); // scale bars up to 3 PPM (perfect)
-              const ppmColor = (v: number) => v >= 2.2 ? 'text-emerald-400' : v >= 1.7 ? 'text-amber-400' : 'text-rose-400';
-              const barColor = (v: number) => v >= 2.2 ? 'bg-emerald-500' : v >= 1.7 ? 'bg-amber-500' : 'bg-rose-500';
+              const ppmValueColor = (v: number) => v >= 2.2 ? '#34d399' : v >= 1.7 ? '#f59e0b' : '#f87171';
+              const ppmBarBg = (v: number, isBest: boolean, isWorst: boolean) => {
+                if (isBest) return `linear-gradient(90deg, ${theme.primary}, #34d399)`;
+                if (isWorst) return '#f59e0b';
+                return v >= 2.2 ? '#10b981' : v >= 1.7 ? '#f59e0b' : '#f87171';
+              };
               return (
-                <div id="home-league-points" className="bg-[#12121c] rounded-xl border border-gray-800 p-4">
+                <div id="home-league-points" style={{ background: isDarkMode ? '#12121c' : '#ffffff', borderColor: isDarkMode ? '#1f2937' : '#dde3ec' }} className="rounded-2xl border p-4 shadow">
                   <div className="flex items-center justify-between mb-3">
-                    <p className="text-[10px] sm:text-xs text-gray-400 uppercase tracking-wider flex items-center gap-1 font-semibold">
+                    <p className="text-[10px] sm:text-xs uppercase tracking-wider flex items-center gap-1 font-semibold" style={{ color: isDarkMode ? '#9ca3af' : '#475569' }}>
                       <TrendingUp className="w-3.5 h-3.5" /> League Points per Match
                     </p>
-                    <span className="text-[9px] text-gray-500">Ligat Ha'Al · 36 max</span>
+                    <span className="text-[9px]" style={{ color: isDarkMode ? '#4b5563' : '#94a3b8' }}>Ligat Ha'Al · 36 max</span>
                   </div>
                   <div className="grid grid-cols-3 gap-2 mb-4">
-                    <div className="bg-[#0a0a15] rounded-lg p-2 text-center border border-gray-800/30">
-                      <div className="text-[9px] text-gray-500 uppercase">Career PPM</div>
-                      <div className={cn("text-lg font-bold", ppmColor(careerAvgPPM))}>{careerAvgPPM.toFixed(2)}</div>
-                      <div className="text-[9px] text-gray-600">~{careerProjected} pts / 36</div>
+                    <div className="rounded-lg p-2 text-center" style={{ background: isDarkMode ? '#070710' : '#e8eef5', border: `1px solid ${isDarkMode ? '#1f2937' : '#dde3ec'}` }}>
+                      <div className="text-[9px] uppercase mb-0.5" style={{ color: isDarkMode ? '#9ca3af' : '#475569' }}>Career PPM</div>
+                      <div className="text-lg font-bold" style={{ color: ppmValueColor(careerAvgPPM), fontFamily: 'Georgia,serif' }}>{careerAvgPPM.toFixed(2)}</div>
+                      <div className="text-[9px]" style={{ color: isDarkMode ? '#4b5563' : '#94a3b8' }}>~{careerProjected} pts / 36</div>
                     </div>
-                    <div className="bg-[#0a0a15] rounded-lg p-2 text-center border border-gray-800/30">
-                      <div className="text-[9px] text-emerald-500 uppercase">Best</div>
-                      <div className="text-lg font-bold text-emerald-400">{bestPPM.toFixed(2)}</div>
-                      <div className="text-[9px] text-gray-600">{rows.find((r: any) => r.ppm === bestPPM)?.name}</div>
+                    <div className="rounded-lg p-2 text-center" style={{ background: isDarkMode ? '#070710' : '#e8eef5', border: `1px solid ${isDarkMode ? '#1f2937' : '#dde3ec'}` }}>
+                      <div className="text-[9px] uppercase mb-0.5" style={{ color: '#34d399' }}>Best</div>
+                      <div className="text-lg font-bold" style={{ color: '#34d399', fontFamily: 'Georgia,serif' }}>{bestPPM.toFixed(2)}</div>
+                      <div className="text-[9px] truncate" style={{ color: isDarkMode ? '#4b5563' : '#94a3b8' }}>{rows.find((r: any) => r.ppm === bestPPM)?.name}</div>
                     </div>
-                    <div className="bg-[#0a0a15] rounded-lg p-2 text-center border border-gray-800/30">
-                      <div className="text-[9px] text-rose-500 uppercase">Worst</div>
-                      <div className="text-lg font-bold text-rose-400">{worstPPM.toFixed(2)}</div>
-                      <div className="text-[9px] text-gray-600">{rows.find((r: any) => r.ppm === worstPPM)?.name}</div>
+                    <div className="rounded-lg p-2 text-center" style={{ background: isDarkMode ? '#070710' : '#e8eef5', border: `1px solid ${isDarkMode ? '#1f2937' : '#dde3ec'}` }}>
+                      <div className="text-[9px] uppercase mb-0.5" style={{ color: '#f87171' }}>Worst</div>
+                      <div className="text-lg font-bold" style={{ color: '#f87171', fontFamily: 'Georgia,serif' }}>{worstPPM.toFixed(2)}</div>
+                      <div className="text-[9px] truncate" style={{ color: isDarkMode ? '#4b5563' : '#94a3b8' }}>{rows.find((r: any) => r.ppm === worstPPM)?.name}</div>
                     </div>
                   </div>
                   <div className="space-y-1.5">
-                    {rows.map((r: any) => (
-                      <div
-                        key={r.id}
-                        className="group cursor-pointer"
-                        onClick={() => {
-                          const season = seasons.find(ss => ss.id === r.id);
-                          if (season) { setSelectedSeason(season); setSelectedCompetition("Ligat Ha'Al"); }
-                        }}
-                      >
-                        <div className="flex items-center gap-2 text-[11px]">
-                          <span className="text-white font-semibold w-20 flex-shrink-0 truncate">{r.name}</span>
-                          <div className="flex-1 h-4 bg-gray-800/50 rounded-sm relative overflow-hidden">
-                            <div
-                              className={cn("absolute left-0 top-0 bottom-0 rounded-sm transition-all group-hover:opacity-90", barColor(r.ppm))}
-                              style={{ width: `${Math.min(100, (r.ppm / barMax) * 100)}%` }}
-                            />
-                            <div className="absolute inset-0 flex items-center justify-between px-1.5">
-                              <span className="text-[9px] text-white/90 font-bold drop-shadow">{r.points} pts · {r.matches}M</span>
-                              <span className={cn("text-[10px] font-extrabold drop-shadow", r.ppm >= barMax * 0.7 ? 'text-white' : 'text-white/90')}>
-                                {r.ppm.toFixed(2)}
-                              </span>
+                    {rows.map((r: any) => {
+                      const isBest = r.ppm === bestPPM;
+                      const isWorst = r.ppm === worstPPM;
+                      return (
+                        <div
+                          key={r.id}
+                          className="group cursor-pointer"
+                          onClick={() => {
+                            const season = seasons.find(ss => ss.id === r.id);
+                            if (season) { setSelectedSeason(season); setSelectedCompetition("Ligat Ha'Al"); }
+                          }}
+                        >
+                          <div className="flex items-center gap-2 text-[11px]">
+                            <span className="font-semibold w-20 flex-shrink-0 truncate" style={{ color: isDarkMode ? '#ffffff' : '#0f172a' }}>{r.name}</span>
+                            <div className="flex-1 h-4 rounded-sm relative overflow-hidden" style={{ background: isDarkMode ? 'rgba(31,41,55,0.5)' : 'rgba(221,227,236,0.7)' }}>
+                              <div
+                                className="absolute left-0 top-0 bottom-0 rounded-sm transition-all group-hover:opacity-90"
+                                style={{ width: `${Math.min(100, (r.ppm / barMax) * 100)}%`, background: ppmBarBg(r.ppm, isBest, isWorst) }}
+                              />
+                              <div className="absolute inset-0 flex items-center justify-between px-1.5">
+                                <span className="text-[9px] font-bold drop-shadow" style={{ color: 'rgba(255,255,255,0.9)' }}>{r.points} pts · {r.matches}M</span>
+                                <span className="text-[10px] font-extrabold drop-shadow" style={{ color: 'rgba(255,255,255,0.95)' }}>
+                                  {r.ppm.toFixed(2)}
+                                </span>
+                              </div>
                             </div>
+                            <span className="text-[9px] w-10 text-right flex-shrink-0" style={{ color: isDarkMode ? '#4b5563' : '#94a3b8' }}>{r.isFullSeason ? `~${r.projected}` : `${r.matches}/36`}</span>
                           </div>
-                          <span className="text-[9px] text-gray-500 w-10 text-right flex-shrink-0">{r.isFullSeason ? `~${r.projected}` : `${r.matches}/36`}</span>
                         </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
-                  <p className="text-[9px] text-gray-600 mt-3 leading-relaxed">
+                  <p className="text-[9px] mt-3 leading-relaxed" style={{ color: isDarkMode ? '#4b5563' : '#94a3b8' }}>
                     Tap a season to open it filtered to Ligat Ha'Al. "~N" on the right = projected points over a full 36-match season (shown only when the season is nearly complete).
                   </p>
                 </div>
@@ -8045,72 +8075,74 @@ export default function App() {
 
             {/* Clutch Players (Cross-Season) */}
             {clutchData?.clutchPlayers?.length > 0 && !selectedSeason && (
-              <div id="home-clutch" style={homeSectionStyle('home-clutch')} className="bg-[#12121c] rounded-xl border border-gray-800 overflow-hidden">
-                <div className="px-4 py-3 border-b border-gray-800 flex items-center gap-2">
-                  <Zap className="w-4 h-4 text-amber-400" />
-                  <p className="text-sm font-bold text-white">Clutch Players</p>
-                  <span className="text-[10px] text-gray-500 ml-auto">all-time</span>
+              <div id="home-clutch" style={{ ...homeSectionStyle('home-clutch'), background: isDarkMode ? '#12121c' : '#ffffff', borderColor: isDarkMode ? '#1f2937' : '#dde3ec' }} className="rounded-2xl border overflow-hidden shadow">
+                <div className="px-4 py-3 flex items-center gap-2" style={{ borderBottom: `1px solid ${isDarkMode ? '#1f2937' : '#dde3ec'}` }}>
+                  <Zap className="w-4 h-4" style={{ color: '#f59e0b' }} />
+                  <p className="text-sm font-bold" style={{ color: isDarkMode ? '#ffffff' : '#0f172a' }}>Clutch Players</p>
+                  <span className="text-[10px] ml-auto" style={{ color: isDarkMode ? '#4b5563' : '#94a3b8' }}>all-time</span>
                 </div>
                 <div className="p-3">
                   {/* Tabs */}
                   <div className="flex gap-1 mb-3 overflow-x-auto">
                     {([['overview', 'Top Clutch'], ['late', 'Late Goals (80+)'], ['winning', 'Winning Goals'], ['bigGame', 'Big Games']] as const).map(([key, label]) => (
                       <button key={key} onClick={() => setClutchTab(key)}
-                        className={cn("px-2 py-1 rounded text-[10px] font-medium whitespace-nowrap transition-colors",
-                          clutchTab === key ? 'bg-amber-500/20 text-amber-400 border border-amber-500/30' : 'text-gray-500 hover:text-gray-300'
-                        )}>{label}</button>
+                        className="px-2 py-1 rounded border text-[10px] font-medium whitespace-nowrap transition-colors"
+                        style={clutchTab === key
+                          ? { background: '#f59e0b22', borderColor: '#f59e0b66', color: '#f59e0b' }
+                          : { background: 'transparent', borderColor: 'transparent', color: isDarkMode ? '#6b7280' : '#94a3b8' }
+                        }>{label}</button>
                     ))}
                   </div>
                   <div className="space-y-1.5">
                     {clutchTab === 'overview' && clutchData.clutchPlayers?.filter((p: any) => p.clutchScore > 0).slice(0, showAllClutchHome ? undefined : 5).map((p: any, i: number) => (
-                      <div key={p.name} className="flex items-center justify-between px-3 py-2 rounded-lg bg-gray-800/30">
+                      <div key={p.name} className="flex items-center justify-between px-3 py-2 rounded-lg" style={{ background: isDarkMode ? 'rgba(31,41,55,0.3)' : 'rgba(221,227,236,0.4)' }}>
                         <div className="flex items-center gap-2">
-                          <span className="text-gray-600 font-mono text-xs w-4">{i + 1}.</span>
-                          <span className="text-sm font-medium text-gray-200">{p.name}</span>
+                          <span className="font-mono text-xs w-4" style={{ color: isDarkMode ? '#4b5563' : '#94a3b8' }}>{i + 1}.</span>
+                          <span className="text-sm font-black" style={{ color: isDarkMode ? '#ffffff' : '#0f172a' }}>{p.name}</span>
                         </div>
                         <div className="flex items-center gap-2 text-[10px]">
-                          {p.lateGoals > 0 && <span className="text-purple-400">{p.lateGoals} late</span>}
-                          {p.winningGoals > 0 && <span className="text-amber-400">{p.winningGoals} winners</span>}
-                          {p.bigGameGoals > 0 && <span className="text-cyan-400">{p.bigGameGoals} big game</span>}
-                          <span className="font-bold text-white ml-1">{p.clutchScore}</span>
+                          {p.lateGoals > 0 && <span style={{ color: '#f59e0b' }}>{p.lateGoals} late</span>}
+                          {p.winningGoals > 0 && <span style={{ color: '#34d399' }}>{p.winningGoals} winners</span>}
+                          {p.bigGameGoals > 0 && <span style={{ color: '#60a5fa' }}>{p.bigGameGoals} big game</span>}
+                          <span className="font-black text-xl ml-1" style={{ color: isDarkMode ? '#ffffff' : '#0f172a', fontFamily: 'Georgia,serif' }}>{p.clutchScore}</span>
                         </div>
                       </div>
                     ))}
                     {clutchTab === 'late' && clutchData.lateGoals?.filter((p: any) => p.goals > 0).slice(0, showAllClutchHome ? undefined : 5).map((p: any, i: number) => (
-                      <div key={p.name} className="flex items-center justify-between px-3 py-2 rounded-lg bg-gray-800/30">
+                      <div key={p.name} className="flex items-center justify-between px-3 py-2 rounded-lg" style={{ background: isDarkMode ? 'rgba(31,41,55,0.3)' : 'rgba(221,227,236,0.4)' }}>
                         <div className="flex items-center gap-2">
-                          <span className="text-gray-600 font-mono text-xs w-4">{i + 1}.</span>
-                          <span className="text-sm font-medium text-gray-200">{p.name}</span>
+                          <span className="font-mono text-xs w-4" style={{ color: isDarkMode ? '#4b5563' : '#94a3b8' }}>{i + 1}.</span>
+                          <span className="text-sm font-black" style={{ color: isDarkMode ? '#ffffff' : '#0f172a' }}>{p.name}</span>
                         </div>
-                        <span className="text-sm font-bold text-purple-400">{p.goals} goals</span>
+                        <span className="text-sm font-black text-xl" style={{ color: '#f59e0b', fontFamily: 'Georgia,serif' }}>{p.goals}</span>
                       </div>
                     ))}
                     {clutchTab === 'winning' && clutchData.winningGoals?.filter((p: any) => p.goals > 0).slice(0, showAllClutchHome ? undefined : 5).map((p: any, i: number) => (
-                      <div key={p.name} className="flex items-center justify-between px-3 py-2 rounded-lg bg-gray-800/30">
+                      <div key={p.name} className="flex items-center justify-between px-3 py-2 rounded-lg" style={{ background: isDarkMode ? 'rgba(31,41,55,0.3)' : 'rgba(221,227,236,0.4)' }}>
                         <div className="flex items-center gap-2">
-                          <span className="text-gray-600 font-mono text-xs w-4">{i + 1}.</span>
-                          <span className="text-sm font-medium text-gray-200">{p.name}</span>
+                          <span className="font-mono text-xs w-4" style={{ color: isDarkMode ? '#4b5563' : '#94a3b8' }}>{i + 1}.</span>
+                          <span className="text-sm font-black" style={{ color: isDarkMode ? '#ffffff' : '#0f172a' }}>{p.name}</span>
                         </div>
-                        <span className="text-sm font-bold text-amber-400">{p.goals} winners</span>
+                        <span className="text-sm font-black text-xl" style={{ color: '#34d399', fontFamily: 'Georgia,serif' }}>{p.goals}</span>
                       </div>
                     ))}
                     {clutchTab === 'bigGame' && clutchData.bigGamePlayers?.filter((p: any) => (p.goals + p.assists) > 0).slice(0, showAllClutchHome ? undefined : 5).map((p: any, i: number) => (
-                      <div key={p.name} className="flex items-center justify-between px-3 py-2 rounded-lg bg-gray-800/30">
+                      <div key={p.name} className="flex items-center justify-between px-3 py-2 rounded-lg" style={{ background: isDarkMode ? 'rgba(31,41,55,0.3)' : 'rgba(221,227,236,0.4)' }}>
                         <div className="flex items-center gap-2">
-                          <span className="text-gray-600 font-mono text-xs w-4">{i + 1}.</span>
-                          <span className="text-sm font-medium text-gray-200">{p.name}</span>
+                          <span className="font-mono text-xs w-4" style={{ color: isDarkMode ? '#4b5563' : '#94a3b8' }}>{i + 1}.</span>
+                          <span className="text-sm font-black" style={{ color: isDarkMode ? '#ffffff' : '#0f172a' }}>{p.name}</span>
                         </div>
                         <div className="flex items-center gap-2 text-[10px]">
-                          <span className="text-cyan-400">{p.goals}G</span>
-                          <span className="text-blue-400">{p.assists}A</span>
-                          <span className="text-gray-500">{p.matches} matches</span>
+                          <span style={{ color: '#f59e0b' }}>{p.goals}G</span>
+                          <span style={{ color: '#60a5fa' }}>{p.assists}A</span>
+                          <span style={{ color: isDarkMode ? '#4b5563' : '#94a3b8' }}>{p.matches} matches</span>
                         </div>
                       </div>
                     ))}
                     {(() => {
                       const currentList = clutchTab === 'overview' ? clutchData.clutchPlayers : clutchTab === 'late' ? clutchData.lateGoals : clutchTab === 'winning' ? clutchData.winningGoals : clutchData.bigGamePlayers;
                       return currentList?.length > 5 ? (
-                        <button onClick={() => setShowAllClutchHome(!showAllClutchHome)} className="w-full p-2 text-xs font-medium hover:bg-gray-800/40 transition-colors flex items-center justify-center gap-1 rounded-lg" style={{ color: theme.primary }}>
+                        <button onClick={() => setShowAllClutchHome(!showAllClutchHome)} className="w-full p-2 text-xs font-medium transition-colors flex items-center justify-center gap-1 rounded-lg" style={{ color: theme.primary }}>
                           <ChevronDown className={cn("w-3.5 h-3.5 transition-transform", showAllClutchHome && "rotate-180")} /> {showAllClutchHome ? 'Show Less' : `View All ${currentList.length}`}
                         </button>
                       ) : null;
@@ -18966,20 +18998,24 @@ GOOGLE_API_KEY=your_api_key`}
   );
 }
 
-function StreakItem({ label, value, suffix, icon, onClick }: { label: string, value: number, suffix: string, icon: React.ReactNode, onClick?: () => void }) {
+function StreakItem({ label, value, suffix, icon, onClick, isDarkMode: dm }: { label: string, value: number, suffix: string, icon: React.ReactNode, onClick?: () => void, isDarkMode?: boolean }) {
+  const dark = dm !== false; // default to dark if not passed
   return (
-    <div className={`p-4 flex items-center justify-between hover:bg-gray-800/40 transition-colors ${onClick ? 'cursor-pointer' : ''}`} onClick={onClick}>
+    <div
+      className={`p-4 flex items-center justify-between transition-colors ${onClick ? 'cursor-pointer hover:opacity-80' : ''}`}
+      onClick={onClick}
+    >
       <div className="flex items-center gap-3">
-        <div className="p-2 bg-gray-800/50 rounded-lg">
+        <div className="p-2 rounded-lg" style={{ background: dark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.05)' }}>
           {icon}
         </div>
-        <p className="text-sm font-medium text-white">{label}</p>
+        <p className="text-sm font-medium" style={{ color: dark ? '#ffffff' : '#0f172a' }}>{label}</p>
       </div>
       <div className="flex items-center gap-2">
-        <p className="font-bold text-white">
-          {value} <span className="text-xs font-normal text-gray-500">{suffix}</span>
+        <p className="font-black text-2xl" style={{ color: dark ? '#ffffff' : '#0f172a', fontFamily: 'Georgia,serif' }}>
+          {value} <span className="text-xs font-normal" style={{ color: dark ? '#4b5563' : '#94a3b8' }}>{suffix}</span>
         </p>
-        {onClick && <ChevronDown className="w-3.5 h-3.5 text-gray-600" />}
+        {onClick && <ChevronDown className="w-3.5 h-3.5" style={{ color: dark ? '#4b5563' : '#94a3b8' }} />}
       </div>
     </div>
   );
