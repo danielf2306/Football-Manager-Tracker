@@ -4577,17 +4577,18 @@ export default function App() {
               const missingCount = allCombined.filter((p: any) => {
                 if (p.retired || retiredMap[p.name]) return false;
                 const missingPosOrShirt = !p.position || (p.shirtNumber ?? null) == null;
+                const missingBirthDate = !p.birthDate && !p.birth_date;
                 // Missing transfer history — only check for FM-data players (not historical HoF entries),
                 // and skip youth players
                 const missingTransfer = p._isFmPlayer && !p.isYouth && (!p.transferCount || p.transferCount === 0);
-                return missingPosOrShirt || missingTransfer;
+                return missingPosOrShirt || missingTransfer || missingBirthDate;
               }).length;
               if (missingCount === 0) return null;
               return (
                 <button
                   onClick={() => setShowMissingDataPlayers(!showMissingDataPlayers)}
                   className="relative p-1.5 rounded-md text-rose-400 hover:text-rose-300 hover:bg-rose-500/10 transition-colors flex-shrink-0"
-                  title={`${missingCount} players missing position, shirt number, or transfer history`}
+                  title={`${missingCount} players missing position, shirt number, birth date, or transfer history`}
                 >
                   <span className="text-sm sm:text-base font-bold">!</span>
                   <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-rose-500 text-white text-[8px] font-bold flex items-center justify-center">{missingCount > 99 ? '99' : missingCount}</span>
@@ -4800,8 +4801,9 @@ export default function App() {
         const missing = [...fmP, ...hofP].filter((p: any) => {
           if (p.retired || retiredMap[p.name]) return false;
           const missingPosOrShirt = !p.position || (p.shirtNumber ?? null) == null;
+          const missingBirthDate = !p.birthDate && !p.birth_date;
           const missingTransfer = p._isFmPlayer && !p.isYouth && (!p.transferCount || p.transferCount === 0);
-          return missingPosOrShirt || missingTransfer;
+          return missingPosOrShirt || missingTransfer || missingBirthDate;
         });
         return (
           <div className="fixed inset-0 z-[60]" onClick={() => setShowMissingDataPlayers(false)}>
@@ -7044,6 +7046,25 @@ export default function App() {
                     <button onClick={() => { setIsCreatingSeason(true); setSeasonCreateMode('choose'); }}
                       className="hidden lg:flex items-center px-4 py-2.5 rounded-xl border font-bold text-sm transition-all hover:border-gray-600 hover:text-white"
                       style={{ background: isDarkMode ? '#12121c' : '#f9fafb', borderColor: isDarkMode ? '#1f2937' : '#d1d5db', color: isDarkMode ? '#6b7280' : '#4b5563' }}>+ Add Season</button>
+                    {(() => {
+                      const birthDateMap = hallOfFameData?.playerBirthDateMap || {};
+                      const retiredMap = hallOfFameData?.playerRetiredMap || {};
+                      const allP = (teamOverviewData?.topPlayers || hallOfFameData?.allPlayers || []);
+                      const mc = allP.filter((p: any) => {
+                        if (p.retired || retiredMap[p.name]) return false;
+                        return !p.position || (p.shirtNumber ?? null) == null || (!p.birthDate && !p.birth_date && !birthDateMap[p.name]);
+                      }).length;
+                      if (mc === 0) return null;
+                      return (
+                        <button onClick={() => setShowMissingDataPlayers(!showMissingDataPlayers)}
+                          className="relative w-8 h-8 lg:w-10 lg:h-10 rounded-xl flex items-center justify-center text-sm transition-all"
+                          style={{ background: isDarkMode ? '#12121c' : '#f9fafb', border: `1px solid ${isDarkMode ? '#7f1d1d' : '#fca5a5'}` }}
+                          title={`${mc} players missing data`}>
+                          <AlertTriangle className="w-4 h-4 text-rose-400" />
+                          <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-rose-500 text-white text-[8px] font-bold flex items-center justify-center">{mc > 99 ? '99' : mc}</span>
+                        </button>
+                      );
+                    })()}
                     <button onClick={() => setIsDarkMode(!isDarkMode)} className="w-8 h-8 lg:w-10 lg:h-10 rounded-xl flex items-center justify-center text-sm transition-all hover:scale-110" style={{ background: isDarkMode ? '#12121c' : '#f9fafb', border: `1px solid ${isDarkMode ? '#1f2937' : '#d1d5db'}` }} title={isDarkMode ? 'Light Mode' : 'Dark Mode'}>{isDarkMode ? '☀️' : '🌙'}</button>
                     <button className="w-8 h-8 lg:w-10 lg:h-10 rounded-xl flex items-center justify-center text-sm transition-all hover:bg-white/10" style={{ background: isDarkMode ? '#12121c' : '#f9fafb', border: `1px solid ${isDarkMode ? '#1f2937' : '#d1d5db'}`, color: isDarkMode ? '#9ca3af' : '#4b5563' }} onClick={() => handleExport()} title="Export">📤</button>
                     <div className="relative">
