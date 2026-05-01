@@ -16517,23 +16517,22 @@ export default function App() {
                 initial={{ scale: 0.9, opacity: 0 }}
                 animate={{ scale: 1, opacity: 1 }}
                 exit={{ scale: 0.9, opacity: 0 }}
-                className="bg-[#12121c] rounded-2xl border border-gray-800 shadow-2xl max-w-lg w-full max-h-[80vh] overflow-hidden"
+                className="rounded-2xl max-w-lg w-full max-h-[80vh] overflow-hidden"
+                style={{ background: isDarkMode ? '#12121c' : '#ffffff', border: '1px solid #f9731633', boxShadow: isDarkMode ? '0 0 60px #f9731618,0 20px 60px rgba(0,0,0,0.5)' : '0 8px 40px rgba(0,0,0,0.12)' }}
                 onClick={(e) => e.stopPropagation()}
               >
-                <div className="px-5 py-4 border-b border-gray-800 flex items-center justify-between">
-                  <div>
-                    <h3 className="text-lg font-bold text-white flex items-center gap-2">
-                      <Flame className="w-5 h-5 text-orange-400" />
-                      {streakDetail.title}
-                    </h3>
+                <div className="px-5 py-4 flex items-center gap-3" style={{ borderBottom: `1px solid ${isDarkMode ? '#1f2937' : '#dde3ec'}` }}>
+                  <div className="w-10 h-10 rounded-xl flex items-center justify-center text-xl flex-shrink-0"
+                    style={{ background: '#f9731622', border: '1px solid #f9731644' }}>🔥</div>
+                  <div className="flex-1">
+                    <h3 className="font-black text-base" style={{ color: isDarkMode ? '#fff' : '#0f172a' }}>{streakDetail.title}</h3>
                     {streakDetail.playerName && (
-                      <p className="text-sm text-gray-400 mt-0.5 cursor-pointer hover:text-emerald-400 transition-colors" onClick={() => { navigateToPlayer(streakDetail.playerName!); setStreakDetail(null); }}>{streakDetail.playerName}</p>
+                      <p className="text-xs mt-0.5 cursor-pointer hover:text-emerald-400 transition-colors" style={{ color: isDarkMode ? '#9ca3af' : '#475569' }} onClick={() => { navigateToPlayer(streakDetail.playerName!); setStreakDetail(null); }}>{streakDetail.playerName}</p>
                     )}
                   </div>
-                  <button onClick={() => setStreakDetail(null)} className="text-gray-500 hover:text-white transition-colors">
-                    <X className="w-5 h-5" />
-                  </button>
+                  <button onClick={() => setStreakDetail(null)} className="w-8 h-8 rounded-lg flex items-center justify-center transition-all hover:bg-black/10" style={{ color: isDarkMode ? '#4b5563' : '#94a3b8' }}>×</button>
                 </div>
+                <div className="h-px" style={{ background: 'linear-gradient(90deg,transparent,#f9731655,transparent)' }} />
                 <div className="overflow-y-auto max-h-[60vh] divide-y divide-gray-800/50">
                   {streakDetail.matches.map((m, i) => (
                     <div key={i} className="px-5 py-3 flex items-center justify-between hover:bg-gray-800/30 transition-colors cursor-pointer" onClick={() => { if (m.id) { setStreakDetail(null); setViewingMatchId(m.id); } }}>
@@ -16700,18 +16699,19 @@ export default function App() {
                 initial={{ scale: 0.9, opacity: 0 }}
                 animate={{ scale: 1, opacity: 1 }}
                 exit={{ scale: 0.9, opacity: 0 }}
-                className="bg-[#12121c] rounded-2xl border border-gray-800 w-full max-w-lg max-h-[85vh] overflow-hidden shadow-2xl"
+                className="rounded-2xl w-full max-w-lg max-h-[85vh] overflow-hidden"
+                style={{ background: isDarkMode ? '#12121c' : '#ffffff', border: `1px solid ${theme.primary}33`, boxShadow: isDarkMode ? `0 0 60px ${theme.primary}18,0 20px 60px rgba(0,0,0,0.5)` : '0 8px 40px rgba(0,0,0,0.12)' }}
                 onClick={e => e.stopPropagation()}
               >
-                <div className="px-5 py-4 border-b border-gray-800 flex items-center justify-between">
-                  <span className="flex items-center gap-2">
-                    <Activity className="w-5 h-5" style={{ color: theme.primary }} />
-                    <h3 className="text-lg font-bold text-white">{statDrillDown.title} — Per Match</h3>
-                  </span>
-                  <button onClick={() => setStatDrillDown(null)} className="text-gray-400 hover:text-white transition-colors">
-                    <X className="w-5 h-5" />
-                  </button>
+                <div className="px-5 py-4 flex items-center gap-3" style={{ borderBottom: `1px solid ${isDarkMode ? '#1f2937' : '#dde3ec'}` }}>
+                  <div className="w-10 h-10 rounded-xl flex items-center justify-center text-xl flex-shrink-0"
+                    style={{ background: theme.primary + '22', border: `1px solid ${theme.primary}44` }}>📊</div>
+                  <div className="flex-1">
+                    <h3 className="font-black text-base" style={{ color: isDarkMode ? '#fff' : '#0f172a' }}>{statDrillDown.title} — Per Match</h3>
+                  </div>
+                  <button onClick={() => setStatDrillDown(null)} className="w-8 h-8 rounded-lg flex items-center justify-center transition-all hover:bg-black/10" style={{ color: isDarkMode ? '#4b5563' : '#94a3b8' }}>×</button>
                 </div>
+                <div className="h-px" style={{ background: `linear-gradient(90deg,transparent,${theme.primary}55,transparent)` }} />
                 <div className="overflow-y-auto max-h-[calc(80vh-60px)]">
                   {(() => {
                     const key = statDrillDown.key;
@@ -16739,11 +16739,11 @@ export default function App() {
                       : 'Value';
                     return (
                     <table className="w-full text-sm table-fixed">
-                      <thead className="sticky top-0 bg-[#12121c]">
-                        <tr className="border-b border-gray-800">
-                          <th className="text-left px-3 py-2 text-gray-400 font-medium w-[35%]">Opponent</th>
-                          <th className="text-left px-2 py-2 text-gray-400 font-medium w-[40%]">Competition</th>
-                          <th className="text-right px-3 py-2 text-gray-400 font-medium w-[25%]">{valueLabel}</th>
+                      <thead className="sticky top-0" style={{ background: isDarkMode ? '#12121c' : '#ffffff' }}>
+                        <tr style={{ borderBottom: `1px solid ${isDarkMode ? '#1f2937' : '#dde3ec'}` }}>
+                          <th className="text-left px-3 py-2 text-[10px] uppercase tracking-widest font-semibold w-[35%]" style={{ color: isDarkMode ? '#4b5563' : '#94a3b8' }}>Opponent</th>
+                          <th className="text-left px-2 py-2 text-[10px] uppercase tracking-widest font-semibold w-[40%]" style={{ color: isDarkMode ? '#4b5563' : '#94a3b8' }}>Competition</th>
+                          <th className="text-right px-3 py-2 text-[10px] uppercase tracking-widest font-semibold w-[25%]" style={{ color: isDarkMode ? '#4b5563' : '#94a3b8' }}>{valueLabel}</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-gray-800/60">
@@ -16815,15 +16815,15 @@ export default function App() {
 
                         const resultColor = m.goals_for > m.goals_against ? 'text-emerald-400' : m.goals_for < m.goals_against ? 'text-rose-400' : 'text-gray-400';
                         return (
-                          <tr key={m.id} className="hover:bg-gray-800/40 transition-colors cursor-pointer" onClick={() => { setStatDrillDown(null); setViewingMatchId(m.id); }}>
+                          <tr key={m.id} className="hover:bg-black/5 transition-colors cursor-pointer" style={{ borderBottom: `1px solid ${isDarkMode ? '#1f293766' : '#dde3ec66'}` }} onClick={() => { setStatDrillDown(null); setViewingMatchId(m.id); }}>
                             <td className="px-3 py-2.5">
-                              <span className="text-white text-xs sm:text-sm">{m.opponent}</span>
-                              <span className={`ml-1.5 text-[10px] sm:text-xs font-semibold ${resultColor}`}>
+                              <span className="text-xs sm:text-sm font-medium" style={{ color: isDarkMode ? '#fff' : '#0f172a' }}>{m.opponent}</span>
+                              <div className="text-[10px] font-bold mt-0.5" style={{ color: m.goals_for > m.goals_against ? theme.primary : m.goals_for < m.goals_against ? '#f87171' : '#9ca3af' }}>
                                 {m.goals_for}-{m.goals_against}
-                              </span>
+                              </div>
                             </td>
                             <td className="px-2 py-2.5 text-[10px] sm:text-xs">
-                              <span className={getCompetitionTheme(m.competition).color}>{m.competition}</span>
+                              <span className="font-semibold" style={{ color: getCompetitionTheme(m.competition).accent || theme.primary }}>{m.competition}</span>
                               {cardRecipients.length > 0 && (
                                 <div className="flex flex-wrap gap-1 mt-0.5">
                                   {cardRecipients.map((name, i) => (
@@ -16834,7 +16834,7 @@ export default function App() {
                                 </div>
                               )}
                             </td>
-                            <td className="px-3 py-2.5 text-right font-semibold text-white text-xs sm:text-sm">{displayValue}</td>
+                            <td className="px-3 py-2.5 text-right font-black text-xs sm:text-sm" style={{ color: theme.primary }}>{displayValue}</td>
                           </tr>
                         );
                       })}
