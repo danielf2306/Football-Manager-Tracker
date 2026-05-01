@@ -37,6 +37,35 @@ import Anthropic from '@anthropic-ai/sdk';
 const app = express();
 const PORT = parseInt(process.env.PORT || '3000', 10);
 
+// Map FM role/position abbreviations to standard positions
+const FM_POSITION_MAP: Record<string, string> = {
+  'GK': 'GK', 'SK': 'GK',
+  'D(R)': 'RB', 'DR': 'RB', 'WB(R)': 'RWB', 'WBR': 'RWB', 'RWB': 'RWB', 'CWB(R)': 'RWB', 'IWB(R)': 'RB', 'IFB(R)': 'RB', 'FB(R)': 'RB', 'NFB(R)': 'RB',
+  'D(L)': 'LB', 'DL': 'LB', 'WB(L)': 'LWB', 'WBL': 'LWB', 'LWB': 'LWB', 'CWB(L)': 'LWB', 'IWB(L)': 'LB', 'IFB(L)': 'LB', 'FB(L)': 'LB', 'NFB(L)': 'LB',
+  'D(C)': 'CB', 'DC': 'CB', 'CB': 'CB', 'BPD': 'CB', 'CD': 'CB', 'BCB': 'CB', 'NCB': 'CB', 'WCB': 'CB', 'L': 'CB',
+  'DM': 'CDM', 'DLP': 'CDM', 'A': 'CDM', 'HB': 'CDM', 'BWM': 'CDM', 'RPM': 'CDM', 'REG': 'CDM', 'VOL': 'CDM', 'SV': 'CDM', 'DMC': 'CDM',
+  'M(C)': 'CM', 'MC': 'CM', 'CM': 'CM', 'CHM': 'CM', 'MEZ': 'CM', 'CAR': 'CM', 'BBM': 'CM', 'AP': 'CM', 'DLP(S)': 'CM',
+  'M(R)': 'RM', 'MR': 'RM', 'W(R)': 'RM', 'WTM(R)': 'RM', 'WM(R)': 'RM', 'RM': 'RM',
+  'M(L)': 'LM', 'ML': 'LM', 'W(L)': 'LM', 'WTM(L)': 'LM', 'WM(L)': 'LM', 'LM': 'LM',
+  'AM(C)': 'CAM', 'AMC': 'CAM', 'CAM': 'CAM', 'ENG': 'CAM', 'TRQ': 'CAM', 'SS': 'CAM', 'AM': 'CAM',
+  'AM(R)': 'RW', 'AMR': 'RW', 'IF(R)': 'RW', 'IW(R)': 'RW', 'RW': 'RW', 'W(R)AMR': 'RW', 'RAMa': 'RW',
+  'AM(L)': 'LW', 'AML': 'LW', 'IF(L)': 'LW', 'IW(L)': 'LW', 'LW': 'LW', 'W(L)AML': 'LW', 'LAMa': 'LW',
+  'ST': 'ST', 'CF': 'ST', 'AF': 'ST', 'PF': 'ST', 'DLF': 'ST', 'TM': 'ST', 'P': 'ST', 'F9': 'ST', 'WFD': 'ST', 'T': 'ST', 'CF(S)': 'ST', 'CF(A)': 'ST',
+};
+
+function mapFmPosition(raw: string | null | undefined): string | null {
+  if (!raw) return null;
+  const cleaned = raw.trim().replace(/\s+/g, '');
+  if (FM_POSITION_MAP[cleaned]) return FM_POSITION_MAP[cleaned];
+  const upper = cleaned.toUpperCase();
+  if (FM_POSITION_MAP[upper]) return FM_POSITION_MAP[upper];
+  for (const [key, val] of Object.entries(FM_POSITION_MAP)) {
+    if (key.toUpperCase() === upper) return val;
+  }
+  if (/^S\d+$/i.test(cleaned)) return null;
+  return null;
+}
+
 // Hebrew → English translation maps (used in import and as safety net)
 const COMPETITION_NAME_MAP: Record<string, string> = {
   'ליגת העל': "Ligat Ha'Al",
@@ -63,15 +92,6 @@ function normalizeCompetition(name: string): string {
 }
 function normalizeVenue(venue: string): string {
   return VENUE_NAME_MAP[venue] || venue;
-}
-
-function mapFmPosition(fmPos: string): string | null {
-  const pos = fmPos.toUpperCase().trim().replace(/[()]/g, '').replace(/\s+/g, '');
-  if (pos === 'GK') return 'Goalkeeper';
-  if (['CB', 'LB', 'RB', 'LWB', 'RWB', 'WB', 'DC', 'DL', 'DR', 'SW'].includes(pos)) return 'Defender';
-  if (['CDM', 'DM', 'CM', 'CAM', 'AM', 'LM', 'RM', 'MC', 'ML', 'MR', 'AMC', 'AML', 'AMR'].includes(pos)) return 'Midfielder';
-  if (['LW', 'RW', 'ST', 'CF', 'SS', 'FW', 'SC', 'STC'].includes(pos)) return 'Attacker';
-  return null;
 }
 
 function parseFee(fee: string | null | undefined): number {
@@ -692,7 +712,7 @@ app.get('/api/hall-of-fame/:teamName', async (req, res) => {
         `SELECT st.*, s.name as season_name FROM season_trophies st JOIN seasons s ON st.season_id = s.id WHERE st.season_id IN (${ph})`,
         ...seasonIds) as any[];
       fmPlayerStats = await db.all(
-        `SELECT p.name, p.id as player_id, p.position, p.retired, p.signed_from, p.transfer_type, p.transfer_fee, p.signed_season_id, p.left_to, p.departure_type, p.departure_fee,
+        `SELECT p.name, p.id as player_id, p.position, p.retired, p.birth_date, p.signed_from, p.transfer_type, p.transfer_fee, p.signed_season_id, p.left_to, p.departure_type, p.departure_fee,
          SUM(mps.goals) as goals, SUM(mps.assists) as assists, COUNT(DISTINCT mps.match_id) as matches,
          AVG(CASE WHEN mps.rating > 0 THEN mps.rating ELSE NULL END) as avg_rating,
          (SELECT COUNT(*) FROM player_transfers pt WHERE pt.player_id = p.id) as transfer_count,
@@ -906,6 +926,14 @@ app.get('/api/hall-of-fame/:teamName', async (req, res) => {
           return map;
         } catch { return {}; }
       })(),
+      playerBirthDateMap: await (async () => {
+        try {
+          const allP = await db.all('SELECT name, birth_date FROM players WHERE birth_date IS NOT NULL') as any[];
+          const map: Record<string, string> = {};
+          allP.forEach((p: any) => { map[p.name] = p.birth_date; });
+          return map;
+        } catch { return {}; }
+      })(),
       // All players for search tab — enrich with real-world stats
       allPlayers: fmPlayerStats.map((p: any) => {
         const rwGoals = historical.find(e => e.category === 'top_scorer' && e.player_name === p.name);
@@ -916,6 +944,7 @@ app.get('/api/hall-of-fame/:teamName', async (req, res) => {
           playerId: p.player_id,
           position: p.position || null,
           retired: !!p.retired,
+          birthDate: p.birth_date || null,
           goals: p.goals,
           assists: p.assists,
           matches: p.matches,
@@ -1106,7 +1135,7 @@ app.post('/api/player-merge', async (req, res) => {
 // Rename a player and/or update position/retired status across the entire DB
 app.post('/api/player-rename', async (req, res) => {
   try {
-    const { oldName, newName, position, shirtNumber, retired, signed_from, transfer_type, transfer_fee, signed_season_id, left_to, departure_type, departure_fee } = req.body;
+    const { oldName, newName, position, shirtNumber, retired, signed_from, transfer_type, transfer_fee, signed_season_id, left_to, departure_type, departure_fee, birth_date } = req.body;
     if (!oldName) return res.status(400).json({ error: 'Missing fields' });
 
     let player = await db.get('SELECT id FROM players WHERE name = ?', oldName) as any;
@@ -1150,6 +1179,9 @@ app.post('/api/player-rename', async (req, res) => {
     if (left_to !== undefined) await db.run('UPDATE players SET left_to = ? WHERE id = ?', left_to || null, player.id);
     if (departure_type !== undefined) await db.run('UPDATE players SET departure_type = ? WHERE id = ?', departure_type || null, player.id);
     if (departure_fee !== undefined) await db.run('UPDATE players SET departure_fee = ? WHERE id = ?', departure_fee || null, player.id);
+
+    // Update birth_date if provided
+    if (birth_date !== undefined) await db.run('UPDATE players SET birth_date = ? WHERE id = ?', birth_date || null, player.id);
 
     // Only update shirt_number if explicitly provided (non-null, including 0)
     if (shirtNumber != null) {
@@ -1956,13 +1988,17 @@ app.get('/api/seasons/:id/stats', async (req, res) => {
   const matchPlayerStats = await db.all(mpsQuery, ...mpsParams);
   console.log(`[stats] Found ${matchPlayerStats.length} player stat entries`);
 
-  // Fetch player positions separately (migration column - may not exist)
+  // Fetch player extra data separately (migration columns - may not exist)
   let playerPositions: Record<number, string | null> = {};
+  let playerBirthDates: Record<number, string | null> = {};
   try {
-    const positions = await db.all('SELECT id, position FROM players') as any[];
-    positions.forEach((p: any) => { playerPositions[p.id] = p.position || null; });
+    const players = await db.all('SELECT id, position, birth_date FROM players') as any[];
+    players.forEach((p: any) => { playerPositions[p.id] = p.position || null; playerBirthDates[p.id] = p.birth_date || null; });
   } catch (e) {
-    // position column may not exist if migration failed
+    try {
+      const positions = await db.all('SELECT id, position FROM players') as any[];
+      positions.forEach((p: any) => { playerPositions[p.id] = p.position || null; });
+    } catch (_) {}
   }
 
   // Calculate overall team stats
@@ -2055,6 +2091,7 @@ app.get('/api/seasons/:id/stats', async (req, res) => {
         id: mps.player_id,
         name: mps.name,
         position: playerPositions[mps.player_id] || null,
+        birth_date: playerBirthDates[mps.player_id] || null,
         goals: 0,
         assists: 0,
         matches_played: 0,
@@ -3041,7 +3078,7 @@ app.post('/api/upload-stats', async (req, res) => {
          - In the match events timeline, a sub's goal/assist will show their name — if you see a goal by a player who is listed as a substitute, make sure to include that player AND assign the goal to them.
          - COMMON ERROR: Missing a substitute's contribution because they appear at the bottom of the list or have a smaller visual presence. ALWAYS scan the FULL player list including all substitutes.
       9. DO NOT include any players from the opponent team. If you are unsure which team a player belongs to, check against the KNOWN PLAYERS list. If the player is NOT in the known list AND you cannot determine their team, skip them.
-      10. For each player, extract their FM position abbreviation exactly as shown (GK, CB, LB, RB, LWB, RWB, CDM, DM, CM, CAM, LM, RM, LW, RW, ST, CF).
+      10. For each player, extract their FM position/role abbreviation EXACTLY as shown in the screenshot (e.g., GK, D(R), D(L), D(C), DM, DLP, CM, CHM, AM(C), AM(R), AM(L), ST, CF, WFD, IFB, BCB, WB(L), W(R), MEZ, IF(R), etc.). Do NOT simplify or translate — write the exact abbreviation you see.
       11. If a player's match rating is visible (a decimal number like 7.45 or 6.89), extract it. Set to 0 if not visible.
       12. CARD DETECTION — THIS IS CRITICAL, DO NOT SKIP:
           You MUST check EVERY player for cards. Scan all players ONE BY ONE.
@@ -3157,7 +3194,7 @@ app.post('/api/upload-stats', async (req, res) => {
             type: 'object' as const,
             properties: {
               name: { type: 'string' as const, description: "Player surname/name — transcribe exactly as shown, no autocorrect" },
-              position: { type: 'string' as const, description: 'FM position abbreviation (GK, CB, LB, RB, LWB, RWB, CDM, DM, CM, CAM, LM, RM, LW, RW, ST, CF). Omit if not visible.' },
+              position: { type: 'string' as const, description: 'FM position/role abbreviation EXACTLY as shown in screenshot (e.g., GK, D(R), D(L), D(C), DM, DLP, CM, CHM, MEZ, AM(C), AM(R), AM(L), IF(R), IF(L), ST, CF, WFD, IFB, BCB, W(R), W(L), WB(L), WB(R), etc.). Do NOT simplify.' },
               goals: { type: 'integer' as const, description: 'Goals scored by this player in this match. Read ONLY from the column whose HEADER says "Gls" or "Goals". WARNING: In away matches the entire layout is mirrored and column positions are REVERSED — you MUST identify the column by its header text, NOT by its position. Cross-validate: if this player appears as a scorer in the match timeline, their goals must be >= 1. This applies to starters AND substitutes equally. (0 if none)' },
               assists: { type: 'integer' as const, description: 'Assists by this player in this match. Read ONLY from the column whose HEADER says "Ast" or "Assists". WARNING: In away matches the entire layout is mirrored and column positions are REVERSED — you MUST identify the column by its header text, NOT by its position. This applies to starters AND substitutes equally. (0 if none)' },
               rating: { type: 'number' as const, description: 'Player match rating (e.g. 7.45). Set to 0 if not visible.' },
@@ -3586,9 +3623,10 @@ app.post('/api/upload-stats', async (req, res) => {
             const playerId = playerIdMap.get(player.name);
             if (!playerId) continue;
 
+            const mappedPos = mapFmPosition(player.position);
             await tx.run(`
-              INSERT INTO match_player_stats (match_id, player_id, goals, assists, rating, yellow_cards, red_cards)
-              VALUES (?, ?, ?, ?, ?, ?, ?)
+              INSERT INTO match_player_stats (match_id, player_id, goals, assists, rating, yellow_cards, red_cards, position)
+              VALUES (?, ?, ?, ?, ?, ?, ?, ?)
             `,
               matchId,
               playerId,
@@ -3596,9 +3634,14 @@ app.post('/api/upload-stats', async (req, res) => {
               player.assists || 0,
               player.rating || 0,
               player.yellow_cards || 0,
-              player.red_cards || 0
+              player.red_cards || 0,
+              mappedPos
             );
             insertedPlayerStatIds.add(playerId);
+            // Update player's primary position if not set or if more specific
+            if (mappedPos) {
+              await tx.run('UPDATE players SET position = COALESCE(NULLIF(position, \'\'), ?) WHERE id = ? AND (position IS NULL OR position = \'\' OR position IN (\'Goalkeeper\', \'Defender\', \'Midfielder\', \'Attacker\'))', mappedPos, playerId);
+            }
           }
         }
 

@@ -46,7 +46,8 @@ const PG_SCHEMA = `
     id SERIAL PRIMARY KEY,
     name TEXT NOT NULL UNIQUE,
     position TEXT,
-    retired INTEGER DEFAULT 0
+    retired INTEGER DEFAULT 0,
+    birth_date TEXT
   );
 
   CREATE TABLE IF NOT EXISTS matches (
@@ -92,6 +93,7 @@ const PG_SCHEMA = `
     rating REAL DEFAULT 0,
     yellow_cards INTEGER DEFAULT 0,
     red_cards INTEGER DEFAULT 0,
+    position TEXT,
     FOREIGN KEY (match_id) REFERENCES matches (id),
     FOREIGN KEY (player_id) REFERENCES players (id)
   );
@@ -358,6 +360,8 @@ const SQLITE_MIGRATIONS = [
   { sql: 'ALTER TABLE players ADD COLUMN departure_fee TEXT', label: 'departure_fee' },
   { sql: 'ALTER TABLE seasons ADD COLUMN is_ended INTEGER DEFAULT 0', label: 'is_ended' },
   { sql: 'ALTER TABLE seasons ADD COLUMN league_position INTEGER', label: 'league_position' },
+  { sql: 'ALTER TABLE match_player_stats ADD COLUMN position TEXT', label: 'mps_position' },
+  { sql: 'ALTER TABLE players ADD COLUMN birth_date TEXT', label: 'birth_date' },
 ];
 
 // Hall of Fame table creation (separate because it's a full CREATE TABLE, not ALTER)
@@ -608,9 +612,9 @@ async function initSqliteDb(): Promise<Db> {
   // Verify migration columns exist
   const expectedColumns: Record<string, string[]> = {
     matches: ['match_date', 'shots_on_target', 'total_shots', 'penalties_won', 'penalties_scored', 'corners', 'fouls', 'crosses_completed', 'crosses_total', 'clear_cut_chances', 'pass_accuracy', 'woodwork', 'final_third_passes', 'offsides', 'own_goals', 'venue', 'opponent_manager', 'opponent_formation', 'has_advanced_stats'],
-    players: ['position', 'retired'],
+    players: ['position', 'retired', 'birth_date'],
     seasons: ['team_name', 'team_color'],
-    match_player_stats: ['rating', 'yellow_cards', 'red_cards'],
+    match_player_stats: ['rating', 'yellow_cards', 'red_cards', 'position'],
     match_goals: ['is_penalty', 'og_player_name', 'assist_player_id'],
   };
 
@@ -749,6 +753,16 @@ export async function initPgDb(): Promise<Db> {
     }
   }
 
+  // Add position to match_player_stats and birth_date to players
+  for (const stmt of [
+    'ALTER TABLE match_player_stats ADD COLUMN IF NOT EXISTS position TEXT',
+    'ALTER TABLE players ADD COLUMN IF NOT EXISTS birth_date TEXT',
+  ]) {
+    try { await db.run(stmt); } catch (e: any) {
+      if (!e.message?.includes('already exists')) console.warn('[db] PG migration warning:', e.message);
+    }
+  }
+
   // One-time migration: create a default Save + Tenure and assign all existing unlinked seasons
   try {
     const saveCount = await db.get('SELECT COUNT(*) as count FROM saves') as any;
@@ -831,6 +845,11 @@ async function runDataMigrations(db: Db): Promise<void> {
     try {
       await db.run('UPDATE matches SET venue = ? WHERE venue = ?', to, from);
     } catch (e: any) { /* table may not exist yet */ }
+  }
+
+  // Migrate generic positions to specific
+  for (const [from, to] of [['Goalkeeper', 'GK'], ['Defender', 'CB'], ['Midfielder', 'CM'], ['Attacker', 'ST']] as const) {
+    try { await db.run('UPDATE players SET position = ? WHERE position = ?', to, from); } catch (_) {}
   }
 
   // Migrate competition names to English

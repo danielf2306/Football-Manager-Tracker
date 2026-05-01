@@ -2699,6 +2699,8 @@ export default function App() {
     const position = hofPlayer?.position || overviewPlayer?.position || hallOfFameData?.playerPositionMap?.[playerName] || null;
     const retired = hofPlayer?.retired || hallOfFameData?.playerRetiredMap?.[playerName] || false;
     const playerId = hofPlayer?.playerId || overviewPlayer?.playerId || playerStats.find(p => p.name === playerName)?.id || null;
+    const birthDate = hofPlayer?.birthDate || overviewPlayer?.birth_date || hallOfFameData?.playerBirthDateMap?.[playerName] || playerStats.find(p => p.name === playerName)?.birth_date || null;
+    const latestMatchDate = matches.length > 0 ? matches[matches.length - 1]?.match_date : null;
     setHofPlayerMatches(null);
     setHofSplitMode(false); setHofSplitSelected(new Set()); setHofSplitNewName('');
     setEditingHofEntry({
@@ -2722,6 +2724,9 @@ export default function App() {
       _scorer_id: scorerEntry?.id || null,
       _apps_id: appsEntry?.id || null,
       _assist_id: assistEntry?.id || null,
+      // Birth date
+      birth_date: birthDate,
+      _latestMatchDate: latestMatchDate,
       // Transfer history — get playerId from multiple sources
       _playerId: playerId,
       _transfers: [],
@@ -4112,12 +4117,20 @@ export default function App() {
     { period: '90+', goals: goalTiming['90+'] || 0 },
   ] : [];
 
+  const getPositionCategory = (pos: string | null | undefined): string | null => {
+    if (!pos) return null;
+    if (pos === 'GK' || pos === 'Goalkeeper') return 'Goalkeeper';
+    if (['LB','CB','RB','LWB','RWB','Defender'].includes(pos)) return 'Defender';
+    if (['CDM','CM','CAM','LM','RM','Midfielder'].includes(pos)) return 'Midfielder';
+    if (['LW','RW','CF','ST','Attacker'].includes(pos)) return 'Attacker';
+    return null;
+  };
+
   const positionGoalsData = (() => {
     const grouped: Record<string, number> = { 'Goalkeeper': 0, 'Defender': 0, 'Midfielder': 0, 'Attacker': 0 };
     playerStats.forEach(p => {
-      if (p.position && grouped[p.position] !== undefined) {
-        grouped[p.position] += p.goals;
-      }
+      const cat = getPositionCategory(p.position);
+      if (cat) grouped[cat] += p.goals;
     });
     return Object.entries(grouped)
       .filter(([, v]) => v > 0)
@@ -4127,9 +4140,8 @@ export default function App() {
   const positionAssistsData = (() => {
     const grouped: Record<string, number> = { 'Goalkeeper': 0, 'Defender': 0, 'Midfielder': 0, 'Attacker': 0 };
     playerStats.forEach(p => {
-      if (p.position && grouped[p.position] !== undefined) {
-        grouped[p.position] += p.assists;
-      }
+      const cat = getPositionCategory(p.position);
+      if (cat) grouped[cat] += p.assists;
     });
     return Object.entries(grouped)
       .filter(([, v]) => v > 0)
@@ -6234,12 +6246,42 @@ export default function App() {
                       <select className="bg-transparent text-[10px] text-gray-400 outline-none border-none cursor-pointer"
                         value={editingHofEntry.position || ''} onChange={e => setEditingHofEntry({ ...editingHofEntry, position: e.target.value || null })}>
                         <option value="">No Position</option>
-                        <option value="Goalkeeper">Goalkeeper</option>
-                        <option value="Defender">Defender</option>
-                        <option value="Midfielder">Midfielder</option>
-                        <option value="Attacker">Attacker</option>
+                        <optgroup label="Goalkeeper">
+                          <option value="GK">GK</option>
+                        </optgroup>
+                        <optgroup label="Defenders">
+                          <option value="CB">CB</option>
+                          <option value="LB">LB</option>
+                          <option value="RB">RB</option>
+                          <option value="LWB">LWB</option>
+                          <option value="RWB">RWB</option>
+                        </optgroup>
+                        <optgroup label="Midfielders">
+                          <option value="CDM">CDM</option>
+                          <option value="CM">CM</option>
+                          <option value="CAM">CAM</option>
+                          <option value="LM">LM</option>
+                          <option value="RM">RM</option>
+                        </optgroup>
+                        <optgroup label="Attackers">
+                          <option value="LW">LW</option>
+                          <option value="RW">RW</option>
+                          <option value="CF">CF</option>
+                          <option value="ST">ST</option>
+                        </optgroup>
                       </select>
                     </div>
+                  </div>
+                  {/* Birth date */}
+                  <div className="flex items-center gap-2 mb-1">
+                    <span className="text-[10px] text-gray-500">Born:</span>
+                    <input type="date" className="bg-transparent text-[10px] text-gray-300 outline-none border-b border-transparent hover:border-gray-700 focus:border-blue-500 transition-colors"
+                      value={editingHofEntry.birth_date || ''} onChange={e => setEditingHofEntry({ ...editingHofEntry, birth_date: e.target.value || null })} />
+                    {editingHofEntry.birth_date && editingHofEntry._latestMatchDate && (
+                      <span className="text-[10px] text-gray-500">
+                        (Age: {Math.floor((new Date(editingHofEntry._latestMatchDate).getTime() - new Date(editingHofEntry.birth_date).getTime()) / (365.25 * 24 * 60 * 60 * 1000))})
+                      </span>
+                    )}
                   </div>
                 </div>
                 {/* Missing data alert */}
@@ -6250,11 +6292,13 @@ export default function App() {
                   const isFmPlayer = !!editingHofEntry._playerId;
                   const hasYouthTransfer = (editingHofEntry._transfers || []).some((t: any) => t.transfer_type === 'Youth');
                   const missingTransfer = isFmPlayer && !hasYouthTransfer && (editingHofEntry._transfers || []).length === 0;
-                  if (!missingShirt && !missingPos && !missingTransfer) return null;
+                  const missingBirthDate = !editingHofEntry.birth_date;
+                  if (!missingShirt && !missingPos && !missingTransfer && !missingBirthDate) return null;
                   const items: string[] = [];
                   if (missingShirt) items.push('shirt number');
                   if (missingPos) items.push('position');
                   if (missingTransfer) items.push('transfer history');
+                  if (missingBirthDate) items.push('birth date');
                   return (
                     <div className="mb-3 px-3 py-2 rounded-lg bg-amber-500/10 border border-amber-500/30 text-[10px] text-amber-300 flex items-center gap-1.5">
                       <AlertTriangle className="w-3 h-3" />
@@ -6824,6 +6868,7 @@ export default function App() {
                             position: editingHofEntry.position,
                             shirtNumber: shirtNum,
                             retired: editingHofEntry.retired,
+                            birth_date: editingHofEntry.birth_date,
                           }),
                         });
                         if (!renameRes.ok && nameChanged) {
