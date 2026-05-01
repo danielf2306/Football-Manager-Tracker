@@ -2703,10 +2703,7 @@ export default function App() {
     const birthDate = hofPlayer?.birthDate || overviewPlayer?.birth_date || hallOfFameData?.playerBirthDateMap?.[playerName] || playerStats.find(p => p.name === playerName)?.birth_date || null;
     const secondaryPositions = hofPlayer?.secondaryPositions || overviewPlayer?.secondary_positions || playerStats.find(p => p.name === playerName)?.secondary_positions || null;
     const latestMatchDate = (matches.length > 0 ? matches[matches.length - 1]?.match_date : null)
-      || teamOverviewData?.seasonsList?.reduce((latest: string | null, s: any) => {
-        const d = s.latestMatchDate || s.lastMatchDate;
-        return d && (!latest || d > latest) ? d : latest;
-      }, null as string | null)
+      || teamOverviewData?.latestMatchDate
       || new Date().toISOString().slice(0, 10);
     setHofPlayerMatches(null);
     setHofSplitMode(false); setHofSplitSelected(new Set()); setHofSplitNewName('');

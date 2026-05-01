@@ -5184,6 +5184,7 @@ app.get('/api/teams/:teamName/overview', async (req, res) => {
       competitionFilter: competitionFilter || 'All',
       seasons: seasonSummaries,
       totalSeasons: seasons.length,
+      latestMatchDate: allMatches.length > 0 ? allMatches[allMatches.length - 1]?.match_date || null : null,
       record: { totalMatches, wins, draws, losses, goalsFor, goalsAgainst, cleanSheets, winRate: totalMatches > 0 ? (wins / totalMatches * 100) : 0 },
       stats: {
         avgPossession, avgXg, avgOppda, shotConversion, shotsOnTargetPct, avgPassAccuracy, crossingAccuracy,
