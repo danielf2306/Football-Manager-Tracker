@@ -6261,14 +6261,24 @@ export default function App() {
                           className="bg-transparent text-[10px] text-gray-300 outline-none border-b border-gray-700 focus:border-blue-500 transition-colors w-20 text-center"
                           value={editingHofEntry._birthDateDisplay ?? (editingHofEntry.birth_date ? (() => { const d = editingHofEntry.birth_date.split('-'); return d.length === 3 ? `${d[2]}/${d[1]}/${d[0]}` : ''; })() : '')}
                           onChange={e => {
-                            const raw = e.target.value;
-                            setEditingHofEntry({ ...editingHofEntry, _birthDateDisplay: raw });
-                            const match = raw.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
-                            if (match) {
-                              const iso = `${match[3]}-${match[2].padStart(2, '0')}-${match[1].padStart(2, '0')}`;
-                              setEditingHofEntry((prev: any) => ({ ...prev, birth_date: iso, _birthDateDisplay: raw }));
-                            } else if (raw === '') {
-                              setEditingHofEntry((prev: any) => ({ ...prev, birth_date: null, _birthDateDisplay: '' }));
+                            let raw = e.target.value.replace(/[^\d/]/g, '');
+                            const prev = editingHofEntry._birthDateDisplay ?? '';
+                            const digits = raw.replace(/\//g, '');
+                            if (digits.length <= 8) {
+                              if (raw.length > prev.length) {
+                                if (digits.length === 2 && !raw.includes('/')) raw = digits + '/';
+                                else if (digits.length === 4 && raw.split('/').length < 3) raw = digits.slice(0, 2) + '/' + digits.slice(2) + '/';
+                                else if (digits.length > 4 && raw.split('/').length < 3) raw = digits.slice(0, 2) + '/' + digits.slice(2, 4) + '/' + digits.slice(4);
+                              }
+                              if (raw.length > 10) raw = raw.slice(0, 10);
+                              setEditingHofEntry({ ...editingHofEntry, _birthDateDisplay: raw });
+                              const match = raw.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+                              if (match) {
+                                const iso = `${match[3]}-${match[2]}-${match[1]}`;
+                                setEditingHofEntry((prev: any) => ({ ...prev, birth_date: iso, _birthDateDisplay: raw }));
+                              } else if (raw === '') {
+                                setEditingHofEntry((prev: any) => ({ ...prev, birth_date: null, _birthDateDisplay: '' }));
+                              }
                             }
                           }}
                         />
