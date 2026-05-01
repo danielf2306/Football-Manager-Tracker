@@ -18696,19 +18696,20 @@ GOOGLE_API_KEY=your_api_key`}
         <AnimatePresence>
           {showPlayerCompare && (
             <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 bg-black/70 z-[55] flex items-start justify-center p-2 sm:p-4 overflow-y-auto" onClick={() => setShowPlayerCompare(false)}>
-              <motion.div initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.95, opacity: 0 }} className="bg-[#0a0a15] border border-gray-800 rounded-2xl w-full max-w-2xl my-4 sm:my-8 overflow-hidden" onClick={e => e.stopPropagation()}>
-                <div className="p-4 sm:p-6 border-b border-gray-800 flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <div className="p-2 rounded-lg bg-rose-500/20">
-                      <Swords className="w-5 h-5 text-rose-400" />
-                    </div>
-                    <div>
-                      <h2 className="text-lg font-bold text-white">Compare Players</h2>
-                      <p className="text-xs text-gray-500">Head-to-head stat comparison</p>
-                    </div>
+              <motion.div initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.95, opacity: 0 }}
+                className="rounded-2xl w-full max-w-2xl my-4 sm:my-8 overflow-hidden"
+                style={{ background: isDarkMode ? '#12121c' : '#ffffff', border: `1px solid #f43f5e33`, boxShadow: isDarkMode ? `0 0 60px #f43f5e18,0 20px 60px rgba(0,0,0,0.5)` : '0 8px 40px rgba(0,0,0,0.12)' }}
+                onClick={e => e.stopPropagation()}>
+                <div className="px-5 py-4 flex items-center gap-3" style={{ borderBottom: `1px solid ${isDarkMode ? '#1f2937' : '#dde3ec'}` }}>
+                  <div className="w-10 h-10 rounded-xl flex items-center justify-center text-xl flex-shrink-0"
+                    style={{ background: '#f43f5e22', border: `1px solid #f43f5e44` }}>⚔️</div>
+                  <div className="flex-1">
+                    <h2 className="font-black text-base" style={{ color: isDarkMode ? '#fff' : '#0f172a' }}>Compare Players</h2>
+                    <p className="text-xs" style={{ color: isDarkMode ? '#4b5563' : '#94a3b8' }}>Head-to-head stat comparison</p>
                   </div>
-                  <button onClick={() => setShowPlayerCompare(false)} className="text-gray-500 hover:text-white"><X className="w-5 h-5" /></button>
+                  <button onClick={() => setShowPlayerCompare(false)} className="w-8 h-8 rounded-lg flex items-center justify-center transition-all hover:bg-black/10" style={{ color: isDarkMode ? '#4b5563' : '#94a3b8' }}>×</button>
                 </div>
+                <div className="h-px" style={{ background: `linear-gradient(90deg,transparent,#f43f5e55,transparent)` }} />
                 <div className="p-4 sm:p-6 space-y-4 max-h-[70vh] overflow-y-auto">
                   {/* Player selectors */}
                   <div className="grid grid-cols-2 gap-3">
@@ -18802,19 +18803,20 @@ GOOGLE_API_KEY=your_api_key`}
         <AnimatePresence>
           {showSeasonRace && (
             <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 bg-black/70 z-[55] flex items-start justify-center p-2 sm:p-4 overflow-y-auto" onClick={() => setShowSeasonRace(false)}>
-              <motion.div initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.95, opacity: 0 }} className="bg-[#0a0a15] border border-gray-800 rounded-2xl w-full max-w-3xl my-4 sm:my-8 overflow-hidden" onClick={e => e.stopPropagation()}>
-                <div className="p-4 sm:p-6 border-b border-gray-800 flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <div className="p-2 rounded-lg bg-cyan-500/20">
-                      <BarChart3 className="w-5 h-5 text-cyan-400" />
-                    </div>
-                    <div>
-                      <h2 className="text-lg font-bold text-white">Season Race</h2>
-                      <p className="text-xs text-gray-500">Cumulative form comparison across seasons (W=+1, D=0, L=-1)</p>
-                    </div>
+              <motion.div initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.95, opacity: 0 }}
+                className="rounded-2xl w-full max-w-3xl my-4 sm:my-8 overflow-hidden"
+                style={{ background: isDarkMode ? '#12121c' : '#ffffff', border: `1px solid #22d3ee33`, boxShadow: isDarkMode ? `0 0 60px #22d3ee18,0 20px 60px rgba(0,0,0,0.5)` : '0 8px 40px rgba(0,0,0,0.12)' }}
+                onClick={e => e.stopPropagation()}>
+                <div className="px-5 py-4 flex items-center gap-3" style={{ borderBottom: `1px solid ${isDarkMode ? '#1f2937' : '#dde3ec'}` }}>
+                  <div className="w-10 h-10 rounded-xl flex items-center justify-center text-xl flex-shrink-0"
+                    style={{ background: '#22d3ee22', border: `1px solid #22d3ee44` }}>🏁</div>
+                  <div className="flex-1">
+                    <h2 className="font-black text-base" style={{ color: isDarkMode ? '#fff' : '#0f172a' }}>Season Race</h2>
+                    <p className="text-xs" style={{ color: isDarkMode ? '#4b5563' : '#94a3b8' }}>Cumulative form comparison across seasons (W=+1, D=0, L=-1)</p>
                   </div>
-                  <button onClick={() => setShowSeasonRace(false)} className="text-gray-500 hover:text-white"><X className="w-5 h-5" /></button>
+                  <button onClick={() => setShowSeasonRace(false)} className="w-8 h-8 rounded-lg flex items-center justify-center transition-all hover:bg-black/10" style={{ color: isDarkMode ? '#4b5563' : '#94a3b8' }}>×</button>
                 </div>
+                <div className="h-px" style={{ background: `linear-gradient(90deg,transparent,#22d3ee55,transparent)` }} />
                 <div className="p-4 sm:p-6 max-h-[70vh] overflow-y-auto">
                   {loadingSeasonRace ? (
                     <div className="text-center py-12"><RefreshCw className="w-6 h-6 text-gray-500 animate-spin mx-auto" /><p className="text-sm text-gray-500 mt-2">Loading season data...</p></div>
