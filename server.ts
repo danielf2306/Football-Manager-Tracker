@@ -1183,9 +1183,11 @@ app.post('/api/player-rename', async (req, res) => {
 
     // Update birth_date and secondary_positions if provided
     if (birth_date !== undefined) {
+      console.log(`[player-rename] Saving birth_date=${birth_date} for player id=${player.id}`);
       try { await db.run('UPDATE players SET birth_date = ? WHERE id = ?', birth_date || null, player.id); } catch (e: any) { console.error('[player-rename] birth_date update error:', e.message); }
     }
     if (secondary_positions !== undefined) {
+      console.log(`[player-rename] Saving secondary_positions=${secondary_positions} for player id=${player.id}`);
       try { await db.run('UPDATE players SET secondary_positions = ? WHERE id = ?', secondary_positions || null, player.id); } catch (e: any) { console.error('[player-rename] secondary_positions update error:', e.message); }
     }
 

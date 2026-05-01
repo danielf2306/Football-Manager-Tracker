@@ -7025,8 +7025,11 @@ export default function App() {
                     }
                     setEditingHofEntry(null);
                     await fetchHallOfFame(teamName);
-                    if (teamOverviewData) fetchTeamOverview();
-                    if (selectedSeason) fetch(`/api/seasons/${selectedSeason.id}/transfers`).then(r => r.json()).then(d => setTransfersData(d)).catch(() => {});
+                    if (teamOverviewData) await fetchTeamOverview();
+                    if (selectedSeason) {
+                      await fetchSeasonStats(selectedSeason.id, selectedCompetition);
+                      fetch(`/api/seasons/${selectedSeason.id}/transfers`).then(r => r.json()).then(d => setTransfersData(d)).catch(() => {});
+                    }
                     setNotificationModal({ title: 'Saved', message: 'Player data saved!', type: 'success' });
                   }}
                 id="hof-save-btn">Save</button>
