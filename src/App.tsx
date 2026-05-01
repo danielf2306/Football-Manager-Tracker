@@ -12419,23 +12419,24 @@ export default function App() {
         {selectedSeason && (
           <div style={{ order: -9 }} className="grid grid-cols-2 lg:grid-cols-3 gap-2">
             {[
-              { icon: '📈', label: 'Power Rankings', action: () => { setShowPowerRankings(true); fetchPowerRankings(); } },
-              { icon: '🏅', label: 'Achievements', action: () => { setShowAchievements(true); fetchAchievements(); } },
-              { icon: '🔍', label: 'Scout Report', action: () => { setShowScoutReport(true); setScoutReportOpponent(''); setScoutReportData(null); } },
-              { icon: '📊', label: 'Compare Seasons', action: () => { setShowSeasonComparison(true); setComparisonSeasonIds([selectedSeason.id]); setSeasonComparisonData(null); } },
-              { icon: '📤', label: 'Export & Share', action: () => setShowExportModal(true) },
-              { icon: '✨', label: 'What If', action: () => setShowWhatIf(true) },
-              { icon: '🔥', label: 'Hot Players', action: () => setShowHotPlayers(true) },
-              { icon: '🎖️', label: 'Season Awards', action: () => setShowSeasonAwards(true) },
-              { icon: '🧬', label: 'Tactical DNA', action: () => setShowTacticalDNA(true) },
-              { icon: '⚔️', label: 'Compare Players', action: () => { setShowPlayerCompare(true); setComparePlayer1(''); setComparePlayer2(''); } },
-              { icon: '🏁', label: 'Season Race', action: () => { setShowSeasonRace(true); fetchSeasonRace(); } },
+              { icon: '📈', label: 'Power Rankings', color: theme.primary, action: () => { setShowPowerRankings(true); fetchPowerRankings(); } },
+              { icon: '🏅', label: 'Achievements', color: '#f59e0b', action: () => { setShowAchievements(true); fetchAchievements(); } },
+              { icon: '🔍', label: 'Scout Report', color: '#60a5fa', action: () => { setShowScoutReport(true); setScoutReportOpponent(''); setScoutReportData(null); } },
+              { icon: '📊', label: 'Compare Seasons', color: '#a855f7', action: () => { setShowSeasonComparison(true); setComparisonSeasonIds([selectedSeason.id]); setSeasonComparisonData(null); } },
+              { icon: '📤', label: 'Export & Share', color: theme.primary, action: () => setShowExportModal(true) },
+              { icon: '✨', label: 'What If', color: '#a855f7', action: () => setShowWhatIf(true) },
+              { icon: '🔥', label: 'Hot Players', color: '#f97316', action: () => setShowHotPlayers(true) },
+              { icon: '🎖️', label: 'Season Awards', color: '#f59e0b', action: () => setShowSeasonAwards(true) },
+              { icon: '🧬', label: 'Tactical DNA', color: '#a855f7', action: () => setShowTacticalDNA(true) },
+              { icon: '⚔️', label: 'Compare Players', color: '#f43f5e', action: () => { setShowPlayerCompare(true); setComparePlayer1(''); setComparePlayer2(''); } },
+              { icon: '🏁', label: 'Season Race', color: '#22d3ee', action: () => { setShowSeasonRace(true); fetchSeasonRace(); } },
             ].map(qa => (
               <button key={qa.label} onClick={qa.action}
-                className="flex items-center gap-3 px-4 py-3 rounded-2xl border text-left transition-all hover:border-gray-600 hover:bg-white/5"
-                style={{ background: isDarkMode ? '#12121c' : '#f9fafb', borderColor: isDarkMode ? '#1f2937' : '#d1d5db' }}>
-                <span className="text-base">{qa.icon}</span>
-                <span className="text-sm font-semibold text-white">{qa.label}</span>
+                className="flex items-center gap-3 px-4 py-3 rounded-2xl border text-left transition-all hover:-translate-y-0.5"
+                style={{ background: isDarkMode ? '#12121c' : '#ffffff', borderColor: isDarkMode ? '#1f2937' : '#dde3ec', boxShadow: isDarkMode ? 'none' : '0 1px 4px rgba(0,0,0,0.07),0 4px 20px rgba(0,0,0,0.04)' }}>
+                <div className="w-10 h-10 rounded-xl flex items-center justify-center text-lg flex-shrink-0"
+                  style={{ background: qa.color + '22', border: `1px solid ${qa.color}44` }}>{qa.icon}</div>
+                <span className="text-sm font-semibold" style={{ color: isDarkMode ? '#fff' : '#0f172a' }}>{qa.label}</span>
               </button>
             ))}
           </div>
@@ -17248,19 +17249,20 @@ export default function App() {
         <AnimatePresence>
           {showPowerRankings && (
             <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 bg-black/70 z-[55] flex items-start justify-center p-2 sm:p-4 overflow-y-auto" onClick={() => setShowPowerRankings(false)}>
-              <motion.div initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.95, opacity: 0 }} className="bg-[#0a0a15] border border-gray-800 rounded-2xl w-full max-w-2xl my-4 sm:my-8 overflow-hidden" onClick={e => e.stopPropagation()}>
-                <div className="p-4 sm:p-6 border-b border-gray-800 flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <div className="p-2 rounded-lg" style={{ backgroundColor: theme.primary + '20' }}>
-                      <TrendingUp className="w-5 h-5" style={{ color: theme.primary }} />
-                    </div>
-                    <div>
-                      <h2 className="text-lg font-bold text-white">Player Power Rankings</h2>
-                      <p className="text-xs text-gray-500">Based on last 5 matches form vs season average</p>
-                    </div>
+              <motion.div initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.95, opacity: 0 }}
+                className="rounded-2xl w-full max-w-2xl my-4 sm:my-8 overflow-hidden"
+                style={{ background: isDarkMode ? '#12121c' : '#ffffff', border: `1px solid ${theme.primary}33`, boxShadow: isDarkMode ? `0 0 60px ${theme.primary}18,0 20px 60px rgba(0,0,0,0.5)` : '0 8px 40px rgba(0,0,0,0.12)' }}
+                onClick={e => e.stopPropagation()}>
+                <div className="px-5 py-4 flex items-center gap-3" style={{ borderBottom: `1px solid ${isDarkMode ? '#1f2937' : '#dde3ec'}` }}>
+                  <div className="w-10 h-10 rounded-xl flex items-center justify-center text-xl flex-shrink-0"
+                    style={{ background: theme.primary + '22', border: `1px solid ${theme.primary}44` }}>📈</div>
+                  <div className="flex-1">
+                    <h2 className="font-black text-base" style={{ color: isDarkMode ? '#fff' : '#0f172a' }}>Player Power Rankings</h2>
+                    <p className="text-xs" style={{ color: isDarkMode ? '#4b5563' : '#94a3b8' }}>Based on last 5 matches form vs season average</p>
                   </div>
-                  <button onClick={() => setShowPowerRankings(false)} className="text-gray-500 hover:text-white"><X className="w-5 h-5" /></button>
+                  <button onClick={() => setShowPowerRankings(false)} className="w-8 h-8 rounded-lg flex items-center justify-center transition-all hover:bg-black/10" style={{ color: isDarkMode ? '#4b5563' : '#94a3b8' }}>×</button>
                 </div>
+                <div className="h-px" style={{ background: `linear-gradient(90deg,transparent,${theme.primary}55,transparent)` }} />
                 <div className="p-4 sm:p-6 space-y-3 max-h-[70vh] overflow-y-auto">
                   {loadingPowerRankings ? (
                     <div className="text-center py-12"><RefreshCw className="w-6 h-6 text-gray-500 animate-spin mx-auto" /><p className="text-sm text-gray-500 mt-2">Loading rankings...</p></div>
@@ -17330,19 +17332,20 @@ export default function App() {
         <AnimatePresence>
           {showAchievements && (
             <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 bg-black/70 z-[55] flex items-start justify-center p-2 sm:p-4 overflow-y-auto" onClick={() => setShowAchievements(false)}>
-              <motion.div initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.95, opacity: 0 }} className="bg-[#0a0a15] border border-gray-800 rounded-2xl w-full max-w-2xl my-4 sm:my-8 overflow-hidden" onClick={e => e.stopPropagation()}>
-                <div className="p-4 sm:p-6 border-b border-gray-800 flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <div className="p-2 rounded-lg bg-amber-500/20">
-                      <Medal className="w-5 h-5 text-amber-400" />
-                    </div>
-                    <div>
-                      <h2 className="text-lg font-bold text-white">Achievements</h2>
-                      {achievementsData && <p className="text-xs text-gray-500">{achievementsData.unlocked}/{achievementsData.total} unlocked</p>}
-                    </div>
+              <motion.div initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.95, opacity: 0 }}
+                className="rounded-2xl w-full max-w-2xl my-4 sm:my-8 overflow-hidden"
+                style={{ background: isDarkMode ? '#12121c' : '#ffffff', border: `1px solid #f59e0b33`, boxShadow: isDarkMode ? `0 0 60px #f59e0b18,0 20px 60px rgba(0,0,0,0.5)` : '0 8px 40px rgba(0,0,0,0.12)' }}
+                onClick={e => e.stopPropagation()}>
+                <div className="px-5 py-4 flex items-center gap-3" style={{ borderBottom: `1px solid ${isDarkMode ? '#1f2937' : '#dde3ec'}` }}>
+                  <div className="w-10 h-10 rounded-xl flex items-center justify-center text-xl flex-shrink-0"
+                    style={{ background: '#f59e0b22', border: `1px solid #f59e0b44` }}>🏅</div>
+                  <div className="flex-1">
+                    <h2 className="font-black text-base" style={{ color: isDarkMode ? '#fff' : '#0f172a' }}>Achievements</h2>
+                    {achievementsData && <p className="text-xs" style={{ color: isDarkMode ? '#4b5563' : '#94a3b8' }}>{achievementsData.unlocked}/{achievementsData.total} unlocked</p>}
                   </div>
-                  <button onClick={() => setShowAchievements(false)} className="text-gray-500 hover:text-white"><X className="w-5 h-5" /></button>
+                  <button onClick={() => setShowAchievements(false)} className="w-8 h-8 rounded-lg flex items-center justify-center transition-all hover:bg-black/10" style={{ color: isDarkMode ? '#4b5563' : '#94a3b8' }}>×</button>
                 </div>
+                <div className="h-px" style={{ background: `linear-gradient(90deg,transparent,#f59e0b55,transparent)` }} />
                 {achievementsData && (
                   <div className="p-4 sm:p-6 border-b border-gray-800">
                     <div className="w-full bg-gray-800 rounded-full h-3 overflow-hidden">
@@ -17400,19 +17403,20 @@ export default function App() {
         <AnimatePresence>
           {showScoutReport && (
             <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 bg-black/70 z-[55] flex items-start justify-center p-2 sm:p-4 overflow-y-auto" onClick={() => setShowScoutReport(false)}>
-              <motion.div initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.95, opacity: 0 }} className="bg-[#0a0a15] border border-gray-800 rounded-2xl w-full max-w-2xl my-4 sm:my-8 overflow-hidden" onClick={e => e.stopPropagation()}>
-                <div className="p-4 sm:p-6 border-b border-gray-800 flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <div className="p-2 rounded-lg bg-blue-500/20">
-                      <Search className="w-5 h-5 text-blue-400" />
-                    </div>
-                    <div>
-                      <h2 className="text-lg font-bold text-white">Pre-Match Scout Report</h2>
-                      <p className="text-xs text-gray-500">Intelligence on upcoming opponents</p>
-                    </div>
+              <motion.div initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.95, opacity: 0 }}
+                className="rounded-2xl w-full max-w-2xl my-4 sm:my-8 overflow-hidden"
+                style={{ background: isDarkMode ? '#12121c' : '#ffffff', border: `1px solid #60a5fa33`, boxShadow: isDarkMode ? `0 0 60px #60a5fa18,0 20px 60px rgba(0,0,0,0.5)` : '0 8px 40px rgba(0,0,0,0.12)' }}
+                onClick={e => e.stopPropagation()}>
+                <div className="px-5 py-4 flex items-center gap-3" style={{ borderBottom: `1px solid ${isDarkMode ? '#1f2937' : '#dde3ec'}` }}>
+                  <div className="w-10 h-10 rounded-xl flex items-center justify-center text-xl flex-shrink-0"
+                    style={{ background: '#60a5fa22', border: `1px solid #60a5fa44` }}>🔍</div>
+                  <div className="flex-1">
+                    <h2 className="font-black text-base" style={{ color: isDarkMode ? '#fff' : '#0f172a' }}>Pre-Match Scout Report</h2>
+                    <p className="text-xs" style={{ color: isDarkMode ? '#4b5563' : '#94a3b8' }}>Intelligence on upcoming opponents</p>
                   </div>
-                  <button onClick={() => setShowScoutReport(false)} className="text-gray-500 hover:text-white"><X className="w-5 h-5" /></button>
+                  <button onClick={() => setShowScoutReport(false)} className="w-8 h-8 rounded-lg flex items-center justify-center transition-all hover:bg-black/10" style={{ color: isDarkMode ? '#4b5563' : '#94a3b8' }}>×</button>
                 </div>
+                <div className="h-px" style={{ background: `linear-gradient(90deg,transparent,#60a5fa55,transparent)` }} />
                 <div className="p-4 sm:p-6">
                   {/* Opponent selector */}
                   <div className="mb-4">
@@ -17553,19 +17557,20 @@ export default function App() {
         <AnimatePresence>
           {showSeasonComparison && (
             <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 bg-black/70 z-[55] flex items-start justify-center p-2 sm:p-4 overflow-y-auto" onClick={() => setShowSeasonComparison(false)}>
-              <motion.div initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.95, opacity: 0 }} className="bg-[#0a0a15] border border-gray-800 rounded-2xl w-full max-w-3xl my-4 sm:my-8 overflow-hidden" onClick={e => e.stopPropagation()}>
-                <div className="p-4 sm:p-6 border-b border-gray-800 flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <div className="p-2 rounded-lg bg-purple-500/20">
-                      <BarChart3 className="w-5 h-5 text-purple-400" />
-                    </div>
-                    <div>
-                      <h2 className="text-lg font-bold text-white">Compare Seasons</h2>
-                      <p className="text-xs text-gray-500">Select 2-3 seasons to compare</p>
-                    </div>
+              <motion.div initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.95, opacity: 0 }}
+                className="rounded-2xl w-full max-w-3xl my-4 sm:my-8 overflow-hidden"
+                style={{ background: isDarkMode ? '#12121c' : '#ffffff', border: `1px solid #a855f733`, boxShadow: isDarkMode ? `0 0 60px #a855f718,0 20px 60px rgba(0,0,0,0.5)` : '0 8px 40px rgba(0,0,0,0.12)' }}
+                onClick={e => e.stopPropagation()}>
+                <div className="px-5 py-4 flex items-center gap-3" style={{ borderBottom: `1px solid ${isDarkMode ? '#1f2937' : '#dde3ec'}` }}>
+                  <div className="w-10 h-10 rounded-xl flex items-center justify-center text-xl flex-shrink-0"
+                    style={{ background: '#a855f722', border: `1px solid #a855f744` }}>📊</div>
+                  <div className="flex-1">
+                    <h2 className="font-black text-base" style={{ color: isDarkMode ? '#fff' : '#0f172a' }}>Compare Seasons</h2>
+                    <p className="text-xs" style={{ color: isDarkMode ? '#4b5563' : '#94a3b8' }}>Select 2-3 seasons to compare</p>
                   </div>
-                  <button onClick={() => setShowSeasonComparison(false)} className="text-gray-500 hover:text-white"><X className="w-5 h-5" /></button>
+                  <button onClick={() => setShowSeasonComparison(false)} className="w-8 h-8 rounded-lg flex items-center justify-center transition-all hover:bg-black/10" style={{ color: isDarkMode ? '#4b5563' : '#94a3b8' }}>×</button>
                 </div>
+                <div className="h-px" style={{ background: `linear-gradient(90deg,transparent,#a855f755,transparent)` }} />
 
                 {/* Season selector */}
                 <div className="p-4 sm:p-6 border-b border-gray-800">
@@ -17796,16 +17801,19 @@ export default function App() {
         <AnimatePresence>
           {showExportModal && (
             <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 bg-black/70 z-[55] flex items-center justify-center p-2 sm:p-4" onClick={() => setShowExportModal(false)}>
-              <motion.div initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.95, opacity: 0 }} className="bg-[#0a0a15] border border-gray-800 rounded-2xl w-full max-w-md overflow-hidden" onClick={e => e.stopPropagation()}>
-                <div className="p-4 sm:p-6 border-b border-gray-800 flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <div className="p-2 rounded-lg bg-emerald-500/20">
-                      <FileImage className="w-5 h-5 text-emerald-400" />
-                    </div>
-                    <h2 className="text-lg font-bold text-white">Export & Share</h2>
+              <motion.div initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.95, opacity: 0 }}
+                className="rounded-2xl w-full max-w-md overflow-hidden"
+                style={{ background: isDarkMode ? '#12121c' : '#ffffff', border: `1px solid ${theme.primary}33`, boxShadow: isDarkMode ? `0 0 60px ${theme.primary}18,0 20px 60px rgba(0,0,0,0.5)` : '0 8px 40px rgba(0,0,0,0.12)' }}
+                onClick={e => e.stopPropagation()}>
+                <div className="px-5 py-4 flex items-center gap-3" style={{ borderBottom: `1px solid ${isDarkMode ? '#1f2937' : '#dde3ec'}` }}>
+                  <div className="w-10 h-10 rounded-xl flex items-center justify-center text-xl flex-shrink-0"
+                    style={{ background: theme.primary + '22', border: `1px solid ${theme.primary}44` }}>📤</div>
+                  <div className="flex-1">
+                    <h2 className="font-black text-base" style={{ color: isDarkMode ? '#fff' : '#0f172a' }}>Export & Share</h2>
                   </div>
-                  <button onClick={() => setShowExportModal(false)} className="text-gray-500 hover:text-white"><X className="w-5 h-5" /></button>
+                  <button onClick={() => setShowExportModal(false)} className="w-8 h-8 rounded-lg flex items-center justify-center transition-all hover:bg-black/10" style={{ color: isDarkMode ? '#4b5563' : '#94a3b8' }}>×</button>
                 </div>
+                <div className="h-px" style={{ background: `linear-gradient(90deg,transparent,${theme.primary}55,transparent)` }} />
                 <div className="p-4 sm:p-6 space-y-3">
                   <button
                     onClick={() => { exportSeasonCSV(); setShowExportModal(false); }}
@@ -18201,14 +18209,19 @@ GOOGLE_API_KEY=your_api_key`}
       <AnimatePresence>
         {showWhatIf && selectedSeason && (
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 bg-black/70 z-[55] flex items-start justify-center p-2 sm:p-4 overflow-y-auto" onClick={() => setShowWhatIf(false)}>
-            <motion.div initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.95, opacity: 0 }} className="bg-[#0a0a15] border border-gray-800 rounded-2xl w-full max-w-2xl my-4 sm:my-8 overflow-hidden" onClick={e => e.stopPropagation()}>
-              <div className="px-5 py-4 border-b border-gray-800 flex items-center justify-between">
-                <h3 className="text-lg font-bold text-white flex items-center gap-2">
-                  <Sparkles className="w-5 h-5" style={{ color: theme.primary }} />
-                  What If — League Only
-                </h3>
-                <button onClick={() => setShowWhatIf(false)} className="text-gray-500 hover:text-white"><X className="w-5 h-5" /></button>
+            <motion.div initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.95, opacity: 0 }}
+              className="rounded-2xl w-full max-w-2xl my-4 sm:my-8 overflow-hidden"
+              style={{ background: isDarkMode ? '#12121c' : '#ffffff', border: `1px solid #a855f733`, boxShadow: isDarkMode ? `0 0 60px #a855f718,0 20px 60px rgba(0,0,0,0.5)` : '0 8px 40px rgba(0,0,0,0.12)' }}
+              onClick={e => e.stopPropagation()}>
+              <div className="px-5 py-4 flex items-center gap-3" style={{ borderBottom: `1px solid ${isDarkMode ? '#1f2937' : '#dde3ec'}` }}>
+                <div className="w-10 h-10 rounded-xl flex items-center justify-center text-xl flex-shrink-0"
+                  style={{ background: '#a855f722', border: `1px solid #a855f744` }}>✨</div>
+                <div className="flex-1">
+                  <h2 className="font-black text-base" style={{ color: isDarkMode ? '#fff' : '#0f172a' }}>What If — League Only</h2>
+                </div>
+                <button onClick={() => setShowWhatIf(false)} className="w-8 h-8 rounded-lg flex items-center justify-center transition-all hover:bg-black/10" style={{ color: isDarkMode ? '#4b5563' : '#94a3b8' }}>×</button>
               </div>
+              <div className="h-px" style={{ background: `linear-gradient(90deg,transparent,#a855f755,transparent)` }} />
               <div className="p-5 max-h-[75vh] overflow-y-auto">
                 {(() => {
                   const leagueMatches = matches.filter(m => LEAGUE_COMPETITIONS.has(m.competition));
@@ -18309,19 +18322,20 @@ GOOGLE_API_KEY=your_api_key`}
         <AnimatePresence>
           {showHotPlayers && (
             <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 bg-black/70 z-[55] flex items-start justify-center p-2 sm:p-4 overflow-y-auto" onClick={() => setShowHotPlayers(false)}>
-              <motion.div initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.95, opacity: 0 }} className="bg-[#0a0a15] border border-gray-800 rounded-2xl w-full max-w-2xl my-4 sm:my-8 overflow-hidden" onClick={e => e.stopPropagation()}>
-                <div className="p-4 sm:p-6 border-b border-gray-800 flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <div className="p-2 rounded-lg bg-orange-500/20">
-                      <Flame className="w-5 h-5 text-orange-400" />
-                    </div>
-                    <div>
-                      <h2 className="text-lg font-bold text-white">Hot Players</h2>
-                      <p className="text-xs text-gray-500">Players on fire in the last 5 matches</p>
-                    </div>
+              <motion.div initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.95, opacity: 0 }}
+                className="rounded-2xl w-full max-w-2xl my-4 sm:my-8 overflow-hidden"
+                style={{ background: isDarkMode ? '#12121c' : '#ffffff', border: `1px solid #f9731633`, boxShadow: isDarkMode ? `0 0 60px #f9731618,0 20px 60px rgba(0,0,0,0.5)` : '0 8px 40px rgba(0,0,0,0.12)' }}
+                onClick={e => e.stopPropagation()}>
+                <div className="px-5 py-4 flex items-center gap-3" style={{ borderBottom: `1px solid ${isDarkMode ? '#1f2937' : '#dde3ec'}` }}>
+                  <div className="w-10 h-10 rounded-xl flex items-center justify-center text-xl flex-shrink-0"
+                    style={{ background: '#f9731622', border: `1px solid #f9731644` }}>🔥</div>
+                  <div className="flex-1">
+                    <h2 className="font-black text-base" style={{ color: isDarkMode ? '#fff' : '#0f172a' }}>Hot Players</h2>
+                    <p className="text-xs" style={{ color: isDarkMode ? '#4b5563' : '#94a3b8' }}>Players on fire in the last 5 matches</p>
                   </div>
-                  <button onClick={() => setShowHotPlayers(false)} className="text-gray-500 hover:text-white"><X className="w-5 h-5" /></button>
+                  <button onClick={() => setShowHotPlayers(false)} className="w-8 h-8 rounded-lg flex items-center justify-center transition-all hover:bg-black/10" style={{ color: isDarkMode ? '#4b5563' : '#94a3b8' }}>×</button>
                 </div>
+                <div className="h-px" style={{ background: `linear-gradient(90deg,transparent,#f9731655,transparent)` }} />
                 <div className="p-4 sm:p-6 space-y-3 max-h-[70vh] overflow-y-auto">
                   {(() => {
                     const sortedMatches = [...matches].sort((a, b) => new Date(b.match_date).getTime() - new Date(a.match_date).getTime());
@@ -18411,19 +18425,20 @@ GOOGLE_API_KEY=your_api_key`}
         <AnimatePresence>
           {showSeasonAwards && (
             <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 bg-black/70 z-[55] flex items-start justify-center p-2 sm:p-4 overflow-y-auto" onClick={() => setShowSeasonAwards(false)}>
-              <motion.div initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.95, opacity: 0 }} className="bg-[#0a0a15] border border-gray-800 rounded-2xl w-full max-w-2xl my-4 sm:my-8 overflow-hidden" onClick={e => e.stopPropagation()}>
-                <div className="p-4 sm:p-6 border-b border-gray-800 flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <div className="p-2 rounded-lg bg-amber-500/20">
-                      <Award className="w-5 h-5 text-amber-400" />
-                    </div>
-                    <div>
-                      <h2 className="text-lg font-bold text-white">Season Awards</h2>
-                      <p className="text-xs text-gray-500">End-of-season accolades</p>
-                    </div>
+              <motion.div initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.95, opacity: 0 }}
+                className="rounded-2xl w-full max-w-2xl my-4 sm:my-8 overflow-hidden"
+                style={{ background: isDarkMode ? '#12121c' : '#ffffff', border: `1px solid #f59e0b33`, boxShadow: isDarkMode ? `0 0 60px #f59e0b18,0 20px 60px rgba(0,0,0,0.5)` : '0 8px 40px rgba(0,0,0,0.12)' }}
+                onClick={e => e.stopPropagation()}>
+                <div className="px-5 py-4 flex items-center gap-3" style={{ borderBottom: `1px solid ${isDarkMode ? '#1f2937' : '#dde3ec'}` }}>
+                  <div className="w-10 h-10 rounded-xl flex items-center justify-center text-xl flex-shrink-0"
+                    style={{ background: '#f59e0b22', border: `1px solid #f59e0b44` }}>🎖️</div>
+                  <div className="flex-1">
+                    <h2 className="font-black text-base" style={{ color: isDarkMode ? '#fff' : '#0f172a' }}>Season Awards</h2>
+                    <p className="text-xs" style={{ color: isDarkMode ? '#4b5563' : '#94a3b8' }}>End-of-season accolades</p>
                   </div>
-                  <button onClick={() => setShowSeasonAwards(false)} className="text-gray-500 hover:text-white"><X className="w-5 h-5" /></button>
+                  <button onClick={() => setShowSeasonAwards(false)} className="w-8 h-8 rounded-lg flex items-center justify-center transition-all hover:bg-black/10" style={{ color: isDarkMode ? '#4b5563' : '#94a3b8' }}>×</button>
                 </div>
+                <div className="h-px" style={{ background: `linear-gradient(90deg,transparent,#f59e0b55,transparent)` }} />
                 <div className="p-4 sm:p-6 space-y-3 max-h-[70vh] overflow-y-auto">
                   {(() => {
                     if (playerStats.length === 0) return <p className="text-sm text-gray-500 text-center py-8">No player data available</p>;
@@ -18512,19 +18527,20 @@ GOOGLE_API_KEY=your_api_key`}
         <AnimatePresence>
           {showTacticalDNA && (
             <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 bg-black/70 z-[55] flex items-start justify-center p-2 sm:p-4 overflow-y-auto" onClick={() => setShowTacticalDNA(false)}>
-              <motion.div initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.95, opacity: 0 }} className="bg-[#0a0a15] border border-gray-800 rounded-2xl w-full max-w-2xl my-4 sm:my-8 overflow-hidden" onClick={e => e.stopPropagation()}>
-                <div className="p-4 sm:p-6 border-b border-gray-800 flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <div className="p-2 rounded-lg bg-violet-500/20">
-                      <Activity className="w-5 h-5 text-violet-400" />
-                    </div>
-                    <div>
-                      <h2 className="text-lg font-bold text-white">Tactical DNA</h2>
-                      <p className="text-xs text-gray-500">Your team's playing identity</p>
-                    </div>
+              <motion.div initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.95, opacity: 0 }}
+                className="rounded-2xl w-full max-w-2xl my-4 sm:my-8 overflow-hidden"
+                style={{ background: isDarkMode ? '#12121c' : '#ffffff', border: `1px solid #a855f733`, boxShadow: isDarkMode ? `0 0 60px #a855f718,0 20px 60px rgba(0,0,0,0.5)` : '0 8px 40px rgba(0,0,0,0.12)' }}
+                onClick={e => e.stopPropagation()}>
+                <div className="px-5 py-4 flex items-center gap-3" style={{ borderBottom: `1px solid ${isDarkMode ? '#1f2937' : '#dde3ec'}` }}>
+                  <div className="w-10 h-10 rounded-xl flex items-center justify-center text-xl flex-shrink-0"
+                    style={{ background: '#a855f722', border: `1px solid #a855f744` }}>🧬</div>
+                  <div className="flex-1">
+                    <h2 className="font-black text-base" style={{ color: isDarkMode ? '#fff' : '#0f172a' }}>Tactical DNA</h2>
+                    <p className="text-xs" style={{ color: isDarkMode ? '#4b5563' : '#94a3b8' }}>Your team's playing identity</p>
                   </div>
-                  <button onClick={() => setShowTacticalDNA(false)} className="text-gray-500 hover:text-white"><X className="w-5 h-5" /></button>
+                  <button onClick={() => setShowTacticalDNA(false)} className="w-8 h-8 rounded-lg flex items-center justify-center transition-all hover:bg-black/10" style={{ color: isDarkMode ? '#4b5563' : '#94a3b8' }}>×</button>
                 </div>
+                <div className="h-px" style={{ background: `linear-gradient(90deg,transparent,#a855f755,transparent)` }} />
                 <div className="p-4 sm:p-6 space-y-4 max-h-[70vh] overflow-y-auto">
                   {(() => {
                     if (matches.length === 0) return <p className="text-sm text-gray-500 text-center py-8">No matches yet</p>;
