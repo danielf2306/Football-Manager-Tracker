@@ -4092,6 +4092,10 @@ export default function App() {
   const seasonWins = matches.filter(m => m.goals_for > m.goals_against).length;
   const seasonDraws = matches.filter(m => m.goals_for === m.goals_against).length;
   const seasonLosses = matches.filter(m => m.goals_for < m.goals_against).length;
+  const leagueMatches = matches.filter(m => LEAGUE_COMPETITIONS.has(m.competition));
+  const leagueWins = leagueMatches.filter(m => m.goals_for > m.goals_against).length;
+  const leagueDraws = leagueMatches.filter(m => m.goals_for === m.goals_against).length;
+  const leaguePoints = leagueWins * 3 + leagueDraws;
 
   // Suspension data from server (per-player per-competition)
   const selectedPlayerCards = selectedPlayerCard ? (playerCardsByCompetition[selectedPlayerCard.id] || {}) : {};
@@ -12212,7 +12216,7 @@ export default function App() {
                   {matches.length > 0 && (
                     <div className="grid grid-cols-8 gap-px rounded-xl overflow-hidden lg:hidden" style={{ background: isDarkMode ? '#1f2937' : '#dde3ec' }}>
                       {([
-                        ['W', seasonWins, getResultColor('W', isDarkMode)], ['D', seasonDraws, getResultColor('D', isDarkMode)], ['L', seasonLosses, getResultColor('L', isDarkMode)], ['Pts', seasonWins * 3 + seasonDraws, mc],
+                        ['W', seasonWins, getResultColor('W', isDarkMode)], ['D', seasonDraws, getResultColor('D', isDarkMode)], ['L', seasonLosses, getResultColor('L', isDarkMode)], ['Pts', leaguePoints, mc],
                         ['GF', seasonTotalGoalsFor, isDarkMode ? undefined : '#0f172a'], ['GA', seasonTotalGoalsAgainst, getResultColor('L', isDarkMode)], ['CS', matches.filter(m => m.goals_against === 0).length, getResultColor('W', isDarkMode)],
                         ['Win%', `${Math.round(seasonWins / matches.length * 100)}%`, '#f59e0b'],
                       ] as [string, any, string | null][]).map(([label, value, color]) => (
@@ -12227,7 +12231,7 @@ export default function App() {
                   {matches.length > 0 && (
                     <div className="hidden lg:grid grid-cols-7 gap-px rounded-xl overflow-hidden" style={{ background: isDarkMode ? '#1f2937' : '#dde3ec' }}>
                       {([
-                        ['W–D–L', `${seasonWins}–${seasonDraws}–${seasonLosses}`, null], ['Points', seasonWins * 3 + seasonDraws, mc],
+                        ['W–D–L', `${seasonWins}–${seasonDraws}–${seasonLosses}`, null], ['Points', leaguePoints, mc],
                         ['Goals For', seasonTotalGoalsFor, getResultColor('W', isDarkMode)], ['Goals Against', seasonTotalGoalsAgainst, getResultColor('L', isDarkMode)],
                         ['Clean Sheets', matches.filter(m => m.goals_against === 0).length, getResultColor('W', isDarkMode)],
                         ['Win Rate', `${Math.round(seasonWins / matches.length * 100)}%`, mc],
