@@ -7173,10 +7173,11 @@ export default function App() {
                 { label: 'Clean Sheets', value: teamOverviewData.record.cleanSheets, color: '#34d399', key: '__basic_cleanSheets', higher: true },
                 { label: 'Win Rate', value: `${teamOverviewData.record.winRate.toFixed(1)}%`, color: theme.primary, key: '__basic_winRate', higher: true },
               ].map((s: any) => (
-                <button key={s.label} className="bg-[#12121c] rounded-2xl border border-gray-800 p-4 flex flex-col gap-2 hover:border-gray-700 transition-colors"
+                <button key={s.label} className="rounded-2xl border p-4 flex flex-col gap-2 transition-colors hover:opacity-80"
+                  style={{ background: isDarkMode ? '#12121c' : '#ffffff', borderColor: isDarkMode ? '#1f2937' : '#dde3ec', boxShadow: isDarkMode ? 'none' : '0 1px 4px rgba(0,0,0,0.06),0 4px 16px rgba(0,0,0,0.04)' }}
                   onClick={() => setStatDetailModal({ label: s.label, statKey: s.key, unit: s.key === '__basic_winRate' ? '%' : undefined, higherIsBetter: s.higher })}>
-                  <span className="uppercase tracking-widest text-[10px] text-gray-500 font-semibold">{s.label}</span>
-                  <span className="font-black leading-none" style={{ fontSize: 'clamp(2.1rem, 3vw, 2.4rem)', color: s.color || undefined, fontFamily: 'Georgia, serif' }}>{s.value}</span>
+                  <span className="uppercase tracking-widest text-[10px] font-semibold" style={{ color: isDarkMode ? '#4b5563' : '#94a3b8' }}>{s.label}</span>
+                  <span className="font-black leading-none" style={{ fontSize: 'clamp(2.1rem, 3vw, 2.4rem)', color: s.color || (isDarkMode ? '#ffffff' : '#0f172a'), fontFamily: 'Georgia, serif' }}>{s.value}</span>
                 </button>
               ))}
             </div>
@@ -7898,27 +7899,27 @@ export default function App() {
               </div>
             )}
 
-            <div id="home-seasons" style={homeSectionStyle('home-seasons')} className="bg-[#12121c] rounded-xl border border-gray-800 p-4">
-              <p className="text-[10px] sm:text-xs text-gray-400 uppercase tracking-wider mb-3 flex items-center gap-1 font-semibold">
-                <Calendar className="w-3.5 h-3.5" /> Season by Season
+            <div id="home-seasons" style={{ ...homeSectionStyle('home-seasons'), background: isDarkMode ? '#12121c' : '#ffffff', borderColor: isDarkMode ? '#1f2937' : '#dde3ec', boxShadow: isDarkMode ? 'none' : '0 1px 4px rgba(0,0,0,0.06),0 4px 16px rgba(0,0,0,0.04)' }} className="rounded-xl border p-4">
+              <p className="text-[10px] sm:text-xs uppercase tracking-wider mb-3 flex items-center gap-1 font-black" style={{ color: isDarkMode ? '#4b5563' : '#94a3b8' }}>
+                <Calendar className="w-3.5 h-3.5" /> 📅 Season by Season
               </p>
               <div className="space-y-1.5">
                 {teamOverviewData.seasons.map((s: any) => (
-                  <div key={s.id} className="flex items-center justify-between px-3 py-2.5 rounded-lg bg-[#0f0f1a] border border-gray-800/30 hover:bg-[#15152a] cursor-pointer transition-colors" onClick={() => {
+                  <div key={s.id} className="flex items-center justify-between px-3 py-2.5 rounded-lg border cursor-pointer transition-colors hover:opacity-80" style={{ background: isDarkMode ? '#070710' : '#e8eef5', borderColor: isDarkMode ? '#1f2937' : '#dde3ec' }} onClick={() => {
                     const season = seasons.find(ss => ss.id === s.id);
                     if (season) setSelectedSeason(season);
                   }}>
                     <div className="flex items-center gap-2">
-                      <span className="text-sm font-bold text-white">{s.name}</span>
-                      <span className="text-[10px] text-gray-600">{s.matches}P</span>
+                      <span className="text-sm font-bold" style={{ color: isDarkMode ? '#ffffff' : '#0f172a' }}>{s.name}</span>
+                      <span className="text-[10px]" style={{ color: isDarkMode ? '#4b5563' : '#94a3b8' }}>{s.matches}P</span>
                     </div>
                     <div className="flex items-center gap-2">
                       <div className="flex items-center gap-1 text-[10px]">
                         <span className="text-emerald-400">{s.wins}W</span>
-                        <span className="text-gray-400">{s.draws}D</span>
+                        <span style={{ color: isDarkMode ? '#9ca3af' : '#475569' }}>{s.draws}D</span>
                         <span className="text-rose-400">{s.losses}L</span>
                       </div>
-                      <span className="text-xs text-gray-300">{s.goalsFor}-{s.goalsAgainst}</span>
+                      <span className="text-xs" style={{ color: isDarkMode ? '#9ca3af' : '#475569' }}>{s.goalsFor}-{s.goalsAgainst}</span>
                       {s.finances && (
                         <span className={cn("text-[9px] font-medium", s.finances.net <= 0 ? "text-emerald-400" : "text-rose-400")}>
                           {s.finances.net <= 0 ? '+' : '-'}€{Math.abs(s.finances.net) >= 1_000_000 ? `${+(Math.abs(s.finances.net) / 1_000_000).toFixed(1)}M` : Math.abs(s.finances.net) >= 1_000 ? `${+(Math.abs(s.finances.net) / 1_000).toFixed(0)}K` : Math.abs(s.finances.net)}
@@ -7944,7 +7945,7 @@ export default function App() {
                           })}
                         </div>
                       )}
-                      <ChevronRight className="w-4 h-4 text-gray-600" />
+                      <ChevronRight className="w-4 h-4" style={{ color: isDarkMode ? '#4b5563' : '#94a3b8' }} />
                     </div>
                   </div>
                 ))}
