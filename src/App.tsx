@@ -7871,26 +7871,26 @@ export default function App() {
             })()}
 
             {teamOverviewData.transferFinances && (
-              <div id="home-finances" style={homeSectionStyle('home-seasons')} className="bg-[#12121c] rounded-xl border border-gray-800 p-4 mb-4">
-                <p className="text-[10px] sm:text-xs text-gray-400 uppercase tracking-wider mb-3 flex items-center gap-1 font-semibold">
-                  <DollarSign className="w-3.5 h-3.5" /> Transfer Finances (All Time)
+              <div id="home-finances" style={{ ...homeSectionStyle('home-seasons'), background: isDarkMode ? '#12121c' : '#ffffff', borderColor: isDarkMode ? '#1f2937' : '#dde3ec', boxShadow: isDarkMode ? 'none' : '0 1px 4px rgba(0,0,0,0.06),0 4px 16px rgba(0,0,0,0.04)' }} className="rounded-xl border p-4 mb-4">
+                <p className="text-[10px] sm:text-xs uppercase tracking-wider mb-3 flex items-center gap-1 font-black" style={{ color: isDarkMode ? '#4b5563' : '#94a3b8' }}>
+                  <DollarSign className="w-3.5 h-3.5" /> 💰 Transfer Finances (All Time)
                 </p>
                 <div className="grid grid-cols-3 gap-3">
-                  <div className="bg-rose-500/5 border border-rose-500/20 rounded-xl p-3 text-center">
+                  <div className="rounded-xl p-3 text-center border" style={{ background: '#f8717118', borderColor: '#f8717144' }}>
                     <div className="text-[9px] text-rose-400 uppercase font-semibold mb-1">Spent</div>
-                    <div className="text-lg font-bold text-rose-300">
+                    <div className="text-lg font-bold text-rose-300" style={{ fontFamily: 'Georgia,serif' }}>
                       {teamOverviewData.transferFinances.spent >= 1_000_000 ? `€${+(teamOverviewData.transferFinances.spent / 1_000_000).toFixed(1)}M` : teamOverviewData.transferFinances.spent >= 1_000 ? `€${+(teamOverviewData.transferFinances.spent / 1_000).toFixed(0)}K` : `€${teamOverviewData.transferFinances.spent}`}
                     </div>
                   </div>
-                  <div className="bg-emerald-500/5 border border-emerald-500/20 rounded-xl p-3 text-center">
+                  <div className="rounded-xl p-3 text-center border" style={{ background: '#34d39918', borderColor: '#34d39944' }}>
                     <div className="text-[9px] text-emerald-400 uppercase font-semibold mb-1">Received</div>
-                    <div className="text-lg font-bold text-emerald-300">
+                    <div className="text-lg font-bold text-emerald-300" style={{ fontFamily: 'Georgia,serif' }}>
                       {teamOverviewData.transferFinances.received >= 1_000_000 ? `€${+(teamOverviewData.transferFinances.received / 1_000_000).toFixed(1)}M` : teamOverviewData.transferFinances.received >= 1_000 ? `€${+(teamOverviewData.transferFinances.received / 1_000).toFixed(0)}K` : `€${teamOverviewData.transferFinances.received}`}
                     </div>
                   </div>
-                  <div className={cn("rounded-xl p-3 text-center border", teamOverviewData.transferFinances.net <= 0 ? "bg-emerald-500/5 border-emerald-500/20" : "bg-rose-500/5 border-rose-500/20")}>
-                    <div className="text-[9px] text-gray-400 uppercase font-semibold mb-1">Net</div>
-                    <div className={cn("text-lg font-bold", teamOverviewData.transferFinances.net <= 0 ? "text-emerald-300" : "text-rose-300")}>
+                  <div className="rounded-xl p-3 text-center border" style={teamOverviewData.transferFinances.net <= 0 ? { background: '#34d39918', borderColor: '#34d39944' } : { background: '#f8717118', borderColor: '#f8717144' }}>
+                    <div className="text-[9px] uppercase font-semibold mb-1" style={{ color: isDarkMode ? '#9ca3af' : '#475569' }}>Net</div>
+                    <div className={cn("text-lg font-bold", teamOverviewData.transferFinances.net <= 0 ? "text-emerald-300" : "text-rose-300")} style={{ fontFamily: 'Georgia,serif' }}>
                       {teamOverviewData.transferFinances.net <= 0 ? '+' : '-'}€{Math.abs(teamOverviewData.transferFinances.net) >= 1_000_000 ? `${+(Math.abs(teamOverviewData.transferFinances.net) / 1_000_000).toFixed(1)}M` : Math.abs(teamOverviewData.transferFinances.net) >= 1_000 ? `${+(Math.abs(teamOverviewData.transferFinances.net) / 1_000).toFixed(0)}K` : `${Math.abs(teamOverviewData.transferFinances.net)}`}
                     </div>
                   </div>
@@ -7953,38 +7953,38 @@ export default function App() {
 
             {/* Rival Teams (Cross-Season) */}
             {rivalsData?.rivals?.length > 0 && (
-              <div id="home-rivals" style={homeSectionStyle('home-rivals')} className="bg-[#12121c] rounded-xl border border-gray-800 overflow-hidden">
-                <div className="px-4 py-3 border-b border-gray-800 flex items-center gap-2">
+              <div id="home-rivals" style={{ ...homeSectionStyle('home-rivals'), background: isDarkMode ? '#12121c' : '#ffffff', borderColor: isDarkMode ? '#1f2937' : '#dde3ec', boxShadow: isDarkMode ? 'none' : '0 1px 4px rgba(0,0,0,0.06),0 4px 16px rgba(0,0,0,0.04)' }} className="rounded-xl border overflow-hidden">
+                <div className="px-4 py-3 flex items-center gap-2" style={{ borderBottomWidth: 1, borderBottomStyle: 'solid', borderBottomColor: isDarkMode ? '#1f2937' : '#dde3ec' }}>
                   <Swords className="w-4 h-4 text-rose-400" />
-                  <p className="text-sm font-bold text-white">Rival Teams</p>
-                  <span className="text-[10px] text-gray-500 ml-auto">min 3 matches</span>
+                  <p className="text-sm font-black uppercase tracking-wide" style={{ color: isDarkMode ? '#ffffff' : '#0f172a' }}>⚔️ Rival Teams</p>
+                  <span className="text-[10px] ml-auto" style={{ color: isDarkMode ? '#4b5563' : '#94a3b8' }}>min 3 matches</span>
                 </div>
-                <div className="divide-y divide-gray-800/50 max-h-[500px] overflow-y-auto">
+                <div className="divide-y max-h-[500px] overflow-y-auto" style={{ borderColor: isDarkMode ? '#1f2937' : '#dde3ec' }}>
                   {rivalsData.rivals.slice(0, showAllHomeRivals ? undefined : 5).map((r: any, idx: number) => {
                     const isExpanded = expandedRival === r.name;
                     const winRate = r.winRate.toFixed(0);
-                    const rColor = Number(winRate) >= 60 ? 'text-emerald-400' : Number(winRate) >= 40 ? 'text-amber-400' : 'text-rose-400';
+                    const rColorStyle = Number(winRate) >= 60 ? '#34d399' : Number(winRate) >= 40 ? '#fbbf24' : '#f87171';
                     return (
                       <div key={r.name}>
                         <div
-                          className="px-4 py-3 hover:bg-gray-800/40 cursor-pointer transition-colors"
+                          className="px-4 py-3 cursor-pointer transition-colors hover:opacity-80"
                           onClick={() => setExpandedRival(isExpanded ? null : r.name)}
                         >
                           <div className="flex items-center justify-between">
                             <div className="flex items-center gap-2 min-w-0">
-                              <span className="text-gray-600 font-mono text-xs w-5 flex-shrink-0">{idx + 1}.</span>
-                              <span className="text-sm font-bold text-gray-200 truncate">{r.name}</span>
-                              <span className="text-[10px] text-gray-600 flex-shrink-0">{r.matches}P</span>
-                              {r.seasons.length > 1 && <span className="text-[9px] text-gray-600 flex-shrink-0">{r.seasons.length} seasons</span>}
+                              <span className="font-mono text-xs w-5 flex-shrink-0" style={{ color: isDarkMode ? '#4b5563' : '#94a3b8' }}>{idx + 1}.</span>
+                              <span className="text-sm font-black truncate" style={{ color: isDarkMode ? '#ffffff' : '#0f172a' }}>{r.name}</span>
+                              <span className="text-[10px] flex-shrink-0" style={{ color: isDarkMode ? '#4b5563' : '#94a3b8' }}>{r.matches}P</span>
+                              {r.seasons.length > 1 && <span className="text-[9px] flex-shrink-0" style={{ color: isDarkMode ? '#4b5563' : '#94a3b8' }}>{r.seasons.length} seasons</span>}
                             </div>
                             <div className="flex items-center gap-2 flex-shrink-0">
                               <div className="flex items-center gap-1 text-[10px]">
                                 <span className="text-emerald-400">{r.wins}W</span>
-                                <span className="text-gray-400">{r.draws}D</span>
+                                <span style={{ color: isDarkMode ? '#9ca3af' : '#475569' }}>{r.draws}D</span>
                                 <span className="text-rose-400">{r.losses}L</span>
                               </div>
-                              <span className={cn("text-xs font-bold", rColor)}>{winRate}%</span>
-                              <ChevronDown className={cn("w-3.5 h-3.5 text-gray-600 transition-transform", isExpanded && "rotate-180")} />
+                              <span className="text-xs font-bold" style={{ color: rColorStyle }}>{winRate}%</span>
+                              <ChevronDown className={cn("w-3.5 h-3.5 transition-transform", isExpanded && "rotate-180")} style={{ color: isDarkMode ? '#4b5563' : '#94a3b8' }} />
                             </div>
                           </div>
                           {/* Current streak indicator */}
@@ -8002,50 +8002,44 @@ export default function App() {
                         {isExpanded && (
                           <div className="px-4 pb-3 space-y-3">
                             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                              <div className="bg-[#0a0a15] rounded-lg p-2 text-center border border-gray-800/30">
-                                <div className="text-[9px] text-gray-500 uppercase">Goals For</div>
-                                <div className="text-sm font-bold text-white">{r.goalsFor}</div>
-                                <div className="text-[9px] text-gray-600">{(r.goalsFor / r.matches).toFixed(1)}/match</div>
-                              </div>
-                              <div className="bg-[#0a0a15] rounded-lg p-2 text-center border border-gray-800/30">
-                                <div className="text-[9px] text-gray-500 uppercase">Goals Against</div>
-                                <div className="text-sm font-bold text-white">{r.goalsAgainst}</div>
-                                <div className="text-[9px] text-gray-600">{(r.goalsAgainst / r.matches).toFixed(1)}/match</div>
-                              </div>
-                              <div className="bg-[#0a0a15] rounded-lg p-2 text-center border border-gray-800/30">
-                                <div className="text-[9px] text-gray-500 uppercase">Home</div>
-                                <div className="text-xs font-bold text-white">{r.homeRecord.w}W {r.homeRecord.d}D {r.homeRecord.l}L</div>
-                              </div>
-                              <div className="bg-[#0a0a15] rounded-lg p-2 text-center border border-gray-800/30">
-                                <div className="text-[9px] text-gray-500 uppercase">Away</div>
-                                <div className="text-xs font-bold text-white">{r.awayRecord.w}W {r.awayRecord.d}D {r.awayRecord.l}L</div>
-                              </div>
+                              {[
+                                { label: 'Goals For', value: r.goalsFor, sub: `${(r.goalsFor / r.matches).toFixed(1)}/match` },
+                                { label: 'Goals Against', value: r.goalsAgainst, sub: `${(r.goalsAgainst / r.matches).toFixed(1)}/match` },
+                                { label: 'Home', value: `${r.homeRecord.w}W ${r.homeRecord.d}D ${r.homeRecord.l}L`, sub: null },
+                                { label: 'Away', value: `${r.awayRecord.w}W ${r.awayRecord.d}D ${r.awayRecord.l}L`, sub: null },
+                              ].map(card => (
+                                <div key={card.label} className="rounded-lg p-2 text-center border" style={{ background: isDarkMode ? '#070710' : '#e8eef5', borderColor: isDarkMode ? '#1f2937' : '#dde3ec' }}>
+                                  <div className="text-[9px] uppercase" style={{ color: isDarkMode ? '#4b5563' : '#94a3b8' }}>{card.label}</div>
+                                  <div className="text-sm font-bold" style={{ color: isDarkMode ? '#ffffff' : '#0f172a' }}>{card.value}</div>
+                                  {card.sub && <div className="text-[9px]" style={{ color: isDarkMode ? '#4b5563' : '#94a3b8' }}>{card.sub}</div>}
+                                </div>
+                              ))}
                             </div>
                             <div className="flex flex-wrap gap-2">
                               {r.biggestWin && (
                                 <div className="bg-emerald-500/10 rounded-lg px-3 py-1.5 border border-emerald-800/30">
                                   <span className="text-[9px] text-emerald-500 uppercase">Biggest Win </span>
                                   <span className="text-xs font-bold text-emerald-400">{r.biggestWin.goals_for}-{r.biggestWin.goals_against}</span>
-                                  <span className="text-[9px] text-gray-500 ml-1">{r.biggestWin.match_date ? new Date(r.biggestWin.match_date + 'T00:00:00').toLocaleDateString('en-GB') : ''}</span>
+                                  <span className="text-[9px] ml-1" style={{ color: isDarkMode ? '#4b5563' : '#94a3b8' }}>{r.biggestWin.match_date ? new Date(r.biggestWin.match_date + 'T00:00:00').toLocaleDateString('en-GB') : ''}</span>
                                 </div>
                               )}
                               {r.biggestLoss && (
                                 <div className="bg-rose-500/10 rounded-lg px-3 py-1.5 border border-rose-800/30">
                                   <span className="text-[9px] text-rose-500 uppercase">Biggest Loss </span>
                                   <span className="text-xs font-bold text-rose-400">{r.biggestLoss.goals_for}-{r.biggestLoss.goals_against}</span>
-                                  <span className="text-[9px] text-gray-500 ml-1">{r.biggestLoss.match_date ? new Date(r.biggestLoss.match_date + 'T00:00:00').toLocaleDateString('en-GB') : ''}</span>
+                                  <span className="text-[9px] ml-1" style={{ color: isDarkMode ? '#4b5563' : '#94a3b8' }}>{r.biggestLoss.match_date ? new Date(r.biggestLoss.match_date + 'T00:00:00').toLocaleDateString('en-GB') : ''}</span>
                                 </div>
                               )}
                               {r.bestWinStreak > 1 && (
-                                <div className="bg-amber-500/10 rounded-lg px-3 py-1.5 border border-amber-800/30">
-                                  <span className="text-[9px] text-amber-500 uppercase">Best Win Streak </span>
-                                  <span className="text-xs font-bold text-amber-400">{r.bestWinStreak} matches</span>
+                                <div className="rounded-lg px-3 py-1.5 border" style={{ background: theme.primary + '22', borderColor: theme.primary + '44', color: theme.primary }}>
+                                  <span className="text-[9px] uppercase font-semibold">Best Win Streak </span>
+                                  <span className="text-xs font-bold">{r.bestWinStreak} matches</span>
                                 </div>
                               )}
                             </div>
                             {/* Last matches */}
                             <div>
-                              <p className="text-[9px] text-gray-500 uppercase mb-1">Recent Matches</p>
+                              <p className="text-[9px] uppercase mb-1" style={{ color: isDarkMode ? '#4b5563' : '#94a3b8' }}>Recent Matches</p>
                               <div className="flex gap-1">
                                 {r.matchHistory.map((m: any) => {
                                   const result = m.goals_for > m.goals_against ? 'W' : m.goals_for < m.goals_against ? 'L' : 'D';
@@ -8065,7 +8059,7 @@ export default function App() {
                     );
                   })}
                   {(rivalsData.rivals?.length || 0) > 5 && (
-                    <button onClick={() => setShowAllHomeRivals(!showAllHomeRivals)} className="w-full p-3 text-sm font-medium hover:bg-gray-800/40 transition-colors flex items-center justify-center gap-1 border-t border-gray-800" style={{ color: theme.primary }}>
+                    <button onClick={() => setShowAllHomeRivals(!showAllHomeRivals)} className="w-full p-3 text-sm font-medium hover:opacity-80 transition-colors flex items-center justify-center gap-1" style={{ borderTopWidth: 1, borderTopStyle: 'solid', borderTopColor: isDarkMode ? '#1f2937' : '#dde3ec', color: theme.primary }}>
                       <ChevronDown className={cn("w-4 h-4 transition-transform", showAllHomeRivals && "rotate-180")} /> {showAllHomeRivals ? 'Show Less' : `View All ${rivalsData.rivals?.length || 0} Rivals`}
                     </button>
                   )}
