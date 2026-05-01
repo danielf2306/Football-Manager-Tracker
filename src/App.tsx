@@ -6244,84 +6244,82 @@ export default function App() {
               {/* Player header */}
               {eIsPlayer && (
                 <>
-                <div className="flex items-center gap-4 mb-3">
-                  <div className="w-14 h-16 rounded-lg flex flex-col items-center justify-center flex-shrink-0" style={{ backgroundColor: theme.primary + '30', border: `2px solid ${theme.primary}60` }}>
-                    <input type="number" className="w-10 text-center text-lg font-black text-white bg-transparent outline-none appearance-none [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
-                      value={editingHofEntry.shirt_number ?? ''} placeholder="?"
-                      onChange={e => setEditingHofEntry({ ...editingHofEntry, shirt_number: e.target.value === '' ? null : Number(e.target.value) })} />
-                  </div>
-                  <div className="flex-1">
-                    <input type="text" className="text-lg font-bold text-white bg-transparent outline-none border-b border-transparent hover:border-gray-700 focus:border-blue-500 transition-colors w-full"
-                      value={editingHofEntry.player_name || ''} onChange={e => setEditingHofEntry({ ...editingHofEntry, player_name: e.target.value })} />
-                    {/* Primary position - custom toggle buttons */}
-                    <div className="flex flex-wrap gap-1 mt-2">
-                      {[
-                        { group: 'GK', positions: ['GK'] },
-                        { group: 'DEF', positions: ['CB','LB','RB','LWB','RWB'] },
-                        { group: 'MID', positions: ['CDM','CM','CAM','LM','RM'] },
-                        { group: 'ATT', positions: ['LW','RW','CF','ST'] },
-                      ].flatMap(g => g.positions).map(pos => (
-                        <button key={pos} type="button" onClick={() => {
-                          const newPos = editingHofEntry.position === pos ? null : pos;
-                          const secs = (editingHofEntry.secondary_positions || '').split(',').filter(Boolean).filter(s => s !== pos);
-                          setEditingHofEntry({ ...editingHofEntry, position: newPos, secondary_positions: secs.join(',') || null });
-                        }}
-                        className="px-2 py-1 rounded text-[10px] font-bold transition-all"
-                        style={{
-                          background: editingHofEntry.position === pos ? theme.primary : 'transparent',
-                          color: editingHofEntry.position === pos ? 'white' : '#6b7280',
-                          border: `1px solid ${editingHofEntry.position === pos ? theme.primary : '#374151'}`,
-                        }}>
-                          {pos}
-                        </button>
-                      ))}
+                <div className="mb-3">
+                  {/* Name + shirt + birth date row */}
+                  <div className="flex items-center gap-3 mb-2">
+                    <div className="w-12 h-14 rounded-lg flex items-center justify-center flex-shrink-0" style={{ backgroundColor: theme.primary + '30', border: `2px solid ${theme.primary}60` }}>
+                      <input type="number" className="w-8 text-center text-base font-black text-white bg-transparent outline-none appearance-none [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                        value={editingHofEntry.shirt_number ?? ''} placeholder="?"
+                        onChange={e => setEditingHofEntry({ ...editingHofEntry, shirt_number: e.target.value === '' ? null : Number(e.target.value) })} />
                     </div>
-                    {editingHofEntry.position && (
-                      <div className="flex flex-wrap gap-1 mt-1.5">
-                        <span className="text-[9px] text-gray-600 self-center mr-0.5">Also:</span>
-                        {['GK','CB','LB','RB','LWB','RWB','CDM','CM','CAM','LM','RM','LW','RW','CF','ST']
-                          .filter(p => p !== editingHofEntry.position)
-                          .map(pos => {
-                            const secs = (editingHofEntry.secondary_positions || '').split(',').filter(Boolean);
-                            const active = secs.includes(pos);
-                            return (
-                              <button key={pos} type="button" onClick={() => {
-                                const updated = active ? secs.filter(s => s !== pos) : [...secs, pos];
-                                setEditingHofEntry({ ...editingHofEntry, secondary_positions: updated.join(',') || null });
-                              }}
-                              className="px-1.5 py-0.5 rounded text-[9px] font-bold transition-all"
-                              style={{ background: active ? theme.primary + '25' : 'transparent', color: active ? theme.primary : '#4b5563', border: `1px solid ${active ? theme.primary + '50' : '#1f2937'}` }}>
-                                {pos}
-                              </button>
-                            );
-                          })}
+                    <div className="flex-1 min-w-0">
+                      <input type="text" className="text-lg font-bold text-white bg-transparent outline-none border-b border-transparent hover:border-gray-700 focus:border-blue-500 transition-colors w-full"
+                        value={editingHofEntry.player_name || ''} onChange={e => setEditingHofEntry({ ...editingHofEntry, player_name: e.target.value })} />
+                      <div className="flex items-center gap-2 mt-1">
+                        <span className="text-[10px] text-gray-500">Born:</span>
+                        <input type="text" inputMode="numeric" placeholder="DD/MM/YYYY"
+                          className="bg-transparent text-[10px] text-gray-300 outline-none border-b border-gray-700 focus:border-blue-500 transition-colors w-20 text-center"
+                          value={editingHofEntry._birthDateDisplay ?? (editingHofEntry.birth_date ? (() => { const d = editingHofEntry.birth_date.split('-'); return d.length === 3 ? `${d[2]}/${d[1]}/${d[0]}` : ''; })() : '')}
+                          onChange={e => {
+                            const raw = e.target.value;
+                            setEditingHofEntry({ ...editingHofEntry, _birthDateDisplay: raw });
+                            const match = raw.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+                            if (match) {
+                              const iso = `${match[3]}-${match[2].padStart(2, '0')}-${match[1].padStart(2, '0')}`;
+                              setEditingHofEntry((prev: any) => ({ ...prev, birth_date: iso, _birthDateDisplay: raw }));
+                            } else if (raw === '') {
+                              setEditingHofEntry((prev: any) => ({ ...prev, birth_date: null, _birthDateDisplay: '' }));
+                            }
+                          }}
+                        />
+                        {editingHofEntry.birth_date && editingHofEntry._latestMatchDate && (
+                          <span className="text-[10px] text-gray-500">
+                            (Age: {Math.floor((new Date(editingHofEntry._latestMatchDate).getTime() - new Date(editingHofEntry.birth_date).getTime()) / (365.25 * 24 * 60 * 60 * 1000))})
+                          </span>
+                        )}
                       </div>
-                    )}
+                    </div>
                   </div>
-                  {/* Birth date - manual text input to avoid native date picker */}
-                  <div className="flex items-center gap-2 mb-1 flex-wrap">
-                    <span className="text-[10px] text-gray-500">Born:</span>
-                    <input type="text" inputMode="numeric" placeholder="DD/MM/YYYY"
-                      className="bg-transparent text-[10px] text-gray-300 outline-none border-b border-gray-700 focus:border-blue-500 transition-colors w-24 text-center"
-                      value={editingHofEntry._birthDateDisplay ?? (editingHofEntry.birth_date ? (() => { const d = editingHofEntry.birth_date.split('-'); return d.length === 3 ? `${d[2]}/${d[1]}/${d[0]}` : ''; })() : '')}
-                      onChange={e => {
-                        const raw = e.target.value;
-                        setEditingHofEntry({ ...editingHofEntry, _birthDateDisplay: raw });
-                        const match = raw.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
-                        if (match) {
-                          const iso = `${match[3]}-${match[2].padStart(2, '0')}-${match[1].padStart(2, '0')}`;
-                          setEditingHofEntry((prev: any) => ({ ...prev, birth_date: iso, _birthDateDisplay: raw }));
-                        } else if (raw === '') {
-                          setEditingHofEntry((prev: any) => ({ ...prev, birth_date: null, _birthDateDisplay: '' }));
-                        }
+                  {/* Primary position - full width */}
+                  <div className="flex flex-wrap gap-1">
+                    {['GK','CB','LB','RB','LWB','RWB','CDM','CM','CAM','LM','RM','LW','RW','CF','ST'].map(pos => (
+                      <button key={pos} type="button" onClick={() => {
+                        const newPos = editingHofEntry.position === pos ? null : pos;
+                        const secs = (editingHofEntry.secondary_positions || '').split(',').filter(Boolean).filter(s => s !== pos);
+                        setEditingHofEntry({ ...editingHofEntry, position: newPos, secondary_positions: secs.join(',') || null });
                       }}
-                    />
-                    {editingHofEntry.birth_date && editingHofEntry._latestMatchDate && (
-                      <span className="text-[10px] text-gray-500">
-                        (Age: {Math.floor((new Date(editingHofEntry._latestMatchDate).getTime() - new Date(editingHofEntry.birth_date).getTime()) / (365.25 * 24 * 60 * 60 * 1000))})
-                      </span>
-                    )}
+                      className="px-2 py-1 rounded text-[10px] font-bold transition-all"
+                      style={{
+                        background: editingHofEntry.position === pos ? theme.primary : 'transparent',
+                        color: editingHofEntry.position === pos ? 'white' : '#6b7280',
+                        border: `1px solid ${editingHofEntry.position === pos ? theme.primary : '#374151'}`,
+                      }}>
+                        {pos}
+                      </button>
+                    ))}
                   </div>
+                  {/* Secondary positions */}
+                  {editingHofEntry.position && (
+                    <div className="flex flex-wrap gap-1 mt-1.5">
+                      <span className="text-[9px] text-gray-600 self-center mr-0.5">Also:</span>
+                      {['GK','CB','LB','RB','LWB','RWB','CDM','CM','CAM','LM','RM','LW','RW','CF','ST']
+                        .filter(p => p !== editingHofEntry.position)
+                        .map(pos => {
+                          const secs = (editingHofEntry.secondary_positions || '').split(',').filter(Boolean);
+                          const active = secs.includes(pos);
+                          return (
+                            <button key={pos} type="button" onClick={() => {
+                              const updated = active ? secs.filter(s => s !== pos) : [...secs, pos];
+                              setEditingHofEntry({ ...editingHofEntry, secondary_positions: updated.join(',') || null });
+                            }}
+                            className="px-1.5 py-0.5 rounded text-[9px] font-bold transition-all"
+                            style={{ background: active ? theme.primary + '25' : 'transparent', color: active ? theme.primary : '#4b5563', border: `1px solid ${active ? theme.primary + '50' : '#1f2937'}` }}>
+                              {pos}
+                            </button>
+                          );
+                        })}
+                    </div>
+                  )}
                 </div>
                 {/* Missing data alert */}
                 {(() => {
