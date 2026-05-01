@@ -16633,53 +16633,79 @@ export default function App() {
                   initial={{ scale: 0.9, opacity: 0 }}
                   animate={{ scale: 1, opacity: 1 }}
                   exit={{ scale: 0.9, opacity: 0 }}
-                  className="bg-[#12121c] rounded-2xl border border-gray-800 shadow-2xl max-w-md w-full max-h-[80vh] overflow-hidden"
+                  className="rounded-2xl max-w-md w-full max-h-[90vh] overflow-hidden flex flex-col"
+                  style={{ background: isDarkMode ? '#12121c' : '#ffffff', border: `1px solid ${theme.primary}33`, boxShadow: isDarkMode ? `0 0 60px ${theme.primary}18,0 20px 60px rgba(0,0,0,0.5)` : '0 8px 40px rgba(0,0,0,0.12)' }}
                   onClick={(e) => e.stopPropagation()}
                 >
-                  <div className="px-5 py-4 border-b border-gray-800 flex items-center justify-between">
-                    <h3 className="text-lg font-bold text-white flex items-center gap-2">
-                      <Activity className="w-5 h-5" style={{ color: theme.primary }} />
-                      {statDetailModal.label}
-                    </h3>
-                    <button onClick={() => setStatDetailModal(null)} className="text-gray-500 hover:text-white transition-colors">
-                      <X className="w-5 h-5" />
-                    </button>
+                  {/* Header with green tint */}
+                  <div className="px-5 py-4 flex items-center gap-3 flex-shrink-0 relative overflow-hidden"
+                    style={{ borderBottom: `1px solid ${isDarkMode ? '#1f2937' : '#dde3ec'}`, background: isDarkMode ? '#0d1a12' : '#dcf0e6' }}>
+                    <div className="w-10 h-10 rounded-xl flex items-center justify-center text-xl flex-shrink-0"
+                      style={{ background: theme.primary + '22', border: `1px solid ${theme.primary}44` }}>📊</div>
+                    <span className="font-black text-base flex-1" style={{ color: isDarkMode ? '#fff' : '#0f172a' }}>{statDetailModal.label}</span>
+                    <button onClick={() => setStatDetailModal(null)} className="w-8 h-8 rounded-lg flex items-center justify-center transition-all hover:bg-black/10 flex-shrink-0" style={{ color: isDarkMode ? '#4b5563' : '#94a3b8', fontSize: 20 }}>×</button>
                   </div>
-                  <div className="overflow-y-auto max-h-[60vh]">
+                  <div className="h-px flex-shrink-0" style={{ background: `linear-gradient(90deg,transparent,${theme.primary}88,transparent)` }} />
+                  <div className="overflow-y-auto flex-1" style={{ scrollbarWidth: 'none' }}>
                     {best ? (
                       <>
-                        {/* Best value */}
-                        <div className="px-5 py-4 bg-amber-500/5 border-b border-amber-500/20">
-                          <div className="text-[10px] text-amber-400 uppercase tracking-wider font-semibold mb-1 flex items-center gap-1">
-                            <Trophy className="w-3 h-3" /> {isCounter ? (statDetailModal.higherIsBetter ? 'Most in a Season' : 'Fewest in a Season (Best)') : 'All-Time Best'}
-                          </div>
-                          <div className="flex items-baseline gap-3">
-                            <span className="text-2xl font-extrabold text-amber-400">{formatValue(best.value)}</span>
-                            <span className="text-sm text-gray-400">{best.name}</span>
-                            <span className="text-[10px] text-gray-500 ml-auto">{best.matches} matches</span>
-                          </div>
-                          {best.extra && <div className="text-[10px] text-amber-400/70 mt-1">{best.extra}</div>}
-                        </div>
-                        {/* Per-season values */}
-                        <div className="px-5 py-3">
-                          <div className="text-[10px] text-gray-500 uppercase tracking-wider font-semibold mb-2">
-                            {isCounter ? 'Per-Season Totals' : 'Per-Season Averages'}
-                          </div>
-                          <div className="space-y-1.5">
-                            {sortedSeasons.map((s: any) => (
-                              <div key={s.name} className={cn("flex items-center justify-between px-3 py-2 rounded-lg", s.name === best.name ? "bg-amber-500/10 border border-amber-500/30" : "bg-[#0a0a15] border border-gray-800/50")}>
-                                <div>
-                                  <div className="text-sm font-medium text-white">{s.name}</div>
-                                  <div className="text-[10px] text-gray-500">{s.matches} matches{s.extra ? ` · ${s.extra}` : ''}</div>
-                                </div>
-                                <div className={cn("text-base font-bold", s.name === best.name ? "text-amber-400" : "text-white")}>{formatValue(s.value)}</div>
+                        {/* Best value — gold card */}
+                        <div className="mx-4 mt-4 mb-3 rounded-2xl border p-4 relative overflow-hidden"
+                          style={{ background: isDarkMode ? '#1a120a' : '#fffbf0', borderColor: '#f59e0b55' }}>
+                          <div className="absolute inset-0 pointer-events-none" style={{ background: 'radial-gradient(ellipse 80% 80% at 0% 50%, #f59e0b18, transparent 60%)' }} />
+                          <div className="relative z-10">
+                            <div className="flex items-center gap-1.5 mb-2">
+                              <span style={{ color: '#f59e0b' }}>🏆</span>
+                              <span className="text-[10px] font-black uppercase tracking-widest" style={{ color: '#f59e0b' }}>
+                                {isCounter ? (statDetailModal.higherIsBetter ? 'Most in a Season' : 'Fewest in a Season (Best)') : 'All-Time Best'}
+                              </span>
+                            </div>
+                            <div className="flex items-baseline gap-3">
+                              <span className="font-black leading-none" style={{ fontSize: 'clamp(2rem, 5vw, 2.6rem)', color: '#f59e0b', fontFamily: 'Georgia,serif' }}>{formatValue(best.value)}</span>
+                              <div>
+                                <div className="font-semibold" style={{ color: isDarkMode ? '#fff' : '#0f172a' }}>{best.name}</div>
+                                <div className="text-xs" style={{ color: isDarkMode ? '#4b5563' : '#94a3b8' }}>{best.matches} matches</div>
+                                {best.extra && <div className="text-xs font-bold mt-0.5" style={{ color: '#f59e0b' }}>{best.extra}</div>}
                               </div>
-                            ))}
+                            </div>
                           </div>
+                        </div>
+                        {/* Section label */}
+                        <div className="px-4 mb-2">
+                          <span className="text-[10px] uppercase tracking-widest font-semibold" style={{ color: isDarkMode ? '#4b5563' : '#94a3b8' }}>
+                            {isCounter ? 'Per-Season Totals' : 'Per-Season Averages'}
+                          </span>
+                        </div>
+                        {/* Per-season rows with progress bars */}
+                        <div className="px-4 pb-4 flex flex-col gap-2">
+                          {sortedSeasons.map((s: any, i: number) => {
+                            const maxVal = Math.max(...sortedSeasons.map((ss: any) => ss.value));
+                            const barW = maxVal > 0 ? Math.max((s.value / maxVal) * 100, 4) : 0;
+                            const isBest = s.name === best.name;
+                            return (
+                              <div key={s.name} className="rounded-2xl border overflow-hidden transition-all"
+                                style={{
+                                  background: isBest ? (isDarkMode ? '#1a120a' : '#fffbf0') : (isDarkMode ? '#070710' : '#e8eef5'),
+                                  borderColor: isBest ? '#f59e0b66' : (isDarkMode ? '#1f2937' : '#dde3ec'),
+                                  boxShadow: isBest ? (isDarkMode ? '0 0 16px #f59e0b22' : '0 2px 8px #f59e0b22') : 'none',
+                                }}>
+                                <div className="flex items-center px-4 py-3 gap-3">
+                                  <div className="flex-1 min-w-0">
+                                    <div className="font-bold text-sm" style={{ color: isDarkMode ? '#fff' : '#0f172a' }}>{s.name}</div>
+                                    <div className="text-xs mt-0.5" style={{ color: isDarkMode ? '#4b5563' : '#94a3b8' }}>{s.matches} matches{s.extra ? ` · ${s.extra}` : ''}</div>
+                                  </div>
+                                  <div className="font-black text-xl flex-shrink-0" style={{ color: isBest ? '#f59e0b' : (isDarkMode ? '#fff' : '#0f172a'), fontFamily: 'Georgia,serif' }}>{formatValue(s.value)}</div>
+                                </div>
+                                <div className="h-1 mx-4 mb-2 rounded-full overflow-hidden" style={{ background: isDarkMode ? '#1f2937' : '#dde3ec' }}>
+                                  <div className="h-full rounded-full" style={{ width: `${barW}%`, background: isBest ? 'linear-gradient(90deg, #f59e0b88, #f59e0b)' : `linear-gradient(90deg, ${theme.primary}55, ${theme.primary}88)` }} />
+                                </div>
+                              </div>
+                            );
+                          })}
                         </div>
                       </>
                     ) : (
-                      <div className="px-5 py-8 text-center text-gray-500 text-sm">
+                      <div className="px-5 py-8 text-center text-sm" style={{ color: isDarkMode ? '#4b5563' : '#94a3b8' }}>
                         No seasons have data for this stat yet.
                       </div>
                     )}
