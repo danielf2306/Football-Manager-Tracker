@@ -4828,7 +4828,7 @@ app.get('/api/teams/:teamName/overview', async (req, res) => {
     if (matchIds.length > 0) {
       const matchPlaceholders = matchIds.map(() => '?').join(',');
       allPlayerStats = await db.all(
-        `SELECT mps.*, p.name, p.position FROM match_player_stats mps
+        `SELECT mps.*, p.name, p.position, p.birth_date, p.secondary_positions FROM match_player_stats mps
          JOIN players p ON mps.player_id = p.id
          WHERE mps.match_id IN (${matchPlaceholders})`,
         ...matchIds) as any[];
@@ -4909,9 +4909,9 @@ app.get('/api/teams/:teamName/overview', async (req, res) => {
     const crossingAccuracy = totalCrossesTotal > 0 ? (totalCrossesCompleted / totalCrossesTotal) * 100 : 0;
 
     // Player all-time stats
-    const playerMap: Record<string, { name: string; playerId: number | null; position: string | null; goals: number; assists: number; matches: number; totalRating: number; ratedMatches: number }> = {};
+    const playerMap: Record<string, { name: string; playerId: number | null; position: string | null; secondary_positions: string | null; birth_date: string | null; goals: number; assists: number; matches: number; totalRating: number; ratedMatches: number }> = {};
     allPlayerStats.forEach((s: any) => {
-      if (!playerMap[s.name]) playerMap[s.name] = { name: s.name, playerId: s.player_id ?? null, position: s.position || null, goals: 0, assists: 0, matches: 0, totalRating: 0, ratedMatches: 0 };
+      if (!playerMap[s.name]) playerMap[s.name] = { name: s.name, playerId: s.player_id ?? null, position: s.position || null, secondary_positions: s.secondary_positions || null, birth_date: s.birth_date || null, goals: 0, assists: 0, matches: 0, totalRating: 0, ratedMatches: 0 };
       if (s.position && !playerMap[s.name].position) playerMap[s.name].position = s.position;
       if (s.player_id != null && playerMap[s.name].playerId == null) playerMap[s.name].playerId = s.player_id;
       playerMap[s.name].goals += s.goals;
