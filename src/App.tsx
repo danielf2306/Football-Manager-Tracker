@@ -2432,7 +2432,7 @@ export default function App() {
         throw new Error(responseData.error || `Server error: ${res.status}`);
       }
       
-      setSeasons([responseData, ...seasons]);
+      setSeasons(prev => [responseData, ...prev]);
 
       // Save competitions BEFORE setting selectedSeason, because the useEffect
       // triggered by setSelectedSeason calls fetchSeasonStats which reads competitions
@@ -3183,10 +3183,12 @@ export default function App() {
   };
 
   const compressImageFile = (file: File): Promise<string> => {
-    return new Promise<string>((resolve) => {
+    return new Promise<string>((resolve, reject) => {
       const reader = new FileReader();
+      reader.onerror = () => reject(new Error('Failed to read file'));
       reader.onloadend = () => {
         const img = new window.Image();
+        img.onerror = () => reject(new Error('Failed to load image'));
         img.onload = () => {
           const canvas = document.createElement('canvas');
           const MAX_WIDTH = 1600;
@@ -13518,7 +13520,7 @@ export default function App() {
               // Only show after mid-January - need at least one match dated Jan 15 or later (through July)
               const hasPostMidSeasonData = matches.some(m => {
                 if (!m.match_date) return false;
-                const dt = new Date(m.match_date);
+                const dt = new Date(m.match_date + 'T00:00:00');
                 if (isNaN(dt.getTime())) return false;
                 const month = dt.getMonth(); // 0 = Jan
                 const day = dt.getDate();
@@ -17582,9 +17584,9 @@ export default function App() {
                 {achievementsData && (
                   <div className="p-4 sm:p-6 border-b border-gray-800">
                     <div className="w-full bg-gray-800 rounded-full h-3 overflow-hidden">
-                      <motion.div initial={{ width: 0 }} animate={{ width: `${(achievementsData.unlocked / achievementsData.total) * 100}%` }} transition={{ duration: 1, delay: 0.3 }} className="h-full rounded-full bg-gradient-to-r from-amber-500 to-amber-400" />
+                      <motion.div initial={{ width: 0 }} animate={{ width: `${achievementsData.total > 0 ? (achievementsData.unlocked / achievementsData.total) * 100 : 0}%` }} transition={{ duration: 1, delay: 0.3 }} className="h-full rounded-full bg-gradient-to-r from-amber-500 to-amber-400" />
                     </div>
-                    <p className="text-[10px] text-gray-500 mt-1 text-center">{Math.round((achievementsData.unlocked / achievementsData.total) * 100)}% Complete</p>
+                    <p className="text-[10px] text-gray-500 mt-1 text-center">{achievementsData.total > 0 ? Math.round((achievementsData.unlocked / achievementsData.total) * 100) : 0}% Complete</p>
                   </div>
                 )}
                 <div className="p-4 sm:p-6 space-y-2 max-h-[60vh] overflow-y-auto">
@@ -18126,7 +18128,7 @@ export default function App() {
                       // Stats grid
                       const stats = [
                         { label: 'MATCHES', value: String(matches.length) },
-                        { label: 'WIN RATE', value: `${(wins / matches.length * 100).toFixed(0)}%` },
+                        { label: 'WIN RATE', value: matches.length > 0 ? `${(wins / matches.length * 100).toFixed(0)}%` : '0%' },
                         { label: 'CLEAN SHEETS', value: String(matches.filter(m => m.goals_against === 0).length) },
                         { label: 'AVG POSSESSION', value: teamStats.average_possession ? `${teamStats.average_possession}%` : '-' },
                         { label: 'AVG XG', value: teamStats.xg || '-' },
@@ -18573,7 +18575,7 @@ GOOGLE_API_KEY=your_api_key`}
                 <div className="h-px" style={{ background: `linear-gradient(90deg,transparent,#f9731655,transparent)` }} />
                 <div className="p-4 sm:p-6 space-y-3 max-h-[70vh] overflow-y-auto">
                   {(() => {
-                    const sortedMatches = [...matches].sort((a, b) => new Date(b.match_date).getTime() - new Date(a.match_date).getTime());
+                    const sortedMatches = [...matches].sort((a, b) => (new Date(b.match_date ? b.match_date + 'T00:00:00' : 0).getTime() || 0) - (new Date(a.match_date ? a.match_date + 'T00:00:00' : 0).getTime() || 0));
                     const last5 = sortedMatches.slice(0, 5);
                     if (last5.length === 0) return <p className="text-sm text-gray-500 text-center py-8">No matches yet</p>;
 
@@ -18787,8 +18789,8 @@ GOOGLE_API_KEY=your_api_key`}
                     const styleColor = playingStyle === 'Dominant' ? '#10b981' : playingStyle === 'Balanced' ? '#f59e0b' : '#ef4444';
 
                     // Home vs Away
-                    const homeMatches = matches.filter(m => m.venue === 'home' || m.venue === 'Home');
-                    const awayMatches = matches.filter(m => m.venue === 'away' || m.venue === 'Away');
+                    const homeMatches = matches.filter(m => (m.venue || 'home') === 'home');
+                    const awayMatches = matches.filter(m => m.venue === 'away');
                     const homeW = homeMatches.filter(m => m.goals_for > m.goals_against).length;
                     const homeD = homeMatches.filter(m => m.goals_for === m.goals_against).length;
                     const homeL = homeMatches.filter(m => m.goals_for < m.goals_against).length;
