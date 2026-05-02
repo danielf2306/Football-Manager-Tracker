@@ -1535,6 +1535,8 @@ export default function App() {
   // Manager suggestions for edit modal
   const [managerSuggestions, setManagerSuggestions] = useState<{ opponentManagers: string[]; allManagers: string[] }>({ opponentManagers: [], allManagers: [] });
   const [showManagerSuggestions, setShowManagerSuggestions] = useState(false);
+  const [stadiumSuggestions, setStadiumSuggestions] = useState<any[]>([]);
+  const [showStadiumSuggestions, setShowStadiumSuggestions] = useState(false);
 
   // Undo toast for deletions
   const [undoToast, setUndoToast] = useState<{
@@ -3434,6 +3436,14 @@ export default function App() {
     } catch (e) {
       console.error('Failed to fetch manager suggestions:', e);
     }
+  };
+
+  const fetchStadiumSuggestions = async () => {
+    try {
+      const res = await fetch('/api/stadiums');
+      const data = await res.json();
+      setStadiumSuggestions(Array.isArray(data) ? data : []);
+    } catch (e) { console.error('Failed to fetch stadium suggestions:', e); }
   };
 
   const handleBulkDeleteMatches = async () => {
@@ -9064,6 +9074,32 @@ export default function App() {
                           </button>
                         ))}
                       </div>
+                    </div>
+                    <div className="space-y-2 relative">
+                      <label className="text-sm font-semibold text-gray-400">Stadium</label>
+                      <input
+                        type="text"
+                        placeholder="e.g., Sammy Ofer Stadium"
+                        className="w-full border border-gray-600 bg-[#0f0f1a] text-white rounded-md px-3 py-2 focus:ring-2 focus:ring-emerald-500 outline-none placeholder-gray-500"
+                        value={editingMatch.stadium || ''}
+                        onChange={(e) => { setEditingMatch({...editingMatch, stadium: e.target.value}); setShowStadiumSuggestions(true); }}
+                        onFocus={() => { if (!stadiumSuggestions.length) fetchStadiumSuggestions(); setShowStadiumSuggestions(true); }}
+                        onBlur={() => setTimeout(() => setShowStadiumSuggestions(false), 200)}
+                      />
+                      {showStadiumSuggestions && stadiumSuggestions.length > 0 && (() => {
+                        const filtered = stadiumSuggestions.filter((s: any) => !editingMatch.stadium || s.name.toLowerCase().includes((editingMatch.stadium || '').toLowerCase()));
+                        if (filtered.length === 0) return null;
+                        return (
+                          <div className="absolute z-20 w-full mt-1 bg-[#0f0f1a] border border-gray-600 rounded-md shadow-xl max-h-48 overflow-y-auto">
+                            {filtered.slice(0, 10).map((s: any) => (
+                              <button key={`${s.name}-${s.city}`} type="button" className="w-full text-left px-3 py-2 text-sm text-white hover:bg-gray-800 transition-colors"
+                                onMouseDown={(e) => { e.preventDefault(); setEditingMatch({...editingMatch, stadium: s.name}); setShowStadiumSuggestions(false); }}>
+                                🏟️ {s.name} <span className="text-gray-500 text-xs">({s.city}, {s.country})</span>
+                              </button>
+                            ))}
+                          </div>
+                        );
+                      })()}
                     </div>
                     <div className="grid grid-cols-2 gap-2">
                       <div className="space-y-2">
@@ -17169,6 +17205,7 @@ export default function App() {
                       <div className="flex items-center gap-3 text-xs" style={{ color: isDarkMode ? '#4b5563' : '#94a3b8' }}>
                         {vm.match_date && <span>{new Date(vm.match_date + 'T00:00:00').toLocaleDateString('en-GB')}</span>}
                         {vm.venue && <span className="capitalize">{vm.venue === 'home' ? '🏠 Home' : vm.venue === 'away' ? '✈️ Away' : '📍 Neutral'}</span>}
+                        {vm.stadium && <span>🏟️ {vm.stadium}</span>}
                       </div>
                       <span className="text-[10px]" style={{ color: isDarkMode ? '#4b5563' : '#94a3b8' }}>{currentIdx + 1} / {sortedForNav.length}</span>
                     </div>
