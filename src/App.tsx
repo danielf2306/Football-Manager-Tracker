@@ -9051,6 +9051,19 @@ export default function App() {
                         value={editingMatch.opponent_formation || ''}
                         onChange={(e) => setEditingMatch({...editingMatch, opponent_formation: e.target.value})}
                       />
+                      <div className="flex flex-wrap gap-1.5 mt-1.5">
+                        {['4-4-2', '4-3-3', '4-2-3-1', '4-1-2-3', '4-5-1', '4-4-2 Diamond', '3-5-2', '3-4-3', '3-4-2-1', '5-3-2', '5-4-1'].map(f => (
+                          <button key={f} type="button" onClick={() => setEditingMatch({...editingMatch, opponent_formation: f})}
+                            className="px-2 py-1 rounded text-[10px] font-bold transition-all"
+                            style={{
+                              background: editingMatch.opponent_formation === f ? theme.primary : 'transparent',
+                              color: editingMatch.opponent_formation === f ? 'white' : (isDarkMode ? '#6b7280' : '#475569'),
+                              border: `1px solid ${editingMatch.opponent_formation === f ? theme.primary : (isDarkMode ? '#374151' : '#d1d5db')}`,
+                            }}>
+                            {f}
+                          </button>
+                        ))}
+                      </div>
                     </div>
                     <div className="grid grid-cols-2 gap-2">
                       <div className="space-y-2">

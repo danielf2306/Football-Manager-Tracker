@@ -3365,32 +3365,47 @@ app.post('/api/upload-stats', async (req, res) => {
       }
     }
 
-    // Normalize names: strip "X. " initial prefix unless there are multiple players with that last name
-    // (e.g. "M. Bernal" -> "Bernal" if only one Bernal exists, but keep "M. Stoinov" if there are multiple Stoinovs)
+    // Normalize names: strip "X. " initial prefix unless there are genuinely multiple distinct players with that last name
     {
       const dbPlayersForInitial = await db.all('SELECT name FROM players') as { name: string }[];
-      const lastNameCount: Record<string, number> = {};
-      // Count occurrences of last names in DB (the part after "X. " if initial exists, else whole name)
+      const dbNames = new Set(dbPlayersForInitial.map(p => p.name));
+      const dbLastNames: Record<string, Set<string>> = {};
       for (const p of dbPlayersForInitial) {
         const m = p.name.match(/^[A-Za-z]\.\s*(.+)$/);
         const lastName = (m ? m[1] : p.name).toLowerCase();
-        lastNameCount[lastName] = (lastNameCount[lastName] || 0) + 1;
+        if (!dbLastNames[lastName]) dbLastNames[lastName] = new Set();
+        dbLastNames[lastName].add(p.name);
       }
       // Also count in the current OCR batch
+      const ocrLastNames: Record<string, Set<string>> = {};
       for (const n of allPlayerNames) {
         const m = n.match(/^[A-Za-z]\.\s*(.+)$/);
         const lastName = (m ? m[1] : n).toLowerCase();
-        lastNameCount[lastName] = (lastNameCount[lastName] || 0) + 1;
+        if (!ocrLastNames[lastName]) ocrLastNames[lastName] = new Set();
+        ocrLastNames[lastName].add(n);
       }
 
-      const renames: Array<[string, string]> = []; // [oldName, newName]
+      const renames: Array<[string, string]> = [];
       for (const ocrName of [...allPlayerNames]) {
         const m = ocrName.match(/^([A-Za-z])\.\s*(.+)$/);
         if (!m) continue;
         const lastName = m[2];
-        const count = lastNameCount[lastName.toLowerCase()] || 0;
-        // Only strip if this is the ONLY player with that last name
-        if (count <= 1) {
+        const lc = lastName.toLowerCase();
+        // If the DB already has the plain surname (e.g. "Jeltsch"), always strip the initial
+        if (dbNames.has(lastName)) {
+          renames.push([ocrName, lastName]);
+          continue;
+        }
+        // Count distinct players with this last name (across DB + OCR, deduped)
+        const allWithLastName = new Set([...(dbLastNames[lc] || []), ...(ocrLastNames[lc] || [])]);
+        // Remove the current OCR name from the set to see if anyone ELSE shares this last name
+        allWithLastName.delete(ocrName);
+        const othersExist = [...allWithLastName].some(n => {
+          const om = n.match(/^([A-Za-z])\.\s*(.+)$/);
+          const otherInitial = om ? om[1] : null;
+          return otherInitial && otherInitial !== m[1];
+        });
+        if (!othersExist) {
           renames.push([ocrName, lastName]);
         }
       }
