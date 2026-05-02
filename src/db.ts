@@ -543,7 +543,7 @@ const KNOWN_CLUBS_SEED: { name: string; league: string; country: string }[] = [
 ];
 
 const STADIUMS_SEED: { name: string; city: string; country: string; capacity: number; team_name: string }[] = [
-  // Israel
+  // Israel — Major
   { name: 'Sammy Ofer Stadium', city: 'Haifa', country: 'Israel', capacity: 30780, team_name: 'מכבי חיפה' },
   { name: 'Bloomfield Stadium', city: 'Tel Aviv', country: 'Israel', capacity: 29400, team_name: 'הפועל תל אביב' },
   { name: 'Turner Stadium', city: 'Beer Sheva', country: 'Israel', capacity: 16126, team_name: 'הפועל באר שבע' },
@@ -556,6 +556,34 @@ const STADIUMS_SEED: { name: string; city: string; country: string; capacity: nu
   { name: 'Green Stadium', city: 'Hadera', country: 'Israel', capacity: 8500, team_name: 'הפועל חדרה' },
   { name: 'Yud-Alef Stadium', city: 'Ashdod', country: 'Israel', capacity: 7800, team_name: 'מ.ס אשדוד' },
   { name: 'Ramat Gan Stadium', city: 'Ramat Gan', country: 'Israel', capacity: 15000, team_name: 'בני יהודה' },
+  // Israel — Additional
+  { name: 'Toto Turner Stadium', city: 'Beer Sheva', country: 'Israel', capacity: 16126, team_name: 'הפועל באר שבע' },
+  { name: 'Ness Ziona Stadium', city: 'Ness Ziona', country: 'Israel', capacity: 3500, team_name: 'סקציה נס ציונה' },
+  { name: 'Lod Municipal Stadium', city: 'Lod', country: 'Israel', capacity: 6000, team_name: 'הפועל כפר שלם' },
+  { name: 'Alapot Stadium', city: 'Acre', country: 'Israel', capacity: 5000, team_name: 'הפועל עכו' },
+  { name: 'Haberfeld Stadium', city: 'Rishon LeZion', country: 'Israel', capacity: 4500, team_name: 'הפועל ראשון לציון' },
+  { name: 'Vasermil Stadium', city: 'Beer Sheva', country: 'Israel', capacity: 5000, team_name: 'הפועל באר שבע' },
+  { name: 'Winter Stadium', city: 'Raanana', country: 'Israel', capacity: 3000, team_name: 'הפועל רעננה' },
+  { name: 'Herzliya Municipal Stadium', city: 'Herzliya', country: 'Israel', capacity: 5000, team_name: 'הפועל הרצליה' },
+  { name: 'Grundman Stadium', city: 'Ramat HaSharon', country: 'Israel', capacity: 4000, team_name: 'הפועל רמת השרון' },
+  { name: 'Afula Municipal Stadium', city: 'Afula', country: 'Israel', capacity: 5000, team_name: 'הפועל עפולה' },
+  { name: 'Nazareth Illit Stadium', city: 'Nof HaGalil', country: 'Israel', capacity: 5000, team_name: 'מכבי נצרת עילית' },
+  { name: 'Tiberias Municipal Stadium', city: 'Tiberias', country: 'Israel', capacity: 5000, team_name: 'עירוני טבריה' },
+  { name: 'Ramla Municipal Stadium', city: 'Ramla', country: 'Israel', capacity: 6000, team_name: 'הפועל רמלה' },
+  { name: 'Givat Olga Stadium', city: 'Hadera', country: 'Israel', capacity: 3000, team_name: 'הפועל חדרה' },
+  { name: 'Levita Stadium', city: 'Bnei Yehuda', country: 'Israel', capacity: 3000, team_name: 'בני יהודה' },
+  { name: 'Yehud Municipal Stadium', city: 'Yehud', country: 'Israel', capacity: 3000, team_name: 'מכבי יהוד' },
+  { name: 'Bat Yam Municipal Stadium', city: 'Bat Yam', country: 'Israel', capacity: 4000, team_name: 'הפועל בת ים' },
+  { name: 'Kfar Saba Stadium', city: 'Kfar Saba', country: 'Israel', capacity: 5200, team_name: 'הפועל כפר סבא' },
+  { name: 'Sar-Tov Stadium', city: 'Ramat Gan', country: 'Israel', capacity: 3500, team_name: 'הפועל רמת גן' },
+  { name: 'Jaffa Stadium', city: 'Jaffa', country: 'Israel', capacity: 3000, team_name: 'מכבי יפו' },
+  { name: 'Dimona Stadium', city: 'Dimona', country: 'Israel', capacity: 3000, team_name: 'הפועל דימונה' },
+  { name: 'Eilat Stadium', city: 'Eilat', country: 'Israel', capacity: 3000, team_name: 'הפועל אילת' },
+  { name: 'Acre Municipal Stadium', city: 'Acre', country: 'Israel', capacity: 3500, team_name: 'מכבי עכו' },
+  { name: 'Petah Tikva Municipal Stadium', city: 'Petah Tikva', country: 'Israel', capacity: 7000, team_name: 'הפועל פתח תקווה' },
+  { name: 'Beit Shean Stadium', city: 'Beit Shean', country: 'Israel', capacity: 3000, team_name: 'הפועל בית שאן' },
+  { name: 'Kiryat Ata Stadium', city: 'Kiryat Ata', country: 'Israel', capacity: 3000, team_name: 'מכבי קריית אתא' },
+  { name: 'Ashkelon Municipal Stadium', city: 'Ashkelon', country: 'Israel', capacity: 5500, team_name: 'הפועל אשקלון' },
   // England
   { name: 'Old Trafford', city: 'Manchester', country: 'England', capacity: 74310, team_name: 'Manchester United' },
   { name: 'Anfield', city: 'Liverpool', country: 'England', capacity: 61276, team_name: 'Liverpool' },

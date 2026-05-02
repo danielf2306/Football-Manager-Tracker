@@ -2689,18 +2689,22 @@ app.put('/api/matches/:id', async (req, res) => {
       }
     }
 
-    // Stadium auto-propagation
+    // Stadium: auto-add to DB if not exists + propagation
     if (stadium) {
+      try {
+        const existing = await db.get('SELECT id FROM stadiums WHERE name = ?', stadium);
+        if (!existing) {
+          await db.run('INSERT INTO stadiums (name, is_active) VALUES (?, 1)', stadium);
+        }
+      } catch (_) {}
       try {
         const currentMatch = await db.get('SELECT season_id, venue, opponent FROM matches WHERE id = ?', matchId) as any;
         if (currentMatch) {
           if (currentMatch.venue === 'home') {
-            // Home stadium → propagate to all home matches in same tenure
             await db.run(`UPDATE matches SET stadium = ? WHERE id != ? AND venue = 'home' AND (stadium IS NULL OR stadium = '')
               AND season_id IN (SELECT s.id FROM seasons s WHERE s.tenure_id = (SELECT s2.tenure_id FROM seasons s2 WHERE s2.id = ?))`,
               stadium, matchId, currentMatch.season_id);
           } else if (currentMatch.venue === 'away') {
-            // Away stadium → propagate to other away matches vs same opponent
             await db.run(`UPDATE matches SET stadium = ? WHERE id != ? AND opponent = ? AND venue = 'away' AND (stadium IS NULL OR stadium = '')`,
               stadium, matchId, currentMatch.opponent);
           }
@@ -3870,8 +3874,12 @@ app.post('/api/upload-stats', async (req, res) => {
             console.error('Error propagating opponent_manager/formation on upload:', propagateError);
           }
         }
-        // Stadium propagation on upload
+        // Stadium: auto-add to DB + propagation on upload
         if (data.stadium) {
+          try {
+            const existingStadium = await db.get('SELECT id FROM stadiums WHERE name = ?', data.stadium);
+            if (!existingStadium) await db.run('INSERT INTO stadiums (name, is_active) VALUES (?, 1)', data.stadium);
+          } catch (_) {}
           try {
             const currentMatch = await db.get('SELECT season_id, venue, opponent FROM matches WHERE id = ?', insertedMatchId) as any;
             if (currentMatch) {
