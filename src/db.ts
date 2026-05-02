@@ -550,7 +550,7 @@ const STADIUMS_SEED: { name: string; city: string; country: string; capacity: nu
   { name: 'Teddy Stadium', city: 'Jerusalem', country: 'Israel', capacity: 31733, team_name: 'בית"ר ירושלים / הפועל ירושלים' },
   { name: 'Netanya Stadium', city: 'Netanya', country: 'Israel', capacity: 13610, team_name: 'מכבי נתניה' },
   { name: 'HaMoshava Stadium', city: 'Petah Tikva', country: 'Israel', capacity: 11500, team_name: 'מכבי פתח תקווה / הפועל פתח תקווה' },
-  { name: 'Municipal Stadium', city: 'Kiryat Shmona', country: 'Israel', capacity: 5300, team_name: 'עירוני קריית שמונה' },
+  { name: 'Kiryat Shmona Stadium', city: 'Kiryat Shmona', country: 'Israel', capacity: 5300, team_name: 'עירוני קריית שמונה' },
   { name: 'Doha Stadium', city: 'Sakhnin', country: 'Israel', capacity: 8500, team_name: 'בני סכנין' },
   { name: 'Green Stadium', city: 'Nof HaGalil', country: 'Israel', capacity: 8500, team_name: 'הפועל נוף הגליל / עירוני טבריה / בני ריינה' },
   { name: 'Yud-Alef Stadium', city: 'Ashdod', country: 'Israel', capacity: 7800, team_name: 'מ.ס אשדוד' },
