@@ -81,6 +81,7 @@ const PG_SCHEMA = `
     venue TEXT DEFAULT 'home',
     opponent_manager TEXT,
     opponent_formation TEXT,
+    stadium TEXT,
     has_advanced_stats INTEGER DEFAULT 1,
     FOREIGN KEY (season_id) REFERENCES seasons (id)
   );
@@ -223,6 +224,17 @@ const PG_SCHEMA = `
     league TEXT,
     country TEXT
   );
+
+  CREATE TABLE IF NOT EXISTS stadiums (
+    id SERIAL PRIMARY KEY,
+    name TEXT NOT NULL,
+    city TEXT,
+    country TEXT,
+    capacity INTEGER,
+    team_name TEXT,
+    is_active INTEGER DEFAULT 1,
+    UNIQUE(name, city)
+  );
 `;
 
 // ─── SQLite Schema (base tables, migrations add columns) ────────────────────
@@ -364,6 +376,7 @@ const SQLITE_MIGRATIONS = [
   { sql: 'ALTER TABLE match_player_stats ADD COLUMN position TEXT', label: 'mps_position' },
   { sql: 'ALTER TABLE players ADD COLUMN birth_date TEXT', label: 'birth_date' },
   { sql: 'ALTER TABLE players ADD COLUMN secondary_positions TEXT', label: 'secondary_positions' },
+  { sql: 'ALTER TABLE matches ADD COLUMN stadium TEXT', label: 'stadium' },
 ];
 
 // Hall of Fame table creation (separate because it's a full CREATE TABLE, not ALTER)
@@ -458,6 +471,17 @@ const LEAGUE_TABLE_SCHEMA = `
     league TEXT,
     country TEXT
   );
+
+  CREATE TABLE IF NOT EXISTS stadiums (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    city TEXT,
+    country TEXT,
+    capacity INTEGER,
+    team_name TEXT,
+    is_active INTEGER DEFAULT 1,
+    UNIQUE(name, city)
+  );
 `;
 
 // Maccabi Haifa historical seed data
@@ -516,6 +540,54 @@ const KNOWN_CLUBS_SEED: { name: string; league: string; country: string }[] = [
   ...['Galatasaray', 'Fenerbahce', 'Besiktas', 'Trabzonspor', 'Istanbul Basaksehir', 'Antalyaspor', 'Adana Demirspor', 'Konyaspor', 'Alanyaspor', 'Sivasspor', 'Kasimpasa', 'Hatayspor', 'Kayserispor', 'Gaziantep', 'Rizespor', 'Samsunspor', 'Pendikspor', 'Fatih Karagumruk'].map(n => ({ name: n, league: 'Turkish Süper Lig', country: 'Turkey' })),
   // Israeli Premier League
   ...['מכבי חיפה', 'מכבי תל אביב', 'הפועל באר שבע', 'בית"ר ירושלים', 'הפועל תל אביב', 'מכבי נתניה', 'הפועל חיפה', 'עירוני קריית שמונה', 'בני סכנין', 'מכבי פתח תקווה', 'הפועל ירושלים', 'מ.ס אשדוד', 'הפועל חדרה', 'הפועל פתח תקווה', 'בני יהודה', 'עירוני טבריה'].map(n => ({ name: n, league: "Ligat Ha'Al", country: 'Israel' })),
+];
+
+const STADIUMS_SEED: { name: string; city: string; country: string; capacity: number; team_name: string }[] = [
+  // Israel
+  { name: 'Sammy Ofer Stadium', city: 'Haifa', country: 'Israel', capacity: 30780, team_name: 'מכבי חיפה' },
+  { name: 'Bloomfield Stadium', city: 'Tel Aviv', country: 'Israel', capacity: 29400, team_name: 'הפועל תל אביב' },
+  { name: 'Turner Stadium', city: 'Beer Sheva', country: 'Israel', capacity: 16126, team_name: 'הפועל באר שבע' },
+  { name: 'Teddy Stadium', city: 'Jerusalem', country: 'Israel', capacity: 31733, team_name: 'בית"ר ירושלים' },
+  { name: 'Netanya Stadium', city: 'Netanya', country: 'Israel', capacity: 13610, team_name: 'מכבי נתניה' },
+  { name: 'HaMoshava Stadium', city: 'Petah Tikva', country: 'Israel', capacity: 11500, team_name: 'מכבי פתח תקווה' },
+  { name: 'Doha Stadium', city: 'Haifa', country: 'Israel', capacity: 14002, team_name: 'הפועל חיפה' },
+  { name: 'Municipal Stadium', city: 'Kiryat Shmona', country: 'Israel', capacity: 5300, team_name: 'עירוני קריית שמונה' },
+  { name: 'Doha Stadium', city: 'Sakhnin', country: 'Israel', capacity: 8500, team_name: 'בני סכנין' },
+  { name: 'Green Stadium', city: 'Hadera', country: 'Israel', capacity: 8500, team_name: 'הפועל חדרה' },
+  { name: 'Yud-Alef Stadium', city: 'Ashdod', country: 'Israel', capacity: 7800, team_name: 'מ.ס אשדוד' },
+  { name: 'Ramat Gan Stadium', city: 'Ramat Gan', country: 'Israel', capacity: 15000, team_name: 'בני יהודה' },
+  // England
+  { name: 'Old Trafford', city: 'Manchester', country: 'England', capacity: 74310, team_name: 'Manchester United' },
+  { name: 'Anfield', city: 'Liverpool', country: 'England', capacity: 61276, team_name: 'Liverpool' },
+  { name: 'Emirates Stadium', city: 'London', country: 'England', capacity: 60704, team_name: 'Arsenal' },
+  { name: 'Stamford Bridge', city: 'London', country: 'England', capacity: 40343, team_name: 'Chelsea' },
+  { name: 'Etihad Stadium', city: 'Manchester', country: 'England', capacity: 53400, team_name: 'Manchester City' },
+  { name: 'Tottenham Hotspur Stadium', city: 'London', country: 'England', capacity: 62850, team_name: 'Tottenham' },
+  // Spain
+  { name: 'Santiago Bernabeu', city: 'Madrid', country: 'Spain', capacity: 81044, team_name: 'Real Madrid' },
+  { name: 'Camp Nou', city: 'Barcelona', country: 'Spain', capacity: 99354, team_name: 'Barcelona' },
+  { name: 'Wanda Metropolitano', city: 'Madrid', country: 'Spain', capacity: 68456, team_name: 'Atletico Madrid' },
+  // Germany
+  { name: 'Allianz Arena', city: 'Munich', country: 'Germany', capacity: 75024, team_name: 'Bayern Munich' },
+  { name: 'Signal Iduna Park', city: 'Dortmund', country: 'Germany', capacity: 81365, team_name: 'Borussia Dortmund' },
+  // Italy
+  { name: 'San Siro', city: 'Milan', country: 'Italy', capacity: 75923, team_name: 'AC Milan' },
+  { name: 'Allianz Stadium', city: 'Turin', country: 'Italy', capacity: 41507, team_name: 'Juventus' },
+  { name: 'Stadio Diego Armando Maradona', city: 'Naples', country: 'Italy', capacity: 54726, team_name: 'Napoli' },
+  // France
+  { name: 'Parc des Princes', city: 'Paris', country: 'France', capacity: 47929, team_name: 'Paris Saint-Germain' },
+  // Netherlands
+  { name: 'Johan Cruyff Arena', city: 'Amsterdam', country: 'Netherlands', capacity: 55865, team_name: 'Ajax' },
+  { name: 'De Kuip', city: 'Rotterdam', country: 'Netherlands', capacity: 47500, team_name: 'Feyenoord' },
+  // Portugal
+  { name: 'Estadio da Luz', city: 'Lisbon', country: 'Portugal', capacity: 64642, team_name: 'Benfica' },
+  { name: 'Estadio do Dragao', city: 'Porto', country: 'Portugal', capacity: 50033, team_name: 'Porto' },
+  // Scotland
+  { name: 'Celtic Park', city: 'Glasgow', country: 'Scotland', capacity: 60411, team_name: 'Celtic' },
+  { name: 'Ibrox Stadium', city: 'Glasgow', country: 'Scotland', capacity: 50817, team_name: 'Rangers' },
+  // Turkey
+  { name: 'Turk Telekom Stadium', city: 'Istanbul', country: 'Turkey', capacity: 52695, team_name: 'Galatasaray' },
+  { name: 'Sukru Saracoglu Stadium', city: 'Istanbul', country: 'Turkey', capacity: 50530, team_name: 'Fenerbahce' },
 ];
 
 // ─── Data Migrations (venue/competition name translations) ──────────────────
@@ -600,6 +672,21 @@ async function initSqliteDb(): Promise<Db> {
     console.warn('[db] Known clubs seed error:', e.message);
   }
 
+  // Seed stadiums if empty
+  try {
+    const stadiumCount = sqliteDb.prepare('SELECT COUNT(*) as count FROM stadiums').get() as any;
+    if (stadiumCount.count === 0 && STADIUMS_SEED.length > 0) {
+      const insertStadium = sqliteDb.prepare('INSERT OR IGNORE INTO stadiums (name, city, country, capacity, team_name) VALUES (?, ?, ?, ?, ?)');
+      const insertAll = sqliteDb.transaction(() => {
+        STADIUMS_SEED.forEach(s => insertStadium.run(s.name, s.city, s.country, s.capacity, s.team_name));
+      });
+      insertAll();
+      console.log(`[db] Seeded ${STADIUMS_SEED.length} stadiums`);
+    }
+  } catch (e: any) {
+    console.warn('[db] Stadiums seed error:', e.message);
+  }
+
   // Run column migrations
   for (const migration of SQLITE_MIGRATIONS) {
     try {
@@ -613,7 +700,7 @@ async function initSqliteDb(): Promise<Db> {
 
   // Verify migration columns exist
   const expectedColumns: Record<string, string[]> = {
-    matches: ['match_date', 'shots_on_target', 'total_shots', 'penalties_won', 'penalties_scored', 'corners', 'fouls', 'crosses_completed', 'crosses_total', 'clear_cut_chances', 'pass_accuracy', 'woodwork', 'final_third_passes', 'offsides', 'own_goals', 'venue', 'opponent_manager', 'opponent_formation', 'has_advanced_stats'],
+    matches: ['match_date', 'shots_on_target', 'total_shots', 'penalties_won', 'penalties_scored', 'corners', 'fouls', 'crosses_completed', 'crosses_total', 'clear_cut_chances', 'pass_accuracy', 'woodwork', 'final_third_passes', 'offsides', 'own_goals', 'venue', 'opponent_manager', 'opponent_formation', 'has_advanced_stats', 'stadium'],
     players: ['position', 'retired', 'birth_date', 'secondary_positions'],
     seasons: ['team_name', 'team_color'],
     match_player_stats: ['rating', 'yellow_cards', 'red_cards', 'position'],
@@ -746,6 +833,11 @@ export async function initPgDb(): Promise<Db> {
     if (!e.message?.includes('already exists')) console.warn('[db] PG migration warning:', e.message);
   }
 
+  // Add stadium to matches
+  try { await db.run('ALTER TABLE matches ADD COLUMN IF NOT EXISTS stadium TEXT'); } catch (e: any) {
+    if (!e.message?.includes('already exists')) console.warn('[db] PG migration warning:', e.message);
+  }
+
   // Add transfer info columns to players
   for (const col of ['signed_from TEXT', 'transfer_type TEXT', 'transfer_fee TEXT', 'signed_season_id INTEGER', 'left_to TEXT', 'departure_type TEXT', 'departure_fee TEXT']) {
     try {
@@ -834,6 +926,19 @@ export async function initPgDb(): Promise<Db> {
     }
   } catch (e: any) {
     console.warn('[db] PG known clubs seed error:', e.message);
+  }
+
+  // Seed stadiums if empty
+  try {
+    const stadiumCount = await db.get('SELECT COUNT(*) as count FROM stadiums') as any;
+    if ((stadiumCount?.count ?? 0) == 0 && STADIUMS_SEED.length > 0) {
+      for (const s of STADIUMS_SEED) {
+        await db.run('INSERT INTO stadiums (name, city, country, capacity, team_name) VALUES (?, ?, ?, ?, ?) ON CONFLICT (name, city) DO NOTHING', s.name, s.city, s.country, s.capacity, s.team_name);
+      }
+      console.log(`[db] Seeded ${STADIUMS_SEED.length} stadiums to PostgreSQL`);
+    }
+  } catch (e: any) {
+    console.warn('[db] PG stadiums seed error:', e.message);
   }
 
   // Run data migrations (safe to run on empty DB)
