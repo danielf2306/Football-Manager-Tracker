@@ -3365,24 +3365,18 @@ app.post('/api/upload-stats', async (req, res) => {
       }
     }
 
-    // Normalize names: strip "X. " initial prefix unless there are genuinely multiple distinct players with that last name
+    // Normalize names: ALWAYS strip "X. " initial prefix from OCR names.
+    // Exception: keep initials only when the SAME OCR batch has two players with the same last name but different initials.
     {
-      const dbPlayersForInitial = await db.all('SELECT name FROM players') as { name: string }[];
-      const dbNames = new Set(dbPlayersForInitial.map(p => p.name));
-      const dbLastNames: Record<string, Set<string>> = {};
-      for (const p of dbPlayersForInitial) {
-        const m = p.name.match(/^[A-Za-z]\.\s*(.+)$/);
-        const lastName = (m ? m[1] : p.name).toLowerCase();
-        if (!dbLastNames[lastName]) dbLastNames[lastName] = new Set();
-        dbLastNames[lastName].add(p.name);
-      }
-      // Also count in the current OCR batch
-      const ocrLastNames: Record<string, Set<string>> = {};
+      // Collect all last names from current OCR batch that have initials
+      const ocrInitialsByLastName: Record<string, Set<string>> = {};
       for (const n of allPlayerNames) {
-        const m = n.match(/^[A-Za-z]\.\s*(.+)$/);
-        const lastName = (m ? m[1] : n).toLowerCase();
-        if (!ocrLastNames[lastName]) ocrLastNames[lastName] = new Set();
-        ocrLastNames[lastName].add(n);
+        const m = n.match(/^([A-Za-z])\.\s*(.+)$/);
+        if (m) {
+          const lc = m[2].toLowerCase();
+          if (!ocrInitialsByLastName[lc]) ocrInitialsByLastName[lc] = new Set();
+          ocrInitialsByLastName[lc].add(m[1]);
+        }
       }
 
       const renames: Array<[string, string]> = [];
@@ -3391,22 +3385,24 @@ app.post('/api/upload-stats', async (req, res) => {
         if (!m) continue;
         const lastName = m[2];
         const lc = lastName.toLowerCase();
-        // If the DB already has the plain surname (e.g. "Jeltsch"), always strip the initial
-        if (dbNames.has(lastName)) {
-          renames.push([ocrName, lastName]);
-          continue;
-        }
-        // Count distinct players with this last name (across DB + OCR, deduped)
-        const allWithLastName = new Set([...(dbLastNames[lc] || []), ...(ocrLastNames[lc] || [])]);
-        // Remove the current OCR name from the set to see if anyone ELSE shares this last name
-        allWithLastName.delete(ocrName);
-        const othersExist = [...allWithLastName].some(n => {
-          const om = n.match(/^([A-Za-z])\.\s*(.+)$/);
-          const otherInitial = om ? om[1] : null;
-          return otherInitial && otherInitial !== m[1];
-        });
-        if (!othersExist) {
-          renames.push([ocrName, lastName]);
+        // Only keep initial if there are 2+ DIFFERENT initials for this last name in the same batch
+        const initialsForName = ocrInitialsByLastName[lc];
+        if (initialsForName && initialsForName.size > 1) continue;
+        renames.push([ocrName, lastName]);
+      }
+
+      // Also fix DB: if a player exists as "X. Name" but "Name" (without initial) doesn't exist,
+      // rename the DB entry to strip the initial
+      const dbPlayersForInitial = await db.all('SELECT id, name FROM players') as { id: number; name: string }[];
+      const dbNameSet = new Set(dbPlayersForInitial.map(p => p.name));
+      for (const p of dbPlayersForInitial) {
+        const m = p.name.match(/^[A-Za-z]\.\s*(.+)$/);
+        if (m && !dbNameSet.has(m[1])) {
+          try {
+            await db.run('UPDATE players SET name = ? WHERE id = ?', m[1], p.id);
+            await db.run('UPDATE hall_of_fame SET player_name = ? WHERE player_name = ?', m[1], p.name);
+            console.log(`[initial-fix] Renamed DB player "${p.name}" → "${m[1]}"`);
+          } catch (_) {}
         }
       }
       // Apply renames to allPlayerNames, positions, and match data
