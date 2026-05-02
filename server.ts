@@ -2507,7 +2507,7 @@ app.delete('/api/seasons/:id', async (req, res) => {
 // Update a specific match
 app.put('/api/matches/:id', async (req, res) => {
   const matchId = req.params.id;
-  const { opponent, competition, match_date, goals_for, goals_against, possession, xg, oppda, shot_conversion, shots_on_target, total_shots, penalties_won, penalties_scored, corners, fouls, crosses_completed, crosses_total, clear_cut_chances, pass_accuracy, woodwork, final_third_passes, offsides, own_goals, venue, opponent_manager, opponent_formation, player_stats, goal_events } = req.body;
+  const { opponent, competition, match_date, goals_for, goals_against, possession, xg, oppda, shot_conversion, shots_on_target, total_shots, penalties_won, penalties_scored, corners, fouls, crosses_completed, crosses_total, clear_cut_chances, pass_accuracy, woodwork, final_third_passes, offsides, own_goals, venue, opponent_manager, opponent_formation, stadium, player_stats, goal_events } = req.body;
 
   try {
     await db.transaction(async (tx) => {
@@ -2517,7 +2517,7 @@ app.put('/api/matches/:id', async (req, res) => {
             possession = ?, xg = ?, oppda = ?, shot_conversion = ?, shots_on_target = ?, total_shots = ?,
             penalties_won = ?, penalties_scored = ?, corners = ?, fouls = ?, crosses_completed = ?,
             crosses_total = ?, clear_cut_chances = ?, pass_accuracy = ?, woodwork = ?, final_third_passes = ?, offsides = ?,
-            own_goals = ?, venue = ?, opponent_manager = ?, opponent_formation = ?
+            own_goals = ?, venue = ?, opponent_manager = ?, opponent_formation = ?, stadium = ?
         WHERE id = ?
       `, opponent, competition, match_date, Number(goals_for) || 0, Number(goals_against) || 0,
         Number(possession) || 0, Number(xg) || 0, Number(oppda) || 0, Number(shot_conversion) || 0,
@@ -2525,7 +2525,7 @@ app.put('/api/matches/:id', async (req, res) => {
         Math.max(Number(penalties_won) || 0, Number(penalties_scored) || 0), Number(penalties_scored) || 0, Number(corners) || 0, Number(fouls) || 0,
         Number(crosses_completed) || 0, Number(crosses_total) || 0, Number(clear_cut_chances) || 0,
         Number(pass_accuracy) || 0, Number(woodwork) || 0, Number(final_third_passes) || 0, Number(offsides) || 0,
-        Number(own_goals) || 0, venue || 'home', opponent_manager || null, opponent_formation || null,
+        Number(own_goals) || 0, venue || 'home', opponent_manager || null, opponent_formation || null, stadium || null,
         matchId);
 
       if (player_stats && Array.isArray(player_stats)) {
@@ -2689,6 +2689,25 @@ app.put('/api/matches/:id', async (req, res) => {
       }
     }
 
+    // Stadium auto-propagation
+    if (stadium) {
+      try {
+        const currentMatch = await db.get('SELECT season_id, venue, opponent FROM matches WHERE id = ?', matchId) as any;
+        if (currentMatch) {
+          if (currentMatch.venue === 'home') {
+            // Home stadium → propagate to all home matches in same tenure
+            await db.run(`UPDATE matches SET stadium = ? WHERE id != ? AND venue = 'home' AND (stadium IS NULL OR stadium = '')
+              AND season_id IN (SELECT s.id FROM seasons s WHERE s.tenure_id = (SELECT s2.tenure_id FROM seasons s2 WHERE s2.id = ?))`,
+              stadium, matchId, currentMatch.season_id);
+          } else if (currentMatch.venue === 'away') {
+            // Away stadium → propagate to other away matches vs same opponent
+            await db.run(`UPDATE matches SET stadium = ? WHERE id != ? AND opponent = ? AND venue = 'away' AND (stadium IS NULL OR stadium = '')`,
+              stadium, matchId, currentMatch.opponent);
+          }
+        }
+      } catch (e: any) { console.error('[stadium-propagation] Error:', e.message); }
+    }
+
     res.json({ success: true, propagated: propagatedMatches });
   } catch (error) {
     console.error('Error updating match:', error);
@@ -2836,7 +2855,7 @@ app.delete('/api/matches/:id', async (req, res) => {
   }
 });
 
-const ALLOWED_MATCH_COLS = new Set(['id','season_id','created_at','opponent','competition','goals_for','goals_against','possession','xg','oppda','shot_conversion','match_date','shots_on_target','total_shots','penalties_won','penalties_scored','corners','fouls','crosses_completed','crosses_total','clear_cut_chances','pass_accuracy','woodwork','final_third_passes','offsides','own_goals','venue','opponent_manager','opponent_formation','has_advanced_stats']);
+const ALLOWED_MATCH_COLS = new Set(['id','season_id','created_at','opponent','competition','goals_for','goals_against','possession','xg','oppda','shot_conversion','match_date','shots_on_target','total_shots','penalties_won','penalties_scored','corners','fouls','crosses_completed','crosses_total','clear_cut_chances','pass_accuracy','woodwork','final_third_passes','offsides','own_goals','venue','opponent_manager','opponent_formation','has_advanced_stats','stadium']);
 const ALLOWED_PS_COLS = new Set(['id','match_id','player_id','goals','assists','rating','yellow_cards','red_cards']);
 const ALLOWED_GE_COLS = new Set(['id','match_id','player_id','minute','is_own_goal','is_penalty','og_player_name','assist_player_id']);
 
@@ -2958,6 +2977,11 @@ app.post('/api/upload-stats', async (req, res) => {
          - Do NOT extract playing style labels, abbreviations, or tactic names (e.g., "IP", "Gegenpress", "Tiki-Taka", "Park The Bus", "Route One") as formation — these are NOT formations.
          - If you can identify the opponent manager but cannot clearly see a numeric formation, just extract the manager name and OMIT opponent_formation. The system will automatically fill in the formation from previous matches with the same manager.
          - If neither manager nor formation is visible anywhere in the screenshots, omit these fields.
+      8b. STADIUM NAME DETECTION:
+         - Look for the stadium/venue name in the match screenshot. It typically appears near the top of the match result screen, close to the date and competition name.
+         - Extract the full stadium name as "stadium" (e.g., "Sammy Ofer Stadium", "Old Trafford", "Anfield").
+         - If the stadium name is in Hebrew, transliterate it to English (e.g., "אצטדיון סמי עופר" → "Sammy Ofer Stadium").
+         - If no stadium name is visible, omit this field.
       8. goals_for = goals scored by "${teamName}", goals_against = goals scored by the opponent.
          Make sure you assign the correct score to the correct team.
       ============================================================
@@ -3196,6 +3220,7 @@ app.post('/api/upload-stats', async (req, res) => {
         venue: { type: 'string' as const, enum: ['home', 'away', 'neutral'], description: "Match venue: 'home' if our team is on the LEFT side of the screen, 'away' if on the RIGHT side. Default to 'home' if unsure." },
         opponent_manager: { type: 'string' as const, description: 'Opponent head coach/manager name if visible in the screenshot' },
         opponent_formation: { type: 'string' as const, description: 'Opponent formation as a numeric pattern ONLY (e.g., "4-2-3-1", "3-5-2"). Do NOT include playing style names or abbreviations like "IP". Omit if no numeric formation is visible.' },
+        stadium: { type: 'string' as const, description: 'Stadium/venue name where the match is played, if visible' },
         has_advanced_stats: { type: 'boolean' as const, description: 'Set to true if the upload contains detailed player ratings and/or advanced match statistics (possession, xG, etc.). Set to false if the upload only shows a basic match result/scoreline without full player ratings or advanced stats. When false, only scorers/assisters are included as players with rating=7.' },
         players: {
           type: 'array' as const,
@@ -3593,8 +3618,8 @@ app.post('/api/upload-stats', async (req, res) => {
         const penaltiesWon = Math.max(data.penalties_won || 0, penaltiesScored);
 
         const matchResult = await tx.run(`
-          INSERT INTO matches (season_id, opponent, competition, match_date, goals_for, goals_against, possession, xg, oppda, shot_conversion, shots_on_target, total_shots, penalties_won, penalties_scored, corners, fouls, crosses_completed, crosses_total, clear_cut_chances, pass_accuracy, woodwork, final_third_passes, offsides, own_goals, venue, opponent_manager, opponent_formation, has_advanced_stats)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          INSERT INTO matches (season_id, opponent, competition, match_date, goals_for, goals_against, possession, xg, oppda, shot_conversion, shots_on_target, total_shots, penalties_won, penalties_scored, corners, fouls, crosses_completed, crosses_total, clear_cut_chances, pass_accuracy, woodwork, final_third_passes, offsides, own_goals, venue, opponent_manager, opponent_formation, has_advanced_stats, stadium)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         `,
           seasonId,
           data.opponent || 'Unknown',
@@ -3623,7 +3648,8 @@ app.post('/api/upload-stats', async (req, res) => {
           data.venue || 'home',
           data.opponent_manager || null,
           data.opponent_formation || null,
-          data.has_advanced_stats === false ? 0 : 1
+          data.has_advanced_stats === false ? 0 : 1,
+          data.stadium || null
         );
 
         const matchId = matchResult.lastInsertRowid;
@@ -3843,6 +3869,22 @@ app.post('/api/upload-stats', async (req, res) => {
           } catch (propagateError) {
             console.error('Error propagating opponent_manager/formation on upload:', propagateError);
           }
+        }
+        // Stadium propagation on upload
+        if (data.stadium) {
+          try {
+            const currentMatch = await db.get('SELECT season_id, venue, opponent FROM matches WHERE id = ?', insertedMatchId) as any;
+            if (currentMatch) {
+              if (currentMatch.venue === 'home') {
+                await db.run(`UPDATE matches SET stadium = ? WHERE id != ? AND venue = 'home' AND (stadium IS NULL OR stadium = '')
+                  AND season_id IN (SELECT s.id FROM seasons s WHERE s.tenure_id = (SELECT s2.tenure_id FROM seasons s2 WHERE s2.id = ?))`,
+                  data.stadium, insertedMatchId, currentMatch.season_id);
+              } else if (currentMatch.venue === 'away') {
+                await db.run(`UPDATE matches SET stadium = ? WHERE id != ? AND opponent = ? AND venue = 'away' AND (stadium IS NULL OR stadium = '')`,
+                  data.stadium, insertedMatchId, currentMatch.opponent);
+              }
+            }
+          } catch (e: any) { console.error('[stadium-propagation-upload] Error:', e.message); }
         }
       }
     })().catch(err => console.error('[propagate] Background propagation failed:', err.message));
@@ -5815,6 +5857,24 @@ app.post('/api/players/:id/transfers', async (req, res) => {
   } catch (error: any) {
     res.status(500).json({ error: error.message });
   }
+});
+
+// Stadium suggestions
+app.get('/api/stadiums', async (req, res) => {
+  try {
+    const stadiums = await db.all('SELECT * FROM stadiums WHERE is_active = 1 ORDER BY name ASC');
+    res.json(stadiums);
+  } catch (error: any) { res.status(500).json({ error: error.message }); }
+});
+
+app.post('/api/stadiums', async (req, res) => {
+  try {
+    const { name, city, country, capacity, team_name } = req.body;
+    if (!name) return res.status(400).json({ error: 'name is required' });
+    await db.run('INSERT OR IGNORE INTO stadiums (name, city, country, capacity, team_name) VALUES (?, ?, ?, ?, ?)',
+      name, city || null, country || null, capacity || null, team_name || null);
+    res.json({ success: true });
+  } catch (error: any) { res.status(500).json({ error: error.message }); }
 });
 
 // Get all known clubs for autocomplete
