@@ -8148,48 +8148,48 @@ export default function App() {
               </p>
               <div className="space-y-1.5">
                 {teamOverviewData.seasons.map((s: any) => (
-                  <div key={s.id} className="flex items-center justify-between px-3 py-2.5 rounded-lg border cursor-pointer transition-colors hover:opacity-80" style={{ background: isDarkMode ? '#070710' : '#e8eef5', borderColor: isDarkMode ? '#1f2937' : '#dde3ec' }} onClick={() => {
+                  <div key={s.id} className="px-3 py-2.5 rounded-lg border cursor-pointer transition-colors hover:opacity-80" style={{ background: isDarkMode ? '#070710' : '#e8eef5', borderColor: isDarkMode ? '#1f2937' : '#dde3ec' }} onClick={() => {
                     const season = seasons.find(ss => ss.id === s.id);
                     if (season) setSelectedSeason(season);
                   }}>
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center justify-between mb-1">
                       <span className="text-sm font-bold" style={{ color: isDarkMode ? '#ffffff' : '#0f172a' }}>{s.name}</span>
-                      <span className="text-[10px]" style={{ color: isDarkMode ? '#4b5563' : '#94a3b8' }}>{s.matches}P</span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <div className="flex items-center gap-1 text-[10px]">
-                        <span className="text-emerald-400">{s.wins}W</span>
-                        <span style={{ color: isDarkMode ? '#9ca3af' : '#475569' }}>{s.draws}D</span>
-                        <span className="text-rose-400">{s.losses}L</span>
+                      <div className="flex items-center gap-1.5">
+                        {s.trophies.length > 0 && (
+                          <div className="flex items-center gap-0.5">
+                            {s.trophies.map((t: any, i: number) => {
+                              const isW = t.result === 'winner' || t.result === 'position-1';
+                              const isRU = t.result === 'runner-up' || t.result === 'position-2';
+                              const posNum = t.result.startsWith('position-') ? t.result.split('-')[1] : null;
+                              return (
+                                <span key={i} className="inline-flex items-center" title={`${t.competition}: ${t.result}`}>
+                                  {isW ? <Trophy className="w-3 h-3 text-amber-400" /> :
+                                   isRU ? <Medal className="w-3 h-3 text-gray-300" /> :
+                                   t.result === 'position-3' ? <Medal className="w-3 h-3 text-orange-400" /> :
+                                   t.result === 'qualified' ? <Check className="w-3 h-3 text-emerald-400" /> :
+                                   t.result === 'not-qualified' ? <X className="w-3 h-3 text-rose-400" /> :
+                                   posNum ? <span className="text-[9px] font-bold text-gray-300">#{posNum}</span> :
+                                   <Medal className="w-3 h-3 text-gray-500" />}
+                                </span>
+                              );
+                            })}
+                          </div>
+                        )}
+                        <ChevronRight className="w-4 h-4" style={{ color: isDarkMode ? '#4b5563' : '#94a3b8' }} />
                       </div>
-                      <span className="text-xs" style={{ color: isDarkMode ? '#9ca3af' : '#475569' }}>{s.goalsFor}-{s.goalsAgainst}</span>
-                      {s.averageSquadAge && <span className="text-xs" style={{ color: isDarkMode ? '#9ca3af' : '#475569' }}>Avg {s.averageSquadAge}</span>}
+                    </div>
+                    <div className="flex items-center gap-2 text-[10px] flex-wrap">
+                      <span style={{ color: isDarkMode ? '#4b5563' : '#94a3b8' }}>{s.matches}P</span>
+                      <span className="text-emerald-400 font-bold">{s.wins}W</span>
+                      <span style={{ color: isDarkMode ? '#9ca3af' : '#475569' }}>{s.draws}D</span>
+                      <span className="text-rose-400 font-bold">{s.losses}L</span>
+                      <span style={{ color: isDarkMode ? '#9ca3af' : '#475569' }}>{s.goalsFor}-{s.goalsAgainst}</span>
+                      {s.averageSquadAge && <span style={{ color: isDarkMode ? '#9ca3af' : '#475569' }}>Avg {s.averageSquadAge}</span>}
                       {s.finances && (
-                        <span className={cn("text-[9px] font-medium", s.finances.net <= 0 ? "text-emerald-400" : "text-rose-400")}>
+                        <span className={cn("font-medium", s.finances.net <= 0 ? "text-emerald-400" : "text-rose-400")}>
                           {s.finances.net <= 0 ? '+' : '-'}€{Math.abs(s.finances.net) >= 1_000_000 ? `${+(Math.abs(s.finances.net) / 1_000_000).toFixed(1)}M` : Math.abs(s.finances.net) >= 1_000 ? `${+(Math.abs(s.finances.net) / 1_000).toFixed(0)}K` : Math.abs(s.finances.net)}
                         </span>
                       )}
-                      {s.trophies.length > 0 && (
-                        <div className="flex items-center gap-0.5">
-                          {s.trophies.map((t: any, i: number) => {
-                            const isW = t.result === 'winner' || t.result === 'position-1';
-                            const isRU = t.result === 'runner-up' || t.result === 'position-2';
-                            const posNum = t.result.startsWith('position-') ? t.result.split('-')[1] : null;
-                            return (
-                              <span key={i} className="inline-flex items-center" title={`${t.competition}: ${t.result}`}>
-                                {isW ? <Trophy className="w-3 h-3 text-amber-400" /> :
-                                 isRU ? <Medal className="w-3 h-3 text-gray-300" /> :
-                                 t.result === 'position-3' ? <Medal className="w-3 h-3 text-orange-400" /> :
-                                 t.result === 'qualified' ? <Check className="w-3 h-3 text-emerald-400" /> :
-                                 t.result === 'not-qualified' ? <X className="w-3 h-3 text-rose-400" /> :
-                                 posNum ? <span className="text-[9px] font-bold text-gray-300">#{posNum}</span> :
-                                 <Medal className="w-3 h-3 text-gray-500" />}
-                              </span>
-                            );
-                          })}
-                        </div>
-                      )}
-                      <ChevronRight className="w-4 h-4" style={{ color: isDarkMode ? '#4b5563' : '#94a3b8' }} />
                     </div>
                   </div>
                 ))}
