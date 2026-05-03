@@ -8370,8 +8370,8 @@ export default function App() {
 
                 {/* Stadium rows — sorted by win rate, weighted by match count */}
                 {[...(teamOverviewData.stadiumRecords.allStadiums as any[])].sort((a: any, b: any) => {
-                  const aWeight = a.matches >= 3 ? 1 : 0;
-                  const bWeight = b.matches >= 3 ? 1 : 0;
+                  const aWeight = a.matches >= 5 ? 1 : 0;
+                  const bWeight = b.matches >= 5 ? 1 : 0;
                   if (aWeight !== bWeight) return bWeight - aWeight;
                   return b.winRate - a.winRate || b.matches - a.matches;
                 }).slice(0, 15).map((s: any) => (
@@ -8400,8 +8400,8 @@ export default function App() {
                       </div>
                     </div>
                     {[...(teamOverviewData.stadiumRecords.awayPerformance as any[])].sort((a: any, b: any) => {
-                      const aWeight = a.matches >= 3 ? 1 : 0;
-                      const bWeight = b.matches >= 3 ? 1 : 0;
+                      const aWeight = a.matches >= 5 ? 1 : 0;
+                      const bWeight = b.matches >= 5 ? 1 : 0;
                       if (aWeight !== bWeight) return bWeight - aWeight;
                       return b.winRate - a.winRate || b.matches - a.matches;
                     }).slice(0, 10).map((s: any) => (
@@ -14540,7 +14540,11 @@ export default function App() {
                     <>
                     <div className="text-[9px] uppercase tracking-widest font-semibold mb-2" style={{ color: isDarkMode ? '#4b5563' : '#94a3b8' }}>Other Stadiums</div>
                     <div className="flex flex-col gap-1.5">
-                    {otherStadiums.map(s => (
+                    {[...otherStadiums].sort((a, b) => {
+                      const aW = a.total >= 2 ? 1 : 0, bW = b.total >= 2 ? 1 : 0;
+                      if (aW !== bW) return bW - aW;
+                      return b.winRate - a.winRate || b.total - a.total;
+                    }).map(s => (
                       <div key={s.name} className="flex items-center gap-3 px-3 py-2.5 rounded-xl border transition-all"
                         style={{ background: isDarkMode ? '#070710' : '#e8eef5', borderColor: isDarkMode ? '#1f2937' : '#dde3ec' }}>
                         <span className="text-sm font-bold flex-1 truncate" style={{ color: isDarkMode ? '#fff' : '#0f172a' }}>🏟️ {s.name}</span>
