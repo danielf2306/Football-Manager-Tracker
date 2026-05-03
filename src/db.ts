@@ -897,6 +897,27 @@ const STADIUMS_SEED: { name: string; city: string; country: string; capacity: nu
   { name: 'Deir Hana Stadium', city: 'Deir Hanna', country: 'Israel', capacity: 800, team_name: 'Hapoel Dir Hanna' },
   { name: 'Jaljulia Stadium', city: 'Jaljulia', country: 'Israel', capacity: 800, team_name: 'local clubs' },
   { name: 'Gush Yael Stadium', city: 'Yael', country: 'Israel', capacity: 700, team_name: 'Hapoel Asi Gilboa' },
+  // ===== POLAND - Additional =====
+  { name: 'Stadion Wojska Polskiego', city: 'Warsaw', country: 'Poland', capacity: 31103, team_name: 'Legia Warsaw' },
+  { name: 'Stadion Miejski Krakow', city: 'Krakow', country: 'Poland', capacity: 33326, team_name: 'Wisla Krakow' },
+  { name: 'Stadion Cracovii', city: 'Krakow', country: 'Poland', capacity: 15016, team_name: 'Cracovia' },
+  { name: 'Stadion Slaski', city: 'Chorzow', country: 'Poland', capacity: 54378, team_name: 'Ruch Chorzow' },
+  { name: 'Stadion Widzewa', city: 'Lodz', country: 'Poland', capacity: 18018, team_name: 'Widzew Lodz' },
+  { name: 'Stadion LKS', city: 'Lodz', country: 'Poland', capacity: 18029, team_name: 'LKS Lodz' },
+  { name: 'Tarczynski Arena', city: 'Wroclaw', country: 'Poland', capacity: 42771, team_name: 'Slask Wroclaw' },
+  { name: 'Stadion Pogoni', city: 'Szczecin', country: 'Poland', capacity: 21163, team_name: 'Pogon Szczecin' },
+  // ===== HUNGARY =====
+  { name: 'Groupama Arena', city: 'Budapest', country: 'Hungary', capacity: 23698, team_name: 'Ferencvaros' },
+  { name: 'Szusza Ferenc Stadion', city: 'Budapest', country: 'Hungary', capacity: 13501, team_name: 'Ujpest' },
+  { name: 'Hidegkuti Nandor Stadion', city: 'Budapest', country: 'Hungary', capacity: 5322, team_name: 'MTK Budapest' },
+  { name: 'Bozsik Arena', city: 'Budapest', country: 'Hungary', capacity: 8200, team_name: 'Budapest Honved' },
+  { name: 'Illovszky Rudolf Stadion', city: 'Budapest', country: 'Hungary', capacity: 5054, team_name: 'Vasas SC' },
+  { name: 'Nagyerdei Stadion', city: 'Debrecen', country: 'Hungary', capacity: 20340, team_name: 'Debreceni VSC' },
+  { name: 'MOL Arena Sostoi', city: 'Szekesfehervar', country: 'Hungary', capacity: 14201, team_name: 'Fehervar FC' },
+  { name: 'DVTK Stadion', city: 'Miskolc', country: 'Hungary', capacity: 14655, team_name: 'Diosgyori VTK' },
+  { name: 'ETO Park', city: 'Gyor', country: 'Hungary', capacity: 15600, team_name: 'Gyori ETO' },
+  { name: 'ZTE Arena', city: 'Zalaegerszeg', country: 'Hungary', capacity: 11200, team_name: 'Zalaegerszegi TE' },
+  { name: 'Pancho Arena', city: 'Felcsut', country: 'Hungary', capacity: 3816, team_name: 'Puskas Akademia' },
 ];
 
 // ─── Data Migrations (venue/competition name translations) ──────────────────
