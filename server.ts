@@ -94,6 +94,26 @@ function normalizeVenue(venue: string): string {
   return VENUE_NAME_MAP[venue] || venue;
 }
 
+function calculateAgeAtDate(birthDate: string, refDate: string): number {
+  const b = new Date(birthDate + 'T00:00:00'), r = new Date(refDate + 'T00:00:00');
+  let age = r.getFullYear() - b.getFullYear();
+  const md = r.getMonth() - b.getMonth();
+  if (md < 0 || (md === 0 && r.getDate() < b.getDate())) age--;
+  return age;
+}
+function calculateAgeDays(birthDate: string, refDate: string): number {
+  return Math.floor((new Date(refDate + 'T00:00:00').getTime() - new Date(birthDate + 'T00:00:00').getTime()) / (24 * 60 * 60 * 1000));
+}
+function formatAgeFull(birthDate: string, refDate: string): string {
+  const years = calculateAgeAtDate(birthDate, refDate);
+  const bday = new Date(birthDate + 'T00:00:00');
+  const bdayThisYear = new Date(new Date(refDate + 'T00:00:00').getFullYear(), bday.getMonth(), bday.getDate());
+  const ref = new Date(refDate + 'T00:00:00');
+  if (bdayThisYear > ref) bdayThisYear.setFullYear(bdayThisYear.getFullYear() - 1);
+  const days = Math.floor((ref.getTime() - bdayThisYear.getTime()) / (24 * 60 * 60 * 1000));
+  return `${years} years, ${days} days`;
+}
+
 function parseFee(fee: string | null | undefined): number {
   if (!fee) return 0;
   const m = fee.match(/€?([\d.]+)\s*(M|K)?/i);
