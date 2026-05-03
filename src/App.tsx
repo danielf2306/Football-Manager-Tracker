@@ -14441,20 +14441,7 @@ export default function App() {
                 return { name, total, w: d.w, d: d.d, l: d.l, gf: d.gf, ga: d.ga, cs: d.cs, venues: d.venues, winRate: total > 0 ? (d.w / total * 100) : 0 };
               }).sort((a, b) => b.total - a.total);
 
-              // Fortress: best home win rate (min 2 home matches)
-              const fortressEntry = stadList
-                .map(s => {
-                  const homeMatches = matches.filter(m => m.stadium === s.name && m.venue === 'home');
-                  const homeWins = homeMatches.filter(m => m.goals_for > m.goals_against).length;
-                  return { ...s, homeCount: homeMatches.length, homeWinRate: homeMatches.length > 0 ? homeWins / homeMatches.length : 0 };
-                })
-                .filter(s => s.homeCount >= 2)
-                .sort((a, b) => b.homeWinRate - a.homeWinRate)[0] || null;
-
-              const mostGoals = stadList.length > 0 ? stadList.reduce((best, s) => s.gf > best.gf ? s : best) : null;
-              const mostCS = stadList.length > 0 ? stadList.reduce((best, s) => s.cs > best.cs ? s : best) : null;
-
-              // Home ground: stadium with most home matches
+              // Home ground: stadium with most home matches (compute first to exclude from highlight cards)
               const homeGround = stadList.map(s => {
                 const hm = matches.filter(m => m.stadium === s.name && m.venue === 'home');
                 const hw = hm.filter(m => m.goals_for > m.goals_against).length;
@@ -14465,6 +14452,12 @@ export default function App() {
                 const hcs = hm.filter(m => m.goals_against === 0).length;
                 return { name: s.name, homeMatches: hm.length, w: hw, d: hd, l: hl, gf: hgf, ga: hga, cs: hcs, winRate: hm.length > 0 ? (hw / hm.length * 100) : 0 };
               }).sort((a, b) => b.homeMatches - a.homeMatches)[0] || null;
+
+              // Highlight cards — exclude home ground
+              const otherForHighlight = homeGround ? stadList.filter(s => s.name !== homeGround.name) : stadList;
+              const fortressEntry = otherForHighlight.filter(s => s.total >= 2).sort((a, b) => b.winRate - a.winRate || b.total - a.total)[0] || null;
+              const mostGoals = otherForHighlight.length > 0 ? otherForHighlight.reduce((best, s) => s.gf > best.gf ? s : best) : null;
+              const mostCS = otherForHighlight.filter(s => s.cs > 0).length > 0 ? otherForHighlight.filter(s => s.cs > 0).reduce((best, s) => s.cs > best.cs ? s : best) : null;
 
               // Other stadiums (exclude home ground)
               const otherStadiums = homeGround ? stadList.filter(s => s.name !== homeGround.name) : stadList;
