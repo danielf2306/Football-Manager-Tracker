@@ -1310,6 +1310,7 @@ export default function App() {
   const [selectedSeason, setSelectedSeason] = useState<Season | null>(null);
   const [selectedCompetition, setSelectedCompetition] = useState<string>('All');
   const [teamStats, setTeamStats] = useState<TeamStats | null>(null);
+  const [averageSquadAge, setAverageSquadAge] = useState<number | null>(null);
   const [playerStats, setPlayerStats] = useState<PlayerStat[]>([]);
   const [streaks, setStreaks] = useState<Streaks | null>(null);
   const [transfersData, setTransfersData] = useState<{ arrivals: any[]; departures: any[]; seasonName: string } | null>(null);
@@ -1590,7 +1591,7 @@ export default function App() {
   const [showHallOfFame, setShowHallOfFame] = useState(false);
   const [hallOfFameData, setHallOfFameData] = useState<any>(null);
   const [loadingHallOfFame, setLoadingHallOfFame] = useState(false);
-  const [hofTab, setHofTab] = useState<'trophies' | 'scorers' | 'assists' | 'appearances' | 'legends' | 'records' | 'players' | 'milestones'>('trophies');
+  const [hofTab, setHofTab] = useState<'trophies' | 'scorers' | 'assists' | 'appearances' | 'legends' | 'records' | 'players' | 'milestones' | 'golden-gen'>('trophies');
   const [hofPlayerSearch, setHofPlayerSearch] = useState('');
   const [hofPlayerMatches, setHofPlayerMatches] = useState<any[] | null>(null);
   const [hofPlayerMatchesLoading, setHofPlayerMatchesLoading] = useState(false);
@@ -1916,6 +1917,7 @@ export default function App() {
       setSelectedSeason(null);
       setMatches([]);
       setPlayerStats([]);
+      setAverageSquadAge(null);
       setStreaks(null);
       setLastMatch(null);
       setTeamOverviewData(null);
@@ -2268,6 +2270,7 @@ export default function App() {
       }
       const data = await res.json();
       setTeamStats(data.teamStats);
+      setAverageSquadAge(data.averageSquadAge ?? null);
       setPlayerStats(data.playerStats);
       setStreaks(data.streaks);
       setLastMatch(data.lastMatch);
@@ -2743,6 +2746,12 @@ export default function App() {
       // Whether this player is a legend
       _is_legend: !!allDbEntries.find((e: any) => e.category === 'legend'),
       _legend_id: allDbEntries.find((e: any) => e.category === 'legend')?.id || null,
+      // Age-based stats from FM data
+      debutAge: hofPlayer?.debutAge ?? null,
+      debutDate: hofPlayer?.debutDate ?? null,
+      debutOpponent: hofPlayer?.debutOpponent ?? null,
+      lastMatchAge: hofPlayer?.lastMatchAge ?? null,
+      lastMatchDate: hofPlayer?.lastMatchDate ?? null,
     });
   };
 
@@ -5670,7 +5679,7 @@ export default function App() {
 
             {/* Tabs - gold theme */}
             <div className="flex justify-center gap-1.5 flex-wrap px-4 py-2.5 border-b" style={{ background: isDarkMode ? '#080812' : '#f8f5ee', borderColor: isDarkMode ? '#1a1a2e' : '#dde3ec' }}>
-              {([['trophies', 'Trophies'], ['scorers', 'Top Scorers'], ['assists', 'Assists'], ['appearances', 'Appearances'], ['legends', 'Legends'], ['records', 'Records'], ['milestones', 'Milestones'], ['players', 'Search Players']] as const).map(([key, label]) => (
+              {([['trophies', 'Trophies'], ['scorers', 'Top Scorers'], ['assists', 'Assists'], ['appearances', 'Appearances'], ['legends', 'Legends'], ['records', 'Records'], ['milestones', 'Milestones'], ['golden-gen', 'Golden Gen'], ['players', 'Search Players']] as const).map(([key, label]) => (
                 <button key={key} onClick={() => setHofTab(key)}
                   className="px-3 py-1.5 rounded-lg text-xs font-bold transition-all whitespace-nowrap"
                   style={{
@@ -5906,6 +5915,47 @@ export default function App() {
 
 
             {/* Milestones - Podium */}
+            {hofTab === 'golden-gen' && hallOfFameData?.goldenGeneration && (
+              <div className="space-y-3">
+                {hallOfFameData.goldenGeneration.length === 0 ? (
+                  <div className="text-center py-8" style={{ color: isDarkMode ? '#4b5563' : '#94a3b8' }}>
+                    No youth academy players with birth dates found
+                  </div>
+                ) : hallOfFameData.goldenGeneration.map((gen: any, i: number) => (
+                  <div key={gen.birthYear} className="rounded-2xl border p-4"
+                    style={{ background: i === 0 ? (isDarkMode ? '#1a120a' : '#fffbf0') : (isDarkMode ? '#12121c' : '#ffffff'),
+                      borderColor: i === 0 ? '#f59e0b44' : (isDarkMode ? '#1f2937' : '#dde3ec') }}>
+                    <div className="flex items-center justify-between mb-2">
+                      <div className="flex items-center gap-2">
+                        {i === 0 && <span>👑</span>}
+                        <span className="font-black text-lg" style={{ color: i === 0 ? '#f59e0b' : (isDarkMode ? '#fff' : '#0f172a'), fontFamily: 'Georgia,serif' }}>
+                          Class of {gen.birthYear}
+                        </span>
+                        <span className="text-xs px-2 py-0.5 rounded-full font-bold" style={{ background: theme.primary + '22', color: theme.primary }}>
+                          {gen.playerCount} players
+                        </span>
+                      </div>
+                      <div className="text-right">
+                        <span className="font-black text-sm" style={{ color: theme.primary }}>{gen.totalGoals}G {gen.totalAssists}A</span>
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      {gen.players.map((p: any) => (
+                        <button key={p.name} onClick={() => {
+                          const rawEntry = hallOfFameData.rawEntries?.find((e: any) => e.player_name === p.name);
+                          editHofPlayer(rawEntry, { name: p.name, category: 'most_appearances' });
+                        }}
+                        className="px-2 py-1 rounded-lg text-xs font-semibold transition-all hover:scale-105"
+                        style={{ background: isDarkMode ? '#070710' : '#e8eef5', border: `1px solid ${isDarkMode ? '#1f2937' : '#dde3ec'}`, color: isDarkMode ? '#fff' : '#0f172a' }}>
+                          {p.name} <span style={{ color: theme.primary }}>{p.goals}G</span> <span style={{ color: '#60a5fa' }}>{p.assists}A</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
             {hofTab === 'milestones' && (() => {
               const allP = hallOfFameData.allPlayers || [];
               const goalThresholds = [25, 50, 75, 100, 150, 200, 250, 300, 400, 500];
@@ -6298,6 +6348,12 @@ export default function App() {
                           </span>
                         )}
                       </div>
+                      {editingHofEntry.debutAge != null && (
+                        <div className="text-[10px] mt-1" style={{ color: isDarkMode ? '#4b5563' : '#94a3b8' }}>
+                          Debut: age {editingHofEntry.debutAge}{editingHofEntry.debutOpponent ? ` vs ${editingHofEntry.debutOpponent}` : ''}
+                          {editingHofEntry.lastMatchAge != null && ` · Last: age ${editingHofEntry.lastMatchAge}`}
+                        </div>
+                      )}
                     </div>
                   </div>
                   {/* Primary position - full width */}
@@ -8101,6 +8157,7 @@ export default function App() {
                         <span className="text-rose-400">{s.losses}L</span>
                       </div>
                       <span className="text-xs" style={{ color: isDarkMode ? '#9ca3af' : '#475569' }}>{s.goalsFor}-{s.goalsAgainst}</span>
+                      {s.averageSquadAge && <span className="text-xs" style={{ color: isDarkMode ? '#9ca3af' : '#475569' }}>Avg {s.averageSquadAge}</span>}
                       {s.finances && (
                         <span className={cn("text-[9px] font-medium", s.finances.net <= 0 ? "text-emerald-400" : "text-rose-400")}>
                           {s.finances.net <= 0 ? '+' : '-'}€{Math.abs(s.finances.net) >= 1_000_000 ? `${+(Math.abs(s.finances.net) / 1_000_000).toFixed(1)}M` : Math.abs(s.finances.net) >= 1_000 ? `${+(Math.abs(s.finances.net) / 1_000).toFixed(0)}K` : Math.abs(s.finances.net)}
@@ -12571,11 +12628,12 @@ export default function App() {
                   })()}
                   {/* Stat grid - Mobile */}
                   {matches.length > 0 && (
-                    <div className="grid grid-cols-8 gap-px rounded-xl overflow-hidden lg:hidden" style={{ background: isDarkMode ? '#1f2937' : '#dde3ec' }}>
+                    <div className={`grid gap-px rounded-xl overflow-hidden lg:hidden`} style={{ gridTemplateColumns: `repeat(${averageSquadAge ? 9 : 8}, minmax(0, 1fr))`, background: isDarkMode ? '#1f2937' : '#dde3ec' }}>
                       {([
                         ['W', seasonWins, getResultColor('W', isDarkMode)], ['D', seasonDraws, getResultColor('D', isDarkMode)], ['L', seasonLosses, getResultColor('L', isDarkMode)], ['Pts', leaguePoints, mc],
                         ['GF', seasonTotalGoalsFor, isDarkMode ? undefined : '#0f172a'], ['GA', seasonTotalGoalsAgainst, getResultColor('L', isDarkMode)], ['CS', matches.filter(m => m.goals_against === 0).length, getResultColor('W', isDarkMode)],
                         ['Win%', `${Math.round(seasonWins / matches.length * 100)}%`, '#f59e0b'],
+                        ...(averageSquadAge ? [['Age', averageSquadAge, isDarkMode ? '#9ca3af' : '#475569']] : []),
                       ] as [string, any, string | null][]).map(([label, value, color]) => (
                         <div key={label} className="flex flex-col items-center justify-center py-2" style={{ background: isDarkMode ? '#0a0a0f' : '#e8eef5' }}>
                           <div className="font-black text-xs leading-none mb-0.5" style={{ color: color || '#fff' }}>{value}</div>
@@ -12586,13 +12644,14 @@ export default function App() {
                   )}
                   {/* Stat grid - Desktop */}
                   {matches.length > 0 && (
-                    <div className="hidden lg:grid grid-cols-7 gap-px rounded-xl overflow-hidden" style={{ background: isDarkMode ? '#1f2937' : '#dde3ec' }}>
+                    <div className={`hidden lg:grid gap-px rounded-xl overflow-hidden`} style={{ gridTemplateColumns: `repeat(${averageSquadAge ? 8 : 7}, minmax(0, 1fr))`, background: isDarkMode ? '#1f2937' : '#dde3ec' }}>
                       {([
                         ['W–D–L', `${seasonWins}–${seasonDraws}–${seasonLosses}`, null], ['Points', leaguePoints, mc],
                         ['Goals For', seasonTotalGoalsFor, getResultColor('W', isDarkMode)], ['Goals Against', seasonTotalGoalsAgainst, getResultColor('L', isDarkMode)],
                         ['Clean Sheets', matches.filter(m => m.goals_against === 0).length, getResultColor('W', isDarkMode)],
                         ['Win Rate', `${Math.round(seasonWins / matches.length * 100)}%`, mc],
                         ['Season Rtg', (() => { const rated = playerStats.filter(p => p.avg_rating && p.avg_rating > 0); return rated.length > 0 ? (rated.reduce((s, p) => s + (p.avg_rating || 0), 0) / rated.length).toFixed(1) : '—'; })(), (() => { const rated = playerStats.filter(p => p.avg_rating && p.avg_rating > 0); const avg = rated.length > 0 ? rated.reduce((s, p) => s + (p.avg_rating || 0), 0) / rated.length : 0; return getRatingHex(avg); })()],
+                        ...(averageSquadAge ? [['Avg Age', averageSquadAge, isDarkMode ? '#9ca3af' : '#475569']] : []),
                       ] as [string, any, string | null][]).map(([label, value, color]) => (
                         <div key={label} className="flex flex-col items-center justify-center py-2.5" style={{ background: isDarkMode ? '#0a0a0f' : '#e8eef5' }}>
                           <div className="font-black text-lg leading-none mb-0.5" style={{ color: color || '#fff' }}>{value}</div>
