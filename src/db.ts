@@ -954,6 +954,22 @@ const STADIUMS_SEED: { name: string; city: string; country: string; capacity: nu
   { name: 'Savon Sanomat Areena', city: 'Kuopio', country: 'Finland', capacity: 4700, team_name: 'KuPS Kuopio' },
   { name: 'Hietalahti Stadium', city: 'Vaasa', country: 'Finland', capacity: 4200, team_name: 'VPS Vaasa' },
   { name: 'Tehtaan kentta', city: 'Valkeakoski', country: 'Finland', capacity: 3516, team_name: 'FC Haka' },
+  // ===== SWITZERLAND =====
+  { name: 'St. Jakob-Park', city: 'Basel', country: 'Switzerland', capacity: 37994, team_name: 'FC Basel' },
+  { name: 'Wankdorf Stadium', city: 'Bern', country: 'Switzerland', capacity: 31789, team_name: 'BSC Young Boys' },
+  { name: 'Stade de Geneve', city: 'Geneva', country: 'Switzerland', capacity: 30084, team_name: 'Servette FC' },
+  { name: 'Letzigrund', city: 'Zurich', country: 'Switzerland', capacity: 26104, team_name: 'FC Zurich / Grasshopper Club Zurich' },
+  { name: 'Kybunpark', city: 'St. Gallen', country: 'Switzerland', capacity: 19456, team_name: 'FC St. Gallen' },
+  { name: 'Swissporarena', city: 'Lucerne', country: 'Switzerland', capacity: 16490, team_name: 'FC Lucerne' },
+  { name: 'Stade de Tourbillon', city: 'Sion', country: 'Switzerland', capacity: 14500, team_name: 'FC Sion' },
+  { name: 'Stade de la Tuiliere', city: 'Lausanne', country: 'Switzerland', capacity: 12544, team_name: 'FC Lausanne-Sport' },
+  { name: 'Stockhorn Arena', city: 'Thun', country: 'Switzerland', capacity: 10187, team_name: 'FC Thun' },
+  { name: 'Schutzenwiese', city: 'Winterthur', country: 'Switzerland', capacity: 8550, team_name: 'FC Winterthur' },
+  { name: 'Brugglifeld', city: 'Aarau', country: 'Switzerland', capacity: 8000, team_name: 'FC Aarau' },
+  { name: 'Stade Municipal Yverdon', city: 'Yverdon-les-Bains', country: 'Switzerland', capacity: 6600, team_name: 'Yverdon-Sport FC' },
+  { name: 'Stadio di Cornaredo', city: 'Lugano', country: 'Switzerland', capacity: 6330, team_name: 'FC Lugano' },
+  { name: 'Stadio Comunale Bellinzona', city: 'Bellinzona', country: 'Switzerland', capacity: 6000, team_name: 'AC Bellinzona' },
+  { name: 'Tissot Arena', city: 'Biel', country: 'Switzerland', capacity: 5200, team_name: 'FC Biel-Bienne' },
 ];
 
 // ─── Data Migrations (venue/competition name translations) ──────────────────
