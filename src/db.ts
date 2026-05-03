@@ -981,16 +981,14 @@ async function initSqliteDb(): Promise<Db> {
     console.warn('[db] Known clubs seed error:', e.message);
   }
 
-  // Seed stadiums if empty
+  // Seed/update stadiums — always upsert so new stadiums are added on updates
   try {
-    const stadiumCount = sqliteDb.prepare('SELECT COUNT(*) as count FROM stadiums').get() as any;
-    if (stadiumCount.count === 0 && STADIUMS_SEED.length > 0) {
+    if (STADIUMS_SEED.length > 0) {
       const insertStadium = sqliteDb.prepare('INSERT OR IGNORE INTO stadiums (name, city, country, capacity, team_name) VALUES (?, ?, ?, ?, ?)');
       const insertAll = sqliteDb.transaction(() => {
         STADIUMS_SEED.forEach(s => insertStadium.run(s.name, s.city, s.country, s.capacity, s.team_name));
       });
       insertAll();
-      console.log(`[db] Seeded ${STADIUMS_SEED.length} stadiums`);
     }
   } catch (e: any) {
     console.warn('[db] Stadiums seed error:', e.message);
@@ -1237,14 +1235,12 @@ export async function initPgDb(): Promise<Db> {
     console.warn('[db] PG known clubs seed error:', e.message);
   }
 
-  // Seed stadiums if empty
+  // Seed/update stadiums — always upsert so new stadiums are added on updates
   try {
-    const stadiumCount = await db.get('SELECT COUNT(*) as count FROM stadiums') as any;
-    if ((stadiumCount?.count ?? 0) == 0 && STADIUMS_SEED.length > 0) {
+    if (STADIUMS_SEED.length > 0) {
       for (const s of STADIUMS_SEED) {
         await db.run('INSERT INTO stadiums (name, city, country, capacity, team_name) VALUES (?, ?, ?, ?, ?) ON CONFLICT (name, city) DO NOTHING', s.name, s.city, s.country, s.capacity, s.team_name);
       }
-      console.log(`[db] Seeded ${STADIUMS_SEED.length} stadiums to PostgreSQL`);
     }
   } catch (e: any) {
     console.warn('[db] PG stadiums seed error:', e.message);
