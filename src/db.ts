@@ -1032,6 +1032,7 @@ const STADIUMS_SEED: { name: string; city: string; country: string; capacity: nu
   // ===== MALTA =====
   { name: 'National Stadium Ta Qali', city: 'Attard', country: 'Malta', capacity: 16997, team_name: 'Malta NT / Hamrun Spartans' },
   { name: 'Victor Tedesco Stadium', city: 'Hamrun', country: 'Malta', capacity: 6000, team_name: 'Hamrun Spartans' },
+  { name: 'Centenary Stadium', city: 'Attard', country: 'Malta', capacity: 3000, team_name: 'Floriana FC / Maltese Premier League shared' },
   // ===== ROMANIA (additional) =====
   { name: 'Ion Oblemenco Stadium', city: 'Craiova', country: 'Romania', capacity: 30983, team_name: 'Universitatea Craiova' },
   { name: 'Steaua Stadium', city: 'Bucharest', country: 'Romania', capacity: 31254, team_name: 'FCSB / CSA Steaua Bucuresti' },
