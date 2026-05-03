@@ -12628,12 +12628,11 @@ export default function App() {
                   })()}
                   {/* Stat grid - Mobile */}
                   {matches.length > 0 && (
-                    <div className={`grid gap-px rounded-xl overflow-hidden lg:hidden`} style={{ gridTemplateColumns: `repeat(${averageSquadAge ? 9 : 8}, minmax(0, 1fr))`, background: isDarkMode ? '#1f2937' : '#dde3ec' }}>
+                    <div className="grid grid-cols-8 gap-px rounded-xl overflow-hidden lg:hidden" style={{ background: isDarkMode ? '#1f2937' : '#dde3ec' }}>
                       {([
                         ['W', seasonWins, getResultColor('W', isDarkMode)], ['D', seasonDraws, getResultColor('D', isDarkMode)], ['L', seasonLosses, getResultColor('L', isDarkMode)], ['Pts', leaguePoints, mc],
                         ['GF', seasonTotalGoalsFor, isDarkMode ? undefined : '#0f172a'], ['GA', seasonTotalGoalsAgainst, getResultColor('L', isDarkMode)], ['CS', matches.filter(m => m.goals_against === 0).length, getResultColor('W', isDarkMode)],
                         ['Win%', `${Math.round(seasonWins / matches.length * 100)}%`, '#f59e0b'],
-                        ...(averageSquadAge ? [['Age', averageSquadAge, isDarkMode ? '#9ca3af' : '#475569']] : []),
                       ] as [string, any, string | null][]).map(([label, value, color]) => (
                         <div key={label} className="flex flex-col items-center justify-center py-2" style={{ background: isDarkMode ? '#0a0a0f' : '#e8eef5' }}>
                           <div className="font-black text-xs leading-none mb-0.5" style={{ color: color || '#fff' }}>{value}</div>
@@ -12644,14 +12643,13 @@ export default function App() {
                   )}
                   {/* Stat grid - Desktop */}
                   {matches.length > 0 && (
-                    <div className={`hidden lg:grid gap-px rounded-xl overflow-hidden`} style={{ gridTemplateColumns: `repeat(${averageSquadAge ? 8 : 7}, minmax(0, 1fr))`, background: isDarkMode ? '#1f2937' : '#dde3ec' }}>
+                    <div className="hidden lg:grid grid-cols-7 gap-px rounded-xl overflow-hidden" style={{ background: isDarkMode ? '#1f2937' : '#dde3ec' }}>
                       {([
                         ['W–D–L', `${seasonWins}–${seasonDraws}–${seasonLosses}`, null], ['Points', leaguePoints, mc],
                         ['Goals For', seasonTotalGoalsFor, getResultColor('W', isDarkMode)], ['Goals Against', seasonTotalGoalsAgainst, getResultColor('L', isDarkMode)],
                         ['Clean Sheets', matches.filter(m => m.goals_against === 0).length, getResultColor('W', isDarkMode)],
                         ['Win Rate', `${Math.round(seasonWins / matches.length * 100)}%`, mc],
                         ['Season Rtg', (() => { const rated = playerStats.filter(p => p.avg_rating && p.avg_rating > 0); return rated.length > 0 ? (rated.reduce((s, p) => s + (p.avg_rating || 0), 0) / rated.length).toFixed(1) : '—'; })(), (() => { const rated = playerStats.filter(p => p.avg_rating && p.avg_rating > 0); const avg = rated.length > 0 ? rated.reduce((s, p) => s + (p.avg_rating || 0), 0) / rated.length : 0; return getRatingHex(avg); })()],
-                        ...(averageSquadAge ? [['Avg Age', averageSquadAge, isDarkMode ? '#9ca3af' : '#475569']] : []),
                       ] as [string, any, string | null][]).map(([label, value, color]) => (
                         <div key={label} className="flex flex-col items-center justify-center py-2.5" style={{ background: isDarkMode ? '#0a0a0f' : '#e8eef5' }}>
                           <div className="font-black text-lg leading-none mb-0.5" style={{ color: color || '#fff' }}>{value}</div>
@@ -15874,6 +15872,11 @@ export default function App() {
                 <span className="flex items-center gap-2">
                   <Users className="w-5 h-5" style={{ color: theme.primary }} />
                   <h3 className="text-lg font-bold text-white">Player Appearances</h3>
+                  {averageSquadAge && (
+                    <span className="text-xs px-2 py-0.5 rounded-full font-bold" style={{ background: theme.primary + '22', color: theme.primary }}>
+                      Avg Age: {averageSquadAge}
+                    </span>
+                  )}
                 </span>
                 <div className="flex items-center gap-2">
                   <div className="flex rounded-lg overflow-hidden border border-gray-700">
