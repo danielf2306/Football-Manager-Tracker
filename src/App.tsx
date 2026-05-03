@@ -1357,6 +1357,7 @@ export default function App() {
   const [showAllAppearances, setShowAllAppearances] = useState(false);
   const [showAllStadiums, setShowAllStadiums] = useState(false);
   const [showAllAwayStadiums, setShowAllAwayStadiums] = useState(false);
+  const [homeStadiumSort, setHomeStadiumSort] = useState('score');
   const [showAppearancesByMonth, setShowAppearancesByMonth] = useState(false);
   const [showAllImpact, setShowAllImpact] = useState(false);
   const [showTeamProfileInfo, setShowTeamProfileInfo] = useState(false);
@@ -8370,12 +8371,49 @@ export default function App() {
                   );
                 })()}
 
-                {/* Stadium rows — sorted by matches then win rate, top 5 + expand */}
+                {/* Stadium rows — exclude home ground, sortable, top 5 + expand */}
                 {(() => {
-                  const sorted = [...(teamOverviewData.stadiumRecords.allStadiums as any[])].sort((a: any, b: any) => b.matches - a.matches || b.winRate - a.winRate);
+                  // Find home ground name to exclude
+                  const allStads = teamOverviewData.stadiumRecords.allStadiums as any[];
+                  const homeGroundName = allStads.length > 0 ? allStads.reduce((best: any, s: any) => {
+                    const hc = s.matches - (teamOverviewData.stadiumRecords.awayPerformance?.find((a: any) => a.stadium === s.stadium)?.matches || 0);
+                    const bc = best.matches - (teamOverviewData.stadiumRecords.awayPerformance?.find((a: any) => a.stadium === best.stadium)?.matches || 0);
+                    return hc > bc ? s : best;
+                  }).stadium : null;
+                  const filtered = allStads.filter((s: any) => s.stadium !== homeGroundName);
+
+                  const sortKey = homeStadiumSort || 'score';
+                  const sorted = [...filtered].sort((a: any, b: any) => {
+                    if (sortKey === 'matches') return b.matches - a.matches || b.winRate - a.winRate;
+                    if (sortKey === 'winRate') return b.winRate - a.winRate || b.matches - a.matches;
+                    if (sortKey === 'wins') return b.wins - a.wins || b.matches - a.matches;
+                    if (sortKey === 'losses') return b.losses - a.losses || b.matches - a.matches;
+                    // Default: weighted score (matches * winRate), min 10 matches first
+                    const aHasMin = a.matches >= 10 ? 1 : 0;
+                    const bHasMin = b.matches >= 10 ? 1 : 0;
+                    if (aHasMin !== bHasMin) return bHasMin - aHasMin;
+                    return (b.matches * b.winRate) - (a.matches * a.winRate);
+                  });
                   const displayed = showAllStadiums ? sorted : sorted.slice(0, 5);
                   return (
                     <>
+                      {/* Sort buttons */}
+                      <div className="flex items-center gap-1.5 px-5 py-2 border-b" style={{ borderColor: isDarkMode ? '#1f2937' : '#dde3ec' }}>
+                        <span className="text-[9px] uppercase tracking-widest font-semibold mr-1" style={{ color: isDarkMode ? '#4b5563' : '#94a3b8' }}>Sort:</span>
+                        {[
+                          { key: 'score', label: 'Best' },
+                          { key: 'winRate', label: 'Win%' },
+                          { key: 'matches', label: 'Played' },
+                          { key: 'wins', label: 'Wins' },
+                          { key: 'losses', label: 'Losses' },
+                        ].map(opt => (
+                          <button key={opt.key} onClick={() => setHomeStadiumSort(opt.key)}
+                            className="text-[10px] px-2 py-0.5 rounded font-bold transition-all"
+                            style={{ background: sortKey === opt.key ? theme.primary + '22' : 'transparent', color: sortKey === opt.key ? theme.primary : (isDarkMode ? '#4b5563' : '#94a3b8'), border: `1px solid ${sortKey === opt.key ? theme.primary + '66' : 'transparent'}` }}>
+                            {opt.label}
+                          </button>
+                        ))}
+                      </div>
                       {displayed.map((s: any) => (
                         <div key={s.stadium} className="px-5 py-3 border-b last:border-0 hover:bg-black/5 transition-all"
                           style={{ borderColor: isDarkMode ? '#1f2937' : '#dde3ec' }}>
