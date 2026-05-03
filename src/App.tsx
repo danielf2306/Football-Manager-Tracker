@@ -8368,8 +8368,13 @@ export default function App() {
                   );
                 })()}
 
-                {/* Stadium rows — sorted by win rate */}
-                {[...(teamOverviewData.stadiumRecords.allStadiums as any[])].sort((a: any, b: any) => b.winRate - a.winRate || b.matches - a.matches).slice(0, 15).map((s: any) => (
+                {/* Stadium rows — sorted by win rate, weighted by match count */}
+                {[...(teamOverviewData.stadiumRecords.allStadiums as any[])].sort((a: any, b: any) => {
+                  const aWeight = a.matches >= 3 ? 1 : 0;
+                  const bWeight = b.matches >= 3 ? 1 : 0;
+                  if (aWeight !== bWeight) return bWeight - aWeight;
+                  return b.winRate - a.winRate || b.matches - a.matches;
+                }).slice(0, 15).map((s: any) => (
                   <div key={s.stadium} className="px-5 py-3 border-b last:border-0 hover:bg-black/5 transition-all"
                     style={{ borderColor: isDarkMode ? '#1f2937' : '#dde3ec' }}>
                     <div className="text-sm font-bold mb-1" style={{ color: isDarkMode ? '#fff' : '#0f172a' }}>{s.stadium}</div>
@@ -8394,7 +8399,12 @@ export default function App() {
                         <span className="text-[10px] uppercase tracking-widest font-semibold" style={{ color: isDarkMode ? '#4b5563' : '#94a3b8' }}>Away Stadium Performance</span>
                       </div>
                     </div>
-                    {[...(teamOverviewData.stadiumRecords.awayPerformance as any[])].sort((a: any, b: any) => b.winRate - a.winRate || b.matches - a.matches).slice(0, 10).map((s: any) => (
+                    {[...(teamOverviewData.stadiumRecords.awayPerformance as any[])].sort((a: any, b: any) => {
+                      const aWeight = a.matches >= 3 ? 1 : 0;
+                      const bWeight = b.matches >= 3 ? 1 : 0;
+                      if (aWeight !== bWeight) return bWeight - aWeight;
+                      return b.winRate - a.winRate || b.matches - a.matches;
+                    }).slice(0, 10).map((s: any) => (
                       <div key={s.stadium} className="px-5 py-3 border-b last:border-0 hover:bg-black/5 transition-all"
                         style={{ borderColor: isDarkMode ? '#1f2937' : '#dde3ec' }}>
                         <div className="text-sm font-semibold mb-1" style={{ color: isDarkMode ? '#fff' : '#0f172a' }}>{s.stadium}</div>
