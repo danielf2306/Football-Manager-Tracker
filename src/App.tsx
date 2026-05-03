@@ -785,6 +785,7 @@ interface Match {
   offsides: number;
   own_goals: number;
   venue: string;
+  stadium?: string;
   opponent_manager: string;
   opponent_formation: string;
   scorers: { name: string; goals: number }[];
@@ -1710,7 +1711,7 @@ export default function App() {
   const [homeLeaderboardTab, setHomeLeaderboardTab] = useState<'goals' | 'assists' | 'rated' | 'apps'>('goals');
 
   // Section layout reorder
-  const DEFAULT_SECTION_ORDER = ['section-totals', 'section-last-match', 'section-matches', 'section-advanced-stats', 'section-top-scorers', 'section-contributions', 'section-position-charts', 'section-streaks', 'section-ratings', 'section-momentum-form', 'section-home-away', 'section-home-away-detail', 'section-goals-timing', 'section-partnerships', 'section-impact', 'section-perf-month', 'section-milestones', 'section-rival-manager', 'section-rival-teams', 'section-clutch-players', 'section-timeline', 'section-projection', 'section-team-profile', 'section-dominance', 'section-half-season', 'section-league-table', 'section-appearances', 'section-player-milestones', 'section-transfers', 'section-upload'];
+  const DEFAULT_SECTION_ORDER = ['section-totals', 'section-last-match', 'section-matches', 'section-advanced-stats', 'section-top-scorers', 'section-contributions', 'section-position-charts', 'section-streaks', 'section-ratings', 'section-momentum-form', 'section-home-away', 'section-home-away-detail', 'section-stadium-stats', 'section-goals-timing', 'section-partnerships', 'section-impact', 'section-perf-month', 'section-milestones', 'section-rival-manager', 'section-rival-teams', 'section-clutch-players', 'section-timeline', 'section-projection', 'section-team-profile', 'section-dominance', 'section-half-season', 'section-league-table', 'section-appearances', 'section-player-milestones', 'section-transfers', 'section-upload'];
   const [sectionOrder, setSectionOrder] = useState<string[]>(() => {
     try {
       const saved = localStorage.getItem('fm-section-order');
@@ -1728,7 +1729,7 @@ export default function App() {
   const [isEditingLayout, setIsEditingLayout] = useState(false);
 
   // Home page section order
-  const DEFAULT_HOME_ORDER = ['home-record', 'home-advanced', 'home-trophies', 'home-streaks', 'home-competitions', 'home-top-players', 'home-appearances', 'home-seasons', 'home-rivals', 'home-clutch', 'home-partnerships'];
+  const DEFAULT_HOME_ORDER = ['home-record', 'home-advanced', 'home-trophies', 'home-streaks', 'home-competitions', 'home-top-players', 'home-appearances', 'home-seasons', 'home-rivals', 'home-stadiums', 'home-clutch', 'home-partnerships'];
   const HOME_SECTION_LABELS: Record<string, string> = {
     'home-record': 'Overall Record',
     'home-advanced': 'Advanced Stats',
@@ -1739,6 +1740,7 @@ export default function App() {
     'home-appearances': 'Appearances',
     'home-seasons': 'Season by Season',
     'home-rivals': 'Rival Teams',
+    'home-stadiums': 'Stadium Records',
     'home-clutch': 'Clutch Players',
     'home-partnerships': 'Goal Partnerships',
   };
@@ -1798,6 +1800,7 @@ export default function App() {
     'section-momentum-form': 'Momentum / Form',
     'section-home-away': 'Home vs Away',
     'section-home-away-detail': 'Home / Away Details',
+    'section-stadium-stats': 'Stadium Stats',
     'section-goals-timing': 'Goals by Time',
     'section-partnerships': 'Goal Partnerships',
     'section-impact': 'Impact Score',
@@ -1847,7 +1850,7 @@ export default function App() {
   const ALWAYS_VISIBLE_SECTIONS = new Set(['section-totals', 'section-last-match', 'section-matches', 'section-advanced-stats', 'section-league-table', 'section-upload']);
   const SECTION_CATEGORIES: { id: string; label: string; emoji: string; sections: string[] }[] = [
     { id: 'cat-players', label: 'Players', emoji: '👤', sections: ['section-top-scorers', 'section-contributions', 'section-ratings', 'section-appearances', 'section-player-milestones', 'section-clutch-players', 'section-impact'] },
-    { id: 'cat-analysis', label: 'Match Analysis', emoji: '📊', sections: ['section-home-away', 'section-home-away-detail', 'section-goals-timing', 'section-perf-month', 'section-momentum-form'] },
+    { id: 'cat-analysis', label: 'Match Analysis', emoji: '📊', sections: ['section-home-away', 'section-home-away-detail', 'section-stadium-stats', 'section-goals-timing', 'section-perf-month', 'section-momentum-form'] },
     { id: 'cat-streaks', label: 'Streaks & Records', emoji: '🔥', sections: ['section-streaks', 'section-milestones', 'section-timeline', 'section-dominance', 'section-half-season'] },
     { id: 'cat-projections', label: 'Projections', emoji: '📐', sections: ['section-projection', 'section-team-profile'] },
     { id: 'cat-lineup', label: 'Lineup & Partnerships', emoji: '🤝', sections: ['section-position-charts', 'section-partnerships'] },
@@ -8306,6 +8309,62 @@ export default function App() {
               </div>
             )}
 
+            {/* Stadium Records (Cross-Season) */}
+            {teamOverviewData?.stadiumRecords?.allStadiums?.length > 0 && (
+              <div id="home-stadiums" style={{ ...homeSectionStyle('home-stadiums'), background: isDarkMode ? '#12121c' : '#ffffff', borderColor: isDarkMode ? '#1f2937' : '#dde3ec', boxShadow: isDarkMode ? 'none' : '0 1px 4px rgba(0,0,0,0.06),0 4px 16px rgba(0,0,0,0.04)' }} className="rounded-2xl border overflow-hidden">
+                {/* Header */}
+                <div className="px-5 py-4 border-b flex items-center justify-between" style={{ borderColor: isDarkMode ? '#1f2937' : '#dde3ec' }}>
+                  <div className="flex items-center gap-2">
+                    <MapPin className="w-4 h-4" style={{ color: theme.primary }} />
+                    <span className="font-black text-sm uppercase tracking-wide" style={{ color: isDarkMode ? '#4b5563' : '#94a3b8' }}>Stadium Records</span>
+                    <span className="text-xs px-2 py-0.5 rounded-full font-bold" style={{ background: theme.primary + '22', color: theme.primary }}>{teamOverviewData.stadiumRecords.allStadiums.length} stadiums</span>
+                  </div>
+                </div>
+
+                {/* Stadium rows */}
+                {(teamOverviewData.stadiumRecords.allStadiums as any[]).slice(0, 15).map((s: any) => (
+                  <div key={s.stadium} className="flex items-center px-5 py-3 border-b last:border-0 hover:bg-black/5 transition-all"
+                    style={{ borderColor: isDarkMode ? '#1f2937' : '#dde3ec' }}>
+                    <span className="text-sm font-bold flex-1 truncate" style={{ color: isDarkMode ? '#fff' : '#0f172a' }}>{s.stadium}</span>
+                    <div className="flex items-center gap-3 text-xs flex-shrink-0">
+                      <span style={{ color: isDarkMode ? '#9ca3af' : '#475569' }}>{s.matches}P</span>
+                      <span className="font-bold" style={{ color: theme.primary }}>{s.wins}W</span>
+                      <span style={{ color: isDarkMode ? '#9ca3af' : '#475569' }}>{s.draws}D</span>
+                      <span className="font-bold" style={{ color: '#f87171' }}>{s.losses}L</span>
+                      <span style={{ color: isDarkMode ? '#fff' : '#0f172a' }}>{s.goalsFor}-{s.goalsAgainst}</span>
+                      {s.bestWinStreak > 0 && <span className="text-[10px] px-1.5 py-0.5 rounded font-bold" style={{ background: theme.primary + '22', color: theme.primary }}>{s.bestWinStreak}W streak</span>}
+                      <span className="font-black" style={{ color: theme.primary }}>{s.winRate}%</span>
+                    </div>
+                  </div>
+                ))}
+
+                {/* Away Performance sub-section */}
+                {(teamOverviewData.stadiumRecords.awayPerformance as any[])?.length > 0 && (
+                  <>
+                    <div className="px-5 py-3 border-b" style={{ borderColor: isDarkMode ? '#1f2937' : '#dde3ec', background: isDarkMode ? '#070710' : '#e8eef5' }}>
+                      <div className="flex items-center gap-2">
+                        <span>✈️</span>
+                        <span className="text-[10px] uppercase tracking-widest font-semibold" style={{ color: isDarkMode ? '#4b5563' : '#94a3b8' }}>Away Stadium Performance</span>
+                      </div>
+                    </div>
+                    {(teamOverviewData.stadiumRecords.awayPerformance as any[]).slice(0, 10).map((s: any) => (
+                      <div key={s.stadium} className="flex items-center px-5 py-3 border-b last:border-0 hover:bg-black/5 transition-all"
+                        style={{ borderColor: isDarkMode ? '#1f2937' : '#dde3ec' }}>
+                        <span className="text-sm font-semibold flex-1 truncate" style={{ color: isDarkMode ? '#fff' : '#0f172a' }}>{s.stadium}</span>
+                        <div className="flex items-center gap-3 text-xs flex-shrink-0">
+                          <span style={{ color: isDarkMode ? '#9ca3af' : '#475569' }}>{s.matches}P</span>
+                          <span className="font-bold" style={{ color: theme.primary }}>{s.wins}W</span>
+                          <span style={{ color: isDarkMode ? '#9ca3af' : '#475569' }}>{s.draws}D</span>
+                          <span className="font-bold" style={{ color: '#f87171' }}>{s.losses}L</span>
+                          <span className="font-black" style={{ color: s.winRate >= 50 ? theme.primary : '#f87171' }}>{s.winRate}%</span>
+                        </div>
+                      </div>
+                    ))}
+                  </>
+                )}
+              </div>
+            )}
+
             {/* Clutch Players (Cross-Season) */}
             {clutchData?.clutchPlayers?.length > 0 && !selectedSeason && (
               <div id="home-clutch" style={{ ...homeSectionStyle('home-clutch'), background: isDarkMode ? '#12121c' : '#ffffff', borderColor: isDarkMode ? '#1f2937' : '#dde3ec' }} className="rounded-2xl border overflow-hidden shadow">
@@ -14314,6 +14373,95 @@ export default function App() {
               );
             })()}
 
+            {/* Stadium Stats */}
+            {isSectionVisible('section-stadium-stats') && matches.some(m => m.stadium) && (() => {
+              // Compute stadium stats client-side from matches
+              const stadMap: Record<string, { w: number; d: number; l: number; gf: number; ga: number; cs: number; venues: string[] }> = {};
+              matches.forEach(m => {
+                if (!m.stadium) return;
+                if (!stadMap[m.stadium]) stadMap[m.stadium] = { w: 0, d: 0, l: 0, gf: 0, ga: 0, cs: 0, venues: [] };
+                const s = stadMap[m.stadium];
+                s.gf += m.goals_for;
+                s.ga += m.goals_against;
+                if (m.goals_against === 0) s.cs++;
+                if (m.goals_for > m.goals_against) s.w++;
+                else if (m.goals_for === m.goals_against) s.d++;
+                else s.l++;
+                s.venues.push(m.venue || 'home');
+              });
+              const stadList = Object.entries(stadMap).map(([name, d]) => {
+                const total = d.w + d.d + d.l;
+                return { name, total, w: d.w, d: d.d, l: d.l, gf: d.gf, ga: d.ga, cs: d.cs, venues: d.venues, winRate: total > 0 ? (d.w / total * 100) : 0 };
+              }).sort((a, b) => b.total - a.total);
+
+              // Fortress: best home win rate (min 2 home matches)
+              const fortressEntry = stadList
+                .map(s => {
+                  const homeMatches = matches.filter(m => m.stadium === s.name && m.venue === 'home');
+                  const homeWins = homeMatches.filter(m => m.goals_for > m.goals_against).length;
+                  return { ...s, homeCount: homeMatches.length, homeWinRate: homeMatches.length > 0 ? homeWins / homeMatches.length : 0 };
+                })
+                .filter(s => s.homeCount >= 2)
+                .sort((a, b) => b.homeWinRate - a.homeWinRate)[0] || null;
+
+              const mostGoals = stadList.length > 0 ? stadList.reduce((best, s) => s.gf > best.gf ? s : best) : null;
+              const mostCS = stadList.length > 0 ? stadList.reduce((best, s) => s.cs > best.cs ? s : best) : null;
+
+              return (
+                <div id="section-stadium-stats" style={{ ...sectionStyle('section-stadium-stats'), background: isDarkMode ? '#12121c' : '#ffffff', borderColor: isDarkMode ? '#1f2937' : '#dde3ec' }} className="rounded-2xl border p-4">
+                  {/* Header */}
+                  <div className="flex items-center gap-2 mb-4">
+                    <MapPin className="w-4 h-4" style={{ color: theme.primary }} />
+                    <span className="font-black text-sm uppercase tracking-wide" style={{ color: isDarkMode ? '#4b5563' : '#94a3b8' }}>Stadium Stats</span>
+                    <span className="text-xs px-2 py-0.5 rounded-full font-bold" style={{ background: theme.primary + '22', color: theme.primary }}>{stadList.length} stadiums</span>
+                  </div>
+
+                  {/* Highlight cards */}
+                  {(fortressEntry || mostGoals || mostCS) && (
+                    <div className="grid grid-cols-3 gap-2 mb-4">
+                      {fortressEntry && (
+                        <div className="rounded-xl border p-3 text-center" style={{ background: isDarkMode ? '#070710' : '#e8eef5', borderColor: isDarkMode ? '#1f2937' : '#dde3ec' }}>
+                          <div className="text-[9px] uppercase tracking-widest font-semibold mb-1" style={{ color: isDarkMode ? '#4b5563' : '#94a3b8' }}>🏰 Fortress</div>
+                          <div className="font-black text-sm truncate" style={{ color: isDarkMode ? '#fff' : '#0f172a' }}>{fortressEntry.name}</div>
+                        </div>
+                      )}
+                      {mostGoals && (
+                        <div className="rounded-xl border p-3 text-center" style={{ background: isDarkMode ? '#070710' : '#e8eef5', borderColor: isDarkMode ? '#1f2937' : '#dde3ec' }}>
+                          <div className="text-[9px] uppercase tracking-widest font-semibold mb-1" style={{ color: isDarkMode ? '#4b5563' : '#94a3b8' }}>⚽ Most Goals</div>
+                          <div className="font-black text-sm truncate" style={{ color: theme.primary }}>{mostGoals.name}</div>
+                          <div className="text-xs" style={{ color: isDarkMode ? '#9ca3af' : '#475569' }}>{mostGoals.gf} goals</div>
+                        </div>
+                      )}
+                      {mostCS && (
+                        <div className="rounded-xl border p-3 text-center" style={{ background: isDarkMode ? '#070710' : '#e8eef5', borderColor: isDarkMode ? '#1f2937' : '#dde3ec' }}>
+                          <div className="text-[9px] uppercase tracking-widest font-semibold mb-1" style={{ color: isDarkMode ? '#4b5563' : '#94a3b8' }}>🧤 Most CS</div>
+                          <div className="font-black text-sm truncate" style={{ color: '#34d399' }}>{mostCS.name}</div>
+                          <div className="text-xs" style={{ color: isDarkMode ? '#9ca3af' : '#475569' }}>{mostCS.cs} clean sheets</div>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Stadium list */}
+                  <div className="flex flex-col gap-1.5">
+                    {stadList.map(s => (
+                      <div key={s.name} className="flex items-center gap-3 px-3 py-2.5 rounded-xl border transition-all"
+                        style={{ background: isDarkMode ? '#070710' : '#e8eef5', borderColor: isDarkMode ? '#1f2937' : '#dde3ec' }}>
+                        <span className="text-sm font-bold flex-1 truncate" style={{ color: isDarkMode ? '#fff' : '#0f172a' }}>🏟️ {s.name}</span>
+                        <div className="flex items-center gap-2 text-xs flex-shrink-0">
+                          <span style={{ color: isDarkMode ? '#9ca3af' : '#475569' }}>{s.total}P</span>
+                          <span className="font-bold" style={{ color: theme.primary }}>{s.w}W</span>
+                          <span style={{ color: isDarkMode ? '#9ca3af' : '#475569' }}>{s.d}D</span>
+                          <span className="font-bold" style={{ color: '#f87171' }}>{s.l}L</span>
+                          <span className="font-black" style={{ color: theme.primary }}>{s.winRate.toFixed(0)}%</span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              );
+            })()}
+
             {/* Option 5: Dominance Index */}
             {isSectionVisible('section-dominance') && matches.length > 0 && matches.some(m => m.possession > 0) && (() => {
               const abbreviateOpp = (name: string): string => {
@@ -16401,6 +16549,7 @@ export default function App() {
                       'section-momentum-form': <TrendingUp className="w-3.5 h-3.5" />,
                       'section-home-away': <Home className="w-3.5 h-3.5" />,
                       'section-home-away-detail': <Plane className="w-3.5 h-3.5" />,
+                      'section-stadium-stats': <MapPin className="w-3.5 h-3.5" />,
                       'section-goals-timing': <Timer className="w-3.5 h-3.5" />,
                       'section-partnerships': <GitBranch className="w-3.5 h-3.5" />,
                       'section-impact': <Zap className="w-3.5 h-3.5" />,
@@ -16557,6 +16706,7 @@ export default function App() {
                       'home-appearances': <Users className="w-3.5 h-3.5" />,
                       'home-seasons': <Calendar className="w-3.5 h-3.5" />,
                       'home-rivals': <Swords className="w-3.5 h-3.5" />,
+                      'home-stadiums': <MapPin className="w-3.5 h-3.5" />,
                       'home-clutch': <Zap className="w-3.5 h-3.5" />,
                       'home-partnerships': <GitBranch className="w-3.5 h-3.5" />,
                     };
@@ -16632,6 +16782,7 @@ export default function App() {
                     { id: 'section-momentum-form', label: 'Momentum / Form', icon: <TrendingUp className="w-3.5 h-3.5" /> },
                     { id: 'section-home-away', label: 'Home vs Away', icon: <Home className="w-3.5 h-3.5" /> },
                     { id: 'section-home-away-detail', label: 'Home / Away Details', icon: <Plane className="w-3.5 h-3.5" /> },
+                    { id: 'section-stadium-stats', label: 'Stadium Stats', icon: <MapPin className="w-3.5 h-3.5" /> },
                     { id: 'section-goals-timing', label: 'Goals by Time', icon: <Timer className="w-3.5 h-3.5" /> },
                     { id: 'section-partnerships', label: 'Goal Partnerships', icon: <GitBranch className="w-3.5 h-3.5" /> },
                     { id: 'section-impact', label: 'Impact Score', icon: <Zap className="w-3.5 h-3.5" /> },
@@ -16659,6 +16810,7 @@ export default function App() {
                     { id: 'home-top-players', label: 'Top Players', icon: <Target className="w-3.5 h-3.5" /> },
                     { id: 'home-seasons', label: 'Season by Season', icon: <Calendar className="w-3.5 h-3.5" /> },
                     { id: 'home-rivals', label: 'Rival Teams', icon: <Swords className="w-3.5 h-3.5" /> },
+                    { id: 'home-stadiums', label: 'Stadium Records', icon: <MapPin className="w-3.5 h-3.5" /> },
                     { id: 'home-clutch', label: 'Clutch Players', icon: <Zap className="w-3.5 h-3.5" /> },
                     { id: 'home-appearances', label: 'Appearances', icon: <Users className="w-3.5 h-3.5" /> },
                     { id: 'home-partnerships', label: 'Goal Partnerships', icon: <GitBranch className="w-3.5 h-3.5" /> },
