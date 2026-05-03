@@ -970,6 +970,116 @@ const STADIUMS_SEED: { name: string; city: string; country: string; capacity: nu
   { name: 'Stadio di Cornaredo', city: 'Lugano', country: 'Switzerland', capacity: 6330, team_name: 'FC Lugano' },
   { name: 'Stadio Comunale Bellinzona', city: 'Bellinzona', country: 'Switzerland', capacity: 6000, team_name: 'AC Bellinzona' },
   { name: 'Tissot Arena', city: 'Biel', country: 'Switzerland', capacity: 5200, team_name: 'FC Biel-Bienne' },
+  // ===== SCOTLAND (additional) =====
+  { name: 'Hampden Park', city: 'Glasgow', country: 'Scotland', capacity: 51866, team_name: 'Scotland National Team / Queens Park' },
+  { name: 'Tannadice Park', city: 'Dundee', country: 'Scotland', capacity: 14223, team_name: 'Dundee United' },
+  // ===== AUSTRIA =====
+  { name: 'Red Bull Arena Salzburg', city: 'Wals-Siezenheim', country: 'Austria', capacity: 30188, team_name: 'Red Bull Salzburg' },
+  { name: 'Allianz Stadion', city: 'Vienna', country: 'Austria', capacity: 24288, team_name: 'Rapid Vienna' },
+  { name: 'Merkur Arena', city: 'Graz', country: 'Austria', capacity: 16364, team_name: 'Sturm Graz' },
+  { name: 'Generali Arena', city: 'Vienna', country: 'Austria', capacity: 17656, team_name: 'Austria Vienna' },
+  { name: 'Ernst Happel Stadion', city: 'Vienna', country: 'Austria', capacity: 50865, team_name: 'Austria National Team' },
+  // ===== GREECE =====
+  { name: 'Karaiskakis Stadium', city: 'Piraeus', country: 'Greece', capacity: 33334, team_name: 'Olympiacos' },
+  { name: 'Toumba Stadium', city: 'Thessaloniki', country: 'Greece', capacity: 28703, team_name: 'PAOK' },
+  { name: 'OPAP Arena', city: 'Athens', country: 'Greece', capacity: 32500, team_name: 'AEK Athens' },
+  { name: 'Apostolos Nikolaidis Stadium', city: 'Athens', country: 'Greece', capacity: 16003, team_name: 'Panathinaikos' },
+  { name: 'Athens Olympic Stadium', city: 'Athens', country: 'Greece', capacity: 69618, team_name: 'Greece National Team' },
+  { name: 'Kleanthis Vikelidis Stadium', city: 'Thessaloniki', country: 'Greece', capacity: 22800, team_name: 'Aris Thessaloniki' },
+  // ===== CYPRUS =====
+  { name: 'Stelios Kyriakides Stadium', city: 'Paphos', country: 'Cyprus', capacity: 9394, team_name: 'Pafos FC' },
+  { name: 'GSP Stadium', city: 'Nicosia', country: 'Cyprus', capacity: 22859, team_name: 'APOEL Nicosia / Omonia Nicosia' },
+  { name: 'AEK Arena', city: 'Larnaca', country: 'Cyprus', capacity: 8000, team_name: 'AEK Larnaca' },
+  { name: 'Alphamega Stadium', city: 'Limassol', country: 'Cyprus', capacity: 10830, team_name: 'Apollon Limassol / Aris Limassol / AEL Limassol' },
+  // ===== AZERBAIJAN =====
+  { name: 'Tofiq Bahramov Republican Stadium', city: 'Baku', country: 'Azerbaijan', capacity: 31200, team_name: 'Qarabag FK / Azerbaijan National Team' },
+  { name: 'Baku Olympic Stadium', city: 'Baku', country: 'Azerbaijan', capacity: 68700, team_name: 'Azerbaijan National Team' },
+  // ===== KAZAKHSTAN =====
+  { name: 'Almaty Central Stadium', city: 'Almaty', country: 'Kazakhstan', capacity: 23804, team_name: 'FC Kairat' },
+  { name: 'Astana Arena', city: 'Astana', country: 'Kazakhstan', capacity: 30244, team_name: 'FC Astana / Kazakhstan National Team' },
+  // ===== BULGARIA =====
+  { name: 'Huvepharma Arena', city: 'Razgrad', country: 'Bulgaria', capacity: 10423, team_name: 'Ludogorets Razgrad' },
+  { name: 'Vasil Levski National Stadium', city: 'Sofia', country: 'Bulgaria', capacity: 43230, team_name: 'Bulgaria National Team' },
+  { name: 'Bulgarian Army Stadium', city: 'Sofia', country: 'Bulgaria', capacity: 22015, team_name: 'CSKA Sofia' },
+  { name: 'Vivacom Arena - Georgi Asparuhov', city: 'Sofia', country: 'Bulgaria', capacity: 19000, team_name: 'Levski Sofia' },
+  { name: 'Hristo Botev Stadium', city: 'Plovdiv', country: 'Bulgaria', capacity: 19000, team_name: 'Botev Plovdiv' },
+  { name: 'Lokomotiv Stadium Plovdiv', city: 'Plovdiv', country: 'Bulgaria', capacity: 15000, team_name: 'Lokomotiv Plovdiv' },
+  // ===== BOSNIA AND HERZEGOVINA =====
+  { name: 'Stadion pod Bijelim Brijegom', city: 'Mostar', country: 'Bosnia and Herzegovina', capacity: 9000, team_name: 'HSK Zrinjski Mostar' },
+  { name: 'Asim Ferhatovic Hase Stadium', city: 'Sarajevo', country: 'Bosnia and Herzegovina', capacity: 34500, team_name: 'FK Sarajevo / Bosnia National Team' },
+  { name: 'Stadion Grbavica', city: 'Sarajevo', country: 'Bosnia and Herzegovina', capacity: 13146, team_name: 'FK Zeljeznicar' },
+  { name: 'Borac Stadium', city: 'Banja Luka', country: 'Bosnia and Herzegovina', capacity: 10030, team_name: 'FK Borac Banja Luka' },
+  // ===== KOSOVO =====
+  { name: 'Fadil Vokrri Stadium', city: 'Pristina', country: 'Kosovo', capacity: 13980, team_name: 'FC Prishtina / Drita' },
+  // ===== NORTH MACEDONIA =====
+  { name: 'Tose Proeski Arena', city: 'Skopje', country: 'North Macedonia', capacity: 32580, team_name: 'North Macedonia NT / Shkendija' },
+  // ===== SLOVAKIA =====
+  { name: 'Tehelne pole', city: 'Bratislava', country: 'Slovakia', capacity: 22500, team_name: 'Slovan Bratislava / Slovakia National Team' },
+  // ===== SLOVENIA =====
+  { name: 'Stozice Stadium', city: 'Ljubljana', country: 'Slovenia', capacity: 16038, team_name: 'NK Olimpija Ljubljana / Slovenia National Team' },
+  { name: 'Stadion Zdezele', city: 'Celje', country: 'Slovenia', capacity: 13059, team_name: 'NK Celje' },
+  { name: 'Ljudski vrt', city: 'Maribor', country: 'Slovenia', capacity: 11357, team_name: 'NK Maribor' },
+  // ===== REPUBLIC OF IRELAND =====
+  { name: 'Tallaght Stadium', city: 'Dublin', country: 'Republic of Ireland', capacity: 10000, team_name: 'Shamrock Rovers / Shelbourne' },
+  { name: 'Tolka Park', city: 'Dublin', country: 'Republic of Ireland', capacity: 6500, team_name: 'Shelbourne' },
+  { name: 'Aviva Stadium', city: 'Dublin', country: 'Republic of Ireland', capacity: 51711, team_name: 'Republic of Ireland National Team' },
+  // ===== GIBRALTAR =====
+  { name: 'Victoria Stadium', city: 'Gibraltar', country: 'Gibraltar', capacity: 5000, team_name: 'Lincoln Red Imps / Gibraltar National Team' },
+  // ===== ARMENIA =====
+  { name: 'Vazgen Sargsyan Republican Stadium', city: 'Yerevan', country: 'Armenia', capacity: 14403, team_name: 'Armenia NT / Pyunik / FC Noah' },
+  { name: 'Mika Stadium', city: 'Yerevan', country: 'Armenia', capacity: 7000, team_name: 'FC Ararat-Armenia' },
+  { name: 'Urartu Stadium', city: 'Yerevan', country: 'Armenia', capacity: 5846, team_name: 'FC Urartu' },
+  // ===== MALTA =====
+  { name: 'National Stadium Ta Qali', city: 'Attard', country: 'Malta', capacity: 16997, team_name: 'Malta NT / Hamrun Spartans' },
+  { name: 'Victor Tedesco Stadium', city: 'Hamrun', country: 'Malta', capacity: 6000, team_name: 'Hamrun Spartans' },
+  // ===== ROMANIA (additional) =====
+  { name: 'Ion Oblemenco Stadium', city: 'Craiova', country: 'Romania', capacity: 30983, team_name: 'Universitatea Craiova' },
+  { name: 'Steaua Stadium', city: 'Bucharest', country: 'Romania', capacity: 31254, team_name: 'FCSB / CSA Steaua Bucuresti' },
+  { name: 'Stadionul Rapid', city: 'Bucharest', country: 'Romania', capacity: 14047, team_name: 'Rapid Bucuresti' },
+  { name: 'Stadionul Dr. Constantin Radulescu', city: 'Cluj-Napoca', country: 'Romania', capacity: 23371, team_name: 'CFR Cluj' },
+  // ===== LITHUANIA =====
+  { name: 'LFF Stadium', city: 'Vilnius', country: 'Lithuania', capacity: 5422, team_name: 'FK Zalgiris Vilnius / Lithuania National Team' },
+  { name: 'Darius and Girenas Stadium', city: 'Kaunas', country: 'Lithuania', capacity: 9180, team_name: 'FBK Kaunas / Kauno Zalgiris' },
+  // ===== LATVIA =====
+  { name: 'Skonto Stadium', city: 'Riga', country: 'Latvia', capacity: 9500, team_name: 'RFS / FK Riga' },
+  { name: 'Daugava Stadium', city: 'Riga', country: 'Latvia', capacity: 10461, team_name: 'Latvia National Team' },
+  // ===== ESTONIA =====
+  { name: 'A. Le Coq Arena', city: 'Tallinn', country: 'Estonia', capacity: 14336, team_name: 'FC Flora / FCI Levadia / Estonia National Team' },
+  // ===== WALES =====
+  { name: 'Park Hall Stadium', city: 'Oswestry', country: 'Wales', capacity: 2034, team_name: 'The New Saints' },
+  { name: 'Cardiff City Stadium', city: 'Cardiff', country: 'Wales', capacity: 33316, team_name: 'Cardiff City / Wales National Team' },
+  // ===== NORTHERN IRELAND =====
+  { name: 'Windsor Park', city: 'Belfast', country: 'Northern Ireland', capacity: 18500, team_name: 'Linfield / Northern Ireland National Team' },
+  { name: 'Solitude', city: 'Belfast', country: 'Northern Ireland', capacity: 6224, team_name: 'Cliftonville' },
+  { name: 'Inver Park', city: 'Larne', country: 'Northern Ireland', capacity: 4300, team_name: 'Larne FC' },
+  { name: 'The Oval', city: 'Belfast', country: 'Northern Ireland', capacity: 9215, team_name: 'Glentoran' },
+  // ===== FAROE ISLANDS =====
+  { name: 'Torsvollur', city: 'Torshavn', country: 'Faroe Islands', capacity: 6040, team_name: 'Faroe Islands National Team' },
+  { name: 'Vid Djupumyrar', city: 'Klaksvik', country: 'Faroe Islands', capacity: 4000, team_name: 'KI Klaksvik' },
+  { name: 'Sarpugotu Stadium', city: 'Gota', country: 'Faroe Islands', capacity: 1000, team_name: 'Vikingur Gota' },
+  // ===== ANDORRA =====
+  { name: 'Estadi Nacional', city: 'Andorra la Vella', country: 'Andorra', capacity: 3306, team_name: 'FC Santa Coloma / Inter Club Escaldes / Andorra National Team' },
+  // ===== LUXEMBOURG =====
+  { name: 'Stade de Luxembourg', city: 'Luxembourg City', country: 'Luxembourg', capacity: 9471, team_name: 'Luxembourg National Team' },
+  { name: 'Stade Jos Nosbaum', city: 'Dudelange', country: 'Luxembourg', capacity: 2558, team_name: 'F91 Dudelange' },
+  { name: 'Stade Emile Mayrisch', city: 'Esch-sur-Alzette', country: 'Luxembourg', capacity: 7800, team_name: 'Fola Esch / Jeunesse Esch' },
+  // ===== SAN MARINO =====
+  { name: 'San Marino Stadium', city: 'Serravalle', country: 'San Marino', capacity: 6664, team_name: 'San Marino National Team / La Fiorita / Tre Penne' },
+  // ===== MOLDOVA =====
+  { name: 'Sheriff Stadium', city: 'Tiraspol', country: 'Moldova', capacity: 12746, team_name: 'Sheriff Tiraspol' },
+  { name: 'Zimbru Stadium', city: 'Chisinau', country: 'Moldova', capacity: 10400, team_name: 'Zimbru Chisinau / Moldova National Team' },
+  // ===== GEORGIA =====
+  { name: 'Boris Paichadze Dinamo Arena', city: 'Tbilisi', country: 'Georgia', capacity: 54549, team_name: 'Dinamo Tbilisi / Georgia National Team' },
+  { name: 'Mikheil Meskhi Stadium', city: 'Tbilisi', country: 'Georgia', capacity: 24680, team_name: 'Tbilisi clubs' },
+  { name: 'Batumi Arena', city: 'Batumi', country: 'Georgia', capacity: 20000, team_name: 'Dinamo Batumi' },
+  // ===== ALBANIA =====
+  { name: 'Air Albania Stadium', city: 'Tirana', country: 'Albania', capacity: 22500, team_name: 'KF Tirana / Albania National Team' },
+  { name: 'Loro Borici Stadium', city: 'Shkoder', country: 'Albania', capacity: 16022, team_name: 'Vllaznia Shkoder' },
+  { name: 'Selman Stermasi Stadium', city: 'Tirana', country: 'Albania', capacity: 9500, team_name: 'Dinamo Tirana / Partizani Tirana' },
+  { name: 'Egnatia Stadium', city: 'Rrogozhine', country: 'Albania', capacity: 6000, team_name: 'KF Egnatia' },
+  // ===== MONTENEGRO =====
+  { name: 'Stadion pod Goricom', city: 'Podgorica', country: 'Montenegro', capacity: 12000, team_name: 'Buducnost Podgorica / Montenegro National Team' },
+  { name: 'Stadion Niksic', city: 'Niksic', country: 'Montenegro', capacity: 10800, team_name: 'Sutjeska Niksic' },
 ];
 
 // ─── Data Migrations (venue/competition name translations) ──────────────────
