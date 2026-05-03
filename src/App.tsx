@@ -8386,13 +8386,13 @@ export default function App() {
                   const sorted = [...filtered].sort((a: any, b: any) => {
                     if (sortKey === 'matches') return b.matches - a.matches || b.winRate - a.winRate;
                     if (sortKey === 'winRate') return b.winRate - a.winRate || b.matches - a.matches;
-                    if (sortKey === 'wins') return b.wins - a.wins || b.matches - a.matches;
+                    if (sortKey === 'wins') return b.wins - a.wins || b.winRate - a.winRate;
                     if (sortKey === 'losses') return b.losses - a.losses || b.matches - a.matches;
-                    // Default: weighted score (matches * winRate), min 10 matches first
-                    const aHasMin = a.matches >= 10 ? 1 : 0;
-                    const bHasMin = b.matches >= 10 ? 1 : 0;
-                    if (aHasMin !== bHasMin) return bHasMin - aHasMin;
-                    return (b.matches * b.winRate) - (a.matches * a.winRate);
+                    // Default "Best": 10+ matches first sorted by win rate, then <10 by win rate
+                    const aMin = a.matches >= 10 ? 1 : 0;
+                    const bMin = b.matches >= 10 ? 1 : 0;
+                    if (aMin !== bMin) return bMin - aMin;
+                    return b.winRate - a.winRate || b.matches - a.matches;
                   });
                   const displayed = showAllStadiums ? sorted : sorted.slice(0, 5);
                   return (
