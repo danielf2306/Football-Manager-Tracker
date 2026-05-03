@@ -816,6 +816,45 @@ app.get('/api/hall-of-fame/:teamName', async (req, res) => {
       if (bestUnbeaten > 0) records.push({ label: 'Best unbeaten run (FM)', value: bestUnbeaten, detail: `${bestUnbeaten} matches, ${bestSeason}`, player: null, isFromFm: true });
     }
 
+    // Age records — youngest/oldest scorer and assister
+    const ageRecords: any[] = [];
+    try {
+      if (seasonIds.length > 0) {
+        const ph = seasonIds.map(() => '?').join(',');
+        const goalEvents = await db.all(`
+          SELECT mg.player_id, mg.assist_player_id, m.match_date, m.opponent, m.competition,
+            p.name as scorer_name, p.birth_date as scorer_birth_date,
+            ap.name as assist_name, ap.birth_date as assist_birth_date
+          FROM match_goals mg
+          JOIN matches m ON mg.match_id = m.id
+          LEFT JOIN players p ON mg.player_id = p.id
+          LEFT JOIN players ap ON mg.assist_player_id = ap.id
+          WHERE m.season_id IN (${ph}) AND mg.is_own_goal = 0
+        `, ...seasonIds) as any[];
+
+        let youngestScorer: any = null, oldestScorer: any = null;
+        let youngestAssister: any = null, oldestAssister: any = null;
+
+        for (const ge of goalEvents) {
+          if (ge.scorer_birth_date && ge.match_date && ge.player_id) {
+            const days = calculateAgeDays(ge.scorer_birth_date, ge.match_date);
+            if (!youngestScorer || days < youngestScorer.days) youngestScorer = { name: ge.scorer_name, days, age: formatAgeFull(ge.scorer_birth_date, ge.match_date), ageYears: calculateAgeAtDate(ge.scorer_birth_date, ge.match_date), opponent: ge.opponent, date: ge.match_date, competition: ge.competition };
+            if (!oldestScorer || days > oldestScorer.days) oldestScorer = { name: ge.scorer_name, days, age: formatAgeFull(ge.scorer_birth_date, ge.match_date), ageYears: calculateAgeAtDate(ge.scorer_birth_date, ge.match_date), opponent: ge.opponent, date: ge.match_date, competition: ge.competition };
+          }
+          if (ge.assist_birth_date && ge.match_date && ge.assist_player_id) {
+            const days = calculateAgeDays(ge.assist_birth_date, ge.match_date);
+            if (!youngestAssister || days < youngestAssister.days) youngestAssister = { name: ge.assist_name, days, age: formatAgeFull(ge.assist_birth_date, ge.match_date), ageYears: calculateAgeAtDate(ge.assist_birth_date, ge.match_date), opponent: ge.opponent, date: ge.match_date, competition: ge.competition };
+            if (!oldestAssister || days > oldestAssister.days) oldestAssister = { name: ge.assist_name, days, age: formatAgeFull(ge.assist_birth_date, ge.match_date), ageYears: calculateAgeAtDate(ge.assist_birth_date, ge.match_date), opponent: ge.opponent, date: ge.match_date, competition: ge.competition };
+          }
+        }
+
+        if (youngestScorer) ageRecords.push({ label: 'Youngest Scorer', value: youngestScorer.ageYears, detail: `${youngestScorer.name} (${youngestScorer.age}) vs ${youngestScorer.opponent}`, player: youngestScorer.name, isFromFm: true });
+        if (oldestScorer) ageRecords.push({ label: 'Oldest Scorer', value: oldestScorer.ageYears, detail: `${oldestScorer.name} (${oldestScorer.age}) vs ${oldestScorer.opponent}`, player: oldestScorer.name, isFromFm: true });
+        if (youngestAssister) ageRecords.push({ label: 'Youngest Assister', value: youngestAssister.ageYears, detail: `${youngestAssister.name} (${youngestAssister.age}) vs ${youngestAssister.opponent}`, player: youngestAssister.name, isFromFm: true });
+        if (oldestAssister) ageRecords.push({ label: 'Oldest Assister', value: oldestAssister.ageYears, detail: `${oldestAssister.name} (${oldestAssister.age}) vs ${oldestAssister.opponent}`, player: oldestAssister.name, isFromFm: true });
+      }
+    } catch (e) { console.error('[age-records]', e); }
+
     // Build FM stats lookup by player name
     const fmStatsMap: Record<string, { goals: number; assists: number; matches: number }> = {};
     fmPlayerStats.forEach((p: any) => {
@@ -925,7 +964,8 @@ app.get('/api/hall-of-fame/:teamName', async (req, res) => {
       topAssisters: topAssisters.filter((p, i) => i < 20 || p.assists >= 50),
       totalAssisters: topAssisters.length,
       legends,
-      records,
+      records: [...records, ...ageRecords],
+      ageRecords,
       fmSeasons: seasons.length,
       rawEntries: historical,
       fmPlayerStats: fmStatsMap,
@@ -954,37 +994,90 @@ app.get('/api/hall-of-fame/:teamName', async (req, res) => {
           return map;
         } catch { return {}; }
       })(),
-      // All players for search tab — enrich with real-world stats
-      allPlayers: fmPlayerStats.map((p: any) => {
-        const rwGoals = historical.find(e => e.category === 'top_scorer' && e.player_name === p.name);
-        const rwAssists = historical.find(e => e.category === 'top_assister' && e.player_name === p.name);
-        const rwApps = historical.find(e => e.category === 'most_appearances' && e.player_name === p.name);
-        return {
-          name: p.name,
-          playerId: p.player_id,
-          position: p.position || null,
-          retired: !!p.retired,
-          birthDate: p.birth_date || null,
-          secondaryPositions: p.secondary_positions || null,
-          goals: p.goals,
-          assists: p.assists,
-          matches: p.matches,
-          rwGoals: Number(rwGoals?.numeric_value) || 0,
-          rwAssists: Number(rwAssists?.numeric_value) || 0,
-          rwApps: Number(rwApps?.numeric_value) || 0,
-          avgRating: p.avg_rating ? Number(p.avg_rating).toFixed(2) : null,
-          shirtNumber: shirtMap[p.name] ?? null,
-          signedFrom: p.signed_from || null,
-          transferType: p.transfer_type || null,
-          transferFee: p.transfer_fee || null,
-          signedSeasonId: p.signed_season_id || null,
-          leftTo: p.left_to || null,
-          departureType: p.departure_type || null,
-          departureFee: p.departure_fee || null,
-          transferCount: Number(p.transfer_count) || 0,
-          isYouth: Number(p.youth_count) > 0,
-        };
-      }),
+      // Debut/retirement ages per player
+      ...await (async () => {
+        const debutRetireData: Record<string, { debutAge: number | null; debutDate: string | null; debutOpponent: string | null; lastMatchAge: number | null; lastMatchDate: string | null }> = {};
+        try {
+          if (seasonIds.length > 0) {
+            const ph2 = seasonIds.map(() => '?').join(',');
+            const firstLastMatches = await db.all(`
+              SELECT p.name, p.birth_date,
+                MIN(m.match_date) as first_match, MAX(m.match_date) as last_match,
+                (SELECT m2.opponent FROM matches m2 JOIN match_player_stats mps2 ON mps2.match_id = m2.id WHERE mps2.player_id = p.id AND m2.season_id IN (${ph2}) AND m2.match_date IS NOT NULL ORDER BY m2.match_date ASC LIMIT 1) as debut_opponent
+              FROM match_player_stats mps
+              JOIN matches m ON mps.match_id = m.id
+              JOIN players p ON mps.player_id = p.id
+              WHERE m.season_id IN (${ph2}) AND p.birth_date IS NOT NULL AND m.match_date IS NOT NULL
+              GROUP BY p.id
+            `, ...seasonIds, ...seasonIds) as any[];
+            for (const p of firstLastMatches) {
+              debutRetireData[p.name] = {
+                debutAge: p.first_match ? calculateAgeAtDate(p.birth_date, p.first_match) : null,
+                debutDate: p.first_match,
+                debutOpponent: p.debut_opponent,
+                lastMatchAge: p.last_match ? calculateAgeAtDate(p.birth_date, p.last_match) : null,
+                lastMatchDate: p.last_match,
+              };
+            }
+          }
+        } catch (e) { console.error('[debut-retire]', e); }
+
+        // All players for search tab — enrich with real-world stats
+        const allPlayers = fmPlayerStats.map((p: any) => {
+          const rwGoals = historical.find(e => e.category === 'top_scorer' && e.player_name === p.name);
+          const rwAssists = historical.find(e => e.category === 'top_assister' && e.player_name === p.name);
+          const rwApps = historical.find(e => e.category === 'most_appearances' && e.player_name === p.name);
+          return {
+            name: p.name,
+            playerId: p.player_id,
+            position: p.position || null,
+            retired: !!p.retired,
+            birthDate: p.birth_date || null,
+            secondaryPositions: p.secondary_positions || null,
+            goals: p.goals,
+            assists: p.assists,
+            matches: p.matches,
+            rwGoals: Number(rwGoals?.numeric_value) || 0,
+            rwAssists: Number(rwAssists?.numeric_value) || 0,
+            rwApps: Number(rwApps?.numeric_value) || 0,
+            avgRating: p.avg_rating ? Number(p.avg_rating).toFixed(2) : null,
+            shirtNumber: shirtMap[p.name] ?? null,
+            signedFrom: p.signed_from || null,
+            transferType: p.transfer_type || null,
+            transferFee: p.transfer_fee || null,
+            signedSeasonId: p.signed_season_id || null,
+            leftTo: p.left_to || null,
+            departureType: p.departure_type || null,
+            departureFee: p.departure_fee || null,
+            transferCount: Number(p.transfer_count) || 0,
+            isYouth: Number(p.youth_count) > 0,
+            debutAge: debutRetireData[p.name]?.debutAge ?? null,
+            debutDate: debutRetireData[p.name]?.debutDate ?? null,
+            debutOpponent: debutRetireData[p.name]?.debutOpponent ?? null,
+            lastMatchAge: debutRetireData[p.name]?.lastMatchAge ?? null,
+            lastMatchDate: debutRetireData[p.name]?.lastMatchDate ?? null,
+          };
+        });
+
+        // Golden Generation: birth-year cohorts among academy products
+        const goldenGeneration = (() => {
+          const youthPlayers = fmPlayerStats.filter((p: any) => Number(p.youth_count) > 0 && p.birth_date);
+          const byYear: Record<number, { players: any[]; totalGoals: number; totalAssists: number; totalApps: number }> = {};
+          for (const p of youthPlayers) {
+            const year = parseInt(p.birth_date.split('-')[0]);
+            if (!byYear[year]) byYear[year] = { players: [], totalGoals: 0, totalAssists: 0, totalApps: 0 };
+            byYear[year].players.push({ name: p.name, goals: Number(p.goals), assists: Number(p.assists), matches: Number(p.matches) });
+            byYear[year].totalGoals += Number(p.goals);
+            byYear[year].totalAssists += Number(p.assists);
+            byYear[year].totalApps += Number(p.matches);
+          }
+          return Object.entries(byYear)
+            .map(([year, data]) => ({ birthYear: Number(year), ...data, playerCount: data.players.length }))
+            .sort((a, b) => (b.totalGoals + b.totalAssists) - (a.totalGoals + a.totalAssists));
+        })();
+
+        return { allPlayers, goldenGeneration };
+      })(),
       milestones: await (async () => {
         if (seasonIds.length === 0) return [];
         const ph2 = seasonIds.map(() => '?').join(',');
@@ -2148,6 +2241,14 @@ app.get('/api/seasons/:id/stats', async (req, res) => {
     avg_rating: p.rated_matches > 0 ? parseFloat((p.total_rating / p.rated_matches).toFixed(2)) : null,
   }));
 
+  // Average squad age (based on first match date of the season)
+  const seasonFirstMatchDate = matches[0]?.match_date || null;
+  const averageSquadAge = (() => {
+    if (!seasonFirstMatchDate) return null;
+    const ages = playerStats.filter((p: any) => p.birth_date).map((p: any) => calculateAgeAtDate(p.birth_date, seasonFirstMatchDate));
+    return ages.length > 0 ? Number((ages.reduce((a: number, b: number) => a + b, 0) / ages.length).toFixed(1)) : null;
+  })();
+
   // Fetch all matches for streaks (unfiltered)
   const allMatches = await db.all("SELECT * FROM matches WHERE season_id = ? ORDER BY COALESCE(match_date, '9999-12-31') ASC, id ASC", seasonId);
   const allMatchPlayerStats = await db.all(`
@@ -2428,6 +2529,8 @@ app.get('/api/seasons/:id/stats', async (req, res) => {
   res.json({
     teamStats,
     playerStats,
+    averageSquadAge,
+    seasonFirstMatchDate,
     streaks: {
       overallWinStreak: currentOverallWinStreak,
       overallWinStreakMatches: currentOverallWinStreakMatches,
@@ -5125,6 +5228,23 @@ app.get('/api/teams/:teamName/overview', async (req, res) => {
       const sTransfers = allTransfers.filter(t => t.season_id === s.id);
       const sSpent = sTransfers.filter(t => ['Bought', 'Loan'].includes(t.transfer_type)).reduce((sum: number, t: any) => sum + parseFee(t.fee), 0);
       const sReceived = sTransfers.filter(t => ['Sold', 'Loan Out'].includes(t.transfer_type)).reduce((sum: number, t: any) => sum + parseFee(t.fee), 0);
+      // Average squad age: use first match date of the season, unique players only
+      const averageSquadAge = (() => {
+        const sMatchIds = new Set(sMatches.map((m: any) => m.id));
+        const firstDate = [...sMatches].sort((a: any, b: any) => (a.match_date || '').localeCompare(b.match_date || ''))[0]?.match_date;
+        if (!firstDate) return null;
+        const seenPlayerIds = new Set<number>();
+        const ages: number[] = [];
+        allPlayerStats.forEach((ps: any) => {
+          if (!sMatchIds.has(ps.match_id)) return;
+          if (seenPlayerIds.has(ps.player_id)) return;
+          seenPlayerIds.add(ps.player_id);
+          if (ps.birth_date) {
+            ages.push(calculateAgeAtDate(ps.birth_date, firstDate));
+          }
+        });
+        return ages.length > 0 ? Number((ages.reduce((a, b) => a + b, 0) / ages.length).toFixed(1)) : null;
+      })();
       return {
         id: s.id, name: s.name, matches: sMatches.length, wins: sWins, draws: sDraws, losses: sLosses,
         goalsFor: sGF, goalsAgainst: sGA, cleanSheets: sCleanSheets, winRate: sWinRate, trophies: sTrophies,
@@ -5141,6 +5261,7 @@ app.get('/api/teams/:teamName/overview', async (req, res) => {
           projectedPoints: Math.round(sLeaguePPM * 36),
         },
         finances: (sSpent > 0 || sReceived > 0) ? { spent: sSpent, received: sReceived, net: sSpent - sReceived } : null,
+        averageSquadAge,
       };
     });
 
