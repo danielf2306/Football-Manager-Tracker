@@ -8321,6 +8321,53 @@ export default function App() {
                   </div>
                 </div>
 
+                {/* Home Ground hero */}
+                {(() => {
+                  const allStads = teamOverviewData.stadiumRecords.allStadiums as any[];
+                  const hg = allStads.length > 0 ? allStads.reduce((best: any, s: any) => {
+                    const homeCount = s.matches - (teamOverviewData.stadiumRecords.awayPerformance?.find((a: any) => a.stadium === s.stadium)?.matches || 0);
+                    const bestHomeCount = best.matches - (teamOverviewData.stadiumRecords.awayPerformance?.find((a: any) => a.stadium === best.stadium)?.matches || 0);
+                    return homeCount > bestHomeCount ? s : best;
+                  }) : null;
+                  if (!hg) return null;
+                  const awayAtHome = teamOverviewData.stadiumRecords.awayPerformance?.find((a: any) => a.stadium === hg.stadium);
+                  const homeMatches = hg.matches - (awayAtHome?.matches || 0);
+                  const homeWins = hg.wins - (awayAtHome?.wins || 0);
+                  const homeDraws = hg.draws - (awayAtHome?.draws || 0);
+                  const homeLosses = hg.losses - (awayAtHome?.losses || 0);
+                  const homeGF = hg.goalsFor - (awayAtHome?.goalsFor || 0);
+                  const homeGA = hg.goalsAgainst - (awayAtHome?.goalsAgainst || 0);
+                  const homeCS = hg.cleanSheets || 0;
+                  const homeWinRate = homeMatches > 0 ? (homeWins / homeMatches * 100).toFixed(0) : '0';
+                  return (
+                    <div className="mx-4 mt-4 mb-3 rounded-2xl border p-4 relative overflow-hidden"
+                      style={{ background: isDarkMode ? '#0d1a12' : '#dcf0e6', borderColor: theme.primary + '33' }}>
+                      <div className="absolute inset-0 pointer-events-none" style={{ background: `radial-gradient(ellipse 80% 80% at 0% 50%, ${theme.primary}15, transparent 60%)` }} />
+                      <div className="relative z-10">
+                        <div className="flex items-center gap-2 mb-2">
+                          <span className="text-lg">🏟️</span>
+                          <span className="text-[10px] uppercase tracking-widest font-black" style={{ color: theme.primary }}>Home Ground</span>
+                          <span className="text-xs px-2 py-0.5 rounded-full font-bold ml-auto" style={{ background: theme.primary + '22', color: theme.primary }}>{homeMatches} home matches</span>
+                        </div>
+                        <div className="font-black text-lg mb-2" style={{ color: isDarkMode ? '#fff' : '#0f172a', fontFamily: 'Georgia,serif' }}>{hg.stadium}</div>
+                        <div className="grid grid-cols-4 gap-3">
+                          {[
+                            ['Record', `${homeWins}W ${homeDraws}D ${homeLosses}L`, theme.primary],
+                            ['Win Rate', `${homeWinRate}%`, theme.primary],
+                            ['Goals', `${homeGF}:${homeGA}`, isDarkMode ? '#fff' : '#0f172a'],
+                            ['Win Streak', `${hg.bestWinStreak}`, '#f59e0b'],
+                          ].map(([label, value, color]) => (
+                            <div key={label as string} className="text-center">
+                              <div className="font-black text-base" style={{ color: color as string, fontFamily: 'Georgia,serif' }}>{value}</div>
+                              <div className="text-[8px] uppercase tracking-widest" style={{ color: isDarkMode ? '#4b5563' : '#94a3b8' }}>{label}</div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })()}
+
                 {/* Stadium rows */}
                 {(teamOverviewData.stadiumRecords.allStadiums as any[]).slice(0, 15).map((s: any) => (
                   <div key={s.stadium} className="flex items-center px-5 py-3 border-b last:border-0 hover:bg-black/5 transition-all"
@@ -14407,6 +14454,21 @@ export default function App() {
               const mostGoals = stadList.length > 0 ? stadList.reduce((best, s) => s.gf > best.gf ? s : best) : null;
               const mostCS = stadList.length > 0 ? stadList.reduce((best, s) => s.cs > best.cs ? s : best) : null;
 
+              // Home ground: stadium with most home matches
+              const homeGround = stadList.map(s => {
+                const hm = matches.filter(m => m.stadium === s.name && m.venue === 'home');
+                const hw = hm.filter(m => m.goals_for > m.goals_against).length;
+                const hd = hm.filter(m => m.goals_for === m.goals_against).length;
+                const hl = hm.filter(m => m.goals_for < m.goals_against).length;
+                const hgf = hm.reduce((sum, m) => sum + m.goals_for, 0);
+                const hga = hm.reduce((sum, m) => sum + m.goals_against, 0);
+                const hcs = hm.filter(m => m.goals_against === 0).length;
+                return { name: s.name, homeMatches: hm.length, w: hw, d: hd, l: hl, gf: hgf, ga: hga, cs: hcs, winRate: hm.length > 0 ? (hw / hm.length * 100) : 0 };
+              }).sort((a, b) => b.homeMatches - a.homeMatches)[0] || null;
+
+              // Other stadiums (exclude home ground)
+              const otherStadiums = homeGround ? stadList.filter(s => s.name !== homeGround.name) : stadList;
+
               return (
                 <div id="section-stadium-stats" style={{ ...sectionStyle('section-stadium-stats'), background: isDarkMode ? '#12121c' : '#ffffff', borderColor: isDarkMode ? '#1f2937' : '#dde3ec' }} className="rounded-2xl border p-4">
                   {/* Header */}
@@ -14415,6 +14477,34 @@ export default function App() {
                     <span className="font-black text-sm uppercase tracking-wide" style={{ color: isDarkMode ? '#4b5563' : '#94a3b8' }}>Stadium Stats</span>
                     <span className="text-xs px-2 py-0.5 rounded-full font-bold" style={{ background: theme.primary + '22', color: theme.primary }}>{stadList.length} stadiums</span>
                   </div>
+
+                  {/* Home Ground hero */}
+                  {homeGround && homeGround.homeMatches >= 2 && (
+                    <div className="rounded-2xl border p-4 mb-4 relative overflow-hidden"
+                      style={{ background: isDarkMode ? '#0d1a12' : '#dcf0e6', borderColor: theme.primary + '33' }}>
+                      <div className="absolute inset-0 pointer-events-none" style={{ background: `radial-gradient(ellipse 80% 80% at 0% 50%, ${theme.primary}15, transparent 60%)` }} />
+                      <div className="relative z-10">
+                        <div className="flex items-center gap-2 mb-2">
+                          <span className="text-lg">🏟️</span>
+                          <span className="text-[10px] uppercase tracking-widest font-black" style={{ color: theme.primary }}>Home Ground</span>
+                        </div>
+                        <div className="font-black text-lg mb-2" style={{ color: isDarkMode ? '#fff' : '#0f172a', fontFamily: 'Georgia,serif' }}>{homeGround.name}</div>
+                        <div className="grid grid-cols-4 gap-2">
+                          {[
+                            ['Record', `${homeGround.w}W ${homeGround.d}D ${homeGround.l}L`, theme.primary],
+                            ['Win Rate', `${homeGround.winRate.toFixed(0)}%`, theme.primary],
+                            ['Goals', `${homeGround.gf}:${homeGround.ga}`, isDarkMode ? '#fff' : '#0f172a'],
+                            ['Clean Sheets', String(homeGround.cs), '#34d399'],
+                          ].map(([label, value, color]) => (
+                            <div key={label as string} className="text-center">
+                              <div className="font-black text-sm" style={{ color: color as string }}>{value}</div>
+                              <div className="text-[8px] uppercase tracking-widest" style={{ color: isDarkMode ? '#4b5563' : '#94a3b8' }}>{label}</div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                  )}
 
                   {/* Highlight cards */}
                   {(fortressEntry || mostGoals || mostCS) && (
@@ -14442,9 +14532,12 @@ export default function App() {
                     </div>
                   )}
 
-                  {/* Stadium list */}
-                  <div className="flex flex-col gap-1.5">
-                    {stadList.map(s => (
+                  {/* Other stadiums */}
+                  {otherStadiums.length > 0 && (
+                    <>
+                    <div className="text-[9px] uppercase tracking-widest font-semibold mb-2" style={{ color: isDarkMode ? '#4b5563' : '#94a3b8' }}>Other Stadiums</div>
+                    <div className="flex flex-col gap-1.5">
+                    {otherStadiums.map(s => (
                       <div key={s.name} className="flex items-center gap-3 px-3 py-2.5 rounded-xl border transition-all"
                         style={{ background: isDarkMode ? '#070710' : '#e8eef5', borderColor: isDarkMode ? '#1f2937' : '#dde3ec' }}>
                         <span className="text-sm font-bold flex-1 truncate" style={{ color: isDarkMode ? '#fff' : '#0f172a' }}>🏟️ {s.name}</span>
@@ -14458,6 +14551,8 @@ export default function App() {
                       </div>
                     ))}
                   </div>
+                  </>
+                  )}
                 </div>
               );
             })()}
