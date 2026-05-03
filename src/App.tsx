@@ -8439,46 +8439,6 @@ export default function App() {
                     </>
                   );
                 })()}
-
-                {/* Away Performance sub-section */}
-                {(teamOverviewData.stadiumRecords.awayPerformance as any[])?.length > 0 && (
-                  <>
-                    <div className="px-5 py-3 border-b" style={{ borderColor: isDarkMode ? '#1f2937' : '#dde3ec', background: isDarkMode ? '#070710' : '#e8eef5' }}>
-                      <div className="flex items-center gap-2">
-                        <span>✈️</span>
-                        <span className="text-[10px] uppercase tracking-widest font-semibold" style={{ color: isDarkMode ? '#4b5563' : '#94a3b8' }}>Away Stadium Performance</span>
-                      </div>
-                    </div>
-                    {(() => {
-                      const awaySorted = [...(teamOverviewData.stadiumRecords.awayPerformance as any[])].sort((a: any, b: any) => b.matches - a.matches || b.winRate - a.winRate);
-                      const awayDisplayed = showAllAwayStadiums ? awaySorted : awaySorted.slice(0, 5);
-                      return (
-                        <>
-                          {awayDisplayed.map((s: any) => (
-                            <div key={s.stadium} className="px-5 py-3 border-b last:border-0 hover:bg-black/5 transition-all"
-                              style={{ borderColor: isDarkMode ? '#1f2937' : '#dde3ec' }}>
-                              <div className="text-sm font-semibold mb-1" style={{ color: isDarkMode ? '#fff' : '#0f172a' }}>{s.stadium}</div>
-                              <div className="flex items-center gap-2 text-xs flex-wrap">
-                                <span style={{ color: isDarkMode ? '#9ca3af' : '#475569' }}>{s.matches}P</span>
-                                <span className="font-bold" style={{ color: theme.primary }}>{s.wins}W</span>
-                                <span style={{ color: isDarkMode ? '#9ca3af' : '#475569' }}>{s.draws}D</span>
-                                <span className="font-bold" style={{ color: '#f87171' }}>{s.losses}L</span>
-                                <span className="font-black ml-auto" style={{ color: s.winRate >= 50 ? theme.primary : '#f87171' }}>{s.winRate}%</span>
-                              </div>
-                            </div>
-                          ))}
-                          {awaySorted.length > 5 && (
-                            <button onClick={() => setShowAllAwayStadiums(v => !v)}
-                              className="w-full py-3 text-xs font-bold border-t transition-all hover:bg-black/5"
-                              style={{ borderColor: isDarkMode ? '#1f2937' : '#dde3ec', color: theme.primary }}>
-                              {showAllAwayStadiums ? '↑ Show Less' : `↓ View All ${awaySorted.length}`}
-                            </button>
-                          )}
-                        </>
-                      );
-                    })()}
-                  </>
-                )}
               </div>
             )}
 
