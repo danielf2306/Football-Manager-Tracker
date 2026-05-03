@@ -973,6 +973,9 @@ async function runDataMigrations(db: Db): Promise<void> {
     try { await db.run('UPDATE players SET position = ? WHERE position = ?', to, from); } catch (_) {}
   }
 
+  // Migrate stadium renames
+  try { await db.run("UPDATE stadiums SET name = 'Kiryat Shmona Stadium' WHERE name = 'Municipal Stadium' AND city = 'Kiryat Shmona'"); } catch (_) {}
+
   // Migrate competition names to English
   for (const [from, to] of COMPETITION_MIGRATIONS) {
     if (from === to) continue;
