@@ -8368,19 +8368,19 @@ export default function App() {
                   );
                 })()}
 
-                {/* Stadium rows */}
-                {(teamOverviewData.stadiumRecords.allStadiums as any[]).slice(0, 15).map((s: any) => (
-                  <div key={s.stadium} className="flex items-center px-5 py-3 border-b last:border-0 hover:bg-black/5 transition-all"
+                {/* Stadium rows — sorted by win rate */}
+                {[...(teamOverviewData.stadiumRecords.allStadiums as any[])].sort((a: any, b: any) => b.winRate - a.winRate || b.matches - a.matches).slice(0, 15).map((s: any) => (
+                  <div key={s.stadium} className="px-5 py-3 border-b last:border-0 hover:bg-black/5 transition-all"
                     style={{ borderColor: isDarkMode ? '#1f2937' : '#dde3ec' }}>
-                    <span className="text-sm font-bold flex-1 truncate" style={{ color: isDarkMode ? '#fff' : '#0f172a' }}>{s.stadium}</span>
-                    <div className="flex items-center gap-3 text-xs flex-shrink-0">
+                    <div className="text-sm font-bold mb-1" style={{ color: isDarkMode ? '#fff' : '#0f172a' }}>{s.stadium}</div>
+                    <div className="flex items-center gap-2 text-xs flex-wrap">
                       <span style={{ color: isDarkMode ? '#9ca3af' : '#475569' }}>{s.matches}P</span>
                       <span className="font-bold" style={{ color: theme.primary }}>{s.wins}W</span>
                       <span style={{ color: isDarkMode ? '#9ca3af' : '#475569' }}>{s.draws}D</span>
                       <span className="font-bold" style={{ color: '#f87171' }}>{s.losses}L</span>
                       <span style={{ color: isDarkMode ? '#fff' : '#0f172a' }}>{s.goalsFor}-{s.goalsAgainst}</span>
                       {s.bestWinStreak > 0 && <span className="text-[10px] px-1.5 py-0.5 rounded font-bold" style={{ background: theme.primary + '22', color: theme.primary }}>{s.bestWinStreak}W streak</span>}
-                      <span className="font-black" style={{ color: theme.primary }}>{s.winRate}%</span>
+                      <span className="font-black ml-auto" style={{ color: theme.primary }}>{s.winRate}%</span>
                     </div>
                   </div>
                 ))}
@@ -8394,16 +8394,16 @@ export default function App() {
                         <span className="text-[10px] uppercase tracking-widest font-semibold" style={{ color: isDarkMode ? '#4b5563' : '#94a3b8' }}>Away Stadium Performance</span>
                       </div>
                     </div>
-                    {(teamOverviewData.stadiumRecords.awayPerformance as any[]).slice(0, 10).map((s: any) => (
-                      <div key={s.stadium} className="flex items-center px-5 py-3 border-b last:border-0 hover:bg-black/5 transition-all"
+                    {[...(teamOverviewData.stadiumRecords.awayPerformance as any[])].sort((a: any, b: any) => b.winRate - a.winRate || b.matches - a.matches).slice(0, 10).map((s: any) => (
+                      <div key={s.stadium} className="px-5 py-3 border-b last:border-0 hover:bg-black/5 transition-all"
                         style={{ borderColor: isDarkMode ? '#1f2937' : '#dde3ec' }}>
-                        <span className="text-sm font-semibold flex-1 truncate" style={{ color: isDarkMode ? '#fff' : '#0f172a' }}>{s.stadium}</span>
-                        <div className="flex items-center gap-3 text-xs flex-shrink-0">
+                        <div className="text-sm font-semibold mb-1" style={{ color: isDarkMode ? '#fff' : '#0f172a' }}>{s.stadium}</div>
+                        <div className="flex items-center gap-2 text-xs flex-wrap">
                           <span style={{ color: isDarkMode ? '#9ca3af' : '#475569' }}>{s.matches}P</span>
                           <span className="font-bold" style={{ color: theme.primary }}>{s.wins}W</span>
                           <span style={{ color: isDarkMode ? '#9ca3af' : '#475569' }}>{s.draws}D</span>
                           <span className="font-bold" style={{ color: '#f87171' }}>{s.losses}L</span>
-                          <span className="font-black" style={{ color: s.winRate >= 50 ? theme.primary : '#f87171' }}>{s.winRate}%</span>
+                          <span className="font-black ml-auto" style={{ color: s.winRate >= 50 ? theme.primary : '#f87171' }}>{s.winRate}%</span>
                         </div>
                       </div>
                     ))}
