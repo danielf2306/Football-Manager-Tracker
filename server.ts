@@ -838,13 +838,17 @@ app.get('/api/hall-of-fame/:teamName', async (req, res) => {
         for (const ge of goalEvents) {
           if (ge.scorer_birth_date && ge.match_date && ge.player_id) {
             const days = calculateAgeDays(ge.scorer_birth_date, ge.match_date);
-            if (!youngestScorer || days < youngestScorer.days) youngestScorer = { name: ge.scorer_name, days, age: formatAgeFull(ge.scorer_birth_date, ge.match_date), ageYears: calculateAgeAtDate(ge.scorer_birth_date, ge.match_date), opponent: ge.opponent, date: ge.match_date, competition: ge.competition };
-            if (!oldestScorer || days > oldestScorer.days) oldestScorer = { name: ge.scorer_name, days, age: formatAgeFull(ge.scorer_birth_date, ge.match_date), ageYears: calculateAgeAtDate(ge.scorer_birth_date, ge.match_date), opponent: ge.opponent, date: ge.match_date, competition: ge.competition };
+            const years = calculateAgeAtDate(ge.scorer_birth_date, ge.match_date);
+            if (years < 15 || years > 50) continue;
+            if (!youngestScorer || days < youngestScorer.days) youngestScorer = { name: ge.scorer_name, days, age: formatAgeFull(ge.scorer_birth_date, ge.match_date), ageYears: years, opponent: ge.opponent, date: ge.match_date, competition: ge.competition };
+            if (!oldestScorer || days > oldestScorer.days) oldestScorer = { name: ge.scorer_name, days, age: formatAgeFull(ge.scorer_birth_date, ge.match_date), ageYears: years, opponent: ge.opponent, date: ge.match_date, competition: ge.competition };
           }
           if (ge.assist_birth_date && ge.match_date && ge.assist_player_id) {
             const days = calculateAgeDays(ge.assist_birth_date, ge.match_date);
-            if (!youngestAssister || days < youngestAssister.days) youngestAssister = { name: ge.assist_name, days, age: formatAgeFull(ge.assist_birth_date, ge.match_date), ageYears: calculateAgeAtDate(ge.assist_birth_date, ge.match_date), opponent: ge.opponent, date: ge.match_date, competition: ge.competition };
-            if (!oldestAssister || days > oldestAssister.days) oldestAssister = { name: ge.assist_name, days, age: formatAgeFull(ge.assist_birth_date, ge.match_date), ageYears: calculateAgeAtDate(ge.assist_birth_date, ge.match_date), opponent: ge.opponent, date: ge.match_date, competition: ge.competition };
+            const years = calculateAgeAtDate(ge.assist_birth_date, ge.match_date);
+            if (years < 15 || years > 50) continue;
+            if (!youngestAssister || days < youngestAssister.days) youngestAssister = { name: ge.assist_name, days, age: formatAgeFull(ge.assist_birth_date, ge.match_date), ageYears: years, opponent: ge.opponent, date: ge.match_date, competition: ge.competition };
+            if (!oldestAssister || days > oldestAssister.days) oldestAssister = { name: ge.assist_name, days, age: formatAgeFull(ge.assist_birth_date, ge.match_date), ageYears: years, opponent: ge.opponent, date: ge.match_date, competition: ge.competition };
           }
         }
 
