@@ -2529,6 +2529,31 @@ app.get('/api/seasons/:id/stats', async (req, res) => {
     });
   });
 
+  // Stadium stats for this season
+  const stadiumStatsMap: Record<string, { wins: number; draws: number; losses: number; gf: number; ga: number; cleanSheets: number; matchList: any[] }> = {};
+  matches.forEach((m: any) => {
+    if (!m.stadium) return;
+    if (!stadiumStatsMap[m.stadium]) stadiumStatsMap[m.stadium] = { wins: 0, draws: 0, losses: 0, gf: 0, ga: 0, cleanSheets: 0, matchList: [] };
+    const s = stadiumStatsMap[m.stadium];
+    s.gf += m.goals_for; s.ga += m.goals_against;
+    if (m.goals_against === 0) s.cleanSheets++;
+    if (m.goals_for > m.goals_against) s.wins++;
+    else if (m.goals_for === m.goals_against) s.draws++;
+    else s.losses++;
+    s.matchList.push({ id: m.id, opponent: m.opponent, match_date: m.match_date, goals_for: m.goals_for, goals_against: m.goals_against, venue: m.venue });
+  });
+  const stadiumStats = Object.entries(stadiumStatsMap).map(([name, data]) => {
+    const total = data.wins + data.draws + data.losses;
+    return { stadium: name, matches: total, wins: data.wins, draws: data.draws, losses: data.losses, goalsFor: data.gf, goalsAgainst: data.ga, cleanSheets: data.cleanSheets, winRate: total > 0 ? Number(((data.wins / total) * 100).toFixed(1)) : 0, matchList: data.matchList };
+  }).sort((a, b) => b.matches - a.matches);
+  const fortress = stadiumStats.filter(s => s.matchList.filter(m => m.venue === 'home').length >= 2).map(s => {
+    const hm = s.matchList.filter(m => m.venue === 'home');
+    const hw = hm.filter(m => m.goals_for > m.goals_against).length;
+    return { ...s, homeWinRate: hm.length > 0 ? Number(((hw / hm.length) * 100).toFixed(1)) : 0, homeMatches: hm.length };
+  }).sort((a, b) => b.homeWinRate - a.homeWinRate || b.homeMatches - a.homeMatches)[0] || null;
+  const mostGoalsStadium = stadiumStats.length > 0 ? stadiumStats.reduce((best, s) => s.goalsFor > best.goalsFor ? s : best) : null;
+  const mostCSStadium = stadiumStats.length > 0 ? stadiumStats.reduce((best, s) => s.cleanSheets > best.cleanSheets ? s : best) : null;
+
   console.log(`[stats] Returning: ${matches.length} matches, ${playerStats.length} players, goalEvents=${goalEvents.length}, streaks OK`);
   res.json({
     teamStats,
@@ -2570,6 +2595,7 @@ app.get('/api/seasons/:id/stats', async (req, res) => {
     playerCardsByCompetition,
     seasonCompetitions: await db.all('SELECT * FROM season_competitions WHERE season_id = ?', seasonId),
     seasonTrophies: await db.all('SELECT * FROM season_trophies WHERE season_id = ?', seasonId),
+    stadiumStats, fortress, mostGoalsStadium, mostCSStadium,
   });
   } catch (error: any) {
     console.error('Error in GET /api/seasons/:id/stats:', error.message);
@@ -5385,6 +5411,42 @@ app.get('/api/teams/:teamName/overview', async (req, res) => {
     } catch {}
     const playersWithExtras = players.map(p => ({ ...p, shirtNumber: playerShirtMap[p.name] ?? null }));
 
+    // All-time stadium records
+    const stadiumRecordMap: Record<string, { wins: number; draws: number; losses: number; gf: number; ga: number; cleanSheets: number; matchList: any[] }> = {};
+    allMatches.forEach((m: any) => {
+      if (!m.stadium) return;
+      if (!stadiumRecordMap[m.stadium]) stadiumRecordMap[m.stadium] = { wins: 0, draws: 0, losses: 0, gf: 0, ga: 0, cleanSheets: 0, matchList: [] };
+      const s = stadiumRecordMap[m.stadium];
+      s.gf += m.goals_for; s.ga += m.goals_against;
+      if (m.goals_against === 0) s.cleanSheets++;
+      if (m.goals_for > m.goals_against) s.wins++;
+      else if (m.goals_for === m.goals_against) s.draws++;
+      else s.losses++;
+      s.matchList.push({ id: m.id, opponent: m.opponent, match_date: m.match_date, goals_for: m.goals_for, goals_against: m.goals_against, venue: m.venue, competition: m.competition });
+    });
+    // Win streaks per stadium
+    const stadiumWinStreaks: Record<string, number> = {};
+    Object.entries(stadiumRecordMap).forEach(([name, data]) => {
+      let best = 0, curr = 0;
+      [...data.matchList].sort((a, b) => (a.match_date || '').localeCompare(b.match_date || '') || a.id - b.id).forEach(m => {
+        if (m.goals_for > m.goals_against) { curr++; if (curr > best) best = curr; } else curr = 0;
+      });
+      stadiumWinStreaks[name] = best;
+    });
+    const allTimeStadiumStats = Object.entries(stadiumRecordMap).map(([name, data]) => {
+      const total = data.wins + data.draws + data.losses;
+      return { stadium: name, matches: total, wins: data.wins, draws: data.draws, losses: data.losses, goalsFor: data.gf, goalsAgainst: data.ga, cleanSheets: data.cleanSheets, winRate: total > 0 ? Number(((data.wins / total) * 100).toFixed(1)) : 0, bestWinStreak: stadiumWinStreaks[name] || 0 };
+    }).sort((a, b) => b.matches - a.matches);
+    // Away stadium performance
+    const awayStadiumPerformance = Object.entries(stadiumRecordMap).map(([name, data]) => {
+      const am = data.matchList.filter(m => m.venue === 'away');
+      if (am.length < 2) return null;
+      const w = am.filter(m => m.goals_for > m.goals_against).length;
+      const d = am.filter(m => m.goals_for === m.goals_against).length;
+      const l = am.filter(m => m.goals_for < m.goals_against).length;
+      return { stadium: name, matches: am.length, wins: w, draws: d, losses: l, goalsFor: am.reduce((s, m) => s + m.goals_for, 0), goalsAgainst: am.reduce((s, m) => s + m.goals_against, 0), winRate: Number(((w / am.length) * 100).toFixed(1)), bestWinStreak: stadiumWinStreaks[name] || 0 };
+    }).filter(Boolean).sort((a: any, b: any) => b.matches - a.matches);
+
     res.json({
       teamName,
       competitionFilter: competitionFilter || 'All',
@@ -5424,6 +5486,7 @@ app.get('/api/teams/:teamName/overview', async (req, res) => {
         currentUnbeatenStreak: currUnbeatenStreak, currentUnbeatenStreakMatches: currUnbeatenStreakMatches,
         currentScoringRun: currScoringRun, currentScoringRunMatches: currScoringRunMatches,
       },
+      stadiumRecords: { allStadiums: allTimeStadiumStats, awayPerformance: awayStadiumPerformance },
     });
   } catch (error: any) {
     console.error('Error getting team overview:', error);
