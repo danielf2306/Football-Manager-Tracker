@@ -1258,9 +1258,17 @@ export async function initPgDb(): Promise<Db> {
 
   // Seed/update stadiums — always upsert so new stadiums are added on updates
   try {
+    // Ensure unique constraint exists (may be missing on older PG databases)
+    try { await db.run('CREATE UNIQUE INDEX IF NOT EXISTS stadiums_name_city_idx ON stadiums (name, city)'); } catch (_) {}
     if (STADIUMS_SEED.length > 0) {
+      const existing = await db.all('SELECT name, city FROM stadiums') as any[];
+      const existingSet = new Set(existing.map((s: any) => `${s.name}|||${s.city}`));
       for (const s of STADIUMS_SEED) {
-        await db.run('INSERT INTO stadiums (name, city, country, capacity, team_name) VALUES (?, ?, ?, ?, ?) ON CONFLICT (name, city) DO NOTHING', s.name, s.city, s.country, s.capacity, s.team_name);
+        if (!existingSet.has(`${s.name}|||${s.city}`)) {
+          try {
+            await db.run('INSERT INTO stadiums (name, city, country, capacity, team_name) VALUES (?, ?, ?, ?, ?)', s.name, s.city, s.country, s.capacity, s.team_name);
+          } catch (_) {}
+        }
       }
     }
   } catch (e: any) {
