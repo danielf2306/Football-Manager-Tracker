@@ -10112,8 +10112,8 @@ export default function App() {
                                 }}
                               >
                                 <option value="">Unknown</option>
-                                {(editingMatch.player_stats || []).map((ps: any) => (
-                                  <option key={ps.name || ps.player_id} value={ps.name}>{ps.name}</option>
+                                {(editingMatch.player_stats || []).filter((ps: any) => (Number(ps.goals) || 0) > 0).map((ps: any) => (
+                                  <option key={ps.name || ps.player_id} value={ps.name}>{ps.name} ({ps.goals}G)</option>
                                 ))}
                               </select>
                             )}
