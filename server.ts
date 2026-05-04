@@ -3668,8 +3668,30 @@ app.post('/api/upload-stats', async (req, res) => {
     // Exclude retired players from candidates (they can't receive new data)
     const dbPlayersForAmbiguity = await db.all('SELECT id, name, retired FROM players WHERE retired IS NULL OR retired = 0') as { id: number; name: string; retired: number }[];
     const retiredPlayerNames = new Set(((await db.all('SELECT name FROM players WHERE retired = 1')) as any[]).map(p => p.name));
-    const ambiguousNames: Record<string, string[]> = { ...autoFixAmbiguous };
-    const playerNameResolutions = (req.body.playerNameResolutions || {}) as Record<string, string>; // Pre-resolved from frontend
+    const playerNameResolutions = (req.body.playerNameResolutions || {}) as Record<string, string>;
+
+    // Apply autoFixAmbiguous resolutions from playerNameResolutions before adding to ambiguous
+    for (const [name, resolvedName] of Object.entries(playerNameResolutions)) {
+      if (autoFixAmbiguous[name]) {
+        // User already resolved this — apply the rename and remove from ambiguous
+        delete autoFixAmbiguous[name];
+        if (allPlayerNames.has(name)) {
+          allPlayerNames.delete(name);
+          allPlayerNames.add(resolvedName);
+          if (allPlayerPositions.has(name)) {
+            const pos = allPlayerPositions.get(name)!;
+            allPlayerPositions.delete(name);
+            allPlayerPositions.set(resolvedName, pos);
+          }
+          for (const m of matchesArray) {
+            if (m.players) { for (const p of m.players) { if (p.name === name) p.name = resolvedName; } }
+            if (m.goal_events) { for (const ge of m.goal_events) { if (ge.player_name === name) ge.player_name = resolvedName; if (ge.scorer === name) ge.scorer = resolvedName; if (ge.assist_player_name === name) ge.assist_player_name = resolvedName; } }
+          }
+        }
+      }
+    }
+
+    const ambiguousNames: Record<string, string[]> = { ...autoFixAmbiguous }; // Pre-resolved from frontend
     const skippedRetiredNames: string[] = [];
 
     // Filter out OCR names that exactly match a retired player
