@@ -7211,8 +7211,19 @@ export default function App() {
                           </button>
                           {selectedSave && (
                             <button onClick={() => { setSelectedSave(null); setShowSavesList(true); setShowHeroMenu(false); }}
-                              className="w-full flex items-center gap-3 px-4 py-3 text-sm text-left transition-all hover:bg-black/5" style={{ color: isDarkMode ? '#e5e7eb' : '#1f2937' }}>
+                              className="w-full flex items-center gap-3 px-4 py-3 text-sm text-left transition-all hover:bg-black/5" style={{ color: isDarkMode ? '#e5e7eb' : '#1f2937', borderBottom: `1px solid ${isDarkMode ? '#1f2937' : '#e5e7eb'}` }}>
                               <span>💾</span> Change Save
+                            </button>
+                          )}
+                          {Object.keys(rememberedResolutions).length > 0 && (
+                            <button onClick={() => {
+                              setRememberedResolutions({});
+                              localStorage.removeItem('fm-player-resolutions');
+                              setNotificationModal({ title: 'Cleared', message: `Cleared ${Object.keys(rememberedResolutions).length} remembered player name resolutions`, type: 'success' });
+                              setShowHeroMenu(false);
+                            }}
+                              className="w-full flex items-center gap-3 px-4 py-3 text-sm text-left transition-all hover:bg-black/5" style={{ color: '#f87171' }}>
+                              <span>🗑️</span> Clear Player Memory ({Object.keys(rememberedResolutions).length})
                             </button>
                           )}
                         </div>
