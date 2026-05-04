@@ -3621,6 +3621,38 @@ app.post('/api/upload-stats', async (req, res) => {
       }
     }
 
+    // Auto-fix: if a stripped name (e.g., "Stoinov") doesn't exist in DB but exactly one "X. Stoinov" does, auto-map
+    {
+      const allDbPlayers = await db.all('SELECT id, name FROM players') as { id: number; name: string }[];
+      const allDbNameSet = new Set(allDbPlayers.map(p => p.name));
+      const autoFixRenames: Array<[string, string]> = [];
+      for (const ocrName of [...allPlayerNames]) {
+        if (allDbNameSet.has(ocrName)) continue; // exact match exists, fine
+        // Check if there's exactly one "X. <ocrName>" in the DB
+        const dbMatches = allDbPlayers.filter(p => {
+          const m = p.name.match(/^[A-Za-z]\.\s*(.+)$/);
+          return m && m[1].toLowerCase() === ocrName.toLowerCase();
+        });
+        if (dbMatches.length === 1) {
+          autoFixRenames.push([ocrName, dbMatches[0].name]);
+          console.log(`[initial-autofix] "${ocrName}" → "${dbMatches[0].name}" (DB has initial)`);
+        }
+      }
+      for (const [oldName, newName] of autoFixRenames) {
+        allPlayerNames.delete(oldName);
+        allPlayerNames.add(newName);
+        if (allPlayerPositions.has(oldName)) {
+          const pos = allPlayerPositions.get(oldName)!;
+          allPlayerPositions.delete(oldName);
+          allPlayerPositions.set(newName, pos);
+        }
+        for (const m of matchesArray) {
+          if (m.players) { for (const p of m.players) { if (p.name === oldName) p.name = newName; } }
+          if (m.goal_events) { for (const ge of m.goal_events) { if (ge.player_name === oldName) ge.player_name = newName; if (ge.scorer === oldName) ge.scorer = newName; if (ge.assist_player_name === oldName) ge.assist_player_name = newName; } }
+        }
+      }
+    }
+
     // Check for ambiguous player names — names that partially match multiple existing DB players
     // Exclude retired players from candidates (they can't receive new data)
     const dbPlayersForAmbiguity = await db.all('SELECT id, name, retired FROM players WHERE retired IS NULL OR retired = 0') as { id: number; name: string; retired: number }[];
