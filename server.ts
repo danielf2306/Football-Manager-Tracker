@@ -3782,7 +3782,9 @@ app.post('/api/upload-stats', async (req, res) => {
         }
         if (m.goal_events) {
           for (const ge of m.goal_events) {
+            if (ge.player_name === ocrName) ge.player_name = resolvedName;
             if (ge.scorer === ocrName) ge.scorer = resolvedName;
+            if (ge.assist_player_name === ocrName) ge.assist_player_name = resolvedName;
             if (ge.assister === ocrName) ge.assister = resolvedName;
           }
         }
