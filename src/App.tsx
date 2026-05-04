@@ -7242,36 +7242,31 @@ export default function App() {
                             className="w-full flex items-center gap-3 px-4 py-3 text-sm text-left transition-all hover:bg-black/5" style={{ color: '#f59e0b' }}>
                             <span>🧹</span> Cleanup Unused Players
                           </button>
-                          <button onClick={async () => {
+                          <button onClick={() => {
                             setShowHeroMenu(false);
-                            setNotificationModal({
-                              title: 'Merge Players',
-                              message: 'Enter source player name (will be merged INTO another player):',
-                              type: 'warning',
-                              showCancel: true,
+                            setConfirmModal({
+                              title: '🔗 Merge Players — Step 1',
+                              message: 'Enter the SOURCE player name (this player will be deleted and merged into another):',
                               confirmLabel: 'Next',
-                              inputField: true,
                               inputPlaceholder: 'Source player (e.g., Stoinov)',
-                              onConfirm: async (sourceName?: string) => {
+                              onConfirm: (sourceName) => {
                                 if (!sourceName?.trim()) return;
-                                setNotificationModal({
-                                  title: 'Merge Players',
-                                  message: `Merge "${sourceName}" INTO which player?`,
-                                  type: 'warning',
-                                  showCancel: true,
+                                setConfirmModal({
+                                  title: '🔗 Merge Players — Step 2',
+                                  message: `Merge "${sourceName.trim()}" INTO which player? All matches/stats will be moved to the target.`,
                                   confirmLabel: 'Merge',
-                                  inputField: true,
+                                  danger: true,
                                   inputPlaceholder: 'Target player (e.g., Y. Stoinov)',
-                                  onConfirm: async (targetName?: string) => {
+                                  onConfirm: async (targetName) => {
                                     if (!targetName?.trim()) return;
-                                    setNotificationModal(null);
+                                    setConfirmModal(null);
                                     try {
                                       const res = await fetch('/api/player-merge', {
                                         method: 'POST', headers: { 'Content-Type': 'application/json' },
                                         body: JSON.stringify({ sourcePlayerName: sourceName.trim(), targetPlayerName: targetName.trim() }),
                                       });
                                       if (res.ok) {
-                                        setNotificationModal({ title: 'Merged', message: `"${sourceName}" merged into "${targetName}"`, type: 'success' });
+                                        setNotificationModal({ title: 'Merged', message: `"${sourceName.trim()}" merged into "${targetName.trim()}"`, type: 'success' });
                                         if (selectedSeason) fetchSeasonStats(selectedSeason.id, selectedCompetition);
                                         if (teamOverviewData) fetchTeamOverview();
                                       } else {
