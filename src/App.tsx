@@ -10112,9 +10112,23 @@ export default function App() {
                                 }}
                               >
                                 <option value="">Unknown</option>
-                                {(editingMatch.player_stats || []).filter((ps: any) => (Number(ps.goals) || 0) > 0).map((ps: any) => (
-                                  <option key={ps.name || ps.player_id} value={ps.name}>{ps.name} ({ps.goals}G)</option>
-                                ))}
+                                {(() => {
+                                  const assignedGoals: Record<string, number> = {};
+                                  (editingMatch.goal_events || []).forEach((g: any, gi: number) => {
+                                    if (g.player_name && gi !== index && !g.is_own_goal) assignedGoals[g.player_name] = (assignedGoals[g.player_name] || 0) + 1;
+                                  });
+                                  return (editingMatch.player_stats || [])
+                                    .filter((ps: any) => {
+                                      if (ps.name === ge.player_name) return true;
+                                      const totalGoals = Number(ps.goals) || 0;
+                                      if (totalGoals <= 0) return false;
+                                      const assigned = assignedGoals[ps.name] || 0;
+                                      return totalGoals > assigned;
+                                    })
+                                    .map((ps: any) => (
+                                      <option key={ps.name || ps.player_id} value={ps.name}>{ps.name}</option>
+                                    ));
+                                })()}
                               </select>
                             )}
                             <button
