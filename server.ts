@@ -6186,6 +6186,26 @@ app.get('/api/players', async (req, res) => {
   }
 });
 
+// Cleanup: remove players with 0 match appearances and no hall of fame entries
+app.delete('/api/players/cleanup', async (req, res) => {
+  try {
+    const orphans = await db.all(`
+      SELECT p.id, p.name FROM players p
+      WHERE NOT EXISTS (SELECT 1 FROM match_player_stats mps WHERE mps.player_id = p.id)
+        AND NOT EXISTS (SELECT 1 FROM hall_of_fame hof WHERE hof.player_name = p.name)
+        AND NOT EXISTS (SELECT 1 FROM match_goals mg WHERE mg.player_id = p.id)
+        AND NOT EXISTS (SELECT 1 FROM match_goals mg2 WHERE mg2.assist_player_id = p.id)
+    `) as any[];
+    for (const p of orphans) {
+      await db.run('DELETE FROM player_transfers WHERE player_id = ?', p.id);
+      await db.run('DELETE FROM players WHERE id = ?', p.id);
+    }
+    res.json({ success: true, removed: orphans.length, names: orphans.map((p: any) => p.name) });
+  } catch (error: any) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
 // Add a player to a match
 app.post('/api/matches/:id/players', async (req, res) => {
   const matchId = req.params.id;

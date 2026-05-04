@@ -7222,10 +7222,26 @@ export default function App() {
                               setNotificationModal({ title: 'Cleared', message: `Cleared ${Object.keys(rememberedResolutions).length} remembered player name resolutions`, type: 'success' });
                               setShowHeroMenu(false);
                             }}
-                              className="w-full flex items-center gap-3 px-4 py-3 text-sm text-left transition-all hover:bg-black/5" style={{ color: '#f87171' }}>
+                              className="w-full flex items-center gap-3 px-4 py-3 text-sm text-left transition-all hover:bg-black/5" style={{ color: '#f87171', borderBottom: `1px solid ${isDarkMode ? '#1f2937' : '#e5e7eb'}` }}>
                               <span>🗑️</span> Clear Player Memory ({Object.keys(rememberedResolutions).length})
                             </button>
                           )}
+                          <button onClick={async () => {
+                            setShowHeroMenu(false);
+                            try {
+                              const res = await fetch('/api/players/cleanup', { method: 'DELETE' });
+                              const data = await res.json();
+                              if (res.ok) {
+                                setNotificationModal({ title: 'Cleanup Done', message: `Removed ${data.removed} unused players${data.removed > 0 ? ': ' + data.names.slice(0, 10).join(', ') + (data.names.length > 10 ? '...' : '') : ''}`, type: 'success' });
+                                fetchAllPlayers();
+                              } else {
+                                setNotificationModal({ title: 'Error', message: data.error || 'Cleanup failed', type: 'error' });
+                              }
+                            } catch (_) { setNotificationModal({ title: 'Error', message: 'Cleanup failed', type: 'error' }); }
+                          }}
+                            className="w-full flex items-center gap-3 px-4 py-3 text-sm text-left transition-all hover:bg-black/5" style={{ color: '#f59e0b' }}>
+                            <span>🧹</span> Cleanup Unused Players
+                          </button>
                         </div>
                       )}
                     </div>
