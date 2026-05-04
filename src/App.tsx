@@ -13046,10 +13046,12 @@ export default function App() {
                     </p>
                     <div className="flex flex-wrap gap-2">
                       {lastMatch.scorers.map((scorer, idx) => {
+                        const geCount = lastMatch.goal_events?.filter(ge => ge.player_name === scorer.name && !ge.is_own_goal).length || 0;
+                        const goals = Math.max(scorer.goals, geCount);
                         const penCount = lastMatch.goal_events?.filter(ge => ge.player_name === scorer.name && ge.is_penalty).length || 0;
                         return (
                           <span key={idx} className="bg-emerald-500/10 border border-emerald-500/20 px-2 py-1 rounded text-emerald-400 font-medium text-xs cursor-pointer hover:bg-emerald-500/20 transition-colors" onClick={(e) => { e.stopPropagation(); navigateToPlayer(scorer.name); }}>
-                            {getLastName(scorer.name)} {scorer.goals > 1 ? `(${scorer.goals})` : ''}{penCount > 0 ? ` (${penCount === scorer.goals ? 'pen' : penCount + ' pen'})` : ''}
+                            {getLastName(scorer.name)} {goals > 1 ? `(${goals})` : ''}{penCount > 0 ? ` (${penCount === goals ? 'pen' : penCount + ' pen'})` : ''}
                           </span>
                         );
                       })}
