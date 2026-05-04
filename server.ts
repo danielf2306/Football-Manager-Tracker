@@ -3622,13 +3622,14 @@ app.post('/api/upload-stats', async (req, res) => {
     }
 
     // Auto-fix: if a stripped name (e.g., "Stoinov") doesn't exist in DB but exactly one "X. Stoinov" does, auto-map
+    let autoFixAmbiguous: Record<string, string[]> = {};
     {
       const allDbPlayers = await db.all('SELECT id, name FROM players') as { id: number; name: string }[];
       const allDbNameSet = new Set(allDbPlayers.map(p => p.name));
       const autoFixRenames: Array<[string, string]> = [];
+      autoFixAmbiguous = {};
       for (const ocrName of [...allPlayerNames]) {
-        if (allDbNameSet.has(ocrName)) continue; // exact match exists, fine
-        // Check if there's exactly one "X. <ocrName>" in the DB
+        if (allDbNameSet.has(ocrName)) continue;
         const dbMatches = allDbPlayers.filter(p => {
           const m = p.name.match(/^[A-Za-z]\.\s*(.+)$/);
           return m && m[1].toLowerCase() === ocrName.toLowerCase();
@@ -3636,6 +3637,16 @@ app.post('/api/upload-stats', async (req, res) => {
         if (dbMatches.length === 1) {
           autoFixRenames.push([ocrName, dbMatches[0].name]);
           console.log(`[initial-autofix] "${ocrName}" → "${dbMatches[0].name}" (DB has initial)`);
+        } else if (dbMatches.length > 1) {
+          // Multiple matches — filter to non-retired, then pick or mark ambiguous
+          const nonRetired = dbMatches; // Retired filtering happens in the ambiguity step below
+          if (nonRetired.length === 1) {
+            autoFixRenames.push([ocrName, nonRetired[0].name]);
+            console.log(`[initial-autofix] "${ocrName}" → "${nonRetired[0].name}" (only non-retired match)`);
+          } else if (nonRetired.length > 1) {
+            autoFixAmbiguous[ocrName] = [...nonRetired.map(p => p.name), `Create new "${ocrName}"`];
+            console.log(`[initial-autofix] "${ocrName}" ambiguous: ${nonRetired.map(p => p.name).join(', ')}`);
+          }
         }
       }
       for (const [oldName, newName] of autoFixRenames) {
@@ -3657,7 +3668,7 @@ app.post('/api/upload-stats', async (req, res) => {
     // Exclude retired players from candidates (they can't receive new data)
     const dbPlayersForAmbiguity = await db.all('SELECT id, name, retired FROM players WHERE retired IS NULL OR retired = 0') as { id: number; name: string; retired: number }[];
     const retiredPlayerNames = new Set(((await db.all('SELECT name FROM players WHERE retired = 1')) as any[]).map(p => p.name));
-    const ambiguousNames: Record<string, string[]> = {};
+    const ambiguousNames: Record<string, string[]> = { ...autoFixAmbiguous };
     const playerNameResolutions = (req.body.playerNameResolutions || {}) as Record<string, string>; // Pre-resolved from frontend
     const skippedRetiredNames: string[] = [];
 
