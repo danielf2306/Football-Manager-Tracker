@@ -10102,9 +10102,20 @@ export default function App() {
                                 <span className="shrink-0 text-rose-400 text-[10px] font-medium">OG</span>
                               </div>
                             ) : (
-                              <span className="flex-1 min-w-0 truncate font-medium text-gray-200 text-sm">
-                                {ge.player_name || 'Unknown'}
-                              </span>
+                              <select
+                                className="flex-1 min-w-0 border border-gray-600 bg-[#0f0f1a] text-gray-200 rounded px-1.5 py-0.5 text-sm font-medium focus:ring-1 focus:ring-emerald-500 outline-none appearance-none"
+                                value={ge.player_name || ''}
+                                onChange={(e) => {
+                                  const newEvents = [...(editingMatch.goal_events || [])];
+                                  newEvents[index] = { ...newEvents[index], player_name: e.target.value };
+                                  setEditingMatch({...editingMatch, goal_events: newEvents});
+                                }}
+                              >
+                                <option value="">Unknown</option>
+                                {(editingMatch.player_stats || []).map((ps: any) => (
+                                  <option key={ps.name || ps.player_id} value={ps.name}>{ps.name}</option>
+                                ))}
+                              </select>
                             )}
                             <button
                               type="button"
