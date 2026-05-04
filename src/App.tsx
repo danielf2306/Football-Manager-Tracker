@@ -12980,7 +12980,7 @@ export default function App() {
         )}
 
         {/* Season Totals Strip */}
-        {matches.length > 0 && (
+        {selectedSeason && matches.length > 0 && (
           <div id="section-totals" style={sectionStyle('section-totals')} className="grid grid-cols-3 sm:grid-cols-6 gap-2 sm:gap-3">
             {[
               { label: 'Record', onClick: () => setStatDrillDown({ title: 'Match Results', key: 'result' }),
