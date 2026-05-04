@@ -3206,7 +3206,7 @@ app.post('/api/upload-stats', async (req, res) => {
          Apply fuzzy matching: if 70%+ of the characters match a known player, use the known spelling.
          This overrides your own OCR reading — the known list is the ground truth for previously seen players.
       6. Extract ONLY the surname/main name. Remove first-name initials (e.g., 'M. Jaber' → 'Jaber').
-         Exception: keep the initial ONLY when it is necessary to distinguish between two players with the same surname (e.g., "Y. Stoinov" vs "D. Stoinov").
+         Exception: keep the initial ONLY when it is necessary to distinguish between two players with the same surname in the SAME match (e.g., two brothers "Y. Smith" vs "D. Smith" both playing).
       6b. PLAYER NAME SOURCE — CRITICAL:
          - Extract player names ONLY from the SQUAD/RATINGS LIST panel (the panel showing all your team's players with their position, rating, goals, assists).
          - Do NOT use the match events timeline to discover new player names. The timeline contains BOTH teams' players and will cause you to include opponent players by mistake.
@@ -3314,7 +3314,7 @@ app.post('/api/upload-stats', async (req, res) => {
             * If you can identify the assister for a goal, set assist_player_name to that player's SURNAME ONLY (no first-name initial).
             * The assist_player_name MUST be one of YOUR team's players (not an opponent).
             * If no assister is visible for a goal, omit assist_player_name or set it to null.
-            * FIRST-NAME INITIALS: The goal event timeline may show initials like "J. Gonstad" or "A. Borgersen". Always extract ONLY the surname (e.g., "Gonstad", "Borgersen"). The only exception is when the initial is needed to disambiguate between two players with the same surname (e.g., "Y. Stoinov" vs "D. Stoinov").
+            * FIRST-NAME INITIALS: The goal event timeline may show initials like "J. Gonstad" or "A. Borgersen". Always extract ONLY the surname (e.g., "Gonstad", "Borgersen"). The only exception is when the initial is needed to disambiguate between two players with the same surname both playing in the SAME match.
           - Do NOT skip any goal events. ALL goals in the timeline must be extracted — regular goals, penalties, AND own goals.
           - is_penalty is ONLY true when you see the specific goal/net icon with a mark inside.
             If you are unsure whether it's a penalty, default to is_penalty=false (regular goal).
@@ -3574,12 +3574,18 @@ app.post('/api/upload-stats', async (req, res) => {
       }
 
       // Also fix DB: if a player exists as "X. Name" but "Name" (without initial) doesn't exist,
-      // rename the DB entry to strip the initial
+      // rename the DB entry to strip the initial — BUT only if no other player shares that last name
       const dbPlayersForInitial = await db.all('SELECT id, name FROM players') as { id: number; name: string }[];
       const dbNameSet = new Set(dbPlayersForInitial.map(p => p.name));
+      const dbLastNameCount: Record<string, number> = {};
       for (const p of dbPlayersForInitial) {
         const m = p.name.match(/^[A-Za-z]\.\s*(.+)$/);
-        if (m && !dbNameSet.has(m[1])) {
+        const ln = (m ? m[1] : p.name).toLowerCase();
+        dbLastNameCount[ln] = (dbLastNameCount[ln] || 0) + 1;
+      }
+      for (const p of dbPlayersForInitial) {
+        const m = p.name.match(/^[A-Za-z]\.\s*(.+)$/);
+        if (m && !dbNameSet.has(m[1]) && (dbLastNameCount[m[1].toLowerCase()] || 0) <= 1) {
           try {
             await db.run('UPDATE players SET name = ? WHERE id = ?', m[1], p.id);
             await db.run('UPDATE hall_of_fame SET player_name = ? WHERE player_name = ?', m[1], p.name);
