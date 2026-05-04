@@ -3561,22 +3561,25 @@ app.post('/api/upload-stats', async (req, res) => {
         }
       }
 
+      // Also check DB for existing names with initials
+      const dbPlayersForInitial = await db.all('SELECT id, name FROM players') as { id: number; name: string }[];
+      const dbNameSet = new Set(dbPlayersForInitial.map(p => p.name));
+
       const renames: Array<[string, string]> = [];
       for (const ocrName of [...allPlayerNames]) {
         const m = ocrName.match(/^([A-Za-z])\.\s*(.+)$/);
         if (!m) continue;
         const lastName = m[2];
         const lc = lastName.toLowerCase();
-        // Only keep initial if there are 2+ DIFFERENT initials for this last name in the same batch
+        // Keep initial if: 2+ different initials in same batch, OR the full name with initial exists in DB
         const initialsForName = ocrInitialsByLastName[lc];
         if (initialsForName && initialsForName.size > 1) continue;
+        if (dbNameSet.has(ocrName)) continue;
         renames.push([ocrName, lastName]);
       }
 
-      // Also fix DB: if a player exists as "X. Name" but "Name" (without initial) doesn't exist,
+      // Fix DB: if a player exists as "X. Name" but "Name" (without initial) doesn't exist,
       // rename the DB entry to strip the initial — BUT only if no other player shares that last name
-      const dbPlayersForInitial = await db.all('SELECT id, name FROM players') as { id: number; name: string }[];
-      const dbNameSet = new Set(dbPlayersForInitial.map(p => p.name));
       const dbLastNameCount: Record<string, number> = {};
       for (const p of dbPlayersForInitial) {
         const m = p.name.match(/^[A-Za-z]\.\s*(.+)$/);
