@@ -94,6 +94,22 @@ function normalizeVenue(venue: string): string {
   return VENUE_NAME_MAP[venue] || venue;
 }
 
+function normalizeStadium(stadium: string | null | undefined): string | null {
+  if (!stadium) return stadium ?? null;
+  const trimmed = stadium.trim();
+  const lower = trimmed.toLowerCase();
+  if (
+    lower === 'netanya stadium' ||
+    lower === 'miriam stadium' ||
+    lower === 'miriam stadium (netanya)' ||
+    lower === 'אצטדיון מרים' ||
+    lower === 'איצטדיון מרים'
+  ) {
+    return 'Netanya Stadium (Miriam)';
+  }
+  return trimmed;
+}
+
 function calculateAgeAtDate(birthDate: string, refDate: string): number {
   const b = new Date(birthDate + 'T00:00:00'), r = new Date(refDate + 'T00:00:00');
   let age = r.getFullYear() - b.getFullYear();
@@ -2660,7 +2676,8 @@ app.delete('/api/seasons/:id', async (req, res) => {
 // Update a specific match
 app.put('/api/matches/:id', async (req, res) => {
   const matchId = req.params.id;
-  const { opponent, competition, match_date, goals_for, goals_against, possession, xg, oppda, shot_conversion, shots_on_target, total_shots, penalties_won, penalties_scored, corners, fouls, crosses_completed, crosses_total, clear_cut_chances, pass_accuracy, woodwork, final_third_passes, offsides, own_goals, venue, opponent_manager, opponent_formation, stadium, player_stats, goal_events } = req.body;
+  const { opponent, competition, match_date, goals_for, goals_against, possession, xg, oppda, shot_conversion, shots_on_target, total_shots, penalties_won, penalties_scored, corners, fouls, crosses_completed, crosses_total, clear_cut_chances, pass_accuracy, woodwork, final_third_passes, offsides, own_goals, venue, opponent_manager, opponent_formation, player_stats, goal_events } = req.body;
+  const stadium = normalizeStadium(req.body.stadium);
 
   try {
     await db.transaction(async (tx) => {
@@ -3138,6 +3155,7 @@ app.post('/api/upload-stats', async (req, res) => {
          - Look for the stadium/venue name in the match screenshot. It typically appears near the top of the match result screen, close to the date and competition name.
          - Extract the full stadium name as "stadium" (e.g., "Sammy Ofer Stadium", "Old Trafford", "Anfield").
          - If the stadium name is in Hebrew, transliterate it to English (e.g., "אצטדיון סמי עופר" → "Sammy Ofer Stadium").
+         - CANONICAL NAME — Netanya: if the stadium is "Miriam Stadium", "Miriam Stadium (Netanya)", "אצטדיון מרים", or "Netanya Stadium" (the home of Maccabi Netanya / Hapoel Hadera), always output exactly "Netanya Stadium (Miriam)".
          - If no stadium name is visible, omit this field.
       8. goals_for = goals scored by "${teamName}", goals_against = goals scored by the opponent.
          Make sure you assign the correct score to the correct team.
@@ -3840,6 +3858,8 @@ app.post('/api/upload-stats', async (req, res) => {
         if (duplicateKeys.has(duplicateKey)) {
           continue;
         }
+
+        data.stadium = normalizeStadium(data.stadium);
 
         // Count own goals from goal_events
         const ownGoalsCount = (data.goal_events && Array.isArray(data.goal_events))
