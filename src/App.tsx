@@ -1473,6 +1473,7 @@ export default function App() {
   const [selectedOpponent, setSelectedOpponent] = useState<string | null>(null);
   const [opponentH2HData, setOpponentH2HData] = useState<any>(null);
   const [loadingH2H, setLoadingH2H] = useState(false);
+  const [h2hVenueFilter, setH2hVenueFilter] = useState<'all' | 'home' | 'away' | 'neutral'>('all');
 
   // In-app notification modal
   const [notificationModal, setNotificationModal] = useState<{
@@ -17831,7 +17832,7 @@ export default function App() {
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               className="fixed inset-0 bg-black/60 z-[55] flex items-center justify-center p-2 sm:p-4"
-              onClick={() => { setSelectedOpponent(null); setOpponentH2HData(null); }}
+              onClick={() => { setSelectedOpponent(null); setOpponentH2HData(null); setH2hVenueFilter('all'); }}
             >
               <motion.div
                 initial={{ scale: 0.9, opacity: 0 }}
@@ -17846,7 +17847,7 @@ export default function App() {
                       <Swords className="w-5 h-5" style={{ color: theme.primary }} />
                       <h3 className="text-lg font-bold text-white">vs {selectedOpponent}</h3>
                     </div>
-                    <button onClick={() => { setSelectedOpponent(null); setOpponentH2HData(null); }} className="text-gray-400 hover:text-white transition-colors">
+                    <button onClick={() => { setSelectedOpponent(null); setOpponentH2HData(null); setH2hVenueFilter('all'); }} className="text-gray-400 hover:text-white transition-colors">
                       <X className="w-5 h-5" />
                     </button>
                   </div>
@@ -17925,28 +17926,69 @@ export default function App() {
                       })()}
 
                       {/* Match List */}
-                      <div>
-                        <p className="text-[10px] text-gray-400 uppercase tracking-wider mb-2 flex items-center gap-1">
-                          <Calendar className="w-3 h-3" /> All Matches ({opponentH2HData.matches?.length || 0})
-                        </p>
-                        <div className="divide-y divide-gray-800/50 rounded-lg border border-gray-800/30 overflow-hidden max-h-72 overflow-y-auto">
-                          {(opponentH2HData.matches || []).map((m: any) => {
-                            const r = m.goals_for > m.goals_against ? 'W' : m.goals_for < m.goals_against ? 'L' : 'D';
-                            const rColor = r === 'W' ? 'text-emerald-400 bg-emerald-500/15' : r === 'L' ? 'text-rose-400 bg-rose-500/15' : 'text-gray-400 bg-gray-700/50';
-                            return (
-                              <div key={m.id} className="px-3 py-2 flex items-center gap-2 bg-[#0a0a15] hover:bg-[#0f0f1a] cursor-pointer transition-colors" onClick={() => { setSelectedOpponent(null); setOpponentH2HData(null); setViewingMatchId(m.id); }}>
-                                <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${rColor}`}>{r}</span>
-                                <span className="text-xs text-gray-500 w-16 flex-shrink-0">
-                                  {m.match_date ? new Date(m.match_date + 'T00:00:00').toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit' }) : '-'}
-                                </span>
-                                <span className="text-xs font-bold flex-shrink-0" style={{ color: theme.primary }}>{m.goals_for}-{m.goals_against}</span>
-                                <span className={cn("text-[10px] flex-shrink-0", getCompetitionTheme(m.competition).color)}>{m.competition}</span>
-                                <span className="text-[10px] text-gray-600 ml-auto flex-shrink-0">{m.season_name}</span>
-                              </div>
-                            );
-                          })}
-                        </div>
-                      </div>
+                      {(() => {
+                        const allMatches = opponentH2HData.matches || [];
+                        const counts = {
+                          all: allMatches.length,
+                          home: allMatches.filter((m: any) => (m.venue || 'home') === 'home').length,
+                          away: allMatches.filter((m: any) => m.venue === 'away').length,
+                          neutral: allMatches.filter((m: any) => m.venue === 'neutral').length,
+                        };
+                        const tabs: { key: 'all' | 'home' | 'away' | 'neutral'; label: string; icon: string }[] = [
+                          { key: 'all', label: 'All', icon: '📋' },
+                          { key: 'home', label: 'Home', icon: '🏠' },
+                          { key: 'away', label: 'Away', icon: '✈️' },
+                          { key: 'neutral', label: 'Neutral', icon: '📍' },
+                        ];
+                        const filtered = h2hVenueFilter === 'all'
+                          ? allMatches
+                          : allMatches.filter((m: any) => (m.venue || 'home') === h2hVenueFilter);
+                        return (
+                          <div>
+                            <p className="text-[10px] text-gray-400 uppercase tracking-wider mb-2 flex items-center gap-1">
+                              <Calendar className="w-3 h-3" /> Matches ({filtered.length}{h2hVenueFilter !== 'all' ? ` of ${counts.all}` : ''})
+                            </p>
+                            <div className="flex gap-1 mb-2">
+                              {tabs.filter(t => t.key === 'all' || counts[t.key] > 0).map(t => (
+                                <button
+                                  key={t.key}
+                                  onClick={() => setH2hVenueFilter(t.key)}
+                                  className={cn(
+                                    "flex-1 px-2 py-1.5 rounded-md text-[10px] font-medium transition-colors border",
+                                    h2hVenueFilter === t.key
+                                      ? "bg-gray-800 border-gray-700 text-white"
+                                      : "bg-[#0a0a15] border-gray-800/50 text-gray-500 hover:text-gray-300 hover:bg-gray-800/50"
+                                  )}
+                                  style={h2hVenueFilter === t.key ? { borderColor: theme.primary, color: theme.primary } : undefined}
+                                >
+                                  <span className="mr-1">{t.icon}</span>{t.label} <span className="opacity-60">({counts[t.key]})</span>
+                                </button>
+                              ))}
+                            </div>
+                            <div className="divide-y divide-gray-800/50 rounded-lg border border-gray-800/30 overflow-hidden max-h-72 overflow-y-auto">
+                              {filtered.length === 0 ? (
+                                <div className="px-3 py-6 text-center text-xs text-gray-500 bg-[#0a0a15]">No matches in this category</div>
+                              ) : filtered.map((m: any) => {
+                                const r = m.goals_for > m.goals_against ? 'W' : m.goals_for < m.goals_against ? 'L' : 'D';
+                                const rColor = r === 'W' ? 'text-emerald-400 bg-emerald-500/15' : r === 'L' ? 'text-rose-400 bg-rose-500/15' : 'text-gray-400 bg-gray-700/50';
+                                const venueIcon = (m.venue || 'home') === 'home' ? '🏠' : m.venue === 'away' ? '✈️' : '📍';
+                                return (
+                                  <div key={m.id} className="px-3 py-2 flex items-center gap-2 bg-[#0a0a15] hover:bg-[#0f0f1a] cursor-pointer transition-colors" onClick={() => { setSelectedOpponent(null); setOpponentH2HData(null); setH2hVenueFilter('all'); setViewingMatchId(m.id); }}>
+                                    <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${rColor}`}>{r}</span>
+                                    <span className="text-[10px] flex-shrink-0" title={m.venue || 'home'}>{venueIcon}</span>
+                                    <span className="text-xs text-gray-500 w-16 flex-shrink-0">
+                                      {m.match_date ? new Date(m.match_date + 'T00:00:00').toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit' }) : '-'}
+                                    </span>
+                                    <span className="text-xs font-bold flex-shrink-0" style={{ color: theme.primary }}>{m.goals_for}-{m.goals_against}</span>
+                                    <span className={cn("text-[10px] flex-shrink-0", getCompetitionTheme(m.competition).color)}>{m.competition}</span>
+                                    <span className="text-[10px] text-gray-600 ml-auto flex-shrink-0">{m.season_name}</span>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        );
+                      })()}
                     </>
                   ) : null}
                 </div>
