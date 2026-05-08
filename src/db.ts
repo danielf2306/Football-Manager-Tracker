@@ -789,7 +789,7 @@ const STADIUMS_SEED: { name: string; city: string; country: string; capacity: nu
   { name: 'Sammy Ofer Stadium', city: 'Haifa', country: 'Israel', capacity: 30820, team_name: 'Maccabi Haifa / Hapoel Haifa' },
   { name: 'Bloomfield Stadium', city: 'Tel Aviv', country: 'Israel', capacity: 29400, team_name: 'Maccabi Tel Aviv / Hapoel Tel Aviv' },
   { name: 'Turner Stadium', city: 'Beer Sheva', country: 'Israel', capacity: 16126, team_name: 'Hapoel Beer Sheva' },
-  { name: 'Netanya Stadium', city: 'Netanya', country: 'Israel', capacity: 13610, team_name: 'Maccabi Netanya / Hapoel Hadera' },
+  { name: 'Netanya Stadium (Miriam)', city: 'Netanya', country: 'Israel', capacity: 13610, team_name: 'Maccabi Netanya / Hapoel Hadera' },
   { name: 'HaMoshava Stadium', city: 'Petah Tikva', country: 'Israel', capacity: 11500, team_name: 'Hapoel Petah Tikva / Maccabi Petah Tikva' },
   { name: 'Doha Stadium', city: 'Sakhnin', country: 'Israel', capacity: 8500, team_name: 'Bnei Sakhnin / Hapoel Sakhnin' },
   { name: 'Herzliya Stadium', city: 'Herzliya', country: 'Israel', capacity: 8100, team_name: 'Hapoel Herzliya / Maccabi Herzliya' },
@@ -1459,6 +1459,12 @@ async function runDataMigrations(db: Db): Promise<void> {
 
   // Migrate stadium renames
   try { await db.run("UPDATE stadiums SET name = 'Kiryat Shmona Stadium' WHERE name = 'Municipal Stadium' AND city = 'Kiryat Shmona'"); } catch (_) {}
+
+  // Netanya stadium: unify "Netanya Stadium" / "Miriam Stadium" / "Miriam Stadium (Netanya)" → "Netanya Stadium (Miriam)"
+  try { await db.run("UPDATE matches SET stadium = 'Netanya Stadium (Miriam)' WHERE stadium IN ('Netanya Stadium', 'Miriam Stadium', 'Miriam Stadium (Netanya)')"); } catch (_) {}
+  try { await db.run("DELETE FROM stadiums WHERE name = 'Netanya Stadium (Miriam)' AND city = 'Netanya' AND EXISTS (SELECT 1 FROM stadiums s2 WHERE s2.name = 'Netanya Stadium' AND s2.city = 'Netanya')"); } catch (_) {}
+  try { await db.run("UPDATE stadiums SET name = 'Netanya Stadium (Miriam)' WHERE name = 'Netanya Stadium' AND city = 'Netanya'"); } catch (_) {}
+  try { await db.run("DELETE FROM stadiums WHERE name IN ('Miriam Stadium', 'Miriam Stadium (Netanya)')"); } catch (_) {}
 
   // Migrate competition names to English
   for (const [from, to] of COMPETITION_MIGRATIONS) {
