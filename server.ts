@@ -5556,7 +5556,10 @@ app.get('/api/teams/:teamName/overview', async (req, res) => {
     });
     const allTimeStadiumStats = Object.entries(stadiumRecordMap).map(([name, data]) => {
       const total = data.wins + data.draws + data.losses;
-      return { stadium: name, matches: total, wins: data.wins, draws: data.draws, losses: data.losses, goalsFor: data.gf, goalsAgainst: data.ga, cleanSheets: data.cleanSheets, winRate: total > 0 ? Number(((data.wins / total) * 100).toFixed(1)) : 0, bestWinStreak: stadiumWinStreaks[name] || 0 };
+      const homeOnly = data.matchList.filter(m => (m.venue || 'home') === 'home');
+      const homeMatches = homeOnly.length;
+      const latestHomeDate = homeOnly.reduce((max, m) => (m.match_date && m.match_date > max ? m.match_date : max), '') || null;
+      return { stadium: name, matches: total, wins: data.wins, draws: data.draws, losses: data.losses, goalsFor: data.gf, goalsAgainst: data.ga, cleanSheets: data.cleanSheets, winRate: total > 0 ? Number(((data.wins / total) * 100).toFixed(1)) : 0, bestWinStreak: stadiumWinStreaks[name] || 0, homeMatches, latestHomeDate };
     }).sort((a, b) => b.matches - a.matches);
     // Away stadium performance
     const awayStadiumPerformance = Object.entries(stadiumRecordMap).map(([name, data]) => {
