@@ -233,6 +233,12 @@ const PG_SCHEMA = `
     capacity INTEGER,
     team_name TEXT,
     is_active INTEGER DEFAULT 1,
+    rw_wins INTEGER DEFAULT 0,
+    rw_draws INTEGER DEFAULT 0,
+    rw_losses INTEGER DEFAULT 0,
+    rw_goals_for INTEGER DEFAULT 0,
+    rw_goals_against INTEGER DEFAULT 0,
+    rw_notes TEXT,
     UNIQUE(name, city)
   );
 `;
@@ -377,6 +383,12 @@ const SQLITE_MIGRATIONS = [
   { sql: 'ALTER TABLE players ADD COLUMN birth_date TEXT', label: 'birth_date' },
   { sql: 'ALTER TABLE players ADD COLUMN secondary_positions TEXT', label: 'secondary_positions' },
   { sql: 'ALTER TABLE matches ADD COLUMN stadium TEXT', label: 'stadium' },
+  { sql: 'ALTER TABLE stadiums ADD COLUMN rw_wins INTEGER DEFAULT 0', label: 'rw_wins' },
+  { sql: 'ALTER TABLE stadiums ADD COLUMN rw_draws INTEGER DEFAULT 0', label: 'rw_draws' },
+  { sql: 'ALTER TABLE stadiums ADD COLUMN rw_losses INTEGER DEFAULT 0', label: 'rw_losses' },
+  { sql: 'ALTER TABLE stadiums ADD COLUMN rw_goals_for INTEGER DEFAULT 0', label: 'rw_goals_for' },
+  { sql: 'ALTER TABLE stadiums ADD COLUMN rw_goals_against INTEGER DEFAULT 0', label: 'rw_goals_against' },
+  { sql: 'ALTER TABLE stadiums ADD COLUMN rw_notes TEXT', label: 'rw_notes' },
 ];
 
 // Hall of Fame table creation (separate because it's a full CREATE TABLE, not ALTER)
@@ -480,6 +492,12 @@ const LEAGUE_TABLE_SCHEMA = `
     capacity INTEGER,
     team_name TEXT,
     is_active INTEGER DEFAULT 1,
+    rw_wins INTEGER DEFAULT 0,
+    rw_draws INTEGER DEFAULT 0,
+    rw_losses INTEGER DEFAULT 0,
+    rw_goals_for INTEGER DEFAULT 0,
+    rw_goals_against INTEGER DEFAULT 0,
+    rw_notes TEXT,
     UNIQUE(name, city)
   );
 `;
@@ -1327,6 +1345,15 @@ export async function initPgDb(): Promise<Db> {
   // Add stadium to matches
   try { await db.run('ALTER TABLE matches ADD COLUMN IF NOT EXISTS stadium TEXT'); } catch (e: any) {
     if (!e.message?.includes('already exists')) console.warn('[db] PG migration warning:', e.message);
+  }
+
+  // Add real-world stat columns to stadiums
+  for (const col of ['rw_wins INTEGER DEFAULT 0', 'rw_draws INTEGER DEFAULT 0', 'rw_losses INTEGER DEFAULT 0', 'rw_goals_for INTEGER DEFAULT 0', 'rw_goals_against INTEGER DEFAULT 0', 'rw_notes TEXT']) {
+    try {
+      await db.run(`ALTER TABLE stadiums ADD COLUMN IF NOT EXISTS ${col}`);
+    } catch (e: any) {
+      if (!e.message?.includes('already exists')) console.warn('[db] PG migration warning:', e.message);
+    }
   }
 
   // Add transfer info columns to players
