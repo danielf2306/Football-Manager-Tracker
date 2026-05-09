@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
-import { Upload, Download, Plus, Trophy, Activity, Target, Users, ChevronDown, ChevronUp, ChevronLeft, ChevronRight, Image as ImageIcon, X, Flame, Shield, Calendar, Trash2, Edit2, Star, Swords, TrendingUp, Award, Zap, Timer, Camera, RefreshCw, Home, Plane, UserCircle, ArrowUp, ArrowDown, Settings, Palette, Check, BarChart3, FileImage, Search, Lock, Unlock, Crown, Medal, Sun, Moon, GitBranch, Sparkles, TrendingDown, MapPin, Eye, Menu, GripVertical, RotateCcw, Globe, AlertTriangle, Archive, ArchiveRestore, MoreVertical, DollarSign } from 'lucide-react';
+import { Upload, Download, Plus, Trophy, Activity, Target, Users, ChevronDown, ChevronUp, ChevronLeft, ChevronRight, Image as ImageIcon, X, Flame, Shield, Calendar, Trash2, Edit2, Star, Swords, TrendingUp, Award, Zap, Timer, Camera, RefreshCw, Home, Plane, UserCircle, ArrowUp, ArrowDown, Settings, Palette, Check, BarChart3, FileImage, Search, Lock, Unlock, Crown, Medal, Sun, Moon, GitBranch, Sparkles, TrendingDown, MapPin, Eye, Menu, GripVertical, RotateCcw, Globe, AlertTriangle, Archive, ArchiveRestore, MoreVertical, DollarSign, ArrowRight, ArrowLeft, ShieldCheck } from 'lucide-react';
 import { Button } from './components/ui/button';
 import { cn } from './lib/utils';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from './components/ui/card';
@@ -1302,6 +1302,229 @@ function TeamHistoryModal({ teamName, onClose, onRefreshSnapshots, onNotify }: {
           )}
         </div>
       </div>
+    </div>
+  );
+}
+
+type HomeGroundData = {
+  name: string;
+  homeMatches: number;
+  w: number;
+  d: number;
+  l: number;
+  gf: number;
+  ga: number;
+  winRate: number;
+  stinger: { label: string; value: string | number; color: string };
+  earliestHomeDate?: string | null;
+  latestHomeDate?: string | null;
+};
+
+function fmtMonthYear(d: string | null | undefined): string {
+  if (!d) return '';
+  try { return new Date(d + 'T00:00:00').toLocaleDateString('en-GB', { month: 'short', year: 'numeric' }); }
+  catch { return ''; }
+}
+
+function HomeGroundFieldPattern({ color, opacity }: { color: string; opacity: number }) {
+  return (
+    <svg viewBox="0 0 800 300" preserveAspectRatio="xMidYMid slice"
+      className="absolute inset-0 w-full h-full pointer-events-none" style={{ opacity }}>
+      <rect x="40" y="20" width="720" height="260" fill="none" stroke={color} strokeWidth="1.5" />
+      <line x1="400" y1="20" x2="400" y2="280" stroke={color} strokeWidth="1.5" />
+      <circle cx="400" cy="150" r="50" fill="none" stroke={color} strokeWidth="1.5" />
+      <circle cx="400" cy="150" r="2.5" fill={color} />
+      <rect x="40" y="80" width="100" height="140" fill="none" stroke={color} strokeWidth="1.5" />
+      <rect x="660" y="80" width="100" height="140" fill="none" stroke={color} strokeWidth="1.5" />
+      <path d="M140 110 A45 45 0 0 1 140 190" fill="none" stroke={color} strokeWidth="1.5" />
+      <path d="M660 110 A45 45 0 0 0 660 190" fill="none" stroke={color} strokeWidth="1.5" />
+    </svg>
+  );
+}
+
+function HomeGroundHero({
+  current,
+  previous,
+  showingPrevious,
+  onTogglePrevious,
+  themePrimary,
+  isDarkMode,
+}: {
+  current: HomeGroundData;
+  previous: HomeGroundData | null;
+  showingPrevious: boolean;
+  onTogglePrevious: () => void;
+  themePrimary: string;
+  isDarkMode: boolean;
+}) {
+  const hasPrev = !!previous;
+  const isFormer = showingPrevious && hasPrev;
+  const data = isFormer ? (previous as HomeGroundData) : current;
+
+  const sinceLabel = current.earliestHomeDate ? `Since ${fmtMonthYear(current.earliestHomeDate)}` : '';
+  const periodLabel = previous && previous.earliestHomeDate && previous.latestHomeDate
+    ? `${fmtMonthYear(previous.earliestHomeDate)} – ${fmtMonthYear(previous.latestHomeDate)}`
+    : '';
+
+  const bg = isFormer
+    ? (isDarkMode ? '#0e0e1a' : '#f1f5f9')
+    : (isDarkMode ? '#0d1a12' : '#ecfdf5');
+  const border = isFormer
+    ? (isDarkMode ? '#374151' : '#cbd5e1')
+    : `${themePrimary}33`;
+  const glow = isFormer ? 'transparent' : `${themePrimary}14`;
+  const wColor = isFormer ? (isDarkMode ? '#6b7280' : '#94a3b8') : themePrimary;
+  const dColor = isFormer ? (isDarkMode ? '#4b5563' : '#cbd5e1') : (isDarkMode ? '#9ca3af' : '#64748b');
+  const lColor = isFormer ? (isDarkMode ? '#4b5563' : '#cbd5e1') : '#f87171';
+  const winRateColor = isFormer ? (isDarkMode ? '#6b7280' : '#94a3b8') : themePrimary;
+  const goalsColor = isFormer ? (isDarkMode ? '#6b7280' : '#94a3b8') : (isDarkMode ? '#fff' : '#0f172a');
+  const stingerColor = isFormer ? (isDarkMode ? '#6b7280' : '#94a3b8') : data.stinger.color;
+  const cellBg = isDarkMode ? '#060e08' : '#f1f7f3';
+  const cellLabelColor = isDarkMode ? '#374151' : '#94a3b8';
+
+  return (
+    <div className="rounded-2xl border overflow-hidden relative transition-all duration-500"
+      style={{ background: bg, borderColor: border, boxShadow: isFormer ? 'none' : `0 0 50px ${glow}` }}>
+      <HomeGroundFieldPattern
+        color={isFormer ? (isDarkMode ? '#374151' : '#cbd5e1') : themePrimary}
+        opacity={isFormer ? 0.04 : 0.07} />
+      {!isFormer && (
+        <div className="absolute inset-0 pointer-events-none"
+          style={{ background: `radial-gradient(ellipse 80% 60% at 50% 0%, ${themePrimary}18, transparent 70%)` }} />
+      )}
+      {isFormer && (
+        <div className="absolute inset-0 flex items-center justify-center pointer-events-none overflow-hidden">
+          <div style={{
+            transform: 'rotate(-18deg)',
+            fontFamily: 'Georgia, serif',
+            fontWeight: 900,
+            fontSize: '5.5rem',
+            letterSpacing: '0.15em',
+            color: isDarkMode ? '#1f2937' : '#cbd5e1',
+            opacity: 0.45,
+            border: `4px solid ${isDarkMode ? '#1f2937' : '#cbd5e1'}`,
+            padding: '0.2em 0.4em',
+            borderRadius: '12px',
+            whiteSpace: 'nowrap',
+          }}>FORMER</div>
+        </div>
+      )}
+      {!isFormer && (
+        <div className="absolute top-0 left-0 right-0 h-px"
+          style={{
+            background: `linear-gradient(90deg,transparent,${themePrimary}88,transparent)`,
+            backgroundSize: '200% auto',
+            animation: 'hgShimmer 3s linear infinite',
+          }} />
+      )}
+
+      <AnimatePresence mode="wait">
+        <motion.div
+          key={isFormer ? 'prev' : 'curr'}
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -8 }}
+          transition={{ duration: 0.25, ease: 'easeOut' }}
+          className="relative z-10 p-5"
+        >
+          <div className="flex items-center justify-between mb-4 gap-2 flex-wrap">
+            <div className="flex items-center gap-2">
+              {isFormer ? (
+                <span className="flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[9px] font-black uppercase tracking-widest"
+                  style={{
+                    background: isDarkMode ? '#1f2937' : '#e2e8f0',
+                    color: isDarkMode ? '#9ca3af' : '#64748b',
+                    border: `1px solid ${isDarkMode ? '#374151' : '#cbd5e1'}`,
+                  }}>
+                  <ShieldCheck size={9} /> FORMER
+                </span>
+              ) : (
+                <span className="flex items-center gap-1.5">
+                  <span className="relative flex w-2 h-2">
+                    <span className="animate-ping absolute inline-flex w-full h-full rounded-full opacity-75"
+                      style={{ background: themePrimary }} />
+                    <span className="relative inline-flex w-2 h-2 rounded-full"
+                      style={{ background: themePrimary }} />
+                  </span>
+                  <span className="text-[9px] font-black uppercase tracking-widest" style={{ color: themePrimary }}>LIVE</span>
+                </span>
+              )}
+              <span className="text-[10px] font-black uppercase tracking-widest"
+                style={{ color: isFormer ? (isDarkMode ? '#6b7280' : '#94a3b8') : themePrimary }}>
+                <MapPin size={10} className="inline mr-1 -mt-0.5" />
+                {isFormer ? 'Previous Home Ground' : 'Home Ground'}
+              </span>
+            </div>
+            <span className="text-[10px] px-2.5 py-1 rounded-full font-bold whitespace-nowrap"
+              style={{
+                background: isFormer ? (isDarkMode ? '#1f2937' : '#e2e8f0') : themePrimary + '22',
+                color: isFormer ? (isDarkMode ? '#9ca3af' : '#64748b') : themePrimary,
+                border: `1px solid ${isFormer ? (isDarkMode ? '#374151' : '#cbd5e1') : themePrimary + '44'}`,
+              }}>
+              {data.homeMatches} home matches
+            </span>
+          </div>
+
+          <div className="font-black leading-tight mb-5 relative z-10"
+            style={{
+              fontSize: '1.55rem',
+              fontFamily: 'Georgia, serif',
+              letterSpacing: '-0.015em',
+              color: isFormer ? (isDarkMode ? '#9ca3af' : '#64748b') : (isDarkMode ? '#ffffff' : '#0f172a'),
+              textShadow: !isFormer && isDarkMode ? `0 0 24px ${themePrimary}44` : 'none',
+            }}>
+            {data.name}
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-px rounded-xl overflow-hidden mb-4 relative z-10"
+            style={{ background: isDarkMode ? '#1f2937' : '#dde3ec' }}>
+            <div className="flex flex-col items-center justify-center py-3 px-2" style={{ background: cellBg }}>
+              <div className="text-[8px] uppercase tracking-widest font-semibold mb-1" style={{ color: cellLabelColor }}>Record</div>
+              <div className="font-black text-sm text-center leading-tight" style={{ fontFamily: 'Georgia, serif' }}>
+                <span style={{ color: wColor }}>{data.w}W</span>
+                <span style={{ color: dColor }}> {data.d}D </span>
+                <span style={{ color: lColor }}>{data.l}L</span>
+              </div>
+            </div>
+            <div className="flex flex-col items-center justify-center py-3 px-2" style={{ background: cellBg }}>
+              <div className="text-[8px] uppercase tracking-widest font-semibold mb-1" style={{ color: cellLabelColor }}>Win Rate</div>
+              <div className="font-black text-sm text-center leading-tight" style={{ color: winRateColor, fontFamily: 'Georgia, serif' }}>
+                {data.winRate.toFixed(0)}%
+              </div>
+            </div>
+            <div className="flex flex-col items-center justify-center py-3 px-2" style={{ background: cellBg }}>
+              <div className="text-[8px] uppercase tracking-widest font-semibold mb-1" style={{ color: cellLabelColor }}>Goals</div>
+              <div className="font-black text-sm text-center leading-tight" style={{ color: goalsColor, fontFamily: 'Georgia, serif' }}>
+                {data.gf} : {data.ga}
+              </div>
+            </div>
+            <div className="flex flex-col items-center justify-center py-3 px-2" style={{ background: cellBg }}>
+              <div className="text-[8px] uppercase tracking-widest font-semibold mb-1" style={{ color: cellLabelColor }}>{data.stinger.label}</div>
+              <div className="font-black text-sm text-center leading-tight" style={{ color: stingerColor, fontFamily: 'Georgia, serif' }}>
+                {data.stinger.value}
+              </div>
+            </div>
+          </div>
+
+          <div className="flex items-center justify-between gap-3 relative z-10 flex-wrap">
+            <div className="flex items-center gap-1.5 text-xs" style={{ color: isDarkMode ? '#4b5563' : '#94a3b8' }}>
+              {isFormer ? <Trophy size={11} /> : <Sparkles size={11} />}
+              <span>{isFormer ? periodLabel : sinceLabel}</span>
+            </div>
+            {hasPrev && (
+              <button onClick={onTogglePrevious}
+                className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold transition-all hover:scale-105 active:scale-95"
+                style={{
+                  background: isFormer ? (isDarkMode ? '#1f2937' : '#e2e8f0') : themePrimary + '22',
+                  color: isFormer ? (isDarkMode ? '#d1d5db' : '#475569') : themePrimary,
+                  border: `1px solid ${isFormer ? (isDarkMode ? '#374151' : '#cbd5e1') : themePrimary + '55'}`,
+                }}>
+                {isFormer ? (<><ArrowLeft size={12} /> Current</>) : (<>Previous <ArrowRight size={12} /></>)}
+              </button>
+            )}
+          </div>
+        </motion.div>
+      </AnimatePresence>
     </div>
   );
 }
@@ -4230,6 +4453,8 @@ export default function App() {
         [data-theme="dark"] ::-webkit-scrollbar-thumb{background:#1f2937}
         [data-theme="dark"] ::-webkit-scrollbar-thumb:hover{background:#374151}
         [data-theme="dark"] *{scrollbar-color:#1f2937 transparent}
+        @keyframes hgShimmer{0%{background-position:-300% center}100%{background-position:300% center}}
+        @keyframes hgFadeSwap{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
         @keyframes floatUp{0%{opacity:0;transform:translateY(0) scale(1)}10%{opacity:.6}85%{opacity:.3}100%{opacity:0;transform:translateY(-110vh) scale(.2)}}
         @keyframes fadeSlideUp{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:translateY(0)}}
         @keyframes barGrow{from{transform:scaleY(0)}to{transform:scaleY(1)}}
@@ -8447,49 +8672,37 @@ export default function App() {
                     .filter((s: any) => s._homeCount >= HOME_GROUND_MIN_MATCHES)
                     .sort((a: any, b: any) => (b.latestHomeDate || '').localeCompare(a.latestHomeDate || '') || b._homeCount - a._homeCount);
                   if (qualifying.length === 0) return null;
-                  const hasPrev = qualifying.length >= 2;
-                  const showingPrev = showPrevHomeGroundDash && hasPrev;
-                  const hg = showingPrev ? qualifying[1] : qualifying[0];
-                  const awayAtHome = awayPerf.find((a: any) => a.stadium === hg.stadium);
-                  const homeMatches = hg._homeCount;
-                  const homeWins = hg.wins - (awayAtHome?.wins || 0);
-                  const homeDraws = hg.draws - (awayAtHome?.draws || 0);
-                  const homeLosses = hg.losses - (awayAtHome?.losses || 0);
-                  const homeGF = hg.goalsFor - (awayAtHome?.goalsFor || 0);
-                  const homeGA = hg.goalsAgainst - (awayAtHome?.goalsAgainst || 0);
-                  const homeWinRate = homeMatches > 0 ? (homeWins / homeMatches * 100).toFixed(0) : '0';
+
+                  const buildData = (s: any): HomeGroundData => {
+                    const awayAtHome = awayPerf.find((a: any) => a.stadium === s.stadium);
+                    const hm = s._homeCount;
+                    const w = s.wins - (awayAtHome?.wins || 0);
+                    const d = s.draws - (awayAtHome?.draws || 0);
+                    const l = s.losses - (awayAtHome?.losses || 0);
+                    return {
+                      name: s.stadium,
+                      homeMatches: hm,
+                      w, d, l,
+                      gf: s.goalsFor - (awayAtHome?.goalsFor || 0),
+                      ga: s.goalsAgainst - (awayAtHome?.goalsAgainst || 0),
+                      winRate: hm > 0 ? (w / hm) * 100 : 0,
+                      stinger: { label: 'Win Streak', value: s.bestWinStreak ?? 0, color: '#f59e0b' },
+                      earliestHomeDate: s.earliestHomeDate || null,
+                      latestHomeDate: s.latestHomeDate || null,
+                    };
+                  };
+                  const current = buildData(qualifying[0]);
+                  const previous = qualifying.length >= 2 ? buildData(qualifying[1]) : null;
                   return (
-                    <div className="mx-4 mt-4 mb-3 rounded-2xl border p-4 relative overflow-hidden"
-                      style={{ background: isDarkMode ? '#0d1a12' : '#dcf0e6', borderColor: theme.primary + '33' }}>
-                      <div className="absolute inset-0 pointer-events-none" style={{ background: `radial-gradient(ellipse 80% 80% at 0% 50%, ${theme.primary}15, transparent 60%)` }} />
-                      <div className="relative z-10">
-                        <div className="flex items-center gap-2 mb-2 flex-wrap">
-                          <span className="text-lg">🏟️</span>
-                          <span className="text-[10px] uppercase tracking-widest font-black" style={{ color: theme.primary }}>{showingPrev ? 'Previous Home Ground' : 'Home Ground'}</span>
-                          <span className="text-xs px-2 py-0.5 rounded-full font-bold" style={{ background: theme.primary + '22', color: theme.primary }}>{homeMatches} home matches</span>
-                          {hasPrev && (
-                            <button onClick={() => setShowPrevHomeGroundDash(v => !v)}
-                              className="text-[10px] px-2 py-0.5 rounded-full font-bold ml-auto transition-all hover:opacity-80"
-                              style={{ background: 'transparent', color: theme.primary, border: `1px solid ${theme.primary}66` }}>
-                              {showingPrev ? '← Current' : 'Previous →'}
-                            </button>
-                          )}
-                        </div>
-                        <div className="font-black text-lg mb-2" style={{ color: isDarkMode ? '#fff' : '#0f172a', fontFamily: 'Georgia,serif' }}>{hg.stadium}</div>
-                        <div className="grid grid-cols-4 gap-3">
-                          {[
-                            ['Record', `${homeWins}W ${homeDraws}D ${homeLosses}L`, theme.primary],
-                            ['Win Rate', `${homeWinRate}%`, theme.primary],
-                            ['Goals', `${homeGF}:${homeGA}`, isDarkMode ? '#fff' : '#0f172a'],
-                            ['Win Streak', `${hg.bestWinStreak}`, '#f59e0b'],
-                          ].map(([label, value, color]) => (
-                            <div key={label as string} className="text-center">
-                              <div className="font-black text-base" style={{ color: color as string, fontFamily: 'Georgia,serif' }}>{value}</div>
-                              <div className="text-[8px] uppercase tracking-widest" style={{ color: isDarkMode ? '#4b5563' : '#94a3b8' }}>{label}</div>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
+                    <div className="mx-4 mt-4 mb-3">
+                      <HomeGroundHero
+                        current={current}
+                        previous={previous}
+                        showingPrevious={showPrevHomeGroundDash}
+                        onTogglePrevious={() => setShowPrevHomeGroundDash(v => !v)}
+                        themePrimary={theme.primary}
+                        isDarkMode={isDarkMode}
+                      />
                     </div>
                   );
                 })()}
@@ -14632,14 +14845,35 @@ export default function App() {
                 const hga = hm.reduce((sum, m) => sum + m.goals_against, 0);
                 const hcs = hm.filter(m => m.goals_against === 0).length;
                 const latestHomeDate = hm.reduce((max, m) => ((m.match_date || '') > max ? (m.match_date || '') : max), '');
-                return { name: s.name, homeMatches: hm.length, w: hw, d: hd, l: hl, gf: hgf, ga: hga, cs: hcs, winRate: hm.length > 0 ? (hw / hm.length * 100) : 0, latestHomeDate };
+                const earliestHomeDate = hm.reduce((min: string, m) => {
+                  const d = m.match_date || '';
+                  if (!d) return min;
+                  if (!min) return d;
+                  return d < min ? d : min;
+                }, '');
+                return { name: s.name, homeMatches: hm.length, w: hw, d: hd, l: hl, gf: hgf, ga: hga, cs: hcs, winRate: hm.length > 0 ? (hw / hm.length * 100) : 0, latestHomeDate, earliestHomeDate };
               }).filter(s => s.homeMatches >= HOME_GROUND_MIN_MATCHES)
                 .sort((a, b) => b.latestHomeDate.localeCompare(a.latestHomeDate) || b.homeMatches - a.homeMatches);
-              const hasPrevSeasonHG = homeGroundCandidates.length >= 2;
-              const showingPrevSeason = showPrevHomeGroundSeason && hasPrevSeasonHG;
-              const homeGround = homeGroundCandidates.length > 0
-                ? (showingPrevSeason ? homeGroundCandidates[1] : homeGroundCandidates[0])
-                : null;
+              const seasonHomeGroundCurrent: HomeGroundData | null = homeGroundCandidates[0] ? {
+                name: homeGroundCandidates[0].name,
+                homeMatches: homeGroundCandidates[0].homeMatches,
+                w: homeGroundCandidates[0].w, d: homeGroundCandidates[0].d, l: homeGroundCandidates[0].l,
+                gf: homeGroundCandidates[0].gf, ga: homeGroundCandidates[0].ga,
+                winRate: homeGroundCandidates[0].winRate,
+                stinger: { label: 'Clean Sheets', value: homeGroundCandidates[0].cs, color: '#34d399' },
+                earliestHomeDate: homeGroundCandidates[0].earliestHomeDate || null,
+                latestHomeDate: homeGroundCandidates[0].latestHomeDate || null,
+              } : null;
+              const seasonHomeGroundPrev: HomeGroundData | null = homeGroundCandidates[1] ? {
+                name: homeGroundCandidates[1].name,
+                homeMatches: homeGroundCandidates[1].homeMatches,
+                w: homeGroundCandidates[1].w, d: homeGroundCandidates[1].d, l: homeGroundCandidates[1].l,
+                gf: homeGroundCandidates[1].gf, ga: homeGroundCandidates[1].ga,
+                winRate: homeGroundCandidates[1].winRate,
+                stinger: { label: 'Clean Sheets', value: homeGroundCandidates[1].cs, color: '#34d399' },
+                earliestHomeDate: homeGroundCandidates[1].earliestHomeDate || null,
+                latestHomeDate: homeGroundCandidates[1].latestHomeDate || null,
+              } : null;
 
               // Highlight cards — exclude both current and previous home grounds
               const homeGroundNames = new Set(homeGroundCandidates.slice(0, 2).map(s => s.name));
@@ -14661,38 +14895,16 @@ export default function App() {
                   </div>
 
                   {/* Home Ground hero */}
-                  {homeGround && (
-                    <div className="rounded-2xl border p-4 mb-4 relative overflow-hidden"
-                      style={{ background: isDarkMode ? '#0d1a12' : '#dcf0e6', borderColor: theme.primary + '33' }}>
-                      <div className="absolute inset-0 pointer-events-none" style={{ background: `radial-gradient(ellipse 80% 80% at 0% 50%, ${theme.primary}15, transparent 60%)` }} />
-                      <div className="relative z-10">
-                        <div className="flex items-center gap-2 mb-2 flex-wrap">
-                          <span className="text-lg">🏟️</span>
-                          <span className="text-[10px] uppercase tracking-widest font-black" style={{ color: theme.primary }}>{showingPrevSeason ? 'Previous Home Ground' : 'Home Ground'}</span>
-                          <span className="text-xs px-2 py-0.5 rounded-full font-bold" style={{ background: theme.primary + '22', color: theme.primary }}>{homeGround.homeMatches} home matches</span>
-                          {hasPrevSeasonHG && (
-                            <button onClick={() => setShowPrevHomeGroundSeason(v => !v)}
-                              className="text-[10px] px-2 py-0.5 rounded-full font-bold ml-auto transition-all hover:opacity-80"
-                              style={{ background: 'transparent', color: theme.primary, border: `1px solid ${theme.primary}66` }}>
-                              {showingPrevSeason ? '← Current' : 'Previous →'}
-                            </button>
-                          )}
-                        </div>
-                        <div className="font-black text-lg mb-2" style={{ color: isDarkMode ? '#fff' : '#0f172a', fontFamily: 'Georgia,serif' }}>{homeGround.name}</div>
-                        <div className="grid grid-cols-4 gap-2">
-                          {[
-                            ['Record', `${homeGround.w}W ${homeGround.d}D ${homeGround.l}L`, theme.primary],
-                            ['Win Rate', `${homeGround.winRate.toFixed(0)}%`, theme.primary],
-                            ['Goals', `${homeGround.gf}:${homeGround.ga}`, isDarkMode ? '#fff' : '#0f172a'],
-                            ['Clean Sheets', String(homeGround.cs), '#34d399'],
-                          ].map(([label, value, color]) => (
-                            <div key={label as string} className="text-center">
-                              <div className="font-black text-sm" style={{ color: color as string }}>{value}</div>
-                              <div className="text-[8px] uppercase tracking-widest" style={{ color: isDarkMode ? '#4b5563' : '#94a3b8' }}>{label}</div>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
+                  {seasonHomeGroundCurrent && (
+                    <div className="mb-4">
+                      <HomeGroundHero
+                        current={seasonHomeGroundCurrent}
+                        previous={seasonHomeGroundPrev}
+                        showingPrevious={showPrevHomeGroundSeason}
+                        onTogglePrevious={() => setShowPrevHomeGroundSeason(v => !v)}
+                        themePrimary={theme.primary}
+                        isDarkMode={isDarkMode}
+                      />
                     </div>
                   )}
 
