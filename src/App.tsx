@@ -18306,8 +18306,8 @@ export default function App() {
                       style={{ background: `linear-gradient(90deg,transparent,${theme.primary}88,transparent)`,
                         backgroundSize: '200% auto', animation: 'hgShimmer 3s linear infinite' }} />
                     {/* Close X */}
-                    <button onClick={closeModal}
-                      className="absolute top-4 right-4 z-10 w-9 h-9 rounded-xl flex items-center justify-center transition-all hover:scale-105"
+                    <button onClick={closeModal} type="button" aria-label="Close"
+                      className="absolute top-4 right-4 z-30 w-9 h-9 rounded-xl flex items-center justify-center transition-all hover:scale-105"
                       style={{ background: t.deeper, border: `1px solid ${t.border}`, color: t.textSub }}>
                       <X size={16} />
                     </button>
