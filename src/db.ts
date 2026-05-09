@@ -1466,10 +1466,6 @@ async function runDataMigrations(db: Db): Promise<void> {
   try { await db.run("UPDATE stadiums SET name = 'Netanya Stadium (Miriam)' WHERE name = 'Netanya Stadium' AND city = 'Netanya'"); } catch (_) {}
   try { await db.run("DELETE FROM stadiums WHERE name IN ('Miriam Stadium', 'Miriam Stadium (Netanya)')"); } catch (_) {}
 
-  // Maccabi Haifa Stadium → Sammy Ofer Stadium (FM displays "Maccabi Haifa Stadium" but the real name is Sammy Ofer)
-  try { await db.run("UPDATE matches SET stadium = 'Sammy Ofer Stadium' WHERE stadium = 'Maccabi Haifa Stadium'"); } catch (_) {}
-  try { await db.run("DELETE FROM stadiums WHERE name = 'Maccabi Haifa Stadium'"); } catch (_) {}
-
   // Migrate competition names to English
   for (const [from, to] of COMPETITION_MIGRATIONS) {
     if (from === to) continue;
