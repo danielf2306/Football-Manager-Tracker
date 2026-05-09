@@ -1576,8 +1576,15 @@ function StadiumLedgerInput({ label, value, onChange, ink, isDarkMode }: { label
   return (
     <div>
       <label className="text-[9px] uppercase tracking-widest font-bold mb-1 block" style={{ color: ink }}>{label}</label>
-      <input type="number" value={value} min={0}
-        onChange={e => onChange(parseInt(e.target.value) || 0)}
+      <input type="number" value={value === 0 ? '' : value} min={0}
+        placeholder="0"
+        onFocus={e => e.target.select()}
+        onChange={e => {
+          const raw = e.target.value;
+          if (raw === '') { onChange(0); return; }
+          const parsed = parseInt(raw, 10);
+          onChange(Number.isNaN(parsed) ? 0 : Math.max(0, parsed));
+        }}
         className="w-full px-3 py-2 rounded-lg font-black text-sm outline-none transition-all"
         style={{
           background: isDarkMode ? '#291810' : '#fef9e7',
