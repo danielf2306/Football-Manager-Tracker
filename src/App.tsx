@@ -1358,6 +1358,9 @@ export default function App() {
   const [showAllStadiums, setShowAllStadiums] = useState(false);
   const [showAllAwayStadiums, setShowAllAwayStadiums] = useState(false);
   const [homeStadiumSort, setHomeStadiumSort] = useState('score');
+  const [showPrevHomeGroundDash, setShowPrevHomeGroundDash] = useState(false);
+  const [showPrevHomeGroundSeason, setShowPrevHomeGroundSeason] = useState(false);
+  const HOME_GROUND_MIN_MATCHES = 5;
   const [showAppearancesByMonth, setShowAppearancesByMonth] = useState(false);
   const [showAllImpact, setShowAllImpact] = useState(false);
   const [showTeamProfileInfo, setShowTeamProfileInfo] = useState(false);
@@ -8436,30 +8439,41 @@ export default function App() {
                 {/* Home Ground hero */}
                 {(() => {
                   const allStads = teamOverviewData.stadiumRecords.allStadiums as any[];
-                  const hg = allStads.length > 0 ? allStads.reduce((best: any, s: any) => {
-                    const homeCount = s.matches - (teamOverviewData.stadiumRecords.awayPerformance?.find((a: any) => a.stadium === s.stadium)?.matches || 0);
-                    const bestHomeCount = best.matches - (teamOverviewData.stadiumRecords.awayPerformance?.find((a: any) => a.stadium === best.stadium)?.matches || 0);
-                    return homeCount > bestHomeCount ? s : best;
-                  }) : null;
-                  if (!hg) return null;
-                  const awayAtHome = teamOverviewData.stadiumRecords.awayPerformance?.find((a: any) => a.stadium === hg.stadium);
-                  const homeMatches = hg.matches - (awayAtHome?.matches || 0);
+                  if (allStads.length === 0) return null;
+                  const awayPerf = teamOverviewData.stadiumRecords.awayPerformance || [];
+                  const homeCountFor = (s: any) => (typeof s.homeMatches === 'number' ? s.homeMatches : s.matches - (awayPerf.find((a: any) => a.stadium === s.stadium)?.matches || 0));
+                  const qualifying = allStads
+                    .map((s: any) => ({ ...s, _homeCount: homeCountFor(s) }))
+                    .filter((s: any) => s._homeCount >= HOME_GROUND_MIN_MATCHES)
+                    .sort((a: any, b: any) => (b.latestHomeDate || '').localeCompare(a.latestHomeDate || '') || b._homeCount - a._homeCount);
+                  if (qualifying.length === 0) return null;
+                  const hasPrev = qualifying.length >= 2;
+                  const showingPrev = showPrevHomeGroundDash && hasPrev;
+                  const hg = showingPrev ? qualifying[1] : qualifying[0];
+                  const awayAtHome = awayPerf.find((a: any) => a.stadium === hg.stadium);
+                  const homeMatches = hg._homeCount;
                   const homeWins = hg.wins - (awayAtHome?.wins || 0);
                   const homeDraws = hg.draws - (awayAtHome?.draws || 0);
                   const homeLosses = hg.losses - (awayAtHome?.losses || 0);
                   const homeGF = hg.goalsFor - (awayAtHome?.goalsFor || 0);
                   const homeGA = hg.goalsAgainst - (awayAtHome?.goalsAgainst || 0);
-                  const homeCS = hg.cleanSheets || 0;
                   const homeWinRate = homeMatches > 0 ? (homeWins / homeMatches * 100).toFixed(0) : '0';
                   return (
                     <div className="mx-4 mt-4 mb-3 rounded-2xl border p-4 relative overflow-hidden"
                       style={{ background: isDarkMode ? '#0d1a12' : '#dcf0e6', borderColor: theme.primary + '33' }}>
                       <div className="absolute inset-0 pointer-events-none" style={{ background: `radial-gradient(ellipse 80% 80% at 0% 50%, ${theme.primary}15, transparent 60%)` }} />
                       <div className="relative z-10">
-                        <div className="flex items-center gap-2 mb-2">
+                        <div className="flex items-center gap-2 mb-2 flex-wrap">
                           <span className="text-lg">🏟️</span>
-                          <span className="text-[10px] uppercase tracking-widest font-black" style={{ color: theme.primary }}>Home Ground</span>
-                          <span className="text-xs px-2 py-0.5 rounded-full font-bold ml-auto" style={{ background: theme.primary + '22', color: theme.primary }}>{homeMatches} home matches</span>
+                          <span className="text-[10px] uppercase tracking-widest font-black" style={{ color: theme.primary }}>{showingPrev ? 'Previous Home Ground' : 'Home Ground'}</span>
+                          <span className="text-xs px-2 py-0.5 rounded-full font-bold" style={{ background: theme.primary + '22', color: theme.primary }}>{homeMatches} home matches</span>
+                          {hasPrev && (
+                            <button onClick={() => setShowPrevHomeGroundDash(v => !v)}
+                              className="text-[10px] px-2 py-0.5 rounded-full font-bold ml-auto transition-all hover:opacity-80"
+                              style={{ background: 'transparent', color: theme.primary, border: `1px solid ${theme.primary}66` }}>
+                              {showingPrev ? '← Current' : 'Previous →'}
+                            </button>
+                          )}
                         </div>
                         <div className="font-black text-lg mb-2" style={{ color: isDarkMode ? '#fff' : '#0f172a', fontFamily: 'Georgia,serif' }}>{hg.stadium}</div>
                         <div className="grid grid-cols-4 gap-3">
@@ -8480,16 +8494,17 @@ export default function App() {
                   );
                 })()}
 
-                {/* Stadium rows — exclude home ground, sortable, top 5 + expand */}
+                {/* Stadium rows — exclude home grounds (current + previous), sortable, top 5 + expand */}
                 {(() => {
-                  // Find home ground name to exclude
                   const allStads = teamOverviewData.stadiumRecords.allStadiums as any[];
-                  const homeGroundName = allStads.length > 0 ? allStads.reduce((best: any, s: any) => {
-                    const hc = s.matches - (teamOverviewData.stadiumRecords.awayPerformance?.find((a: any) => a.stadium === s.stadium)?.matches || 0);
-                    const bc = best.matches - (teamOverviewData.stadiumRecords.awayPerformance?.find((a: any) => a.stadium === best.stadium)?.matches || 0);
-                    return hc > bc ? s : best;
-                  }).stadium : null;
-                  const filtered = allStads.filter((s: any) => s.stadium !== homeGroundName);
+                  const awayPerf = teamOverviewData.stadiumRecords.awayPerformance || [];
+                  const homeCountFor = (s: any) => (typeof s.homeMatches === 'number' ? s.homeMatches : s.matches - (awayPerf.find((a: any) => a.stadium === s.stadium)?.matches || 0));
+                  const qualifying = allStads
+                    .map((s: any) => ({ ...s, _homeCount: homeCountFor(s) }))
+                    .filter((s: any) => s._homeCount >= HOME_GROUND_MIN_MATCHES)
+                    .sort((a: any, b: any) => (b.latestHomeDate || '').localeCompare(a.latestHomeDate || '') || b._homeCount - a._homeCount);
+                  const excludeNames = new Set(qualifying.slice(0, 2).map((s: any) => s.stadium));
+                  const filtered = allStads.filter((s: any) => !excludeNames.has(s.stadium));
 
                   const sortKey = homeStadiumSort || 'score';
                   const sorted = [...filtered].sort((a: any, b: any) => {
@@ -14607,26 +14622,34 @@ export default function App() {
                 return { name, total, w: d.w, d: d.d, l: d.l, gf: d.gf, ga: d.ga, cs: d.cs, venues: d.venues, winRate: total > 0 ? (d.w / total * 100) : 0 };
               }).sort((a, b) => b.total - a.total);
 
-              // Home ground: stadium with most home matches (compute first to exclude from highlight cards)
-              const homeGround = stadList.map(s => {
-                const hm = matches.filter(m => m.stadium === s.name && m.venue === 'home');
+              // Qualifying home grounds: 5+ home matches; current = latest home match; previous = next-latest.
+              const homeGroundCandidates = stadList.map(s => {
+                const hm = matches.filter(m => m.stadium === s.name && (m.venue || 'home') === 'home');
                 const hw = hm.filter(m => m.goals_for > m.goals_against).length;
                 const hd = hm.filter(m => m.goals_for === m.goals_against).length;
                 const hl = hm.filter(m => m.goals_for < m.goals_against).length;
                 const hgf = hm.reduce((sum, m) => sum + m.goals_for, 0);
                 const hga = hm.reduce((sum, m) => sum + m.goals_against, 0);
                 const hcs = hm.filter(m => m.goals_against === 0).length;
-                return { name: s.name, homeMatches: hm.length, w: hw, d: hd, l: hl, gf: hgf, ga: hga, cs: hcs, winRate: hm.length > 0 ? (hw / hm.length * 100) : 0 };
-              }).sort((a, b) => b.homeMatches - a.homeMatches)[0] || null;
+                const latestHomeDate = hm.reduce((max, m) => ((m.match_date || '') > max ? (m.match_date || '') : max), '');
+                return { name: s.name, homeMatches: hm.length, w: hw, d: hd, l: hl, gf: hgf, ga: hga, cs: hcs, winRate: hm.length > 0 ? (hw / hm.length * 100) : 0, latestHomeDate };
+              }).filter(s => s.homeMatches >= HOME_GROUND_MIN_MATCHES)
+                .sort((a, b) => b.latestHomeDate.localeCompare(a.latestHomeDate) || b.homeMatches - a.homeMatches);
+              const hasPrevSeasonHG = homeGroundCandidates.length >= 2;
+              const showingPrevSeason = showPrevHomeGroundSeason && hasPrevSeasonHG;
+              const homeGround = homeGroundCandidates.length > 0
+                ? (showingPrevSeason ? homeGroundCandidates[1] : homeGroundCandidates[0])
+                : null;
 
-              // Highlight cards — exclude home ground
-              const otherForHighlight = homeGround ? stadList.filter(s => s.name !== homeGround.name) : stadList;
+              // Highlight cards — exclude both current and previous home grounds
+              const homeGroundNames = new Set(homeGroundCandidates.slice(0, 2).map(s => s.name));
+              const otherForHighlight = stadList.filter(s => !homeGroundNames.has(s.name));
               const fortressEntry = otherForHighlight.filter(s => s.total >= 2).sort((a, b) => b.winRate - a.winRate || b.total - a.total)[0] || null;
               const mostGoals = otherForHighlight.length > 0 ? otherForHighlight.reduce((best, s) => s.gf > best.gf ? s : best) : null;
               const mostCS = otherForHighlight.filter(s => s.cs > 0).length > 0 ? otherForHighlight.filter(s => s.cs > 0).reduce((best, s) => s.cs > best.cs ? s : best) : null;
 
-              // Other stadiums (exclude home ground)
-              const otherStadiums = homeGround ? stadList.filter(s => s.name !== homeGround.name) : stadList;
+              // Other stadiums (exclude both home grounds)
+              const otherStadiums = stadList.filter(s => !homeGroundNames.has(s.name));
 
               return (
                 <div id="section-stadium-stats" style={{ ...sectionStyle('section-stadium-stats'), background: isDarkMode ? '#12121c' : '#ffffff', borderColor: isDarkMode ? '#1f2937' : '#dde3ec' }} className="rounded-2xl border p-4">
@@ -14638,14 +14661,22 @@ export default function App() {
                   </div>
 
                   {/* Home Ground hero */}
-                  {homeGround && homeGround.homeMatches >= 2 && (
+                  {homeGround && (
                     <div className="rounded-2xl border p-4 mb-4 relative overflow-hidden"
                       style={{ background: isDarkMode ? '#0d1a12' : '#dcf0e6', borderColor: theme.primary + '33' }}>
                       <div className="absolute inset-0 pointer-events-none" style={{ background: `radial-gradient(ellipse 80% 80% at 0% 50%, ${theme.primary}15, transparent 60%)` }} />
                       <div className="relative z-10">
-                        <div className="flex items-center gap-2 mb-2">
+                        <div className="flex items-center gap-2 mb-2 flex-wrap">
                           <span className="text-lg">🏟️</span>
-                          <span className="text-[10px] uppercase tracking-widest font-black" style={{ color: theme.primary }}>Home Ground</span>
+                          <span className="text-[10px] uppercase tracking-widest font-black" style={{ color: theme.primary }}>{showingPrevSeason ? 'Previous Home Ground' : 'Home Ground'}</span>
+                          <span className="text-xs px-2 py-0.5 rounded-full font-bold" style={{ background: theme.primary + '22', color: theme.primary }}>{homeGround.homeMatches} home matches</span>
+                          {hasPrevSeasonHG && (
+                            <button onClick={() => setShowPrevHomeGroundSeason(v => !v)}
+                              className="text-[10px] px-2 py-0.5 rounded-full font-bold ml-auto transition-all hover:opacity-80"
+                              style={{ background: 'transparent', color: theme.primary, border: `1px solid ${theme.primary}66` }}>
+                              {showingPrevSeason ? '← Current' : 'Previous →'}
+                            </button>
+                          )}
                         </div>
                         <div className="font-black text-lg mb-2" style={{ color: isDarkMode ? '#fff' : '#0f172a', fontFamily: 'Georgia,serif' }}>{homeGround.name}</div>
                         <div className="grid grid-cols-4 gap-2">
