@@ -1210,7 +1210,7 @@ app.post('/api/player-split', async (req, res) => {
     try {
       for (const matchId of matchIdsToMove) {
         await db.run(
-          'UPDATE match_goals SET scorer_player_id = ? WHERE scorer_player_id = ? AND match_id = ?',
+          'UPDATE match_goals SET player_id = ? WHERE player_id = ? AND match_id = ?',
           newPlayer.id, origPlayer.id, matchId
         );
         await db.run(
@@ -2664,6 +2664,16 @@ app.delete('/api/seasons/:id', async (req, res) => {
       }
       await tx.run('DELETE FROM season_competitions WHERE season_id = ?', seasonId);
       await tx.run('DELETE FROM season_trophies WHERE season_id = ?', seasonId);
+      await tx.run('DELETE FROM season_league_qualifications WHERE season_id = ?', seasonId);
+      await tx.run('DELETE FROM team_season_qualifications WHERE season_id = ?', seasonId);
+      await tx.run('DELETE FROM team_historical_placements WHERE season_id = ?', seasonId);
+      const snapshots = (await tx.all('SELECT id FROM league_table_snapshots WHERE season_id = ?', seasonId) as { id: number }[]);
+      if (snapshots.length > 0) {
+        const snapPh = snapshots.map(() => '?').join(',');
+        const snapIds = snapshots.map(s => s.id);
+        await tx.run(`DELETE FROM league_table_entries WHERE snapshot_id IN (${snapPh})`, ...snapIds);
+        await tx.run(`DELETE FROM league_table_snapshots WHERE season_id = ?`, seasonId);
+      }
       await tx.run('DELETE FROM seasons WHERE id = ?', seasonId);
     });
     res.json({ success: true });
@@ -3993,7 +4003,7 @@ app.post('/api/upload-stats', async (req, res) => {
       if (seasonIds.length > 0) {
         const ph = seasonIds.map(() => '?').join(',');
         const sIds = seasonIds.map((s: any) => s.id);
-        const insertedMatchIds = insertedMatches.map((m: any) => m.id);
+        const insertedMatchIds = insertedMatchData.map((m: any) => m.matchId);
         if (insertedMatchIds.length > 0) {
           const mph = insertedMatchIds.map(() => '?').join(',');
           for (const [playerName, playerId] of playerIdMap.entries()) {
@@ -4518,7 +4528,7 @@ app.post('/api/seasons/:id/league-tables', async (req, res) => {
         ) as any;
         if (ourEntry?.info_marker === 'C') {
           const existingTrophy = await db.get(
-            "SELECT id FROM season_trophies WHERE season_id = ? AND competition = 'Ligat Ha\\'Al'",
+            "SELECT id FROM season_trophies WHERE season_id = ? AND competition = 'Ligat Ha''Al'",
             seasonId
           ) as any;
           if (!existingTrophy) {
@@ -6740,7 +6750,7 @@ app.get('/api/seasons/:id/achievements', async (req, res) => {
     });
 
     const topScorer = Object.entries(playerTotals).reduce((best, [name, p]) => p.goals > (best?.goals || 0) ? { name, ...p } : best, null as any);
-    const topAssister = Object.entries(playerTotals).reduce((best, [name, p]) => p.assists > (best?.goals || 0) ? { name, ...p } : best, null as any);
+    const topAssister = Object.entries(playerTotals).reduce((best, [name, p]) => p.assists > (best?.assists || 0) ? { name, ...p } : best, null as any);
 
     if (topScorer) {
       achievements.push({ id: 'scorer_20', title: 'Prolific Striker', description: `A player scores 20+ goals (${topScorer.name}: ${topScorer.goals})`, icon: 'target', unlocked: topScorer.goals >= 20, progress: topScorer.goals, target: 20 });
@@ -7151,18 +7161,6 @@ async function startServer() {
   startupLog('[startup] Initializing database...');
   db = await initDb();
   startupLog('[startup] Database initialized successfully');
-
-  // Keep-alive: ping the DB every 3 minutes so Neon never scales to zero
-  if (process.env.DATABASE_URL) {
-    setInterval(async () => {
-      try {
-        await db.get('SELECT 1 AS ok');
-      } catch (err: any) {
-        console.warn('[keepalive] DB ping failed:', err.message);
-      }
-    }, 3 * 60 * 1000);
-    startupLog('[keepalive] DB keep-alive started (3 min interval)');
-  }
 
   // Keep-alive: ping the DB every 3 minutes so Neon never scales to zero
   if (process.env.DATABASE_URL) {

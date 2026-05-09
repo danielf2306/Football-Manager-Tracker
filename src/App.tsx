@@ -1764,9 +1764,9 @@ export default function App() {
   const saveHomeSectionOrder = (order: string[]) => {
     setHomeSectionOrder(order);
     localStorage.setItem('fm-home-section-order', JSON.stringify(order));
-    fetch('/api/preferences/home-section-order', {
+    fetch('/api/preferences/section-order', {
       method: 'PUT', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ value: JSON.stringify(order) })
+      body: JSON.stringify({ order })
     }).catch(() => {});
   };
   const homeSectionStyle = (id: string): React.CSSProperties => ({ order: homeSectionOrder.indexOf(id) });
@@ -3201,10 +3201,12 @@ export default function App() {
   };
 
   const compressImageFile = (file: File): Promise<string> => {
-    return new Promise<string>((resolve) => {
+    return new Promise<string>((resolve, reject) => {
       const reader = new FileReader();
+      reader.onerror = () => reject(new Error('Failed to read file'));
       reader.onloadend = () => {
         const img = new window.Image();
+        img.onerror = () => reject(new Error('Failed to load image'));
         img.onload = () => {
           const canvas = document.createElement('canvas');
           const MAX_WIDTH = 1600;
@@ -4565,6 +4567,7 @@ export default function App() {
                 setNotificationModal({
                   title: 'Cloud Sync',
                   message: 'Push local data to cloud or pull from cloud?',
+                  type: 'info',
                   showCancel: true,
                   confirmLabel: 'Push to Cloud',
                   onConfirm: () => { setNotificationModal(null); pushToCloud(); },
@@ -4708,6 +4711,7 @@ export default function App() {
                 setNotificationModal({
                   title: 'Backup',
                   message: 'Would you like to export (download) or import (upload) a backup file?',
+                  type: 'info',
                   showCancel: true,
                   confirmLabel: 'Export',
                   onConfirm: () => { setNotificationModal(null); handleExport(); },
@@ -4770,6 +4774,7 @@ export default function App() {
                       setNotificationModal({
                         title: 'Cloud Sync',
                         message: 'Push local data to cloud or pull from cloud?',
+                        type: 'info',
                         showCancel: true,
                         confirmLabel: 'Push to Cloud',
                         onConfirm: () => { setNotificationModal(null); pushToCloud(); },
@@ -4941,7 +4946,7 @@ export default function App() {
       {showLeagueTableUploadModal && selectedSeason && (
         <LeagueTableUploadModal
           seasonName={selectedSeason.name}
-          leagueMatchCount={matches.filter(m => m.competition === "Ligat Ha'Al").length}
+          leagueMatchCount={matches.filter(m => LEAGUE_COMPETITIONS.has(m.competition)).length}
           existingCheckpoints={leagueTableSnapshots.map((s: any) => s.matches_played_at_upload)}
           existingRules={leagueQualRules}
           uploading={uploadingLeagueTable}
@@ -13931,7 +13936,7 @@ export default function App() {
             {/* League Table Snapshots (Ligat Ha'Al only) */}
             {selectedSeason && (() => {
               const teamName = (selectedSeason.team_name || '').trim().toLowerCase();
-              const leagueMatchCount = matches.filter(m => m.competition === "Ligat Ha'Al").length;
+              const leagueMatchCount = matches.filter(m => LEAGUE_COMPETITIONS.has(m.competition)).length;
               const MILESTONES = [10, 20, 30, 36];
               // Highest milestone the user has already uploaded for this season
               const latestUploadedMilestone = leagueTableSnapshots.reduce((acc: number, s: any) => Math.max(acc, Number(s.matches_played_at_upload) || 0), 0);
