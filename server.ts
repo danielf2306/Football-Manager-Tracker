@@ -107,6 +107,9 @@ function normalizeStadium(stadium: string | null | undefined): string | null {
   ) {
     return 'Netanya Stadium (Miriam)';
   }
+  if (lower === 'maccabi haifa stadium') {
+    return 'Sammy Ofer Stadium';
+  }
   return trimmed;
 }
 
@@ -3156,6 +3159,7 @@ app.post('/api/upload-stats', async (req, res) => {
          - Extract the full stadium name as "stadium" (e.g., "Sammy Ofer Stadium", "Old Trafford", "Anfield").
          - If the stadium name is in Hebrew, transliterate it to English (e.g., "אצטדיון סמי עופר" → "Sammy Ofer Stadium").
          - CANONICAL NAME — Netanya: if the stadium is "Miriam Stadium", "Miriam Stadium (Netanya)", "אצטדיון מרים", or "Netanya Stadium" (the home of Maccabi Netanya / Hapoel Hadera), always output exactly "Netanya Stadium (Miriam)".
+         - CANONICAL NAME — Haifa: if the stadium is "Maccabi Haifa Stadium" (the home of Maccabi Haifa / Hapoel Haifa), always output exactly "Sammy Ofer Stadium".
          - If no stadium name is visible, omit this field.
       8. goals_for = goals scored by "${teamName}", goals_against = goals scored by the opponent.
          Make sure you assign the correct score to the correct team.
