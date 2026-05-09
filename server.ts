@@ -5559,7 +5559,12 @@ app.get('/api/teams/:teamName/overview', async (req, res) => {
       const homeOnly = data.matchList.filter(m => (m.venue || 'home') === 'home');
       const homeMatches = homeOnly.length;
       const latestHomeDate = homeOnly.reduce((max, m) => (m.match_date && m.match_date > max ? m.match_date : max), '') || null;
-      return { stadium: name, matches: total, wins: data.wins, draws: data.draws, losses: data.losses, goalsFor: data.gf, goalsAgainst: data.ga, cleanSheets: data.cleanSheets, winRate: total > 0 ? Number(((data.wins / total) * 100).toFixed(1)) : 0, bestWinStreak: stadiumWinStreaks[name] || 0, homeMatches, latestHomeDate };
+      const earliestHomeDate = homeOnly.reduce((min, m) => {
+        if (!m.match_date) return min;
+        if (!min) return m.match_date;
+        return m.match_date < min ? m.match_date : min;
+      }, '' as string) || null;
+      return { stadium: name, matches: total, wins: data.wins, draws: data.draws, losses: data.losses, goalsFor: data.gf, goalsAgainst: data.ga, cleanSheets: data.cleanSheets, winRate: total > 0 ? Number(((data.wins / total) * 100).toFixed(1)) : 0, bestWinStreak: stadiumWinStreaks[name] || 0, homeMatches, latestHomeDate, earliestHomeDate };
     }).sort((a, b) => b.matches - a.matches);
     // Away stadium performance
     const awayStadiumPerformance = Object.entries(stadiumRecordMap).map(([name, data]) => {
