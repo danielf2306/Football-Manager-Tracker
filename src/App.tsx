@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
-import { Upload, Download, Plus, Trophy, Activity, Target, Users, ChevronDown, ChevronUp, ChevronLeft, ChevronRight, Image as ImageIcon, X, Flame, Shield, Calendar, Trash2, Edit2, Star, Swords, TrendingUp, Award, Zap, Timer, Camera, RefreshCw, Home, Plane, UserCircle, ArrowUp, ArrowDown, Settings, Palette, Check, BarChart3, FileImage, Search, Lock, Unlock, Crown, Medal, Sun, Moon, GitBranch, Sparkles, TrendingDown, MapPin, Eye, Menu, GripVertical, RotateCcw, Globe, AlertTriangle, Archive, ArchiveRestore, MoreVertical, DollarSign, ArrowRight, ArrowLeft, ShieldCheck } from 'lucide-react';
+import { Upload, Download, Plus, Trophy, Activity, Target, Users, ChevronDown, ChevronUp, ChevronLeft, ChevronRight, Image as ImageIcon, X, Flame, Shield, Calendar, Trash2, Edit2, Star, Swords, TrendingUp, Award, Zap, Timer, Camera, RefreshCw, Home, Plane, UserCircle, ArrowUp, ArrowDown, Settings, Palette, Check, BarChart3, FileImage, Search, Lock, Unlock, Crown, Medal, Sun, Moon, GitBranch, Sparkles, TrendingDown, MapPin, Eye, Menu, GripVertical, RotateCcw, Globe, AlertTriangle, Archive, ArchiveRestore, MoreVertical, DollarSign, ArrowRight, ArrowLeft, ShieldCheck, Building2, Database, ScrollText } from 'lucide-react';
 import { Button } from './components/ui/button';
 import { cn } from './lib/utils';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from './components/ui/card';
@@ -1533,6 +1533,62 @@ function HomeGroundHero({
   );
 }
 
+function StadiumHeroStat({ label, value, color, big, textMuted }: { label: string; value: number | string; color: string; big?: boolean; textMuted: string }) {
+  return (
+    <div className="flex flex-col items-center text-center">
+      <div className="font-black leading-none mb-1"
+        style={{ fontSize: big ? '2.6rem' : '2rem', color, fontFamily: 'Georgia, serif', letterSpacing: '-0.02em' }}>
+        {value}
+      </div>
+      <div className="text-[9px] uppercase tracking-widest font-bold" style={{ color: textMuted }}>{label}</div>
+    </div>
+  );
+}
+
+function StadiumStatDivider({ tall, borderS }: { tall?: boolean; borderS: string }) {
+  return <div style={{ width: 1, height: tall ? 60 : 36, background: borderS, opacity: 0.5 }} />;
+}
+
+function StadiumMicroStat({ icon: Icon, label, value, color, textMuted, border }: { icon: any; label: string; value: number | string; color: string; textMuted: string; border: string }) {
+  return (
+    <div className="rounded-xl px-3 py-2.5" style={{ background: 'rgba(0,0,0,0.15)', border: `1px solid ${border}` }}>
+      <div className="flex items-center gap-1.5 mb-1">
+        <Icon size={10} style={{ color: textMuted }} />
+        <span className="text-[10px] uppercase tracking-widest font-bold" style={{ color: textMuted }}>{label}</span>
+      </div>
+      <div className="font-black text-base tabular-nums" style={{ color, fontFamily: 'Georgia, serif' }}>{value}</div>
+    </div>
+  );
+}
+
+function StadiumArchiveStat({ label, value, bg, ink }: { label: string; value: any; bg: string; ink: string }) {
+  return (
+    <div className="flex flex-col items-center justify-center py-2.5 px-2" style={{ background: bg }}>
+      <div className="text-[8px] uppercase tracking-widest font-bold mb-0.5" style={{ color: ink, opacity: 0.55 }}>{label}</div>
+      <div className="font-black text-sm text-center leading-tight tabular-nums" style={{ color: ink, fontFamily: 'Georgia, serif' }}>
+        {value}
+      </div>
+    </div>
+  );
+}
+
+function StadiumLedgerInput({ label, value, onChange, ink, isDarkMode }: { label: string; value: number; onChange: (n: number) => void; ink: string; isDarkMode: boolean }) {
+  return (
+    <div>
+      <label className="text-[9px] uppercase tracking-widest font-bold mb-1 block" style={{ color: ink }}>{label}</label>
+      <input type="number" value={value} min={0}
+        onChange={e => onChange(parseInt(e.target.value) || 0)}
+        className="w-full px-3 py-2 rounded-lg font-black text-sm outline-none transition-all"
+        style={{
+          background: isDarkMode ? '#291810' : '#fef9e7',
+          color: ink,
+          border: `1px solid ${ink}55`,
+          fontFamily: 'Georgia, serif',
+        }} />
+    </div>
+  );
+}
+
 export default function App() {
   const [seasons, setSeasons] = useState<Season[]>([]);
   const [selectedSeason, setSelectedSeason] = useState<Season | null>(null);
@@ -1595,12 +1651,14 @@ export default function App() {
   const [loadingStadiumCard, setLoadingStadiumCard] = useState(false);
   const [stadiumRwEditMode, setStadiumRwEditMode] = useState(false);
   const [stadiumRwForm, setStadiumRwForm] = useState({ wins: 0, draws: 0, losses: 0, goalsFor: 0, goalsAgainst: 0, notes: '' });
+  const [stadiumCardShowAllMatches, setStadiumCardShowAllMatches] = useState(false);
 
   const openStadiumCard = async (stadiumName: string) => {
     if (!stadiumName) return;
     setSelectedStadiumName(stadiumName);
     setStadiumCardData(null);
     setStadiumRwEditMode(false);
+    setStadiumCardShowAllMatches(false);
     setLoadingStadiumCard(true);
     try {
       const ctxTeam = selectedSeason?.team_name || teamOverviewData?.teamName || '';
@@ -4504,6 +4562,7 @@ export default function App() {
         [data-theme="dark"] *{scrollbar-color:#1f2937 transparent}
         @keyframes hgShimmer{0%{background-position:-300% center}100%{background-position:300% center}}
         @keyframes hgFadeSwap{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+        @keyframes hgFadeInner{from{opacity:0}to{opacity:1}}
         @keyframes floatUp{0%{opacity:0;transform:translateY(0) scale(1)}10%{opacity:.6}85%{opacity:.3}100%{opacity:0;transform:translateY(-110vh) scale(.2)}}
         @keyframes fadeSlideUp{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:translateY(0)}}
         @keyframes barGrow{from{transform:scaleY(0)}to{transform:scaleY(1)}}
@@ -8801,22 +8860,40 @@ export default function App() {
                           </button>
                         ))}
                       </div>
-                      {displayed.map((s: any) => (
-                        <div key={s.stadium} className="px-5 py-3 border-b last:border-0 hover:bg-black/5 transition-all cursor-pointer"
-                          onClick={() => openStadiumCard(s.stadium)}
-                          style={{ borderColor: isDarkMode ? '#1f2937' : '#dde3ec' }}>
-                          <div className="text-sm font-bold mb-1 hover:underline" style={{ color: isDarkMode ? '#fff' : '#0f172a' }}>{s.stadium}</div>
-                          <div className="flex items-center gap-2 text-xs flex-wrap">
-                            <span style={{ color: isDarkMode ? '#9ca3af' : '#475569' }}>{s.matches}P</span>
-                            <span className="font-bold" style={{ color: theme.primary }}>{s.wins}W</span>
-                            <span style={{ color: isDarkMode ? '#9ca3af' : '#475569' }}>{s.draws}D</span>
-                            <span className="font-bold" style={{ color: '#f87171' }}>{s.losses}L</span>
-                            <span style={{ color: isDarkMode ? '#fff' : '#0f172a' }}>{s.goalsFor}-{s.goalsAgainst}</span>
-                            {s.bestWinStreak > 0 && <span className="text-[10px] px-1.5 py-0.5 rounded font-bold" style={{ background: theme.primary + '22', color: theme.primary }}>{s.bestWinStreak}W streak</span>}
-                            <span className="font-black ml-auto" style={{ color: theme.primary }}>{s.winRate}%</span>
-                          </div>
-                        </div>
-                      ))}
+                      {displayed.map((s: any) => {
+                        const wr = Number(s.winRate) || 0;
+                        const wrColor = wr >= 85 ? theme.primary : wr >= 75 ? '#fbbf24' : (isDarkMode ? '#9ca3af' : '#475569');
+                        return (
+                          <button key={s.stadium} onClick={() => openStadiumCard(s.stadium)}
+                            className="group w-full flex items-center gap-3 px-5 py-3 border-b last:border-0 text-left transition-all hover:bg-black/5"
+                            style={{ borderColor: isDarkMode ? '#1f2937' : '#dde3ec' }}>
+                            <div className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0"
+                              style={{ background: isDarkMode ? '#0f0f1a' : '#f1f5f9', border: `1px solid ${isDarkMode ? '#1f2937' : '#e2e8f0'}` }}>
+                              <Building2 size={16} style={{ color: isDarkMode ? '#9ca3af' : '#475569' }} />
+                            </div>
+                            <div className="flex-1 min-w-0">
+                              <div className="font-black text-sm truncate group-hover:underline" style={{ color: isDarkMode ? '#fff' : '#0f172a', fontFamily: 'Georgia, serif' }}>
+                                {s.stadium}
+                              </div>
+                              <div className="flex items-center gap-2 text-[11px] mt-0.5 flex-wrap" style={{ color: isDarkMode ? '#9ca3af' : '#475569' }}>
+                                <span>{s.matches}P</span>
+                                <span className="font-bold" style={{ color: theme.primary }}>{s.wins}W</span>
+                                <span>{s.draws}D</span>
+                                <span className="font-bold" style={{ color: '#f87171' }}>{s.losses}L</span>
+                                <span style={{ color: isDarkMode ? '#fff' : '#0f172a' }}>{s.goalsFor}-{s.goalsAgainst}</span>
+                                {s.bestWinStreak > 0 && (
+                                  <span className="text-[10px] px-1.5 py-0.5 rounded font-bold" style={{ background: theme.primary + '22', color: theme.primary }}>{s.bestWinStreak}W streak</span>
+                                )}
+                              </div>
+                            </div>
+                            <div className="text-right flex-shrink-0">
+                              <div className="text-[9px] uppercase tracking-widest font-bold" style={{ color: isDarkMode ? '#374151' : '#cbd5e1' }}>Win%</div>
+                              <div className="text-sm font-black tabular-nums" style={{ color: wrColor, fontFamily: 'Georgia, serif' }}>{wr}%</div>
+                            </div>
+                            <ChevronRight size={16} className="flex-shrink-0 transition-all group-hover:translate-x-0.5" style={{ color: isDarkMode ? '#4b5563' : '#94a3b8' }} />
+                          </button>
+                        );
+                      })}
                       {sorted.length > 5 && (
                         <button onClick={() => setShowAllStadiums(v => !v)}
                           className="w-full py-3 text-xs font-bold border-t transition-all hover:bg-black/5"
@@ -14995,20 +15072,36 @@ export default function App() {
                       const aW = a.total >= 2 ? 1 : 0, bW = b.total >= 2 ? 1 : 0;
                       if (aW !== bW) return bW - aW;
                       return b.winRate - a.winRate || b.total - a.total;
-                    }).map(s => (
-                      <div key={s.name} className="flex items-center gap-3 px-3 py-2.5 rounded-xl border transition-all cursor-pointer hover:opacity-90"
-                        onClick={() => openStadiumCard(s.name)}
-                        style={{ background: isDarkMode ? '#070710' : '#e8eef5', borderColor: isDarkMode ? '#1f2937' : '#dde3ec' }}>
-                        <span className="text-sm font-bold flex-1 truncate hover:underline" style={{ color: isDarkMode ? '#fff' : '#0f172a' }}>🏟️ {s.name}</span>
-                        <div className="flex items-center gap-2 text-xs flex-shrink-0">
-                          <span style={{ color: isDarkMode ? '#9ca3af' : '#475569' }}>{s.total}P</span>
-                          <span className="font-bold" style={{ color: theme.primary }}>{s.w}W</span>
-                          <span style={{ color: isDarkMode ? '#9ca3af' : '#475569' }}>{s.d}D</span>
-                          <span className="font-bold" style={{ color: '#f87171' }}>{s.l}L</span>
-                          <span className="font-black" style={{ color: theme.primary }}>{s.winRate.toFixed(0)}%</span>
-                        </div>
-                      </div>
-                    ))}
+                    }).map(s => {
+                      const wr = Number(s.winRate) || 0;
+                      const wrColor = wr >= 85 ? theme.primary : wr >= 75 ? '#fbbf24' : (isDarkMode ? '#9ca3af' : '#475569');
+                      return (
+                        <button key={s.name} onClick={() => openStadiumCard(s.name)}
+                          className="group w-full flex items-center gap-3 px-3 py-2.5 rounded-xl border text-left transition-all hover:-translate-y-0.5"
+                          style={{ background: isDarkMode ? '#070710' : '#e8eef5', borderColor: isDarkMode ? '#1f2937' : '#dde3ec' }}>
+                          <div className="w-9 h-9 rounded-lg flex items-center justify-center flex-shrink-0"
+                            style={{ background: isDarkMode ? '#0f0f1a' : '#f1f5f9', border: `1px solid ${isDarkMode ? '#1f2937' : '#e2e8f0'}` }}>
+                            <Building2 size={14} style={{ color: isDarkMode ? '#9ca3af' : '#475569' }} />
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <div className="text-sm font-black truncate group-hover:underline" style={{ color: isDarkMode ? '#fff' : '#0f172a', fontFamily: 'Georgia, serif' }}>
+                              {s.name}
+                            </div>
+                            <div className="flex items-center gap-2 text-[10px] mt-0.5" style={{ color: isDarkMode ? '#9ca3af' : '#475569' }}>
+                              <span>{s.total}P</span>
+                              <span className="font-bold" style={{ color: theme.primary }}>{s.w}W</span>
+                              <span>{s.d}D</span>
+                              <span className="font-bold" style={{ color: '#f87171' }}>{s.l}L</span>
+                            </div>
+                          </div>
+                          <div className="text-right flex-shrink-0">
+                            <div className="text-[9px] uppercase tracking-widest font-bold" style={{ color: isDarkMode ? '#374151' : '#cbd5e1' }}>Win%</div>
+                            <div className="text-xs font-black tabular-nums" style={{ color: wrColor, fontFamily: 'Georgia, serif' }}>{wr.toFixed(0)}%</div>
+                          </div>
+                          <ChevronRight size={14} className="flex-shrink-0 transition-all group-hover:translate-x-0.5" style={{ color: isDarkMode ? '#4b5563' : '#94a3b8' }} />
+                        </button>
+                      );
+                    })}
                   </div>
                   </>
                   )}
@@ -18163,225 +18256,377 @@ export default function App() {
 
         {/* Stadium Card Modal */}
         <AnimatePresence>
-          {selectedStadiumName && (
-            <motion.div
-              initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-              className="fixed inset-0 bg-black/60 z-[55] flex items-center justify-center p-2 sm:p-4"
-              onClick={() => { setSelectedStadiumName(null); setStadiumCardData(null); setStadiumRwEditMode(false); }}
-            >
+          {selectedStadiumName && (() => {
+            const t = isDarkMode ? {
+              card: '#12121c', deep: '#0a0a15', deeper: '#0f0f1a',
+              border: '#1f2937', borderS: '#2a2a3a',
+              text: '#ffffff', textSub: '#9ca3af', textMuted: '#4b5563', textGhost: '#374151',
+              overlay: 'rgba(0,0,0,0.75)', shadow: `0 0 80px ${theme.primary}18, 0 30px 80px rgba(0,0,0,0.7)`,
+              passportBg: `linear-gradient(180deg, #0d1a12 0%, #12121c 100%)`,
+            } : {
+              card: '#ffffff', deep: '#f8fafc', deeper: '#f1f5f9',
+              border: '#e2e8f0', borderS: '#cbd5e1',
+              text: '#0f172a', textSub: '#475569', textMuted: '#94a3b8', textGhost: '#cbd5e1',
+              overlay: 'rgba(15,23,42,0.4)', shadow: `0 30px 80px rgba(0,0,0,0.18)`,
+              passportBg: `linear-gradient(180deg, #ecfdf5 0%, #ffffff 100%)`,
+            };
+            const amberInk = isDarkMode ? '#fbbf24' : '#d97706';
+            const amberBg = isDarkMode ? '#1f1408' : '#fffbeb';
+            const amberBorder = isDarkMode ? '#78350f' : '#fde68a';
+            const closeModal = () => { setSelectedStadiumName(null); setStadiumCardData(null); setStadiumRwEditMode(false); setStadiumCardShowAllMatches(false); };
+            return (
               <motion.div
-                initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.9, opacity: 0 }}
-                className="bg-[#12121c] rounded-2xl border border-gray-800 w-full max-w-xl max-h-[92vh] overflow-hidden shadow-2xl"
-                onClick={e => e.stopPropagation()}
+                initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+                className="fixed inset-0 z-[55] flex items-center justify-center p-2 sm:p-4"
+                style={{ background: t.overlay, backdropFilter: 'blur(6px)' }}
+                onClick={closeModal}
               >
-                <div className="px-5 py-4 border-b border-gray-800">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <MapPin className="w-5 h-5 flex-shrink-0" style={{ color: theme.primary }} />
-                      <h3 className="text-lg font-bold text-white truncate">{selectedStadiumName}</h3>
-                    </div>
-                    <button onClick={() => { setSelectedStadiumName(null); setStadiumCardData(null); setStadiumRwEditMode(false); }} className="text-gray-400 hover:text-white transition-colors">
-                      <X className="w-5 h-5" />
+                <motion.div
+                  initial={{ scale: 0.96, opacity: 0, y: 20 }} animate={{ scale: 1, opacity: 1, y: 0 }} exit={{ scale: 0.96, opacity: 0, y: 20 }}
+                  transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
+                  className="rounded-2xl w-full max-w-2xl flex flex-col overflow-hidden"
+                  style={{ background: t.card, border: `1px solid ${t.border}`, boxShadow: t.shadow, maxHeight: '92vh' }}
+                  onClick={e => e.stopPropagation()}
+                >
+                  {/* ════════ PASSPORT HEADER ════════ */}
+                  <div className="relative overflow-hidden flex-shrink-0"
+                    style={{ background: t.passportBg, borderBottom: `1px solid ${t.border}` }}>
+                    {/* Field-line pattern */}
+                    <svg viewBox="0 0 800 200" preserveAspectRatio="xMidYMid slice"
+                      className="absolute inset-0 w-full h-full pointer-events-none"
+                      style={{ opacity: isDarkMode ? 0.05 : 0.07 }}>
+                      <rect x="40" y="10" width="720" height="180" fill="none" stroke={theme.primary} strokeWidth="1.5" />
+                      <line x1="400" y1="10" x2="400" y2="190" stroke={theme.primary} strokeWidth="1.5" />
+                      <circle cx="400" cy="100" r="42" fill="none" stroke={theme.primary} strokeWidth="1.5" />
+                      <rect x="40" y="55" width="80" height="90" fill="none" stroke={theme.primary} strokeWidth="1.5" />
+                      <rect x="680" y="55" width="80" height="90" fill="none" stroke={theme.primary} strokeWidth="1.5" />
+                    </svg>
+                    {/* Top shimmer */}
+                    <div className="absolute top-0 left-0 right-0 h-px"
+                      style={{ background: `linear-gradient(90deg,transparent,${theme.primary}88,transparent)`,
+                        backgroundSize: '200% auto', animation: 'hgShimmer 3s linear infinite' }} />
+                    {/* Close X */}
+                    <button onClick={closeModal}
+                      className="absolute top-4 right-4 z-10 w-9 h-9 rounded-xl flex items-center justify-center transition-all hover:scale-105"
+                      style={{ background: t.deeper, border: `1px solid ${t.border}`, color: t.textSub }}>
+                      <X size={16} />
                     </button>
-                  </div>
-                  {stadiumCardData?.stadium && (
-                    <p className="text-xs text-gray-500 mt-1">
-                      {[stadiumCardData.stadium.city, stadiumCardData.stadium.country].filter(Boolean).join(', ')}
-                      {stadiumCardData.stadium.capacity ? ` · capacity ${stadiumCardData.stadium.capacity.toLocaleString()}` : ''}
-                      {stadiumCardData.stadium.team_name ? ` · ${stadiumCardData.stadium.team_name}` : ''}
-                    </p>
-                  )}
-                </div>
-
-                <div className="overflow-y-auto max-h-[calc(92vh-80px)] p-4 space-y-4">
-                  {loadingStadiumCard ? (
-                    <div className="flex items-center justify-center py-8">
-                      <RefreshCw className="w-6 h-6 text-gray-500 animate-spin" />
+                    {/* Top label row */}
+                    <div className="relative z-10 px-6 pt-5 pb-1 flex items-center gap-2">
+                      <Building2 size={11} style={{ color: theme.primary }} />
+                      <span className="text-[10px] uppercase tracking-widest font-bold" style={{ color: theme.primary }}>Stadium Dossier</span>
+                      {stadiumCardData?.stadium?.team_name && (
+                        <span className="ml-auto text-[10px] px-2.5 py-0.5 rounded-full font-bold"
+                          style={{ background: theme.primary + '22', color: theme.primary, border: `1px solid ${theme.primary}44`, marginRight: 40 }}>
+                          {stadiumCardData.stadium.team_name}
+                        </span>
+                      )}
                     </div>
-                  ) : stadiumCardData ? (
-                    <>
-                      {/* Combined record */}
-                      <div>
-                        <p className="text-[10px] text-gray-400 uppercase tracking-wider mb-2 flex items-center gap-1">
-                          <Activity className="w-3 h-3" /> Combined Record (FM + Real-World)
-                        </p>
-                        <div className="grid grid-cols-3 gap-2">
-                          <div className="bg-emerald-500/10 rounded-lg p-3 text-center border border-emerald-500/15">
-                            <div className="text-[10px] text-emerald-500 uppercase tracking-wider">Wins</div>
-                            <div className="text-2xl font-bold text-emerald-400">{stadiumCardData.combined.wins}</div>
-                          </div>
-                          <div className="bg-gray-500/10 rounded-lg p-3 text-center border border-gray-600/15">
-                            <div className="text-[10px] text-gray-400 uppercase tracking-wider">Draws</div>
-                            <div className="text-2xl font-bold text-gray-300">{stadiumCardData.combined.draws}</div>
-                          </div>
-                          <div className="bg-rose-500/10 rounded-lg p-3 text-center border border-rose-500/15">
-                            <div className="text-[10px] text-rose-500 uppercase tracking-wider">Losses</div>
-                            <div className="text-2xl font-bold text-rose-400">{stadiumCardData.combined.losses}</div>
-                          </div>
+                    {/* Title block */}
+                    <div className="relative z-10 px-6 pb-5">
+                      <h2 className="font-black leading-tight mb-2"
+                        style={{ fontSize: '1.7rem', fontFamily: 'Georgia, serif', letterSpacing: '-0.015em',
+                          color: t.text, textShadow: isDarkMode ? `0 0 24px ${theme.primary}33` : 'none' }}>
+                        {selectedStadiumName}
+                      </h2>
+                      {stadiumCardData?.stadium && (
+                        <div className="flex items-center flex-wrap gap-x-4 gap-y-1.5 text-xs" style={{ color: t.textSub }}>
+                          {(stadiumCardData.stadium.city || stadiumCardData.stadium.country) && (
+                            <span className="flex items-center gap-1.5">
+                              <MapPin size={12} style={{ color: theme.primary }} />
+                              <span className="font-semibold">{[stadiumCardData.stadium.city, stadiumCardData.stadium.country].filter(Boolean).join(', ')}</span>
+                            </span>
+                          )}
+                          {stadiumCardData.stadium.capacity && (
+                            <>
+                              <span style={{ color: t.textGhost }}>·</span>
+                              <span className="flex items-center gap-1.5">
+                                <Users size={12} style={{ color: theme.primary }} />
+                                <span>Capacity:</span>
+                                <span className="font-black" style={{ color: t.text, fontFamily: 'Georgia, serif' }}>
+                                  {Number(stadiumCardData.stadium.capacity).toLocaleString()}
+                                </span>
+                              </span>
+                            </>
+                          )}
                         </div>
-                        <div className="grid grid-cols-3 gap-2 mt-2">
-                          <div className="bg-[#0f0f1a] rounded-lg p-2 text-center border border-gray-800/50">
-                            <div className="text-[10px] text-gray-500 uppercase tracking-wider">Matches</div>
-                            <div className="text-base font-bold text-white">{stadiumCardData.combined.matches}</div>
-                          </div>
-                          <div className="bg-[#0f0f1a] rounded-lg p-2 text-center border border-gray-800/50">
-                            <div className="text-[10px] text-gray-500 uppercase tracking-wider">Goals</div>
-                            <div className="text-base font-bold text-white">{stadiumCardData.combined.goalsFor} : {stadiumCardData.combined.goalsAgainst}</div>
-                          </div>
-                          <div className="bg-[#0f0f1a] rounded-lg p-2 text-center border border-gray-800/50">
-                            <div className="text-[10px] text-gray-500 uppercase tracking-wider">Win Rate</div>
-                            <div className="text-base font-bold" style={{ color: theme.primary }}>{stadiumCardData.combined.winRate}%</div>
-                          </div>
-                        </div>
-                      </div>
+                      )}
+                    </div>
+                  </div>
 
-                      {/* FM-collected stats */}
-                      <div>
-                        <p className="text-[10px] text-gray-400 uppercase tracking-wider mb-2 flex items-center gap-1">
-                          <BarChart3 className="w-3 h-3" /> FM-Collected ({stadiumCardData.fm.all.matches} matches)
-                        </p>
-                        <div className="rounded-lg border border-gray-800/50 overflow-hidden divide-y divide-gray-800/50">
-                          {(['all', 'home', 'away', 'neutral'] as const).filter(k => stadiumCardData.fm[k].matches > 0).map(k => {
-                            const f = stadiumCardData.fm[k];
-                            const labelMap = { all: '📋 All', home: '🏠 Home', away: '✈️ Away', neutral: '📍 Neutral' };
+                  {/* ════════ SCROLLABLE BODY ════════ */}
+                  <div className="overflow-y-auto flex-1" style={{ scrollbarWidth: 'thin' }}>
+                    {loadingStadiumCard ? (
+                      <div className="flex items-center justify-center py-12">
+                        <RefreshCw className="w-6 h-6 animate-spin" style={{ color: t.textMuted }} />
+                      </div>
+                    ) : stadiumCardData ? (
+                      <div className="p-5 space-y-4">
+                        {/* ════ COMBINED — TROPHY PLATE ════ */}
+                        <section className="relative rounded-2xl border overflow-hidden"
+                          style={{
+                            background: isDarkMode
+                              ? `linear-gradient(135deg, ${theme.primary}1a 0%, ${t.deep} 60%)`
+                              : `linear-gradient(135deg, ${theme.primary}14 0%, ${t.card} 60%)`,
+                            borderColor: theme.primary + '44',
+                            boxShadow: isDarkMode
+                              ? `0 0 40px ${theme.primary}14, inset 0 1px 0 ${theme.primary}22`
+                              : `0 4px 20px ${theme.primary}14`,
+                          }}>
+                          <div className="absolute -top-8 -right-8 w-40 h-40 rounded-full pointer-events-none"
+                            style={{ background: `radial-gradient(circle, ${theme.primary}22, transparent 70%)` }} />
+                          <div className="relative z-10 p-5">
+                            <div className="flex items-center gap-2 mb-4">
+                              <div className="w-7 h-7 rounded-lg flex items-center justify-center"
+                                style={{ background: theme.primary + '22', border: `1px solid ${theme.primary}44` }}>
+                                <Trophy size={14} style={{ color: theme.primary }} />
+                              </div>
+                              <span className="text-[10px] uppercase tracking-widest font-bold" style={{ color: theme.primary }}>Combined Record</span>
+                              <span className="ml-auto text-[10px] font-bold px-2 py-0.5 rounded-full"
+                                style={{ background: theme.primary + '18', color: theme.primary, border: `1px solid ${theme.primary}33` }}>
+                                FM + Real World
+                              </span>
+                            </div>
+                            <div className="flex items-end justify-center gap-4 mb-4">
+                              <StadiumHeroStat label="Wins" value={stadiumCardData.combined.wins} color={theme.primary} big textMuted={t.textMuted} />
+                              <StadiumStatDivider tall borderS={t.borderS} />
+                              <StadiumHeroStat label="Draws" value={stadiumCardData.combined.draws} color={t.textSub} textMuted={t.textMuted} />
+                              <StadiumStatDivider tall borderS={t.borderS} />
+                              <StadiumHeroStat label="Losses" value={stadiumCardData.combined.losses} color="#f87171" textMuted={t.textMuted} />
+                            </div>
+                            <div className="grid grid-cols-3 gap-3">
+                              <StadiumMicroStat icon={Calendar} label="Matches" value={stadiumCardData.combined.matches} color={t.text} textMuted={t.textMuted} border={t.border} />
+                              <StadiumMicroStat icon={Trophy} label="Win Rate" value={`${stadiumCardData.combined.winRate}%`} color={theme.primary} textMuted={t.textMuted} border={t.border} />
+                              <StadiumMicroStat icon={Target} label="Goals" value={`${stadiumCardData.combined.goalsFor}:${stadiumCardData.combined.goalsAgainst}`} color={t.text} textMuted={t.textMuted} border={t.border} />
+                            </div>
+                          </div>
+                        </section>
+
+                        {/* ════ FM-COLLECTED — STAT SHEET ════ */}
+                        <section className="rounded-2xl border overflow-hidden" style={{ background: t.deep, borderColor: t.border }}>
+                          <div className="flex items-center gap-2 px-4 py-3 border-b" style={{ borderColor: t.border, background: t.deeper }}>
+                            <Database size={12} style={{ color: t.textSub }} />
+                            <span className="text-[10px] uppercase tracking-widest font-bold" style={{ color: t.textSub }}>FM-Collected Data</span>
+                            <span className="ml-auto text-[10px]" style={{ color: t.textMuted }}>Tracked in-app</span>
+                          </div>
+                          <div className="grid items-center px-4 py-2 border-b text-[9px] uppercase tracking-widest font-bold"
+                            style={{ borderColor: t.border, gridTemplateColumns: '120px 1fr 100px 50px', color: t.textGhost }}>
+                            <div>Venue</div><div className="text-center">Record</div><div className="text-right">Goals</div><div className="text-right">WR%</div>
+                          </div>
+                          {([
+                            { key: 'all' as const, label: 'All', icon: Globe },
+                            { key: 'home' as const, label: 'Home', icon: Home },
+                            { key: 'away' as const, label: 'Away', icon: Plane },
+                            { key: 'neutral' as const, label: 'Neutral', icon: MapPin },
+                          ]).map(({ key, label, icon: Icon }) => {
+                            const f = stadiumCardData.fm[key];
+                            const empty = f.matches === 0;
                             return (
-                              <div key={k} className="flex items-center gap-2 px-3 py-2 bg-[#0a0a15] text-xs">
-                                <span className="text-gray-400 w-20 flex-shrink-0">{labelMap[k]}</span>
-                                <span className="text-gray-500">{f.matches}P</span>
-                                <span className="font-bold text-emerald-400">{f.wins}W</span>
-                                <span className="text-gray-400">{f.draws}D</span>
-                                <span className="font-bold text-rose-400">{f.losses}L</span>
-                                <span className="text-gray-300 ml-auto">{f.goalsFor}:{f.goalsAgainst}</span>
-                                <span className="font-bold" style={{ color: theme.primary }}>{f.winRate}%</span>
+                              <div key={key} className="grid items-center px-4 py-3 border-b last:border-0 transition-colors hover:bg-white/[0.02]"
+                                style={{ borderColor: t.border, gridTemplateColumns: '120px 1fr 100px 50px', opacity: empty ? 0.45 : 1 }}>
+                                <div className="flex items-center gap-2">
+                                  <div className="w-6 h-6 rounded-md flex items-center justify-center"
+                                    style={{ background: empty ? t.deeper : theme.primary + '18', border: `1px solid ${empty ? t.border : theme.primary + '33'}` }}>
+                                    <Icon size={10} style={{ color: empty ? t.textMuted : theme.primary }} />
+                                  </div>
+                                  <div>
+                                    <div className="text-xs font-bold" style={{ color: t.text }}>{label}</div>
+                                    <div className="text-[10px]" style={{ color: t.textMuted }}>{f.matches} {f.matches === 1 ? 'match' : 'matches'}</div>
+                                  </div>
+                                </div>
+                                <div className="flex items-center justify-center gap-1 font-mono">
+                                  <span className="text-xs font-black" style={{ color: theme.primary }}>{f.wins}W</span>
+                                  <span className="text-xs" style={{ color: t.textMuted }}>{f.draws}D</span>
+                                  <span className="text-xs font-bold" style={{ color: '#f87171' }}>{f.losses}L</span>
+                                </div>
+                                <div className="text-xs font-black text-right tabular-nums" style={{ color: t.text, fontFamily: 'Georgia, serif' }}>
+                                  {f.goalsFor}:{f.goalsAgainst}
+                                </div>
+                                <div className="text-xs font-black text-right tabular-nums"
+                                  style={{ color: empty ? t.textMuted : f.winRate >= 75 ? theme.primary : f.winRate >= 50 ? '#fbbf24' : t.textSub }}>
+                                  {f.winRate}%
+                                </div>
                               </div>
                             );
                           })}
-                          {stadiumCardData.fm.all.matches === 0 && (
-                            <div className="px-3 py-2 text-xs text-gray-500 bg-[#0a0a15]">No FM matches recorded yet at this stadium</div>
-                          )}
-                        </div>
-                      </div>
+                        </section>
 
-                      {/* Real-world stats — view + edit */}
-                      <div>
-                        <div className="flex items-center justify-between mb-2">
-                          <p className="text-[10px] text-gray-400 uppercase tracking-wider flex items-center gap-1">
-                            <Globe className="w-3 h-3" /> Real-World Stats
-                          </p>
-                          {!stadiumRwEditMode && (
-                            <button onClick={() => setStadiumRwEditMode(true)}
-                              className="text-[10px] px-2 py-1 rounded-md font-bold transition-all"
-                              style={{ background: theme.primary + '22', color: theme.primary, border: `1px solid ${theme.primary}55` }}>
-                              <Edit2 className="w-3 h-3 inline -mt-0.5 mr-1" />Edit
-                            </button>
-                          )}
-                        </div>
-                        {!stadiumRwEditMode ? (
-                          <div className="rounded-lg border border-gray-800/50 bg-[#0a0a15] p-3">
-                            {stadiumCardData.realWorld.matches > 0 ? (
-                              <>
-                                <div className="flex items-center gap-3 text-sm flex-wrap">
-                                  <span className="text-gray-500 text-xs">{stadiumCardData.realWorld.matches}P</span>
-                                  <span className="font-bold text-emerald-400">{stadiumCardData.realWorld.wins}W</span>
-                                  <span className="text-gray-400">{stadiumCardData.realWorld.draws}D</span>
-                                  <span className="font-bold text-rose-400">{stadiumCardData.realWorld.losses}L</span>
-                                  <span className="text-gray-300 ml-auto">{stadiumCardData.realWorld.goalsFor}:{stadiumCardData.realWorld.goalsAgainst}</span>
-                                  <span className="font-bold" style={{ color: theme.primary }}>{stadiumCardData.realWorld.winRate}%</span>
-                                </div>
-                                {stadiumCardData.realWorld.notes && (
-                                  <p className="mt-2 text-xs text-gray-400 whitespace-pre-wrap">{stadiumCardData.realWorld.notes}</p>
+                        {/* ════ REAL-WORLD — LIBRARY / LEDGER CARD ════ */}
+                        <section className="rounded-2xl border overflow-hidden relative" style={{ background: amberBg, borderColor: amberBorder }}>
+                          {/* Library card "punched holes" */}
+                          <div className="absolute left-3 top-0 bottom-0 flex flex-col justify-evenly pointer-events-none" style={{ width: 6 }}>
+                            {[0,1,2,3,4].map(i => (
+                              <div key={i} className="w-1.5 h-1.5 rounded-full" style={{ background: amberInk, opacity: 0.4 }} />
+                            ))}
+                          </div>
+                          <div className="pl-9 pr-4 py-4">
+                            <div className="flex items-center gap-2 mb-3">
+                              <div className="w-7 h-7 rounded-lg flex items-center justify-center"
+                                style={{ background: amberInk + '22', border: `1px solid ${amberInk}44` }}>
+                                <ScrollText size={13} style={{ color: amberInk }} />
+                              </div>
+                              <span className="text-[10px] uppercase tracking-widest font-bold" style={{ color: amberInk }}>Real-World Record</span>
+                              <span className="text-[10px] italic font-medium ml-1" style={{ color: amberInk, opacity: 0.7 }}>Historical archive</span>
+                              <button onClick={() => setStadiumRwEditMode(v => !v)}
+                                className="ml-auto flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10px] font-bold transition-all hover:scale-105"
+                                style={{
+                                  background: stadiumRwEditMode ? amberInk : amberInk + '18',
+                                  color: stadiumRwEditMode ? '#fff' : amberInk,
+                                  border: `1px solid ${amberInk}55`,
+                                }}>
+                                {stadiumRwEditMode ? <><X size={10} /> Cancel</> : <><Edit2 size={10} /> Edit</>}
+                              </button>
+                            </div>
+
+                            {!stadiumRwEditMode ? (
+                              <div style={{ animation: 'hgFadeInner 0.25s ease both' }}>
+                                {stadiumCardData.realWorld.matches > 0 ? (
+                                  <>
+                                    <div className="grid grid-cols-4 gap-px rounded-xl overflow-hidden mb-3" style={{ background: amberBorder }}>
+                                      <StadiumArchiveStat label="Record" bg={amberBg} ink={amberInk} value={
+                                        <span style={{ fontFamily: 'Georgia, serif' }}>
+                                          <span style={{ color: amberInk, fontWeight: 900 }}>{stadiumCardData.realWorld.wins}W</span>
+                                          <span style={{ color: amberInk, opacity: 0.5 }}> {stadiumCardData.realWorld.draws}D </span>
+                                          <span style={{ color: amberInk, opacity: 0.7 }}>{stadiumCardData.realWorld.losses}L</span>
+                                        </span>
+                                      } />
+                                      <StadiumArchiveStat label="Win Rate" value={`${stadiumCardData.realWorld.winRate}%`} bg={amberBg} ink={amberInk} />
+                                      <StadiumArchiveStat label="Goals" value={`${stadiumCardData.realWorld.goalsFor}:${stadiumCardData.realWorld.goalsAgainst}`} bg={amberBg} ink={amberInk} />
+                                      <StadiumArchiveStat label="Matches" value={stadiumCardData.realWorld.matches} bg={amberBg} ink={amberInk} />
+                                    </div>
+                                    {stadiumCardData.realWorld.notes && (
+                                      <div className="rounded-lg p-3 italic text-xs leading-relaxed"
+                                        style={{
+                                          background: isDarkMode ? '#291810' : '#fef9e7',
+                                          color: isDarkMode ? '#fde68a' : '#78350f',
+                                          borderLeft: `3px solid ${amberInk}`,
+                                          fontFamily: 'Georgia, serif',
+                                        }}>
+                                        <span className="not-italic mr-1.5" style={{ color: amberInk }}>“</span>
+                                        {stadiumCardData.realWorld.notes}
+                                        <span className="not-italic ml-1" style={{ color: amberInk }}>”</span>
+                                      </div>
+                                    )}
+                                  </>
+                                ) : (
+                                  <p className="text-xs italic" style={{ color: amberInk, opacity: 0.7, fontFamily: 'Georgia, serif' }}>
+                                    No historical record yet. Click <span className="not-italic font-bold">Edit</span> to add real-world W/D/L and goals from outside the FM save.
+                                  </p>
                                 )}
-                              </>
+                              </div>
                             ) : (
-                              <p className="text-xs text-gray-500">No real-world data added yet. Click Edit to add historical W/D/L and goals from outside the FM save.</p>
+                              <div style={{ animation: 'hgFadeInner 0.25s ease both' }}>
+                                <div className="grid grid-cols-3 gap-2 mb-2">
+                                  <StadiumLedgerInput label="Wins" value={stadiumRwForm.wins} onChange={v => setStadiumRwForm(f => ({ ...f, wins: v }))} ink={amberInk} isDarkMode={isDarkMode} />
+                                  <StadiumLedgerInput label="Draws" value={stadiumRwForm.draws} onChange={v => setStadiumRwForm(f => ({ ...f, draws: v }))} ink={amberInk} isDarkMode={isDarkMode} />
+                                  <StadiumLedgerInput label="Losses" value={stadiumRwForm.losses} onChange={v => setStadiumRwForm(f => ({ ...f, losses: v }))} ink={amberInk} isDarkMode={isDarkMode} />
+                                </div>
+                                <div className="grid grid-cols-2 gap-2 mb-2">
+                                  <StadiumLedgerInput label="Goals For" value={stadiumRwForm.goalsFor} onChange={v => setStadiumRwForm(f => ({ ...f, goalsFor: v }))} ink={amberInk} isDarkMode={isDarkMode} />
+                                  <StadiumLedgerInput label="Goals Against" value={stadiumRwForm.goalsAgainst} onChange={v => setStadiumRwForm(f => ({ ...f, goalsAgainst: v }))} ink={amberInk} isDarkMode={isDarkMode} />
+                                </div>
+                                <div className="mb-3">
+                                  <label className="text-[9px] uppercase tracking-widest font-bold mb-1 block" style={{ color: amberInk }}>Notes</label>
+                                  <textarea value={stadiumRwForm.notes}
+                                    onChange={e => setStadiumRwForm(f => ({ ...f, notes: e.target.value }))}
+                                    rows={2}
+                                    placeholder="e.g. Pre-app era 1968–2024, league + cup matches"
+                                    className="w-full px-3 py-2 rounded-lg text-xs leading-relaxed outline-none italic"
+                                    style={{
+                                      background: isDarkMode ? '#291810' : '#fef9e7',
+                                      color: isDarkMode ? '#fde68a' : '#78350f',
+                                      border: `1px solid ${amberInk}55`,
+                                      fontFamily: 'Georgia, serif',
+                                      resize: 'vertical',
+                                    }} />
+                                </div>
+                                <div className="flex gap-2">
+                                  <button onClick={() => setStadiumRwEditMode(false)}
+                                    className="flex-1 py-2 rounded-lg font-bold text-xs transition-all"
+                                    style={{ background: t.deep, border: `1px solid ${t.border}`, color: t.textSub }}>
+                                    Cancel
+                                  </button>
+                                  <button onClick={async () => { await saveStadiumRealWorld(); setStadiumRwEditMode(false); }}
+                                    className="flex-[2] flex items-center justify-center gap-1.5 py-2 rounded-lg font-black text-xs text-white transition-all hover:brightness-110"
+                                    style={{ background: theme.primary, boxShadow: `0 2px 12px ${theme.primary}55` }}>
+                                    <Check size={12} /> Save Real-World Record
+                                  </button>
+                                </div>
+                              </div>
                             )}
                           </div>
-                        ) : (
-                          <div className="rounded-lg border border-gray-800/50 bg-[#0a0a15] p-3 space-y-2">
-                            <div className="grid grid-cols-3 gap-2">
-                              {([
-                                ['wins', 'Wins', 'text-emerald-400'],
-                                ['draws', 'Draws', 'text-gray-300'],
-                                ['losses', 'Losses', 'text-rose-400'],
-                              ] as const).map(([k, label, c]) => (
-                                <label key={k} className="flex flex-col gap-1">
-                                  <span className={cn("text-[9px] uppercase tracking-wider", c)}>{label}</span>
-                                  <input type="number" min="0" value={stadiumRwForm[k]}
-                                    onChange={e => setStadiumRwForm(f => ({ ...f, [k]: Number(e.target.value) || 0 }))}
-                                    className="bg-[#12121c] border border-gray-700 rounded px-2 py-1 text-sm text-white outline-none focus:border-blue-500" />
-                                </label>
-                              ))}
-                            </div>
-                            <div className="grid grid-cols-2 gap-2">
-                              {([
-                                ['goalsFor', 'Goals For'],
-                                ['goalsAgainst', 'Goals Against'],
-                              ] as const).map(([k, label]) => (
-                                <label key={k} className="flex flex-col gap-1">
-                                  <span className="text-[9px] uppercase tracking-wider text-gray-400">{label}</span>
-                                  <input type="number" min="0" value={stadiumRwForm[k]}
-                                    onChange={e => setStadiumRwForm(f => ({ ...f, [k]: Number(e.target.value) || 0 }))}
-                                    className="bg-[#12121c] border border-gray-700 rounded px-2 py-1 text-sm text-white outline-none focus:border-blue-500" />
-                                </label>
-                              ))}
-                            </div>
-                            <label className="flex flex-col gap-1">
-                              <span className="text-[9px] uppercase tracking-wider text-gray-400">Notes (optional)</span>
-                              <textarea value={stadiumRwForm.notes}
-                                onChange={e => setStadiumRwForm(f => ({ ...f, notes: e.target.value }))}
-                                rows={2}
-                                placeholder="e.g. Pre-app era 1968–2024, league + cup matches"
-                                className="bg-[#12121c] border border-gray-700 rounded px-2 py-1 text-xs text-gray-200 outline-none focus:border-blue-500 resize-none" />
-                            </label>
-                            <div className="flex gap-2 justify-end pt-1">
-                              <button onClick={() => setStadiumRwEditMode(false)}
-                                className="text-xs px-3 py-1.5 rounded-md font-bold bg-gray-800 text-gray-300 hover:bg-gray-700 transition-colors">
-                                Cancel
-                              </button>
-                              <button onClick={async () => { await saveStadiumRealWorld(); setStadiumRwEditMode(false); }}
-                                className="text-xs px-3 py-1.5 rounded-md font-bold transition-colors"
-                                style={{ background: theme.primary, color: '#fff' }}>
-                                Save
-                              </button>
-                            </div>
-                          </div>
-                        )}
-                      </div>
+                        </section>
 
-                      {/* Recent matches at this stadium */}
-                      {stadiumCardData.matches.length > 0 && (
-                        <div>
-                          <p className="text-[10px] text-gray-400 uppercase tracking-wider mb-2 flex items-center gap-1">
-                            <Calendar className="w-3 h-3" /> Recent FM Matches ({stadiumCardData.matches.length})
-                          </p>
-                          <div className="divide-y divide-gray-800/50 rounded-lg border border-gray-800/30 overflow-hidden max-h-60 overflow-y-auto">
-                            {stadiumCardData.matches.slice(0, 30).map((m: any) => {
-                              const r = m.goals_for > m.goals_against ? 'W' : m.goals_for < m.goals_against ? 'L' : 'D';
-                              const rColor = r === 'W' ? 'text-emerald-400 bg-emerald-500/15' : r === 'L' ? 'text-rose-400 bg-rose-500/15' : 'text-gray-400 bg-gray-700/50';
-                              const venueIcon = (m.venue || 'home') === 'home' ? '🏠' : m.venue === 'away' ? '✈️' : '📍';
-                              return (
-                                <div key={m.id} className="px-3 py-2 flex items-center gap-2 bg-[#0a0a15] hover:bg-[#0f0f1a] cursor-pointer transition-colors"
-                                  onClick={() => { setSelectedStadiumName(null); setStadiumCardData(null); setViewingMatchId(m.id); }}>
-                                  <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${rColor}`}>{r}</span>
-                                  <span className="text-[10px] flex-shrink-0">{venueIcon}</span>
-                                  <span className="text-xs text-gray-500 w-16 flex-shrink-0">
-                                    {m.match_date ? new Date(m.match_date + 'T00:00:00').toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit' }) : '-'}
-                                  </span>
-                                  <span className="text-xs font-bold flex-shrink-0" style={{ color: theme.primary }}>{m.goals_for}-{m.goals_against}</span>
-                                  <span className="text-xs text-gray-300 truncate">{m.opponent}</span>
-                                  <span className="text-[10px] text-gray-600 ml-auto flex-shrink-0">{m.season_name}</span>
-                                </div>
-                              );
-                            })}
-                          </div>
-                        </div>
-                      )}
-                    </>
-                  ) : null}
-                </div>
+                        {/* ════ RECENT MATCHES + Show All toggle ════ */}
+                        {stadiumCardData.matches.length > 0 && (() => {
+                          const total = stadiumCardData.matches.length;
+                          const collapsed = !stadiumCardShowAllMatches;
+                          const previewCount = 5;
+                          const visibleMatches = collapsed ? stadiumCardData.matches.slice(0, previewCount) : stadiumCardData.matches;
+                          const hiddenCount = total - visibleMatches.length;
+                          return (
+                            <section className="rounded-2xl border overflow-hidden" style={{ background: t.deep, borderColor: t.border }}>
+                              <div className="flex items-center gap-2 px-4 py-3 border-b" style={{ borderColor: t.border, background: t.deeper }}>
+                                <Calendar size={12} style={{ color: t.textSub }} />
+                                <span className="text-[10px] uppercase tracking-widest font-bold" style={{ color: t.textSub }}>
+                                  {collapsed ? 'Recent Matches' : 'All Matches'}
+                                </span>
+                                <span className="ml-auto text-[10px]" style={{ color: t.textMuted }}>
+                                  {visibleMatches.length}{collapsed && total > previewCount ? ` of ${total}` : ` of ${total}`}
+                                </span>
+                              </div>
+                              <div className={cn(!collapsed && total > 8 ? 'max-h-80 overflow-y-auto' : '')}>
+                                {visibleMatches.map((m: any) => {
+                                  const won = m.goals_for > m.goals_against;
+                                  const drew = m.goals_for === m.goals_against;
+                                  const resColor = won ? theme.primary : drew ? '#fbbf24' : '#f87171';
+                                  const resLabel = won ? 'W' : drew ? 'D' : 'L';
+                                  const VIcon = (m.venue || 'home') === 'home' ? Home : m.venue === 'away' ? Plane : MapPin;
+                                  return (
+                                    <div key={m.id}
+                                      className="flex items-center gap-3 px-4 py-2.5 hover:bg-white/[0.02] transition-colors cursor-pointer border-b last:border-0"
+                                      style={{ borderColor: t.border }}
+                                      onClick={() => { closeModal(); setViewingMatchId(m.id); }}>
+                                      <div className="w-7 h-7 rounded-lg flex items-center justify-center font-black text-[11px] flex-shrink-0"
+                                        style={{ background: resColor + '22', color: resColor, border: `1px solid ${resColor}44` }}>
+                                        {resLabel}
+                                      </div>
+                                      <div className="flex items-center gap-1.5 w-20 flex-shrink-0">
+                                        <VIcon size={10} style={{ color: t.textMuted }} />
+                                        <span className="text-[10px] font-mono" style={{ color: t.textMuted }}>
+                                          {m.match_date ? m.match_date.slice(5) : '-'}
+                                        </span>
+                                      </div>
+                                      <div className="flex-1 min-w-0">
+                                        <div className="text-xs font-bold truncate" style={{ color: t.text }}>{m.opponent}</div>
+                                        <div className="text-[10px]" style={{ color: t.textMuted }}>
+                                          {m.competition}{m.season_name ? ` · ${m.season_name}` : ''}
+                                        </div>
+                                      </div>
+                                      <div className="text-sm font-black flex-shrink-0 tabular-nums" style={{ color: t.text, fontFamily: 'Georgia, serif' }}>
+                                        {m.goals_for}<span style={{ color: t.textGhost }}>–</span>{m.goals_against}
+                                      </div>
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                              {total > previewCount && (
+                                <button onClick={() => setStadiumCardShowAllMatches(v => !v)}
+                                  className="w-full py-2.5 text-[11px] font-bold flex items-center justify-center gap-1.5 transition-colors hover:opacity-80 border-t"
+                                  style={{ background: t.deeper, color: theme.primary, borderColor: t.border }}>
+                                  {collapsed ? (<><ChevronDown size={12} /> Show all {total} matches</>) : (<><ChevronUp size={12} /> Show fewer</>)}
+                                </button>
+                              )}
+                            </section>
+                          );
+                        })()}
+                      </div>
+                    ) : null}
+                  </div>
+                </motion.div>
               </motion.div>
-            </motion.div>
-          )}
+            );
+          })()}
         </AnimatePresence>
 
         {/* Opponent H2H Modal */}
