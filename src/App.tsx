@@ -7283,6 +7283,47 @@ export default function App() {
                             className="w-full flex items-center gap-3 px-4 py-3 text-sm text-left transition-all hover:bg-black/5" style={{ color: '#60a5fa' }}>
                             <span>🔗</span> Merge Players
                           </button>
+                          <button onClick={() => {
+                            setShowHeroMenu(false);
+                            setConfirmModal({
+                              title: '🏟️ Merge Stadiums — Step 1',
+                              message: 'Enter the SOURCE stadium name (this stadium will be deleted; all its matches will be reassigned to the target):',
+                              confirmLabel: 'Next',
+                              inputPlaceholder: 'Source stadium (e.g., Maccabi Haifa Stadium)',
+                              onConfirm: (sourceName) => {
+                                if (!sourceName?.trim()) return;
+                                setConfirmModal({
+                                  title: '🏟️ Merge Stadiums — Step 2',
+                                  message: `Merge "${sourceName.trim()}" INTO which stadium? All matches at the source will be moved to the target.`,
+                                  confirmLabel: 'Merge',
+                                  danger: true,
+                                  inputPlaceholder: 'Target stadium (e.g., Sammy Ofer Stadium)',
+                                  onConfirm: async (targetName) => {
+                                    if (!targetName?.trim()) return;
+                                    setConfirmModal(null);
+                                    try {
+                                      const res = await fetch('/api/stadium-merge', {
+                                        method: 'POST', headers: { 'Content-Type': 'application/json' },
+                                        body: JSON.stringify({ sourceStadiumName: sourceName.trim(), targetStadiumName: targetName.trim() }),
+                                      });
+                                      if (res.ok) {
+                                        const data = await res.json().catch(() => ({}));
+                                        setNotificationModal({ title: 'Merged', message: `"${sourceName.trim()}" merged into "${targetName.trim()}" (${data.matchesUpdated || 0} matches updated)`, type: 'success' });
+                                        if (selectedSeason) fetchSeasonStats(selectedSeason.id, selectedCompetition);
+                                        if (teamOverviewData) fetchTeamOverview();
+                                      } else {
+                                        const err = await res.json().catch(() => ({}));
+                                        setNotificationModal({ title: 'Error', message: err.error || 'Merge failed', type: 'error' });
+                                      }
+                                    } catch (_) { setNotificationModal({ title: 'Error', message: 'Merge failed', type: 'error' }); }
+                                  },
+                                });
+                              },
+                            });
+                          }}
+                            className="w-full flex items-center gap-3 px-4 py-3 text-sm text-left transition-all hover:bg-black/5" style={{ color: '#60a5fa' }}>
+                            <span>🏟️</span> Merge Stadiums
+                          </button>
                         </div>
                       )}
                     </div>

@@ -1269,6 +1269,31 @@ app.post('/api/player-merge', async (req, res) => {
   }
 });
 
+// Merge two stadiums: rewrite matches.stadium from source → target, then drop the source row.
+app.post('/api/stadium-merge', async (req, res) => {
+  try {
+    const { sourceStadiumName, targetStadiumName } = req.body;
+    if (!sourceStadiumName || !targetStadiumName) return res.status(400).json({ error: 'Missing fields' });
+    if (sourceStadiumName === targetStadiumName) return res.status(400).json({ error: 'Source and target are the same' });
+
+    const matchCount = await db.get('SELECT COUNT(*) as c FROM matches WHERE stadium = ?', sourceStadiumName) as any;
+    const stadiumRow = await db.get('SELECT id FROM stadiums WHERE name = ?', sourceStadiumName) as any;
+    if ((matchCount?.c || 0) === 0 && !stadiumRow) {
+      return res.status(404).json({ error: `Stadium "${sourceStadiumName}" not found` });
+    }
+
+    await db.transaction(async (tx) => {
+      await tx.run('UPDATE matches SET stadium = ? WHERE stadium = ?', targetStadiumName, sourceStadiumName);
+      // Delete every row whose name matches the source — covers duplicates created over time.
+      await tx.run('DELETE FROM stadiums WHERE name = ?', sourceStadiumName);
+    });
+
+    res.json({ success: true, matchesUpdated: matchCount?.c || 0 });
+  } catch (error: any) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
 // Rename a player and/or update position/retired status across the entire DB
 app.post('/api/player-rename', async (req, res) => {
   try {
