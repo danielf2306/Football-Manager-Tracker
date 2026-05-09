@@ -6222,6 +6222,94 @@ app.post('/api/stadiums', async (req, res) => {
   } catch (error: any) { res.status(500).json({ error: error.message }); }
 });
 
+// Stadium card: aggregated FM stats from matches + real-world stats + matches list.
+app.get('/api/stadiums/by-name/:name/details', async (req, res) => {
+  try {
+    const stadiumName = decodeURIComponent(req.params.name);
+    const teamName = (req.query.team as string) || null;
+    let stadium = await db.get('SELECT * FROM stadiums WHERE name = ?', stadiumName) as any;
+    if (!stadium) {
+      // Auto-create a placeholder so real-world data can still be attached.
+      await db.run('INSERT INTO stadiums (name, is_active) VALUES (?, 1)', stadiumName);
+      stadium = await db.get('SELECT * FROM stadiums WHERE name = ?', stadiumName);
+    }
+    const matchesRows = await db.all('SELECT m.id, m.opponent, m.competition, m.match_date, m.goals_for, m.goals_against, m.venue, m.season_id, s.name AS season_name FROM matches m LEFT JOIN seasons s ON s.id = m.season_id WHERE m.stadium = ? ORDER BY (m.match_date IS NULL), m.match_date DESC, m.id DESC', stadiumName) as any[];
+
+    const aggregate = (rows: any[]) => {
+      const total = rows.length;
+      const wins = rows.filter(m => m.goals_for > m.goals_against).length;
+      const draws = rows.filter(m => m.goals_for === m.goals_against).length;
+      const losses = rows.filter(m => m.goals_for < m.goals_against).length;
+      const goalsFor = rows.reduce((s, m) => s + (m.goals_for || 0), 0);
+      const goalsAgainst = rows.reduce((s, m) => s + (m.goals_against || 0), 0);
+      const cleanSheets = rows.filter(m => m.goals_against === 0).length;
+      return { matches: total, wins, draws, losses, goalsFor, goalsAgainst, cleanSheets, winRate: total > 0 ? Number(((wins / total) * 100).toFixed(1)) : 0 };
+    };
+    const fmAll = aggregate(matchesRows);
+    const fmHome = aggregate(matchesRows.filter(m => (m.venue || 'home') === 'home'));
+    const fmAway = aggregate(matchesRows.filter(m => m.venue === 'away'));
+    const fmNeutral = aggregate(matchesRows.filter(m => m.venue === 'neutral'));
+
+    const realWorld = {
+      wins: stadium.rw_wins || 0,
+      draws: stadium.rw_draws || 0,
+      losses: stadium.rw_losses || 0,
+      goalsFor: stadium.rw_goals_for || 0,
+      goalsAgainst: stadium.rw_goals_against || 0,
+      notes: stadium.rw_notes || '',
+    };
+    const rwTotal = realWorld.wins + realWorld.draws + realWorld.losses;
+    const combined = {
+      matches: fmAll.matches + rwTotal,
+      wins: fmAll.wins + realWorld.wins,
+      draws: fmAll.draws + realWorld.draws,
+      losses: fmAll.losses + realWorld.losses,
+      goalsFor: fmAll.goalsFor + realWorld.goalsFor,
+      goalsAgainst: fmAll.goalsAgainst + realWorld.goalsAgainst,
+    };
+    const combinedTotal = combined.matches;
+    (combined as any).winRate = combinedTotal > 0 ? Number(((combined.wins / combinedTotal) * 100).toFixed(1)) : 0;
+
+    res.json({
+      stadium: {
+        id: stadium.id,
+        name: stadium.name,
+        city: stadium.city,
+        country: stadium.country,
+        capacity: stadium.capacity,
+        team_name: stadium.team_name,
+      },
+      teamName,
+      fm: { all: fmAll, home: fmHome, away: fmAway, neutral: fmNeutral },
+      realWorld: { ...realWorld, matches: rwTotal, winRate: rwTotal > 0 ? Number(((realWorld.wins / rwTotal) * 100).toFixed(1)) : 0 },
+      combined,
+      matches: matchesRows,
+    });
+  } catch (error: any) { res.status(500).json({ error: error.message }); }
+});
+
+// Update real-world stats for a stadium (auto-creates the row if missing).
+app.put('/api/stadiums/by-name/:name/real-world', async (req, res) => {
+  try {
+    const stadiumName = decodeURIComponent(req.params.name);
+    const { wins, draws, losses, goalsFor, goalsAgainst, notes } = req.body;
+    const numWins = Math.max(0, Number(wins) || 0);
+    const numDraws = Math.max(0, Number(draws) || 0);
+    const numLosses = Math.max(0, Number(losses) || 0);
+    const numGF = Math.max(0, Number(goalsFor) || 0);
+    const numGA = Math.max(0, Number(goalsAgainst) || 0);
+    const existing = await db.get('SELECT id FROM stadiums WHERE name = ?', stadiumName) as any;
+    if (!existing) {
+      await db.run('INSERT INTO stadiums (name, is_active, rw_wins, rw_draws, rw_losses, rw_goals_for, rw_goals_against, rw_notes) VALUES (?, 1, ?, ?, ?, ?, ?, ?)',
+        stadiumName, numWins, numDraws, numLosses, numGF, numGA, notes || null);
+    } else {
+      await db.run('UPDATE stadiums SET rw_wins = ?, rw_draws = ?, rw_losses = ?, rw_goals_for = ?, rw_goals_against = ?, rw_notes = ? WHERE id = ?',
+        numWins, numDraws, numLosses, numGF, numGA, notes || null, existing.id);
+    }
+    res.json({ success: true });
+  } catch (error: any) { res.status(500).json({ error: error.message }); }
+});
+
 // Get all known clubs for autocomplete
 app.get('/api/known-clubs', async (_req, res) => {
   try {
