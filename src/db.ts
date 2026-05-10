@@ -819,7 +819,7 @@ const STADIUMS_SEED: { name: string; city: string; country: string; capacity: nu
   { name: 'Levita Stadium', city: 'Kfar Saba', country: 'Israel', capacity: 5800, team_name: 'Hapoel Kfar Saba / Beitar Kfar Saba / Hapoel Aliyah Kfar Saba' },
   { name: 'Kiryat Shmona Stadium', city: 'Kiryat Shmona', country: 'Israel', capacity: 5300, team_name: 'Hapoel Ironi Kiryat Shmona' },
   { name: 'Sala Stadium', city: 'Ashkelon', country: 'Israel', capacity: 5250, team_name: 'Hapoel Ashkelon / Maccabi Ashkelon / Ironi Ashkelon' },
-  { name: 'Green Stadium', city: 'Nof HaGalil', country: 'Israel', capacity: 5200, team_name: 'Hapoel Nof HaGalil / F.C. Nazareth Illit' },
+  { name: 'Green Stadium', city: 'Nof HaGalil', country: 'Israel', capacity: 5200, team_name: 'Hapoel Nof HaGalil / Ironi Tiberias / Bnei Reineh' },
   { name: 'Acre Municipal Stadium', city: 'Acre', country: 'Israel', capacity: 5000, team_name: 'Hapoel Acre / Ahi Acre / Maccabi Ironi Acre' },
   { name: 'Daliyat al-Karmel Municipal Stadium', city: 'Daliyat al-Karmel', country: 'Israel', capacity: 5000, team_name: 'Hapoel Daliyat al-Karmel / Maccabi Daliyat al-Karmel' },
   { name: 'Ilut Stadium', city: 'Nazareth', country: 'Israel', capacity: 4932, team_name: 'Maccabi Ahi Nazareth / Al-Nahda Nazareth / Hapoel al-Ittihad Nazareth / Beitar al-Amal Nazareth' },
@@ -1487,10 +1487,15 @@ async function runDataMigrations(db: Db): Promise<void> {
   // Migrate stadium renames
   try { await db.run("UPDATE stadiums SET name = 'Kiryat Shmona Stadium' WHERE name = 'Municipal Stadium' AND city = 'Kiryat Shmona'"); } catch (_) {}
 
-  // Doha Stadium: an early seed mistakenly created (Doha Stadium, Haifa) for Hapoel Haifa.
-  // It is in Sakhnin, home of Bnei Sakhnin / Hapoel Sakhnin, capacity 8,000.
-  try { await db.run("DELETE FROM stadiums WHERE name = 'Doha Stadium' AND city = 'Haifa'"); } catch (_) {}
-  try { await db.run("UPDATE stadiums SET city = 'Sakhnin', country = 'Israel', capacity = 8000, team_name = 'Bnei Sakhnin / Hapoel Sakhnin' WHERE name = 'Doha Stadium'"); } catch (_) {}
+  // Resync stadium metadata to seed values. Earlier seeds shipped wrong city/team
+  // for some entries (e.g. Doha Stadium = Haifa, Green Stadium = Hadera) and
+  // legacy rows persisted because the seed inserter uses INSERT OR IGNORE.
+  // For each canonical seed entry, drop any row sharing the same name but a
+  // different city, and force-update the canonical row's metadata.
+  for (const s of STADIUMS_SEED) {
+    try { await db.run('DELETE FROM stadiums WHERE name = ? AND (city IS NULL OR city != ?)', s.name, s.city); } catch (_) {}
+    try { await db.run('UPDATE stadiums SET country = ?, capacity = ?, team_name = ? WHERE name = ? AND city = ?', s.country, s.capacity, s.team_name, s.name, s.city); } catch (_) {}
+  }
 
   // Netanya stadium: unify "Netanya Stadium" / "Miriam Stadium" / "Miriam Stadium (Netanya)" → "Netanya Stadium (Miriam)"
   try { await db.run("UPDATE matches SET stadium = 'Netanya Stadium (Miriam)' WHERE stadium IN ('Netanya Stadium', 'Miriam Stadium', 'Miriam Stadium (Netanya)')"); } catch (_) {}
