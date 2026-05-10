@@ -1030,7 +1030,7 @@ const STADIUMS_SEED: { name: string; city: string; country: string; capacity: nu
   // ===== KOSOVO =====
   { name: 'Fadil Vokrri Stadium', city: 'Pristina', country: 'Kosovo', capacity: 13980, team_name: 'FC Prishtina / Drita' },
   // ===== NORTH MACEDONIA =====
-  { name: 'Tose Proeski Arena', city: 'Skopje', country: 'North Macedonia', capacity: 32580, team_name: 'North Macedonia NT / Shkendija' },
+  { name: 'Tose Proeski Arena', city: 'Skopje', country: 'North Macedonia', capacity: 32580, team_name: 'North Macedonia National Team / Shkendija' },
   // ===== SLOVAKIA =====
   { name: 'Tehelne pole', city: 'Bratislava', country: 'Slovakia', capacity: 22500, team_name: 'Slovan Bratislava / Slovakia National Team' },
   // ===== SLOVENIA =====
@@ -1044,13 +1044,13 @@ const STADIUMS_SEED: { name: string; city: string; country: string; capacity: nu
   // ===== GIBRALTAR =====
   { name: 'Victoria Stadium', city: 'Gibraltar', country: 'Gibraltar', capacity: 5000, team_name: 'Lincoln Red Imps / Gibraltar National Team' },
   // ===== ARMENIA =====
-  { name: 'Vazgen Sargsyan Republican Stadium', city: 'Yerevan', country: 'Armenia', capacity: 14403, team_name: 'Armenia NT / Pyunik / FC Noah' },
+  { name: 'Vazgen Sargsyan Republican Stadium', city: 'Yerevan', country: 'Armenia', capacity: 14403, team_name: 'Armenia National Team / Pyunik / FC Noah' },
   { name: 'Mika Stadium', city: 'Yerevan', country: 'Armenia', capacity: 7000, team_name: 'FC Ararat-Armenia' },
   { name: 'Urartu Stadium', city: 'Yerevan', country: 'Armenia', capacity: 5846, team_name: 'FC Urartu' },
   // ===== MALTA =====
-  { name: 'National Stadium Ta Qali', city: 'Attard', country: 'Malta', capacity: 16997, team_name: 'Malta NT / Hamrun Spartans' },
+  { name: 'National Stadium Ta Qali', city: 'Attard', country: 'Malta', capacity: 16997, team_name: 'Malta National Team / Hamrun Spartans' },
   { name: 'Victor Tedesco Stadium', city: 'Hamrun', country: 'Malta', capacity: 6000, team_name: 'Hamrun Spartans' },
-  { name: 'Centenary Stadium', city: 'Attard', country: 'Malta', capacity: 3000, team_name: 'Floriana FC / Maltese Premier League shared' },
+  { name: 'Centenary Stadium', city: 'Attard', country: 'Malta', capacity: 3000, team_name: 'Floriana FC' },
   // ===== ROMANIA (additional) =====
   { name: 'Ion Oblemenco Stadium', city: 'Craiova', country: 'Romania', capacity: 30983, team_name: 'Universitatea Craiova' },
   { name: 'Steaua Stadium', city: 'Bucharest', country: 'Romania', capacity: 31254, team_name: 'FCSB / CSA Steaua Bucuresti' },
@@ -1089,7 +1089,7 @@ const STADIUMS_SEED: { name: string; city: string; country: string; capacity: nu
   { name: 'Zimbru Stadium', city: 'Chisinau', country: 'Moldova', capacity: 10400, team_name: 'Zimbru Chisinau / Moldova National Team' },
   // ===== GEORGIA =====
   { name: 'Boris Paichadze Dinamo Arena', city: 'Tbilisi', country: 'Georgia', capacity: 54549, team_name: 'Dinamo Tbilisi / Georgia National Team' },
-  { name: 'Mikheil Meskhi Stadium', city: 'Tbilisi', country: 'Georgia', capacity: 24680, team_name: 'Tbilisi clubs' },
+  { name: 'Mikheil Meskhi Stadium', city: 'Tbilisi', country: 'Georgia', capacity: 24680, team_name: null },
   { name: 'Batumi Arena', city: 'Batumi', country: 'Georgia', capacity: 20000, team_name: 'Dinamo Batumi' },
   // ===== ALBANIA =====
   { name: 'Air Albania Stadium', city: 'Tirana', country: 'Albania', capacity: 22500, team_name: 'KF Tirana / Albania National Team' },
