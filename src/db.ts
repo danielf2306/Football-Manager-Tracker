@@ -809,7 +809,7 @@ const STADIUMS_SEED: { name: string; city: string; country: string; capacity: nu
   { name: 'Turner Stadium', city: 'Beer Sheva', country: 'Israel', capacity: 16126, team_name: 'Hapoel Beer Sheva' },
   { name: 'Netanya Stadium (Miriam)', city: 'Netanya', country: 'Israel', capacity: 13610, team_name: 'Maccabi Netanya / Hapoel Hadera' },
   { name: 'HaMoshava Stadium', city: 'Petah Tikva', country: 'Israel', capacity: 11500, team_name: 'Hapoel Petah Tikva / Maccabi Petah Tikva' },
-  { name: 'Doha Stadium', city: 'Sakhnin', country: 'Israel', capacity: 8500, team_name: 'Bnei Sakhnin / Hapoel Sakhnin' },
+  { name: 'Doha Stadium', city: 'Sakhnin', country: 'Israel', capacity: 8000, team_name: 'Bnei Sakhnin / Hapoel Sakhnin' },
   { name: 'Herzliya Stadium', city: 'Herzliya', country: 'Israel', capacity: 8100, team_name: 'Hapoel Herzliya / Maccabi Herzliya' },
   { name: 'Winter Stadium', city: 'Ramat Gan', country: 'Israel', capacity: 8000, team_name: 'Hakoah Amidar Ramat Gan / Shikun Vatikim Ramat Gan' },
   { name: 'Yud-Alef Stadium', city: 'Ashdod', country: 'Israel', capacity: 7800, team_name: 'F.C. Ashdod / Maccabi Ironi Ashdod / Beitar Ashdod' },
@@ -1486,6 +1486,11 @@ async function runDataMigrations(db: Db): Promise<void> {
 
   // Migrate stadium renames
   try { await db.run("UPDATE stadiums SET name = 'Kiryat Shmona Stadium' WHERE name = 'Municipal Stadium' AND city = 'Kiryat Shmona'"); } catch (_) {}
+
+  // Doha Stadium: an early seed mistakenly created (Doha Stadium, Haifa) for Hapoel Haifa.
+  // It is in Sakhnin, home of Bnei Sakhnin / Hapoel Sakhnin, capacity 8,000.
+  try { await db.run("DELETE FROM stadiums WHERE name = 'Doha Stadium' AND city = 'Haifa'"); } catch (_) {}
+  try { await db.run("UPDATE stadiums SET city = 'Sakhnin', country = 'Israel', capacity = 8000, team_name = 'Bnei Sakhnin / Hapoel Sakhnin' WHERE name = 'Doha Stadium'"); } catch (_) {}
 
   // Netanya stadium: unify "Netanya Stadium" / "Miriam Stadium" / "Miriam Stadium (Netanya)" → "Netanya Stadium (Miriam)"
   try { await db.run("UPDATE matches SET stadium = 'Netanya Stadium (Miriam)' WHERE stadium IN ('Netanya Stadium', 'Miriam Stadium', 'Miriam Stadium (Netanya)')"); } catch (_) {}
