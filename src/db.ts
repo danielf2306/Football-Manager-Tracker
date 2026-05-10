@@ -560,7 +560,7 @@ const KNOWN_CLUBS_SEED: { name: string; league: string; country: string }[] = [
   ...['מכבי חיפה', 'מכבי תל אביב', 'הפועל באר שבע', 'בית"ר ירושלים', 'הפועל תל אביב', 'מכבי נתניה', 'הפועל חיפה', 'עירוני קריית שמונה', 'בני סכנין', 'מכבי פתח תקווה', 'הפועל ירושלים', 'מ.ס אשדוד', 'הפועל חדרה', 'הפועל פתח תקווה', 'בני יהודה', 'עירוני טבריה'].map(n => ({ name: n, league: "Ligat Ha'Al", country: 'Israel' })),
 ];
 
-const STADIUMS_SEED: { name: string; city: string; country: string; capacity: number; team_name: string }[] = [
+const STADIUMS_SEED: { name: string; city: string; country: string; capacity: number; team_name: string | null }[] = [
   // ===== ENGLAND - Premier League =====
   { name: 'Old Trafford', city: 'Manchester', country: 'England', capacity: 74310, team_name: 'Manchester United' },
   { name: 'Anfield', city: 'Liverpool', country: 'England', capacity: 61276, team_name: 'Liverpool' },
@@ -796,12 +796,12 @@ const STADIUMS_SEED: { name: string; city: string; country: string; capacity: nu
   { name: 'Brann Stadion', city: 'Bergen', country: 'Norway', capacity: 17824, team_name: 'Brann' },
   { name: 'Lerkendal Stadion', city: 'Trondheim', country: 'Norway', capacity: 21166, team_name: 'Rosenborg' },
   // ===== NEUTRAL VENUES =====
-  { name: 'Wembley Stadium', city: 'London', country: 'England', capacity: 90000, team_name: 'England national team' },
-  { name: 'Stade de France', city: 'Saint-Denis', country: 'France', capacity: 80698, team_name: 'France national team' },
-  { name: 'Ataturk Olympic Stadium', city: 'Istanbul', country: 'Turkey', capacity: 76092, team_name: 'Turkey national team' },
-  { name: 'Estadio de la Cartuja', city: 'Seville', country: 'Spain', capacity: 57619, team_name: 'Spain national team' },
-  { name: 'Puskas Arena', city: 'Budapest', country: 'Hungary', capacity: 67215, team_name: 'Hungary national team' },
-  { name: 'Arena Nationala', city: 'Bucharest', country: 'Romania', capacity: 55634, team_name: 'Romania national team' },
+  { name: 'Wembley Stadium', city: 'London', country: 'England', capacity: 90000, team_name: 'England National Team' },
+  { name: 'Stade de France', city: 'Saint-Denis', country: 'France', capacity: 80698, team_name: 'France National Team' },
+  { name: 'Ataturk Olympic Stadium', city: 'Istanbul', country: 'Turkey', capacity: 76092, team_name: 'Turkey National Team' },
+  { name: 'Estadio de la Cartuja', city: 'Seville', country: 'Spain', capacity: 57619, team_name: 'Spain National Team / Real Betis' },
+  { name: 'Puskas Arena', city: 'Budapest', country: 'Hungary', capacity: 67215, team_name: 'Hungary National Team' },
+  { name: 'Arena Nationala', city: 'Bucharest', country: 'Romania', capacity: 55634, team_name: 'Romania National Team / FCSB' },
   // ===== ISRAEL =====
   { name: 'Teddy Stadium', city: 'Jerusalem', country: 'Israel', capacity: 31733, team_name: 'Beitar Jerusalem / Hapoel Jerusalem' },
   { name: 'Sammy Ofer Stadium', city: 'Haifa', country: 'Israel', capacity: 30820, team_name: 'Maccabi Haifa / Hapoel Haifa' },
@@ -903,17 +903,17 @@ const STADIUMS_SEED: { name: string; city: string; country: string; capacity: nu
   { name: 'Tuba-Zangariyye Stadium', city: 'Tuba-Zangariyye', country: 'Israel', capacity: 800, team_name: 'Hapoel Tuba-Zangariyye' },
   { name: "Givat Ze'ev Stadium", city: "Givat Ze'ev", country: 'Israel', capacity: 800, team_name: "Beitar Shabi Givat-Ze'ev" },
   { name: "Ma'ale Adumim Stadium", city: "Ma'ale Adumim", country: 'Israel', capacity: 1000, team_name: "Beitar Ironi Ma'ale Adumim / Maccabi Jerusalem Ma'ale Adumim" },
-  { name: 'Beit Jann Stadium', city: 'Beit Jann', country: 'Israel', capacity: 800, team_name: 'local clubs' },
+  { name: 'Beit Jann Stadium', city: 'Beit Jann', country: 'Israel', capacity: 800, team_name: null },
   { name: 'Mghar Stadium', city: 'Maghar', country: 'Israel', capacity: 800, team_name: 'Hapoel Bnei Maghar' },
   { name: "Peki'in Stadium", city: "Peki'in", country: 'Israel', capacity: 800, team_name: "Hapoel Bnei Peki'in" },
   { name: "Bnei Mu'awiya Stadium", city: "Bnei Mu'awiya", country: 'Israel', capacity: 800, team_name: "Hapoel Bnei Mu'awiya" },
   { name: 'Bnei Musmus Stadium', city: 'Musmus', country: 'Israel', capacity: 800, team_name: 'Hapoel Bnei Musmus' },
-  { name: 'Kafr Manda Stadium', city: 'Kafr Manda', country: 'Israel', capacity: 800, team_name: 'local clubs' },
+  { name: 'Kafr Manda Stadium', city: 'Kafr Manda', country: 'Israel', capacity: 800, team_name: null },
   { name: 'Nahaf Stadium', city: 'Nahaf', country: 'Israel', capacity: 800, team_name: 'Maccabi Bnei Nahf' },
   { name: 'Isfiya Stadium', city: 'Isfiya', country: 'Israel', capacity: 800, team_name: 'Hapoel Isfiya / Maccabi Isfiya' },
   { name: 'Shlomi Stadium', city: 'Shlomi', country: 'Israel', capacity: 800, team_name: 'Maccabi Ironi Shlomi' },
   { name: 'Deir Hana Stadium', city: 'Deir Hanna', country: 'Israel', capacity: 800, team_name: 'Hapoel Dir Hanna' },
-  { name: 'Jaljulia Stadium', city: 'Jaljulia', country: 'Israel', capacity: 800, team_name: 'local clubs' },
+  { name: 'Jaljulia Stadium', city: 'Jaljulia', country: 'Israel', capacity: 800, team_name: null },
   { name: 'Gush Yael Stadium', city: 'Yael', country: 'Israel', capacity: 700, team_name: 'Hapoel Asi Gilboa' },
   // ===== POLAND - Additional =====
   { name: 'Stadion Wojska Polskiego', city: 'Warsaw', country: 'Poland', capacity: 31103, team_name: 'Legia Warsaw' },
