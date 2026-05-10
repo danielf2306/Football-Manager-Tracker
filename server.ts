@@ -6212,6 +6212,63 @@ app.get('/api/stadiums', async (req, res) => {
   } catch (error: any) { res.status(500).json({ error: error.message }); }
 });
 
+// Export: every distinct stadium that appears on a match, with aggregates.
+// Designed for one-off audits / external research — hit this URL in a
+// browser and Save As to get a JSON file.
+app.get('/api/stadiums/used', async (_req, res) => {
+  try {
+    const rows = await db.all(`
+      SELECT m.stadium AS stadium,
+             COUNT(*) AS matches,
+             SUM(CASE WHEN m.goals_for > m.goals_against THEN 1 ELSE 0 END) AS wins,
+             SUM(CASE WHEN m.goals_for = m.goals_against THEN 1 ELSE 0 END) AS draws,
+             SUM(CASE WHEN m.goals_for < m.goals_against THEN 1 ELSE 0 END) AS losses,
+             SUM(m.goals_for) AS goals_for,
+             SUM(m.goals_against) AS goals_against,
+             MIN(m.match_date) AS first_match,
+             MAX(m.match_date) AS last_match
+      FROM matches m
+      WHERE m.stadium IS NOT NULL AND m.stadium != ''
+      GROUP BY m.stadium
+      ORDER BY COUNT(*) DESC, m.stadium ASC
+    `) as any[];
+
+    const out = [];
+    for (const r of rows) {
+      const competitionsRows = await db.all(
+        `SELECT DISTINCT competition FROM matches WHERE stadium = ? AND competition IS NOT NULL ORDER BY competition`,
+        r.stadium
+      ) as any[];
+      const seasonsRows = await db.all(
+        `SELECT DISTINCT s.name AS name FROM matches m JOIN seasons s ON s.id = m.season_id WHERE m.stadium = ? ORDER BY s.name`,
+        r.stadium
+      ) as any[];
+      const meta = await db.get('SELECT city, country, capacity, team_name FROM stadiums WHERE name = ?', r.stadium) as any;
+      const matches = Number(r.matches) || 0;
+      const wins = Number(r.wins) || 0;
+      out.push({
+        stadium: r.stadium,
+        city: meta?.city || null,
+        country: meta?.country || null,
+        capacity: meta?.capacity || null,
+        team_name: meta?.team_name || null,
+        matches,
+        wins,
+        draws: Number(r.draws) || 0,
+        losses: Number(r.losses) || 0,
+        goals_for: Number(r.goals_for) || 0,
+        goals_against: Number(r.goals_against) || 0,
+        win_rate: matches > 0 ? Number(((wins / matches) * 100).toFixed(1)) : 0,
+        first_match: r.first_match || null,
+        last_match: r.last_match || null,
+        competitions: competitionsRows.map((c: any) => c.competition),
+        seasons: seasonsRows.map((s: any) => s.name),
+      });
+    }
+    res.json({ count: out.length, stadiums: out });
+  } catch (error: any) { res.status(500).json({ error: error.message }); }
+});
+
 app.post('/api/stadiums', async (req, res) => {
   try {
     const { name, city, country, capacity, team_name } = req.body;
