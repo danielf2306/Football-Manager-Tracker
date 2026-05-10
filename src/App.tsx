@@ -256,13 +256,13 @@ const ALL_TEAM_NAMES = Object.keys(TEAM_THEMES);
 function calcMatchDominance(m: { possession: number; xg: number; pass_accuracy: number; total_shots: number; clear_cut_chances: number }): { score: number; breakdown: { label: string; value: number; contribution: number }[] } {
   const factors: { label: string; value: number; contribution: number }[] = [];
   let score = 0;
-  let count = 0;
-  if (m.possession > 0) { const c = (m.possession / 100) * 25; score += c; count++; factors.push({ label: 'Possession', value: m.possession, contribution: Number(((c / 25) * 100).toFixed(0)) }); }
-  if (m.xg > 0) { const c = Math.min(m.xg / 3, 1) * 25; score += c; count++; factors.push({ label: 'xG', value: m.xg, contribution: Number(((c / 25) * 100).toFixed(0)) }); }
-  if (m.pass_accuracy > 0) { const c = (m.pass_accuracy / 100) * 20; score += c; count++; factors.push({ label: 'Pass Accuracy', value: m.pass_accuracy, contribution: Number(((c / 20) * 100).toFixed(0)) }); }
-  if (m.total_shots > 0) { const c = Math.min(m.total_shots / 20, 1) * 15; score += c; count++; factors.push({ label: 'Shots', value: m.total_shots, contribution: Number(((c / 15) * 100).toFixed(0)) }); }
-  if (m.clear_cut_chances > 0) { const c = Math.min(m.clear_cut_chances / 5, 1) * 15; score += c; count++; factors.push({ label: 'Clear Cut Chances', value: m.clear_cut_chances, contribution: Number(((c / 15) * 100).toFixed(0)) }); }
-  const finalScore = count > 0 ? (score / count) * (100 / 25) : 0;
+  let maxPossible = 0;
+  if (m.possession > 0) { const c = (m.possession / 100) * 25; score += c; maxPossible += 25; factors.push({ label: 'Possession', value: m.possession, contribution: Number(((c / 25) * 100).toFixed(0)) }); }
+  if (m.xg > 0) { const c = Math.min(m.xg / 3, 1) * 25; score += c; maxPossible += 25; factors.push({ label: 'xG', value: m.xg, contribution: Number(((c / 25) * 100).toFixed(0)) }); }
+  if (m.pass_accuracy > 0) { const c = (m.pass_accuracy / 100) * 20; score += c; maxPossible += 20; factors.push({ label: 'Pass Accuracy', value: m.pass_accuracy, contribution: Number(((c / 20) * 100).toFixed(0)) }); }
+  if (m.total_shots > 0) { const c = Math.min(m.total_shots / 20, 1) * 15; score += c; maxPossible += 15; factors.push({ label: 'Shots', value: m.total_shots, contribution: Number(((c / 15) * 100).toFixed(0)) }); }
+  if (m.clear_cut_chances > 0) { const c = Math.min(m.clear_cut_chances / 5, 1) * 15; score += c; maxPossible += 15; factors.push({ label: 'Clear Cut Chances', value: m.clear_cut_chances, contribution: Number(((c / 15) * 100).toFixed(0)) }); }
+  const finalScore = maxPossible > 0 ? (score / maxPossible) * 100 : 0;
   return { score: finalScore, breakdown: factors };
 }
 
@@ -3541,10 +3541,12 @@ export default function App() {
   };
 
   const compressImageFile = (file: File): Promise<string> => {
-    return new Promise<string>((resolve) => {
+    return new Promise<string>((resolve, reject) => {
       const reader = new FileReader();
+      reader.onerror = () => reject(new Error('Failed to read file'));
       reader.onloadend = () => {
         const img = new window.Image();
+        img.onerror = () => reject(new Error('Failed to load image'));
         img.onload = () => {
           const canvas = document.createElement('canvas');
           const MAX_WIDTH = 1600;
@@ -3591,6 +3593,8 @@ export default function App() {
     const filesToProcess = imageFiles.slice(0, remainingSlots);
     Promise.all(filesToProcess.map(compressImageFile)).then(newImages => {
       setUploadImages(prev => [...prev, ...newImages]);
+    }).catch(() => {
+      setNotificationModal({ title: 'Error', message: 'Failed to process one or more images.', type: 'error' });
     });
   };
 
@@ -4295,8 +4299,7 @@ export default function App() {
       }
       if (editingMatch && e.key === 'Enter' && !e.shiftKey) {
         const target = e.target as HTMLElement;
-        // Don't trigger save if user is in a textarea or a select
-        if (target.tagName === 'TEXTAREA' || target.tagName === 'SELECT') return;
+        if (target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.tagName === 'INPUT') return;
         e.preventDefault();
         handleUpdateMatch();
       }
