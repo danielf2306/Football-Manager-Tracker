@@ -648,7 +648,7 @@ const STADIUMS_SEED: { name: string; city: string; country: string; capacity: nu
   { name: 'Volksparkstadion', city: 'Hamburg', country: 'Germany', capacity: 57000, team_name: 'Hamburger SV' },
   { name: 'RheinEnergieStadion', city: 'Cologne', country: 'Germany', capacity: 49698, team_name: '1. FC Koln' },
   // ===== ITALY =====
-  { name: 'San Siro', city: 'Milan', country: 'Italy', capacity: 75923, team_name: 'AC Milan' },
+  { name: 'San Siro', city: 'Milan', country: 'Italy', capacity: 75923, team_name: 'AC Milan / Inter' },
   { name: 'Allianz Stadium', city: 'Turin', country: 'Italy', capacity: 41507, team_name: 'Juventus' },
   { name: 'Stadio Diego Armando Maradona', city: 'Naples', country: 'Italy', capacity: 54726, team_name: 'Napoli' },
   { name: 'Gewiss Stadium', city: 'Bergamo', country: 'Italy', capacity: 24950, team_name: 'Atalanta' },
