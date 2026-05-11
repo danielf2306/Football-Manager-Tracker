@@ -2104,9 +2104,9 @@ export default function App() {
   const saveHomeSectionOrder = (order: string[]) => {
     setHomeSectionOrder(order);
     localStorage.setItem('fm-home-section-order', JSON.stringify(order));
-    fetch('/api/preferences/home-section-order', {
+    fetch('/api/preferences/section-order', {
       method: 'PUT', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ value: JSON.stringify(order) })
+      body: JSON.stringify({ order })
     }).catch(() => {});
   };
   const homeSectionStyle = (id: string): React.CSSProperties => ({ order: homeSectionOrder.indexOf(id) });
@@ -3541,10 +3541,12 @@ export default function App() {
   };
 
   const compressImageFile = (file: File): Promise<string> => {
-    return new Promise<string>((resolve) => {
+    return new Promise<string>((resolve, reject) => {
       const reader = new FileReader();
+      reader.onerror = () => reject(new Error('Failed to read file'));
       reader.onloadend = () => {
         const img = new window.Image();
+        img.onerror = () => reject(new Error('Failed to load image'));
         img.onload = () => {
           const canvas = document.createElement('canvas');
           const MAX_WIDTH = 1600;
@@ -4296,7 +4298,7 @@ export default function App() {
       if (editingMatch && e.key === 'Enter' && !e.shiftKey) {
         const target = e.target as HTMLElement;
         // Don't trigger save if user is in a textarea or a select
-        if (target.tagName === 'TEXTAREA' || target.tagName === 'SELECT') return;
+        if (target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.tagName === 'INPUT') return;
         e.preventDefault();
         handleUpdateMatch();
       }
@@ -19460,7 +19462,7 @@ export default function App() {
                       // Stats grid
                       const stats = [
                         { label: 'MATCHES', value: String(matches.length) },
-                        { label: 'WIN RATE', value: `${(wins / matches.length * 100).toFixed(0)}%` },
+                        { label: 'WIN RATE', value: matches.length > 0 ? `${(wins / matches.length * 100).toFixed(0)}%` : '0%' },
                         { label: 'CLEAN SHEETS', value: String(matches.filter(m => m.goals_against === 0).length) },
                         { label: 'AVG POSSESSION', value: teamStats.average_possession ? `${teamStats.average_possession}%` : '-' },
                         { label: 'AVG XG', value: teamStats.xg || '-' },

@@ -1113,7 +1113,6 @@ const VENUE_MIGRATIONS: [string, string][] = [
 
 const COMPETITION_MIGRATIONS: [string, string][] = [
   ['ליגת העל', "Ligat Ha'Al"],
-  ['Premier League', "Ligat Ha'Al"],
   ['גביע המדינה', 'State Cup'],
   ['גביע הטוטו', 'Toto Cup'],
   ['ליגת האלופות', 'Champions League'],
@@ -1222,7 +1221,8 @@ async function initSqliteDb(): Promise<Db> {
     for (const col of columns) {
       if (!existingNames.has(col)) {
         console.warn(`[db] Missing column "${col}" in table "${table}" — attempting re-migration`);
-        const migration = SQLITE_MIGRATIONS.find(m => m.label === col);
+        const migration = SQLITE_MIGRATIONS.find(m => m.sql.includes(`ALTER TABLE ${table} ADD COLUMN ${col} `))
+          || SQLITE_MIGRATIONS.find(m => m.label === col);
         if (migration) {
           try {
             sqliteDb.prepare(migration.sql).run();
