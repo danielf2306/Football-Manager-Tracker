@@ -238,6 +238,33 @@ const TEAM_THEMES: Record<string, TeamTheme> = {
   'Leicester City':     { primary: '#003090', light: '#eff6ff', name_he: 'לסטר סיטי' },
   'Wolverhampton':      { primary: '#FDB913', light: '#fffbeb', name_he: 'וולבס' },
   'Leeds United':       { primary: '#FFCD00', light: '#fffbeb', name_he: 'לידס' },
+  // England — Championship (2025/26)
+  'Birmingham City':    { primary: '#0F1E3C', light: '#eff6ff' },
+  'Blackburn Rovers':   { primary: '#009EE0', light: '#eff6ff' },
+  'Bristol City':       { primary: '#DA251D', light: '#fef2f2' },
+  'Charlton Athletic':  { primary: '#D71920', light: '#fef2f2' },
+  'Coventry City':      { primary: '#4C9FE6', light: '#eff6ff' },
+  'Derby County':       { primary: '#1B1B1B', light: '#f4f4f5' },
+  'Hull City':          { primary: '#F5A12D', light: '#fffbeb' },
+  'Ipswich Town':       { primary: '#4D7DCF', light: '#eff6ff' },
+  'Middlesbrough':      { primary: '#DA1F26', light: '#fef2f2' },
+  'Millwall':           { primary: '#003299', light: '#eff6ff' },
+  'Norwich City':       { primary: '#00A650', light: '#e6f4ec' },
+  'Oxford United':      { primary: '#003B7B', light: '#eff6ff' },
+  'Portsmouth':         { primary: '#003B7B', light: '#eff6ff' },
+  'Preston North End':  { primary: '#003B7B', light: '#eff6ff' },
+  'Queens Park Rangers':{ primary: '#1D5BA4', light: '#eff6ff' },
+  'Sheffield United':   { primary: '#EE2737', light: '#fef2f2' },
+  'Sheffield Wednesday':{ primary: '#0072CE', light: '#eff6ff' },
+  'Southampton':        { primary: '#D71920', light: '#fef2f2' },
+  'Stoke City':         { primary: '#E03A3E', light: '#fef2f2' },
+  'Swansea City':       { primary: '#000000', light: '#f4f4f5' },
+  'Watford':            { primary: '#FBEE23', light: '#fefce8' },
+  'West Bromwich Albion': { primary: '#122F67', light: '#eff6ff' },
+  'Wrexham':            { primary: '#DC2626', light: '#fef2f2' },
+  // England — Premier League extras (promoted)
+  'Burnley':            { primary: '#6C1D45', light: '#fdf2f8' },
+  'Sunderland':         { primary: '#DC2626', light: '#fef2f2' },
   // Spain
   'Real Madrid':        { primary: '#FEBE10', light: '#fffbeb', name_he: 'ריאל מדריד' },
   'Barcelona':          { primary: '#A50044', light: '#fdf2f8', name_he: 'ברצלונה' },
@@ -248,6 +275,32 @@ const TEAM_THEMES: Record<string, TeamTheme> = {
   'Valencia':           { primary: '#EE3524', light: '#fef2f2', name_he: 'ולנסיה' },
   'Athletic Bilbao':    { primary: '#EE2523', light: '#fef2f2', name_he: 'אתלטיק בילבאו' },
   'Villarreal':         { primary: '#FFE114', light: '#fffbeb', name_he: 'ויאריאל' },
+  // Spain — La Liga 2 (2025/26)
+  'Albacete':           { primary: '#FFFFFF', light: '#f4f4f5' },
+  'Almeria':            { primary: '#E61C2A', light: '#fef2f2' },
+  'Andorra':            { primary: '#FFD60A', light: '#fffbeb' },
+  'Burgos':             { primary: '#1B1B1B', light: '#f4f4f5' },
+  'Cadiz':              { primary: '#FFD60A', light: '#fffbeb' },
+  'Castellon':          { primary: '#E61C2A', light: '#fef2f2' },
+  'Ceuta':              { primary: '#1B509A', light: '#eff6ff' },
+  'Cordoba':            { primary: '#00853E', light: '#e6f4ec' },
+  'Cultural Leonesa':   { primary: '#1B509A', light: '#eff6ff' },
+  'Deportivo La Coruna':{ primary: '#1E66B4', light: '#eff6ff' },
+  'Eibar':              { primary: '#931F1D', light: '#fef2f2' },
+  'Granada':            { primary: '#DC0F18', light: '#fef2f2' },
+  'Huesca':             { primary: '#1B509A', light: '#eff6ff' },
+  'Las Palmas':         { primary: '#FFD60A', light: '#fffbeb' },
+  'Leganes':            { primary: '#1B509A', light: '#eff6ff' },
+  'Malaga':             { primary: '#009DE0', light: '#ecfeff' },
+  'Mirandes':           { primary: '#DC2626', light: '#fef2f2' },
+  'Racing Santander':   { primary: '#1E5EFF', light: '#eff6ff' },
+  'Real Valladolid':    { primary: '#4F2D90', light: '#f5f3ff' },
+  'Sporting Gijon':     { primary: '#DC2626', light: '#fef2f2' },
+  'Zaragoza':           { primary: '#06224B', light: '#eff6ff' },
+  // Spain — La Liga extras (promoted)
+  'Levante':            { primary: '#003B7B', light: '#eff6ff' },
+  'Elche':              { primary: '#1F8A3A', light: '#e6f4ec' },
+  'Real Oviedo':        { primary: '#1B509A', light: '#eff6ff' },
   // Germany
   'Bayern Munich':      { primary: '#DC052D', light: '#fef2f2', name_he: 'באיירן מינכן' },
   'Borussia Dortmund':  { primary: '#FDE100', light: '#fffbeb', name_he: 'דורטמונד' },
@@ -256,6 +309,27 @@ const TEAM_THEMES: Record<string, TeamTheme> = {
   'Eintracht Frankfurt': { primary: '#E1000F', light: '#fef2f2', name_he: 'פרנקפורט' },
   'VfB Stuttgart':      { primary: '#E32219', light: '#fef2f2', name_he: 'שטוטגרט' },
   'Schalke 04':         { primary: '#004D9D', light: '#eff6ff', name_he: 'שאלקה' },
+  // Germany — 2. Bundesliga (2025/26)
+  '1. FC Kaiserslautern': { primary: '#DC2626', light: '#fef2f2' },
+  '1. FC Magdeburg':    { primary: '#1E5EFF', light: '#eff6ff' },
+  '1. FC Nurnberg':     { primary: '#A6192E', light: '#fef2f2' },
+  'Arminia Bielefeld':  { primary: '#003B7B', light: '#eff6ff' },
+  'Bochum':             { primary: '#003B7B', light: '#eff6ff' },
+  'Darmstadt 98':       { primary: '#003B7B', light: '#eff6ff' },
+  'Dynamo Dresden':     { primary: '#FFD60A', light: '#fffbeb' },
+  'Eintracht Braunschweig': { primary: '#FFD60A', light: '#fffbeb' },
+  'Elversberg':         { primary: '#DC2626', light: '#fef2f2' },
+  'Fortuna Dusseldorf': { primary: '#DC2626', light: '#fef2f2' },
+  'Greuther Furth':     { primary: '#008542', light: '#e6f4ec' },
+  'Hannover 96':        { primary: '#009646', light: '#e6f4ec' },
+  'Hertha BSC':         { primary: '#005EB8', light: '#eff6ff' },
+  'Holstein Kiel':      { primary: '#1E5EFF', light: '#eff6ff' },
+  'Karlsruher SC':      { primary: '#003B7B', light: '#eff6ff' },
+  'Paderborn 07':       { primary: '#003B7B', light: '#eff6ff' },
+  'Preussen Munster':   { primary: '#008542', light: '#e6f4ec' },
+  // Germany — Bundesliga extras (promoted)
+  '1. FC Koln':         { primary: '#E32219', light: '#fef2f2' },
+  'Hamburger SV':       { primary: '#003B7B', light: '#eff6ff' },
   // Italy
   'Juventus':           { primary: '#000000', light: '#f3f3f3', name_he: 'יובנטוס' },
   'AC Milan':           { primary: '#FB090B', light: '#fef2f2', name_he: 'מילאן' },
@@ -265,6 +339,31 @@ const TEAM_THEMES: Record<string, TeamTheme> = {
   'Lazio':              { primary: '#87D8F7', light: '#ecfeff', name_he: 'לאציו' },
   'Atalanta':           { primary: '#1E71B8', light: '#eff6ff', name_he: 'אטאלנטה' },
   'Fiorentina':         { primary: '#482F8E', light: '#f5f3ff', name_he: 'פיורנטינה' },
+  // Italy — Serie B (2025/26)
+  'Avellino':           { primary: '#005C2A', light: '#e6f4ec' },
+  'Bari':               { primary: '#E30613', light: '#fef2f2' },
+  'Carrarese':          { primary: '#FFD60A', light: '#fffbeb' },
+  'Catanzaro':          { primary: '#FFD60A', light: '#fffbeb' },
+  'Cesena':             { primary: '#FFFFFF', light: '#f4f4f5' },
+  'Empoli':             { primary: '#005DB1', light: '#eff6ff' },
+  'Entella':            { primary: '#005DB1', light: '#eff6ff' },
+  'Frosinone':          { primary: '#FBEE23', light: '#fefce8' },
+  'Juve Stabia':        { primary: '#FFD60A', light: '#fffbeb' },
+  'Mantova':            { primary: '#E30613', light: '#fef2f2' },
+  'Modena':             { primary: '#FFD60A', light: '#fffbeb' },
+  'Monza':              { primary: '#E30613', light: '#fef2f2' },
+  'Padova':             { primary: '#E30613', light: '#fef2f2' },
+  'Palermo':            { primary: '#E94390', light: '#fdf2f8' },
+  'Pescara':            { primary: '#005DB1', light: '#eff6ff' },
+  'Reggiana':           { primary: '#A6192E', light: '#fef2f2' },
+  'Sampdoria':          { primary: '#005DB1', light: '#eff6ff' },
+  'Sudtirol':           { primary: '#FFFFFF', light: '#f4f4f5' },
+  'Spezia':             { primary: '#FFFFFF', light: '#f4f4f5' },
+  'Venezia':            { primary: '#F58220', light: '#fff7ed' },
+  // Italy — Serie A extras (promoted)
+  'Cremonese':          { primary: '#A6192E', light: '#fef2f2' },
+  'Pisa':               { primary: '#005DB1', light: '#eff6ff' },
+  'Sassuolo':           { primary: '#00763E', light: '#e6f4ec' },
   // France
   'Paris Saint-Germain': { primary: '#004170', light: '#eff6ff', name_he: 'פריז סן ז\'רמן' },
   'PSG':                { primary: '#004170', light: '#eff6ff', name_he: 'פריז סן ז\'רמן' },
@@ -272,6 +371,29 @@ const TEAM_THEMES: Record<string, TeamTheme> = {
   'Lyon':               { primary: '#1A56DB', light: '#eff6ff', name_he: 'ליון' },
   'Monaco':             { primary: '#E7242C', light: '#fef2f2', name_he: 'מונאקו' },
   'Lille':              { primary: '#E2001A', light: '#fef2f2', name_he: 'ליל' },
+  // France — Ligue 2 (2025/26)
+  'Amiens':             { primary: '#005DB1', light: '#eff6ff' },
+  'Annecy':             { primary: '#E30613', light: '#fef2f2' },
+  'Bastia':             { primary: '#005DB1', light: '#eff6ff' },
+  'Boulogne':           { primary: '#E30613', light: '#fef2f2' },
+  'Clermont':           { primary: '#005DB1', light: '#eff6ff' },
+  'Dunkerque':          { primary: '#1E66B4', light: '#eff6ff' },
+  'Grenoble':           { primary: '#005DB1', light: '#eff6ff' },
+  'Guingamp':           { primary: '#E30613', light: '#fef2f2' },
+  'Laval':              { primary: '#F58220', light: '#fff7ed' },
+  'Le Mans':            { primary: '#005DB1', light: '#eff6ff' },
+  'Montpellier':        { primary: '#005DB1', light: '#eff6ff' },
+  'Nancy':              { primary: '#005DB1', light: '#eff6ff' },
+  'Pau':                { primary: '#FFD60A', light: '#fffbeb' },
+  'Red Star':           { primary: '#005DB1', light: '#eff6ff' },
+  'Reims':              { primary: '#E30613', light: '#fef2f2' },
+  'Rodez':              { primary: '#E30613', light: '#fef2f2' },
+  'Saint-Etienne':      { primary: '#008542', light: '#e6f4ec' },
+  'Troyes':             { primary: '#005DB1', light: '#eff6ff' },
+  // France — Ligue 1 extras (promoted)
+  'Lorient':            { primary: '#F58220', light: '#fff7ed' },
+  'Paris FC':           { primary: '#005DB1', light: '#eff6ff' },
+  'Metz':               { primary: '#9B1B30', light: '#fef2f2' },
   // Portugal
   'Benfica':            { primary: '#FF0000', light: '#fef2f2', name_he: 'בנפיקה' },
   'Porto':              { primary: '#003893', light: '#eff6ff', name_he: 'פורטו' },
@@ -9225,6 +9347,7 @@ export default function App() {
                               setNewSeasonTeam(teamName);
                               if (TEAM_THEMES[teamName]) setNewSeasonColor(TEAM_THEMES[teamName].primary);
                               else if (previousSeasonWithTeam.team_color) setNewSeasonColor(previousSeasonWithTeam.team_color);
+                              else setNewSeasonColor('#64748b');
                               const detectedCountry = TEAM_COUNTRY_MAP[teamName];
                               if (detectedCountry && COUNTRIES[detectedCountry]) {
                                 setNewSeasonCountry(detectedCountry);
@@ -9499,7 +9622,9 @@ export default function App() {
                           onChange={(e) => {
                             const team = e.target.value;
                             setNewSeasonTeam(team);
-                            if (team && TEAM_THEMES[team]) setNewSeasonColor(TEAM_THEMES[team].primary);
+                            if (team) {
+                              setNewSeasonColor(TEAM_THEMES[team]?.primary || '#64748b');
+                            }
                           }}
                         >
                           <option value="">Select team...</option>
@@ -9557,7 +9682,7 @@ export default function App() {
                                   className="w-full text-left px-3 py-2 text-sm flex items-center gap-2 transition-colors hover:bg-gray-700/50 text-gray-300"
                                   onClick={() => {
                                     setNewSeasonTeam(t);
-                                    if (TEAM_THEMES[t]) setNewSeasonColor(TEAM_THEMES[t].primary);
+                                    setNewSeasonColor(TEAM_THEMES[t]?.primary || '#64748b');
                                     // Auto-detect country, league, and cup competitions for the typed team.
                                     const detectedCountry = TEAM_COUNTRY_MAP[t];
                                     if (detectedCountry && COUNTRIES[detectedCountry]) {
