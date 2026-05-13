@@ -73,28 +73,28 @@ const COUNTRIES: Record<string, { flag: string; teams: string[]; localCompetitio
   },
   'England': {
     flag: '🏴󠁧󠁢󠁥󠁮󠁧󠁿',
-    teams: ['Manchester United', 'Manchester City', 'Liverpool', 'Arsenal', 'Chelsea', 'Tottenham', 'Newcastle United', 'Aston Villa', 'West Ham', 'Brighton', 'Everton', 'Leicester City', 'Wolverhampton', 'Leeds United'],
-    localCompetitions: ['Premier League', 'FA Cup', 'EFL Cup', 'Community Shield'],
+    teams: ['Manchester United', 'Manchester City', 'Liverpool', 'Arsenal', 'Chelsea', 'Tottenham', 'Newcastle United', 'Aston Villa', 'West Ham', 'Brighton', 'Everton', 'Leicester City', 'Wolverhampton', 'Leeds United', 'Birmingham City', 'Blackburn Rovers', 'Bristol City', 'Charlton Athletic', 'Coventry City', 'Derby County', 'Hull City', 'Ipswich Town', 'Middlesbrough', 'Millwall', 'Norwich City', 'Oxford United', 'Portsmouth', 'Preston North End', 'Queens Park Rangers', 'Sheffield United', 'Sheffield Wednesday', 'Southampton', 'Stoke City', 'Swansea City', 'Watford', 'West Bromwich Albion', 'Wrexham'],
+    localCompetitions: ['Premier League', 'Championship', 'FA Cup', 'EFL Cup', 'Community Shield'],
   },
   'Spain': {
     flag: '🇪🇸',
-    teams: ['Real Madrid', 'Barcelona', 'Atletico Madrid', 'Sevilla', 'Real Sociedad', 'Real Betis', 'Valencia', 'Athletic Bilbao', 'Villarreal'],
-    localCompetitions: ['La Liga', 'Copa del Rey', 'Supercopa de España'],
+    teams: ['Real Madrid', 'Barcelona', 'Atletico Madrid', 'Sevilla', 'Real Sociedad', 'Real Betis', 'Valencia', 'Athletic Bilbao', 'Villarreal', 'Albacete', 'Almeria', 'Andorra', 'Burgos', 'Cadiz', 'Castellon', 'Ceuta', 'Cordoba', 'Cultural Leonesa', 'Deportivo La Coruna', 'Eibar', 'Granada', 'Huesca', 'Las Palmas', 'Leganes', 'Malaga', 'Mirandes', 'Racing Santander', 'Real Valladolid', 'Sporting Gijon', 'Zaragoza'],
+    localCompetitions: ['La Liga', 'La Liga 2', 'Copa del Rey', 'Supercopa de España'],
   },
   'Germany': {
     flag: '🇩🇪',
-    teams: ['Bayern Munich', 'Borussia Dortmund', 'RB Leipzig', 'Bayer Leverkusen', 'Eintracht Frankfurt', 'VfB Stuttgart', 'Schalke 04'],
-    localCompetitions: ['Bundesliga', 'DFB-Pokal', 'DFL-Supercup'],
+    teams: ['Bayern Munich', 'Borussia Dortmund', 'RB Leipzig', 'Bayer Leverkusen', 'Eintracht Frankfurt', 'VfB Stuttgart', 'Schalke 04', '1. FC Kaiserslautern', '1. FC Magdeburg', '1. FC Nurnberg', 'Arminia Bielefeld', 'Bochum', 'Darmstadt 98', 'Dynamo Dresden', 'Eintracht Braunschweig', 'Elversberg', 'Fortuna Dusseldorf', 'Greuther Furth', 'Hannover 96', 'Hertha BSC', 'Holstein Kiel', 'Karlsruher SC', 'Paderborn 07', 'Preussen Munster'],
+    localCompetitions: ['Bundesliga', '2. Bundesliga', 'DFB-Pokal', 'DFL-Supercup'],
   },
   'Italy': {
     flag: '🇮🇹',
-    teams: ['Juventus', 'AC Milan', 'Inter Milan', 'Napoli', 'Roma', 'Lazio', 'Atalanta', 'Fiorentina'],
-    localCompetitions: ['Serie A', 'Coppa Italia', 'Supercoppa Italiana'],
+    teams: ['Juventus', 'AC Milan', 'Inter Milan', 'Napoli', 'Roma', 'Lazio', 'Atalanta', 'Fiorentina', 'Avellino', 'Bari', 'Carrarese', 'Catanzaro', 'Cesena', 'Empoli', 'Entella', 'Frosinone', 'Juve Stabia', 'Mantova', 'Modena', 'Monza', 'Padova', 'Palermo', 'Pescara', 'Reggiana', 'Sampdoria', 'Sudtirol', 'Spezia', 'Venezia'],
+    localCompetitions: ['Serie A', 'Serie B', 'Coppa Italia', 'Supercoppa Italiana'],
   },
   'France': {
     flag: '🇫🇷',
-    teams: ['Paris Saint-Germain', 'PSG', 'Marseille', 'Lyon', 'Monaco', 'Lille'],
-    localCompetitions: ['Ligue 1', 'Coupe de France', 'Trophée des Champions'],
+    teams: ['Paris Saint-Germain', 'PSG', 'Marseille', 'Lyon', 'Monaco', 'Lille', 'Amiens', 'Annecy', 'Bastia', 'Boulogne', 'Clermont', 'Dunkerque', 'Grenoble', 'Guingamp', 'Laval', 'Le Mans', 'Montpellier', 'Nancy', 'Pau', 'Red Star', 'Reims', 'Rodez', 'Saint-Etienne', 'Troyes'],
+    localCompetitions: ['Ligue 1', 'Ligue 2', 'Coupe de France', 'Trophée des Champions'],
   },
   'Portugal': {
     flag: '🇵🇹',
