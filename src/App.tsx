@@ -65,68 +65,122 @@ interface TeamTheme {
 }
 
 // Country → teams mapping for season creation flow
-const COUNTRIES: Record<string, { flag: string; teams: string[]; localCompetitions: string[] }> = {
-  'Israel': {
-    flag: '🇮🇱',
-    teams: ['Maccabi Haifa', 'Maccabi Tel Aviv', 'Hapoel Tel Aviv', 'Beitar Jerusalem', 'Hapoel Beer Sheva', 'Maccabi Petah Tikva', 'Hapoel Haifa', 'Bnei Yehuda', 'Maccabi Netanya', 'Ironi Kiryat Shmona', 'Hapoel Jerusalem', 'Hapoel Hadera', 'FC Ashdod', 'Sektzia Nes Tziona'],
-    localCompetitions: ["Ligat Ha'Al", 'State Cup', 'Toto Cup', 'Super Cup'],
-  },
-  'England': {
-    flag: '🏴󠁧󠁢󠁥󠁮󠁧󠁿',
-    teams: ['Manchester United', 'Manchester City', 'Liverpool', 'Arsenal', 'Chelsea', 'Tottenham', 'Newcastle United', 'Aston Villa', 'West Ham', 'Brighton', 'Everton', 'Leicester City', 'Wolverhampton', 'Leeds United', 'Birmingham City', 'Blackburn Rovers', 'Bristol City', 'Charlton Athletic', 'Coventry City', 'Derby County', 'Hull City', 'Ipswich Town', 'Middlesbrough', 'Millwall', 'Norwich City', 'Oxford United', 'Portsmouth', 'Preston North End', 'Queens Park Rangers', 'Sheffield United', 'Sheffield Wednesday', 'Southampton', 'Stoke City', 'Swansea City', 'Watford', 'West Bromwich Albion', 'Wrexham'],
-    localCompetitions: ['Premier League', 'Championship', 'FA Cup', 'EFL Cup', 'Community Shield'],
-  },
-  'Spain': {
-    flag: '🇪🇸',
-    teams: ['Real Madrid', 'Barcelona', 'Atletico Madrid', 'Sevilla', 'Real Sociedad', 'Real Betis', 'Valencia', 'Athletic Bilbao', 'Villarreal', 'Albacete', 'Almeria', 'Andorra', 'Burgos', 'Cadiz', 'Castellon', 'Ceuta', 'Cordoba', 'Cultural Leonesa', 'Deportivo La Coruna', 'Eibar', 'Granada', 'Huesca', 'Las Palmas', 'Leganes', 'Malaga', 'Mirandes', 'Racing Santander', 'Real Valladolid', 'Sporting Gijon', 'Zaragoza'],
-    localCompetitions: ['La Liga', 'La Liga 2', 'Copa del Rey', 'Supercopa de España'],
-  },
-  'Germany': {
-    flag: '🇩🇪',
-    teams: ['Bayern Munich', 'Borussia Dortmund', 'RB Leipzig', 'Bayer Leverkusen', 'Eintracht Frankfurt', 'VfB Stuttgart', 'Schalke 04', '1. FC Kaiserslautern', '1. FC Magdeburg', '1. FC Nurnberg', 'Arminia Bielefeld', 'Bochum', 'Darmstadt 98', 'Dynamo Dresden', 'Eintracht Braunschweig', 'Elversberg', 'Fortuna Dusseldorf', 'Greuther Furth', 'Hannover 96', 'Hertha BSC', 'Holstein Kiel', 'Karlsruher SC', 'Paderborn 07', 'Preussen Munster'],
-    localCompetitions: ['Bundesliga', '2. Bundesliga', 'DFB-Pokal', 'DFL-Supercup'],
-  },
-  'Italy': {
-    flag: '🇮🇹',
-    teams: ['Juventus', 'AC Milan', 'Inter Milan', 'Napoli', 'Roma', 'Lazio', 'Atalanta', 'Fiorentina', 'Avellino', 'Bari', 'Carrarese', 'Catanzaro', 'Cesena', 'Empoli', 'Entella', 'Frosinone', 'Juve Stabia', 'Mantova', 'Modena', 'Monza', 'Padova', 'Palermo', 'Pescara', 'Reggiana', 'Sampdoria', 'Sudtirol', 'Spezia', 'Venezia'],
-    localCompetitions: ['Serie A', 'Serie B', 'Coppa Italia', 'Supercoppa Italiana'],
-  },
-  'France': {
-    flag: '🇫🇷',
-    teams: ['Paris Saint-Germain', 'PSG', 'Marseille', 'Lyon', 'Monaco', 'Lille', 'Amiens', 'Annecy', 'Bastia', 'Boulogne', 'Clermont', 'Dunkerque', 'Grenoble', 'Guingamp', 'Laval', 'Le Mans', 'Montpellier', 'Nancy', 'Pau', 'Red Star', 'Reims', 'Rodez', 'Saint-Etienne', 'Troyes'],
-    localCompetitions: ['Ligue 1', 'Ligue 2', 'Coupe de France', 'Trophée des Champions'],
-  },
-  'Portugal': {
-    flag: '🇵🇹',
-    teams: ['Benfica', 'Porto', 'Sporting CP'],
-    localCompetitions: ['Liga Portugal', 'Taça de Portugal', 'Supertaça'],
-  },
-  'Netherlands': {
-    flag: '🇳🇱',
-    teams: ['Ajax', 'PSV', 'Feyenoord'],
-    localCompetitions: ['Eredivisie', 'KNVB Cup', 'Johan Cruyff Shield'],
-  },
-  'Scotland': {
-    flag: '🏴󠁧󠁢󠁳󠁣󠁴󠁿',
-    teams: ['Celtic', 'Rangers'],
-    localCompetitions: ['Scottish Premiership', 'Scottish Cup', 'Scottish League Cup'],
-  },
-  'Turkey': {
-    flag: '🇹🇷',
-    teams: ['Galatasaray', 'Fenerbahce', 'Besiktas'],
-    localCompetitions: ['Süper Lig', 'Turkish Cup', 'Turkish Super Cup'],
-  },
-  'Argentina': {
-    flag: '🇦🇷',
-    teams: ['Boca Juniors', 'River Plate'],
-    localCompetitions: ['Liga Profesional', 'Copa Argentina', 'Trofeo de Campeones'],
-  },
-  'Brazil': {
-    flag: '🇧🇷',
-    teams: ['Flamengo', 'Palmeiras', 'Santos'],
-    localCompetitions: ['Brasileirão', 'Copa do Brasil', 'Supercopa do Brasil'],
-  },
+type CountryEntry = {
+  flag: string;
+  teams: string[];
+  localCompetitions: string[];
+  leagues: Record<string, string[]>;
+  cups: string[];
+  superCups: string[];
 };
+
+function makeCountry(opts: { flag: string; leagues: Record<string, string[]>; cups: string[]; superCups?: string[] }): CountryEntry {
+  const { flag, leagues, cups, superCups = [] } = opts;
+  const teams = Array.from(new Set(Object.values(leagues).flat()));
+  const localCompetitions = [...Object.keys(leagues), ...cups, ...superCups];
+  return { flag, teams, localCompetitions, leagues, cups, superCups };
+}
+
+const COUNTRIES: Record<string, CountryEntry> = {
+  'Israel': makeCountry({
+    flag: '🇮🇱',
+    leagues: {
+      "Ligat Ha'Al": ['Maccabi Haifa', 'Maccabi Tel Aviv', 'Hapoel Tel Aviv', 'Beitar Jerusalem', 'Hapoel Beer Sheva', 'Maccabi Petah Tikva', 'Hapoel Haifa', 'Bnei Yehuda', 'Maccabi Netanya', 'Ironi Kiryat Shmona', 'Hapoel Jerusalem', 'Hapoel Hadera', 'FC Ashdod', 'Sektzia Nes Tziona'],
+    },
+    cups: ['State Cup', 'Toto Cup'],
+    superCups: ['Super Cup'],
+  }),
+  'England': makeCountry({
+    flag: '🏴󠁧󠁢󠁥󠁮󠁧󠁿',
+    leagues: {
+      'Premier League': ['Arsenal', 'Aston Villa', 'Bournemouth', 'Brentford', 'Brighton', 'Burnley', 'Chelsea', 'Crystal Palace', 'Everton', 'Fulham', 'Leeds United', 'Liverpool', 'Manchester City', 'Manchester United', 'Newcastle United', 'Nottingham Forest', 'Sunderland', 'Tottenham', 'West Ham', 'Wolverhampton'],
+      'Championship': ['Birmingham City', 'Blackburn Rovers', 'Bristol City', 'Charlton Athletic', 'Coventry City', 'Derby County', 'Hull City', 'Ipswich Town', 'Leicester City', 'Middlesbrough', 'Millwall', 'Norwich City', 'Oxford United', 'Portsmouth', 'Preston North End', 'Queens Park Rangers', 'Sheffield United', 'Sheffield Wednesday', 'Southampton', 'Stoke City', 'Swansea City', 'Watford', 'West Bromwich Albion', 'Wrexham'],
+    },
+    cups: ['FA Cup', 'EFL Cup'],
+    superCups: ['Community Shield'],
+  }),
+  'Spain': makeCountry({
+    flag: '🇪🇸',
+    leagues: {
+      'La Liga': ['Real Madrid', 'Barcelona', 'Atletico Madrid', 'Sevilla', 'Real Sociedad', 'Real Betis', 'Valencia', 'Athletic Bilbao', 'Villarreal', 'Celta Vigo', 'Espanyol', 'Getafe', 'Girona', 'Mallorca', 'Osasuna', 'Rayo Vallecano', 'Deportivo Alaves', 'Levante', 'Elche', 'Real Oviedo'],
+      'La Liga 2': ['Albacete', 'Almeria', 'Andorra', 'Burgos', 'Cadiz', 'Castellon', 'Ceuta', 'Cordoba', 'Cultural Leonesa', 'Deportivo La Coruna', 'Eibar', 'Granada', 'Huesca', 'Las Palmas', 'Leganes', 'Malaga', 'Mirandes', 'Racing Santander', 'Real Valladolid', 'Sporting Gijon', 'Zaragoza'],
+    },
+    cups: ['Copa del Rey'],
+    superCups: ['Supercopa de España'],
+  }),
+  'Germany': makeCountry({
+    flag: '🇩🇪',
+    leagues: {
+      'Bundesliga': ['Bayern Munich', 'Borussia Dortmund', 'RB Leipzig', 'Bayer Leverkusen', 'Eintracht Frankfurt', 'VfB Stuttgart', 'Borussia Monchengladbach', 'Werder Bremen', 'Wolfsburg', 'Hoffenheim', 'Mainz', 'Freiburg', 'Augsburg', 'Union Berlin', 'St. Pauli', 'Heidenheim', '1. FC Koln', 'Hamburger SV'],
+      '2. Bundesliga': ['1. FC Kaiserslautern', '1. FC Magdeburg', '1. FC Nurnberg', 'Arminia Bielefeld', 'Bochum', 'Darmstadt 98', 'Dynamo Dresden', 'Eintracht Braunschweig', 'Elversberg', 'Fortuna Dusseldorf', 'Greuther Furth', 'Hannover 96', 'Hertha BSC', 'Holstein Kiel', 'Karlsruher SC', 'Paderborn 07', 'Preussen Munster', 'Schalke 04'],
+    },
+    cups: ['DFB-Pokal'],
+    superCups: ['DFL-Supercup'],
+  }),
+  'Italy': makeCountry({
+    flag: '🇮🇹',
+    leagues: {
+      'Serie A': ['Juventus', 'AC Milan', 'Inter Milan', 'Napoli', 'Roma', 'Lazio', 'Atalanta', 'Fiorentina', 'Bologna', 'Cagliari', 'Como', 'Cremonese', 'Genoa', 'Hellas Verona', 'Lecce', 'Parma', 'Pisa', 'Sassuolo', 'Torino', 'Udinese'],
+      'Serie B': ['Avellino', 'Bari', 'Carrarese', 'Catanzaro', 'Cesena', 'Empoli', 'Entella', 'Frosinone', 'Juve Stabia', 'Mantova', 'Modena', 'Monza', 'Padova', 'Palermo', 'Pescara', 'Reggiana', 'Sampdoria', 'Sudtirol', 'Spezia', 'Venezia'],
+    },
+    cups: ['Coppa Italia'],
+    superCups: ['Supercoppa Italiana'],
+  }),
+  'France': makeCountry({
+    flag: '🇫🇷',
+    leagues: {
+      'Ligue 1': ['Paris Saint-Germain', 'Marseille', 'Lyon', 'Monaco', 'Lille', 'Lens', 'Nice', 'Strasbourg', 'Brest', 'Nantes', 'Rennes', 'Toulouse', 'Auxerre', 'Angers', 'Le Havre', 'Lorient', 'Paris FC', 'Metz'],
+      'Ligue 2': ['Amiens', 'Annecy', 'Bastia', 'Boulogne', 'Clermont', 'Dunkerque', 'Grenoble', 'Guingamp', 'Laval', 'Le Mans', 'Montpellier', 'Nancy', 'Pau', 'Red Star', 'Reims', 'Rodez', 'Saint-Etienne', 'Troyes'],
+    },
+    cups: ['Coupe de France'],
+    superCups: ['Trophée des Champions'],
+  }),
+  'Portugal': makeCountry({
+    flag: '🇵🇹',
+    leagues: { 'Liga Portugal': ['Benfica', 'Porto', 'Sporting CP'] },
+    cups: ['Taça de Portugal'],
+    superCups: ['Supertaça'],
+  }),
+  'Netherlands': makeCountry({
+    flag: '🇳🇱',
+    leagues: { 'Eredivisie': ['Ajax', 'PSV', 'Feyenoord'] },
+    cups: ['KNVB Cup'],
+    superCups: ['Johan Cruyff Shield'],
+  }),
+  'Scotland': makeCountry({
+    flag: '🏴󠁧󠁢󠁳󠁣󠁴󠁿',
+    leagues: { 'Scottish Premiership': ['Celtic', 'Rangers'] },
+    cups: ['Scottish Cup', 'Scottish League Cup'],
+  }),
+  'Turkey': makeCountry({
+    flag: '🇹🇷',
+    leagues: { 'Süper Lig': ['Galatasaray', 'Fenerbahce', 'Besiktas'] },
+    cups: ['Turkish Cup'],
+    superCups: ['Turkish Super Cup'],
+  }),
+  'Argentina': makeCountry({
+    flag: '🇦🇷',
+    leagues: { 'Liga Profesional': ['Boca Juniors', 'River Plate'] },
+    cups: ['Copa Argentina'],
+    superCups: ['Trofeo de Campeones'],
+  }),
+  'Brazil': makeCountry({
+    flag: '🇧🇷',
+    leagues: { 'Brasileirão': ['Flamengo', 'Palmeiras', 'Santos'] },
+    cups: ['Copa do Brasil'],
+    superCups: ['Supercopa do Brasil'],
+  }),
+};
+
+function detectTeamLeague(country: string | undefined, team: string): string | null {
+  if (!country) return null;
+  const c = COUNTRIES[country];
+  if (!c?.leagues) return null;
+  for (const [league, teams] of Object.entries(c.leagues)) {
+    if (teams.includes(team)) return league;
+  }
+  return null;
+}
 
 const EUROPEAN_COMPETITIONS = ['Champions League', 'CL Qualifiers', 'Europa League', 'EL Qualifiers', 'Conference League', 'ECL Qualifiers'];
 
@@ -1619,6 +1673,7 @@ export default function App() {
   const [isNearBottom, setIsNearBottom] = useState(false);
   const [newSeasonName, setNewSeasonName] = useState('');
   const [newSeasonCountry, setNewSeasonCountry] = useState('');
+  const [newSeasonLeague, setNewSeasonLeague] = useState('');
   const [newSeasonTeam, setNewSeasonTeam] = useState('');
   const [newSeasonColor, setNewSeasonColor] = useState('#059669');
   const [isCreatingSeason, setIsCreatingSeason] = useState(false);
@@ -9174,6 +9229,14 @@ export default function App() {
                               if (detectedCountry && COUNTRIES[detectedCountry]) {
                                 setNewSeasonCountry(detectedCountry);
                               }
+                              // Fallback if previous-season fetch fails: cups + detected league.
+                              const fallbackComps = (() => {
+                                const c = detectedCountry ? COUNTRIES[detectedCountry] : null;
+                                if (!c) return [] as string[];
+                                const league = detectTeamLeague(detectedCountry, teamName);
+                                if (league) setNewSeasonLeague(league);
+                                return [...c.cups, ...(league ? [league] : [])];
+                              })();
                               // Copy competitions from the previous season (includes local + european + custom)
                               try {
                                 const res = await fetch(`/api/seasons/${previousSeasonWithTeam.id}/competitions`);
@@ -9182,16 +9245,20 @@ export default function App() {
                                   const compNames: string[] = (comps || []).map((c: any) => c.competition);
                                   if (compNames.length > 0) {
                                     setNewSeasonCompetitions(compNames);
-                                  } else if (detectedCountry && COUNTRIES[detectedCountry]) {
-                                    setNewSeasonCompetitions([...COUNTRIES[detectedCountry].localCompetitions]);
+                                    // If a known league is present, mirror it into newSeasonLeague.
+                                    const c2 = detectedCountry ? COUNTRIES[detectedCountry] : null;
+                                    if (c2) {
+                                      const matched = compNames.find(n => Object.keys(c2.leagues).includes(n));
+                                      if (matched) setNewSeasonLeague(matched);
+                                    }
+                                  } else {
+                                    setNewSeasonCompetitions(fallbackComps);
                                   }
-                                } else if (detectedCountry && COUNTRIES[detectedCountry]) {
-                                  setNewSeasonCompetitions([...COUNTRIES[detectedCountry].localCompetitions]);
+                                } else {
+                                  setNewSeasonCompetitions(fallbackComps);
                                 }
                               } catch {
-                                if (detectedCountry && COUNTRIES[detectedCountry]) {
-                                  setNewSeasonCompetitions([...COUNTRIES[detectedCountry].localCompetitions]);
-                                }
+                                setNewSeasonCompetitions(fallbackComps);
                               }
                             }
                             setSeasonCreateMode('from_previous');
@@ -9371,10 +9438,12 @@ export default function App() {
                       onChange={(e) => {
                         const country = e.target.value;
                         setNewSeasonCountry(country);
+                        setNewSeasonLeague('');
                         setNewSeasonTeam('');
-                        // Auto-add local competitions for selected country
+                        // Auto-add ONLY cups (not leagues, not super cups).
+                        // The user picks the league explicitly below.
                         if (country && COUNTRIES[country]) {
-                          setNewSeasonCompetitions(COUNTRIES[country].localCompetitions);
+                          setNewSeasonCompetitions([...COUNTRIES[country].cups]);
                         } else {
                           setNewSeasonCompetitions([]);
                         }
@@ -9387,6 +9456,36 @@ export default function App() {
                       <option value="__other">Other</option>
                     </select>
                   </div>
+                  {/* League Selection */}
+                  {newSeasonCountry && newSeasonCountry !== '__other' && COUNTRIES[newSeasonCountry] && (
+                    <div>
+                      <label className="block text-sm font-medium text-gray-400 mb-1">League</label>
+                      <select
+                        className="w-full border border-gray-600 bg-[#0f0f1a] text-white rounded-md px-3 py-2 text-sm focus:ring-2 focus:ring-emerald-500 outline-none"
+                        value={newSeasonLeague}
+                        onChange={(e) => {
+                          const league = e.target.value;
+                          const c = COUNTRIES[newSeasonCountry];
+                          const allLeagueNames = c ? Object.keys(c.leagues) : [];
+                          setNewSeasonLeague(league);
+                          // Swap any previously-selected league name in newSeasonCompetitions for the new one.
+                          setNewSeasonCompetitions(prev => {
+                            const withoutAnyLeague = prev.filter(p => !allLeagueNames.includes(p));
+                            return league ? [...withoutAnyLeague, league] : withoutAnyLeague;
+                          });
+                          // Clear team if it's not in the newly-selected league.
+                          if (league && c?.leagues[league] && newSeasonTeam && !c.leagues[league].includes(newSeasonTeam)) {
+                            setNewSeasonTeam('');
+                          }
+                        }}
+                      >
+                        <option value="">Select league...</option>
+                        {Object.keys(COUNTRIES[newSeasonCountry].leagues).map(l => (
+                          <option key={l} value={l}>{l}</option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
                   {/* Team Selection */}
                   <div>
                     <label className="block text-sm font-medium text-gray-400 mb-1">
@@ -9404,9 +9503,15 @@ export default function App() {
                           }}
                         >
                           <option value="">Select team...</option>
-                          {COUNTRIES[newSeasonCountry].teams.map(t => (
-                            <option key={t} value={t}>{TEAM_ENGLISH_NAMES[t] || t}</option>
-                          ))}
+                          {(() => {
+                            const c = COUNTRIES[newSeasonCountry];
+                            const teamsForPicker = newSeasonLeague && c?.leagues[newSeasonLeague]
+                              ? c.leagues[newSeasonLeague]
+                              : c.teams;
+                            return teamsForPicker.map(t => (
+                              <option key={t} value={t}>{TEAM_ENGLISH_NAMES[t] || t}</option>
+                            ));
+                          })()}
                           <option value="__custom">Other team (type name)...</option>
                         </select>
                         {newSeasonTeam === '__custom' && (
@@ -9453,11 +9558,14 @@ export default function App() {
                                   onClick={() => {
                                     setNewSeasonTeam(t);
                                     if (TEAM_THEMES[t]) setNewSeasonColor(TEAM_THEMES[t].primary);
-                                    // Auto-detect country and set local competitions
+                                    // Auto-detect country, league, and cup competitions for the typed team.
                                     const detectedCountry = TEAM_COUNTRY_MAP[t];
                                     if (detectedCountry && COUNTRIES[detectedCountry]) {
+                                      const c = COUNTRIES[detectedCountry];
+                                      const detectedLeague = detectTeamLeague(detectedCountry, t);
                                       setNewSeasonCountry(detectedCountry);
-                                      setNewSeasonCompetitions(COUNTRIES[detectedCountry].localCompetitions);
+                                      setNewSeasonLeague(detectedLeague || '');
+                                      setNewSeasonCompetitions([...c.cups, ...(detectedLeague ? [detectedLeague] : [])]);
                                     }
                                   }}
                                 >
