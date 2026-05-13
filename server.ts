@@ -464,10 +464,12 @@ app.get('/api/saves/:saveId/export', async (req, res) => {
       const ph = seasonIds.map(() => '?').join(',');
       teamPlacements = await db.all(`SELECT * FROM team_historical_placements WHERE season_id IN (${ph})`, ...seasonIds) as any[];
     }
-    const hofEntries = await db.all(
-      `SELECT * FROM hall_of_fame WHERE team_name IN (${tenures.map(() => '?').join(',')})`,
-      ...tenures.map((t: any) => t.team_name)
-    ) as any[];
+    const hofEntries = tenures.length > 0
+      ? await db.all(
+          `SELECT * FROM hall_of_fame WHERE team_name IN (${tenures.map(() => '?').join(',')})`,
+          ...tenures.map((t: any) => t.team_name)
+        ) as any[]
+      : [];
     const data = {
       version: 1, type: 'save', exported_at: new Date().toISOString(),
       save: { name: save.name },
@@ -1210,7 +1212,7 @@ app.post('/api/player-split', async (req, res) => {
     try {
       for (const matchId of matchIdsToMove) {
         await db.run(
-          'UPDATE match_goals SET scorer_player_id = ? WHERE scorer_player_id = ? AND match_id = ?',
+          'UPDATE match_goals SET player_id = ? WHERE player_id = ? AND match_id = ?',
           newPlayer.id, origPlayer.id, matchId
         );
         await db.run(
@@ -6918,7 +6920,7 @@ app.get('/api/seasons/:id/achievements', async (req, res) => {
     });
 
     const topScorer = Object.entries(playerTotals).reduce((best, [name, p]) => p.goals > (best?.goals || 0) ? { name, ...p } : best, null as any);
-    const topAssister = Object.entries(playerTotals).reduce((best, [name, p]) => p.assists > (best?.goals || 0) ? { name, ...p } : best, null as any);
+    const topAssister = Object.entries(playerTotals).reduce((best, [name, p]) => p.assists > (best?.assists || 0) ? { name, ...p } : best, null as any);
 
     if (topScorer) {
       achievements.push({ id: 'scorer_20', title: 'Prolific Striker', description: `A player scores 20+ goals (${topScorer.name}: ${topScorer.goals})`, icon: 'target', unlocked: topScorer.goals >= 20, progress: topScorer.goals, target: 20 });
@@ -7243,13 +7245,14 @@ app.post('/api/migrate-to-pg', async (req, res) => {
       for (const mg of batch) {
         const newMatchId = idMap.matches[mg.match_id] || mg.match_id;
         const newPlayerId = mg.player_id ? (idMap.players[mg.player_id] || mg.player_id) : null;
-        const params = [newMatchId, newPlayerId, mg.minute || null, mg.is_own_goal || 0, mg.is_penalty || 0, mg.og_player_name || null];
+        const newAssistPlayerId = mg.assist_player_id ? (idMap.players[mg.assist_player_id] || mg.assist_player_id) : null;
+        const params = [newMatchId, newPlayerId, mg.minute || null, mg.is_own_goal || 0, mg.is_penalty || 0, mg.og_player_name || null, newAssistPlayerId];
         const ph = params.map(() => `$${++paramIdx}`);
         placeholders.push(`(${ph.join(', ')})`);
         values.push(...params);
       }
       await client.query(
-        `INSERT INTO match_goals (match_id, player_id, minute, is_own_goal, is_penalty, og_player_name) VALUES ${placeholders.join(', ')}`,
+        `INSERT INTO match_goals (match_id, player_id, minute, is_own_goal, is_penalty, og_player_name, assist_player_id) VALUES ${placeholders.join(', ')}`,
         values
       );
     }
@@ -7329,18 +7332,6 @@ async function startServer() {
   startupLog('[startup] Initializing database...');
   db = await initDb();
   startupLog('[startup] Database initialized successfully');
-
-  // Keep-alive: ping the DB every 3 minutes so Neon never scales to zero
-  if (process.env.DATABASE_URL) {
-    setInterval(async () => {
-      try {
-        await db.get('SELECT 1 AS ok');
-      } catch (err: any) {
-        console.warn('[keepalive] DB ping failed:', err.message);
-      }
-    }, 3 * 60 * 1000);
-    startupLog('[keepalive] DB keep-alive started (3 min interval)');
-  }
 
   // Keep-alive: ping the DB every 3 minutes so Neon never scales to zero
   if (process.env.DATABASE_URL) {

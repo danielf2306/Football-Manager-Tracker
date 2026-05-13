@@ -11314,7 +11314,7 @@ export default function App() {
                           </div>
                           <div className="flex-1 min-w-0">
                             <div className={cn("text-sm font-bold truncate", getCompetitionTheme(t.competition).color)}>{t.competition}</div>
-                            <div className="text-xs text-gray-400 capitalize">{t.result === 'position-1' ? 'Winner' : t.result.startsWith('position-') ? `${t.result.split('-')[1]}${['1','21'].includes(t.result.split('-')[1]) ? 'st' : ['2','22'].includes(t.result.split('-')[1]) ? 'nd' : ['3','23'].includes(t.result.split('-')[1]) ? 'rd' : 'th'} Place` : (CUP_RESULT_LABEL[t.result] || t.result.replace(/-/g, ' '))}</div>
+                            <div className="text-xs text-gray-400 capitalize">{t.result === 'position-1' ? 'Winner' : t.result.startsWith('position-') ? `${t.result.split('-')[1]}${['11','12','13'].includes(t.result.split('-')[1]) ? 'th' : ['1','21','31'].includes(t.result.split('-')[1]) ? 'st' : ['2','22','32'].includes(t.result.split('-')[1]) ? 'nd' : ['3','23','33'].includes(t.result.split('-')[1]) ? 'rd' : 'th'} Place` : (CUP_RESULT_LABEL[t.result] || t.result.replace(/-/g, ' '))}</div>
                             {t.details && <div className="text-xs text-gray-500 mt-0.5 truncate">{t.details}</div>}
                           </div>
                           <div className="flex gap-1 flex-shrink-0">
@@ -16905,7 +16905,7 @@ export default function App() {
                 </div>
               </div>
             )}
-            {transfersData.arrivals?.length || 0 === 0 && transfersData.departures?.length || 0 === 0 && (
+            {(transfersData.arrivals?.length || 0) === 0 && (transfersData.departures?.length || 0) === 0 && (
               <div className="px-4 py-5 text-center text-gray-500 text-sm bg-[#0f0f1a] rounded-xl border border-dashed border-gray-700/50">
                 <GitBranch className="w-6 h-6 mx-auto mb-2 opacity-20" />
                 <p className="text-xs">No transfers recorded for this season.</p>
@@ -20121,7 +20121,7 @@ GOOGLE_API_KEY=your_api_key`}
                     const styleColor = playingStyle === 'Dominant' ? '#10b981' : playingStyle === 'Balanced' ? '#f59e0b' : '#ef4444';
 
                     // Home vs Away
-                    const homeMatches = matches.filter(m => m.venue === 'home' || m.venue === 'Home');
+                    const homeMatches = matches.filter(m => m.venue === 'home' || m.venue === 'Home' || !m.venue);
                     const awayMatches = matches.filter(m => m.venue === 'away' || m.venue === 'Away');
                     const homeW = homeMatches.filter(m => m.goals_for > m.goals_against).length;
                     const homeD = homeMatches.filter(m => m.goals_for === m.goals_against).length;
