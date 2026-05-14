@@ -28,6 +28,7 @@ interface Season {
   tenure_id?: number | null;
   is_ended?: number;
   league_position?: number | null;
+  league_name?: string | null;
   created_at: string;
 }
 
@@ -184,6 +185,44 @@ function detectTeamLeague(country: string | undefined, team: string): string | n
     if (teams.includes(team)) return league;
   }
   return null;
+}
+
+// Adjacent-tier helper. COUNTRIES[c].leagues is declared in tier order
+// (top-tier first, then 2nd, 3rd...), so neighbour lookups are just index +/- 1.
+function getAdjacentLeague(country: string | undefined, currentLeague: string, direction: 'up' | 'down'): string | null {
+  if (!country) return null;
+  const c = COUNTRIES[country];
+  if (!c?.leagues) return null;
+  const order = Object.keys(c.leagues);
+  const idx = order.indexOf(currentLeague);
+  if (idx === -1) return null;
+  const targetIdx = direction === 'up' ? idx - 1 : idx + 1;
+  return order[targetIdx] || null;
+}
+
+// Decide which league a team moves into next season based on their final
+// position in the previous season. Reads the qualification label from
+// LEAGUE_FORMATS[prevLeague].defaultRules[finalPosition].
+function decideNextLeague(country: string | undefined, prevLeague: string | null | undefined, finalPosition: number | null | undefined): string | null {
+  if (!country || !prevLeague || !finalPosition) return prevLeague || null;
+  const fmt = LEAGUE_FORMATS[prevLeague];
+  if (!fmt) return prevLeague;
+  const rule = fmt.defaultRules[finalPosition];
+  if (!rule) return prevLeague;
+  // Pure "Promotion" (not "Promotion Playoff") goes up. "Champion" goes up
+  // too, but only from tier 2/3 (the top-tier champion stays put).
+  if (/^promotion$/i.test(rule)) {
+    return getAdjacentLeague(country, prevLeague, 'up') || prevLeague;
+  }
+  if (/^champion$/i.test(rule) && fmt.tier > 1) {
+    return getAdjacentLeague(country, prevLeague, 'up') || prevLeague;
+  }
+  // Pure "Relegation" goes down (Relegation Playoff stays put — outcome is
+  // a separate playoff, the user will pick when creating the next save).
+  if (/^relegation$/i.test(rule)) {
+    return getAdjacentLeague(country, prevLeague, 'down') || prevLeague;
+  }
+  return prevLeague;
 }
 
 function slugForTrophyCompetition(country: string | undefined, comp: string): string {
@@ -3060,6 +3099,7 @@ export default function App() {
           team_name: effectiveTeam,
           team_color: (effectiveTeam && !TEAM_THEMES[effectiveTeam]) ? newSeasonColor : null,
           tenureId,
+          league_name: newSeasonLeague || null,
         }),
       });
       
@@ -9487,6 +9527,7 @@ export default function App() {
                                 return [...c.cups, ...(league ? [league] : [])];
                               })();
                               // Copy competitions from the previous season (includes local + european + custom)
+                              let prevLeagueFromComps: string | null = null;
                               try {
                                 const res = await fetch(`/api/seasons/${previousSeasonWithTeam.id}/competitions`);
                                 if (res.ok) {
@@ -9498,7 +9539,10 @@ export default function App() {
                                     const c2 = detectedCountry ? COUNTRIES[detectedCountry] : null;
                                     if (c2) {
                                       const matched = compNames.find(n => Object.keys(c2.leagues).includes(n));
-                                      if (matched) setNewSeasonLeague(matched);
+                                      if (matched) {
+                                        setNewSeasonLeague(matched);
+                                        prevLeagueFromComps = matched;
+                                      }
                                     }
                                   } else {
                                     setNewSeasonCompetitions(fallbackComps);
@@ -9508,6 +9552,38 @@ export default function App() {
                                 }
                               } catch {
                                 setNewSeasonCompetitions(fallbackComps);
+                              }
+                              // Auto promote/relegate: take prev season's stored league_name
+                              // (or the one detected from competitions), look up the team's
+                              // final position from the latest league-table snapshot, and decide
+                              // whether the user moves up, stays, or moves down for the new season.
+                              const prevLeague = previousSeasonWithTeam.league_name || prevLeagueFromComps || detectTeamLeague(detectedCountry, teamName);
+                              if (prevLeague && detectedCountry) {
+                                try {
+                                  const snapRes = await fetch(`/api/seasons/${previousSeasonWithTeam.id}/league-tables`);
+                                  if (snapRes.ok) {
+                                    const payload = await snapRes.json();
+                                    const snapshots: any[] = payload.snapshots || payload || [];
+                                    const lastSnap = snapshots.reduce((acc: any, s: any) => {
+                                      const m = Number(s.matches_played_at_upload) || 0;
+                                      return !acc || m > (Number(acc.matches_played_at_upload) || 0) ? s : acc;
+                                    }, null as any);
+                                    const entry = (lastSnap?.entries || []).find((e: any) =>
+                                      (e.team_name || '').trim().toLowerCase() === teamName.trim().toLowerCase()
+                                    );
+                                    const finalPos = entry?.position ? Number(entry.position) : null;
+                                    const nextLeague = decideNextLeague(detectedCountry, prevLeague, finalPos);
+                                    if (nextLeague && nextLeague !== prevLeague) {
+                                      // Swap the league entry in competitions and set the picker.
+                                      setNewSeasonLeague(nextLeague);
+                                      setNewSeasonCompetitions(prev => {
+                                        const c = COUNTRIES[detectedCountry];
+                                        const allLeagueNames = c ? Object.keys(c.leagues) : [];
+                                        return [...prev.filter(p => !allLeagueNames.includes(p)), nextLeague];
+                                      });
+                                    }
+                                  }
+                                } catch { /* keep prev-season league */ }
                               }
                             }
                             setSeasonCreateMode('from_previous');
@@ -14707,7 +14783,9 @@ export default function App() {
               const byMatches = Object.entries(compCounts).sort((a, b) => b[1] - a[1])[0]?.[0];
               const teamCountryName = selectedSeason.team_name ? TEAM_COUNTRY_MAP[selectedSeason.team_name] : undefined;
               const teamLeagueGuess = teamCountryName && selectedSeason.team_name ? detectTeamLeague(teamCountryName, selectedSeason.team_name) : null;
-              const activeLeague = byMatches || teamLeagueGuess || "Ligat Ha'Al";
+              // Prefer the explicitly-stored league_name on the season — auto-promote /
+              // relegate writes this on creation, so the table follows the team across tiers.
+              const activeLeague = selectedSeason.league_name || byMatches || teamLeagueGuess || "Ligat Ha'Al";
               const leagueFormat = LEAGUE_FORMATS[activeLeague] || LEAGUE_FORMATS["Ligat Ha'Al"];
               const leagueMatchCount = matches.filter(m => m.competition === activeLeague).length;
               const MILESTONES = [10, 20, 30, 36];

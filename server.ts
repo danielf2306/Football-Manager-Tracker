@@ -2101,15 +2101,15 @@ app.post('/api/admin/backup-hall-of-fame-to-neon', async (_req, res) => {
 
 // Create a new season
 app.post('/api/seasons', async (req, res) => {
-  const { name, team_name, team_color, tenureId } = req.body;
+  const { name, team_name, team_color, tenureId, league_name } = req.body;
   if (!name) return res.status(400).json({ error: 'Name is required' });
 
   try {
     const result = await db.run(
-      'INSERT INTO seasons (name, team_name, team_color, tenure_id) VALUES (?, ?, ?, ?)',
-      name, team_name || null, team_color || null, tenureId || null
+      'INSERT INTO seasons (name, team_name, team_color, tenure_id, league_name) VALUES (?, ?, ?, ?, ?)',
+      name, team_name || null, team_color || null, tenureId || null, league_name || null
     );
-    res.json({ id: result.lastInsertRowid, name, team_name: team_name || null, team_color: team_color || null, tenure_id: tenureId || null });
+    res.json({ id: result.lastInsertRowid, name, team_name: team_name || null, team_color: team_color || null, tenure_id: tenureId || null, league_name: league_name || null });
   } catch (error: any) {
     console.error('Error creating season in DB:', error);
     res.status(500).json({ error: `Failed to create season: ${error.message}` });
@@ -2991,15 +2991,15 @@ app.post('/api/matches/bulk-delete', async (req, res) => {
 
 // Update season properties (team_name, team_color)
 app.put('/api/seasons/:id', async (req, res) => {
-  const { name, team_name, team_color } = req.body;
+  const { name, team_name, team_color, league_name } = req.body;
   try {
     if (name) {
-      await db.run('UPDATE seasons SET name = ?, team_name = ?, team_color = ? WHERE id = ?',
-        name, team_name || null, team_color || null, req.params.id
+      await db.run('UPDATE seasons SET name = ?, team_name = ?, team_color = ?, league_name = ? WHERE id = ?',
+        name, team_name || null, team_color || null, league_name || null, req.params.id
       );
     } else {
-      await db.run('UPDATE seasons SET team_name = ?, team_color = ? WHERE id = ?',
-        team_name || null, team_color || null, req.params.id
+      await db.run('UPDATE seasons SET team_name = ?, team_color = ?, league_name = ? WHERE id = ?',
+        team_name || null, team_color || null, league_name || null, req.params.id
       );
     }
     const season = await db.get('SELECT * FROM seasons WHERE id = ?', req.params.id);
