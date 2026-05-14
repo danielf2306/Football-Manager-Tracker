@@ -1960,6 +1960,7 @@ export default function App() {
   const [newSaveName, setNewSaveName] = useState('');
   const [isCreatingSave, setIsCreatingSave] = useState(false);
   const [showSavesList, setShowSavesList] = useState(false);
+  const [showHeaderSavesDropdown, setShowHeaderSavesDropdown] = useState(false);
   const [saveTenures, setSaveTenures] = useState<Tenure[]>([]);
   const [showSwitchClubDialog, setShowSwitchClubDialog] = useState(false);
   const [switchClubTeam, setSwitchClubTeam] = useState('');
@@ -3134,9 +3135,17 @@ export default function App() {
 
       setSelectedSeason(responseData);
 
+      // Make sure the home-view "Season by Season" list (driven by
+      // teamOverviewData.seasons, not the local `seasons` array) picks up
+      // the new season the next time the user navigates back home.
+      if (teamOverviewData) {
+        try { await fetchTeamOverview(); } catch { /* non-blocking */ }
+      }
+
       setNewSeasonName('');
       setNewSeasonCountry('');
       setNewSeasonTeam('');
+      setNewSeasonLeague('');
       setNewSeasonCompetitions([]);
       setNewCustomCompetition('');
       setIsCreatingSeason(false);
@@ -5068,7 +5077,59 @@ export default function App() {
                 ←
               </button>
             )}
-            <span className="text-gray-500 cursor-pointer hover:text-gray-300 transition-colors" onClick={() => { navigateToHome(); setShowHallOfFame(false); }}>{selectedSave?.team_name || selectedSave?.name}</span>
+            {(() => {
+              const otherSaves = saves.filter(s => !s.is_archived && s.id !== selectedSave?.id);
+              const hasMultipleSaves = otherSaves.length > 0;
+              return (
+                <div className="relative">
+                  <button
+                    onClick={() => {
+                      if (hasMultipleSaves) setShowHeaderSavesDropdown(v => !v);
+                      else { navigateToHome(); setShowHallOfFame(false); }
+                    }}
+                    className="text-gray-500 cursor-pointer hover:text-gray-300 transition-colors flex items-center gap-1"
+                    title={hasMultipleSaves ? 'Switch save' : 'Back to dashboard'}
+                  >
+                    <span>{selectedSave?.team_name || selectedSave?.name}</span>
+                    {hasMultipleSaves && <ChevronDown className="w-3 h-3 -mt-0.5" />}
+                  </button>
+                  {hasMultipleSaves && showHeaderSavesDropdown && (
+                    <>
+                      <div className="fixed inset-0 z-40" onClick={() => setShowHeaderSavesDropdown(false)} />
+                      <div className="absolute top-full left-0 mt-1 z-50 min-w-[200px] rounded-xl border shadow-2xl overflow-hidden"
+                        style={{ background: isDarkMode ? '#12121c' : '#ffffff', borderColor: isDarkMode ? '#1f2937' : '#e2e8f0' }}>
+                        <div className="px-3 py-2 text-[9px] uppercase tracking-widest font-bold border-b"
+                          style={{ color: isDarkMode ? '#4b5563' : '#94a3b8', borderColor: isDarkMode ? '#1f2937' : '#e2e8f0' }}>
+                          Switch save
+                        </div>
+                        <div className="max-h-72 overflow-y-auto">
+                          {otherSaves.map(s => {
+                            const t = getTeamTheme(s.team_name, s.team_color);
+                            return (
+                              <button key={s.id}
+                                onClick={() => { setSelectedSave(s); setSelectedSeason(null); setShowHeaderSavesDropdown(false); }}
+                                className="w-full flex items-center gap-2 px-3 py-2 text-left text-xs hover:bg-black/5 transition-colors"
+                                style={{ color: isDarkMode ? '#e5e7eb' : '#1f2937' }}>
+                                <div className="w-2 h-2 rounded-full flex-shrink-0" style={{ background: t.primary }} />
+                                <div className="min-w-0 flex-1">
+                                  <div className="font-semibold truncate">{s.name}</div>
+                                  <div className="text-[10px] opacity-60 truncate">{s.team_name ? (TEAM_ENGLISH_NAMES[s.team_name] || s.team_name) : '—'} · S{s.season_count}</div>
+                                </div>
+                              </button>
+                            );
+                          })}
+                        </div>
+                        <button onClick={() => { setSelectedSave(null); setShowSavesList(true); setShowHeaderSavesDropdown(false); }}
+                          className="w-full px-3 py-2 text-left text-[11px] font-bold border-t hover:bg-black/5 transition-colors"
+                          style={{ color: theme.primary, borderColor: isDarkMode ? '#1f2937' : '#e2e8f0' }}>
+                          + All saves & manage
+                        </button>
+                      </div>
+                    </>
+                  )}
+                </div>
+              );
+            })()}
             <span className="text-gray-700">/</span>
             <span className="text-white font-bold">{selectedSeason ? selectedSeason.name : showHallOfFame ? 'Hall of Fame' : 'Dashboard'}</span>
           </div>

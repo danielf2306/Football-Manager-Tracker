@@ -2109,7 +2109,8 @@ app.post('/api/seasons', async (req, res) => {
       'INSERT INTO seasons (name, team_name, team_color, tenure_id, league_name) VALUES (?, ?, ?, ?, ?)',
       name, team_name || null, team_color || null, tenureId || null, league_name || null
     );
-    res.json({ id: result.lastInsertRowid, name, team_name: team_name || null, team_color: team_color || null, tenure_id: tenureId || null, league_name: league_name || null });
+    const created = await db.get('SELECT * FROM seasons WHERE id = ?', result.lastInsertRowid) as any;
+    res.json(created || { id: result.lastInsertRowid, name, team_name: team_name || null, team_color: team_color || null, tenure_id: tenureId || null, league_name: league_name || null });
   } catch (error: any) {
     console.error('Error creating season in DB:', error);
     res.status(500).json({ error: `Failed to create season: ${error.message}` });
