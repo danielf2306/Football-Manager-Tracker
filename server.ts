@@ -1508,9 +1508,26 @@ app.post('/api/fix-duplicate-assists', async (req, res) => {
 app.get('/api/seasons', async (req, res) => {
   const saveId = req.query.saveId ? Number(req.query.saveId) : null;
   try {
-    const seasons = saveId
-      ? await db.all(`SELECT se.* FROM seasons se JOIN tenures t ON se.tenure_id = t.id WHERE t.save_id = ? ORDER BY CAST(SUBSTR(se.name, 1, 4) AS INTEGER) DESC, se.name DESC`, saveId)
-      : await db.all("SELECT * FROM seasons ORDER BY CAST(SUBSTR(name, 1, 4) AS INTEGER) DESC, name DESC");
+    let seasons: any[];
+    if (saveId) {
+      // Primary: seasons attached to this save via tenure.
+      const linked = await db.all(`SELECT se.* FROM seasons se JOIN tenures t ON se.tenure_id = t.id WHERE t.save_id = ? ORDER BY CAST(SUBSTR(se.name, 1, 4) AS INTEGER) DESC, se.name DESC`, saveId) as any[];
+      // Safety net: pick up orphan seasons (no tenure_id) that match the save's team_name.
+      // Without this, a season created when the save had no tenure becomes invisible to the seasons-by-save endpoint
+      // (the click handlers and "SEASON" nav fall over when this list is empty).
+      const save = await db.get('SELECT team_name FROM saves WHERE id = ?', saveId) as any;
+      let orphans: any[] = [];
+      if (save?.team_name) {
+        orphans = await db.all('SELECT * FROM seasons WHERE tenure_id IS NULL AND team_name = ? ORDER BY CAST(SUBSTR(name, 1, 4) AS INTEGER) DESC, name DESC', save.team_name) as any[];
+      }
+      const seen = new Set<number>();
+      seasons = [];
+      for (const row of [...linked, ...orphans]) {
+        if (!seen.has(row.id)) { seen.add(row.id); seasons.push(row); }
+      }
+    } else {
+      seasons = await db.all("SELECT * FROM seasons ORDER BY CAST(SUBSTR(name, 1, 4) AS INTEGER) DESC, name DESC") as any[];
+    }
     res.json(seasons);
   } catch (err: any) {
     res.status(500).json({ error: err.message });
