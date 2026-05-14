@@ -1746,7 +1746,7 @@ function HomeGroundHero({
 
   const bg = isFormer
     ? (isDarkMode ? '#0e0e1a' : '#f1f5f9')
-    : (isDarkMode ? '#0d1a12' : '#ecfdf5');
+    : (isDarkMode ? `${themePrimary}1a` : `${themePrimary}10`);
   const border = isFormer
     ? (isDarkMode ? '#374151' : '#cbd5e1')
     : `${themePrimary}33`;
@@ -7980,7 +7980,7 @@ export default function App() {
         {!selectedSeason && !showHallOfFame && teamOverviewData && (
           <div className="flex flex-col gap-4 sm:gap-6">
             {/* Team Overview Hero */}
-            <div className="relative overflow-hidden rounded-none -mx-1.5 sm:-mx-3 lg:-mx-6 mb-4" style={{ background: isDarkMode ? `linear-gradient(180deg, #0d1a12 0%, #0a0a0f 100%)` : `linear-gradient(180deg, ${theme.primary}18 0%, #f0f4f8 100%)`, borderBottom: `1px solid ${isDarkMode ? theme.primary + '22' : '#dde3ec'}` }}>
+            <div className="relative overflow-hidden rounded-none -mx-1.5 sm:-mx-3 lg:-mx-6 mb-4" style={{ background: isDarkMode ? `linear-gradient(180deg, ${theme.primary}1a 0%, #0a0a0f 100%)` : `linear-gradient(180deg, ${theme.primary}18 0%, #f0f4f8 100%)`, borderBottom: `1px solid ${isDarkMode ? theme.primary + '22' : '#dde3ec'}` }}>
               <svg viewBox="0 0 800 540" className="absolute inset-0 w-full h-full pointer-events-none" preserveAspectRatio="xMidYMid slice" style={{ opacity: 0.05 }}>
                 <rect x="40" y="30" width="720" height="480" fill="none" stroke={theme.primary} strokeWidth="2" />
                 <line x1="400" y1="30" x2="400" y2="510" stroke={theme.primary} strokeWidth="2" />
@@ -8172,9 +8172,10 @@ export default function App() {
                     </button>
                   )}
                   {selectedSave && (
-                    <button onClick={() => setShowSwitchClubDialog(true)}
+                    <button onClick={() => { setSelectedSave(null); setSelectedSeason(null); setTeamOverviewData(null); setShowSavesList(true); }}
                       className="flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-semibold transition-all hover:border-gray-500"
-                      style={{ background: isDarkMode ? '#12121c' : '#f9fafb', borderColor: isDarkMode ? '#1f2937' : '#d1d5db', color: isDarkMode ? '#6b7280' : '#4b5563' }}>
+                      style={{ background: isDarkMode ? '#12121c' : '#f9fafb', borderColor: isDarkMode ? '#1f2937' : '#d1d5db', color: isDarkMode ? '#6b7280' : '#4b5563' }}
+                      title="Switch to a different save (changes the app theme)">
                       🔄 Switch Save
                     </button>
                   )}
@@ -18380,9 +18381,9 @@ export default function App() {
                   style={{ background: isDarkMode ? '#12121c' : '#ffffff', border: `1px solid ${theme.primary}33`, boxShadow: isDarkMode ? `0 0 60px ${theme.primary}18,0 20px 60px rgba(0,0,0,0.5)` : '0 8px 40px rgba(0,0,0,0.12)' }}
                   onClick={(e) => e.stopPropagation()}
                 >
-                  {/* Header with green tint */}
+                  {/* Header tinted with the active team's primary color */}
                   <div className="px-5 py-4 flex items-center gap-3 flex-shrink-0 relative overflow-hidden"
-                    style={{ borderBottom: `1px solid ${isDarkMode ? '#1f2937' : '#dde3ec'}`, background: isDarkMode ? '#0d1a12' : '#dcf0e6' }}>
+                    style={{ borderBottom: `1px solid ${isDarkMode ? '#1f2937' : '#dde3ec'}`, background: isDarkMode ? `${theme.primary}1a` : `${theme.primary}14` }}>
                     <div className="w-10 h-10 rounded-xl flex items-center justify-center text-xl flex-shrink-0"
                       style={{ background: theme.primary + '22', border: `1px solid ${theme.primary}44` }}>📊</div>
                     <span className="font-black text-base flex-1" style={{ color: isDarkMode ? '#fff' : '#0f172a' }}>{statDetailModal.label}</span>
@@ -18685,7 +18686,7 @@ export default function App() {
                       </div>
                     </div>
                     {/* Score Hero */}
-                    <div className="rounded-2xl p-4 mb-3 text-center" style={{ background: isDarkMode ? '#0d1a12' : '#dcf0e6', border: `1px solid ${theme.primary}33` }}>
+                    <div className="rounded-2xl p-4 mb-3 text-center" style={{ background: isDarkMode ? `${theme.primary}1a` : `${theme.primary}14`, border: `1px solid ${theme.primary}33` }}>
                       <p className="text-sm mb-1 cursor-pointer hover:underline transition-colors font-semibold" style={{ color: isDarkMode ? '#9ca3af' : '#475569' }} onClick={() => { setViewingMatchId(null); fetchOpponentH2H(vm.opponent); }}>vs {vm.opponent}</p>
                       <p className={cn("text-xs mb-2", getCompetitionTheme(vm.competition).color)}>{vm.competition}</p>
                       <p style={{ fontFamily: 'Georgia,serif', fontSize: 'clamp(2rem, 5vw, 2.8rem)', fontWeight: 700, color: theme.primary, lineHeight: 1 }}>{vm.goals_for}–{vm.goals_against}</p>
@@ -18896,7 +18897,7 @@ export default function App() {
               border: '#1f2937', borderS: '#2a2a3a',
               text: '#ffffff', textSub: '#9ca3af', textMuted: '#4b5563', textGhost: '#374151',
               overlay: 'rgba(0,0,0,0.75)', shadow: `0 0 80px ${theme.primary}18, 0 30px 80px rgba(0,0,0,0.7)`,
-              passportBg: `linear-gradient(180deg, #0d1a12 0%, #12121c 100%)`,
+              passportBg: `linear-gradient(180deg, ${theme.primary}1a 0%, #12121c 100%)`,
             } : {
               card: '#ffffff', deep: '#f8fafc', deeper: '#f1f5f9',
               border: '#e2e8f0', borderS: '#cbd5e1',
