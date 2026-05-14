@@ -209,6 +209,76 @@ function getAvailableTrophiesForCountry(country: string | undefined): { slug: st
 
 const EUROPEAN_COMPETITIONS = ['Champions League', 'CL Qualifiers', 'Europa League', 'EL Qualifiers', 'Conference League', 'ECL Qualifiers'];
 
+/* ──────────────────────────────────────────────────────────────────────────
+   League formats — drives the League Table section. Defines total team
+   count, playoff-split behaviour (e.g. Ligat Ha'Al), and per-position
+   default qualification labels. User-defined rules override defaults.
+   ────────────────────────────────────────────────────────────────────── */
+type LeagueFormat = {
+  league: string;       // matches COUNTRIES[country].leagues key (and matches[i].competition)
+  country: string;
+  tier: 1 | 2 | 3;
+  totalTeams: number;
+  playoffSplit?: {
+    triggerAfterMatches: number;  // when any team has played >= this, split
+    topSize: number;
+    bottomSize: number;
+    topLabel: string;
+    bottomLabel: string;
+    topAccent: 'emerald' | 'amber';
+    bottomAccent: 'rose' | 'orange';
+  };
+  defaultRules: Record<number, string>;  // position → label
+};
+
+const LEAGUE_FORMATS: Record<string, LeagueFormat> = {
+  "Ligat Ha'Al": {
+    league: "Ligat Ha'Al", country: 'Israel', tier: 1, totalTeams: 14,
+    playoffSplit: { triggerAfterMatches: 26, topSize: 6, bottomSize: 8, topLabel: 'Championship Playoff (Top 6)', bottomLabel: 'Relegation Playoff (Bottom 8)', topAccent: 'emerald', bottomAccent: 'rose' },
+    defaultRules: { 1: 'Champion', 2: 'Champions League Qualifiers', 3: 'Europa League Qualifiers', 4: 'Europa League Qualifiers', 5: 'Conference League Qualifiers', 13: 'Relegation', 14: 'Relegation' },
+  },
+  'Premier League': {
+    league: 'Premier League', country: 'England', tier: 1, totalTeams: 20,
+    defaultRules: { 1: 'Champion', 2: 'Champions League Group Stage', 3: 'Champions League Group Stage', 4: 'Champions League Group Stage', 5: 'Europa League Group Stage', 6: 'Conference League Qualifiers', 18: 'Relegation', 19: 'Relegation', 20: 'Relegation' },
+  },
+  'Championship': {
+    league: 'Championship', country: 'England', tier: 2, totalTeams: 24,
+    defaultRules: { 1: 'Promotion', 2: 'Promotion', 3: 'Promotion Playoff', 4: 'Promotion Playoff', 5: 'Promotion Playoff', 6: 'Promotion Playoff', 22: 'Relegation', 23: 'Relegation', 24: 'Relegation' },
+  },
+  'La Liga': {
+    league: 'La Liga', country: 'Spain', tier: 1, totalTeams: 20,
+    defaultRules: { 1: 'Champion', 2: 'Champions League Group Stage', 3: 'Champions League Group Stage', 4: 'Champions League Group Stage', 5: 'Europa League Group Stage', 6: 'Conference League Qualifiers', 18: 'Relegation', 19: 'Relegation', 20: 'Relegation' },
+  },
+  'La Liga 2': {
+    league: 'La Liga 2', country: 'Spain', tier: 2, totalTeams: 22,
+    defaultRules: { 1: 'Promotion', 2: 'Promotion', 3: 'Promotion Playoff', 4: 'Promotion Playoff', 5: 'Promotion Playoff', 6: 'Promotion Playoff', 19: 'Relegation', 20: 'Relegation', 21: 'Relegation', 22: 'Relegation' },
+  },
+  'Bundesliga': {
+    league: 'Bundesliga', country: 'Germany', tier: 1, totalTeams: 18,
+    defaultRules: { 1: 'Champion', 2: 'Champions League Group Stage', 3: 'Champions League Group Stage', 4: 'Champions League Group Stage', 5: 'Europa League Group Stage', 6: 'Conference League Qualifiers', 16: 'Relegation Playoff', 17: 'Relegation', 18: 'Relegation' },
+  },
+  '2. Bundesliga': {
+    league: '2. Bundesliga', country: 'Germany', tier: 2, totalTeams: 18,
+    defaultRules: { 1: 'Promotion', 2: 'Promotion', 3: 'Promotion Playoff', 16: 'Relegation Playoff', 17: 'Relegation', 18: 'Relegation' },
+  },
+  'Serie A': {
+    league: 'Serie A', country: 'Italy', tier: 1, totalTeams: 20,
+    defaultRules: { 1: 'Champion', 2: 'Champions League Group Stage', 3: 'Champions League Group Stage', 4: 'Champions League Group Stage', 5: 'Europa League Group Stage', 6: 'Conference League Qualifiers', 18: 'Relegation', 19: 'Relegation', 20: 'Relegation' },
+  },
+  'Serie B': {
+    league: 'Serie B', country: 'Italy', tier: 2, totalTeams: 20,
+    defaultRules: { 1: 'Promotion', 2: 'Promotion', 3: 'Promotion Playoff', 4: 'Promotion Playoff', 5: 'Promotion Playoff', 6: 'Promotion Playoff', 7: 'Promotion Playoff', 8: 'Promotion Playoff', 18: 'Relegation Playoff', 19: 'Relegation', 20: 'Relegation' },
+  },
+  'Ligue 1': {
+    league: 'Ligue 1', country: 'France', tier: 1, totalTeams: 18,
+    defaultRules: { 1: 'Champion', 2: 'Champions League Group Stage', 3: 'Champions League Group Stage', 4: 'Champions League Qualifiers', 5: 'Europa League Group Stage', 6: 'Conference League Qualifiers', 16: 'Relegation Playoff', 17: 'Relegation', 18: 'Relegation' },
+  },
+  'Ligue 2': {
+    league: 'Ligue 2', country: 'France', tier: 2, totalTeams: 18,
+    defaultRules: { 1: 'Promotion', 2: 'Promotion', 3: 'Promotion Playoff', 16: 'Relegation Playoff', 17: 'Relegation', 18: 'Relegation' },
+  },
+};
+
 // Build reverse lookup: team name → country
 const TEAM_COUNTRY_MAP: Record<string, string> = {};
 for (const [country, data] of Object.entries(COUNTRIES)) {
@@ -14601,10 +14671,25 @@ export default function App() {
               );
             })()}
 
-            {/* League Table Snapshots (Ligat Ha'Al only) */}
+            {/* League Table Snapshots — league/tier-aware */}
             {selectedSeason && (() => {
               const teamName = (selectedSeason.team_name || '').trim().toLowerCase();
-              const leagueMatchCount = matches.filter(m => m.competition === "Ligat Ha'Al").length;
+              // Detect the active league for THIS season.
+              // Prefer the competition with the most matches in this season that matches a known league;
+              // fall back to the team's listed league (e.g. for a brand-new season with 0 matches yet);
+              // last resort, Ligat Ha'Al (preserves the original Israeli default).
+              const compCounts: Record<string, number> = {};
+              matches.forEach(m => {
+                if (m.competition && LEAGUE_FORMATS[m.competition]) {
+                  compCounts[m.competition] = (compCounts[m.competition] || 0) + 1;
+                }
+              });
+              const byMatches = Object.entries(compCounts).sort((a, b) => b[1] - a[1])[0]?.[0];
+              const teamCountryName = selectedSeason.team_name ? TEAM_COUNTRY_MAP[selectedSeason.team_name] : undefined;
+              const teamLeagueGuess = teamCountryName && selectedSeason.team_name ? detectTeamLeague(teamCountryName, selectedSeason.team_name) : null;
+              const activeLeague = byMatches || teamLeagueGuess || "Ligat Ha'Al";
+              const leagueFormat = LEAGUE_FORMATS[activeLeague] || LEAGUE_FORMATS["Ligat Ha'Al"];
+              const leagueMatchCount = matches.filter(m => m.competition === activeLeague).length;
               const MILESTONES = [10, 20, 30, 36];
               // Highest milestone the user has already uploaded for this season
               const latestUploadedMilestone = leagueTableSnapshots.reduce((acc: number, s: any) => Math.max(acc, Number(s.matches_played_at_upload) || 0), 0);
@@ -14617,7 +14702,7 @@ export default function App() {
                     <h2 className="text-lg font-bold flex items-center gap-2 text-white">
                       <Trophy className="w-5 h-5" style={{ color: theme.primary }} />
                       League Table
-                      <span className="text-[10px] text-gray-500 ml-1 font-normal">Ligat Ha'Al</span>
+                      <span className="text-[10px] text-gray-500 ml-1 font-normal">{leagueFormat.league}</span>
                     </h2>
                     <div className="flex gap-1.5">
                       {leagueTableSnapshots.length > 0 && (
@@ -14651,18 +14736,23 @@ export default function App() {
                         </div>
                       </div>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-                        {Array.from({ length: 14 }, (_, i) => i + 1).map(pos => (
-                          <div key={pos} className="flex items-center gap-2 text-[11px]">
-                            <span className="text-gray-400 w-10 shrink-0">Pos {pos}</span>
-                            <select
-                              className="flex-1 bg-[#12121c] border border-gray-700 rounded-md px-2 py-1 text-white text-xs focus:outline-none"
-                              value={editQualDraft[pos] || 'None'}
-                              onChange={e => setEditQualDraft({ ...editQualDraft, [pos]: e.target.value })}
-                            >
-                              {['None', 'Champion', 'Champions League Group Stage', 'Champions League Qualifiers', 'Europa League Group Stage', 'Europa League Qualifiers', 'Conference League Group Stage', 'Conference League Qualifiers', 'Relegation'].map(o => <option key={o} value={o}>{o}</option>)}
-                            </select>
-                          </div>
-                        ))}
+                        {Array.from({ length: leagueFormat.totalTeams }, (_, i) => i + 1).map(pos => {
+                          const qualOptions = leagueFormat.tier === 1
+                            ? ['None', 'Champion', 'Champions League Group Stage', 'Champions League Qualifiers', 'Europa League Group Stage', 'Europa League Qualifiers', 'Conference League Group Stage', 'Conference League Qualifiers', 'Relegation Playoff', 'Relegation']
+                            : ['None', 'Promotion', 'Promotion Playoff', 'Relegation Playoff', 'Relegation'];
+                          return (
+                            <div key={pos} className="flex items-center gap-2 text-[11px]">
+                              <span className="text-gray-400 w-10 shrink-0">Pos {pos}</span>
+                              <select
+                                className="flex-1 bg-[#12121c] border border-gray-700 rounded-md px-2 py-1 text-white text-xs focus:outline-none"
+                                value={editQualDraft[pos] || leagueFormat.defaultRules[pos] || 'None'}
+                                onChange={e => setEditQualDraft({ ...editQualDraft, [pos]: e.target.value })}
+                              >
+                                {qualOptions.map(o => <option key={o} value={o}>{o}</option>)}
+                              </select>
+                            </div>
+                          );
+                        })}
                       </div>
                     </div>
                   )}
@@ -14727,34 +14817,35 @@ export default function App() {
                           {(() => {
                             const allEntries = activeSnapshot.entries || [];
                             const totalTeams = allEntries.length;
-                            const relegationStart = Math.max(1, totalTeams - 1); // last 2 positions
-                            // Show the playoff split (top-6 / bottom-8) once any team has played 26+ matches
-                            const anyAt26 = allEntries.some((e: any) => e.matches_played >= 26);
-                            const shouldSplit = anyAt26 && allEntries.length >= 12;
-                            const topSection = shouldSplit ? allEntries.filter((e: any) => e.position <= 6) : allEntries;
-                            const bottomSection = shouldSplit ? allEntries.filter((e: any) => e.position > 6) : [];
+                            // Playoff split: driven by LEAGUE_FORMATS[activeLeague].playoffSplit when present.
+                            const splitCfg = leagueFormat.playoffSplit;
+                            const anyAtTrigger = splitCfg ? allEntries.some((e: any) => e.matches_played >= splitCfg.triggerAfterMatches) : false;
+                            const shouldSplit = !!splitCfg && anyAtTrigger && allEntries.length >= (splitCfg.topSize + splitCfg.bottomSize - 2);
+                            const topSection = shouldSplit && splitCfg ? allEntries.filter((e: any) => e.position <= splitCfg.topSize) : allEntries;
+                            const bottomSection = shouldSplit && splitCfg ? allEntries.filter((e: any) => e.position > splitCfg.topSize) : [];
 
                             // Qualification label per position — first checks the user-defined rules
-                            // stored in season_league_qualifications, then falls back to defaults.
-                            // Position 1 gets TWO labels: "Champion" (the title) and the CL qualification.
+                            // stored in season_league_qualifications, then falls back to leagueFormat.defaultRules.
+                            // For tier-1 leagues, position 1 gets TWO labels: "Champion" + the CL qualification.
                             const qualColor = (comp: string): { color: string; borderColor: string; rowBg: string } => {
                               if (/champion/i.test(comp) && !/league/i.test(comp)) return { color: 'text-amber-400', borderColor: 'border-l-amber-400', rowBg: 'bg-amber-500/5' };
                               if (/champions\s*league/i.test(comp)) return { color: 'text-blue-400', borderColor: 'border-l-blue-400', rowBg: 'bg-blue-500/5' };
                               if (/europa\s*league/i.test(comp)) return { color: 'text-orange-400', borderColor: 'border-l-orange-400', rowBg: 'bg-orange-500/5' };
                               if (/conference/i.test(comp)) return { color: 'text-lime-400', borderColor: 'border-l-lime-400', rowBg: 'bg-lime-500/5' };
+                              if (/promotion\s*playoff/i.test(comp)) return { color: 'text-teal-400', borderColor: 'border-l-teal-400', rowBg: 'bg-teal-500/5' };
+                              if (/promotion/i.test(comp)) return { color: 'text-emerald-400', borderColor: 'border-l-emerald-400', rowBg: 'bg-emerald-500/5' };
+                              if (/relegation\s*playoff/i.test(comp)) return { color: 'text-orange-400', borderColor: 'border-l-orange-400', rowBg: 'bg-orange-500/5' };
                               if (/relegation/i.test(comp)) return { color: 'text-rose-400', borderColor: 'border-l-rose-400', rowBg: 'bg-rose-500/5' };
                               return { color: 'text-sky-400', borderColor: 'border-l-sky-400', rowBg: 'bg-sky-500/5' };
                             };
 
                             const qualLabel = (position: number): { text: string; secondary?: string; color: string; borderColor: string; rowBg: string } | null => {
-                              const rule = leagueQualRules[position];
-                              if (position === 1) {
-                                const clRule = rule && rule !== 'Champion' ? rule : 'Champions League Qualifiers';
-                                const clStyle = qualColor(clRule);
+                              const userRule = leagueQualRules[position];
+                              const fallback = leagueFormat.defaultRules[position];
+                              const rule = userRule && userRule !== 'None' ? userRule : fallback;
+                              if (leagueFormat.tier === 1 && position === 1) {
+                                const clRule = rule && rule !== 'Champion' ? rule : 'Champions League Group Stage';
                                 return { text: 'Champion', secondary: clRule, color: 'text-amber-400', borderColor: 'border-l-amber-400', rowBg: 'bg-amber-500/5' };
-                              }
-                              if (position >= relegationStart && !rule) {
-                                return { text: 'Relegation', color: 'text-rose-400', borderColor: 'border-l-rose-400', rowBg: 'bg-rose-500/5' };
                               }
                               if (!rule || rule === 'None') return null;
                               const style = qualColor(rule);
@@ -14839,12 +14930,16 @@ export default function App() {
                                 </table>
                               );
                             }
+                            const topAccentMap = { emerald: { border: 'border-emerald-500/20', bg: 'bg-emerald-500/10', text: 'text-emerald-400' }, amber: { border: 'border-amber-500/20', bg: 'bg-amber-500/10', text: 'text-amber-400' } } as const;
+                            const bottomAccentMap = { rose: { border: 'border-rose-500/20', bg: 'bg-rose-500/10', text: 'text-rose-400' }, orange: { border: 'border-orange-500/20', bg: 'bg-orange-500/10', text: 'text-orange-400' } } as const;
+                            const topA = splitCfg ? topAccentMap[splitCfg.topAccent] : topAccentMap.emerald;
+                            const botA = splitCfg ? bottomAccentMap[splitCfg.bottomAccent] : bottomAccentMap.rose;
                             return (
                               <div className="space-y-3">
-                                {/* Championship playoff — top 6 */}
-                                <div className="bg-[#0a0a15] rounded-lg border border-emerald-500/20 overflow-hidden">
-                                  <div className="px-3 py-1.5 bg-emerald-500/10 border-b border-emerald-500/20 text-[10px] font-bold text-emerald-400 uppercase tracking-wider flex items-center gap-1.5">
-                                    <Trophy className="w-3 h-3" /> Championship Playoff (Top 6)
+                                {/* Top section */}
+                                <div className={cn('bg-[#0a0a15] rounded-lg border overflow-hidden', topA.border)}>
+                                  <div className={cn('px-3 py-1.5 border-b text-[10px] font-bold uppercase tracking-wider flex items-center gap-1.5', topA.bg, topA.border, topA.text)}>
+                                    <Trophy className="w-3 h-3" /> {splitCfg?.topLabel || 'Top'}
                                   </div>
                                   <table className="w-full text-xs">
                                     {renderHeader()}
@@ -14853,10 +14948,10 @@ export default function App() {
                                     </tbody>
                                   </table>
                                 </div>
-                                {/* Relegation playoff — bottom 8 */}
-                                <div className="bg-[#0a0a15] rounded-lg border border-rose-500/20 overflow-hidden">
-                                  <div className="px-3 py-1.5 bg-rose-500/10 border-b border-rose-500/20 text-[10px] font-bold text-rose-400 uppercase tracking-wider flex items-center gap-1.5">
-                                    <TrendingDown className="w-3 h-3" /> Relegation Playoff (Bottom 8)
+                                {/* Bottom section */}
+                                <div className={cn('bg-[#0a0a15] rounded-lg border overflow-hidden', botA.border)}>
+                                  <div className={cn('px-3 py-1.5 border-b text-[10px] font-bold uppercase tracking-wider flex items-center gap-1.5', botA.bg, botA.border, botA.text)}>
+                                    <TrendingDown className="w-3 h-3" /> {splitCfg?.bottomLabel || 'Bottom'}
                                   </div>
                                   <table className="w-full text-xs">
                                     {renderHeader()}
