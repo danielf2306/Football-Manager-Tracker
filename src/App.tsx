@@ -182,6 +182,31 @@ function detectTeamLeague(country: string | undefined, team: string): string | n
   return null;
 }
 
+function slugForTrophyCompetition(country: string | undefined, comp: string): string {
+  // Backward-compat slugs for legacy Israeli HoF entries (matches server.ts).
+  if (country === 'Israel') {
+    if (comp === "Ligat Ha'Al") return 'trophy_league';
+    if (comp === 'State Cup') return 'trophy_cup';
+    if (comp === 'Toto Cup') return 'trophy_toto';
+    if (comp === 'Super Cup') return 'trophy_super';
+  }
+  return 'trophy_' + comp.toLowerCase().replace(/\s+/g, '_').replace(/[^a-z0-9_]/g, '');
+}
+
+function getAvailableTrophiesForCountry(country: string | undefined): { slug: string; label: string }[] {
+  const c = country ? COUNTRIES[country] : null;
+  if (!c) {
+    return [
+      { slug: 'trophy_league', label: "Ligat Ha'Al" },
+      { slug: 'trophy_cup', label: 'State Cup' },
+      { slug: 'trophy_toto', label: 'Toto Cup' },
+      { slug: 'trophy_super', label: 'Super Cup' },
+    ];
+  }
+  const comps: string[] = [...Object.keys(c.leagues), ...c.cups, ...c.superCups];
+  return comps.map(comp => ({ slug: slugForTrophyCompetition(country, comp), label: comp }));
+}
+
 const EUROPEAN_COMPETITIONS = ['Champions League', 'CL Qualifiers', 'Europa League', 'EL Qualifiers', 'Conference League', 'ECL Qualifiers'];
 
 // Build reverse lookup: team name → country
@@ -6694,7 +6719,13 @@ export default function App() {
               {/* Add Trophy - only on trophies tab */}
               {hofTab === 'trophies' && (
                 <button
-                  onClick={() => { setHofNewEntry({ ...hofNewEntry, category: 'trophy_league', detail: '', value: '', numericValue: '' }); setShowHofAddForm(!showHofAddForm); }}
+                  onClick={() => {
+                    const tn = hallOfFameData?.teamName || teamOverviewData?.teamName;
+                    const country = tn ? TEAM_COUNTRY_MAP[tn] : undefined;
+                    const defaults = getAvailableTrophiesForCountry(country);
+                    setHofNewEntry({ ...hofNewEntry, category: defaults[0]?.slug || 'trophy_league', detail: '', value: '', numericValue: '' });
+                    setShowHofAddForm(!showHofAddForm);
+                  }}
                   className={cn("px-4 py-2 rounded-xl text-sm font-medium transition-colors border flex items-center gap-1.5",
                     showHofAddForm ? "border-amber-500 text-amber-400 bg-amber-500/10" : "border-gray-700 text-gray-400 hover:text-white hover:border-gray-500 bg-[#12121c]"
                   )}
@@ -6730,10 +6761,13 @@ export default function App() {
                     <label className="text-[10px] text-gray-500 uppercase mb-1 block">Trophy Type</label>
                     <select className="w-full bg-[#0f0f1a] border border-gray-700 text-white rounded-lg px-3 py-2 text-sm outline-none"
                       value={hofNewEntry.category} onChange={e => setHofNewEntry({ ...hofNewEntry, category: e.target.value })}>
-                      <option value="trophy_league">Ligat Ha'Al</option>
-                      <option value="trophy_cup">State Cup</option>
-                      <option value="trophy_toto">Toto Cup</option>
-                      <option value="trophy_super">Super Cup</option>
+                      {(() => {
+                        const tn = hallOfFameData?.teamName || teamOverviewData?.teamName;
+                        const country = tn ? TEAM_COUNTRY_MAP[tn] : undefined;
+                        return getAvailableTrophiesForCountry(country).map(t => (
+                          <option key={t.slug} value={t.slug}>{t.label}</option>
+                        ));
+                      })()}
                     </select>
                   </div>
                   <div>
@@ -6751,7 +6785,9 @@ export default function App() {
                     id="hof-add-trophy-btn"
                     onClick={async () => {
                       const teamName = hallOfFameData?.teamName || teamOverviewData?.teamName;
-                      const trophyValue = { trophy_league: "Ligat Ha'Al", trophy_cup: 'State Cup', trophy_toto: 'Toto Cup', trophy_super: 'Super Cup' }[hofNewEntry.category] || hofNewEntry.category;
+                      const country = teamName ? TEAM_COUNTRY_MAP[teamName] : undefined;
+                      const available = getAvailableTrophiesForCountry(country);
+                      const trophyValue = available.find(t => t.slug === hofNewEntry.category)?.label || hofNewEntry.category;
                       let detail = hofNewEntry.detail.trim();
                       if (detail && !detail.includes('Season')) detail = `${detail} Season`;
                       await fetch(`/api/hall-of-fame/${encodeURIComponent(teamName)}`, {
