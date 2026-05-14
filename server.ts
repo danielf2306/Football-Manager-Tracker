@@ -761,8 +761,10 @@ app.get('/api/hall-of-fame/:teamName', async (req, res) => {
         ...seasonIds) as any[];
     }
 
-    // Parse historical trophies
-    const trophyCategories = ['trophy_league', 'trophy_cup', 'trophy_toto', 'trophy_super'];
+    // Parse historical trophies. Trophy categories are now derived from actual data
+    // (legacy Israeli slugs `trophy_league`/`trophy_cup`/`trophy_toto`/`trophy_super`
+    // still resolve via trophyNameMap; other competitions use a slug derived from
+    // their display name and the display name is taken from the row's `value` field).
     const trophies: Record<string, { name: string; years: string[]; fmYears: string[] }> = {};
     const trophyNameMap: Record<string, string> = {
       'trophy_league': "Ligat Ha'Al",
@@ -771,13 +773,10 @@ app.get('/api/hall-of-fame/:teamName', async (req, res) => {
       'trophy_super': 'Super Cup',
     };
 
-    for (const cat of trophyCategories) {
-      trophies[cat] = { name: trophyNameMap[cat] || cat, years: [], fmYears: [] };
-    }
     // Collect ALL historical trophy entries (seed data has comma-separated years, manual adds have one year each)
     historical.filter(h => h.category?.startsWith('trophy_')).forEach(h => {
       const cat = h.category;
-      if (!trophies[cat]) trophies[cat] = { name: trophyNameMap[cat] || cat, years: [], fmYears: [] };
+      if (!trophies[cat]) trophies[cat] = { name: h.value || trophyNameMap[cat] || cat, years: [], fmYears: [] };
       if (h.detail) {
         h.detail.split(',').map((y: string) => y.trim()).filter(Boolean).forEach((y: string) => {
           if (!trophies[cat].years.includes(y)) trophies[cat].years.push(y);
