@@ -4971,7 +4971,23 @@ export default function App() {
           <nav className="flex flex-col gap-1 px-2 pt-3">
             {[
               { id: 'home', icon: '⊞', label: 'Dashboard', action: () => { navigateToHome(); setShowHallOfFame(false); } },
-              { id: 'season', icon: '📅', label: 'Season', action: () => { if (seasons.length > 0) { setSelectedSeason(seasons[0]); setShowHallOfFame(false); } } },
+              { id: 'season', icon: '📅', label: 'Season', action: async () => {
+                if (seasons.length > 0) { setSelectedSeason(seasons[0]); setShowHallOfFame(false); return; }
+                if (selectedSave) {
+                  try {
+                    const res = await fetch(`/api/seasons?saveId=${selectedSave.id}`);
+                    if (res.ok) {
+                      const data = await res.json();
+                      if (Array.isArray(data) && data.length > 0) { setSeasons(data); setSelectedSeason(data[0]); setShowHallOfFame(false); return; }
+                    }
+                  } catch { /* fall through */ }
+                }
+                const fallback = teamOverviewData?.seasons?.[0];
+                if (fallback) {
+                  setSelectedSeason({ id: fallback.id, name: fallback.name, team_name: teamOverviewData?.teamName, created_at: new Date().toISOString() } as Season);
+                  setShowHallOfFame(false);
+                }
+              } },
               { id: 'hof', icon: '🏅', label: 'Hall of Fame', action: () => { setSelectedSeason(null); setShowHallOfFame(true); if (!hallOfFameData) fetchHallOfFame(); } },
             ].map(nav => {
               const active = nav.id === 'home' ? (!selectedSeason && !showHallOfFame && !!teamOverviewData)
@@ -9004,9 +9020,26 @@ export default function App() {
               </p>
               <div className="space-y-1.5">
                 {teamOverviewData.seasons.map((s: any) => (
-                  <div key={s.id} className="px-3 py-2.5 rounded-lg border cursor-pointer transition-colors hover:opacity-80" style={{ background: isDarkMode ? '#070710' : '#e8eef5', borderColor: isDarkMode ? '#1f2937' : '#dde3ec' }} onClick={() => {
-                    const season = seasons.find(ss => ss.id === s.id);
-                    if (season) setSelectedSeason(season);
+                  <div key={s.id} className="px-3 py-2.5 rounded-lg border cursor-pointer transition-colors hover:opacity-80" style={{ background: isDarkMode ? '#070710' : '#e8eef5', borderColor: isDarkMode ? '#1f2937' : '#dde3ec' }} onClick={async () => {
+                    let season = seasons.find(ss => ss.id === s.id);
+                    if (!season && selectedSave) {
+                      // Local seasons may be out of sync (e.g. orphan season just created). Refetch and try again.
+                      try {
+                        const res = await fetch(`/api/seasons?saveId=${selectedSave.id}`);
+                        if (res.ok) {
+                          const data = await res.json();
+                          if (Array.isArray(data)) {
+                            setSeasons(data);
+                            season = data.find((ss: Season) => ss.id === s.id);
+                          }
+                        }
+                      } catch { /* fall through to constructed object */ }
+                    }
+                    if (!season) {
+                      // Last resort: synthesize from the team-overview row so the click never silently fails.
+                      season = { id: s.id, name: s.name, team_name: teamOverviewData.teamName, created_at: new Date().toISOString() } as Season;
+                    }
+                    setSelectedSeason(season);
                   }}>
                     <div className="flex items-center justify-between mb-1">
                       <span className="text-sm font-bold" style={{ color: isDarkMode ? '#ffffff' : '#0f172a' }}>{s.name}</span>
@@ -20995,10 +21028,43 @@ GOOGLE_API_KEY=your_api_key`}
         <div className="fixed bottom-0 left-0 right-0 z-50 flex border-t flex-shrink-0 sm:hidden" style={{ background: isDarkMode ? '#0a0a0f' : `color-mix(in srgb, ${theme.primary} 3%, #ffffff)`, borderColor: isDarkMode ? '#1f2937' : `color-mix(in srgb, ${theme.primary} 8%, #e5e7eb)` }}>
           {[
             { id: 'home', icon: '🏠', label: 'HOME', action: () => { navigateToHome(); setShowHallOfFame(false); } },
-            { id: 'season', icon: '📅', label: 'SEASON', action: () => { if (seasons.length > 0 && !selectedSeason) { const last = seasons[0]; setSelectedSeason(last); } } },
+            { id: 'season', icon: '📅', label: 'SEASON', action: async () => {
+              if (selectedSeason) return;
+              if (seasons.length > 0) { setSelectedSeason(seasons[0]); return; }
+              // Local seasons empty — try refetching, then fall back to team-overview's season list.
+              if (selectedSave) {
+                try {
+                  const res = await fetch(`/api/seasons?saveId=${selectedSave.id}`);
+                  if (res.ok) {
+                    const data = await res.json();
+                    if (Array.isArray(data) && data.length > 0) { setSeasons(data); setSelectedSeason(data[0]); return; }
+                  }
+                } catch { /* fall through */ }
+              }
+              const fallback = teamOverviewData?.seasons?.[0];
+              if (fallback) {
+                setSelectedSeason({ id: fallback.id, name: fallback.name, team_name: teamOverviewData?.teamName, created_at: new Date().toISOString() } as Season);
+              }
+            } },
             { id: 'hof', icon: '🏅', label: 'HOF', action: () => { setSelectedSeason(null); setShowHallOfFame(true); if (!hallOfFameData) fetchHallOfFame(); } },
-            { id: 'upload', icon: '📷', label: 'UPLOAD', action: () => {
-              if (!selectedSeason && seasons.length > 0) { setSelectedSeason(seasons[0]); setShowHallOfFame(false); }
+            { id: 'upload', icon: '📷', label: 'UPLOAD', action: async () => {
+              if (!selectedSeason) {
+                let target: Season | null = seasons[0] || null;
+                if (!target && selectedSave) {
+                  try {
+                    const res = await fetch(`/api/seasons?saveId=${selectedSave.id}`);
+                    if (res.ok) {
+                      const data = await res.json();
+                      if (Array.isArray(data) && data.length > 0) { setSeasons(data); target = data[0]; }
+                    }
+                  } catch { /* fall through */ }
+                }
+                if (!target && teamOverviewData?.seasons?.[0]) {
+                  const fb = teamOverviewData.seasons[0];
+                  target = { id: fb.id, name: fb.name, team_name: teamOverviewData?.teamName, created_at: new Date().toISOString() } as Season;
+                }
+                if (target) { setSelectedSeason(target); setShowHallOfFame(false); }
+              }
               setTimeout(() => { const el = document.getElementById('section-upload'); if (el) el.scrollIntoView({ behavior: 'smooth' }); }, 300);
             } },
           ].map(nav => {
