@@ -274,11 +274,27 @@ type LeagueFormat = {
   defaultRules: Record<number, string>;  // position → label
 };
 
+// Per-league defaults verified against the 2025/26 season structure.
+// `totalTeams` is the league's current team count.
+// `defaultRules` reflects the typical European allocation (UEFA coefficient
+// ranking; bonus slots may shift year-to-year — the user can override per
+// season). Top-5 leagues currently:
+//   - England / Italy / Spain / Germany: 4 CL + 1 EL + 1 ECL
+//   - France: 3 CL (2 direct + 1 Qualifier) + 1 EL + 1 ECL
+// Promotion/relegation:
+//   - Tier-1 top-5: 3 relegations (PL/La Liga/Serie A — 18-20), Bundesliga 17-18
+//     direct + 16 playoff, Ligue 1 17-18 direct + 16 playoff.
+//   - Tier-2 top-5: 2 direct promotions + 1-6 playoff teams; 3-4 relegations.
+//   - Tier-3: 2 direct promotions + 1 playoff; 3-4 relegations.
 const LEAGUE_FORMATS: Record<string, LeagueFormat> = {
+  // Israel gets 1 CL slot (champion enters CL Q1), 1 EL Qualifying slot (often
+  // runner-up), and 1-2 ECL Qualifying slots (3rd / State Cup winner). Slots
+  // shift season-to-season with the UEFA coefficient; the user can always
+  // override per-season.
   "Ligat Ha'Al": {
     league: "Ligat Ha'Al", country: 'Israel', tier: 1, totalTeams: 14,
     playoffSplit: { triggerAfterMatches: 26, topSize: 6, bottomSize: 8, topLabel: 'Championship Playoff (Top 6)', bottomLabel: 'Relegation Playoff (Bottom 8)', topAccent: 'emerald', bottomAccent: 'rose' },
-    defaultRules: { 1: 'Champion', 2: 'Champions League Qualifiers', 3: 'Europa League Qualifiers', 4: 'Europa League Qualifiers', 5: 'Conference League Qualifiers', 13: 'Relegation', 14: 'Relegation' },
+    defaultRules: { 1: 'Champion', 2: 'Europa League Qualifiers', 3: 'Conference League Qualifiers', 4: 'Conference League Qualifiers', 13: 'Relegation', 14: 'Relegation' },
   },
   'Liga Leumit': {
     league: 'Liga Leumit', country: 'Israel', tier: 2, totalTeams: 16,
@@ -324,9 +340,12 @@ const LEAGUE_FORMATS: Record<string, LeagueFormat> = {
     league: 'Serie B', country: 'Italy', tier: 2, totalTeams: 20,
     defaultRules: { 1: 'Promotion', 2: 'Promotion', 3: 'Promotion Playoff', 4: 'Promotion Playoff', 5: 'Promotion Playoff', 6: 'Promotion Playoff', 7: 'Promotion Playoff', 8: 'Promotion Playoff', 18: 'Relegation Playoff', 19: 'Relegation', 20: 'Relegation' },
   },
+  // 2025/26 France: 3 CL slots (1-2 direct + CL Qualifiers playoff), 1 EL,
+  // 1 ECL (cup-winner cascade may shift the ECL slot). Top-tier coefficient
+  // bonus seasons can shift this back to 4 CL slots; user can override.
   'Ligue 1': {
     league: 'Ligue 1', country: 'France', tier: 1, totalTeams: 18,
-    defaultRules: { 1: 'Champion', 2: 'Champions League Group Stage', 3: 'Champions League Group Stage', 4: 'Champions League Qualifiers', 5: 'Europa League Group Stage', 6: 'Conference League Qualifiers', 16: 'Relegation Playoff', 17: 'Relegation', 18: 'Relegation' },
+    defaultRules: { 1: 'Champion', 2: 'Champions League Group Stage', 3: 'Champions League Qualifiers', 4: 'Europa League Group Stage', 5: 'Conference League Qualifiers', 16: 'Relegation Playoff', 17: 'Relegation', 18: 'Relegation' },
   },
   'Ligue 2': {
     league: 'Ligue 2', country: 'France', tier: 2, totalTeams: 18,
