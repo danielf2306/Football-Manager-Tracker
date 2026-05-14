@@ -262,6 +262,7 @@ type LeagueFormat = {
   country: string;
   tier: 1 | 2 | 3;
   totalTeams: number;
+  totalMatches: number; // matches each team plays in a full league season
   playoffSplit?: {
     triggerAfterMatches: number;  // when any team has played >= this, split
     topSize: number;
@@ -271,8 +272,20 @@ type LeagueFormat = {
     topAccent: 'emerald' | 'amber';
     bottomAccent: 'rose' | 'orange';
   };
+  milestones?: number[]; // override automatic milestones (e.g. Ligat Ha'Al uses phase boundaries)
   defaultRules: Record<number, string>;  // position → label
 };
+
+// Compute four upload checkpoints per league season:
+// roughly the quarter / half / three-quarter / full marks of a season,
+// unless the format declares an explicit milestones array (Ligat Ha'Al
+// uses phase boundaries: 10 / 20 / 26 (end of regular) / 36 (end of
+// playoff)).
+function milestonesForFormat(fmt: LeagueFormat): number[] {
+  if (fmt.milestones && fmt.milestones.length > 0) return fmt.milestones;
+  const t = fmt.totalMatches;
+  return [Math.round(t / 4), Math.round(t / 2), Math.round((t * 3) / 4), t];
+}
 
 // Per-league defaults verified against the 2025/26 season structure.
 // `totalTeams` is the league's current team count.
@@ -292,67 +305,68 @@ const LEAGUE_FORMATS: Record<string, LeagueFormat> = {
   // shift season-to-season with the UEFA coefficient; the user can always
   // override per-season.
   "Ligat Ha'Al": {
-    league: "Ligat Ha'Al", country: 'Israel', tier: 1, totalTeams: 14,
+    league: "Ligat Ha'Al", country: 'Israel', tier: 1, totalTeams: 14, totalMatches: 36,
     playoffSplit: { triggerAfterMatches: 26, topSize: 6, bottomSize: 8, topLabel: 'Championship Playoff (Top 6)', bottomLabel: 'Relegation Playoff (Bottom 8)', topAccent: 'emerald', bottomAccent: 'rose' },
+    milestones: [10, 20, 26, 36],
     defaultRules: { 1: 'Champion', 2: 'Europa League Qualifiers', 3: 'Conference League Qualifiers', 4: 'Conference League Qualifiers', 13: 'Relegation', 14: 'Relegation' },
   },
   'Liga Leumit': {
-    league: 'Liga Leumit', country: 'Israel', tier: 2, totalTeams: 16,
+    league: 'Liga Leumit', country: 'Israel', tier: 2, totalTeams: 16, totalMatches: 30,
     defaultRules: { 1: 'Promotion', 2: 'Promotion', 3: 'Promotion Playoff', 15: 'Relegation', 16: 'Relegation' },
   },
   'Premier League': {
-    league: 'Premier League', country: 'England', tier: 1, totalTeams: 20,
+    league: 'Premier League', country: 'England', tier: 1, totalTeams: 20, totalMatches: 38,
     defaultRules: { 1: 'Champion', 2: 'Champions League Group Stage', 3: 'Champions League Group Stage', 4: 'Champions League Group Stage', 5: 'Europa League Group Stage', 6: 'Conference League Qualifiers', 18: 'Relegation', 19: 'Relegation', 20: 'Relegation' },
   },
   'Championship': {
-    league: 'Championship', country: 'England', tier: 2, totalTeams: 24,
+    league: 'Championship', country: 'England', tier: 2, totalTeams: 24, totalMatches: 46,
     defaultRules: { 1: 'Promotion', 2: 'Promotion', 3: 'Promotion Playoff', 4: 'Promotion Playoff', 5: 'Promotion Playoff', 6: 'Promotion Playoff', 22: 'Relegation', 23: 'Relegation', 24: 'Relegation' },
   },
   'League One': {
-    league: 'League One', country: 'England', tier: 3, totalTeams: 24,
+    league: 'League One', country: 'England', tier: 3, totalTeams: 24, totalMatches: 46,
     defaultRules: { 1: 'Promotion', 2: 'Promotion', 3: 'Promotion Playoff', 4: 'Promotion Playoff', 5: 'Promotion Playoff', 6: 'Promotion Playoff', 21: 'Relegation', 22: 'Relegation', 23: 'Relegation', 24: 'Relegation' },
   },
   'La Liga': {
-    league: 'La Liga', country: 'Spain', tier: 1, totalTeams: 20,
+    league: 'La Liga', country: 'Spain', tier: 1, totalTeams: 20, totalMatches: 38,
     defaultRules: { 1: 'Champion', 2: 'Champions League Group Stage', 3: 'Champions League Group Stage', 4: 'Champions League Group Stage', 5: 'Europa League Group Stage', 6: 'Conference League Qualifiers', 18: 'Relegation', 19: 'Relegation', 20: 'Relegation' },
   },
   'La Liga 2': {
-    league: 'La Liga 2', country: 'Spain', tier: 2, totalTeams: 22,
+    league: 'La Liga 2', country: 'Spain', tier: 2, totalTeams: 22, totalMatches: 42,
     defaultRules: { 1: 'Promotion', 2: 'Promotion', 3: 'Promotion Playoff', 4: 'Promotion Playoff', 5: 'Promotion Playoff', 6: 'Promotion Playoff', 19: 'Relegation', 20: 'Relegation', 21: 'Relegation', 22: 'Relegation' },
   },
   'Bundesliga': {
-    league: 'Bundesliga', country: 'Germany', tier: 1, totalTeams: 18,
+    league: 'Bundesliga', country: 'Germany', tier: 1, totalTeams: 18, totalMatches: 34,
     defaultRules: { 1: 'Champion', 2: 'Champions League Group Stage', 3: 'Champions League Group Stage', 4: 'Champions League Group Stage', 5: 'Europa League Group Stage', 6: 'Conference League Qualifiers', 16: 'Relegation Playoff', 17: 'Relegation', 18: 'Relegation' },
   },
   '2. Bundesliga': {
-    league: '2. Bundesliga', country: 'Germany', tier: 2, totalTeams: 18,
+    league: '2. Bundesliga', country: 'Germany', tier: 2, totalTeams: 18, totalMatches: 34,
     defaultRules: { 1: 'Promotion', 2: 'Promotion', 3: 'Promotion Playoff', 16: 'Relegation Playoff', 17: 'Relegation', 18: 'Relegation' },
   },
   '3. Liga': {
-    league: '3. Liga', country: 'Germany', tier: 3, totalTeams: 20,
+    league: '3. Liga', country: 'Germany', tier: 3, totalTeams: 20, totalMatches: 38,
     defaultRules: { 1: 'Promotion', 2: 'Promotion', 3: 'Promotion Playoff', 17: 'Relegation Playoff', 18: 'Relegation', 19: 'Relegation', 20: 'Relegation' },
   },
   'Serie A': {
-    league: 'Serie A', country: 'Italy', tier: 1, totalTeams: 20,
+    league: 'Serie A', country: 'Italy', tier: 1, totalTeams: 20, totalMatches: 38,
     defaultRules: { 1: 'Champion', 2: 'Champions League Group Stage', 3: 'Champions League Group Stage', 4: 'Champions League Group Stage', 5: 'Europa League Group Stage', 6: 'Conference League Qualifiers', 18: 'Relegation', 19: 'Relegation', 20: 'Relegation' },
   },
   'Serie B': {
-    league: 'Serie B', country: 'Italy', tier: 2, totalTeams: 20,
+    league: 'Serie B', country: 'Italy', tier: 2, totalTeams: 20, totalMatches: 38,
     defaultRules: { 1: 'Promotion', 2: 'Promotion', 3: 'Promotion Playoff', 4: 'Promotion Playoff', 5: 'Promotion Playoff', 6: 'Promotion Playoff', 7: 'Promotion Playoff', 8: 'Promotion Playoff', 18: 'Relegation Playoff', 19: 'Relegation', 20: 'Relegation' },
   },
   // 2025/26 France: 3 CL slots (1-2 direct + CL Qualifiers playoff), 1 EL,
   // 1 ECL (cup-winner cascade may shift the ECL slot). Top-tier coefficient
   // bonus seasons can shift this back to 4 CL slots; user can override.
   'Ligue 1': {
-    league: 'Ligue 1', country: 'France', tier: 1, totalTeams: 18,
+    league: 'Ligue 1', country: 'France', tier: 1, totalTeams: 18, totalMatches: 34,
     defaultRules: { 1: 'Champion', 2: 'Champions League Group Stage', 3: 'Champions League Qualifiers', 4: 'Europa League Group Stage', 5: 'Conference League Qualifiers', 16: 'Relegation Playoff', 17: 'Relegation', 18: 'Relegation' },
   },
   'Ligue 2': {
-    league: 'Ligue 2', country: 'France', tier: 2, totalTeams: 18,
+    league: 'Ligue 2', country: 'France', tier: 2, totalTeams: 18, totalMatches: 34,
     defaultRules: { 1: 'Promotion', 2: 'Promotion', 3: 'Promotion Playoff', 16: 'Relegation Playoff', 17: 'Relegation', 18: 'Relegation' },
   },
   'Championnat National': {
-    league: 'Championnat National', country: 'France', tier: 3, totalTeams: 18,
+    league: 'Championnat National', country: 'France', tier: 3, totalTeams: 18, totalMatches: 34,
     defaultRules: { 1: 'Promotion', 2: 'Promotion', 3: 'Promotion Playoff', 16: 'Relegation', 17: 'Relegation', 18: 'Relegation' },
   },
 };
@@ -1155,11 +1169,12 @@ const LEAGUE_QUAL_OPTIONS = [
   'Relegation',
 ];
 
-function LeagueTableUploadModal({ seasonName, leagueName, leagueTier, totalTeams, defaultRules, leagueMatchCount, existingCheckpoints, existingRules, uploading, onClose, onUpload }: {
+function LeagueTableUploadModal({ seasonName, leagueName, leagueTier, totalTeams, milestones, defaultRules, leagueMatchCount, existingCheckpoints, existingRules, uploading, onClose, onUpload }: {
   seasonName: string;
   leagueName: string;
   leagueTier: 1 | 2 | 3;
   totalTeams: number;
+  milestones: number[];
   defaultRules: Record<number, string>;
   leagueMatchCount: number;
   existingCheckpoints: number[];
@@ -1175,7 +1190,7 @@ function LeagueTableUploadModal({ seasonName, leagueName, leagueTier, totalTeams
     : ['None', 'Promotion', 'Promotion Playoff', 'Relegation Playoff', 'Relegation'];
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
-  const MILESTONES = [10, 20, 30, 36];
+  const MILESTONES = milestones;
   // Default to the highest milestone the user has reached that isn't already uploaded,
   // falling back to the current match count.
   const defaultMilestone = (() => {
@@ -5746,6 +5761,7 @@ export default function App() {
             leagueName={fmt.league}
             leagueTier={fmt.tier}
             totalTeams={fmt.totalTeams}
+            milestones={milestonesForFormat(fmt)}
             defaultRules={fmt.defaultRules}
             leagueMatchCount={matches.filter(m => m.competition === activeLeague).length}
             existingCheckpoints={leagueTableSnapshots.map((s: any) => s.matches_played_at_upload)}
@@ -14937,7 +14953,7 @@ export default function App() {
               const activeLeague = selectedSeason.league_name || byMatches || teamLeagueGuess || "Ligat Ha'Al";
               const leagueFormat = LEAGUE_FORMATS[activeLeague] || LEAGUE_FORMATS["Ligat Ha'Al"];
               const leagueMatchCount = matches.filter(m => m.competition === activeLeague).length;
-              const MILESTONES = [10, 20, 30, 36];
+              const MILESTONES = milestonesForFormat(leagueFormat);
               // Highest milestone the user has already uploaded for this season
               const latestUploadedMilestone = leagueTableSnapshots.reduce((acc: number, s: any) => Math.max(acc, Number(s.matches_played_at_upload) || 0), 0);
               // Only nag about a milestone that is HIGHER than anything uploaded yet
