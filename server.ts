@@ -6918,7 +6918,7 @@ app.get('/api/seasons/:id/achievements', async (req, res) => {
     });
 
     const topScorer = Object.entries(playerTotals).reduce((best, [name, p]) => p.goals > (best?.goals || 0) ? { name, ...p } : best, null as any);
-    const topAssister = Object.entries(playerTotals).reduce((best, [name, p]) => p.assists > (best?.goals || 0) ? { name, ...p } : best, null as any);
+    const topAssister = Object.entries(playerTotals).reduce((best, [name, p]) => p.assists > (best?.assists || 0) ? { name, ...p } : best, null as any);
 
     if (topScorer) {
       achievements.push({ id: 'scorer_20', title: 'Prolific Striker', description: `A player scores 20+ goals (${topScorer.name}: ${topScorer.goals})`, icon: 'target', unlocked: topScorer.goals >= 20, progress: topScorer.goals, target: 20 });
@@ -7329,18 +7329,6 @@ async function startServer() {
   startupLog('[startup] Initializing database...');
   db = await initDb();
   startupLog('[startup] Database initialized successfully');
-
-  // Keep-alive: ping the DB every 3 minutes so Neon never scales to zero
-  if (process.env.DATABASE_URL) {
-    setInterval(async () => {
-      try {
-        await db.get('SELECT 1 AS ok');
-      } catch (err: any) {
-        console.warn('[keepalive] DB ping failed:', err.message);
-      }
-    }, 3 * 60 * 1000);
-    startupLog('[keepalive] DB keep-alive started (3 min interval)');
-  }
 
   // Keep-alive: ping the DB every 3 minutes so Neon never scales to zero
   if (process.env.DATABASE_URL) {

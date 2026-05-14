@@ -763,6 +763,7 @@ function CompetitionEditor({ initial, onSave, onCancel, theme, seasons, currentS
   const copyFromSeason = async (seasonId: number) => {
     try {
       const res = await fetch(`/api/seasons/${seasonId}/competitions`);
+      if (!res.ok) return;
       const comps = await res.json();
       const compNames: string[] = comps.map((c: any) => c.competition);
       if (compNames.length === 0) {
@@ -3307,6 +3308,7 @@ export default function App() {
     if (!tn) return;
     try {
       const res = await fetch(`/api/teams/${encodeURIComponent(tn)}/rivals`);
+      if (!res.ok) return;
       const data = await res.json();
       setRivalsData(data);
     } catch (e) { console.error('Failed to fetch rivals:', e); }
@@ -3322,6 +3324,7 @@ export default function App() {
       if (opts?.competition && opts.competition !== 'All') params.set('competition', opts.competition);
       const qs = params.toString() ? `?${params.toString()}` : '';
       const res = await fetch(`/api/teams/${encodeURIComponent(tn)}/clutch-players${qs}`);
+      if (!res.ok) return;
       const data = await res.json();
       setClutchData(data);
     } catch (e) { console.error('Failed to fetch clutch players:', e); }
@@ -3333,6 +3336,7 @@ export default function App() {
     setLoadingPowerRankings(true);
     try {
       const res = await fetch(`/api/seasons/${selectedSeason.id}/power-rankings`);
+      if (!res.ok) return;
       const data = await res.json();
       setPowerRankingsData(data);
     } catch (e) { console.error('Failed to fetch power rankings:', e); }
@@ -3345,6 +3349,7 @@ export default function App() {
     setLoadingComparison(true);
     try {
       const res = await fetch(`/api/seasons/compare?ids=${ids.join(',')}`);
+      if (!res.ok) return;
       const data = await res.json();
       setSeasonComparisonData(data);
     } catch (e) { console.error('Failed to fetch season comparison:', e); }
@@ -3357,6 +3362,7 @@ export default function App() {
     try {
       const compParam = selectedCompetition !== 'All' ? `?competition=${encodeURIComponent(selectedCompetition)}` : '';
       const res = await fetch(`/api/seasons/${selectedSeason.id}/goal-partnerships${compParam}`);
+      if (!res.ok) return;
       const data = await res.json();
       setGoalPartnershipsData(data);
     } catch (e) { console.error('Failed to fetch goal partnerships:', e); }
@@ -3366,6 +3372,7 @@ export default function App() {
   const fetchPlayerComparison = async (playerName: string) => {
     try {
       const res = await fetch(`/api/players/${encodeURIComponent(playerName)}/seasons`);
+      if (!res.ok) return;
       const data = await res.json();
       setPlayerComparisonData(data);
       setPlayerComparisonName(playerName);
@@ -3379,6 +3386,7 @@ export default function App() {
     setLoadingAchievements(true);
     try {
       const res = await fetch(`/api/seasons/${selectedSeason.id}/achievements`);
+      if (!res.ok) return;
       const data = await res.json();
       setAchievementsData(data);
     } catch (e) { console.error('Failed to fetch achievements:', e); }
@@ -3393,6 +3401,7 @@ export default function App() {
       const raceData: any[] = [];
       for (const season of seasons) {
         const res = await fetch(`/api/seasons/${season.id}/stats`);
+        if (!res.ok) continue;
         const data = await res.json();
         if (data.matches && data.matches.length > 0) {
           const sortedM = [...data.matches].sort((a: any, b: any) => new Date(a.match_date).getTime() - new Date(b.match_date).getTime());
@@ -3417,6 +3426,7 @@ export default function App() {
     setLoadingScoutReport(true);
     try {
       const res = await fetch(`/api/scout-report?teamName=${encodeURIComponent(teamName)}&opponent=${encodeURIComponent(opponent)}`);
+      if (!res.ok) return;
       const data = await res.json();
       setScoutReportData(data);
     } catch (e) { console.error('Failed to fetch scout report:', e); }
