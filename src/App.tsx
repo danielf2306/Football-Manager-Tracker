@@ -86,6 +86,7 @@ const COUNTRIES: Record<string, CountryEntry> = {
     flag: '🇮🇱',
     leagues: {
       "Ligat Ha'Al": ['Maccabi Haifa', 'Maccabi Tel Aviv', 'Hapoel Tel Aviv', 'Beitar Jerusalem', 'Hapoel Beer Sheva', 'Maccabi Petah Tikva', 'Hapoel Haifa', 'Bnei Yehuda', 'Maccabi Netanya', 'Ironi Kiryat Shmona', 'Hapoel Jerusalem', 'Hapoel Hadera', 'FC Ashdod', 'Sektzia Nes Tziona'],
+      'Liga Leumit': ["Hapoel Ra'anana", 'Hapoel Ramat Gan', 'Hapoel Acre', 'Hapoel Kfar Saba', 'Hapoel Umm al-Fahm', 'Bnei Reineh', 'Hapoel Nof HaGalil', 'Ironi Tiberias', 'Hapoel Petah Tikva', 'Hapoel Afula', 'Maccabi Kabilio Jaffa', 'Maccabi Bnei Reineh', 'Hapoel Iksal', 'Hapoel Bnei Lod', 'Maccabi Yavne', 'Beitar Tel Aviv'],
     },
     cups: ['State Cup', 'Toto Cup'],
     superCups: ['Super Cup'],
@@ -95,6 +96,7 @@ const COUNTRIES: Record<string, CountryEntry> = {
     leagues: {
       'Premier League': ['Arsenal', 'Aston Villa', 'Bournemouth', 'Brentford', 'Brighton', 'Burnley', 'Chelsea', 'Crystal Palace', 'Everton', 'Fulham', 'Leeds United', 'Liverpool', 'Manchester City', 'Manchester United', 'Newcastle United', 'Nottingham Forest', 'Sunderland', 'Tottenham', 'West Ham', 'Wolverhampton'],
       'Championship': ['Birmingham City', 'Blackburn Rovers', 'Bristol City', 'Charlton Athletic', 'Coventry City', 'Derby County', 'Hull City', 'Ipswich Town', 'Leicester City', 'Middlesbrough', 'Millwall', 'Norwich City', 'Oxford United', 'Portsmouth', 'Preston North End', 'Queens Park Rangers', 'Sheffield United', 'Sheffield Wednesday', 'Southampton', 'Stoke City', 'Swansea City', 'Watford', 'West Bromwich Albion', 'Wrexham'],
+      'League One': ['AFC Wimbledon', 'Barnsley', 'Blackpool', 'Bolton Wanderers', 'Bradford City', 'Burton Albion', 'Cardiff City', 'Doncaster Rovers', 'Exeter City', 'Huddersfield Town', 'Leyton Orient', 'Lincoln City', 'Luton Town', 'Mansfield Town', 'Northampton Town', 'Peterborough United', 'Plymouth Argyle', 'Port Vale', 'Reading', 'Rotherham United', 'Stevenage', 'Stockport County', 'Wigan Athletic', 'Wycombe Wanderers'],
     },
     cups: ['FA Cup', 'EFL Cup'],
     superCups: ['Community Shield'],
@@ -113,6 +115,7 @@ const COUNTRIES: Record<string, CountryEntry> = {
     leagues: {
       'Bundesliga': ['Bayern Munich', 'Borussia Dortmund', 'RB Leipzig', 'Bayer Leverkusen', 'Eintracht Frankfurt', 'VfB Stuttgart', 'Borussia Monchengladbach', 'Werder Bremen', 'Wolfsburg', 'Hoffenheim', 'Mainz', 'Freiburg', 'Augsburg', 'Union Berlin', 'St. Pauli', 'Heidenheim', '1. FC Koln', 'Hamburger SV'],
       '2. Bundesliga': ['1. FC Kaiserslautern', '1. FC Magdeburg', '1. FC Nurnberg', 'Arminia Bielefeld', 'Bochum', 'Darmstadt 98', 'Dynamo Dresden', 'Eintracht Braunschweig', 'Elversberg', 'Fortuna Dusseldorf', 'Greuther Furth', 'Hannover 96', 'Hertha BSC', 'Holstein Kiel', 'Karlsruher SC', 'Paderborn 07', 'Preussen Munster', 'Schalke 04'],
+      '3. Liga': ['Alemannia Aachen', 'Energie Cottbus', 'Erzgebirge Aue', 'FC Ingolstadt', 'FC Saarbrucken', 'Hansa Rostock', 'Jahn Regensburg', 'MSV Duisburg', 'Rot-Weiss Essen', 'SC Verl', 'SpVgg Unterhaching', 'SSV Ulm', 'TSV 1860 Munich', 'TSV Havelse', 'Viktoria Koln', 'VfB Stuttgart II', 'VfL Osnabruck', 'Waldhof Mannheim', 'Wehen Wiesbaden', 'Borussia Dortmund II'],
     },
     cups: ['DFB-Pokal'],
     superCups: ['DFL-Supercup'],
@@ -131,6 +134,7 @@ const COUNTRIES: Record<string, CountryEntry> = {
     leagues: {
       'Ligue 1': ['Paris Saint-Germain', 'Marseille', 'Lyon', 'Monaco', 'Lille', 'Lens', 'Nice', 'Strasbourg', 'Brest', 'Nantes', 'Rennes', 'Toulouse', 'Auxerre', 'Angers', 'Le Havre', 'Lorient', 'Paris FC', 'Metz'],
       'Ligue 2': ['Amiens', 'Annecy', 'Bastia', 'Boulogne', 'Clermont', 'Dunkerque', 'Grenoble', 'Guingamp', 'Laval', 'Le Mans', 'Montpellier', 'Nancy', 'Pau', 'Red Star', 'Reims', 'Rodez', 'Saint-Etienne', 'Troyes'],
+      'Championnat National': ['Aubagne', 'Bourg-en-Bresse', 'Concarneau', 'Dijon', 'Marignane Gignac', 'Martigues', 'Nimes', 'Orleans', 'Paris 13 Atletico', 'Quevilly-Rouen', 'Rouen', 'Sochaux', 'Valenciennes', 'Versailles', 'Villefranche'],
     },
     cups: ['Coupe de France'],
     superCups: ['Trophée des Champions'],
@@ -237,6 +241,10 @@ const LEAGUE_FORMATS: Record<string, LeagueFormat> = {
     playoffSplit: { triggerAfterMatches: 26, topSize: 6, bottomSize: 8, topLabel: 'Championship Playoff (Top 6)', bottomLabel: 'Relegation Playoff (Bottom 8)', topAccent: 'emerald', bottomAccent: 'rose' },
     defaultRules: { 1: 'Champion', 2: 'Champions League Qualifiers', 3: 'Europa League Qualifiers', 4: 'Europa League Qualifiers', 5: 'Conference League Qualifiers', 13: 'Relegation', 14: 'Relegation' },
   },
+  'Liga Leumit': {
+    league: 'Liga Leumit', country: 'Israel', tier: 2, totalTeams: 16,
+    defaultRules: { 1: 'Promotion', 2: 'Promotion', 3: 'Promotion Playoff', 15: 'Relegation', 16: 'Relegation' },
+  },
   'Premier League': {
     league: 'Premier League', country: 'England', tier: 1, totalTeams: 20,
     defaultRules: { 1: 'Champion', 2: 'Champions League Group Stage', 3: 'Champions League Group Stage', 4: 'Champions League Group Stage', 5: 'Europa League Group Stage', 6: 'Conference League Qualifiers', 18: 'Relegation', 19: 'Relegation', 20: 'Relegation' },
@@ -244,6 +252,10 @@ const LEAGUE_FORMATS: Record<string, LeagueFormat> = {
   'Championship': {
     league: 'Championship', country: 'England', tier: 2, totalTeams: 24,
     defaultRules: { 1: 'Promotion', 2: 'Promotion', 3: 'Promotion Playoff', 4: 'Promotion Playoff', 5: 'Promotion Playoff', 6: 'Promotion Playoff', 22: 'Relegation', 23: 'Relegation', 24: 'Relegation' },
+  },
+  'League One': {
+    league: 'League One', country: 'England', tier: 3, totalTeams: 24,
+    defaultRules: { 1: 'Promotion', 2: 'Promotion', 3: 'Promotion Playoff', 4: 'Promotion Playoff', 5: 'Promotion Playoff', 6: 'Promotion Playoff', 21: 'Relegation', 22: 'Relegation', 23: 'Relegation', 24: 'Relegation' },
   },
   'La Liga': {
     league: 'La Liga', country: 'Spain', tier: 1, totalTeams: 20,
@@ -261,6 +273,10 @@ const LEAGUE_FORMATS: Record<string, LeagueFormat> = {
     league: '2. Bundesliga', country: 'Germany', tier: 2, totalTeams: 18,
     defaultRules: { 1: 'Promotion', 2: 'Promotion', 3: 'Promotion Playoff', 16: 'Relegation Playoff', 17: 'Relegation', 18: 'Relegation' },
   },
+  '3. Liga': {
+    league: '3. Liga', country: 'Germany', tier: 3, totalTeams: 20,
+    defaultRules: { 1: 'Promotion', 2: 'Promotion', 3: 'Promotion Playoff', 17: 'Relegation Playoff', 18: 'Relegation', 19: 'Relegation', 20: 'Relegation' },
+  },
   'Serie A': {
     league: 'Serie A', country: 'Italy', tier: 1, totalTeams: 20,
     defaultRules: { 1: 'Champion', 2: 'Champions League Group Stage', 3: 'Champions League Group Stage', 4: 'Champions League Group Stage', 5: 'Europa League Group Stage', 6: 'Conference League Qualifiers', 18: 'Relegation', 19: 'Relegation', 20: 'Relegation' },
@@ -276,6 +292,10 @@ const LEAGUE_FORMATS: Record<string, LeagueFormat> = {
   'Ligue 2': {
     league: 'Ligue 2', country: 'France', tier: 2, totalTeams: 18,
     defaultRules: { 1: 'Promotion', 2: 'Promotion', 3: 'Promotion Playoff', 16: 'Relegation Playoff', 17: 'Relegation', 18: 'Relegation' },
+  },
+  'Championnat National': {
+    league: 'Championnat National', country: 'France', tier: 3, totalTeams: 18,
+    defaultRules: { 1: 'Promotion', 2: 'Promotion', 3: 'Promotion Playoff', 16: 'Relegation', 17: 'Relegation', 18: 'Relegation' },
   },
 };
 

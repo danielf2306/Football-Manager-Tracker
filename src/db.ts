@@ -540,6 +540,8 @@ const KNOWN_CLUBS_SEED: { name: string; league: string; country: string }[] = [
   ...['Arsenal', 'Aston Villa', 'Bournemouth', 'Brentford', 'Brighton', 'Chelsea', 'Crystal Palace', 'Everton', 'Fulham', 'Ipswich Town', 'Leicester City', 'Liverpool', 'Manchester City', 'Manchester United', 'Newcastle United', 'Nottingham Forest', 'Southampton', 'Tottenham', 'West Ham', 'Wolverhampton'].map(n => ({ name: n, league: 'Premier League', country: 'England' })),
   // Championship (England — 2025/26)
   ...['Birmingham City', 'Blackburn Rovers', 'Bristol City', 'Charlton Athletic', 'Coventry City', 'Derby County', 'Hull City', 'Ipswich Town', 'Leicester City', 'Middlesbrough', 'Millwall', 'Norwich City', 'Oxford United', 'Portsmouth', 'Preston North End', 'Queens Park Rangers', 'Sheffield United', 'Sheffield Wednesday', 'Southampton', 'Stoke City', 'Swansea City', 'Watford', 'West Bromwich Albion', 'Wrexham'].map(n => ({ name: n, league: 'Championship', country: 'England' })),
+  // League One (England — 2025/26)
+  ...['AFC Wimbledon', 'Barnsley', 'Blackpool', 'Bolton Wanderers', 'Bradford City', 'Burton Albion', 'Cardiff City', 'Doncaster Rovers', 'Exeter City', 'Huddersfield Town', 'Leyton Orient', 'Lincoln City', 'Luton Town', 'Mansfield Town', 'Northampton Town', 'Peterborough United', 'Plymouth Argyle', 'Port Vale', 'Reading', 'Rotherham United', 'Stevenage', 'Stockport County', 'Wigan Athletic', 'Wycombe Wanderers'].map(n => ({ name: n, league: 'League One', country: 'England' })),
   // La Liga (Spain)
   ...['Atletico Madrid', 'Athletic Bilbao', 'Barcelona', 'Real Betis', 'Celta Vigo', 'Espanyol', 'Getafe', 'Girona', 'Las Palmas', 'Leganes', 'Mallorca', 'Osasuna', 'Rayo Vallecano', 'Real Madrid', 'Real Sociedad', 'Sevilla', 'Valencia', 'Real Valladolid', 'Villarreal', 'Deportivo Alaves'].map(n => ({ name: n, league: 'La Liga', country: 'Spain' })),
   // La Liga 2 (Spain — 2025/26)
@@ -548,6 +550,8 @@ const KNOWN_CLUBS_SEED: { name: string; league: string; country: string }[] = [
   ...['Augsburg', 'Bayer Leverkusen', 'Bayern Munich', 'Borussia Dortmund', 'Borussia Monchengladbach', 'Eintracht Frankfurt', 'Freiburg', 'Heidenheim', 'Hoffenheim', 'Holstein Kiel', 'Mainz', 'RB Leipzig', 'St. Pauli', 'Stuttgart', 'Union Berlin', 'Werder Bremen', 'Wolfsburg', 'Bochum'].map(n => ({ name: n, league: 'Bundesliga', country: 'Germany' })),
   // 2. Bundesliga (Germany — 2025/26)
   ...['1. FC Kaiserslautern', '1. FC Magdeburg', '1. FC Nurnberg', 'Arminia Bielefeld', 'Bochum', 'Darmstadt 98', 'Dynamo Dresden', 'Eintracht Braunschweig', 'Elversberg', 'Fortuna Dusseldorf', 'Greuther Furth', 'Hannover 96', 'Hertha BSC', 'Holstein Kiel', 'Karlsruher SC', 'Paderborn 07', 'Preussen Munster', 'Schalke 04'].map(n => ({ name: n, league: '2. Bundesliga', country: 'Germany' })),
+  // 3. Liga (Germany — 2025/26)
+  ...['Alemannia Aachen', 'Energie Cottbus', 'Erzgebirge Aue', 'FC Ingolstadt', 'FC Saarbrucken', 'Hansa Rostock', 'Jahn Regensburg', 'MSV Duisburg', 'Rot-Weiss Essen', 'SC Verl', 'SpVgg Unterhaching', 'SSV Ulm', 'TSV 1860 Munich', 'TSV Havelse', 'Viktoria Koln', 'VfB Stuttgart II', 'VfL Osnabruck', 'Waldhof Mannheim', 'Wehen Wiesbaden', 'Borussia Dortmund II'].map(n => ({ name: n, league: '3. Liga', country: 'Germany' })),
   // Serie A (Italy)
   ...['AC Milan', 'Atalanta', 'Bologna', 'Cagliari', 'Como', 'Empoli', 'Fiorentina', 'Genoa', 'Hellas Verona', 'Inter Milan', 'Juventus', 'Lazio', 'Lecce', 'Monza', 'Napoli', 'Parma', 'Roma', 'Torino', 'Udinese', 'Venezia'].map(n => ({ name: n, league: 'Serie A', country: 'Italy' })),
   // Serie B (Italy — 2025/26)
@@ -556,6 +560,8 @@ const KNOWN_CLUBS_SEED: { name: string; league: string; country: string }[] = [
   ...['Angers', 'Auxerre', 'Brest', 'Le Havre', 'Lens', 'Lille', 'Lyon', 'Marseille', 'Monaco', 'Montpellier', 'Nantes', 'Nice', 'Paris Saint-Germain', 'Reims', 'Rennes', 'Saint-Etienne', 'Strasbourg', 'Toulouse'].map(n => ({ name: n, league: 'Ligue 1', country: 'France' })),
   // Ligue 2 (France — 2025/26)
   ...['Amiens', 'Annecy', 'Bastia', 'Boulogne', 'Clermont', 'Dunkerque', 'Grenoble', 'Guingamp', 'Laval', 'Le Mans', 'Montpellier', 'Nancy', 'Pau', 'Red Star', 'Reims', 'Rodez', 'Saint-Etienne', 'Troyes'].map(n => ({ name: n, league: 'Ligue 2', country: 'France' })),
+  // Championnat National (France — 2025/26)
+  ...['Aubagne', 'Bourg-en-Bresse', 'Concarneau', 'Dijon', 'Marignane Gignac', 'Martigues', 'Nimes', 'Orleans', 'Paris 13 Atletico', 'Quevilly-Rouen', 'Rouen', 'Sochaux', 'Valenciennes', 'Versailles', 'Villefranche'].map(n => ({ name: n, league: 'Championnat National', country: 'France' })),
   // Eredivisie (Netherlands)
   ...['Ajax', 'AZ Alkmaar', 'Feyenoord', 'PSV Eindhoven', 'FC Twente', 'FC Utrecht', 'Sparta Rotterdam', 'Go Ahead Eagles', 'Heerenveen', 'NEC Nijmegen', 'PEC Zwolle', 'Heracles Almelo', 'Fortuna Sittard', 'RKC Waalwijk', 'Willem II', 'NAC Breda', 'Almere City', 'Groningen'].map(n => ({ name: n, league: 'Eredivisie', country: 'Netherlands' })),
   // Primeira Liga (Portugal)
@@ -568,6 +574,8 @@ const KNOWN_CLUBS_SEED: { name: string; league: string; country: string }[] = [
   ...['Galatasaray', 'Fenerbahce', 'Besiktas', 'Trabzonspor', 'Istanbul Basaksehir', 'Antalyaspor', 'Adana Demirspor', 'Konyaspor', 'Alanyaspor', 'Sivasspor', 'Kasimpasa', 'Hatayspor', 'Kayserispor', 'Gaziantep', 'Rizespor', 'Samsunspor', 'Pendikspor', 'Fatih Karagumruk'].map(n => ({ name: n, league: 'Turkish Süper Lig', country: 'Turkey' })),
   // Israeli Premier League
   ...['מכבי חיפה', 'מכבי תל אביב', 'הפועל באר שבע', 'בית"ר ירושלים', 'הפועל תל אביב', 'מכבי נתניה', 'הפועל חיפה', 'עירוני קריית שמונה', 'בני סכנין', 'מכבי פתח תקווה', 'הפועל ירושלים', 'מ.ס אשדוד', 'הפועל חדרה', 'הפועל פתח תקווה', 'בני יהודה', 'עירוני טבריה'].map(n => ({ name: n, league: "Ligat Ha'Al", country: 'Israel' })),
+  // Liga Leumit (Israel — 2nd tier)
+  ...["Hapoel Ra'anana", 'Hapoel Ramat Gan', 'Hapoel Acre', 'Hapoel Kfar Saba', 'Hapoel Umm al-Fahm', 'Bnei Reineh', 'Hapoel Nof HaGalil', 'Ironi Tiberias', 'Hapoel Petah Tikva', 'Hapoel Afula', 'Maccabi Kabilio Jaffa', 'Maccabi Bnei Reineh', 'Hapoel Iksal', 'Hapoel Bnei Lod', 'Maccabi Yavne', 'Beitar Tel Aviv'].map(n => ({ name: n, league: 'Liga Leumit', country: 'Israel' })),
 ];
 
 const STADIUMS_SEED: { name: string; city: string; country: string; capacity: number; team_name: string | null }[] = [
