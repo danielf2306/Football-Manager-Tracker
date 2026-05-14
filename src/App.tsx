@@ -1136,8 +1136,12 @@ const LEAGUE_QUAL_OPTIONS = [
   'Relegation',
 ];
 
-function LeagueTableUploadModal({ seasonName, leagueMatchCount, existingCheckpoints, existingRules, uploading, onClose, onUpload }: {
+function LeagueTableUploadModal({ seasonName, leagueName, leagueTier, totalTeams, defaultRules, leagueMatchCount, existingCheckpoints, existingRules, uploading, onClose, onUpload }: {
   seasonName: string;
+  leagueName: string;
+  leagueTier: 1 | 2 | 3;
+  totalTeams: number;
+  defaultRules: Record<number, string>;
   leagueMatchCount: number;
   existingCheckpoints: number[];
   existingRules: Record<number, string>;
@@ -1145,6 +1149,11 @@ function LeagueTableUploadModal({ seasonName, leagueMatchCount, existingCheckpoi
   onClose: () => void;
   onUpload: (file: File, matchesPlayed: number, label: string | undefined, qualRules: Record<number, string>) => void;
 }) {
+  // League-tier-aware option list: tier-1 leagues use the European-qualification set,
+  // tier-2/3 use Promotion / Promotion Playoff / Relegation Playoff / Relegation.
+  const qualOptions = leagueTier === 1
+    ? ['None', 'Champion', 'Champions League Group Stage', 'Champions League Qualifiers', 'Europa League Group Stage', 'Europa League Qualifiers', 'Conference League Group Stage', 'Conference League Qualifiers', 'Relegation Playoff', 'Relegation']
+    : ['None', 'Promotion', 'Promotion Playoff', 'Relegation Playoff', 'Relegation'];
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const MILESTONES = [10, 20, 30, 36];
@@ -1161,15 +1170,10 @@ function LeagueTableUploadModal({ seasonName, leagueMatchCount, existingCheckpoi
   // Group Stage depending on the league's UEFA coefficient that season).
   const [qualRules, setQualRules] = useState<Record<number, string>>(() => {
     const rules: Record<number, string> = {};
-    for (let i = 1; i <= 14; i++) {
+    for (let i = 1; i <= totalTeams; i++) {
       if (existingRules[i]) rules[i] = existingRules[i];
+      else if (defaultRules[i]) rules[i] = defaultRules[i];
     }
-    if (!rules[1]) rules[1] = 'Champions League Qualifiers';
-    if (!rules[2]) rules[2] = 'Champions League Qualifiers';
-    if (!rules[3]) rules[3] = 'Europa League Qualifiers';
-    if (!rules[4]) rules[4] = 'Conference League Qualifiers';
-    if (!rules[13]) rules[13] = 'Relegation';
-    if (!rules[14]) rules[14] = 'Relegation';
     return rules;
   });
 
@@ -1190,7 +1194,7 @@ function LeagueTableUploadModal({ seasonName, leagueMatchCount, existingCheckpoi
         value={qualRules[position] || 'None'}
         onChange={e => setQualRules({ ...qualRules, [position]: e.target.value })}
       >
-        {LEAGUE_QUAL_OPTIONS.map(o => <option key={o} value={o}>{o}</option>)}
+        {qualOptions.map(o => <option key={o} value={o}>{o}</option>)}
       </select>
       <span className="text-[9px] text-gray-600 w-20 text-right shrink-0">{helpText}</span>
     </div>
@@ -1209,7 +1213,7 @@ function LeagueTableUploadModal({ seasonName, leagueMatchCount, existingCheckpoi
         <div className="h-px" style={{ background: 'linear-gradient(90deg,transparent,#a3e63555,transparent)' }} />
         <div className="p-5 space-y-4">
           <p className="text-xs text-gray-400">
-            Upload a screenshot of the Ligat Ha'Al standings table for <strong className="text-white">{seasonName}</strong>. Claude will extract every team's position, record, and points.
+            Upload a screenshot of the <strong className="text-white">{leagueName}</strong> standings table for <strong className="text-white">{seasonName}</strong>. Claude will extract every team's position, record, and points.
           </p>
           <div>
             <label className="text-[10px] text-gray-500 uppercase mb-1 block">Matches checkpoint</label>
@@ -1245,8 +1249,16 @@ function LeagueTableUploadModal({ seasonName, leagueMatchCount, existingCheckpoi
               <Trophy className="w-3.5 h-3.5 text-amber-400" />
               <span className="text-[10px] text-gray-400 uppercase font-semibold">Qualification rules (per position)</span>
             </div>
-            <p className="text-[9px] text-gray-600">Which competition does each position qualify for this season? Position 1 is the champion AND qualifies for Champions League.</p>
-            {Array.from({ length: 14 }, (_, i) => i + 1).map(pos => qualRow(pos, pos === 1 ? 'champion' : pos <= 4 ? `top ${pos}` : pos >= 13 ? 'drop zone' : ''))}
+            <p className="text-[9px] text-gray-600">
+              {leagueTier === 1
+                ? 'Which competition does each position qualify for this season? Position 1 is the champion AND qualifies for Champions League.'
+                : `Which outcome attaches to each position in ${leagueName} this season? Promotion goes up a tier; Relegation drops down a tier.`}
+            </p>
+            {Array.from({ length: totalTeams }, (_, i) => i + 1).map(pos => {
+              const def = defaultRules[pos];
+              const hint = def && def !== 'None' ? def : '';
+              return qualRow(pos, hint);
+            })}
           </div>
 
           <div>
@@ -5114,9 +5126,13 @@ export default function App() {
                       <div className="fixed inset-0 z-40" onClick={() => setShowHeaderSavesDropdown(false)} />
                       <div className="absolute top-full left-0 mt-1 z-50 min-w-[200px] rounded-xl border shadow-2xl overflow-hidden"
                         style={{ background: isDarkMode ? '#12121c' : '#ffffff', borderColor: isDarkMode ? '#1f2937' : '#e2e8f0' }}>
-                        <div className="px-3 py-2 text-[9px] uppercase tracking-widest font-bold border-b"
-                          style={{ color: isDarkMode ? '#4b5563' : '#94a3b8', borderColor: isDarkMode ? '#1f2937' : '#e2e8f0' }}>
-                          Switch save
+                        <div className="px-3 py-2 border-b" style={{ borderColor: isDarkMode ? '#1f2937' : '#e2e8f0' }}>
+                          <div className="text-[9px] uppercase tracking-widest font-bold" style={{ color: isDarkMode ? '#4b5563' : '#94a3b8' }}>
+                            Switch active save
+                          </div>
+                          <div className="text-[10px] mt-0.5" style={{ color: isDarkMode ? '#6b7280' : '#94a3b8' }}>
+                            App theme + data follow the selected save
+                          </div>
                         </div>
                         <div className="max-h-72 overflow-y-auto">
                           {otherSaves.map(s => {
@@ -5206,10 +5222,11 @@ export default function App() {
                     goBack();
                   }
                 }}
-                className="p-1.5 rounded-md text-white/80 hover:text-white hover:bg-white/10 transition-colors flex-shrink-0"
-                title="Back"
+                className="flex items-center gap-1 px-1.5 sm:px-2 py-1.5 rounded-md text-white/80 hover:text-white hover:bg-white/10 transition-colors flex-shrink-0"
+                title={selectedSave ? 'Back to all saves' : 'Close'}
               >
                 <ChevronLeft className="w-4 h-4 sm:w-5 sm:h-5" />
+                <span className="text-xs font-semibold hidden sm:inline">{selectedSave ? 'Saves' : 'Close'}</span>
               </button>
             )}
             {((selectedSeason && matches.length > 0) || (!selectedSeason && teamOverviewData)) && (
@@ -5690,17 +5707,36 @@ export default function App() {
       )}
 
       {/* League table upload modal */}
-      {showLeagueTableUploadModal && selectedSeason && (
-        <LeagueTableUploadModal
-          seasonName={selectedSeason.name}
-          leagueMatchCount={matches.filter(m => m.competition === "Ligat Ha'Al").length}
-          existingCheckpoints={leagueTableSnapshots.map((s: any) => s.matches_played_at_upload)}
-          existingRules={leagueQualRules}
-          uploading={uploadingLeagueTable}
-          onClose={() => setShowLeagueTableUploadModal(false)}
-          onUpload={uploadLeagueTableScreenshot}
-        />
-      )}
+      {showLeagueTableUploadModal && selectedSeason && (() => {
+        // Mirror the active-league detection from the league table renderer
+        // so the upload modal speaks about the right competition.
+        const compCounts: Record<string, number> = {};
+        matches.forEach(m => {
+          if (m.competition && LEAGUE_FORMATS[m.competition]) {
+            compCounts[m.competition] = (compCounts[m.competition] || 0) + 1;
+          }
+        });
+        const byMatches = Object.entries(compCounts).sort((a, b) => b[1] - a[1])[0]?.[0];
+        const teamCountryName = selectedSeason.team_name ? TEAM_COUNTRY_MAP[selectedSeason.team_name] : undefined;
+        const teamLeagueGuess = teamCountryName && selectedSeason.team_name ? detectTeamLeague(teamCountryName, selectedSeason.team_name) : null;
+        const activeLeague = selectedSeason.league_name || byMatches || teamLeagueGuess || "Ligat Ha'Al";
+        const fmt = LEAGUE_FORMATS[activeLeague] || LEAGUE_FORMATS["Ligat Ha'Al"];
+        return (
+          <LeagueTableUploadModal
+            seasonName={selectedSeason.name}
+            leagueName={fmt.league}
+            leagueTier={fmt.tier}
+            totalTeams={fmt.totalTeams}
+            defaultRules={fmt.defaultRules}
+            leagueMatchCount={matches.filter(m => m.competition === activeLeague).length}
+            existingCheckpoints={leagueTableSnapshots.map((s: any) => s.matches_played_at_upload)}
+            existingRules={leagueQualRules}
+            uploading={uploadingLeagueTable}
+            onClose={() => setShowLeagueTableUploadModal(false)}
+            onUpload={uploadLeagueTableScreenshot}
+          />
+        );
+      })()}
 
       {/* Team history modal (clicking on a team in the league table) */}
       {teamHistoryModal && (
