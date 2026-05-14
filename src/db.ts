@@ -39,6 +39,7 @@ const PG_SCHEMA = `
     team_name TEXT,
     team_color TEXT,
     tenure_id INTEGER,
+    league_name TEXT,
     FOREIGN KEY (tenure_id) REFERENCES tenures (id)
   );
 
@@ -379,6 +380,7 @@ const SQLITE_MIGRATIONS = [
   { sql: 'ALTER TABLE players ADD COLUMN departure_fee TEXT', label: 'departure_fee' },
   { sql: 'ALTER TABLE seasons ADD COLUMN is_ended INTEGER DEFAULT 0', label: 'is_ended' },
   { sql: 'ALTER TABLE seasons ADD COLUMN league_position INTEGER', label: 'league_position' },
+  { sql: 'ALTER TABLE seasons ADD COLUMN league_name TEXT', label: 'league_name' },
   { sql: 'ALTER TABLE match_player_stats ADD COLUMN position TEXT', label: 'mps_position' },
   { sql: 'ALTER TABLE players ADD COLUMN birth_date TEXT', label: 'birth_date' },
   { sql: 'ALTER TABLE players ADD COLUMN secondary_positions TEXT', label: 'secondary_positions' },
@@ -1330,6 +1332,13 @@ export async function initPgDb(): Promise<Db> {
   // Add tenure_id to seasons if missing (for existing PG databases)
   try {
     await db.run(`ALTER TABLE seasons ADD COLUMN IF NOT EXISTS tenure_id INTEGER REFERENCES tenures(id)`);
+  } catch (e: any) {
+    if (!e.message?.includes('already exists')) console.warn('[db] PG migration warning:', e.message);
+  }
+
+  // Add league_name to seasons (active league for the season — drives table format)
+  try {
+    await db.run(`ALTER TABLE seasons ADD COLUMN IF NOT EXISTS league_name TEXT`);
   } catch (e: any) {
     if (!e.message?.includes('already exists')) console.warn('[db] PG migration warning:', e.message);
   }
