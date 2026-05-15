@@ -2493,9 +2493,19 @@ export default function App() {
   const [showWhatIf, setShowWhatIf] = useState(false);
   const [whatIfChanges, setWhatIfChanges] = useState<Record<number, 'W' | 'D' | 'L' | null>>({});
 
+  // Most recently active non-archived save: prefer saves with real matches
+  // (last_match_at), then fall back to whichever was most recently created so
+  // brand-new saves (no matches yet) still count as "main".
   const lastActiveSave = saves
-    .filter(s => !s.is_archived && s.last_match_at && s.team_name)
-    .sort((a, b) => new Date(b.last_match_at!).getTime() - new Date(a.last_match_at!).getTime())[0];
+    .filter(s => !s.is_archived && s.team_name)
+    .sort((a, b) => {
+      const aHas = !!a.last_match_at;
+      const bHas = !!b.last_match_at;
+      if (aHas && !bHas) return -1;
+      if (bHas && !aHas) return 1;
+      if (aHas && bHas) return new Date(b.last_match_at!).getTime() - new Date(a.last_match_at!).getTime();
+      return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+    })[0];
 
   const theme = getTeamTheme(
     selectedSeason?.team_name || teamOverviewData?.teamName || selectedSave?.team_name || lastActiveSave?.team_name,
@@ -2728,6 +2738,14 @@ export default function App() {
       });
       if (!res.ok) throw new Error((await res.json()).error);
       setSaves(prev => prev.map(s => s.id === saveId ? { ...s, is_archived: archived ? 1 : 0 } : s));
+      // If we just archived the currently-active save, hand control to another
+      // non-archived save so the app doesn't end up "main-less".
+      if (archived && selectedSave?.id === saveId) {
+        const next = saves.find(s => s.id !== saveId && !s.is_archived);
+        setSelectedSeason(null);
+        setTeamOverviewData(null);
+        setSelectedSave(next || null);
+      }
       fetchOverviewStats();
     } catch (err) {
       console.error('Failed to archive save:', err);
