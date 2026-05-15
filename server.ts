@@ -69,7 +69,6 @@ function mapFmPosition(raw: string | null | undefined): string | null {
 // Hebrew → English translation maps (used in import and as safety net)
 const COMPETITION_NAME_MAP: Record<string, string> = {
   'ליגת העל': "Ligat Ha'Al",
-  'Premier League': "Ligat Ha'Al",
   'גביע המדינה': 'State Cup',
   'גביע הטוטו': 'Toto Cup',
   'ליגת האלופות': 'Champions League',
@@ -464,10 +463,12 @@ app.get('/api/saves/:saveId/export', async (req, res) => {
       const ph = seasonIds.map(() => '?').join(',');
       teamPlacements = await db.all(`SELECT * FROM team_historical_placements WHERE season_id IN (${ph})`, ...seasonIds) as any[];
     }
-    const hofEntries = await db.all(
-      `SELECT * FROM hall_of_fame WHERE team_name IN (${tenures.map(() => '?').join(',')})`,
-      ...tenures.map((t: any) => t.team_name)
-    ) as any[];
+    const hofEntries = tenures.length > 0
+      ? await db.all(
+          `SELECT * FROM hall_of_fame WHERE team_name IN (${tenures.map(() => '?').join(',')})`,
+          ...tenures.map((t: any) => t.team_name)
+        ) as any[]
+      : [];
     const data = {
       version: 1, type: 'save', exported_at: new Date().toISOString(),
       save: { name: save.name },
@@ -625,9 +626,9 @@ app.post('/api/saves/import', async (req, res) => {
           const nSnapId = snapshotIdMap[entry.snapshot_id];
           if (!nSnapId) return null;
           return [nSnapId, entry.position, entry.team_name, entry.matches_played||0, entry.wins||0, entry.draws||0, entry.losses||0,
-            entry.goals_for||0, entry.goals_against||0, entry.goal_difference||0, entry.points||0, entry.info_marker||null, entry.is_user_team||0];
+            entry.goals_for||0, entry.goals_against||0, entry.goal_difference||0, entry.points||0, entry.info_marker||null];
         }).filter(Boolean) as any[][];
-      await batchInsert(lteRows, 'INSERT INTO league_table_entries (snapshot_id, position, team_name, matches_played, wins, draws, losses, goals_for, goals_against, goal_difference, points, info_marker, is_user_team)', 13);
+      await batchInsert(lteRows, 'INSERT INTO league_table_entries (snapshot_id, position, team_name, matches_played, wins, draws, losses, goals_for, goals_against, goal_difference, points, info_marker)', 12);
 
       // team_historical_placements — batched
       const thpRows = (data.team_historical_placements || [])
@@ -1209,7 +1210,7 @@ app.post('/api/player-split', async (req, res) => {
     try {
       for (const matchId of matchIdsToMove) {
         await db.run(
-          'UPDATE match_goals SET scorer_player_id = ? WHERE scorer_player_id = ? AND match_id = ?',
+          'UPDATE match_goals SET player_id = ? WHERE player_id = ? AND match_id = ?',
           newPlayer.id, origPlayer.id, matchId
         );
         await db.run(
@@ -3072,7 +3073,7 @@ app.delete('/api/matches/:id', async (req, res) => {
 });
 
 const ALLOWED_MATCH_COLS = new Set(['id','season_id','created_at','opponent','competition','goals_for','goals_against','possession','xg','oppda','shot_conversion','match_date','shots_on_target','total_shots','penalties_won','penalties_scored','corners','fouls','crosses_completed','crosses_total','clear_cut_chances','pass_accuracy','woodwork','final_third_passes','offsides','own_goals','venue','opponent_manager','opponent_formation','has_advanced_stats','stadium']);
-const ALLOWED_PS_COLS = new Set(['id','match_id','player_id','goals','assists','rating','yellow_cards','red_cards']);
+const ALLOWED_PS_COLS = new Set(['id','match_id','player_id','goals','assists','rating','yellow_cards','red_cards','position']);
 const ALLOWED_GE_COLS = new Set(['id','match_id','player_id','minute','is_own_goal','is_penalty','og_player_name','assist_player_id']);
 
 // Restore a deleted match (for undo)
@@ -3675,6 +3676,8 @@ app.post('/api/upload-stats', async (req, res) => {
             for (const ge of m.goal_events) {
               if (ge.scorer === oldName) ge.scorer = newName;
               if (ge.assister === oldName) ge.assister = newName;
+              if (ge.player_name === oldName) ge.player_name = newName;
+              if (ge.assist_player_name === oldName) ge.assist_player_name = newName;
             }
           }
         }
@@ -4035,7 +4038,7 @@ app.post('/api/upload-stats', async (req, res) => {
       if (seasonIds.length > 0) {
         const ph = seasonIds.map(() => '?').join(',');
         const sIds = seasonIds.map((s: any) => s.id);
-        const insertedMatchIds = insertedMatches.map((m: any) => m.id);
+        const insertedMatchIds = insertedMatchData.map((m: any) => m.matchId);
         if (insertedMatchIds.length > 0) {
           const mph = insertedMatchIds.map(() => '?').join(',');
           for (const [playerName, playerId] of playerIdMap.entries()) {
@@ -4560,13 +4563,13 @@ app.post('/api/seasons/:id/league-tables', async (req, res) => {
         ) as any;
         if (ourEntry?.info_marker === 'C') {
           const existingTrophy = await db.get(
-            "SELECT id FROM season_trophies WHERE season_id = ? AND competition = 'Ligat Ha\\'Al'",
-            seasonId
+            "SELECT id FROM season_trophies WHERE season_id = ? AND competition = ?",
+            seasonId, "Ligat Ha'Al"
           ) as any;
           if (!existingTrophy) {
             await db.run(
-              "INSERT INTO season_trophies (season_id, competition, result) VALUES (?, 'Ligat Ha''Al', 'winner')",
-              seasonId
+              "INSERT INTO season_trophies (season_id, competition, result) VALUES (?, ?, 'winner')",
+              seasonId, "Ligat Ha'Al"
             );
           }
         }
