@@ -8171,14 +8171,40 @@ export default function App() {
                       📅 Latest Season
                     </button>
                   )}
-                  {selectedSave && (
-                    <button onClick={() => { setSelectedSave(null); setSelectedSeason(null); setTeamOverviewData(null); setShowSavesList(true); }}
-                      className="flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-semibold transition-all hover:border-gray-500"
-                      style={{ background: isDarkMode ? '#12121c' : '#f9fafb', borderColor: isDarkMode ? '#1f2937' : '#d1d5db', color: isDarkMode ? '#6b7280' : '#4b5563' }}
-                      title="Switch to a different save (changes the app theme)">
-                      🔄 Switch Save
-                    </button>
-                  )}
+                  {selectedSave && (() => {
+                    const otherSaves = saves.filter(s => !s.is_archived && s.id !== selectedSave?.id);
+                    const oneClickTarget = otherSaves.length === 1 ? otherSaves[0] : null;
+                    const targetTheme = oneClickTarget ? getTeamTheme(oneClickTarget.team_name, oneClickTarget.team_color) : null;
+                    const label = oneClickTarget
+                      ? `Switch to ${TEAM_ENGLISH_NAMES[oneClickTarget.team_name || ''] || oneClickTarget.team_name || oneClickTarget.name}`
+                      : 'Switch Save';
+                    return (
+                      <button
+                        onClick={() => {
+                          if (oneClickTarget) {
+                            // Only one other save — flip directly to it; the useEffect on selectedSave?.id
+                            // will refresh the seasons / overview / theme.
+                            setSelectedSeason(null);
+                            setSelectedSave(oneClickTarget);
+                          } else {
+                            setSelectedSave(null);
+                            setSelectedSeason(null);
+                            setTeamOverviewData(null);
+                            setShowSavesList(true);
+                          }
+                        }}
+                        className="flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-semibold transition-all hover:border-gray-500"
+                        style={{
+                          background: isDarkMode ? '#12121c' : '#f9fafb',
+                          borderColor: targetTheme ? targetTheme.primary + '66' : (isDarkMode ? '#1f2937' : '#d1d5db'),
+                          color: targetTheme ? targetTheme.primary : (isDarkMode ? '#6b7280' : '#4b5563'),
+                        }}
+                        title={oneClickTarget ? 'Switch to your other save (changes the app theme)' : 'Pick another save (changes the app theme)'}
+                      >
+                        🔄 {label}
+                      </button>
+                    );
+                  })()}
                   <button onClick={() => { setSelectedSeason(null); setShowHallOfFame(true); if (!hallOfFameData) fetchHallOfFame(); }}
                     className="flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-semibold transition-all hover:border-amber-500/40"
                     style={{ background: isDarkMode ? '#12121c' : '#f9fafb', borderColor: isDarkMode ? '#1f2937' : '#d1d5db', color: isDarkMode ? '#6b7280' : '#4b5563' }}>
