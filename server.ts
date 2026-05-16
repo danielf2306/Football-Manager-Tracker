@@ -625,9 +625,9 @@ app.post('/api/saves/import', async (req, res) => {
           const nSnapId = snapshotIdMap[entry.snapshot_id];
           if (!nSnapId) return null;
           return [nSnapId, entry.position, entry.team_name, entry.matches_played||0, entry.wins||0, entry.draws||0, entry.losses||0,
-            entry.goals_for||0, entry.goals_against||0, entry.goal_difference||0, entry.points||0, entry.info_marker||null, entry.is_user_team||0];
+            entry.goals_for||0, entry.goals_against||0, entry.goal_difference||0, entry.points||0, entry.info_marker||null];
         }).filter(Boolean) as any[][];
-      await batchInsert(lteRows, 'INSERT INTO league_table_entries (snapshot_id, position, team_name, matches_played, wins, draws, losses, goals_for, goals_against, goal_difference, points, info_marker, is_user_team)', 13);
+      await batchInsert(lteRows, 'INSERT INTO league_table_entries (snapshot_id, position, team_name, matches_played, wins, draws, losses, goals_for, goals_against, goal_difference, points, info_marker)', 12);
 
       // team_historical_placements — batched
       const thpRows = (data.team_historical_placements || [])
@@ -1209,7 +1209,7 @@ app.post('/api/player-split', async (req, res) => {
     try {
       for (const matchId of matchIdsToMove) {
         await db.run(
-          'UPDATE match_goals SET scorer_player_id = ? WHERE scorer_player_id = ? AND match_id = ?',
+          'UPDATE match_goals SET player_id = ? WHERE player_id = ? AND match_id = ?',
           newPlayer.id, origPlayer.id, matchId
         );
         await db.run(
@@ -2683,6 +2683,12 @@ app.delete('/api/seasons/:id/stats', async (req, res) => {
         await tx.run(`DELETE FROM match_player_stats WHERE match_id IN (${placeholders})`, ...matchIds);
         await tx.run(`DELETE FROM matches WHERE id IN (${placeholders})`, ...matchIds);
       }
+      if (competition && competition !== 'All') {
+        const remaining = await tx.get('SELECT COUNT(*) AS c FROM matches WHERE season_id = ? AND competition = ?', seasonId, competition) as any;
+        if (remaining && Number(remaining.c) === 0) {
+          await tx.run('DELETE FROM season_competitions WHERE season_id = ? AND competition = ?', seasonId, competition);
+        }
+      }
     });
     res.json({ success: true });
   } catch (error) {
@@ -2706,6 +2712,16 @@ app.delete('/api/seasons/:id', async (req, res) => {
       }
       await tx.run('DELETE FROM season_competitions WHERE season_id = ?', seasonId);
       await tx.run('DELETE FROM season_trophies WHERE season_id = ?', seasonId);
+      await tx.run('DELETE FROM season_league_qualifications WHERE season_id = ?', seasonId);
+      await tx.run('DELETE FROM team_season_qualifications WHERE season_id = ?', seasonId);
+      await tx.run('DELETE FROM team_historical_placements WHERE season_id = ?', seasonId);
+      const snapshots = await tx.all('SELECT id FROM league_table_snapshots WHERE season_id = ?', seasonId) as { id: number }[];
+      if (snapshots.length > 0) {
+        const snapPlaceholders = snapshots.map(() => '?').join(',');
+        const snapIds = snapshots.map(s => s.id);
+        await tx.run(`DELETE FROM league_table_entries WHERE snapshot_id IN (${snapPlaceholders})`, ...snapIds);
+      }
+      await tx.run('DELETE FROM league_table_snapshots WHERE season_id = ?', seasonId);
       await tx.run('DELETE FROM seasons WHERE id = ?', seasonId);
     });
     res.json({ success: true });
