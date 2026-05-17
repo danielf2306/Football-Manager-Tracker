@@ -2656,6 +2656,16 @@ export default function App() {
       setStreaks(null);
       setLastMatch(null);
       setTeamOverviewData(null);
+      // Clear every other per-save cache synchronously so the previous club's
+      // data can never flash on the new save (or persist if a refetch fails
+      // / the save has no team_name yet).
+      setRivalsData(null);
+      setClutchData(null);
+      setHomePartnershipsData(null);
+      setGoalPartnershipsData(null);
+      setHallOfFameData(null);
+      setSeasonCompetitions([]);
+      setTransfersData(null);
       const teamName = selectedSave.team_name;
       if (teamName) {
         setLoadingTeamOverview(true);
