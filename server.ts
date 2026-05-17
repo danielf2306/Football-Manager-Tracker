@@ -672,8 +672,8 @@ app.get('/api/saves/:saveId/stats', async (req, res) => {
 
 // Reset goals and/or assists for a specific player in a specific season
 app.post('/api/seasons/:id/players/:playerId/reset', async (req, res) => {
-  const seasonId = req.params.id;
-  const playerId = req.params.playerId;
+  const seasonId = Number(req.params.id);
+  const playerId = Number(req.params.playerId);
   const { resetGoals, resetAssists } = req.body;
   try {
     await db.transaction(async (tx) => {
@@ -1400,17 +1400,18 @@ app.post('/api/hall-of-fame/:teamName', async (req, res) => {
 // Update Hall of Fame entry
 app.put('/api/hall-of-fame/:id', async (req, res) => {
   const { playerName, value, numericValue, detail, shirtNumber, category } = req.body;
+  const hofId = Number(req.params.id);
   try {
     await db.run(
       'UPDATE hall_of_fame SET player_name = ?, value = ?, numeric_value = ?, detail = ?, shirt_number = ?, category = ? WHERE id = ?',
-      playerName || null, value, numericValue || 0, detail || null, shirtNumber ?? null, category, req.params.id
+      playerName || null, value, numericValue || 0, detail || null, shirtNumber ?? null, category, hofId
     );
     // Propagate shirt_number across all categories for same player
     if (playerName && shirtNumber != null) {
-      const entry = await db.get('SELECT team_name FROM hall_of_fame WHERE id = ?', req.params.id) as any;
+      const entry = await db.get('SELECT team_name FROM hall_of_fame WHERE id = ?', hofId) as any;
       if (entry) {
         await db.run('UPDATE hall_of_fame SET shirt_number = ? WHERE team_name = ? AND player_name = ? AND id != ?',
-          shirtNumber, entry.team_name, playerName, req.params.id);
+          shirtNumber, entry.team_name, playerName, hofId);
       }
     }
     res.json({ success: true });
@@ -1422,7 +1423,7 @@ app.put('/api/hall-of-fame/:id', async (req, res) => {
 // Delete Hall of Fame entry
 app.delete('/api/hall-of-fame/:id', async (req, res) => {
   try {
-    await db.run('DELETE FROM hall_of_fame WHERE id = ?', req.params.id);
+    await db.run('DELETE FROM hall_of_fame WHERE id = ?', Number(req.params.id));
     res.json({ success: true });
   } catch (error: any) {
     res.status(500).json({ error: error.message });
@@ -1431,7 +1432,7 @@ app.delete('/api/hall-of-fame/:id', async (req, res) => {
 
 // Reset all assists for a specific season (sets all player assists to 0)
 app.post('/api/seasons/:id/reset-assists', async (req, res) => {
-  const seasonId = req.params.id;
+  const seasonId = Number(req.params.id);
   try {
     const result = await db.run(
       `UPDATE match_player_stats SET assists = 0
@@ -2137,7 +2138,7 @@ app.post('/api/seasons', async (req, res) => {
 // Get stats for a specific season
 app.get('/api/seasons/:id/stats', async (req, res) => {
   try {
-  const seasonId = req.params.id;
+  const seasonId = Number(req.params.id);
   const competition = req.query.competition as string;
   console.log(`[stats] Fetching stats for season=${seasonId}, competition=${competition || 'All'}`);
 
@@ -2664,7 +2665,7 @@ app.get('/api/seasons/:id/stats', async (req, res) => {
 
 // Delete matches for a specific season and competition
 app.delete('/api/seasons/:id/stats', async (req, res) => {
-  const seasonId = req.params.id;
+  const seasonId = Number(req.params.id);
   const competition = req.query.competition as string;
 
   try {
@@ -2693,7 +2694,7 @@ app.delete('/api/seasons/:id/stats', async (req, res) => {
 
 // Delete an entire season and all related data
 app.delete('/api/seasons/:id', async (req, res) => {
-  const seasonId = req.params.id;
+  const seasonId = Number(req.params.id);
 
   try {
     await db.transaction(async (tx) => {
@@ -3673,8 +3674,8 @@ app.post('/api/upload-stats', async (req, res) => {
           }
           if (m.goal_events) {
             for (const ge of m.goal_events) {
-              if (ge.scorer === oldName) ge.scorer = newName;
-              if (ge.assister === oldName) ge.assister = newName;
+              if (ge.player_name === oldName) ge.player_name = newName;
+              if (ge.assist_player_name === oldName) ge.assist_player_name = newName;
             }
           }
         }
@@ -4035,7 +4036,7 @@ app.post('/api/upload-stats', async (req, res) => {
       if (seasonIds.length > 0) {
         const ph = seasonIds.map(() => '?').join(',');
         const sIds = seasonIds.map((s: any) => s.id);
-        const insertedMatchIds = insertedMatches.map((m: any) => m.id);
+        const insertedMatchIds = insertedMatchData.map((m) => m.matchId);
         if (insertedMatchIds.length > 0) {
           const mph = insertedMatchIds.map(() => '?').join(',');
           for (const [playerName, playerId] of playerIdMap.entries()) {
@@ -4257,7 +4258,7 @@ app.get('/api/managers/:name', async (req, res) => {
 // Get all managers for a season (for the "best record" widget)
 app.get('/api/seasons/:id/managers', async (req, res) => {
   try {
-    const seasonId = req.params.id;
+    const seasonId = Number(req.params.id);
     const competition = req.query.competition as string;
 
     let query = `
@@ -4347,7 +4348,7 @@ app.get('/api/manager-suggestions', async (req, res) => {
 // Season competitions CRUD
 app.get('/api/seasons/:id/competitions', async (req, res) => {
   try {
-    const comps = await db.all('SELECT * FROM season_competitions WHERE season_id = ?', req.params.id);
+    const comps = await db.all('SELECT * FROM season_competitions WHERE season_id = ?', Number(req.params.id));
     res.json(comps);
   } catch (error: any) {
     res.status(500).json({ error: error.message });
@@ -4359,7 +4360,7 @@ app.post('/api/seasons/:id/competitions', async (req, res) => {
   if (!Array.isArray(competitions)) return res.status(400).json({ error: 'competitions must be an array' });
 
   try {
-    const seasonId = req.params.id;
+    const seasonId = Number(req.params.id);
     const uniqueComps = [...new Set(competitions.filter((c: any) => c && typeof c === 'string'))] as string[];
 
     // Get current competitions
@@ -4865,20 +4866,21 @@ app.post('/api/seasons/:id/trophies', async (req, res) => {
 
   try {
     // Check if a trophy for this season+competition already exists — update it instead of inserting a duplicate
-    const existing = await db.get('SELECT id FROM season_trophies WHERE season_id = ? AND competition = ?', req.params.id, competition) as any;
+    const seasonId = Number(req.params.id);
+    const existing = await db.get('SELECT id FROM season_trophies WHERE season_id = ? AND competition = ?', seasonId, competition) as any;
     if (existing) {
       await db.run('UPDATE season_trophies SET result = ?, details = ? WHERE id = ?', result, details || null, existing.id);
     } else {
-      await db.run('INSERT INTO season_trophies (season_id, competition, result, details) VALUES (?, ?, ?, ?)', req.params.id, competition, result, details || null);
+      await db.run('INSERT INTO season_trophies (season_id, competition, result, details) VALUES (?, ?, ?, ?)', seasonId, competition, result, details || null);
     }
     // Auto-add competition to season_competitions if not already present
     try {
-      const existingComp = await db.get('SELECT id FROM season_competitions WHERE season_id = ? AND competition = ?', req.params.id, competition) as any;
+      const existingComp = await db.get('SELECT id FROM season_competitions WHERE season_id = ? AND competition = ?', seasonId, competition) as any;
       if (!existingComp) {
-        await db.run('INSERT INTO season_competitions (season_id, competition) VALUES (?, ?)', req.params.id, competition);
+        await db.run('INSERT INTO season_competitions (season_id, competition) VALUES (?, ?)', seasonId, competition);
       }
     } catch (_) { /* season_competitions might not exist */ }
-    const trophies = await db.all('SELECT * FROM season_trophies WHERE season_id = ?', req.params.id);
+    const trophies = await db.all('SELECT * FROM season_trophies WHERE season_id = ?', seasonId);
     res.json(trophies);
   } catch (error: any) {
     res.status(500).json({ error: error.message });
@@ -4887,8 +4889,10 @@ app.post('/api/seasons/:id/trophies', async (req, res) => {
 
 app.delete('/api/seasons/:id/trophies/:trophyId', async (req, res) => {
   try {
-    const trophy = await db.get('SELECT * FROM season_trophies WHERE id = ? AND season_id = ?', req.params.trophyId, req.params.id) as any;
-    await db.run('DELETE FROM season_trophies WHERE id = ? AND season_id = ?', req.params.trophyId, req.params.id);
+    const seasonId = Number(req.params.id);
+    const trophyId = Number(req.params.trophyId);
+    const trophy = await db.get('SELECT * FROM season_trophies WHERE id = ? AND season_id = ?', trophyId, seasonId) as any;
+    await db.run('DELETE FROM season_trophies WHERE id = ? AND season_id = ?', trophyId, seasonId);
     res.json({ success: true, deletedTrophy: trophy });
   } catch (error: any) {
     res.status(500).json({ error: error.message });
@@ -4901,9 +4905,11 @@ app.put('/api/seasons/:id/trophies/:trophyId', async (req, res) => {
   if (!result) return res.status(400).json({ error: 'result is required' });
 
   try {
+    const seasonId = Number(req.params.id);
+    const trophyId = Number(req.params.trophyId);
     await db.run('UPDATE season_trophies SET result = ?, details = ? WHERE id = ? AND season_id = ?',
-      result, details || null, req.params.trophyId, req.params.id);
-    const trophy = await db.get('SELECT * FROM season_trophies WHERE id = ?', req.params.trophyId);
+      result, details || null, trophyId, seasonId);
+    const trophy = await db.get('SELECT * FROM season_trophies WHERE id = ?', trophyId);
     res.json(trophy);
   } catch (error: any) {
     res.status(500).json({ error: error.message });
@@ -4951,7 +4957,7 @@ app.post('/api/trophies', async (req, res) => {
 
 // Get season summary with comparison to previous season
 app.get('/api/seasons/:id/summary', async (req, res) => {
-  const seasonId = req.params.id;
+  const seasonId = Number(req.params.id);
 
   try {
     const season = await db.get('SELECT * FROM seasons WHERE id = ?', seasonId) as any;
@@ -5981,7 +5987,7 @@ app.get('/api/teams/:teamName/goal-partnerships/:scorerId/:assisterId', async (r
 
 // Goal partnerships for a season
 app.get('/api/seasons/:id/goal-partnerships', async (req, res) => {
-  const seasonId = req.params.id;
+  const seasonId = Number(req.params.id);
   const competition = req.query.competition as string | undefined;
   try {
     let query = `
@@ -6082,7 +6088,7 @@ app.get('/api/players/:name/seasons', async (req, res) => {
 
 // Update player name and/or position
 app.put('/api/players/:id', async (req, res) => {
-  const playerId = req.params.id;
+  const playerId = Number(req.params.id);
   const { name, position, mergeInto, signed_from, transfer_type, transfer_fee, signed_season_id } = req.body;
 
   if (!name) return res.status(400).json({ error: 'Name is required' });
@@ -6493,7 +6499,7 @@ app.delete('/api/players/cleanup', async (req, res) => {
 
 // Add a player to a match
 app.post('/api/matches/:id/players', async (req, res) => {
-  const matchId = req.params.id;
+  const matchId = Number(req.params.id);
   const { player_id, name, position } = req.body;
 
   try {
@@ -6660,7 +6666,7 @@ app.post('/api/import', async (req, res) => {
 // FEATURE: Player Power Rankings
 // ============================================================
 app.get('/api/seasons/:id/power-rankings', async (req, res) => {
-  const seasonId = req.params.id;
+  const seasonId = Number(req.params.id);
   const windowSize = Number(req.query.window) || 5;
 
   try {
@@ -6854,7 +6860,7 @@ app.get('/api/seasons/compare', async (req, res) => {
 // FEATURE: Achievements / Milestones
 // ============================================================
 app.get('/api/seasons/:id/achievements', async (req, res) => {
-  const seasonId = req.params.id;
+  const seasonId = Number(req.params.id);
 
   try {
     const season = await db.get('SELECT * FROM seasons WHERE id = ?', seasonId) as any;
