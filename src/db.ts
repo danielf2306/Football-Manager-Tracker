@@ -40,6 +40,8 @@ const PG_SCHEMA = `
     team_color TEXT,
     tenure_id INTEGER,
     league_name TEXT,
+    is_ended INTEGER DEFAULT 0,
+    league_position INTEGER,
     FOREIGN KEY (tenure_id) REFERENCES tenures (id)
   );
 
@@ -1339,6 +1341,18 @@ export async function initPgDb(): Promise<Db> {
   // Add league_name to seasons (active league for the season — drives table format)
   try {
     await db.run(`ALTER TABLE seasons ADD COLUMN IF NOT EXISTS league_name TEXT`);
+  } catch (e: any) {
+    if (!e.message?.includes('already exists')) console.warn('[db] PG migration warning:', e.message);
+  }
+
+  // Add is_ended and league_position to seasons
+  try {
+    await db.run(`ALTER TABLE seasons ADD COLUMN IF NOT EXISTS is_ended INTEGER DEFAULT 0`);
+  } catch (e: any) {
+    if (!e.message?.includes('already exists')) console.warn('[db] PG migration warning:', e.message);
+  }
+  try {
+    await db.run(`ALTER TABLE seasons ADD COLUMN IF NOT EXISTS league_position INTEGER`);
   } catch (e: any) {
     if (!e.message?.includes('already exists')) console.warn('[db] PG migration warning:', e.message);
   }
