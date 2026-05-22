@@ -3418,15 +3418,29 @@ export default function App() {
     let cancelled = false;
     (async () => {
       let pid = editingHofEntry._playerId;
-      if (!pid) {
-        try {
-          const res = await fetch(`/api/players`);
-          const all = await res.json();
-          const found = Array.isArray(all) ? all.find((p: any) => p.name === playerName) : null;
-          if (found) pid = found.id;
-        } catch {}
-      }
+      let dbPlayer: any = null;
+      try {
+        const res = await fetch(`/api/players`);
+        const all = await res.json();
+        dbPlayer = Array.isArray(all)
+          ? all.find((p: any) => (pid && p.id === pid) || p.name === playerName)
+          : null;
+        if (dbPlayer && !pid) pid = dbPlayer.id;
+      } catch {}
       if (cancelled) return;
+      // Populate authoritative player fields (birth date, positions) so the
+      // modal reflects what's actually stored, regardless of which list opened
+      // it. Don't clobber a value the user is mid-edit on (_birthDateDisplay).
+      if (dbPlayer) {
+        setEditingHofEntry((prev: any) => {
+          if (!prev || prev.player_name !== playerName) return prev;
+          const next = { ...prev };
+          if (prev._birthDateDisplay === undefined && dbPlayer.birth_date) next.birth_date = dbPlayer.birth_date;
+          if (!prev.secondary_positions && dbPlayer.secondary_positions) next.secondary_positions = dbPlayer.secondary_positions;
+          if (!prev.position && dbPlayer.position) next.position = dbPlayer.position;
+          return next;
+        });
+      }
       if (!pid) {
         setEditingHofEntry((prev: any) => prev && prev.player_name === playerName ? { ...prev, _transfers: prev._transfers || [], _transfersLoaded: true } : prev);
         return;

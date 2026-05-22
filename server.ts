@@ -6521,7 +6521,7 @@ app.get('/api/seasons/:id/transfers', async (req, res) => {
 // Get all players (for search/autocomplete)
 app.get('/api/players', async (req, res) => {
   try {
-    const players = await db.all('SELECT id, name, position FROM players ORDER BY name ASC');
+    const players = await db.all('SELECT id, name, position, birth_date, secondary_positions, retired FROM players ORDER BY name ASC');
     res.json(players);
   } catch (error) {
     console.error('Error fetching players:', error);
