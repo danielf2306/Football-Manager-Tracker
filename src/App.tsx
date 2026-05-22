@@ -7452,7 +7452,14 @@ export default function App() {
                           const seasonLabelTrim = (editingHofEntry._newTransferSeasonLabel || '').trim();
                           let resolvedSeasonId = editingHofEntry._newTransferSeasonId ? Number(editingHofEntry._newTransferSeasonId) : null;
                           if (!resolvedSeasonId && seasonLabelTrim) {
-                            const matchSeason = (seasons || []).find((s: any) => (s.name || '').trim().toLowerCase() === seasonLabelTrim.toLowerCase());
+                            // Match either the full season name OR just the year token, so typing
+                            // "25/26" (or "2025/26") links to the "25/26 Season" row.
+                            const lblLower = seasonLabelTrim.toLowerCase();
+                            const lblYear = getSeasonYear(seasonLabelTrim).toLowerCase();
+                            const matchSeason = (seasons || []).find((s: any) => {
+                              const nm = (s.name || '').trim().toLowerCase();
+                              return nm === lblLower || getSeasonYear(s.name || '').toLowerCase() === lblYear;
+                            });
                             if (matchSeason) resolvedSeasonId = matchSeason.id;
                           }
                           const res = await fetch(`/api/players/${playerId}/transfers`, {
