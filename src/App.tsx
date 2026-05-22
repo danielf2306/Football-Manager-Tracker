@@ -7446,11 +7446,20 @@ export default function App() {
                           }
                           if (!playerId) { setNotificationModal({ title: 'Error', message: 'Player not found in database', type: 'error' }); return; }
                           const fee = editingHofEntry._newTransferFeeAmt ? `€${editingHofEntry._newTransferFeeAmt}${editingHofEntry._newTransferFeeUnit || 'M'}` : null;
+                          // Resolve season_id even if the user TYPED an existing season's name
+                          // without clicking the suggestion — otherwise the fee wouldn't land in
+                          // that season's transfer balance (which is keyed on season_id).
+                          const seasonLabelTrim = (editingHofEntry._newTransferSeasonLabel || '').trim();
+                          let resolvedSeasonId = editingHofEntry._newTransferSeasonId ? Number(editingHofEntry._newTransferSeasonId) : null;
+                          if (!resolvedSeasonId && seasonLabelTrim) {
+                            const matchSeason = (seasons || []).find((s: any) => (s.name || '').trim().toLowerCase() === seasonLabelTrim.toLowerCase());
+                            if (matchSeason) resolvedSeasonId = matchSeason.id;
+                          }
                           const res = await fetch(`/api/players/${playerId}/transfers`, {
                             method: 'POST', headers: { 'Content-Type': 'application/json' },
                             body: JSON.stringify({
-                              season_id: editingHofEntry._newTransferSeasonId ? Number(editingHofEntry._newTransferSeasonId) : null,
-                              season_label: (editingHofEntry._newTransferSeasonLabel || '').trim() || null,
+                              season_id: resolvedSeasonId,
+                              season_label: seasonLabelTrim || null,
                               transfer_type: editingHofEntry._newTransferType,
                               club: editingHofEntry._newTransferClub || null,
                               fee,
