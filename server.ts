@@ -1515,7 +1515,7 @@ app.get('/api/seasons', async (req, res) => {
       // Safety net: pick up orphan seasons (no tenure_id) that match the save's team_name.
       // Without this, a season created when the save had no tenure becomes invisible to the seasons-by-save endpoint
       // (the click handlers and "SEASON" nav fall over when this list is empty).
-      const save = await db.get('SELECT team_name FROM saves WHERE id = ?', saveId) as any;
+      const save = await db.get('SELECT t.team_name FROM saves s LEFT JOIN tenures t ON t.id = s.current_tenure_id WHERE s.id = ?', saveId) as any;
       let orphans: any[] = [];
       if (save?.team_name) {
         orphans = await db.all('SELECT * FROM seasons WHERE tenure_id IS NULL AND team_name = ? ORDER BY CAST(SUBSTR(name, 1, 4) AS INTEGER) DESC, name DESC', save.team_name) as any[];
@@ -6196,7 +6196,7 @@ async function resolveSeasonIdFromLabel(label: string | null | undefined, saveId
   let candidates: any[] = [];
   if (saveId) {
     candidates = await db.all(`SELECT se.* FROM seasons se JOIN tenures t ON se.tenure_id = t.id WHERE t.save_id = ?`, saveId) as any[];
-    const save = await db.get('SELECT team_name FROM saves WHERE id = ?', saveId) as any;
+    const save = await db.get('SELECT t.team_name FROM saves s LEFT JOIN tenures t ON t.id = s.current_tenure_id WHERE s.id = ?', saveId) as any;
     if (save?.team_name) {
       const orphans = await db.all('SELECT * FROM seasons WHERE tenure_id IS NULL AND team_name = ?', save.team_name) as any[];
       candidates = [...candidates, ...orphans];
