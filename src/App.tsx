@@ -7326,7 +7326,8 @@ export default function App() {
                               {(() => {
                                 // Show the linked season name when available; otherwise resolve a
                                 // free-text label (e.g. "2025/26") to an existing season by year token
-                                // so it reads as the real season rather than the raw typed string.
+                                // so it reads as the real season. For a bare year with no matching
+                                // season (e.g. a pre-club historical transfer), append "Season".
                                 if (t.season_name) return <span className="text-gray-600 text-[9px]">{t.season_name}</span>;
                                 const lbl = t.season_label || t.season_display;
                                 if (!lbl) return null;
@@ -7335,7 +7336,8 @@ export default function App() {
                                   (s.name || '').toLowerCase() === String(lbl).toLowerCase() ||
                                   getSeasonYear(s.name || '').toLowerCase() === lblYear
                                 );
-                                return <span className="text-gray-600 text-[9px]">{matched ? matched.name : lbl}</span>;
+                                const display = matched ? matched.name : (/season/i.test(String(lbl)) ? String(lbl) : `${lbl} Season`);
+                                return <span className="text-gray-600 text-[9px]">{display}</span>;
                               })()}
                             </div>
                             <button onClick={async () => {
