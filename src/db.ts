@@ -211,6 +211,7 @@ const PG_SCHEMA = `
     id SERIAL PRIMARY KEY,
     player_id INTEGER NOT NULL,
     season_id INTEGER,
+    season_label TEXT,
     transfer_type TEXT NOT NULL,
     club TEXT,
     fee TEXT,
@@ -381,6 +382,7 @@ const SQLITE_MIGRATIONS = [
   { sql: 'ALTER TABLE seasons ADD COLUMN is_ended INTEGER DEFAULT 0', label: 'is_ended' },
   { sql: 'ALTER TABLE seasons ADD COLUMN league_position INTEGER', label: 'league_position' },
   { sql: 'ALTER TABLE seasons ADD COLUMN league_name TEXT', label: 'league_name' },
+  { sql: 'ALTER TABLE player_transfers ADD COLUMN season_label TEXT', label: 'pt_season_label' },
   { sql: 'ALTER TABLE match_player_stats ADD COLUMN position TEXT', label: 'mps_position' },
   { sql: 'ALTER TABLE players ADD COLUMN birth_date TEXT', label: 'birth_date' },
   { sql: 'ALTER TABLE players ADD COLUMN secondary_positions TEXT', label: 'secondary_positions' },
@@ -471,6 +473,7 @@ const LEAGUE_TABLE_SCHEMA = `
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     player_id INTEGER NOT NULL,
     season_id INTEGER,
+    season_label TEXT,
     transfer_type TEXT NOT NULL,
     club TEXT,
     fee TEXT,
@@ -1318,6 +1321,14 @@ export async function initPgDb(): Promise<Db> {
   // Add assist_player_id to match_goals if missing (for existing PG databases)
   try {
     await db.run(`ALTER TABLE match_goals ADD COLUMN IF NOT EXISTS assist_player_id INTEGER`);
+  } catch (e: any) {
+    if (!e.message?.includes('already exists')) console.warn('[db] PG migration warning:', e.message);
+  }
+
+  // Add season_label to player_transfers (free-text season for transfers that
+  // predate / fall outside the saves' tracked seasons, e.g. a youth promotion year)
+  try {
+    await db.run(`ALTER TABLE player_transfers ADD COLUMN IF NOT EXISTS season_label TEXT`);
   } catch (e: any) {
     if (!e.message?.includes('already exists')) console.warn('[db] PG migration warning:', e.message);
   }

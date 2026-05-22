@@ -7323,7 +7323,7 @@ export default function App() {
                               <span className={isArrival ? "text-emerald-300" : "text-rose-300"}>{t.transfer_type}</span>
                               {t.club && <span className="text-gray-400">— {t.club}</span>}
                               {t.fee && <span className="text-gray-500">({t.fee})</span>}
-                              {t.season_name && <span className="text-gray-600 text-[9px]">{t.season_name}</span>}
+                              {(t.season_display || t.season_name || t.season_label) && <span className="text-gray-600 text-[9px]">{t.season_display || t.season_name || t.season_label}</span>}
                             </div>
                             <button onClick={async () => {
                               await fetch(`/api/player-transfers/${t.id}`, { method: 'DELETE' });
@@ -7354,12 +7354,37 @@ export default function App() {
                         ))}
                       </div>
                       <div className="flex gap-2">
-                        <select className="flex-1 bg-[#12121c] border border-gray-700 text-white rounded-lg px-2 py-1.5 text-xs outline-none"
-                          value={editingHofEntry._newTransferSeason || ''}
-                          onChange={e => setEditingHofEntry({ ...editingHofEntry, _newTransferSeason: e.target.value })}>
-                          <option value="">Season</option>
-                          {(seasons || []).map((s: any) => <option key={s.id} value={s.id}>{s.name}</option>)}
-                        </select>
+                        {(() => {
+                          // Free-text season: accepts any year/label (e.g. "2018/19", "2015") so transfers
+                          // that predate or fall outside the saves' tracked seasons can be recorded —
+                          // including a youth-promotion year. Existing seasons appear as quick suggestions.
+                          const seasonVal = editingHofEntry._newTransferSeasonLabel || '';
+                          const q = seasonVal.toLowerCase().trim();
+                          const seasonMatches = (seasons || []).filter((s: any) => !q || (s.name || '').toLowerCase().includes(q));
+                          return (
+                            <div className="flex-1 relative">
+                              <input type="text" className="w-full bg-[#12121c] border border-gray-700 text-white rounded-lg px-2 py-1.5 text-xs outline-none"
+                                value={seasonVal} placeholder="Season / year (e.g. 2018/19)"
+                                onChange={e => setEditingHofEntry({ ...editingHofEntry, _newTransferSeasonLabel: e.target.value, _newTransferSeasonId: '', _showSeasonSuggestions: true })}
+                                onFocus={() => setEditingHofEntry({ ...editingHofEntry, _showSeasonSuggestions: true })}
+                                onBlur={() => setTimeout(() => setEditingHofEntry((prev: any) => prev ? { ...prev, _showSeasonSuggestions: false } : prev), 150)} />
+                              {editingHofEntry._showSeasonSuggestions && seasonMatches.length > 0 && (
+                                <div className="absolute left-0 right-0 top-full mt-0.5 z-50 bg-[#1a1a2e] border border-gray-700 rounded-lg shadow-xl max-h-32 overflow-y-auto">
+                                  {seasonMatches.slice(0, 8).map((s: any) => (
+                                    <button key={s.id} type="button"
+                                      className="w-full text-left px-2.5 py-1.5 text-xs text-gray-300 hover:bg-gray-700/50 hover:text-white transition-colors"
+                                      onMouseDown={e => {
+                                        e.preventDefault();
+                                        setEditingHofEntry({ ...editingHofEntry, _newTransferSeasonLabel: s.name, _newTransferSeasonId: String(s.id), _showSeasonSuggestions: false });
+                                      }}>
+                                      {s.name}
+                                    </button>
+                                  ))}
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })()}
                         {editingHofEntry._newTransferType !== 'Youth' && editingHofEntry._newTransferType !== 'Retired' && (() => {
                           const clubVal = editingHofEntry._newTransferClub || '';
                           const allClubs = new Set<string>();
@@ -7411,7 +7436,7 @@ export default function App() {
                       )}
                       <div className="flex gap-2 justify-end">
                         <button onClick={() => setEditingHofEntry({ ...editingHofEntry, _addingTransfer: false })} className="text-[10px] text-gray-500 hover:text-white">Cancel</button>
-                        <button disabled={!editingHofEntry._newTransferType || !editingHofEntry._newTransferSeason} onClick={async () => {
+                        <button disabled={!editingHofEntry._newTransferType || !(editingHofEntry._newTransferSeasonLabel || '').trim()} onClick={async () => {
                           let playerId = editingHofEntry._playerId;
                           if (!playerId && editingHofEntry.player_name) {
                             const pRes = await fetch(`/api/players`);
@@ -7423,14 +7448,20 @@ export default function App() {
                           const fee = editingHofEntry._newTransferFeeAmt ? `€${editingHofEntry._newTransferFeeAmt}${editingHofEntry._newTransferFeeUnit || 'M'}` : null;
                           const res = await fetch(`/api/players/${playerId}/transfers`, {
                             method: 'POST', headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({ season_id: Number(editingHofEntry._newTransferSeason), transfer_type: editingHofEntry._newTransferType, club: editingHofEntry._newTransferClub || null, fee }),
+                            body: JSON.stringify({
+                              season_id: editingHofEntry._newTransferSeasonId ? Number(editingHofEntry._newTransferSeasonId) : null,
+                              season_label: (editingHofEntry._newTransferSeasonLabel || '').trim() || null,
+                              transfer_type: editingHofEntry._newTransferType,
+                              club: editingHofEntry._newTransferClub || null,
+                              fee,
+                            }),
                           });
                           if (res.ok) {
                             const tRes = await fetch(`/api/players/${playerId}/transfers`);
                             const tData = await tRes.json();
                             const transfers = Array.isArray(tData) ? tData : (tData.transfers || []);
                             const tFinances = tData.finances || null;
-                            setEditingHofEntry((prev: any) => prev ? { ...prev, _playerId: playerId, _transfers: transfers, _transferFinances: tFinances, _addingTransfer: false, _newTransferType: '', _newTransferSeason: '', _newTransferClub: '', _newTransferFeeAmt: '', _newTransferFeeUnit: 'M' } : prev);
+                            setEditingHofEntry((prev: any) => prev ? { ...prev, _playerId: playerId, _transfers: transfers, _transferFinances: tFinances, _addingTransfer: false, _newTransferType: '', _newTransferSeasonLabel: '', _newTransferSeasonId: '', _newTransferClub: '', _newTransferFeeAmt: '', _newTransferFeeUnit: 'M' } : prev);
                             // Refresh team overview / HoF so the "No Transfer" badge updates
                             const teamName = editingHofEntry.team_name || hallOfFameData?.teamName || teamOverviewData?.teamName;
                             if (teamOverviewData) fetchTeamOverview(teamName);
@@ -7444,8 +7475,11 @@ export default function App() {
                     </div>
                   ) : (
                     <button onClick={() => {
-                      const defaultSeason = selectedSeason?.id ? String(selectedSeason.id) : (seasons && seasons[0]?.id ? String(seasons[0].id) : '');
-                      setEditingHofEntry({ ...editingHofEntry, _addingTransfer: true, _newTransferType: '', _newTransferSeason: defaultSeason, _newTransferClub: '', _newTransferFeeAmt: '', _newTransferFeeUnit: 'M' });
+                      // Default the season text to the current season's name (if any), but the
+                      // field is free-text so any year can be entered.
+                      const defaultSeason = selectedSeason?.name || (seasons && seasons[0]?.name) || '';
+                      const defaultSeasonId = selectedSeason?.id ? String(selectedSeason.id) : (seasons && seasons[0]?.id ? String(seasons[0].id) : '');
+                      setEditingHofEntry({ ...editingHofEntry, _addingTransfer: true, _newTransferType: '', _newTransferSeasonLabel: defaultSeason, _newTransferSeasonId: defaultSeasonId, _newTransferClub: '', _newTransferFeeAmt: '', _newTransferFeeUnit: 'M' });
                     }}
                       className="w-full py-2 rounded-lg border border-dashed border-gray-700 text-gray-500 hover:text-gray-300 hover:border-gray-500 text-[10px] font-medium transition-colors flex items-center justify-center gap-1">
                       <Plus className="w-3 h-3" /> Add Transfer Event
