@@ -7483,6 +7483,7 @@ export default function App() {
                               transfer_type: editingHofEntry._newTransferType,
                               club: editingHofEntry._newTransferClub || null,
                               fee,
+                              save_id: selectedSave?.id || null,
                             }),
                           });
                           if (res.ok) {

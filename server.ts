@@ -6176,13 +6176,64 @@ app.put('/api/players/:id', async (req, res) => {
 
 // ── Player Transfer History ────────────────────────────────────────────────
 
+// Normalise a season name/label to a comparable year token (mirrors the
+// client's getSeasonYear): "2025/26" / "25/26 Season" → "25/26", "2025" → "2025".
+function seasonYearToken(name: string): string {
+  if (!name) return '';
+  const m = String(name).match(/(\d{2,4}\/\d{2,4}|\d{4})/);
+  if (m) {
+    return m[1].replace(/^20(\d{2})\/20(\d{2})$/, '$1/$2').replace(/^20(\d{2})\/(\d{2})$/, '$1/$2');
+  }
+  return name.length > 6 ? name.slice(-5) : name;
+}
+
+// Resolve a free-text season label (e.g. "25/26") to an existing season id.
+// Scopes to a save when one is supplied (matches the client's save-scoped
+// seasons list), otherwise falls back to any season with the same year token.
+async function resolveSeasonIdFromLabel(label: string | null | undefined, saveId?: number | null): Promise<number | null> {
+  const lbl = (label || '').trim();
+  if (!lbl) return null;
+  let candidates: any[] = [];
+  if (saveId) {
+    candidates = await db.all(`SELECT se.* FROM seasons se JOIN tenures t ON se.tenure_id = t.id WHERE t.save_id = ?`, saveId) as any[];
+    const save = await db.get('SELECT team_name FROM saves WHERE id = ?', saveId) as any;
+    if (save?.team_name) {
+      const orphans = await db.all('SELECT * FROM seasons WHERE tenure_id IS NULL AND team_name = ?', save.team_name) as any[];
+      candidates = [...candidates, ...orphans];
+    }
+  } else {
+    candidates = await db.all('SELECT id, name FROM seasons') as any[];
+  }
+  const lblLower = lbl.toLowerCase();
+  const lblYear = seasonYearToken(lbl).toLowerCase();
+  const match = candidates.find((s: any) => {
+    const nm = (s.name || '').trim().toLowerCase();
+    return nm === lblLower || (lblYear && seasonYearToken(s.name || '').toLowerCase() === lblYear);
+  });
+  return match ? match.id : null;
+}
+
 // Get transfer history for a player
 app.get('/api/players/:id/transfers', async (req, res) => {
   try {
-    const transfers = (await db.all(
+    const rows = await db.all(
       `SELECT pt.*, s.name as season_name FROM player_transfers pt LEFT JOIN seasons s ON pt.season_id = s.id WHERE pt.player_id = ? ORDER BY COALESCE(s.name, pt.season_label) ASC, pt.created_at ASC`,
       Number(req.params.id)
-    ) as any[]).map((t: any) => ({ ...t, season_display: t.season_name || t.season_label || null }));
+    ) as any[];
+    // Best-effort: for legacy rows saved without a season_id, resolve the label's
+    // year token to an existing season so the row reads as the real season name.
+    const allSeasons = rows.some((t: any) => !t.season_name && t.season_label)
+      ? await db.all('SELECT id, name FROM seasons') as any[]
+      : [];
+    const transfers = rows.map((t: any) => {
+      let season_name = t.season_name;
+      if (!season_name && t.season_label) {
+        const lblYear = seasonYearToken(t.season_label).toLowerCase();
+        const m = allSeasons.find((s: any) => seasonYearToken(s.name || '').toLowerCase() === lblYear);
+        if (m) season_name = m.name;
+      }
+      return { ...t, season_name, season_display: season_name || t.season_label || null };
+    });
     const totalSpent = transfers.filter((t: any) => ['Bought', 'Loan'].includes(t.transfer_type)).reduce((sum: number, t: any) => sum + parseFee(t.fee), 0);
     const totalReceived = transfers.filter((t: any) => ['Sold', 'Loan Out'].includes(t.transfer_type)).reduce((sum: number, t: any) => sum + parseFee(t.fee), 0);
     res.json({
@@ -6197,12 +6248,19 @@ app.get('/api/players/:id/transfers', async (req, res) => {
 // Add a transfer event
 app.post('/api/players/:id/transfers', async (req, res) => {
   const playerId = Number(req.params.id);
-  const { season_id, season_label, transfer_type, club, fee } = req.body;
+  const { season_id, season_label, transfer_type, club, fee, save_id } = req.body;
   if (!transfer_type) return res.status(400).json({ error: 'transfer_type is required' });
   try {
+    // Link to a real season whenever the typed label matches one (by name or
+    // year token), so the fee lands in that season's transfer balance and the
+    // row displays the season name — even if the client list was stale.
+    let resolvedSeasonId = season_id || null;
+    if (!resolvedSeasonId && season_label) {
+      resolvedSeasonId = await resolveSeasonIdFromLabel(season_label, save_id ? Number(save_id) : null);
+    }
     const result = await db.run(
       'INSERT INTO player_transfers (player_id, season_id, season_label, transfer_type, club, fee) VALUES (?, ?, ?, ?, ?, ?)',
-      playerId, season_id || null, season_label || null, transfer_type, club || null, fee || null
+      playerId, resolvedSeasonId, season_label || null, transfer_type, club || null, fee || null
     );
     // Auto-save club to known_clubs
     if (club) {
