@@ -3450,8 +3450,8 @@ app.post('/api/upload-stats', async (req, res) => {
               goals: { type: 'integer' as const, description: 'Goals scored by this player in this match. Read ONLY from the column whose HEADER says "Gls" or "Goals". WARNING: In away matches the entire layout is mirrored and column positions are REVERSED — you MUST identify the column by its header text, NOT by its position. Cross-validate: if this player appears as a scorer in the match timeline, their goals must be >= 1. This applies to starters AND substitutes equally. (0 if none)' },
               assists: { type: 'integer' as const, description: 'Assists by this player in this match. Read ONLY from the column whose HEADER says "Ast" or "Assists". WARNING: In away matches the entire layout is mirrored and column positions are REVERSED — you MUST identify the column by its header text, NOT by its position. This applies to starters AND substitutes equally. (0 if none)' },
               rating: { type: 'number' as const, description: 'Player match rating (e.g. 7.45). Set to 0 if not visible.' },
-              yellow_cards: { type: 'integer' as const, description: 'Yellow cards received (0 or 1). Check the player NAME TEXT COLOR: if the name is displayed in YELLOW/GOLDEN/AMBER color (stands out from surrounding white names) → 1. If the name is white (same as most other names) → 0. Do NOT use rating colors or icons for this.' },
-              red_cards: { type: 'integer' as const, description: 'Red cards received (0 or 1). Check the player NAME TEXT COLOR: if the name is displayed in RED color (stands out from surrounding white names) → 1. If the name is white (same as most other names) → 0. Do NOT confuse with low-rating red color on the rating number.' },
+              yellow_cards: { type: 'integer' as const, description: "Yellow cards received (0 or 1). TWO signals, EITHER one means 1: (a) the player's NAME TEXT is YELLOW/GOLDEN/AMBER (stands out from the surrounding white names), OR (b) there is a small yellow card icon (a yellow rectangle) next to the player's name/row. If the name is plain white AND there is no yellow rectangle → 0. Do NOT use the rating number's colour for this." },
+              red_cards: { type: 'integer' as const, description: "Red cards received (0 or 1). TWO signals, EITHER one means 1: (a) the player's NAME TEXT is RED (stands out from the surrounding white names), OR (b) there is a small red card icon (a red rectangle) next to the player's name/row. If the name is plain white AND there is no red rectangle → 0. Do NOT confuse with the red colour of a low rating number." },
             },
             required: ['name', 'goals', 'assists', 'yellow_cards', 'red_cards'],
           },
@@ -6179,10 +6179,10 @@ app.put('/api/players/:id', async (req, res) => {
 // Get transfer history for a player
 app.get('/api/players/:id/transfers', async (req, res) => {
   try {
-    const transfers = await db.all(
-      `SELECT pt.*, s.name as season_name FROM player_transfers pt LEFT JOIN seasons s ON pt.season_id = s.id WHERE pt.player_id = ? ORDER BY s.name ASC, pt.created_at ASC`,
+    const transfers = (await db.all(
+      `SELECT pt.*, s.name as season_name FROM player_transfers pt LEFT JOIN seasons s ON pt.season_id = s.id WHERE pt.player_id = ? ORDER BY COALESCE(s.name, pt.season_label) ASC, pt.created_at ASC`,
       Number(req.params.id)
-    ) as any[];
+    ) as any[]).map((t: any) => ({ ...t, season_display: t.season_name || t.season_label || null }));
     const totalSpent = transfers.filter((t: any) => ['Bought', 'Loan'].includes(t.transfer_type)).reduce((sum: number, t: any) => sum + parseFee(t.fee), 0);
     const totalReceived = transfers.filter((t: any) => ['Sold', 'Loan Out'].includes(t.transfer_type)).reduce((sum: number, t: any) => sum + parseFee(t.fee), 0);
     res.json({
@@ -6197,12 +6197,12 @@ app.get('/api/players/:id/transfers', async (req, res) => {
 // Add a transfer event
 app.post('/api/players/:id/transfers', async (req, res) => {
   const playerId = Number(req.params.id);
-  const { season_id, transfer_type, club, fee } = req.body;
+  const { season_id, season_label, transfer_type, club, fee } = req.body;
   if (!transfer_type) return res.status(400).json({ error: 'transfer_type is required' });
   try {
     const result = await db.run(
-      'INSERT INTO player_transfers (player_id, season_id, transfer_type, club, fee) VALUES (?, ?, ?, ?, ?)',
-      playerId, season_id || null, transfer_type, club || null, fee || null
+      'INSERT INTO player_transfers (player_id, season_id, season_label, transfer_type, club, fee) VALUES (?, ?, ?, ?, ?, ?)',
+      playerId, season_id || null, season_label || null, transfer_type, club || null, fee || null
     );
     // Auto-save club to known_clubs
     if (club) {
