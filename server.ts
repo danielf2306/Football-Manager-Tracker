@@ -3202,6 +3202,39 @@ app.post('/api/upload-stats', async (req, res) => {
       8. goals_for = goals scored by "${teamName}", goals_against = goals scored by the opponent.
          Make sure you assign the correct score to the correct team.
       ============================================================
+      FOOTBALL MANAGER 2026 (FM26) SCREEN LAYOUT — READ THIS CAREFULLY:
+      Recent screenshots come from FM26, whose Full-Time Report and Match Stats screens look different from older versions. Use this guide to locate each value; all the fields below are the SAME fields we already track — this only tells you WHERE to read them in FM26.
+
+      A) FULL-TIME REPORT (main match screen):
+         - Header shows: competition (top), then "TeamA  score - score  TeamB", each team's manager name directly UNDER its name, the date, the stadium (next to a small location pin), the weather, and a star with the Man of the Match name + rating.
+         - Use the manager shown under the OPPONENT's name as opponent_manager. Use the name next to the location pin as stadium.
+         - One side shows the player RATINGS panel for one team; the other side shows a FORMATION pitch for the other team. Extract from the ratings panel that lists YOUR players (match them against the KNOWN PLAYERS list). Your team's side (left vs right of the scoreline) still determines home/away.
+
+      B) PLAYER RATINGS PANEL (FM26):
+         - Columns are headed "Gls" (goals), "Ast" (assists), "Rat" (rating). NOTE: in FM26 the rating header is "Rat" (older versions used "Rtg"). Treat "Rat" / "Rtg" / "Rating" as the same rating column.
+         - For STARTERS the left-most label on each row is the player's POSITION/role (e.g., GK, D(R), D(C), D(L), DM, AM(C), AM(R), AM(L), ST(C)) — extract this as position.
+         - SUBSTITUTES are listed below the starters and their left-most label is "S1", "S2", … "S9" (a bench-slot label, NOT a real position). A sub who CAME ON has a numeric "Rat", a left/right swap arrow icon, and the minute they came on (e.g., "59'", "68'"). Extract these subs as players who played, exactly like starters (their Gls/Ast/Rat/cards all count). If a sub shows only the "S#" label and no real role, you may leave position as that label or omit it — but DO extract their Gls/Ast/Rat.
+         - Rows whose Rat is "-"/blank (and no goal/assist/card) are players who did NOT play — skip them.
+         - The home/away mirroring of the Gls/Ast columns STILL applies — always read each column by its header text, never by position.
+
+      C) MATCH STATS POPUP — TWO TABS ("Key Stats" and "Advanced Stats"):
+         FM26 splits the match stats across two tabs and they may arrive as two separate screenshots — MERGE both into the same match. Each row shows OUR value and the OPPONENT value on opposite sides of the stat label; pick the value on YOUR team's side (left if home, right if away — cross-check with the team abbreviation shown in the panel header).
+         Map the FM26 labels to our fields:
+         - "Possession" (a %) → possession. Do NOT use "Ball Share" for possession; "Ball Share" is a different metric we do not track — ignore it.
+         - "Shots" → total_shots ; "Shots On Target" → shots_on_target.
+         - "xG" → xg. If "NpXG" is also shown, use the plain "xG" value for xg (NOT NpXG).
+         - "OPPDA" → oppda.
+         - "Clear Cut Chances" → clear_cut_chances.
+         - "Corners" → corners ; "Fouls" → fouls ; "Offsides" → offsides ; "Woodwork" → woodwork ; "Final Third Passes" → final_third_passes.
+         - "Passes Completed" is shown as a percentage and/or as "completed/attempted" (e.g., "81%  307/379"). Use the PERCENTAGE for pass_accuracy (e.g., 81).
+         - "Crosses Completed" is shown as a percentage AND as "completed/attempted" (e.g., "5%  1/18"). Use the RAW counts: crosses_completed = the first number (completed), crosses_total = the second number (attempted). If only a percentage is shown and no raw counts, leave crosses_completed/crosses_total as 0.
+         - shot_conversion: only set it if a conversion-rate value is explicitly shown; otherwise leave 0.
+         - IGNORE these FM26 stats — we do NOT track them, do not force them into any field: NpXG, Long Shots, Shots Blocked, Progressive Passes, Ball Share, Headers Won, Tackles Won, Distance Covered, and the team-level "Average Rating".
+
+      D) MATCH EVENTS PANEL (FM26):
+         - Each goal row shows the scorer and the assister with the minute; the minute may appear at the START or the END of the row (e.g., "4' L. Abada J. James" or "B. Johnson B. El Khannouss 20'").
+         - Scorer/assister sides follow the SAME home/away rule used elsewhere: HOME (your team on the left) → scorer on the LEFT, assister on the RIGHT; AWAY (your team on the right) → scorer on the RIGHT, assister on the LEFT. Only extract YOUR team's goals.
+      ============================================================
       ${knownPlayersHint}
 
       CRITICAL INSTRUCTIONS FOR PLAYER NAMES (OCR ACCURACY IS PARAMOUNT):
