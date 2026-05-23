@@ -552,7 +552,7 @@ const KNOWN_CLUBS_SEED: { name: string; league: string; country: string }[] = [
   // La Liga 2 (Spain — 2025/26)
   ...['Albacete', 'Almeria', 'Andorra', 'Burgos', 'Cadiz', 'Castellon', 'Ceuta', 'Cordoba', 'Cultural Leonesa', 'Deportivo La Coruna', 'Eibar', 'Granada', 'Huesca', 'Las Palmas', 'Leganes', 'Malaga', 'Mirandes', 'Racing Santander', 'Real Valladolid', 'Sporting Gijon', 'Zaragoza'].map(n => ({ name: n, league: 'La Liga 2', country: 'Spain' })),
   // Bundesliga (Germany)
-  ...['Augsburg', 'Bayer Leverkusen', 'Bayern Munich', 'Borussia Dortmund', 'Borussia Monchengladbach', 'Eintracht Frankfurt', 'Freiburg', 'Heidenheim', 'Hoffenheim', 'Holstein Kiel', 'Mainz', 'RB Leipzig', 'St. Pauli', 'Stuttgart', 'Union Berlin', 'Werder Bremen', 'Wolfsburg', 'Bochum'].map(n => ({ name: n, league: 'Bundesliga', country: 'Germany' })),
+  ...['Augsburg', 'Bayer Leverkusen', 'Bayern Munich', 'Borussia Dortmund', 'Borussia Monchengladbach', 'Eintracht Frankfurt', 'Freiburg', 'Heidenheim', 'Hoffenheim', 'Holstein Kiel', 'Mainz', 'RB Leipzig', 'St. Pauli', 'VfB Stuttgart', 'Union Berlin', 'Werder Bremen', 'Wolfsburg', 'Bochum'].map(n => ({ name: n, league: 'Bundesliga', country: 'Germany' })),
   // 2. Bundesliga (Germany — 2025/26)
   ...['1. FC Kaiserslautern', '1. FC Magdeburg', '1. FC Nurnberg', 'Arminia Bielefeld', 'Bochum', 'Darmstadt 98', 'Dynamo Dresden', 'Eintracht Braunschweig', 'Elversberg', 'Fortuna Dusseldorf', 'Greuther Furth', 'Hannover 96', 'Hertha BSC', 'Holstein Kiel', 'Karlsruher SC', 'Paderborn 07', 'Preussen Munster', 'Schalke 04'].map(n => ({ name: n, league: '2. Bundesliga', country: 'Germany' })),
   // 3. Liga (Germany — 2025/26)
@@ -568,7 +568,7 @@ const KNOWN_CLUBS_SEED: { name: string; league: string; country: string }[] = [
   // Championnat National (France — 2025/26)
   ...['Aubagne', 'Bourg-en-Bresse', 'Concarneau', 'Dijon', 'Marignane Gignac', 'Martigues', 'Nimes', 'Orleans', 'Paris 13 Atletico', 'Quevilly-Rouen', 'Rouen', 'Sochaux', 'Valenciennes', 'Versailles', 'Villefranche'].map(n => ({ name: n, league: 'Championnat National', country: 'France' })),
   // Eredivisie (Netherlands)
-  ...['Ajax', 'AZ Alkmaar', 'Feyenoord', 'PSV Eindhoven', 'FC Twente', 'FC Utrecht', 'Sparta Rotterdam', 'Go Ahead Eagles', 'Heerenveen', 'NEC Nijmegen', 'PEC Zwolle', 'Heracles Almelo', 'Fortuna Sittard', 'RKC Waalwijk', 'Willem II', 'NAC Breda', 'Almere City', 'Groningen'].map(n => ({ name: n, league: 'Eredivisie', country: 'Netherlands' })),
+  ...['Ajax', 'AZ Alkmaar', 'Feyenoord', 'PSV', 'FC Twente', 'FC Utrecht', 'Sparta Rotterdam', 'Go Ahead Eagles', 'Heerenveen', 'NEC Nijmegen', 'PEC Zwolle', 'Heracles Almelo', 'Fortuna Sittard', 'RKC Waalwijk', 'Willem II', 'NAC Breda', 'Almere City', 'Groningen'].map(n => ({ name: n, league: 'Eredivisie', country: 'Netherlands' })),
   // Primeira Liga (Portugal)
   ...['Benfica', 'Porto', 'Sporting CP', 'Braga', 'Vitoria Guimaraes', 'Gil Vicente', 'Boavista', 'Famalicao', 'Casa Pia', 'Moreirense', 'Arouca', 'Estoril', 'Rio Ave', 'Estrela Amadora', 'Nacional', 'AVS'].map(n => ({ name: n, league: 'Primeira Liga', country: 'Portugal' })),
   // Belgian Pro League
@@ -610,17 +610,17 @@ const KNOWN_CLUBS_SEED: { name: string; league: string; country: string }[] = [
   // Liga Portugal 2 (Portugal)
   ...['Academico de Viseu', 'Benfica B', 'Chaves', 'Farense', 'Feirense', 'Felgueiras', 'Leixoes', 'Lusitania Lourosa', 'Maritimo', 'Oliveirense', 'Pacos de Ferreira', 'Penafiel', 'Portimonense', 'Porto B', 'Sporting CP B', 'Torreense', 'Uniao de Leiria', 'Vizela'].map(n => ({ name: n, league: 'Liga Portugal 2', country: 'Portugal' })),
   // Premier League (England)
-  ...['Arsenal', 'Aston Villa', 'Chelsea', 'Crystal Palace', 'Liverpool (England)', 'Manchester City', 'Newcastle United', 'Nottingham Forest', 'Tottenham Hotspur'].map(n => ({ name: n, league: 'Premier League', country: 'England' })),
+  ...['Arsenal', 'Aston Villa', 'Chelsea', 'Crystal Palace', 'Liverpool', 'Manchester City', 'Newcastle United', 'Nottingham Forest', 'Tottenham'].map(n => ({ name: n, league: 'Premier League', country: 'England' })),
   // La Liga (Spain)
-  ...['Athletic Club', 'Atletico Madrid', 'Barcelona', 'Celta Vigo', 'Rayo Vallecano', 'Real Betis', 'Real Madrid', 'Villarreal'].map(n => ({ name: n, league: 'La Liga', country: 'Spain' })),
+  ...['Athletic Bilbao', 'Atletico Madrid', 'Barcelona', 'Celta Vigo', 'Rayo Vallecano', 'Real Betis', 'Real Madrid', 'Villarreal'].map(n => ({ name: n, league: 'La Liga', country: 'Spain' })),
   // Serie A (Italy)
-  ...['Atalanta', 'Bologna', 'Fiorentina', 'Inter', 'Juventus', 'Napoli', 'Roma'].map(n => ({ name: n, league: 'Serie A', country: 'Italy' })),
+  ...['Atalanta', 'Bologna', 'Fiorentina', 'Inter Milan', 'Juventus', 'Napoli', 'Roma'].map(n => ({ name: n, league: 'Serie A', country: 'Italy' })),
   // Bundesliga (Germany)
-  ...['Bayer Leverkusen', 'Bayern Munich', 'Borussia Dortmund', 'Eintracht Frankfurt', 'Mainz 05', 'SC Freiburg', 'VfB Stuttgart'].map(n => ({ name: n, league: 'Bundesliga', country: 'Germany' })),
+  ...['Bayer Leverkusen', 'Bayern Munich', 'Borussia Dortmund', 'Eintracht Frankfurt', 'Mainz', 'Freiburg', 'VfB Stuttgart'].map(n => ({ name: n, league: 'Bundesliga', country: 'Germany' })),
   // Ligue 1 (France)
   ...['Lille', 'Lyon', 'Marseille', 'Monaco', 'Nice', 'Paris Saint-Germain', 'Strasbourg'].map(n => ({ name: n, league: 'Ligue 1', country: 'France' })),
   // Eredivisie (Netherlands)
-  ...['Ajax', 'AZ', 'Feyenoord', 'Go Ahead Eagles', 'PSV', 'Utrecht'].map(n => ({ name: n, league: 'Eredivisie', country: 'Netherlands' })),
+  ...['Ajax', 'AZ Alkmaar', 'Feyenoord', 'Go Ahead Eagles', 'PSV', 'FC Utrecht'].map(n => ({ name: n, league: 'Eredivisie', country: 'Netherlands' })),
   // Primeira Liga (Portugal)
   ...['Benfica', 'Braga', 'Porto', 'Santa Clara', 'Sporting CP'].map(n => ({ name: n, league: 'Primeira Liga', country: 'Portugal' })),
   // Belgian Pro League (Belgium)
@@ -770,7 +770,7 @@ const STADIUMS_SEED: { name: string; city: string; country: string; capacity: nu
   { name: 'Santiago Bernabeu', city: 'Madrid', country: 'Spain', capacity: 81044, team_name: 'Real Madrid' },
   { name: 'Camp Nou', city: 'Barcelona', country: 'Spain', capacity: 99354, team_name: 'Barcelona' },
   { name: 'Wanda Metropolitano', city: 'Madrid', country: 'Spain', capacity: 68456, team_name: 'Atletico Madrid' },
-  { name: 'San Mames Stadium', city: 'Bilbao', country: 'Spain', capacity: 53332, team_name: 'Athletic Club' },
+  { name: 'San Mames Stadium', city: 'Bilbao', country: 'Spain', capacity: 53332, team_name: 'Athletic Bilbao' },
   { name: 'Reale Arena', city: 'San Sebastian', country: 'Spain', capacity: 39500, team_name: 'Real Sociedad' },
   { name: 'Estadio de la Ceramica', city: 'Villarreal', country: 'Spain', capacity: 23500, team_name: 'Villarreal' },
   { name: 'Benito Villamarin Stadium', city: 'Seville', country: 'Spain', capacity: 60720, team_name: 'Real Betis' },
@@ -866,7 +866,7 @@ const STADIUMS_SEED: { name: string; city: string; country: string; capacity: nu
   // ===== NETHERLANDS =====
   { name: 'Johan Cruyff Arena', city: 'Amsterdam', country: 'Netherlands', capacity: 55865, team_name: 'Ajax' },
   { name: 'De Kuip', city: 'Rotterdam', country: 'Netherlands', capacity: 47500, team_name: 'Feyenoord' },
-  { name: 'Philips Stadion', city: 'Eindhoven', country: 'Netherlands', capacity: 35000, team_name: 'PSV Eindhoven' },
+  { name: 'Philips Stadion', city: 'Eindhoven', country: 'Netherlands', capacity: 35000, team_name: 'PSV' },
   { name: 'AFAS Stadion', city: 'Alkmaar', country: 'Netherlands', capacity: 19500, team_name: 'AZ Alkmaar' },
   { name: 'De Grolsch Veste', city: 'Enschede', country: 'Netherlands', capacity: 30205, team_name: 'FC Twente' },
   { name: 'Stadion Galgenwaard', city: 'Utrecht', country: 'Netherlands', capacity: 23750, team_name: 'FC Utrecht' },
@@ -1304,6 +1304,21 @@ const ISRAELI_TEAM_MIGRATIONS: [string, string][] = [
   ['בני יהודה', 'Bnei Yehuda'],
   ['עירוני טבריה', 'Ironi Tiberias'],
   ['סקציה נס ציונה', 'Sektzia Nes Tziona'],
+];
+
+// Collapse duplicate club spellings onto a single canonical (well-known) name.
+// The target matches the frontend theme/logo keys so colours and crests resolve.
+const CLUB_NAME_MERGES: [string, string][] = [
+  ['Liverpool (England)', 'Liverpool'],
+  ['Tottenham Hotspur', 'Tottenham'],
+  ['Athletic Club', 'Athletic Bilbao'],
+  ['Inter', 'Inter Milan'],
+  ['Mainz 05', 'Mainz'],
+  ['SC Freiburg', 'Freiburg'],
+  ['Stuttgart', 'VfB Stuttgart'],
+  ['AZ', 'AZ Alkmaar'],
+  ['PSV Eindhoven', 'PSV'],
+  ['Utrecht', 'FC Utrecht'],
 ];
 
 // ─── Initialization Functions ───────────────────────────────────────────────
@@ -1751,7 +1766,10 @@ async function runDataMigrations(db: Db): Promise<void> {
     'team_season_qualifications',
     'team_historical_placements',
   ];
-  for (const [from, to] of ISRAELI_TEAM_MIGRATIONS) {
+  // CLUB_NAME_MERGES collapses duplicate club entries that differ only by
+  // spelling (e.g. 'Liverpool (England)' → 'Liverpool') onto the canonical
+  // well-known name, which also matches the frontend theme/logo keys.
+  for (const [from, to] of [...ISRAELI_TEAM_MIGRATIONS, ...CLUB_NAME_MERGES]) {
     if (from === to) continue;
     for (const [table, col] of plainTeamColumns) {
       try { await db.run(`UPDATE ${table} SET ${col} = ? WHERE ${col} = ?`, to, from); } catch (_) {}
@@ -1760,8 +1778,8 @@ async function runDataMigrations(db: Db): Promise<void> {
       try { await db.run(`UPDATE OR IGNORE ${table} SET team_name = ? WHERE team_name = ?`, to, from); } catch (_) {}
       try { await db.run(`DELETE FROM ${table} WHERE team_name = ?`, from); } catch (_) {}
     }
-    // known_clubs.name is UNIQUE and the English club is already seeded, so just
-    // drop the legacy Hebrew row.
+    // known_clubs.name is UNIQUE and the canonical club is already seeded, so
+    // just drop the legacy/duplicate row.
     try { await db.run('DELETE FROM known_clubs WHERE name = ?', from); } catch (_) {}
   }
 }
