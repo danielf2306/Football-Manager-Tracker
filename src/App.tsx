@@ -2226,7 +2226,10 @@ export default function App() {
       const endYear = now.getMonth() >= 6 ? now.getFullYear() + 1 : now.getFullYear();
       until = `${endYear}-07-01T00:00:00.000Z`;
     } else if (duration === 'mid-jan') {
-      until = `${new Date().getFullYear() + (new Date().getMonth() >= 6 ? 1 : 0)}-01-15T00:00:00.000Z`;
+      const now = new Date();
+      const jan15ThisYear = new Date(`${now.getFullYear()}-01-15T00:00:00.000Z`);
+      const targetYear = now > jan15ThisYear ? now.getFullYear() + 1 : now.getFullYear();
+      until = `${targetYear}-01-15T00:00:00.000Z`;
     } else {
       until = '2099-12-31T00:00:00.000Z';
     }
@@ -2747,11 +2750,12 @@ export default function App() {
         body: JSON.stringify({ archived }),
       });
       if (!res.ok) throw new Error((await res.json()).error);
-      setSaves(prev => prev.map(s => s.id === saveId ? { ...s, is_archived: archived ? 1 : 0 } : s));
+      const updatedSaves = saves.map(s => s.id === saveId ? { ...s, is_archived: archived ? 1 : 0 } : s);
+      setSaves(updatedSaves);
       // If we just archived the currently-active save, hand control to another
       // non-archived save so the app doesn't end up "main-less".
       if (archived && selectedSave?.id === saveId) {
-        const next = saves.find(s => s.id !== saveId && !s.is_archived);
+        const next = updatedSaves.find(s => s.id !== saveId && !s.is_archived);
         setSelectedSeason(null);
         setTeamOverviewData(null);
         setSelectedSave(next || null);
@@ -3170,7 +3174,7 @@ export default function App() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          name: `${newSeasonName} Season`,
+          name: newSeasonName.trim().toLowerCase().endsWith('season') ? newSeasonName.trim() : `${newSeasonName.trim()} Season`,
           team_name: effectiveTeam,
           team_color: (effectiveTeam && !TEAM_THEMES[effectiveTeam]) ? newSeasonColor : null,
           tenureId,
@@ -3970,10 +3974,12 @@ export default function App() {
   };
 
   const compressImageFile = (file: File): Promise<string> => {
-    return new Promise<string>((resolve) => {
+    return new Promise<string>((resolve, reject) => {
       const reader = new FileReader();
+      reader.onerror = () => reject(new Error('Failed to read image file'));
       reader.onloadend = () => {
         const img = new window.Image();
+        img.onerror = () => reject(new Error('Failed to decode image'));
         img.onload = () => {
           const canvas = document.createElement('canvas');
           const MAX_WIDTH = 1600;
@@ -17667,7 +17673,7 @@ export default function App() {
                 </div>
               </div>
             )}
-            {transfersData.arrivals?.length || 0 === 0 && transfersData.departures?.length || 0 === 0 && (
+            {(transfersData.arrivals?.length || 0) === 0 && (transfersData.departures?.length || 0) === 0 && (
               <div className="px-4 py-5 text-center text-gray-500 text-sm bg-[#0f0f1a] rounded-xl border border-dashed border-gray-700/50">
                 <GitBranch className="w-6 h-6 mx-auto mb-2 opacity-20" />
                 <p className="text-xs">No transfers recorded for this season.</p>
@@ -20883,8 +20889,8 @@ GOOGLE_API_KEY=your_api_key`}
                     const styleColor = playingStyle === 'Dominant' ? '#10b981' : playingStyle === 'Balanced' ? '#f59e0b' : '#ef4444';
 
                     // Home vs Away
-                    const homeMatches = matches.filter(m => m.venue === 'home' || m.venue === 'Home');
-                    const awayMatches = matches.filter(m => m.venue === 'away' || m.venue === 'Away');
+                    const homeMatches = matches.filter(m => (m.venue || 'home') === 'home');
+                    const awayMatches = matches.filter(m => m.venue === 'away');
                     const homeW = homeMatches.filter(m => m.goals_for > m.goals_against).length;
                     const homeD = homeMatches.filter(m => m.goals_for === m.goals_against).length;
                     const homeL = homeMatches.filter(m => m.goals_for < m.goals_against).length;

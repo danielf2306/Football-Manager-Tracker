@@ -1209,7 +1209,7 @@ app.post('/api/player-split', async (req, res) => {
     try {
       for (const matchId of matchIdsToMove) {
         await db.run(
-          'UPDATE match_goals SET scorer_player_id = ? WHERE scorer_player_id = ? AND match_id = ?',
+          'UPDATE match_goals SET player_id = ? WHERE player_id = ? AND match_id = ?',
           newPlayer.id, origPlayer.id, matchId
         );
         await db.run(
@@ -3673,8 +3673,8 @@ app.post('/api/upload-stats', async (req, res) => {
           }
           if (m.goal_events) {
             for (const ge of m.goal_events) {
-              if (ge.scorer === oldName) ge.scorer = newName;
-              if (ge.assister === oldName) ge.assister = newName;
+              if (ge.player_name === oldName) ge.player_name = newName;
+              if (ge.assist_player_name === oldName) ge.assist_player_name = newName;
             }
           }
         }
@@ -3769,7 +3769,7 @@ app.post('/api/upload-stats', async (req, res) => {
           m.players = m.players.filter((p: any) => !skipSet.has(p.name));
         }
         if (m.goal_events && Array.isArray(m.goal_events)) {
-          m.goal_events = m.goal_events.filter((ge: any) => !skipSet.has(ge.scorer) && !skipSet.has(ge.assister));
+          m.goal_events = m.goal_events.filter((ge: any) => !skipSet.has(ge.player_name) && !skipSet.has(ge.assist_player_name));
         }
       }
     }
@@ -4035,7 +4035,7 @@ app.post('/api/upload-stats', async (req, res) => {
       if (seasonIds.length > 0) {
         const ph = seasonIds.map(() => '?').join(',');
         const sIds = seasonIds.map((s: any) => s.id);
-        const insertedMatchIds = insertedMatches.map((m: any) => m.id);
+        const insertedMatchIds = insertedMatchData.map((d: any) => d.matchId);
         if (insertedMatchIds.length > 0) {
           const mph = insertedMatchIds.map(() => '?').join(',');
           for (const [playerName, playerId] of playerIdMap.entries()) {
@@ -5598,7 +5598,7 @@ app.get('/api/teams/:teamName/overview', async (req, res) => {
       competitionFilter: competitionFilter || 'All',
       seasons: seasonSummaries,
       totalSeasons: seasons.length,
-      latestMatchDate: allMatches.length > 0 ? allMatches[allMatches.length - 1]?.match_date || null : null,
+      latestMatchDate: allMatches.length > 0 ? allMatches.reduce((max: string | null, m: any) => (!max || (m.match_date && m.match_date > max)) ? m.match_date : max, null as string | null) : null,
       record: { totalMatches, wins, draws, losses, goalsFor, goalsAgainst, cleanSheets, winRate: totalMatches > 0 ? (wins / totalMatches * 100) : 0 },
       stats: {
         avgPossession, avgXg, avgOppda, shotConversion, shotsOnTargetPct, avgPassAccuracy, crossingAccuracy,
@@ -6238,7 +6238,7 @@ app.get('/api/players/:id/transfers', async (req, res) => {
     const totalReceived = transfers.filter((t: any) => ['Sold', 'Loan Out'].includes(t.transfer_type)).reduce((sum: number, t: any) => sum + parseFee(t.fee), 0);
     res.json({
       transfers,
-      finances: (totalSpent > 0 || totalReceived > 0) ? { spent: totalSpent, received: totalReceived, net: totalReceived - totalSpent } : null,
+      finances: (totalSpent > 0 || totalReceived > 0) ? { spent: totalSpent, received: totalReceived, net: totalSpent - totalReceived } : null,
     });
   } catch (error: any) {
     res.status(500).json({ error: error.message });
@@ -6993,7 +6993,7 @@ app.get('/api/seasons/:id/achievements', async (req, res) => {
     });
 
     const topScorer = Object.entries(playerTotals).reduce((best, [name, p]) => p.goals > (best?.goals || 0) ? { name, ...p } : best, null as any);
-    const topAssister = Object.entries(playerTotals).reduce((best, [name, p]) => p.assists > (best?.goals || 0) ? { name, ...p } : best, null as any);
+    const topAssister = Object.entries(playerTotals).reduce((best, [name, p]) => p.assists > (best?.assists || 0) ? { name, ...p } : best, null as any);
 
     if (topScorer) {
       achievements.push({ id: 'scorer_20', title: 'Prolific Striker', description: `A player scores 20+ goals (${topScorer.name}: ${topScorer.goals})`, icon: 'target', unlocked: topScorer.goals >= 20, progress: topScorer.goals, target: 20 });
@@ -7404,18 +7404,6 @@ async function startServer() {
   startupLog('[startup] Initializing database...');
   db = await initDb();
   startupLog('[startup] Database initialized successfully');
-
-  // Keep-alive: ping the DB every 3 minutes so Neon never scales to zero
-  if (process.env.DATABASE_URL) {
-    setInterval(async () => {
-      try {
-        await db.get('SELECT 1 AS ok');
-      } catch (err: any) {
-        console.warn('[keepalive] DB ping failed:', err.message);
-      }
-    }, 3 * 60 * 1000);
-    startupLog('[keepalive] DB keep-alive started (3 min interval)');
-  }
 
   // Keep-alive: ping the DB every 3 minutes so Neon never scales to zero
   if (process.env.DATABASE_URL) {
