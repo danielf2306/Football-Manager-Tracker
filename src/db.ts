@@ -1191,16 +1191,17 @@ async function initSqliteDb(): Promise<Db> {
     console.warn('[db] Hall of Fame seed error:', e.message);
   }
 
-  // Seed known clubs if empty
+  // Seed known clubs — always upsert (INSERT OR IGNORE) so missing seed clubs
+  // are backfilled on every startup, not only when the table is empty. Without
+  // this, any auto-saved club leaves count > 0 and the full roster never lands.
   try {
-    const clubCount = sqliteDb.prepare('SELECT COUNT(*) as count FROM known_clubs').get() as any;
-    if (clubCount.count === 0 && KNOWN_CLUBS_SEED.length > 0) {
+    if (KNOWN_CLUBS_SEED.length > 0) {
       const insertClub = sqliteDb.prepare('INSERT OR IGNORE INTO known_clubs (name, league, country) VALUES (?, ?, ?)');
       const insertAll = sqliteDb.transaction(() => {
         KNOWN_CLUBS_SEED.forEach(c => insertClub.run(c.name, c.league, c.country));
       });
       insertAll();
-      console.log(`[db] Seeded ${KNOWN_CLUBS_SEED.length} known clubs`);
+      console.log(`[db] Upserted ${KNOWN_CLUBS_SEED.length} known clubs`);
     }
   } catch (e: any) {
     console.warn('[db] Known clubs seed error:', e.message);
@@ -1471,14 +1472,20 @@ export async function initPgDb(): Promise<Db> {
     console.warn('[db] PG Hall of Fame seed error:', e.message);
   }
 
-  // Seed known clubs if empty
+  // Seed known clubs — always upsert so missing seed clubs are backfilled on
+  // every startup, not only when the table is empty (an auto-saved club leaves
+  // count > 0, which previously prevented the full roster from ever landing).
+  // Batched into chunks to keep startup fast.
   try {
-    const clubCount = await db.get('SELECT COUNT(*) as count FROM known_clubs') as any;
-    if ((clubCount?.count ?? 0) == 0 && KNOWN_CLUBS_SEED.length > 0) {
-      for (const c of KNOWN_CLUBS_SEED) {
-        await db.run('INSERT INTO known_clubs (name, league, country) VALUES (?, ?, ?) ON CONFLICT (name) DO NOTHING', c.name, c.league, c.country);
+    if (KNOWN_CLUBS_SEED.length > 0) {
+      const CHUNK = 100;
+      for (let i = 0; i < KNOWN_CLUBS_SEED.length; i += CHUNK) {
+        const chunk = KNOWN_CLUBS_SEED.slice(i, i + CHUNK);
+        const values = chunk.map(() => '(?, ?, ?)').join(', ');
+        const params = chunk.flatMap(c => [c.name, c.league, c.country]);
+        await db.run(`INSERT INTO known_clubs (name, league, country) VALUES ${values} ON CONFLICT (name) DO NOTHING`, ...params);
       }
-      console.log(`[db] Seeded ${KNOWN_CLUBS_SEED.length} known clubs to PostgreSQL`);
+      console.log(`[db] Upserted ${KNOWN_CLUBS_SEED.length} known clubs to PostgreSQL`);
     }
   } catch (e: any) {
     console.warn('[db] PG known clubs seed error:', e.message);
