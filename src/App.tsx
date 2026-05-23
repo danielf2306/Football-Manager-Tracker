@@ -380,36 +380,24 @@ for (const [country, data] of Object.entries(COUNTRIES)) {
 }
 
 const TEAM_THEMES: Record<string, TeamTheme> = {
-  // Israeli teams
-  'Maccabi Haifa':        { primary: '#006633', light: '#e6f4ec' },
-  'Maccabi Tel Aviv':     { primary: '#0057A8', light: '#e6f0fa' },
-  'Hapoel Tel Aviv':      { primary: '#DC2626', light: '#fef2f2' },
-  'Beitar Jerusalem':     { primary: '#92400E', light: '#fef9ee' },
-  'Hapoel Beer Sheva':    { primary: '#DC2626', light: '#fef2f2' },
-  'Maccabi Petah Tikva':  { primary: '#B45309', light: '#fffbeb' },
-  'Hapoel Haifa':         { primary: '#DC2626', light: '#fef2f2' },
-  'Bnei Yehuda':          { primary: '#B45309', light: '#fffbeb' },
-  'Maccabi Netanya':      { primary: '#1D4ED8', light: '#eff6ff' },
-  'Ironi Kiryat Shmona':  { primary: '#1D4ED8', light: '#eff6ff' },
-  'Hapoel Jerusalem':     { primary: '#DC2626', light: '#fef2f2' },
-  'Hapoel Hadera':        { primary: '#DC2626', light: '#fef2f2' },
-  'FC Ashdod':            { primary: '#7C3AED', light: '#f5f3ff' },
-  'Sektzia Nes Tziona':   { primary: '#DC2626', light: '#fef2f2' },
-  // Legacy Hebrew keys — kept so existing DB data still gets correct colours
-  'מכבי חיפה':        { primary: '#006633', light: '#e6f4ec' },
-  'מכבי תל אביב':     { primary: '#0057A8', light: '#e6f0fa' },
-  'הפועל תל אביב':    { primary: '#DC2626', light: '#fef2f2' },
-  "בית\"ר ירושלים":   { primary: '#92400E', light: '#fef9ee' },
-  'הפועל באר שבע':    { primary: '#DC2626', light: '#fef2f2' },
-  'מכבי פתח תקווה':   { primary: '#B45309', light: '#fffbeb' },
-  'הפועל חיפה':       { primary: '#DC2626', light: '#fef2f2' },
-  'בני יהודה':        { primary: '#B45309', light: '#fffbeb' },
-  'מכבי נתניה':       { primary: '#1D4ED8', light: '#eff6ff' },
-  'אירוני קרית שמונה': { primary: '#1D4ED8', light: '#eff6ff' },
-  'הפועל ירושלים':    { primary: '#DC2626', light: '#fef2f2' },
-  'הפועל חדרה':       { primary: '#DC2626', light: '#fef2f2' },
-  'FC אשדוד':         { primary: '#7C3AED', light: '#f5f3ff' },
-  'סקציה נס ציונה':   { primary: '#DC2626', light: '#fef2f2' },
+  // Israeli teams (name_he kept for Hebrew-typed search of the English entry)
+  'Maccabi Haifa':        { primary: '#006633', light: '#e6f4ec', name_he: 'מכבי חיפה' },
+  'Maccabi Tel Aviv':     { primary: '#0057A8', light: '#e6f0fa', name_he: 'מכבי תל אביב' },
+  'Hapoel Tel Aviv':      { primary: '#DC2626', light: '#fef2f2', name_he: 'הפועל תל אביב' },
+  'Beitar Jerusalem':     { primary: '#92400E', light: '#fef9ee', name_he: 'בית"ר ירושלים' },
+  'Hapoel Beer Sheva':    { primary: '#DC2626', light: '#fef2f2', name_he: 'הפועל באר שבע' },
+  'Maccabi Petah Tikva':  { primary: '#B45309', light: '#fffbeb', name_he: 'מכבי פתח תקווה' },
+  'Hapoel Haifa':         { primary: '#DC2626', light: '#fef2f2', name_he: 'הפועל חיפה' },
+  'Bnei Yehuda':          { primary: '#B45309', light: '#fffbeb', name_he: 'בני יהודה' },
+  'Maccabi Netanya':      { primary: '#1D4ED8', light: '#eff6ff', name_he: 'מכבי נתניה' },
+  'Ironi Kiryat Shmona':  { primary: '#1D4ED8', light: '#eff6ff', name_he: 'עירוני קריית שמונה' },
+  'Hapoel Jerusalem':     { primary: '#DC2626', light: '#fef2f2', name_he: 'הפועל ירושלים' },
+  'Hapoel Hadera':        { primary: '#DC2626', light: '#fef2f2', name_he: 'הפועל חדרה' },
+  'FC Ashdod':            { primary: '#7C3AED', light: '#f5f3ff', name_he: 'מ.ס אשדוד' },
+  'Sektzia Nes Tziona':   { primary: '#DC2626', light: '#fef2f2', name_he: 'סקציה נס ציונה' },
+  'Bnei Sakhnin':         { primary: '#DC2626', light: '#fef2f2', name_he: 'בני סכנין' },
+  'Hapoel Petah Tikva':   { primary: '#DC2626', light: '#fef2f2', name_he: 'הפועל פתח תקווה' },
+  'Ironi Tiberias':       { primary: '#1D4ED8', light: '#eff6ff', name_he: 'עירוני טבריה' },
   // England
   'Manchester United':  { primary: '#DA291C', light: '#fef2f2', name_he: 'מנצ\'סטר יונייטד' },
   'Manchester City':    { primary: '#6CABDD', light: '#eff6ff', name_he: 'מנצ\'סטר סיטי' },
@@ -608,7 +596,8 @@ const DEFAULT_THEME: TeamTheme = { primary: '#059669', light: '#d1fae5', name_he
 
 function getTeamTheme(teamName?: string | null, teamColor?: string | null): TeamTheme {
   if (!teamName) return DEFAULT_THEME;
-  if (TEAM_THEMES[teamName]) return TEAM_THEMES[teamName];
+  const key = TEAM_ENGLISH_NAMES[teamName] || teamName;
+  if (TEAM_THEMES[key]) return TEAM_THEMES[key];
   if (teamColor) return { primary: teamColor, light: teamColor + '22', name_he: teamName };
   return DEFAULT_THEME;
 }
@@ -640,10 +629,15 @@ const TEAM_ENGLISH_NAMES: Record<string, string> = {
   'בני יהודה': 'Bnei Yehuda',
   'מכבי נתניה': 'Maccabi Netanya',
   'אירוני קרית שמונה': 'Ironi Kiryat Shmona',
+  'עירוני קריית שמונה': 'Ironi Kiryat Shmona',
   'הפועל ירושלים': 'Hapoel Jerusalem',
   'הפועל חדרה': 'Hapoel Hadera',
   'FC אשדוד': 'FC Ashdod',
+  'מ.ס אשדוד': 'FC Ashdod',
   'סקציה נס ציונה': 'Sektzia Nes Tziona',
+  'בני סכנין': 'Bnei Sakhnin',
+  'הפועל פתח תקווה': 'Hapoel Petah Tikva',
+  'עירוני טבריה': 'Ironi Tiberias',
   // World teams already have English keys, map Hebrew names
   'מנצ\'סטר יונייטד': 'Manchester United',
   'מנצ\'סטר סיטי': 'Manchester City',
@@ -663,18 +657,18 @@ const TEAM_ENGLISH_NAMES: Record<string, string> = {
 };
 
 const TEAM_SHORT_NAMES: Record<string, string> = {
-  'מכבי חיפה': 'MHFC', 'מכבי תל אביב': 'MTAFC', 'הפועל תל אביב': 'HTAFC',
-  "בית\"ר ירושלים": 'BJFC', 'הפועל באר שבע': 'HBSFC', 'מכבי פתח תקווה': 'MPTFC',
-  'הפועל חיפה': 'HHFC', 'בני יהודה': 'BYFC', 'מכבי נתניה': 'MNFC',
-  'ליברפול': 'LFC', 'מנצ\'סטר יונייטד': 'MUFC', 'מנצ\'סטר סיטי': 'MCFC',
-  'ארסנל': 'AFC', 'צ\'לסי': 'CFC', 'טוטנהאם': 'THFC',
-  'ריאל מדריד': 'RMCF', 'ברצלונה': 'FCB', 'באיירן מינכן': 'FCB',
-  'יובנטוס': 'JUVE', 'פריז סן ז\'רמן': 'PSG', 'אינטר מילאן': 'INTER',
-  'מילאן': 'ACM', 'נאפולי': 'SSC', 'דורטמונד': 'BVB',
+  'Maccabi Haifa': 'MHFC', 'Maccabi Tel Aviv': 'MTAFC', 'Hapoel Tel Aviv': 'HTAFC',
+  'Beitar Jerusalem': 'BJFC', 'Hapoel Beer Sheva': 'HBSFC', 'Maccabi Petah Tikva': 'MPTFC',
+  'Hapoel Haifa': 'HHFC', 'Bnei Yehuda': 'BYFC', 'Maccabi Netanya': 'MNFC',
+  'Liverpool': 'LFC', 'Manchester United': 'MUFC', 'Manchester City': 'MCFC',
+  'Arsenal': 'AFC', 'Chelsea': 'CFC', 'Tottenham': 'THFC',
+  'Real Madrid': 'RMCF', 'Barcelona': 'FCB', 'Bayern Munich': 'FCB',
+  'Juventus': 'JUVE', 'Paris Saint-Germain': 'PSG', 'Inter Milan': 'INTER',
+  'AC Milan': 'ACM', 'Napoli': 'SSC', 'Borussia Dortmund': 'BVB',
 };
 const getTeamShortName = (teamName: string): string => {
-  if (TEAM_SHORT_NAMES[teamName]) return TEAM_SHORT_NAMES[teamName];
   const english = TEAM_ENGLISH_NAMES[teamName] || teamName;
+  if (TEAM_SHORT_NAMES[english]) return TEAM_SHORT_NAMES[english];
   const words = english.split(/\s+/).filter(w => w.length > 1);
   const initials = words.map(w => w[0]).join('').toUpperCase();
   if (initials.length <= 1) return english.slice(0, 3).toUpperCase();
@@ -692,21 +686,21 @@ const getSeasonYear = (name: string): string => {
 
 // Team logo URLs (try in order, first that loads wins)
 const TEAM_LOGOS: Record<string, string[]> = {
-  'מכבי חיפה': ['https://upload.wikimedia.org/wikipedia/en/8/89/Maccabi_Haifa_FC.png', 'https://api.sofascore.com/api/v1/team/14021/image'],
-  'מכבי תל אביב': ['https://upload.wikimedia.org/wikipedia/he/0/04/Maccabi_Tel-Aviv.png'],
-  'הפועל תל אביב': ['https://upload.wikimedia.org/wikipedia/en/1/10/Hapoel_Tel_Aviv_FC.png'],
-  "בית\"ר ירושלים": ['https://upload.wikimedia.org/wikipedia/en/b/b1/Beitar_Jerusalem_FC.png'],
-  'הפועל באר שבע': ['https://upload.wikimedia.org/wikipedia/en/1/11/Hapoel_Be%27er_Sheva_FC.png'],
-  'ליברפול': ['https://upload.wikimedia.org/wikipedia/en/0/0c/Liverpool_FC.svg', 'https://crests.football-data.org/64.svg'],
-  'מנצ\'סטר יונייטד': ['https://crests.football-data.org/66.svg'],
-  'מנצ\'סטר סיטי': ['https://crests.football-data.org/65.svg'],
-  'ארסנל': ['https://crests.football-data.org/57.svg'],
-  'צ\'לסי': ['https://crests.football-data.org/61.svg'],
-  'ריאל מדריד': ['https://crests.football-data.org/86.svg'],
-  'ברצלונה': ['https://crests.football-data.org/81.svg'],
-  'באיירן מינכן': ['https://crests.football-data.org/5.svg'],
-  'יובנטוס': ['https://crests.football-data.org/109.svg'],
-  'דורטמונד': ['https://crests.football-data.org/4.svg'],
+  'Maccabi Haifa': ['https://upload.wikimedia.org/wikipedia/en/8/89/Maccabi_Haifa_FC.png', 'https://api.sofascore.com/api/v1/team/14021/image'],
+  'Maccabi Tel Aviv': ['https://upload.wikimedia.org/wikipedia/he/0/04/Maccabi_Tel-Aviv.png'],
+  'Hapoel Tel Aviv': ['https://upload.wikimedia.org/wikipedia/en/1/10/Hapoel_Tel_Aviv_FC.png'],
+  'Beitar Jerusalem': ['https://upload.wikimedia.org/wikipedia/en/b/b1/Beitar_Jerusalem_FC.png'],
+  'Hapoel Beer Sheva': ['https://upload.wikimedia.org/wikipedia/en/1/11/Hapoel_Be%27er_Sheva_FC.png'],
+  'Liverpool': ['https://upload.wikimedia.org/wikipedia/en/0/0c/Liverpool_FC.svg', 'https://crests.football-data.org/64.svg'],
+  'Manchester United': ['https://crests.football-data.org/66.svg'],
+  'Manchester City': ['https://crests.football-data.org/65.svg'],
+  'Arsenal': ['https://crests.football-data.org/57.svg'],
+  'Chelsea': ['https://crests.football-data.org/61.svg'],
+  'Real Madrid': ['https://crests.football-data.org/86.svg'],
+  'Barcelona': ['https://crests.football-data.org/81.svg'],
+  'Bayern Munich': ['https://crests.football-data.org/5.svg'],
+  'Juventus': ['https://crests.football-data.org/109.svg'],
+  'Borussia Dortmund': ['https://crests.football-data.org/4.svg'],
 };
 
 function TeamBadge({ teamName, teamColor, size = 64, glow = false, spin = false, ring = false, className = '', style: extraStyle = {} }: {
@@ -715,11 +709,11 @@ function TeamBadge({ teamName, teamColor, size = 64, glow = false, spin = false,
   const [imgSrc, setImgSrc] = useState<string | null>(null);
   const [urlIdx, setUrlIdx] = useState(0);
   const [failed, setFailed] = useState(false);
-  const logos = teamName ? TEAM_LOGOS[teamName] : undefined;
+  const logos = teamName ? TEAM_LOGOS[TEAM_ENGLISH_NAMES[teamName] || teamName] : undefined;
   const thm = getTeamTheme(teamName, teamColor);
   const p = thm.primary;
   const shortName = teamName ? getTeamShortName(teamName) : 'FM';
-  const isMaccabi = teamName?.includes('מכבי');
+  const isMaccabi = teamName?.includes('מכבי') || teamName?.includes('Maccabi');
 
   useEffect(() => { setImgSrc(logos?.[0] || null); setUrlIdx(0); setFailed(false); }, [teamName]);
 

@@ -510,33 +510,33 @@ const LEAGUE_TABLE_SCHEMA = `
 // Maccabi Haifa historical seed data
 const MACCABI_HAIFA_SEED = [
   // Top Scorers All Time (league goals)
-  { team: 'מכבי חיפה', category: 'top_scorer', player: 'Zahi Armeli', value: '90 league goals', num: 90, shirt: 9, detail: '1980-1992' },
-  { team: 'מכבי חיפה', category: 'top_scorer', player: 'Yaniv Katan', value: '73 league goals', num: 73, shirt: 7, detail: '1998-2008, 2010-2013' },
-  { team: 'מכבי חיפה', category: 'top_scorer', player: 'Reuven Atar', value: '68 league goals', num: 68, shirt: 11, detail: '1990-1998' },
+  { team: 'Maccabi Haifa', category: 'top_scorer', player: 'Zahi Armeli', value: '90 league goals', num: 90, shirt: 9, detail: '1980-1992' },
+  { team: 'Maccabi Haifa', category: 'top_scorer', player: 'Yaniv Katan', value: '73 league goals', num: 73, shirt: 7, detail: '1998-2008, 2010-2013' },
+  { team: 'Maccabi Haifa', category: 'top_scorer', player: 'Reuven Atar', value: '68 league goals', num: 68, shirt: 11, detail: '1990-1998' },
 
   // Most Appearances
-  { team: 'מכבי חיפה', category: 'most_appearances', player: 'Alon Harazi', value: '495 league apps', num: 495, shirt: 3, detail: '1988-2006' },
-  { team: 'מכבי חיפה', category: 'most_appearances', player: 'Nir Davidovich', value: '378 league apps', num: 378, shirt: 1, detail: '1996-2014' },
-  { team: 'מכבי חיפה', category: 'most_appearances', player: 'Yaniv Katan', value: '350 league apps', num: 350, shirt: 7, detail: '1998-2008, 2010-2013' },
+  { team: 'Maccabi Haifa', category: 'most_appearances', player: 'Alon Harazi', value: '495 league apps', num: 495, shirt: 3, detail: '1988-2006' },
+  { team: 'Maccabi Haifa', category: 'most_appearances', player: 'Nir Davidovich', value: '378 league apps', num: 378, shirt: 1, detail: '1996-2014' },
+  { team: 'Maccabi Haifa', category: 'most_appearances', player: 'Yaniv Katan', value: '350 league apps', num: 350, shirt: 7, detail: '1998-2008, 2010-2013' },
 
   // Club Legends
-  { team: 'מכבי חיפה', category: 'legend', player: 'Alon Harazi', value: 'Club Legend', num: 0, shirt: 3, detail: 'Most appearances in club history - 495 apps, 29 goals' },
-  { team: 'מכבי חיפה', category: 'legend', player: 'Zahi Armeli', value: 'Club Legend', num: 0, shirt: 9, detail: 'All-time top scorer - 90 league goals' },
-  { team: 'מכבי חיפה', category: 'legend', player: 'Yaniv Katan', value: 'Club Legend', num: 0, shirt: 7, detail: 'Champions League hero, 350 apps, 73 goals' },
-  { team: 'מכבי חיפה', category: 'legend', player: 'Nir Davidovich', value: 'Club Legend', num: 0, shirt: 1, detail: 'Legendary goalkeeper - 378 league appearances' },
-  { team: 'מכבי חיפה', category: 'legend', player: 'Reuven Atar', value: 'Club Legend', num: 0, shirt: 11, detail: '68 league goals, part of the golden era' },
+  { team: 'Maccabi Haifa', category: 'legend', player: 'Alon Harazi', value: 'Club Legend', num: 0, shirt: 3, detail: 'Most appearances in club history - 495 apps, 29 goals' },
+  { team: 'Maccabi Haifa', category: 'legend', player: 'Zahi Armeli', value: 'Club Legend', num: 0, shirt: 9, detail: 'All-time top scorer - 90 league goals' },
+  { team: 'Maccabi Haifa', category: 'legend', player: 'Yaniv Katan', value: 'Club Legend', num: 0, shirt: 7, detail: 'Champions League hero, 350 apps, 73 goals' },
+  { team: 'Maccabi Haifa', category: 'legend', player: 'Nir Davidovich', value: 'Club Legend', num: 0, shirt: 1, detail: 'Legendary goalkeeper - 378 league appearances' },
+  { team: 'Maccabi Haifa', category: 'legend', player: 'Reuven Atar', value: 'Club Legend', num: 0, shirt: 11, detail: '68 league goals, part of the golden era' },
 
   // Trophies
-  { team: 'מכבי חיפה', category: 'trophy_league', player: null, value: "Ligat Ha'Al", num: 15, shirt: null, detail: '1984, 1985, 1989, 1991, 1994, 2001, 2002, 2004, 2005, 2006, 2009, 2011, 2021, 2022, 2023' },
-  { team: 'מכבי חיפה', category: 'trophy_cup', player: null, value: 'State Cup', num: 6, shirt: null, detail: '1962, 1991, 1993, 1995, 1998, 2016' },
-  { team: 'מכבי חיפה', category: 'trophy_toto', player: null, value: 'Toto Cup', num: 5, shirt: null, detail: '1994, 2002, 2006, 2008, 2021' },
-  { team: 'מכבי חיפה', category: 'trophy_super', player: null, value: 'Super Cup', num: 5, shirt: null, detail: '1964, 1986, 1990, 2022, 2024' },
+  { team: 'Maccabi Haifa', category: 'trophy_league', player: null, value: "Ligat Ha'Al", num: 15, shirt: null, detail: '1984, 1985, 1989, 1991, 1994, 2001, 2002, 2004, 2005, 2006, 2009, 2011, 2021, 2022, 2023' },
+  { team: 'Maccabi Haifa', category: 'trophy_cup', player: null, value: 'State Cup', num: 6, shirt: null, detail: '1962, 1991, 1993, 1995, 1998, 2016' },
+  { team: 'Maccabi Haifa', category: 'trophy_toto', player: null, value: 'Toto Cup', num: 5, shirt: null, detail: '1994, 2002, 2006, 2008, 2021' },
+  { team: 'Maccabi Haifa', category: 'trophy_super', player: null, value: 'Super Cup', num: 5, shirt: null, detail: '1964, 1986, 1990, 2022, 2024' },
 
   // Club Records
-  { team: 'מכבי חיפה', category: 'record', player: null, value: 'Most wins in a season', num: 28, shirt: null, detail: '1993/94 season' },
-  { team: 'מכבי חיפה', category: 'record', player: null, value: 'Longest unbeaten run (league)', num: 46, shirt: null, detail: '46 matches, 1993-1995' },
-  { team: 'מכבי חיפה', category: 'record', player: null, value: 'Best league win rate', num: 81, shirt: null, detail: '81% win rate, 1993/94' },
-  { team: 'מכבי חיפה', category: 'record', player: 'Zahi Armeli', value: 'Most goals in a season', num: 25, shirt: 9, detail: '25 goals, 1987/88' },
+  { team: 'Maccabi Haifa', category: 'record', player: null, value: 'Most wins in a season', num: 28, shirt: null, detail: '1993/94 season' },
+  { team: 'Maccabi Haifa', category: 'record', player: null, value: 'Longest unbeaten run (league)', num: 46, shirt: null, detail: '46 matches, 1993-1995' },
+  { team: 'Maccabi Haifa', category: 'record', player: null, value: 'Best league win rate', num: 81, shirt: null, detail: '81% win rate, 1993/94' },
+  { team: 'Maccabi Haifa', category: 'record', player: 'Zahi Armeli', value: 'Most goals in a season', num: 25, shirt: 9, detail: '25 goals, 1987/88' },
 ];
 
 // Top 10 leagues clubs seed data
@@ -578,7 +578,7 @@ const KNOWN_CLUBS_SEED: { name: string; league: string; country: string }[] = [
   // Turkish Super Lig
   ...['Galatasaray', 'Fenerbahce', 'Besiktas', 'Trabzonspor', 'Istanbul Basaksehir', 'Antalyaspor', 'Adana Demirspor', 'Konyaspor', 'Alanyaspor', 'Sivasspor', 'Kasimpasa', 'Hatayspor', 'Kayserispor', 'Gaziantep', 'Rizespor', 'Samsunspor', 'Pendikspor', 'Fatih Karagumruk'].map(n => ({ name: n, league: 'Turkish Süper Lig', country: 'Turkey' })),
   // Israeli Premier League
-  ...['מכבי חיפה', 'מכבי תל אביב', 'הפועל באר שבע', 'בית"ר ירושלים', 'הפועל תל אביב', 'מכבי נתניה', 'הפועל חיפה', 'עירוני קריית שמונה', 'בני סכנין', 'מכבי פתח תקווה', 'הפועל ירושלים', 'מ.ס אשדוד', 'הפועל חדרה', 'הפועל פתח תקווה', 'בני יהודה', 'עירוני טבריה'].map(n => ({ name: n, league: "Ligat Ha'Al", country: 'Israel' })),
+  ...['Maccabi Haifa', 'Maccabi Tel Aviv', 'Hapoel Beer Sheva', 'Beitar Jerusalem', 'Hapoel Tel Aviv', 'Maccabi Netanya', 'Hapoel Haifa', 'Ironi Kiryat Shmona', 'Bnei Sakhnin', 'Maccabi Petah Tikva', 'Hapoel Jerusalem', 'FC Ashdod', 'Hapoel Hadera', 'Hapoel Petah Tikva', 'Bnei Yehuda', 'Ironi Tiberias'].map(n => ({ name: n, league: "Ligat Ha'Al", country: 'Israel' })),
   // Liga Leumit (Israel — 2nd tier)
   ...["Hapoel Ra'anana", 'Hapoel Ramat Gan', 'Hapoel Acre', 'Hapoel Kfar Saba', 'Hapoel Umm al-Fahm', 'Bnei Reineh', 'Hapoel Nof HaGalil', 'Ironi Tiberias', 'Hapoel Petah Tikva', 'Hapoel Afula', 'Maccabi Kabilio Jaffa', 'Maccabi Bnei Reineh', 'Hapoel Iksal', 'Hapoel Bnei Lod', 'Maccabi Yavne', 'Beitar Tel Aviv'].map(n => ({ name: n, league: 'Liga Leumit', country: 'Israel' })),
 ];
@@ -1144,6 +1144,32 @@ const COMPETITION_MIGRATIONS: [string, string][] = [
   ['אלוף האלופים', 'Super Cup'],
 ];
 
+// Israeli club names: migrate legacy Hebrew → canonical English so every stored
+// team reference (opponents, league tables, tenures, hall of fame, transfers,
+// etc.) matches the English seed and the frontend theme/logo lookups. Targets
+// must match the English keys used in src/App.tsx (TEAM_THEMES).
+const ISRAELI_TEAM_MIGRATIONS: [string, string][] = [
+  ['מכבי חיפה', 'Maccabi Haifa'],
+  ['מכבי תל אביב', 'Maccabi Tel Aviv'],
+  ['הפועל באר שבע', 'Hapoel Beer Sheva'],
+  ['בית"ר ירושלים', 'Beitar Jerusalem'],
+  ['הפועל תל אביב', 'Hapoel Tel Aviv'],
+  ['מכבי נתניה', 'Maccabi Netanya'],
+  ['הפועל חיפה', 'Hapoel Haifa'],
+  ['עירוני קריית שמונה', 'Ironi Kiryat Shmona'],
+  ['אירוני קרית שמונה', 'Ironi Kiryat Shmona'],
+  ['בני סכנין', 'Bnei Sakhnin'],
+  ['מכבי פתח תקווה', 'Maccabi Petah Tikva'],
+  ['הפועל ירושלים', 'Hapoel Jerusalem'],
+  ['מ.ס אשדוד', 'FC Ashdod'],
+  ['FC אשדוד', 'FC Ashdod'],
+  ['הפועל חדרה', 'Hapoel Hadera'],
+  ['הפועל פתח תקווה', 'Hapoel Petah Tikva'],
+  ['בני יהודה', 'Bnei Yehuda'],
+  ['עירוני טבריה', 'Ironi Tiberias'],
+  ['סקציה נס ציונה', 'Sektzia Nes Tziona'],
+];
+
 // ─── Initialization Functions ───────────────────────────────────────────────
 
 async function initSqliteDb(): Promise<Db> {
@@ -1563,6 +1589,44 @@ async function runDataMigrations(db: Db): Promise<void> {
       await db.run('UPDATE OR IGNORE season_trophies SET competition = ? WHERE competition = ?', to, from);
       await db.run('DELETE FROM season_trophies WHERE competition = ?', from);
     } catch (e: any) { /* ignore */ }
+  }
+
+  // Migrate Israeli club names from Hebrew to English across every column that
+  // stores a team/club reference. Idempotent: once renamed, the Hebrew value no
+  // longer exists, so re-running on each startup is a no-op.
+
+  // Plain attribute columns: a row's identity is not the team, so always rename
+  // in place — never delete the row.
+  const plainTeamColumns: [string, string][] = [
+    ['matches', 'opponent'],
+    ['league_table_entries', 'team_name'],
+    ['hall_of_fame', 'team_name'],
+    ['tenures', 'team_name'],
+    ['seasons', 'team_name'],
+    ['stadiums', 'team_name'],
+    ['player_transfers', 'club'],
+    ['players', 'signed_from'],
+    ['players', 'left_to'],
+  ];
+  // Junction tables keyed on team_name with a UNIQUE constraint: rename when
+  // possible, then drop any Hebrew row left behind because an English duplicate
+  // already occupied the unique key.
+  const uniqueTeamTables: string[] = [
+    'team_season_qualifications',
+    'team_historical_placements',
+  ];
+  for (const [from, to] of ISRAELI_TEAM_MIGRATIONS) {
+    if (from === to) continue;
+    for (const [table, col] of plainTeamColumns) {
+      try { await db.run(`UPDATE ${table} SET ${col} = ? WHERE ${col} = ?`, to, from); } catch (_) {}
+    }
+    for (const table of uniqueTeamTables) {
+      try { await db.run(`UPDATE OR IGNORE ${table} SET team_name = ? WHERE team_name = ?`, to, from); } catch (_) {}
+      try { await db.run(`DELETE FROM ${table} WHERE team_name = ?`, from); } catch (_) {}
+    }
+    // known_clubs.name is UNIQUE and the English club is already seeded, so just
+    // drop the legacy Hebrew row.
+    try { await db.run('DELETE FROM known_clubs WHERE name = ?', from); } catch (_) {}
   }
 }
 
