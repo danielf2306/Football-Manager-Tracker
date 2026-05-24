@@ -570,13 +570,13 @@ const KNOWN_CLUBS_SEED: { name: string; league: string; country: string }[] = [
   // Eredivisie (Netherlands)
   ...['Ajax', 'AZ Alkmaar', 'Feyenoord', 'PSV', 'FC Twente', 'FC Utrecht', 'Sparta Rotterdam', 'Go Ahead Eagles', 'Heerenveen', 'NEC Nijmegen', 'PEC Zwolle', 'Heracles Almelo', 'Fortuna Sittard', 'RKC Waalwijk', 'Willem II', 'NAC Breda', 'Almere City', 'Groningen'].map(n => ({ name: n, league: 'Eredivisie', country: 'Netherlands' })),
   // Primeira Liga (Portugal)
-  ...['Benfica', 'Porto', 'Sporting CP', 'Braga', 'Vitoria Guimaraes', 'Gil Vicente', 'Boavista', 'Famalicao', 'Casa Pia', 'Moreirense', 'Arouca', 'Estoril', 'Rio Ave', 'Estrela Amadora', 'Nacional', 'AVS'].map(n => ({ name: n, league: 'Primeira Liga', country: 'Portugal' })),
+  ...['Benfica', 'Porto', 'Sporting CP', 'Braga', 'Vitoria Guimaraes', 'Gil Vicente', 'Boavista', 'Famalicao', 'Casa Pia', 'Moreirense', 'Arouca', 'Estoril', 'Rio Ave', 'Estrela Amadora', 'Nacional', 'AVS'].map(n => ({ name: n, league: 'Liga Portugal', country: 'Portugal' })),
   // Belgian Pro League
   ...['Club Brugge', 'Anderlecht', 'Genk', 'Royal Antwerp', 'Gent', 'Union Saint-Gilloise', 'Standard Liege', 'Cercle Brugge', 'Mechelen', 'Westerlo', 'Charleroi', 'OH Leuven', 'Sint-Truiden', 'Kortrijk', 'Eupen', 'RWDM'].map(n => ({ name: n, league: 'Belgian Pro League', country: 'Belgium' })),
   // Scottish Premiership
   ...['Celtic', 'Rangers', 'Aberdeen', 'Hearts', 'Hibernian', 'Dundee United', 'Kilmarnock', 'Motherwell', 'St Mirren', 'Ross County', 'Dundee', 'St Johnstone'].map(n => ({ name: n, league: 'Scottish Premiership', country: 'Scotland' })),
   // Turkish Super Lig
-  ...['Galatasaray', 'Fenerbahce', 'Besiktas', 'Trabzonspor', 'Istanbul Basaksehir', 'Antalyaspor', 'Adana Demirspor', 'Konyaspor', 'Alanyaspor', 'Sivasspor', 'Kasimpasa', 'Hatayspor', 'Kayserispor', 'Gaziantep', 'Rizespor', 'Samsunspor', 'Pendikspor', 'Fatih Karagumruk'].map(n => ({ name: n, league: 'Turkish Süper Lig', country: 'Turkey' })),
+  ...['Galatasaray', 'Fenerbahce', 'Besiktas', 'Trabzonspor', 'Istanbul Basaksehir', 'Antalyaspor', 'Adana Demirspor', 'Konyaspor', 'Alanyaspor', 'Sivasspor', 'Kasimpasa', 'Hatayspor', 'Kayserispor', 'Gaziantep', 'Rizespor', 'Samsunspor', 'Pendikspor', 'Fatih Karagumruk'].map(n => ({ name: n, league: 'Süper Lig', country: 'Turkey' })),
   // Israeli Premier League
   ...['Maccabi Haifa', 'Maccabi Tel Aviv', 'Hapoel Beer Sheva', 'Beitar Jerusalem', 'Hapoel Tel Aviv', 'Maccabi Netanya', 'Hapoel Haifa', 'Ironi Kiryat Shmona', 'Bnei Sakhnin', 'Maccabi Petah Tikva', 'Hapoel Jerusalem', 'FC Ashdod', 'Hapoel Hadera', 'Hapoel Petah Tikva', 'Bnei Yehuda', 'Ironi Tiberias'].map(n => ({ name: n, league: "Ligat Ha'Al", country: 'Israel' })),
   // Liga Leumit (Israel — 2nd tier)
@@ -592,19 +592,19 @@ const KNOWN_CLUBS_SEED: { name: string; league: string; country: string }[] = [
   // Major League Soccer (Canada)
   ...['CF Montreal', 'Toronto FC', 'Vancouver Whitecaps'].map(n => ({ name: n, league: 'Major League Soccer', country: 'Canada' })),
   // Serie A (Brazil)
-  ...['Athletico Paranaense', 'Atletico Mineiro', 'Bahia', 'Botafogo', 'Chapecoense', 'Corinthians', 'Coritiba', 'Cruzeiro', 'Flamengo', 'Fluminense', 'Gremio', 'Internacional', 'Mirassol', 'Palmeiras', 'Red Bull Bragantino', 'Remo', 'Santos', 'Sao Paulo', 'Vasco da Gama', 'Vitoria'].map(n => ({ name: n, league: 'Serie A', country: 'Brazil' })),
+  ...['Athletico Paranaense', 'Atletico Mineiro', 'Bahia', 'Botafogo', 'Chapecoense', 'Corinthians', 'Coritiba', 'Cruzeiro', 'Flamengo', 'Fluminense', 'Gremio', 'Internacional', 'Mirassol', 'Palmeiras', 'Red Bull Bragantino', 'Remo', 'Santos', 'Sao Paulo', 'Vasco da Gama', 'Vitoria'].map(n => ({ name: n, league: 'Brasileirão', country: 'Brazil' })),
   // Primera Division (Argentina)
-  ...['Aldosivi', 'Argentinos Juniors', 'Atletico Tucuman', 'Banfield', 'Barracas Central', 'Belgrano', 'Boca Juniors', 'Central Cordoba (SdE)', 'Defensa y Justicia', 'Deportivo Riestra', 'Estudiantes (LP)', 'Estudiantes (RC)', 'Gimnasia y Esgrima (LP)', 'Gimnasia y Esgrima (M)', 'Huracan', 'Independiente', 'Independiente Rivadavia', 'Instituto', 'Lanus', "Newell's Old Boys", 'Platense', 'Racing (Argentina)', 'River Plate', 'Rosario Central', 'San Lorenzo', 'Sarmiento (J)', 'Talleres (C)', 'Tigre', 'Union', 'Velez Sarsfield'].map(n => ({ name: n, league: 'Primera Division', country: 'Argentina' })),
+  ...['Aldosivi', 'Argentinos Juniors', 'Atletico Tucuman', 'Banfield', 'Barracas Central', 'Belgrano', 'Boca Juniors', 'Central Cordoba (SdE)', 'Defensa y Justicia', 'Deportivo Riestra', 'Estudiantes (LP)', 'Estudiantes (RC)', 'Gimnasia y Esgrima (LP)', 'Gimnasia y Esgrima (M)', 'Huracan', 'Independiente', 'Independiente Rivadavia', 'Instituto', 'Lanus', "Newell's Old Boys", 'Platense', 'Racing (Argentina)', 'River Plate', 'Rosario Central', 'San Lorenzo', 'Sarmiento (J)', 'Talleres (C)', 'Tigre', 'Union', 'Velez Sarsfield'].map(n => ({ name: n, league: 'Liga Profesional', country: 'Argentina' })),
   // Primera A (Colombia)
   ...['Aguilas Doradas', 'Alianza FC', 'America de Cali', 'Atletico Bucaramanga', 'Atletico Nacional', 'Boyaca Chico', 'Cucuta Deportivo', 'Deportes Tolima', 'Deportivo Cali', 'Deportivo Pasto', 'Deportivo Pereira', 'Fortaleza CEIF', 'Independiente Medellin', 'Independiente Santa Fe', 'Internacional de Bogota', 'Jaguares de Cordoba', 'Junior', 'Llaneros', 'Millonarios', 'Once Caldas'].map(n => ({ name: n, league: 'Primera A', country: 'Colombia' })),
   // Primera Division (Chile)
-  ...['Audax Italiano', 'Cobresal', 'Colo-Colo', 'Coquimbo Unido', 'Deportes Concepcion', 'Deportes La Serena', 'Deportes Limache', 'Everton', 'Huachipato', 'Nublense', "O'Higgins", 'Palestino', 'Union La Calera', 'Universidad Catolica (Chile)', 'Universidad de Chile', 'Universidad de Concepcion'].map(n => ({ name: n, league: 'Primera Division', country: 'Chile' })),
+  ...['Audax Italiano', 'Cobresal', 'Colo-Colo', 'Coquimbo Unido', 'Deportes Concepcion', 'Deportes La Serena', 'Deportes Limache', 'Everton', 'Huachipato', 'Nublense', "O'Higgins", 'Palestino', 'Union La Calera', 'Universidad Catolica (Chile)', 'Universidad de Chile', 'Universidad de Concepcion'].map(n => ({ name: n, league: 'Primera División (Chile)', country: 'Chile' })),
   // Primera Division (Uruguay)
-  ...['Albion', 'Boston River', 'Central Espanol', 'Cerro', 'Cerro Largo', 'Danubio', 'Defensor Sporting', 'Deportivo Maldonado', 'Juventud', 'Liverpool (Uruguay)', 'Montevideo City Torque', 'Montevideo Wanderers', 'Nacional (Uruguay)', 'Penarol', 'Progreso', 'Racing (Uruguay)'].map(n => ({ name: n, league: 'Primera Division', country: 'Uruguay' })),
+  ...['Albion', 'Boston River', 'Central Espanol', 'Cerro', 'Cerro Largo', 'Danubio', 'Defensor Sporting', 'Deportivo Maldonado', 'Juventud', 'Liverpool (Uruguay)', 'Montevideo City Torque', 'Montevideo Wanderers', 'Nacional (Uruguay)', 'Penarol', 'Progreso', 'Racing (Uruguay)'].map(n => ({ name: n, league: 'Primera División (Uruguay)', country: 'Uruguay' })),
   // LigaPro (Ecuador)
   ...['Aucas', 'Barcelona SC', 'Delfin', 'Deportivo Cuenca', 'Emelec', 'Guayaquil City', 'Independiente del Valle', 'LDU Quito', 'Leones', 'Libertad (Ecuador)', 'Macara', 'Manta', 'Mushuc Runa', 'Orense', 'Tecnico Universitario', 'Universidad Catolica (Ecuador)'].map(n => ({ name: n, league: 'LigaPro', country: 'Ecuador' })),
   // Primera Division (Paraguay)
-  ...['2 de Mayo', 'Cerro Porteno', 'Guarani', 'Libertad (Paraguay)', 'Nacional (Paraguay)', 'Olimpia', 'Recoleta', 'Rubio Nu', 'Sportivo Ameliano', 'Sportivo Luqueno', 'Sportivo San Lorenzo', 'Sportivo Trinidense'].map(n => ({ name: n, league: 'Primera Division', country: 'Paraguay' })),
+  ...['2 de Mayo', 'Cerro Porteno', 'Guarani', 'Libertad (Paraguay)', 'Nacional (Paraguay)', 'Olimpia', 'Recoleta', 'Rubio Nu', 'Sportivo Ameliano', 'Sportivo Luqueno', 'Sportivo San Lorenzo', 'Sportivo Trinidense'].map(n => ({ name: n, league: 'División Profesional (Paraguay)', country: 'Paraguay' })),
   // Liga 1 (Peru)
   ...['ADT', 'Alianza Atletico', 'Alianza Lima', 'Atletico Grau', 'Cajamarca', 'Cienciano', 'Comerciantes Unidos', 'Cusco', 'Deportivo Garcilaso', 'Deportivo Moquegua', 'Juan Pablo II College', 'Los Chankas', 'Melgar', 'Sport Boys', 'Sport Huancayo', 'Sporting Cristal', 'Universitario', 'UTC'].map(n => ({ name: n, league: 'Liga 1', country: 'Peru' })),
   // Liga Portugal 2 (Portugal)
@@ -622,7 +622,7 @@ const KNOWN_CLUBS_SEED: { name: string; league: string; country: string }[] = [
   // Eredivisie (Netherlands)
   ...['Ajax', 'AZ Alkmaar', 'Feyenoord', 'Go Ahead Eagles', 'PSV', 'FC Utrecht'].map(n => ({ name: n, league: 'Eredivisie', country: 'Netherlands' })),
   // Primeira Liga (Portugal)
-  ...['Benfica', 'Braga', 'Porto', 'Santa Clara', 'Sporting CP'].map(n => ({ name: n, league: 'Primeira Liga', country: 'Portugal' })),
+  ...['Benfica', 'Braga', 'Porto', 'Santa Clara', 'Sporting CP'].map(n => ({ name: n, league: 'Liga Portugal', country: 'Portugal' })),
   // Belgian Pro League (Belgium)
   ...['Anderlecht', 'Charleroi', 'Club Brugge', 'Genk', 'Union Saint-Gilloise'].map(n => ({ name: n, league: 'Belgian Pro League', country: 'Belgium' })),
   // Scottish Premiership (Scotland)
@@ -632,7 +632,7 @@ const KNOWN_CLUBS_SEED: { name: string; league: string; country: string }[] = [
   // Swiss Super League (Switzerland)
   ...['Basel', 'Lausanne-Sport', 'Lugano', 'Servette', 'Young Boys'].map(n => ({ name: n, league: 'Swiss Super League', country: 'Switzerland' })),
   // Super Lig (Turkey)
-  ...['Besiktas', 'Fenerbahce', 'Galatasaray', 'Istanbul Basaksehir', 'Samsunspor'].map(n => ({ name: n, league: 'Super Lig', country: 'Turkey' })),
+  ...['Besiktas', 'Fenerbahce', 'Galatasaray', 'Istanbul Basaksehir', 'Samsunspor'].map(n => ({ name: n, league: 'Süper Lig', country: 'Turkey' })),
   // Czech First League (Czechia)
   ...['Banik Ostrava', 'Sigma Olomouc', 'Slavia Prague', 'Sparta Prague', 'Viktoria Plzen'].map(n => ({ name: n, league: 'Czech First League', country: 'Czechia' })),
   // Super League Greece (Greece)
@@ -658,7 +658,7 @@ const KNOWN_CLUBS_SEED: { name: string; league: string; country: string }[] = [
   // Cypriot First Division (Cyprus)
   ...['AEK Larnaca', 'Aris Limassol', 'Omonia', 'Pafos'].map(n => ({ name: n, league: 'Cypriot First Division', country: 'Cyprus' })),
   // Israeli Premier League (Israel)
-  ...['Beitar Jerusalem', 'Hapoel Beer Sheva', 'Maccabi Haifa', 'Maccabi Tel Aviv'].map(n => ({ name: n, league: 'Israeli Premier League', country: 'Israel' })),
+  ...['Beitar Jerusalem', 'Hapoel Beer Sheva', 'Maccabi Haifa', 'Maccabi Tel Aviv'].map(n => ({ name: n, league: "Ligat Ha'Al", country: 'Israel' })),
   // First Professional League (Bulgaria)
   ...['Arda', 'Cherno More', 'Levski Sofia', 'Ludogorets Razgrad'].map(n => ({ name: n, league: 'First Professional League', country: 'Bulgaria' })),
   // Slovak First League (Slovakia)
@@ -715,8 +715,10 @@ const KNOWN_CLUBS_SEED: { name: string; league: string; country: string }[] = [
   ...['La Fiorita', 'Tre Fiori', 'Virtus'].map(n => ({ name: n, league: 'Campionato Sammarinese', country: 'San Marino' })),
   // Gibraltar Football League (Gibraltar)
   ...['Lincoln Red Imps', 'Magpies', "St Joseph's"].map(n => ({ name: n, league: 'Gibraltar Football League', country: 'Gibraltar' })),
-  // Swiss Challenge League (Liechtenstein)
-  ...['Vaduz'].map(n => ({ name: n, league: 'Swiss Challenge League', country: 'Liechtenstein' })),
+  // Liechtenstein Cup League (Liechtenstein) — Liechtenstein has no domestic
+  // league; its clubs play in the Swiss pyramid. Kept as a unique placeholder
+  // so the competition name does not collide with Switzerland's tier-2.
+  ...['Vaduz'].map(n => ({ name: n, league: 'Liechtenstein Cup League', country: 'Liechtenstein' })),
 ];
 
 const STADIUMS_SEED: { name: string; city: string; country: string; capacity: number; team_name: string | null }[] = [
