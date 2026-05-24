@@ -3144,7 +3144,7 @@ app.post('/api/upload-stats', async (req, res) => {
       - If screenshots show the same match from different views (e.g., match result + player ratings) — these belong to the SAME match, merge them into one entry.
       - Pay careful attention to which COMPETITION each match belongs to. Different matches may be from different competitions.
 
-      The competition for each match must be one of: 'CL Qualifiers', 'Champions League', 'Europa League', 'EL Qualifiers', 'Conference League', 'ECL Qualifiers', 'Toto Cup', 'Super Cup', 'Ligat Ha\\'Al', 'State Cup', 'Premier League', 'FA Cup', 'EFL Cup', 'Community Shield', 'La Liga', 'Copa del Rey', 'Supercopa de España', 'Bundesliga', 'DFB-Pokal', 'DFL-Supercup', 'Serie A', 'Coppa Italia', 'Supercoppa Italiana', 'Ligue 1', 'Coupe de France', 'Trophée des Champions', 'Liga Portugal', 'Taça de Portugal', 'Supertaça', 'Eredivisie', 'KNVB Cup', 'Johan Cruyff Shield', 'Scottish Premiership', 'Scottish Cup', 'Scottish League Cup', 'Süper Lig', 'Turkish Cup', 'Turkish Super Cup', 'Liga Profesional', 'Copa Argentina', 'Trofeo de Campeones', 'Brasileirão', 'Copa do Brasil', 'Supercopa do Brasil'.
+      The competition for each match must be one of: 'CL Qualifiers', 'Champions League', 'Europa League', 'EL Qualifiers', 'Conference League', 'ECL Qualifiers', 'Toto Cup', 'Super Cup', 'Ligat Ha\\'Al', 'State Cup', 'Premier League', 'Championship', 'FA Cup', 'EFL Cup', 'Community Shield', 'La Liga', 'Copa del Rey', 'Supercopa de España', 'Bundesliga', 'DFB-Pokal', 'DFL-Supercup', 'Serie A', 'Coppa Italia', 'Supercoppa Italiana', 'Ligue 1', 'Coupe de France', 'Trophée des Champions', 'Liga Portugal', 'Taça de Portugal', 'Supertaça', 'Eredivisie', 'KNVB Cup', 'Johan Cruyff Shield', 'Scottish Premiership', 'Scottish Cup', 'Scottish League Cup', 'Süper Lig', 'Turkish Cup', 'Turkish Super Cup', 'Liga Profesional', 'Copa Argentina', 'Trofeo de Campeones', 'Brasileirão', 'Copa do Brasil', 'Supercopa do Brasil'.
       NOTE: The screenshots are from the Israeli Football Manager. Map Hebrew competition names EXACTLY as follows. Read the Hebrew text CHARACTER-BY-CHARACTER — do NOT guess based on visual similarity:
         • 'ליגת העל' (league, the premier Israeli league) → 'Ligat Ha\\'Al'
         • 'גביע המדינה' (state cup, a knockout cup tournament — NOTE: this is NOT the league, it is the domestic cup. The word 'גביע' means "cup") → 'State Cup'
@@ -3161,6 +3161,7 @@ app.post('/api/upload-stats', async (req, res) => {
         2. 'ליגת העל' and 'ליגת האלופות' both start with 'ליגת' but are DIFFERENT: 'העל' = domestic Israeli league ('Ligat Ha\\'Al'), 'האלופות' = European Champions League.
         3. 'אלוף האלופים' (Super Cup) contains 'אלוף' which is similar to 'אלופות' (Champions League). They are DIFFERENT — 'אלוף האלופים' with 'האלופים' (plural with ה) is the Israeli Super Cup, 'ליגת האלופות' with 'האלופות' is European Champions League.
         4. When in doubt, check the tournament format visible in the screenshot: leagues show a table/standings, cups show a bracket or single knockout match.
+        5. ENGLISH LEAGUES — the English SECOND-TIER LEAGUE is shown in FM as "EFL Championship" (or just "Championship") and maps to the competition value 'Championship'. It is a DIFFERENT competition from 'Champions League' (the European tournament) and from 'Premier League' (the English top tier). The word "Championship" (English domestic league) must NEVER be mapped to 'Champions League'. If the screenshot text reads "EFL Championship" or "Championship", always output 'Championship'.
 
       ============================================================
       CRITICAL TEAM IDENTIFICATION RULES:
@@ -3446,7 +3447,7 @@ app.post('/api/upload-stats', async (req, res) => {
       type: 'object' as const,
       properties: {
         opponent: { type: 'string' as const, description: 'Opponent team name' },
-        competition: { type: 'string' as const, description: "One of: 'CL Qualifiers', 'Champions League', 'Europa League', 'EL Qualifiers', 'Conference League', 'ECL Qualifiers', 'Toto Cup', 'Super Cup', 'Ligat Ha'Al', 'State Cup'" },
+        competition: { type: 'string' as const, description: "One of the allowed competition values listed in the prompt (e.g. 'Champions League', 'Premier League', 'Championship', 'Ligat Ha'Al', 'State Cup', ...). Note: 'Championship' (English second tier / 'EFL Championship') is NOT 'Champions League'." },
         match_date: { type: 'string' as const, description: 'Match date in YYYY-MM-DD format if visible, otherwise omit' },
         goals_for: { type: 'integer' as const, description: `Goals scored by ${teamName}` },
         goals_against: { type: 'integer' as const, description: 'Goals scored by the opponent' },
