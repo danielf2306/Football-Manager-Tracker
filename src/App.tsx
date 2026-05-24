@@ -5,6 +5,20 @@ import { cn } from './lib/utils';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from './components/ui/card';
 import { motion, AnimatePresence } from 'motion/react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer, PieChart, Pie, Cell, Legend, ReferenceLine, RadarChart, Radar, PolarGrid, PolarAngleAxis, PolarRadiusAxis, LineChart, Line } from 'recharts';
+import {
+  type CountryEntry,
+  type LeagueFormat,
+  makeCountry,
+  COUNTRIES,
+  detectTeamLeague,
+  EUROPEAN_COMPETITIONS,
+  LEAGUE_FORMATS,
+  milestonesForFormat,
+  CORE_COMPETITIONS,
+  ALL_KNOWN_COMPETITIONS,
+  KNOWN_COMPETITIONS,
+  LEAGUE_COMPETITIONS,
+} from './leagues';
 
 const POSITION_COLORS: Record<string, string> = {
   'Goalkeeper': '#8b5cf6',
@@ -65,127 +79,8 @@ interface TeamTheme {
   name_he?: string;
 }
 
-// Country → teams mapping for season creation flow
-type CountryEntry = {
-  flag: string;
-  teams: string[];
-  localCompetitions: string[];
-  leagues: Record<string, string[]>;
-  cups: string[];
-  superCups: string[];
-};
-
-function makeCountry(opts: { flag: string; leagues: Record<string, string[]>; cups: string[]; superCups?: string[] }): CountryEntry {
-  const { flag, leagues, cups, superCups = [] } = opts;
-  const teams = Array.from(new Set(Object.values(leagues).flat()));
-  const localCompetitions = [...Object.keys(leagues), ...cups, ...superCups];
-  return { flag, teams, localCompetitions, leagues, cups, superCups };
-}
-
-const COUNTRIES: Record<string, CountryEntry> = {
-  'Israel': makeCountry({
-    flag: '🇮🇱',
-    leagues: {
-      "Ligat Ha'Al": ['Maccabi Haifa', 'Maccabi Tel Aviv', 'Hapoel Tel Aviv', 'Beitar Jerusalem', 'Hapoel Beer Sheva', 'Maccabi Petah Tikva', 'Hapoel Haifa', 'Bnei Yehuda', 'Maccabi Netanya', 'Ironi Kiryat Shmona', 'Hapoel Jerusalem', 'Hapoel Hadera', 'FC Ashdod', 'Sektzia Nes Tziona'],
-      'Liga Leumit': ["Hapoel Ra'anana", 'Hapoel Ramat Gan', 'Hapoel Acre', 'Hapoel Kfar Saba', 'Hapoel Umm al-Fahm', 'Bnei Reineh', 'Hapoel Nof HaGalil', 'Ironi Tiberias', 'Hapoel Petah Tikva', 'Hapoel Afula', 'Maccabi Kabilio Jaffa', 'Maccabi Bnei Reineh', 'Hapoel Iksal', 'Hapoel Bnei Lod', 'Maccabi Yavne', 'Beitar Tel Aviv'],
-    },
-    cups: ['State Cup', 'Toto Cup'],
-    superCups: ['Super Cup'],
-  }),
-  'England': makeCountry({
-    flag: '🏴󠁧󠁢󠁥󠁮󠁧󠁿',
-    leagues: {
-      'Premier League': ['Arsenal', 'Aston Villa', 'Bournemouth', 'Brentford', 'Brighton', 'Burnley', 'Chelsea', 'Crystal Palace', 'Everton', 'Fulham', 'Leeds United', 'Liverpool', 'Manchester City', 'Manchester United', 'Newcastle United', 'Nottingham Forest', 'Sunderland', 'Tottenham', 'West Ham', 'Wolverhampton'],
-      'Championship': ['Birmingham City', 'Blackburn Rovers', 'Bristol City', 'Charlton Athletic', 'Coventry City', 'Derby County', 'Hull City', 'Ipswich Town', 'Leicester City', 'Middlesbrough', 'Millwall', 'Norwich City', 'Oxford United', 'Portsmouth', 'Preston North End', 'Queens Park Rangers', 'Sheffield United', 'Sheffield Wednesday', 'Southampton', 'Stoke City', 'Swansea City', 'Watford', 'West Bromwich Albion', 'Wrexham'],
-      'League One': ['AFC Wimbledon', 'Barnsley', 'Blackpool', 'Bolton Wanderers', 'Bradford City', 'Burton Albion', 'Cardiff City', 'Doncaster Rovers', 'Exeter City', 'Huddersfield Town', 'Leyton Orient', 'Lincoln City', 'Luton Town', 'Mansfield Town', 'Northampton Town', 'Peterborough United', 'Plymouth Argyle', 'Port Vale', 'Reading', 'Rotherham United', 'Stevenage', 'Stockport County', 'Wigan Athletic', 'Wycombe Wanderers'],
-    },
-    cups: ['FA Cup', 'EFL Cup'],
-    superCups: ['Community Shield'],
-  }),
-  'Spain': makeCountry({
-    flag: '🇪🇸',
-    leagues: {
-      'La Liga': ['Real Madrid', 'Barcelona', 'Atletico Madrid', 'Sevilla', 'Real Sociedad', 'Real Betis', 'Valencia', 'Athletic Bilbao', 'Villarreal', 'Celta Vigo', 'Espanyol', 'Getafe', 'Girona', 'Mallorca', 'Osasuna', 'Rayo Vallecano', 'Deportivo Alaves', 'Levante', 'Elche', 'Real Oviedo'],
-      'La Liga 2': ['Albacete', 'Almeria', 'Andorra', 'Burgos', 'Cadiz', 'Castellon', 'Ceuta', 'Cordoba', 'Cultural Leonesa', 'Deportivo La Coruna', 'Eibar', 'Granada', 'Huesca', 'Las Palmas', 'Leganes', 'Malaga', 'Mirandes', 'Racing Santander', 'Real Valladolid', 'Sporting Gijon', 'Zaragoza'],
-    },
-    cups: ['Copa del Rey'],
-    superCups: ['Supercopa de España'],
-  }),
-  'Germany': makeCountry({
-    flag: '🇩🇪',
-    leagues: {
-      'Bundesliga': ['Bayern Munich', 'Borussia Dortmund', 'RB Leipzig', 'Bayer Leverkusen', 'Eintracht Frankfurt', 'VfB Stuttgart', 'Borussia Monchengladbach', 'Werder Bremen', 'Wolfsburg', 'Hoffenheim', 'Mainz', 'Freiburg', 'Augsburg', 'Union Berlin', 'St. Pauli', 'Heidenheim', '1. FC Koln', 'Hamburger SV'],
-      '2. Bundesliga': ['1. FC Kaiserslautern', '1. FC Magdeburg', '1. FC Nurnberg', 'Arminia Bielefeld', 'Bochum', 'Darmstadt 98', 'Dynamo Dresden', 'Eintracht Braunschweig', 'Elversberg', 'Fortuna Dusseldorf', 'Greuther Furth', 'Hannover 96', 'Hertha BSC', 'Holstein Kiel', 'Karlsruher SC', 'Paderborn 07', 'Preussen Munster', 'Schalke 04'],
-      '3. Liga': ['Alemannia Aachen', 'Energie Cottbus', 'Erzgebirge Aue', 'FC Ingolstadt', 'FC Saarbrucken', 'Hansa Rostock', 'Jahn Regensburg', 'MSV Duisburg', 'Rot-Weiss Essen', 'SC Verl', 'SpVgg Unterhaching', 'SSV Ulm', 'TSV 1860 Munich', 'TSV Havelse', 'Viktoria Koln', 'VfB Stuttgart II', 'VfL Osnabruck', 'Waldhof Mannheim', 'Wehen Wiesbaden', 'Borussia Dortmund II'],
-    },
-    cups: ['DFB-Pokal'],
-    superCups: ['DFL-Supercup'],
-  }),
-  'Italy': makeCountry({
-    flag: '🇮🇹',
-    leagues: {
-      'Serie A': ['Juventus', 'AC Milan', 'Inter Milan', 'Napoli', 'Roma', 'Lazio', 'Atalanta', 'Fiorentina', 'Bologna', 'Cagliari', 'Como', 'Cremonese', 'Genoa', 'Hellas Verona', 'Lecce', 'Parma', 'Pisa', 'Sassuolo', 'Torino', 'Udinese'],
-      'Serie B': ['Avellino', 'Bari', 'Carrarese', 'Catanzaro', 'Cesena', 'Empoli', 'Entella', 'Frosinone', 'Juve Stabia', 'Mantova', 'Modena', 'Monza', 'Padova', 'Palermo', 'Pescara', 'Reggiana', 'Sampdoria', 'Sudtirol', 'Spezia', 'Venezia'],
-    },
-    cups: ['Coppa Italia'],
-    superCups: ['Supercoppa Italiana'],
-  }),
-  'France': makeCountry({
-    flag: '🇫🇷',
-    leagues: {
-      'Ligue 1': ['Paris Saint-Germain', 'Marseille', 'Lyon', 'Monaco', 'Lille', 'Lens', 'Nice', 'Strasbourg', 'Brest', 'Nantes', 'Rennes', 'Toulouse', 'Auxerre', 'Angers', 'Le Havre', 'Lorient', 'Paris FC', 'Metz'],
-      'Ligue 2': ['Amiens', 'Annecy', 'Bastia', 'Boulogne', 'Clermont', 'Dunkerque', 'Grenoble', 'Guingamp', 'Laval', 'Le Mans', 'Montpellier', 'Nancy', 'Pau', 'Red Star', 'Reims', 'Rodez', 'Saint-Etienne', 'Troyes'],
-      'Championnat National': ['Aubagne', 'Bourg-en-Bresse', 'Concarneau', 'Dijon', 'Marignane Gignac', 'Martigues', 'Nimes', 'Orleans', 'Paris 13 Atletico', 'Quevilly-Rouen', 'Rouen', 'Sochaux', 'Valenciennes', 'Versailles', 'Villefranche'],
-    },
-    cups: ['Coupe de France'],
-    superCups: ['Trophée des Champions'],
-  }),
-  'Portugal': makeCountry({
-    flag: '🇵🇹',
-    leagues: { 'Liga Portugal': ['Benfica', 'Porto', 'Sporting CP'] },
-    cups: ['Taça de Portugal'],
-    superCups: ['Supertaça'],
-  }),
-  'Netherlands': makeCountry({
-    flag: '🇳🇱',
-    leagues: { 'Eredivisie': ['Ajax', 'PSV', 'Feyenoord'] },
-    cups: ['KNVB Cup'],
-    superCups: ['Johan Cruyff Shield'],
-  }),
-  'Scotland': makeCountry({
-    flag: '🏴󠁧󠁢󠁳󠁣󠁴󠁿',
-    leagues: { 'Scottish Premiership': ['Celtic', 'Rangers'] },
-    cups: ['Scottish Cup', 'Scottish League Cup'],
-  }),
-  'Turkey': makeCountry({
-    flag: '🇹🇷',
-    leagues: { 'Süper Lig': ['Galatasaray', 'Fenerbahce', 'Besiktas'] },
-    cups: ['Turkish Cup'],
-    superCups: ['Turkish Super Cup'],
-  }),
-  'Argentina': makeCountry({
-    flag: '🇦🇷',
-    leagues: { 'Liga Profesional': ['Boca Juniors', 'River Plate'] },
-    cups: ['Copa Argentina'],
-    superCups: ['Trofeo de Campeones'],
-  }),
-  'Brazil': makeCountry({
-    flag: '🇧🇷',
-    leagues: { 'Brasileirão': ['Flamengo', 'Palmeiras', 'Santos'] },
-    cups: ['Copa do Brasil'],
-    superCups: ['Supercopa do Brasil'],
-  }),
-};
-
-function detectTeamLeague(country: string | undefined, team: string): string | null {
-  if (!country) return null;
-  const c = COUNTRIES[country];
-  if (!c?.leagues) return null;
-  for (const [league, teams] of Object.entries(c.leagues)) {
-    if (teams.includes(team)) return league;
-  }
-  return null;
-}
+// COUNTRIES, makeCountry, CountryEntry, detectTeamLeague are imported from
+// ./leagues (single source of truth shared with server.ts).
 
 // Adjacent-tier helper. COUNTRIES[c].leagues is declared in tier order
 // (top-tier first, then 2nd, 3rd...), so neighbour lookups are just index +/- 1.
@@ -250,126 +145,9 @@ function getAvailableTrophiesForCountry(country: string | undefined): { slug: st
   return comps.map(comp => ({ slug: slugForTrophyCompetition(country, comp), label: comp }));
 }
 
-const EUROPEAN_COMPETITIONS = ['Champions League', 'CL Qualifiers', 'Europa League', 'EL Qualifiers', 'Conference League', 'ECL Qualifiers'];
-
-/* ──────────────────────────────────────────────────────────────────────────
-   League formats — drives the League Table section. Defines total team
-   count, playoff-split behaviour (e.g. Ligat Ha'Al), and per-position
-   default qualification labels. User-defined rules override defaults.
-   ────────────────────────────────────────────────────────────────────── */
-type LeagueFormat = {
-  league: string;       // matches COUNTRIES[country].leagues key (and matches[i].competition)
-  country: string;
-  tier: 1 | 2 | 3;
-  totalTeams: number;
-  totalMatches: number; // matches each team plays in a full league season
-  playoffSplit?: {
-    triggerAfterMatches: number;  // when any team has played >= this, split
-    topSize: number;
-    bottomSize: number;
-    topLabel: string;
-    bottomLabel: string;
-    topAccent: 'emerald' | 'amber';
-    bottomAccent: 'rose' | 'orange';
-  };
-  milestones?: number[]; // override automatic milestones (e.g. Ligat Ha'Al uses phase boundaries)
-  defaultRules: Record<number, string>;  // position → label
-};
-
-// Compute four upload checkpoints per league season:
-// roughly the quarter / half / three-quarter / full marks of a season,
-// unless the format declares an explicit milestones array (Ligat Ha'Al
-// uses phase boundaries: 10 / 20 / 26 (end of regular) / 36 (end of
-// playoff)).
-function milestonesForFormat(fmt: LeagueFormat): number[] {
-  if (fmt.milestones && fmt.milestones.length > 0) return fmt.milestones;
-  const t = fmt.totalMatches;
-  return [Math.round(t / 4), Math.round(t / 2), Math.round((t * 3) / 4), t];
-}
-
-// Per-league defaults verified against the 2025/26 season structure.
-// `totalTeams` is the league's current team count.
-// `defaultRules` reflects the typical European allocation (UEFA coefficient
-// ranking; bonus slots may shift year-to-year — the user can override per
-// season). Top-5 leagues currently:
-//   - England / Italy / Spain / Germany: 4 CL + 1 EL + 1 ECL
-//   - France: 3 CL (2 direct + 1 Qualifier) + 1 EL + 1 ECL
-// Promotion/relegation:
-//   - Tier-1 top-5: 3 relegations (PL/La Liga/Serie A — 18-20), Bundesliga 17-18
-//     direct + 16 playoff, Ligue 1 17-18 direct + 16 playoff.
-//   - Tier-2 top-5: 2 direct promotions + 1-6 playoff teams; 3-4 relegations.
-//   - Tier-3: 2 direct promotions + 1 playoff; 3-4 relegations.
-const LEAGUE_FORMATS: Record<string, LeagueFormat> = {
-  // Israel gets 1 CL slot (champion enters CL Q1), 1 EL Qualifying slot (often
-  // runner-up), and 1-2 ECL Qualifying slots (3rd / State Cup winner). Slots
-  // shift season-to-season with the UEFA coefficient; the user can always
-  // override per-season.
-  "Ligat Ha'Al": {
-    league: "Ligat Ha'Al", country: 'Israel', tier: 1, totalTeams: 14, totalMatches: 36,
-    playoffSplit: { triggerAfterMatches: 26, topSize: 6, bottomSize: 8, topLabel: 'Championship Playoff (Top 6)', bottomLabel: 'Relegation Playoff (Bottom 8)', topAccent: 'emerald', bottomAccent: 'rose' },
-    milestones: [10, 20, 26, 36],
-    defaultRules: { 1: 'Champion', 2: 'Europa League Qualifiers', 3: 'Conference League Qualifiers', 4: 'Conference League Qualifiers', 13: 'Relegation', 14: 'Relegation' },
-  },
-  'Liga Leumit': {
-    league: 'Liga Leumit', country: 'Israel', tier: 2, totalTeams: 16, totalMatches: 30,
-    defaultRules: { 1: 'Promotion', 2: 'Promotion', 3: 'Promotion Playoff', 15: 'Relegation', 16: 'Relegation' },
-  },
-  'Premier League': {
-    league: 'Premier League', country: 'England', tier: 1, totalTeams: 20, totalMatches: 38,
-    defaultRules: { 1: 'Champion', 2: 'Champions League Group Stage', 3: 'Champions League Group Stage', 4: 'Champions League Group Stage', 5: 'Europa League Group Stage', 6: 'Conference League Qualifiers', 18: 'Relegation', 19: 'Relegation', 20: 'Relegation' },
-  },
-  'Championship': {
-    league: 'Championship', country: 'England', tier: 2, totalTeams: 24, totalMatches: 46,
-    defaultRules: { 1: 'Promotion', 2: 'Promotion', 3: 'Promotion Playoff', 4: 'Promotion Playoff', 5: 'Promotion Playoff', 6: 'Promotion Playoff', 22: 'Relegation', 23: 'Relegation', 24: 'Relegation' },
-  },
-  'League One': {
-    league: 'League One', country: 'England', tier: 3, totalTeams: 24, totalMatches: 46,
-    defaultRules: { 1: 'Promotion', 2: 'Promotion', 3: 'Promotion Playoff', 4: 'Promotion Playoff', 5: 'Promotion Playoff', 6: 'Promotion Playoff', 21: 'Relegation', 22: 'Relegation', 23: 'Relegation', 24: 'Relegation' },
-  },
-  'La Liga': {
-    league: 'La Liga', country: 'Spain', tier: 1, totalTeams: 20, totalMatches: 38,
-    defaultRules: { 1: 'Champion', 2: 'Champions League Group Stage', 3: 'Champions League Group Stage', 4: 'Champions League Group Stage', 5: 'Europa League Group Stage', 6: 'Conference League Qualifiers', 18: 'Relegation', 19: 'Relegation', 20: 'Relegation' },
-  },
-  'La Liga 2': {
-    league: 'La Liga 2', country: 'Spain', tier: 2, totalTeams: 22, totalMatches: 42,
-    defaultRules: { 1: 'Promotion', 2: 'Promotion', 3: 'Promotion Playoff', 4: 'Promotion Playoff', 5: 'Promotion Playoff', 6: 'Promotion Playoff', 19: 'Relegation', 20: 'Relegation', 21: 'Relegation', 22: 'Relegation' },
-  },
-  'Bundesliga': {
-    league: 'Bundesliga', country: 'Germany', tier: 1, totalTeams: 18, totalMatches: 34,
-    defaultRules: { 1: 'Champion', 2: 'Champions League Group Stage', 3: 'Champions League Group Stage', 4: 'Champions League Group Stage', 5: 'Europa League Group Stage', 6: 'Conference League Qualifiers', 16: 'Relegation Playoff', 17: 'Relegation', 18: 'Relegation' },
-  },
-  '2. Bundesliga': {
-    league: '2. Bundesliga', country: 'Germany', tier: 2, totalTeams: 18, totalMatches: 34,
-    defaultRules: { 1: 'Promotion', 2: 'Promotion', 3: 'Promotion Playoff', 16: 'Relegation Playoff', 17: 'Relegation', 18: 'Relegation' },
-  },
-  '3. Liga': {
-    league: '3. Liga', country: 'Germany', tier: 3, totalTeams: 20, totalMatches: 38,
-    defaultRules: { 1: 'Promotion', 2: 'Promotion', 3: 'Promotion Playoff', 17: 'Relegation Playoff', 18: 'Relegation', 19: 'Relegation', 20: 'Relegation' },
-  },
-  'Serie A': {
-    league: 'Serie A', country: 'Italy', tier: 1, totalTeams: 20, totalMatches: 38,
-    defaultRules: { 1: 'Champion', 2: 'Champions League Group Stage', 3: 'Champions League Group Stage', 4: 'Champions League Group Stage', 5: 'Europa League Group Stage', 6: 'Conference League Qualifiers', 18: 'Relegation', 19: 'Relegation', 20: 'Relegation' },
-  },
-  'Serie B': {
-    league: 'Serie B', country: 'Italy', tier: 2, totalTeams: 20, totalMatches: 38,
-    defaultRules: { 1: 'Promotion', 2: 'Promotion', 3: 'Promotion Playoff', 4: 'Promotion Playoff', 5: 'Promotion Playoff', 6: 'Promotion Playoff', 7: 'Promotion Playoff', 8: 'Promotion Playoff', 18: 'Relegation Playoff', 19: 'Relegation', 20: 'Relegation' },
-  },
-  // 2025/26 France: 3 CL slots (1-2 direct + CL Qualifiers playoff), 1 EL,
-  // 1 ECL (cup-winner cascade may shift the ECL slot). Top-tier coefficient
-  // bonus seasons can shift this back to 4 CL slots; user can override.
-  'Ligue 1': {
-    league: 'Ligue 1', country: 'France', tier: 1, totalTeams: 18, totalMatches: 34,
-    defaultRules: { 1: 'Champion', 2: 'Champions League Group Stage', 3: 'Champions League Qualifiers', 4: 'Europa League Group Stage', 5: 'Conference League Qualifiers', 16: 'Relegation Playoff', 17: 'Relegation', 18: 'Relegation' },
-  },
-  'Ligue 2': {
-    league: 'Ligue 2', country: 'France', tier: 2, totalTeams: 18, totalMatches: 34,
-    defaultRules: { 1: 'Promotion', 2: 'Promotion', 3: 'Promotion Playoff', 16: 'Relegation Playoff', 17: 'Relegation', 18: 'Relegation' },
-  },
-  'Championnat National': {
-    league: 'Championnat National', country: 'France', tier: 3, totalTeams: 18, totalMatches: 34,
-    defaultRules: { 1: 'Promotion', 2: 'Promotion', 3: 'Promotion Playoff', 16: 'Relegation', 17: 'Relegation', 18: 'Relegation' },
-  },
-};
+// EUROPEAN_COMPETITIONS, the LeagueFormat type, milestonesForFormat and
+// LEAGUE_FORMATS are imported from ./leagues (single source of truth shared
+// with server.ts).
 
 // Build reverse lookup: team name → country
 const TEAM_COUNTRY_MAP: Record<string, string> = {};
@@ -763,44 +541,9 @@ const getSeasonMood = (trophyCount: number, pos?: number, isEnded?: boolean, tea
   return { color: tc, label: 'IN PROGRESS' };
 };
 
-// Core competitions always shown in competition selector
-const CORE_COMPETITIONS = ["Ligat Ha'Al", 'State Cup', 'Toto Cup', 'Super Cup', 'Champions League', 'CL Qualifiers', 'Europa League', 'EL Qualifiers', 'Conference League', 'ECL Qualifiers'];
-
-// All known competitions (including country-specific ones)
-const ALL_KNOWN_COMPETITIONS = [
-  ...CORE_COMPETITIONS,
-  // England
-  'Premier League', 'FA Cup', 'EFL Cup', 'Community Shield',
-  // Spain
-  'La Liga', 'Copa del Rey', 'Supercopa de España',
-  // Germany
-  'Bundesliga', 'DFB-Pokal', 'DFL-Supercup',
-  // Italy
-  'Serie A', 'Coppa Italia', 'Supercoppa Italiana',
-  // France
-  'Ligue 1', 'Coupe de France', 'Trophée des Champions',
-  // Portugal
-  'Liga Portugal', 'Taça de Portugal', 'Supertaça',
-  // Netherlands
-  'Eredivisie', 'KNVB Cup', 'Johan Cruyff Shield',
-  // Scotland
-  'Scottish Premiership', 'Scottish Cup', 'Scottish League Cup',
-  // Turkey
-  'Süper Lig', 'Turkish Cup', 'Turkish Super Cup',
-  // Argentina
-  'Liga Profesional', 'Copa Argentina', 'Trofeo de Campeones',
-  // Brazil
-  'Brasileirão', 'Copa do Brasil', 'Supercopa do Brasil',
-];
-
-// Backward compat alias
-const KNOWN_COMPETITIONS = ALL_KNOWN_COMPETITIONS;
-
-// League competitions (show position, not stage)
-const LEAGUE_COMPETITIONS = new Set([
-  "Ligat Ha'Al", 'Premier League', 'La Liga', 'Bundesliga', 'Serie A', 'Ligue 1',
-  'Liga Portugal', 'Eredivisie', 'Scottish Premiership', 'Süper Lig', 'Liga Profesional', 'Brasileirão',
-]);
+// CORE_COMPETITIONS, ALL_KNOWN_COMPETITIONS, KNOWN_COMPETITIONS and
+// LEAGUE_COMPETITIONS are imported from ./leagues (single source of truth
+// shared with server.ts).
 
 // Result rank for cup competitions (lower = better)
 const CUP_RESULT_RANK: Record<string, number> = {

@@ -21,6 +21,7 @@ import { fileURLToPath } from 'url';
 import path from 'path';
 import fs from 'fs';
 import { initDb, initPgDb, type Db } from './src/db.ts';
+import { ALL_KNOWN_COMPETITIONS } from './src/leagues.ts';
 
 // Startup logger: writes critical startup events to a file Electron can read
 function startupLog(msg: string) {
@@ -3144,7 +3145,7 @@ app.post('/api/upload-stats', async (req, res) => {
       - If screenshots show the same match from different views (e.g., match result + player ratings) — these belong to the SAME match, merge them into one entry.
       - Pay careful attention to which COMPETITION each match belongs to. Different matches may be from different competitions.
 
-      The competition for each match must be one of: 'CL Qualifiers', 'Champions League', 'Europa League', 'EL Qualifiers', 'Conference League', 'ECL Qualifiers', 'Toto Cup', 'Super Cup', 'Ligat Ha\\'Al', 'State Cup', 'Premier League', 'Championship', 'FA Cup', 'EFL Cup', 'Community Shield', 'La Liga', 'Copa del Rey', 'Supercopa de España', 'Bundesliga', 'DFB-Pokal', 'DFL-Supercup', 'Serie A', 'Coppa Italia', 'Supercoppa Italiana', 'Ligue 1', 'Coupe de France', 'Trophée des Champions', 'Liga Portugal', 'Taça de Portugal', 'Supertaça', 'Eredivisie', 'KNVB Cup', 'Johan Cruyff Shield', 'Scottish Premiership', 'Scottish Cup', 'Scottish League Cup', 'Süper Lig', 'Turkish Cup', 'Turkish Super Cup', 'Liga Profesional', 'Copa Argentina', 'Trofeo de Campeones', 'Brasileirão', 'Copa do Brasil', 'Supercopa do Brasil'.
+      The competition for each match must be one of: ${ALL_KNOWN_COMPETITIONS.map(c => "'" + c.replace(/'/g, "\\'") + "'").join(', ')}.
       NOTE: The screenshots are from the Israeli Football Manager. Map Hebrew competition names EXACTLY as follows. Read the Hebrew text CHARACTER-BY-CHARACTER — do NOT guess based on visual similarity:
         • 'ליגת העל' (league, the premier Israeli league) → 'Ligat Ha\\'Al'
         • 'גביע המדינה' (state cup, a knockout cup tournament — NOTE: this is NOT the league, it is the domestic cup. The word 'גביע' means "cup") → 'State Cup'
