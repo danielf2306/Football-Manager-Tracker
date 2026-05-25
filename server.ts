@@ -465,10 +465,12 @@ app.get('/api/saves/:saveId/export', async (req, res) => {
       const ph = seasonIds.map(() => '?').join(',');
       teamPlacements = await db.all(`SELECT * FROM team_historical_placements WHERE season_id IN (${ph})`, ...seasonIds) as any[];
     }
-    const hofEntries = await db.all(
-      `SELECT * FROM hall_of_fame WHERE team_name IN (${tenures.map(() => '?').join(',')})`,
-      ...tenures.map((t: any) => t.team_name)
-    ) as any[];
+    const hofEntries = tenures.length
+      ? await db.all(
+          `SELECT * FROM hall_of_fame WHERE team_name IN (${tenures.map(() => '?').join(',')})`,
+          ...tenures.map((t: any) => t.team_name)
+        ) as any[]
+      : [];
     const data = {
       version: 1, type: 'save', exported_at: new Date().toISOString(),
       save: { name: save.name },
@@ -535,8 +537,8 @@ app.post('/api/saves/import', async (req, res) => {
       for (const s of (data.seasons || [])) {
         const newTenureId = s.tenure_id != null ? tenureIdMap[s.tenure_id] ?? null : null;
         const sRes = await tx.run(
-          'INSERT INTO seasons (name, team_name, team_color, tenure_id, created_at) VALUES (?, ?, ?, ?, ?)',
-          s.name, s.team_name || null, s.team_color || null, newTenureId ?? null, s.created_at || new Date().toISOString());
+          'INSERT INTO seasons (name, team_name, team_color, tenure_id, created_at, is_ended, league_position, league_name) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+          s.name, s.team_name || null, s.team_color || null, newTenureId ?? null, s.created_at || new Date().toISOString(), s.is_ended || 0, s.league_position ?? null, s.league_name || null);
         seasonIdMap[s.id] = sRes.lastInsertRowid;
       }
 
@@ -548,13 +550,15 @@ app.post('/api/saves/import', async (req, res) => {
           goals_for, goals_against, possession, xg, oppda, shot_conversion, match_date,
           shots_on_target, total_shots, penalties_won, penalties_scored, corners, fouls,
           crosses_completed, crosses_total, clear_cut_chances, pass_accuracy, woodwork,
-          final_third_passes, offsides, own_goals, venue, opponent_manager, opponent_formation)
-          VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+          final_third_passes, offsides, own_goals, venue, opponent_manager, opponent_formation,
+          has_advanced_stats, stadium)
+          VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
           newSeasonId, m.created_at, m.opponent, m.competition,
           m.goals_for||0, m.goals_against||0, m.possession||0, m.xg||0, m.oppda||0, m.shot_conversion||0, m.match_date||null,
           m.shots_on_target||0, m.total_shots||0, m.penalties_won||0, m.penalties_scored||0, m.corners||0, m.fouls||0,
           m.crosses_completed||0, m.crosses_total||0, m.clear_cut_chances||0, m.pass_accuracy||0, m.woodwork||0,
-          m.final_third_passes||0, m.offsides||0, m.own_goals||0, m.venue||'home', m.opponent_manager||null, m.opponent_formation||null);
+          m.final_third_passes||0, m.offsides||0, m.own_goals||0, m.venue||'home', m.opponent_manager||null, m.opponent_formation||null,
+          m.has_advanced_stats ?? 1, m.stadium||null);
         matchIdMap[m.id] = mRes.lastInsertRowid;
       }
 
@@ -626,9 +630,9 @@ app.post('/api/saves/import', async (req, res) => {
           const nSnapId = snapshotIdMap[entry.snapshot_id];
           if (!nSnapId) return null;
           return [nSnapId, entry.position, entry.team_name, entry.matches_played||0, entry.wins||0, entry.draws||0, entry.losses||0,
-            entry.goals_for||0, entry.goals_against||0, entry.goal_difference||0, entry.points||0, entry.info_marker||null, entry.is_user_team||0];
+            entry.goals_for||0, entry.goals_against||0, entry.goal_difference||0, entry.points||0, entry.info_marker||null];
         }).filter(Boolean) as any[][];
-      await batchInsert(lteRows, 'INSERT INTO league_table_entries (snapshot_id, position, team_name, matches_played, wins, draws, losses, goals_for, goals_against, goal_difference, points, info_marker, is_user_team)', 13);
+      await batchInsert(lteRows, 'INSERT INTO league_table_entries (snapshot_id, position, team_name, matches_played, wins, draws, losses, goals_for, goals_against, goal_difference, points, info_marker)', 12);
 
       // team_historical_placements — batched
       const thpRows = (data.team_historical_placements || [])
@@ -1210,7 +1214,7 @@ app.post('/api/player-split', async (req, res) => {
     try {
       for (const matchId of matchIdsToMove) {
         await db.run(
-          'UPDATE match_goals SET scorer_player_id = ? WHERE scorer_player_id = ? AND match_id = ?',
+          'UPDATE match_goals SET player_id = ? WHERE player_id = ? AND match_id = ?',
           newPlayer.id, origPlayer.id, matchId
         );
         await db.run(
@@ -1375,7 +1379,7 @@ app.post('/api/hall-of-fame/:teamName', async (req, res) => {
         );
         // Propagate shirt_number across all categories for same player
         if (shirtNumber != null) {
-          await db.run('UPDATE hall_of_fame SET shirt_number = ? WHERE team_name = ? AND player_name = ? AND shirt_number IS NOT ?',
+          await db.run('UPDATE hall_of_fame SET shirt_number = ? WHERE team_name = ? AND player_name = ? AND (shirt_number IS NULL OR shirt_number != ?)',
             shirtNumber, teamName, playerName, shirtNumber);
         }
         res.json({ success: true, merged: true });
@@ -1389,7 +1393,7 @@ app.post('/api/hall-of-fame/:teamName', async (req, res) => {
     );
     // Propagate shirt_number across categories for same player
     if (playerName && shirtNumber != null) {
-      await db.run('UPDATE hall_of_fame SET shirt_number = ? WHERE team_name = ? AND player_name = ? AND shirt_number IS NOT ?',
+      await db.run('UPDATE hall_of_fame SET shirt_number = ? WHERE team_name = ? AND player_name = ? AND (shirt_number IS NULL OR shirt_number != ?)',
         shirtNumber, teamName, playerName, shirtNumber);
     }
     res.json({ success: true });
@@ -3804,7 +3808,7 @@ app.post('/api/upload-stats', async (req, res) => {
           m.players = m.players.filter((p: any) => !skipSet.has(p.name));
         }
         if (m.goal_events && Array.isArray(m.goal_events)) {
-          m.goal_events = m.goal_events.filter((ge: any) => !skipSet.has(ge.scorer) && !skipSet.has(ge.assister));
+          m.goal_events = m.goal_events.filter((ge: any) => !skipSet.has(ge.scorer) && !skipSet.has(ge.assister) && !skipSet.has(ge.player_name) && !skipSet.has(ge.assist_player_name));
         }
       }
     }

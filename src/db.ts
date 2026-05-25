@@ -1414,7 +1414,7 @@ async function initSqliteDb(): Promise<Db> {
   const expectedColumns: Record<string, string[]> = {
     matches: ['match_date', 'shots_on_target', 'total_shots', 'penalties_won', 'penalties_scored', 'corners', 'fouls', 'crosses_completed', 'crosses_total', 'clear_cut_chances', 'pass_accuracy', 'woodwork', 'final_third_passes', 'offsides', 'own_goals', 'venue', 'opponent_manager', 'opponent_formation', 'has_advanced_stats', 'stadium'],
     players: ['position', 'retired', 'birth_date', 'secondary_positions'],
-    seasons: ['team_name', 'team_color'],
+    seasons: ['team_name', 'team_color', 'tenure_id', 'is_ended', 'league_position', 'league_name'],
     match_player_stats: ['rating', 'yellow_cards', 'red_cards', 'position'],
     match_goals: ['is_penalty', 'og_player_name', 'assist_player_id'],
   };
@@ -1425,7 +1425,8 @@ async function initSqliteDb(): Promise<Db> {
     for (const col of columns) {
       if (!existingNames.has(col)) {
         console.warn(`[db] Missing column "${col}" in table "${table}" — attempting re-migration`);
-        const migration = SQLITE_MIGRATIONS.find(m => m.label === col);
+        const migration = SQLITE_MIGRATIONS.find(m => m.label === col && m.sql.toLowerCase().includes(`alter table ${table} `))
+          || SQLITE_MIGRATIONS.find(m => m.sql.toLowerCase().includes(`alter table ${table} add column ${col} `));
         if (migration) {
           try {
             sqliteDb.prepare(migration.sql).run();
