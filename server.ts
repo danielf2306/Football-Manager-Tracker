@@ -465,10 +465,12 @@ app.get('/api/saves/:saveId/export', async (req, res) => {
       const ph = seasonIds.map(() => '?').join(',');
       teamPlacements = await db.all(`SELECT * FROM team_historical_placements WHERE season_id IN (${ph})`, ...seasonIds) as any[];
     }
-    const hofEntries = await db.all(
-      `SELECT * FROM hall_of_fame WHERE team_name IN (${tenures.map(() => '?').join(',')})`,
-      ...tenures.map((t: any) => t.team_name)
-    ) as any[];
+    const hofEntries = tenures.length > 0
+      ? await db.all(
+          `SELECT * FROM hall_of_fame WHERE team_name IN (${tenures.map(() => '?').join(',')})`,
+          ...tenures.map((t: any) => t.team_name)
+        ) as any[]
+      : [];
     const data = {
       version: 1, type: 'save', exported_at: new Date().toISOString(),
       save: { name: save.name },
@@ -1210,7 +1212,7 @@ app.post('/api/player-split', async (req, res) => {
     try {
       for (const matchId of matchIdsToMove) {
         await db.run(
-          'UPDATE match_goals SET scorer_player_id = ? WHERE scorer_player_id = ? AND match_id = ?',
+          'UPDATE match_goals SET player_id = ? WHERE player_id = ? AND match_id = ?',
           newPlayer.id, origPlayer.id, matchId
         );
         await db.run(
@@ -2208,7 +2210,7 @@ app.get('/api/seasons/:id/stats', async (req, res) => {
     totalOwnGoals += (m.own_goals || 0);
 
     // Only include matches with advanced stats in average calculations
-    if (m.has_advanced_stats !== 0) {
+    if (m.has_advanced_stats === 1) {
       advancedMatchCount++;
 
       // For fouls and offsides: always count (even when 0)
@@ -4070,7 +4072,7 @@ app.post('/api/upload-stats', async (req, res) => {
       if (seasonIds.length > 0) {
         const ph = seasonIds.map(() => '?').join(',');
         const sIds = seasonIds.map((s: any) => s.id);
-        const insertedMatchIds = insertedMatches.map((m: any) => m.id);
+        const insertedMatchIds = insertedMatchData.map((m: any) => m.matchId);
         if (insertedMatchIds.length > 0) {
           const mph = insertedMatchIds.map(() => '?').join(',');
           for (const [playerName, playerId] of playerIdMap.entries()) {
@@ -5025,8 +5027,10 @@ app.get('/api/seasons/:id/summary', async (req, res) => {
       const goalsFor = matches.reduce((acc: number, m: any) => acc + m.goals_for, 0);
       const goalsAgainst = matches.reduce((acc: number, m: any) => acc + m.goals_against, 0);
       const cleanSheets = matches.filter((m: any) => m.goals_against === 0).length;
-      const avgPossession = totalMatches > 0 ? matches.reduce((acc: number, m: any) => acc + m.possession, 0) / totalMatches : 0;
-      const avgXg = totalMatches > 0 ? matches.reduce((acc: number, m: any) => acc + m.xg, 0) / totalMatches : 0;
+      const possessionMatches = matches.filter((m: any) => m.possession > 0);
+      const avgPossession = possessionMatches.length > 0 ? possessionMatches.reduce((acc: number, m: any) => acc + m.possession, 0) / possessionMatches.length : 0;
+      const xgMatches = matches.filter((m: any) => m.xg > 0);
+      const avgXg = xgMatches.length > 0 ? xgMatches.reduce((acc: number, m: any) => acc + m.xg, 0) / xgMatches.length : 0;
       const winRate = totalMatches > 0 ? (wins / totalMatches) * 100 : 0;
 
       // Player aggregations
@@ -5273,7 +5277,7 @@ app.get('/api/teams/:teamName/overview', async (req, res) => {
     let advancedMatchCount = 0;
 
     allMatches.forEach((m: any) => {
-      if (m.has_advanced_stats !== 0) {
+      if (m.has_advanced_stats === 1) {
         advancedMatchCount++;
         totalFouls += (m.fouls || 0);
         totalOffsides += (m.offsides || 0);
@@ -5374,7 +5378,7 @@ app.get('/api/teams/:teamName/overview', async (req, res) => {
       const sLeaguePoints = sLeagueWins * 3 + sLeagueDraws;
       const sLeaguePPM = sLeagueMatches.length > 0 ? sLeaguePoints / sLeagueMatches.length : 0;
       // Per-season advanced stats
-      const sAdv = sMatches.filter(m => m.has_advanced_stats !== 0);
+      const sAdv = sMatches.filter(m => m.has_advanced_stats === 1);
       const sAdvCount = sAdv.length;
       let sTotPos = 0, sCntPos = 0, sTotXg = 0, sCntXg = 0, sTotOppda = 0, sCntOppda = 0;
       let sTotPass = 0, sCntPass = 0, sTotShots = 0, sTotSOT = 0;
@@ -6672,8 +6676,10 @@ app.post('/api/import', async (req, res) => {
       await tx.run('DELETE FROM players');
       await tx.run('DELETE FROM seasons');
 
-      // Reset autoincrement counters
-      await tx.run("DELETE FROM sqlite_sequence WHERE name IN ('seasons','players','matches','match_player_stats','match_goals','season_competitions','season_trophies')");
+      // Reset autoincrement counters (SQLite only)
+      if (!db.isPg) {
+        await tx.run("DELETE FROM sqlite_sequence WHERE name IN ('seasons','players','matches','match_player_stats','match_goals','season_competitions','season_trophies')");
+      }
 
       // Insert seasons
       if (data.seasons?.length) {
@@ -6881,9 +6887,12 @@ app.get('/api/seasons/compare', async (req, res) => {
       const goalsFor = matches.reduce((a: number, m: any) => a + m.goals_for, 0);
       const goalsAgainst = matches.reduce((a: number, m: any) => a + m.goals_against, 0);
       const cleanSheets = matches.filter((m: any) => m.goals_against === 0).length;
-      const avgPossession = totalMatches > 0 ? matches.reduce((a: number, m: any) => a + m.possession, 0) / totalMatches : 0;
-      const avgXg = totalMatches > 0 ? matches.reduce((a: number, m: any) => a + m.xg, 0) / totalMatches : 0;
-      const avgPassAccuracy = totalMatches > 0 ? matches.reduce((a: number, m: any) => a + (m.pass_accuracy || 0), 0) / totalMatches : 0;
+      const possMatches = matches.filter((m: any) => m.possession > 0);
+      const avgPossession = possMatches.length > 0 ? possMatches.reduce((a: number, m: any) => a + m.possession, 0) / possMatches.length : 0;
+      const xgMatches = matches.filter((m: any) => m.xg > 0);
+      const avgXg = xgMatches.length > 0 ? xgMatches.reduce((a: number, m: any) => a + m.xg, 0) / xgMatches.length : 0;
+      const paMatches = matches.filter((m: any) => (m.pass_accuracy || 0) > 0);
+      const avgPassAccuracy = paMatches.length > 0 ? paMatches.reduce((a: number, m: any) => a + m.pass_accuracy, 0) / paMatches.length : 0;
       const totalShots = matches.reduce((a: number, m: any) => a + (m.total_shots || 0), 0);
       const totalShotsOnTarget = matches.reduce((a: number, m: any) => a + (m.shots_on_target || 0), 0);
 
@@ -7028,7 +7037,7 @@ app.get('/api/seasons/:id/achievements', async (req, res) => {
     });
 
     const topScorer = Object.entries(playerTotals).reduce((best, [name, p]) => p.goals > (best?.goals || 0) ? { name, ...p } : best, null as any);
-    const topAssister = Object.entries(playerTotals).reduce((best, [name, p]) => p.assists > (best?.goals || 0) ? { name, ...p } : best, null as any);
+    const topAssister = Object.entries(playerTotals).reduce((best, [name, p]) => p.assists > (best?.assists || 0) ? { name, ...p } : best, null as any);
 
     if (topScorer) {
       achievements.push({ id: 'scorer_20', title: 'Prolific Striker', description: `A player scores 20+ goals (${topScorer.name}: ${topScorer.goals})`, icon: 'target', unlocked: topScorer.goals >= 20, progress: topScorer.goals, target: 20 });
@@ -7439,18 +7448,6 @@ async function startServer() {
   startupLog('[startup] Initializing database...');
   db = await initDb();
   startupLog('[startup] Database initialized successfully');
-
-  // Keep-alive: ping the DB every 3 minutes so Neon never scales to zero
-  if (process.env.DATABASE_URL) {
-    setInterval(async () => {
-      try {
-        await db.get('SELECT 1 AS ok');
-      } catch (err: any) {
-        console.warn('[keepalive] DB ping failed:', err.message);
-      }
-    }, 3 * 60 * 1000);
-    startupLog('[keepalive] DB keep-alive started (3 min interval)');
-  }
 
   // Keep-alive: ping the DB every 3 minutes so Neon never scales to zero
   if (process.env.DATABASE_URL) {

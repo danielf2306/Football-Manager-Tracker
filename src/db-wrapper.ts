@@ -27,9 +27,17 @@ function convertPlaceholders(sql: string): string {
   let result = '';
   for (let i = 0; i < sql.length; i++) {
     const ch = sql[i];
-    if (ch === "'" && (i === 0 || sql[i - 1] !== '\\')) {
-      inString = !inString;
+    if (ch === "'" && !inString) {
+      inString = true;
       result += ch;
+    } else if (ch === "'" && inString) {
+      if (i + 1 < sql.length && sql[i + 1] === "'") {
+        result += "''";
+        i++;
+      } else {
+        inString = false;
+        result += ch;
+      }
     } else if (ch === '?' && !inString) {
       result += `$${++idx}`;
     } else {
@@ -51,19 +59,22 @@ function convertSqlForPg(sql: string): string {
     }
   }
 
-  // INSERT OR REPLACE INTO → INSERT INTO ... ON CONFLICT (id) DO UPDATE SET ...
+  // INSERT OR REPLACE INTO → INSERT INTO ... ON CONFLICT (...) DO UPDATE SET ...
   if (/INSERT\s+OR\s+REPLACE\s+INTO/i.test(s)) {
     s = s.replace(/INSERT\s+OR\s+REPLACE\s+INTO/i, 'INSERT INTO');
-    // Extract column names from INSERT INTO table (col1, col2, ...) VALUES (...)
-    const colMatch = s.match(/INTO\s+\w+\s*\(([^)]+)\)/i);
-    if (colMatch) {
-      const cols = colMatch[1].split(',').map(c => c.trim());
+    // Extract table name and column names
+    const tableMatch = s.match(/INTO\s+(\w+)\s*\(([^)]+)\)/i);
+    if (tableMatch) {
+      const tableName = tableMatch[1].toLowerCase();
+      const cols = tableMatch[2].split(',').map(c => c.trim());
+      // Use the correct primary key for each table
+      const pkCol = tableName === 'preferences' ? 'key' : 'id';
       const updateCols = cols
-        .filter(c => c.toLowerCase() !== 'id')
+        .filter(c => c.toLowerCase() !== pkCol)
         .map(c => `${c} = EXCLUDED.${c}`)
         .join(', ');
       if (updateCols) {
-        s = s.replace(/\s*;?\s*$/, ` ON CONFLICT (id) DO UPDATE SET ${updateCols}`);
+        s = s.replace(/\s*;?\s*$/, ` ON CONFLICT (${pkCol}) DO UPDATE SET ${updateCols}`);
       }
     }
   }
