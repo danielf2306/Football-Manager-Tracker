@@ -3,6 +3,8 @@ import { Upload, Download, Plus, Trophy, Activity, Target, Users, ChevronDown, C
 import { Button } from './components/ui/button';
 import { cn } from './lib/utils';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from './components/ui/card';
+import SeasonStandings, { type StandingsRow } from './components/SeasonStandings';
+import { qualKeyFromLabel } from './leagueThemes';
 import { motion, AnimatePresence } from 'motion/react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer, PieChart, Pie, Cell, Legend, ReferenceLine, RadarChart, Radar, PolarGrid, PolarAngleAxis, PolarRadiusAxis, LineChart, Line } from 'recharts';
 import {
@@ -14950,121 +14952,49 @@ export default function App() {
                             </button>
                           </div>
                           {(() => {
-                            const allEntries = activeSnapshot.entries || [];
-                            const totalTeams = allEntries.length;
+                            const allEntries = (activeSnapshot.entries || []) as Array<any>;
                             // Playoff split: driven by LEAGUE_FORMATS[activeLeague].playoffSplit when present.
                             const splitCfg = leagueFormat.playoffSplit;
                             const anyAtTrigger = splitCfg ? allEntries.some((e: any) => e.matches_played >= splitCfg.triggerAfterMatches) : false;
                             const shouldSplit = !!splitCfg && anyAtTrigger && allEntries.length >= (splitCfg.topSize + splitCfg.bottomSize - 2);
-                            const topSection = shouldSplit && splitCfg ? allEntries.filter((e: any) => e.position <= splitCfg.topSize) : allEntries;
-                            const bottomSection = shouldSplit && splitCfg ? allEntries.filter((e: any) => e.position > splitCfg.topSize) : [];
 
-                            // Qualification label per position — first checks the user-defined rules
-                            // stored in season_league_qualifications, then falls back to leagueFormat.defaultRules.
-                            // For tier-1 leagues, position 1 gets TWO labels: "Champion" + the CL qualification.
-                            const qualColor = (comp: string): { color: string; borderColor: string; rowBg: string } => {
-                              if (/champion/i.test(comp) && !/league/i.test(comp)) return { color: 'text-amber-400', borderColor: 'border-l-amber-400', rowBg: 'bg-amber-500/5' };
-                              if (/champions\s*league/i.test(comp)) return { color: 'text-blue-400', borderColor: 'border-l-blue-400', rowBg: 'bg-blue-500/5' };
-                              if (/europa\s*league/i.test(comp)) return { color: 'text-orange-400', borderColor: 'border-l-orange-400', rowBg: 'bg-orange-500/5' };
-                              if (/conference/i.test(comp)) return { color: 'text-lime-400', borderColor: 'border-l-lime-400', rowBg: 'bg-lime-500/5' };
-                              if (/promotion\s*playoff/i.test(comp)) return { color: 'text-teal-400', borderColor: 'border-l-teal-400', rowBg: 'bg-teal-500/5' };
-                              if (/promotion/i.test(comp)) return { color: 'text-emerald-400', borderColor: 'border-l-emerald-400', rowBg: 'bg-emerald-500/5' };
-                              if (/relegation\s*playoff/i.test(comp)) return { color: 'text-orange-400', borderColor: 'border-l-orange-400', rowBg: 'bg-orange-500/5' };
-                              if (/relegation/i.test(comp)) return { color: 'text-rose-400', borderColor: 'border-l-rose-400', rowBg: 'bg-rose-500/5' };
-                              return { color: 'text-sky-400', borderColor: 'border-l-sky-400', rowBg: 'bg-sky-500/5' };
+                            const toRow = (e: any): StandingsRow => {
+                              const userRule = leagueQualRules[e.position];
+                              const fallback = leagueFormat.defaultRules[e.position];
+                              const ruleLabel = userRule && userRule !== 'None' ? userRule : fallback || null;
+                              // For tier-1 leagues, position 1 always counts as Champion regardless of stored rule.
+                              const effectiveLabel = (leagueFormat.tier === 1 && e.position === 1) ? 'Champion' : ruleLabel;
+                              return {
+                                position: e.position,
+                                team_name: e.team_name,
+                                matches_played: e.matches_played,
+                                wins: e.wins,
+                                draws: e.draws,
+                                losses: e.losses,
+                                goals_for: e.goals_for,
+                                goals_against: e.goals_against,
+                                goal_difference: e.goal_difference,
+                                points: e.points,
+                                qual: qualKeyFromLabel(effectiveLabel),
+                                isUser: !!(e.team_name && selectedSeason?.team_name && e.team_name.toLowerCase() === selectedSeason.team_name.toLowerCase()),
+                              };
                             };
 
-                            const qualLabel = (position: number): { text: string; secondary?: string; color: string; borderColor: string; rowBg: string } | null => {
-                              const userRule = leagueQualRules[position];
-                              const fallback = leagueFormat.defaultRules[position];
-                              const rule = userRule && userRule !== 'None' ? userRule : fallback;
-                              if (leagueFormat.tier === 1 && position === 1) {
-                                const clRule = rule && rule !== 'Champion' ? rule : 'Champions League Group Stage';
-                                return { text: 'Champion', secondary: clRule, color: 'text-amber-400', borderColor: 'border-l-amber-400', rowBg: 'bg-amber-500/5' };
-                              }
-                              if (!rule || rule === 'None') return null;
-                              const style = qualColor(rule);
-                              return { text: rule, ...style };
-                            };
-
-                            const renderRow = (e: any) => {
-                              // Exact-match only — previously "Maccabi Haifa".split(' ')[0] === "Maccabi"
-                              // made every "Maccabi *" team appear highlighted as the user's team
-                              const isOurTeam = teamName && (e.team_name || '').trim().toLowerCase() === teamName;
-                              const isChampion = e.info_marker === 'C';
-                              const isRelegated = e.info_marker === 'R';
-                              const qual = qualLabel(e.position);
-                              const gdColor = e.goal_difference > 0 ? 'text-emerald-400' : e.goal_difference < 0 ? 'text-rose-400' : 'text-gray-400';
-                              // User's team always takes priority for highlight colour (amber),
-                              // qualification colour is shown as a left border instead.
-                              const rowBg = isOurTeam ? "bg-amber-500/15" : qual ? qual.rowBg : "hover:bg-gray-800/30";
-                              const borderClass = qual ? `border-l-2 ${qual.borderColor}` : 'border-l-2 border-l-transparent';
-                              const teamColor = isOurTeam
-                                ? "text-amber-300"
-                                : isChampion
-                                ? "text-amber-400"
-                                : isRelegated
-                                ? "text-rose-300"
-                                : qual
-                                ? qual.color
-                                : "text-white";
-                              return (
-                                <tr key={e.id} className={cn("transition-colors", rowBg, borderClass)}>
-                                  <td className={cn("py-2 font-bold pl-2")}>
-                                    <span className={qual ? qual.color : 'text-gray-400'}>{e.position}</span>
-                                  </td>
-                                  <td className="py-2 w-8 text-center">
-                                    {isChampion && <span className="inline-flex items-center justify-center w-5 h-5 rounded bg-amber-500/20 text-amber-400 text-[9px] font-bold border border-amber-500/40" title="Champion">C</span>}
-                                    {isRelegated && <span className="inline-flex items-center justify-center w-5 h-5 rounded bg-rose-500/20 text-rose-400 text-[9px] font-bold border border-rose-500/40" title="Relegated">R</span>}
-                                    {!isChampion && !isRelegated && e.info_marker && <span className="inline-flex items-center justify-center w-5 h-5 rounded bg-gray-700/30 text-gray-400 text-[9px] font-bold border border-gray-700/60">{e.info_marker}</span>}
-                                  </td>
-                                  <td className={cn("py-2 font-medium", teamColor)}>
-                                    <div className="cursor-pointer hover:underline" onClick={() => setTeamHistoryModal({ teamName: e.team_name })}>{e.team_name}</div>
-                                    {qual && (
-                                      <>
-                                        <div className={cn("text-[9px] italic opacity-80", qual.color)}>{qual.text}</div>
-                                        {qual.secondary && <div className={cn("text-[9px] italic opacity-70", qual.color)}>{qual.secondary}</div>}
-                                      </>
-                                    )}
-                                  </td>
-                                  <td className="py-2 text-center text-gray-300">{e.matches_played}</td>
-                                  <td className="py-2 text-center text-gray-300">{e.wins}</td>
-                                  <td className="py-2 text-center text-gray-300">{e.draws}</td>
-                                  <td className="py-2 text-center text-gray-300">{e.losses}</td>
-                                  <td className="py-2 text-center text-gray-300">{e.goals_for}</td>
-                                  <td className="py-2 text-center text-gray-300">{e.goals_against}</td>
-                                  <td className={cn("py-2 text-center", gdColor)}>{e.goal_difference > 0 ? `+${e.goal_difference}` : e.goal_difference}</td>
-                                  <td className="py-2 text-right font-bold text-white pr-2">{e.points}</td>
-                                </tr>
-                              );
-                            };
-                            const renderHeader = () => (
-                              <thead>
-                                <tr className="border-b border-gray-800 text-gray-500 text-[9px] uppercase tracking-wider">
-                                  <th className="text-left py-2 w-8 pl-2">Pos</th>
-                                  <th className="py-2 w-8 text-center">Inf</th>
-                                  <th className="text-left py-2">Team</th>
-                                  <th className="text-center py-2 w-8">Pld</th>
-                                  <th className="text-center py-2 w-8">Won</th>
-                                  <th className="text-center py-2 w-8">Drn</th>
-                                  <th className="text-center py-2 w-8">Lst</th>
-                                  <th className="text-center py-2 w-8">For</th>
-                                  <th className="text-center py-2 w-8">Ag</th>
-                                  <th className="text-center py-2 w-10">GD</th>
-                                  <th className="text-right py-2 w-10 pr-2">Pts</th>
-                                </tr>
-                              </thead>
-                            );
+                            const allRows = allEntries.map(toRow);
                             if (!shouldSplit) {
                               return (
-                                <table className="w-full text-xs">
-                                  {renderHeader()}
-                                  <tbody className="divide-y divide-gray-800/50">
-                                    {allEntries.map(renderRow)}
-                                  </tbody>
-                                </table>
+                                <SeasonStandings
+                                  leagueName={activeLeague}
+                                  clubName={selectedSeason?.team_name}
+                                  clubColor={selectedSeason?.team_color}
+                                  rows={allRows}
+                                  isDark
+                                  onRowClick={(row) => setTeamHistoryModal({ teamName: row.team_name })}
+                                />
                               );
                             }
+                            const topRows = allRows.filter(r => r.position <= (splitCfg?.topSize || 0));
+                            const bottomRows = allRows.filter(r => r.position > (splitCfg?.topSize || 0));
                             const topAccentMap = { emerald: { border: 'border-emerald-500/20', bg: 'bg-emerald-500/10', text: 'text-emerald-400' }, amber: { border: 'border-amber-500/20', bg: 'bg-amber-500/10', text: 'text-amber-400' } } as const;
                             const bottomAccentMap = { rose: { border: 'border-rose-500/20', bg: 'bg-rose-500/10', text: 'text-rose-400' }, orange: { border: 'border-orange-500/20', bg: 'bg-orange-500/10', text: 'text-orange-400' } } as const;
                             const topA = splitCfg ? topAccentMap[splitCfg.topAccent] : topAccentMap.emerald;
@@ -15072,28 +15002,32 @@ export default function App() {
                             return (
                               <div className="space-y-3">
                                 {/* Top section */}
-                                <div className={cn('bg-[#0a0a15] rounded-lg border overflow-hidden', topA.border)}>
+                                <div className={cn('rounded-lg overflow-hidden border', topA.border)}>
                                   <div className={cn('px-3 py-1.5 border-b text-[10px] font-bold uppercase tracking-wider flex items-center gap-1.5', topA.bg, topA.border, topA.text)}>
                                     <Trophy className="w-3 h-3" /> {splitCfg?.topLabel || 'Top'}
                                   </div>
-                                  <table className="w-full text-xs">
-                                    {renderHeader()}
-                                    <tbody className="divide-y divide-gray-800/50">
-                                      {topSection.map(renderRow)}
-                                    </tbody>
-                                  </table>
+                                  <SeasonStandings
+                                    leagueName={activeLeague}
+                                    clubName={selectedSeason?.team_name}
+                                    clubColor={selectedSeason?.team_color}
+                                    rows={topRows}
+                                    isDark
+                                    onRowClick={(row) => setTeamHistoryModal({ teamName: row.team_name })}
+                                  />
                                 </div>
                                 {/* Bottom section */}
-                                <div className={cn('bg-[#0a0a15] rounded-lg border overflow-hidden', botA.border)}>
+                                <div className={cn('rounded-lg overflow-hidden border', botA.border)}>
                                   <div className={cn('px-3 py-1.5 border-b text-[10px] font-bold uppercase tracking-wider flex items-center gap-1.5', botA.bg, botA.border, botA.text)}>
                                     <TrendingDown className="w-3 h-3" /> {splitCfg?.bottomLabel || 'Bottom'}
                                   </div>
-                                  <table className="w-full text-xs">
-                                    {renderHeader()}
-                                    <tbody className="divide-y divide-gray-800/50">
-                                      {bottomSection.map(renderRow)}
-                                    </tbody>
-                                  </table>
+                                  <SeasonStandings
+                                    leagueName={activeLeague}
+                                    clubName={selectedSeason?.team_name}
+                                    clubColor={selectedSeason?.team_color}
+                                    rows={bottomRows}
+                                    isDark
+                                    onRowClick={(row) => setTeamHistoryModal({ teamName: row.team_name })}
+                                  />
                                 </div>
                               </div>
                             );
