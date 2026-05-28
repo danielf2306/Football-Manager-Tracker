@@ -4566,8 +4566,25 @@ app.post('/api/seasons/:id/league-tables', async (req, res) => {
         const gd = e.goal_difference != null ? e.goal_difference : (Number(e.goals_for) - Number(e.goals_against));
         const rawMarker = (e.info_marker || '').toString().trim().toUpperCase();
         const marker = rawMarker && ['C', 'R', 'Q', 'P'].includes(rawMarker) ? rawMarker : null;
+        // Carry forward this team's most recent point-deduction (and reason) from the
+        // previous snapshot in the same season, so a penalty (e.g. -15) stays with
+        // the team across uploads without the user re-entering it every time. If
+        // the prior snapshot's deduction is 0 (penalty served / reversed), we keep
+        // 0 — only the most recent value is propagated, not any older non-zero.
+        const prior = await tx.get(
+          `SELECT lte.points_deduction, lte.deduction_reason
+           FROM league_table_entries lte
+           JOIN league_table_snapshots s ON s.id = lte.snapshot_id
+           WHERE s.season_id = ? AND lte.team_name = ?
+             AND s.matches_played_at_upload < ?
+           ORDER BY s.matches_played_at_upload DESC, s.uploaded_at DESC
+           LIMIT 1`,
+          seasonId, e.team_name, Number(matches_played_at_upload)
+        ) as any;
+        const carriedDeduction = prior ? Number(prior.points_deduction) || 0 : 0;
+        const carriedReason = prior ? (prior.deduction_reason || null) : null;
         await tx.run(
-          'INSERT INTO league_table_entries (snapshot_id, position, team_name, matches_played, wins, draws, losses, goals_for, goals_against, goal_difference, points, info_marker) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+          'INSERT INTO league_table_entries (snapshot_id, position, team_name, matches_played, wins, draws, losses, goals_for, goals_against, goal_difference, points, info_marker, points_deduction, deduction_reason) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
           snapshotId,
           Number(e.position),
           e.team_name,
@@ -4579,7 +4596,9 @@ app.post('/api/seasons/:id/league-tables', async (req, res) => {
           Number(e.goals_against) || 0,
           Number(gd) || 0,
           Number(e.points) || 0,
-          marker
+          marker,
+          carriedDeduction,
+          carriedReason
         );
       }
     });
