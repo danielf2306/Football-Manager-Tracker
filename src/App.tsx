@@ -14854,13 +14854,13 @@ export default function App() {
               const activeSnapshot = leagueTableSnapshots.find((s: any) => s.id === selectedSnapshotId) || leagueTableSnapshots[leagueTableSnapshots.length - 1];
               return (
                 <div id="section-league-table" style={sectionStyle('section-league-table')} className="bg-[#12121c] rounded-2xl border border-gray-800 p-3 sm:p-5 shadow-lg shadow-black/30">
-                  <div className="flex items-center justify-between mb-3">
-                    <h2 className="text-lg font-bold flex items-center gap-2 text-white">
-                      <Trophy className="w-5 h-5" style={{ color: theme.primary }} />
+                  <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                    <h2 className="text-lg font-bold flex items-center gap-2 text-white min-w-0">
+                      <Trophy className="w-5 h-5 shrink-0" style={{ color: theme.primary }} />
                       League Table
-                      <span className="text-[10px] text-gray-500 ml-1 font-normal">{leagueFormat.league}</span>
+                      <span className="text-[10px] text-gray-500 ml-1 font-normal truncate">{leagueFormat.league}</span>
                     </h2>
-                    <div className="flex gap-1.5">
+                    <div className="flex flex-wrap gap-1.5">
                       {leagueTableSnapshots.length > 0 && (
                         <Button size="sm" variant="outline" className="border-gray-700 text-gray-300 hover:bg-gray-800"
                           onClick={() => { setEditQualDraft({ ...leagueQualRules }); setEditingQualRules(true); }}>
