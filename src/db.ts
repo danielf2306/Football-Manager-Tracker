@@ -1274,7 +1274,6 @@ const VENUE_MIGRATIONS: [string, string][] = [
 
 const COMPETITION_MIGRATIONS: [string, string][] = [
   ['ליגת העל', "Ligat Ha'Al"],
-  ['Premier League', "Ligat Ha'Al"],
   ['גביע המדינה', 'State Cup'],
   ['גביע הטוטו', 'Toto Cup'],
   ['ליגת האלופות', 'Champions League'],
@@ -1448,6 +1447,7 @@ async function initSqliteDb(): Promise<Db> {
     if (!hasSeasonLabel || seasonIdNotNull) {
       sqliteDb.transaction(() => {
         sqliteDb.exec(`
+          DROP TABLE IF EXISTS season_trophies_new;
           CREATE TABLE IF NOT EXISTS season_trophies_new (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             season_id INTEGER,

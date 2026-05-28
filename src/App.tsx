@@ -534,7 +534,8 @@ const getSeasonMood = (trophyCount: number, pos?: number, isEnded?: boolean, tea
   const tc = teamColor || '#34d399';
   if (trophyCount >= 3) return { color: tc, label: 'TREBLE WINNERS' };
   if (trophyCount >= 2) return { color: tc, label: 'DOUBLE WINNERS' };
-  if (pos === 1 || trophyCount >= 1) return { color: tc, label: trophyCount > 0 ? 'CHAMPIONS' : 'CUP WINNERS' };
+  if (pos === 1) return { color: tc, label: 'CHAMPIONS' };
+  if (trophyCount >= 1) return { color: tc, label: 'CUP WINNERS' };
   if (pos && pos <= 3) return { color: '#94a3b8', label: `${pos}${['','st','nd','rd'][pos] || 'th'} PLACE` };
   if (pos && pos <= 6) return { color: '#6b7280', label: `${pos}th PLACE` };
   if (isEnded) return { color: '#6b7280', label: 'SEASON ENDED' };
@@ -857,6 +858,14 @@ interface Streaks {
   bestLeagueWinStreakMatches?: StreakMatch[];
   bestCleanSheetStreak?: number;
   bestCleanSheetStreakMatches?: StreakMatch[];
+  unbeatenStreak?: number;
+  unbeatenStreakMatches?: StreakMatch[];
+  scoringStreak?: number;
+  scoringStreakMatches?: StreakMatch[];
+  bestUnbeatenStreak?: number;
+  bestUnbeatenStreakMatches?: StreakMatch[];
+  bestScoringRunStreak?: number;
+  bestScoringRunStreakMatches?: StreakMatch[];
 }
 
 interface Match {
