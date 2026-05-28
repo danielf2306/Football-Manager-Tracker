@@ -15059,12 +15059,35 @@ export default function App() {
                             const anyAtTrigger = splitCfg ? allEntries.some((e: any) => e.matches_played >= splitCfg.triggerAfterMatches) : false;
                             const shouldSplit = !!splitCfg && anyAtTrigger && allEntries.length >= (splitCfg.topSize + splitCfg.bottomSize - 2);
 
+                            // Compare each team's position to its position in the immediately
+                            // preceding snapshot of this season — drives the up/down/flat trend arrow.
+                            const prevSnapshot = (() => {
+                              const sorted = [...leagueTableSnapshots].sort((a: any, b: any) =>
+                                ((Number(a.matches_played_at_upload) || 0) - (Number(b.matches_played_at_upload) || 0)) ||
+                                (new Date(a.uploaded_at || 0).getTime() - new Date(b.uploaded_at || 0).getTime())
+                              );
+                              const idx = sorted.findIndex((s: any) => s.id === activeSnapshot.id);
+                              return idx > 0 ? sorted[idx - 1] : null;
+                            })();
+                            const prevPositions = new Map<string, number>();
+                            if (prevSnapshot && Array.isArray((prevSnapshot as any).entries)) {
+                              (prevSnapshot as any).entries.forEach((e: any) => {
+                                if (e.team_name) prevPositions.set(e.team_name, Number(e.position));
+                              });
+                            }
+
                             const toRow = (e: any): StandingsRow => {
                               const userRule = leagueQualRules[e.position];
                               const fallback = leagueFormat.defaultRules[e.position];
                               const ruleLabel = userRule && userRule !== 'None' ? userRule : fallback || null;
                               // For tier-1 leagues, position 1 always counts as Champion regardless of stored rule.
                               const effectiveLabel = (leagueFormat.tier === 1 && e.position === 1) ? 'Champion' : ruleLabel;
+                              const prevPos = prevPositions.get(e.team_name);
+                              let trend: 'up' | 'down' | 'flat' = 'flat';
+                              if (prevPos != null) {
+                                if (prevPos > e.position) trend = 'up';
+                                else if (prevPos < e.position) trend = 'down';
+                              }
                               return {
                                 position: e.position,
                                 team_name: e.team_name,
@@ -15080,6 +15103,7 @@ export default function App() {
                                 isUser: !!(e.team_name && selectedSeason?.team_name && e.team_name.toLowerCase() === selectedSeason.team_name.toLowerCase()),
                                 points_deduction: Number(e.points_deduction) || 0,
                                 deduction_reason: e.deduction_reason || null,
+                                trend,
                               };
                             };
 
