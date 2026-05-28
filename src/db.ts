@@ -1322,6 +1322,31 @@ const CLUB_NAME_MERGES: [string, string][] = [
   ['AZ', 'AZ Alkmaar'],
   ['PSV Eindhoven', 'PSV'],
   ['Utrecht', 'FC Utrecht'],
+  // England — Premier League short names that appear in FM standings panels
+  ['Man Utd', 'Manchester United'],
+  ['Man United', 'Manchester United'],
+  ['Man City', 'Manchester City'],
+  ['Newcastle', 'Newcastle United'],
+  ['Leeds', 'Leeds United'],
+  ['Wolves', 'Wolverhampton'],
+  ['Nottm Forest', 'Nottingham Forest'],
+  ['Spurs', 'Tottenham'],
+  ['AFC Bournemouth', 'Bournemouth'],
+  // England — EFL Championship short names (FM26 standings use these)
+  ['Leicester', 'Leicester City'],
+  ['Birmingham', 'Birmingham City'],
+  ['Norwich', 'Norwich City'],
+  ['Ipswich', 'Ipswich Town'],
+  ['QPR', 'Queens Park Rangers'],
+  ['Blackburn', 'Blackburn Rovers'],
+  ['West Brom', 'West Bromwich Albion'],
+  ['Derby', 'Derby County'],
+  ['Coventry', 'Coventry City'],
+  ['Hull', 'Hull City'],
+  ['Stoke', 'Stoke City'],
+  ['Swansea', 'Swansea City'],
+  ['Preston', 'Preston North End'],
+  ['Charlton', 'Charlton Athletic'],
 ];
 
 // ─── Initialization Functions ───────────────────────────────────────────────
