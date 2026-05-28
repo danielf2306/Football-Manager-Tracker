@@ -908,11 +908,12 @@ const LEAGUE_QUAL_OPTIONS = [
   'Relegation',
 ];
 
-function LeagueTableUploadModal({ seasonName, leagueName, leagueTier, totalTeams, milestones, defaultRules, leagueMatchCount, existingCheckpoints, existingRules, uploading, onClose, onUpload }: {
+function LeagueTableUploadModal({ seasonName, leagueName, leagueTier, totalTeams, totalMatches, milestones, defaultRules, leagueMatchCount, existingCheckpoints, existingRules, uploading, onClose, onUpload }: {
   seasonName: string;
   leagueName: string;
   leagueTier: 1 | 2 | 3;
   totalTeams: number;
+  totalMatches: number;
   milestones: number[];
   defaultRules: Record<number, string>;
   leagueMatchCount: number;
@@ -1013,7 +1014,21 @@ function LeagueTableUploadModal({ seasonName, leagueName, leagueTier, totalTeams
                 </button>
               ))}
             </div>
-            <p className="text-[10px] text-gray-600 mt-1">You've played {leagueMatchCount} league matches so far.</p>
+            <div className="mt-2 flex items-center gap-2">
+              <label className="text-[10px] text-gray-500 uppercase shrink-0">Or any matchday</label>
+              <select
+                className="bg-[#0a0a15] border border-gray-700 rounded-md px-2 py-1 text-white text-xs focus:outline-none focus:border-gray-500"
+                value={matchesPlayed}
+                onChange={e => setMatchesPlayed(Number(e.target.value))}
+              >
+                {Array.from({ length: totalMatches }, (_, i) => i + 1).map(n => (
+                  <option key={n} value={n}>
+                    Matchday {n}{MILESTONES.includes(n) ? ' ★' : ''}{existingCheckpoints.includes(n) ? ' (replace)' : ''}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <p className="text-[10px] text-gray-600 mt-1">You've played {leagueMatchCount} of {totalMatches} league matches so far.</p>
           </div>
 
           {/* Qualification rules for this season */}
@@ -5545,6 +5560,7 @@ export default function App() {
             leagueName={fmt.league}
             leagueTier={fmt.tier}
             totalTeams={fmt.totalTeams}
+            totalMatches={fmt.totalMatches}
             milestones={milestonesForFormat(fmt)}
             defaultRules={fmt.defaultRules}
             leagueMatchCount={matches.filter(m => m.competition === activeLeague).length}
