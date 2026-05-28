@@ -4863,7 +4863,7 @@ app.delete('/api/team-historical-placements', async (req, res) => {
 app.put('/api/league-table-entries/:id', async (req, res) => {
   try {
     const entryId = Number(req.params.id);
-    const { position, team_name, matches_played, wins, draws, losses, goals_for, goals_against, goal_difference, points, info_marker } = req.body || {};
+    const { position, team_name, matches_played, wins, draws, losses, goals_for, goals_against, goal_difference, points, info_marker, points_deduction, deduction_reason } = req.body || {};
     const existing = await db.get('SELECT * FROM league_table_entries WHERE id = ?', entryId) as any;
     if (!existing) return res.status(404).json({ error: 'entry not found' });
     // Only overwrite fields that were passed in
@@ -4871,7 +4871,8 @@ app.put('/api/league-table-entries/:id', async (req, res) => {
     await db.run(
       `UPDATE league_table_entries
        SET position = ?, team_name = ?, matches_played = ?, wins = ?, draws = ?, losses = ?,
-           goals_for = ?, goals_against = ?, goal_difference = ?, points = ?, info_marker = ?
+           goals_for = ?, goals_against = ?, goal_difference = ?, points = ?, info_marker = ?,
+           points_deduction = ?, deduction_reason = ?
        WHERE id = ?`,
       Number(v(existing.position, position)) || existing.position,
       String(v(existing.team_name, team_name)),
@@ -4884,6 +4885,8 @@ app.put('/api/league-table-entries/:id', async (req, res) => {
       Number(v(existing.goal_difference, goal_difference)) || 0,
       Number(v(existing.points, points)) || 0,
       v(existing.info_marker, info_marker),
+      Number(v(existing.points_deduction, points_deduction)) || 0,
+      v(existing.deduction_reason, deduction_reason),
       entryId
     );
     const updated = await db.get('SELECT * FROM league_table_entries WHERE id = ?', entryId);

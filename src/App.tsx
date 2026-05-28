@@ -1873,6 +1873,9 @@ export default function App() {
   const [leagueQualRules, setLeagueQualRules] = useState<Record<number, string>>({});
   const [editingQualRules, setEditingQualRules] = useState(false);
   const [editQualDraft, setEditQualDraft] = useState<Record<number, string>>({});
+  const [editingDeductions, setEditingDeductions] = useState(false);
+  const [editDeductionsDraft, setEditDeductionsDraft] = useState<Record<number, { deduction: number; reason: string }>>({});
+  const [savingDeductions, setSavingDeductions] = useState(false);
   // Team position history modal (clicking on a team name in the league table)
   const [teamHistoryModal, setTeamHistoryModal] = useState<{ teamName: string } | null>(null);
 
@@ -14848,6 +14851,19 @@ export default function App() {
                           <Settings className="w-3.5 h-3.5 mr-1" /> Rules
                         </Button>
                       )}
+                      {leagueTableSnapshots.length > 0 && (
+                        <Button size="sm" variant="outline" className="border-gray-700 text-gray-300 hover:bg-gray-800"
+                          onClick={() => {
+                            const draft: Record<number, { deduction: number; reason: string }> = {};
+                            (activeSnapshot?.entries || []).forEach((e: any) => {
+                              draft[e.id] = { deduction: Number(e.points_deduction) || 0, reason: e.deduction_reason || '' };
+                            });
+                            setEditDeductionsDraft(draft);
+                            setEditingDeductions(true);
+                          }}>
+                          <TrendingDown className="w-3.5 h-3.5 mr-1" /> Deductions
+                        </Button>
+                      )}
                       <Button size="sm" variant="outline" className="border-gray-700 text-gray-300 hover:bg-gray-800" onClick={() => setShowLeagueTableUploadModal(true)}>
                         <Upload className="w-3.5 h-3.5 mr-1" /> Upload
                       </Button>
@@ -14887,6 +14903,75 @@ export default function App() {
                               >
                                 {qualOptions.map(o => <option key={o} value={o}>{o}</option>)}
                               </select>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Inline point-deductions editor */}
+                  {editingDeductions && (
+                    <div className="mb-3 bg-[#0a0a15] rounded-xl border border-gray-700 p-3">
+                      <div className="flex items-center justify-between mb-2">
+                        <span className="text-[10px] text-gray-400 uppercase font-semibold flex items-center gap-1.5">
+                          <TrendingDown className="w-3.5 h-3.5 text-red-400" /> Point Deductions
+                        </span>
+                        <div className="flex gap-2">
+                          <button onClick={() => setEditingDeductions(false)} className="text-[10px] text-gray-500 hover:text-white">Cancel</button>
+                          <button
+                            disabled={savingDeductions}
+                            onClick={async () => {
+                              if (!selectedSeason || !activeSnapshot) return;
+                              setSavingDeductions(true);
+                              try {
+                                const entries = activeSnapshot.entries || [];
+                                for (const e of entries) {
+                                  const draft = editDeductionsDraft[e.id];
+                                  if (!draft) continue;
+                                  const currentDed = Number(e.points_deduction) || 0;
+                                  const currentReason = e.deduction_reason || '';
+                                  if (draft.deduction === currentDed && draft.reason === currentReason) continue;
+                                  await fetch(`/api/league-table-entries/${e.id}`, {
+                                    method: 'PUT',
+                                    headers: { 'Content-Type': 'application/json' },
+                                    body: JSON.stringify({ points_deduction: draft.deduction, deduction_reason: draft.reason || null }),
+                                  });
+                                }
+                                await fetchLeagueTableSnapshots(selectedSeason.id);
+                                setEditingDeductions(false);
+                              } finally {
+                                setSavingDeductions(false);
+                              }
+                            }}
+                            className="text-[10px] text-emerald-400 hover:text-emerald-300 font-semibold disabled:opacity-50"
+                          >
+                            {savingDeductions ? 'Saving…' : 'Save'}
+                          </button>
+                        </div>
+                      </div>
+                      <div className="space-y-1.5 max-h-[320px] overflow-y-auto pr-1">
+                        {(activeSnapshot?.entries || []).map((e: any) => {
+                          const draft = editDeductionsDraft[e.id] || { deduction: 0, reason: '' };
+                          return (
+                            <div key={e.id} className="flex items-center gap-2 text-[11px]">
+                              <span className="text-gray-400 w-6 shrink-0 text-right">{e.position}</span>
+                              <span className="text-white w-36 shrink-0 truncate" title={e.team_name}>{e.team_name}</span>
+                              <input
+                                type="number"
+                                min="0"
+                                className="w-16 bg-[#12121c] border border-gray-700 rounded-md px-2 py-1 text-white text-xs focus:outline-none"
+                                placeholder="0"
+                                value={draft.deduction || ''}
+                                onChange={ev => setEditDeductionsDraft({ ...editDeductionsDraft, [e.id]: { ...draft, deduction: Number(ev.target.value) || 0 } })}
+                              />
+                              <input
+                                type="text"
+                                className="flex-1 bg-[#12121c] border border-gray-700 rounded-md px-2 py-1 text-white text-xs focus:outline-none"
+                                placeholder="Reason (optional)"
+                                value={draft.reason}
+                                onChange={ev => setEditDeductionsDraft({ ...editDeductionsDraft, [e.id]: { ...draft, reason: ev.target.value } })}
+                              />
                             </div>
                           );
                         })}
@@ -14977,6 +15062,8 @@ export default function App() {
                                 points: e.points,
                                 qual: qualKeyFromLabel(effectiveLabel),
                                 isUser: !!(e.team_name && selectedSeason?.team_name && e.team_name.toLowerCase() === selectedSeason.team_name.toLowerCase()),
+                                points_deduction: Number(e.points_deduction) || 0,
+                                deduction_reason: e.deduction_reason || null,
                               };
                             };
 
