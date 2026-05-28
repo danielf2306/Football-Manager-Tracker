@@ -34,6 +34,8 @@ export type StandingsRow = {
   isUser?: boolean;
   form?: Array<'W' | 'D' | 'L'>;
   trend?: 'up' | 'down' | 'flat';
+  points_deduction?: number;
+  deduction_reason?: string | null;
 };
 
 export type SeasonStandingsProps = {
@@ -467,6 +469,21 @@ export default function SeasonStandings({
                     }}
                   >
                     {row.points}
+                    {row.points_deduction && row.points_deduction > 0 ? (
+                      <span
+                        title={row.deduction_reason || 'Points deducted'}
+                        style={{
+                          marginLeft: 4,
+                          fontSize: 10,
+                          fontWeight: 700,
+                          color: indicators.gd_negative,
+                          cursor: row.deduction_reason ? 'help' : 'default',
+                          verticalAlign: 'super',
+                        }}
+                      >
+                        (-{row.points_deduction})
+                      </span>
+                    ) : null}
                   </td>
                 </tr>
               );

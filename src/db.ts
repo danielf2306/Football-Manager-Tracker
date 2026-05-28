@@ -161,6 +161,8 @@ const PG_SCHEMA = `
     goal_difference INTEGER NOT NULL DEFAULT 0,
     points INTEGER NOT NULL DEFAULT 0,
     info_marker TEXT,
+    points_deduction INTEGER NOT NULL DEFAULT 0,
+    deduction_reason TEXT,
     FOREIGN KEY (snapshot_id) REFERENCES league_table_snapshots (id) ON DELETE CASCADE
   );
 
@@ -369,6 +371,8 @@ const SQLITE_MIGRATIONS = [
   { sql: 'ALTER TABLE matches ADD COLUMN has_advanced_stats INTEGER DEFAULT 1', label: 'has_advanced_stats' },
   { sql: 'ALTER TABLE match_goals ADD COLUMN assist_player_id INTEGER', label: 'assist_player_id' },
   { sql: 'ALTER TABLE league_table_entries ADD COLUMN info_marker TEXT', label: 'info_marker' },
+  { sql: 'ALTER TABLE league_table_entries ADD COLUMN points_deduction INTEGER NOT NULL DEFAULT 0', label: 'points_deduction' },
+  { sql: 'ALTER TABLE league_table_entries ADD COLUMN deduction_reason TEXT', label: 'deduction_reason' },
   { sql: 'ALTER TABLE seasons ADD COLUMN tenure_id INTEGER', label: 'tenure_id' },
   { sql: 'ALTER TABLE saves ADD COLUMN current_tenure_id INTEGER', label: 'current_tenure_id' },
   { sql: 'ALTER TABLE saves ADD COLUMN is_archived INTEGER DEFAULT 0', label: 'is_archived' },
@@ -437,6 +441,8 @@ const LEAGUE_TABLE_SCHEMA = `
     goal_difference INTEGER NOT NULL DEFAULT 0,
     points INTEGER NOT NULL DEFAULT 0,
     info_marker TEXT,
+    points_deduction INTEGER NOT NULL DEFAULT 0,
+    deduction_reason TEXT,
     FOREIGN KEY (snapshot_id) REFERENCES league_table_snapshots (id) ON DELETE CASCADE
   );
 
@@ -1542,6 +1548,8 @@ export async function initPgDb(): Promise<Db> {
   // Add info_marker to league_table_entries if missing (for existing PG databases)
   try {
     await db.run(`ALTER TABLE league_table_entries ADD COLUMN IF NOT EXISTS info_marker TEXT`);
+    await db.run(`ALTER TABLE league_table_entries ADD COLUMN IF NOT EXISTS points_deduction INTEGER NOT NULL DEFAULT 0`);
+    await db.run(`ALTER TABLE league_table_entries ADD COLUMN IF NOT EXISTS deduction_reason TEXT`);
   } catch (e: any) {
     if (!e.message?.includes('already exists')) console.warn('[db] PG migration warning:', e.message);
   }
