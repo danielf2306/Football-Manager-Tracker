@@ -544,7 +544,7 @@ const KNOWN_CLUBS_SEED: { name: string; league: string; country: string }[] = [
   // Premier League (England)
   ...['Arsenal', 'Aston Villa', 'Bournemouth', 'Brentford', 'Brighton', 'Chelsea', 'Crystal Palace', 'Everton', 'Fulham', 'Ipswich Town', 'Leicester City', 'Liverpool', 'Manchester City', 'Manchester United', 'Newcastle United', 'Nottingham Forest', 'Southampton', 'Tottenham', 'West Ham', 'Wolverhampton'].map(n => ({ name: n, league: 'Premier League', country: 'England' })),
   // Championship (England — 2025/26)
-  ...['Birmingham City', 'Blackburn Rovers', 'Bristol City', 'Charlton Athletic', 'Coventry City', 'Derby County', 'Hull City', 'Ipswich Town', 'Leicester City', 'Middlesbrough', 'Millwall', 'Norwich City', 'Oxford United', 'Portsmouth', 'Preston North End', 'Queens Park Rangers', 'Sheffield United', 'Sheffield Wednesday', 'Southampton', 'Stoke City', 'Swansea City', 'Watford', 'West Bromwich Albion', 'Wrexham'].map(n => ({ name: n, league: 'Championship', country: 'England' })),
+  ...['Birmingham City', 'Blackburn Rovers', 'Bristol City', 'Charlton Athletic', 'Coventry City', 'Derby County', 'Hull City', 'Ipswich Town', 'Leicester City', 'Middlesbrough', 'Millwall', 'Norwich City', 'Oxford United', 'Portsmouth', 'Preston North End', 'Queens Park Rangers', 'Sheffield United', 'Sheffield Wednesday', 'Southampton', 'Stoke City', 'Swansea City', 'Watford', 'West Bromwich Albion', 'Wrexham'].map(n => ({ name: n, league: 'EFL Championship', country: 'England' })),
   // League One (England — 2025/26)
   ...['AFC Wimbledon', 'Barnsley', 'Blackpool', 'Bolton Wanderers', 'Bradford City', 'Burton Albion', 'Cardiff City', 'Doncaster Rovers', 'Exeter City', 'Huddersfield Town', 'Leyton Orient', 'Lincoln City', 'Luton Town', 'Mansfield Town', 'Northampton Town', 'Peterborough United', 'Plymouth Argyle', 'Port Vale', 'Reading', 'Rotherham United', 'Stevenage', 'Stockport County', 'Wigan Athletic', 'Wycombe Wanderers'].map(n => ({ name: n, league: 'League One', country: 'England' })),
   // La Liga (Spain)
@@ -1280,6 +1280,7 @@ const COMPETITION_MIGRATIONS: [string, string][] = [
   ['ליגת האלופות', 'Champions League'],
   ['מוקדמות ליגת האלופות', 'CL Qualifiers'],
   ['אלוף האלופים', 'Super Cup'],
+  ['Championship', 'EFL Championship'],
 ];
 
 // Israeli club names: migrate legacy Hebrew → canonical English so every stored
@@ -1727,7 +1728,10 @@ async function runDataMigrations(db: Db): Promise<void> {
   try { await db.run("UPDATE stadiums SET name = 'Netanya Stadium (Miriam)' WHERE name = 'Netanya Stadium' AND city = 'Netanya'"); } catch (_) {}
   try { await db.run("DELETE FROM stadiums WHERE name IN ('Miriam Stadium', 'Miriam Stadium (Netanya)')"); } catch (_) {}
 
-  // Migrate competition names to English
+  // Migrate competition names to canonical values. Covers every table that
+  // stores a user-facing competition / league string so renames (e.g.
+  // 'Championship' → 'EFL Championship') propagate everywhere — matches,
+  // season-level records, standings snapshots, and qualification rows.
   for (const [from, to] of COMPETITION_MIGRATIONS) {
     if (from === to) continue;
     try {
@@ -1741,6 +1745,20 @@ async function runDataMigrations(db: Db): Promise<void> {
     try {
       await db.run('UPDATE OR IGNORE season_trophies SET competition = ? WHERE competition = ?', to, from);
       await db.run('DELETE FROM season_trophies WHERE competition = ?', from);
+    } catch (e: any) { /* ignore */ }
+    try {
+      await db.run('UPDATE seasons SET league_name = ? WHERE league_name = ?', to, from);
+    } catch (e: any) { /* ignore */ }
+    try {
+      await db.run('UPDATE league_table_snapshots SET competition = ? WHERE competition = ?', to, from);
+    } catch (e: any) { /* ignore */ }
+    try {
+      await db.run('UPDATE OR IGNORE season_league_qualifications SET competition = ? WHERE competition = ?', to, from);
+      await db.run('DELETE FROM season_league_qualifications WHERE competition = ?', from);
+    } catch (e: any) { /* ignore */ }
+    try {
+      await db.run('UPDATE OR IGNORE team_season_qualifications SET competition = ? WHERE competition = ?', to, from);
+      await db.run('DELETE FROM team_season_qualifications WHERE competition = ?', from);
     } catch (e: any) { /* ignore */ }
   }
 

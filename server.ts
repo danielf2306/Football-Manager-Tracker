@@ -3162,7 +3162,7 @@ app.post('/api/upload-stats', async (req, res) => {
         2. 'ליגת העל' and 'ליגת האלופות' both start with 'ליגת' but are DIFFERENT: 'העל' = domestic Israeli league ('Ligat Ha\\'Al'), 'האלופות' = European Champions League.
         3. 'אלוף האלופים' (Super Cup) contains 'אלוף' which is similar to 'אלופות' (Champions League). They are DIFFERENT — 'אלוף האלופים' with 'האלופים' (plural with ה) is the Israeli Super Cup, 'ליגת האלופות' with 'האלופות' is European Champions League.
         4. When in doubt, check the tournament format visible in the screenshot: leagues show a table/standings, cups show a bracket or single knockout match.
-        5. ENGLISH LEAGUES — the English SECOND-TIER LEAGUE is shown in FM as "EFL Championship" (or just "Championship") and maps to the competition value 'Championship'. It is a DIFFERENT competition from 'Champions League' (the European tournament) and from 'Premier League' (the English top tier). The word "Championship" (English domestic league) must NEVER be mapped to 'Champions League'. If the screenshot text reads "EFL Championship" or "Championship", always output 'Championship'.
+        5. ENGLISH LEAGUES — the English SECOND-TIER LEAGUE is shown in FM as "EFL Championship" (or sometimes just "Championship") and maps to the competition value 'EFL Championship'. It is a DIFFERENT competition from 'Champions League' (the European tournament) and from 'Premier League' (the English top tier). The word "Championship" (English domestic league) must NEVER be mapped to 'Champions League'. If the screenshot text reads "EFL Championship" or "Championship", always output 'EFL Championship'.
 
       ============================================================
       CRITICAL TEAM IDENTIFICATION RULES:
@@ -3448,7 +3448,7 @@ app.post('/api/upload-stats', async (req, res) => {
       type: 'object' as const,
       properties: {
         opponent: { type: 'string' as const, description: 'Opponent team name' },
-        competition: { type: 'string' as const, description: "One of the allowed competition values listed in the prompt (e.g. 'Champions League', 'Premier League', 'Championship', 'Ligat Ha'Al', 'State Cup', ...). Note: 'Championship' (English second tier / 'EFL Championship') is NOT 'Champions League'." },
+        competition: { type: 'string' as const, description: "One of the allowed competition values listed in the prompt (e.g. 'Champions League', 'Premier League', 'EFL Championship', 'Ligat Ha'Al', 'State Cup', ...). Note: 'EFL Championship' (English second tier) is NOT 'Champions League'." },
         match_date: { type: 'string' as const, description: 'Match date in YYYY-MM-DD format if visible, otherwise omit' },
         goals_for: { type: 'integer' as const, description: `Goals scored by ${teamName}` },
         goals_against: { type: 'integer' as const, description: 'Goals scored by the opponent' },
