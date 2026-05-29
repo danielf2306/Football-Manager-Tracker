@@ -20,7 +20,7 @@ import express from 'express';
 import { fileURLToPath } from 'url';
 import path from 'path';
 import fs from 'fs';
-import { initDb, initPgDb, type Db } from './src/db.ts';
+import { initDb, initPgDb, normalizeClubName, type Db } from './src/db.ts';
 import { ALL_KNOWN_COMPETITIONS } from './src/leagues.ts';
 
 // Startup logger: writes critical startup events to a file Electron can read
@@ -4566,6 +4566,11 @@ app.post('/api/seasons/:id/league-tables', async (req, res) => {
         const gd = e.goal_difference != null ? e.goal_difference : (Number(e.goals_for) - Number(e.goals_against));
         const rawMarker = (e.info_marker || '').toString().trim().toUpperCase();
         const marker = rawMarker && ['C', 'R', 'Q', 'P'].includes(rawMarker) ? rawMarker : null;
+        // Normalize the OCR-returned team name to its canonical form (e.g.
+        // "Leicester" → "Leicester City") BEFORE the carry-forward lookup,
+        // otherwise the query misses prior snapshots that the startup migration
+        // has already renamed.
+        const canonicalName = normalizeClubName(e.team_name);
         // Carry forward this team's most recent point-deduction (and reason) from the
         // previous snapshot in the same season, so a penalty (e.g. -15) stays with
         // the team across uploads without the user re-entering it every time. If
@@ -4579,7 +4584,7 @@ app.post('/api/seasons/:id/league-tables', async (req, res) => {
              AND s.matches_played_at_upload < ?
            ORDER BY s.matches_played_at_upload DESC, s.uploaded_at DESC
            LIMIT 1`,
-          seasonId, e.team_name, Number(matches_played_at_upload)
+          seasonId, canonicalName, Number(matches_played_at_upload)
         ) as any;
         const carriedDeduction = prior ? Number(prior.points_deduction) || 0 : 0;
         const carriedReason = prior ? (prior.deduction_reason || null) : null;
@@ -4587,7 +4592,7 @@ app.post('/api/seasons/:id/league-tables', async (req, res) => {
           'INSERT INTO league_table_entries (snapshot_id, position, team_name, matches_played, wins, draws, losses, goals_for, goals_against, goal_difference, points, info_marker, points_deduction, deduction_reason) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
           snapshotId,
           Number(e.position),
-          e.team_name,
+          canonicalName,
           Number(e.matches_played) || 0,
           Number(e.wins) || 0,
           Number(e.draws) || 0,
