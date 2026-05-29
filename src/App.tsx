@@ -4,6 +4,7 @@ import { Button } from './components/ui/button';
 import { cn } from './lib/utils';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from './components/ui/card';
 import SeasonStandings, { type StandingsRow } from './components/SeasonStandings';
+import LeagueAnalysis from './components/LeagueAnalysis';
 import { qualKeyFromLabel } from './leagueThemes';
 import { motion, AnimatePresence } from 'motion/react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer, PieChart, Pie, Cell, Legend, ReferenceLine, RadarChart, Radar, PolarGrid, PolarAngleAxis, PolarRadiusAxis, LineChart, Line } from 'recharts';
@@ -2190,7 +2191,7 @@ export default function App() {
   const [homeLeaderboardTab, setHomeLeaderboardTab] = useState<'goals' | 'assists' | 'rated' | 'apps'>('goals');
 
   // Section layout reorder
-  const DEFAULT_SECTION_ORDER = ['section-totals', 'section-last-match', 'section-matches', 'section-advanced-stats', 'section-player-search', 'section-top-scorers', 'section-contributions', 'section-position-charts', 'section-streaks', 'section-ratings', 'section-momentum-form', 'section-home-away', 'section-home-away-detail', 'section-stadium-stats', 'section-goals-timing', 'section-partnerships', 'section-impact', 'section-perf-month', 'section-milestones', 'section-rival-manager', 'section-rival-teams', 'section-clutch-players', 'section-timeline', 'section-projection', 'section-team-profile', 'section-dominance', 'section-half-season', 'section-league-table', 'section-appearances', 'section-player-milestones', 'section-transfers', 'section-upload'];
+  const DEFAULT_SECTION_ORDER = ['section-totals', 'section-last-match', 'section-matches', 'section-advanced-stats', 'section-player-search', 'section-top-scorers', 'section-contributions', 'section-position-charts', 'section-streaks', 'section-ratings', 'section-momentum-form', 'section-home-away', 'section-home-away-detail', 'section-stadium-stats', 'section-goals-timing', 'section-partnerships', 'section-impact', 'section-perf-month', 'section-milestones', 'section-rival-manager', 'section-rival-teams', 'section-clutch-players', 'section-timeline', 'section-projection', 'section-team-profile', 'section-dominance', 'section-half-season', 'section-league-table', 'section-league-analysis', 'section-appearances', 'section-player-milestones', 'section-transfers', 'section-upload'];
   const [sectionOrder, setSectionOrder] = useState<string[]>(() => {
     try {
       const saved = localStorage.getItem('fm-section-order');
@@ -2304,6 +2305,7 @@ export default function App() {
     'section-dominance': 'Dominance Index',
     'section-half-season': 'Half-Season Comparison',
     'section-league-table': 'League Table',
+    'section-league-analysis': 'League Analysis',
     'section-appearances': 'Appearances',
     'section-player-milestones': 'Player Milestones',
     'section-transfers': 'Transfer Window',
@@ -15167,6 +15169,62 @@ export default function App() {
               );
             })()}
 
+            {/* League Analysis — Top / Middle / Bottom zones, derived from latest snapshot */}
+            {isSectionVisible('section-league-analysis') && selectedSeason && (() => {
+              const compCounts: Record<string, number> = {};
+              matches.forEach(m => {
+                if (m.competition && LEAGUE_FORMATS[m.competition]) {
+                  compCounts[m.competition] = (compCounts[m.competition] || 0) + 1;
+                }
+              });
+              const byMatches = Object.entries(compCounts).sort((a, b) => b[1] - a[1])[0]?.[0];
+              const teamCountryName = selectedSeason.team_name ? TEAM_COUNTRY_MAP[selectedSeason.team_name] : undefined;
+              const teamLeagueGuess = teamCountryName && selectedSeason.team_name ? detectTeamLeague(teamCountryName, selectedSeason.team_name) : null;
+              const activeLeague = selectedSeason.league_name || byMatches || teamLeagueGuess || "Ligat Ha'Al";
+              const leagueFormat = LEAGUE_FORMATS[activeLeague] || LEAGUE_FORMATS["Ligat Ha'Al"];
+              const leagueMatches = matches.filter(m => m.competition === activeLeague).map(m => ({
+                id: m.id,
+                opponent: m.opponent,
+                competition: m.competition,
+                match_date: m.match_date || null,
+                goals_for: m.goals_for,
+                goals_against: m.goals_against,
+              }));
+              const snaps = [...leagueTableSnapshots].sort((a: any, b: any) =>
+                ((Number(a.matches_played_at_upload) || 0) - (Number(b.matches_played_at_upload) || 0)) ||
+                (new Date(a.uploaded_at || 0).getTime() - new Date(b.uploaded_at || 0).getTime())
+              ).map((s: any) => ({
+                id: s.id,
+                matches_played_at_upload: Number(s.matches_played_at_upload) || 0,
+                uploaded_at: s.uploaded_at || null,
+                entries: (s.entries || []).map((e: any) => ({
+                  position: Number(e.position) || 0,
+                  team_name: e.team_name || '',
+                  points_deduction: Number(e.points_deduction) || 0,
+                })),
+              }));
+              return (
+                <div id="section-league-analysis" style={sectionStyle('section-league-analysis')} className="bg-[#12121c] rounded-2xl border border-gray-800 p-3 sm:p-5 shadow-lg shadow-black/30">
+                  <h2 className="text-lg font-bold mb-3 flex items-center gap-2 text-white">
+                    <BarChart3 className="w-5 h-5" style={{ color: theme.primary }} />
+                    League Analysis
+                    <span className="text-[10px] text-gray-500 ml-1 font-normal truncate">{leagueFormat.league}</span>
+                  </h2>
+                  <LeagueAnalysis
+                    league={activeLeague}
+                    totalTeams={leagueFormat.totalTeams}
+                    totalLeagueMatches={leagueFormat.totalMatches}
+                    defaultRules={leagueFormat.defaultRules}
+                    userTeam={selectedSeason.team_name || null}
+                    userTeamColor={selectedSeason.team_color || null}
+                    snapshots={snaps}
+                    matches={leagueMatches}
+                    isDark
+                  />
+                </div>
+              );
+            })()}
+
             {/* Option 3: Performance by Month Heatmap */}
             {isSectionVisible('section-perf-month') && matches.length > 0 && matches.some(m => m.match_date) && (() => {
               const monthMap: Record<string, { w: number; d: number; l: number; gf: number; ga: number; total: number }> = {};
@@ -17778,6 +17836,7 @@ export default function App() {
                       'section-dominance': <Crown className="w-3.5 h-3.5" />,
                       'section-half-season': <BarChart3 className="w-3.5 h-3.5" />,
                       'section-league-table': <Trophy className="w-3.5 h-3.5" />,
+                      'section-league-analysis': <BarChart3 className="w-3.5 h-3.5" />,
                       'section-appearances': <Users className="w-3.5 h-3.5" />,
                       'section-player-milestones': <Sparkles className="w-3.5 h-3.5" />,
                       'section-transfers': <GitBranch className="w-3.5 h-3.5" />,
@@ -18011,6 +18070,7 @@ export default function App() {
                     { id: 'section-dominance', label: 'Dominance Index', icon: <Crown className="w-3.5 h-3.5" /> },
                     { id: 'section-half-season', label: 'Half-Season Comparison', icon: <BarChart3 className="w-3.5 h-3.5" /> },
                     { id: 'section-league-table', label: 'League Table', icon: <Trophy className="w-3.5 h-3.5" /> },
+                    { id: 'section-league-analysis', label: 'League Analysis', icon: <BarChart3 className="w-3.5 h-3.5" /> },
                     { id: 'section-appearances', label: 'Appearances', icon: <Users className="w-3.5 h-3.5" /> },
                     { id: 'section-player-milestones', label: 'Player Milestones', icon: <Sparkles className="w-3.5 h-3.5" /> },
                     { id: 'section-transfers', label: 'Transfer Window', icon: <GitBranch className="w-3.5 h-3.5" /> },
