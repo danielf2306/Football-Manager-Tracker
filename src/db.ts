@@ -1355,6 +1355,22 @@ const CLUB_NAME_MERGES: [string, string][] = [
   ['Charlton', 'Charlton Athletic'],
 ];
 
+// Look-up table of every "legacy / shorthand → canonical" club name across
+// ISRAELI_TEAM_MIGRATIONS and CLUB_NAME_MERGES. The startup migration runs
+// these merges across every team-name column, but freshly-uploaded rows
+// (e.g. a new league-table snapshot) need to be normalized at INSERT time
+// so they match the canonical names already in the database.
+const CLUB_NAME_MAP: Map<string, string> = new Map([
+  ...ISRAELI_TEAM_MIGRATIONS,
+  ...CLUB_NAME_MERGES,
+]);
+export function normalizeClubName(name: string | null | undefined): string {
+  if (name == null) return '';
+  const trimmed = String(name).trim();
+  if (!trimmed) return '';
+  return CLUB_NAME_MAP.get(trimmed) || trimmed;
+}
+
 // ─── Initialization Functions ───────────────────────────────────────────────
 
 async function initSqliteDb(): Promise<Db> {
