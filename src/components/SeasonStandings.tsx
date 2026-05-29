@@ -285,7 +285,7 @@ export default function SeasonStandings({
     }
   };
 
-  const cellPadH = compact ? 6 : 8;
+  const cellPadH = compact ? 4 : 8;
   const cellPadV = 8;
 
   return (
@@ -349,7 +349,9 @@ export default function SeasonStandings({
               {!compact && <th style={{ textAlign: 'center', padding: `${cellPadV}px ${cellPadH}px` }}>W</th>}
               {!compact && <th style={{ textAlign: 'center', padding: `${cellPadV}px ${cellPadH}px` }}>D</th>}
               {!compact && <th style={{ textAlign: 'center', padding: `${cellPadV}px ${cellPadH}px` }}>L</th>}
+              {compact && <th style={{ textAlign: 'center', padding: `${cellPadV}px ${cellPadH}px` }}>W-D-L</th>}
               {!compact && <th style={{ textAlign: 'center', padding: `${cellPadV}px ${cellPadH}px` }}>GF</th>}
+              {compact && <th style={{ textAlign: 'center', padding: `${cellPadV}px ${cellPadH}px` }}>F:A</th>}
               <th style={{ textAlign: 'center', padding: `${cellPadV}px ${cellPadH}px` }}>GD</th>
               {!compact && <th style={{ textAlign: 'center', padding: `${cellPadV}px ${cellPadH}px` }}>Form</th>}
               <th style={{ textAlign: 'right', padding: `${cellPadV}px ${cellPadH}px`, paddingRight: 12 }}>Pts</th>
@@ -433,9 +435,19 @@ export default function SeasonStandings({
                       {row.losses}
                     </td>
                   )}
+                  {compact && (
+                    <td style={{ padding: `${cellPadV}px ${cellPadH}px`, textAlign: 'center', color: textMuted, fontSize: 11, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
+                      {row.wins}-{row.draws}-{row.losses}
+                    </td>
+                  )}
                   {!compact && (
                     <td style={{ padding: `${cellPadV}px ${cellPadH}px`, textAlign: 'center', color: textMuted }}>
                       {row.goals_for}
+                    </td>
+                  )}
+                  {compact && (
+                    <td style={{ padding: `${cellPadV}px ${cellPadH}px`, textAlign: 'center', color: textMuted, fontSize: 11, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
+                      {row.goals_for}:{row.goals_against}
                     </td>
                   )}
                   <td
