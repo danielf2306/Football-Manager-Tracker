@@ -285,7 +285,7 @@ export default function SeasonStandings({
     }
   };
 
-  const cellPadH = compact ? 4 : 8;
+  const cellPadH = compact ? 3 : 8;
   const cellPadV = 8;
 
   return (
@@ -346,12 +346,11 @@ export default function SeasonStandings({
               <th style={{ textAlign: 'left', padding: `${cellPadV}px ${cellPadH}px`, paddingLeft: 12 }}>Pos</th>
               <th style={{ textAlign: 'left', padding: `${cellPadV}px ${cellPadH}px` }}>Club</th>
               <th style={{ textAlign: 'center', padding: `${cellPadV}px ${cellPadH}px` }}>P</th>
-              {!compact && <th style={{ textAlign: 'center', padding: `${cellPadV}px ${cellPadH}px` }}>W</th>}
-              {!compact && <th style={{ textAlign: 'center', padding: `${cellPadV}px ${cellPadH}px` }}>D</th>}
-              {!compact && <th style={{ textAlign: 'center', padding: `${cellPadV}px ${cellPadH}px` }}>L</th>}
-              {compact && <th style={{ textAlign: 'center', padding: `${cellPadV}px ${cellPadH}px` }}>W-D-L</th>}
-              {!compact && <th style={{ textAlign: 'center', padding: `${cellPadV}px ${cellPadH}px` }}>GF</th>}
-              {compact && <th style={{ textAlign: 'center', padding: `${cellPadV}px ${cellPadH}px` }}>F:A</th>}
+              <th style={{ textAlign: 'center', padding: `${cellPadV}px ${cellPadH}px` }}>W</th>
+              <th style={{ textAlign: 'center', padding: `${cellPadV}px ${cellPadH}px` }}>D</th>
+              <th style={{ textAlign: 'center', padding: `${cellPadV}px ${cellPadH}px` }}>L</th>
+              <th style={{ textAlign: 'center', padding: `${cellPadV}px ${cellPadH}px` }}>GF</th>
+              <th style={{ textAlign: 'center', padding: `${cellPadV}px ${cellPadH}px` }}>GA</th>
               <th style={{ textAlign: 'center', padding: `${cellPadV}px ${cellPadH}px` }}>GD</th>
               {!compact && <th style={{ textAlign: 'center', padding: `${cellPadV}px ${cellPadH}px` }}>Form</th>}
               <th style={{ textAlign: 'right', padding: `${cellPadV}px ${cellPadH}px`, paddingRight: 12 }}>Pts</th>
@@ -417,45 +416,32 @@ export default function SeasonStandings({
                       <span>{row.team_name}</span>
                     </span>
                   </td>
-                  <td style={{ padding: `${cellPadV}px ${cellPadH}px`, textAlign: 'center', color: textMuted }}>
+                  <td style={{ padding: `${cellPadV}px ${cellPadH}px`, textAlign: 'center', color: textMuted, fontSize: compact ? 11 : undefined, fontVariantNumeric: 'tabular-nums' }}>
                     {row.matches_played}
                   </td>
-                  {!compact && (
-                    <td style={{ padding: `${cellPadV}px ${cellPadH}px`, textAlign: 'center', color: textMuted }}>
-                      {row.wins}
-                    </td>
-                  )}
-                  {!compact && (
-                    <td style={{ padding: `${cellPadV}px ${cellPadH}px`, textAlign: 'center', color: textMuted }}>
-                      {row.draws}
-                    </td>
-                  )}
-                  {!compact && (
-                    <td style={{ padding: `${cellPadV}px ${cellPadH}px`, textAlign: 'center', color: textMuted }}>
-                      {row.losses}
-                    </td>
-                  )}
-                  {compact && (
-                    <td style={{ padding: `${cellPadV}px ${cellPadH}px`, textAlign: 'center', color: textMuted, fontSize: 11, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
-                      {row.wins}-{row.draws}-{row.losses}
-                    </td>
-                  )}
-                  {!compact && (
-                    <td style={{ padding: `${cellPadV}px ${cellPadH}px`, textAlign: 'center', color: textMuted }}>
-                      {row.goals_for}
-                    </td>
-                  )}
-                  {compact && (
-                    <td style={{ padding: `${cellPadV}px ${cellPadH}px`, textAlign: 'center', color: textMuted, fontSize: 11, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
-                      {row.goals_for}:{row.goals_against}
-                    </td>
-                  )}
+                  <td style={{ padding: `${cellPadV}px ${cellPadH}px`, textAlign: 'center', color: textMuted, fontSize: compact ? 11 : undefined, fontVariantNumeric: 'tabular-nums' }}>
+                    {row.wins}
+                  </td>
+                  <td style={{ padding: `${cellPadV}px ${cellPadH}px`, textAlign: 'center', color: textMuted, fontSize: compact ? 11 : undefined, fontVariantNumeric: 'tabular-nums' }}>
+                    {row.draws}
+                  </td>
+                  <td style={{ padding: `${cellPadV}px ${cellPadH}px`, textAlign: 'center', color: textMuted, fontSize: compact ? 11 : undefined, fontVariantNumeric: 'tabular-nums' }}>
+                    {row.losses}
+                  </td>
+                  <td style={{ padding: `${cellPadV}px ${cellPadH}px`, textAlign: 'center', color: textMuted, fontSize: compact ? 11 : undefined, fontVariantNumeric: 'tabular-nums' }}>
+                    {row.goals_for}
+                  </td>
+                  <td style={{ padding: `${cellPadV}px ${cellPadH}px`, textAlign: 'center', color: textMuted, fontSize: compact ? 11 : undefined, fontVariantNumeric: 'tabular-nums' }}>
+                    {row.goals_against}
+                  </td>
                   <td
                     style={{
                       padding: `${cellPadV}px ${cellPadH}px`,
                       textAlign: 'center',
                       color: gdColor,
                       fontWeight: 600,
+                      fontSize: compact ? 11 : undefined,
+                      fontVariantNumeric: 'tabular-nums',
                     }}
                   >
                     {row.goal_difference > 0 ? `+${row.goal_difference}` : row.goal_difference}
@@ -474,10 +460,12 @@ export default function SeasonStandings({
                   <td
                     style={{
                       padding: `${cellPadV}px ${cellPadH}px`,
-                      paddingRight: 12,
+                      paddingRight: compact ? 6 : 12,
                       textAlign: 'right',
                       fontWeight: 800,
                       color: textMain,
+                      fontSize: compact ? 12 : undefined,
+                      fontVariantNumeric: 'tabular-nums',
                     }}
                   >
                     {row.points}
