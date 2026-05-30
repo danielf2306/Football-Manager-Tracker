@@ -1584,6 +1584,20 @@ export async function initPgDb(): Promise<Db> {
     if (!e.message?.includes('already exists')) console.warn('[db] PG migration warning:', e.message);
   }
 
+  // Add is_ended + league_position to seasons. SQLite gets these from the
+  // SQLITE_MIGRATIONS array; PG needs explicit ALTERs here so the columns
+  // exist before any query references them (e.g. /api/saves/:id/compare-summary).
+  try {
+    await db.run(`ALTER TABLE seasons ADD COLUMN IF NOT EXISTS is_ended INTEGER DEFAULT 0`);
+  } catch (e: any) {
+    if (!e.message?.includes('already exists')) console.warn('[db] PG migration warning:', e.message);
+  }
+  try {
+    await db.run(`ALTER TABLE seasons ADD COLUMN IF NOT EXISTS league_position INTEGER`);
+  } catch (e: any) {
+    if (!e.message?.includes('already exists')) console.warn('[db] PG migration warning:', e.message);
+  }
+
   // Add current_tenure_id to saves if missing (for existing PG databases)
   try {
     await db.run(`ALTER TABLE saves ADD COLUMN IF NOT EXISTS current_tenure_id INTEGER REFERENCES tenures(id)`);
