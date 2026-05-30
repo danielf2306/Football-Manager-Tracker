@@ -4496,7 +4496,9 @@ export default function App() {
   const formatMonthLabel = (ym: string) => {
     const [year, month] = ym.split('-');
     const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-    return `${monthNames[parseInt(month, 10) - 1]} ${year}`;
+    const mi = parseInt(month, 10);
+    if (!Number.isFinite(mi) || mi < 1 || mi > 12) return ym;
+    return `${monthNames[mi - 1]} ${year}`;
   };
 
   const navigateToPlayer = (playerName: string) => {
