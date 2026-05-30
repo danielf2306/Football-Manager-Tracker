@@ -1112,13 +1112,29 @@ app.get('/api/saves/:saveId/compare-summary', async (req, res) => {
             top: { w: 0, d: 0, n: 0 }, mid: { w: 0, d: 0, n: 0 }, bot: { w: 0, d: 0, n: 0 },
           };
           const norm = (s: any) => (s || '').toString().trim().toLowerCase();
+          // Per-season match counts by competition — used as a fallback when
+          // seasons.league_name is null (the user never picked one explicitly).
+          const seasonCompCounts: Record<number, Record<string, number>> = {};
+          for (const m of leagueMatches) {
+            const sc = (seasonCompCounts[m.season_id] = seasonCompCounts[m.season_id] || {});
+            if ((LEAGUE_FORMATS as any)[m.competition]) {
+              sc[m.competition] = (sc[m.competition] || 0) + 1;
+            }
+          }
           for (const season of seasonRows) {
             const snapId = seasonToSnap[season.id];
             if (!snapId) continue;
             const ents = snapToEntries[snapId] || [];
             if (ents.length === 0) continue;
+            // Prefer the explicit league_name on the season, else derive from
+            // this season's match-competition counts (most-played wins).
             const leagueName = season.league_name as string | null;
-            const fmt = leagueName ? (LEAGUE_FORMATS as any)[leagueName] : null;
+            let fmt = leagueName ? (LEAGUE_FORMATS as any)[leagueName] : null;
+            if (!fmt) {
+              const counts = seasonCompCounts[season.id] || {};
+              const top = Object.entries(counts).sort((a, b) => b[1] - a[1])[0]?.[0];
+              if (top) fmt = (LEAGUE_FORMATS as any)[top];
+            }
             if (!fmt) continue;
             const { topEnd, bottomStart } = deriveZoneBoundsServer(fmt.totalTeams, fmt.defaultRules);
             const teamZone: Record<string, 'top' | 'mid' | 'bot'> = {};
@@ -1155,12 +1171,22 @@ app.get('/api/saves/:saveId/compare-summary', async (req, res) => {
         const tenureCount = await db.get(`SELECT CAST(COUNT(*) AS INTEGER) as c FROM tenures WHERE save_id = ?`, saveId) as any;
         management.tenure_changes = tenureCount?.c || 0;
 
-        // Transfers in / season
+        // Transfers in / season. Filter to incoming transfer types — the
+        // codebase uses 'Bought' and 'Loan' as the canonical IN types (see
+        // server.ts around line 6008); anything matching sold/out/released/
+        // sale/loan-out is excluded. Unknown / blank types are treated as
+        // incoming so older or hand-entered rows still count.
         const transferRows = await db.all(`
           SELECT pt.id, pt.transfer_type FROM player_transfers pt
           WHERE pt.season_id IN (${ph})
         `, ...seasonIds) as any[];
-        const transfersIn = transferRows.filter((t: any) => /in/i.test(t.transfer_type || '')).length;
+        const isIncoming = (type: string) => {
+          const t = (type || '').toLowerCase().trim();
+          if (!t) return true;
+          if (/sold|sale|loan\s*out|released|out\b/.test(t)) return false;
+          return true;
+        };
+        const transfersIn = transferRows.filter((t: any) => isIncoming(t.transfer_type)).length;
         if (seasonIds.length > 0) {
           management.avg_transfers_in_per_season = transfersIn / seasonIds.length;
         }
@@ -1188,13 +1214,36 @@ app.get('/api/saves/:saveId/compare-summary', async (req, res) => {
           }
         }
         try {
-          const incomingFees = await db.all(`
-            SELECT pt.fee, pt.transfer_type
+          // Two paths into player_transfers:
+          //  (a) rows attached to this save's seasons via season_id
+          //  (b) rows whose player_id has any appearance in this save's
+          //      matches — catches transfers the user logged without picking
+          //      a season (season_id null or pointing to a deleted season).
+          // Dedupe by pt.id so a row covered by both paths isn't counted twice.
+          const seen = new Set<number>();
+          const seasonScoped = await db.all(`
+            SELECT pt.id, pt.fee, pt.transfer_type
             FROM player_transfers pt
             WHERE pt.season_id IN (${ph})
               AND pt.fee IS NOT NULL AND pt.fee != ''
           `, ...seasonIds) as any[];
-          for (const t of incomingFees) {
+          for (const t of seasonScoped) seen.add(t.id);
+          let playerScoped: any[] = [];
+          const matchIdsForPlayers = allMatches.map(m => m.id);
+          if (matchIdsForPlayers.length > 0) {
+            const mph2 = matchIdsForPlayers.map(() => '?').join(',');
+            playerScoped = await db.all(`
+              SELECT pt.id, pt.fee, pt.transfer_type
+              FROM player_transfers pt
+              WHERE pt.player_id IN (
+                SELECT DISTINCT mps.player_id FROM match_player_stats mps
+                WHERE mps.match_id IN (${mph2})
+              )
+              AND pt.fee IS NOT NULL AND pt.fee != ''
+            `, ...matchIdsForPlayers) as any[];
+          }
+          const allFees = [...seasonScoped, ...playerScoped.filter(t => !seen.has(t.id))];
+          for (const t of allFees) {
             const typeLower = (t.transfer_type || '').toLowerCase();
             if (/sold|out|released|sale|loan\s*out/.test(typeLower)) continue;
             const v = parseTransferFee(t.fee);
