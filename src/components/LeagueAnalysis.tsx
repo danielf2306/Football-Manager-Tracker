@@ -1122,7 +1122,7 @@ export default function LeagueAnalysis({
         {zoneCards.map(renderZoneCard)}
       </div>
 
-      {/* Evolution table */}
+      {/* Evolution / Trend across snapshots */}
       {evolution.length > 0 && (
         <div
           style={{
@@ -1135,10 +1135,20 @@ export default function LeagueAnalysis({
               color: textMuted,
               textTransform: 'uppercase',
               letterSpacing: 0.6,
-              marginBottom: 6,
+              marginBottom: 2,
             }}
           >
-            PPM Evolution
+            Trend across snapshots
+          </div>
+          <div
+            style={{
+              fontSize: 10.5,
+              color: textMuted,
+              marginBottom: 8,
+              lineHeight: 1.4,
+            }}
+          >
+            Points-per-match against each zone in every league-table upload — one row per snapshot, latest highlighted.
           </div>
           <div
             style={{
@@ -1148,70 +1158,152 @@ export default function LeagueAnalysis({
               background: subCardBg,
             }}
           >
-            <table
-              style={{
-                width: '100%',
-                borderCollapse: 'collapse',
-                fontSize: 11,
-                fontVariantNumeric: 'tabular-nums',
-              }}
-            >
-              <thead>
-                <tr style={{ color: textMuted, fontSize: 9, textTransform: 'uppercase', letterSpacing: 0.5 }}>
-                  <th style={{ textAlign: 'left', padding: '6px 8px' }}>MD</th>
-                  <th style={{ textAlign: 'left', padding: '6px 8px' }}>vs Top</th>
-                  <th style={{ textAlign: 'left', padding: '6px 8px' }}>vs Middle</th>
-                  <th style={{ textAlign: 'left', padding: '6px 8px' }}>vs Bottom</th>
-                </tr>
-              </thead>
-              <tbody>
-                {evolution.map(ev => {
+            {compact ? (
+              /* Mobile: stacked per-matchday cards so every bar gets full row width. */
+              <div>
+                {evolution.map((ev, idx) => {
                   const isLatest = ev.id === latestSnapshot.id;
+                  const zoneRows: Array<{ label: string; val: number; color: string }> = [
+                    { label: 'vs Top',    val: ev.ppmTop, color: ZONE_COLOR.top },
+                    { label: 'vs Middle', val: ev.ppmMid, color: ZONE_COLOR.mid },
+                    { label: 'vs Bottom', val: ev.ppmBot, color: ZONE_COLOR.bot },
+                  ];
                   return (
-                    <tr
+                    <div
                       key={ev.id}
                       style={{
+                        padding: '8px 10px',
                         background: isLatest
                           ? rgba(palette.primary, isDark ? 0.16 : 0.08)
                           : 'transparent',
-                        borderTop: `1px solid ${border}`,
+                        borderTop: idx === 0 ? 'none' : `1px solid ${border}`,
                       }}
                     >
-                      <td style={{ padding: '6px 8px', color: textMain, fontWeight: 700 }}>
-                        {ev.matchday}M
-                      </td>
-                      {(['ppmTop', 'ppmMid', 'ppmBot'] as const).map((k, idx) => {
-                        const colors = [ZONE_COLOR.top, ZONE_COLOR.mid, ZONE_COLOR.bot];
-                        const val = ev[k];
-                        return (
-                          <td key={k} style={{ padding: '6px 8px' }}>
-                            <div
-                              style={{
-                                display: 'flex',
-                                alignItems: 'center',
-                                gap: 6,
-                              }}
-                            >
-                              <PpmBar value={val} color={colors[idx]} isDark={isDark} max={sectionMaxPpm} />
-                              <span
-                                style={{
-                                  minWidth: 30,
-                                  textAlign: 'right',
-                                  color: textMain,
-                                  fontWeight: 600,
-                                }}
-                              >
-                                {val.toFixed(2)}
-                              </span>
-                            </div>
-                          </td>
-                        );
-                      })}
-                    </tr>
+                      <div
+                        style={{
+                          fontSize: 11,
+                          fontWeight: 800,
+                          color: textMain,
+                          marginBottom: 6,
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: 6,
+                        }}
+                      >
+                        Matchday {ev.matchday}
+                        {isLatest && (
+                          <span
+                            style={{
+                              fontSize: 9,
+                              fontWeight: 700,
+                              padding: '1px 6px',
+                              borderRadius: 4,
+                              background: rgba(palette.primary, 0.25),
+                              color: palette.text_main_dark,
+                              letterSpacing: 0.5,
+                            }}
+                          >
+                            LATEST
+                          </span>
+                        )}
+                      </div>
+                      {zoneRows.map(zr => (
+                        <div
+                          key={zr.label}
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: 8,
+                            marginBottom: 4,
+                            fontSize: 11,
+                          }}
+                        >
+                          <span style={{ minWidth: 64, color: textMuted, fontWeight: 600 }}>{zr.label}</span>
+                          <PpmBar value={zr.val} color={zr.color} isDark={isDark} max={sectionMaxPpm} />
+                          <span
+                            style={{
+                              minWidth: 34,
+                              textAlign: 'right',
+                              color: textMain,
+                              fontWeight: 700,
+                              fontVariantNumeric: 'tabular-nums',
+                            }}
+                          >
+                            {zr.val.toFixed(2)}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
                   );
                 })}
-              </tbody>
-            </table>
+              </div>
+            ) : (
+              /* Desktop: 4-column table. */
+              <table
+                style={{
+                  width: '100%',
+                  borderCollapse: 'collapse',
+                  fontSize: 11,
+                  fontVariantNumeric: 'tabular-nums',
+                }}
+              >
+                <thead>
+                  <tr style={{ color: textMuted, fontSize: 9, textTransform: 'uppercase', letterSpacing: 0.5 }}>
+                    <th style={{ textAlign: 'left', padding: '6px 8px' }}>MD</th>
+                    <th style={{ textAlign: 'left', padding: '6px 8px' }}>vs Top</th>
+                    <th style={{ textAlign: 'left', padding: '6px 8px' }}>vs Middle</th>
+                    <th style={{ textAlign: 'left', padding: '6px 8px' }}>vs Bottom</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {evolution.map(ev => {
+                    const isLatest = ev.id === latestSnapshot.id;
+                    return (
+                      <tr
+                        key={ev.id}
+                        style={{
+                          background: isLatest
+                            ? rgba(palette.primary, isDark ? 0.16 : 0.08)
+                            : 'transparent',
+                          borderTop: `1px solid ${border}`,
+                        }}
+                      >
+                        <td style={{ padding: '6px 8px', color: textMain, fontWeight: 700 }}>
+                          {ev.matchday}M
+                        </td>
+                        {(['ppmTop', 'ppmMid', 'ppmBot'] as const).map((k, idx) => {
+                          const colors = [ZONE_COLOR.top, ZONE_COLOR.mid, ZONE_COLOR.bot];
+                          const val = ev[k];
+                          return (
+                            <td key={k} style={{ padding: '6px 8px' }}>
+                              <div
+                                style={{
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  gap: 6,
+                                }}
+                              >
+                                <PpmBar value={val} color={colors[idx]} isDark={isDark} max={sectionMaxPpm} />
+                                <span
+                                  style={{
+                                    minWidth: 30,
+                                    textAlign: 'right',
+                                    color: textMain,
+                                    fontWeight: 600,
+                                  }}
+                                >
+                                  {val.toFixed(2)}
+                                </span>
+                              </div>
+                            </td>
+                          );
+                        })}
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            )}
           </div>
           {totalLeagueMatches > 0 && (
             <div style={{ fontSize: 9, color: textMuted, marginTop: 4 }}>
