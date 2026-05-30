@@ -2340,13 +2340,13 @@ export default function App() {
   // Section categories for collapsible groups
   const ALWAYS_VISIBLE_SECTIONS = new Set(['section-totals', 'section-last-match', 'section-matches', 'section-advanced-stats', 'section-league-table', 'section-upload']);
   const SECTION_CATEGORIES: { id: string; label: string; emoji: string; sections: string[] }[] = [
+    { id: 'cat-league-analysis', label: 'League Analysis', emoji: '📈', sections: ['section-league-analysis'] },
     { id: 'cat-players', label: 'Players', emoji: '👤', sections: ['section-top-scorers', 'section-contributions', 'section-ratings', 'section-appearances', 'section-player-milestones', 'section-clutch-players', 'section-impact'] },
     { id: 'cat-analysis', label: 'Match Analysis', emoji: '📊', sections: ['section-home-away', 'section-home-away-detail', 'section-stadium-stats', 'section-goals-timing', 'section-perf-month', 'section-momentum-form'] },
     { id: 'cat-streaks', label: 'Streaks & Records', emoji: '🔥', sections: ['section-streaks', 'section-milestones', 'section-timeline', 'section-dominance', 'section-half-season'] },
     { id: 'cat-projections', label: 'Projections', emoji: '📐', sections: ['section-projection', 'section-team-profile'] },
     { id: 'cat-lineup', label: 'Lineup & Partnerships', emoji: '🤝', sections: ['section-position-charts', 'section-partnerships'] },
     { id: 'cat-rivals', label: 'Rivals', emoji: '⚔️', sections: ['section-rival-manager', 'section-rival-teams'] },
-    { id: 'cat-league-analysis', label: 'League Analysis', emoji: '📈', sections: ['section-league-analysis'] },
     { id: 'cat-transfers', label: 'Transfers', emoji: '🔄', sections: ['section-transfers'] },
   ];
   const SECTION_TO_CATEGORY: Record<string, string> = {};
