@@ -2640,11 +2640,17 @@ export default function App() {
     if (compareSummaries[saveId]) return;
     try {
       const res = await fetch(`/api/saves/${saveId}/compare-summary`);
-      if (!res.ok) return;
+      if (!res.ok) {
+        const text = await res.text().catch(() => '');
+        console.error('[compare-summary] non-OK response', res.status, text);
+        setCompareSummaries(prev => ({ ...prev, [saveId]: { __error: `HTTP ${res.status}: ${text || 'request failed'}` } as any }));
+        return;
+      }
       const data = await res.json() as CompareSummary;
       setCompareSummaries(prev => ({ ...prev, [saveId]: data }));
-    } catch (e) {
+    } catch (e: any) {
       console.error('Failed to fetch compare summary:', e);
+      setCompareSummaries(prev => ({ ...prev, [saveId]: { __error: e?.message || 'network error' } as any }));
     }
   };
 
