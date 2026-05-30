@@ -2345,7 +2345,7 @@ export default function App() {
     { id: 'cat-streaks', label: 'Streaks & Records', emoji: '🔥', sections: ['section-streaks', 'section-milestones', 'section-timeline', 'section-dominance', 'section-half-season'] },
     { id: 'cat-projections', label: 'Projections', emoji: '📐', sections: ['section-projection', 'section-team-profile'] },
     { id: 'cat-lineup', label: 'Lineup & Partnerships', emoji: '🤝', sections: ['section-position-charts', 'section-partnerships'] },
-    { id: 'cat-rivals', label: 'Rivals', emoji: '⚔️', sections: ['section-rival-manager', 'section-rival-teams'] },
+    { id: 'cat-rivals', label: 'Rivals', emoji: '⚔️', sections: ['section-rival-manager', 'section-rival-teams', 'section-league-analysis'] },
     { id: 'cat-transfers', label: 'Transfers', emoji: '🔄', sections: ['section-transfers'] },
   ];
   const SECTION_TO_CATEGORY: Record<string, string> = {};
