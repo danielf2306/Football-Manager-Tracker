@@ -1777,6 +1777,10 @@ export default function App() {
   const [renamingSaveId, setRenamingSaveId] = useState<number | null>(null);
   const [renameValue, setRenameValue] = useState('');
   const [overviewStats, setOverviewStats] = useState<any>(null);
+  // Stats scoped to the currently-displayed lastActiveSave — drives the LCFC
+  // landing card so its numbers match the brand shown above them. The global
+  // `overviewStats` is still used elsewhere as an "all saves combined" view.
+  const [lastActiveSaveStats, setLastActiveSaveStats] = useState<any>(null);
   const [showAllScorers, setShowAllScorers] = useState(false);
   const [showAllAssisters, setShowAllAssisters] = useState(false);
   const [showAllAppearances, setShowAllAppearances] = useState(false);
@@ -2266,6 +2270,19 @@ export default function App() {
       if (aHas && bHas) return new Date(b.last_match_at!).getTime() - new Date(a.last_match_at!).getTime();
       return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
     })[0];
+
+  // Refetch the LCFC landing card's stats whenever the lastActiveSave changes —
+  // so the matches/wins/trophies/goals numbers belong to THIS save only and
+  // never accidentally show numbers from another save.
+  useEffect(() => {
+    if (!lastActiveSave) { setLastActiveSaveStats(null); return; }
+    let cancelled = false;
+    fetch(`/api/saves/${lastActiveSave.id}/stats`)
+      .then(r => r.ok ? r.json() : null)
+      .then(d => { if (!cancelled) setLastActiveSaveStats(d); })
+      .catch(() => { if (!cancelled) setLastActiveSaveStats(null); });
+    return () => { cancelled = true; };
+  }, [lastActiveSave?.id]);
 
   const theme = getTeamTheme(
     selectedSeason?.team_name || teamOverviewData?.teamName || selectedSave?.team_name || lastActiveSave?.team_name,
@@ -5693,14 +5710,17 @@ export default function App() {
               </div>
             )}
 
-            {/* Stat pills */}
-            {overviewStats && overviewStats.total_matches > 0 && (
+            {/* Stat pills — scoped to lastActiveSave so the numbers match the
+                club shown above them. Falls back to overviewStats (global) only
+                if the per-save fetch hasn't returned yet, so we never flash a
+                wrong number under a specific team's branding. */}
+            {lastActiveSaveStats && lastActiveSaveStats.total_matches > 0 && (
               <div className="flex gap-3 mb-10 flex-wrap justify-center px-4" style={{ zIndex: 10, opacity: 0, animation: 'fadeIn 0.6s ease 1.9s forwards' }}>
                 {[
-                  ['⚽', 'Matches', overviewStats.total_matches],
-                  ['✅', 'Wins', overviewStats.wins],
-                  ['🏆', 'Trophies', overviewStats.trophies || 0],
-                  ['🎯', 'Goals', overviewStats.goals_for],
+                  ['⚽', 'Matches', lastActiveSaveStats.total_matches],
+                  ['✅', 'Wins', lastActiveSaveStats.wins],
+                  ['🏆', 'Trophies', lastActiveSaveStats.trophies || 0],
+                  ['🎯', 'Goals', lastActiveSaveStats.goals_for],
                 ].map(([icon, label, value]) => (
                   <div key={label as string} className="flex flex-col items-center px-3 sm:px-4 py-2 sm:py-3 rounded-2xl border" style={{ background: p + '0d', borderColor: p + '33', minWidth: 64 }}>
                     <span className="text-sm sm:text-base mb-0.5">{icon}</span>
