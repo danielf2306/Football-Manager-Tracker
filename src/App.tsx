@@ -2410,6 +2410,10 @@ export default function App() {
       fetchSeasons(selectedSave.id);
       fetchSaveTenures(selectedSave.id);
       setSelectedSeason(null);
+      // Clear the seasons list synchronously so a quick Season-nav-click during
+      // the in-flight fetchSeasons() doesn't grab seasons[0] from the previous
+      // save and accidentally navigate back to that save.
+      setSeasons([]);
       setMatches([]);
       setPlayerStats([]);
       setAverageSquadAge(null);
