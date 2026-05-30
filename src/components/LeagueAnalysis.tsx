@@ -218,13 +218,16 @@ const PpmBar: React.FC<{
   prevValue?: number | null;
   color: string;
   isDark: boolean;
-}> = ({ value, prevValue, color, isDark }) => {
-  // Scale: 0..3.0 PPM
-  const max = 3;
-  const pct = Math.max(0, Math.min(1, value / max));
+  max?: number;
+}> = ({ value, prevValue, color, isDark, max }) => {
+  // Dynamic scale — defaults to 3.0 (theoretical max PPM) only when no scale is
+  // passed; the parent normally derives the max across every bar in the section
+  // so the longest bar reads ~100% and every other bar is proportional to it.
+  const effectiveMax = max && Number.isFinite(max) && max > 0.05 ? max : 3;
+  const pct = Math.max(0, Math.min(1, value / effectiveMax));
   const prevPct =
     prevValue != null && Number.isFinite(prevValue)
-      ? Math.max(0, Math.min(1, prevValue / max))
+      ? Math.max(0, Math.min(1, prevValue / effectiveMax))
       : null;
   const trackBg = isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)';
   return (
@@ -625,8 +628,31 @@ export default function LeagueAnalysis({
       cur: ppmFromAgg(cur.agg.bot),
       prev: prev ? ppmFromAgg(prev.agg.bot) : null,
       color: ZONE_COLOR.bot,
+      // NOTE: sectionMaxPpm computed just below uses the values above + evolution
+      // entries so every PpmBar in this section shares a single dynamic scale.
     },
   ];
+
+  // Single shared scale for every PPM bar in the section — the longest bar
+  // becomes ~100% and the rest are proportional, so visual comparison between
+  // zones (and between snapshots in the Evolution table) is direct.
+  const sectionMaxPpm = (() => {
+    const vals: number[] = [];
+    for (const r of ppmRows) {
+      if (Number.isFinite(r.cur)) vals.push(r.cur);
+      if (r.prev != null && Number.isFinite(r.prev)) vals.push(r.prev);
+    }
+    for (const ev of evolution) {
+      if (Number.isFinite(ev.ppmTop)) vals.push(ev.ppmTop);
+      if (Number.isFinite(ev.ppmMid)) vals.push(ev.ppmMid);
+      if (Number.isFinite(ev.ppmBot)) vals.push(ev.ppmBot);
+      if (Number.isFinite(ev.ppmOverall)) vals.push(ev.ppmOverall);
+    }
+    const m = vals.length > 0 ? Math.max(...vals) : 0;
+    // Floor at 0.5 so a near-zero PPM season doesn't produce a near-infinite
+    // scale; cap at 3 because PPM can never exceed 3.0 in reality.
+    return Math.max(0.5, Math.min(3, m));
+  })();
 
   type ZoneCard = {
     key: Zone;
@@ -819,7 +845,7 @@ export default function LeagueAnalysis({
           }}
         >
           <span style={{ minWidth: 28 }}>PPM</span>
-          <PpmBar value={ppm} color={zc.color} isDark={isDark} />
+          <PpmBar value={ppm} color={zc.color} isDark={isDark} max={sectionMaxPpm} />
           <span
             style={{ fontWeight: 700, color: textMain, fontVariantNumeric: 'tabular-nums' }}
           >
@@ -1064,7 +1090,7 @@ export default function LeagueAnalysis({
               }}
             >
               <span style={{ minWidth: 64, color: textMain, fontWeight: 600 }}>{r.label}</span>
-              <PpmBar value={r.cur} prevValue={r.prev} color={r.color} isDark={isDark} />
+              <PpmBar value={r.cur} prevValue={r.prev} color={r.color} isDark={isDark} max={sectionMaxPpm} />
               <span
                 style={{
                   minWidth: 36,
@@ -1166,7 +1192,7 @@ export default function LeagueAnalysis({
                                 gap: 6,
                               }}
                             >
-                              <PpmBar value={val} color={colors[idx]} isDark={isDark} />
+                              <PpmBar value={val} color={colors[idx]} isDark={isDark} max={sectionMaxPpm} />
                               <span
                                 style={{
                                   minWidth: 30,
