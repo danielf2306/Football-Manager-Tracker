@@ -998,13 +998,43 @@ app.get('/api/saves/:saveId/compare-summary', async (req, res) => {
             if (mostApps.apps > 0) {
               players.most_apps = { name: mostApps.name, apps: mostApps.apps };
             }
-            // Most expensive (best parseable fee)
-            const withFee = playerAgg
-              .map(p => ({ ...p, fee_num: parseTransferFee(p.transfer_fee) }))
-              .filter(p => p.fee_num !== null && p.fee_num > 0);
-            if (withFee.length > 0) {
-              const most = withFee.reduce((acc, x) => (x.fee_num! > acc.fee_num! ? x : acc), withFee[0]);
-              players.most_expensive = { name: most.name, fee: most.transfer_fee, from_club: most.signed_from };
+            // Most expensive — combine two sources and pick the global max:
+            //   1. players.transfer_fee (single per-player value, set via the
+            //      player-edit dialog).
+            //   2. player_transfers.fee (per-event transfer history — usually
+            //      the more complete source because the user can record every
+            //      signing here).
+            // Skip clearly-outgoing transfer types so a big sale doesn't beat
+            // the actual most expensive purchase.
+            const candidates: Array<{ name: string; fee_str: string | null; fee_num: number; from_club: string | null }> = [];
+            for (const p of playerAgg) {
+              const v = parseTransferFee(p.transfer_fee);
+              if (v !== null && v > 0) {
+                candidates.push({ name: p.name, fee_str: p.transfer_fee, fee_num: v, from_club: p.signed_from });
+              }
+            }
+            try {
+              const incomingTransfers = await db.all(`
+                SELECT p.name, pt.fee, pt.club, pt.transfer_type
+                FROM player_transfers pt
+                JOIN players p ON p.id = pt.player_id
+                WHERE pt.season_id IN (${ph})
+                  AND pt.fee IS NOT NULL AND pt.fee != ''
+              `, ...seasonIds) as any[];
+              for (const t of incomingTransfers) {
+                const typeLower = (t.transfer_type || '').toLowerCase();
+                if (/sold|out|released|sale|loan\s*out/.test(typeLower)) continue;
+                const v = parseTransferFee(t.fee);
+                if (v !== null && v > 0) {
+                  candidates.push({ name: t.name, fee_str: t.fee, fee_num: v, from_club: t.club });
+                }
+              }
+            } catch (e: any) {
+              console.error('[compare-summary] player_transfers fee scan error:', e.message);
+            }
+            if (candidates.length > 0) {
+              const most = candidates.reduce((acc, x) => (x.fee_num > acc.fee_num ? x : acc), candidates[0]);
+              players.most_expensive = { name: most.name, fee: most.fee_str, from_club: most.from_club };
             }
             // Youth promoted: no signed_from + has appearances
             players.youth_promoted = playerAgg.filter(p =>
@@ -1135,8 +1165,14 @@ app.get('/api/saves/:saveId/compare-summary', async (req, res) => {
           management.avg_transfers_in_per_season = transfersIn / seasonIds.length;
         }
 
-        // Total spend — sum parseable transfer_fee on players who have any
-        // appearance in this save's matches
+        // Total spend — combine two sources, same logic as most_expensive:
+        //   1. players.transfer_fee for players who have appearances in this
+        //      save's matches (single per-player figure).
+        //   2. player_transfers.fee for in-transfers attached to this save's
+        //      seasons (the more complete source — the user can log every
+        //      individual signing here).
+        let total = 0;
+        let any = false;
         const matchIds = allMatches.map(m => m.id);
         if (matchIds.length > 0) {
           const mph = matchIds.map(() => '?').join(',');
@@ -1146,14 +1182,28 @@ app.get('/api/saves/:saveId/compare-summary', async (req, res) => {
             JOIN match_player_stats mps ON mps.player_id = p.id
             WHERE mps.match_id IN (${mph})
           `, ...matchIds) as any[];
-          let total = 0;
-          let any = false;
           for (const p of playerFees) {
             const v = parseTransferFee(p.transfer_fee);
             if (v !== null && v > 0) { total += v; any = true; }
           }
-          management.total_spend_eur = any ? total : null;
         }
+        try {
+          const incomingFees = await db.all(`
+            SELECT pt.fee, pt.transfer_type
+            FROM player_transfers pt
+            WHERE pt.season_id IN (${ph})
+              AND pt.fee IS NOT NULL AND pt.fee != ''
+          `, ...seasonIds) as any[];
+          for (const t of incomingFees) {
+            const typeLower = (t.transfer_type || '').toLowerCase();
+            if (/sold|out|released|sale|loan\s*out/.test(typeLower)) continue;
+            const v = parseTransferFee(t.fee);
+            if (v !== null && v > 0) { total += v; any = true; }
+          }
+        } catch (e: any) {
+          console.error('[compare-summary] player_transfers total scan error:', e.message);
+        }
+        management.total_spend_eur = any ? total : null;
 
         // Rival managers beaten (distinct opponent_manager in won matches)
         const managers = new Set<string>();
