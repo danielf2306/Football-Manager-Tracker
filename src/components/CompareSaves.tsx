@@ -567,11 +567,17 @@ const CompareSaves: React.FC<CompareSavesProps> = ({
     .map(id => saves.find(s => s.id === id))
     .filter((s): s is CompareSaveLite => !!s);
 
+  // A summary may be: undefined (still loading), an object with __error (failed),
+  // or a valid CompareSummary. Separate the three.
+  const erroredSaves = orderedSelected
+    .map(s => ({ save: s, summary: summariesById[s.id] as any }))
+    .filter(x => x.summary && x.summary.__error);
   const selectedSummaries = orderedSelected
     .map(s => summariesById[s.id])
-    .filter((x): x is CompareSummary => !!x);
+    .filter((x): x is CompareSummary => !!x && !(x as any).__error);
 
-  const loading = selectedSummaries.length < orderedSelected.length;
+  const stillFetching = orderedSelected.length - selectedSummaries.length - erroredSaves.length;
+  const loading = stillFetching > 0;
 
   const headers = orderedSelected.map(s => ({
     id: s.id,
@@ -638,6 +644,19 @@ const CompareSaves: React.FC<CompareSavesProps> = ({
           );
         })}
       </div>
+
+      {/* Error state — at least one save failed to load */}
+      {erroredSaves.length > 0 && (
+        <div className="py-4 px-4 mb-3 text-xs rounded-2xl border" style={{ background: 'rgba(248,113,113,0.06)', borderColor: 'rgba(248,113,113,0.3)', color: '#FCA5A5' }}>
+          <div style={{ fontWeight: 700, marginBottom: 4 }}>Couldn't load comparison data for {erroredSaves.length} save{erroredSaves.length > 1 ? 's' : ''}:</div>
+          <ul style={{ margin: 0, paddingLeft: 18 }}>
+            {erroredSaves.map(({ save, summary }) => (
+              <li key={save.id}><strong>{save.team_name || save.name}</strong> — {summary.__error}</li>
+            ))}
+          </ul>
+          <div style={{ marginTop: 6, opacity: 0.8 }}>Try reloading the page, or check the server logs for [compare-summary] errors.</div>
+        </div>
+      )}
 
       {/* Loading state */}
       {loading && (
