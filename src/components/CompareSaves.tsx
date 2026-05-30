@@ -404,7 +404,7 @@ function buildStyleRows(summaries: CompareSummary[]): CompareRow[] {
       direction: 'higher',
     },
     {
-      label: 'GA / match',
+      label: 'Conceded / match',
       display: summaries.map(s => fmt2(s.style.ga_per_match)),
       numeric: summaries.map(s => s.style.ga_per_match),
       direction: 'lower',
