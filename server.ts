@@ -848,10 +848,63 @@ app.get('/api/saves/:saveId/compare-summary', async (req, res) => {
         }
         achievements.trophies = Object.values(trophyCounter).sort((a, b) => b.count - a.count);
 
-        // Best finish + avg finish from seasons.league_position
-        const finishes = seasonRows
-          .map((s: any) => ({ pos: Number(s.league_position), comp: s.league_name as string }))
-          .filter(x => Number.isFinite(x.pos) && x.pos > 0);
+        // Best finish + avg finish. Two sources, in order of preference:
+        //  1. seasons.league_position (manual override the user filled in).
+        //  2. The user's team's position in each season's LATEST league_table
+        //     snapshot — derived automatically from the standings the user
+        //     already uploaded, so they never have to type it in.
+        const userTeamNorm = (saveRow.team_name || '').toString().trim().toLowerCase();
+        const finishMap: Record<number, { pos: number; comp: string }> = {};
+        // Seed from the manual league_position column first.
+        for (const s of seasonRows as any[]) {
+          const pos = Number(s.league_position);
+          if (Number.isFinite(pos) && pos > 0) {
+            finishMap[s.id] = { pos, comp: (s.league_name as string) || '' };
+          }
+        }
+        // Fill in seasons that don't have a manual finish from snapshots.
+        if (userTeamNorm) {
+          try {
+            const latestSnapsForFinish: any[] = await db.all(`
+              SELECT s1.id, s1.season_id
+              FROM league_table_snapshots s1
+              WHERE s1.season_id IN (${ph})
+                AND s1.id = (
+                  SELECT s2.id FROM league_table_snapshots s2
+                  WHERE s2.season_id = s1.season_id
+                  ORDER BY s2.matches_played_at_upload DESC, s2.uploaded_at DESC, s2.id DESC
+                  LIMIT 1
+                )
+            `, ...seasonIds);
+            const snapIds = latestSnapsForFinish.map((r: any) => r.id);
+            if (snapIds.length > 0) {
+              const sph2 = snapIds.map(() => '?').join(',');
+              const entryRows: any[] = await db.all(`
+                SELECT snapshot_id, position, team_name
+                FROM league_table_entries
+                WHERE snapshot_id IN (${sph2})
+              `, ...snapIds);
+              const snapToSeason: Record<number, number> = {};
+              for (const r of latestSnapsForFinish) snapToSeason[r.id] = r.season_id;
+              const seasonLeague: Record<number, string> = {};
+              for (const s of seasonRows as any[]) seasonLeague[s.id] = (s.league_name as string) || '';
+              for (const e of entryRows) {
+                if (((e.team_name || '') as string).trim().toLowerCase() === userTeamNorm) {
+                  const sid = snapToSeason[e.snapshot_id];
+                  if (sid != null && !finishMap[sid]) {
+                    const pos = Number(e.position);
+                    if (Number.isFinite(pos) && pos > 0) {
+                      finishMap[sid] = { pos, comp: seasonLeague[sid] || '' };
+                    }
+                  }
+                }
+              }
+            }
+          } catch (e: any) {
+            console.error('[compare-summary] finish-from-snapshot error:', e.message);
+          }
+        }
+        const finishes = Object.values(finishMap);
         if (finishes.length > 0) {
           const best = finishes.reduce((acc, x) => (x.pos < acc.pos ? x : acc), finishes[0]);
           achievements.best_finish = { position: best.pos, competition: best.comp || '' };
