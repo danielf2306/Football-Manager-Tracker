@@ -81,7 +81,7 @@ function useIsCompact(threshold = 700): boolean {
 /* ── Helpers ───────────────────────────────────────────────────────────── */
 const norm = (s: string | null | undefined) => (s || '').trim().toLowerCase();
 
-function deriveZoneBounds(
+export function deriveZoneBounds(
   totalTeams: number,
   defaultRules: Record<number, string>,
 ): { topEnd: number; bottomStart: number } {
