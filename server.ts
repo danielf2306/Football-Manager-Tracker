@@ -21,7 +21,7 @@ import { fileURLToPath } from 'url';
 import path from 'path';
 import fs from 'fs';
 import { initDb, initPgDb, normalizeClubName, type Db } from './src/db.ts';
-import { ALL_KNOWN_COMPETITIONS } from './src/leagues.ts';
+import { ALL_KNOWN_COMPETITIONS, LEAGUE_FORMATS, EUROPEAN_COMPETITIONS } from './src/leagues.ts';
 
 // Startup logger: writes critical startup events to a file Electron can read
 function startupLog(msg: string) {
@@ -665,6 +665,459 @@ app.get('/api/saves/:saveId/stats', async (req, res) => {
     `, saveId) as any;
     res.json(stats || {});
   } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ──────────────────────────────────────────────────────────────────────────
+// GET /api/saves/:saveId/compare-summary
+// Returns a single object with everything the Compare Saves view needs:
+// career summary, achievements, playing style, signature players, league
+// performance (per zone), and management style.
+// ──────────────────────────────────────────────────────────────────────────
+function deriveZoneBoundsServer(
+  totalTeams: number,
+  defaultRules: Record<number, string>,
+): { topEnd: number; bottomStart: number } {
+  const topKeywords = ['champion', 'champions league', 'europa league', 'conference league', 'promotion'];
+  let topEnd = 0;
+  let bottomStart = totalTeams + 1;
+  for (const [posStr, label] of Object.entries(defaultRules || {})) {
+    const pos = Number(posStr);
+    if (!Number.isFinite(pos)) continue;
+    const lower = (label || '').toLowerCase();
+    if (topKeywords.some(k => lower.includes(k))) {
+      if (pos > topEnd) topEnd = pos;
+    }
+    if (lower.includes('relegation')) {
+      if (pos < bottomStart) bottomStart = pos;
+    }
+  }
+  const cap = Math.min(6, totalTeams);
+  if (topEnd <= 0) topEnd = cap;
+  topEnd = Math.min(topEnd, cap);
+  if (bottomStart > totalTeams) bottomStart = Math.max(totalTeams - 6, topEnd + 1);
+  const minBottomSize = Math.max(Math.ceil(totalTeams / 4), Math.min(6, totalTeams - topEnd));
+  const widenedBottomStart = totalTeams - minBottomSize + 1;
+  if (widenedBottomStart < bottomStart && widenedBottomStart > topEnd) {
+    bottomStart = widenedBottomStart;
+  }
+  if (bottomStart <= topEnd) bottomStart = topEnd + 1;
+  return { topEnd, bottomStart };
+}
+
+function parseTransferFee(fee: string | null | undefined): number | null {
+  if (!fee) return null;
+  const s = String(fee).trim();
+  if (!s || /free/i.test(s)) return 0;
+  const m = s.match(/(\d+(?:\.\d+)?)\s*([MmKk])?/);
+  if (!m) return null;
+  const num = parseFloat(m[1]);
+  if (!Number.isFinite(num)) return null;
+  const suffix = (m[2] || '').toLowerCase();
+  if (suffix === 'm') return Math.round(num * 1_000_000);
+  if (suffix === 'k') return Math.round(num * 1_000);
+  return Math.round(num);
+}
+
+function rankEuropeanResult(result: string): number {
+  const r = (result || '').toLowerCase();
+  if (r.includes('winner') || r === 'position-1') return 100;
+  if (r.includes('runner') || r === 'position-2' || r.includes('final')) return 90;
+  if (r.includes('semi')) return 80;
+  if (r.includes('quarter')) return 70;
+  if (r.includes('round-of-16') || r.includes('r16') || r.includes('round of 16')) return 60;
+  if (r.includes('group')) return 50;
+  if (r.includes('qualif')) return 40;
+  if (r.includes('preliminary')) return 30;
+  return 10;
+}
+
+function labelEuropeanResult(result: string): string {
+  const r = (result || '').toLowerCase();
+  if (r.includes('winner') || r === 'position-1') return 'Winner';
+  if (r.includes('runner') || r === 'position-2') return 'Runner-up';
+  if (r.includes('final')) return 'Final';
+  if (r.includes('semi')) return 'Semi-Final';
+  if (r.includes('quarter')) return 'Quarter-Final';
+  if (r.includes('round-of-16') || r.includes('r16') || r.includes('round of 16')) return 'Round of 16';
+  if (r.includes('group')) return 'Group Stage';
+  if (r.includes('qualif')) return 'Qualifying Round';
+  if (r.includes('preliminary')) return 'Preliminary';
+  return result || '';
+}
+
+function classifyTrophyKind(competition: string): 'league' | 'cup' | 'european' | 'super_cup' {
+  if (EUROPEAN_COMPETITIONS.includes(competition)) return 'european';
+  if (/super\s*cup|supercup|supercopa|super[- ]?cup|alouf|אלוף/i.test(competition)) return 'super_cup';
+  if ((LEAGUE_FORMATS as any)[competition]) return 'league';
+  return 'cup';
+}
+
+app.get('/api/saves/:saveId/compare-summary', async (req, res) => {
+  const saveId = Number(req.params.saveId);
+  if (!Number.isFinite(saveId)) return res.status(400).json({ error: 'invalid saveId' });
+
+  try {
+    // ── Save header
+    const saveRow = await db.get(`
+      SELECT s.id, s.name, COALESCE(s.is_archived, 0) as is_archived,
+             t.team_name as team_name, t.team_color as team_color
+      FROM saves s
+      LEFT JOIN tenures t ON t.id = s.current_tenure_id
+      WHERE s.id = ?
+    `, saveId) as any;
+    if (!saveRow) return res.status(404).json({ error: 'save not found' });
+
+    // ── Seasons for this save
+    const seasonRows = await db.all(`
+      SELECT se.id, se.name, se.created_at, se.is_ended, se.league_position, se.league_name
+      FROM seasons se
+      JOIN tenures t ON se.tenure_id = t.id
+      WHERE t.save_id = ?
+      ORDER BY se.created_at ASC
+    `, saveId) as any[];
+    const seasonIds = seasonRows.map((s: any) => s.id);
+    const ph = seasonIds.length ? seasonIds.map(() => '?').join(',') : null;
+
+    // ── Matches (everything for this save)
+    let allMatches: any[] = [];
+    if (ph) {
+      allMatches = await db.all(`
+        SELECT id, season_id, opponent, competition, match_date, goals_for, goals_against,
+               possession, xg, pass_accuracy, venue, opponent_manager
+        FROM matches WHERE season_id IN (${ph})
+      `, ...seasonIds) as any[];
+    }
+
+    // ── Summary section
+    let summary: any = {
+      seasons: seasonIds.length,
+      total_matches: allMatches.length,
+      main_league: null,
+      status: saveRow.is_archived ? 'archived' : 'active',
+    };
+    try {
+      const leagueCounts: Record<string, number> = {};
+      for (const m of allMatches) {
+        if ((LEAGUE_FORMATS as any)[m.competition]) {
+          leagueCounts[m.competition] = (leagueCounts[m.competition] || 0) + 1;
+        }
+      }
+      const entries = Object.entries(leagueCounts).sort((a, b) => b[1] - a[1]);
+      if (entries.length > 0) summary.main_league = entries[0][0];
+    } catch (e: any) {
+      console.error('[compare-summary] summary error:', e.message);
+    }
+
+    // ── Achievements
+    let achievements: any = {
+      trophies: [], best_finish: null, avg_finish: null,
+      seasons_to_first_title: null, best_european_run: null,
+    };
+    try {
+      if (ph) {
+        const trophyRows = await db.all(
+          `SELECT season_id, competition, result FROM season_trophies WHERE season_id IN (${ph})`,
+          ...seasonIds,
+        ) as any[];
+
+        // Trophies = winners + super-cups by kind
+        const trophyCounter: Record<string, { kind: 'league' | 'cup' | 'european' | 'super_cup'; competition: string; count: number }> = {};
+        for (const t of trophyRows) {
+          const result = (t.result || '').toLowerCase();
+          const isWinner = result.includes('winner') || result === 'position-1';
+          if (!isWinner) continue;
+          const kind = classifyTrophyKind(t.competition);
+          const key = `${kind}|${t.competition}`;
+          if (!trophyCounter[key]) trophyCounter[key] = { kind, competition: t.competition, count: 0 };
+          trophyCounter[key].count += 1;
+        }
+        achievements.trophies = Object.values(trophyCounter).sort((a, b) => b.count - a.count);
+
+        // Best finish + avg finish from seasons.league_position
+        const finishes = seasonRows
+          .map((s: any) => ({ pos: Number(s.league_position), comp: s.league_name as string }))
+          .filter(x => Number.isFinite(x.pos) && x.pos > 0);
+        if (finishes.length > 0) {
+          const best = finishes.reduce((acc, x) => (x.pos < acc.pos ? x : acc), finishes[0]);
+          achievements.best_finish = { position: best.pos, competition: best.comp || '' };
+          achievements.avg_finish = finishes.reduce((s, x) => s + x.pos, 0) / finishes.length;
+        }
+
+        // Seasons to first title (any league/cup/european winner row)
+        const seasonIdx: Record<number, number> = {};
+        seasonRows.forEach((s: any, i: number) => { seasonIdx[s.id] = i + 1; });
+        const winnerSeasons = trophyRows
+          .filter(t => {
+            const r = (t.result || '').toLowerCase();
+            return r.includes('winner') || r === 'position-1';
+          })
+          .map(t => seasonIdx[t.season_id])
+          .filter(n => Number.isFinite(n));
+        if (winnerSeasons.length > 0) achievements.seasons_to_first_title = Math.min(...winnerSeasons);
+
+        // Best European run
+        const euroTrophies = trophyRows.filter(t => EUROPEAN_COMPETITIONS.includes(t.competition));
+        if (euroTrophies.length > 0) {
+          const top = euroTrophies.reduce((acc, t) =>
+            rankEuropeanResult(t.result) > rankEuropeanResult(acc.result) ? t : acc, euroTrophies[0]);
+          achievements.best_european_run = `${top.competition} — ${labelEuropeanResult(top.result)}`;
+        }
+      }
+    } catch (e: any) {
+      console.error('[compare-summary] achievements error:', e.message);
+    }
+
+    // ── Playing Style
+    let style: any = {
+      goals_per_match: 0, ga_per_match: 0,
+      avg_xg: 0, avg_possession: 0, avg_pass_accuracy: 0,
+      home_win_pct: 0, away_win_pct: 0,
+    };
+    try {
+      const n = allMatches.length;
+      if (n > 0) {
+        let gf = 0, ga = 0;
+        let xgSum = 0, xgN = 0;
+        let posSum = 0, posN = 0;
+        let passSum = 0, passN = 0;
+        let homeN = 0, homeW = 0;
+        let awayN = 0, awayW = 0;
+        for (const m of allMatches) {
+          gf += Number(m.goals_for) || 0;
+          ga += Number(m.goals_against) || 0;
+          const xg = Number(m.xg); if (Number.isFinite(xg) && xg > 0) { xgSum += xg; xgN += 1; }
+          const pos = Number(m.possession); if (Number.isFinite(pos) && pos > 0) { posSum += pos; posN += 1; }
+          const pa = Number(m.pass_accuracy); if (Number.isFinite(pa) && pa > 0) { passSum += pa; passN += 1; }
+          const isWin = (Number(m.goals_for) || 0) > (Number(m.goals_against) || 0);
+          if (m.venue === 'home') { homeN += 1; if (isWin) homeW += 1; }
+          else if (m.venue === 'away') { awayN += 1; if (isWin) awayW += 1; }
+        }
+        style.goals_per_match = gf / n;
+        style.ga_per_match = ga / n;
+        style.avg_xg = xgN > 0 ? xgSum / xgN : 0;
+        style.avg_possession = posN > 0 ? posSum / posN : 0;
+        style.avg_pass_accuracy = passN > 0 ? passSum / passN : 0;
+        style.home_win_pct = homeN > 0 ? (homeW / homeN) * 100 : 0;
+        style.away_win_pct = awayN > 0 ? (awayW / awayN) * 100 : 0;
+      }
+    } catch (e: any) {
+      console.error('[compare-summary] style error:', e.message);
+    }
+
+    // ── Signature Players
+    let players: any = { top_scorer: null, most_apps: null, most_expensive: null, youth_promoted: 0 };
+    try {
+      if (ph) {
+        const matchIds = allMatches.map(m => m.id);
+        if (matchIds.length > 0) {
+          const mph = matchIds.map(() => '?').join(',');
+          const playerAgg = await db.all(`
+            SELECT p.id, p.name, p.signed_from, p.transfer_fee,
+              CAST(COALESCE(SUM(mps.goals), 0) AS INTEGER) as goals,
+              CAST(COUNT(DISTINCT mps.match_id) AS INTEGER) as apps
+            FROM match_player_stats mps
+            JOIN players p ON p.id = mps.player_id
+            WHERE mps.match_id IN (${mph})
+            GROUP BY p.id, p.name, p.signed_from, p.transfer_fee
+          `, ...matchIds) as any[];
+
+          if (playerAgg.length > 0) {
+            const topScorer = playerAgg.reduce((acc, x) => (x.goals > acc.goals ? x : acc), playerAgg[0]);
+            if (topScorer.goals > 0) {
+              players.top_scorer = { name: topScorer.name, goals: topScorer.goals, apps: topScorer.apps };
+            }
+            const mostApps = playerAgg.reduce((acc, x) => (x.apps > acc.apps ? x : acc), playerAgg[0]);
+            if (mostApps.apps > 0) {
+              players.most_apps = { name: mostApps.name, apps: mostApps.apps };
+            }
+            // Most expensive (best parseable fee)
+            const withFee = playerAgg
+              .map(p => ({ ...p, fee_num: parseTransferFee(p.transfer_fee) }))
+              .filter(p => p.fee_num !== null && p.fee_num > 0);
+            if (withFee.length > 0) {
+              const most = withFee.reduce((acc, x) => (x.fee_num! > acc.fee_num! ? x : acc), withFee[0]);
+              players.most_expensive = { name: most.name, fee: most.transfer_fee, from_club: most.signed_from };
+            }
+            // Youth promoted: no signed_from + has appearances
+            players.youth_promoted = playerAgg.filter(p =>
+              (!p.signed_from || String(p.signed_from).trim() === '') && p.apps > 0
+            ).length;
+          }
+        }
+      }
+    } catch (e: any) {
+      console.error('[compare-summary] players error:', e.message);
+    }
+
+    // ── League performance (zone PPM + longest win streak)
+    let league_perf: any = {
+      overall_ppm: 0, top_zone_ppm: 0, middle_zone_ppm: 0, bottom_zone_ppm: 0,
+      longest_win_streak: 0,
+    };
+    try {
+      const leagueMatches = allMatches.filter(m => (LEAGUE_FORMATS as any)[m.competition]);
+      if (leagueMatches.length > 0) {
+        let w = 0, d = 0;
+        for (const m of leagueMatches) {
+          if (m.goals_for > m.goals_against) w += 1;
+          else if (m.goals_for === m.goals_against) d += 1;
+        }
+        league_perf.overall_ppm = (w * 3 + d) / leagueMatches.length;
+
+        // Longest win streak (league only, sorted by date)
+        const sorted = [...leagueMatches].sort((a, b) => {
+          const da = a.match_date || ''; const db = b.match_date || '';
+          if (da !== db) return da.localeCompare(db);
+          return a.id - b.id;
+        });
+        let cur = 0, best = 0;
+        for (const m of sorted) {
+          if (m.goals_for > m.goals_against) { cur += 1; if (cur > best) best = cur; }
+          else { cur = 0; }
+        }
+        league_perf.longest_win_streak = best;
+
+        // Per-zone PPM. For each season, take the latest snapshot, derive zones,
+        // classify each league match's opponent → zone bucket.
+        if (ph) {
+          // Latest snapshot per season
+          const latestSnapshots = await db.all(`
+            SELECT s1.id, s1.season_id
+            FROM league_table_snapshots s1
+            WHERE s1.season_id IN (${ph})
+              AND s1.id = (
+                SELECT s2.id FROM league_table_snapshots s2
+                WHERE s2.season_id = s1.season_id
+                ORDER BY s2.matches_played_at_upload DESC, s2.uploaded_at DESC, s2.id DESC
+                LIMIT 1
+              )
+          `, ...seasonIds) as any[];
+
+          const snapshotIds = latestSnapshots.map((s: any) => s.id);
+          let entries: any[] = [];
+          if (snapshotIds.length > 0) {
+            const sph = snapshotIds.map(() => '?').join(',');
+            entries = await db.all(`
+              SELECT snapshot_id, position, team_name FROM league_table_entries
+              WHERE snapshot_id IN (${sph})
+            `, ...snapshotIds) as any[];
+          }
+          // Index: season_id → entries
+          const seasonToSnap: Record<number, number> = {};
+          for (const r of latestSnapshots) seasonToSnap[r.season_id] = r.id;
+          const snapToEntries: Record<number, any[]> = {};
+          for (const e of entries) {
+            (snapToEntries[e.snapshot_id] = snapToEntries[e.snapshot_id] || []).push(e);
+          }
+          // Per-season zone classification
+          const zoneAgg: Record<'top' | 'mid' | 'bot', { w: number; d: number; n: number }> = {
+            top: { w: 0, d: 0, n: 0 }, mid: { w: 0, d: 0, n: 0 }, bot: { w: 0, d: 0, n: 0 },
+          };
+          const norm = (s: any) => (s || '').toString().trim().toLowerCase();
+          for (const season of seasonRows) {
+            const snapId = seasonToSnap[season.id];
+            if (!snapId) continue;
+            const ents = snapToEntries[snapId] || [];
+            if (ents.length === 0) continue;
+            const leagueName = season.league_name as string | null;
+            const fmt = leagueName ? (LEAGUE_FORMATS as any)[leagueName] : null;
+            if (!fmt) continue;
+            const { topEnd, bottomStart } = deriveZoneBoundsServer(fmt.totalTeams, fmt.defaultRules);
+            const teamZone: Record<string, 'top' | 'mid' | 'bot'> = {};
+            for (const e of ents) {
+              const z: 'top' | 'mid' | 'bot' = e.position <= topEnd ? 'top' : e.position >= bottomStart ? 'bot' : 'mid';
+              teamZone[norm(e.team_name)] = z;
+            }
+            const seasonLeagueMatches = leagueMatches.filter(m => m.season_id === season.id);
+            for (const m of seasonLeagueMatches) {
+              const z = teamZone[norm(m.opponent)];
+              if (!z) continue;
+              zoneAgg[z].n += 1;
+              if (m.goals_for > m.goals_against) zoneAgg[z].w += 1;
+              else if (m.goals_for === m.goals_against) zoneAgg[z].d += 1;
+            }
+          }
+          league_perf.top_zone_ppm = zoneAgg.top.n > 0 ? (zoneAgg.top.w * 3 + zoneAgg.top.d) / zoneAgg.top.n : 0;
+          league_perf.middle_zone_ppm = zoneAgg.mid.n > 0 ? (zoneAgg.mid.w * 3 + zoneAgg.mid.d) / zoneAgg.mid.n : 0;
+          league_perf.bottom_zone_ppm = zoneAgg.bot.n > 0 ? (zoneAgg.bot.w * 3 + zoneAgg.bot.d) / zoneAgg.bot.n : 0;
+        }
+      }
+    } catch (e: any) {
+      console.error('[compare-summary] league_perf error:', e.message);
+    }
+
+    // ── Management style
+    let management: any = {
+      avg_transfers_in_per_season: 0, total_spend_eur: null,
+      rival_managers_beaten: 0, tenure_changes: 0,
+    };
+    try {
+      if (ph) {
+        // Tenure changes
+        const tenureCount = await db.get(`SELECT CAST(COUNT(*) AS INTEGER) as c FROM tenures WHERE save_id = ?`, saveId) as any;
+        management.tenure_changes = tenureCount?.c || 0;
+
+        // Transfers in / season
+        const transferRows = await db.all(`
+          SELECT pt.id, pt.transfer_type FROM player_transfers pt
+          WHERE pt.season_id IN (${ph})
+        `, ...seasonIds) as any[];
+        const transfersIn = transferRows.filter((t: any) => /in/i.test(t.transfer_type || '')).length;
+        if (seasonIds.length > 0) {
+          management.avg_transfers_in_per_season = transfersIn / seasonIds.length;
+        }
+
+        // Total spend — sum parseable transfer_fee on players who have any
+        // appearance in this save's matches
+        const matchIds = allMatches.map(m => m.id);
+        if (matchIds.length > 0) {
+          const mph = matchIds.map(() => '?').join(',');
+          const playerFees = await db.all(`
+            SELECT DISTINCT p.id, p.transfer_fee
+            FROM players p
+            JOIN match_player_stats mps ON mps.player_id = p.id
+            WHERE mps.match_id IN (${mph})
+          `, ...matchIds) as any[];
+          let total = 0;
+          let any = false;
+          for (const p of playerFees) {
+            const v = parseTransferFee(p.transfer_fee);
+            if (v !== null && v > 0) { total += v; any = true; }
+          }
+          management.total_spend_eur = any ? total : null;
+        }
+
+        // Rival managers beaten (distinct opponent_manager in won matches)
+        const managers = new Set<string>();
+        for (const m of allMatches) {
+          if ((Number(m.goals_for) || 0) > (Number(m.goals_against) || 0)) {
+            const name = (m.opponent_manager || '').trim().toLowerCase();
+            if (name) managers.add(name);
+          }
+        }
+        management.rival_managers_beaten = managers.size;
+      }
+    } catch (e: any) {
+      console.error('[compare-summary] management error:', e.message);
+    }
+
+    res.json({
+      save_id: saveRow.id,
+      save_name: saveRow.name,
+      team_name: saveRow.team_name || null,
+      team_color: saveRow.team_color || null,
+      is_archived: !!saveRow.is_archived,
+      summary,
+      achievements,
+      style,
+      players,
+      league_perf,
+      management,
+    });
+  } catch (err: any) {
+    console.error('[compare-summary] fatal:', err.message);
     res.status(500).json({ error: err.message });
   }
 });
