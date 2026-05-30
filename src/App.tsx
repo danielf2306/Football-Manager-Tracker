@@ -7854,6 +7854,25 @@ export default function App() {
         {/* Team Home Page - All-Time Stats */}
         {!selectedSeason && !showHallOfFame && teamOverviewData && (
           <div className="flex flex-col gap-4 sm:gap-6">
+            {/* Mobile/tablet back-to-saves crumb — the lg+ topbar already has
+                this, but mobile users had no way out of a save back to the
+                My Saves list. */}
+            <button
+              onClick={() => {
+                setSelectedSave(null);
+                setSelectedSeason(null);
+                setTeamOverviewData(null);
+                setSaveTenures([]);
+                setMatches([]);
+                setPlayerStats([]);
+                setStreaks(null);
+                setShowSavesList(true);
+              }}
+              className="lg:hidden self-start inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold text-gray-300 hover:text-white rounded-md border border-gray-700 hover:border-gray-500 bg-[#12121c] -mb-2"
+            >
+              <ChevronLeft className="w-3.5 h-3.5" />
+              All Saves
+            </button>
             {/* Team Overview Hero */}
             <div className="relative overflow-hidden rounded-none -mx-1.5 sm:-mx-3 lg:-mx-6 mb-4" style={{ background: isDarkMode ? `linear-gradient(180deg, ${theme.primary}1a 0%, #0a0a0f 100%)` : `linear-gradient(180deg, ${theme.primary}18 0%, #f0f4f8 100%)`, borderBottom: `1px solid ${isDarkMode ? theme.primary + '22' : '#dde3ec'}` }}>
               <svg viewBox="0 0 800 540" className="absolute inset-0 w-full h-full pointer-events-none" preserveAspectRatio="xMidYMid slice" style={{ opacity: 0.05 }}>
