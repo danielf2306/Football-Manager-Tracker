@@ -663,7 +663,20 @@ app.get('/api/saves/:saveId/stats', async (req, res) => {
       LEFT JOIN matches m ON m.season_id = se.id
       WHERE t.save_id = ?
     `, saveId) as any;
-    res.json(stats || {});
+    // Trophies = season_trophies rows with result='winner' / 'position-1',
+    // scoped to seasons in THIS save only.
+    let trophies = 0;
+    try {
+      const t = await db.get(`
+        SELECT CAST(COUNT(*) AS INTEGER) as cnt
+        FROM season_trophies st
+        JOIN seasons se ON se.id = st.season_id
+        JOIN tenures t ON t.id = se.tenure_id
+        WHERE t.save_id = ? AND (st.result = 'winner' OR st.result = 'position-1')
+      `, saveId) as any;
+      trophies = Number(t?.cnt) || 0;
+    } catch (_) { /* fall through */ }
+    res.json({ ...(stats || {}), trophies });
   } catch (err: any) {
     res.status(500).json({ error: err.message });
   }
