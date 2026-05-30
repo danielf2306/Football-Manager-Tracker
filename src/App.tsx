@@ -5792,13 +5792,14 @@ export default function App() {
                 <p className="text-sm mt-1 hidden lg:block" style={{ color: '#374151' }}>{saves.length} saves · {overviewStats?.total_matches || 0} matches tracked</p>
               </div>
               <div className="flex items-center gap-1.5 sm:gap-2 lg:gap-3 flex-wrap">
-                {/* Desktop totals */}
-                {!showCompareMode && overviewStats && overviewStats.total_matches > 0 && (
+                {/* Desktop totals — scoped to the active save so they match the
+                    LCFC card below, not summed across every save. */}
+                {!showCompareMode && lastActiveSaveStats && lastActiveSaveStats.total_matches > 0 && (
                   <div className="hidden lg:flex items-center gap-3">
                     {[
-                      [overviewStats.total_matches, 'Matches'],
-                      [overviewStats.wins, 'Wins'],
-                      [overviewStats.trophies || 0, '🏆 Trophies'],
+                      [lastActiveSaveStats.total_matches, 'Matches'],
+                      [lastActiveSaveStats.wins, 'Wins'],
+                      [lastActiveSaveStats.trophies || 0, '🏆 Trophies'],
                     ].map(([v, l]) => (
                       <div key={l as string} className="flex flex-col items-center px-4 py-2.5 rounded-2xl border" style={{ background: '#0e0e1a', borderColor: '#1f2937' }}>
                         <span className="font-black text-xl text-white leading-none">{v}</span>
@@ -5830,14 +5831,16 @@ export default function App() {
             </div>
             )}
 
-            {/* ── Overall Stats ── */}
-            {!showCompareMode && overviewStats && overviewStats.total_matches > 0 && (
+            {/* ── Active-save stats (mobile tiles) — match the club shown in
+                 the LCFC card below so we never display Maccabi-Haifa-sized
+                 numbers under Leicester branding. */}
+            {!showCompareMode && lastActiveSaveStats && lastActiveSaveStats.total_matches > 0 && (
               <div className="mb-4 grid grid-cols-4 gap-2 lg:hidden">
                 {[
-                  { label: 'Matches', value: overviewStats.total_matches },
-                  { label: 'Wins', value: overviewStats.wins },
-                  { label: 'Goals', value: overviewStats.goals_for },
-                  { label: 'Clean Sheets', value: overviewStats.clean_sheets },
+                  { label: 'Matches', value: lastActiveSaveStats.total_matches },
+                  { label: 'Wins', value: lastActiveSaveStats.wins },
+                  { label: 'Goals', value: lastActiveSaveStats.goals_for },
+                  { label: 'Clean Sheets', value: lastActiveSaveStats.clean_sheets },
                 ].map(({ label, value }) => (
                   <div key={label} className="rounded-xl border border-gray-800 p-2 text-center bg-[#12121c]">
                     <div className="text-lg font-black text-white">{value}</div>
