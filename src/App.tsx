@@ -15241,6 +15241,7 @@ export default function App() {
                     totalTeams={leagueFormat.totalTeams}
                     totalLeagueMatches={leagueFormat.totalMatches}
                     defaultRules={leagueFormat.defaultRules}
+                    playoffSplit={leagueFormat.playoffSplit || null}
                     userTeam={selectedSeason.team_name || null}
                     userTeamColor={selectedSeason.team_color || null}
                     snapshots={snaps}

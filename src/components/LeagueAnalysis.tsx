@@ -42,6 +42,10 @@ export type LeagueAnalysisProps = {
   totalTeams: number;
   totalLeagueMatches: number;
   defaultRules: Record<number, string>;
+  /** Optional playoff split (e.g. Ligat Ha'Al top-6 / bottom-8). When
+      present, zones honour the split: Top = playoff group, then the
+      remaining teams split equally into Middle and Bottom. */
+  playoffSplit?: { topSize?: number; bottomSize?: number } | null;
   userTeam: string | null;
   userTeamColor?: string | null;
   snapshots: LeagueTableSnapshotLite[];
@@ -84,7 +88,20 @@ const norm = (s: string | null | undefined) => (s || '').trim().toLowerCase();
 export function deriveZoneBounds(
   totalTeams: number,
   defaultRules: Record<number, string>,
+  playoffSplit?: { topSize?: number } | null,
 ): { topEnd: number; bottomStart: number } {
+  // If the league has an explicit playoff split (e.g. Ligat Ha'Al's top-6 /
+  // bottom-8 trigger), trust it: Top = the playoff group, and the remaining
+  // teams split into equal halves for Middle vs Bottom (Bottom gets the
+  // smaller / equal half so the "bottom" feel matches user expectation —
+  // for a 14-team league this gives Top 1-6, Middle 7-10, Bottom 11-14).
+  if (playoffSplit && Number.isFinite(playoffSplit.topSize as any)) {
+    const topEnd = Math.max(1, Math.min(totalTeams - 1, Number(playoffSplit.topSize)));
+    const nonTop = totalTeams - topEnd;
+    const bottomCount = Math.max(1, Math.floor(nonTop / 2));
+    const bottomStart = totalTeams - bottomCount + 1;
+    return { topEnd, bottomStart: Math.max(bottomStart, topEnd + 1) };
+  }
   const topKeywords = [
     'champion',
     'champions league',
@@ -273,6 +290,7 @@ export default function LeagueAnalysis({
   totalTeams,
   totalLeagueMatches,
   defaultRules,
+  playoffSplit,
   userTeam,
   userTeamColor,
   snapshots,
@@ -309,8 +327,8 @@ export default function LeagueAnalysis({
 
   /* Zone bounds (driven by defaultRules + totalTeams). */
   const { topEnd, bottomStart } = useMemo(
-    () => deriveZoneBounds(totalTeams, defaultRules),
-    [totalTeams, defaultRules],
+    () => deriveZoneBounds(totalTeams, defaultRules, playoffSplit),
+    [totalTeams, defaultRules, playoffSplit],
   );
 
   /* Build the latest-snapshot team→zone map (ALWAYS based on latest positions). */
