@@ -691,7 +691,18 @@ app.get('/api/saves/:saveId/stats', async (req, res) => {
 function deriveZoneBoundsServer(
   totalTeams: number,
   defaultRules: Record<number, string>,
+  playoffSplit?: { topSize?: number } | null,
 ): { topEnd: number; bottomStart: number } {
+  // Mirror LeagueAnalysis.deriveZoneBounds: if the league has an explicit
+  // playoff split (e.g. Ligat Ha'Al's top-6 trigger), trust it and split the
+  // remaining teams equally into Middle vs Bottom.
+  if (playoffSplit && Number.isFinite(playoffSplit.topSize as any)) {
+    const topEnd = Math.max(1, Math.min(totalTeams - 1, Number(playoffSplit.topSize)));
+    const nonTop = totalTeams - topEnd;
+    const bottomCount = Math.max(1, Math.floor(nonTop / 2));
+    const bottomStart = totalTeams - bottomCount + 1;
+    return { topEnd, bottomStart: Math.max(bottomStart, topEnd + 1) };
+  }
   const topKeywords = ['champion', 'champions league', 'europa league', 'conference league', 'promotion'];
   let topEnd = 0;
   let bottomStart = totalTeams + 1;
@@ -1136,7 +1147,7 @@ app.get('/api/saves/:saveId/compare-summary', async (req, res) => {
               if (top) fmt = (LEAGUE_FORMATS as any)[top];
             }
             if (!fmt) continue;
-            const { topEnd, bottomStart } = deriveZoneBoundsServer(fmt.totalTeams, fmt.defaultRules);
+            const { topEnd, bottomStart } = deriveZoneBoundsServer(fmt.totalTeams, fmt.defaultRules, fmt.playoffSplit || null);
             const teamZone: Record<string, 'top' | 'mid' | 'bot'> = {};
             for (const e of ents) {
               const z: 'top' | 'mid' | 'bot' = e.position <= topEnd ? 'top' : e.position >= bottomStart ? 'bot' : 'mid';
