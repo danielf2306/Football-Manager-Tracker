@@ -663,17 +663,27 @@ app.get('/api/saves/:saveId/stats', async (req, res) => {
       LEFT JOIN matches m ON m.season_id = se.id
       WHERE t.save_id = ?
     `, saveId) as any;
-    // Trophies = season_trophies rows with result='winner' / 'position-1',
-    // scoped to seasons in THIS save only.
+    // Trophies = season_trophies rows with result='winner' / 'position-1'.
+    // Two paths so orphan seasons (tenure_id NULL but team_name matching this
+    // save's club) still count, mirroring the /api/seasons handler:
+    //   (a) seasons properly linked through tenures to this save
+    //   (b) orphan seasons whose team_name matches this save's current club
     let trophies = 0;
     try {
       const t = await db.get(`
         SELECT CAST(COUNT(*) AS INTEGER) as cnt
         FROM season_trophies st
         JOIN seasons se ON se.id = st.season_id
-        JOIN tenures t ON t.id = se.tenure_id
-        WHERE t.save_id = ? AND (st.result = 'winner' OR st.result = 'position-1')
-      `, saveId) as any;
+        WHERE (st.result = 'winner' OR st.result = 'position-1')
+          AND (
+            se.tenure_id IN (SELECT id FROM tenures WHERE save_id = ?)
+            OR (se.tenure_id IS NULL AND se.team_name = (
+              SELECT t.team_name FROM saves s
+              LEFT JOIN tenures t ON t.id = s.current_tenure_id
+              WHERE s.id = ?
+            ))
+          )
+      `, saveId, saveId) as any;
       trophies = Number(t?.cnt) || 0;
     } catch (_) { /* fall through */ }
     res.json({ ...(stats || {}), trophies });
@@ -742,6 +752,18 @@ function parseTransferFee(fee: string | null | undefined): number | null {
   if (suffix === 'm') return Math.round(num * 1_000_000);
   if (suffix === 'k') return Math.round(num * 1_000);
   return Math.round(num);
+}
+
+// Single shared rule for "is this a transfer the user paid for?" — excludes
+// outgoing types (sold/sale/loan-out/released) and academy promotions (Youth).
+// Word boundary on `out\b` so types like 'Outright Buy' aren't false-positives.
+// Unknown / blank types are treated as INCOMING so older hand-entered rows
+// still count.
+const OUTGOING_OR_FREE_TYPE = /sold|sale|loan\s*out|released|youth|free|out\b/;
+function isIncomingPaidTransfer(type: string | null | undefined): boolean {
+  const t = (type || '').toLowerCase().trim();
+  if (!t) return true;
+  return !OUTGOING_OR_FREE_TYPE.test(t);
 }
 
 function rankEuropeanResult(result: string): number {
@@ -864,7 +886,23 @@ app.get('/api/saves/:saveId/compare-summary', async (req, res) => {
         //  2. The user's team's position in each season's LATEST league_table
         //     snapshot — derived automatically from the standings the user
         //     already uploaded, so they never have to type it in.
-        const userTeamNorm = (saveRow.team_name || '').toString().trim().toLowerCase();
+        // Build the set of team names this user has managed in THIS save —
+        // tenures table records each club change, so we include every team
+        // they've ever held instead of only the current one. Without this a
+        // mid-save move (e.g. Birmingham → Leicester) would silently drop
+        // every Birmingham-era finish because the snapshot rows still say
+        // Birmingham while saveRow.team_name = Leicester.
+        const userTeamNorms = new Set<string>();
+        if (saveRow.team_name) userTeamNorms.add(String(saveRow.team_name).trim().toLowerCase());
+        try {
+          const tenureNames = await db.all(
+            `SELECT DISTINCT team_name FROM tenures WHERE save_id = ?`,
+            saveId
+          ) as any[];
+          for (const r of tenureNames) {
+            if (r.team_name) userTeamNorms.add(String(r.team_name).trim().toLowerCase());
+          }
+        } catch (_) { /* fall through */ }
         const finishMap: Record<number, { pos: number; comp: string }> = {};
         // Seed from the manual league_position column first.
         for (const s of seasonRows as any[]) {
@@ -874,7 +912,7 @@ app.get('/api/saves/:saveId/compare-summary', async (req, res) => {
           }
         }
         // Fill in seasons that don't have a manual finish from snapshots.
-        if (userTeamNorm) {
+        if (userTeamNorms.size > 0) {
           try {
             const latestSnapsForFinish: any[] = await db.all(`
               SELECT s1.id, s1.season_id
@@ -900,7 +938,7 @@ app.get('/api/saves/:saveId/compare-summary', async (req, res) => {
               const seasonLeague: Record<number, string> = {};
               for (const s of seasonRows as any[]) seasonLeague[s.id] = (s.league_name as string) || '';
               for (const e of entryRows) {
-                if (((e.team_name || '') as string).trim().toLowerCase() === userTeamNorm) {
+                if (userTeamNorms.has(((e.team_name || '') as string).trim().toLowerCase())) {
                   const sid = snapToSeason[e.snapshot_id];
                   if (sid != null && !finishMap[sid]) {
                     const pos = Number(e.position);
@@ -1033,8 +1071,7 @@ app.get('/api/saves/:saveId/compare-summary', async (req, res) => {
                   AND pt.fee IS NOT NULL AND pt.fee != ''
               `, ...seasonIds) as any[];
               for (const t of incomingTransfers) {
-                const typeLower = (t.transfer_type || '').toLowerCase();
-                if (/sold|out|released|sale|loan\s*out/.test(typeLower)) continue;
+                if (!isIncomingPaidTransfer(t.transfer_type)) continue;
                 const v = parseTransferFee(t.fee);
                 if (v !== null && v > 0) {
                   candidates.push({ name: t.name, fee_str: t.fee, fee_num: v, from_club: t.club });
@@ -1182,22 +1219,15 @@ app.get('/api/saves/:saveId/compare-summary', async (req, res) => {
         const tenureCount = await db.get(`SELECT CAST(COUNT(*) AS INTEGER) as c FROM tenures WHERE save_id = ?`, saveId) as any;
         management.tenure_changes = tenureCount?.c || 0;
 
-        // Transfers in / season. Filter to incoming transfer types — the
-        // codebase uses 'Bought' and 'Loan' as the canonical IN types (see
-        // server.ts around line 6008); anything matching sold/out/released/
-        // sale/loan-out is excluded. Unknown / blank types are treated as
-        // incoming so older or hand-entered rows still count.
+        // Transfers in / season. Counts paid signings only — outgoing types
+        // (sold/sale/loan-out/released) and Youth promotions / Free moves are
+        // excluded so this metric tracks "how active is the user in the
+        // market", not academy graduations.
         const transferRows = await db.all(`
           SELECT pt.id, pt.transfer_type FROM player_transfers pt
           WHERE pt.season_id IN (${ph})
         `, ...seasonIds) as any[];
-        const isIncoming = (type: string) => {
-          const t = (type || '').toLowerCase().trim();
-          if (!t) return true;
-          if (/sold|sale|loan\s*out|released|out\b/.test(t)) return false;
-          return true;
-        };
-        const transfersIn = transferRows.filter((t: any) => isIncoming(t.transfer_type)).length;
+        const transfersIn = transferRows.filter((t: any) => isIncomingPaidTransfer(t.transfer_type)).length;
         if (seasonIds.length > 0) {
           management.avg_transfers_in_per_season = transfersIn / seasonIds.length;
         }
@@ -1239,6 +1269,11 @@ app.get('/api/saves/:saveId/compare-summary', async (req, res) => {
               AND pt.fee IS NOT NULL AND pt.fee != ''
           `, ...seasonIds) as any[];
           for (const t of seasonScoped) seen.add(t.id);
+          // Players are UNIQUE by name so the same player_id can appear in
+          // multiple saves' matches. Restrict the unlinked-fee fallback to
+          // rows whose season_id IS NULL — otherwise we'd pull transfers
+          // that were explicitly logged against ANOTHER save's seasons and
+          // double-count them here.
           let playerScoped: any[] = [];
           const matchIdsForPlayers = allMatches.map(m => m.id);
           if (matchIdsForPlayers.length > 0) {
@@ -1246,17 +1281,17 @@ app.get('/api/saves/:saveId/compare-summary', async (req, res) => {
             playerScoped = await db.all(`
               SELECT pt.id, pt.fee, pt.transfer_type
               FROM player_transfers pt
-              WHERE pt.player_id IN (
-                SELECT DISTINCT mps.player_id FROM match_player_stats mps
-                WHERE mps.match_id IN (${mph2})
-              )
-              AND pt.fee IS NOT NULL AND pt.fee != ''
+              WHERE pt.season_id IS NULL
+                AND pt.player_id IN (
+                  SELECT DISTINCT mps.player_id FROM match_player_stats mps
+                  WHERE mps.match_id IN (${mph2})
+                )
+                AND pt.fee IS NOT NULL AND pt.fee != ''
             `, ...matchIdsForPlayers) as any[];
           }
           const allFees = [...seasonScoped, ...playerScoped.filter(t => !seen.has(t.id))];
           for (const t of allFees) {
-            const typeLower = (t.transfer_type || '').toLowerCase();
-            if (/sold|out|released|sale|loan\s*out/.test(typeLower)) continue;
+            if (!isIncomingPaidTransfer(t.transfer_type)) continue;
             const v = parseTransferFee(t.fee);
             if (v !== null && v > 0) { total += v; any = true; }
           }
