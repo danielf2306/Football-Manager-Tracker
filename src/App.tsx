@@ -2273,9 +2273,12 @@ export default function App() {
 
   // Refetch the LCFC landing card's stats whenever the lastActiveSave changes —
   // so the matches/wins/trophies/goals numbers belong to THIS save only and
-  // never accidentally show numbers from another save.
+  // never accidentally show numbers from another save. Clear the cached stats
+  // up-front so the new save's brand never flashes with the previous save's
+  // numbers while the refetch is in flight.
   useEffect(() => {
-    if (!lastActiveSave) { setLastActiveSaveStats(null); return; }
+    setLastActiveSaveStats(null);
+    if (!lastActiveSave) return;
     let cancelled = false;
     fetch(`/api/saves/${lastActiveSave.id}/stats`)
       .then(r => r.ok ? r.json() : null)
@@ -7859,14 +7862,36 @@ export default function App() {
                 My Saves list. */}
             <button
               onClick={() => {
-                setSelectedSave(null);
-                setSelectedSeason(null);
-                setTeamOverviewData(null);
-                setSaveTenures([]);
-                setMatches([]);
-                setPlayerStats([]);
-                setStreaks(null);
-                setShowSavesList(true);
+                const doBack = () => {
+                  setSelectedSave(null);
+                  setSelectedSeason(null);
+                  setTeamOverviewData(null);
+                  setSaveTenures([]);
+                  setMatches([]);
+                  setPlayerStats([]);
+                  setStreaks(null);
+                  setUploadText('');
+                  setUploadImages([]);
+                  setEditingMatch(null);
+                  setShowSavesList(true);
+                };
+                // Mirror the desktop topbar handler — warn before discarding
+                // queued OCR text / screenshots or an in-flight match edit.
+                const hasUnsaved = uploadText.trim() || uploadImages.length > 0 || editingMatch;
+                if (hasUnsaved) {
+                  setNotificationModal({
+                    title: 'Unsaved Changes',
+                    message: editingMatch
+                      ? 'You have unsaved match edits. Going back will discard them.'
+                      : 'You have unsaved upload data (text or images). Going back will discard it.',
+                    type: 'warning',
+                    showCancel: true,
+                    confirmLabel: 'Discard & Go Back',
+                    onConfirm: () => { setNotificationModal(null); doBack(); },
+                  });
+                } else {
+                  doBack();
+                }
               }}
               className="lg:hidden self-start inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold text-gray-300 hover:text-white rounded-md border border-gray-700 hover:border-gray-500 bg-[#12121c] -mb-2"
             >
