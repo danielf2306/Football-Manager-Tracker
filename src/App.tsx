@@ -14279,12 +14279,12 @@ export default function App() {
                               return (
                                 <div className="text-center bg-gray-800/30 rounded-lg p-2 col-span-2 md:col-span-1 relative group/dom">
                                   <p className="text-xs text-gray-500 mb-0.5 flex items-center justify-center gap-1"><Crown className="w-3 h-3" /> Dominance</p>
-                                  <p className={cn("font-semibold", dom.score >= 70 ? 'text-emerald-400' : dom.score >= 50 ? 'text-amber-400' : 'text-rose-400')}>{dom.score.toFixed(1)}</p>
+                                  <p className={cn("font-semibold", dom.score >= 60 ? 'text-emerald-400' : dom.score >= 40 ? 'text-amber-400' : 'text-rose-400')}>{dom.score.toFixed(1)}</p>
                                   <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 hidden group-hover/dom:block z-20 w-48 bg-[#1a1a2e] border border-gray-700 rounded-lg p-2 shadow-xl">
                                     {dom.breakdown.map(f => (
                                       <div key={f.label} className="flex justify-between text-[10px] text-gray-300 py-0.5">
                                         <span>{f.label}: {f.value}{f.label === 'Possession' || f.label === 'Pass Accuracy' ? '%' : ''}</span>
-                                        <span className={f.contribution >= 70 ? 'text-emerald-400' : f.contribution >= 50 ? 'text-amber-400' : 'text-rose-400'}>{f.contribution}%</span>
+                                        <span className={f.contribution >= 60 ? 'text-emerald-400' : f.contribution >= 40 ? 'text-amber-400' : 'text-rose-400'}>{f.contribution}%</span>
                                       </div>
                                     ))}
                                   </div>
@@ -18815,12 +18815,12 @@ export default function App() {
                         return (
                           <div className="text-center bg-gray-800/30 rounded-lg p-2 col-span-2 sm:col-span-1">
                             <p className="text-[10px] text-gray-500">Dominance</p>
-                            <p className={cn("font-semibold text-sm", dom.score >= 70 ? 'text-emerald-400' : dom.score >= 50 ? 'text-amber-400' : 'text-rose-400')}>{dom.score.toFixed(1)}</p>
+                            <p className={cn("font-semibold text-sm", dom.score >= 60 ? 'text-emerald-400' : dom.score >= 40 ? 'text-amber-400' : 'text-rose-400')}>{dom.score.toFixed(1)}</p>
                             <div className="mt-1 space-y-0.5">
                               {dom.breakdown.map(f => (
                                 <div key={f.label} className="flex justify-between text-[9px] text-gray-500">
                                   <span>{f.label}</span>
-                                  <span className={f.contribution >= 70 ? 'text-emerald-400' : f.contribution >= 50 ? 'text-amber-400' : 'text-rose-400'}>{f.contribution}%</span>
+                                  <span className={f.contribution >= 60 ? 'text-emerald-400' : f.contribution >= 40 ? 'text-amber-400' : 'text-rose-400'}>{f.contribution}%</span>
                                 </div>
                               ))}
                             </div>
