@@ -64,33 +64,6 @@ function useIsCompact(threshold = 700): boolean {
 /* ── Form pip ─────────────────────────────────────────────────────────── */
 type Indicators = ReturnType<typeof resolvePalette>['indicators'];
 
-type FormPipProps = { r: 'W' | 'D' | 'L'; indicators: Indicators };
-const FormPip: React.FC<FormPipProps> = ({ r, indicators }) => {
-  const color =
-    r === 'W' ? indicators.form_win : r === 'D' ? indicators.form_draw : indicators.form_loss;
-  return (
-    <span
-      title={r === 'W' ? 'Win' : r === 'D' ? 'Draw' : 'Loss'}
-      style={{
-        display: 'inline-flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        width: 16,
-        height: 16,
-        marginRight: 2,
-        borderRadius: 4,
-        background: color,
-        color: readableOn(color),
-        fontSize: 9,
-        fontWeight: 700,
-        lineHeight: '16px',
-      }}
-    >
-      {r}
-    </span>
-  );
-};
-
 /* ── Trend icon ───────────────────────────────────────────────────────── */
 type TrendIconProps = { t: 'up' | 'down' | 'flat'; indicators: Indicators };
 const TrendIcon: React.FC<TrendIconProps> = ({ t, indicators }) => {
@@ -220,7 +193,6 @@ function TeamRowModal({
               { k: 'Losses', v: row.losses },
               { k: 'Goals For', v: row.goals_for },
               { k: 'Goals Against', v: row.goals_against },
-              { k: 'Form', v: row.form && row.form.length > 0 ? row.form.join(' ') : '—' },
             ].map(stat => (
               <div
                 key={stat.k}
@@ -352,7 +324,6 @@ export default function SeasonStandings({
               <th style={{ textAlign: 'center', padding: `${cellPadV}px ${cellPadH}px` }}>GF</th>
               <th style={{ textAlign: 'center', padding: `${cellPadV}px ${cellPadH}px` }}>GA</th>
               <th style={{ textAlign: 'center', padding: `${cellPadV}px ${cellPadH}px` }}>GD</th>
-              {!compact && <th style={{ textAlign: 'center', padding: `${cellPadV}px ${cellPadH}px` }}>Form</th>}
               <th style={{ textAlign: 'right', padding: `${cellPadV}px ${cellPadH}px`, paddingRight: 12 }}>Pts</th>
             </tr>
           </thead>
@@ -446,17 +417,6 @@ export default function SeasonStandings({
                   >
                     {row.goal_difference > 0 ? `+${row.goal_difference}` : row.goal_difference}
                   </td>
-                  {!compact && (
-                    <td style={{ padding: `${cellPadV}px ${cellPadH}px`, textAlign: 'center' }}>
-                      {row.form && row.form.length > 0 ? (
-                        <span style={{ display: 'inline-flex' }}>
-                          {row.form.map((r, i) => (
-                            <FormPip key={i} r={r} indicators={indicators} />
-                          ))}
-                        </span>
-                      ) : null}
-                    </td>
-                  )}
                   <td
                     style={{
                       padding: `${cellPadV}px ${cellPadH}px`,
