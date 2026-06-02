@@ -525,8 +525,8 @@ app.post('/api/saves/import', async (req, res) => {
       }
       // Batch insert new players
       for (const p of newPlayers) {
-        const pRes = await tx.run('INSERT INTO players (name, position, retired) VALUES (?, ?, ?)',
-          p.name, p.position || null, p.retired || 0);
+        const pRes = await tx.run('INSERT INTO players (name, position, retired, birth_date, secondary_positions) VALUES (?, ?, ?, ?, ?)',
+          p.name, p.position || null, p.retired || 0, p.birth_date || null, p.secondary_positions || null);
         playerIdMap[p.id] = pRes.lastInsertRowid;
         existingPlayerMap.set(p.name, pRes.lastInsertRowid);
       }
@@ -535,8 +535,9 @@ app.post('/api/saves/import', async (req, res) => {
       for (const s of (data.seasons || [])) {
         const newTenureId = s.tenure_id != null ? tenureIdMap[s.tenure_id] ?? null : null;
         const sRes = await tx.run(
-          'INSERT INTO seasons (name, team_name, team_color, tenure_id, created_at) VALUES (?, ?, ?, ?, ?)',
-          s.name, s.team_name || null, s.team_color || null, newTenureId ?? null, s.created_at || new Date().toISOString());
+          'INSERT INTO seasons (name, team_name, team_color, tenure_id, created_at, is_ended, league_position, league_name) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+          s.name, s.team_name || null, s.team_color || null, newTenureId ?? null, s.created_at || new Date().toISOString(),
+          s.is_ended || 0, s.league_position || null, s.league_name || null);
         seasonIdMap[s.id] = sRes.lastInsertRowid;
       }
 
@@ -548,13 +549,15 @@ app.post('/api/saves/import', async (req, res) => {
           goals_for, goals_against, possession, xg, oppda, shot_conversion, match_date,
           shots_on_target, total_shots, penalties_won, penalties_scored, corners, fouls,
           crosses_completed, crosses_total, clear_cut_chances, pass_accuracy, woodwork,
-          final_third_passes, offsides, own_goals, venue, opponent_manager, opponent_formation)
-          VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+          final_third_passes, offsides, own_goals, venue, opponent_manager, opponent_formation,
+          has_advanced_stats, stadium)
+          VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
           newSeasonId, m.created_at, m.opponent, m.competition,
           m.goals_for||0, m.goals_against||0, m.possession||0, m.xg||0, m.oppda||0, m.shot_conversion||0, m.match_date||null,
           m.shots_on_target||0, m.total_shots||0, m.penalties_won||0, m.penalties_scored||0, m.corners||0, m.fouls||0,
           m.crosses_completed||0, m.crosses_total||0, m.clear_cut_chances||0, m.pass_accuracy||0, m.woodwork||0,
-          m.final_third_passes||0, m.offsides||0, m.own_goals||0, m.venue||'home', m.opponent_manager||null, m.opponent_formation||null);
+          m.final_third_passes||0, m.offsides||0, m.own_goals||0, m.venue||'home', m.opponent_manager||null, m.opponent_formation||null,
+          m.has_advanced_stats ?? 1, m.stadium||null);
         matchIdMap[m.id] = mRes.lastInsertRowid;
       }
 
@@ -573,9 +576,9 @@ app.post('/api/saves/import', async (req, res) => {
         .map((mps: any) => {
           const nMatchId = matchIdMap[mps.match_id]; const nPlayerId = playerIdMap[mps.player_id];
           if (!nMatchId || !nPlayerId) return null;
-          return [nMatchId, nPlayerId, mps.goals||0, mps.assists||0, mps.rating||0, mps.yellow_cards||0, mps.red_cards||0];
+          return [nMatchId, nPlayerId, mps.goals||0, mps.assists||0, mps.rating||0, mps.yellow_cards||0, mps.red_cards||0, mps.position||null];
         }).filter(Boolean) as any[][];
-      await batchInsert(mpsRows, 'INSERT INTO match_player_stats (match_id, player_id, goals, assists, rating, yellow_cards, red_cards)', 7);
+      await batchInsert(mpsRows, 'INSERT INTO match_player_stats (match_id, player_id, goals, assists, rating, yellow_cards, red_cards, position)', 8);
 
       // match_goals — batched
       const mgRows = (data.match_goals || [])
@@ -626,9 +629,9 @@ app.post('/api/saves/import', async (req, res) => {
           const nSnapId = snapshotIdMap[entry.snapshot_id];
           if (!nSnapId) return null;
           return [nSnapId, entry.position, entry.team_name, entry.matches_played||0, entry.wins||0, entry.draws||0, entry.losses||0,
-            entry.goals_for||0, entry.goals_against||0, entry.goal_difference||0, entry.points||0, entry.info_marker||null, entry.is_user_team||0];
+            entry.goals_for||0, entry.goals_against||0, entry.goal_difference||0, entry.points||0, entry.info_marker||null, entry.points_deduction||0, entry.deduction_reason||null];
         }).filter(Boolean) as any[][];
-      await batchInsert(lteRows, 'INSERT INTO league_table_entries (snapshot_id, position, team_name, matches_played, wins, draws, losses, goals_for, goals_against, goal_difference, points, info_marker, is_user_team)', 13);
+      await batchInsert(lteRows, 'INSERT INTO league_table_entries (snapshot_id, position, team_name, matches_played, wins, draws, losses, goals_for, goals_against, goal_difference, points, info_marker, points_deduction, deduction_reason)', 14);
 
       // team_historical_placements — batched
       const thpRows = (data.team_historical_placements || [])
@@ -1874,7 +1877,7 @@ app.post('/api/player-split', async (req, res) => {
     try {
       for (const matchId of matchIdsToMove) {
         await db.run(
-          'UPDATE match_goals SET scorer_player_id = ? WHERE scorer_player_id = ? AND match_id = ?',
+          'UPDATE match_goals SET player_id = ? WHERE player_id = ? AND match_id = ?',
           newPlayer.id, origPlayer.id, matchId
         );
         await db.run(
@@ -3053,7 +3056,7 @@ app.get('/api/seasons/:id/stats', async (req, res) => {
       currentOverallWinStreak = 0;
       currentOverallWinStreakMatches = [];
     }
-    if (m.competition === "Ligat Ha'Al") {
+    if ((LEAGUE_FORMATS as any)[m.competition]) {
       if (m.goals_for > m.goals_against) {
         currentLeagueWinStreak++;
         currentLeagueWinStreakMatches.push(matchInfo);
@@ -3297,7 +3300,7 @@ app.get('/api/seasons/:id/stats', async (req, res) => {
       bestOverallWinStreak: overallWinStreak,
       bestOverallWinStreakMatches: (() => { let best: any[] = [], curr: any[] = []; allMatches.forEach((m: any) => { if (m.goals_for > m.goals_against) { curr.push({ id: m.id, opponent: m.opponent, match_date: m.match_date, competition: m.competition, goals_for: m.goals_for, goals_against: m.goals_against }); if (curr.length > best.length) best = [...curr]; } else curr = []; }); return best; })(),
       bestLeagueWinStreak: leagueWinStreak,
-      bestLeagueWinStreakMatches: (() => { let best: any[] = [], curr: any[] = []; allMatches.filter((m: any) => m.competition === "Ligat Ha'Al").forEach((m: any) => { if (m.goals_for > m.goals_against) { curr.push({ id: m.id, opponent: m.opponent, match_date: m.match_date, competition: m.competition, goals_for: m.goals_for, goals_against: m.goals_against }); if (curr.length > best.length) best = [...curr]; } else curr = []; }); return best; })(),
+      bestLeagueWinStreakMatches: (() => { let best: any[] = [], curr: any[] = []; allMatches.filter((m: any) => !!(LEAGUE_FORMATS as any)[m.competition]).forEach((m: any) => { if (m.goals_for > m.goals_against) { curr.push({ id: m.id, opponent: m.opponent, match_date: m.match_date, competition: m.competition, goals_for: m.goals_for, goals_against: m.goals_against }); if (curr.length > best.length) best = [...curr]; } else curr = []; }); return best; })(),
       bestCleanSheetStreak: cleanSheetStreak,
       bestCleanSheetStreakMatches: (() => { let best: any[] = [], curr: any[] = []; allMatches.forEach((m: any) => { if (m.goals_against === 0) { curr.push({ id: m.id, opponent: m.opponent, match_date: m.match_date, competition: m.competition, goals_for: m.goals_for, goals_against: m.goals_against }); if (curr.length > best.length) best = [...curr]; } else curr = []; }); return best; })(),
       // Current unbeaten & scoring streaks
@@ -4468,7 +4471,7 @@ app.post('/api/upload-stats', async (req, res) => {
           m.players = m.players.filter((p: any) => !skipSet.has(p.name));
         }
         if (m.goal_events && Array.isArray(m.goal_events)) {
-          m.goal_events = m.goal_events.filter((ge: any) => !skipSet.has(ge.scorer) && !skipSet.has(ge.assister));
+          m.goal_events = m.goal_events.filter((ge: any) => !skipSet.has(ge.player_name) && !skipSet.has(ge.scorer) && !skipSet.has(ge.assist_player_name) && !skipSet.has(ge.assister));
         }
       }
     }
@@ -6055,8 +6058,8 @@ app.get('/api/teams/:teamName/overview', async (req, res) => {
       const sCleanSheets = sMatches.filter(m => m.goals_against === 0).length;
       const sWinRate = sMatches.length > 0 ? (sWins / sMatches.length) * 100 : 0;
       const sTrophies = allTrophies.filter(t => t.season_id === s.id);
-      // League-only summary (Ligat Ha'Al)
-      const sLeagueMatches = sMatches.filter(m => m.competition === "Ligat Ha'Al");
+      // League-only summary (any league competition)
+      const sLeagueMatches = sMatches.filter(m => !!(LEAGUE_FORMATS as any)[m.competition]);
       const sLeagueWins = sLeagueMatches.filter(m => m.goals_for > m.goals_against).length;
       const sLeagueDraws = sLeagueMatches.filter(m => m.goals_for === m.goals_against).length;
       const sLeagueLosses = sLeagueMatches.filter(m => m.goals_for < m.goals_against).length;
@@ -6152,7 +6155,12 @@ app.get('/api/teams/:teamName/overview', async (req, res) => {
           goalsAgainst: sLeagueGA,
           points: sLeaguePoints,
           pointsPerMatch: sLeaguePPM,
-          projectedPoints: Math.round(sLeaguePPM * 36),
+          projectedPoints: (() => {
+            const leagueComp = sLeagueMatches[0]?.competition;
+            const fmt = leagueComp ? (LEAGUE_FORMATS as any)[leagueComp] : null;
+            const totalMatchesInSeason = fmt?.totalMatches || 36;
+            return Math.round(sLeaguePPM * totalMatchesInSeason);
+          })(),
         },
         finances: (sSpent > 0 || sReceived > 0) ? { spent: sSpent, received: sReceived, net: sSpent - sReceived } : null,
         averageSquadAge,
@@ -6204,8 +6212,8 @@ app.get('/api/teams/:teamName/overview', async (req, res) => {
         if (currWinStreak > bestWinStreak) { bestWinStreak = currWinStreak; bestWinStreakMatches = [...currWinStreakMatches]; }
       } else { currWinStreak = 0; currWinStreakMatches = []; }
 
-      // League win streak (Ligat Ha'Al only)
-      if (m.competition === "Ligat Ha'Al") {
+      // League win streak (any league competition)
+      if ((LEAGUE_FORMATS as any)[m.competition]) {
         if (m.goals_for > m.goals_against) {
           currLeagueWinStreak++; currLeagueWinStreakMatches.push(info);
           if (currLeagueWinStreak > bestLeagueWinStreak) { bestLeagueWinStreak = currLeagueWinStreak; bestLeagueWinStreakMatches = [...currLeagueWinStreakMatches]; }
