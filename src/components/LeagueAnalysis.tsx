@@ -452,7 +452,7 @@ export default function LeagueAnalysis({
     if (!sortedSnapshots.some(s => s.id === selectedId)) {
       setSelectedId(latestSnapshot.id);
     }
-  }, [sortedSnapshots, selectedId, latestSnapshot]);
+  }, [sortedSnapshots, selectedId, latestSnapshot.id]);
 
   const selectedSnapshot =
     sortedSnapshots.find(s => s.id === selectedId) || latestSnapshot;

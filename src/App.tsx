@@ -691,7 +691,9 @@ function CompetitionEditor({ initial, onSave, onCancel, theme, seasons, currentS
   const copyFromSeason = async (seasonId: number) => {
     try {
       const res = await fetch(`/api/seasons/${seasonId}/competitions`);
+      if (!res.ok) return;
       const comps = await res.json();
+      if (!Array.isArray(comps)) return;
       const compNames: string[] = comps.map((c: any) => c.competition);
       if (compNames.length === 0) {
         onNotify?.({ title: 'No Competitions', message: 'No competitions found in that season', type: 'info' });
@@ -6367,9 +6369,9 @@ export default function App() {
 
             {/* Top Scorers */}
             {hofTab === 'scorers' && (() => {
-              const allScorers = hallOfFameData.topScorers.filter((p: any) => p.goals >= 50);
+              const allScorers = (hallOfFameData.topScorers || []).filter((p: any) => p.goals >= 50);
               const showAll = hofShowAll.scorers;
-              const displayed = showAll ? allScorers : hallOfFameData.topScorers.slice(0, 20);
+              const displayed = showAll ? allScorers : (hallOfFameData.topScorers || []).slice(0, 20);
               return (
               <div className="bg-[#12121c] rounded-2xl border border-gray-800 overflow-hidden">
                 <div className="px-5 py-3 border-b border-gray-800">
@@ -6412,9 +6414,9 @@ export default function App() {
 
             {/* Most Appearances */}
             {hofTab === 'appearances' && (() => {
-              const allApps = hallOfFameData.mostAppearances.filter((p: any) => p.apps >= 100);
+              const allApps = (hallOfFameData.mostAppearances || []).filter((p: any) => p.apps >= 100);
               const showAll = hofShowAll.appearances;
-              const displayed = showAll ? allApps : hallOfFameData.mostAppearances.slice(0, 20);
+              const displayed = showAll ? allApps : (hallOfFameData.mostAppearances || []).slice(0, 20);
               return (
               <div className="bg-[#12121c] rounded-2xl border border-gray-800 overflow-hidden">
                 <div className="px-5 py-3 border-b border-gray-800">
