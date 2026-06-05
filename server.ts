@@ -1874,7 +1874,7 @@ app.post('/api/player-split', async (req, res) => {
     try {
       for (const matchId of matchIdsToMove) {
         await db.run(
-          'UPDATE match_goals SET scorer_player_id = ? WHERE scorer_player_id = ? AND match_id = ?',
+          'UPDATE match_goals SET player_id = ? WHERE player_id = ? AND match_id = ?',
           newPlayer.id, origPlayer.id, matchId
         );
         await db.run(
@@ -3371,6 +3371,11 @@ app.delete('/api/seasons/:id', async (req, res) => {
       }
       await tx.run('DELETE FROM season_competitions WHERE season_id = ?', seasonId);
       await tx.run('DELETE FROM season_trophies WHERE season_id = ?', seasonId);
+      await tx.run('DELETE FROM league_table_entries WHERE snapshot_id IN (SELECT id FROM league_table_snapshots WHERE season_id = ?)', seasonId);
+      await tx.run('DELETE FROM league_table_snapshots WHERE season_id = ?', seasonId);
+      await tx.run('DELETE FROM season_league_qualifications WHERE season_id = ?', seasonId);
+      await tx.run('DELETE FROM team_season_qualifications WHERE season_id = ?', seasonId);
+      await tx.run('DELETE FROM team_historical_placements WHERE season_id = ?', seasonId);
       await tx.run('DELETE FROM seasons WHERE id = ?', seasonId);
     });
     res.json({ success: true });
