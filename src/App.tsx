@@ -538,7 +538,8 @@ const getSeasonMood = (trophyCount: number, pos?: number, isEnded?: boolean, tea
   const tc = teamColor || '#34d399';
   if (trophyCount >= 3) return { color: tc, label: 'TREBLE WINNERS' };
   if (trophyCount >= 2) return { color: tc, label: 'DOUBLE WINNERS' };
-  if (pos === 1 || trophyCount >= 1) return { color: tc, label: trophyCount > 0 ? 'CHAMPIONS' : 'CUP WINNERS' };
+  if (pos === 1) return { color: tc, label: 'CHAMPIONS' };
+  if (trophyCount >= 1) return { color: tc, label: 'CUP WINNERS' };
   if (pos && pos <= 3) return { color: '#94a3b8', label: `${pos}${['','st','nd','rd'][pos] || 'th'} PLACE` };
   if (pos && pos <= 6) return { color: '#6b7280', label: `${pos}th PLACE` };
   if (isEnded) return { color: '#6b7280', label: 'SEASON ENDED' };
@@ -3543,7 +3544,7 @@ export default function App() {
       m.match_date || '', m.opponent, m.competition, m.goals_for, m.goals_against,
       m.venue || 'home', m.possession, m.xg, m.total_shots || 0, m.shots_on_target || 0, m.pass_accuracy || 0,
     ]);
-    const csv = [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
+    const csv = [headers.join(','), ...rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(','))].join('\n');
     const blob = new Blob([csv], { type: 'text/csv' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
@@ -5215,6 +5216,7 @@ export default function App() {
                 setNotificationModal({
                   title: 'Cloud Sync',
                   message: 'Push local data to cloud or pull from cloud?',
+                  type: 'info',
                   showCancel: true,
                   confirmLabel: 'Push to Cloud',
                   onConfirm: () => { setNotificationModal(null); pushToCloud(); },
@@ -5358,6 +5360,7 @@ export default function App() {
                 setNotificationModal({
                   title: 'Backup',
                   message: 'Would you like to export (download) or import (upload) a backup file?',
+                  type: 'info',
                   showCancel: true,
                   confirmLabel: 'Export',
                   onConfirm: () => { setNotificationModal(null); handleExport(); },
@@ -5420,6 +5423,7 @@ export default function App() {
                       setNotificationModal({
                         title: 'Cloud Sync',
                         message: 'Push local data to cloud or pull from cloud?',
+                        type: 'info',
                         showCancel: true,
                         confirmLabel: 'Push to Cloud',
                         onConfirm: () => { setNotificationModal(null); pushToCloud(); },
