@@ -3020,11 +3020,11 @@ app.get('/api/seasons/:id/stats', async (req, res) => {
     let period: string;
     if (min <= 15) period = '0-15';
     else if (min <= 30) period = '15-30';
-    else if (min < 45) period = '30-45';
+    else if (min <= 45) period = '30-45';
     else if (min <= 48) period = '45+';
     else if (min <= 60) period = '45-60';
     else if (min <= 75) period = '60-75';
-    else if (min < 90) period = '75-90';
+    else if (min <= 90) period = '75-90';
     else period = '90+';
     goalTiming[period]++;
     goalTimingDetails[period].push(detail);
@@ -4299,7 +4299,6 @@ app.post('/api/upload-stats', async (req, res) => {
       // been missed in the players list (e.g. Claude listed them only in the timeline)
       if (data.goal_events && Array.isArray(data.goal_events)) {
         for (const ge of data.goal_events) {
-          if (ge.scorer && !ge.is_own_goal) allPlayerNames.add(ge.scorer);
           if (ge.player_name && !ge.is_own_goal) allPlayerNames.add(ge.player_name);
           if (ge.assist_player_name) allPlayerNames.add(ge.assist_player_name);
         }
@@ -4372,8 +4371,8 @@ app.post('/api/upload-stats', async (req, res) => {
           }
           if (m.goal_events) {
             for (const ge of m.goal_events) {
-              if (ge.scorer === oldName) ge.scorer = newName;
-              if (ge.assister === oldName) ge.assister = newName;
+              if (ge.player_name === oldName) ge.player_name = newName;
+              if (ge.assist_player_name === oldName) ge.assist_player_name = newName;
             }
           }
         }
@@ -4418,7 +4417,7 @@ app.post('/api/upload-stats', async (req, res) => {
         }
         for (const m of matchesArray) {
           if (m.players) { for (const p of m.players) { if (p.name === oldName) p.name = newName; } }
-          if (m.goal_events) { for (const ge of m.goal_events) { if (ge.player_name === oldName) ge.player_name = newName; if (ge.scorer === oldName) ge.scorer = newName; if (ge.assist_player_name === oldName) ge.assist_player_name = newName; } }
+          if (m.goal_events) { for (const ge of m.goal_events) { if (ge.player_name === oldName) ge.player_name = newName; if (ge.assist_player_name === oldName) ge.assist_player_name = newName; } }
         }
       }
     }
@@ -4444,7 +4443,7 @@ app.post('/api/upload-stats', async (req, res) => {
           }
           for (const m of matchesArray) {
             if (m.players) { for (const p of m.players) { if (p.name === name) p.name = resolvedName; } }
-            if (m.goal_events) { for (const ge of m.goal_events) { if (ge.player_name === name) ge.player_name = resolvedName; if (ge.scorer === name) ge.scorer = resolvedName; if (ge.assist_player_name === name) ge.assist_player_name = resolvedName; } }
+            if (m.goal_events) { for (const ge of m.goal_events) { if (ge.player_name === name) ge.player_name = resolvedName; if (ge.assist_player_name === name) ge.assist_player_name = resolvedName; } }
           }
         }
       }
@@ -4468,7 +4467,7 @@ app.post('/api/upload-stats', async (req, res) => {
           m.players = m.players.filter((p: any) => !skipSet.has(p.name));
         }
         if (m.goal_events && Array.isArray(m.goal_events)) {
-          m.goal_events = m.goal_events.filter((ge: any) => !skipSet.has(ge.scorer) && !skipSet.has(ge.assister));
+          m.goal_events = m.goal_events.filter((ge: any) => !skipSet.has(ge.player_name) && !skipSet.has(ge.assist_player_name));
         }
       }
     }
@@ -4542,9 +4541,7 @@ app.post('/api/upload-stats', async (req, res) => {
         if (m.goal_events) {
           for (const ge of m.goal_events) {
             if (ge.player_name === ocrName) ge.player_name = resolvedName;
-            if (ge.scorer === ocrName) ge.scorer = resolvedName;
             if (ge.assist_player_name === ocrName) ge.assist_player_name = resolvedName;
-            if (ge.assister === ocrName) ge.assister = resolvedName;
           }
         }
       }
@@ -4734,7 +4731,7 @@ app.post('/api/upload-stats', async (req, res) => {
       if (seasonIds.length > 0) {
         const ph = seasonIds.map(() => '?').join(',');
         const sIds = seasonIds.map((s: any) => s.id);
-        const insertedMatchIds = insertedMatches.map((m: any) => m.id);
+        const insertedMatchIds = insertedMatchData.map((m: any) => m.matchId);
         if (insertedMatchIds.length > 0) {
           const mph = insertedMatchIds.map(() => '?').join(',');
           for (const [playerName, playerId] of playerIdMap.entries()) {

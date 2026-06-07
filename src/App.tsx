@@ -497,7 +497,7 @@ function TeamBadge({ teamName, teamColor, size = 64, glow = false, spin = false,
   const shortName = teamName ? getTeamShortName(teamName) : 'FM';
   const isMaccabi = teamName?.includes('מכבי') || teamName?.includes('Maccabi');
 
-  useEffect(() => { setImgSrc(logos?.[0] || null); setUrlIdx(0); setFailed(false); }, [teamName]);
+  useEffect(() => { setImgSrc(logos?.[0] || null); setUrlIdx(0); setFailed(false); }, [teamName, logos]);
 
   const tryNext = () => {
     const next = urlIdx + 1;
@@ -3775,7 +3775,7 @@ export default function App() {
   };
 
   const compressImageFile = (file: File): Promise<string> => {
-    return new Promise<string>((resolve) => {
+    return new Promise<string>((resolve, reject) => {
       const reader = new FileReader();
       reader.onloadend = () => {
         const img = new window.Image();
@@ -3808,8 +3808,10 @@ export default function App() {
             resolve(reader.result as string);
           }
         };
+        img.onerror = () => reject(new Error(`Failed to load image: ${file.name}`));
         img.src = reader.result as string;
       };
+      reader.onerror = () => reject(new Error(`Failed to read file: ${file.name}`));
       reader.readAsDataURL(file);
     });
   };
@@ -3825,6 +3827,9 @@ export default function App() {
     const filesToProcess = imageFiles.slice(0, remainingSlots);
     Promise.all(filesToProcess.map(compressImageFile)).then(newImages => {
       setUploadImages(prev => [...prev, ...newImages]);
+    }).catch(err => {
+      console.error('Image compression failed:', err);
+      setNotificationModal({ title: 'Image Error', message: 'Failed to process one or more images. Please try again.', type: 'error' });
     });
   };
 
