@@ -460,10 +460,12 @@ app.get('/api/saves/:saveId/export', async (req, res) => {
         leagueTableEntries = await db.all(`SELECT * FROM league_table_entries WHERE snapshot_id IN (${snapIds.map(() => '?').join(',')})`, ...snapIds) as any[];
       }
     }
-    let teamPlacements: any[] = [];
+    let teamPlacements: any[] = [], seasonLeagueQuals: any[] = [], teamSeasonQuals: any[] = [];
     if (seasonIds.length) {
       const ph = seasonIds.map(() => '?').join(',');
       teamPlacements = await db.all(`SELECT * FROM team_historical_placements WHERE season_id IN (${ph})`, ...seasonIds) as any[];
+      seasonLeagueQuals = await db.all(`SELECT * FROM season_league_qualifications WHERE season_id IN (${ph})`, ...seasonIds) as any[];
+      teamSeasonQuals = await db.all(`SELECT * FROM team_season_qualifications WHERE season_id IN (${ph})`, ...seasonIds) as any[];
     }
     const hofEntries = await db.all(
       `SELECT * FROM hall_of_fame WHERE team_name IN (${tenures.map(() => '?').join(',')})`,
@@ -477,6 +479,8 @@ app.get('/api/saves/:saveId/export', async (req, res) => {
       season_trophies: seasonTrophies, hall_of_fame: hofEntries,
       league_table_snapshots: leagueTableSnapshots, league_table_entries: leagueTableEntries,
       team_historical_placements: teamPlacements,
+      season_league_qualifications: seasonLeagueQuals,
+      team_season_qualifications: teamSeasonQuals,
     };
     res.setHeader('Content-Disposition', `attachment; filename=fm_save_${save.name.replace(/\s+/g, '_')}_${new Date().toISOString().slice(0, 10)}.json`);
     res.json(data);
@@ -635,6 +639,18 @@ app.post('/api/saves/import', async (req, res) => {
         .map((p: any) => { const nId = seasonIdMap[p.season_id]; return nId ? [nId, p.team_name, p.division||null, p.position||null, p.notes||null] : null; })
         .filter(Boolean) as any[][];
       await batchInsert(thpRows, 'INSERT INTO team_historical_placements (season_id, team_name, division, position, notes)', 5);
+
+      // season_league_qualifications — batched
+      const slqRows = (data.season_league_qualifications || [])
+        .map((q: any) => { const nId = seasonIdMap[q.season_id]; return nId ? [nId, q.position, q.competition] : null; })
+        .filter(Boolean) as any[][];
+      await batchInsert(slqRows, 'INSERT OR IGNORE INTO season_league_qualifications (season_id, position, competition)', 3);
+
+      // team_season_qualifications — batched
+      const tsqRows = (data.team_season_qualifications || [])
+        .map((q: any) => { const nId = seasonIdMap[q.season_id]; return nId ? [nId, q.team_name, q.competition] : null; })
+        .filter(Boolean) as any[][];
+      await batchInsert(tsqRows, 'INSERT OR IGNORE INTO team_season_qualifications (season_id, team_name, competition)', 3);
     });
 
     res.json({ success: true, saveId: newSaveId, seasons: Object.keys(seasonIdMap).length, matches: Object.keys(matchIdMap).length });
@@ -1874,7 +1890,7 @@ app.post('/api/player-split', async (req, res) => {
     try {
       for (const matchId of matchIdsToMove) {
         await db.run(
-          'UPDATE match_goals SET scorer_player_id = ? WHERE scorer_player_id = ? AND match_id = ?',
+          'UPDATE match_goals SET player_id = ? WHERE player_id = ? AND match_id = ?',
           newPlayer.id, origPlayer.id, matchId
         );
         await db.run(

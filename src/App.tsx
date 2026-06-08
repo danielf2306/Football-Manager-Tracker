@@ -2533,15 +2533,16 @@ export default function App() {
         body: JSON.stringify({ archived }),
       });
       if (!res.ok) throw new Error((await res.json()).error);
-      setSaves(prev => prev.map(s => s.id === saveId ? { ...s, is_archived: archived ? 1 : 0 } : s));
-      // If we just archived the currently-active save, hand control to another
-      // non-archived save so the app doesn't end up "main-less".
-      if (archived && selectedSave?.id === saveId) {
-        const next = saves.find(s => s.id !== saveId && !s.is_archived);
-        setSelectedSeason(null);
-        setTeamOverviewData(null);
-        setSelectedSave(next || null);
-      }
+      setSaves(prev => {
+        const updated = prev.map(s => s.id === saveId ? { ...s, is_archived: archived ? 1 : 0 } : s);
+        if (archived && selectedSave?.id === saveId) {
+          const next = updated.find(s => s.id !== saveId && !s.is_archived);
+          setSelectedSeason(null);
+          setTeamOverviewData(null);
+          setSelectedSave(next || null);
+        }
+        return updated;
+      });
       fetchOverviewStats();
     } catch (err) {
       console.error('Failed to archive save:', err);

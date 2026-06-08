@@ -1813,9 +1813,6 @@ async function runDataMigrations(db: Db): Promise<void> {
       await db.run('UPDATE seasons SET league_name = ? WHERE league_name = ?', to, from);
     } catch (e: any) { /* ignore */ }
     try {
-      await db.run('UPDATE league_table_snapshots SET competition = ? WHERE competition = ?', to, from);
-    } catch (e: any) { /* ignore */ }
-    try {
       await db.run('UPDATE OR IGNORE season_league_qualifications SET competition = ? WHERE competition = ?', to, from);
       await db.run('DELETE FROM season_league_qualifications WHERE competition = ?', from);
     } catch (e: any) { /* ignore */ }
