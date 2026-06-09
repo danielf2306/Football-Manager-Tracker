@@ -1,0 +1,639 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>FM Tracker — Design v2 (Sketch)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+  <style>
+    body { font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
+    .phone {
+      width: 360px;
+      height: 740px;
+      border-radius: 38px;
+      background: #0a0a15;
+      box-shadow: 0 0 0 10px #1c1c28, 0 30px 60px -20px rgba(0,0,0,0.6);
+      overflow: hidden;
+      position: relative;
+      direction: ltr;
+    }
+    .phone::before {
+      content: "";
+      position: absolute;
+      top: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 100px;
+      height: 26px;
+      background: #1c1c28;
+      border-radius: 14px;
+      z-index: 20;
+    }
+    .phone-inner {
+      width: 100%;
+      height: 100%;
+      overflow-y: auto;
+      padding-top: 50px;
+      padding-bottom: 86px;
+      scrollbar-width: none;
+    }
+    .phone-inner::-webkit-scrollbar { display: none; }
+    .phone-nav {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: 78px;
+      background: rgba(10,10,21,0.85);
+      backdrop-filter: blur(20px);
+      border-top: 1px solid rgba(255,255,255,0.06);
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      padding: 8px 0 24px;
+      z-index: 10;
+    }
+    .nav-btn { display:flex; flex-direction:column; align-items:center; gap:4px; color:#6b7280; font-size:10px; }
+    .nav-btn.active { color:#3b82f6; }
+    .sparkline-track { background: linear-gradient(90deg, #3b82f6 0%, #3b82f6 var(--p,50%), rgba(255,255,255,0.08) var(--p,50%)); }
+    .ring-bg { background: conic-gradient(#10b981 0% var(--p,72%), rgba(255,255,255,0.06) var(--p,72%) 100%); }
+    [data-lucide] { width: 1em; height: 1em; }
+  </style>
+</head>
+<body class="bg-[#0e0e18] text-gray-200">
+
+<!-- ─── Intro (RTL Hebrew) ──────────────────────────────────────────────── -->
+<section class="max-w-3xl mx-auto px-6 py-12">
+  <p class="text-xs uppercase tracking-widest text-blue-400 mb-3">FM Tracker · Redesign Sketch</p>
+  <h1 class="text-3xl sm:text-4xl font-bold text-white mb-6">כיוון עיצובי חדש</h1>
+  <p class="text-gray-400 leading-relaxed mb-8">
+    הסקיצה הזו מציעה ארכיטקטורה מחודשת לאפליקציה, מבוססת על מה שראיתי בקוד ובדפדוף איתך הערב.
+    כל מה שמופיע למטה הוא הצעה — אפשר לאמץ בשלמותו, חלקית, או להשתמש בו כנקודת זינוק לדיון.
+  </p>
+
+  <div class="grid sm:grid-cols-2 gap-4 mb-12">
+    <div class="bg-[#12121c] rounded-2xl border border-gray-800 p-5">
+      <p class="text-rose-400 text-xs uppercase font-semibold mb-2">בעיות שזיהיתי במצב הנוכחי</p>
+      <ul class="text-sm space-y-2 text-gray-300 list-disc pr-5">
+        <li>סקרול ארוך אחד עם ~30 קטעים, חבויים תחת קטגוריות מתקפלות. הקלטה לא הציגה את ה-Partnerships בגלל הבאדג' המבלבל.</li>
+        <li>צ'ארטים של Recharts לא תמיד מקבלים גובה, יוצרים אזהרות וריצוד במובייל.</li>
+        <li>פרופיל שחקן הוא מודאל ארוך עם הרבה תתי-מודולים מעורבבים (פוזיציה, חולצה, העברות, סטטים פיקטיביים+אמיתיים, אגדה, פרישה).</li>
+        <li>קשה להבחין במבט אחד בין שמירות, בין עונות, בין תקופות.</li>
+      </ul>
+    </div>
+    <div class="bg-[#12121c] rounded-2xl border border-gray-800 p-5">
+      <p class="text-emerald-400 text-xs uppercase font-semibold mb-2">העקרונות מאחורי הכיוון החדש</p>
+      <ul class="text-sm space-y-2 text-gray-300 list-disc pr-5">
+        <li><b>ניווט תחתון</b> במקום סקרול אחד — Dashboard / Squad / Matches / Records / Saves.</li>
+        <li><b>Hero metrics</b> במספרים גדולים בראש כל מסך, פחות צ'ארטים מסובכים.</li>
+        <li>פרופיל שחקן מתחלק ל-<b>טאבים פנימיים</b>: Stats / Transfers / History.</li>
+        <li><b>סינון קבוע</b> בראש (Season + Competition) במקום למצוא אותו פעם בעמוד.</li>
+        <li>פחות donut/pie — יותר <b>bars אופקיים</b> ו-<b>sparklines</b> שעובדים מצוין על מובייל.</li>
+        <li>הגדלת מרווח לבן, היררכיית טיפוגרפיה ברורה (מספר ענק / תווית קטנה).</li>
+      </ul>
+    </div>
+  </div>
+
+  <p class="text-xs text-gray-500">למטה: 4 מסכים מוצעים ב-iPhone frame. הדאטה דמה אך מבוססת על שמירת לסטר 25/26 שלך.</p>
+</section>
+
+<!-- ─── Mockup Strip ────────────────────────────────────────────────────── -->
+<section class="px-6 pb-20" dir="ltr">
+  <div class="max-w-[1800px] mx-auto flex flex-wrap gap-10 justify-center">
+
+    <!-- ─── 1. DASHBOARD ───────────────────────────────────────────────── -->
+    <div class="flex flex-col items-center gap-3">
+      <div class="phone">
+        <div class="phone-inner">
+
+          <!-- Save header -->
+          <div class="px-5 pt-2 pb-4 border-b border-gray-800">
+            <div class="flex items-center justify-between">
+              <div>
+                <p class="text-[10px] uppercase tracking-wider text-gray-500">Active Save</p>
+                <h2 class="text-lg font-bold text-white">Leicester City</h2>
+              </div>
+              <div class="flex items-center gap-2">
+                <button class="w-8 h-8 rounded-full bg-gray-800 flex items-center justify-center text-gray-400">
+                  <i data-lucide="bell" class="text-sm"></i>
+                </button>
+                <button class="w-8 h-8 rounded-full bg-gray-800 flex items-center justify-center text-gray-400">
+                  <i data-lucide="settings" class="text-sm"></i>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Sticky filter chips -->
+          <div class="px-5 pt-3 pb-2 flex gap-2 overflow-x-auto">
+            <div class="px-3 py-1.5 rounded-full bg-blue-500/20 border border-blue-500/40 text-blue-300 text-xs font-semibold whitespace-nowrap flex items-center gap-1">
+              <i data-lucide="calendar" class="text-[10px]"></i> 25/26 Season
+            </div>
+            <div class="px-3 py-1.5 rounded-full bg-gray-800 text-gray-400 text-xs whitespace-nowrap">All competitions</div>
+            <div class="px-3 py-1.5 rounded-full bg-gray-800 text-gray-400 text-xs whitespace-nowrap">+ Filters</div>
+          </div>
+
+          <!-- Hero stat row -->
+          <div class="px-5 mt-4 grid grid-cols-2 gap-3">
+            <div class="bg-[#12121c] rounded-2xl p-4 border border-gray-800">
+              <p class="text-[10px] uppercase text-gray-500 tracking-wider mb-1">League Position</p>
+              <p class="text-3xl font-bold text-white">3<span class="text-sm text-gray-500 font-normal">rd</span></p>
+              <p class="text-xs text-emerald-400 mt-1 flex items-center gap-1">
+                <i data-lucide="trending-up"></i> +2 since last month
+              </p>
+            </div>
+            <div class="bg-[#12121c] rounded-2xl p-4 border border-gray-800">
+              <p class="text-[10px] uppercase text-gray-500 tracking-wider mb-1">Form (last 5)</p>
+              <div class="flex gap-1 mt-2">
+                <span class="w-6 h-6 rounded bg-emerald-500/20 text-emerald-400 text-[10px] font-bold flex items-center justify-center">W</span>
+                <span class="w-6 h-6 rounded bg-emerald-500/20 text-emerald-400 text-[10px] font-bold flex items-center justify-center">W</span>
+                <span class="w-6 h-6 rounded bg-amber-500/20 text-amber-400 text-[10px] font-bold flex items-center justify-center">D</span>
+                <span class="w-6 h-6 rounded bg-emerald-500/20 text-emerald-400 text-[10px] font-bold flex items-center justify-center">W</span>
+                <span class="w-6 h-6 rounded bg-rose-500/20 text-rose-400 text-[10px] font-bold flex items-center justify-center">L</span>
+              </div>
+              <p class="text-xs text-gray-500 mt-2">10 pts of 15</p>
+            </div>
+          </div>
+
+          <!-- Last match -->
+          <div class="px-5 mt-4">
+            <p class="text-[10px] uppercase tracking-wider text-gray-500 mb-2 flex items-center gap-1">
+              <i data-lucide="flag"></i> Last Match
+            </p>
+            <div class="bg-gradient-to-br from-[#12121c] to-[#0f0f18] rounded-2xl border border-gray-800 p-4">
+              <div class="flex items-center justify-between mb-3">
+                <div class="text-center flex-1">
+                  <p class="text-xs text-gray-400">Leicester</p>
+                  <p class="text-3xl font-bold text-white mt-1">3</p>
+                </div>
+                <div class="text-gray-600 text-xs">FT</div>
+                <div class="text-center flex-1">
+                  <p class="text-xs text-gray-400">Arsenal</p>
+                  <p class="text-3xl font-bold text-gray-500 mt-1">1</p>
+                </div>
+              </div>
+              <div class="flex items-center justify-between text-[10px] text-gray-500">
+                <span>Premier League · 14 Apr</span>
+                <span class="text-emerald-400 flex items-center gap-1"><i data-lucide="star"></i> Toklomati 2G 1A</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Top contributor card -->
+          <div class="px-5 mt-4">
+            <p class="text-[10px] uppercase tracking-wider text-gray-500 mb-2 flex items-center gap-1">
+              <i data-lucide="trophy"></i> Top Contributor
+            </p>
+            <div class="bg-[#12121c] rounded-2xl border border-gray-800 p-4 flex items-center gap-3">
+              <div class="w-12 h-12 rounded-full ring-bg" style="--p:72%">
+                <div class="w-full h-full rounded-full bg-[#0a0a15] flex items-center justify-center -m-px">
+                  <span class="text-sm font-bold text-white">TK</span>
+                </div>
+              </div>
+              <div class="flex-1">
+                <p class="text-sm font-semibold text-white">Toklomati</p>
+                <p class="text-[10px] text-gray-500">ST · 27 apps</p>
+              </div>
+              <div class="text-right">
+                <p class="text-2xl font-bold text-emerald-400">18</p>
+                <p class="text-[10px] text-gray-500">G+A</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Monthly form sparkline -->
+          <div class="px-5 mt-4">
+            <p class="text-[10px] uppercase tracking-wider text-gray-500 mb-2 flex items-center gap-1">
+              <i data-lucide="activity"></i> Form Trend
+            </p>
+            <div class="bg-[#12121c] rounded-2xl border border-gray-800 p-4">
+              <div class="flex items-end gap-1.5 h-16">
+                <div class="flex-1 bg-emerald-500/60 rounded-t" style="height:60%"></div>
+                <div class="flex-1 bg-emerald-500/60 rounded-t" style="height:80%"></div>
+                <div class="flex-1 bg-amber-500/60 rounded-t" style="height:40%"></div>
+                <div class="flex-1 bg-emerald-500/60 rounded-t" style="height:70%"></div>
+                <div class="flex-1 bg-emerald-500/60 rounded-t" style="height:90%"></div>
+                <div class="flex-1 bg-rose-500/60 rounded-t" style="height:25%"></div>
+                <div class="flex-1 bg-emerald-500/60 rounded-t" style="height:85%"></div>
+                <div class="flex-1 bg-emerald-500/60 rounded-t" style="height:75%"></div>
+              </div>
+              <div class="flex justify-between text-[9px] text-gray-600 mt-2">
+                <span>Sep</span><span>Oct</span><span>Nov</span><span>Dec</span><span>Jan</span><span>Feb</span><span>Mar</span><span>Apr</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Quick upload -->
+          <div class="px-5 mt-4">
+            <button class="w-full py-3 rounded-2xl border-2 border-dashed border-gray-700 text-gray-400 text-sm flex items-center justify-center gap-2">
+              <i data-lucide="camera"></i> Upload match screenshots
+            </button>
+          </div>
+
+        </div>
+        <!-- Bottom nav -->
+        <div class="phone-nav">
+          <div class="nav-btn active"><i data-lucide="home"></i><span>Home</span></div>
+          <div class="nav-btn"><i data-lucide="users"></i><span>Squad</span></div>
+          <div class="nav-btn"><i data-lucide="list"></i><span>Matches</span></div>
+          <div class="nav-btn"><i data-lucide="award"></i><span>Records</span></div>
+          <div class="nav-btn"><i data-lucide="folder"></i><span>Saves</span></div>
+        </div>
+      </div>
+      <p class="text-xs text-gray-500 max-w-[360px] text-center">
+        <b class="text-gray-300">Dashboard</b> — מספרים גדולים, last match בולט, sparkline במקום donut, וניווט תחתון קבוע. הסינון (Season / Comp) חי תמיד למעלה.
+      </p>
+    </div>
+
+    <!-- ─── 2. SQUAD ───────────────────────────────────────────────────── -->
+    <div class="flex flex-col items-center gap-3">
+      <div class="phone">
+        <div class="phone-inner">
+
+          <div class="px-5 pt-2 pb-3 border-b border-gray-800">
+            <div class="flex items-center justify-between">
+              <h2 class="text-lg font-bold text-white">Squad</h2>
+              <button class="text-blue-400 text-sm flex items-center gap-1"><i data-lucide="filter"></i> Filter</button>
+            </div>
+          </div>
+
+          <!-- Filter chip row -->
+          <div class="px-5 pt-3 pb-2 flex gap-2 overflow-x-auto">
+            <div class="px-3 py-1.5 rounded-full bg-blue-500/20 border border-blue-500/40 text-blue-300 text-xs font-semibold whitespace-nowrap">All</div>
+            <div class="px-3 py-1.5 rounded-full bg-gray-800 text-gray-400 text-xs whitespace-nowrap">GK</div>
+            <div class="px-3 py-1.5 rounded-full bg-gray-800 text-gray-400 text-xs whitespace-nowrap">DEF</div>
+            <div class="px-3 py-1.5 rounded-full bg-gray-800 text-gray-400 text-xs whitespace-nowrap">MID</div>
+            <div class="px-3 py-1.5 rounded-full bg-gray-800 text-gray-400 text-xs whitespace-nowrap">ATT</div>
+          </div>
+
+          <!-- Sort row -->
+          <div class="px-5 pt-1 pb-2 flex items-center justify-between text-[10px] text-gray-500">
+            <span>22 players</span>
+            <button class="flex items-center gap-1"><span>By G+A</span><i data-lucide="arrow-down"></i></button>
+          </div>
+
+          <!-- Player rows -->
+          <div class="px-3 mt-1 space-y-1">
+            <!-- row -->
+            <div class="px-3 py-2.5 rounded-xl hover:bg-gray-800/30 flex items-center gap-3">
+              <span class="text-xs text-gray-600 w-4">1</span>
+              <div class="w-9 h-9 rounded-full bg-emerald-500/20 flex items-center justify-center text-xs font-bold text-emerald-300">TK</div>
+              <div class="flex-1 min-w-0">
+                <p class="text-sm text-white font-medium">Toklomati</p>
+                <p class="text-[10px] text-gray-500">ST · 27 apps · 7.42 rating</p>
+              </div>
+              <div class="text-right">
+                <p class="text-base font-bold text-white">12<span class="text-gray-500 font-normal">G</span> · 6<span class="text-gray-500 font-normal">A</span></p>
+                <div class="flex items-center gap-1 justify-end mt-0.5">
+                  <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                  <span class="text-[9px] text-emerald-400">Hot streak</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="px-3 py-2.5 rounded-xl flex items-center gap-3 bg-blue-500/5 border border-blue-500/20">
+              <span class="text-xs text-gray-600 w-4">2</span>
+              <div class="w-9 h-9 rounded-full bg-blue-500/20 flex items-center justify-center text-xs font-bold text-blue-300">VD</div>
+              <div class="flex-1 min-w-0">
+                <p class="text-sm text-white font-medium">Vardy</p>
+                <p class="text-[10px] text-gray-500">ST · 24 apps · 7.18 rating</p>
+              </div>
+              <div class="text-right">
+                <p class="text-base font-bold text-white">9<span class="text-gray-500 font-normal">G</span> · 4<span class="text-gray-500 font-normal">A</span></p>
+              </div>
+            </div>
+
+            <div class="px-3 py-2.5 rounded-xl flex items-center gap-3">
+              <span class="text-xs text-gray-600 w-4">3</span>
+              <div class="w-9 h-9 rounded-full bg-amber-500/20 flex items-center justify-center text-xs font-bold text-amber-300">NM</div>
+              <div class="flex-1 min-w-0">
+                <p class="text-sm text-white font-medium">Ndidi</p>
+                <p class="text-[10px] text-gray-500">CDM · 26 apps · 7.05 rating</p>
+              </div>
+              <div class="text-right">
+                <p class="text-base font-bold text-white">4<span class="text-gray-500 font-normal">G</span> · 8<span class="text-gray-500 font-normal">A</span></p>
+              </div>
+            </div>
+
+            <div class="px-3 py-2.5 rounded-xl flex items-center gap-3">
+              <span class="text-xs text-gray-600 w-4">4</span>
+              <div class="w-9 h-9 rounded-full bg-amber-500/20 flex items-center justify-center text-xs font-bold text-amber-300">SD</div>
+              <div class="flex-1 min-w-0">
+                <p class="text-sm text-white font-medium">Soumaré</p>
+                <p class="text-[10px] text-gray-500">CM · 23 apps · 6.92 rating</p>
+              </div>
+              <div class="text-right">
+                <p class="text-base font-bold text-white">3<span class="text-gray-500 font-normal">G</span> · 7<span class="text-gray-500 font-normal">A</span></p>
+              </div>
+            </div>
+
+            <div class="px-3 py-2.5 rounded-xl flex items-center gap-3">
+              <span class="text-xs text-gray-600 w-4">5</span>
+              <div class="w-9 h-9 rounded-full bg-rose-500/20 flex items-center justify-center text-xs font-bold text-rose-300">JF</div>
+              <div class="flex-1 min-w-0">
+                <p class="text-sm text-white font-medium">Faes</p>
+                <p class="text-[10px] text-gray-500">CB · 25 apps · 6.88 rating</p>
+              </div>
+              <div class="text-right">
+                <p class="text-base font-bold text-white">2<span class="text-gray-500 font-normal">G</span> · 1<span class="text-gray-500 font-normal">A</span></p>
+              </div>
+            </div>
+
+            <div class="px-3 py-2.5 rounded-xl flex items-center gap-3 opacity-50">
+              <span class="text-xs text-gray-600 w-4">6</span>
+              <div class="w-9 h-9 rounded-full bg-gray-700 flex items-center justify-center text-xs font-bold text-gray-400">HW</div>
+              <div class="flex-1 min-w-0">
+                <p class="text-sm text-white font-medium">Hermansen</p>
+                <p class="text-[10px] text-gray-500">GK · 27 apps · Loaned</p>
+              </div>
+              <div class="text-right">
+                <p class="text-[10px] text-gray-500">12 clean sheets</p>
+              </div>
+            </div>
+          </div>
+
+        </div>
+        <div class="phone-nav">
+          <div class="nav-btn"><i data-lucide="home"></i><span>Home</span></div>
+          <div class="nav-btn active"><i data-lucide="users"></i><span>Squad</span></div>
+          <div class="nav-btn"><i data-lucide="list"></i><span>Matches</span></div>
+          <div class="nav-btn"><i data-lucide="award"></i><span>Records</span></div>
+          <div class="nav-btn"><i data-lucide="folder"></i><span>Saves</span></div>
+        </div>
+      </div>
+      <p class="text-xs text-gray-500 max-w-[360px] text-center">
+        <b class="text-gray-300">Squad</b> — שורות שטוחות במקום טבלאות. סינון מהיר לפוזיציה, מיון בלחיצה. סטטוס שחקן (Hot streak / Loaned / Retired) מקבל אינדיקטור צבע.
+      </p>
+    </div>
+
+    <!-- ─── 3. PLAYER PROFILE ──────────────────────────────────────────── -->
+    <div class="flex flex-col items-center gap-3">
+      <div class="phone">
+        <div class="phone-inner">
+
+          <!-- Back -->
+          <div class="px-5 pt-2 pb-2 flex items-center justify-between">
+            <button class="text-blue-400 text-sm flex items-center gap-1"><i data-lucide="chevron-left"></i> Squad</button>
+            <button class="text-blue-400 text-sm"><i data-lucide="more-vertical"></i></button>
+          </div>
+
+          <!-- Hero -->
+          <div class="px-5 mt-2 flex items-center gap-4">
+            <div class="w-16 h-16 rounded-2xl bg-emerald-500/20 flex items-center justify-center text-xl font-bold text-emerald-300">TK</div>
+            <div class="flex-1">
+              <p class="text-xl font-bold text-white">Toklomati</p>
+              <p class="text-xs text-gray-500">22yo · ST <span class="text-gray-700">·</span> LW, CF, RW</p>
+              <p class="text-[10px] text-gray-600 mt-1">Leicester City · 25/26 Season</p>
+            </div>
+          </div>
+
+          <!-- Vital stats -->
+          <div class="px-5 mt-5 grid grid-cols-4 gap-2">
+            <div class="text-center">
+              <p class="text-2xl font-bold text-white">27</p>
+              <p class="text-[9px] text-gray-500 uppercase tracking-wider mt-0.5">Apps</p>
+            </div>
+            <div class="text-center">
+              <p class="text-2xl font-bold text-emerald-400">12</p>
+              <p class="text-[9px] text-gray-500 uppercase tracking-wider mt-0.5">Goals</p>
+            </div>
+            <div class="text-center">
+              <p class="text-2xl font-bold text-blue-400">6</p>
+              <p class="text-[9px] text-gray-500 uppercase tracking-wider mt-0.5">Assists</p>
+            </div>
+            <div class="text-center">
+              <p class="text-2xl font-bold text-amber-400">7.42</p>
+              <p class="text-[9px] text-gray-500 uppercase tracking-wider mt-0.5">Rating</p>
+            </div>
+          </div>
+
+          <!-- Tabs -->
+          <div class="mt-6 px-5 border-b border-gray-800 flex gap-6 text-xs">
+            <button class="pb-3 text-white border-b-2 border-blue-500 font-semibold">Stats</button>
+            <button class="pb-3 text-gray-500">Transfers</button>
+            <button class="pb-3 text-gray-500">History</button>
+            <button class="pb-3 text-gray-500">Records</button>
+          </div>
+
+          <!-- Form sparkline -->
+          <div class="px-5 mt-4">
+            <p class="text-[10px] uppercase tracking-wider text-gray-500 mb-2">Last 8 matches · rating</p>
+            <div class="bg-[#12121c] rounded-xl border border-gray-800 p-3">
+              <div class="flex items-end gap-1.5 h-12">
+                <div class="flex-1 bg-blue-500/40 rounded-t" style="height:70%"></div>
+                <div class="flex-1 bg-blue-500/40 rounded-t" style="height:85%"></div>
+                <div class="flex-1 bg-blue-500/40 rounded-t" style="height:60%"></div>
+                <div class="flex-1 bg-blue-500/40 rounded-t" style="height:78%"></div>
+                <div class="flex-1 bg-emerald-500/60 rounded-t" style="height:95%"></div>
+                <div class="flex-1 bg-blue-500/40 rounded-t" style="height:72%"></div>
+                <div class="flex-1 bg-emerald-500/60 rounded-t" style="height:90%"></div>
+                <div class="flex-1 bg-blue-500/40 rounded-t" style="height:80%"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Streak card -->
+          <div class="px-5 mt-3">
+            <div class="bg-emerald-500/5 border border-emerald-500/30 rounded-xl p-3 flex items-center gap-3">
+              <i data-lucide="flame" class="text-emerald-400 text-xl"></i>
+              <div class="flex-1">
+                <p class="text-sm text-white font-semibold">3-match goal streak</p>
+                <p class="text-[10px] text-emerald-400/70">Career best: 5</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Bar comparison -->
+          <div class="px-5 mt-4">
+            <p class="text-[10px] uppercase tracking-wider text-gray-500 mb-3">Vs. team average</p>
+            <div class="space-y-3">
+              <div>
+                <div class="flex justify-between text-[11px] text-gray-400 mb-1">
+                  <span>Goals / match</span><span class="text-white font-semibold">0.44</span>
+                </div>
+                <div class="h-1.5 rounded-full bg-gray-800 overflow-hidden">
+                  <div class="h-full bg-emerald-500 rounded-full" style="width:82%"></div>
+                </div>
+              </div>
+              <div>
+                <div class="flex justify-between text-[11px] text-gray-400 mb-1">
+                  <span>Shots / match</span><span class="text-white font-semibold">3.1</span>
+                </div>
+                <div class="h-1.5 rounded-full bg-gray-800 overflow-hidden">
+                  <div class="h-full bg-blue-500 rounded-full" style="width:68%"></div>
+                </div>
+              </div>
+              <div>
+                <div class="flex justify-between text-[11px] text-gray-400 mb-1">
+                  <span>Conversion %</span><span class="text-white font-semibold">14%</span>
+                </div>
+                <div class="h-1.5 rounded-full bg-gray-800 overflow-hidden">
+                  <div class="h-full bg-amber-500 rounded-full" style="width:45%"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+        </div>
+        <div class="phone-nav">
+          <div class="nav-btn"><i data-lucide="home"></i><span>Home</span></div>
+          <div class="nav-btn active"><i data-lucide="users"></i><span>Squad</span></div>
+          <div class="nav-btn"><i data-lucide="list"></i><span>Matches</span></div>
+          <div class="nav-btn"><i data-lucide="award"></i><span>Records</span></div>
+          <div class="nav-btn"><i data-lucide="folder"></i><span>Saves</span></div>
+        </div>
+      </div>
+      <p class="text-xs text-gray-500 max-w-[360px] text-center">
+        <b class="text-gray-300">Player Profile</b> — מודאל ארוך הופך למסך מלא עם <b>טאבים פנימיים</b>. ה-Transfers (שתוקן הערב לפי-שמירה) הוא טאב בפני עצמו, נפרד מהסטטים — הרבה יותר נקי לסריקה.
+      </p>
+    </div>
+
+    <!-- ─── 4. RECORDS ─────────────────────────────────────────────────── -->
+    <div class="flex flex-col items-center gap-3">
+      <div class="phone">
+        <div class="phone-inner">
+
+          <div class="px-5 pt-2 pb-3 border-b border-gray-800">
+            <h2 class="text-lg font-bold text-white">Records & History</h2>
+          </div>
+
+          <!-- Tab row -->
+          <div class="px-5 pt-3 pb-2 flex gap-2 overflow-x-auto">
+            <div class="px-3 py-1.5 rounded-full bg-blue-500/20 border border-blue-500/40 text-blue-300 text-xs font-semibold whitespace-nowrap">This season</div>
+            <div class="px-3 py-1.5 rounded-full bg-gray-800 text-gray-400 text-xs whitespace-nowrap">All time</div>
+            <div class="px-3 py-1.5 rounded-full bg-gray-800 text-gray-400 text-xs whitespace-nowrap">Hall of Fame</div>
+          </div>
+
+          <!-- Goal Partnerships (now visible!) -->
+          <div class="px-5 mt-4">
+            <p class="text-[10px] uppercase tracking-wider text-gray-500 mb-2 flex items-center gap-1">
+              <i data-lucide="git-branch"></i> Goal Partnerships
+            </p>
+            <div class="bg-[#12121c] rounded-2xl border border-gray-800 p-3 space-y-2">
+              <div class="flex items-center gap-2 bg-[#0a0a15] rounded-lg p-2.5">
+                <span class="text-xs font-bold text-gray-600 w-4">#1</span>
+                <span class="text-sm text-blue-400 font-medium">Ndidi</span>
+                <i data-lucide="arrow-right" class="text-gray-600 text-xs"></i>
+                <span class="text-sm text-emerald-400 font-medium">Toklomati</span>
+                <div class="ml-auto flex items-center gap-1">
+                  <span class="text-lg font-bold text-white">4</span>
+                  <span class="text-[9px] text-gray-500">goals</span>
+                </div>
+              </div>
+              <div class="flex items-center gap-2 bg-[#0a0a15] rounded-lg p-2.5">
+                <span class="text-xs font-bold text-gray-600 w-4">#2</span>
+                <span class="text-sm text-blue-400 font-medium">Soumaré</span>
+                <i data-lucide="arrow-right" class="text-gray-600 text-xs"></i>
+                <span class="text-sm text-emerald-400 font-medium">Vardy</span>
+                <div class="ml-auto flex items-center gap-1">
+                  <span class="text-lg font-bold text-white">3</span>
+                  <span class="text-[9px] text-gray-500">goals</span>
+                </div>
+              </div>
+              <div class="flex items-center gap-2 bg-[#0a0a15] rounded-lg p-2.5">
+                <span class="text-xs font-bold text-gray-600 w-4">#3</span>
+                <span class="text-sm text-blue-400 font-medium">Mavididi</span>
+                <i data-lucide="arrow-right" class="text-gray-600 text-xs"></i>
+                <span class="text-sm text-emerald-400 font-medium">Toklomati</span>
+                <div class="ml-auto flex items-center gap-1">
+                  <span class="text-lg font-bold text-white">2</span>
+                  <span class="text-[9px] text-gray-500">goals</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Streak grid -->
+          <div class="px-5 mt-4 grid grid-cols-2 gap-3">
+            <div class="bg-[#12121c] rounded-2xl border border-gray-800 p-3">
+              <p class="text-[10px] uppercase text-gray-500 tracking-wider mb-2 flex items-center gap-1"><i data-lucide="flame" class="text-emerald-400"></i> Win streak</p>
+              <p class="text-3xl font-bold text-white">6</p>
+              <p class="text-[10px] text-gray-500 mt-1">Sep 22 — Oct 30</p>
+            </div>
+            <div class="bg-[#12121c] rounded-2xl border border-gray-800 p-3">
+              <p class="text-[10px] uppercase text-gray-500 tracking-wider mb-2 flex items-center gap-1"><i data-lucide="shield"></i> Clean sheets</p>
+              <p class="text-3xl font-bold text-white">4</p>
+              <p class="text-[10px] text-gray-500 mt-1">Current run</p>
+            </div>
+            <div class="bg-[#12121c] rounded-2xl border border-gray-800 p-3">
+              <p class="text-[10px] uppercase text-gray-500 tracking-wider mb-2 flex items-center gap-1"><i data-lucide="zap"></i> Biggest win</p>
+              <p class="text-2xl font-bold text-white">5-0</p>
+              <p class="text-[10px] text-gray-500 mt-1">vs Wolves · Mar 8</p>
+            </div>
+            <div class="bg-[#12121c] rounded-2xl border border-gray-800 p-3">
+              <p class="text-[10px] uppercase text-gray-500 tracking-wider mb-2 flex items-center gap-1"><i data-lucide="target"></i> Best xG diff</p>
+              <p class="text-2xl font-bold text-emerald-400">+3.2</p>
+              <p class="text-[10px] text-gray-500 mt-1">vs Brighton · Jan 14</p>
+            </div>
+          </div>
+
+          <!-- Milestones timeline -->
+          <div class="px-5 mt-4">
+            <p class="text-[10px] uppercase tracking-wider text-gray-500 mb-2 flex items-center gap-1">
+              <i data-lucide="milestone"></i> Recent Milestones
+            </p>
+            <div class="bg-[#12121c] rounded-2xl border border-gray-800 p-3 space-y-3">
+              <div class="flex gap-3">
+                <div class="w-1 bg-emerald-500 rounded-full"></div>
+                <div class="flex-1">
+                  <p class="text-xs text-white"><b>Toklomati</b> hit 10 goals</p>
+                  <p class="text-[10px] text-gray-500">vs Aston Villa · Mar 22</p>
+                </div>
+              </div>
+              <div class="flex gap-3">
+                <div class="w-1 bg-blue-500 rounded-full"></div>
+                <div class="flex-1">
+                  <p class="text-xs text-white"><b>Ndidi</b> hit 100 club apps</p>
+                  <p class="text-[10px] text-gray-500">vs Chelsea · Feb 18</p>
+                </div>
+              </div>
+              <div class="flex gap-3">
+                <div class="w-1 bg-amber-500 rounded-full"></div>
+                <div class="flex-1">
+                  <p class="text-xs text-white">Club: <b>500th PL match</b></p>
+                  <p class="text-[10px] text-gray-500">vs Brighton · Jan 14</p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+        </div>
+        <div class="phone-nav">
+          <div class="nav-btn"><i data-lucide="home"></i><span>Home</span></div>
+          <div class="nav-btn"><i data-lucide="users"></i><span>Squad</span></div>
+          <div class="nav-btn"><i data-lucide="list"></i><span>Matches</span></div>
+          <div class="nav-btn active"><i data-lucide="award"></i><span>Records</span></div>
+          <div class="nav-btn"><i data-lucide="folder"></i><span>Saves</span></div>
+        </div>
+      </div>
+      <p class="text-xs text-gray-500 max-w-[360px] text-center">
+        <b class="text-gray-300">Records</b> — כל מה שהיום מפוזר ב-30 קטעים, מתאחד למסך אחד עם טאבים: This season / All time / Hall of Fame. Goal Partnerships חוזר להיות גלוי בלי באדג'-קטגוריה מבלבל.
+      </p>
+    </div>
+
+  </div>
+</section>
+
+<!-- ─── Footer / Next steps ─────────────────────────────────────────────── -->
+<section class="max-w-3xl mx-auto px-6 pb-20" dir="rtl">
+  <div class="bg-[#12121c] rounded-2xl border border-gray-800 p-6">
+    <p class="text-xs uppercase tracking-widest text-amber-400 mb-3">צעדים אפשריים מכאן</p>
+    <ol class="text-sm space-y-3 text-gray-300 list-decimal pr-5">
+      <li><b>שלב 1 — מעטפת חדשה</b>: לבנות bottom-nav + 5 ראוטים, להעביר את התוכן הקיים אליהם בלי לשנות תצוגות פנימיות. רוב התיקון הוא של ארכיטקטורת ה-state.</li>
+      <li><b>שלב 2 — Dashboard חדש</b>: לבנות את ה-Hero, last match, וכרטיס top contributor. להוציא את Matches/Records לטאבים בפני עצמם.</li>
+      <li><b>שלב 3 — Player Profile מסך מלא</b> עם 4 הטאבים. סוף-סוף ניתן יהיה להפריד את Transfers (פר-שמירה כבר) מ-Stats בלי לזרוק את כל המודאל.</li>
+      <li><b>שלב 4 — החלפת הצ'ארטים</b>: כל donut/pie ל-bars אופקיים או sparklines. פתרון קצה לבעיית width(-1) במובייל.</li>
+      <li><b>אופציונלי</b>: גרסת PWA (כבר יש manifest.json) — האפליקציה תיראה כמו אפליקציה נטיבית במובייל.</li>
+    </ol>
+    <p class="text-xs text-gray-500 mt-6">
+      אם הכיוון מוצא חן בעיניך, מחר אפשר לגזור מהסקיצה הזו תוכנית עבודה מסודרת — שלב-שלב, עם הערכת זמן ועדיפויות.
+    </p>
+  </div>
+</section>
+
+<script>
+  // Hydrate Lucide icons
+  if (window.lucide) window.lucide.createIcons();
+</script>
+</body>
+</html>
