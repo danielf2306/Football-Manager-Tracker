@@ -2176,22 +2176,24 @@ app.get('/api/seasons', async (req, res) => {
     let seasons: any[];
     if (saveId) {
       // Primary: seasons attached to this save via tenure.
-      const linked = await db.all(`SELECT se.* FROM seasons se JOIN tenures t ON se.tenure_id = t.id WHERE t.save_id = ? ORDER BY CAST(SUBSTR(se.name, 1, 4) AS INTEGER) DESC, se.name DESC`, saveId) as any[];
+      const linked = await db.all(`SELECT se.* FROM seasons se JOIN tenures t ON se.tenure_id = t.id WHERE t.save_id = ?`, saveId) as any[];
       // Safety net: pick up orphan seasons (no tenure_id) that match the save's team_name.
       // Without this, a season created when the save had no tenure becomes invisible to the seasons-by-save endpoint
       // (the click handlers and "SEASON" nav fall over when this list is empty).
       const save = await db.get('SELECT t.team_name FROM saves s LEFT JOIN tenures t ON t.id = s.current_tenure_id WHERE s.id = ?', saveId) as any;
       let orphans: any[] = [];
       if (save?.team_name) {
-        orphans = await db.all('SELECT * FROM seasons WHERE tenure_id IS NULL AND team_name = ? ORDER BY CAST(SUBSTR(name, 1, 4) AS INTEGER) DESC, name DESC', save.team_name) as any[];
+        orphans = await db.all('SELECT * FROM seasons WHERE tenure_id IS NULL AND team_name = ?', save.team_name) as any[];
       }
       const seen = new Set<number>();
       seasons = [];
       for (const row of [...linked, ...orphans]) {
         if (!seen.has(row.id)) { seen.add(row.id); seasons.push(row); }
       }
+      seasons.sort(compareSeasonsDesc);
     } else {
-      seasons = await db.all("SELECT * FROM seasons ORDER BY CAST(SUBSTR(name, 1, 4) AS INTEGER) DESC, name DESC") as any[];
+      seasons = await db.all("SELECT * FROM seasons") as any[];
+      seasons.sort(compareSeasonsDesc);
     }
     res.json(seasons);
   } catch (err: any) {
@@ -6911,6 +6913,16 @@ function seasonYearToken(name: string): string {
     return m[1].replace(/^20(\d{2})\/20(\d{2})$/, '$1/$2').replace(/^20(\d{2})\/(\d{2})$/, '$1/$2');
   }
   return name.length > 6 ? name.slice(-5) : name;
+}
+
+// Sort comparator for seasons by year, newest first. Lives here (not in SQL)
+// because PG rejects `CAST('25/2' AS INTEGER)` when the prefix isn't pure
+// digits — e.g. season names like "25/26 Season".
+function compareSeasonsDesc(a: { name?: string | null }, b: { name?: string | null }): number {
+  const ay = parseInt((seasonYearToken(a.name || '').match(/^\d+/) || ['0'])[0], 10);
+  const by = parseInt((seasonYearToken(b.name || '').match(/^\d+/) || ['0'])[0], 10);
+  if (ay !== by) return by - ay;
+  return String(b.name || '').localeCompare(String(a.name || ''));
 }
 
 // Resolve a free-text season label (e.g. "25/26") to an existing season id.
