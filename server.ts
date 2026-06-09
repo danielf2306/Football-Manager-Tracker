@@ -6942,10 +6942,19 @@ async function resolveSeasonIdFromLabel(label: string | null | undefined, saveId
 // Get transfer history for a player
 app.get('/api/players/:id/transfers', async (req, res) => {
   try {
-    const rows = await db.all(
-      `SELECT pt.*, s.name as season_name FROM player_transfers pt LEFT JOIN seasons s ON pt.season_id = s.id WHERE pt.player_id = ? ORDER BY COALESCE(s.name, pt.season_label) ASC, pt.created_at ASC`,
-      Number(req.params.id)
-    ) as any[];
+    // Scope to a specific save when ?save_id= is given. The player profile
+    // modal always passes it; older callers that don't pass it get every
+    // transfer for the player (back-compat).
+    const saveId = req.query.save_id ? Number(req.query.save_id) : null;
+    const rows = saveId
+      ? await db.all(
+          `SELECT pt.*, s.name as season_name FROM player_transfers pt LEFT JOIN seasons s ON pt.season_id = s.id WHERE pt.player_id = ? AND pt.save_id = ? ORDER BY COALESCE(s.name, pt.season_label) ASC, pt.created_at ASC`,
+          Number(req.params.id), saveId
+        ) as any[]
+      : await db.all(
+          `SELECT pt.*, s.name as season_name FROM player_transfers pt LEFT JOIN seasons s ON pt.season_id = s.id WHERE pt.player_id = ? ORDER BY COALESCE(s.name, pt.season_label) ASC, pt.created_at ASC`,
+          Number(req.params.id)
+        ) as any[];
     // Best-effort: for legacy rows saved without a season_id, resolve the label's
     // year token to an existing season so the row reads as the real season name.
     const allSeasons = rows.some((t: any) => !t.season_name && t.season_label)
@@ -6985,8 +6994,8 @@ app.post('/api/players/:id/transfers', async (req, res) => {
       resolvedSeasonId = await resolveSeasonIdFromLabel(season_label, save_id ? Number(save_id) : null);
     }
     const result = await db.run(
-      'INSERT INTO player_transfers (player_id, season_id, season_label, transfer_type, club, fee) VALUES (?, ?, ?, ?, ?, ?)',
-      playerId, resolvedSeasonId, season_label || null, transfer_type, club || null, fee || null
+      'INSERT INTO player_transfers (player_id, season_id, season_label, transfer_type, club, fee, save_id) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      playerId, resolvedSeasonId, season_label || null, transfer_type, club || null, fee || null, save_id ? Number(save_id) : null
     );
     // Auto-save club to known_clubs
     if (club) {

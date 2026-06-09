@@ -217,9 +217,11 @@ const PG_SCHEMA = `
     transfer_type TEXT NOT NULL,
     club TEXT,
     fee TEXT,
+    save_id INTEGER,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (player_id) REFERENCES players (id),
-    FOREIGN KEY (season_id) REFERENCES seasons (id)
+    FOREIGN KEY (season_id) REFERENCES seasons (id),
+    FOREIGN KEY (save_id) REFERENCES saves (id)
   );
 
   CREATE TABLE IF NOT EXISTS known_clubs (
@@ -387,6 +389,7 @@ const SQLITE_MIGRATIONS = [
   { sql: 'ALTER TABLE seasons ADD COLUMN league_position INTEGER', label: 'league_position' },
   { sql: 'ALTER TABLE seasons ADD COLUMN league_name TEXT', label: 'league_name' },
   { sql: 'ALTER TABLE player_transfers ADD COLUMN season_label TEXT', label: 'pt_season_label' },
+  { sql: 'ALTER TABLE player_transfers ADD COLUMN save_id INTEGER', label: 'pt_save_id' },
   { sql: 'ALTER TABLE match_player_stats ADD COLUMN position TEXT', label: 'mps_position' },
   { sql: 'ALTER TABLE players ADD COLUMN birth_date TEXT', label: 'birth_date' },
   { sql: 'ALTER TABLE players ADD COLUMN secondary_positions TEXT', label: 'secondary_positions' },
@@ -483,9 +486,11 @@ const LEAGUE_TABLE_SCHEMA = `
     transfer_type TEXT NOT NULL,
     club TEXT,
     fee TEXT,
+    save_id INTEGER,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (player_id) REFERENCES players (id),
-    FOREIGN KEY (season_id) REFERENCES seasons (id)
+    FOREIGN KEY (season_id) REFERENCES seasons (id),
+    FOREIGN KEY (save_id) REFERENCES saves (id)
   );
 
   CREATE TABLE IF NOT EXISTS known_clubs (
@@ -1561,6 +1566,14 @@ export async function initPgDb(): Promise<Db> {
     if (!e.message?.includes('already exists')) console.warn('[db] PG migration warning:', e.message);
   }
 
+  // Save-scope the transfer history so a player's transfers from one save don't
+  // appear in another save's profile view.
+  try {
+    await db.run(`ALTER TABLE player_transfers ADD COLUMN IF NOT EXISTS save_id INTEGER REFERENCES saves(id)`);
+  } catch (e: any) {
+    if (!e.message?.includes('already exists')) console.warn('[db] PG migration warning:', e.message);
+  }
+
   // Add info_marker to league_table_entries if missing (for existing PG databases)
   try {
     await db.run(`ALTER TABLE league_table_entries ADD COLUMN IF NOT EXISTS info_marker TEXT`);
@@ -1771,6 +1784,23 @@ async function runDataMigrations(db: Db): Promise<void> {
   for (const [from, to] of [['Goalkeeper', 'GK'], ['Defender', 'CB'], ['Midfielder', 'CM'], ['Attacker', 'ST']] as const) {
     try { await db.run('UPDATE players SET position = ? WHERE position = ?', to, from); } catch (_) {}
   }
+
+  // Backfill player_transfers.save_id from the row's season → tenure → save
+  // chain. Existing rows pre-date the save-scoping; once each row knows which
+  // save it belongs to, GET /api/players/:id/transfers can filter by save_id
+  // and the same player's transfer history won't bleed across saves.
+  try {
+    await db.run(`
+      UPDATE player_transfers
+      SET save_id = (
+        SELECT t.save_id
+        FROM seasons s
+        JOIN tenures t ON s.tenure_id = t.id
+        WHERE s.id = player_transfers.season_id
+      )
+      WHERE save_id IS NULL AND season_id IS NOT NULL
+    `);
+  } catch (_) {}
 
   // Migrate stadium renames
   try { await db.run("UPDATE stadiums SET name = 'Kiryat Shmona Stadium' WHERE name = 'Municipal Stadium' AND city = 'Kiryat Shmona'"); } catch (_) {}
