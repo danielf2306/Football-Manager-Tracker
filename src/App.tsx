@@ -3251,7 +3251,8 @@ export default function App() {
         return;
       }
       try {
-        const tRes = await fetch(`/api/players/${pid}/transfers`);
+        const saveQs = selectedSave?.id ? `?save_id=${selectedSave.id}` : '';
+        const tRes = await fetch(`/api/players/${pid}/transfers${saveQs}`);
         const tData = await tRes.json();
         if (cancelled) return;
         const transfers = Array.isArray(tData) ? tData : (tData.transfers || []);
@@ -3262,7 +3263,7 @@ export default function App() {
       }
     })();
     return () => { cancelled = true; };
-  }, [editingHofEntry?.player_name]);
+  }, [editingHofEntry?.player_name, selectedSave?.id]);
 
   // Load known clubs for autocomplete (once)
   useEffect(() => {
@@ -7273,7 +7274,8 @@ export default function App() {
                             }),
                           });
                           if (res.ok) {
-                            const tRes = await fetch(`/api/players/${playerId}/transfers`);
+                            const saveQs = selectedSave?.id ? `?save_id=${selectedSave.id}` : '';
+                            const tRes = await fetch(`/api/players/${playerId}/transfers${saveQs}`);
                             const tData = await tRes.json();
                             const transfers = Array.isArray(tData) ? tData : (tData.transfers || []);
                             const tFinances = tData.finances || null;
