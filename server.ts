@@ -6677,7 +6677,7 @@ app.get('/api/teams/:teamName/goal-partnerships', async (req, res) => {
        JOIN players p ON mg.player_id = p.id
        JOIN players ap ON mg.assist_player_id = ap.id
        WHERE m.season_id IN (${ph}) AND mg.is_own_goal = 0 AND mg.assist_player_id IS NOT NULL
-       GROUP BY mg.player_id, mg.assist_player_id ORDER BY count DESC`,
+       GROUP BY mg.player_id, mg.assist_player_id, p.name, ap.name ORDER BY count DESC`,
       ...ids) as any[];
     res.json({ partnerships });
   } catch (error: any) {
@@ -6725,7 +6725,7 @@ app.get('/api/seasons/:id/goal-partnerships', async (req, res) => {
       query += ' AND m.competition = ?';
       params.push(competition);
     }
-    query += ' GROUP BY mg.player_id, mg.assist_player_id ORDER BY count DESC';
+    query += ' GROUP BY mg.player_id, mg.assist_player_id, p.name, ap.name ORDER BY count DESC';
     const partnerships = await db.all(query, ...params);
 
     // Also get unassisted goals count
@@ -6741,7 +6741,7 @@ app.get('/api/seasons/:id/goal-partnerships', async (req, res) => {
       unassistedQuery += ' AND m.competition = ?';
       unassistedParams.push(competition);
     }
-    unassistedQuery += ' GROUP BY mg.player_id ORDER BY count DESC';
+    unassistedQuery += ' GROUP BY mg.player_id, p.name ORDER BY count DESC';
     const unassisted = await db.all(unassistedQuery, ...unassistedParams);
 
     res.json({ partnerships, unassisted });
