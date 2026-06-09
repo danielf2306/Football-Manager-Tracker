@@ -16006,7 +16006,7 @@ export default function App() {
 
             {/* Option 7: Goal Partnerships (inline) */}
             {isSectionVisible('section-partnerships') && matches.length > 0 && goalPartnershipsData?.partnerships?.length > 0 && (() => {
-              const filtered = goalPartnershipsData.partnerships.filter((p: any) => Number(p.count) >= 2);
+              const filtered = goalPartnershipsData.partnerships.filter((p: any) => Number(p.count) >= 1);
               if (filtered.length === 0) return null;
               return (
                 <div id="section-partnerships" style={sectionStyle('section-partnerships')} className="bg-[#12121c] rounded-2xl border border-gray-800 p-3 sm:p-5 shadow-lg shadow-black/30">
@@ -16014,7 +16014,7 @@ export default function App() {
                     <GitBranch className="w-5 h-5" style={{ color: theme.primary }} />
                     Goal Partnerships
                   </h2>
-                  <p className="text-[10px] text-gray-500 mb-3">Top scorer-assister combinations (min. 2 goals). Tap to see matches.</p>
+                  <p className="text-[10px] text-gray-500 mb-3">Top scorer-assister combinations. Tap to see matches.</p>
                   <div className="space-y-1.5">
                     {filtered.slice(0, showAllPartnerships ? undefined : 5).map((p: any, i: number) => (
                       <div key={i}>
@@ -17654,7 +17654,7 @@ export default function App() {
         {/* Category Headers */}
         {selectedSeason && matches.length > 0 && SECTION_CATEGORIES.map(cat => {
           const visibleCount = cat.sections.filter(s => {
-            if (s === 'section-partnerships') return goalPartnershipsData?.partnerships?.some((p: any) => Number(p.count) >= 2);
+            if (s === 'section-partnerships') return goalPartnershipsData?.partnerships?.some((p: any) => Number(p.count) >= 1);
             if (s === 'section-rival-manager') return seasonManagers.length > 0 && seasonManagers[0]?.allTime?.total >= 2;
             if (s === 'section-position-charts') return playerStats.length > 0;
             if (s === 'section-rival-teams') return matches.length > 0;
