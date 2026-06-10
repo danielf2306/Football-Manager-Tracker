@@ -12,9 +12,12 @@ import type { Save } from '../types/api';
 
    Layout (matching `dashboard-v1-final.html`):
    - Header with save + season pickers and the active club badge
-   - 8-tile season summary KPI grid (form + xG metrics + possession metrics)
-   - Streaks strip
-   - Top scorers (3) and Recent matches (5), side by side on desktop
+   - Last-match hero card
+   - Trophies-this-season strip (only when present)
+   - 8-tile season summary KPI grid
+   - Recent matches (top 5, most recent first)
+   - Current streaks strip
+   - Top scorers (top 5)
    ────────────────────────────────────────────────────────────────────── */
 
 type Match = {
@@ -31,11 +34,10 @@ type Match = {
 type Player = {
   id: number;
   name: string;
+  position?: string | null;
   goals: number;
   assists: number;
-  appearances?: number;
-  apps?: number;
-  shirt_number?: number | null;
+  matches_played: number;
 };
 
 type TeamStats = {
@@ -66,6 +68,12 @@ type SeasonStats = {
 
 type SeasonSummary = { id: number; name: string };
 
+type HofEntry = {
+  category?: string;
+  player_name?: string;
+  shirt_number?: number | null;
+};
+
 export type DashboardProps = {
   saves: Save[];
   activeSave: Save | null;
@@ -76,9 +84,6 @@ export function Dashboard({ saves, activeSave, onActiveSaveChange }: DashboardPr
   const seasonsUrl = activeSave ? `/api/seasons?saveId=${activeSave.id}` : null;
   const { data: seasons } = useFetch<SeasonSummary[]>(seasonsUrl);
 
-  // Track the active season independently of the save. When the save changes
-  // (or seasons load for the first time), default to the most recent one
-  // returned by the server (it sorts descending).
   const [activeSeasonId, setActiveSeasonId] = React.useState<number | null>(null);
   React.useEffect(() => {
     if (seasons && seasons.length > 0) {
@@ -94,10 +99,29 @@ export function Dashboard({ saves, activeSave, onActiveSaveChange }: DashboardPr
   const statsUrl = activeSeasonId ? `/api/seasons/${activeSeasonId}/stats` : null;
   const { data: stats, loading: statsLoading } = useFetch<SeasonStats>(statsUrl);
 
+  // Shirt numbers live on hall_of_fame entries, keyed by team_name. The
+  // season stats endpoint doesn't include them, so we fetch separately.
+  const hofUrl =
+    activeSave?.team_name
+      ? `/api/hall-of-fame/${encodeURIComponent(activeSave.team_name)}?saveId=${activeSave.id}`
+      : null;
+  const { data: hof } = useFetch<{ historical?: HofEntry[] }>(hofUrl);
+
+  const shirtByName = React.useMemo(() => {
+    const map: Record<string, number> = {};
+    for (const h of hof?.historical ?? []) {
+      if (h.player_name && h.shirt_number != null) {
+        map[h.player_name] = h.shirt_number;
+      }
+    }
+    return map;
+  }, [hof]);
+
   const sortedMatches = React.useMemo(
     () => sortMatchesByDateDesc(stats?.matches ?? []),
     [stats?.matches]
   );
+  const lastMatch = sortedMatches[0] ?? null;
 
   return (
     <main className="max-w-6xl mx-auto px-4 md:px-6 py-6 pb-24">
@@ -128,20 +152,29 @@ export function Dashboard({ saves, activeSave, onActiveSaveChange }: DashboardPr
         </KpiTile>
       ) : statsLoading && !stats ? (
         <DashboardSkeleton />
+      ) : sortedMatches.length === 0 ? (
+        <KpiTile className="mt-6">
+          <EmptyState
+            icon={<span>⚽</span>}
+            title="No matches yet"
+            description="Upload a Football Manager screenshot in the legacy app to see this season come to life."
+          />
+        </KpiTile>
       ) : (
         <>
+          {lastMatch && <LastMatchHero match={lastMatch} clubName={activeSave.team_name} />}
+
           {stats?.seasonTrophies && stats.seasonTrophies.length > 0 && (
             <TrophiesStrip trophies={stats.seasonTrophies} />
           )}
 
           <KpiGridSection teamStats={stats?.teamStats ?? null} matches={sortedMatches} />
 
+          <RecentMatchesSection matches={sortedMatches.slice(1, 6)} />
+
           <StreaksStrip streaks={stats?.streaks} />
 
-          <div className="mt-6 grid gap-4 md:grid-cols-2">
-            <TopScorersSection players={stats?.playerStats ?? []} />
-            <RecentMatchesSection matches={sortedMatches} />
-          </div>
+          <TopScorersSection players={stats?.playerStats ?? []} shirtByName={shirtByName} />
         </>
       )}
     </main>
@@ -151,9 +184,6 @@ export function Dashboard({ saves, activeSave, onActiveSaveChange }: DashboardPr
 /* ─── Sorting helper ──────────────────────────────────────────────────── */
 
 function sortMatchesByDateDesc(matches: Match[]): Match[] {
-  // Server returns ASC by match_date (oldest first); for "recent" sections
-  // we want the newest at the top. Matches without a date fall back to id
-  // (newer rows have higher ids), so date-less seasons still order sensibly.
   return [...matches].sort((a, b) => {
     const ad = a.match_date ?? '';
     const bd = b.match_date ?? '';
@@ -250,6 +280,75 @@ function PickerSelect({
   );
 }
 
+/* ─── Last match hero ─────────────────────────────────────────────────── */
+
+function LastMatchHero({
+  match,
+  clubName,
+}: {
+  match: Match;
+  clubName: string | null;
+}) {
+  const result =
+    match.goals_for > match.goals_against
+      ? 'W'
+      : match.goals_for === match.goals_against
+        ? 'D'
+        : 'L';
+  const resultStyles = {
+    W: 'from-emerald-500/15 to-transparent border-emerald-500/30',
+    D: 'from-gray-500/10 to-transparent border-gray-500/30',
+    L: 'from-rose-500/15 to-transparent border-rose-500/30',
+  } as const;
+  const resultText = {
+    W: 'text-emerald-400',
+    D: 'text-gray-400',
+    L: 'text-rose-400',
+  } as const;
+  const resultLabel = { W: 'Win', D: 'Draw', L: 'Loss' } as const;
+
+  const homeName = match.venue === 'home' ? clubName ?? 'You' : match.opponent;
+  const awayName = match.venue === 'home' ? match.opponent : clubName ?? 'You';
+  const homeScore = match.venue === 'home' ? match.goals_for : match.goals_against;
+  const awayScore = match.venue === 'home' ? match.goals_against : match.goals_for;
+
+  return (
+    <section className="mt-6">
+      <LabelTiny className="mb-2">Last match</LabelTiny>
+      <div
+        className={`bg-gradient-to-br border rounded-2xl p-4 md:p-5 ${resultStyles[result]}`}
+      >
+        <div className="flex items-center justify-between text-[10px] uppercase tracking-widest text-gray-500 mb-3">
+          <span>{match.competition}</span>
+          {match.match_date && <span>{formatDate(match.match_date)}</span>}
+        </div>
+
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex-1 min-w-0 text-right">
+            <p className="text-sm md:text-base font-semibold text-white truncate">{homeName}</p>
+            <p className="text-[10px] text-gray-500">Home</p>
+          </div>
+          <div className="flex items-center gap-2 md:gap-3 tabular-nums">
+            <span className="text-3xl md:text-4xl font-bold text-white">{homeScore}</span>
+            <span className="text-gray-600">–</span>
+            <span className="text-3xl md:text-4xl font-bold text-white">{awayScore}</span>
+          </div>
+          <div className="flex-1 min-w-0">
+            <p className="text-sm md:text-base font-semibold text-white truncate">{awayName}</p>
+            <p className="text-[10px] text-gray-500">Away</p>
+          </div>
+        </div>
+
+        <div className="mt-3 pt-3 border-t border-white/5 flex items-center justify-center">
+          <span className={`text-xs font-bold uppercase tracking-widest ${resultText[result]}`}>
+            {resultLabel[result]}
+          </span>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 /* ─── Trophies strip ──────────────────────────────────────────────────── */
 
 function TrophiesStrip({ trophies }: { trophies: Array<{ id: number; trophy_name: string }> }) {
@@ -284,9 +383,6 @@ function KpiGridSection({
   teamStats: TeamStats | null;
   matches: Match[];
 }) {
-  // Wins/draws/losses come from the matches list (the server doesn't pre-roll
-  // them on this endpoint). Falls through to a friendlier empty state when
-  // the season has no matches yet.
   const form = React.useMemo(() => {
     let w = 0;
     let d = 0;
@@ -299,18 +395,6 @@ function KpiGridSection({
     return { w, d, l, points: w * 3 + d };
   }, [matches]);
 
-  if (matches.length === 0) {
-    return (
-      <KpiTile className="mt-6">
-        <EmptyState
-          icon={<span>⚽</span>}
-          title="No matches yet"
-          description="Upload a Football Manager screenshot in the legacy app to see this season come to life."
-        />
-      </KpiTile>
-    );
-  }
-
   return (
     <section className="mt-6">
       <LabelTiny className="mb-2">Season summary</LabelTiny>
@@ -321,15 +405,16 @@ function KpiGridSection({
         <KpiCard label="Points" value={form.points} tone="team" />
         <KpiCard
           label="Goals"
-          value={`${teamStats?.goals_for ?? form.w * 0}–${teamStats?.goals_against ?? form.l * 0}`}
+          value={`${teamStats?.goals_for ?? 0}–${teamStats?.goals_against ?? 0}`}
           small
         />
         <KpiCard label="Possession" value={`${teamStats?.average_possession ?? '0.0'}%`} small />
         <KpiCard label="xG / match" value={teamStats?.xg ?? '0.00'} small />
         <KpiCard
-          label="Conversion"
+          label="Shot conversion"
           value={teamStats?.shot_conversion ? `${teamStats.shot_conversion}%` : '0%'}
           small
+          tooltip="Goals as a % of total shots."
         />
       </div>
     </section>
@@ -341,15 +426,22 @@ function KpiCard({
   value,
   tone = 'default',
   small = false,
+  tooltip,
 }: {
   label: string;
   value: React.ReactNode;
   tone?: 'default' | 'team';
   small?: boolean;
+  tooltip?: string;
 }) {
   return (
     <KpiTile>
-      <p className="text-[10px] text-gray-500 uppercase tracking-wider">{label}</p>
+      <p
+        className="text-[10px] text-gray-500 uppercase tracking-wider"
+        title={tooltip}
+      >
+        {label}
+      </p>
       <p
         className={
           (small ? 'text-base' : 'text-2xl') +
@@ -375,7 +467,7 @@ function StreaksStrip({ streaks }: { streaks?: Streaks }) {
     { label: 'Clean sheets', value: streaks.cleanSheetStreak, emoji: '🧤' },
   ];
 
-  // Hide the section when nothing's running yet (avoids a row of zeros).
+  // Hide when nothing's running (avoids a row of zeros).
   if (items.every((i) => !i.value)) return null;
 
   return (
@@ -405,7 +497,13 @@ function StreaksStrip({ streaks }: { streaks?: Streaks }) {
 
 /* ─── Top scorers ─────────────────────────────────────────────────────── */
 
-function TopScorersSection({ players }: { players: Player[] }) {
+function TopScorersSection({
+  players,
+  shirtByName,
+}: {
+  players: Player[];
+  shirtByName: Record<string, number>;
+}) {
   const top = React.useMemo(
     () =>
       [...players]
@@ -415,35 +513,36 @@ function TopScorersSection({ players }: { players: Player[] }) {
     [players]
   );
 
-  if (top.length === 0) {
-    return (
-      <section>
-        <LabelTiny className="mb-2">Top scorers</LabelTiny>
-        <KpiTile>
-          <p className="text-xs text-gray-500 text-center py-3">No goals yet this season.</p>
-        </KpiTile>
-      </section>
-    );
-  }
+  if (top.length === 0) return null;
 
   return (
-    <section>
+    <section className="mt-6">
       <LabelTiny className="mb-2">Top scorers</LabelTiny>
       <KpiTile noPadding className="overflow-hidden">
         <ul className="divide-y divide-[#1f2030]">
-          {top.map((p, i) => (
-            <li key={p.id} className="flex items-center gap-3 px-3 py-2.5">
-              <span className="w-4 text-center text-xs font-bold text-gray-500">{i + 1}</span>
-              <ShirtNumber number={p.shirt_number ?? '–'} size="sm" tone={i === 0 ? 'team' : 'muted'} />
-              <div className="flex-1 min-w-0">
-                <p className="text-sm text-white truncate">{p.name}</p>
-                <p className="text-[10px] text-gray-500">
-                  {p.appearances ?? p.apps ?? '–'} apps · {p.assists} assists
-                </p>
-              </div>
-              <p className="text-base font-bold team-text tabular-nums">{p.goals}</p>
-            </li>
-          ))}
+          {top.map((p, i) => {
+            const shirt = shirtByName[p.name];
+            return (
+              <li key={p.id} className="flex items-center gap-3 px-3 py-2.5">
+                <span className="w-4 text-center text-xs font-bold text-gray-500">{i + 1}</span>
+                {shirt != null ? (
+                  <ShirtNumber number={shirt} size="sm" tone={i === 0 ? 'team' : 'muted'} />
+                ) : p.position ? (
+                  <span className="shrink-0 w-[22px] h-[22px] rounded-[5px] flex items-center justify-center text-[9px] font-bold bg-[#1f2030] text-gray-300">
+                    {p.position}
+                  </span>
+                ) : null}
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm text-white truncate">{p.name}</p>
+                  <p className="text-[10px] text-gray-500">
+                    {p.matches_played} {p.matches_played === 1 ? 'app' : 'apps'} · {p.assists}{' '}
+                    {p.assists === 1 ? 'assist' : 'assists'}
+                  </p>
+                </div>
+                <p className="text-base font-bold team-text tabular-nums">{p.goals}</p>
+              </li>
+            );
+          })}
         </ul>
       </KpiTile>
     </section>
@@ -453,24 +552,13 @@ function TopScorersSection({ players }: { players: Player[] }) {
 /* ─── Recent matches ──────────────────────────────────────────────────── */
 
 function RecentMatchesSection({ matches }: { matches: Match[] }) {
-  const recent = matches.slice(0, 5);
-
-  if (recent.length === 0) {
-    return (
-      <section>
-        <LabelTiny className="mb-2">Recent matches</LabelTiny>
-        <KpiTile>
-          <p className="text-xs text-gray-500 text-center py-3">No matches yet.</p>
-        </KpiTile>
-      </section>
-    );
-  }
+  if (matches.length === 0) return null;
 
   return (
-    <section>
+    <section className="mt-6">
       <LabelTiny className="mb-2">Recent matches</LabelTiny>
       <div className="space-y-2">
-        {recent.map((m) => {
+        {matches.map((m) => {
           const result =
             m.goals_for > m.goals_against ? 'W' : m.goals_for === m.goals_against ? 'D' : 'L';
           return (
@@ -519,7 +607,6 @@ function ResultPill({ result }: { result: 'W' | 'D' | 'L' }) {
 }
 
 function formatDate(iso: string): string {
-  // Accepts YYYY-MM-DD or full ISO; falls back to the input on bad data.
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso);
   if (!m) return iso;
   return `${m[3]}/${m[2]}/${m[1].slice(2)}`;
