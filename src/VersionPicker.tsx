@@ -164,12 +164,13 @@ function VersionCard({
  */
 export function VersionSwitcher({ current }: { current: Version }) {
   const other: Version = current === '9' ? '10' : '9';
-  const label = current === '9' ? 'Try Version 10 (Beta)' : 'Back to Version 9';
+  const label = current === '9' ? 'Try V10 Beta' : 'Back to V9';
   return (
     <button
       type="button"
       onClick={() => pickVersion(other)}
-      className="fixed bottom-3 left-1/2 -translate-x-1/2 z-40 text-[11px] px-3 py-1.5 rounded-full bg-[#0c0c14] border border-[#1f2030] text-gray-300 hover:text-white hover:border-[#2a2a3a] shadow-lg"
+      className="fixed top-3 right-3 z-40 text-[10px] uppercase tracking-widest font-semibold px-3 py-1.5 rounded-full bg-[#0c0c14]/90 backdrop-blur border border-[#1f2030] text-gray-400 hover:text-white hover:border-[#2a2a3a] shadow-lg"
+      aria-label={label}
     >
       {label}
     </button>
