@@ -1,10 +1,12 @@
 import * as React from 'react';
+import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { cn } from '@/src/lib/utils';
 
 /* ──────────────────────────────────────────────────────────────────────────
    ConfirmDialog — centered confirmation modal from the Confirmations design.
 
-   Three tones map to the icon background + primary button color:
+   Built on Radix Dialog, so ESC / focus trap / scroll lock / ARIA come for
+   free. Three tones map to the icon background + primary button color:
    - "destructive": rose. For permanent deletes (#41 Delete season, etc.).
    - "warning":     amber. For unsaved-changes / data-loss warnings (#42).
    - "neutral":     team color. For reversible-but-impactful actions
@@ -61,61 +63,52 @@ export function ConfirmDialog({
   cancelLabel = 'Cancel',
   tone = 'destructive',
 }: ConfirmDialogProps) {
-  if (!open) return null;
   const styles = TONE_STYLES[tone];
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <button
-        type="button"
-        aria-label={cancelLabel}
-        className="absolute inset-0 bg-black/60 backdrop-blur-[2px]"
-        onClick={onClose}
-      />
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="confirm-title"
-        className="relative bg-[#0c0c14] border border-gray-800 rounded-xl p-5 max-w-sm w-full shadow-2xl"
-      >
-        {icon && (
-          <div
-            className={cn(
-              'w-12 h-12 rounded-full flex items-center justify-center mx-auto mb-3',
-              styles.iconBg
-            )}
-          >
-            <span className={cn('text-xl', styles.iconText)}>{icon}</span>
-          </div>
-        )}
-        <h3
-          id="confirm-title"
-          className="text-base font-bold text-white text-center mb-1"
-        >
-          {title}
-        </h3>
-        {description && (
-          <p className="text-xs text-gray-400 text-center mb-4">{description}</p>
-        )}
-        {children}
+    <DialogPrimitive.Root open={open} onOpenChange={(o) => !o && onClose()}>
+      <DialogPrimitive.Portal>
+        <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/60 backdrop-blur-[2px] data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0" />
+        <DialogPrimitive.Content className="fixed z-50 left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 bg-[#0c0c14] border border-gray-800 rounded-xl p-5 max-w-sm w-[calc(100%-2rem)] shadow-2xl data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 data-[state=closed]:zoom-out-95">
+          {icon && (
+            <div
+              className={cn(
+                'w-12 h-12 rounded-full flex items-center justify-center mx-auto mb-3',
+                styles.iconBg
+              )}
+            >
+              <span className={cn('text-xl', styles.iconText)}>{icon}</span>
+            </div>
+          )}
+          <DialogPrimitive.Title className="text-base font-bold text-white text-center mb-1">
+            {title}
+          </DialogPrimitive.Title>
+          {description && (
+            <DialogPrimitive.Description className="text-xs text-gray-400 text-center mb-4">
+              {description}
+            </DialogPrimitive.Description>
+          )}
+          {children}
 
-        <div className="flex gap-2 mt-4">
-          <button
-            type="button"
-            className="flex-1 text-xs text-gray-400 hover:text-white border border-gray-700 rounded-lg py-2"
-            onClick={onClose}
-          >
-            {cancelLabel}
-          </button>
-          <button
-            type="button"
-            className={cn('flex-1 text-xs font-semibold py-2 rounded-lg', styles.btn)}
-            onClick={onConfirm}
-          >
-            {confirmLabel}
-          </button>
-        </div>
-      </div>
-    </div>
+          <div className="flex gap-2 mt-4">
+            <DialogPrimitive.Close asChild>
+              <button
+                type="button"
+                className="flex-1 text-xs text-gray-400 hover:text-white border border-gray-700 rounded-lg py-2"
+              >
+                {cancelLabel}
+              </button>
+            </DialogPrimitive.Close>
+            <button
+              type="button"
+              className={cn('flex-1 text-xs font-semibold py-2 rounded-lg', styles.btn)}
+              onClick={onConfirm}
+            >
+              {confirmLabel}
+            </button>
+          </div>
+        </DialogPrimitive.Content>
+      </DialogPrimitive.Portal>
+    </DialogPrimitive.Root>
   );
 }
