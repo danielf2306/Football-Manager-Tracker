@@ -1,7 +1,12 @@
 import React, {StrictMode} from 'react';
 import {createRoot} from 'react-dom/client';
 import App from './App.tsx';
+import AppV2 from './v2/AppV2';
 import './index.css';
+
+// During the redesign rollout, `?v2=1` mounts the new UI alongside the
+// legacy app. Remove this branch once v2 reaches feature parity.
+const useV2 = new URLSearchParams(window.location.search).has('v2');
 
 interface ErrorBoundaryState {
   hasError: boolean;
@@ -50,7 +55,7 @@ class ErrorBoundary extends React.Component<{ children: React.ReactNode }, Error
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <ErrorBoundary>
-      <App />
+      {useV2 ? <AppV2 /> : <App />}
     </ErrorBoundary>
   </StrictMode>,
 );
