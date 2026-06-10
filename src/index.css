@@ -21,7 +21,18 @@
   --tooltip-bg: #1a1a2e;
   --hover-overlay: rgba(31, 41, 55, 0.3);
   --chart-grid: #1e1e30;
+
+  /* Team theme — set per active club by ThemeProvider, defaults to neutral blue. */
+  --team: #2563eb;
+  --team-soft: rgba(37, 99, 235, 0.15);
+  --team-border: rgba(37, 99, 235, 0.4);
 }
+
+/* Team color utility classes — used across the redesigned UI. */
+.team-text     { color: var(--team); }
+.team-bg       { background-color: var(--team); }
+.team-bg-soft  { background-color: var(--team-soft); }
+.team-border   { border-color: var(--team-border); }
 
 [data-theme="light"] {
   --surface-primary: #ffffff;

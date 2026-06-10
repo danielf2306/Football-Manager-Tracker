@@ -1,7 +1,14 @@
 import React, {StrictMode} from 'react';
 import {createRoot} from 'react-dom/client';
 import App from './App.tsx';
+import AppV2 from './v2/AppV2';
+import { VersionPicker, VersionSwitcher, resolveVersion } from './VersionPicker';
 import './index.css';
+
+// Users pick between Version 9 (legacy) and Version 10 (redesign beta) on
+// first visit; the choice is persisted in localStorage. `?v=9` / `?v=10`
+// query overrides let users bookmark a specific version.
+const version = resolveVersion();
 
 interface ErrorBoundaryState {
   hasError: boolean;
@@ -47,10 +54,28 @@ class ErrorBoundary extends React.Component<{ children: React.ReactNode }, Error
   }
 }
 
+function Root() {
+  if (version === null) return <VersionPicker />;
+  if (version === '10') {
+    return (
+      <>
+        <AppV2 />
+        <VersionSwitcher current="10" />
+      </>
+    );
+  }
+  return (
+    <>
+      <App />
+      <VersionSwitcher current="9" />
+    </>
+  );
+}
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <ErrorBoundary>
-      <App />
+      <Root />
     </ErrorBoundary>
   </StrictMode>,
 );
