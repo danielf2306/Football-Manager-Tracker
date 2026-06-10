@@ -211,10 +211,8 @@ app.get('/api/debug-env', (_req, res) => {
   res.json({
     DATABASE_URL_SET: !!dbUrl,
     DATABASE_URL_LENGTH: dbUrl.length,
-    DATABASE_URL_PREFIX: dbUrl ? dbUrl.slice(0, 15) + '...' : '(empty)',
     ANTHROPIC_API_KEY_SET: !!apiKey,
     ANTHROPIC_API_KEY_LENGTH: apiKey.length,
-    ANTHROPIC_API_KEY_PREFIX: apiKey ? apiKey.slice(0, 7) + '...' : '(empty)',
     DB_PATH: process.env.DB_PATH,
     APP_ROOT: process.env.APP_ROOT,
     NODE_ENV: process.env.NODE_ENV,
@@ -1874,7 +1872,7 @@ app.post('/api/player-split', async (req, res) => {
     try {
       for (const matchId of matchIdsToMove) {
         await db.run(
-          'UPDATE match_goals SET scorer_player_id = ? WHERE scorer_player_id = ? AND match_id = ?',
+          'UPDATE match_goals SET player_id = ? WHERE player_id = ? AND match_id = ?',
           newPlayer.id, origPlayer.id, matchId
         );
         await db.run(
@@ -3783,11 +3781,10 @@ app.post('/api/upload-stats', async (req, res) => {
   if (!seasonId) return res.status(400).json({ error: 'seasonId is required' });
   if (!cachedMatchesData && !text && (!images || images.length === 0)) return res.status(400).json({ error: 'text or images are required' });
 
+  try {
   // Get the season's team name for better Claude prompting
   const season = await db.get('SELECT * FROM seasons WHERE id = ?', seasonId) as any;
   const teamName = season?.team_name || 'the managed team';
-
-  try {
     const contentParts: Anthropic.MessageParam['content'] = [];
 
     // Get existing player names from DB for this season to help Claude identify the right team
@@ -4375,7 +4372,9 @@ app.post('/api/upload-stats', async (req, res) => {
           if (m.goal_events) {
             for (const ge of m.goal_events) {
               if (ge.scorer === oldName) ge.scorer = newName;
+              if (ge.player_name === oldName) ge.player_name = newName;
               if (ge.assister === oldName) ge.assister = newName;
+              if (ge.assist_player_name === oldName) ge.assist_player_name = newName;
             }
           }
         }
@@ -4736,7 +4735,7 @@ app.post('/api/upload-stats', async (req, res) => {
       if (seasonIds.length > 0) {
         const ph = seasonIds.map(() => '?').join(',');
         const sIds = seasonIds.map((s: any) => s.id);
-        const insertedMatchIds = insertedMatches.map((m: any) => m.id);
+        const insertedMatchIds = insertedMatchData.map((m) => m.matchId);
         if (insertedMatchIds.length > 0) {
           const mph = insertedMatchIds.map(() => '?').join(',');
           for (const [playerName, playerId] of playerIdMap.entries()) {
@@ -5285,7 +5284,7 @@ app.post('/api/seasons/:id/league-tables', async (req, res) => {
         ) as any;
         if (ourEntry?.info_marker === 'C') {
           const existingTrophy = await db.get(
-            "SELECT id FROM season_trophies WHERE season_id = ? AND competition = 'Ligat Ha\\'Al'",
+            "SELECT id FROM season_trophies WHERE season_id = ? AND competition = 'Ligat Ha''Al'",
             seasonId
           ) as any;
           if (!existingTrophy) {
@@ -7384,8 +7383,10 @@ app.post('/api/import', async (req, res) => {
       await tx.run('DELETE FROM players');
       await tx.run('DELETE FROM seasons');
 
-      // Reset autoincrement counters
-      await tx.run("DELETE FROM sqlite_sequence WHERE name IN ('seasons','players','matches','match_player_stats','match_goals','season_competitions','season_trophies')");
+      // Reset autoincrement counters (SQLite only)
+      if (!db.isPg) {
+        await tx.run("DELETE FROM sqlite_sequence WHERE name IN ('seasons','players','matches','match_player_stats','match_goals','season_competitions','season_trophies')");
+      }
 
       // Insert seasons
       if (data.seasons?.length) {
@@ -7740,7 +7741,7 @@ app.get('/api/seasons/:id/achievements', async (req, res) => {
     });
 
     const topScorer = Object.entries(playerTotals).reduce((best, [name, p]) => p.goals > (best?.goals || 0) ? { name, ...p } : best, null as any);
-    const topAssister = Object.entries(playerTotals).reduce((best, [name, p]) => p.assists > (best?.goals || 0) ? { name, ...p } : best, null as any);
+    const topAssister = Object.entries(playerTotals).reduce((best, [name, p]) => p.assists > (best?.assists || 0) ? { name, ...p } : best, null as any);
 
     if (topScorer) {
       achievements.push({ id: 'scorer_20', title: 'Prolific Striker', description: `A player scores 20+ goals (${topScorer.name}: ${topScorer.goals})`, icon: 'target', unlocked: topScorer.goals >= 20, progress: topScorer.goals, target: 20 });
@@ -8151,18 +8152,6 @@ async function startServer() {
   startupLog('[startup] Initializing database...');
   db = await initDb();
   startupLog('[startup] Database initialized successfully');
-
-  // Keep-alive: ping the DB every 3 minutes so Neon never scales to zero
-  if (process.env.DATABASE_URL) {
-    setInterval(async () => {
-      try {
-        await db.get('SELECT 1 AS ok');
-      } catch (err: any) {
-        console.warn('[keepalive] DB ping failed:', err.message);
-      }
-    }, 3 * 60 * 1000);
-    startupLog('[keepalive] DB keep-alive started (3 min interval)');
-  }
 
   // Keep-alive: ping the DB every 3 minutes so Neon never scales to zero
   if (process.env.DATABASE_URL) {

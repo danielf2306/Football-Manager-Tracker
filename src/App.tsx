@@ -538,7 +538,7 @@ const getSeasonMood = (trophyCount: number, pos?: number, isEnded?: boolean, tea
   const tc = teamColor || '#34d399';
   if (trophyCount >= 3) return { color: tc, label: 'TREBLE WINNERS' };
   if (trophyCount >= 2) return { color: tc, label: 'DOUBLE WINNERS' };
-  if (pos === 1 || trophyCount >= 1) return { color: tc, label: trophyCount > 0 ? 'CHAMPIONS' : 'CUP WINNERS' };
+  if (pos === 1 || trophyCount >= 1) return { color: tc, label: 'CHAMPIONS' };
   if (pos && pos <= 3) return { color: '#94a3b8', label: `${pos}${['','st','nd','rd'][pos] || 'th'} PLACE` };
   if (pos && pos <= 6) return { color: '#6b7280', label: `${pos}th PLACE` };
   if (isEnded) return { color: '#6b7280', label: 'SEASON ENDED' };
@@ -2533,15 +2533,16 @@ export default function App() {
         body: JSON.stringify({ archived }),
       });
       if (!res.ok) throw new Error((await res.json()).error);
-      setSaves(prev => prev.map(s => s.id === saveId ? { ...s, is_archived: archived ? 1 : 0 } : s));
-      // If we just archived the currently-active save, hand control to another
-      // non-archived save so the app doesn't end up "main-less".
-      if (archived && selectedSave?.id === saveId) {
-        const next = saves.find(s => s.id !== saveId && !s.is_archived);
-        setSelectedSeason(null);
-        setTeamOverviewData(null);
-        setSelectedSave(next || null);
-      }
+      setSaves(prev => {
+        const updated = prev.map(s => s.id === saveId ? { ...s, is_archived: archived ? 1 : 0 } : s);
+        if (archived && selectedSave?.id === saveId) {
+          const next = updated.find(s => s.id !== saveId && !s.is_archived);
+          setSelectedSeason(null);
+          setTeamOverviewData(null);
+          setSelectedSave(next || null);
+        }
+        return updated;
+      });
       fetchOverviewStats();
     } catch (err) {
       console.error('Failed to archive save:', err);
@@ -3544,7 +3545,8 @@ export default function App() {
       m.match_date || '', m.opponent, m.competition, m.goals_for, m.goals_against,
       m.venue || 'home', m.possession, m.xg, m.total_shots || 0, m.shots_on_target || 0, m.pass_accuracy || 0,
     ]);
-    const csv = [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
+    const escCSV = (v: any) => { const s = String(v ?? ''); return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+    const csv = [headers.map(escCSV).join(','), ...rows.map(r => r.map(escCSV).join(','))].join('\n');
     const blob = new Blob([csv], { type: 'text/csv' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
@@ -3776,10 +3778,12 @@ export default function App() {
   };
 
   const compressImageFile = (file: File): Promise<string> => {
-    return new Promise<string>((resolve) => {
+    return new Promise<string>((resolve, reject) => {
       const reader = new FileReader();
+      reader.onerror = () => reject(new Error('Failed to read file'));
       reader.onloadend = () => {
         const img = new window.Image();
+        img.onerror = () => reject(new Error('Failed to load image'));
         img.onload = () => {
           const canvas = document.createElement('canvas');
           const MAX_WIDTH = 1600;
