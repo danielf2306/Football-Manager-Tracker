@@ -563,7 +563,7 @@ type RivalRow = {
   worstLoss: { gf: number; ga: number; date: string | null } | null;
 };
 
-type RivalsFilter = 'matches' | 'wins' | 'losses' | 'goals';
+type RivalsFilter = 'matches' | 'wins' | 'losses' | 'goals' | 'winRate';
 
 function RivalsSection({ matches }: { matches: MatchForRivals[] }) {
   const [sort, setSort] = React.useState<RivalsFilter>('matches');
@@ -578,6 +578,10 @@ function RivalsSection({ matches }: { matches: MatchForRivals[] }) {
           return b.losses - a.losses || b.matches - a.matches;
         case 'goals':
           return b.goalsFor - a.goalsFor || b.matches - a.matches;
+        case 'winRate':
+          // Tie-break by matches so a 100% record across 8 games beats a
+          // 100% record from a single game.
+          return b.winRate - a.winRate || b.matches - a.matches;
         default:
           return b.matches - a.matches || b.winRate - a.winRate;
       }
@@ -649,6 +653,7 @@ function RivalsSection({ matches }: { matches: MatchForRivals[] }) {
         <RivalSortTab label="Wins" value="wins" active={sort} onChange={setSort} />
         <RivalSortTab label="Losses" value="losses" active={sort} onChange={setSort} />
         <RivalSortTab label="Goals" value="goals" active={sort} onChange={setSort} />
+        <RivalSortTab label="Win %" value="winRate" active={sort} onChange={setSort} />
       </div>
 
       {/* Table */}
