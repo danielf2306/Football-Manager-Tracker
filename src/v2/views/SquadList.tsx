@@ -195,10 +195,11 @@ function PlayerRow({
 }) {
   const shirt = shirtByName[player.name];
   const rating = player.avg_rating;
-  // Warm the cache the moment the row is about to be interacted with —
-  // touchstart on mobile fires ~300ms before the click event resolves, and
-  // mouseenter on desktop gives us the entire hover dwell time. By the
-  // moment selectedPlayer flips, the seasons payload is usually waiting.
+  // Warm the cache when the user shows intent — hover (desktop) or keyboard
+  // focus. We deliberately do NOT prefetch on touchstart: on mobile that
+  // fires on every row a finger sweeps during scroll, saturating the
+  // browser's per-origin connection pool and queueing the real click
+  // behind a pile of stale requests.
   const prefetch = onSelect
     ? () => prefetchFetch(`/api/players/${encodeURIComponent(player.name)}/seasons`)
     : undefined;
@@ -209,7 +210,6 @@ function PlayerRow({
       tabIndex={onSelect ? 0 : undefined}
       onClick={onSelect}
       onMouseEnter={prefetch}
-      onTouchStart={prefetch}
       onFocus={prefetch}
       onKeyDown={
         onSelect ? (e) => (e.key === 'Enter' ? onSelect() : undefined) : undefined

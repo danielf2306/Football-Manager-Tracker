@@ -12,6 +12,21 @@ function dbStartupLog(msg: string) {
   console.log(msg);
 }
 
+// ─── Indexes ────────────────────────────────────────────────────────────────
+// Idempotent CREATE INDEX statements covering the hot read paths. SQLite and
+// PostgreSQL both accept `CREATE INDEX IF NOT EXISTS`, so the same string runs
+// against either backend after the schema is applied. players(name) is already
+// covered by its UNIQUE constraint, and seasons has no save_id column (it
+// links via tenures.tenure_id) so we skip those here.
+const INDEXES = `
+  CREATE INDEX IF NOT EXISTS idx_mps_player ON match_player_stats(player_id);
+  CREATE INDEX IF NOT EXISTS idx_mps_match ON match_player_stats(match_id);
+  CREATE INDEX IF NOT EXISTS idx_matches_season ON matches(season_id);
+  CREATE INDEX IF NOT EXISTS idx_match_goals_match ON match_goals(match_id);
+  CREATE INDEX IF NOT EXISTS idx_match_goals_player ON match_goals(player_id);
+  CREATE INDEX IF NOT EXISTS idx_match_goals_assist ON match_goals(assist_player_id);
+`;
+
 // ─── PostgreSQL Schema (all columns included from the start) ────────────────
 
 const PG_SCHEMA = `
@@ -1406,6 +1421,13 @@ async function initSqliteDb(): Promise<Db> {
   // Create league table snapshot tables
   await db.exec(LEAGUE_TABLE_SCHEMA);
 
+  // Apply hot-path indexes (safe on re-run thanks to IF NOT EXISTS).
+  try {
+    await db.exec(INDEXES);
+  } catch (e: any) {
+    console.warn('[db] index migration warning:', e.message);
+  }
+
   // Seed Hall of Fame data if empty
   try {
     const hofCount = sqliteDb.prepare('SELECT COUNT(*) as count FROM hall_of_fame').get() as any;
@@ -1548,6 +1570,13 @@ export async function initPgDb(): Promise<Db> {
 
   // Create tables (all columns included from the start)
   await db.exec(PG_SCHEMA);
+
+  // Apply hot-path indexes (safe on re-run thanks to IF NOT EXISTS).
+  try {
+    await db.exec(INDEXES);
+  } catch (e: any) {
+    console.warn('[db] index migration warning:', e.message);
+  }
 
   console.log('[db] PostgreSQL schema initialized');
 
