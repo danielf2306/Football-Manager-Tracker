@@ -17,7 +17,7 @@ export function ComingSoon({
   icon?: React.ReactNode;
 }) {
   return (
-    <div className="max-w-6xl mx-auto px-4 md:px-6 py-10">
+    <div className="max-w-6xl mx-auto px-3 md:px-6 py-8 md:py-10">
       <KpiTile>
         <EmptyState icon={icon ?? <span>🚧</span>} title={title} description={description} />
       </KpiTile>

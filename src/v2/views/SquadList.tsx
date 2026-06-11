@@ -32,14 +32,47 @@ const ROLE_GROUPS: Record<string, RegExp> = {
   Attack: /^(ST|LW|RW|CF|SS|RM)$/i,
 };
 
+const SORT_KEY = 'fm-v10-squad-sort';
+const ROLE_KEY = 'fm-v10-squad-role';
+
+function readStored<T extends string>(key: string, allowed: ReadonlyArray<T>, fallback: T): T {
+  try {
+    const raw = localStorage.getItem(key);
+    if (raw && (allowed as ReadonlyArray<string>).includes(raw)) return raw as T;
+  } catch {
+    /* ignore */
+  }
+  return fallback;
+}
+
 export type SquadListProps = {
   players: SquadPlayer[];
   shirtByName: Record<string, number>;
 };
 
 export function SquadList({ players, shirtByName }: SquadListProps) {
-  const [sort, setSort] = React.useState<SortKey>('apps');
-  const [role, setRole] = React.useState<string>('All');
+  // Sort + role filter persist across sessions — see #373 feedback.
+  const [sort, setSort] = React.useState<SortKey>(() =>
+    readStored<SortKey>(SORT_KEY, ['apps', 'goals', 'assists', 'rating'] as const, 'apps')
+  );
+  const [role, setRole] = React.useState<string>(() =>
+    readStored<string>(ROLE_KEY, ['All', ...Object.keys(ROLE_GROUPS)], 'All')
+  );
+
+  React.useEffect(() => {
+    try {
+      localStorage.setItem(SORT_KEY, sort);
+    } catch {
+      /* ignore */
+    }
+  }, [sort]);
+  React.useEffect(() => {
+    try {
+      localStorage.setItem(ROLE_KEY, role);
+    } catch {
+      /* ignore */
+    }
+  }, [role]);
 
   const filtered = React.useMemo(() => {
     const base =
@@ -54,7 +87,7 @@ export function SquadList({ players, shirtByName }: SquadListProps) {
 
   if (players.length === 0) {
     return (
-      <div className="max-w-6xl mx-auto px-4 md:px-6 py-6">
+      <div className="max-w-6xl mx-auto px-3 md:px-6 py-4 md:py-6">
         <KpiTile>
           <EmptyState
             icon={<span>👥</span>}
@@ -67,7 +100,7 @@ export function SquadList({ players, shirtByName }: SquadListProps) {
   }
 
   return (
-    <div className="max-w-6xl mx-auto px-4 md:px-6 py-6 space-y-4">
+    <div className="max-w-6xl mx-auto px-3 md:px-6 py-4 md:py-6 space-y-3 md:space-y-4">
       {/* Role filter */}
       <div className="flex items-center gap-1.5 overflow-x-auto -mx-4 px-4 md:mx-0 md:px-0">
         {['All', ...Object.keys(ROLE_GROUPS)].map((r) => (

@@ -121,7 +121,7 @@ export function Dashboard({
   const lastMatch = sortedMatches[0] ?? null;
 
   return (
-    <div className="max-w-6xl mx-auto px-4 md:px-6 py-6">
+    <div className="max-w-6xl mx-auto px-3 md:px-6 py-4 md:py-6">
       {!activeSave ? (
         <KpiTile>
           <EmptyState
@@ -239,10 +239,10 @@ function LastMatchHero({
             <p className="text-sm md:text-base font-semibold text-white truncate">{homeName}</p>
             <p className="text-[10px] text-gray-500">Home</p>
           </div>
-          <div className="flex items-center gap-2 md:gap-3 tabular-nums">
-            <span className="text-3xl md:text-4xl font-bold text-white">{homeScore}</span>
-            <span className="text-gray-600">–</span>
-            <span className="text-3xl md:text-4xl font-bold text-white">{awayScore}</span>
+          <div className="flex items-center gap-1.5 md:gap-3 tabular-nums">
+            <span className="text-2xl md:text-4xl font-bold text-white">{homeScore}</span>
+            <span className="text-gray-600 text-lg md:text-2xl">–</span>
+            <span className="text-2xl md:text-4xl font-bold text-white">{awayScore}</span>
           </div>
           <div className="flex-1 min-w-0">
             <p className="text-sm md:text-base font-semibold text-white truncate">{awayName}</p>
