@@ -56,6 +56,9 @@ type Streaks = {
   unbeatenStreak: number;
   scoringStreak: number;
   bestOverallWinStreak: number;
+  bestUnbeatenStreak: number;
+  bestScoringRunStreak: number;
+  bestCleanSheetStreak: number;
 };
 
 type SeasonStats = {
@@ -63,7 +66,12 @@ type SeasonStats = {
   playerStats: Player[];
   matches: Match[];
   streaks: Streaks;
-  seasonTrophies: Array<{ id: number; trophy_name: string }>;
+  seasonTrophies: Array<{
+    id: number;
+    competition: string;
+    result: string;
+    details: string | null;
+  }>;
 };
 
 type SeasonSummary = { id: number; name: string };
@@ -366,24 +374,43 @@ function LastMatchHero({
 
 /* ─── Trophies strip ──────────────────────────────────────────────────── */
 
-function TrophiesStrip({ trophies }: { trophies: Array<{ id: number; trophy_name: string }> }) {
+function TrophiesStrip({
+  trophies,
+}: {
+  trophies: SeasonStats['seasonTrophies'];
+}) {
+  // The schema stores competition (e.g. "Premier League") + result
+  // (e.g. "Champions" / "Runner-up") + optional details. The trophy_name
+  // shorthand never existed — that's why the chips rendered blank.
   return (
     <section className="mt-6">
       <LabelTiny className="mb-2">Trophies this season</LabelTiny>
       <div className="flex flex-wrap gap-2">
-        {trophies.map((t) => (
-          <span
-            key={t.id}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-semibold"
-            style={{
-              background: 'rgba(251,191,36,0.10)',
-              borderColor: 'rgba(251,191,36,0.35)',
-              color: '#fbbf24',
-            }}
-          >
-            <span>🏆</span> {t.trophy_name}
-          </span>
-        ))}
+        {trophies.map((t) => {
+          const isChampion = /champion|winner/i.test(t.result);
+          const icon = isChampion ? '🏆' : '🥈';
+          return (
+            <div
+              key={t.id}
+              className="flex items-center gap-2 px-3 py-2 rounded-lg border"
+              style={{
+                background: 'rgba(251,191,36,0.10)',
+                borderColor: 'rgba(251,191,36,0.35)',
+              }}
+            >
+              <span className="text-base">{icon}</span>
+              <div className="leading-tight">
+                <p className="text-xs font-semibold" style={{ color: '#fbbf24' }}>
+                  {t.competition}
+                </p>
+                <p className="text-[10px] text-gray-400">
+                  {t.result}
+                  {t.details ? ` · ${t.details}` : ''}
+                </p>
+              </div>
+            </div>
+          );
+        })}
       </div>
     </section>
   );
@@ -475,19 +502,31 @@ function KpiCard({
 function StreaksStrip({ streaks }: { streaks?: Streaks }) {
   if (!streaks) return null;
 
-  const items: Array<{ label: string; value: number; emoji: string }> = [
+  const current: Array<{ label: string; value: number; emoji: string }> = [
     { label: 'Win streak', value: streaks.overallWinStreak, emoji: '🔥' },
     { label: 'Unbeaten', value: streaks.unbeatenStreak, emoji: '🛡️' },
     { label: 'Scoring', value: streaks.scoringStreak, emoji: '⚽' },
     { label: 'Clean sheets', value: streaks.cleanSheetStreak, emoji: '🧤' },
   ];
+  const best: Array<{ label: string; value: number; emoji: string }> = [
+    { label: 'Best wins', value: streaks.bestOverallWinStreak ?? 0, emoji: '🔥' },
+    { label: 'Best unbeaten', value: streaks.bestUnbeatenStreak ?? 0, emoji: '🛡️' },
+    { label: 'Best scoring', value: streaks.bestScoringRunStreak ?? 0, emoji: '⚽' },
+    { label: 'Best clean sheets', value: streaks.bestCleanSheetStreak ?? 0, emoji: '🧤' },
+  ];
 
-  // Hide when nothing's running (avoids a row of zeros).
+  // When no current streak is running (typical after a single bad result),
+  // surface the season-best instead. Previously this section disappeared
+  // entirely, which left the page looking half-empty.
+  const allCurrentZero = current.every((i) => !i.value);
+  const items = allCurrentZero ? best : current;
+  const heading = allCurrentZero ? 'Season best streaks' : 'Current streaks';
+
   if (items.every((i) => !i.value)) return null;
 
   return (
     <section className="mt-6">
-      <LabelTiny className="mb-2">Current streaks</LabelTiny>
+      <LabelTiny className="mb-2">{heading}</LabelTiny>
       <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
         {items.map((i) => (
           <KpiTile key={i.label} className="flex items-center gap-3">
