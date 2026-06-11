@@ -374,21 +374,35 @@ function LastMatchHero({
 
 /* ─── Trophies strip ──────────────────────────────────────────────────── */
 
+/**
+ * Classify a season_trophies row as a championship win, a runner-up
+ * finish, or a neutral result (qualified, semi-final, etc). We can't
+ * inspect the competition because the schema is one row per result —
+ * so we look at both the result string and the details for the
+ * winning-keyword signals.
+ */
+function trophyTone(result: string, details: string | null): 'gold' | 'silver' | 'neutral' {
+  const text = `${result ?? ''} ${details ?? ''}`.toLowerCase();
+  // Champions / winners / position-1 / 1st / "promoted as champions" — all gold.
+  if (/champion|winner|promoted|gold/.test(text)) return 'gold';
+  if (/\bposition[- ]?0*1\b/.test(text)) return 'gold';
+  if (/\b1(st)?\b/.test(text) && !/\b1(st)?[- ](leg|half|round)\b/.test(text)) return 'gold';
+  if (/runner[- ]?up|silver|2nd|second/.test(text)) return 'silver';
+  return 'neutral';
+}
+
 function TrophiesStrip({
   trophies,
 }: {
   trophies: SeasonStats['seasonTrophies'];
 }) {
-  // The schema stores competition (e.g. "Premier League") + result
-  // (e.g. "Champions" / "Runner-up") + optional details. The trophy_name
-  // shorthand never existed — that's why the chips rendered blank.
   return (
     <section className="mt-6">
       <LabelTiny className="mb-2">Trophies this season</LabelTiny>
       <div className="flex flex-wrap gap-2">
         {trophies.map((t) => {
-          const isChampion = /champion|winner/i.test(t.result);
-          const icon = isChampion ? '🏆' : '🥈';
+          const tone = trophyTone(t.result, t.details);
+          const icon = tone === 'gold' ? '🏆' : tone === 'silver' ? '🥈' : '🎖️';
           return (
             <div
               key={t.id}
@@ -404,7 +418,7 @@ function TrophiesStrip({
                   {t.competition}
                 </p>
                 <p className="text-[10px] text-gray-400">
-                  {t.result}
+                  {prettyResult(t.result)}
                   {t.details ? ` · ${t.details}` : ''}
                 </p>
               </div>
@@ -414,6 +428,21 @@ function TrophiesStrip({
       </div>
     </section>
   );
+}
+
+/**
+ * Cosmetic rewrite of the raw result string so the chip reads naturally
+ * ("Champions" instead of "position-1"). The raw value stays in the DB.
+ */
+function prettyResult(result: string): string {
+  if (!result) return '';
+  const trimmed = result.trim();
+  if (/^position[- ]?0*1$/i.test(trimmed)) return 'Champions';
+  if (/^position[- ]?0*2$/i.test(trimmed)) return 'Runner-up';
+  if (/^winner$/i.test(trimmed)) return 'Winner';
+  if (/^qualified$/i.test(trimmed)) return 'Qualified';
+  if (/^runner[- ]?up$/i.test(trimmed)) return 'Runner-up';
+  return trimmed.charAt(0).toUpperCase() + trimmed.slice(1);
 }
 
 /* ─── KPI grid ────────────────────────────────────────────────────────── */
