@@ -20,6 +20,31 @@ export type FetchState<T> = {
 // in the background, so users don't sit on a "Loading…" placeholder for
 // data we've already seen this session.
 const cache = new Map<string, unknown>();
+const inflight = new Map<string, Promise<unknown>>();
+
+/**
+ * Warm the cache for a URL without subscribing. Safe to call repeatedly —
+ * de-duplicates concurrent requests and is a no-op once cached. Use it on
+ * hover/touchstart of a trigger so the data is already there when the
+ * user actually clicks.
+ */
+export function prefetchFetch(url: string): void {
+  if (cache.has(url) || inflight.has(url)) return;
+  const p = fetch(url)
+    .then(async (r) => {
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      const json = await r.json();
+      cache.set(url, json);
+      return json;
+    })
+    .catch(() => {
+      /* swallow — the real useFetch call will surface the error */
+    })
+    .finally(() => {
+      inflight.delete(url);
+    });
+  inflight.set(url, p);
+}
 
 export function useFetch<T>(url: string | null): FetchState<T> {
   const cached = url !== null ? (cache.get(url) as T | undefined) : undefined;
@@ -40,35 +65,52 @@ export function useFetch<T>(url: string | null): FetchState<T> {
     if (hit !== undefined) {
       setData(hit);
       setLoading(false);
-    } else {
-      setData(null);
-      setLoading(true);
+      setError(null);
+      return;
     }
+    setData(null);
+    setLoading(true);
     setError(null);
-    fetch(url)
-      .then(async (r) => {
-        if (!r.ok) throw new Error(`HTTP ${r.status}`);
-        const json = await r.json();
-        if (!cancelled) {
-          cache.set(url, json);
-          setData(json as T);
-          setLoading(false);
-        }
-      })
-      .catch((e: Error) => {
-        if (!cancelled) {
-          setError(e.message);
-          setLoading(false);
-        }
-      });
+    // Reuse an in-flight prefetch if one is already running for this URL.
+    const existing = inflight.get(url) as Promise<T> | undefined;
+    const p = existing ?? fetchAndCache<T>(url);
+    p.then((json) => {
+      if (!cancelled) {
+        setData(json);
+        setLoading(false);
+      }
+    }).catch((e: Error) => {
+      if (!cancelled) {
+        setError(e.message);
+        setLoading(false);
+      }
+    });
     return () => {
       cancelled = true;
     };
   }, [url, nonce]);
 
   const refetch = React.useCallback(() => {
-    if (url !== null) cache.delete(url);
+    if (url !== null) {
+      cache.delete(url);
+      inflight.delete(url);
+    }
     setNonce((n) => n + 1);
   }, [url]);
   return { data, loading, error, refetch };
+}
+
+function fetchAndCache<T>(url: string): Promise<T> {
+  const p = fetch(url)
+    .then(async (r) => {
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      const json = (await r.json()) as T;
+      cache.set(url, json);
+      return json;
+    })
+    .finally(() => {
+      inflight.delete(url);
+    });
+  inflight.set(url, p);
+  return p;
 }
