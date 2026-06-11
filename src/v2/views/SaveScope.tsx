@@ -6,8 +6,8 @@ import { Dashboard } from './Dashboard';
 import { MatchesList } from './MatchesList';
 import { MatchDetailSheet, type FullMatch } from './MatchDetailSheet';
 import { SquadList } from './SquadList';
-import { ComingSoon } from './ComingSoon';
 import { Statistics } from './Statistics';
+import { Records } from './Records';
 
 /* ──────────────────────────────────────────────────────────────────────────
    SaveScope — the in-save shell. Owns:
@@ -234,11 +234,7 @@ export function SaveScope({
           />
         )}
         {tab === 'records' && (
-          <ComingSoon
-            icon={<span>🏆</span>}
-            title="Records & Hall of Fame — coming soon"
-            description="All-time top scorers, biggest wins, longest streaks, and the trophy cabinet for this club across every save."
-          />
+          <Records saveId={activeSave.id} teamName={activeSave.team_name ?? null} />
         )}
       </NavShell>
 
