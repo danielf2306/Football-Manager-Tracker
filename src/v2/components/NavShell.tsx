@@ -53,29 +53,31 @@ export function NavShell({
     <div className="min-h-screen flex flex-col">
       {/* Top header — sticky so it's always reachable */}
       <header className="sticky top-0 z-30 bg-[#07070d]/95 backdrop-blur border-b border-[#1f2030]">
-        <div className="max-w-6xl mx-auto px-4 md:px-6 py-3 flex items-center gap-3">
+        <div className="max-w-6xl mx-auto px-3 md:px-6 py-2 md:py-3 flex items-center gap-2 md:gap-3">
           <button
             type="button"
             onClick={onBackToHome}
             aria-label="Back to saves"
-            className="shrink-0 w-9 h-9 rounded-lg bg-[#0a0a15] border border-[#1f2030] text-gray-400 hover:text-white hover:border-[#2a2a3a] flex items-center justify-center"
+            className="shrink-0 w-8 h-8 md:w-9 md:h-9 rounded-lg bg-[#0a0a15] border border-[#1f2030] text-gray-400 hover:text-white hover:border-[#2a2a3a] flex items-center justify-center"
           >
             ←
           </button>
           <div className="min-w-0 flex-1">
-            <h1 className="text-base md:text-lg font-bold text-white truncate">
+            <h1 className="text-sm md:text-lg font-bold text-white truncate leading-tight">
               {saveTitle}
             </h1>
             {seasonName && (
-              <p className="text-[11px] text-gray-500 truncate">{seasonName}</p>
+              <p className="text-[10px] md:text-[11px] text-gray-500 truncate leading-tight">
+                {seasonName}
+              </p>
             )}
           </div>
-          {pickers && <div className="flex items-center gap-2">{pickers}</div>}
+          {pickers && <div className="flex items-center gap-1.5 md:gap-2">{pickers}</div>}
         </div>
 
         {/* Desktop tabs — inline */}
         <nav className="hidden md:block border-t border-[#1f2030]">
-          <div className="max-w-6xl mx-auto px-4 md:px-6 flex items-center gap-1">
+          <div className="max-w-6xl mx-auto px-3 md:px-6 flex items-center gap-1">
             {NAV_TABS.map((t) => (
               <NavButton
                 key={t.value}

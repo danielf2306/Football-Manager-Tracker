@@ -38,7 +38,7 @@ export function MatchesList({ matches, onSelect }: MatchesListProps) {
 
   if (matches.length === 0) {
     return (
-      <div className="max-w-6xl mx-auto px-4 md:px-6 py-6">
+      <div className="max-w-6xl mx-auto px-3 md:px-6 py-4 md:py-6">
         <KpiTile>
           <EmptyState
             icon={<span>⚽</span>}
@@ -54,7 +54,7 @@ export function MatchesList({ matches, onSelect }: MatchesListProps) {
   const groups = React.useMemo(() => groupByMonth(shown), [shown]);
 
   return (
-    <div className="max-w-6xl mx-auto px-4 md:px-6 py-6">
+    <div className="max-w-6xl mx-auto px-3 md:px-6 py-4 md:py-6">
       {competitions.length > 2 && (
         <div className="flex items-center gap-1.5 overflow-x-auto pb-3 -mx-4 px-4 md:mx-0 md:px-0">
           {competitions.map((c) => (
