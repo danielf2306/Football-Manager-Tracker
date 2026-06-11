@@ -163,7 +163,14 @@ export function SaveScope({
 
   const activeSeason = seasons?.find((s) => s.id === activeSeasonId) ?? null;
   const statsUrl = activeSeasonId ? `/api/seasons/${activeSeasonId}/stats` : null;
-  const { data: stats, loading: statsLoading } = useFetch<SeasonStats>(statsUrl);
+  // Persist /stats — this is the big payload that dominates Dashboard load
+  // time. With stale-while-revalidate, refreshing the page paints the
+  // previous session's data instantly while we revalidate in the
+  // background.
+  const { data: stats, loading: statsLoading } = useFetch<SeasonStats>(
+    statsUrl,
+    { persistKey: statsUrl ?? undefined },
+  );
 
   // League table snapshots — hoisted out of Dashboard so the fetch starts in
   // parallel with the stats and HoF calls instead of waiting for Dashboard
@@ -171,13 +178,18 @@ export function SaveScope({
   const leagueUrl = activeSeasonId
     ? `/api/seasons/${activeSeasonId}/league-tables`
     : null;
-  const { data: leagueTables } = useFetch<{ snapshots: LeagueSnapshot[] }>(leagueUrl);
+  const { data: leagueTables } = useFetch<{ snapshots: LeagueSnapshot[] }>(
+    leagueUrl,
+    { persistKey: leagueUrl ?? undefined },
+  );
 
   // Shirt numbers live on hall_of_fame — fetched per club name.
   const hofUrl = activeSave.team_name
     ? `/api/hall-of-fame/${encodeURIComponent(activeSave.team_name)}?saveId=${activeSave.id}`
     : null;
-  const { data: hof } = useFetch<{ historical?: HofEntry[] }>(hofUrl);
+  const { data: hof } = useFetch<{ historical?: HofEntry[] }>(hofUrl, {
+    persistKey: hofUrl ?? undefined,
+  });
   const shirtByName = React.useMemo(() => {
     const map: Record<string, number> = {};
     for (const h of hof?.historical ?? []) {
