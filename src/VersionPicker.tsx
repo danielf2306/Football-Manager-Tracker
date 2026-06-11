@@ -162,17 +162,25 @@ function VersionCard({
  * Small persistent pill rendered inside both apps so users can switch
  * without re-entering the picker.
  */
+/**
+ * A tiny version-toggle pill. Lives at the top-right of the viewport so
+ * it's always reachable, but stays small enough that it doesn't visually
+ * collide with the NavShell title row beneath it. The full label only
+ * appears as a tooltip / on hover at md+.
+ */
 export function VersionSwitcher({ current }: { current: Version }) {
   const other: Version = current === '9' ? '10' : '9';
-  const label = current === '9' ? 'Try V10 Beta' : 'Back to V9';
+  const fullLabel = current === '9' ? 'Try V10 Beta' : 'Back to V9';
+  const shortLabel = current === '9' ? 'V10β' : 'V9';
   return (
     <button
       type="button"
       onClick={() => pickVersion(other)}
-      className="fixed top-2 right-2 z-50 text-[9px] uppercase tracking-widest font-semibold px-2.5 py-1 rounded-full bg-[#0c0c14]/90 backdrop-blur border border-[#1f2030] text-gray-400 hover:text-white hover:border-[#2a2a3a] shadow-lg"
-      aria-label={label}
+      title={fullLabel}
+      aria-label={fullLabel}
+      className="fixed top-1.5 right-1.5 z-50 text-[9px] uppercase tracking-widest font-semibold px-2 py-0.5 rounded-full bg-[#0c0c14]/80 backdrop-blur border border-[#1f2030] text-gray-500 hover:text-white hover:border-[#2a2a3a]"
     >
-      {label}
+      {shortLabel}
     </button>
   );
 }
