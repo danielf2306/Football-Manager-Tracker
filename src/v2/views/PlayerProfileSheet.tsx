@@ -1,0 +1,335 @@
+import * as React from 'react';
+import {
+  Sheet,
+  SheetTitle,
+  SheetDescription,
+  SheetCloseButton,
+} from '@/src/components/ui/Sheet';
+import { KpiTile } from '@/src/components/ui/KpiTile';
+import { LabelTiny } from '@/src/components/ui/LabelTiny';
+import { ShirtNumber } from '@/src/components/ui/ShirtNumber';
+import { useFetch } from '../hooks/useFetch';
+
+/* ──────────────────────────────────────────────────────────────────────────
+   PlayerProfileSheet — career profile for one player across every season
+   of the active save. Sources from /api/players/:name/seasons, plus the
+   season-stats payload we already cached so the squad context (position,
+   recent rating) renders instantly.
+   ────────────────────────────────────────────────────────────────────── */
+
+type SeasonRow = {
+  season_id: number;
+  season_name: string;
+  matches: number;
+  goals: number;
+  assists: number;
+  avg_rating: number | null;
+  yellow_cards: number;
+  red_cards: number;
+};
+
+type PlayerSeasonsResponse = {
+  playerName: string;
+  playerId: number;
+  seasons: SeasonRow[];
+};
+
+export type PlayerSummary = {
+  name: string;
+  position: string | null;
+  shirtNumber?: number;
+  /** Per-season totals from the currently active season — used as fallback. */
+  fallback?: {
+    matches_played: number;
+    goals: number;
+    assists: number;
+    avg_rating: number | null;
+  };
+};
+
+export type PlayerProfileSheetProps = {
+  player: PlayerSummary | null;
+  onClose: () => void;
+};
+
+export function PlayerProfileSheet({ player, onClose }: PlayerProfileSheetProps) {
+  const open = player !== null;
+  const url = player
+    ? `/api/players/${encodeURIComponent(player.name)}/seasons`
+    : null;
+  const { data, loading } = useFetch<PlayerSeasonsResponse>(url);
+
+  return (
+    <Sheet
+      open={open}
+      onClose={onClose}
+      desktopWidth={480}
+      ariaLabel="Player profile"
+      header={
+        player && (
+          <>
+            <div className="flex items-center gap-3 min-w-0">
+              {player.shirtNumber != null ? (
+                <ShirtNumber number={player.shirtNumber} size="md" tone="team" />
+              ) : (
+                <span className="shrink-0 w-[26px] h-[26px] rounded-md bg-[#1f2030] text-[10px] text-gray-400 font-bold flex items-center justify-center">
+                  {player.position ?? '–'}
+                </span>
+              )}
+              <div className="min-w-0">
+                <SheetTitle>{player.name}</SheetTitle>
+                <SheetDescription>{player.position ?? 'Position unknown'}</SheetDescription>
+              </div>
+            </div>
+            <SheetCloseButton>✕</SheetCloseButton>
+          </>
+        )
+      }
+    >
+      {player && (
+        <Body
+          player={player}
+          seasons={data?.seasons ?? null}
+          loading={loading && !data}
+        />
+      )}
+    </Sheet>
+  );
+}
+
+function Body({
+  player,
+  seasons,
+  loading,
+}: {
+  player: PlayerSummary;
+  seasons: SeasonRow[] | null;
+  loading: boolean;
+}) {
+  // Career totals — derived from per-season rows. Falls back to the
+  // active-season figures while the fetch is in flight so the panel
+  // never reads as empty.
+  const totals = React.useMemo(() => {
+    if (seasons && seasons.length > 0) {
+      let m = 0;
+      let g = 0;
+      let a = 0;
+      let r = 0;
+      let rN = 0;
+      let yc = 0;
+      let rc = 0;
+      for (const s of seasons) {
+        m += s.matches;
+        g += s.goals;
+        a += s.assists;
+        if (s.avg_rating != null && s.matches > 0) {
+          r += s.avg_rating * s.matches;
+          rN += s.matches;
+        }
+        yc += s.yellow_cards;
+        rc += s.red_cards;
+      }
+      return {
+        matches: m,
+        goals: g,
+        assists: a,
+        avg_rating: rN > 0 ? r / rN : null,
+        yellow_cards: yc,
+        red_cards: rc,
+        seasons: seasons.length,
+      };
+    }
+    if (player.fallback) {
+      return {
+        matches: player.fallback.matches_played,
+        goals: player.fallback.goals,
+        assists: player.fallback.assists,
+        avg_rating: player.fallback.avg_rating,
+        yellow_cards: 0,
+        red_cards: 0,
+        seasons: 1,
+      };
+    }
+    return null;
+  }, [seasons, player.fallback]);
+
+  const bestSeason = React.useMemo(() => {
+    if (!seasons || seasons.length === 0) return null;
+    return [...seasons].sort(
+      (a, b) => b.goals + b.assists - (a.goals + a.assists)
+    )[0];
+  }, [seasons]);
+
+  return (
+    <div className="p-4 space-y-4">
+      {/* Career hero strip */}
+      {totals && (
+        <section>
+          <LabelTiny className="mb-2">
+            Career · {totals.seasons} {totals.seasons === 1 ? 'season' : 'seasons'}
+          </LabelTiny>
+          <div className="grid grid-cols-4 gap-2">
+            <CareerTile label="Apps" value={totals.matches} />
+            <CareerTile label="Goals" value={totals.goals} tone="team" />
+            <CareerTile label="Assists" value={totals.assists} tone="team" />
+            <CareerTile
+              label="Avg rating"
+              value={totals.avg_rating != null ? totals.avg_rating.toFixed(2) : '–'}
+              tone={
+                totals.avg_rating != null && totals.avg_rating >= 7.5 ? 'team' : 'default'
+              }
+            />
+          </div>
+          {(totals.yellow_cards > 0 || totals.red_cards > 0) && (
+            <p className="text-[10px] text-gray-500 mt-2">
+              Discipline:
+              {totals.yellow_cards > 0 && (
+                <span className="text-amber-400 ml-1">
+                  {totals.yellow_cards}🟨
+                </span>
+              )}
+              {totals.red_cards > 0 && (
+                <span className="text-rose-400 ml-1">{totals.red_cards}🟥</span>
+              )}
+            </p>
+          )}
+        </section>
+      )}
+
+      {/* Best season callout */}
+      {bestSeason && (bestSeason.goals + bestSeason.assists > 0) && (
+        <section>
+          <LabelTiny className="mb-2">Best season</LabelTiny>
+          <KpiTile className="team-bg-soft team-border">
+            <div className="flex items-center justify-between">
+              <div className="min-w-0">
+                <p className="text-sm font-bold text-white truncate">
+                  {bestSeason.season_name}
+                </p>
+                <p className="text-[10px] text-gray-400 mt-0.5">
+                  {bestSeason.matches} apps
+                  {bestSeason.avg_rating != null &&
+                    ` · ${bestSeason.avg_rating.toFixed(2)} avg`}
+                </p>
+              </div>
+              <p className="text-base font-bold team-text tabular-nums shrink-0 ml-3">
+                {bestSeason.goals}G {bestSeason.assists}A
+              </p>
+            </div>
+          </KpiTile>
+        </section>
+      )}
+
+      {/* Season-by-season */}
+      <section>
+        <LabelTiny className="mb-2">Season by season</LabelTiny>
+        {loading ? (
+          <KpiTile>
+            <p className="text-xs text-gray-500 text-center py-3">Loading…</p>
+          </KpiTile>
+        ) : !seasons || seasons.length === 0 ? (
+          <KpiTile>
+            <p className="text-xs text-gray-500 text-center py-3">
+              {player.fallback
+                ? 'Active season only — no historic stats yet.'
+                : 'No career stats yet.'}
+            </p>
+          </KpiTile>
+        ) : (
+          <KpiTile noPadding className="overflow-hidden">
+            {/* Desktop header */}
+            <div className="hidden md:grid grid-cols-[1fr_50px_50px_50px_60px] gap-2 px-3 py-2 text-[10px] uppercase tracking-wider text-gray-500 border-b border-[#1f2030]">
+              <span>Season</span>
+              <span className="text-right">Apps</span>
+              <span className="text-right">G</span>
+              <span className="text-right">A</span>
+              <span className="text-right">Rating</span>
+            </div>
+            <ul className="divide-y divide-[#1f2030]">
+              {[...seasons]
+                .sort((a, b) => a.season_name.localeCompare(b.season_name))
+                .map((s) => (
+                  <SeasonRowItem key={s.season_id} row={s} />
+                ))}
+            </ul>
+          </KpiTile>
+        )}
+      </section>
+    </div>
+  );
+}
+
+function CareerTile({
+  label,
+  value,
+  tone = 'default',
+}: {
+  label: string;
+  value: React.ReactNode;
+  tone?: 'default' | 'team';
+}) {
+  return (
+    <KpiTile className="text-center !p-2">
+      <p className="text-[9px] uppercase tracking-widest text-gray-500">{label}</p>
+      <p
+        className={
+          'text-lg font-bold tabular-nums mt-0.5 ' +
+          (tone === 'team' ? 'team-text' : 'text-white')
+        }
+      >
+        {value}
+      </p>
+    </KpiTile>
+  );
+}
+
+function SeasonRowItem({ row }: { row: SeasonRow; key?: React.Key }) {
+  const ratingClass =
+    row.avg_rating != null && row.avg_rating >= 7.5
+      ? 'team-text'
+      : row.avg_rating != null && row.avg_rating >= 7
+        ? 'text-white'
+        : 'text-gray-400';
+
+  return (
+    <li className="grid grid-cols-[1fr_auto] md:grid-cols-[1fr_50px_50px_50px_60px] gap-2 px-3 py-2.5 items-center">
+      <div className="min-w-0">
+        <p className="text-sm text-white truncate">{row.season_name}</p>
+        <p className="text-[10px] text-gray-500 truncate md:hidden">
+          {row.matches} apps · {row.goals}G · {row.assists}A
+        </p>
+      </div>
+      <span
+        className={`md:hidden text-sm font-bold tabular-nums ${ratingClass}`}
+      >
+        {row.avg_rating != null ? row.avg_rating.toFixed(2) : '–'}
+      </span>
+
+      {/* Desktop columns */}
+      <span className="hidden md:block text-right text-sm tabular-nums text-white">
+        {row.matches}
+      </span>
+      <span
+        className={
+          'hidden md:block text-right text-sm tabular-nums ' +
+          (row.goals > 0 ? 'team-text font-semibold' : 'text-gray-500')
+        }
+      >
+        {row.goals}
+      </span>
+      <span
+        className={
+          'hidden md:block text-right text-sm tabular-nums ' +
+          (row.assists > 0 ? 'text-white font-semibold' : 'text-gray-500')
+        }
+      >
+        {row.assists}
+      </span>
+      <span
+        className={`hidden md:block text-right text-sm font-bold tabular-nums ${ratingClass}`}
+      >
+        {row.avg_rating != null ? row.avg_rating.toFixed(2) : '–'}
+      </span>
+    </li>
+  );
+}

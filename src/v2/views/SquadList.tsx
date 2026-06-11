@@ -48,9 +48,10 @@ function readStored<T extends string>(key: string, allowed: ReadonlyArray<T>, fa
 export type SquadListProps = {
   players: SquadPlayer[];
   shirtByName: Record<string, number>;
+  onSelectPlayer?: (player: SquadPlayer) => void;
 };
 
-export function SquadList({ players, shirtByName }: SquadListProps) {
+export function SquadList({ players, shirtByName, onSelectPlayer }: SquadListProps) {
   // Sort + role filter persist across sessions — see #373 feedback.
   const [sort, setSort] = React.useState<SortKey>(() =>
     readStored<SortKey>(SORT_KEY, ['apps', 'goals', 'assists', 'rating'] as const, 'apps')
@@ -141,7 +142,12 @@ export function SquadList({ players, shirtByName }: SquadListProps) {
         </div>
         <ul className="divide-y divide-[#1f2030]">
           {filtered.map((p) => (
-            <PlayerRow key={p.id} player={p} shirtByName={shirtByName} />
+            <PlayerRow
+              key={p.id}
+              player={p}
+              shirtByName={shirtByName}
+              onSelect={onSelectPlayer ? () => onSelectPlayer(p) : undefined}
+            />
           ))}
         </ul>
       </KpiTile>
@@ -175,16 +181,29 @@ function SortTab({
 function PlayerRow({
   player,
   shirtByName,
+  onSelect,
 }: {
   player: SquadPlayer;
   shirtByName: Record<string, number>;
+  onSelect?: () => void;
   key?: React.Key;
 }) {
   const shirt = shirtByName[player.name];
   const rating = player.avg_rating;
 
   return (
-    <li className="grid grid-cols-[44px_1fr_auto] md:grid-cols-[40px_44px_1fr_60px_60px_60px_60px] gap-2 px-4 py-2.5 items-center hover:bg-white/[0.02]">
+    <li
+      role={onSelect ? 'button' : undefined}
+      tabIndex={onSelect ? 0 : undefined}
+      onClick={onSelect}
+      onKeyDown={
+        onSelect ? (e) => (e.key === 'Enter' ? onSelect() : undefined) : undefined
+      }
+      className={
+        'grid grid-cols-[44px_1fr_auto] md:grid-cols-[40px_44px_1fr_60px_60px_60px_60px] gap-2 px-4 py-2.5 items-center hover:bg-white/[0.02] ' +
+        (onSelect ? 'cursor-pointer' : '')
+      }
+    >
       {/* Shirt number / placeholder */}
       <div className="md:hidden">
         {shirt != null ? (
