@@ -2978,9 +2978,17 @@ app.get('/api/seasons/:id/stats', async (req, res) => {
     return ages.length > 0 ? Number((ages.reduce((a: number, b: number) => a + b, 0) / ages.length).toFixed(1)) : null;
   })();
 
-  // Fetch all matches for streaks (unfiltered)
-  const allMatches = await db.all("SELECT * FROM matches WHERE season_id = ? ORDER BY COALESCE(match_date, '9999-12-31') ASC, id ASC", seasonId);
-  const allMatchPlayerStats = await db.all(`
+  // Fetch all matches for streaks (unfiltered). When the request has no
+  // competition filter, `matches` already IS the unfiltered list — skip
+  // the duplicate round-trip and reuse it. Same trick applies to the
+  // match-player-stats query below.
+  const isAllComps = !competition || competition === 'All';
+  const allMatches = isAllComps
+    ? matches
+    : await db.all("SELECT * FROM matches WHERE season_id = ? ORDER BY COALESCE(match_date, '9999-12-31') ASC, id ASC", seasonId);
+  const allMatchPlayerStats = isAllComps
+    ? matchPlayerStats
+    : await db.all(`
     SELECT mps.*, p.name, m.competition
     FROM match_player_stats mps
     JOIN players p ON mps.player_id = p.id
@@ -3165,8 +3173,12 @@ app.get('/api/seasons/:id/stats', async (req, res) => {
   const topBestScoringStreak = Array.from(playerScoringStreaks.values()).sort((a: any, b: any) => b.maxMatches - a.maxMatches)[0] || null;
   const topBestAssistStreak = Array.from(playerAssistStreaks.values()).sort((a: any, b: any) => b.maxMatches - a.maxMatches)[0] || null;
 
-  // Fetch all goal events for the season (for penalty indicators)
-  const allGoalEvents = await db.all(`
+  // Fetch all goal events for the season (for penalty indicators). Same
+  // dedup as above — when no competition filter is set, `goalEvents` is
+  // already the unfiltered list and has every field we need here.
+  const allGoalEvents = isAllComps
+    ? goalEvents
+    : await db.all(`
     SELECT mg.*, p.name as player_name, ap.name as assist_player_name
     FROM match_goals mg
     JOIN matches m ON mg.match_id = m.id
@@ -3318,9 +3330,16 @@ app.get('/api/seasons/:id/stats', async (req, res) => {
     goalTimingDetails,
     hasGoalTimingData: goalEvents.length > 0,
     playerCardsByCompetition,
-    seasonCompetitions: await db.all('SELECT * FROM season_competitions WHERE season_id = ?', seasonId),
-    seasonTrophies: await db.all('SELECT * FROM season_trophies WHERE season_id = ?', seasonId),
     stadiumStats, fortress, mostGoalsStadium, mostCSStadium,
+    ...await (async () => {
+      // Run the two trailing lookups in parallel — they're independent and
+      // were previously evaluated serially as part of the response literal.
+      const [seasonCompetitions, seasonTrophies] = await Promise.all([
+        db.all('SELECT * FROM season_competitions WHERE season_id = ?', seasonId),
+        db.all('SELECT * FROM season_trophies WHERE season_id = ?', seasonId),
+      ]);
+      return { seasonCompetitions, seasonTrophies };
+    })(),
   });
   } catch (error: any) {
     console.error('Error in GET /api/seasons/:id/stats:', error.message);
