@@ -201,6 +201,33 @@ export function SaveScope({
   };
   const [selectedPlayer, setSelectedPlayer] = React.useState<SelectedPlayer | null>(null);
 
+  // Stable callback so SquadList / future memoized lists don't recreate every
+  // render — keeps the tap-to-open path snappy.
+  const handleSelectPlayer = React.useCallback(
+    (p: {
+      name: string;
+      position: string | null;
+      goals: number;
+      assists: number;
+      matches_played: number;
+      avg_rating: number | null;
+    }) => {
+      setSelectedPlayer({
+        name: p.name,
+        position: p.position,
+        shirtNumber: shirtByName[p.name],
+        fallback: {
+          matches_played: p.matches_played,
+          goals: p.goals,
+          assists: p.assists,
+          avg_rating: p.avg_rating,
+        },
+      });
+    },
+    [shirtByName],
+  );
+  const handleClearPlayer = React.useCallback(() => setSelectedPlayer(null), []);
+
   return (
     <>
       <NavShell
@@ -258,19 +285,7 @@ export function SaveScope({
           <SquadList
             players={stats?.playerStats ?? []}
             shirtByName={shirtByName}
-            onSelectPlayer={(p) =>
-              setSelectedPlayer({
-                name: p.name,
-                position: p.position,
-                shirtNumber: shirtByName[p.name],
-                fallback: {
-                  matches_played: p.matches_played,
-                  goals: p.goals,
-                  assists: p.assists,
-                  avg_rating: p.avg_rating,
-                },
-              })
-            }
+            onSelectPlayer={handleSelectPlayer}
           />
         )}
         {tab === 'stats' && (
@@ -295,10 +310,7 @@ export function SaveScope({
         onClose={() => setSelectedMatchId(null)}
       />
 
-      <PlayerProfileSheet
-        player={selectedPlayer}
-        onClose={() => setSelectedPlayer(null)}
-      />
+      <PlayerProfileSheet player={selectedPlayer} onClose={handleClearPlayer} />
     </>
   );
 }
