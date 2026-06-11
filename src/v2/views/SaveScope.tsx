@@ -1,0 +1,285 @@
+import * as React from 'react';
+import { NavShell, type NavTab } from '../components/NavShell';
+import { useFetch } from '../hooks/useFetch';
+import type { Save } from '../types/api';
+import { Dashboard } from './Dashboard';
+import { MatchesList } from './MatchesList';
+import { MatchDetailSheet, type FullMatch } from './MatchDetailSheet';
+import { SquadList } from './SquadList';
+import { ComingSoon } from './ComingSoon';
+
+/* ──────────────────────────────────────────────────────────────────────────
+   SaveScope — the in-save shell. Owns:
+   - the active tab (persisted in localStorage)
+   - the season + stats fetches (one season at a time)
+   - the season picker (rendered in the header via NavShell pickers slot)
+   - the open Match Detail sheet
+
+   Each tab gets the slice of data it needs as props, so the views stay
+   purely presentational.
+   ────────────────────────────────────────────────────────────────────── */
+
+const TAB_KEY = 'fm-v10-active-tab';
+const SEASON_KEY = (saveId: number) => `fm-v10-active-season-${saveId}`;
+
+type SeasonSummary = { id: number; name: string };
+
+type Streaks = {
+  overallWinStreak: number;
+  cleanSheetStreak: number;
+  unbeatenStreak: number;
+  scoringStreak: number;
+  bestOverallWinStreak: number;
+  bestUnbeatenStreak: number;
+  bestScoringRunStreak: number;
+  bestCleanSheetStreak: number;
+};
+
+type SeasonStats = {
+  teamStats: {
+    matches_played: number;
+    goals_for: number;
+    goals_against: number;
+    average_possession: string;
+    xg: string;
+    oppda: string;
+    shot_conversion: string;
+  } | null;
+  playerStats: Array<{
+    id: number;
+    name: string;
+    position: string | null;
+    goals: number;
+    assists: number;
+    matches_played: number;
+    avg_rating: number | null;
+    yellow_cards?: number;
+    red_cards?: number;
+  }>;
+  matches: FullMatch[];
+  streaks: Streaks;
+  seasonTrophies: Array<{
+    id: number;
+    competition: string;
+    result: string;
+    details: string | null;
+  }>;
+};
+
+type HofEntry = {
+  category?: string;
+  player_name?: string;
+  shirt_number?: number | null;
+};
+
+export type SaveScopeProps = {
+  saves: Save[];
+  activeSave: Save;
+  onActiveSaveChange: (id: number) => void;
+  onBackToHome: () => void;
+};
+
+export function SaveScope({
+  saves,
+  activeSave,
+  onActiveSaveChange,
+  onBackToHome,
+}: SaveScopeProps) {
+  const [tab, setTab] = React.useState<NavTab>(readTab);
+  const switchTab = React.useCallback((next: NavTab) => {
+    setTab(next);
+    try {
+      localStorage.setItem(TAB_KEY, next);
+    } catch {
+      /* ignore */
+    }
+  }, []);
+
+  // Season picker state — persists per save.
+  const seasonsUrl = `/api/seasons?saveId=${activeSave.id}`;
+  const { data: seasons } = useFetch<SeasonSummary[]>(seasonsUrl);
+  const [activeSeasonId, setActiveSeasonId] = React.useState<number | null>(() =>
+    readStoredSeason(activeSave.id)
+  );
+
+  React.useEffect(() => {
+    if (!seasons || seasons.length === 0) {
+      setActiveSeasonId(null);
+      return;
+    }
+    setActiveSeasonId((current) => {
+      if (current && seasons.some((s) => s.id === current)) return current;
+      return seasons[0].id;
+    });
+  }, [seasons]);
+
+  React.useEffect(() => {
+    if (activeSeasonId === null) return;
+    try {
+      localStorage.setItem(SEASON_KEY(activeSave.id), String(activeSeasonId));
+    } catch {
+      /* ignore */
+    }
+  }, [activeSeasonId, activeSave.id]);
+
+  const activeSeason = seasons?.find((s) => s.id === activeSeasonId) ?? null;
+  const statsUrl = activeSeasonId ? `/api/seasons/${activeSeasonId}/stats` : null;
+  const { data: stats, loading: statsLoading } = useFetch<SeasonStats>(statsUrl);
+
+  // Shirt numbers live on hall_of_fame — fetched per club name.
+  const hofUrl = activeSave.team_name
+    ? `/api/hall-of-fame/${encodeURIComponent(activeSave.team_name)}?saveId=${activeSave.id}`
+    : null;
+  const { data: hof } = useFetch<{ historical?: HofEntry[] }>(hofUrl);
+  const shirtByName = React.useMemo(() => {
+    const map: Record<string, number> = {};
+    for (const h of hof?.historical ?? []) {
+      if (h.player_name && h.shirt_number != null) {
+        map[h.player_name] = h.shirt_number;
+      }
+    }
+    return map;
+  }, [hof]);
+
+  // Selected match for the detail sheet.
+  const [selectedMatchId, setSelectedMatchId] = React.useState<number | null>(null);
+  const selectedMatch =
+    selectedMatchId != null
+      ? stats?.matches.find((m) => m.id === selectedMatchId) ?? null
+      : null;
+
+  return (
+    <>
+      <NavShell
+        saveTitle={activeSave.team_name ?? activeSave.name}
+        seasonName={activeSeason?.name ?? null}
+        pickers={
+          <>
+            {saves.length > 1 && (
+              <PickerSelect
+                label="Save"
+                value={activeSave.id}
+                onChange={(v) => onActiveSaveChange(Number(v))}
+                options={saves.map((s) => ({
+                  value: s.id,
+                  label: s.team_name ? `${s.team_name}` : s.name,
+                }))}
+              />
+            )}
+            {seasons && seasons.length > 0 && (
+              <PickerSelect
+                label="Season"
+                value={activeSeasonId ?? ''}
+                onChange={(v) => setActiveSeasonId(Number(v))}
+                options={seasons.map((s) => ({ value: s.id, label: s.name }))}
+              />
+            )}
+          </>
+        }
+        active={tab}
+        onTabChange={switchTab}
+        onBackToHome={onBackToHome}
+      >
+        {tab === 'home' && (
+          <Dashboard
+            saves={saves}
+            activeSave={activeSave}
+            onActiveSaveChange={onActiveSaveChange}
+            chromeless
+            stats={stats ?? null}
+            statsLoading={statsLoading}
+            activeSeasonName={activeSeason?.name ?? null}
+            shirtByName={shirtByName}
+            onSelectMatch={setSelectedMatchId}
+            onGoToMatches={() => switchTab('matches')}
+          />
+        )}
+        {tab === 'matches' && (
+          <MatchesList
+            matches={stats?.matches ?? []}
+            onSelect={setSelectedMatchId}
+          />
+        )}
+        {tab === 'squad' && (
+          <SquadList
+            players={stats?.playerStats ?? []}
+            shirtByName={shirtByName}
+          />
+        )}
+        {tab === 'stats' && (
+          <ComingSoon
+            icon={<span>📊</span>}
+            title="Statistics — coming soon"
+            description="Per-season xG trends, possession charts, OPPDA over time, goal timing histograms, and a side-by-side breakdown of every advanced metric."
+          />
+        )}
+        {tab === 'records' && (
+          <ComingSoon
+            icon={<span>🏆</span>}
+            title="Records & Hall of Fame — coming soon"
+            description="All-time top scorers, biggest wins, longest streaks, and the trophy cabinet for this club across every save."
+          />
+        )}
+      </NavShell>
+
+      <MatchDetailSheet
+        match={selectedMatch}
+        clubName={activeSave.team_name}
+        onClose={() => setSelectedMatchId(null)}
+      />
+    </>
+  );
+}
+
+function readTab(): NavTab {
+  try {
+    const raw = localStorage.getItem(TAB_KEY);
+    if (raw === 'home' || raw === 'matches' || raw === 'squad' || raw === 'stats' || raw === 'records') {
+      return raw;
+    }
+  } catch {
+    /* ignore */
+  }
+  return 'home';
+}
+
+function readStoredSeason(saveId: number): number | null {
+  try {
+    const raw = localStorage.getItem(SEASON_KEY(saveId));
+    const n = raw ? Number(raw) : NaN;
+    return Number.isInteger(n) ? n : null;
+  } catch {
+    return null;
+  }
+}
+
+function PickerSelect({
+  label,
+  value,
+  onChange,
+  options,
+}: {
+  label: string;
+  value: number | string;
+  onChange: (v: string) => void;
+  options: Array<{ value: number | string; label: string }>;
+}) {
+  return (
+    <label className="flex items-center gap-1.5 bg-[#0a0a15] border border-[#1f2030] rounded-lg pl-2 pr-1 py-1">
+      <span className="text-[9px] uppercase tracking-widest text-gray-500 font-semibold">
+        {label}
+      </span>
+      <select
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className="bg-transparent text-xs text-white py-0.5 focus:outline-none cursor-pointer max-w-[140px] truncate"
+      >
+        {options.map((o) => (
+          <option key={o.value} value={o.value} className="bg-[#0a0a15]">
+            {o.label}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}

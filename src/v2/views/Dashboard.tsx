@@ -88,45 +88,32 @@ export type DashboardProps = {
   onActiveSaveChange: (id: number) => void;
   /** Navigate back to the SavesHome opening screen. */
   onBackToHome?: () => void;
+  /**
+   * When true, the Dashboard skips its own header / pickers / fetching and
+   * expects everything via props. Used by SaveScope, which lifts shared
+   * state for all in-save tabs. The legacy mount (no chromeless) is gone —
+   * SaveScope is now the only caller, but the prop is kept explicit so any
+   * future standalone usage stays type-safe.
+   */
+  chromeless?: boolean;
+  stats?: SeasonStats | null;
+  statsLoading?: boolean;
+  activeSeasonName?: string | null;
+  shirtByName?: Record<string, number>;
+  onSelectMatch?: (matchId: number) => void;
+  onGoToMatches?: () => void;
 };
 
-export function Dashboard({ saves, activeSave, onActiveSaveChange, onBackToHome }: DashboardProps) {
-  const seasonsUrl = activeSave ? `/api/seasons?saveId=${activeSave.id}` : null;
-  const { data: seasons } = useFetch<SeasonSummary[]>(seasonsUrl);
-
-  const [activeSeasonId, setActiveSeasonId] = React.useState<number | null>(null);
-  React.useEffect(() => {
-    if (seasons && seasons.length > 0) {
-      setActiveSeasonId((current) =>
-        current && seasons.some((s) => s.id === current) ? current : seasons[0].id
-      );
-    } else {
-      setActiveSeasonId(null);
-    }
-  }, [seasons]);
-
-  const activeSeason = seasons?.find((s) => s.id === activeSeasonId) ?? null;
-  const statsUrl = activeSeasonId ? `/api/seasons/${activeSeasonId}/stats` : null;
-  const { data: stats, loading: statsLoading } = useFetch<SeasonStats>(statsUrl);
-
-  // Shirt numbers live on hall_of_fame entries, keyed by team_name. The
-  // season stats endpoint doesn't include them, so we fetch separately.
-  const hofUrl =
-    activeSave?.team_name
-      ? `/api/hall-of-fame/${encodeURIComponent(activeSave.team_name)}?saveId=${activeSave.id}`
-      : null;
-  const { data: hof } = useFetch<{ historical?: HofEntry[] }>(hofUrl);
-
-  const shirtByName = React.useMemo(() => {
-    const map: Record<string, number> = {};
-    for (const h of hof?.historical ?? []) {
-      if (h.player_name && h.shirt_number != null) {
-        map[h.player_name] = h.shirt_number;
-      }
-    }
-    return map;
-  }, [hof]);
-
+export function Dashboard({
+  activeSave,
+  stats: statsProp,
+  statsLoading = false,
+  shirtByName: shirtProp,
+  onSelectMatch,
+  onGoToMatches,
+}: DashboardProps) {
+  const stats = statsProp ?? null;
+  const shirtByName = shirtProp ?? {};
   const sortedMatches = React.useMemo(
     () => sortMatchesByDateDesc(stats?.matches ?? []),
     [stats?.matches]
@@ -134,37 +121,19 @@ export function Dashboard({ saves, activeSave, onActiveSaveChange, onBackToHome 
   const lastMatch = sortedMatches[0] ?? null;
 
   return (
-    <main className="max-w-6xl mx-auto px-4 md:px-6 py-6 pb-24">
-      <DashboardHeader
-        saves={saves}
-        activeSave={activeSave}
-        onActiveSaveChange={onActiveSaveChange}
-        seasons={seasons ?? []}
-        activeSeason={activeSeason}
-        onActiveSeasonChange={setActiveSeasonId}
-        onBackToHome={onBackToHome}
-      />
-
+    <div className="max-w-6xl mx-auto px-4 md:px-6 py-6">
       {!activeSave ? (
-        <KpiTile className="mt-6">
+        <KpiTile>
           <EmptyState
             icon={<span>📁</span>}
             title="Pick a save"
-            description="Choose one of your FM saves from the selector above to see its season summary."
-          />
-        </KpiTile>
-      ) : !activeSeason ? (
-        <KpiTile className="mt-6">
-          <EmptyState
-            icon={<span>📅</span>}
-            title="No seasons yet for this save"
-            description="Create a season in the legacy app, then come back here to see it summarized."
+            description="Choose one of your FM saves to see its season summary."
           />
         </KpiTile>
       ) : statsLoading && !stats ? (
         <DashboardSkeleton />
       ) : sortedMatches.length === 0 ? (
-        <KpiTile className="mt-6">
+        <KpiTile>
           <EmptyState
             icon={<span>⚽</span>}
             title="No matches yet"
@@ -173,7 +142,13 @@ export function Dashboard({ saves, activeSave, onActiveSaveChange, onBackToHome 
         </KpiTile>
       ) : (
         <>
-          {lastMatch && <LastMatchHero match={lastMatch} clubName={activeSave.team_name} />}
+          {lastMatch && (
+            <LastMatchHero
+              match={lastMatch}
+              clubName={activeSave.team_name}
+              onClick={onSelectMatch ? () => onSelectMatch(lastMatch.id) : undefined}
+            />
+          )}
 
           {stats?.seasonTrophies && stats.seasonTrophies.length > 0 && (
             <TrophiesStrip trophies={stats.seasonTrophies} />
@@ -181,14 +156,18 @@ export function Dashboard({ saves, activeSave, onActiveSaveChange, onBackToHome 
 
           <KpiGridSection teamStats={stats?.teamStats ?? null} matches={sortedMatches} />
 
-          <RecentMatchesSection matches={sortedMatches.slice(1, 6)} />
+          <RecentMatchesSection
+            matches={sortedMatches.slice(1, 6)}
+            onSelect={onSelectMatch}
+            onSeeAll={onGoToMatches}
+          />
 
           <StreaksStrip streaks={stats?.streaks} />
 
           <TopScorersSection players={stats?.playerStats ?? []} shirtByName={shirtByName} />
         </>
       )}
-    </main>
+    </div>
   );
 }
 
@@ -203,113 +182,18 @@ function sortMatchesByDateDesc(matches: Match[]): Match[] {
   });
 }
 
-/* ─── Header ──────────────────────────────────────────────────────────── */
-
-function DashboardHeader({
-  saves,
-  activeSave,
-  onActiveSaveChange,
-  seasons,
-  activeSeason,
-  onActiveSeasonChange,
-  onBackToHome,
-}: {
-  saves: Save[];
-  activeSave: Save | null;
-  onActiveSaveChange: (id: number) => void;
-  seasons: SeasonSummary[];
-  activeSeason: SeasonSummary | null;
-  onActiveSeasonChange: (id: number) => void;
-  onBackToHome?: () => void;
-}) {
-  return (
-    <header className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-      <div className="flex items-center gap-3 min-w-0">
-        {onBackToHome && (
-          <button
-            type="button"
-            onClick={onBackToHome}
-            aria-label="Back to saves"
-            className="shrink-0 w-9 h-9 rounded-lg bg-[#0a0a15] border border-[#1f2030] text-gray-400 hover:text-white hover:border-[#2a2a3a] flex items-center justify-center"
-          >
-            ←
-          </button>
-        )}
-        <ClubBadge size="lg" />
-        <div className="min-w-0">
-          <LabelTiny>FM Tracker</LabelTiny>
-          <h1 className="text-xl font-bold text-white truncate">
-            {activeSave?.team_name ?? activeSave?.name ?? 'Pick a save'}
-          </h1>
-          {activeSeason && (
-            <p className="text-[11px] text-gray-500 truncate">{activeSeason.name}</p>
-          )}
-        </div>
-      </div>
-
-      <div className="flex items-center gap-2 flex-wrap">
-        {saves.length > 1 && (
-          <PickerSelect
-            label="Save"
-            value={activeSave?.id ?? ''}
-            onChange={(v) => onActiveSaveChange(Number(v))}
-            options={saves.map((s) => ({
-              value: s.id,
-              label: s.team_name ? `${s.team_name} — ${s.name}` : s.name,
-            }))}
-          />
-        )}
-        {seasons.length > 0 && (
-          <PickerSelect
-            label="Season"
-            value={activeSeason?.id ?? ''}
-            onChange={(v) => onActiveSeasonChange(Number(v))}
-            options={seasons.map((s) => ({ value: s.id, label: s.name }))}
-          />
-        )}
-      </div>
-    </header>
-  );
-}
-
-function PickerSelect({
-  label,
-  value,
-  onChange,
-  options,
-}: {
-  label: string;
-  value: number | string;
-  onChange: (v: string) => void;
-  options: Array<{ value: number | string; label: string }>;
-}) {
-  return (
-    <label className="flex items-center gap-2 bg-[#0a0a15] border border-[#1f2030] rounded-lg pl-3 pr-1 py-1">
-      <span className="text-[9px] uppercase tracking-widest text-gray-500 font-semibold">
-        {label}
-      </span>
-      <select
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        className="bg-transparent text-sm text-white py-1 focus:outline-none cursor-pointer"
-      >
-        {options.map((o) => (
-          <option key={o.value} value={o.value} className="bg-[#0a0a15]">
-            {o.label}
-          </option>
-        ))}
-      </select>
-    </label>
-  );
-}
+// The save / season pickers and the back-to-saves arrow now live in
+// SaveScope's NavShell header. Dashboard is rendered headless inside it.
 
 /* ─── Last match hero ─────────────────────────────────────────────────── */
 
 function LastMatchHero({
   match,
   clubName,
+  onClick,
 }: {
   match: Match;
+  onClick?: () => void;
   clubName: string | null;
 }) {
   const result =
@@ -339,7 +223,11 @@ function LastMatchHero({
     <section className="mt-6">
       <LabelTiny className="mb-2">Last match</LabelTiny>
       <div
-        className={`bg-gradient-to-br border rounded-2xl p-4 md:p-5 ${resultStyles[result]}`}
+        role={onClick ? 'button' : undefined}
+        tabIndex={onClick ? 0 : undefined}
+        onClick={onClick}
+        onKeyDown={onClick ? (e) => (e.key === 'Enter' ? onClick() : undefined) : undefined}
+        className={`bg-gradient-to-br border rounded-2xl p-4 md:p-5 ${resultStyles[result]} ${onClick ? 'cursor-pointer hover:brightness-110' : ''}`}
       >
         <div className="flex items-center justify-between text-[10px] uppercase tracking-widest text-gray-500 mb-3">
           <span>{match.competition}</span>
@@ -634,21 +522,49 @@ function TopScorersSection({
 
 /* ─── Recent matches ──────────────────────────────────────────────────── */
 
-function RecentMatchesSection({ matches }: { matches: Match[] }) {
+function RecentMatchesSection({
+  matches,
+  onSelect,
+  onSeeAll,
+}: {
+  matches: Match[];
+  onSelect?: (matchId: number) => void;
+  onSeeAll?: () => void;
+}) {
   if (matches.length === 0) return null;
 
   return (
     <section className="mt-6">
-      <LabelTiny className="mb-2">Recent matches</LabelTiny>
+      <div className="flex items-center justify-between mb-2">
+        <LabelTiny>Recent matches</LabelTiny>
+        {onSeeAll && (
+          <button
+            type="button"
+            onClick={onSeeAll}
+            className="text-[11px] team-text font-semibold hover:opacity-80"
+          >
+            See all →
+          </button>
+        )}
+      </div>
       <div className="space-y-2">
         {matches.map((m) => {
           const result =
             m.goals_for > m.goals_against ? 'W' : m.goals_for === m.goals_against ? 'D' : 'L';
+          const handleClick = onSelect ? () => onSelect(m.id) : undefined;
           return (
             <KpiTile
               key={m.id}
-              className="flex items-center gap-3 !py-3 cursor-pointer hover:border-[#2a2a3a] transition-colors"
-              title="Match details coming soon"
+              role={handleClick ? 'button' : undefined}
+              tabIndex={handleClick ? 0 : undefined}
+              onClick={handleClick}
+              onKeyDown={
+                handleClick ? (e) => (e.key === 'Enter' ? handleClick() : undefined) : undefined
+              }
+              className={
+                'flex items-center gap-3 !py-3 transition-colors ' +
+                (handleClick ? 'cursor-pointer hover:border-[#2a2a3a]' : '')
+              }
             >
               <ResultPill result={result} />
               <div className="flex-1 min-w-0">
@@ -663,6 +579,7 @@ function RecentMatchesSection({ matches }: { matches: Match[] }) {
                   {m.match_date && ` · ${formatDate(m.match_date)}`}
                 </p>
               </div>
+              {handleClick && <span className="text-gray-600 text-xs">→</span>}
             </KpiTile>
           );
         })}

@@ -169,7 +169,7 @@ export function VersionSwitcher({ current }: { current: Version }) {
     <button
       type="button"
       onClick={() => pickVersion(other)}
-      className="fixed top-3 right-3 z-40 text-[10px] uppercase tracking-widest font-semibold px-3 py-1.5 rounded-full bg-[#0c0c14]/90 backdrop-blur border border-[#1f2030] text-gray-400 hover:text-white hover:border-[#2a2a3a] shadow-lg"
+      className="fixed top-2 right-2 z-50 text-[9px] uppercase tracking-widest font-semibold px-2.5 py-1 rounded-full bg-[#0c0c14]/90 backdrop-blur border border-[#1f2030] text-gray-400 hover:text-white hover:border-[#2a2a3a] shadow-lg"
       aria-label={label}
     >
       {label}
