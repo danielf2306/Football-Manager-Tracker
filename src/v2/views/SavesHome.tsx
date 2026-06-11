@@ -15,16 +15,32 @@ import type { Save } from '../types/api';
 export type SavesHomeProps = {
   saves: Save[];
   onOpenSave: (id: number) => void;
+  /**
+   * Optional close-back handler. Rendered as a small "← Back" link when the
+   * user reached SavesHome from a landing screen (so they can dismiss the
+   * grid without choosing a different save). Omitted on the empty/first-run
+   * state where there's nothing to go back to.
+   */
+  onBack?: () => void;
 };
 
-export function SavesHome({ saves, onOpenSave }: SavesHomeProps) {
+export function SavesHome({ saves, onOpenSave, onBack }: SavesHomeProps) {
   return (
-    <main className="max-w-6xl mx-auto px-4 md:px-6 py-8 pb-24">
-      <header className="mb-6">
+    <main className="max-w-6xl mx-auto px-3 md:px-6 py-6 md:py-8 pb-24">
+      <header className="mb-5 md:mb-6">
+        {onBack && (
+          <button
+            type="button"
+            onClick={onBack}
+            className="text-xs text-gray-400 hover:text-white mb-3 inline-flex items-center gap-1"
+          >
+            ← Back
+          </button>
+        )}
         <LabelTiny>FM Tracker</LabelTiny>
-        <h1 className="text-2xl font-bold text-white">Your saves</h1>
-        <p className="text-sm text-gray-500 mt-1">
-          Pick a career to open its dashboard.
+        <h1 className="text-xl md:text-2xl font-bold text-white">Your saves</h1>
+        <p className="text-xs md:text-sm text-gray-500 mt-1">
+          Pick a career to open it.
         </p>
       </header>
 

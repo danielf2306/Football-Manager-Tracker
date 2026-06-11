@@ -9,20 +9,23 @@ import { SaveScope } from './views/SaveScope';
 /* ──────────────────────────────────────────────────────────────────────────
    AppV2 — entry point for the redesigned UI.
 
-   Three navigation levels, mirroring V9's flow:
-   1. **SavesHome**  — grid of every save (entry when no save chosen).
-   2. **SaveLanding** — cinematic splash for one save (badge, hero stats,
-      CTAs). This is the screen the user lands on when returning to V10.
-   3. **SaveScope**   — the in-save tabs (Home / Matches / Squad / …).
+   Navigation flow, mirroring V9:
+   1. **SaveLanding** — splash for the active save (or the most recent
+      save if the user hasn't picked one yet). This is the very first
+      screen on entry — V10 always opens on a club page.
+   2. **SavesHome**   — grid of every save, reached via "My Saves".
+   3. **SaveScope**   — the in-save tabs, reached via "Open dashboard".
 
-   The active save id and current navigation level are both persisted in
-   localStorage so refreshes don't reset the user.
+   Each level is reachable from the back action of the next:
+   SaveScope → SaveLanding → SavesHome.
+
+   State is persisted in localStorage so refreshes stay put.
    ────────────────────────────────────────────────────────────────────── */
 
 const ACTIVE_SAVE_KEY = 'fm-v10-active-save';
 const ENTERED_KEY = 'fm-v10-entered-save';
 
-type Level = 'saves' | 'landing' | 'scope';
+type Level = 'savesHome' | 'landing' | 'scope';
 
 function readStoredSaveId(): number | null {
   try {
@@ -47,6 +50,9 @@ export default function AppV2() {
   const { data: saves, loading, error } = useFetch<Save[]>('/api/saves');
   const [activeSaveId, setActiveSaveId] = React.useState<number | null>(readStoredSaveId);
   const [entered, setEntered] = React.useState<boolean>(() => readEntered(readStoredSaveId()));
+  // True only after the user explicitly taps "My Saves". Reset by picking
+  // a save or by entering the dashboard — landing is the default state.
+  const [showingSavesGrid, setShowingSavesGrid] = React.useState(false);
 
   const persistActiveSave = React.useCallback((id: number | null) => {
     try {
@@ -66,10 +72,11 @@ export default function AppV2() {
     }
   }, []);
 
-  const openSaveLanding = React.useCallback(
+  const pickSave = React.useCallback(
     (id: number) => {
       setActiveSaveId(id);
       setEntered(false);
+      setShowingSavesGrid(false);
       persistActiveSave(id);
       persistEntered(null);
     },
@@ -79,25 +86,25 @@ export default function AppV2() {
   const enterDashboard = React.useCallback(() => {
     if (activeSaveId === null) return;
     setEntered(true);
+    setShowingSavesGrid(false);
     persistEntered(activeSaveId);
   }, [activeSaveId, persistEntered]);
 
-  const goToSavesHome = React.useCallback(() => {
-    setActiveSaveId(null);
-    setEntered(false);
-    persistActiveSave(null);
-    persistEntered(null);
-  }, [persistActiveSave, persistEntered]);
+  const showSavesGrid = React.useCallback(() => {
+    setShowingSavesGrid(true);
+  }, []);
 
   const goToLanding = React.useCallback(() => {
     setEntered(false);
+    setShowingSavesGrid(false);
     persistEntered(null);
   }, [persistEntered]);
 
-  const switchSave = React.useCallback(
+  const switchSaveInScope = React.useCallback(
     (id: number) => {
       setActiveSaveId(id);
       setEntered(true);
+      setShowingSavesGrid(false);
       persistActiveSave(id);
       persistEntered(id);
     },
@@ -120,29 +127,53 @@ export default function AppV2() {
   }
 
   const allSaves = saves ?? [];
-  // A stored id that no longer exists falls back to home safely.
-  const activeSave = allSaves.find((s) => s.id === activeSaveId) ?? null;
+  // Landing always has something to show: the explicit choice if there is
+  // one, otherwise the most recent save (which is allSaves[0] — the
+  // /api/saves endpoint returns DESC by created_at). A stored id that no
+  // longer exists silently falls through to the same default.
+  const explicit = allSaves.find((s) => s.id === activeSaveId) ?? null;
+  const landingSave = explicit ?? allSaves[0] ?? null;
 
-  const level: Level = !activeSave ? 'saves' : entered ? 'scope' : 'landing';
+  const level: Level =
+    allSaves.length === 0
+      ? 'savesHome'
+      : showingSavesGrid
+        ? 'savesHome'
+        : entered && explicit
+          ? 'scope'
+          : 'landing';
 
   return (
-    <ThemeProvider primaryColor={activeSave?.team_color ?? null}>
+    <ThemeProvider primaryColor={landingSave?.team_color ?? null}>
       <div className="min-h-screen bg-[#07070d] text-gray-100">
-        {level === 'saves' && (
-          <SavesHome saves={allSaves} onOpenSave={openSaveLanding} />
-        )}
-        {level === 'landing' && activeSave && (
-          <SaveLanding
-            save={activeSave}
-            onEnter={enterDashboard}
-            onBackToSaves={goToSavesHome}
+        {level === 'savesHome' && (
+          <SavesHome
+            saves={allSaves}
+            onOpenSave={pickSave}
+            onBack={landingSave ? () => setShowingSavesGrid(false) : undefined}
           />
         )}
-        {level === 'scope' && activeSave && (
+        {level === 'landing' && landingSave && (
+          <SaveLanding
+            save={landingSave}
+            onEnter={() => {
+              if (!explicit) {
+                // Promote the default-shown save to the active id when the
+                // user actually commits by entering its dashboard.
+                setActiveSaveId(landingSave.id);
+                persistActiveSave(landingSave.id);
+              }
+              setEntered(true);
+              persistEntered(landingSave.id);
+            }}
+            onBackToSaves={showSavesGrid}
+          />
+        )}
+        {level === 'scope' && explicit && (
           <SaveScope
             saves={allSaves}
-            activeSave={activeSave}
-            onActiveSaveChange={switchSave}
+            activeSave={explicit}
+            onActiveSaveChange={switchSaveInScope}
             onBackToHome={goToLanding}
           />
         )}
