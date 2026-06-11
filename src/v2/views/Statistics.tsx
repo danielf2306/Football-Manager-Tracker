@@ -51,9 +51,27 @@ export type GoalTimingBuckets = Record<
   number
 >;
 
+export type StadiumRow = {
+  stadium: string;
+  matches: number;
+  wins: number;
+  draws: number;
+  losses: number;
+  goalsFor: number;
+  goalsAgainst: number;
+  cleanSheets: number;
+  winRate: number;
+};
+
+export type StadiumHighlight = StadiumRow & { homeWinRate?: number };
+
 export type StatisticsProps = {
   teamStats: StatisticsTeam | null;
   goalTiming?: GoalTimingBuckets;
+  stadiumStats?: StadiumRow[];
+  fortress?: StadiumHighlight | null;
+  mostGoalsStadium?: StadiumRow | null;
+  mostCSStadium?: StadiumRow | null;
 };
 
 const BUCKET_ORDER: Array<keyof GoalTimingBuckets> = [
@@ -67,7 +85,14 @@ const BUCKET_ORDER: Array<keyof GoalTimingBuckets> = [
   '90+',
 ];
 
-export function Statistics({ teamStats, goalTiming }: StatisticsProps) {
+export function Statistics({
+  teamStats,
+  goalTiming,
+  stadiumStats,
+  fortress,
+  mostGoalsStadium,
+  mostCSStadium,
+}: StatisticsProps) {
   if (!teamStats || teamStats.matches_played === 0) {
     return (
       <div className="max-w-6xl mx-auto px-3 md:px-6 py-4 md:py-6">
@@ -90,6 +115,14 @@ export function Statistics({ teamStats, goalTiming }: StatisticsProps) {
         <AttackPanel teamStats={teamStats} />
         <DefencePanel teamStats={teamStats} />
       </div>
+      {stadiumStats && stadiumStats.length > 0 && (
+        <StadiumsSection
+          stadiums={stadiumStats}
+          fortress={fortress ?? null}
+          mostGoalsStadium={mostGoalsStadium ?? null}
+          mostCSStadium={mostCSStadium ?? null}
+        />
+      )}
     </div>
   );
 }
@@ -297,6 +330,207 @@ function Row({
         {sub && <p className="text-[10px] text-gray-500 truncate">{sub}</p>}
       </div>
       <p className={`text-sm font-bold tabular-nums shrink-0 ${valueClass}`}>{value}</p>
+    </li>
+  );
+}
+
+/* ─── Stadiums ────────────────────────────────────────────────────────── */
+
+function StadiumsSection({
+  stadiums,
+  fortress,
+  mostGoalsStadium,
+  mostCSStadium,
+}: {
+  stadiums: StadiumRow[];
+  fortress: StadiumHighlight | null;
+  mostGoalsStadium: StadiumRow | null;
+  mostCSStadium: StadiumRow | null;
+}) {
+  const [sort, setSort] = React.useState<'matches' | 'winRate' | 'goalsFor'>('matches');
+  const sorted = React.useMemo(() => {
+    return [...stadiums].sort((a, b) => {
+      switch (sort) {
+        case 'winRate':
+          return b.winRate - a.winRate || b.matches - a.matches;
+        case 'goalsFor':
+          return b.goalsFor - a.goalsFor || b.matches - a.matches;
+        default:
+          return b.matches - a.matches || b.winRate - a.winRate;
+      }
+    });
+  }, [stadiums, sort]);
+
+  return (
+    <section>
+      <LabelTiny className="mb-2">Stadiums · {stadiums.length} visited</LabelTiny>
+
+      {/* Highlights */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-2 mb-3">
+        {fortress && (
+          <HighlightCard
+            label="Fortress"
+            icon="🏰"
+            stadium={fortress.stadium}
+            value={`${fortress.winRate}%`}
+            sub={`${fortress.wins}-${fortress.draws}-${fortress.losses} in ${fortress.matches}`}
+            tone="team"
+          />
+        )}
+        {mostGoalsStadium && (
+          <HighlightCard
+            label="Most goals scored"
+            icon="⚽"
+            stadium={mostGoalsStadium.stadium}
+            value={mostGoalsStadium.goalsFor}
+            sub={`across ${mostGoalsStadium.matches} matches`}
+          />
+        )}
+        {mostCSStadium && (
+          <HighlightCard
+            label="Most clean sheets"
+            icon="🧤"
+            stadium={mostCSStadium.stadium}
+            value={mostCSStadium.cleanSheets}
+            sub={`across ${mostCSStadium.matches} matches`}
+          />
+        )}
+      </div>
+
+      {/* Sort controls */}
+      <div className="flex items-center gap-3 text-[11px] uppercase tracking-wider text-gray-500 mb-2">
+        <span>Sort by</span>
+        <StadiumSortTab label="Matches" value="matches" active={sort} onChange={setSort} />
+        <StadiumSortTab label="Win %" value="winRate" active={sort} onChange={setSort} />
+        <StadiumSortTab label="Goals" value="goalsFor" active={sort} onChange={setSort} />
+      </div>
+
+      {/* Stadium rows */}
+      <KpiTile noPadding className="overflow-hidden">
+        {/* Desktop header */}
+        <div className="hidden md:grid grid-cols-[1fr_60px_80px_80px_60px] gap-2 px-4 py-2 text-[10px] uppercase tracking-wider text-gray-500 border-b border-[#1f2030]">
+          <span>Stadium</span>
+          <span className="text-right">Apps</span>
+          <span className="text-right">W-D-L</span>
+          <span className="text-right">Goals</span>
+          <span className="text-right">Win %</span>
+        </div>
+        <ul className="divide-y divide-[#1f2030]">
+          {sorted.map((s) => (
+            <StadiumRowItem key={s.stadium} stadium={s} isFortress={s.stadium === fortress?.stadium} />
+          ))}
+        </ul>
+      </KpiTile>
+    </section>
+  );
+}
+
+function HighlightCard({
+  label,
+  icon,
+  stadium,
+  value,
+  sub,
+  tone = 'default',
+}: {
+  label: string;
+  icon: string;
+  stadium: string;
+  value: React.ReactNode;
+  sub?: string;
+  tone?: 'default' | 'team';
+}) {
+  return (
+    <KpiTile className={tone === 'team' ? 'team-bg-soft team-border' : ''}>
+      <div className="flex items-center gap-2 mb-1.5">
+        <span className="text-lg">{icon}</span>
+        <p className="text-[10px] uppercase tracking-wider text-gray-500 font-semibold">{label}</p>
+      </div>
+      <p className="text-sm font-semibold text-white truncate">{stadium}</p>
+      <p
+        className={
+          'text-xl font-bold tabular-nums mt-1 ' +
+          (tone === 'team' ? 'team-text' : 'text-white')
+        }
+      >
+        {value}
+      </p>
+      {sub && <p className="text-[10px] text-gray-500 mt-0.5">{sub}</p>}
+    </KpiTile>
+  );
+}
+
+function StadiumSortTab({
+  label,
+  value,
+  active,
+  onChange,
+}: {
+  label: string;
+  value: 'matches' | 'winRate' | 'goalsFor';
+  active: 'matches' | 'winRate' | 'goalsFor';
+  onChange: (k: 'matches' | 'winRate' | 'goalsFor') => void;
+}) {
+  const isActive = value === active;
+  return (
+    <button
+      type="button"
+      onClick={() => onChange(value)}
+      className={isActive ? 'team-text font-semibold' : 'text-gray-400 hover:text-white'}
+    >
+      {label}
+    </button>
+  );
+}
+
+function StadiumRowItem({
+  stadium,
+  isFortress,
+}: {
+  stadium: StadiumRow;
+  isFortress: boolean;
+  key?: React.Key;
+}) {
+  const wdl = `${stadium.wins}-${stadium.draws}-${stadium.losses}`;
+  const goals = `${stadium.goalsFor}–${stadium.goalsAgainst}`;
+  const winColor =
+    stadium.winRate >= 60
+      ? 'team-text'
+      : stadium.winRate >= 40
+        ? 'text-white'
+        : 'text-rose-400';
+
+  return (
+    <li className="grid grid-cols-[1fr_auto] md:grid-cols-[1fr_60px_80px_80px_60px] gap-2 px-4 py-2.5 items-center hover:bg-white/[0.02]">
+      {/* Stadium name */}
+      <div className="min-w-0">
+        <p className="text-sm text-white truncate">
+          {isFortress && <span className="mr-1">🏰</span>}
+          {stadium.stadium}
+        </p>
+        <p className="text-[10px] text-gray-500 md:hidden">
+          {stadium.matches} apps · {wdl} · {goals}
+        </p>
+      </div>
+
+      {/* Mobile win% */}
+      <span className={`md:hidden text-sm font-bold tabular-nums ${winColor}`}>
+        {stadium.winRate}%
+      </span>
+
+      {/* Desktop columns */}
+      <span className="hidden md:block text-right text-sm tabular-nums text-white">
+        {stadium.matches}
+      </span>
+      <span className="hidden md:block text-right text-sm tabular-nums text-gray-300 font-mono">
+        {wdl}
+      </span>
+      <span className="hidden md:block text-right text-sm tabular-nums text-gray-300">
+        {goals}
+      </span>
+      <span className={`hidden md:block text-right text-sm font-bold tabular-nums ${winColor}`}>
+        {stadium.winRate}%
+      </span>
     </li>
   );
 }

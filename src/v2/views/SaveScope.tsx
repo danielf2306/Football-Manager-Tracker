@@ -36,6 +36,18 @@ type Streaks = {
   bestCleanSheetStreak: number;
 };
 
+type StadiumStat = {
+  stadium: string;
+  matches: number;
+  wins: number;
+  draws: number;
+  losses: number;
+  goalsFor: number;
+  goalsAgainst: number;
+  cleanSheets: number;
+  winRate: number;
+};
+
 type SeasonStats = {
   teamStats: {
     matches_played: number;
@@ -65,6 +77,10 @@ type SeasonStats = {
     total_red_cards: number;
   } | null;
   goalTiming?: Record<string, number>;
+  stadiumStats?: StadiumStat[];
+  fortress?: StadiumStat | null;
+  mostGoalsStadium?: StadiumStat | null;
+  mostCSStadium?: StadiumStat | null;
   playerStats: Array<{
     id: number;
     name: string;
@@ -231,6 +247,10 @@ export function SaveScope({
           <Statistics
             teamStats={stats?.teamStats ?? null}
             goalTiming={stats?.goalTiming as never}
+            stadiumStats={stats?.stadiumStats}
+            fortress={stats?.fortress ?? null}
+            mostGoalsStadium={stats?.mostGoalsStadium ?? null}
+            mostCSStadium={stats?.mostCSStadium ?? null}
           />
         )}
         {tab === 'records' && (
