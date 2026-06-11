@@ -5,6 +5,7 @@ import type { Save } from '../types/api';
 import { Dashboard } from './Dashboard';
 import { MatchesList } from './MatchesList';
 import { MatchDetailSheet, type FullMatch } from './MatchDetailSheet';
+import { PlayerProfileSheet } from './PlayerProfileSheet';
 import { SquadList } from './SquadList';
 import { Statistics } from './Statistics';
 import { Records } from './Records';
@@ -184,6 +185,22 @@ export function SaveScope({
       ? stats?.matches.find((m) => m.id === selectedMatchId) ?? null
       : null;
 
+  // Selected player for the profile sheet. Stored as the squad row so the
+  // sheet can render position / shirt-number / active-season fallbacks
+  // without re-deriving them.
+  type SelectedPlayer = {
+    name: string;
+    position: string | null;
+    shirtNumber?: number;
+    fallback: {
+      matches_played: number;
+      goals: number;
+      assists: number;
+      avg_rating: number | null;
+    };
+  };
+  const [selectedPlayer, setSelectedPlayer] = React.useState<SelectedPlayer | null>(null);
+
   return (
     <>
       <NavShell
@@ -241,6 +258,19 @@ export function SaveScope({
           <SquadList
             players={stats?.playerStats ?? []}
             shirtByName={shirtByName}
+            onSelectPlayer={(p) =>
+              setSelectedPlayer({
+                name: p.name,
+                position: p.position,
+                shirtNumber: shirtByName[p.name],
+                fallback: {
+                  matches_played: p.matches_played,
+                  goals: p.goals,
+                  assists: p.assists,
+                  avg_rating: p.avg_rating,
+                },
+              })
+            }
           />
         )}
         {tab === 'stats' && (
@@ -263,6 +293,11 @@ export function SaveScope({
         match={selectedMatch}
         clubName={activeSave.team_name}
         onClose={() => setSelectedMatchId(null)}
+      />
+
+      <PlayerProfileSheet
+        player={selectedPlayer}
+        onClose={() => setSelectedPlayer(null)}
       />
     </>
   );
