@@ -4,7 +4,6 @@ import { LabelTiny } from '@/src/components/ui/LabelTiny';
 import { ClubBadge } from '@/src/components/ui/ClubBadge';
 import { EmptyState } from '@/src/components/ui/EmptyState';
 import { ShirtNumber } from '@/src/components/ui/ShirtNumber';
-import { useFetch } from '../hooks/useFetch';
 import type { Save } from '../types/api';
 import {
   LeagueTableSection,
@@ -184,6 +183,13 @@ export type DashboardProps = {
   onSelectMatch?: (matchId: number) => void;
   onGoToMatches?: () => void;
   onSelectTeam?: (teamName: string) => void;
+  /**
+   * League table snapshots for the active season — hoisted to SaveScope so
+   * the fetch starts in parallel with the stats / HoF calls. When omitted,
+   * Dashboard skips the standings section (no fallback fetch, which would
+   * defeat the point of hoisting).
+   */
+  leagueSnapshots?: LeagueSnapshot[] | null;
 };
 
 export function Dashboard({
@@ -195,6 +201,7 @@ export function Dashboard({
   onSelectMatch,
   onGoToMatches,
   onSelectTeam,
+  leagueSnapshots,
 }: DashboardProps) {
   const stats = statsProp ?? null;
   const shirtByName = shirtProp ?? {};
@@ -204,14 +211,13 @@ export function Dashboard({
   );
   const lastMatch = sortedMatches[0] ?? null;
 
-  // League table snapshot tells us the user's current position. The
-  // server returns snapshots in chronological order — the latest one is
-  // the freshest standings.
-  const leagueUrl = activeSeasonId ? `/api/seasons/${activeSeasonId}/league-tables` : null;
-  const { data: leagueTables } = useFetch<{ snapshots: LeagueSnapshot[] }>(leagueUrl);
+  // League table snapshots are fetched in SaveScope so the request starts
+  // in parallel with the stats / HoF calls. Position KPI uses the freshest
+  // snapshot; the LeagueTableSection below renders the whole picker.
+  const snapshots = leagueSnapshots ?? null;
   const standing = React.useMemo(
-    () => deriveStanding(leagueTables?.snapshots ?? [], activeSave?.team_name ?? null),
-    [leagueTables, activeSave?.team_name]
+    () => deriveStanding(snapshots ?? [], activeSave?.team_name ?? null),
+    [snapshots, activeSave?.team_name]
   );
   // Heuristic — the most-played competition each season is "the league".
   // Drives qualification colouring in the standings table.
@@ -278,7 +284,7 @@ export function Dashboard({
           />
 
           <LeagueTableSection
-            snapshots={leagueTables?.snapshots ?? null}
+            snapshots={snapshots}
             teamName={activeSave?.team_name ?? null}
             leagueName={leagueName}
             userForm={userForm}

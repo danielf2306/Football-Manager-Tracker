@@ -3,6 +3,7 @@ import { NavShell, type NavTab } from '../components/NavShell';
 import { useFetch } from '../hooks/useFetch';
 import type { Save } from '../types/api';
 import { Dashboard } from './Dashboard';
+import type { LeagueSnapshot } from './LeagueTableSection';
 import { MatchesList } from './MatchesList';
 import { MatchDetailSheet, type FullMatch } from './MatchDetailSheet';
 import { PlayerProfileSheet } from './PlayerProfileSheet';
@@ -164,6 +165,14 @@ export function SaveScope({
   const statsUrl = activeSeasonId ? `/api/seasons/${activeSeasonId}/stats` : null;
   const { data: stats, loading: statsLoading } = useFetch<SeasonStats>(statsUrl);
 
+  // League table snapshots — hoisted out of Dashboard so the fetch starts in
+  // parallel with the stats and HoF calls instead of waiting for Dashboard
+  // to mount.
+  const leagueUrl = activeSeasonId
+    ? `/api/seasons/${activeSeasonId}/league-tables`
+    : null;
+  const { data: leagueTables } = useFetch<{ snapshots: LeagueSnapshot[] }>(leagueUrl);
+
   // Shirt numbers live on hall_of_fame — fetched per club name.
   const hofUrl = activeSave.team_name
     ? `/api/hall-of-fame/${encodeURIComponent(activeSave.team_name)}?saveId=${activeSave.id}`
@@ -282,6 +291,7 @@ export function SaveScope({
             onSelectMatch={setSelectedMatchId}
             onGoToMatches={() => switchTab('matches')}
             onSelectTeam={handleSelectTeam}
+            leagueSnapshots={leagueTables?.snapshots ?? null}
           />
         )}
         {tab === 'matches' && (
