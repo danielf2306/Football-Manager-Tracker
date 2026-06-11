@@ -208,6 +208,7 @@ export function SaveScope({
             chromeless
             stats={stats ?? null}
             statsLoading={statsLoading}
+            activeSeasonId={activeSeasonId}
             activeSeasonName={activeSeason?.name ?? null}
             shirtByName={shirtByName}
             onSelectMatch={setSelectedMatchId}
