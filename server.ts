@@ -17,6 +17,7 @@ if (dotenvResult.error) {
 }
 
 import express from 'express';
+import compression from 'compression';
 import { fileURLToPath } from 'url';
 import path from 'path';
 import fs from 'fs';
@@ -151,6 +152,10 @@ function formatFeeShort(amount: number): string {
 }
 
 app.use(express.json({ limit: '50mb' }));
+// Gzip / deflate every response. The big JSON payloads (season stats with
+// every match + player_stats + goal_events) shrink ~5–10× over the wire,
+// which is the dominant cost on mobile networks.
+app.use(compression());
 
 const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY || '' });
 
@@ -3217,22 +3222,34 @@ app.get('/api/seasons/:id/stats', async (req, res) => {
     ORDER BY mg.minute ASC
   `, seasonId);
 
-  // Build match details from FILTERED matches (respects competition filter)
+  // Build match details from FILTERED matches (respects competition filter).
+  // The previous .filter() pass per match was O(matches × stats) — group
+  // the lookups into maps once so the loop is linear.
+  const mpsByMatch = new Map<number, any[]>();
+  for (const mps of allMatchPlayerStats as any[]) {
+    const bucket = mpsByMatch.get(mps.match_id);
+    if (bucket) bucket.push(mps);
+    else mpsByMatch.set(mps.match_id, [mps]);
+  }
+  const goalsByMatch = new Map<number, any[]>();
+  for (const ge of allGoalEvents as any[]) {
+    const bucket = goalsByMatch.get(ge.match_id);
+    if (bucket) bucket.push(ge);
+    else goalsByMatch.set(ge.match_id, [ge]);
+  }
+
   const matchesWithScorers = matches.map((match: any) => {
-    const player_stats = allMatchPlayerStats
-      .filter((mps: any) => mps.match_id === match.id)
-      .map((mps: any) => ({
-        player_id: mps.player_id,
-        name: mps.name,
-        goals: mps.goals,
-        assists: mps.assists,
-        rating: mps.rating || 0,
-        yellow_cards: mps.yellow_cards || 0,
-        red_cards: mps.red_cards || 0,
-      }));
+    const player_stats = (mpsByMatch.get(match.id) ?? []).map((mps: any) => ({
+      player_id: mps.player_id,
+      name: mps.name,
+      goals: mps.goals,
+      assists: mps.assists,
+      rating: mps.rating || 0,
+      yellow_cards: mps.yellow_cards || 0,
+      red_cards: mps.red_cards || 0,
+    }));
     const scorers = player_stats.filter((p: any) => p.goals > 0);
-    const goal_events = (allGoalEvents as any[])
-      .filter((ge: any) => ge.match_id === match.id)
+    const goal_events = (goalsByMatch.get(match.id) ?? [])
       .map((ge: any) => ({
         id: ge.id,
         player_name: ge.is_own_goal ? (ge.og_player_name || 'o.g.') : ge.player_name,
