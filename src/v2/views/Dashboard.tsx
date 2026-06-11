@@ -219,6 +219,23 @@ export function Dashboard({
     () => detectLeagueCompetition(sortedMatches),
     [sortedMatches]
   );
+  // User's last 5 league results — drives the W/D/L form pips on the
+  // user's row in the standings table.
+  const userForm = React.useMemo<Array<'W' | 'D' | 'L'>>(() => {
+    if (!leagueName) return [];
+    const league = sortedMatches.filter((m) => m.competition === leagueName);
+    // sortedMatches is desc, so reverse to oldest → newest then take last 5.
+    return [...league]
+      .reverse()
+      .slice(-5)
+      .map((m) =>
+        m.goals_for > m.goals_against
+          ? ('W' as const)
+          : m.goals_for === m.goals_against
+            ? ('D' as const)
+            : ('L' as const),
+      );
+  }, [sortedMatches, leagueName]);
 
   return (
     <div className="max-w-6xl mx-auto px-3 md:px-6 py-4 md:py-6">
@@ -264,6 +281,7 @@ export function Dashboard({
             snapshots={leagueTables?.snapshots ?? null}
             teamName={activeSave?.team_name ?? null}
             leagueName={leagueName}
+            userForm={userForm}
             onSelectTeam={onSelectTeam}
           />
 
