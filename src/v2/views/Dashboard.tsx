@@ -82,6 +82,96 @@ type HofEntry = {
   shirt_number?: number | null;
 };
 
+type LeagueEntry = {
+  position: number;
+  team_name: string;
+  points: number;
+  matches_played: number;
+  is_user_team?: number;
+};
+
+type LeagueSnapshot = {
+  id: number;
+  matches_played_at_upload: number;
+  uploaded_at: string;
+  entries: LeagueEntry[];
+};
+
+type Standing = {
+  position: number;
+  points: number;
+  totalTeams: number;
+} | null;
+
+/**
+ * The most-played competition each season is treated as "the league" for
+ * the purpose of calculating league points. Cups have far fewer matches,
+ * so the simple max-count heuristic is robust enough.
+ */
+function detectLeagueCompetition(matches: Match[]): string | null {
+  if (matches.length === 0) return null;
+  const counts = new Map<string, number>();
+  for (const m of matches) {
+    counts.set(m.competition, (counts.get(m.competition) ?? 0) + 1);
+  }
+  let best: string | null = null;
+  let max = 0;
+  for (const [c, n] of counts) {
+    if (n > max) {
+      max = n;
+      best = c;
+    }
+  }
+  return best;
+}
+
+/**
+ * Pull the user's position from the freshest league table snapshot.
+ * Prefers a `is_user_team` flag when the snapshot has one, otherwise
+ * matches on the active save's team name.
+ */
+function deriveStanding(
+  snapshots: LeagueSnapshot[],
+  teamName: string | null
+): Standing {
+  if (snapshots.length === 0 || !teamName) return null;
+  const sorted = [...snapshots].sort((a, b) => {
+    if (b.matches_played_at_upload !== a.matches_played_at_upload) {
+      return b.matches_played_at_upload - a.matches_played_at_upload;
+    }
+    return b.uploaded_at.localeCompare(a.uploaded_at);
+  });
+  const latest = sorted[0];
+  const me =
+    latest.entries.find((e) => e.is_user_team === 1) ??
+    latest.entries.find((e) => e.team_name === teamName);
+  if (!me) return null;
+  return {
+    position: me.position,
+    points: me.points,
+    totalTeams: latest.entries.length,
+  };
+}
+
+/**
+ * Human ordinal suffix — "1st", "2nd", "3rd", "4th". Used by the
+ * Position KPI tile.
+ */
+function ordinal(n: number): string {
+  const s = n % 100;
+  if (s >= 11 && s <= 13) return `${n}th`;
+  switch (n % 10) {
+    case 1:
+      return `${n}st`;
+    case 2:
+      return `${n}nd`;
+    case 3:
+      return `${n}rd`;
+    default:
+      return `${n}th`;
+  }
+}
+
 export type DashboardProps = {
   saves: Save[];
   activeSave: Save | null;
@@ -98,6 +188,7 @@ export type DashboardProps = {
   chromeless?: boolean;
   stats?: SeasonStats | null;
   statsLoading?: boolean;
+  activeSeasonId?: number | null;
   activeSeasonName?: string | null;
   shirtByName?: Record<string, number>;
   onSelectMatch?: (matchId: number) => void;
@@ -108,6 +199,7 @@ export function Dashboard({
   activeSave,
   stats: statsProp,
   statsLoading = false,
+  activeSeasonId,
   shirtByName: shirtProp,
   onSelectMatch,
   onGoToMatches,
@@ -119,6 +211,16 @@ export function Dashboard({
     [stats?.matches]
   );
   const lastMatch = sortedMatches[0] ?? null;
+
+  // League table snapshot tells us the user's current position. The
+  // server returns snapshots in chronological order — the latest one is
+  // the freshest standings.
+  const leagueUrl = activeSeasonId ? `/api/seasons/${activeSeasonId}/league-tables` : null;
+  const { data: leagueTables } = useFetch<{ snapshots: LeagueSnapshot[] }>(leagueUrl);
+  const standing = React.useMemo(
+    () => deriveStanding(leagueTables?.snapshots ?? [], activeSave?.team_name ?? null),
+    [leagueTables, activeSave?.team_name]
+  );
 
   return (
     <div className="max-w-6xl mx-auto px-3 md:px-6 py-4 md:py-6">
@@ -154,7 +256,11 @@ export function Dashboard({
             <TrophiesStrip trophies={stats.seasonTrophies} />
           )}
 
-          <KpiGridSection teamStats={stats?.teamStats ?? null} matches={sortedMatches} />
+          <KpiGridSection
+            teamStats={stats?.teamStats ?? null}
+            matches={sortedMatches}
+            standing={standing}
+          />
 
           <RecentMatchesSection
             matches={sortedMatches.slice(1, 6)}
@@ -338,11 +444,16 @@ function prettyResult(result: string): string {
 function KpiGridSection({
   teamStats,
   matches,
+  standing,
 }: {
   teamStats: TeamStats | null;
   matches: Match[];
+  standing: Standing;
 }) {
-  const form = React.useMemo(() => {
+  // W-D-L counts span every competition (so "Matches" stays the season
+  // total). Points + position are league-only — counting cup ties as
+  // league points was the bug reported on the live site.
+  const overall = React.useMemo(() => {
     let w = 0;
     let d = 0;
     let l = 0;
@@ -351,17 +462,62 @@ function KpiGridSection({
       else if (m.goals_for === m.goals_against) d++;
       else l++;
     }
-    return { w, d, l, points: w * 3 + d };
+    return { w, d, l };
   }, [matches]);
+
+  const league = React.useMemo(() => detectLeagueCompetition(matches), [matches]);
+  const leaguePoints = React.useMemo(() => {
+    if (!league) return 0;
+    let w = 0;
+    let d = 0;
+    for (const m of matches) {
+      if (m.competition !== league) continue;
+      if (m.goals_for > m.goals_against) w++;
+      else if (m.goals_for === m.goals_against) d++;
+    }
+    return w * 3 + d;
+  }, [matches, league]);
+
+  // Standing.points trumps our derived figure when the user has uploaded
+  // a snapshot — the table is the source of truth (handles deductions,
+  // adjustments, league-played-but-not-uploaded gaps).
+  const displayPoints = standing?.points ?? leaguePoints;
 
   return (
     <section className="mt-6">
       <LabelTiny className="mb-2">Season summary</LabelTiny>
       <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
-        <KpiCard label="Matches" value={form.w + form.d + form.l} />
-        <KpiCard label="Wins" value={form.w} tone="team" />
-        <KpiCard label="W–D–L" value={`${form.w}-${form.d}-${form.l}`} small />
-        <KpiCard label="Points" value={form.points} tone="team" />
+        <KpiCard label="Matches" value={overall.w + overall.d + overall.l} />
+        <KpiCard label="Wins" value={overall.w} tone="team" />
+        <KpiCard label="W–D–L" value={`${overall.w}-${overall.d}-${overall.l}`} small />
+        {standing ? (
+          <KpiCard
+            label="Position"
+            value={ordinal(standing.position)}
+            tone="team"
+            sub={`of ${standing.totalTeams}`}
+            tooltip={league ? `Latest snapshot · ${league}` : 'Latest league snapshot'}
+          />
+        ) : (
+          <KpiCard
+            label="League points"
+            value={displayPoints}
+            tone="team"
+            tooltip={
+              league
+                ? `${league} only · upload a league table for the position`
+                : 'League points'
+            }
+          />
+        )}
+        {standing && (
+          <KpiCard
+            label="League points"
+            value={displayPoints}
+            small
+            tooltip={league ? `${league} only` : 'League points'}
+          />
+        )}
         <KpiCard
           label="Goals"
           value={`${teamStats?.goals_for ?? 0}–${teamStats?.goals_against ?? 0}`}
@@ -386,12 +542,14 @@ function KpiCard({
   tone = 'default',
   small = false,
   tooltip,
+  sub,
 }: {
   label: string;
   value: React.ReactNode;
   tone?: 'default' | 'team';
   small?: boolean;
   tooltip?: string;
+  sub?: string;
 }) {
   return (
     <KpiTile>
@@ -410,6 +568,7 @@ function KpiCard({
       >
         {value}
       </p>
+      {sub && <p className="text-[10px] text-gray-500 mt-0.5">{sub}</p>}
     </KpiTile>
   );
 }
