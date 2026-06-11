@@ -251,6 +251,7 @@ export function SaveScope({
             fortress={stats?.fortress ?? null}
             mostGoalsStadium={stats?.mostGoalsStadium ?? null}
             mostCSStadium={stats?.mostCSStadium ?? null}
+            matches={stats?.matches as never}
           />
         )}
         {tab === 'records' && (
