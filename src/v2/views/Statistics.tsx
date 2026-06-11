@@ -65,6 +65,15 @@ export type StadiumRow = {
 
 export type StadiumHighlight = StadiumRow & { homeWinRate?: number };
 
+export type MatchForRivals = {
+  opponent: string;
+  competition: string;
+  goals_for: number;
+  goals_against: number;
+  venue: 'home' | 'away';
+  match_date: string | null;
+};
+
 export type StatisticsProps = {
   teamStats: StatisticsTeam | null;
   goalTiming?: GoalTimingBuckets;
@@ -72,6 +81,7 @@ export type StatisticsProps = {
   fortress?: StadiumHighlight | null;
   mostGoalsStadium?: StadiumRow | null;
   mostCSStadium?: StadiumRow | null;
+  matches?: MatchForRivals[];
 };
 
 const BUCKET_ORDER: Array<keyof GoalTimingBuckets> = [
@@ -92,6 +102,7 @@ export function Statistics({
   fortress,
   mostGoalsStadium,
   mostCSStadium,
+  matches,
 }: StatisticsProps) {
   if (!teamStats || teamStats.matches_played === 0) {
     return (
@@ -115,6 +126,7 @@ export function Statistics({
         <AttackPanel teamStats={teamStats} />
         <DefencePanel teamStats={teamStats} />
       </div>
+      {matches && matches.length > 0 && <RivalsSection matches={matches} />}
       {stadiumStats && stadiumStats.length > 0 && (
         <StadiumsSection
           stadiums={stadiumStats}
@@ -530,6 +542,279 @@ function StadiumRowItem({
       </span>
       <span className={`hidden md:block text-right text-sm font-bold tabular-nums ${winColor}`}>
         {stadium.winRate}%
+      </span>
+    </li>
+  );
+}
+
+/* ─── Rivals / head-to-head ───────────────────────────────────────────── */
+
+type RivalRow = {
+  opponent: string;
+  matches: number;
+  wins: number;
+  draws: number;
+  losses: number;
+  goalsFor: number;
+  goalsAgainst: number;
+  winRate: number;
+  competitions: Set<string>;
+  biggestWin: { gf: number; ga: number; date: string | null } | null;
+  worstLoss: { gf: number; ga: number; date: string | null } | null;
+};
+
+type RivalsFilter = 'matches' | 'wins' | 'losses' | 'goals';
+
+function RivalsSection({ matches }: { matches: MatchForRivals[] }) {
+  const [sort, setSort] = React.useState<RivalsFilter>('matches');
+  const rows = React.useMemo(() => aggregateRivals(matches), [matches]);
+
+  const sorted = React.useMemo(() => {
+    return [...rows].sort((a, b) => {
+      switch (sort) {
+        case 'wins':
+          return b.wins - a.wins || b.matches - a.matches;
+        case 'losses':
+          return b.losses - a.losses || b.matches - a.matches;
+        case 'goals':
+          return b.goalsFor - a.goalsFor || b.matches - a.matches;
+        default:
+          return b.matches - a.matches || b.winRate - a.winRate;
+      }
+    });
+  }, [rows, sort]);
+
+  const toughest = React.useMemo(
+    () => [...rows].filter((r) => r.matches >= 2).sort((a, b) => a.winRate - b.winRate)[0] ?? null,
+    [rows]
+  );
+  const favourite = React.useMemo(
+    () => [...rows].filter((r) => r.matches >= 2).sort((a, b) => b.winRate - a.winRate)[0] ?? null,
+    [rows]
+  );
+  const biggestWin = React.useMemo(() => {
+    let best: { row: RivalRow; gf: number; ga: number } | null = null;
+    for (const r of rows) {
+      if (!r.biggestWin) continue;
+      const diff = r.biggestWin.gf - r.biggestWin.ga;
+      if (!best || diff > best.gf - best.ga) {
+        best = { row: r, gf: r.biggestWin.gf, ga: r.biggestWin.ga };
+      }
+    }
+    return best;
+  }, [rows]);
+
+  return (
+    <section>
+      <LabelTiny className="mb-2">Rivals · {rows.length} opponents faced</LabelTiny>
+
+      {/* Highlights */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-2 mb-3">
+        {favourite && (
+          <RivalHighlight
+            label="Favourite opponent"
+            icon="🍰"
+            opponent={favourite.opponent}
+            value={`${favourite.winRate}%`}
+            sub={`${favourite.wins}-${favourite.draws}-${favourite.losses} in ${favourite.matches}`}
+            tone="team"
+          />
+        )}
+        {toughest && (
+          <RivalHighlight
+            label="Toughest opponent"
+            icon="😤"
+            opponent={toughest.opponent}
+            value={`${toughest.winRate}%`}
+            sub={`${toughest.wins}-${toughest.draws}-${toughest.losses} in ${toughest.matches}`}
+            tone="rose"
+          />
+        )}
+        {biggestWin && (
+          <RivalHighlight
+            label="Biggest win"
+            icon="💥"
+            opponent={biggestWin.row.opponent}
+            value={`${biggestWin.gf}–${biggestWin.ga}`}
+            sub={biggestWin.row.biggestWin?.date ?? undefined}
+            tone="team"
+          />
+        )}
+      </div>
+
+      {/* Sort */}
+      <div className="flex items-center gap-3 text-[11px] uppercase tracking-wider text-gray-500 mb-2">
+        <span>Sort by</span>
+        <RivalSortTab label="Matches" value="matches" active={sort} onChange={setSort} />
+        <RivalSortTab label="Wins" value="wins" active={sort} onChange={setSort} />
+        <RivalSortTab label="Losses" value="losses" active={sort} onChange={setSort} />
+        <RivalSortTab label="Goals" value="goals" active={sort} onChange={setSort} />
+      </div>
+
+      {/* Table */}
+      <KpiTile noPadding className="overflow-hidden">
+        {/* Desktop header */}
+        <div className="hidden md:grid grid-cols-[1fr_60px_80px_80px_60px] gap-2 px-4 py-2 text-[10px] uppercase tracking-wider text-gray-500 border-b border-[#1f2030]">
+          <span>Opponent</span>
+          <span className="text-right">Apps</span>
+          <span className="text-right">W-D-L</span>
+          <span className="text-right">Goals</span>
+          <span className="text-right">Win %</span>
+        </div>
+        <ul className="divide-y divide-[#1f2030]">
+          {sorted.map((r) => (
+            <RivalRowItem key={r.opponent} row={r} />
+          ))}
+        </ul>
+      </KpiTile>
+    </section>
+  );
+}
+
+function aggregateRivals(matches: MatchForRivals[]): RivalRow[] {
+  const byOpp = new Map<string, RivalRow>();
+
+  for (const m of matches) {
+    const key = m.opponent;
+    let row = byOpp.get(key);
+    if (!row) {
+      row = {
+        opponent: key,
+        matches: 0,
+        wins: 0,
+        draws: 0,
+        losses: 0,
+        goalsFor: 0,
+        goalsAgainst: 0,
+        winRate: 0,
+        competitions: new Set<string>(),
+        biggestWin: null,
+        worstLoss: null,
+      };
+      byOpp.set(key, row);
+    }
+    row.matches++;
+    row.goalsFor += m.goals_for;
+    row.goalsAgainst += m.goals_against;
+    row.competitions.add(m.competition);
+
+    if (m.goals_for > m.goals_against) {
+      row.wins++;
+      const diff = m.goals_for - m.goals_against;
+      const prevDiff = row.biggestWin ? row.biggestWin.gf - row.biggestWin.ga : -Infinity;
+      if (diff > prevDiff) {
+        row.biggestWin = { gf: m.goals_for, ga: m.goals_against, date: m.match_date };
+      }
+    } else if (m.goals_for === m.goals_against) {
+      row.draws++;
+    } else {
+      row.losses++;
+      const diff = m.goals_against - m.goals_for;
+      const prevDiff = row.worstLoss ? row.worstLoss.ga - row.worstLoss.gf : -Infinity;
+      if (diff > prevDiff) {
+        row.worstLoss = { gf: m.goals_for, ga: m.goals_against, date: m.match_date };
+      }
+    }
+  }
+
+  for (const r of byOpp.values()) {
+    r.winRate = r.matches > 0 ? Math.round((r.wins / r.matches) * 100) : 0;
+  }
+  return Array.from(byOpp.values());
+}
+
+function RivalHighlight({
+  label,
+  icon,
+  opponent,
+  value,
+  sub,
+  tone = 'default',
+}: {
+  label: string;
+  icon: string;
+  opponent: string;
+  value: React.ReactNode;
+  sub?: string;
+  tone?: 'default' | 'team' | 'rose';
+}) {
+  const valueClass =
+    tone === 'team' ? 'team-text' : tone === 'rose' ? 'text-rose-400' : 'text-white';
+  return (
+    <KpiTile>
+      <div className="flex items-center gap-2 mb-1.5">
+        <span className="text-lg">{icon}</span>
+        <p className="text-[10px] uppercase tracking-wider text-gray-500 font-semibold">{label}</p>
+      </div>
+      <p className="text-sm font-semibold text-white truncate">{opponent}</p>
+      <p className={`text-xl font-bold tabular-nums mt-1 ${valueClass}`}>{value}</p>
+      {sub && <p className="text-[10px] text-gray-500 mt-0.5 truncate">{sub}</p>}
+    </KpiTile>
+  );
+}
+
+function RivalSortTab({
+  label,
+  value,
+  active,
+  onChange,
+}: {
+  label: string;
+  value: RivalsFilter;
+  active: RivalsFilter;
+  onChange: (k: RivalsFilter) => void;
+}) {
+  const isActive = value === active;
+  return (
+    <button
+      type="button"
+      onClick={() => onChange(value)}
+      className={isActive ? 'team-text font-semibold' : 'text-gray-400 hover:text-white'}
+    >
+      {label}
+    </button>
+  );
+}
+
+function RivalRowItem({ row }: { row: RivalRow; key?: React.Key }) {
+  const wdl = `${row.wins}-${row.draws}-${row.losses}`;
+  const goals = `${row.goalsFor}–${row.goalsAgainst}`;
+  const winColor =
+    row.winRate >= 60
+      ? 'team-text'
+      : row.winRate >= 40
+        ? 'text-white'
+        : 'text-rose-400';
+
+  return (
+    <li className="grid grid-cols-[1fr_auto] md:grid-cols-[1fr_60px_80px_80px_60px] gap-2 px-4 py-2.5 items-center hover:bg-white/[0.02]">
+      <div className="min-w-0">
+        <p className="text-sm text-white truncate">{row.opponent}</p>
+        <p className="text-[10px] text-gray-500 truncate md:hidden">
+          {row.matches} apps · {wdl} · {goals}
+        </p>
+        <p className="text-[10px] text-gray-500 truncate hidden md:block">
+          {Array.from(row.competitions).join(' · ')}
+        </p>
+      </div>
+
+      {/* Mobile win% */}
+      <span className={`md:hidden text-sm font-bold tabular-nums ${winColor}`}>
+        {row.winRate}%
+      </span>
+
+      {/* Desktop columns */}
+      <span className="hidden md:block text-right text-sm tabular-nums text-white">
+        {row.matches}
+      </span>
+      <span className="hidden md:block text-right text-sm tabular-nums text-gray-300 font-mono">
+        {wdl}
+      </span>
+      <span className="hidden md:block text-right text-sm tabular-nums text-gray-300">
+        {goals}
+      </span>
+      <span className={`hidden md:block text-right text-sm font-bold tabular-nums ${winColor}`}>
+        {row.winRate}%
       </span>
     </li>
   );
