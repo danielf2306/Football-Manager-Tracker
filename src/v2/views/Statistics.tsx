@@ -1,7 +1,11 @@
 import * as React from 'react';
 import { KpiTile } from '@/src/components/ui/KpiTile';
-import { LabelTiny } from '@/src/components/ui/LabelTiny';
 import { EmptyState } from '@/src/components/ui/EmptyState';
+import {
+  CollapsibleSection,
+  CollapseControls,
+} from '../components/CollapsibleSection';
+import { useCollapseGroup } from '../hooks/useCollapseGroup';
 
 /* ──────────────────────────────────────────────────────────────────────────
    Statistics — the season's advanced numbers, grouped by theme.
@@ -95,6 +99,15 @@ const BUCKET_ORDER: Array<keyof GoalTimingBuckets> = [
   '90+',
 ];
 
+const STATS_SECTION_IDS = [
+  'headline',
+  'timing',
+  'attack',
+  'defence',
+  'rivals',
+  'stadiums',
+] as const;
+
 export function Statistics({
   teamStats,
   goalTiming,
@@ -104,6 +117,8 @@ export function Statistics({
   mostCSStadium,
   matches,
 }: StatisticsProps) {
+  const group = useCollapseGroup('stats', STATS_SECTION_IDS);
+
   if (!teamStats || teamStats.matches_played === 0) {
     return (
       <div className="max-w-6xl mx-auto px-3 md:px-6 py-4 md:py-6">
@@ -118,58 +133,116 @@ export function Statistics({
     );
   }
 
+  const goalsTotal = goalTiming
+    ? BUCKET_ORDER.reduce((sum, b) => sum + (goalTiming[b] ?? 0), 0)
+    : 0;
+
   return (
-    <div className="max-w-6xl mx-auto px-3 md:px-6 py-4 md:py-6 space-y-5 md:space-y-6">
-      <HeadlineRow teamStats={teamStats} />
-      {goalTiming && <GoalTimingChart timing={goalTiming} />}
-      <div className="grid md:grid-cols-2 gap-3 md:gap-4">
+    <div className="max-w-6xl mx-auto px-3 md:px-6 py-4 md:py-6 space-y-4 md:space-y-5">
+      <CollapseControls
+        onExpandAll={group.expandAll}
+        onCollapseAll={group.collapseAll}
+      />
+
+      <CollapsibleSection
+        title="Headline metrics"
+        open={group.isOpen('headline')}
+        onToggle={() => group.toggle('headline')}
+      >
+        <HeadlineRow teamStats={teamStats} />
+      </CollapsibleSection>
+
+      {goalTiming && goalsTotal > 0 && (
+        <CollapsibleSection
+          title="Goal timing"
+          meta={`${goalsTotal} goals`}
+          open={group.isOpen('timing')}
+          onToggle={() => group.toggle('timing')}
+        >
+          <GoalTimingChart timing={goalTiming} />
+        </CollapsibleSection>
+      )}
+
+      <CollapsibleSection
+        title="Attack & build-up"
+        open={group.isOpen('attack')}
+        onToggle={() => group.toggle('attack')}
+      >
         <AttackPanel teamStats={teamStats} />
+      </CollapsibleSection>
+
+      <CollapsibleSection
+        title="Defence & discipline"
+        open={group.isOpen('defence')}
+        onToggle={() => group.toggle('defence')}
+      >
         <DefencePanel teamStats={teamStats} />
-      </div>
-      {matches && matches.length > 0 && <RivalsSection matches={matches} />}
+      </CollapsibleSection>
+
+      {matches && matches.length > 0 && (
+        <CollapsibleSection
+          title="Rivals"
+          meta={`${countOpponents(matches)} faced`}
+          open={group.isOpen('rivals')}
+          onToggle={() => group.toggle('rivals')}
+        >
+          <RivalsSection matches={matches} />
+        </CollapsibleSection>
+      )}
+
       {stadiumStats && stadiumStats.length > 0 && (
-        <StadiumsSection
-          stadiums={stadiumStats}
-          fortress={fortress ?? null}
-          mostGoalsStadium={mostGoalsStadium ?? null}
-          mostCSStadium={mostCSStadium ?? null}
-        />
+        <CollapsibleSection
+          title="Stadiums"
+          meta={`${stadiumStats.length} visited`}
+          open={group.isOpen('stadiums')}
+          onToggle={() => group.toggle('stadiums')}
+        >
+          <StadiumsSection
+            stadiums={stadiumStats}
+            fortress={fortress ?? null}
+            mostGoalsStadium={mostGoalsStadium ?? null}
+            mostCSStadium={mostCSStadium ?? null}
+          />
+        </CollapsibleSection>
       )}
     </div>
   );
+}
+
+function countOpponents(matches: MatchForRivals[]): number {
+  const seen = new Set<string>();
+  for (const m of matches) seen.add(m.opponent);
+  return seen.size;
 }
 
 /* ─── Headline ────────────────────────────────────────────────────────── */
 
 function HeadlineRow({ teamStats }: { teamStats: StatisticsTeam }) {
   return (
-    <section>
-      <LabelTiny className="mb-2">Headline metrics</LabelTiny>
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
-        <HeadlineTile
-          label="Possession"
-          value={`${teamStats.average_possession}%`}
-          tone="team"
-          hint="Average ball share per match"
-        />
-        <HeadlineTile
-          label="xG / match"
-          value={teamStats.xg}
-          tone="team"
-          hint="Expected goals — quality of shooting chances"
-        />
-        <HeadlineTile
-          label="Shot conversion"
-          value={`${teamStats.shot_conversion}%`}
-          hint="Goals scored as a % of total shots"
-        />
-        <HeadlineTile
-          label="OPPDA"
-          value={teamStats.oppda}
-          hint="Opponent passes per defensive action — lower = higher press"
-        />
-      </div>
-    </section>
+    <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
+      <HeadlineTile
+        label="Possession"
+        value={`${teamStats.average_possession}%`}
+        tone="team"
+        hint="Average ball share per match"
+      />
+      <HeadlineTile
+        label="xG / match"
+        value={teamStats.xg}
+        tone="team"
+        hint="Expected goals — quality of shooting chances"
+      />
+      <HeadlineTile
+        label="Shot conversion"
+        value={`${teamStats.shot_conversion}%`}
+        hint="Goals scored as a % of total shots"
+      />
+      <HeadlineTile
+        label="OPPDA"
+        value={teamStats.oppda}
+        hint="Opponent passes per defensive action — lower = higher press"
+      />
+    </div>
   );
 }
 
@@ -203,43 +276,37 @@ function HeadlineTile({
 
 function GoalTimingChart({ timing }: { timing: GoalTimingBuckets }) {
   const max = Math.max(1, ...BUCKET_ORDER.map((b) => timing[b] ?? 0));
-  const total = BUCKET_ORDER.reduce((sum, b) => sum + (timing[b] ?? 0), 0);
-
-  if (total === 0) return null;
 
   return (
-    <section>
-      <LabelTiny className="mb-2">Goal timing · {total} goals</LabelTiny>
-      <KpiTile>
-        {/* Horizontal bars — easier to read on mobile than vertical */}
-        <ul className="space-y-1.5">
-          {BUCKET_ORDER.map((bucket) => {
-            const value = timing[bucket] ?? 0;
-            const widthPct = (value / max) * 100;
-            return (
-              <li key={bucket} className="flex items-center gap-2">
-                <span className="text-[10px] text-gray-500 w-12 tabular-nums">
-                  {bucket}'
-                </span>
-                <div className="flex-1 h-5 bg-[#0a0a15] rounded overflow-hidden">
-                  <div
-                    className="h-full team-bg transition-[width]"
-                    style={{ width: `${widthPct}%` }}
-                  />
-                </div>
-                <span className="text-xs w-6 text-right tabular-nums font-bold text-white">
-                  {value}
-                </span>
-              </li>
-            );
-          })}
-        </ul>
-        <p className="text-[10px] text-gray-500 mt-3">
-          When your goals were scored. Half-time breaks at the 45+ bucket;
-          last bracket counts injury-time goals (90'+).
-        </p>
-      </KpiTile>
-    </section>
+    <KpiTile>
+      {/* Horizontal bars — easier to read on mobile than vertical */}
+      <ul className="space-y-1.5">
+        {BUCKET_ORDER.map((bucket) => {
+          const value = timing[bucket] ?? 0;
+          const widthPct = (value / max) * 100;
+          return (
+            <li key={bucket} className="flex items-center gap-2">
+              <span className="text-[10px] text-gray-500 w-12 tabular-nums">
+                {bucket}'
+              </span>
+              <div className="flex-1 h-5 bg-[#0a0a15] rounded overflow-hidden">
+                <div
+                  className="h-full team-bg transition-[width]"
+                  style={{ width: `${widthPct}%` }}
+                />
+              </div>
+              <span className="text-xs w-6 text-right tabular-nums font-bold text-white">
+                {value}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+      <p className="text-[10px] text-gray-500 mt-3">
+        When your goals were scored. Half-time breaks at the 45+ bucket;
+        last bracket counts injury-time goals (90'+).
+      </p>
+    </KpiTile>
   );
 }
 
@@ -252,33 +319,30 @@ function AttackPanel({ teamStats }: { teamStats: StatisticsTeam }) {
       : '0.0';
 
   return (
-    <section>
-      <LabelTiny className="mb-2">Attack &amp; build-up</LabelTiny>
-      <KpiTile noPadding className="overflow-hidden">
-        <ul className="divide-y divide-[#1f2030]">
-          <Row label="Total shots" value={teamStats.total_shots} sub={`${perMatch(teamStats.total_shots)} / match`} />
-          <Row
-            label="On target"
-            value={teamStats.total_shots_on_target}
-            sub={teamStats.shots_on_target_pct ? `${teamStats.shots_on_target_pct}%` : undefined}
-          />
-          <Row label="Clear-cut chances" value={`${teamStats.avg_clear_cut_chances} / match`} />
-          <Row label="Woodwork" value={`${teamStats.avg_woodwork} / match`} />
-          <Row label="Pass accuracy" value={`${teamStats.avg_pass_accuracy}%`} />
-          <Row label="Final-third passes" value={`${teamStats.avg_final_third_passes} / match`} />
-          <Row
-            label="Crosses"
-            value={`${teamStats.total_crosses_completed} / ${teamStats.total_crosses_total}`}
-            sub={teamStats.crossing_accuracy ? `${teamStats.crossing_accuracy}% accuracy` : undefined}
-          />
-          <Row label="Corners" value={`${teamStats.avg_corners} / match`} />
-          <Row label="Offsides" value={`${teamStats.avg_offsides} / match`} />
-          <Row label="Penalties won" value={teamStats.penalties_won} />
-          <Row label="Penalties scored" value={teamStats.penalties_scored} />
-          <Row label="Own goals" value={teamStats.total_own_goals} />
-        </ul>
-      </KpiTile>
-    </section>
+    <KpiTile noPadding className="overflow-hidden">
+      <ul className="divide-y divide-[#1f2030]">
+        <Row label="Total shots" value={teamStats.total_shots} sub={`${perMatch(teamStats.total_shots)} / match`} />
+        <Row
+          label="On target"
+          value={teamStats.total_shots_on_target}
+          sub={teamStats.shots_on_target_pct ? `${teamStats.shots_on_target_pct}%` : undefined}
+        />
+        <Row label="Clear-cut chances" value={`${teamStats.avg_clear_cut_chances} / match`} />
+        <Row label="Woodwork" value={`${teamStats.avg_woodwork} / match`} />
+        <Row label="Pass accuracy" value={`${teamStats.avg_pass_accuracy}%`} />
+        <Row label="Final-third passes" value={`${teamStats.avg_final_third_passes} / match`} />
+        <Row
+          label="Crosses"
+          value={`${teamStats.total_crosses_completed} / ${teamStats.total_crosses_total}`}
+          sub={teamStats.crossing_accuracy ? `${teamStats.crossing_accuracy}% accuracy` : undefined}
+        />
+        <Row label="Corners" value={`${teamStats.avg_corners} / match`} />
+        <Row label="Offsides" value={`${teamStats.avg_offsides} / match`} />
+        <Row label="Penalties won" value={teamStats.penalties_won} />
+        <Row label="Penalties scored" value={teamStats.penalties_scored} />
+        <Row label="Own goals" value={teamStats.total_own_goals} />
+      </ul>
+    </KpiTile>
   );
 }
 
@@ -288,31 +352,28 @@ function DefencePanel({ teamStats }: { teamStats: StatisticsTeam }) {
   const goalDiff = teamStats.goals_for - teamStats.goals_against;
 
   return (
-    <section>
-      <LabelTiny className="mb-2">Defence &amp; discipline</LabelTiny>
-      <KpiTile noPadding className="overflow-hidden">
-        <ul className="divide-y divide-[#1f2030]">
-          <Row label="Goals for" value={teamStats.goals_for} sub="across all comps" />
-          <Row label="Goals against" value={teamStats.goals_against} />
-          <Row
-            label="Goal difference"
-            value={(goalDiff > 0 ? '+' : '') + goalDiff}
-            valueTone={goalDiff > 0 ? 'team' : goalDiff < 0 ? 'rose' : 'default'}
-          />
-          <Row label="Fouls / match" value={teamStats.avg_fouls} />
-          <Row
-            label="Yellow cards"
-            value={teamStats.total_yellow_cards}
-            sub={`${(teamStats.total_yellow_cards / teamStats.matches_played).toFixed(2)} / match`}
-          />
-          <Row
-            label="Red cards"
-            value={teamStats.total_red_cards}
-            valueTone={teamStats.total_red_cards > 0 ? 'rose' : 'default'}
-          />
-        </ul>
-      </KpiTile>
-    </section>
+    <KpiTile noPadding className="overflow-hidden">
+      <ul className="divide-y divide-[#1f2030]">
+        <Row label="Goals for" value={teamStats.goals_for} sub="across all comps" />
+        <Row label="Goals against" value={teamStats.goals_against} />
+        <Row
+          label="Goal difference"
+          value={(goalDiff > 0 ? '+' : '') + goalDiff}
+          valueTone={goalDiff > 0 ? 'team' : goalDiff < 0 ? 'rose' : 'default'}
+        />
+        <Row label="Fouls / match" value={teamStats.avg_fouls} />
+        <Row
+          label="Yellow cards"
+          value={teamStats.total_yellow_cards}
+          sub={`${(teamStats.total_yellow_cards / teamStats.matches_played).toFixed(2)} / match`}
+        />
+        <Row
+          label="Red cards"
+          value={teamStats.total_red_cards}
+          valueTone={teamStats.total_red_cards > 0 ? 'rose' : 'default'}
+        />
+      </ul>
+    </KpiTile>
   );
 }
 
@@ -360,8 +421,20 @@ function StadiumsSection({
   mostCSStadium: StadiumRow | null;
 }) {
   const [sort, setSort] = React.useState<'matches' | 'winRate' | 'goalsFor'>('matches');
+  const [showAll, setShowAll] = React.useState(false);
+
+  // Default: only stadiums visited ≥ 2 times (drops one-off cup ties).
+  // The "Show all" toggle brings the long tail back. Skipped automatically
+  // when the user has so few stadiums that filtering would empty the list.
+  const filtered = React.useMemo(
+    () => (showAll ? stadiums : stadiums.filter((s) => s.matches >= 2)),
+    [stadiums, showAll]
+  );
+  const effective = filtered.length > 0 ? filtered : stadiums;
+  const hiddenCount = stadiums.length - effective.length;
+
   const sorted = React.useMemo(() => {
-    return [...stadiums].sort((a, b) => {
+    return [...effective].sort((a, b) => {
       switch (sort) {
         case 'winRate':
           return b.winRate - a.winRate || b.matches - a.matches;
@@ -371,12 +444,10 @@ function StadiumsSection({
           return b.matches - a.matches || b.winRate - a.winRate;
       }
     });
-  }, [stadiums, sort]);
+  }, [effective, sort]);
 
   return (
-    <section>
-      <LabelTiny className="mb-2">Stadiums · {stadiums.length} visited</LabelTiny>
-
+    <>
       {/* Highlights */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-2 mb-3">
         {fortress && (
@@ -409,12 +480,30 @@ function StadiumsSection({
         )}
       </div>
 
-      {/* Sort controls */}
-      <div className="flex items-center gap-3 text-[11px] uppercase tracking-wider text-gray-500 mb-2">
+      {/* Sort + show-all toggle */}
+      <div className="flex items-center gap-3 text-[11px] uppercase tracking-wider text-gray-500 mb-2 flex-wrap">
         <span>Sort by</span>
         <StadiumSortTab label="Matches" value="matches" active={sort} onChange={setSort} />
         <StadiumSortTab label="Win %" value="winRate" active={sort} onChange={setSort} />
         <StadiumSortTab label="Goals" value="goalsFor" active={sort} onChange={setSort} />
+        {hiddenCount > 0 && (
+          <button
+            type="button"
+            onClick={() => setShowAll(true)}
+            className="ml-auto text-gray-400 hover:text-white normal-case tracking-normal text-[10px]"
+          >
+            Show all (+{hiddenCount})
+          </button>
+        )}
+        {showAll && stadiums.some((s) => s.matches < 2) && (
+          <button
+            type="button"
+            onClick={() => setShowAll(false)}
+            className="ml-auto text-gray-400 hover:text-white normal-case tracking-normal text-[10px]"
+          >
+            Hide one-off
+          </button>
+        )}
       </div>
 
       {/* Stadium rows */}
@@ -433,7 +522,7 @@ function StadiumsSection({
           ))}
         </ul>
       </KpiTile>
-    </section>
+    </>
   );
 }
 
@@ -567,10 +656,21 @@ type RivalsFilter = 'matches' | 'wins' | 'losses' | 'goals' | 'winRate';
 
 function RivalsSection({ matches }: { matches: MatchForRivals[] }) {
   const [sort, setSort] = React.useState<RivalsFilter>('matches');
+  const [showAll, setShowAll] = React.useState(false);
   const rows = React.useMemo(() => aggregateRivals(matches), [matches]);
 
+  // Default: only opponents faced ≥ 2 times. The "Show all" toggle brings
+  // one-off opponents back. Skipped automatically when filtering would
+  // empty the list (very early in a save).
+  const filtered = React.useMemo(
+    () => (showAll ? rows : rows.filter((r) => r.matches >= 2)),
+    [rows, showAll]
+  );
+  const effective = filtered.length > 0 ? filtered : rows;
+  const hiddenCount = rows.length - effective.length;
+
   const sorted = React.useMemo(() => {
-    return [...rows].sort((a, b) => {
+    return [...effective].sort((a, b) => {
       switch (sort) {
         case 'wins':
           return b.wins - a.wins || b.matches - a.matches;
@@ -586,7 +686,7 @@ function RivalsSection({ matches }: { matches: MatchForRivals[] }) {
           return b.matches - a.matches || b.winRate - a.winRate;
       }
     });
-  }, [rows, sort]);
+  }, [effective, sort]);
 
   const toughest = React.useMemo(
     () => [...rows].filter((r) => r.matches >= 2).sort((a, b) => a.winRate - b.winRate)[0] ?? null,
@@ -609,9 +709,7 @@ function RivalsSection({ matches }: { matches: MatchForRivals[] }) {
   }, [rows]);
 
   return (
-    <section>
-      <LabelTiny className="mb-2">Rivals · {rows.length} opponents faced</LabelTiny>
-
+    <>
       {/* Highlights */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-2 mb-3">
         {favourite && (
@@ -646,14 +744,32 @@ function RivalsSection({ matches }: { matches: MatchForRivals[] }) {
         )}
       </div>
 
-      {/* Sort */}
-      <div className="flex items-center gap-3 text-[11px] uppercase tracking-wider text-gray-500 mb-2">
+      {/* Sort + show-all toggle */}
+      <div className="flex items-center gap-3 text-[11px] uppercase tracking-wider text-gray-500 mb-2 flex-wrap">
         <span>Sort by</span>
         <RivalSortTab label="Matches" value="matches" active={sort} onChange={setSort} />
         <RivalSortTab label="Wins" value="wins" active={sort} onChange={setSort} />
         <RivalSortTab label="Losses" value="losses" active={sort} onChange={setSort} />
         <RivalSortTab label="Goals" value="goals" active={sort} onChange={setSort} />
         <RivalSortTab label="Win %" value="winRate" active={sort} onChange={setSort} />
+        {hiddenCount > 0 && (
+          <button
+            type="button"
+            onClick={() => setShowAll(true)}
+            className="ml-auto text-gray-400 hover:text-white normal-case tracking-normal text-[10px]"
+          >
+            Show all (+{hiddenCount})
+          </button>
+        )}
+        {showAll && rows.some((r) => r.matches < 2) && (
+          <button
+            type="button"
+            onClick={() => setShowAll(false)}
+            className="ml-auto text-gray-400 hover:text-white normal-case tracking-normal text-[10px]"
+          >
+            Hide one-off
+          </button>
+        )}
       </div>
 
       {/* Table */}
@@ -672,7 +788,7 @@ function RivalsSection({ matches }: { matches: MatchForRivals[] }) {
           ))}
         </ul>
       </KpiTile>
-    </section>
+    </>
   );
 }
 

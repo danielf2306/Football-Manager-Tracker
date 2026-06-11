@@ -1,8 +1,12 @@
 import * as React from 'react';
 import { KpiTile } from '@/src/components/ui/KpiTile';
-import { LabelTiny } from '@/src/components/ui/LabelTiny';
 import { EmptyState } from '@/src/components/ui/EmptyState';
 import { useFetch } from '../hooks/useFetch';
+import {
+  CollapsibleSection,
+  CollapseControls,
+} from '../components/CollapsibleSection';
+import { useCollapseGroup } from '../hooks/useCollapseGroup';
 
 /* ──────────────────────────────────────────────────────────────────────────
    Records — the all-time view of a save. Career hero, trophy cabinet,
@@ -100,7 +104,42 @@ export function Records({ saveId, teamName }: RecordsProps) {
   const winRate = totalMatches > 0 ? Math.round((wins / totalMatches) * 100) : 0;
 
   return (
-    <div className="max-w-6xl mx-auto px-3 md:px-6 py-4 md:py-6 space-y-5 md:space-y-6">
+    <RecordsBody
+      teamName={teamName}
+      career={career ?? null}
+      comparison={comparison}
+      totalMatches={totalMatches}
+      winRate={winRate}
+    />
+  );
+}
+
+const RECORDS_SECTION_IDS = ['trophies', 'players', 'records', 'style'] as const;
+
+function RecordsBody({
+  teamName,
+  career,
+  comparison,
+  totalMatches,
+  winRate,
+}: {
+  teamName: string | null;
+  career: CareerStats | null;
+  comparison: CompareSummary;
+  totalMatches: number;
+  winRate: number;
+}) {
+  const group = useCollapseGroup('records', RECORDS_SECTION_IDS);
+
+  return (
+    <div className="max-w-6xl mx-auto px-3 md:px-6 py-4 md:py-6 space-y-4 md:space-y-5">
+      <CollapseControls
+        onExpandAll={group.expandAll}
+        onCollapseAll={group.collapseAll}
+      />
+
+      {/* Career hero stays uncollapsed — it's the summary every other
+          section drills into. */}
       <CareerHero
         teamName={teamName}
         seasons={career?.season_count ?? comparison.summary.seasons}
@@ -110,14 +149,38 @@ export function Records({ saveId, teamName }: RecordsProps) {
         trophies={career?.trophies ?? comparison.achievements.trophies.reduce((s, t) => s + t.count, 0)}
       />
 
-      <TrophyCabinet trophies={comparison.achievements.trophies} />
+      <CollapsibleSection
+        title="Trophy cabinet"
+        meta={`${comparison.achievements.trophies.reduce((s, t) => s + t.count, 0)} wins`}
+        open={group.isOpen('trophies')}
+        onToggle={() => group.toggle('trophies')}
+      >
+        <TrophyCabinet trophies={comparison.achievements.trophies} />
+      </CollapsibleSection>
 
-      <div className="grid md:grid-cols-2 gap-3 md:gap-4">
+      <CollapsibleSection
+        title="Signature players"
+        open={group.isOpen('players')}
+        onToggle={() => group.toggle('players')}
+      >
         <SignaturePlayers players={comparison.players} />
-        <RecordsList comparison={comparison} winRate={winRate} totalMatches={totalMatches} />
-      </div>
+      </CollapsibleSection>
 
-      <PlayingStyle style={comparison.style} />
+      <CollapsibleSection
+        title="Records"
+        open={group.isOpen('records')}
+        onToggle={() => group.toggle('records')}
+      >
+        <RecordsList comparison={comparison} winRate={winRate} totalMatches={totalMatches} />
+      </CollapsibleSection>
+
+      <CollapsibleSection
+        title="All-time playing style"
+        open={group.isOpen('style')}
+        onToggle={() => group.toggle('style')}
+      >
+        <PlayingStyle style={comparison.style} />
+      </CollapsibleSection>
     </div>
   );
 }
@@ -207,44 +270,36 @@ function HeroStat({
 function TrophyCabinet({ trophies }: { trophies: Trophy[] }) {
   if (trophies.length === 0) {
     return (
-      <section>
-        <LabelTiny className="mb-2">Trophy cabinet</LabelTiny>
-        <KpiTile>
-          <p className="text-xs text-gray-500 text-center py-3">No trophies yet.</p>
-        </KpiTile>
-      </section>
+      <KpiTile>
+        <p className="text-xs text-gray-500 text-center py-3">No trophies yet.</p>
+      </KpiTile>
     );
   }
 
   return (
-    <section>
-      <LabelTiny className="mb-2">
-        Trophy cabinet · {trophies.reduce((s, t) => s + t.count, 0)} wins
-      </LabelTiny>
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">
-        {trophies.map((t) => (
-          <div
-            key={`${t.kind}-${t.competition}`}
-            className="rounded-xl border p-3 text-center"
-            style={{
-              background: 'rgba(251,191,36,0.08)',
-              borderColor: 'rgba(251,191,36,0.25)',
-            }}
+    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">
+      {trophies.map((t) => (
+        <div
+          key={`${t.kind}-${t.competition}`}
+          className="rounded-xl border p-3 text-center"
+          style={{
+            background: 'rgba(251,191,36,0.08)',
+            borderColor: 'rgba(251,191,36,0.25)',
+          }}
+        >
+          <p className="text-lg">{trophyEmoji(t.kind)}</p>
+          <p className="text-xs font-semibold text-white mt-1 leading-tight">
+            {t.competition}
+          </p>
+          <p
+            className="text-[10px] mt-0.5 font-bold tabular-nums"
+            style={{ color: '#fbbf24' }}
           >
-            <p className="text-lg">{trophyEmoji(t.kind)}</p>
-            <p className="text-xs font-semibold text-white mt-1 leading-tight">
-              {t.competition}
-            </p>
-            <p
-              className="text-[10px] mt-0.5 font-bold tabular-nums"
-              style={{ color: '#fbbf24' }}
-            >
-              ×{t.count}
-            </p>
-          </div>
-        ))}
-      </div>
-    </section>
+            ×{t.count}
+          </p>
+        </div>
+      ))}
+    </div>
   );
 }
 
@@ -306,26 +361,29 @@ function SignaturePlayers({
     });
   }
 
-  if (items.length === 0) return null;
+  if (items.length === 0) {
+    return (
+      <KpiTile>
+        <p className="text-xs text-gray-500 text-center py-3">No signatures yet.</p>
+      </KpiTile>
+    );
+  }
 
   return (
-    <section>
-      <LabelTiny className="mb-2">Signature players</LabelTiny>
-      <KpiTile noPadding className="overflow-hidden">
-        <ul className="divide-y divide-[#1f2030]">
-          {items.map((i) => (
-            <li key={i.label} className="flex items-center gap-3 px-3 py-3">
-              <span className="text-xl">{i.icon}</span>
-              <div className="flex-1 min-w-0">
-                <p className="text-[10px] uppercase tracking-wider text-gray-500">{i.label}</p>
-                <p className="text-sm text-white font-semibold truncate">{i.value}</p>
-                {i.sub && <p className="text-[10px] text-gray-500 truncate">{i.sub}</p>}
-              </div>
-            </li>
-          ))}
-        </ul>
-      </KpiTile>
-    </section>
+    <KpiTile noPadding className="overflow-hidden">
+      <ul className="divide-y divide-[#1f2030]">
+        {items.map((i) => (
+          <li key={i.label} className="flex items-center gap-3 px-3 py-3">
+            <span className="text-xl">{i.icon}</span>
+            <div className="flex-1 min-w-0">
+              <p className="text-[10px] uppercase tracking-wider text-gray-500">{i.label}</p>
+              <p className="text-sm text-white font-semibold truncate">{i.value}</p>
+              {i.sub && <p className="text-[10px] text-gray-500 truncate">{i.sub}</p>}
+            </div>
+          </li>
+        ))}
+      </ul>
+    </KpiTile>
   );
 }
 
@@ -385,23 +443,20 @@ function RecordsList({
   }
 
   return (
-    <section>
-      <LabelTiny className="mb-2">Records</LabelTiny>
-      <KpiTile noPadding className="overflow-hidden">
-        <ul className="divide-y divide-[#1f2030]">
-          {items.map((i) => (
-            <li key={i.label} className="flex items-center gap-3 px-3 py-3">
-              <span className="text-xl">{i.icon}</span>
-              <div className="flex-1 min-w-0">
-                <p className="text-[10px] uppercase tracking-wider text-gray-500">{i.label}</p>
-                <p className="text-sm text-white font-semibold truncate">{i.value}</p>
-                {i.sub && <p className="text-[10px] text-gray-500 truncate">{i.sub}</p>}
-              </div>
-            </li>
-          ))}
-        </ul>
-      </KpiTile>
-    </section>
+    <KpiTile noPadding className="overflow-hidden">
+      <ul className="divide-y divide-[#1f2030]">
+        {items.map((i) => (
+          <li key={i.label} className="flex items-center gap-3 px-3 py-3">
+            <span className="text-xl">{i.icon}</span>
+            <div className="flex-1 min-w-0">
+              <p className="text-[10px] uppercase tracking-wider text-gray-500">{i.label}</p>
+              <p className="text-sm text-white font-semibold truncate">{i.value}</p>
+              {i.sub && <p className="text-[10px] text-gray-500 truncate">{i.sub}</p>}
+            </div>
+          </li>
+        ))}
+      </ul>
+    </KpiTile>
   );
 }
 
@@ -424,18 +479,15 @@ function ordinalize(n: number): string {
 
 function PlayingStyle({ style }: { style: CompareSummary['style'] }) {
   return (
-    <section>
-      <LabelTiny className="mb-2">All-time playing style</LabelTiny>
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
-        <StyleTile label="Goals / match" value={style.goals_per_match.toFixed(2)} tone="team" />
-        <StyleTile label="Conceded / match" value={style.ga_per_match.toFixed(2)} />
-        <StyleTile label="Avg xG" value={style.avg_xg.toFixed(2)} tone="team" />
-        <StyleTile label="Avg possession" value={`${style.avg_possession.toFixed(1)}%`} />
-        <StyleTile label="Avg pass acc." value={`${style.avg_pass_accuracy.toFixed(1)}%`} />
-        <StyleTile label="Home win rate" value={`${style.home_win_pct.toFixed(0)}%`} tone="team" />
-        <StyleTile label="Away win rate" value={`${style.away_win_pct.toFixed(0)}%`} />
-      </div>
-    </section>
+    <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
+      <StyleTile label="Goals / match" value={style.goals_per_match.toFixed(2)} tone="team" />
+      <StyleTile label="Conceded / match" value={style.ga_per_match.toFixed(2)} />
+      <StyleTile label="Avg xG" value={style.avg_xg.toFixed(2)} tone="team" />
+      <StyleTile label="Avg possession" value={`${style.avg_possession.toFixed(1)}%`} />
+      <StyleTile label="Avg pass acc." value={`${style.avg_pass_accuracy.toFixed(1)}%`} />
+      <StyleTile label="Home win rate" value={`${style.home_win_pct.toFixed(0)}%`} tone="team" />
+      <StyleTile label="Away win rate" value={`${style.away_win_pct.toFixed(0)}%`} />
+    </div>
   );
 }
 
