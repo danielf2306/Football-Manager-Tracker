@@ -1,0 +1,464 @@
+import * as React from 'react';
+import { KpiTile } from '@/src/components/ui/KpiTile';
+import { LabelTiny } from '@/src/components/ui/LabelTiny';
+import { EmptyState } from '@/src/components/ui/EmptyState';
+import { useFetch } from '../hooks/useFetch';
+
+/* ──────────────────────────────────────────────────────────────────────────
+   Records — the all-time view of a save. Career hero, trophy cabinet,
+   signature players, playing style, and league records — pulled from
+   /api/saves/:id/stats and /api/saves/:id/compare-summary so we don't
+   have to roll our own aggregations.
+   ────────────────────────────────────────────────────────────────────── */
+
+type CareerStats = {
+  total_matches?: number;
+  wins?: number;
+  draws?: number;
+  losses?: number;
+  goals_for?: number;
+  goals_against?: number;
+  clean_sheets?: number;
+  season_count?: number;
+  trophies?: number;
+};
+
+type Trophy = { kind: string; competition: string; count: number };
+
+type CompareSummary = {
+  summary: {
+    seasons: number;
+    total_matches: number;
+    main_league: string | null;
+    status: string;
+  };
+  achievements: {
+    trophies: Trophy[];
+    best_finish: { position: number; competition: string } | null;
+    avg_finish: number | null;
+    seasons_to_first_title: number | null;
+    best_european_run: string | null;
+  };
+  style: {
+    goals_per_match: number;
+    ga_per_match: number;
+    avg_xg: number;
+    avg_possession: number;
+    avg_pass_accuracy: number;
+    home_win_pct: number;
+    away_win_pct: number;
+  };
+  players: {
+    top_scorer: { name: string; goals: number; apps: number } | null;
+    most_apps: { name: string; apps: number } | null;
+    most_expensive: { name: string; fee: string; from_club: string | null } | null;
+    youth_promoted: number;
+  };
+  league_perf: {
+    overall_ppm: number;
+    longest_win_streak: number;
+  };
+};
+
+export type RecordsProps = {
+  saveId: number;
+  teamName: string | null;
+};
+
+export function Records({ saveId, teamName }: RecordsProps) {
+  const { data: career } = useFetch<CareerStats>(`/api/saves/${saveId}/stats`);
+  const { data: comparison, loading } = useFetch<CompareSummary>(
+    `/api/saves/${saveId}/compare-summary`
+  );
+
+  if (loading && !comparison) {
+    return (
+      <div className="max-w-6xl mx-auto px-3 md:px-6 py-4 md:py-6">
+        <KpiTile>
+          <p className="text-xs text-gray-500 text-center py-4">Crunching the all-time numbers…</p>
+        </KpiTile>
+      </div>
+    );
+  }
+
+  if (!comparison) {
+    return (
+      <div className="max-w-6xl mx-auto px-3 md:px-6 py-4 md:py-6">
+        <KpiTile>
+          <EmptyState
+            icon={<span>🏆</span>}
+            title="No records yet"
+            description="Upload a match in the legacy app to start building this save's all-time picture."
+          />
+        </KpiTile>
+      </div>
+    );
+  }
+
+  const totalMatches = career?.total_matches ?? comparison.summary.total_matches;
+  const wins = career?.wins ?? 0;
+  const winRate = totalMatches > 0 ? Math.round((wins / totalMatches) * 100) : 0;
+
+  return (
+    <div className="max-w-6xl mx-auto px-3 md:px-6 py-4 md:py-6 space-y-5 md:space-y-6">
+      <CareerHero
+        teamName={teamName}
+        seasons={career?.season_count ?? comparison.summary.seasons}
+        matches={totalMatches}
+        winRate={winRate}
+        goals={career?.goals_for ?? 0}
+        trophies={career?.trophies ?? comparison.achievements.trophies.reduce((s, t) => s + t.count, 0)}
+      />
+
+      <TrophyCabinet trophies={comparison.achievements.trophies} />
+
+      <div className="grid md:grid-cols-2 gap-3 md:gap-4">
+        <SignaturePlayers players={comparison.players} />
+        <RecordsList comparison={comparison} winRate={winRate} totalMatches={totalMatches} />
+      </div>
+
+      <PlayingStyle style={comparison.style} />
+    </div>
+  );
+}
+
+/* ─── Career hero ─────────────────────────────────────────────────────── */
+
+function CareerHero({
+  teamName,
+  seasons,
+  matches,
+  winRate,
+  goals,
+  trophies,
+}: {
+  teamName: string | null;
+  seasons: number;
+  matches: number;
+  winRate: number;
+  goals: number;
+  trophies: number;
+}) {
+  return (
+    <section>
+      <div
+        className="rounded-2xl border p-4 md:p-5"
+        style={{
+          background:
+            'linear-gradient(135deg, rgba(251,191,36,0.12), rgba(37,99,235,0.06))',
+          borderColor: 'rgba(251,191,36,0.25)',
+        }}
+      >
+        <div className="flex items-center gap-3 mb-3 md:mb-4">
+          <div
+            className="w-10 h-10 md:w-12 md:h-12 rounded-xl flex items-center justify-center text-xl"
+            style={{
+              background: 'rgba(251,191,36,0.12)',
+              border: '1px solid rgba(251,191,36,0.35)',
+            }}
+          >
+            🏆
+          </div>
+          <div className="min-w-0">
+            <p className="text-[10px] uppercase tracking-widest font-bold" style={{ color: '#fbbf24' }}>
+              All-time records
+            </p>
+            <p className="text-sm md:text-base text-gray-300 truncate">
+              {teamName ?? 'This save'} · {seasons} {seasons === 1 ? 'season' : 'seasons'}
+            </p>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-4 gap-2">
+          <HeroStat value={trophies} label="Trophies" tone="gold" />
+          <HeroStat value={matches} label="Matches" sub={`${winRate}% win rate`} />
+          <HeroStat value={goals} label="Goals" tone="team" />
+          <HeroStat value={seasons} label="Seasons" />
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function HeroStat({
+  value,
+  label,
+  sub,
+  tone = 'default',
+}: {
+  value: React.ReactNode;
+  label: string;
+  sub?: string;
+  tone?: 'default' | 'team' | 'gold';
+}) {
+  const cls =
+    tone === 'gold' ? 'text-[#fbbf24]' : tone === 'team' ? 'team-text' : 'text-white';
+  return (
+    <div className="text-center">
+      <p className={`text-xl md:text-2xl font-bold tabular-nums ${cls}`}>{value}</p>
+      <p className="text-[9px] uppercase tracking-widest text-gray-500 mt-0.5">{label}</p>
+      {sub && <p className="text-[9px] text-gray-500 mt-0.5">{sub}</p>}
+    </div>
+  );
+}
+
+/* ─── Trophy cabinet ──────────────────────────────────────────────────── */
+
+function TrophyCabinet({ trophies }: { trophies: Trophy[] }) {
+  if (trophies.length === 0) {
+    return (
+      <section>
+        <LabelTiny className="mb-2">Trophy cabinet</LabelTiny>
+        <KpiTile>
+          <p className="text-xs text-gray-500 text-center py-3">No trophies yet.</p>
+        </KpiTile>
+      </section>
+    );
+  }
+
+  return (
+    <section>
+      <LabelTiny className="mb-2">
+        Trophy cabinet · {trophies.reduce((s, t) => s + t.count, 0)} wins
+      </LabelTiny>
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">
+        {trophies.map((t) => (
+          <div
+            key={`${t.kind}-${t.competition}`}
+            className="rounded-xl border p-3 text-center"
+            style={{
+              background: 'rgba(251,191,36,0.08)',
+              borderColor: 'rgba(251,191,36,0.25)',
+            }}
+          >
+            <p className="text-lg">{trophyEmoji(t.kind)}</p>
+            <p className="text-xs font-semibold text-white mt-1 leading-tight">
+              {t.competition}
+            </p>
+            <p
+              className="text-[10px] mt-0.5 font-bold tabular-nums"
+              style={{ color: '#fbbf24' }}
+            >
+              ×{t.count}
+            </p>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function trophyEmoji(kind: string): string {
+  switch (kind) {
+    case 'league':
+      return '🏆';
+    case 'european':
+      return '🌍';
+    case 'super_cup':
+      return '🥇';
+    case 'cup':
+    default:
+      return '🏅';
+  }
+}
+
+/* ─── Signature players ───────────────────────────────────────────────── */
+
+function SignaturePlayers({
+  players,
+}: {
+  players: CompareSummary['players'];
+}) {
+  const items: Array<{ label: string; icon: string; value: React.ReactNode; sub?: string }> = [];
+
+  if (players.top_scorer) {
+    items.push({
+      label: 'Top scorer',
+      icon: '⚽',
+      value: players.top_scorer.name,
+      sub: `${players.top_scorer.goals} goals · ${players.top_scorer.apps} apps`,
+    });
+  }
+  if (players.most_apps) {
+    items.push({
+      label: 'Most appearances',
+      icon: '🎽',
+      value: players.most_apps.name,
+      sub: `${players.most_apps.apps} matches`,
+    });
+  }
+  if (players.most_expensive) {
+    items.push({
+      label: 'Record signing',
+      icon: '💸',
+      value: players.most_expensive.name,
+      sub: `${players.most_expensive.fee}${
+        players.most_expensive.from_club ? ` · from ${players.most_expensive.from_club}` : ''
+      }`,
+    });
+  }
+  if (players.youth_promoted > 0) {
+    items.push({
+      label: 'Youth promoted',
+      icon: '🌱',
+      value: `${players.youth_promoted} ${players.youth_promoted === 1 ? 'player' : 'players'}`,
+      sub: 'Came through the system',
+    });
+  }
+
+  if (items.length === 0) return null;
+
+  return (
+    <section>
+      <LabelTiny className="mb-2">Signature players</LabelTiny>
+      <KpiTile noPadding className="overflow-hidden">
+        <ul className="divide-y divide-[#1f2030]">
+          {items.map((i) => (
+            <li key={i.label} className="flex items-center gap-3 px-3 py-3">
+              <span className="text-xl">{i.icon}</span>
+              <div className="flex-1 min-w-0">
+                <p className="text-[10px] uppercase tracking-wider text-gray-500">{i.label}</p>
+                <p className="text-sm text-white font-semibold truncate">{i.value}</p>
+                {i.sub && <p className="text-[10px] text-gray-500 truncate">{i.sub}</p>}
+              </div>
+            </li>
+          ))}
+        </ul>
+      </KpiTile>
+    </section>
+  );
+}
+
+/* ─── Records list ────────────────────────────────────────────────────── */
+
+function RecordsList({
+  comparison,
+  winRate,
+  totalMatches,
+}: {
+  comparison: CompareSummary;
+  winRate: number;
+  totalMatches: number;
+}) {
+  const items: Array<{ icon: string; label: string; value: React.ReactNode; sub?: string }> = [
+    {
+      icon: '🔥',
+      label: 'Longest win streak',
+      value: comparison.league_perf.longest_win_streak,
+      sub: 'League matches',
+    },
+    {
+      icon: '📈',
+      label: 'Points per match',
+      value: comparison.league_perf.overall_ppm.toFixed(2),
+      sub: 'League average',
+    },
+    {
+      icon: '🥇',
+      label: 'Win rate',
+      value: `${winRate}%`,
+      sub: `${totalMatches} matches across all comps`,
+    },
+  ];
+
+  if (comparison.achievements.best_finish) {
+    items.push({
+      icon: '🏁',
+      label: 'Best league finish',
+      value: ordinalize(comparison.achievements.best_finish.position),
+      sub: comparison.achievements.best_finish.competition || undefined,
+    });
+  }
+  if (comparison.achievements.seasons_to_first_title) {
+    items.push({
+      icon: '🎯',
+      label: 'Seasons to first title',
+      value: comparison.achievements.seasons_to_first_title,
+    });
+  }
+  if (comparison.achievements.best_european_run) {
+    items.push({
+      icon: '🌍',
+      label: 'Best European run',
+      value: comparison.achievements.best_european_run,
+    });
+  }
+
+  return (
+    <section>
+      <LabelTiny className="mb-2">Records</LabelTiny>
+      <KpiTile noPadding className="overflow-hidden">
+        <ul className="divide-y divide-[#1f2030]">
+          {items.map((i) => (
+            <li key={i.label} className="flex items-center gap-3 px-3 py-3">
+              <span className="text-xl">{i.icon}</span>
+              <div className="flex-1 min-w-0">
+                <p className="text-[10px] uppercase tracking-wider text-gray-500">{i.label}</p>
+                <p className="text-sm text-white font-semibold truncate">{i.value}</p>
+                {i.sub && <p className="text-[10px] text-gray-500 truncate">{i.sub}</p>}
+              </div>
+            </li>
+          ))}
+        </ul>
+      </KpiTile>
+    </section>
+  );
+}
+
+function ordinalize(n: number): string {
+  const s = n % 100;
+  if (s >= 11 && s <= 13) return `${n}th`;
+  switch (n % 10) {
+    case 1:
+      return `${n}st`;
+    case 2:
+      return `${n}nd`;
+    case 3:
+      return `${n}rd`;
+    default:
+      return `${n}th`;
+  }
+}
+
+/* ─── Playing style ───────────────────────────────────────────────────── */
+
+function PlayingStyle({ style }: { style: CompareSummary['style'] }) {
+  return (
+    <section>
+      <LabelTiny className="mb-2">All-time playing style</LabelTiny>
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
+        <StyleTile label="Goals / match" value={style.goals_per_match.toFixed(2)} tone="team" />
+        <StyleTile label="Conceded / match" value={style.ga_per_match.toFixed(2)} />
+        <StyleTile label="Avg xG" value={style.avg_xg.toFixed(2)} tone="team" />
+        <StyleTile label="Avg possession" value={`${style.avg_possession.toFixed(1)}%`} />
+        <StyleTile label="Avg pass acc." value={`${style.avg_pass_accuracy.toFixed(1)}%`} />
+        <StyleTile label="Home win rate" value={`${style.home_win_pct.toFixed(0)}%`} tone="team" />
+        <StyleTile label="Away win rate" value={`${style.away_win_pct.toFixed(0)}%`} />
+      </div>
+    </section>
+  );
+}
+
+function StyleTile({
+  label,
+  value,
+  tone = 'default',
+}: {
+  label: string;
+  value: string;
+  tone?: 'default' | 'team';
+}) {
+  return (
+    <KpiTile>
+      <p className="text-[10px] uppercase tracking-wider text-gray-500">{label}</p>
+      <p
+        className={
+          'text-base md:text-lg font-bold tabular-nums mt-1 ' +
+          (tone === 'team' ? 'team-text' : 'text-white')
+        }
+      >
+        {value}
+      </p>
+    </KpiTile>
+  );
+}
