@@ -39,6 +39,14 @@ export function Sheet({
   ariaLabel,
   children,
 }: SheetProps) {
+  // Mobile bottom-sheet height — tap the drag handle to toggle between the
+  // default ~90vh and a near-fullscreen mode. Resets every time the sheet
+  // re-opens so each new sheet starts at the comfortable default.
+  const [expanded, setExpanded] = React.useState(false);
+  React.useEffect(() => {
+    if (!open) setExpanded(false);
+  }, [open]);
+
   return (
     <DialogPrimitive.Root open={open} onOpenChange={(o) => !o && onClose()}>
       <DialogPrimitive.Portal>
@@ -48,7 +56,9 @@ export function Sheet({
           className={cn(
             'fixed z-50 bg-[#0c0c14] border-gray-800 shadow-2xl flex flex-col',
             // Mobile: bottom sheet, full width, rounded top.
-            'inset-x-0 bottom-0 max-h-[90vh] rounded-t-3xl border-t',
+            'inset-x-0 bottom-0 rounded-t-3xl border-t',
+            expanded ? 'max-h-[100dvh] h-[100dvh]' : 'max-h-[90dvh]',
+            'transition-[max-height,height] duration-200 ease-out',
             'data-[state=open]:animate-in data-[state=closed]:animate-out',
             'data-[state=closed]:slide-out-to-bottom data-[state=open]:slide-in-from-bottom',
             // Desktop: side panel — anchored right, full height, left border.
@@ -64,10 +74,15 @@ export function Sheet({
             }
           `}</style>
           <div className="sheet-panel flex flex-col flex-1 min-h-0">
-            {/* Mobile drag handle */}
-            <div className="md:hidden flex justify-center pt-2 pb-1">
-              <div className="w-10 h-1 rounded-full bg-gray-700" />
-            </div>
+            {/* Mobile drag handle — tap to toggle fullscreen */}
+            <button
+              type="button"
+              onClick={() => setExpanded((v) => !v)}
+              aria-label={expanded ? 'Collapse sheet' : 'Expand sheet to fullscreen'}
+              className="md:hidden flex justify-center pt-2 pb-1 group"
+            >
+              <div className="w-10 h-1 rounded-full bg-gray-700 group-hover:bg-gray-500 group-active:bg-gray-400 transition-colors" />
+            </button>
 
             {header && (
               <div className="px-4 py-3 border-b border-gray-800 flex items-center justify-between gap-2">
