@@ -51,7 +51,11 @@ export type SquadListProps = {
   onSelectPlayer?: (player: SquadPlayer) => void;
 };
 
-export function SquadList({ players, shirtByName, onSelectPlayer }: SquadListProps) {
+export const SquadList = React.memo(function SquadList({
+  players,
+  shirtByName,
+  onSelectPlayer,
+}: SquadListProps) {
   // Sort + role filter persist across sessions — see #373 feedback.
   const [sort, setSort] = React.useState<SortKey>(() =>
     readStored<SortKey>(SORT_KEY, ['apps', 'goals', 'assists', 'rating'] as const, 'apps')
@@ -153,7 +157,7 @@ export function SquadList({ players, shirtByName, onSelectPlayer }: SquadListPro
       </KpiTile>
     </div>
   );
-}
+});
 
 function SortTab({
   label,
@@ -201,7 +205,7 @@ function PlayerRow({
       }
       className={
         'grid grid-cols-[44px_1fr_auto] md:grid-cols-[40px_44px_1fr_60px_60px_60px_60px] gap-2 px-4 py-2.5 items-center hover:bg-white/[0.02] ' +
-        (onSelect ? 'cursor-pointer' : '')
+        (onSelect ? 'cursor-pointer touch-manipulation active:bg-white/[0.06] transition-colors' : '')
       }
     >
       {/* Shirt number / placeholder */}
