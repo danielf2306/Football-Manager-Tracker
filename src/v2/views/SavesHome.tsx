@@ -1,0 +1,109 @@
+import * as React from 'react';
+import { LabelTiny } from '@/src/components/ui/LabelTiny';
+import { EmptyState } from '@/src/components/ui/EmptyState';
+import { getTeamTheme, withAlpha } from '@/src/lib/theme';
+import type { Save } from '../types/api';
+
+/* ──────────────────────────────────────────────────────────────────────────
+   SavesHome — the opening screen of V10.
+
+   A grid of save cards, each themed with its club's primary color.
+   Tapping a card enters that save's Dashboard. This mirrors the V9
+   entry flow (saves list first) in the new design language.
+   ────────────────────────────────────────────────────────────────────── */
+
+export type SavesHomeProps = {
+  saves: Save[];
+  onOpenSave: (id: number) => void;
+};
+
+export function SavesHome({ saves, onOpenSave }: SavesHomeProps) {
+  return (
+    <main className="max-w-6xl mx-auto px-4 md:px-6 py-8 pb-24">
+      <header className="mb-6">
+        <LabelTiny>FM Tracker</LabelTiny>
+        <h1 className="text-2xl font-bold text-white">Your saves</h1>
+        <p className="text-sm text-gray-500 mt-1">
+          Pick a career to open its dashboard.
+        </p>
+      </header>
+
+      {saves.length === 0 ? (
+        <EmptyState
+          icon={<span>📁</span>}
+          title="No saves yet"
+          description="Create your first save in Version 9 — V10 save creation is coming soon."
+        />
+      ) : (
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {saves.map((s) => (
+            <SaveCard key={s.id} save={s} onOpen={() => onOpenSave(s.id)} />
+          ))}
+        </div>
+      )}
+    </main>
+  );
+}
+
+// `key` appears in the prop type because this project has no @types/react —
+// the compiler's fallback JSX typing doesn't strip React's reserved props.
+function SaveCard({ save, onOpen }: { save: Save; onOpen: () => void; key?: React.Key }) {
+  const theme = getTeamTheme(save.team_color);
+
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      className="text-left rounded-2xl border p-4 transition-transform hover:scale-[1.01] focus:outline-none"
+      style={{
+        background: `linear-gradient(135deg, ${withAlpha(theme.primary, 0.12)}, rgba(18,18,28,0.9) 65%)`,
+        borderColor: theme.border,
+      }}
+    >
+      <div className="flex items-center gap-3 mb-4">
+        <div
+          className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 border"
+          style={{ background: theme.soft, borderColor: theme.border }}
+        >
+          <div className="w-4 h-4 rounded-full" style={{ background: theme.primary }} />
+        </div>
+        <div className="min-w-0">
+          <p className="text-base font-bold text-white truncate">
+            {save.team_name ?? save.name}
+          </p>
+          <p className="text-[11px] text-gray-500 truncate">{save.name}</p>
+        </div>
+      </div>
+
+      <div className="flex items-center justify-between text-[11px] text-gray-400">
+        <span>
+          {save.season_count} {save.season_count === 1 ? 'season' : 'seasons'}
+        </span>
+        {save.last_match_at && (
+          <span className="text-gray-500">
+            Last match {formatRelative(save.last_match_at)}
+          </span>
+        )}
+      </div>
+
+      <div
+        className="mt-3 pt-3 border-t flex items-center justify-end gap-1 text-xs font-semibold"
+        style={{ borderColor: withAlpha(theme.primary, 0.15), color: theme.primary }}
+      >
+        Open dashboard →
+      </div>
+    </button>
+  );
+}
+
+function formatRelative(iso: string): string {
+  const then = new Date(iso).getTime();
+  if (Number.isNaN(then)) return '';
+  const days = Math.floor((Date.now() - then) / 86_400_000);
+  if (days <= 0) return 'today';
+  if (days === 1) return 'yesterday';
+  if (days < 30) return `${days}d ago`;
+  const months = Math.floor(days / 30);
+  if (months < 12) return `${months}mo ago`;
+  return `${Math.floor(months / 12)}y ago`;
+}

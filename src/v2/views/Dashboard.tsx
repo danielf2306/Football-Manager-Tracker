@@ -78,9 +78,11 @@ export type DashboardProps = {
   saves: Save[];
   activeSave: Save | null;
   onActiveSaveChange: (id: number) => void;
+  /** Navigate back to the SavesHome opening screen. */
+  onBackToHome?: () => void;
 };
 
-export function Dashboard({ saves, activeSave, onActiveSaveChange }: DashboardProps) {
+export function Dashboard({ saves, activeSave, onActiveSaveChange, onBackToHome }: DashboardProps) {
   const seasonsUrl = activeSave ? `/api/seasons?saveId=${activeSave.id}` : null;
   const { data: seasons } = useFetch<SeasonSummary[]>(seasonsUrl);
 
@@ -132,6 +134,7 @@ export function Dashboard({ saves, activeSave, onActiveSaveChange }: DashboardPr
         seasons={seasons ?? []}
         activeSeason={activeSeason}
         onActiveSeasonChange={setActiveSeasonId}
+        onBackToHome={onBackToHome}
       />
 
       {!activeSave ? (
@@ -201,6 +204,7 @@ function DashboardHeader({
   seasons,
   activeSeason,
   onActiveSeasonChange,
+  onBackToHome,
 }: {
   saves: Save[];
   activeSave: Save | null;
@@ -208,10 +212,21 @@ function DashboardHeader({
   seasons: SeasonSummary[];
   activeSeason: SeasonSummary | null;
   onActiveSeasonChange: (id: number) => void;
+  onBackToHome?: () => void;
 }) {
   return (
     <header className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
       <div className="flex items-center gap-3 min-w-0">
+        {onBackToHome && (
+          <button
+            type="button"
+            onClick={onBackToHome}
+            aria-label="Back to saves"
+            className="shrink-0 w-9 h-9 rounded-lg bg-[#0a0a15] border border-[#1f2030] text-gray-400 hover:text-white hover:border-[#2a2a3a] flex items-center justify-center"
+          >
+            ←
+          </button>
+        )}
         <ClubBadge size="lg" />
         <div className="min-w-0">
           <LabelTiny>FM Tracker</LabelTiny>
