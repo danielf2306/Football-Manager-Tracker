@@ -213,6 +213,12 @@ export function Dashboard({
     () => deriveStanding(leagueTables?.snapshots ?? [], activeSave?.team_name ?? null),
     [leagueTables, activeSave?.team_name]
   );
+  // Heuristic — the most-played competition each season is "the league".
+  // Drives qualification colouring in the standings table.
+  const leagueName = React.useMemo(
+    () => detectLeagueCompetition(sortedMatches),
+    [sortedMatches]
+  );
 
   return (
     <div className="max-w-6xl mx-auto px-3 md:px-6 py-4 md:py-6">
@@ -257,6 +263,7 @@ export function Dashboard({
           <LeagueTableSection
             snapshots={leagueTables?.snapshots ?? null}
             teamName={activeSave?.team_name ?? null}
+            leagueName={leagueName}
             onSelectTeam={onSelectTeam}
           />
 

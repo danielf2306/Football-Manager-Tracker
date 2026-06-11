@@ -1,13 +1,21 @@
 import * as React from 'react';
 import { KpiTile } from '@/src/components/ui/KpiTile';
 import { LabelTiny } from '@/src/components/ui/LabelTiny';
+import { LEAGUE_FORMATS } from '@/src/leagues';
+import { QUAL, qualKeyFromLabel, type QualKey } from '@/src/leagueThemes';
 
 /* ──────────────────────────────────────────────────────────────────────────
    LeagueTableSection — the freshest league snapshot for the active season.
 
    Default view shows the top 6 plus the bottom 2 with a "· · ·" gap for
-   skipped rows. A "Show full table" toggle reveals every row. Team names
-   are buttons when the parent passes an onSelectTeam handler.
+   skipped rows. A "Show all" / "Show less" toggle reveals or collapses the
+   full table. Team names are buttons when the parent passes an
+   onSelectTeam handler.
+
+   When the active competition matches a known LEAGUE_FORMATS entry, each
+   position gets a qualification colour (Champion, Champions League,
+   Europa League, Conference League, Relegation, etc) drawn from the QUAL
+   registry, with a compact legend underneath the table.
 
    The data already arrives via Dashboard's existing /league-tables fetch —
    this component is purely presentational.
@@ -39,17 +47,27 @@ export type LeagueSnapshot = {
 export type LeagueTableSectionProps = {
   snapshots: LeagueSnapshot[] | null;
   teamName: string | null;
+  /** Active league name — used to look up per-position qualification rules. */
+  leagueName?: string | null;
   onSelectTeam?: (team: string) => void;
 };
 
 export function LeagueTableSection({
   snapshots,
   teamName,
+  leagueName,
   onSelectTeam,
 }: LeagueTableSectionProps) {
   const [showAll, setShowAll] = React.useState(false);
 
   const latest = React.useMemo(() => pickLatest(snapshots ?? []), [snapshots]);
+
+  // Position → qualification colour, derived from the league's defaultRules.
+  // Empty map if the league isn't recognised; rows just render unstyled.
+  const qualByPosition = React.useMemo(
+    () => buildQualByPosition(leagueName ?? null),
+    [leagueName],
+  );
 
   if (!latest || latest.entries.length === 0) return null;
 
@@ -57,9 +75,18 @@ export function LeagueTableSection({
     (e) => e.is_user_team === 1 || (teamName && e.team_name === teamName),
   );
 
+  const defaultWindow = buildTopBottomWindow(latest.entries);
+  const defaultRowCount = defaultWindow.filter((v) => v.kind === 'row').length;
+  const canExpand = latest.entries.length > defaultRowCount;
   const visible = showAll
     ? latest.entries.map((entry, idx) => ({ kind: 'row' as const, entry, idx }))
-    : buildTopBottomWindow(latest.entries);
+    : defaultWindow;
+
+  // Qualifications actually in use among the league's rules (for the legend).
+  const legendKeys = React.useMemo(
+    () => Array.from(new Set(Object.values(qualByPosition))) as QualKey[],
+    [qualByPosition],
+  );
 
   return (
     <section className="mt-3 md:mt-4">
@@ -67,7 +94,7 @@ export function LeagueTableSection({
         <LabelTiny>
           Standings · MD {latest.matches_played_at_upload}
         </LabelTiny>
-        {latest.entries.length > visible.filter((v) => v.kind === 'row').length && (
+        {canExpand && (
           <button
             type="button"
             onClick={() => setShowAll((v) => !v)}
@@ -107,12 +134,42 @@ export function LeagueTableSection({
                 key={item.entry.position}
                 entry={item.entry}
                 isUser={item.idx === userIndex}
+                qualKey={qualByPosition[item.entry.position] ?? null}
                 onSelect={onSelectTeam}
               />
             ),
           )}
         </ul>
       </KpiTile>
+
+      {/* Show the second fold control at the bottom only when expanded —
+          keeps the collapse path within thumb-reach after scrolling. */}
+      {canExpand && showAll && (
+        <div className="flex justify-center mt-2">
+          <button
+            type="button"
+            onClick={() => setShowAll(false)}
+            className="text-[10px] uppercase tracking-widest font-semibold text-gray-400 hover:text-white px-3 py-1.5 rounded-md bg-[#0a0a15] border border-[#1f2030]"
+          >
+            Show less
+          </button>
+        </div>
+      )}
+
+      {legendKeys.length > 0 && (
+        <ul className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-2">
+          {legendKeys.map((k) => (
+            <li key={k} className="flex items-center gap-1.5 text-[10px] text-gray-400">
+              <span
+                aria-hidden="true"
+                className="inline-block w-2 h-2 rounded-sm"
+                style={{ backgroundColor: QUAL[k].color }}
+              />
+              {QUAL[k].label}
+            </li>
+          ))}
+        </ul>
+      )}
     </section>
   );
 }
@@ -120,19 +177,29 @@ export function LeagueTableSection({
 function TableRow({
   entry,
   isUser,
+  qualKey,
   onSelect,
 }: {
   entry: LeagueEntry;
   isUser: boolean;
+  qualKey: QualKey | null;
   onSelect?: (team: string) => void;
   key?: React.Key;
 }) {
   const gd = entry.goal_difference;
   const gdClass =
     gd > 0 ? 'text-emerald-400' : gd < 0 ? 'text-rose-400' : 'text-gray-500';
+  const qualColor = qualKey ? QUAL[qualKey].color : null;
+  const qualLabel = qualKey ? QUAL[qualKey].label : null;
 
   return (
     <li
+      title={qualLabel ?? undefined}
+      style={
+        qualColor
+          ? { boxShadow: `inset 3px 0 0 0 ${qualColor}` }
+          : undefined
+      }
       className={
         'grid grid-cols-[28px_1fr_auto] md:grid-cols-[28px_1fr_36px_30px_30px_30px_44px_44px_42px_44px] gap-2 px-3 py-2 items-center ' +
         (isUser ? 'team-bg-soft' : '')
@@ -241,6 +308,23 @@ function pickLatest(snapshots: LeagueSnapshot[]): LeagueSnapshot | null {
 type WindowItem =
   | { kind: 'row'; entry: LeagueEntry; idx: number }
   | { kind: 'gap' };
+
+/**
+ * Map position → qualification key for the active league, using the
+ * defaultRules from LEAGUE_FORMATS. Returns an empty object when the league
+ * isn't recognised (heuristic detection from competition strings).
+ */
+function buildQualByPosition(leagueName: string | null): Record<number, QualKey> {
+  if (!leagueName) return {};
+  const fmt = LEAGUE_FORMATS[leagueName];
+  if (!fmt) return {};
+  const out: Record<number, QualKey> = {};
+  for (const [posStr, label] of Object.entries(fmt.defaultRules)) {
+    const key = qualKeyFromLabel(label);
+    if (key) out[Number(posStr)] = key;
+  }
+  return out;
+}
 
 /**
  * Top 6 + bottom 2 with a "· · ·" gap between, collapsing into a single
