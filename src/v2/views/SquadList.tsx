@@ -4,6 +4,7 @@ import { LabelTiny } from '@/src/components/ui/LabelTiny';
 import { Chip } from '@/src/components/ui/Chip';
 import { ShirtNumber } from '@/src/components/ui/ShirtNumber';
 import { EmptyState } from '@/src/components/ui/EmptyState';
+import { prefetchFetch } from '../hooks/useFetch';
 
 /* ──────────────────────────────────────────────────────────────────────────
    SquadList — every player who appeared this season, sortable and
@@ -194,12 +195,22 @@ function PlayerRow({
 }) {
   const shirt = shirtByName[player.name];
   const rating = player.avg_rating;
+  // Warm the cache the moment the row is about to be interacted with —
+  // touchstart on mobile fires ~300ms before the click event resolves, and
+  // mouseenter on desktop gives us the entire hover dwell time. By the
+  // moment selectedPlayer flips, the seasons payload is usually waiting.
+  const prefetch = onSelect
+    ? () => prefetchFetch(`/api/players/${encodeURIComponent(player.name)}/seasons`)
+    : undefined;
 
   return (
     <li
       role={onSelect ? 'button' : undefined}
       tabIndex={onSelect ? 0 : undefined}
       onClick={onSelect}
+      onMouseEnter={prefetch}
+      onTouchStart={prefetch}
+      onFocus={prefetch}
       onKeyDown={
         onSelect ? (e) => (e.key === 'Enter' ? onSelect() : undefined) : undefined
       }
