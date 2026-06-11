@@ -2817,9 +2817,6 @@ app.get('/api/seasons/:id/stats', async (req, res) => {
   }
   matchesQuery += " ORDER BY COALESCE(match_date, '9999-12-31') ASC, id ASC";
 
-  const matches = await db.all(matchesQuery, ...matchParams);
-  console.log(`[stats] Found ${matches.length} matches`);
-
   let mpsQuery = `
     SELECT mps.*, p.name, m.competition
     FROM match_player_stats mps
@@ -2835,21 +2832,53 @@ app.get('/api/seasons/:id/stats', async (req, res) => {
   }
   mpsQuery += " ORDER BY COALESCE(m.match_date, '9999-12-31') ASC, m.id ASC";
 
-  const matchPlayerStats = await db.all(mpsQuery, ...mpsParams);
+  // Run the matches lookup, the player-stats join, and the players-meta
+  // fetch in parallel — they're independent and used to be awaited one
+  // after the other for no real reason. Scope the players query to those
+  // who actually appeared this season so we don't full-scan the table.
+  const playersMetaQuery = `
+    SELECT id, position, birth_date, secondary_positions FROM players
+    WHERE id IN (
+      SELECT DISTINCT mps.player_id
+      FROM match_player_stats mps
+      JOIN matches m ON mps.match_id = m.id
+      WHERE m.season_id = ?
+    )
+  `;
+  const playersMetaFallbackQuery = `
+    SELECT id, position FROM players
+    WHERE id IN (
+      SELECT DISTINCT mps.player_id
+      FROM match_player_stats mps
+      JOIN matches m ON mps.match_id = m.id
+      WHERE m.season_id = ?
+    )
+  `;
+
+  const [matches, matchPlayerStats, playersMeta] = await Promise.all([
+    db.all(matchesQuery, ...matchParams),
+    db.all(mpsQuery, ...mpsParams),
+    db.all(playersMetaQuery, seasonId).catch(async () =>
+      // birth_date / secondary_positions are migration columns that may not
+      // exist on older DBs — fall back to the minimal projection.
+      db.all(playersMetaFallbackQuery, seasonId).catch(() => [] as any[]),
+    ),
+  ]) as [any[], any[], any[]];
+
+  console.log(`[stats] Found ${matches.length} matches`);
   console.log(`[stats] Found ${matchPlayerStats.length} player stat entries`);
 
-  // Fetch player extra data separately (migration columns - may not exist)
+  // playersMeta is already fetched above (in parallel with matches /
+  // match_player_stats), and scoped to players who actually appeared this
+  // season. Just unpack it into the lookup maps the rest of the handler
+  // expects.
   let playerPositions: Record<number, string | null> = {};
   let playerBirthDates: Record<number, string | null> = {};
   let playerSecondaryPositions: Record<number, string | null> = {};
-  try {
-    const players = await db.all('SELECT id, position, birth_date, secondary_positions FROM players') as any[];
-    players.forEach((p: any) => { playerPositions[p.id] = p.position || null; playerBirthDates[p.id] = p.birth_date || null; playerSecondaryPositions[p.id] = p.secondary_positions || null; });
-  } catch (e) {
-    try {
-      const positions = await db.all('SELECT id, position FROM players') as any[];
-      positions.forEach((p: any) => { playerPositions[p.id] = p.position || null; });
-    } catch (_) {}
+  for (const p of playersMeta as any[]) {
+    playerPositions[p.id] = p.position || null;
+    playerBirthDates[p.id] = p.birth_date || null;
+    playerSecondaryPositions[p.id] = p.secondary_positions || null;
   }
 
   // Calculate overall team stats
