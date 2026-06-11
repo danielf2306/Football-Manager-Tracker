@@ -7,6 +7,7 @@ import { MatchesList } from './MatchesList';
 import { MatchDetailSheet, type FullMatch } from './MatchDetailSheet';
 import { SquadList } from './SquadList';
 import { ComingSoon } from './ComingSoon';
+import { Statistics } from './Statistics';
 
 /* ──────────────────────────────────────────────────────────────────────────
    SaveScope — the in-save shell. Owns:
@@ -44,7 +45,26 @@ type SeasonStats = {
     xg: string;
     oppda: string;
     shot_conversion: string;
+    total_shots: number;
+    total_shots_on_target: number;
+    shots_on_target_pct: string | null;
+    penalties_scored: number;
+    penalties_won: number;
+    avg_corners: string;
+    avg_fouls: string;
+    crossing_accuracy: string | null;
+    total_crosses_completed: number;
+    total_crosses_total: number;
+    avg_clear_cut_chances: string;
+    avg_pass_accuracy: string;
+    avg_woodwork: string;
+    avg_final_third_passes: string;
+    avg_offsides: string;
+    total_own_goals: number;
+    total_yellow_cards: number;
+    total_red_cards: number;
   } | null;
+  goalTiming?: Record<string, number>;
   playerStats: Array<{
     id: number;
     name: string;
@@ -207,10 +227,9 @@ export function SaveScope({
           />
         )}
         {tab === 'stats' && (
-          <ComingSoon
-            icon={<span>📊</span>}
-            title="Statistics — coming soon"
-            description="Per-season xG trends, possession charts, OPPDA over time, goal timing histograms, and a side-by-side breakdown of every advanced metric."
+          <Statistics
+            teamStats={stats?.teamStats ?? null}
+            goalTiming={stats?.goalTiming as never}
           />
         )}
         {tab === 'records' && (
