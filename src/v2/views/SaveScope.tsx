@@ -9,6 +9,7 @@ import { PlayerProfileSheet } from './PlayerProfileSheet';
 import { SquadList } from './SquadList';
 import { Statistics } from './Statistics';
 import { Records } from './Records';
+import { TeamProfileSheet } from './TeamProfileSheet';
 
 /* ──────────────────────────────────────────────────────────────────────────
    SaveScope — the in-save shell. Owns:
@@ -228,6 +229,13 @@ export function SaveScope({
   );
   const handleClearPlayer = React.useCallback(() => setSelectedPlayer(null), []);
 
+  const [selectedTeam, setSelectedTeam] = React.useState<string | null>(null);
+  const handleSelectTeam = React.useCallback(
+    (name: string) => setSelectedTeam(name),
+    [],
+  );
+  const handleClearTeam = React.useCallback(() => setSelectedTeam(null), []);
+
   return (
     <>
       <NavShell
@@ -273,6 +281,7 @@ export function SaveScope({
             shirtByName={shirtByName}
             onSelectMatch={setSelectedMatchId}
             onGoToMatches={() => switchTab('matches')}
+            onSelectTeam={handleSelectTeam}
           />
         )}
         {tab === 'matches' && (
@@ -311,6 +320,17 @@ export function SaveScope({
       />
 
       <PlayerProfileSheet player={selectedPlayer} onClose={handleClearPlayer} />
+
+      <TeamProfileSheet
+        teamName={selectedTeam}
+        matches={stats?.matches ?? []}
+        clubName={activeSave.team_name}
+        onClose={handleClearTeam}
+        onSelectMatch={(id) => {
+          setSelectedTeam(null);
+          setSelectedMatchId(id);
+        }}
+      />
     </>
   );
 }
