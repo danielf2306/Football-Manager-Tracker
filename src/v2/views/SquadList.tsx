@@ -80,6 +80,44 @@ export const SquadList = React.memo(function SquadList({
     }
   }, [role]);
 
+  // Background-warm the seasons cache for every visible player after the list
+  // mounts. We stagger requests so we don't saturate the browser's per-origin
+  // connection pool, and use requestIdleCallback so the prefetch only happens
+  // when the main thread is free. By the time the user actually taps a row,
+  // its payload is almost always already cached → the sheet opens instantly.
+  React.useEffect(() => {
+    if (players.length === 0) return;
+    const names = players.map((p) => p.name);
+    let i = 0;
+    let cancelled = false;
+    const idle: (cb: () => void) => number =
+      typeof (window as any).requestIdleCallback === 'function'
+        ? (cb) => (window as any).requestIdleCallback(cb, { timeout: 500 })
+        : (cb) => window.setTimeout(cb, 0);
+    const cancelIdle: (id: number) => void =
+      typeof (window as any).cancelIdleCallback === 'function'
+        ? (id) => (window as any).cancelIdleCallback(id)
+        : (id) => window.clearTimeout(id);
+    let handle = 0;
+    const tick = () => {
+      if (cancelled || i >= names.length) return;
+      // Two concurrent prefetches per tick keeps us well under the per-origin
+      // connection cap while still finishing a 30-player squad in a second
+      // or two.
+      const batch = names.slice(i, i + 2);
+      i += 2;
+      for (const name of batch) {
+        prefetchFetch(`/api/players/${encodeURIComponent(name)}/seasons`);
+      }
+      handle = idle(tick);
+    };
+    handle = idle(tick);
+    return () => {
+      cancelled = true;
+      cancelIdle(handle);
+    };
+  }, [players]);
+
   const filtered = React.useMemo(() => {
     const base =
       role === 'All'

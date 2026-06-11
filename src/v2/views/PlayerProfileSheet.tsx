@@ -224,8 +224,18 @@ function Body({
       <section>
         <LabelTiny className="mb-2">Season by season</LabelTiny>
         {loading ? (
-          <KpiTile>
-            <p className="text-xs text-gray-500 text-center py-3">Loading…</p>
+          <KpiTile noPadding className="overflow-hidden">
+            <ul className="divide-y divide-[#1f2030]">
+              {[0, 1, 2].map((i) => (
+                <li
+                  key={i}
+                  className="flex items-center justify-between px-3 py-2.5 animate-pulse"
+                >
+                  <div className="h-3 w-28 rounded bg-[#1f2030]" />
+                  <div className="h-3 w-16 rounded bg-[#1f2030]" />
+                </li>
+              ))}
+            </ul>
           </KpiTile>
         ) : !seasons || seasons.length === 0 ? (
           <KpiTile>
