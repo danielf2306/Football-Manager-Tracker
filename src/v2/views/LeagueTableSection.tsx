@@ -69,6 +69,15 @@ export function LeagueTableSection({
     [leagueName],
   );
 
+  // Qualifications actually in use among the league's rules (for the legend).
+  // Must stay above the early return — React requires the same hook order on
+  // every render, otherwise the component throws error #310 the first time
+  // the snapshot arrives.
+  const legendKeys = React.useMemo(
+    () => Array.from(new Set(Object.values(qualByPosition))) as QualKey[],
+    [qualByPosition],
+  );
+
   if (!latest || latest.entries.length === 0) return null;
 
   const userIndex = latest.entries.findIndex(
@@ -81,12 +90,6 @@ export function LeagueTableSection({
   const visible = showAll
     ? latest.entries.map((entry, idx) => ({ kind: 'row' as const, entry, idx }))
     : defaultWindow;
-
-  // Qualifications actually in use among the league's rules (for the legend).
-  const legendKeys = React.useMemo(
-    () => Array.from(new Set(Object.values(qualByPosition))) as QualKey[],
-    [qualByPosition],
-  );
 
   return (
     <section className="mt-3 md:mt-4">
