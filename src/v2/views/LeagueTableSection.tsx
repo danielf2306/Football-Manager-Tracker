@@ -62,14 +62,33 @@ export function LeagueTableSection({
   onSelectTeam,
 }: LeagueTableSectionProps) {
   const [showAll, setShowAll] = React.useState(false);
+  // The snapshot the user has selected to view. null = follow the latest
+  // automatically (so freshly uploaded snapshots show up without a click).
+  const [selectedSnapshotId, setSelectedSnapshotId] = React.useState<number | null>(null);
 
-  const latest = React.useMemo(() => pickLatest(snapshots ?? []), [snapshots]);
+  // Chronologically sorted history — oldest → newest. Drives both the picker
+  // and the trend calculation.
+  const sortedSnapshots = React.useMemo(() => {
+    const arr = snapshots ?? [];
+    return [...arr].sort((a, b) => {
+      if (a.matches_played_at_upload !== b.matches_played_at_upload) {
+        return a.matches_played_at_upload - b.matches_played_at_upload;
+      }
+      return a.uploaded_at.localeCompare(b.uploaded_at);
+    });
+  }, [snapshots]);
 
-  // Snapshot just before the latest one — used to compute the per-team trend
+  const latest = sortedSnapshots.length > 0 ? sortedSnapshots[sortedSnapshots.length - 1] : null;
+  const active =
+    (selectedSnapshotId != null
+      ? sortedSnapshots.find((s) => s.id === selectedSnapshotId)
+      : null) ?? latest;
+
+  // Snapshot just before the active one — used to compute the per-team trend
   // arrow next to the team name (up if they climbed, down if they slipped).
   const previousPositions = React.useMemo(
-    () => buildPreviousPositions(snapshots ?? [], latest),
-    [snapshots, latest],
+    () => buildPreviousPositions(sortedSnapshots, active),
+    [sortedSnapshots, active],
   );
 
   // Position → qualification colour, derived from the league's defaultRules.
@@ -88,24 +107,27 @@ export function LeagueTableSection({
     [qualByPosition],
   );
 
-  if (!latest || latest.entries.length === 0) return null;
+  if (!active || active.entries.length === 0) return null;
 
-  const userIndex = latest.entries.findIndex(
+  const isViewingLatest = latest != null && active.id === latest.id;
+
+  const userIndex = active.entries.findIndex(
     (e) => e.is_user_team === 1 || (teamName && e.team_name === teamName),
   );
 
-  const defaultWindow = buildTopBottomWindow(latest.entries);
+  const defaultWindow = buildTopBottomWindow(active.entries);
   const defaultRowCount = defaultWindow.filter((v) => v.kind === 'row').length;
-  const canExpand = latest.entries.length > defaultRowCount;
+  const canExpand = active.entries.length > defaultRowCount;
   const visible = showAll
-    ? latest.entries.map((entry, idx) => ({ kind: 'row' as const, entry, idx }))
+    ? active.entries.map((entry, idx) => ({ kind: 'row' as const, entry, idx }))
     : defaultWindow;
 
   return (
     <section className="mt-3 md:mt-4">
       <div className="flex items-baseline justify-between mb-2">
         <LabelTiny>
-          Standings · MD {latest.matches_played_at_upload}
+          Standings · MD {active.matches_played_at_upload}
+          {!isViewingLatest && <span className="text-gray-500 normal-case"> · history</span>}
         </LabelTiny>
         {canExpand && (
           <button
@@ -113,10 +135,37 @@ export function LeagueTableSection({
             onClick={() => setShowAll((v) => !v)}
             className="text-[10px] uppercase tracking-widest font-semibold text-gray-400 hover:text-white"
           >
-            {showAll ? 'Show less' : `Show all (${latest.entries.length})`}
+            {showAll ? 'Show less' : `Show all (${active.entries.length})`}
           </button>
         )}
       </div>
+
+      {/* Snapshot history picker — appears only when there's more than one
+          upload to switch between. Latest is highlighted; clicking another
+          chip rewinds the table to that matchday. */}
+      {sortedSnapshots.length > 1 && (
+        <div className="flex items-center gap-1.5 overflow-x-auto -mx-3 px-3 md:mx-0 md:px-0 mb-2">
+          {sortedSnapshots.map((s) => {
+            const isActive = s.id === active.id;
+            return (
+              <button
+                key={s.id}
+                type="button"
+                onClick={() => setSelectedSnapshotId(s.id)}
+                className={
+                  'shrink-0 px-2 py-1 rounded-md text-[10px] font-semibold uppercase tracking-wider border ' +
+                  (isActive
+                    ? 'team-bg-soft team-text team-border'
+                    : 'bg-[#0a0a15] text-gray-400 border-[#1f2030] hover:text-white hover:border-[#2a2a3a]')
+                }
+                title={s.label ?? `Matchday ${s.matches_played_at_upload}`}
+              >
+                MD {s.matches_played_at_upload}
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       <KpiTile noPadding className="overflow-hidden">
         {/* Desktop header */}
@@ -152,7 +201,11 @@ export function LeagueTableSection({
                   previousPositions[item.entry.team_name],
                   item.entry.position,
                 )}
-                form={item.idx === userIndex ? userForm ?? null : null}
+                form={
+                  item.idx === userIndex && isViewingLatest
+                    ? userForm ?? null
+                    : null
+                }
                 onSelect={onSelectTeam}
               />
             ),
@@ -321,15 +374,6 @@ function TableRow({
 
 /* ─── Selection helpers ───────────────────────────────────────────────── */
 
-function pickLatest(snapshots: LeagueSnapshot[]): LeagueSnapshot | null {
-  if (snapshots.length === 0) return null;
-  return [...snapshots].sort((a, b) => {
-    if (b.matches_played_at_upload !== a.matches_played_at_upload) {
-      return b.matches_played_at_upload - a.matches_played_at_upload;
-    }
-    return b.uploaded_at.localeCompare(a.uploaded_at);
-  })[0];
-}
 
 type WindowItem =
   | { kind: 'row'; entry: LeagueEntry; idx: number }
