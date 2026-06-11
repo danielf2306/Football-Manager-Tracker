@@ -5,9 +5,9 @@ import { LabelTiny } from '@/src/components/ui/LabelTiny';
 /* ──────────────────────────────────────────────────────────────────────────
    LeagueTableSection — the freshest league snapshot for the active season.
 
-   Default view shows a "context window" around the user's team (top 3 +
-   user ± 2 + bottom team) so the section stays compact in the Dashboard
-   flow. A "Show full table" toggle reveals every row.
+   Default view shows the top 6 plus the bottom 2 with a "· · ·" gap for
+   skipped rows. A "Show full table" toggle reveals every row. Team names
+   are buttons when the parent passes an onSelectTeam handler.
 
    The data already arrives via Dashboard's existing /league-tables fetch —
    this component is purely presentational.
@@ -39,9 +39,14 @@ export type LeagueSnapshot = {
 export type LeagueTableSectionProps = {
   snapshots: LeagueSnapshot[] | null;
   teamName: string | null;
+  onSelectTeam?: (team: string) => void;
 };
 
-export function LeagueTableSection({ snapshots, teamName }: LeagueTableSectionProps) {
+export function LeagueTableSection({
+  snapshots,
+  teamName,
+  onSelectTeam,
+}: LeagueTableSectionProps) {
   const [showAll, setShowAll] = React.useState(false);
 
   const latest = React.useMemo(() => pickLatest(snapshots ?? []), [snapshots]);
@@ -54,7 +59,7 @@ export function LeagueTableSection({ snapshots, teamName }: LeagueTableSectionPr
 
   const visible = showAll
     ? latest.entries.map((entry, idx) => ({ kind: 'row' as const, entry, idx }))
-    : buildContextWindow(latest.entries, userIndex);
+    : buildTopBottomWindow(latest.entries);
 
   return (
     <section className="mt-3 md:mt-4">
@@ -102,6 +107,7 @@ export function LeagueTableSection({ snapshots, teamName }: LeagueTableSectionPr
                 key={item.entry.position}
                 entry={item.entry}
                 isUser={item.idx === userIndex}
+                onSelect={onSelectTeam}
               />
             ),
           )}
@@ -111,7 +117,16 @@ export function LeagueTableSection({ snapshots, teamName }: LeagueTableSectionPr
   );
 }
 
-function TableRow({ entry, isUser }: { entry: LeagueEntry; isUser: boolean; key?: React.Key }) {
+function TableRow({
+  entry,
+  isUser,
+  onSelect,
+}: {
+  entry: LeagueEntry;
+  isUser: boolean;
+  onSelect?: (team: string) => void;
+  key?: React.Key;
+}) {
   const gd = entry.goal_difference;
   const gdClass =
     gd > 0 ? 'text-emerald-400' : gd < 0 ? 'text-rose-400' : 'text-gray-500';
@@ -133,13 +148,26 @@ function TableRow({ entry, isUser }: { entry: LeagueEntry; isUser: boolean; key?
       </span>
 
       <div className="min-w-0">
-        <p
-          className={
-            'text-sm truncate ' + (isUser ? 'team-text font-bold' : 'text-white')
-          }
-        >
-          {entry.team_name}
-        </p>
+        {onSelect ? (
+          <button
+            type="button"
+            onClick={() => onSelect(entry.team_name)}
+            className={
+              'text-sm truncate text-left hover:underline focus:outline-none focus-visible:underline w-full ' +
+              (isUser ? 'team-text font-bold' : 'text-white')
+            }
+          >
+            {entry.team_name}
+          </button>
+        ) : (
+          <p
+            className={
+              'text-sm truncate ' + (isUser ? 'team-text font-bold' : 'text-white')
+            }
+          >
+            {entry.team_name}
+          </p>
+        )}
         <p className="text-[10px] text-gray-500 md:hidden truncate">
           {entry.matches_played} MP · {entry.wins}W {entry.draws}D {entry.losses}L · GD{' '}
           <span className={gdClass}>
@@ -215,23 +243,15 @@ type WindowItem =
   | { kind: 'gap' };
 
 /**
- * Build a compact view: top 3, user ± 2, bottom team. Inserts a "· · ·"
- * gap where rows are skipped so the user can tell the table is collapsed.
- * Falls back to the top 6 when the user team isn't found.
+ * Top 6 + bottom 2 with a "· · ·" gap between, collapsing into a single
+ * contiguous list when the table is small enough that the two windows
+ * would otherwise overlap.
  */
-function buildContextWindow(entries: LeagueEntry[], userIndex: number): WindowItem[] {
+function buildTopBottomWindow(entries: LeagueEntry[]): WindowItem[] {
   const N = entries.length;
   const indices = new Set<number>();
-
-  for (let i = 0; i < Math.min(3, N); i++) indices.add(i);
-  if (userIndex >= 0) {
-    for (let i = Math.max(0, userIndex - 2); i <= Math.min(N - 1, userIndex + 2); i++) {
-      indices.add(i);
-    }
-  } else {
-    for (let i = 0; i < Math.min(6, N); i++) indices.add(i);
-  }
-  indices.add(N - 1);
+  for (let i = 0; i < Math.min(6, N); i++) indices.add(i);
+  for (let i = Math.max(0, N - 2); i < N; i++) indices.add(i);
 
   const sorted = [...indices].sort((a, b) => a - b);
   const items: WindowItem[] = [];

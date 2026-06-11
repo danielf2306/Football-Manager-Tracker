@@ -183,6 +183,7 @@ export type DashboardProps = {
   shirtByName?: Record<string, number>;
   onSelectMatch?: (matchId: number) => void;
   onGoToMatches?: () => void;
+  onSelectTeam?: (teamName: string) => void;
 };
 
 export function Dashboard({
@@ -193,6 +194,7 @@ export function Dashboard({
   shirtByName: shirtProp,
   onSelectMatch,
   onGoToMatches,
+  onSelectTeam,
 }: DashboardProps) {
   const stats = statsProp ?? null;
   const shirtByName = shirtProp ?? {};
@@ -255,6 +257,7 @@ export function Dashboard({
           <LeagueTableSection
             snapshots={leagueTables?.snapshots ?? null}
             teamName={activeSave?.team_name ?? null}
+            onSelectTeam={onSelectTeam}
           />
 
           <RecentMatchesSection
