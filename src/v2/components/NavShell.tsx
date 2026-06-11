@@ -53,6 +53,9 @@ export function NavShell({
     <div className="min-h-screen flex flex-col">
       {/* Top header — sticky so it's always reachable */}
       <header className="sticky top-0 z-30 bg-[#07070d]/95 backdrop-blur border-b border-[#1f2030]">
+        {/* Title row: back arrow + save / season title + (desktop only) pickers.
+            On mobile pickers move to a dedicated second row below, otherwise
+            the h1 gets shrunk to zero width on narrow screens (360px). */}
         <div className="max-w-6xl mx-auto px-3 md:px-6 py-2 md:py-3 flex items-center gap-2 md:gap-3">
           <button
             type="button"
@@ -72,8 +75,18 @@ export function NavShell({
               </p>
             )}
           </div>
-          {pickers && <div className="flex items-center gap-1.5 md:gap-2">{pickers}</div>}
+          {pickers && (
+            <div className="hidden md:flex items-center gap-2">{pickers}</div>
+          )}
         </div>
+
+        {/* Mobile pickers row — horizontally scrollable so two long select
+            labels don't crush each other on a 360px viewport. */}
+        {pickers && (
+          <div className="md:hidden px-3 pb-2 -mx-0 overflow-x-auto">
+            <div className="flex items-center gap-1.5 min-w-min">{pickers}</div>
+          </div>
+        )}
 
         {/* Desktop tabs — inline */}
         <nav className="hidden md:block border-t border-[#1f2030]">

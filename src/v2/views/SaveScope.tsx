@@ -281,14 +281,14 @@ function PickerSelect({
   options: Array<{ value: number | string; label: string }>;
 }) {
   return (
-    <label className="flex items-center gap-1.5 bg-[#0a0a15] border border-[#1f2030] rounded-lg pl-2 pr-1 py-1">
+    <label className="shrink-0 flex items-center gap-1.5 bg-[#0a0a15] border border-[#1f2030] rounded-lg pl-2 pr-0.5 py-1">
       <span className="text-[9px] uppercase tracking-widest text-gray-500 font-semibold">
         {label}
       </span>
       <select
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="bg-transparent text-xs text-white py-0.5 focus:outline-none cursor-pointer max-w-[140px] truncate"
+        className="bg-transparent text-xs text-white py-0.5 focus:outline-none cursor-pointer max-w-[120px] md:max-w-[160px] truncate"
       >
         {options.map((o) => (
           <option key={o.value} value={o.value} className="bg-[#0a0a15]">
