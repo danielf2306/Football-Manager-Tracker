@@ -6,6 +6,11 @@ import { EmptyState } from '@/src/components/ui/EmptyState';
 import { ShirtNumber } from '@/src/components/ui/ShirtNumber';
 import { useFetch } from '../hooks/useFetch';
 import type { Save } from '../types/api';
+import {
+  LeagueTableSection,
+  type LeagueEntry,
+  type LeagueSnapshot,
+} from './LeagueTableSection';
 
 /* ──────────────────────────────────────────────────────────────────────────
    Dashboard — the home screen of a save.
@@ -80,21 +85,6 @@ type HofEntry = {
   category?: string;
   player_name?: string;
   shirt_number?: number | null;
-};
-
-type LeagueEntry = {
-  position: number;
-  team_name: string;
-  points: number;
-  matches_played: number;
-  is_user_team?: number;
-};
-
-type LeagueSnapshot = {
-  id: number;
-  matches_played_at_upload: number;
-  uploaded_at: string;
-  entries: LeagueEntry[];
 };
 
 type Standing = {
@@ -260,6 +250,11 @@ export function Dashboard({
             teamStats={stats?.teamStats ?? null}
             matches={sortedMatches}
             standing={standing}
+          />
+
+          <LeagueTableSection
+            snapshots={leagueTables?.snapshots ?? null}
+            teamName={activeSave?.team_name ?? null}
           />
 
           <RecentMatchesSection
