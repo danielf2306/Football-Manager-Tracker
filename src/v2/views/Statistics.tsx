@@ -7,6 +7,10 @@ import {
   CollapseControls,
 } from '../components/CollapsibleSection';
 import { useCollapseGroup } from '../hooks/useCollapseGroup';
+import {
+  GoalPartnershipsSection,
+  type PartnershipMatch,
+} from './GoalPartnershipsSection';
 
 /* ──────────────────────────────────────────────────────────────────────────
    Statistics — the season's advanced numbers, grouped by theme.
@@ -87,6 +91,13 @@ export type StatisticsProps = {
   mostGoalsStadium?: StadiumRow | null;
   mostCSStadium?: StadiumRow | null;
   matches?: MatchForRivals[];
+  /**
+   * Same match list as `matches`, but with the full `goal_events` payload —
+   * used by the Goal Partnerships section. SaveScope passes the same array
+   * for both; the structural type difference is just for documentation.
+   */
+  matchesWithGoals?: PartnershipMatch[];
+  shirtByName?: Record<string, number>;
 };
 
 const BUCKET_ORDER: Array<keyof GoalTimingBuckets> = [
@@ -107,6 +118,7 @@ const STATS_SECTION_IDS = [
   'timing',
   'attack',
   'defence',
+  'partnerships',
   'rivals',
   'stadiums',
 ] as const;
@@ -119,6 +131,8 @@ export function Statistics({
   mostGoalsStadium,
   mostCSStadium,
   matches,
+  matchesWithGoals,
+  shirtByName,
 }: StatisticsProps) {
   const group = useCollapseGroup('stats', STATS_SECTION_IDS);
 
@@ -180,6 +194,19 @@ export function Statistics({
       >
         <DefencePanel teamStats={teamStats} />
       </CollapsibleSection>
+
+      {matchesWithGoals && matchesWithGoals.length > 0 && (
+        <CollapsibleSection
+          title="Goal partnerships"
+          open={group.isOpen('partnerships')}
+          onToggle={() => group.toggle('partnerships')}
+        >
+          <GoalPartnershipsSection
+            matches={matchesWithGoals}
+            shirtByName={shirtByName}
+          />
+        </CollapsibleSection>
+      )}
 
       {matches && matches.length > 0 && (
         <CollapsibleSection

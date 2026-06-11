@@ -328,6 +328,8 @@ export function SaveScope({
             mostGoalsStadium={stats?.mostGoalsStadium ?? null}
             mostCSStadium={stats?.mostCSStadium ?? null}
             matches={stats?.matches as never}
+            matchesWithGoals={stats?.matches as never}
+            shirtByName={shirtByName}
           />
         )}
         {tab === 'records' && (
