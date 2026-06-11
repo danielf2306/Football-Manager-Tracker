@@ -49,6 +49,8 @@ export type LeagueTableSectionProps = {
   teamName: string | null;
   /** Active league name — used to look up per-position qualification rules. */
   leagueName?: string | null;
+  /** Recent W/D/L for the user's team, oldest → newest. Limited to ~5 here. */
+  userForm?: Array<'W' | 'D' | 'L'>;
   onSelectTeam?: (team: string) => void;
 };
 
@@ -56,11 +58,19 @@ export function LeagueTableSection({
   snapshots,
   teamName,
   leagueName,
+  userForm,
   onSelectTeam,
 }: LeagueTableSectionProps) {
   const [showAll, setShowAll] = React.useState(false);
 
   const latest = React.useMemo(() => pickLatest(snapshots ?? []), [snapshots]);
+
+  // Snapshot just before the latest one — used to compute the per-team trend
+  // arrow next to the team name (up if they climbed, down if they slipped).
+  const previousPositions = React.useMemo(
+    () => buildPreviousPositions(snapshots ?? [], latest),
+    [snapshots, latest],
+  );
 
   // Position → qualification colour, derived from the league's defaultRules.
   // Empty map if the league isn't recognised; rows just render unstyled.
@@ -138,6 +148,11 @@ export function LeagueTableSection({
                 entry={item.entry}
                 isUser={item.idx === userIndex}
                 qualKey={qualByPosition[item.entry.position] ?? null}
+                trend={trendFor(
+                  previousPositions[item.entry.team_name],
+                  item.entry.position,
+                )}
+                form={item.idx === userIndex ? userForm ?? null : null}
                 onSelect={onSelectTeam}
               />
             ),
@@ -181,11 +196,15 @@ function TableRow({
   entry,
   isUser,
   qualKey,
+  trend,
+  form,
   onSelect,
 }: {
   entry: LeagueEntry;
   isUser: boolean;
   qualKey: QualKey | null;
+  trend: 'up' | 'down' | 'flat' | null;
+  form: Array<'W' | 'D' | 'L'> | null;
   onSelect?: (team: string) => void;
   key?: React.Key;
 }) {
@@ -218,26 +237,30 @@ function TableRow({
       </span>
 
       <div className="min-w-0">
-        {onSelect ? (
-          <button
-            type="button"
-            onClick={() => onSelect(entry.team_name)}
-            className={
-              'text-sm truncate text-left hover:underline focus:outline-none focus-visible:underline w-full ' +
-              (isUser ? 'team-text font-bold' : 'text-white')
-            }
-          >
-            {entry.team_name}
-          </button>
-        ) : (
-          <p
-            className={
-              'text-sm truncate ' + (isUser ? 'team-text font-bold' : 'text-white')
-            }
-          >
-            {entry.team_name}
-          </p>
-        )}
+        <div className="flex items-center gap-1.5 min-w-0">
+          <TrendIcon trend={trend} />
+          {onSelect ? (
+            <button
+              type="button"
+              onClick={() => onSelect(entry.team_name)}
+              className={
+                'text-sm truncate text-left hover:underline focus:outline-none focus-visible:underline min-w-0 ' +
+                (isUser ? 'team-text font-bold' : 'text-white')
+              }
+            >
+              {entry.team_name}
+            </button>
+          ) : (
+            <p
+              className={
+                'text-sm truncate ' + (isUser ? 'team-text font-bold' : 'text-white')
+              }
+            >
+              {entry.team_name}
+            </p>
+          )}
+          {form && form.length > 0 && <FormPips form={form} />}
+        </div>
         <p className="text-[10px] text-gray-500 md:hidden truncate">
           {entry.matches_played} MP · {entry.wins}W {entry.draws}D {entry.losses}L · GD{' '}
           <span className={gdClass}>
@@ -311,6 +334,102 @@ function pickLatest(snapshots: LeagueSnapshot[]): LeagueSnapshot | null {
 type WindowItem =
   | { kind: 'row'; entry: LeagueEntry; idx: number }
   | { kind: 'gap' };
+
+function TrendIcon({ trend }: { trend: 'up' | 'down' | 'flat' | null }) {
+  if (trend === null) return null;
+  if (trend === 'up') {
+    return (
+      <span
+        aria-label="Position improved"
+        className="shrink-0 text-emerald-400 text-[10px] leading-none"
+      >
+        ▲
+      </span>
+    );
+  }
+  if (trend === 'down') {
+    return (
+      <span
+        aria-label="Position dropped"
+        className="shrink-0 text-rose-400 text-[10px] leading-none"
+      >
+        ▼
+      </span>
+    );
+  }
+  return (
+    <span
+      aria-label="Position unchanged"
+      className="shrink-0 text-gray-600 text-[10px] leading-none"
+    >
+      −
+    </span>
+  );
+}
+
+function FormPips({ form }: { form: Array<'W' | 'D' | 'L'> }) {
+  const last5 = form.slice(-5);
+  return (
+    <span className="hidden md:flex items-center gap-0.5 ml-auto shrink-0">
+      {last5.map((r, i) => (
+        <span
+          key={i}
+          aria-label={r === 'W' ? 'Win' : r === 'D' ? 'Draw' : 'Loss'}
+          className={
+            'inline-flex items-center justify-center w-3.5 h-3.5 rounded-sm text-[8px] font-bold ' +
+            (r === 'W'
+              ? 'bg-emerald-500/30 text-emerald-300'
+              : r === 'D'
+                ? 'bg-gray-500/30 text-gray-300'
+                : 'bg-rose-500/30 text-rose-300')
+          }
+        >
+          {r}
+        </span>
+      ))}
+    </span>
+  );
+}
+
+/**
+ * Compare a team's previous position to its current position. up if they
+ * climbed (lower number now), down if they slipped, flat if equal, null if
+ * we don't have a previous snapshot for them.
+ */
+function trendFor(
+  prevPosition: number | undefined,
+  currentPosition: number,
+): 'up' | 'down' | 'flat' | null {
+  if (prevPosition == null) return null;
+  if (prevPosition > currentPosition) return 'up';
+  if (prevPosition < currentPosition) return 'down';
+  return 'flat';
+}
+
+/**
+ * Find the snapshot just before the latest one (chronological order), and
+ * return a team_name → position lookup. Empty when there's no prior snapshot.
+ */
+function buildPreviousPositions(
+  snapshots: LeagueSnapshot[],
+  latest: LeagueSnapshot | null,
+): Record<string, number> {
+  if (!latest || snapshots.length < 2) return {};
+  const sorted = [...snapshots].sort((a, b) => {
+    if (a.matches_played_at_upload !== b.matches_played_at_upload) {
+      return a.matches_played_at_upload - b.matches_played_at_upload;
+    }
+    return a.uploaded_at.localeCompare(b.uploaded_at);
+  });
+  const idx = sorted.findIndex((s) => s.id === latest.id);
+  const prev = idx > 0 ? sorted[idx - 1] : null;
+  if (!prev) return {};
+  const map: Record<string, number> = {};
+  for (const e of prev.entries) {
+    if (e.team_name) map[e.team_name] = e.position;
+  }
+  return map;
+}
 
 /**
  * Map position → qualification key for the active league, using the
