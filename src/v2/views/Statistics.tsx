@@ -1,5 +1,6 @@
 import * as React from 'react';
 import { KpiTile } from '@/src/components/ui/KpiTile';
+import { LabelTiny } from '@/src/components/ui/LabelTiny';
 import { EmptyState } from '@/src/components/ui/EmptyState';
 import {
   CollapsibleSection,
@@ -99,8 +100,10 @@ const BUCKET_ORDER: Array<keyof GoalTimingBuckets> = [
   '90+',
 ];
 
+// Headline metrics are intentionally NOT collapsible — they're the
+// summary the rest of the page drills into, so they stay pinned above
+// the collapse controls and aren't governed by this set.
 const STATS_SECTION_IDS = [
-  'headline',
   'timing',
   'attack',
   'defence',
@@ -139,18 +142,17 @@ export function Statistics({
 
   return (
     <div className="max-w-6xl mx-auto px-3 md:px-6 py-4 md:py-6 space-y-4 md:space-y-5">
+      {/* Headline metrics: always visible — never collapsible. They're
+          the summary every other section drills into. */}
+      <section>
+        <LabelTiny className="mb-2">Headline metrics</LabelTiny>
+        <HeadlineRow teamStats={teamStats} />
+      </section>
+
       <CollapseControls
         onExpandAll={group.expandAll}
         onCollapseAll={group.collapseAll}
       />
-
-      <CollapsibleSection
-        title="Headline metrics"
-        open={group.isOpen('headline')}
-        onToggle={() => group.toggle('headline')}
-      >
-        <HeadlineRow teamStats={teamStats} />
-      </CollapsibleSection>
 
       {goalTiming && goalsTotal > 0 && (
         <CollapsibleSection
