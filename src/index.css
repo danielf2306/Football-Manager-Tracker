@@ -1,5 +1,62 @@
 @import "tailwindcss";
 
+/* ─── V10 atmospheric animations ─── */
+@keyframes fm-drift-a {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(40px, 30px, 0) scale(1.08);
+  }
+}
+@keyframes fm-drift-b {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(-50px, -40px, 0) scale(1.12);
+  }
+}
+@keyframes fm-spin-slow {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes fm-pulse-soft {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 0.65;
+  }
+}
+
+/* Page-wide ambient gradient. Two soft team-colour glows pinned to the
+   corners of the viewport so every V10 screen feels alive instead of
+   sitting on flat #0a0a0f. The blur + low alpha keeps it out of the way
+   of foreground content. */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background:
+    radial-gradient(900px circle at 0% 0%, var(--team-soft, rgba(37, 99, 235, 0.18)) 0%, transparent 55%),
+    radial-gradient(1100px circle at 100% 100%, var(--team-soft, rgba(37, 99, 235, 0.12)) 0%, transparent 60%);
+  opacity: 0.7;
+}
+/* Make sure all positioned children sit above the gradient. Without this
+   the body::before swallows clicks on transparent regions of header etc. */
+#root {
+  position: relative;
+  z-index: 1;
+}
+
+
 /* ─── Light/Dark Theme via CSS custom properties ─── */
 :root, [data-theme="dark"] {
   --surface-primary: #12121c;

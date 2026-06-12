@@ -5,11 +5,14 @@ import { getTeamTheme, withAlpha } from '@/src/lib/theme';
 import type { Save } from '../types/api';
 
 /* ──────────────────────────────────────────────────────────────────────────
-   SaveLanding — the cinematic splash for a save, modelled on V9's home
-   screen. Shows the save name, big team badge, four headline career
-   stats (matches / wins / trophies / goals), and two CTAs: "Open
-   dashboard" (enters the in-save tabs) and "My Saves" (returns to the
-   saves grid).
+   SaveLanding — the cinematic splash for a save.
+
+   Redesigned to feel alive instead of flat:
+   - Ambient orbs in the background that breathe slowly in the team colour
+   - A rotating conic-gradient halo around the badge
+   - A glowing pulse pinned to the badge
+   - Glassmorphism (backdrop-blur + translucent fill) on every surface
+   - Gradient CTAs with a soft shine on hover
    ────────────────────────────────────────────────────────────────────── */
 
 type SaveCareerStats = {
@@ -26,40 +29,39 @@ export type SaveLandingProps = {
 };
 
 export function SaveLanding({ save, onEnter, onBackToSaves }: SaveLandingProps) {
-  const { data: stats } = useFetch<SaveCareerStats>(`/api/saves/${save.id}/stats`);
+  const { data: stats } = useFetch<SaveCareerStats>(`/api/saves/${save.id}/stats`, {
+    persistKey: `landing:${save.id}`,
+  });
   const theme = getTeamTheme(save.team_color);
-
   const initials = clubInitials(save.team_name ?? save.name);
 
   return (
-    <main className="min-h-screen flex flex-col items-center justify-between px-5 py-6 text-center">
+    <main className="relative min-h-screen flex flex-col items-center justify-between px-5 py-6 text-center overflow-hidden">
+      {/* Ambient backdrop — slowly drifting team-colour orbs. */}
+      <AmbientBackdrop primary={theme.primary} />
+
       {/* Top: save banner */}
-      <div className="w-full max-w-sm">
+      <div className="relative z-10 w-full max-w-sm">
         <div
-          className="mx-auto inline-flex items-center px-4 py-1.5 rounded-full text-[10px] uppercase tracking-widest font-semibold border"
+          className="mx-auto inline-flex items-center px-4 py-1.5 rounded-full text-[10px] uppercase tracking-widest font-semibold border backdrop-blur-md"
           style={{
-            background: 'rgba(255,255,255,0.04)',
-            borderColor: '#1f2030',
-            color: '#cbd5e1',
+            background: 'rgba(255,255,255,0.06)',
+            borderColor: withAlpha(theme.primary, 0.35),
+            color: '#e2e8f0',
           }}
         >
+          <span
+            aria-hidden="true"
+            className="inline-block w-1.5 h-1.5 rounded-full mr-2 animate-pulse"
+            style={{ background: theme.primary, boxShadow: `0 0 8px ${theme.primary}` }}
+          />
           {save.name}
         </div>
       </div>
 
       {/* Centre: badge + branding + KPIs */}
-      <div className="w-full max-w-sm flex flex-col items-center gap-5">
-        <div
-          className="relative w-36 h-36 sm:w-44 sm:h-44 rounded-full flex items-center justify-center"
-          style={{
-            background: `radial-gradient(circle, ${withAlpha(theme.primary, 0.9)}, ${withAlpha(theme.primary, 0.6)})`,
-            boxShadow: `0 0 0 4px ${withAlpha(theme.primary, 0.25)}, 0 12px 32px ${withAlpha(theme.primary, 0.4)}`,
-          }}
-        >
-          <span className="text-3xl sm:text-4xl font-extrabold text-white tracking-wide">
-            {initials}
-          </span>
-        </div>
+      <div className="relative z-10 w-full max-w-sm flex flex-col items-center gap-6">
+        <BadgeMedallion primary={theme.primary} initials={initials} />
 
         <div>
           <LabelTiny tone="team">Football Manager</LabelTiny>
@@ -67,7 +69,7 @@ export function SaveLanding({ save, onEnter, onBackToSaves }: SaveLandingProps) 
             <span className="text-white">Stats </span>
             <span className="team-text">Tracker</span>
           </h1>
-          <p className="text-sm text-white font-semibold mt-2">
+          <p className="text-base text-white font-semibold mt-2 tracking-wide">
             {save.team_name ?? save.name}
           </p>
         </div>
@@ -81,18 +83,26 @@ export function SaveLanding({ save, onEnter, onBackToSaves }: SaveLandingProps) 
       </div>
 
       {/* Bottom: CTAs */}
-      <div className="w-full max-w-sm space-y-2">
+      <div className="relative z-10 w-full max-w-sm space-y-2">
         <button
           type="button"
           onClick={onEnter}
-          className="w-full team-bg text-white text-sm font-bold py-3.5 rounded-2xl shadow-lg"
+          className="group relative w-full overflow-hidden text-white text-sm font-bold py-3.5 rounded-2xl shadow-lg transition-transform active:scale-[0.98]"
+          style={{
+            background: `linear-gradient(135deg, ${theme.primary} 0%, ${withAlpha(theme.primary, 0.7)} 100%)`,
+            boxShadow: `0 12px 32px ${withAlpha(theme.primary, 0.4)}`,
+          }}
         >
-          Open dashboard →
+          <span
+            aria-hidden="true"
+            className="absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/20 to-transparent group-hover:translate-x-full transition-transform duration-700 ease-out"
+          />
+          <span className="relative">Open dashboard →</span>
         </button>
         <button
           type="button"
           onClick={onBackToSaves}
-          className="w-full bg-transparent border border-[#1f2030] text-gray-300 hover:text-white hover:border-[#2a2a3a] text-sm font-semibold py-3 rounded-2xl"
+          className="w-full bg-white/[0.03] backdrop-blur-sm border border-white/10 text-gray-200 hover:text-white hover:bg-white/[0.06] text-sm font-semibold py-3 rounded-2xl transition-colors"
         >
           My Saves
         </button>
@@ -103,6 +113,93 @@ export function SaveLanding({ save, onEnter, onBackToSaves }: SaveLandingProps) 
     </main>
   );
 }
+
+/* ─── Background ──────────────────────────────────────────────────────── */
+
+function AmbientBackdrop({ primary }: { primary: string }) {
+  return (
+    <div aria-hidden="true" className="absolute inset-0 overflow-hidden pointer-events-none">
+      {/* Far-corner glows. Two complementary blobs so the eye never sits on a
+          flat black field. */}
+      <div
+        className="absolute -top-32 -left-32 w-[420px] h-[420px] rounded-full opacity-60 blur-3xl will-change-transform"
+        style={{
+          background: `radial-gradient(circle, ${withAlpha(primary, 0.5)} 0%, transparent 70%)`,
+          animation: 'fm-drift-a 18s ease-in-out infinite',
+        }}
+      />
+      <div
+        className="absolute -bottom-40 -right-24 w-[480px] h-[480px] rounded-full opacity-50 blur-3xl will-change-transform"
+        style={{
+          background: `radial-gradient(circle, ${withAlpha(primary, 0.35)} 0%, transparent 70%)`,
+          animation: 'fm-drift-b 24s ease-in-out infinite',
+        }}
+      />
+      {/* Faint grid so the dark area still feels textured. */}
+      <div
+        className="absolute inset-0 opacity-[0.04]"
+        style={{
+          backgroundImage:
+            'linear-gradient(rgba(255,255,255,0.4) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.4) 1px, transparent 1px)',
+          backgroundSize: '32px 32px',
+        }}
+      />
+    </div>
+  );
+}
+
+/* ─── Badge ───────────────────────────────────────────────────────────── */
+
+function BadgeMedallion({
+  primary,
+  initials,
+}: {
+  primary: string;
+  initials: string;
+}) {
+  return (
+    <div className="relative w-44 h-44 sm:w-48 sm:h-48 flex items-center justify-center">
+      {/* Outer rotating conic ring — only the conic gradient spins; the inner
+          disc stays still. */}
+      <div
+        aria-hidden="true"
+        className="absolute inset-0 rounded-full will-change-transform"
+        style={{
+          background: `conic-gradient(from 0deg, ${primary}, transparent 35%, ${withAlpha(primary, 0.6)} 70%, ${primary})`,
+          animation: 'fm-spin-slow 14s linear infinite',
+          mask: 'radial-gradient(circle, transparent 58%, black 60%)',
+          WebkitMask: 'radial-gradient(circle, transparent 58%, black 60%)',
+        }}
+      />
+      {/* Soft outer halo. */}
+      <div
+        aria-hidden="true"
+        className="absolute inset-0 rounded-full blur-2xl"
+        style={{ background: withAlpha(primary, 0.35) }}
+      />
+      {/* Inner disc — the part with the initials. */}
+      <div
+        className="relative w-[78%] h-[78%] rounded-full flex items-center justify-center"
+        style={{
+          background: `radial-gradient(circle at 30% 30%, ${withAlpha(primary, 0.9)} 0%, ${withAlpha(
+            primary,
+            0.55,
+          )} 70%)`,
+          boxShadow: `inset 0 0 24px ${withAlpha(primary, 0.6)}, 0 12px 36px ${withAlpha(
+            primary,
+            0.45,
+          )}`,
+        }}
+      >
+        <span className="text-4xl font-extrabold text-white tracking-wide drop-shadow-lg">
+          {initials}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+/* ─── KPI tile ────────────────────────────────────────────────────────── */
 
 function HeroStat({
   icon,
@@ -116,7 +213,16 @@ function HeroStat({
   tone?: 'default' | 'team';
 }) {
   return (
-    <div className="rounded-xl border border-[#1f2030] bg-[#12121c]/60 px-2 py-3 backdrop-blur">
+    <div
+      className="rounded-xl border px-2 py-3 backdrop-blur-md transition-colors"
+      style={{
+        background:
+          tone === 'team'
+            ? 'linear-gradient(180deg, rgba(255,255,255,0.06) 0%, rgba(255,255,255,0.02) 100%)'
+            : 'linear-gradient(180deg, rgba(255,255,255,0.04) 0%, rgba(255,255,255,0.01) 100%)',
+        borderColor: tone === 'team' ? 'var(--team-border)' : '#1f2030',
+      }}
+    >
       <span className="text-base block leading-none mb-1">{icon}</span>
       <p
         className={
