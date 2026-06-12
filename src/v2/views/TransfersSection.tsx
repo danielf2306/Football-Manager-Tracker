@@ -81,6 +81,19 @@ export function TransfersSection({ seasonId, shirtByName = {} }: TransfersSectio
           showDepartures={showDepartures}
           onToggleArrivals={() => setShowArrivals((v) => !v)}
           onToggleDepartures={() => setShowDepartures((v) => !v)}
+          onToggleBoth={() => {
+            // Net tile reveals (or hides) both lists in sync. If either is
+            // currently open we collapse both; otherwise we open whichever
+            // direction the season actually has activity in.
+            const anyOpen = showArrivals || showDepartures;
+            setShowArrivals(anyOpen ? false : arrivalsAvailable);
+            setShowDepartures(anyOpen ? false : departuresAvailable);
+          }}
+          bothActive={
+            (!arrivalsAvailable || showArrivals) &&
+            (!departuresAvailable || showDepartures) &&
+            (showArrivals || showDepartures)
+          }
         />
       )}
 
@@ -120,6 +133,8 @@ function FinancesStrip({
   showDepartures,
   onToggleArrivals,
   onToggleDepartures,
+  onToggleBoth,
+  bothActive,
 }: {
   finances: Finances;
   arrivalsAvailable: boolean;
@@ -128,12 +143,15 @@ function FinancesStrip({
   showDepartures: boolean;
   onToggleArrivals: () => void;
   onToggleDepartures: () => void;
+  onToggleBoth: () => void;
+  bothActive: boolean;
 }) {
   // finances.net = spent - received (positive = window cost us money).
   const profit = finances.net < 0;
   const netAbs = Math.abs(finances.net);
   const netClass = profit ? 'text-emerald-400' : 'text-rose-400';
   const netPrefix = profit ? '+' : '−';
+  const netClickable = arrivalsAvailable || departuresAvailable;
   return (
     <div className="grid grid-cols-3 gap-2">
       <ToggleTile
@@ -154,14 +172,58 @@ function FinancesStrip({
         onClick={onToggleDepartures}
         hint="departures"
       />
-      <KpiTile className="text-center !p-2">
-        <p className="text-[9px] uppercase tracking-widest text-gray-500">Net</p>
-        <p className={`text-lg font-bold tabular-nums mt-0.5 ${netClass}`}>
-          {netPrefix}
-          {formatMoney(netAbs)}
-        </p>
-      </KpiTile>
+      <NetTile
+        value={`${netPrefix}${formatMoney(netAbs)}`}
+        valueClass={netClass}
+        enabled={netClickable}
+        active={bothActive}
+        onClick={onToggleBoth}
+      />
     </div>
+  );
+}
+
+function NetTile({
+  value,
+  valueClass,
+  enabled,
+  active,
+  onClick,
+}: {
+  value: string;
+  valueClass: string;
+  enabled: boolean;
+  active: boolean;
+  onClick: () => void;
+}) {
+  const Tag = enabled ? 'button' : 'div';
+  return (
+    <Tag
+      type={enabled ? 'button' : undefined}
+      onClick={enabled ? onClick : undefined}
+      aria-pressed={enabled ? active : undefined}
+      aria-label={enabled ? (active ? 'Hide all transfers' : 'Show all transfers') : undefined}
+      className={`block w-full ${enabled ? 'cursor-pointer' : 'cursor-default'}`}
+    >
+      <KpiTile
+        className={
+          'text-center !p-2 transition-all touch-manipulation ' +
+          (active ? 'ring-2 team-border ring-team-border' : '') +
+          (enabled ? ' hover:border-[#2a2a3a]' : '')
+        }
+        style={active ? { boxShadow: 'inset 0 0 0 1px var(--team-border)' } : undefined}
+      >
+        <p className="text-[9px] uppercase tracking-widest text-gray-500 flex items-center justify-center gap-1">
+          Net
+          {enabled && (
+            <span aria-hidden="true" className="text-gray-600 text-[9px]">
+              {active ? '▴' : '▾'}
+            </span>
+          )}
+        </p>
+        <p className={`text-lg font-bold tabular-nums mt-0.5 ${valueClass}`}>{value}</p>
+      </KpiTile>
+    </Tag>
   );
 }
 
