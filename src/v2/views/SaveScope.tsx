@@ -12,6 +12,7 @@ import { Statistics } from './Statistics';
 import { Records } from './Records';
 import { TeamProfileSheet } from './TeamProfileSheet';
 import { UploadStatsSheet } from './UploadStatsSheet';
+import { SeasonManagerSheet } from './SeasonManagerSheet';
 
 /* ──────────────────────────────────────────────────────────────────────────
    SaveScope — the in-save shell. Owns:
@@ -27,7 +28,12 @@ import { UploadStatsSheet } from './UploadStatsSheet';
 const TAB_KEY = 'fm-v10-active-tab';
 const SEASON_KEY = (saveId: number) => `fm-v10-active-season-${saveId}`;
 
-type SeasonSummary = { id: number; name: string };
+type SeasonSummary = {
+  id: number;
+  name: string;
+  is_ended?: number | null;
+  league_position?: number | null;
+};
 
 type Streaks = {
   overallWinStreak: number;
@@ -151,7 +157,9 @@ export function SaveScope({
 
   // Season picker state — persists per save.
   const seasonsUrl = `/api/seasons?saveId=${activeSave.id}`;
-  const { data: seasons } = useFetch<SeasonSummary[]>(seasonsUrl);
+  const { data: seasons, refetch: refetchSeasons } = useFetch<SeasonSummary[]>(seasonsUrl);
+  // Sheet for create / end / reopen season actions.
+  const [seasonManagerOpen, setSeasonManagerOpen] = React.useState(false);
   const [activeSeasonId, setActiveSeasonId] = React.useState<number | null>(() =>
     readStoredSeason(activeSave.id)
   );
@@ -319,6 +327,15 @@ export function SaveScope({
                 options={seasons.map((s) => ({ value: s.id, label: s.name }))}
               />
             )}
+            <button
+              type="button"
+              onClick={() => setSeasonManagerOpen(true)}
+              aria-label="Manage seasons"
+              title="Manage seasons"
+              className="shrink-0 w-7 h-7 rounded-lg bg-[#0a0a15] border border-[#1f2030] text-gray-400 hover:text-white hover:border-[#2a2a3a] flex items-center justify-center text-sm"
+            >
+              ⋯
+            </button>
           </>
         }
         active={tab}
@@ -405,6 +422,23 @@ export function SaveScope({
         seasonId={activeSeasonId}
         onClose={() => setUploadOpen(false)}
         onUploaded={refetchStats}
+      />
+
+      <SeasonManagerSheet
+        open={seasonManagerOpen}
+        activeSave={{
+          id: activeSave.id,
+          team_name: activeSave.team_name,
+          team_color: activeSave.team_color,
+          current_tenure_id: activeSave.current_tenure_id,
+        }}
+        activeSeason={activeSeason}
+        existingSeasonNames={(seasons ?? []).map((s) => s.name)}
+        onClose={() => setSeasonManagerOpen(false)}
+        onChanged={(createdId) => {
+          refetchSeasons();
+          if (createdId) setActiveSeasonId(createdId);
+        }}
       />
     </>
   );
