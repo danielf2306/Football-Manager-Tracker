@@ -478,7 +478,15 @@ export function SaveScope({
       <PlayerProfileSheet
         player={selectedPlayer}
         saveId={activeSave.id}
+        activeSeasonId={activeSeasonId}
+        activeSeasonName={activeSeason?.name ?? null}
         onClose={handleClearPlayer}
+        onPlayerUpdated={() => {
+          // Rename / merge / retire / reset can ripple into squad rows and
+          // season aggregates — refetch the stats payload so SquadList,
+          // Top Scorers, Records etc. all repaint.
+          refetchStats();
+        }}
       />
 
       <TeamProfileSheet

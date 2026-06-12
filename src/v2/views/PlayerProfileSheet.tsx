@@ -9,6 +9,7 @@ import { KpiTile } from '@/src/components/ui/KpiTile';
 import { LabelTiny } from '@/src/components/ui/LabelTiny';
 import { ShirtNumber } from '@/src/components/ui/ShirtNumber';
 import { useFetch } from '../hooks/useFetch';
+import { EditPlayerSheet, type EditablePlayer } from './EditPlayerSheet';
 
 /* ──────────────────────────────────────────────────────────────────────────
    PlayerProfileSheet — career profile for one player across every season
@@ -31,6 +32,9 @@ type SeasonRow = {
 type PlayerSeasonsResponse = {
   playerName: string;
   playerId: number;
+  position: string | null;
+  secondary_positions: string | null;
+  retired: number;
   seasons: SeasonRow[];
 };
 
@@ -51,61 +55,123 @@ export type PlayerProfileSheetProps = {
   player: PlayerSummary | null;
   /** Active save — required so we only show this save's seasons. */
   saveId: number;
+  /** Active season — passed through to the Edit sheet for the
+   *  Reset-this-season action. */
+  activeSeasonId?: number | null;
+  activeSeasonName?: string | null;
   onClose: () => void;
+  /** Fires when the user renames / merges / retires / resets via the
+   *  Edit sheet. The parent should refetch stats + close any downstream
+   *  sheets if the player was merged. */
+  onPlayerUpdated?: () => void;
 };
 
-export function PlayerProfileSheet({ player, saveId, onClose }: PlayerProfileSheetProps) {
+export function PlayerProfileSheet({
+  player,
+  saveId,
+  activeSeasonId = null,
+  activeSeasonName = null,
+  onClose,
+  onPlayerUpdated,
+}: PlayerProfileSheetProps) {
   const open = player !== null;
   const url = player
     ? `/api/players/${encodeURIComponent(player.name)}/seasons?saveId=${saveId}`
     : null;
-  const { data, loading } = useFetch<PlayerSeasonsResponse>(url);
+  const { data, loading, refetch } = useFetch<PlayerSeasonsResponse>(url);
+  const [editOpen, setEditOpen] = React.useState(false);
+
+  // Build the EditablePlayer payload from the fetch — falls back to null
+  // until we know the player id, position, etc.
+  const editable: EditablePlayer | null =
+    data && player
+      ? {
+          id: data.playerId,
+          name: data.playerName,
+          position: data.position,
+          secondary_positions: data.secondary_positions,
+          retired: data.retired,
+        }
+      : null;
 
   return (
-    <Sheet
-      open={open}
-      onClose={onClose}
-      desktopWidth={480}
-      ariaLabel="Player profile"
-      header={
-        player && (
-          <>
-            <div className="flex items-center gap-3 min-w-0">
-              {player.shirtNumber != null ? (
-                <ShirtNumber number={player.shirtNumber} size="md" tone="team" />
-              ) : (
-                <span className="shrink-0 w-[26px] h-[26px] rounded-md bg-[#1f2030] text-[10px] text-gray-400 font-bold flex items-center justify-center">
-                  {player.position ?? '–'}
-                </span>
-              )}
-              <div className="min-w-0">
-                <SheetTitle>{player.name}</SheetTitle>
-                <SheetDescription>{player.position ?? 'Position unknown'}</SheetDescription>
+    <>
+      <Sheet
+        open={open}
+        onClose={onClose}
+        desktopWidth={480}
+        ariaLabel="Player profile"
+        header={
+          player && (
+            <>
+              <div className="flex items-center gap-3 min-w-0">
+                {player.shirtNumber != null ? (
+                  <ShirtNumber number={player.shirtNumber} size="md" tone="team" />
+                ) : (
+                  <span className="shrink-0 w-[26px] h-[26px] rounded-md bg-[#1f2030] text-[10px] text-gray-400 font-bold flex items-center justify-center">
+                    {player.position ?? '–'}
+                  </span>
+                )}
+                <div className="min-w-0">
+                  <SheetTitle>{player.name}</SheetTitle>
+                  <SheetDescription>{player.position ?? 'Position unknown'}</SheetDescription>
+                </div>
               </div>
-            </div>
-            <SheetCloseButton>✕</SheetCloseButton>
-          </>
-        )
-      }
-    >
-      {player && (
-        <Body
-          player={player}
-          seasons={data?.seasons ?? null}
-          loading={loading && !data}
-        />
-      )}
-    </Sheet>
+              <div className="flex items-center gap-1.5 shrink-0">
+                {editable && (
+                  <button
+                    type="button"
+                    onClick={() => setEditOpen(true)}
+                    className="text-[11px] uppercase tracking-widest font-semibold text-gray-400 hover:text-white px-2 py-1 rounded-md border border-[#1f2030] hover:border-[#2a2a3a]"
+                    aria-label="Edit player"
+                  >
+                    Edit
+                  </button>
+                )}
+                <SheetCloseButton>✕</SheetCloseButton>
+              </div>
+            </>
+          )
+        }
+      >
+        {player && (
+          <Body
+            player={player}
+            seasons={data?.seasons ?? null}
+            retired={data?.retired === 1}
+            loading={loading && !data}
+          />
+        )}
+      </Sheet>
+
+      <EditPlayerSheet
+        open={editOpen && editable !== null}
+        player={editable}
+        activeSeasonId={activeSeasonId}
+        activeSeasonName={activeSeasonName}
+        onClose={() => setEditOpen(false)}
+        onUpdated={(result) => {
+          refetch();
+          onPlayerUpdated?.();
+          // If the player merged, the underlying row in the parent's stats
+          // list disappears — close the profile sheet so it doesn't sit on
+          // a stale name.
+          if (result.merged) onClose();
+        }}
+      />
+    </>
   );
 }
 
 function Body({
   player,
   seasons,
+  retired,
   loading,
 }: {
   player: PlayerSummary;
   seasons: SeasonRow[] | null;
+  retired: boolean;
   loading: boolean;
 }) {
   // Career totals — derived from per-season rows. Falls back to the
@@ -164,6 +230,12 @@ function Body({
 
   return (
     <div className="p-4 space-y-4">
+      {retired && (
+        <div className="inline-flex items-center gap-1.5 px-2 py-1 rounded-md text-[10px] uppercase tracking-widest font-bold bg-amber-500/10 border border-amber-500/30 text-amber-300">
+          <span aria-hidden="true">⏹</span> Retired
+        </div>
+      )}
+
       {/* Career hero strip */}
       {totals && (
         <section>

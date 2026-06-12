@@ -6846,7 +6846,7 @@ app.get('/api/players/:name/seasons', async (req, res) => {
   const playerName = decodeURIComponent(req.params.name);
   const saveId = req.query.saveId ? Number(req.query.saveId) : null;
   try {
-    const player = await db.get('SELECT id FROM players WHERE name = ?', playerName) as any;
+    const player = await db.get('SELECT id, position, secondary_positions, retired FROM players WHERE name = ?', playerName) as any;
     if (!player) return res.status(404).json({ error: 'Player not found' });
 
     // Save-scoped join via tenures so a player who's appeared in multiple
@@ -6877,6 +6877,9 @@ app.get('/api/players/:name/seasons', async (req, res) => {
     res.json({
       playerName,
       playerId: player.id,
+      position: player.position ?? null,
+      secondary_positions: player.secondary_positions ?? null,
+      retired: Number(player.retired) === 1 ? 1 : 0,
       seasons: seasonStats.map((s: any) => ({
         season_id: s.season_id,
         season_name: s.season_name,
@@ -6896,7 +6899,7 @@ app.get('/api/players/:name/seasons', async (req, res) => {
 // Update player name and/or position
 app.put('/api/players/:id', async (req, res) => {
   const playerId = req.params.id;
-  const { name, position, mergeInto, signed_from, transfer_type, transfer_fee, signed_season_id } = req.body;
+  const { name, position, secondary_positions, retired, mergeInto, signed_from, transfer_type, transfer_fee, signed_season_id } = req.body;
 
   if (!name) return res.status(400).json({ error: 'Name is required' });
 
@@ -6977,9 +6980,37 @@ app.put('/api/players/:id', async (req, res) => {
       return res.json({ success: true, merged: true, targetId });
     }
 
-    // No conflict — simple update
-    await db.run('UPDATE players SET name = ?, position = ?, signed_from = ?, transfer_type = ?, transfer_fee = ?, signed_season_id = ? WHERE id = ?',
-      name, position || null, signed_from ?? null, transfer_type ?? null, transfer_fee ?? null, signed_season_id ?? null, playerId);
+    // No conflict — simple update. `retired` and `secondary_positions` are
+    // optional; treat omitted values as "leave as-is" so legacy callers that
+    // only patch name/position keep working.
+    const fields: string[] = ['name = ?', 'position = ?'];
+    const params: any[] = [name, position || null];
+    if (secondary_positions !== undefined) {
+      fields.push('secondary_positions = ?');
+      params.push(secondary_positions || null);
+    }
+    if (retired !== undefined) {
+      fields.push('retired = ?');
+      params.push(retired ? 1 : 0);
+    }
+    if (signed_from !== undefined) {
+      fields.push('signed_from = ?');
+      params.push(signed_from ?? null);
+    }
+    if (transfer_type !== undefined) {
+      fields.push('transfer_type = ?');
+      params.push(transfer_type ?? null);
+    }
+    if (transfer_fee !== undefined) {
+      fields.push('transfer_fee = ?');
+      params.push(transfer_fee ?? null);
+    }
+    if (signed_season_id !== undefined) {
+      fields.push('signed_season_id = ?');
+      params.push(signed_season_id ?? null);
+    }
+    params.push(playerId);
+    await db.run(`UPDATE players SET ${fields.join(', ')} WHERE id = ?`, ...params);
     res.json({ success: true });
   } catch (error: any) {
     console.error('Error updating player:', error);
