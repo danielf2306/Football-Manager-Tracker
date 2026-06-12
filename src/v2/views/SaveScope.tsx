@@ -111,6 +111,20 @@ type HofEntry = {
   shirt_number?: number | null;
 };
 
+// /api/hall-of-fame returns shirt numbers in two places: the raw DB rows
+// (under `rawEntries`, snake_case) and the per-category leaderboards
+// (`topScorers` / `topAssisters` / `mostAppearances` / `legends`, camelCase
+// with FM-only entries merged in). We have to walk both to cover players
+// who only ever appeared in FM seasons.
+type HofRanked = { name?: string; shirtNumber?: number | null };
+type HofResponse = {
+  rawEntries?: HofEntry[];
+  topScorers?: HofRanked[];
+  topAssisters?: HofRanked[];
+  mostAppearances?: HofRanked[];
+  legends?: HofRanked[];
+};
+
 export type SaveScopeProps = {
   saves: Save[];
   activeSave: Save;
@@ -187,14 +201,28 @@ export function SaveScope({
   const hofUrl = activeSave.team_name
     ? `/api/hall-of-fame/${encodeURIComponent(activeSave.team_name)}?saveId=${activeSave.id}`
     : null;
-  const { data: hof } = useFetch<{ historical?: HofEntry[] }>(hofUrl, {
+  const { data: hof } = useFetch<HofResponse>(hofUrl, {
     persistKey: hofUrl ?? undefined,
   });
   const shirtByName = React.useMemo(() => {
     const map: Record<string, number> = {};
-    for (const h of hof?.historical ?? []) {
-      if (h.player_name && h.shirt_number != null) {
+    // Seeded historical rows first — these are the canonical squad numbers.
+    for (const h of hof?.rawEntries ?? []) {
+      if (h.player_name && h.shirt_number != null && !(h.player_name in map)) {
         map[h.player_name] = h.shirt_number;
+      }
+    }
+    // Then merge in the FM-only entries surfaced by the per-category
+    // leaderboards. They use camelCase `shirtNumber` and a `name` field.
+    const ranked: HofRanked[] = [
+      ...(hof?.topScorers ?? []),
+      ...(hof?.topAssisters ?? []),
+      ...(hof?.mostAppearances ?? []),
+      ...(hof?.legends ?? []),
+    ];
+    for (const r of ranked) {
+      if (r.name && r.shirtNumber != null && !(r.name in map)) {
+        map[r.name] = r.shirtNumber;
       }
     }
     return map;
