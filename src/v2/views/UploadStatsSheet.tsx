@@ -23,7 +23,7 @@ import { LabelTiny } from '@/src/components/ui/LabelTiny';
 // message and the Express body limit is 50MB, but every extra image adds
 // 3–5s of Claude processing — 20 is the upper bound that still finishes in
 // a reasonable time without hitting platform timeouts.
-const MAX_IMAGES = 20;
+const MAX_IMAGES = 21;
 const MAX_DIM = 1600;
 const JPEG_QUALITY = 0.8;
 
