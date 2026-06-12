@@ -336,12 +336,33 @@
     </table>
   </section>
 
+  <!-- ─── Phase 8 ─────────────────────────────────────────────── -->
+  <section class="phase">
+    <header>
+      <h3>Phase 8 — Visual rethink <span class="pill p2">P2</span></h3>
+      <p>User feedback (אשתי): V9 currently feels more polished than V10. Re-warm the palette, soften the backgrounds, and layer in motion before declaring the redesign "shipped". Runs after data-entry (Phases 1–4) so we're polishing on a feature-complete surface, not a moving target.</p>
+    </header>
+    <table>
+      <thead><tr><th>#</th><th>Item</th><th>Depends on</th><th>Effort</th><th>Notes</th></tr></thead>
+      <tbody>
+        <tr><td class="idx">45</td><td class="name">Palette &amp; surface tokens</td><td class="depends">—</td><td class="effort">M</td><td class="notes">Replace the flat <code>#07070d</code> / <code>#0a0a15</code> stack with V9-style gradients. Define elevation tokens (bg / surface-1 / surface-2 / surface-3) so every KpiTile / Sheet / NavShell pulls from the same source.</td></tr>
+        <tr><td class="idx">46</td><td class="name">Ambient backdrop on every screen</td><td class="depends">#45</td><td class="effort">S</td><td class="notes">Lift SaveLanding's drifting orbs + grid into a reusable component. Apply behind Dashboard / Stats / Records so the dark areas stop feeling like a void.</td></tr>
+        <tr><td class="idx">47</td><td class="name">Motion vocab</td><td class="depends">#45</td><td class="effort">M</td><td class="notes">Adopt Framer Motion (already in deps) for: tile stagger on tab mount, KPI count-up, sheet content fade-in, FAB pop, result-pill bounce. Single shared spring config.</td></tr>
+        <tr><td class="idx">48</td><td class="name">Glassmorphism on cards</td><td class="depends">#45</td><td class="effort">S</td><td class="notes">backdrop-blur + translucent fills on KpiTile / TrophyChip / TableRow user-row. Matches the landing aesthetic across the rest of V10.</td></tr>
+        <tr><td class="idx">49</td><td class="name">Last-match hero refresh</td><td class="depends">#45, #47</td><td class="effort">S</td><td class="notes">Bigger score, parallax club crest, animated W/D/L flag. Drives most of the "first impression" feedback.</td></tr>
+        <tr><td class="idx">50</td><td class="name">Tab transitions</td><td class="depends">#47</td><td class="effort">S</td><td class="notes">Cross-fade + slight slide between Home/Matches/Squad/Stats/Records. Replaces the current instant-swap.</td></tr>
+        <tr><td class="idx">51</td><td class="name">Empty-state illustrations</td><td class="depends">—</td><td class="effort">S</td><td class="notes">Replace the single-emoji empties with proper SVG illustrations + subtle idle animation.</td></tr>
+      </tbody>
+    </table>
+  </section>
+
   <h2>Why this order</h2>
   <ol style="color: var(--muted); line-height: 1.7;">
     <li><strong style="color: var(--text);">Phases 1–4 are pure data entry</strong>, sorted by scope — season → match → player → save. Nothing downstream is useful until the user can actually get data <em>into</em> V10.</li>
     <li><strong style="color: var(--text);">Phase 5</strong> picks up the analytic sections last, because every chart there describes data that Phases 1–4 unlock (league tables, trophies, advanced metrics, opponent managers, player positions).</li>
     <li><strong style="color: var(--text);">Phase 6</strong> closes the "Partial" rows from the audit — promotes drill-downs and leaderboards to proper destinations.</li>
     <li><strong style="color: var(--text);">Phase 7</strong> — refresh-to-landing, animations, Hebrew — only useful on a fully populated app.</li>
+    <li><strong style="color: var(--text);">Phase 8</strong> — visual rethink, added after user feedback that V9 feels prettier. Lands after data-entry so the polish sits on a feature-complete app.</li>
   </ol>
 
   <p style="color: var(--muted); font-size:12px; margin-top:32px;">
