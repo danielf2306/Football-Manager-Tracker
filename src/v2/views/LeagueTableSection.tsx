@@ -53,6 +53,8 @@ export type LeagueTableSectionProps = {
   teamName: string | null;
   /** Active league name — used to look up per-position qualification rules. */
   leagueName?: string | null;
+  /** Per-season overrides keyed by position. "None" means hide. */
+  qualOverrides?: Record<number, string>;
   /** Recent W/D/L for the user's team, oldest → newest. Limited to ~5 here. */
   userForm?: Array<'W' | 'D' | 'L'>;
   onSelectTeam?: (team: string) => void;
@@ -68,6 +70,7 @@ export function LeagueTableSection({
   snapshots,
   teamName,
   leagueName,
+  qualOverrides,
   userForm,
   onSelectTeam,
   onUploadSnapshot,
@@ -107,8 +110,8 @@ export function LeagueTableSection({
   // Position → qualification colour, derived from the league's defaultRules.
   // Empty map if the league isn't recognised; rows just render unstyled.
   const qualByPosition = React.useMemo(
-    () => buildQualByPosition(leagueName ?? null),
-    [leagueName],
+    () => buildQualByPosition(leagueName ?? null, qualOverrides ?? null),
+    [leagueName, qualOverrides],
   );
 
   // Qualifications actually in use among the league's rules (for the legend).
@@ -560,14 +563,31 @@ function buildPreviousPositions(
  * defaultRules from LEAGUE_FORMATS. Returns an empty object when the league
  * isn't recognised (heuristic detection from competition strings).
  */
-function buildQualByPosition(leagueName: string | null): Record<number, QualKey> {
-  if (!leagueName) return {};
-  const fmt = LEAGUE_FORMATS[leagueName];
-  if (!fmt) return {};
+function buildQualByPosition(
+  leagueName: string | null,
+  overrides: Record<number, string> | null,
+): Record<number, QualKey> {
   const out: Record<number, QualKey> = {};
-  for (const [posStr, label] of Object.entries(fmt.defaultRules)) {
-    const key = qualKeyFromLabel(label);
-    if (key) out[Number(posStr)] = key;
+  if (leagueName) {
+    const fmt = LEAGUE_FORMATS[leagueName];
+    if (fmt) {
+      for (const [posStr, label] of Object.entries(fmt.defaultRules)) {
+        const key = qualKeyFromLabel(label);
+        if (key) out[Number(posStr)] = key;
+      }
+    }
+  }
+  if (overrides) {
+    for (const [posStr, label] of Object.entries(overrides)) {
+      const pos = Number(posStr);
+      if (!label || label === 'None') {
+        delete out[pos];
+        continue;
+      }
+      const key = qualKeyFromLabel(label);
+      if (key) out[pos] = key;
+      else delete out[pos];
+    }
   }
   return out;
 }

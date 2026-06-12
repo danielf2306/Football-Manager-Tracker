@@ -219,6 +219,20 @@ export function SaveScope({
     snapshots: LeagueSnapshot[];
   }>(leagueUrl, { persistKey: leagueUrl ?? undefined });
 
+  // Per-season qualification rule overrides. Drives the colour band on the
+  // league table when the user customises the league's defaults.
+  const qualUrl = activeSeasonId
+    ? `/api/seasons/${activeSeasonId}/league-qualifications`
+    : null;
+  const { data: qualData, refetch: refetchQualifications } = useFetch<{
+    rules: Array<{ position: number; competition: string }>;
+  }>(qualUrl, { persistKey: qualUrl ?? undefined });
+  const qualOverrides = React.useMemo(() => {
+    const map: Record<number, string> = {};
+    for (const r of qualData?.rules ?? []) map[r.position] = r.competition;
+    return map;
+  }, [qualData]);
+
   // Shirt numbers live on hall_of_fame — fetched per club name.
   const hofUrl = activeSave.team_name
     ? `/api/hall-of-fame/${encodeURIComponent(activeSave.team_name)}?saveId=${activeSave.id}`
@@ -396,6 +410,7 @@ export function SaveScope({
             onGoToMatches={() => switchTab('matches')}
             onSelectTeam={handleSelectTeam}
             leagueSnapshots={leagueTables?.snapshots ?? null}
+            leagueQualOverrides={qualOverrides}
             onUploadLeagueTable={() => setLeagueUploadOpen(true)}
             onEditLeagueEntry={setEditingEntry}
             onDeleteLeagueSnapshot={setDeletingSnapshotId}
@@ -512,12 +527,14 @@ export function SaveScope({
         activeSeason={activeSeason}
         existingSeasonNames={(seasons ?? []).map((s) => s.name)}
         totalSeasonCount={seasons?.length ?? 0}
+        activeLeagueName={detectLeagueCompetition(stats?.matches ?? [])}
         onClose={() => setSeasonManagerOpen(false)}
         onChanged={(createdId, action) => {
           refetchSeasons();
           // Competitions + trophies feed back into the season-stats payload
           // (trophy strip, season-trophies in stats), so refetch /stats too.
           refetchStats();
+          refetchQualifications();
           if (createdId) setActiveSeasonId(createdId);
           if (action === 'deleted') {
             // Drop the picker selection so the effect below picks the next
@@ -557,6 +574,27 @@ function readTab(): NavTab {
     /* ignore */
   }
   return 'home';
+}
+
+/**
+ * The most-played competition is treated as "the league" — same heuristic
+ * Dashboard uses for league points / qualifications colouring.
+ */
+function detectLeagueCompetition(matches: { competition: string }[]): string | null {
+  if (matches.length === 0) return null;
+  const counts = new Map<string, number>();
+  for (const m of matches) {
+    counts.set(m.competition, (counts.get(m.competition) ?? 0) + 1);
+  }
+  let best: string | null = null;
+  let max = 0;
+  for (const [c, n] of counts) {
+    if (n > max) {
+      max = n;
+      best = c;
+    }
+  }
+  return best;
 }
 
 function readStoredSeason(saveId: number): number | null {
