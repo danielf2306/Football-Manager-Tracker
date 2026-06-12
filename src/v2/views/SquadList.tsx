@@ -5,6 +5,7 @@ import { Chip } from '@/src/components/ui/Chip';
 import { ShirtNumber } from '@/src/components/ui/ShirtNumber';
 import { EmptyState } from '@/src/components/ui/EmptyState';
 import { prefetchFetch } from '../hooks/useFetch';
+import { TransfersSection } from './TransfersSection';
 
 /* ──────────────────────────────────────────────────────────────────────────
    SquadList — every player who appeared this season, sortable and
@@ -51,6 +52,8 @@ export type SquadListProps = {
   shirtByName: Record<string, number>;
   /** Active save — used to scope the per-player seasons prefetch. */
   saveId: number;
+  /** Active season — drives the Transfers section above the table. */
+  seasonId: number | null;
   onSelectPlayer?: (player: SquadPlayer) => void;
 };
 
@@ -58,6 +61,7 @@ export const SquadList = React.memo(function SquadList({
   players,
   shirtByName,
   saveId,
+  seasonId,
   onSelectPlayer,
 }: SquadListProps) {
   // Sort + role filter persist across sessions — see #373 feedback.
@@ -148,6 +152,8 @@ export const SquadList = React.memo(function SquadList({
 
   return (
     <div className="max-w-6xl mx-auto px-3 md:px-6 py-4 md:py-6 space-y-3 md:space-y-4">
+      <TransfersSection seasonId={seasonId} shirtByName={shirtByName} />
+
       {/* Role filter */}
       <div className="flex items-center gap-1.5 overflow-x-auto -mx-4 px-4 md:mx-0 md:px-0">
         {['All', ...Object.keys(ROLE_GROUPS)].map((r) => (

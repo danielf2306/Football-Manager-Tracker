@@ -354,6 +354,7 @@ export function SaveScope({
             players={stats?.playerStats ?? []}
             shirtByName={shirtByName}
             saveId={activeSave.id}
+            seasonId={activeSeasonId}
             onSelectPlayer={handleSelectPlayer}
           />
         )}
