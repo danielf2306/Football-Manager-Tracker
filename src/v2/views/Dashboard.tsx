@@ -191,6 +191,8 @@ export type DashboardProps = {
    */
   leagueSnapshots?: LeagueSnapshot[] | null;
   onUploadLeagueTable?: () => void;
+  onEditLeagueEntry?: (entry: LeagueEntry) => void;
+  onDeleteLeagueSnapshot?: (snapshotId: number) => void;
 };
 
 export function Dashboard({
@@ -204,6 +206,8 @@ export function Dashboard({
   onSelectTeam,
   leagueSnapshots,
   onUploadLeagueTable,
+  onEditLeagueEntry,
+  onDeleteLeagueSnapshot,
 }: DashboardProps) {
   const stats = statsProp ?? null;
   const shirtByName = shirtProp ?? {};
@@ -292,6 +296,8 @@ export function Dashboard({
             userForm={userForm}
             onSelectTeam={onSelectTeam}
             onUploadSnapshot={onUploadLeagueTable}
+            onEditEntry={onEditLeagueEntry}
+            onDeleteSnapshot={onDeleteLeagueSnapshot}
           />
 
           <RecentMatchesSection

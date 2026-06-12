@@ -3,7 +3,7 @@ import { NavShell, type NavTab } from '../components/NavShell';
 import { useFetch } from '../hooks/useFetch';
 import type { Save } from '../types/api';
 import { Dashboard } from './Dashboard';
-import type { LeagueSnapshot } from './LeagueTableSection';
+import type { LeagueSnapshot, LeagueEntry } from './LeagueTableSection';
 import { MatchesList } from './MatchesList';
 import { MatchDetailSheet, type FullMatch } from './MatchDetailSheet';
 import { PlayerProfileSheet } from './PlayerProfileSheet';
@@ -13,6 +13,8 @@ import { Records } from './Records';
 import { TeamProfileSheet } from './TeamProfileSheet';
 import { UploadStatsSheet } from './UploadStatsSheet';
 import { UploadLeagueTableSheet } from './UploadLeagueTableSheet';
+import { EditLeagueRowSheet } from './EditLeagueRowSheet';
+import { ConfirmDialog } from '@/src/components/ui/ConfirmDialog';
 import { SeasonManagerSheet } from './SeasonManagerSheet';
 import { CompareSeasonsSheet } from './CompareSeasonsSheet';
 import { useToast } from '../hooks/ToastProvider';
@@ -308,8 +310,34 @@ export function SaveScope({
   // Upload-stats sheet — opened from the FAB on the Matches tab.
   const [uploadOpen, setUploadOpen] = React.useState(false);
   const [leagueUploadOpen, setLeagueUploadOpen] = React.useState(false);
+  // Row-level edit + snapshot-level delete state for the standings.
+  const [editingEntry, setEditingEntry] = React.useState<LeagueEntry | null>(null);
+  const [deletingSnapshotId, setDeletingSnapshotId] = React.useState<number | null>(null);
+  const [deletingSnapshot, setDeletingSnapshot] = React.useState(false);
 
   const { showToast } = useToast();
+
+  const handleConfirmDeleteSnapshot = async () => {
+    if (deletingSnapshotId == null || deletingSnapshot || activeSeasonId == null) return;
+    setDeletingSnapshot(true);
+    try {
+      const res = await fetch(
+        `/api/seasons/${activeSeasonId}/league-tables/${deletingSnapshotId}`,
+        { method: 'DELETE' },
+      );
+      if (!res.ok) {
+        const j = await res.json().catch(() => ({}));
+        throw new Error(j.error || `HTTP ${res.status}`);
+      }
+      refetchLeagueTables();
+      showToast({ tone: 'success', message: 'Snapshot deleted' });
+      setDeletingSnapshotId(null);
+    } catch (e: any) {
+      showToast({ tone: 'error', message: e.message || 'Delete failed' });
+    } finally {
+      setDeletingSnapshot(false);
+    }
+  };
 
   return (
     <>
@@ -369,6 +397,8 @@ export function SaveScope({
             onSelectTeam={handleSelectTeam}
             leagueSnapshots={leagueTables?.snapshots ?? null}
             onUploadLeagueTable={() => setLeagueUploadOpen(true)}
+            onEditLeagueEntry={setEditingEntry}
+            onDeleteLeagueSnapshot={setDeletingSnapshotId}
           />
         )}
         {tab === 'matches' && (
@@ -452,6 +482,23 @@ export function SaveScope({
         defaultMatchesPlayed={stats?.teamStats?.matches_played}
         onClose={() => setLeagueUploadOpen(false)}
         onUploaded={refetchLeagueTables}
+      />
+
+      <EditLeagueRowSheet
+        entry={editingEntry}
+        onClose={() => setEditingEntry(null)}
+        onUpdated={refetchLeagueTables}
+      />
+
+      <ConfirmDialog
+        open={deletingSnapshotId != null}
+        onClose={() => setDeletingSnapshotId(null)}
+        onConfirm={handleConfirmDeleteSnapshot}
+        tone="destructive"
+        icon="🗑"
+        title="Delete snapshot?"
+        description="The league-table standings for this matchday are removed. Future uploads still carry forward any points deductions from earlier snapshots."
+        confirmLabel={deletingSnapshot ? 'Deleting…' : 'Delete'}
       />
 
       <SeasonManagerSheet
