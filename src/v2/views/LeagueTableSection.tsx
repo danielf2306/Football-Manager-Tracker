@@ -123,31 +123,7 @@ export function LeagueTableSection({
     [qualByPosition],
   );
 
-  if (!active || active.entries.length === 0) {
-    // When the season has nothing yet but the caller offered an upload
-    // trigger, surface an empty-state nudge so the user can seed the
-    // standings without leaving V10.
-    if (onUploadSnapshot) {
-      return (
-        <section className="mt-3 md:mt-4">
-          <LabelTiny className="mb-2">Standings</LabelTiny>
-          <KpiTile className="text-center">
-            <p className="text-xs text-gray-500 mb-3">
-              No standings uploaded for this season yet.
-            </p>
-            <button
-              type="button"
-              onClick={onUploadSnapshot}
-              className="px-4 py-2 rounded-md team-bg text-sm text-white font-semibold"
-            >
-              + Upload league table
-            </button>
-          </KpiTile>
-        </section>
-      );
-    }
-    return null;
-  }
+  if (!active || active.entries.length === 0) return null;
 
   const isViewingLatest = latest != null && active.id === latest.id;
 
