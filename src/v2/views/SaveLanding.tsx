@@ -55,7 +55,38 @@ export function SaveLanding({
   const [switching, setSwitching] = React.useState(false);
   const [confirmingDelete, setConfirmingDelete] = React.useState(false);
   const [deleting, setDeleting] = React.useState(false);
+  const [exporting, setExporting] = React.useState(false);
   const { showToast } = useToast();
+
+  const handleExport = async () => {
+    if (exporting) return;
+    setExporting(true);
+    try {
+      const res = await fetch(`/api/saves/${save.id}/export`);
+      if (!res.ok) {
+        const j = await res.json().catch(() => ({}));
+        throw new Error(j.error || `HTTP ${res.status}`);
+      }
+      const data = await res.json();
+      const blob = new Blob([JSON.stringify(data, null, 2)], {
+        type: 'application/json',
+      });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      const slug = (save.team_name ?? save.name)
+        .replace(/[^a-z0-9]+/gi, '_')
+        .toLowerCase();
+      link.download = `${slug}_save.json`;
+      link.href = url;
+      link.click();
+      URL.revokeObjectURL(url);
+      showToast({ tone: 'success', message: 'Save exported' });
+    } catch (e: any) {
+      showToast({ tone: 'error', message: e.message || 'Export failed' });
+    } finally {
+      setExporting(false);
+    }
+  };
 
   const handleDelete = async () => {
     if (deleting) return;
@@ -160,13 +191,22 @@ export function SaveLanding({
         >
           My Saves
         </button>
-        <div className="flex items-center justify-center gap-3 pt-1">
+        <div className="flex items-center justify-center gap-3 pt-1 flex-wrap">
           <button
             type="button"
             onClick={() => setSwitching(true)}
             className="text-[11px] text-gray-500 hover:text-white transition-colors"
           >
             Switch club →
+          </button>
+          <span aria-hidden="true" className="text-gray-700 text-[10px]">·</span>
+          <button
+            type="button"
+            onClick={handleExport}
+            disabled={exporting}
+            className="text-[11px] text-gray-500 hover:text-white transition-colors disabled:opacity-50"
+          >
+            {exporting ? 'Exporting…' : 'Export save'}
           </button>
           <span aria-hidden="true" className="text-gray-700 text-[10px]">·</span>
           <button

@@ -64,6 +64,17 @@ type CompareSummary = {
   };
 };
 
+type AgeRecord = {
+  label: string;
+  value: number;
+  detail: string;
+  player: string | null;
+};
+
+type HofResponse = {
+  ageRecords?: AgeRecord[];
+};
+
 export type RecordsProps = {
   saveId: number;
   teamName: string | null;
@@ -74,6 +85,14 @@ export function Records({ saveId, teamName }: RecordsProps) {
   const { data: comparison, loading } = useFetch<CompareSummary>(
     `/api/saves/${saveId}/compare-summary`
   );
+  // HoF gives us the youngest / oldest scorer + assister tiles. Optional —
+  // not every save has birth_dates populated.
+  const hofUrl = teamName
+    ? `/api/hall-of-fame/${encodeURIComponent(teamName)}?saveId=${saveId}`
+    : null;
+  const { data: hof } = useFetch<HofResponse>(hofUrl, {
+    persistKey: hofUrl ?? undefined,
+  });
 
   if (loading && !comparison) {
     return (
@@ -110,11 +129,18 @@ export function Records({ saveId, teamName }: RecordsProps) {
       comparison={comparison}
       totalMatches={totalMatches}
       winRate={winRate}
+      ageRecords={hof?.ageRecords ?? null}
     />
   );
 }
 
-const RECORDS_SECTION_IDS = ['trophies', 'players', 'records', 'style'] as const;
+const RECORDS_SECTION_IDS = [
+  'trophies',
+  'players',
+  'records',
+  'ageRecords',
+  'style',
+] as const;
 
 function RecordsBody({
   teamName,
@@ -122,12 +148,14 @@ function RecordsBody({
   comparison,
   totalMatches,
   winRate,
+  ageRecords,
 }: {
   teamName: string | null;
   career: CareerStats | null;
   comparison: CompareSummary;
   totalMatches: number;
   winRate: number;
+  ageRecords: AgeRecord[] | null;
 }) {
   const group = useCollapseGroup('records', RECORDS_SECTION_IDS);
 
@@ -173,6 +201,17 @@ function RecordsBody({
       >
         <RecordsList comparison={comparison} winRate={winRate} totalMatches={totalMatches} />
       </CollapsibleSection>
+
+      {ageRecords && ageRecords.length > 0 && (
+        <CollapsibleSection
+          title="Age records"
+          meta={`${ageRecords.length} entries`}
+          open={group.isOpen('ageRecords')}
+          onToggle={() => group.toggle('ageRecords')}
+        >
+          <AgeRecordsList records={ageRecords} />
+        </CollapsibleSection>
+      )}
 
       <CollapsibleSection
         title="All-time playing style"
@@ -473,6 +512,39 @@ function ordinalize(n: number): string {
     default:
       return `${n}th`;
   }
+}
+
+/* ─── Age records ─────────────────────────────────────────────────────── */
+
+function AgeRecordsList({ records }: { records: AgeRecord[] }) {
+  const iconFor = (label: string): string => {
+    const l = label.toLowerCase();
+    if (l.includes('youngest scorer')) return '👶';
+    if (l.includes('oldest scorer')) return '🦅';
+    if (l.includes('youngest assister')) return '🍼';
+    if (l.includes('oldest assister')) return '🎖️';
+    return '🏷️';
+  };
+  return (
+    <KpiTile noPadding className="overflow-hidden">
+      <ul className="divide-y divide-[#1f2030]">
+        {records.map((r) => (
+          <li key={r.label} className="flex items-center gap-3 px-3 py-3">
+            <span className="text-xl">{iconFor(r.label)}</span>
+            <div className="flex-1 min-w-0">
+              <p className="text-[10px] uppercase tracking-wider text-gray-500">
+                {r.label}
+              </p>
+              <p className="text-sm text-white font-semibold truncate">{r.detail}</p>
+            </div>
+            <span className="text-sm font-bold tabular-nums team-text shrink-0">
+              {Number(r.value).toFixed(1)} yrs
+            </span>
+          </li>
+        ))}
+      </ul>
+    </KpiTile>
+  );
 }
 
 /* ─── Playing style ───────────────────────────────────────────────────── */
