@@ -11,19 +11,19 @@ import { LabelTiny } from '@/src/components/ui/LabelTiny';
 /* ──────────────────────────────────────────────────────────────────────────
    UploadStatsSheet — V10 entry point for adding matches via OCR.
 
-   The user picks up to 4 Football Manager screenshots (and optionally pastes
-   text), the images are compressed client-side, then POST'd to
-   /api/upload-stats which calls Claude to extract structured match data and
-   inserts into the DB. The sheet shows live progress and surfaces inserted
-   counts / duplicates / ambiguous-name fallbacks on completion.
-
-   For V1 we don't implement the ambiguous-name resolution flow — if Claude
-   needs the user to pick between two existing players, the sheet displays
-   the names and points them to the V9 app. That covers ~95% of uploads;
-   the resolution UI can be ported later.
+   The user picks up to MAX_IMAGES Football Manager screenshots (and
+   optionally pastes text), the images are compressed client-side, then
+   POST'd to /api/upload-stats which calls Claude to extract structured
+   match data and inserts into the DB. The sheet shows live progress and
+   surfaces inserted counts / duplicates / ambiguous-name fallbacks on
+   completion.
    ────────────────────────────────────────────────────────────────────── */
 
-const MAX_IMAGES = 4;
+// Matches V9's limit. Anthropic's vision endpoint accepts ~100 images per
+// message and the Express body limit is 50MB, but every extra image adds
+// 3–5s of Claude processing — 20 is the upper bound that still finishes in
+// a reasonable time without hitting platform timeouts.
+const MAX_IMAGES = 20;
 const MAX_DIM = 1600;
 const JPEG_QUALITY = 0.8;
 
