@@ -29,7 +29,7 @@ type Pair = {
   goals: number;
 };
 
-const MIN_GOALS_DEFAULT = 2;
+const MIN_GOALS_DEFAULT = 4;
 
 export function GoalPartnershipsSection({
   matches,
@@ -52,11 +52,12 @@ export function GoalPartnershipsSection({
   const filtered = showAll ? pairs : pairs.filter((p) => p.goals >= MIN_GOALS_DEFAULT);
   const hiddenCount = pairs.length - filtered.length;
 
-  // Edge case: every pair is a one-off → showing nothing would feel broken,
-  // so fall back to the top 5 even though they're below the threshold.
+  // Edge case: every pair is below the threshold → showing nothing would
+  // feel broken, so fall back to the top 5 and let the user open "Show all".
   const visible = filtered.length === 0 ? pairs.slice(0, 5) : filtered;
 
   const totalAssistedGoals = pairs.reduce((sum, p) => sum + p.goals, 0);
+  const canExpand = hiddenCount > 0;
 
   return (
     <div className="space-y-2">
@@ -84,25 +85,30 @@ export function GoalPartnershipsSection({
           {totalAssistedGoals} assisted {totalAssistedGoals === 1 ? 'goal' : 'goals'} · {pairs.length}{' '}
           {pairs.length === 1 ? 'pair' : 'pairs'}
         </span>
-        {hiddenCount > 0 && (
+        {canExpand && (
           <button
             type="button"
-            onClick={() => setShowAll(true)}
+            onClick={() => setShowAll((v) => !v)}
             className="text-gray-400 hover:text-white"
           >
-            Show all (+{hiddenCount})
-          </button>
-        )}
-        {showAll && pairs.some((p) => p.goals < MIN_GOALS_DEFAULT) && (
-          <button
-            type="button"
-            onClick={() => setShowAll(false)}
-            className="text-gray-400 hover:text-white"
-          >
-            Hide one-off
+            {showAll ? 'Show less' : `Show all (+${hiddenCount})`}
           </button>
         )}
       </div>
+
+      {/* Bottom collapse button so the close path is reachable after the
+          list has scrolled past the top control. */}
+      {canExpand && showAll && (
+        <div className="flex justify-center">
+          <button
+            type="button"
+            onClick={() => setShowAll(false)}
+            className="text-[10px] uppercase tracking-widest font-semibold text-gray-400 hover:text-white px-3 py-1.5 rounded-md bg-[#0a0a15] border border-[#1f2030]"
+          >
+            Show less
+          </button>
+        </div>
+      )}
     </div>
   );
 }
@@ -115,17 +121,16 @@ function PartnershipRow({
   shirtByName: Record<string, number>;
   key?: React.Key;
 }) {
-  const assisterShirt = shirtByName[pair.assister];
-  const scorerShirt = shirtByName[pair.scorer];
+  // Always render ShirtNumber — falls back to "·" when the squad number
+  // isn't on file, so the row layout stays consistent and any HoF-known
+  // number shows up automatically.
+  const assisterShirt = shirtByName[pair.assister] ?? null;
+  const scorerShirt = shirtByName[pair.scorer] ?? null;
 
   return (
     <li className="grid grid-cols-[1fr_auto_1fr_auto] md:grid-cols-[1fr_auto_1fr_60px] gap-3 px-3 py-2.5 items-center">
       <div className="flex items-center gap-2 min-w-0">
-        {assisterShirt != null ? (
-          <ShirtNumber number={assisterShirt} size="sm" />
-        ) : (
-          <span className="w-[26px] h-[26px] rounded-md bg-[#1f2030] shrink-0" />
-        )}
+        <ShirtNumber number={assisterShirt} size="sm" tone="muted" />
         <span className="text-sm text-white truncate">{pair.assister}</span>
       </div>
 
@@ -134,11 +139,7 @@ function PartnershipRow({
       </span>
 
       <div className="flex items-center gap-2 min-w-0">
-        {scorerShirt != null ? (
-          <ShirtNumber number={scorerShirt} size="sm" tone="team" />
-        ) : (
-          <span className="w-[26px] h-[26px] rounded-md bg-[#1f2030] shrink-0" />
-        )}
+        <ShirtNumber number={scorerShirt} size="sm" tone="team" />
         <span className="text-sm text-white truncate">{pair.scorer}</span>
       </div>
 
