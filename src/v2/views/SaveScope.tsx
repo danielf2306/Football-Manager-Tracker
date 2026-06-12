@@ -14,6 +14,7 @@ import { TeamProfileSheet } from './TeamProfileSheet';
 import { UploadStatsSheet } from './UploadStatsSheet';
 import { SeasonManagerSheet } from './SeasonManagerSheet';
 import { CompareSeasonsSheet } from './CompareSeasonsSheet';
+import { useToast } from '../hooks/ToastProvider';
 
 /* ──────────────────────────────────────────────────────────────────────────
    SaveScope — the in-save shell. Owns:
@@ -307,6 +308,8 @@ export function SaveScope({
   // Upload-stats sheet — opened from the FAB on the Matches tab.
   const [uploadOpen, setUploadOpen] = React.useState(false);
 
+  const { showToast } = useToast();
+
   return (
     <>
       <NavShell
@@ -404,7 +407,10 @@ export function SaveScope({
         match={selectedMatch}
         clubName={activeSave.team_name}
         onClose={() => setSelectedMatchId(null)}
-        onMatchUpdated={refetchStats}
+        onMatchUpdated={() => {
+          refetchStats();
+          showToast({ tone: 'success', message: 'Match updated' });
+        }}
       />
 
       <PlayerProfileSheet
@@ -428,7 +434,10 @@ export function SaveScope({
         open={uploadOpen}
         seasonId={activeSeasonId}
         onClose={() => setUploadOpen(false)}
-        onUploaded={refetchStats}
+        onUploaded={() => {
+          refetchStats();
+          showToast({ tone: 'success', message: 'Matches added' });
+        }}
       />
 
       <SeasonManagerSheet
@@ -443,9 +452,16 @@ export function SaveScope({
         existingSeasonNames={(seasons ?? []).map((s) => s.name)}
         totalSeasonCount={seasons?.length ?? 0}
         onClose={() => setSeasonManagerOpen(false)}
-        onChanged={(createdId) => {
+        onChanged={(createdId, action) => {
           refetchSeasons();
           if (createdId) setActiveSeasonId(createdId);
+          if (action === 'created') {
+            showToast({ tone: 'success', message: 'Season created' });
+          } else if (action === 'ended') {
+            showToast({ tone: 'success', message: 'Season ended' });
+          } else if (action === 'reopened') {
+            showToast({ tone: 'success', message: 'Season reopened' });
+          }
         }}
         onCompare={() => setCompareOpen(true)}
       />

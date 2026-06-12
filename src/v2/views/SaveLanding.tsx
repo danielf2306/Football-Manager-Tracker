@@ -4,6 +4,7 @@ import { useFetch } from '../hooks/useFetch';
 import { getTeamTheme, withAlpha } from '@/src/lib/theme';
 import type { Save } from '../types/api';
 import { ClubFormSheet } from './ClubFormSheet';
+import { useToast } from '../hooks/ToastProvider';
 
 /* ──────────────────────────────────────────────────────────────────────────
    SaveLanding — the cinematic splash for a save.
@@ -48,6 +49,7 @@ export function SaveLanding({
   const theme = getTeamTheme(save.team_color);
   const initials = clubInitials(save.team_name ?? save.name);
   const [switching, setSwitching] = React.useState(false);
+  const { showToast } = useToast();
 
   return (
     <main className="relative min-h-screen flex flex-col items-center justify-between px-5 py-6 text-center overflow-hidden">
@@ -155,6 +157,7 @@ export function SaveLanding({
           setSwitching(false);
           refetchStats();
           onClubSwitched?.();
+          showToast({ tone: 'success', message: 'Club switched' });
         }}
       />
     </main>
