@@ -37,12 +37,16 @@ export type SeasonManagerSheetProps = {
   activeSeason: ActiveSeason | null;
   /** Names of every existing season — used to pre-fill the next year suggestion. */
   existingSeasonNames: string[];
+  /** Total number of saved seasons — drives whether "Compare" is offered. */
+  totalSeasonCount: number;
   onClose: () => void;
   /**
    * Fires after any successful mutation. The parent refetches seasons; the
    * `createdSeasonId` argument tells it to switch the picker to that id.
    */
   onChanged: (createdSeasonId?: number) => void;
+  /** Open the compare-seasons sheet. Routed via the parent so it can mount it. */
+  onCompare?: () => void;
 };
 
 type Mode = 'menu' | 'create' | 'end' | 'reopen';
@@ -52,8 +56,10 @@ export function SeasonManagerSheet({
   activeSave,
   activeSeason,
   existingSeasonNames,
+  totalSeasonCount,
   onClose,
   onChanged,
+  onCompare,
 }: SeasonManagerSheetProps) {
   const [mode, setMode] = React.useState<Mode>('menu');
 
@@ -97,9 +103,18 @@ export function SeasonManagerSheet({
           <Menu
             activeSeason={activeSeason}
             isEnded={isEnded}
+            totalSeasonCount={totalSeasonCount}
             onCreate={() => setMode('create')}
             onEnd={() => setMode('end')}
             onReopen={() => setMode('reopen')}
+            onCompare={
+              onCompare
+                ? () => {
+                    onClose();
+                    onCompare();
+                  }
+                : undefined
+            }
           />
         )}
         {mode === 'create' && (
@@ -143,15 +158,19 @@ export function SeasonManagerSheet({
 function Menu({
   activeSeason,
   isEnded,
+  totalSeasonCount,
   onCreate,
   onEnd,
   onReopen,
+  onCompare,
 }: {
   activeSeason: ActiveSeason | null;
   isEnded: boolean;
+  totalSeasonCount: number;
   onCreate: () => void;
   onEnd: () => void;
   onReopen: () => void;
+  onCompare?: () => void;
 }) {
   return (
     <div className="space-y-3">
@@ -192,6 +211,15 @@ function Menu({
           icon="↺"
           onClick={onReopen}
           tone="warning"
+        />
+      )}
+
+      {onCompare && totalSeasonCount >= 2 && (
+        <ActionRow
+          title="Compare seasons"
+          description="Side-by-side stats for any two or more seasons of this save."
+          icon="⇄"
+          onClick={onCompare}
         />
       )}
     </div>
