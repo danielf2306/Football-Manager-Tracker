@@ -7,10 +7,13 @@ import { useFetch } from '../hooks/useFetch';
 /* ──────────────────────────────────────────────────────────────────────────
    TransfersSection — arrivals / departures for the active season.
 
+   Layout follows the V9 Transfer Window section: arrivals card on the left
+   (emerald-tinted), departures card on the right (rose-tinted), and a
+   Finances strip on top. Per-player net P/L pill on each row when the
+   player has accumulated transfer history across the save.
+
    Sources from /api/seasons/:id/transfers which already returns
-   arrivals[], departures[], and aggregate finances. Rendered as a
-   collapsible block above the SquadList so the user gets the squad
-   movement context in the same place as the squad itself.
+   arrivals[], departures[], aggregate finances, and per-player finances.
    ────────────────────────────────────────────────────────────────────── */
 
 type Transfer = {
@@ -29,10 +32,13 @@ type Finances = {
   net: number;
 };
 
+type PlayerFinance = { spent: number; received: number; net: number };
+
 type TransfersResponse = {
   arrivals: Transfer[];
   departures: Transfer[];
   finances: Finances | null;
+  playerFinances?: Record<number, PlayerFinance>;
 };
 
 export type TransfersSectionProps = {
@@ -46,70 +52,52 @@ export function TransfersSection({ seasonId, shirtByName = {} }: TransfersSectio
     persistKey: url ?? undefined,
   });
 
-  const [open, setOpen] = React.useState(false);
-
   if (loading && !data) return null;
   if (!data) return null;
 
-  const { arrivals = [], departures = [], finances } = data;
+  const { arrivals = [], departures = [], finances, playerFinances = {} } = data;
   if (arrivals.length === 0 && departures.length === 0) return null;
 
   return (
-    <section>
-      <button
-        type="button"
-        onClick={() => setOpen((v) => !v)}
-        aria-expanded={open}
-        className="flex items-center gap-2 mb-2 w-full text-left group select-none"
-      >
-        <LabelTiny className="group-hover:text-gray-300 transition-colors">
-          Transfers
-        </LabelTiny>
-        <span className="text-[10px] text-gray-500 ml-1">
-          {arrivals.length} in · {departures.length} out
-        </span>
-        <span
-          aria-hidden="true"
-          className={
-            'ml-auto text-gray-500 text-[10px] transition-transform duration-150 ' +
-            (open ? 'rotate-180' : '')
-          }
-        >
-          ▾
-        </span>
-      </button>
+    <section className="space-y-3">
+      <LabelTiny>
+        Transfer window · {arrivals.length} in · {departures.length} out
+      </LabelTiny>
 
-      {open && (
-        <div className="space-y-3">
-          {finances && <FinancesStrip finances={finances} />}
-          {arrivals.length > 0 && (
-            <TransfersList
-              title="Arrivals"
-              rows={arrivals}
-              shirtByName={shirtByName}
-              direction="in"
-            />
-          )}
-          {departures.length > 0 && (
-            <TransfersList
-              title="Departures"
-              rows={departures}
-              shirtByName={shirtByName}
-              direction="out"
-            />
-          )}
-        </div>
-      )}
+      {finances && <FinancesStrip finances={finances} />}
+
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+        {arrivals.length > 0 && (
+          <TransferColumn
+            title="Arrivals"
+            count={arrivals.length}
+            rows={arrivals}
+            direction="in"
+            shirtByName={shirtByName}
+            playerFinances={playerFinances}
+          />
+        )}
+        {departures.length > 0 && (
+          <TransferColumn
+            title="Departures"
+            count={departures.length}
+            rows={departures}
+            direction="out"
+            shirtByName={shirtByName}
+            playerFinances={playerFinances}
+          />
+        )}
+      </div>
     </section>
   );
 }
 
 function FinancesStrip({ finances }: { finances: Finances }) {
-  const netClass = finances.net > 0 ? 'text-rose-400' : 'text-emerald-400';
-  const netPrefix = finances.net > 0 ? '−' : '+';
-  // "net" in the API is `spent - received`. Positive = we spent more than
-  // we earned → loss. Negative = profit.
+  // finances.net = spent - received (positive = window cost us money).
+  const profit = finances.net < 0;
   const netAbs = Math.abs(finances.net);
+  const netClass = profit ? 'text-emerald-400' : 'text-rose-400';
+  const netPrefix = profit ? '+' : '−';
   return (
     <div className="grid grid-cols-3 gap-2">
       <SummaryTile label="Spent" value={formatMoney(finances.spent)} tone="loss" />
@@ -147,34 +135,47 @@ function SummaryTile({
   );
 }
 
-function TransfersList({
+function TransferColumn({
   title,
+  count,
   rows,
-  shirtByName,
   direction,
+  shirtByName,
+  playerFinances,
 }: {
   title: string;
+  count: number;
   rows: Transfer[];
-  shirtByName: Record<string, number>;
   direction: 'in' | 'out';
+  shirtByName: Record<string, number>;
+  playerFinances: Record<number, PlayerFinance>;
 }) {
+  const tint =
+    direction === 'in'
+      ? 'bg-emerald-500/[0.04] border-emerald-500/20'
+      : 'bg-rose-500/[0.04] border-rose-500/20';
+  const titleClass = direction === 'in' ? 'text-emerald-400' : 'text-rose-400';
+  const arrow = direction === 'in' ? '↓' : '↑';
+
   return (
-    <div>
-      <LabelTiny className="mb-1.5">
-        {title} · {rows.length}
-      </LabelTiny>
-      <KpiTile noPadding className="overflow-hidden">
-        <ul className="divide-y divide-[#1f2030]">
-          {rows.map((t) => (
-            <TransferRow
-              key={t.id}
-              transfer={t}
-              shirt={shirtByName[t.name] ?? null}
-              direction={direction}
-            />
-          ))}
-        </ul>
-      </KpiTile>
+    <div className={`rounded-xl border p-3 ${tint}`}>
+      <p
+        className={`text-[10px] uppercase tracking-widest font-semibold mb-2 flex items-center gap-1.5 ${titleClass}`}
+      >
+        <span aria-hidden="true">{arrow}</span>
+        {title} ({count})
+      </p>
+      <ul className="space-y-1.5">
+        {rows.map((t) => (
+          <TransferRow
+            key={t.id}
+            transfer={t}
+            shirt={shirtByName[t.name] ?? null}
+            direction={direction}
+            playerFinance={playerFinances[t.player_id]}
+          />
+        ))}
+      </ul>
     </div>
   );
 }
@@ -183,83 +184,55 @@ function TransferRow({
   transfer,
   shirt,
   direction,
+  playerFinance,
 }: {
   transfer: Transfer;
   shirt: number | null;
   direction: 'in' | 'out';
+  playerFinance: PlayerFinance | undefined;
   key?: React.Key;
 }) {
-  const typeTone = transferTypeTone(transfer.transfer_type);
+  const connector = direction === 'in' ? 'from' : '→';
+  const profit = playerFinance && (playerFinance.spent > 0 || playerFinance.received > 0);
+  const profitPositive = profit && playerFinance.net >= 0;
+
   return (
-    <li className="grid grid-cols-[auto_1fr_auto] gap-3 px-3 py-2.5 items-center">
+    <li className="flex items-center gap-2 px-1.5 py-1 rounded hover:bg-white/[0.03] transition-colors min-w-0">
       <ShirtNumber number={shirt} size="sm" tone={direction === 'in' ? 'team' : 'muted'} />
 
-      <div className="min-w-0">
-        <div className="flex items-center gap-2 min-w-0">
-          <p className="text-sm text-white truncate font-medium">{transfer.name}</p>
+      <div className="min-w-0 flex-1">
+        <div className="flex items-center gap-1.5 min-w-0">
+          <span className="text-xs text-white font-medium truncate">{transfer.name}</span>
           {transfer.position && (
-            <span className="text-[10px] text-gray-500 shrink-0">
-              {transfer.position}
-            </span>
+            <span className="text-[9px] text-gray-500 shrink-0">{transfer.position}</span>
           )}
         </div>
-        <p className="text-[10px] text-gray-500 truncate mt-0.5">
-          <span
-            className={
-              'inline-block px-1.5 py-px rounded mr-1.5 text-[9px] uppercase tracking-wider font-semibold border ' +
-              typeTone
-            }
-          >
-            {transfer.transfer_type}
-          </span>
-          {transfer.club &&
-            (direction === 'in'
-              ? `from ${transfer.club}`
-              : `to ${transfer.club}`)}
+        <p className="text-[10px] text-gray-500 truncate mt-px">
+          {transfer.transfer_type}
+          {transfer.club ? ` ${connector} ${transfer.club}` : ''}
+          {transfer.fee ? ` · ${transfer.fee}` : ''}
         </p>
       </div>
 
-      <span
-        className={
-          'text-right text-sm font-bold tabular-nums shrink-0 ' +
-          feeTone(transfer.fee, direction)
-        }
-      >
-        {transfer.fee || '—'}
-      </span>
+      {profit && (
+        <span
+          className={
+            'text-[9px] font-bold shrink-0 px-1.5 py-0.5 rounded tabular-nums ' +
+            (profitPositive
+              ? 'text-emerald-400 bg-emerald-500/10'
+              : 'text-rose-400 bg-rose-500/10')
+          }
+          title={`Career P/L vs this club: spent ${formatMoney(playerFinance.spent)}, received ${formatMoney(playerFinance.received)}`}
+        >
+          {profitPositive ? '+' : '−'}
+          {formatMoney(Math.abs(playerFinance.net))}
+        </span>
+      )}
     </li>
   );
 }
 
 /* ─── Helpers ─────────────────────────────────────────────────────────── */
-
-function transferTypeTone(type: string): string {
-  switch (type) {
-    case 'Bought':
-      return 'bg-team-soft text-gray-200 border-team-border';
-    case 'Free':
-      return 'bg-emerald-500/10 text-emerald-300 border-emerald-500/30';
-    case 'Loan':
-    case 'Returned':
-      return 'bg-sky-500/10 text-sky-300 border-sky-500/30';
-    case 'Sold':
-      return 'bg-amber-500/10 text-amber-300 border-amber-500/30';
-    case 'Released':
-      return 'bg-rose-500/10 text-rose-300 border-rose-500/30';
-    case 'Loan Out':
-      return 'bg-sky-500/10 text-sky-300 border-sky-500/30';
-    case 'Retired':
-      return 'bg-gray-500/10 text-gray-300 border-gray-500/30';
-    default:
-      return 'bg-gray-500/10 text-gray-300 border-gray-500/30';
-  }
-}
-
-function feeTone(fee: string | null, direction: 'in' | 'out'): string {
-  if (!fee) return 'text-gray-500';
-  if (/free/i.test(fee)) return 'text-emerald-400';
-  return direction === 'in' ? 'text-rose-300' : 'text-emerald-300';
-}
 
 function formatMoney(amount: number): string {
   if (!amount || amount <= 0) return '€0';
