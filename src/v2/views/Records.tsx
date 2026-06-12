@@ -7,6 +7,7 @@ import {
   CollapseControls,
 } from '../components/CollapsibleSection';
 import { useCollapseGroup } from '../hooks/useCollapseGroup';
+import { HofManagerSheet } from './HofManagerSheet';
 
 /* ──────────────────────────────────────────────────────────────────────────
    Records — the all-time view of a save. Career hero, trophy cabinet,
@@ -90,7 +91,7 @@ export function Records({ saveId, teamName }: RecordsProps) {
   const hofUrl = teamName
     ? `/api/hall-of-fame/${encodeURIComponent(teamName)}?saveId=${saveId}`
     : null;
-  const { data: hof } = useFetch<HofResponse>(hofUrl, {
+  const { data: hof, refetch: refetchHof } = useFetch<HofResponse>(hofUrl, {
     persistKey: hofUrl ?? undefined,
   });
 
@@ -125,11 +126,13 @@ export function Records({ saveId, teamName }: RecordsProps) {
   return (
     <RecordsBody
       teamName={teamName}
+      saveId={saveId}
       career={career ?? null}
       comparison={comparison}
       totalMatches={totalMatches}
       winRate={winRate}
       ageRecords={hof?.ageRecords ?? null}
+      onHofChanged={refetchHof}
     />
   );
 }
@@ -144,27 +147,43 @@ const RECORDS_SECTION_IDS = [
 
 function RecordsBody({
   teamName,
+  saveId,
   career,
   comparison,
   totalMatches,
   winRate,
   ageRecords,
+  onHofChanged,
 }: {
   teamName: string | null;
+  saveId: number;
   career: CareerStats | null;
   comparison: CompareSummary;
   totalMatches: number;
   winRate: number;
   ageRecords: AgeRecord[] | null;
+  onHofChanged: () => void;
 }) {
   const group = useCollapseGroup('records', RECORDS_SECTION_IDS);
+  const [hofOpen, setHofOpen] = React.useState(false);
 
   return (
     <div className="max-w-6xl mx-auto px-3 md:px-6 py-4 md:py-6 space-y-4 md:space-y-5">
-      <CollapseControls
-        onExpandAll={group.expandAll}
-        onCollapseAll={group.collapseAll}
-      />
+      <div className="flex items-center justify-end gap-1.5">
+        {teamName && (
+          <button
+            type="button"
+            onClick={() => setHofOpen(true)}
+            className="px-2 py-1 rounded-md bg-[#0a0a15] border border-[#1f2030] text-gray-400 hover:text-white hover:border-[#2a2a3a] text-[10px] uppercase tracking-widest font-semibold"
+          >
+            Hall of Fame
+          </button>
+        )}
+        <CollapseControls
+          onExpandAll={group.expandAll}
+          onCollapseAll={group.collapseAll}
+        />
+      </div>
 
       {/* Career hero stays uncollapsed — it's the summary every other
           section drills into. */}
@@ -220,6 +239,16 @@ function RecordsBody({
       >
         <PlayingStyle style={comparison.style} />
       </CollapsibleSection>
+
+      {teamName && (
+        <HofManagerSheet
+          open={hofOpen}
+          teamName={teamName}
+          saveId={saveId}
+          onClose={() => setHofOpen(false)}
+          onChanged={onHofChanged}
+        />
+      )}
     </div>
   );
 }
