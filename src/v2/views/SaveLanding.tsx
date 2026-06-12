@@ -3,6 +3,7 @@ import { LabelTiny } from '@/src/components/ui/LabelTiny';
 import { useFetch } from '../hooks/useFetch';
 import { getTeamTheme, withAlpha } from '@/src/lib/theme';
 import type { Save } from '../types/api';
+import { ClubFormSheet } from './ClubFormSheet';
 
 /* ──────────────────────────────────────────────────────────────────────────
    SaveLanding — the cinematic splash for a save.
@@ -26,14 +27,25 @@ export type SaveLandingProps = {
   save: Save;
   onEnter: () => void;
   onBackToSaves: () => void;
+  /** Called after a successful "Switch club" so the parent can refetch /api/saves. */
+  onClubSwitched?: () => void;
 };
 
-export function SaveLanding({ save, onEnter, onBackToSaves }: SaveLandingProps) {
-  const { data: stats } = useFetch<SaveCareerStats>(`/api/saves/${save.id}/stats`, {
+export function SaveLanding({
+  save,
+  onEnter,
+  onBackToSaves,
+  onClubSwitched,
+}: SaveLandingProps) {
+  const {
+    data: stats,
+    refetch: refetchStats,
+  } = useFetch<SaveCareerStats>(`/api/saves/${save.id}/stats`, {
     persistKey: `landing:${save.id}`,
   });
   const theme = getTeamTheme(save.team_color);
   const initials = clubInitials(save.team_name ?? save.name);
+  const [switching, setSwitching] = React.useState(false);
 
   return (
     <main className="relative min-h-screen flex flex-col items-center justify-between px-5 py-6 text-center overflow-hidden">
@@ -106,10 +118,31 @@ export function SaveLanding({ save, onEnter, onBackToSaves }: SaveLandingProps) 
         >
           My Saves
         </button>
-        <p className="text-[10px] uppercase tracking-widest text-gray-600 pt-2">
+        <button
+          type="button"
+          onClick={() => setSwitching(true)}
+          className="text-[11px] text-gray-500 hover:text-white pt-1 transition-colors"
+        >
+          Switch club within this save →
+        </button>
+        <p className="text-[10px] uppercase tracking-widest text-gray-600 pt-1">
           FM Stats Tracker · V10 Beta
         </p>
       </div>
+
+      <ClubFormSheet
+        mode="switch-club"
+        open={switching}
+        saveId={save.id}
+        currentTeamName={save.team_name}
+        currentTeamColor={save.team_color}
+        onClose={() => setSwitching(false)}
+        onUpdated={() => {
+          setSwitching(false);
+          refetchStats();
+          onClubSwitched?.();
+        }}
+      />
     </main>
   );
 }

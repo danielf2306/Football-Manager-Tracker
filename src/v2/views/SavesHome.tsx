@@ -3,6 +3,7 @@ import { LabelTiny } from '@/src/components/ui/LabelTiny';
 import { EmptyState } from '@/src/components/ui/EmptyState';
 import { getTeamTheme, withAlpha } from '@/src/lib/theme';
 import type { Save } from '../types/api';
+import { ClubFormSheet } from './ClubFormSheet';
 
 /* ──────────────────────────────────────────────────────────────────────────
    SavesHome — the opening screen of V10.
@@ -25,39 +26,90 @@ export type SavesHomeProps = {
 };
 
 export function SavesHome({ saves, onOpenSave, onBack }: SavesHomeProps) {
+  const [creating, setCreating] = React.useState(false);
+
   return (
     <main className="max-w-6xl mx-auto px-3 md:px-6 py-6 md:py-8 pb-24">
-      <header className="mb-5 md:mb-6">
-        {onBack && (
-          <button
-            type="button"
-            onClick={onBack}
-            className="text-xs text-gray-400 hover:text-white mb-3 inline-flex items-center gap-1"
-          >
-            ← Back
-          </button>
-        )}
-        <LabelTiny>FM Tracker</LabelTiny>
-        <h1 className="text-xl md:text-2xl font-bold text-white">Your saves</h1>
-        <p className="text-xs md:text-sm text-gray-500 mt-1">
-          Pick a career to open it.
-        </p>
+      <header className="mb-5 md:mb-6 flex items-end justify-between gap-3">
+        <div className="min-w-0">
+          {onBack && (
+            <button
+              type="button"
+              onClick={onBack}
+              className="text-xs text-gray-400 hover:text-white mb-3 inline-flex items-center gap-1"
+            >
+              ← Back
+            </button>
+          )}
+          <LabelTiny>FM Tracker</LabelTiny>
+          <h1 className="text-xl md:text-2xl font-bold text-white">Your saves</h1>
+          <p className="text-xs md:text-sm text-gray-500 mt-1">
+            Pick a career to open it.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => setCreating(true)}
+          className="shrink-0 px-3 py-2 rounded-md team-bg text-sm text-white font-semibold hover:opacity-90"
+        >
+          + New save
+        </button>
       </header>
 
       {saves.length === 0 ? (
         <EmptyState
           icon={<span>📁</span>}
           title="No saves yet"
-          description="Create your first save in Version 9 — V10 save creation is coming soon."
+          description="Create your first save to start tracking matches and players."
+          cta={
+            <button
+              type="button"
+              onClick={() => setCreating(true)}
+              className="px-4 py-2 rounded-md team-bg text-sm text-white font-semibold"
+            >
+              + New save
+            </button>
+          }
         />
       ) : (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {saves.map((s) => (
             <SaveCard key={s.id} save={s} onOpen={() => onOpenSave(s.id)} />
           ))}
+          <NewSaveTile onClick={() => setCreating(true)} />
         </div>
       )}
+
+      <ClubFormSheet
+        mode="new-save"
+        open={creating}
+        onClose={() => setCreating(false)}
+        onCreated={(id) => {
+          setCreating(false);
+          onOpenSave(id);
+        }}
+      />
     </main>
+  );
+}
+
+function NewSaveTile({ onClick }: { onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="text-left rounded-2xl border-2 border-dashed border-[#1f2030] p-4 hover:border-[#2a2a3a] hover:bg-white/[0.02] transition-colors flex flex-col items-center justify-center gap-2 min-h-[140px] group"
+    >
+      <span className="w-10 h-10 rounded-xl bg-[#0a0a15] border border-[#1f2030] text-gray-400 group-hover:text-white text-2xl flex items-center justify-center leading-none">
+        +
+      </span>
+      <span className="text-sm font-semibold text-gray-300 group-hover:text-white">
+        New save
+      </span>
+      <span className="text-[11px] text-gray-500 text-center">
+        Start a new career
+      </span>
+    </button>
   );
 }
 

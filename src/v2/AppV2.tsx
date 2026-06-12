@@ -47,7 +47,7 @@ function readEntered(saveId: number | null): boolean {
 }
 
 export default function AppV2() {
-  const { data: saves, loading, error } = useFetch<Save[]>('/api/saves');
+  const { data: saves, loading, error, refetch: refetchSaves } = useFetch<Save[]>('/api/saves');
   const [activeSaveId, setActiveSaveId] = React.useState<number | null>(readStoredSaveId);
   const [entered, setEntered] = React.useState<boolean>(() => readEntered(readStoredSaveId()));
   // True only after the user explicitly taps "My Saves". Reset by picking
@@ -149,7 +149,10 @@ export default function AppV2() {
         {level === 'savesHome' && (
           <SavesHome
             saves={allSaves}
-            onOpenSave={pickSave}
+            onOpenSave={(id) => {
+              refetchSaves();
+              pickSave(id);
+            }}
             onBack={landingSave ? () => setShowingSavesGrid(false) : undefined}
           />
         )}
@@ -167,6 +170,7 @@ export default function AppV2() {
               persistEntered(landingSave.id);
             }}
             onBackToSaves={showSavesGrid}
+            onClubSwitched={refetchSaves}
           />
         )}
         {level === 'scope' && explicit && (
