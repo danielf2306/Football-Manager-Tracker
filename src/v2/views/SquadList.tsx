@@ -152,8 +152,6 @@ export const SquadList = React.memo(function SquadList({
 
   return (
     <div className="max-w-6xl mx-auto px-3 md:px-6 py-4 md:py-6 space-y-3 md:space-y-4">
-      <TransfersSection seasonId={seasonId} shirtByName={shirtByName} />
-
       {/* Role filter */}
       <div className="flex items-center gap-1.5 overflow-x-auto -mx-4 px-4 md:mx-0 md:px-0">
         {['All', ...Object.keys(ROLE_GROUPS)].map((r) => (
@@ -204,6 +202,8 @@ export const SquadList = React.memo(function SquadList({
           ))}
         </ul>
       </KpiTile>
+
+      <TransfersSection seasonId={seasonId} shirtByName={shirtByName} />
     </div>
   );
 });
