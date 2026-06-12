@@ -52,6 +52,8 @@ export type LeagueTableSectionProps = {
   /** Recent W/D/L for the user's team, oldest → newest. Limited to ~5 here. */
   userForm?: Array<'W' | 'D' | 'L'>;
   onSelectTeam?: (team: string) => void;
+  /** Render an "+ Upload" chip in the history picker that triggers this. */
+  onUploadSnapshot?: () => void;
 };
 
 export function LeagueTableSection({
@@ -60,6 +62,7 @@ export function LeagueTableSection({
   leagueName,
   userForm,
   onSelectTeam,
+  onUploadSnapshot,
 }: LeagueTableSectionProps) {
   const [showAll, setShowAll] = React.useState(false);
   // The snapshot the user has selected to view. null = follow the latest
@@ -107,7 +110,31 @@ export function LeagueTableSection({
     [qualByPosition],
   );
 
-  if (!active || active.entries.length === 0) return null;
+  if (!active || active.entries.length === 0) {
+    // When the season has nothing yet but the caller offered an upload
+    // trigger, surface an empty-state nudge so the user can seed the
+    // standings without leaving V10.
+    if (onUploadSnapshot) {
+      return (
+        <section className="mt-3 md:mt-4">
+          <LabelTiny className="mb-2">Standings</LabelTiny>
+          <KpiTile className="text-center">
+            <p className="text-xs text-gray-500 mb-3">
+              No standings uploaded for this season yet.
+            </p>
+            <button
+              type="button"
+              onClick={onUploadSnapshot}
+              className="px-4 py-2 rounded-md team-bg text-sm text-white font-semibold"
+            >
+              + Upload league table
+            </button>
+          </KpiTile>
+        </section>
+      );
+    }
+    return null;
+  }
 
   const isViewingLatest = latest != null && active.id === latest.id;
 
@@ -140,30 +167,42 @@ export function LeagueTableSection({
         )}
       </div>
 
-      {/* Snapshot history picker — appears only when there's more than one
-          upload to switch between. Latest is highlighted; clicking another
-          chip rewinds the table to that matchday. */}
-      {sortedSnapshots.length > 1 && (
+      {/* Snapshot history picker — chips for every uploaded standings, plus
+          an "+ Upload" chip when a callback is wired. Latest snapshot is
+          auto-highlighted; clicking another rewinds the table to that
+          matchday. */}
+      {(sortedSnapshots.length > 1 || onUploadSnapshot) && (
         <div className="flex items-center gap-1.5 overflow-x-auto -mx-3 px-3 md:mx-0 md:px-0 mb-2">
-          {sortedSnapshots.map((s) => {
-            const isActive = s.id === active.id;
-            return (
-              <button
-                key={s.id}
-                type="button"
-                onClick={() => setSelectedSnapshotId(s.id)}
-                className={
-                  'shrink-0 px-2 py-1 rounded-md text-[10px] font-semibold uppercase tracking-wider border ' +
-                  (isActive
-                    ? 'team-bg-soft team-text team-border'
-                    : 'bg-[#0a0a15] text-gray-400 border-[#1f2030] hover:text-white hover:border-[#2a2a3a]')
-                }
-                title={s.label ?? `Matchday ${s.matches_played_at_upload}`}
-              >
-                MD {s.matches_played_at_upload}
-              </button>
-            );
-          })}
+          {sortedSnapshots.length > 1 &&
+            sortedSnapshots.map((s) => {
+              const isActive = s.id === active.id;
+              return (
+                <button
+                  key={s.id}
+                  type="button"
+                  onClick={() => setSelectedSnapshotId(s.id)}
+                  className={
+                    'shrink-0 px-2 py-1 rounded-md text-[10px] font-semibold uppercase tracking-wider border ' +
+                    (isActive
+                      ? 'team-bg-soft team-text team-border'
+                      : 'bg-[#0a0a15] text-gray-400 border-[#1f2030] hover:text-white hover:border-[#2a2a3a]')
+                  }
+                  title={s.label ?? `Matchday ${s.matches_played_at_upload}`}
+                >
+                  MD {s.matches_played_at_upload}
+                </button>
+              );
+            })}
+          {onUploadSnapshot && (
+            <button
+              type="button"
+              onClick={onUploadSnapshot}
+              className="shrink-0 px-2 py-1 rounded-md text-[10px] font-semibold uppercase tracking-wider border border-dashed border-[#2a2a3a] text-gray-400 hover:text-white hover:border-[#3a3a4a]"
+              title="Upload a new league table screenshot"
+            >
+              + Upload
+            </button>
+          )}
         </div>
       )}
 

@@ -12,6 +12,7 @@ import { Statistics } from './Statistics';
 import { Records } from './Records';
 import { TeamProfileSheet } from './TeamProfileSheet';
 import { UploadStatsSheet } from './UploadStatsSheet';
+import { UploadLeagueTableSheet } from './UploadLeagueTableSheet';
 import { SeasonManagerSheet } from './SeasonManagerSheet';
 import { CompareSeasonsSheet } from './CompareSeasonsSheet';
 import { useToast } from '../hooks/ToastProvider';
@@ -212,10 +213,9 @@ export function SaveScope({
   const leagueUrl = activeSeasonId
     ? `/api/seasons/${activeSeasonId}/league-tables`
     : null;
-  const { data: leagueTables } = useFetch<{ snapshots: LeagueSnapshot[] }>(
-    leagueUrl,
-    { persistKey: leagueUrl ?? undefined },
-  );
+  const { data: leagueTables, refetch: refetchLeagueTables } = useFetch<{
+    snapshots: LeagueSnapshot[];
+  }>(leagueUrl, { persistKey: leagueUrl ?? undefined });
 
   // Shirt numbers live on hall_of_fame — fetched per club name.
   const hofUrl = activeSave.team_name
@@ -307,6 +307,7 @@ export function SaveScope({
 
   // Upload-stats sheet — opened from the FAB on the Matches tab.
   const [uploadOpen, setUploadOpen] = React.useState(false);
+  const [leagueUploadOpen, setLeagueUploadOpen] = React.useState(false);
 
   const { showToast } = useToast();
 
@@ -367,6 +368,7 @@ export function SaveScope({
             onGoToMatches={() => switchTab('matches')}
             onSelectTeam={handleSelectTeam}
             leagueSnapshots={leagueTables?.snapshots ?? null}
+            onUploadLeagueTable={() => setLeagueUploadOpen(true)}
           />
         )}
         {tab === 'matches' && (
@@ -442,6 +444,14 @@ export function SaveScope({
           refetchStats();
           showToast({ tone: 'success', message: 'Matches added' });
         }}
+      />
+
+      <UploadLeagueTableSheet
+        open={leagueUploadOpen}
+        seasonId={activeSeasonId}
+        defaultMatchesPlayed={stats?.teamStats?.matches_played}
+        onClose={() => setLeagueUploadOpen(false)}
+        onUploaded={refetchLeagueTables}
       />
 
       <SeasonManagerSheet
