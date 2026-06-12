@@ -50,14 +50,17 @@ export function GoalPartnershipsSection({
   }
 
   const filtered = showAll ? pairs : pairs.filter((p) => p.goals >= MIN_GOALS_DEFAULT);
-  const hiddenCount = pairs.length - filtered.length;
+  // belowThresholdCount is computed from the raw pairs — independent of the
+  // current showAll state — so the "Show less" path stays visible once
+  // the user has expanded the list.
+  const belowThresholdCount = pairs.filter((p) => p.goals < MIN_GOALS_DEFAULT).length;
+  const canExpand = belowThresholdCount > 0;
 
   // Edge case: every pair is below the threshold → showing nothing would
   // feel broken, so fall back to the top 5 and let the user open "Show all".
   const visible = filtered.length === 0 ? pairs.slice(0, 5) : filtered;
 
   const totalAssistedGoals = pairs.reduce((sum, p) => sum + p.goals, 0);
-  const canExpand = hiddenCount > 0;
 
   return (
     <div className="space-y-2">
@@ -91,7 +94,7 @@ export function GoalPartnershipsSection({
             onClick={() => setShowAll((v) => !v)}
             className="text-gray-400 hover:text-white"
           >
-            {showAll ? 'Show less' : `Show all (+${hiddenCount})`}
+            {showAll ? 'Show less' : `Show all (+${belowThresholdCount})`}
           </button>
         )}
       </div>
