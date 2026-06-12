@@ -9,6 +9,7 @@ import { KpiTile } from '@/src/components/ui/KpiTile';
 import { LabelTiny } from '@/src/components/ui/LabelTiny';
 import { ConfirmDialog } from '@/src/components/ui/ConfirmDialog';
 import { useToast } from '../hooks/ToastProvider';
+import { ALL_KNOWN_COMPETITIONS } from '@/src/leagues';
 
 /* ──────────────────────────────────────────────────────────────────────────
    SeasonManagerSheet — create / end / reopen seasons from inside a save.
@@ -54,7 +55,13 @@ export type SeasonManagerSheetProps = {
   onCompare?: () => void;
 };
 
-type Mode = 'menu' | 'create' | 'end' | 'reopen';
+type Mode =
+  | 'menu'
+  | 'create'
+  | 'end'
+  | 'reopen'
+  | 'competitions'
+  | 'trophies';
 
 export function SeasonManagerSheet({
   open,
@@ -116,7 +123,11 @@ export function SeasonManagerSheet({
                   ? 'New season'
                   : mode === 'end'
                     ? 'End season'
-                    : 'Reopen season'}
+                    : mode === 'reopen'
+                      ? 'Reopen season'
+                      : mode === 'competitions'
+                        ? 'Competitions'
+                        : 'Trophies'}
             </SheetTitle>
             <SheetDescription>
               {mode === 'menu'
@@ -138,6 +149,8 @@ export function SeasonManagerSheet({
             onEnd={() => setMode('end')}
             onReopen={() => setMode('reopen')}
             onDelete={() => setConfirmingDelete(true)}
+            onEditCompetitions={() => setMode('competitions')}
+            onEditTrophies={() => setMode('trophies')}
             onCompare={
               onCompare
                 ? () => {
@@ -179,6 +192,28 @@ export function SeasonManagerSheet({
             }}
           />
         )}
+        {mode === 'competitions' && activeSeason && (
+          <CompetitionsForm
+            seasonId={activeSeason.id}
+            onCancel={() => setMode('menu')}
+            onSaved={() => {
+              showToast({ tone: 'success', message: 'Competitions saved' });
+              onChanged();
+              setMode('menu');
+            }}
+          />
+        )}
+        {mode === 'trophies' && activeSeason && (
+          <TrophiesForm
+            seasonId={activeSeason.id}
+            onCancel={() => setMode('menu')}
+            onSaved={() => {
+              showToast({ tone: 'success', message: 'Trophies updated' });
+              onChanged();
+              setMode('menu');
+            }}
+          />
+        )}
       </div>
 
       {activeSeason && (
@@ -207,6 +242,8 @@ function Menu({
   onEnd,
   onReopen,
   onDelete,
+  onEditCompetitions,
+  onEditTrophies,
   onCompare,
 }: {
   activeSeason: ActiveSeason | null;
@@ -216,6 +253,8 @@ function Menu({
   onEnd: () => void;
   onReopen: () => void;
   onDelete: () => void;
+  onEditCompetitions: () => void;
+  onEditTrophies: () => void;
   onCompare?: () => void;
 }) {
   return (
@@ -257,6 +296,24 @@ function Menu({
           icon="↺"
           onClick={onReopen}
           tone="warning"
+        />
+      )}
+
+      {activeSeason && (
+        <ActionRow
+          title="Edit competitions"
+          description="Pick which competitions this season includes — drives trophy + filter options."
+          icon="🏟"
+          onClick={onEditCompetitions}
+        />
+      )}
+
+      {activeSeason && (
+        <ActionRow
+          title="Manage trophies"
+          description="Add, edit, or remove the season's silverware and finishes."
+          icon="🏆"
+          onClick={onEditTrophies}
         />
       )}
 
@@ -605,4 +662,379 @@ function ordinal(n: number): string {
     default:
       return `${n}th`;
   }
+}
+
+/* ─── Competitions ────────────────────────────────────────────────────── */
+
+function CompetitionsForm({
+  seasonId,
+  onCancel,
+  onSaved,
+}: {
+  seasonId: number;
+  onCancel: () => void;
+  onSaved: () => void;
+}) {
+  const [selected, setSelected] = React.useState<Set<string>>(new Set());
+  const [loading, setLoading] = React.useState(true);
+  const [saving, setSaving] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
+  const [extra, setExtra] = React.useState('');
+
+  React.useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    fetch(`/api/seasons/${seasonId}/competitions`)
+      .then((r) => r.json())
+      .then((rows: Array<{ competition: string }>) => {
+        if (cancelled) return;
+        setSelected(new Set(rows.map((r) => r.competition)));
+        setLoading(false);
+      })
+      .catch(() => !cancelled && setLoading(false));
+    return () => {
+      cancelled = true;
+    };
+  }, [seasonId]);
+
+  const allOptions = React.useMemo(() => {
+    const set = new Set<string>(ALL_KNOWN_COMPETITIONS);
+    for (const c of selected) set.add(c); // include any non-canonical comps
+    return [...set].sort();
+  }, [selected]);
+
+  const toggle = (c: string) => {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(c)) next.delete(c);
+      else next.add(c);
+      return next;
+    });
+  };
+
+  const addExtra = () => {
+    const v = extra.trim();
+    if (!v) return;
+    setSelected((prev) => new Set(prev).add(v));
+    setExtra('');
+  };
+
+  const handleSave = async () => {
+    setSaving(true);
+    setError(null);
+    try {
+      const res = await fetch(`/api/seasons/${seasonId}/competitions`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ competitions: [...selected] }),
+      });
+      if (!res.ok) {
+        const j = await res.json().catch(() => ({}));
+        throw new Error(j.error || `HTTP ${res.status}`);
+      }
+      onSaved();
+    } catch (e: any) {
+      setError(e.message || 'Save failed');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="space-y-3">
+      <p className="text-xs text-gray-400">
+        Pick every competition that runs this season. Trophy results and the
+        match-filter chips both use this list.
+      </p>
+
+      {loading ? (
+        <p className="text-xs text-gray-500">Loading…</p>
+      ) : (
+        <div className="rounded-md border border-[#1f2030] bg-[#0a0a15] max-h-72 overflow-y-auto divide-y divide-[#1f2030]">
+          {allOptions.map((c) => (
+            <label
+              key={c}
+              className="flex items-center gap-2 px-3 py-2 cursor-pointer hover:bg-white/[0.03]"
+            >
+              <input
+                type="checkbox"
+                checked={selected.has(c)}
+                onChange={() => toggle(c)}
+                className="accent-[color:var(--team)]"
+              />
+              <span className="text-sm text-white">{c}</span>
+            </label>
+          ))}
+        </div>
+      )}
+
+      <div className="grid grid-cols-[1fr_auto] gap-2">
+        <input
+          type="text"
+          value={extra}
+          onChange={(e) => setExtra(e.target.value)}
+          placeholder="Add custom competition"
+          className="bg-[#0a0a15] border border-[#1f2030] rounded-md px-3 py-2 text-sm text-white focus:outline-none focus:border-[#2a2a3a]"
+        />
+        <button
+          type="button"
+          onClick={addExtra}
+          className="px-3 py-2 rounded-md bg-[#0a0a15] border border-[#1f2030] text-sm text-gray-300 hover:text-white hover:border-[#2a2a3a]"
+        >
+          Add
+        </button>
+      </div>
+
+      {error && (
+        <p className="text-xs text-rose-400 bg-rose-500/10 border border-rose-500/30 rounded-md px-3 py-2">
+          {error}
+        </p>
+      )}
+
+      <div className="flex gap-2 pt-1">
+        <button
+          type="button"
+          onClick={onCancel}
+          className="flex-1 px-3 py-2.5 rounded-md bg-[#0a0a15] border border-[#1f2030] text-sm text-gray-300 hover:text-white hover:border-[#2a2a3a]"
+        >
+          Back
+        </button>
+        <button
+          type="button"
+          onClick={handleSave}
+          disabled={saving}
+          className="flex-1 px-3 py-2.5 rounded-md team-bg text-sm text-white font-semibold disabled:opacity-50"
+        >
+          {saving ? 'Saving…' : 'Save'}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/* ─── Trophies ────────────────────────────────────────────────────────── */
+
+type SeasonTrophy = {
+  id: number;
+  competition: string;
+  result: string;
+  details: string | null;
+};
+
+const TROPHY_RESULTS: Array<{ value: string; label: string }> = [
+  { value: 'winner', label: 'Winner' },
+  { value: 'runner-up', label: 'Runner Up' },
+  { value: 'semi-final', label: 'Semi-final' },
+  { value: 'quarter-final', label: 'Quarter-final' },
+  { value: 'round-of-16', label: 'Round of 16' },
+  { value: 'playoff', label: 'Playoff' },
+  { value: 'group-stage', label: 'Group / League stage' },
+  { value: 'qualifying-round', label: 'Qualifying round' },
+  { value: 'qualified', label: 'Qualified' },
+  { value: 'not-qualified', label: 'Not qualified' },
+  { value: 'other', label: 'Other' },
+];
+
+function TrophiesForm({
+  seasonId,
+  onCancel,
+  onSaved,
+}: {
+  seasonId: number;
+  onCancel: () => void;
+  onSaved: () => void;
+}) {
+  const [trophies, setTrophies] = React.useState<SeasonTrophy[]>([]);
+  const [competitions, setCompetitions] = React.useState<string[]>([]);
+  const [loading, setLoading] = React.useState(true);
+  const [busy, setBusy] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
+
+  // Draft for the inline add row.
+  const [newCompetition, setNewCompetition] = React.useState('');
+  const [newResult, setNewResult] = React.useState('winner');
+  const [newDetails, setNewDetails] = React.useState('');
+
+  React.useEffect(() => {
+    let cancelled = false;
+    Promise.all([
+      fetch(`/api/seasons/${seasonId}/trophies`).then((r) => r.json()),
+      fetch(`/api/seasons/${seasonId}/competitions`).then((r) => r.json()),
+    ])
+      .then(([t, c]) => {
+        if (cancelled) return;
+        setTrophies(t as SeasonTrophy[]);
+        const comps = (c as Array<{ competition: string }>).map((x) => x.competition);
+        const merged = comps.length > 0 ? comps : ALL_KNOWN_COMPETITIONS;
+        setCompetitions(merged);
+        setNewCompetition(merged[0] ?? '');
+        setLoading(false);
+      })
+      .catch(() => !cancelled && setLoading(false));
+    return () => {
+      cancelled = true;
+    };
+  }, [seasonId]);
+
+  const handleAdd = async () => {
+    if (!newCompetition.trim() || !newResult || busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await fetch(`/api/seasons/${seasonId}/trophies`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          competition: newCompetition.trim(),
+          result: newResult,
+          details: newDetails.trim() || null,
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json.error || `HTTP ${res.status}`);
+      setTrophies(Array.isArray(json) ? (json as SeasonTrophy[]) : trophies);
+      setNewDetails('');
+    } catch (e: any) {
+      setError(e.message || 'Add failed');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleDelete = async (trophyId: number) => {
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await fetch(`/api/seasons/${seasonId}/trophies/${trophyId}`, {
+        method: 'DELETE',
+      });
+      if (!res.ok) {
+        const j = await res.json().catch(() => ({}));
+        throw new Error(j.error || `HTTP ${res.status}`);
+      }
+      setTrophies((prev) => prev.filter((t) => t.id !== trophyId));
+    } catch (e: any) {
+      setError(e.message || 'Delete failed');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="space-y-3">
+      <p className="text-xs text-gray-400">
+        Record how each competition finished. Wins surface in the Records
+        cabinet and the dashboard trophies strip.
+      </p>
+
+      {loading ? (
+        <p className="text-xs text-gray-500">Loading…</p>
+      ) : trophies.length === 0 ? (
+        <p className="text-xs text-gray-500 italic">No trophies recorded yet.</p>
+      ) : (
+        <ul className="divide-y divide-[#1f2030] rounded-md border border-[#1f2030] bg-[#0a0a15]">
+          {trophies.map((t) => (
+            <li
+              key={t.id}
+              className="flex items-center gap-2 px-3 py-2"
+            >
+              <div className="min-w-0 flex-1">
+                <p className="text-sm text-white truncate font-semibold">
+                  {t.competition}
+                </p>
+                <p className="text-[11px] text-gray-500 truncate">
+                  {labelForResult(t.result)}
+                  {t.details ? ` · ${t.details}` : ''}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => handleDelete(t.id)}
+                aria-label="Remove trophy"
+                className="w-7 h-7 rounded-md bg-rose-500/10 border border-rose-500/30 text-rose-300 hover:text-white hover:bg-rose-500/20 text-xs"
+              >
+                ✕
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <div className="space-y-2 rounded-md border border-dashed border-[#2a2a3a] p-3">
+        <p className="text-[10px] uppercase tracking-widest text-gray-500 font-semibold">
+          Add trophy
+        </p>
+        <select
+          value={newCompetition}
+          onChange={(e) => setNewCompetition(e.target.value)}
+          className="w-full bg-[#0a0a15] border border-[#1f2030] rounded-md px-3 py-2 text-sm text-white focus:outline-none focus:border-[#2a2a3a]"
+        >
+          {competitions.map((c) => (
+            <option key={c} value={c} className="bg-[#0a0a15]">
+              {c}
+            </option>
+          ))}
+        </select>
+        <select
+          value={newResult}
+          onChange={(e) => setNewResult(e.target.value)}
+          className="w-full bg-[#0a0a15] border border-[#1f2030] rounded-md px-3 py-2 text-sm text-white focus:outline-none focus:border-[#2a2a3a]"
+        >
+          {TROPHY_RESULTS.map((r) => (
+            <option key={r.value} value={r.value} className="bg-[#0a0a15]">
+              {r.label}
+            </option>
+          ))}
+        </select>
+        <input
+          type="text"
+          value={newDetails}
+          onChange={(e) => setNewDetails(e.target.value)}
+          placeholder="Details (optional, e.g. final vs X)"
+          className="w-full bg-[#0a0a15] border border-[#1f2030] rounded-md px-3 py-2 text-sm text-white focus:outline-none focus:border-[#2a2a3a]"
+        />
+        <button
+          type="button"
+          onClick={handleAdd}
+          disabled={busy || !newCompetition}
+          className="w-full px-3 py-2 rounded-md team-bg text-sm text-white font-semibold disabled:opacity-50"
+        >
+          {busy ? 'Working…' : '+ Add trophy'}
+        </button>
+      </div>
+
+      {error && (
+        <p className="text-xs text-rose-400 bg-rose-500/10 border border-rose-500/30 rounded-md px-3 py-2">
+          {error}
+        </p>
+      )}
+
+      <div className="flex gap-2 pt-1">
+        <button
+          type="button"
+          onClick={onCancel}
+          className="flex-1 px-3 py-2.5 rounded-md bg-[#0a0a15] border border-[#1f2030] text-sm text-gray-300 hover:text-white hover:border-[#2a2a3a]"
+        >
+          Back
+        </button>
+        <button
+          type="button"
+          onClick={onSaved}
+          className="flex-1 px-3 py-2.5 rounded-md team-bg text-sm text-white font-semibold"
+        >
+          Done
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function labelForResult(value: string): string {
+  const known = TROPHY_RESULTS.find((r) => r.value === value);
+  if (known) return known.label;
+  // Server also stores legacy "position-1" / "position-2" tokens.
+  if (value === 'position-1') return 'Winner';
+  if (value === 'position-2') return 'Runner Up';
+  return value;
 }
