@@ -5,7 +5,7 @@ import type { Save } from './types/api';
 import { SavesHome } from './views/SavesHome';
 import { SaveLanding } from './views/SaveLanding';
 import { SaveScope } from './views/SaveScope';
-import { applyStoredTheme } from './views/SettingsSheet';
+import { SettingsSheet, applyStoredTheme } from './views/SettingsSheet';
 
 // Apply the saved theme as early as possible so the first paint matches the
 // user's preference instead of flashing dark → light.
@@ -148,6 +148,9 @@ export default function AppV2() {
           ? 'scope'
           : 'landing';
 
+  const [settingsOpen, setSettingsOpen] = React.useState(false);
+  const openSettings = React.useCallback(() => setSettingsOpen(true), []);
+
   return (
     <ThemeProvider primaryColor={landingSave?.team_color ?? null}>
       <div className="min-h-screen bg-[#07070d] text-gray-100">
@@ -159,11 +162,13 @@ export default function AppV2() {
               pickSave(id);
             }}
             onBack={landingSave ? () => setShowingSavesGrid(false) : undefined}
+            onOpenSettings={openSettings}
           />
         )}
         {level === 'landing' && landingSave && (
           <SaveLanding
             save={landingSave}
+            onOpenSettings={openSettings}
             onEnter={() => {
               if (!explicit) {
                 // Promote the default-shown save to the active id when the
@@ -184,8 +189,11 @@ export default function AppV2() {
             activeSave={explicit}
             onActiveSaveChange={switchSaveInScope}
             onBackToHome={goToLanding}
+            onOpenSettings={openSettings}
           />
         )}
+
+        <SettingsSheet open={settingsOpen} onClose={() => setSettingsOpen(false)} />
       </div>
     </ThemeProvider>
   );

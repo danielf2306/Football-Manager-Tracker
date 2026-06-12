@@ -4,7 +4,6 @@ import { EmptyState } from '@/src/components/ui/EmptyState';
 import { getTeamTheme, withAlpha } from '@/src/lib/theme';
 import type { Save } from '../types/api';
 import { ClubFormSheet } from './ClubFormSheet';
-import { SettingsSheet } from './SettingsSheet';
 
 /* ──────────────────────────────────────────────────────────────────────────
    SavesHome — the opening screen of V10.
@@ -24,11 +23,11 @@ export type SavesHomeProps = {
    * state where there's nothing to go back to.
    */
   onBack?: () => void;
+  onOpenSettings?: () => void;
 };
 
-export function SavesHome({ saves, onOpenSave, onBack }: SavesHomeProps) {
+export function SavesHome({ saves, onOpenSave, onBack, onOpenSettings }: SavesHomeProps) {
   const [creating, setCreating] = React.useState(false);
-  const [settingsOpen, setSettingsOpen] = React.useState(false);
 
   return (
     <main className="max-w-6xl mx-auto px-3 md:px-6 py-6 md:py-8 pb-24">
@@ -50,15 +49,17 @@ export function SavesHome({ saves, onOpenSave, onBack }: SavesHomeProps) {
           </p>
         </div>
         <div className="flex items-center gap-2 shrink-0">
-          <button
-            type="button"
-            onClick={() => setSettingsOpen(true)}
-            aria-label="Settings"
-            title="Settings"
-            className="w-9 h-9 rounded-md bg-[#0a0a15] border border-[#1f2030] text-gray-400 hover:text-white hover:border-[#2a2a3a] flex items-center justify-center text-base"
-          >
-            ⚙
-          </button>
+          {onOpenSettings && (
+            <button
+              type="button"
+              onClick={onOpenSettings}
+              aria-label="Settings"
+              title="Settings"
+              className="w-9 h-9 rounded-md bg-[#0a0a15] border border-[#1f2030] text-gray-400 hover:text-white hover:border-[#2a2a3a] flex items-center justify-center text-base"
+            >
+              ⚙
+            </button>
+          )}
           <button
             type="button"
             onClick={() => setCreating(true)}
@@ -103,7 +104,6 @@ export function SavesHome({ saves, onOpenSave, onBack }: SavesHomeProps) {
         }}
       />
 
-      <SettingsSheet open={settingsOpen} onClose={() => setSettingsOpen(false)} />
     </main>
   );
 }

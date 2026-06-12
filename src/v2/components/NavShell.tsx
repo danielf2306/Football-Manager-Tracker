@@ -37,6 +37,8 @@ export type NavShellProps = {
   active: NavTab;
   onTabChange: (next: NavTab) => void;
   onBackToHome: () => void;
+  /** Opens the app-wide Settings sheet — owned by AppV2. */
+  onOpenSettings?: () => void;
   children: React.ReactNode;
 };
 
@@ -47,6 +49,7 @@ export function NavShell({
   active,
   onTabChange,
   onBackToHome,
+  onOpenSettings,
   children,
 }: NavShellProps) {
   return (
@@ -77,6 +80,17 @@ export function NavShell({
           </div>
           {pickers && (
             <div className="hidden md:flex items-center gap-2">{pickers}</div>
+          )}
+          {onOpenSettings && (
+            <button
+              type="button"
+              onClick={onOpenSettings}
+              aria-label="Settings"
+              title="Settings"
+              className="shrink-0 w-8 h-8 md:w-9 md:h-9 rounded-lg bg-[#0a0a15] border border-[#1f2030] text-gray-400 hover:text-white hover:border-[#2a2a3a] flex items-center justify-center text-base"
+            >
+              ⚙
+            </button>
           )}
         </div>
 
