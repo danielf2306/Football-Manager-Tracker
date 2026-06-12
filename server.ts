@@ -6839,12 +6839,23 @@ app.get('/api/seasons/:id/goal-partnerships/:scorerId/:assisterId', async (req, 
   }
 });
 
-// Cross-season player comparison
+// Cross-season player comparison. Scoped to a single save when `saveId` is
+// provided (recommended — without it the player's seasons from every save
+// they ever appeared in get mixed together).
 app.get('/api/players/:name/seasons', async (req, res) => {
   const playerName = decodeURIComponent(req.params.name);
+  const saveId = req.query.saveId ? Number(req.query.saveId) : null;
   try {
     const player = await db.get('SELECT id FROM players WHERE name = ?', playerName) as any;
     if (!player) return res.status(404).json({ error: 'Player not found' });
+
+    // Save-scoped join via tenures so a player who's appeared in multiple
+    // saves (same name, same player_id) only contributes the seasons
+    // belonging to the active save.
+    const saveScope = saveId
+      ? 'JOIN tenures t ON s.tenure_id = t.id WHERE t.save_id = ? AND mps.player_id = ?'
+      : 'WHERE mps.player_id = ?';
+    const params = saveId ? [saveId, player.id] : [player.id];
 
     const seasonStats = await db.all(`
       SELECT s.id as season_id, s.name as season_name,
@@ -6855,17 +6866,26 @@ app.get('/api/players/:name/seasons', async (req, res) => {
       FROM match_player_stats mps
       JOIN matches m ON mps.match_id = m.id
       JOIN seasons s ON m.season_id = s.id
-      WHERE mps.player_id = ?
-      GROUP BY s.id
+      ${saveScope}
+      GROUP BY s.id, s.name, s.created_at
       ORDER BY s.created_at ASC
-    `, player.id);
+    `, ...params);
 
+    // PostgreSQL returns COUNT / SUM as strings (bigint / numeric). Coerce
+    // every aggregate to a real number so the frontend can math on them
+    // without accidental string concatenation.
     res.json({
       playerName,
       playerId: player.id,
       seasons: seasonStats.map((s: any) => ({
-        ...s,
-        avg_rating: s.avg_rating ? Number(s.avg_rating.toFixed(2)) : null,
+        season_id: s.season_id,
+        season_name: s.season_name,
+        matches: Number(s.matches) || 0,
+        goals: Number(s.goals) || 0,
+        assists: Number(s.assists) || 0,
+        yellow_cards: Number(s.yellow_cards) || 0,
+        red_cards: Number(s.red_cards) || 0,
+        avg_rating: s.avg_rating != null ? Number(Number(s.avg_rating).toFixed(2)) : null,
       })),
     });
   } catch (error: any) {

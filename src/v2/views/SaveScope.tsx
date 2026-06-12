@@ -348,6 +348,7 @@ export function SaveScope({
           <SquadList
             players={stats?.playerStats ?? []}
             shirtByName={shirtByName}
+            saveId={activeSave.id}
             onSelectPlayer={handleSelectPlayer}
           />
         )}
@@ -376,7 +377,11 @@ export function SaveScope({
         onMatchUpdated={refetchStats}
       />
 
-      <PlayerProfileSheet player={selectedPlayer} onClose={handleClearPlayer} />
+      <PlayerProfileSheet
+        player={selectedPlayer}
+        saveId={activeSave.id}
+        onClose={handleClearPlayer}
+      />
 
       <TeamProfileSheet
         teamName={selectedTeam}

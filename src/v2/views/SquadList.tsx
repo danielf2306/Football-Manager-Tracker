@@ -49,12 +49,15 @@ function readStored<T extends string>(key: string, allowed: ReadonlyArray<T>, fa
 export type SquadListProps = {
   players: SquadPlayer[];
   shirtByName: Record<string, number>;
+  /** Active save — used to scope the per-player seasons prefetch. */
+  saveId: number;
   onSelectPlayer?: (player: SquadPlayer) => void;
 };
 
 export const SquadList = React.memo(function SquadList({
   players,
   shirtByName,
+  saveId,
   onSelectPlayer,
 }: SquadListProps) {
   // Sort + role filter persist across sessions — see #373 feedback.
@@ -107,7 +110,7 @@ export const SquadList = React.memo(function SquadList({
       const batch = names.slice(i, i + 2);
       i += 2;
       for (const name of batch) {
-        prefetchFetch(`/api/players/${encodeURIComponent(name)}/seasons`);
+        prefetchFetch(`/api/players/${encodeURIComponent(name)}/seasons?saveId=${saveId}`);
       }
       handle = idle(tick);
     };
@@ -189,6 +192,7 @@ export const SquadList = React.memo(function SquadList({
               key={p.id}
               player={p}
               shirtByName={shirtByName}
+              saveId={saveId}
               onSelect={onSelectPlayer ? () => onSelectPlayer(p) : undefined}
             />
           ))}
@@ -224,10 +228,12 @@ function SortTab({
 function PlayerRow({
   player,
   shirtByName,
+  saveId,
   onSelect,
 }: {
   player: SquadPlayer;
   shirtByName: Record<string, number>;
+  saveId: number;
   onSelect?: () => void;
   key?: React.Key;
 }) {
@@ -239,7 +245,7 @@ function PlayerRow({
   // browser's per-origin connection pool and queueing the real click
   // behind a pile of stale requests.
   const prefetch = onSelect
-    ? () => prefetchFetch(`/api/players/${encodeURIComponent(player.name)}/seasons`)
+    ? () => prefetchFetch(`/api/players/${encodeURIComponent(player.name)}/seasons?saveId=${saveId}`)
     : undefined;
 
   return (
