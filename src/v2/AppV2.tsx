@@ -5,6 +5,11 @@ import type { Save } from './types/api';
 import { SavesHome } from './views/SavesHome';
 import { SaveLanding } from './views/SaveLanding';
 import { SaveScope } from './views/SaveScope';
+import { applyStoredTheme } from './views/SettingsSheet';
+
+// Apply the saved theme as early as possible so the first paint matches the
+// user's preference instead of flashing dark → light.
+applyStoredTheme();
 
 /* ──────────────────────────────────────────────────────────────────────────
    AppV2 — entry point for the redesigned UI.

@@ -1,0 +1,190 @@
+import * as React from 'react';
+import {
+  Sheet,
+  SheetTitle,
+  SheetDescription,
+  SheetCloseButton,
+} from '@/src/components/ui/Sheet';
+import { LabelTiny } from '@/src/components/ui/LabelTiny';
+
+/* ──────────────────────────────────────────────────────────────────────────
+   SettingsSheet — app-wide preferences and maintenance actions for V10.
+
+   Currently exposes:
+   - Theme: dark / light. Writes data-theme on <html>, which the CSS in
+     src/index.css already keys off, so every screen flips together.
+   - Clear cache: wipes all stale-while-revalidate entries from
+     localStorage (everything written under "fm-v10-cache:") and the
+     in-memory caches by hard-reloading. Handy after the user fixes data
+     in V9 and wants V10 to refetch immediately.
+   - About: version + a short note.
+   ────────────────────────────────────────────────────────────────────── */
+
+const THEME_KEY = 'fm-v10-theme';
+const CACHE_PREFIX = 'fm-v10-cache:';
+type Theme = 'dark' | 'light';
+
+export function applyStoredTheme(): void {
+  // Called once at boot from AppV2 so the saved theme is applied before the
+  // first paint. Safe in non-browser contexts because it short-circuits.
+  if (typeof document === 'undefined') return;
+  try {
+    const stored = localStorage.getItem(THEME_KEY);
+    const theme: Theme = stored === 'light' ? 'light' : 'dark';
+    document.documentElement.setAttribute('data-theme', theme);
+  } catch {
+    /* ignore */
+  }
+}
+
+export type SettingsSheetProps = {
+  open: boolean;
+  onClose: () => void;
+};
+
+export function SettingsSheet({ open, onClose }: SettingsSheetProps) {
+  const [theme, setTheme] = React.useState<Theme>(() => readTheme());
+  const [cleared, setCleared] = React.useState(false);
+
+  React.useEffect(() => {
+    if (!open) setCleared(false);
+  }, [open]);
+
+  const handleThemeChange = (next: Theme) => {
+    setTheme(next);
+    document.documentElement.setAttribute('data-theme', next);
+    try {
+      localStorage.setItem(THEME_KEY, next);
+    } catch {
+      /* ignore */
+    }
+  };
+
+  const handleClearCache = () => {
+    try {
+      const keys: string[] = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k && k.startsWith(CACHE_PREFIX)) keys.push(k);
+      }
+      for (const k of keys) localStorage.removeItem(k);
+    } catch {
+      /* ignore */
+    }
+    setCleared(true);
+    // Hard reload to drop the in-memory caches too. The user already opened
+    // settings on purpose, so a refresh is the expected outcome.
+    setTimeout(() => window.location.reload(), 250);
+  };
+
+  return (
+    <Sheet
+      open={open}
+      onClose={onClose}
+      desktopWidth={460}
+      ariaLabel="Settings"
+      header={
+        <>
+          <div className="min-w-0">
+            <SheetTitle>Settings</SheetTitle>
+            <SheetDescription>Preferences and maintenance.</SheetDescription>
+          </div>
+          <SheetCloseButton>✕</SheetCloseButton>
+        </>
+      }
+    >
+      <div className="p-4 space-y-5">
+        <section>
+          <LabelTiny className="mb-2">Theme</LabelTiny>
+          <div className="grid grid-cols-2 gap-2">
+            <ThemeButton
+              label="Dark"
+              icon="🌑"
+              active={theme === 'dark'}
+              onClick={() => handleThemeChange('dark')}
+            />
+            <ThemeButton
+              label="Light"
+              icon="🌕"
+              active={theme === 'light'}
+              onClick={() => handleThemeChange('light')}
+            />
+          </div>
+        </section>
+
+        <section>
+          <LabelTiny className="mb-2">Maintenance</LabelTiny>
+          <div className="rounded-lg bg-[#0a0a15] border border-[#1f2030] p-3 space-y-3">
+            <div>
+              <p className="text-sm text-white font-semibold">Clear local cache</p>
+              <p className="text-[11px] text-gray-500 mt-0.5">
+                Wipes the stale-while-revalidate cache so the next load fetches
+                everything fresh from the server. The page will reload.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={handleClearCache}
+              disabled={cleared}
+              className="w-full px-3 py-2 rounded-md bg-rose-500/10 border border-rose-500/40 text-rose-300 hover:text-white hover:bg-rose-500/20 text-sm font-semibold disabled:opacity-50"
+            >
+              {cleared ? 'Clearing & reloading…' : 'Clear cache'}
+            </button>
+          </div>
+        </section>
+
+        <section>
+          <LabelTiny className="mb-2">About</LabelTiny>
+          <div className="rounded-lg bg-[#0a0a15] border border-[#1f2030] p-3">
+            <p className="text-sm text-white font-semibold">FM Stats Tracker</p>
+            <p className="text-[11px] text-gray-500 mt-0.5">
+              V10 Beta — track Football Manager seasons, players, and matches.
+            </p>
+            <p className="text-[10px] text-gray-600 mt-2 uppercase tracking-widest">
+              Need V9? Toggle versions from the home screen.
+            </p>
+          </div>
+        </section>
+      </div>
+    </Sheet>
+  );
+}
+
+function ThemeButton({
+  label,
+  icon,
+  active,
+  onClick,
+}: {
+  label: string;
+  icon: string;
+  active: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={active}
+      className={
+        'flex items-center justify-center gap-2 px-3 py-3 rounded-lg border text-sm font-semibold transition-colors ' +
+        (active
+          ? 'team-bg-soft team-text team-border'
+          : 'bg-[#0a0a15] border-[#1f2030] text-gray-400 hover:text-white hover:border-[#2a2a3a]')
+      }
+    >
+      <span aria-hidden="true">{icon}</span>
+      {label}
+    </button>
+  );
+}
+
+function readTheme(): Theme {
+  try {
+    const raw = localStorage.getItem(THEME_KEY);
+    if (raw === 'light') return 'light';
+  } catch {
+    /* ignore */
+  }
+  return 'dark';
+}
