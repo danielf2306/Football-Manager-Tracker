@@ -13,6 +13,7 @@ import { Records } from './Records';
 import { TeamProfileSheet } from './TeamProfileSheet';
 import { UploadStatsSheet } from './UploadStatsSheet';
 import { SeasonManagerSheet } from './SeasonManagerSheet';
+import { CompareSeasonsSheet } from './CompareSeasonsSheet';
 
 /* ──────────────────────────────────────────────────────────────────────────
    SaveScope — the in-save shell. Owns:
@@ -31,6 +32,7 @@ const SEASON_KEY = (saveId: number) => `fm-v10-active-season-${saveId}`;
 type SeasonSummary = {
   id: number;
   name: string;
+  team_color?: string | null;
   is_ended?: number | null;
   league_position?: number | null;
 };
@@ -160,6 +162,8 @@ export function SaveScope({
   const { data: seasons, refetch: refetchSeasons } = useFetch<SeasonSummary[]>(seasonsUrl);
   // Sheet for create / end / reopen season actions.
   const [seasonManagerOpen, setSeasonManagerOpen] = React.useState(false);
+  // Side-by-side season comparison sheet.
+  const [compareOpen, setCompareOpen] = React.useState(false);
   const [activeSeasonId, setActiveSeasonId] = React.useState<number | null>(() =>
     readStoredSeason(activeSave.id)
   );
@@ -434,11 +438,20 @@ export function SaveScope({
         }}
         activeSeason={activeSeason}
         existingSeasonNames={(seasons ?? []).map((s) => s.name)}
+        totalSeasonCount={seasons?.length ?? 0}
         onClose={() => setSeasonManagerOpen(false)}
         onChanged={(createdId) => {
           refetchSeasons();
           if (createdId) setActiveSeasonId(createdId);
         }}
+        onCompare={() => setCompareOpen(true)}
+      />
+
+      <CompareSeasonsSheet
+        open={compareOpen}
+        seasons={seasons ?? []}
+        defaultSelectedId={activeSeasonId}
+        onClose={() => setCompareOpen(false)}
       />
     </>
   );
