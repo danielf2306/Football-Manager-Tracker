@@ -6,6 +6,7 @@ import { SavesHome } from './views/SavesHome';
 import { SaveLanding } from './views/SaveLanding';
 import { SaveScope } from './views/SaveScope';
 import { SettingsSheet, applyStoredTheme } from './views/SettingsSheet';
+import { ToastProvider } from './hooks/ToastProvider';
 
 // Apply the saved theme as early as possible so the first paint matches the
 // user's preference instead of flashing dark → light.
@@ -158,7 +159,8 @@ export default function AppV2() {
 
   return (
     <ThemeProvider primaryColor={landingSave?.team_color ?? null}>
-      <div className="min-h-screen bg-[#07070d] text-gray-100">
+      <ToastProvider>
+        <div className="min-h-screen bg-[#07070d] text-gray-100">
         {level === 'savesHome' && (
           <SavesHome
             saves={allSaves}
@@ -198,8 +200,9 @@ export default function AppV2() {
           />
         )}
 
-        <SettingsSheet open={settingsOpen} onClose={() => setSettingsOpen(false)} />
-      </div>
+          <SettingsSheet open={settingsOpen} onClose={() => setSettingsOpen(false)} />
+        </div>
+      </ToastProvider>
     </ThemeProvider>
   );
 }

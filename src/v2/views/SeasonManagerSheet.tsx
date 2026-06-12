@@ -44,7 +44,10 @@ export type SeasonManagerSheetProps = {
    * Fires after any successful mutation. The parent refetches seasons; the
    * `createdSeasonId` argument tells it to switch the picker to that id.
    */
-  onChanged: (createdSeasonId?: number) => void;
+  onChanged: (
+    createdSeasonId?: number,
+    action?: 'created' | 'ended' | 'reopened',
+  ) => void;
   /** Open the compare-seasons sheet. Routed via the parent so it can mount it. */
   onCompare?: () => void;
 };
@@ -123,7 +126,7 @@ export function SeasonManagerSheet({
             existingNames={existingSeasonNames}
             onCancel={() => setMode('menu')}
             onCreated={(id) => {
-              onChanged(id);
+              onChanged(id, 'created');
               onClose();
             }}
           />
@@ -133,7 +136,7 @@ export function SeasonManagerSheet({
             season={activeSeason}
             onCancel={() => setMode('menu')}
             onEnded={() => {
-              onChanged();
+              onChanged(undefined, 'ended');
               onClose();
             }}
           />
@@ -143,7 +146,7 @@ export function SeasonManagerSheet({
             season={activeSeason}
             onCancel={() => setMode('menu')}
             onReopened={() => {
-              onChanged();
+              onChanged(undefined, 'reopened');
               onClose();
             }}
           />

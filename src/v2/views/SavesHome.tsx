@@ -4,6 +4,7 @@ import { EmptyState } from '@/src/components/ui/EmptyState';
 import { getTeamTheme, withAlpha } from '@/src/lib/theme';
 import type { Save } from '../types/api';
 import { ClubFormSheet } from './ClubFormSheet';
+import { useToast } from '../hooks/ToastProvider';
 
 /* ──────────────────────────────────────────────────────────────────────────
    SavesHome — the opening screen of V10.
@@ -28,6 +29,7 @@ export type SavesHomeProps = {
 
 export function SavesHome({ saves, onOpenSave, onBack, onOpenSettings }: SavesHomeProps) {
   const [creating, setCreating] = React.useState(false);
+  const { showToast } = useToast();
 
   return (
     <main className="max-w-6xl mx-auto px-3 md:px-6 py-6 md:py-8 pb-24">
@@ -101,6 +103,7 @@ export function SavesHome({ saves, onOpenSave, onBack, onOpenSettings }: SavesHo
         onCreated={(id) => {
           setCreating(false);
           onOpenSave(id);
+          showToast({ tone: 'success', message: 'Save created' });
         }}
       />
 
