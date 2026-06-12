@@ -139,6 +139,7 @@ export type SaveScopeProps = {
   activeSave: Save;
   onActiveSaveChange: (id: number) => void;
   onBackToHome: () => void;
+  onOpenSettings?: () => void;
 };
 
 export function SaveScope({
@@ -146,6 +147,7 @@ export function SaveScope({
   activeSave,
   onActiveSaveChange,
   onBackToHome,
+  onOpenSettings,
 }: SaveScopeProps) {
   const [tab, setTab] = React.useState<NavTab>(readTab);
   const switchTab = React.useCallback((next: NavTab) => {
@@ -345,6 +347,7 @@ export function SaveScope({
         active={tab}
         onTabChange={switchTab}
         onBackToHome={onBackToHome}
+        onOpenSettings={onOpenSettings}
       >
         {tab === 'home' && (
           <Dashboard

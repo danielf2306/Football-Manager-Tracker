@@ -29,6 +29,7 @@ export type SaveLandingProps = {
   onBackToSaves: () => void;
   /** Called after a successful "Switch club" so the parent can refetch /api/saves. */
   onClubSwitched?: () => void;
+  onOpenSettings?: () => void;
 };
 
 export function SaveLanding({
@@ -36,6 +37,7 @@ export function SaveLanding({
   onEnter,
   onBackToSaves,
   onClubSwitched,
+  onOpenSettings,
 }: SaveLandingProps) {
   const {
     data: stats,
@@ -51,6 +53,18 @@ export function SaveLanding({
     <main className="relative min-h-screen flex flex-col items-center justify-between px-5 py-6 text-center overflow-hidden">
       {/* Ambient backdrop — slowly drifting team-colour orbs. */}
       <AmbientBackdrop primary={theme.primary} />
+
+      {onOpenSettings && (
+        <button
+          type="button"
+          onClick={onOpenSettings}
+          aria-label="Settings"
+          title="Settings"
+          className="absolute top-4 right-4 z-20 w-9 h-9 rounded-md bg-white/[0.04] backdrop-blur-md border border-white/10 text-gray-300 hover:text-white hover:bg-white/[0.08] flex items-center justify-center text-base"
+        >
+          ⚙
+        </button>
+      )}
 
       {/* Top: save banner */}
       <div className="relative z-10 w-full max-w-sm">
