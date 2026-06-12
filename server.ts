@@ -2842,7 +2842,7 @@ app.get('/api/seasons/:id/stats', async (req, res) => {
   // after the other for no real reason. Scope the players query to those
   // who actually appeared this season so we don't full-scan the table.
   const playersMetaQuery = `
-    SELECT id, position, birth_date, secondary_positions FROM players
+    SELECT id, position, birth_date, secondary_positions, shirt_number FROM players
     WHERE id IN (
       SELECT DISTINCT mps.player_id
       FROM match_player_stats mps
@@ -2880,10 +2880,12 @@ app.get('/api/seasons/:id/stats', async (req, res) => {
   let playerPositions: Record<number, string | null> = {};
   let playerBirthDates: Record<number, string | null> = {};
   let playerSecondaryPositions: Record<number, string | null> = {};
+  let playerShirtNumbers: Record<number, number | null> = {};
   for (const p of playersMeta as any[]) {
     playerPositions[p.id] = p.position || null;
     playerBirthDates[p.id] = p.birth_date || null;
     playerSecondaryPositions[p.id] = p.secondary_positions || null;
+    playerShirtNumbers[p.id] = p.shirt_number != null ? Number(p.shirt_number) : null;
   }
 
   // Calculate overall team stats
@@ -2978,6 +2980,7 @@ app.get('/api/seasons/:id/stats', async (req, res) => {
         position: playerPositions[mps.player_id] || null,
         secondary_positions: playerSecondaryPositions[mps.player_id] || null,
         birth_date: playerBirthDates[mps.player_id] || null,
+        shirt_number: playerShirtNumbers[mps.player_id] ?? null,
         goals: 0,
         assists: 0,
         matches_played: 0,
@@ -6846,7 +6849,7 @@ app.get('/api/players/:name/seasons', async (req, res) => {
   const playerName = decodeURIComponent(req.params.name);
   const saveId = req.query.saveId ? Number(req.query.saveId) : null;
   try {
-    const player = await db.get('SELECT id, position, secondary_positions, retired FROM players WHERE name = ?', playerName) as any;
+    const player = await db.get('SELECT id, position, secondary_positions, retired, birth_date, shirt_number FROM players WHERE name = ?', playerName) as any;
     if (!player) return res.status(404).json({ error: 'Player not found' });
 
     // Save-scoped join via tenures so a player who's appeared in multiple
@@ -6880,6 +6883,8 @@ app.get('/api/players/:name/seasons', async (req, res) => {
       position: player.position ?? null,
       secondary_positions: player.secondary_positions ?? null,
       retired: Number(player.retired) === 1 ? 1 : 0,
+      birth_date: player.birth_date ?? null,
+      shirt_number: player.shirt_number != null ? Number(player.shirt_number) : null,
       seasons: seasonStats.map((s: any) => ({
         season_id: s.season_id,
         season_name: s.season_name,
@@ -6899,11 +6904,17 @@ app.get('/api/players/:name/seasons', async (req, res) => {
 // Update player name and/or position
 app.put('/api/players/:id', async (req, res) => {
   const playerId = req.params.id;
-  const { name, position, secondary_positions, retired, mergeInto, signed_from, transfer_type, transfer_fee, signed_season_id } = req.body;
+  const { name, position, secondary_positions, retired, birth_date, shirt_number, mergeInto, signed_from, transfer_type, transfer_fee, signed_season_id } = req.body;
 
   if (!name) return res.status(400).json({ error: 'Name is required' });
 
   try {
+    // Snapshot the pre-update name — needed below so the hall_of_fame
+    // mirror picks up rename changes (the SELECT after UPDATE would
+    // already see the new name).
+    const beforeUpdate = await db.get('SELECT name FROM players WHERE id = ?', playerId) as any;
+    const previousName: string | null = beforeUpdate?.name ?? null;
+
     // Check if target name already exists under a different player
     const existing = await db.get('SELECT id, name, position FROM players WHERE name = ? AND id != ?', name, playerId) as any;
 
@@ -6993,6 +7004,16 @@ app.put('/api/players/:id', async (req, res) => {
       fields.push('retired = ?');
       params.push(retired ? 1 : 0);
     }
+    if (birth_date !== undefined) {
+      fields.push('birth_date = ?');
+      // Empty string → NULL so V9 / FM import paths that omit it stay clean.
+      params.push(birth_date || null);
+    }
+    if (shirt_number !== undefined) {
+      fields.push('shirt_number = ?');
+      const num = shirt_number === '' || shirt_number == null ? null : Number(shirt_number);
+      params.push(Number.isFinite(num) ? num : null);
+    }
     if (signed_from !== undefined) {
       fields.push('signed_from = ?');
       params.push(signed_from ?? null);
@@ -7011,6 +7032,19 @@ app.put('/api/players/:id', async (req, res) => {
     }
     params.push(playerId);
     await db.run(`UPDATE players SET ${fields.join(', ')} WHERE id = ?`, ...params);
+
+    // Keep hall_of_fame in sync — every shirt-number lookup across V10
+    // (squad list, leaderboards, ShirtNumber chip) reads from the HoF
+    // mirror, so a player rename or shirt-number change has to push the
+    // new value into every matching HoF row.
+    if (previousName && previousName !== name) {
+      await db.run('UPDATE hall_of_fame SET player_name = ? WHERE player_name = ?', name, previousName).catch(() => {});
+    }
+    if (shirt_number !== undefined) {
+      const num = shirt_number === '' || shirt_number == null ? null : Number(shirt_number);
+      const finalNum = Number.isFinite(num) ? num : null;
+      await db.run('UPDATE hall_of_fame SET shirt_number = ? WHERE player_name = ?', finalNum, name).catch(() => {});
+    }
     res.json({ success: true });
   } catch (error: any) {
     console.error('Error updating player:', error);

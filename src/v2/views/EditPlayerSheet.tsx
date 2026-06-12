@@ -48,6 +48,8 @@ export type EditablePlayer = {
   position: string | null;
   secondary_positions: string | null;
   retired: number;
+  birth_date: string | null;
+  shirt_number: number | null;
 };
 
 export type EditPlayerSheetProps = {
@@ -94,6 +96,8 @@ export function EditPlayerSheet({
   const [position, setPosition] = React.useState('');
   const [secondaries, setSecondaries] = React.useState<string[]>([]);
   const [retired, setRetired] = React.useState(false);
+  const [birthDate, setBirthDate] = React.useState('');
+  const [shirtNumber, setShirtNumber] = React.useState('');
   const [saving, setSaving] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [conflict, setConflict] = React.useState<ConflictState | null>(null);
@@ -114,6 +118,8 @@ export function EditPlayerSheet({
           .filter(Boolean),
       );
       setRetired(player.retired === 1);
+      setBirthDate(player.birth_date ?? '');
+      setShirtNumber(player.shirt_number != null ? String(player.shirt_number) : '');
       setError(null);
       setConflict(null);
       setSaving(false);
@@ -137,6 +143,8 @@ export function EditPlayerSheet({
         secondary_positions:
           secondaries.length > 0 ? secondaries.join(',') : null,
         retired: retired ? 1 : 0,
+        birth_date: birthDate.trim() || null,
+        shirt_number: shirtNumber.trim() ? Number(shirtNumber) : null,
       };
       if (mergeInto) body.mergeInto = mergeInto;
       const res = await fetch(`/api/players/${player.id}`, {
@@ -296,6 +304,36 @@ export function EditPlayerSheet({
               <p className="text-[10px] text-gray-500">
                 Pick any roles the player can fill alongside the primary.
               </p>
+            </section>
+
+            <section className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <LabelTiny>Shirt #</LabelTiny>
+                <input
+                  type="number"
+                  min={0}
+                  max={99}
+                  value={shirtNumber}
+                  onChange={(e) => setShirtNumber(e.target.value)}
+                  placeholder="—"
+                  className="w-full bg-[#0c0c14] border border-[#1f2030] rounded-md px-3 py-2 text-sm text-white tabular-nums focus:outline-none focus:border-[#2a2a3a]"
+                />
+                <p className="text-[10px] text-gray-500">
+                  Propagates to every Hall-of-Fame row for this player.
+                </p>
+              </div>
+              <div className="space-y-1.5">
+                <LabelTiny>Birth date</LabelTiny>
+                <input
+                  type="date"
+                  value={birthDate}
+                  onChange={(e) => setBirthDate(e.target.value)}
+                  className="w-full bg-[#0c0c14] border border-[#1f2030] rounded-md px-3 py-2 text-sm text-white focus:outline-none focus:border-[#2a2a3a]"
+                />
+                <p className="text-[10px] text-gray-500">
+                  Powers the Age records on the Records tab.
+                </p>
+              </div>
             </section>
 
             <section>

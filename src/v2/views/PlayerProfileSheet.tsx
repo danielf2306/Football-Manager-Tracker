@@ -35,6 +35,8 @@ type PlayerSeasonsResponse = {
   position: string | null;
   secondary_positions: string | null;
   retired: number;
+  birth_date: string | null;
+  shirt_number: number | null;
   seasons: SeasonRow[];
 };
 
@@ -91,6 +93,8 @@ export function PlayerProfileSheet({
           position: data.position,
           secondary_positions: data.secondary_positions,
           retired: data.retired,
+          birth_date: data.birth_date,
+          shirt_number: data.shirt_number,
         }
       : null;
 
