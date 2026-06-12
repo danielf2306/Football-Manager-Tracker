@@ -22,6 +22,8 @@ import { QUAL, qualKeyFromLabel, type QualKey } from '@/src/leagueThemes';
    ────────────────────────────────────────────────────────────────────── */
 
 export type LeagueEntry = {
+  /** Present on entries that came from the server. Required for PUT/DELETE. */
+  id?: number;
   position: number;
   team_name: string;
   matches_played: number;
@@ -33,6 +35,8 @@ export type LeagueEntry = {
   goal_difference: number;
   points: number;
   info_marker?: string | null;
+  points_deduction?: number | null;
+  deduction_reason?: string | null;
   is_user_team?: number;
 };
 
@@ -54,6 +58,10 @@ export type LeagueTableSectionProps = {
   onSelectTeam?: (team: string) => void;
   /** Render an "+ Upload" chip in the history picker that triggers this. */
   onUploadSnapshot?: () => void;
+  /** Editing affordance on every row when wired. */
+  onEditEntry?: (entry: LeagueEntry) => void;
+  /** Per-snapshot delete affordance (small ✕ next to each history chip). */
+  onDeleteSnapshot?: (snapshotId: number) => void;
 };
 
 export function LeagueTableSection({
@@ -63,6 +71,8 @@ export function LeagueTableSection({
   userForm,
   onSelectTeam,
   onUploadSnapshot,
+  onEditEntry,
+  onDeleteSnapshot,
 }: LeagueTableSectionProps) {
   const [showAll, setShowAll] = React.useState(false);
   // The snapshot the user has selected to view. null = follow the latest
@@ -177,20 +187,34 @@ export function LeagueTableSection({
             sortedSnapshots.map((s) => {
               const isActive = s.id === active.id;
               return (
-                <button
+                <div
                   key={s.id}
-                  type="button"
-                  onClick={() => setSelectedSnapshotId(s.id)}
                   className={
-                    'shrink-0 px-2 py-1 rounded-md text-[10px] font-semibold uppercase tracking-wider border ' +
+                    'shrink-0 inline-flex items-stretch rounded-md text-[10px] font-semibold uppercase tracking-wider border ' +
                     (isActive
                       ? 'team-bg-soft team-text team-border'
                       : 'bg-[#0a0a15] text-gray-400 border-[#1f2030] hover:text-white hover:border-[#2a2a3a]')
                   }
                   title={s.label ?? `Matchday ${s.matches_played_at_upload}`}
                 >
-                  MD {s.matches_played_at_upload}
-                </button>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedSnapshotId(s.id)}
+                    className="px-2 py-1"
+                  >
+                    MD {s.matches_played_at_upload}
+                  </button>
+                  {onDeleteSnapshot && (
+                    <button
+                      type="button"
+                      onClick={() => onDeleteSnapshot(s.id)}
+                      aria-label={`Delete MD ${s.matches_played_at_upload} snapshot`}
+                      className="px-1.5 border-l border-inherit text-gray-500 hover:text-rose-400"
+                    >
+                      ✕
+                    </button>
+                  )}
+                </div>
               );
             })}
           {onUploadSnapshot && (
@@ -246,6 +270,7 @@ export function LeagueTableSection({
                     : null
                 }
                 onSelect={onSelectTeam}
+                onEdit={onEditEntry}
               />
             ),
           )}
@@ -291,6 +316,7 @@ function TableRow({
   trend,
   form,
   onSelect,
+  onEdit,
 }: {
   entry: LeagueEntry;
   isUser: boolean;
@@ -298,6 +324,7 @@ function TableRow({
   trend: 'up' | 'down' | 'flat' | null;
   form: Array<'W' | 'D' | 'L'> | null;
   onSelect?: (team: string) => void;
+  onEdit?: (entry: LeagueEntry) => void;
   key?: React.Key;
 }) {
   const gd = entry.goal_difference;
@@ -352,6 +379,20 @@ function TableRow({
             </p>
           )}
           {form && form.length > 0 && <FormPips form={form} />}
+          {onEdit && entry.id != null && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onEdit(entry);
+              }}
+              aria-label={`Edit ${entry.team_name}`}
+              title="Edit row"
+              className="ml-auto md:ml-1 text-gray-500 hover:text-white text-xs shrink-0"
+            >
+              ✎
+            </button>
+          )}
         </div>
         <p className="text-[10px] text-gray-500 md:hidden truncate">
           {entry.matches_played} MP · {entry.wins}W {entry.draws}D {entry.losses}L · GD{' '}
