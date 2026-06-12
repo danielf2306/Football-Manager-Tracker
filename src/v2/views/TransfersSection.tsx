@@ -52,11 +52,19 @@ export function TransfersSection({ seasonId, shirtByName = {} }: TransfersSectio
     persistKey: url ?? undefined,
   });
 
+  // Both lists collapsed by default — the user opens Arrivals by tapping the
+  // Spent tile and Departures by tapping Received. Net is display-only.
+  const [showArrivals, setShowArrivals] = React.useState(false);
+  const [showDepartures, setShowDepartures] = React.useState(false);
+
   if (loading && !data) return null;
   if (!data) return null;
 
   const { arrivals = [], departures = [], finances, playerFinances = {} } = data;
   if (arrivals.length === 0 && departures.length === 0) return null;
+
+  const arrivalsAvailable = arrivals.length > 0;
+  const departuresAvailable = departures.length > 0;
 
   return (
     <section className="space-y-3">
@@ -64,35 +72,63 @@ export function TransfersSection({ seasonId, shirtByName = {} }: TransfersSectio
         Transfer window · {arrivals.length} in · {departures.length} out
       </LabelTiny>
 
-      {finances && <FinancesStrip finances={finances} />}
+      {finances && (
+        <FinancesStrip
+          finances={finances}
+          arrivalsAvailable={arrivalsAvailable}
+          departuresAvailable={departuresAvailable}
+          showArrivals={showArrivals}
+          showDepartures={showDepartures}
+          onToggleArrivals={() => setShowArrivals((v) => !v)}
+          onToggleDepartures={() => setShowDepartures((v) => !v)}
+        />
+      )}
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-        {arrivals.length > 0 && (
-          <TransferColumn
-            title="Arrivals"
-            count={arrivals.length}
-            rows={arrivals}
-            direction="in"
-            shirtByName={shirtByName}
-            playerFinances={playerFinances}
-          />
-        )}
-        {departures.length > 0 && (
-          <TransferColumn
-            title="Departures"
-            count={departures.length}
-            rows={departures}
-            direction="out"
-            shirtByName={shirtByName}
-            playerFinances={playerFinances}
-          />
-        )}
-      </div>
+      {(showArrivals || showDepartures) && (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          {showArrivals && arrivalsAvailable && (
+            <TransferColumn
+              title="Arrivals"
+              count={arrivals.length}
+              rows={arrivals}
+              direction="in"
+              shirtByName={shirtByName}
+              playerFinances={playerFinances}
+            />
+          )}
+          {showDepartures && departuresAvailable && (
+            <TransferColumn
+              title="Departures"
+              count={departures.length}
+              rows={departures}
+              direction="out"
+              shirtByName={shirtByName}
+              playerFinances={playerFinances}
+            />
+          )}
+        </div>
+      )}
     </section>
   );
 }
 
-function FinancesStrip({ finances }: { finances: Finances }) {
+function FinancesStrip({
+  finances,
+  arrivalsAvailable,
+  departuresAvailable,
+  showArrivals,
+  showDepartures,
+  onToggleArrivals,
+  onToggleDepartures,
+}: {
+  finances: Finances;
+  arrivalsAvailable: boolean;
+  departuresAvailable: boolean;
+  showArrivals: boolean;
+  showDepartures: boolean;
+  onToggleArrivals: () => void;
+  onToggleDepartures: () => void;
+}) {
   // finances.net = spent - received (positive = window cost us money).
   const profit = finances.net < 0;
   const netAbs = Math.abs(finances.net);
@@ -100,11 +136,23 @@ function FinancesStrip({ finances }: { finances: Finances }) {
   const netPrefix = profit ? '+' : '−';
   return (
     <div className="grid grid-cols-3 gap-2">
-      <SummaryTile label="Spent" value={formatMoney(finances.spent)} tone="loss" />
-      <SummaryTile
+      <ToggleTile
+        label="Spent"
+        value={formatMoney(finances.spent)}
+        tone="loss"
+        enabled={arrivalsAvailable}
+        active={showArrivals}
+        onClick={onToggleArrivals}
+        hint="arrivals"
+      />
+      <ToggleTile
         label="Received"
         value={formatMoney(finances.received)}
         tone="win"
+        enabled={departuresAvailable}
+        active={showDepartures}
+        onClick={onToggleDepartures}
+        hint="departures"
       />
       <KpiTile className="text-center !p-2">
         <p className="text-[9px] uppercase tracking-widest text-gray-500">Net</p>
@@ -117,21 +165,55 @@ function FinancesStrip({ finances }: { finances: Finances }) {
   );
 }
 
-function SummaryTile({
+function ToggleTile({
   label,
   value,
   tone,
+  enabled,
+  active,
+  onClick,
+  hint,
 }: {
   label: string;
   value: string;
   tone: 'win' | 'loss';
+  enabled: boolean;
+  active: boolean;
+  onClick: () => void;
+  hint: string;
 }) {
   const valueClass = tone === 'win' ? 'text-emerald-400' : 'text-rose-400';
+  // When there's nothing to reveal (e.g. a free-transfer window), the tile
+  // stays passive — we don't want a clickable affordance with no payload.
+  const Tag = enabled ? 'button' : 'div';
+  const activeRing =
+    active && tone === 'loss'
+      ? 'ring-2 ring-rose-500/40'
+      : active && tone === 'win'
+        ? 'ring-2 ring-emerald-500/40'
+        : '';
   return (
-    <KpiTile className="text-center !p-2">
-      <p className="text-[9px] uppercase tracking-widest text-gray-500">{label}</p>
-      <p className={`text-lg font-bold tabular-nums mt-0.5 ${valueClass}`}>{value}</p>
-    </KpiTile>
+    <Tag
+      type={enabled ? 'button' : undefined}
+      onClick={enabled ? onClick : undefined}
+      aria-pressed={enabled ? active : undefined}
+      aria-label={enabled ? `${active ? 'Hide' : 'Show'} ${hint}` : undefined}
+      className={`block w-full ${enabled ? 'cursor-pointer' : 'cursor-default'}`}
+    >
+      <KpiTile
+        className={`text-center !p-2 transition-all touch-manipulation ${activeRing} ${enabled ? 'hover:border-[#2a2a3a]' : ''}`}
+      >
+        <p className="text-[9px] uppercase tracking-widest text-gray-500 flex items-center justify-center gap-1">
+          {label}
+          {enabled && (
+            <span aria-hidden="true" className="text-gray-600 text-[9px]">
+              {active ? '▴' : '▾'}
+            </span>
+          )}
+        </p>
+        <p className={`text-lg font-bold tabular-nums mt-0.5 ${valueClass}`}>{value}</p>
+      </KpiTile>
+    </Tag>
   );
 }
 
