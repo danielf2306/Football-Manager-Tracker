@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { Sheet, SheetTitle, SheetDescription, SheetCloseButton } from '@/src/components/ui/Sheet';
 import { LabelTiny } from '@/src/components/ui/LabelTiny';
+import { ALL_KNOWN_COMPETITIONS } from '@/src/leagues';
 
 /* ──────────────────────────────────────────────────────────────────────────
    MatchDetailSheet — slides up (mobile) / in (desktop) when a match is
@@ -55,10 +56,28 @@ export type MatchDetailSheetProps = {
   match: FullMatch | null;
   clubName: string | null;
   onClose: () => void;
+  /**
+   * Invoked after a successful edit so the parent can invalidate the
+   * stats cache (which then propagates fresh data back into this sheet
+   * via the `match` prop).
+   */
+  onMatchUpdated?: () => void;
 };
 
-export function MatchDetailSheet({ match, clubName, onClose }: MatchDetailSheetProps) {
+export function MatchDetailSheet({
+  match,
+  clubName,
+  onClose,
+  onMatchUpdated,
+}: MatchDetailSheetProps) {
   const open = match !== null;
+  const [editing, setEditing] = React.useState(false);
+
+  // Reset edit mode any time we open a different match (or close).
+  const matchId = match?.id ?? null;
+  React.useEffect(() => {
+    setEditing(false);
+  }, [matchId]);
 
   return (
     <Sheet
@@ -70,18 +89,38 @@ export function MatchDetailSheet({ match, clubName, onClose }: MatchDetailSheetP
         match && (
           <>
             <div className="min-w-0">
-              <SheetTitle>Match details</SheetTitle>
+              <SheetTitle>{editing ? 'Edit match' : 'Match details'}</SheetTitle>
               <SheetDescription>
                 {match.competition}
                 {match.match_date && ` · ${formatDate(match.match_date)}`}
               </SheetDescription>
             </div>
+            {!editing && (
+              <button
+                type="button"
+                onClick={() => setEditing(true)}
+                className="text-[11px] uppercase tracking-widest font-semibold text-gray-400 hover:text-white px-2 py-1 rounded-md border border-[#1f2030] hover:border-[#2a2a3a]"
+                aria-label="Edit match"
+              >
+                Edit
+              </button>
+            )}
             <SheetCloseButton>✕</SheetCloseButton>
           </>
         )
       }
     >
-      {match && <MatchDetailBody match={match} clubName={clubName} />}
+      {match && !editing && <MatchDetailBody match={match} clubName={clubName} />}
+      {match && editing && (
+        <EditMatchForm
+          match={match}
+          onCancel={() => setEditing(false)}
+          onSaved={() => {
+            setEditing(false);
+            onMatchUpdated?.();
+          }}
+        />
+      )}
     </Sheet>
   );
 }
@@ -326,4 +365,230 @@ function formatDate(iso: string): string {
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso);
   if (!m) return iso;
   return `${m[3]}/${m[2]}/${m[1].slice(2)}`;
+}
+
+/* ─── Edit Match form ─────────────────────────────────────────────────── */
+
+function EditMatchForm({
+  match,
+  onCancel,
+  onSaved,
+}: {
+  match: FullMatch;
+  onCancel: () => void;
+  onSaved: () => void;
+}) {
+  const [opponent, setOpponent] = React.useState(match.opponent);
+  const [competition, setCompetition] = React.useState(match.competition);
+  const [matchDate, setMatchDate] = React.useState(match.match_date ?? '');
+  const [venue, setVenue] = React.useState<'home' | 'away'>(match.venue);
+  const [goalsFor, setGoalsFor] = React.useState<string>(String(match.goals_for));
+  const [goalsAgainst, setGoalsAgainst] = React.useState<string>(String(match.goals_against));
+  const [saving, setSaving] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
+
+  const competitionOptions = React.useMemo(() => {
+    // Show the known list plus the current value if it's not in there yet
+    // (e.g. a save with a custom-named cup).
+    const set = new Set<string>(ALL_KNOWN_COMPETITIONS);
+    if (match.competition) set.add(match.competition);
+    return [...set].sort();
+  }, [match.competition]);
+
+  const canSave =
+    opponent.trim().length > 0 &&
+    competition.trim().length > 0 &&
+    !saving;
+
+  const handleSave = async () => {
+    if (!canSave) return;
+    setSaving(true);
+    setError(null);
+    try {
+      const body = {
+        // Preserve every existing field so the backend's full-update
+        // statement doesn't blank advanced metrics out.
+        ...match,
+        opponent: opponent.trim(),
+        competition: competition.trim(),
+        match_date: matchDate || null,
+        venue,
+        goals_for: Number(goalsFor) || 0,
+        goals_against: Number(goalsAgainst) || 0,
+      };
+      const res = await fetch(`/api/matches/${match.id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      if (!res.ok) {
+        const j = await res.json().catch(() => ({}));
+        throw new Error(j.error || `HTTP ${res.status}`);
+      }
+      onSaved();
+    } catch (e: any) {
+      setError(e.message || 'Failed to save');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <form
+      className="p-4 space-y-4"
+      onSubmit={(e) => {
+        e.preventDefault();
+        handleSave();
+      }}
+    >
+      <Field label="Opponent">
+        <input
+          type="text"
+          value={opponent}
+          onChange={(e) => setOpponent(e.target.value)}
+          className="w-full bg-[#0a0a15] border border-[#1f2030] rounded-md px-3 py-2 text-sm text-white focus:outline-none focus:border-[#2a2a3a]"
+          autoFocus
+        />
+      </Field>
+
+      <Field label="Competition">
+        <select
+          value={competition}
+          onChange={(e) => setCompetition(e.target.value)}
+          className="w-full bg-[#0a0a15] border border-[#1f2030] rounded-md px-3 py-2 text-sm text-white focus:outline-none focus:border-[#2a2a3a]"
+        >
+          {competitionOptions.map((c) => (
+            <option key={c} value={c} className="bg-[#0a0a15]">
+              {c}
+            </option>
+          ))}
+        </select>
+      </Field>
+
+      <Field label="Date">
+        <input
+          type="date"
+          value={matchDate ?? ''}
+          onChange={(e) => setMatchDate(e.target.value)}
+          className="w-full bg-[#0a0a15] border border-[#1f2030] rounded-md px-3 py-2 text-sm text-white focus:outline-none focus:border-[#2a2a3a]"
+        />
+      </Field>
+
+      <Field label="Venue">
+        <div className="grid grid-cols-2 gap-2">
+          <VenueButton
+            label="Home"
+            active={venue === 'home'}
+            onClick={() => setVenue('home')}
+          />
+          <VenueButton
+            label="Away"
+            active={venue === 'away'}
+            onClick={() => setVenue('away')}
+          />
+        </div>
+      </Field>
+
+      <Field label="Final score">
+        <div className="grid grid-cols-2 gap-2">
+          <ScoreInput
+            sublabel={venue === 'home' ? 'You (H)' : 'You (A)'}
+            value={goalsFor}
+            onChange={setGoalsFor}
+          />
+          <ScoreInput
+            sublabel="Opponent"
+            value={goalsAgainst}
+            onChange={setGoalsAgainst}
+          />
+        </div>
+      </Field>
+
+      {error && (
+        <p className="text-xs text-rose-400 bg-rose-500/10 border border-rose-500/30 rounded-md px-3 py-2">
+          {error}
+        </p>
+      )}
+
+      <div className="flex gap-2 pt-1">
+        <button
+          type="button"
+          onClick={onCancel}
+          className="flex-1 px-3 py-2.5 rounded-md bg-[#0a0a15] border border-[#1f2030] text-sm text-gray-300 hover:text-white hover:border-[#2a2a3a]"
+        >
+          Cancel
+        </button>
+        <button
+          type="submit"
+          disabled={!canSave}
+          className="flex-1 px-3 py-2.5 rounded-md team-bg text-sm text-white font-semibold disabled:opacity-50 disabled:cursor-not-allowed"
+        >
+          {saving ? 'Saving…' : 'Save'}
+        </button>
+      </div>
+    </form>
+  );
+}
+
+function Field({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <label className="block">
+      <span className="text-[10px] uppercase tracking-widest text-gray-500 font-semibold">
+        {label}
+      </span>
+      <div className="mt-1">{children}</div>
+    </label>
+  );
+}
+
+function VenueButton({
+  label,
+  active,
+  onClick,
+}: {
+  label: string;
+  active: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={
+        'px-3 py-2.5 rounded-md text-sm font-semibold border ' +
+        (active
+          ? 'team-bg team-border text-white'
+          : 'bg-[#0a0a15] border-[#1f2030] text-gray-400 hover:text-white')
+      }
+    >
+      {label}
+    </button>
+  );
+}
+
+function ScoreInput({
+  sublabel,
+  value,
+  onChange,
+}: {
+  sublabel: string;
+  value: string;
+  onChange: (v: string) => void;
+}) {
+  return (
+    <div className="bg-[#0a0a15] border border-[#1f2030] rounded-md px-3 py-2">
+      <span className="block text-[9px] uppercase tracking-widest text-gray-500">
+        {sublabel}
+      </span>
+      <input
+        type="number"
+        min={0}
+        max={20}
+        inputMode="numeric"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className="w-full bg-transparent text-2xl font-bold text-white tabular-nums focus:outline-none mt-0.5"
+      />
+    </div>
+  );
 }

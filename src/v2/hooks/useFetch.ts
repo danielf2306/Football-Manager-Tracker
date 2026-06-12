@@ -148,8 +148,15 @@ export function useFetch<T>(url: string | null, options?: FetchOptions): FetchSt
       cache.delete(url);
       inflight.delete(url);
     }
+    if (persistKey) {
+      try {
+        localStorage.removeItem(PERSIST_PREFIX + persistKey);
+      } catch {
+        /* ignore */
+      }
+    }
     setNonce((n) => n + 1);
-  }, [url]);
+  }, [url, persistKey]);
   return { data, loading, error, refetch };
 }
 

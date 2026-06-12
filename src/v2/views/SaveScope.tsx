@@ -181,7 +181,11 @@ export function SaveScope({
   // time. With stale-while-revalidate, refreshing the page paints the
   // previous session's data instantly while we revalidate in the
   // background.
-  const { data: stats, loading: statsLoading } = useFetch<SeasonStats>(
+  const {
+    data: stats,
+    loading: statsLoading,
+    refetch: refetchStats,
+  } = useFetch<SeasonStats>(
     statsUrl,
     { persistKey: statsUrl ?? undefined },
   );
@@ -369,6 +373,7 @@ export function SaveScope({
         match={selectedMatch}
         clubName={activeSave.team_name}
         onClose={() => setSelectedMatchId(null)}
+        onMatchUpdated={refetchStats}
       />
 
       <PlayerProfileSheet player={selectedPlayer} onClose={handleClearPlayer} />
