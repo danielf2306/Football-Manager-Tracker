@@ -35,7 +35,15 @@ export function MatchesList({ matches, onSelect, onUpload }: MatchesListProps) {
   }, [matches]);
 
   const sorted = React.useMemo(() => sortByDateDesc(matches), [matches]);
-  const shown = filter === 'All' ? sorted : sorted.filter((m) => m.competition === filter);
+  const shown = React.useMemo(
+    () => (filter === 'All' ? sorted : sorted.filter((m) => m.competition === filter)),
+    [sorted, filter],
+  );
+  // Group by month for easier scanning of long lists. Must stay above the
+  // early-return — React #300 if the hook count differs between renders
+  // (matches → no-matches transitions hit this when stats refetches reset
+  // the payload to null on a season switch).
+  const groups = React.useMemo(() => groupByMonth(shown), [shown]);
 
   if (matches.length === 0) {
     return (
@@ -62,9 +70,6 @@ export function MatchesList({ matches, onSelect, onUpload }: MatchesListProps) {
       </div>
     );
   }
-
-  // Group by month for easier scanning of long lists.
-  const groups = React.useMemo(() => groupByMonth(shown), [shown]);
 
   return (
     <div className="max-w-6xl mx-auto px-3 md:px-6 py-4 md:py-6 relative">
