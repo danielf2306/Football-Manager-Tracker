@@ -515,6 +515,9 @@ export function SaveScope({
         onClose={() => setSeasonManagerOpen(false)}
         onChanged={(createdId, action) => {
           refetchSeasons();
+          // Competitions + trophies feed back into the season-stats payload
+          // (trophy strip, season-trophies in stats), so refetch /stats too.
+          refetchStats();
           if (createdId) setActiveSeasonId(createdId);
           if (action === 'deleted') {
             // Drop the picker selection so the effect below picks the next
