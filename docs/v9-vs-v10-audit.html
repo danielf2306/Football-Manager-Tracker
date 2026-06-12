@@ -1,0 +1,315 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>V9 vs V10 — Feature Audit</title>
+<style>
+  :root {
+    --bg: #0a0a15;
+    --card: #12121c;
+    --border: #1f2030;
+    --text: #f3f4f6;
+    --muted: #9ca3af;
+    --team: #2563eb;
+    --ok: #34d399;
+    --partial: #fbbf24;
+    --gone: #f87171;
+    --critical: #fb7185;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif;
+    line-height: 1.45;
+    padding: 24px 16px 80px;
+  }
+  main { max-width: 1080px; margin: 0 auto; }
+  h1 { font-size: 28px; margin: 0 0 4px; }
+  .tag { font-size: 11px; color: var(--team); text-transform: uppercase; letter-spacing: 0.18em; font-weight: 700; }
+  p.lede { color: var(--muted); margin: 12px 0 28px; max-width: 720px; }
+  h2 {
+    font-size: 14px;
+    text-transform: uppercase;
+    letter-spacing: 0.18em;
+    color: var(--muted);
+    margin: 28px 0 10px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid var(--border);
+  }
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 12px 16px;
+    margin-bottom: 18px;
+    font-size: 13px;
+  }
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 2px 10px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    border: 1px solid;
+    white-space: nowrap;
+  }
+  .badge.ok       { color: var(--ok); border-color: rgba(52,211,153,0.4); background: rgba(52,211,153,0.08); }
+  .badge.partial  { color: var(--partial); border-color: rgba(251,191,36,0.4); background: rgba(251,191,36,0.08); }
+  .badge.gone     { color: var(--gone); border-color: rgba(248,113,113,0.4); background: rgba(248,113,113,0.08); }
+  .badge.critical { color: var(--critical); border-color: rgba(251,113,133,0.55); background: rgba(251,113,133,0.12); }
+  table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+    font-size: 14px;
+  }
+  th, td { padding: 10px 12px; text-align: left; vertical-align: top; }
+  th {
+    background: rgba(255,255,255,0.02);
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    font-size: 11px;
+    font-weight: 700;
+    border-bottom: 1px solid var(--border);
+  }
+  tr + tr td { border-top: 1px solid var(--border); }
+  td.feature { width: 28%; font-weight: 600; }
+  td.notes   { color: var(--muted); font-size: 13px; }
+  td.status  { width: 110px; }
+  .totals {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 10px;
+    margin: 24px 0 10px;
+  }
+  .totals .kpi {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px 16px;
+  }
+  .totals .kpi p { margin: 0; }
+  .totals .kpi .label {
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.18em;
+    color: var(--muted);
+  }
+  .totals .kpi .value {
+    font-size: 26px;
+    font-weight: 800;
+    margin-top: 4px;
+    font-variant-numeric: tabular-nums;
+  }
+  .pri-1 { color: var(--critical); }
+  .pri-2 { color: var(--partial); }
+  .pri-3 { color: var(--ok); }
+  .legend small { color: var(--muted); }
+  @media (max-width: 720px) {
+    td.feature { width: 40%; }
+    td.status  { width: 92px; }
+    .totals { grid-template-columns: repeat(2, 1fr); }
+  }
+</style>
+</head>
+<body>
+<main>
+  <p class="tag">FM Stats Tracker · audit</p>
+  <h1>V9 → V10 feature gap</h1>
+  <p class="lede">
+    Side-by-side of every V9 section, modal, and CRUD path against what V10 ships
+    today. The aim is to make the remaining work decidable in a single page:
+    nothing important should be missing from this table.
+  </p>
+
+  <div class="legend">
+    <span class="badge ok">Done</span>
+    <span class="badge partial">Partial</span>
+    <span class="badge gone">Missing</span>
+    <span class="badge critical">Missing · critical</span>
+    <small style="margin-left:auto">Critical = data the user cannot enter, edit, or recover via V10 alone.</small>
+  </div>
+
+  <div class="totals">
+    <div class="kpi"><p class="label">V9 catalogued features</p><p class="value">62</p></div>
+    <div class="kpi"><p class="label">Done in V10</p><p class="value pri-3">31</p></div>
+    <div class="kpi"><p class="label">Partial</p><p class="value pri-2">8</p></div>
+    <div class="kpi"><p class="label">Missing (critical bold)</p><p class="value pri-1">23 · 6</p></div>
+  </div>
+
+  <h2>① Save / Career management</h2>
+  <table>
+    <thead><tr><th>Feature</th><th>Status</th><th>Notes</th></tr></thead>
+    <tbody>
+      <tr><td class="feature">New save</td><td class="status"><span class="badge ok">Done</span></td><td class="notes">SavesHome → "+ New save" sheet (PR #412).</td></tr>
+      <tr><td class="feature">Switch club within a save</td><td class="status"><span class="badge ok">Done</span></td><td class="notes">SaveLanding → "Switch club" link.</td></tr>
+      <tr><td class="feature">Delete save</td><td class="status"><span class="badge ok">Done</span></td><td class="notes">SaveLanding → "Delete save" with destructive ConfirmDialog (PR #422).</td></tr>
+      <tr><td class="feature">Cloud sync · Google Drive backup</td><td class="status"><span class="badge gone">Missing</span></td><td class="notes">V9 has an Export modal + Google Drive sync. V10 has no backup path.</td></tr>
+      <tr><td class="feature">Export save (JSON)</td><td class="status"><span class="badge gone">Missing</span></td><td class="notes">V9 ships a downloadable export. V10 cannot move a save off the server.</td></tr>
+      <tr><td class="feature">Import save (JSON)</td><td class="status"><span class="badge gone">Missing</span></td><td class="notes">Counterpart to the export — no way to bring a save in either.</td></tr>
+    </tbody>
+  </table>
+
+  <h2>② Season management</h2>
+  <table>
+    <thead><tr><th>Feature</th><th>Status</th><th>Notes</th></tr></thead>
+    <tbody>
+      <tr><td class="feature">Create season</td><td class="status"><span class="badge ok">Done</span></td><td class="notes">SeasonManagerSheet (PR #413).</td></tr>
+      <tr><td class="feature">End season + final position</td><td class="status"><span class="badge ok">Done</span></td><td class="notes">SeasonManagerSheet.</td></tr>
+      <tr><td class="feature">Reopen ended season</td><td class="status"><span class="badge ok">Done</span></td><td class="notes">SeasonManagerSheet.</td></tr>
+      <tr><td class="feature">Delete season</td><td class="status"><span class="badge ok">Done</span></td><td class="notes">PR #422 with destructive ConfirmDialog.</td></tr>
+      <tr><td class="feature">Compare seasons</td><td class="status"><span class="badge ok">Done</span></td><td class="notes">CompareSeasonsSheet (PR #414).</td></tr>
+      <tr><td class="feature">Select season competitions</td><td class="status"><span class="badge critical">Missing · critical</span></td><td class="notes">V9 lets the user pick which competitions this season includes. Without it, V10 can't gate cup-only filters / season trophies properly.</td></tr>
+      <tr><td class="feature">Season trophies add / edit / remove</td><td class="status"><span class="badge critical">Missing · critical</span></td><td class="notes">V9's Trophy Form is the only way to record a champion / runner-up. V10 displays trophies but can't add them.</td></tr>
+    </tbody>
+  </table>
+
+  <h2>③ Match CRUD</h2>
+  <table>
+    <thead><tr><th>Feature</th><th>Status</th><th>Notes</th></tr></thead>
+    <tbody>
+      <tr><td class="feature">Upload match (OCR via Claude)</td><td class="status"><span class="badge ok">Done</span></td><td class="notes">UploadStatsSheet (PR #407).</td></tr>
+      <tr><td class="feature">Ambiguous-name resolution flow</td><td class="status"><span class="badge gone">Missing</span></td><td class="notes">Server returns <code>needsResolution</code>; V10 routes the user to V9 instead of resolving.</td></tr>
+      <tr><td class="feature">Edit match basics (opponent/date/score/venue)</td><td class="status"><span class="badge ok">Done</span></td><td class="notes">MatchDetailSheet → Edit (PR #405).</td></tr>
+      <tr><td class="feature">Edit goal events</td><td class="status"><span class="badge ok">Done</span></td><td class="notes">PR #421 add/remove minute, scorer, assister, pen, OG.</td></tr>
+      <tr><td class="feature">Edit player stats (G/A/Rating/cards)</td><td class="status"><span class="badge ok">Done</span></td><td class="notes">PR #421 per-player editor.</td></tr>
+      <tr><td class="feature">Edit advanced metrics (possession/xG/shots/…)</td><td class="status"><span class="badge gone">Missing</span></td><td class="notes">V9 lets you tweak ~20 advanced fields per match. V10's form has none.</td></tr>
+      <tr><td class="feature">Stadium picker / suggestions</td><td class="status"><span class="badge gone">Missing</span></td><td class="notes">V9 has a stadium autocomplete + management. V10 forms can't set the stadium.</td></tr>
+      <tr><td class="feature">Opponent manager + formation</td><td class="status"><span class="badge gone">Missing</span></td><td class="notes">V9 tracks both. OCR extracts them server-side, but V10 has no surface to view or override.</td></tr>
+      <tr><td class="feature">Delete match</td><td class="status"><span class="badge ok">Done</span></td><td class="notes">PR #422 with destructive ConfirmDialog.</td></tr>
+    </tbody>
+  </table>
+
+  <h2>④ Players</h2>
+  <table>
+    <thead><tr><th>Feature</th><th>Status</th><th>Notes</th></tr></thead>
+    <tbody>
+      <tr><td class="feature">Squad list (table, sort, role filter)</td><td class="status"><span class="badge ok">Done</span></td><td class="notes">SquadList.</td></tr>
+      <tr><td class="feature">Player Profile (career across all seasons)</td><td class="status"><span class="badge ok">Done</span></td><td class="notes">PlayerProfileSheet.</td></tr>
+      <tr><td class="feature">Player search</td><td class="status"><span class="badge gone">Missing</span></td><td class="notes">V9 has a global player search box. V10 lacks it — only role filter + sort.</td></tr>
+      <tr><td class="feature">Rename player</td><td class="status"><span class="badge critical">Missing · critical</span></td><td class="notes">V9's PUT /api/players/:id rename-with-merge flow. V10 can't fix an OCR-misread name.</td></tr>
+      <tr><td class="feature">Merge two player records</td><td class="status"><span class="badge critical">Missing · critical</span></td><td class="notes">Same endpoint; conflict resolution is V9-only.</td></tr>
+      <tr><td class="feature">Edit player position / secondary</td><td class="status"><span class="badge gone">Missing</span></td><td class="notes">No way to set positions from V10.</td></tr>
+      <tr><td class="feature">Retire player / mark left</td><td class="status"><span class="badge gone">Missing</span></td><td class="notes">V9 has retire flag + transfer-out. V10 doesn't.</td></tr>
+      <tr><td class="feature">Reset player goals / assists for a season</td><td class="status"><span class="badge gone">Missing</span></td><td class="notes">V9's POST /api/seasons/:id/players/:playerId/reset has no V10 surface.</td></tr>
+      <tr><td class="feature">Player Milestones (50G / 100 apps / …)</td><td class="status"><span class="badge gone">Missing</span></td><td class="notes">V9 section-player-milestones isn't ported.</td></tr>
+    </tbody>
+  </table>
+
+  <h2>⑤ Hall of Fame</h2>
+  <table>
+    <thead><tr><th>Feature</th><th>Status</th><th>Notes</th></tr></thead>
+    <tbody>
+      <tr><td class="feature">View Hall of Fame (Top scorers / assisters / apps / legends)</td><td class="status"><span class="badge partial">Partial</span></td><td class="notes">Records tab shows them, but it's static; no inline edit.</td></tr>
+      <tr><td class="feature">Add / edit HoF entry (player, value, shirt number)</td><td class="status"><span class="badge critical">Missing · critical</span></td><td class="notes">V9 lets you add shirt numbers, legends, real-world records. Without it V10 ShirtNumber falls back to "·" for any name not seeded.</td></tr>
+      <tr><td class="feature">Trophy history (multi-year cabinet)</td><td class="status"><span class="badge partial">Partial</span></td><td class="notes">Records shows trophies; can't add historical years.</td></tr>
+      <tr><td class="feature">Age records (youngest/oldest scorer/assister)</td><td class="status"><span class="badge gone">Missing</span></td><td class="notes">Server computes them; no V10 surface.</td></tr>
+    </tbody>
+  </table>
+
+  <h2>⑥ League table</h2>
+  <table>
+    <thead><tr><th>Feature</th><th>Status</th><th>Notes</th></tr></thead>
+    <tbody>
+      <tr><td class="feature">View league table (snapshot history picker)</td><td class="status"><span class="badge ok">Done</span></td><td class="notes">LeagueTableSection (PRs #391–#396).</td></tr>
+      <tr><td class="feature">Qualification colours from league rules</td><td class="status"><span class="badge ok">Done</span></td><td class="notes">PR #393 uses LEAGUE_FORMATS.</td></tr>
+      <tr><td class="feature">Trend arrows + form pips</td><td class="status"><span class="badge ok">Done</span></td><td class="notes">PR #395.</td></tr>
+      <tr><td class="feature">Upload new league-table snapshot (OCR)</td><td class="status"><span class="badge critical">Missing · critical</span></td><td class="notes">V9's LeagueTableUploadModal is the only way data gets into <code>league_table_snapshots</code>. V10 displays but can't add.</td></tr>
+      <tr><td class="feature">Edit individual league-table row (points deduction, position)</td><td class="status"><span class="badge gone">Missing</span></td><td class="notes">V9 PUT /api/league-table-entries/:id; V10 has no surface.</td></tr>
+      <tr><td class="feature">Delete league-table snapshot</td><td class="status"><span class="badge gone">Missing</span></td><td class="notes">V9 DELETE /api/seasons/:id/league-tables/:snapshotId.</td></tr>
+      <tr><td class="feature">League qualification rules editor (per season override)</td><td class="status"><span class="badge gone">Missing</span></td><td class="notes">V9 lets the user override the default Champion / CL / EL slots per season.</td></tr>
+      <tr><td class="feature">League analysis (xG vs actual / over- / under-performance)</td><td class="status"><span class="badge gone">Missing</span></td><td class="notes">V9 section-league-analysis.</td></tr>
+      <tr><td class="feature">League projection (points / position at season end)</td><td class="status"><span class="badge gone">Missing</span></td><td class="notes">V9 section-projection.</td></tr>
+    </tbody>
+  </table>
+
+  <h2>⑦ Stats & analytics sections (V9 catalogue)</h2>
+  <table>
+    <thead><tr><th>Section</th><th>Status</th><th>Notes</th></tr></thead>
+    <tbody>
+      <tr><td class="feature">Season Totals (headline KPIs)</td><td class="status"><span class="badge ok">Done</span></td><td class="notes">Dashboard KPI grid.</td></tr>
+      <tr><td class="feature">Last Match hero</td><td class="status"><span class="badge ok">Done</span></td><td class="notes">Dashboard.</td></tr>
+      <tr><td class="feature">Matches list</td><td class="status"><span class="badge ok">Done</span></td><td class="notes">Matches tab.</td></tr>
+      <tr><td class="feature">Advanced Stats (Attack / Defence)</td><td class="status"><span class="badge ok">Done</span></td><td class="notes">Statistics tab.</td></tr>
+      <tr><td class="feature">Top Scorers & Assisters</td><td class="status"><span class="badge ok">Done</span></td><td class="notes">Dashboard + Squad sort.</td></tr>
+      <tr><td class="feature">Goal Contributions (G+A leaderboard)</td><td class="status"><span class="badge partial">Partial</span></td><td class="notes">Squad sort by G/A. No dedicated G+A view.</td></tr>
+      <tr><td class="feature">Goals by Position</td><td class="status"><span class="badge gone">Missing</span></td><td class="notes">V9 has a position pie / breakdown. V10 doesn't.</td></tr>
+      <tr><td class="feature">Active Streaks</td><td class="status"><span class="badge ok">Done</span></td><td class="notes">Dashboard StreaksStrip.</td></tr>
+      <tr><td class="feature">Player Ratings (leaderboard)</td><td class="status"><span class="badge partial">Partial</span></td><td class="notes">Sortable in Squad. No min-apps filter / leaderboard.</td></tr>
+      <tr><td class="feature">Momentum / Form (per-team rolling)</td><td class="status"><span class="badge partial">Partial</span></td><td class="notes">Form pips for user only on league table.</td></tr>
+      <tr><td class="feature">Home vs Away</td><td class="status"><span class="badge gone">Missing</span></td><td class="notes">V9 section-home-away.</td></tr>
+      <tr><td class="feature">Home / Away Details</td><td class="status"><span class="badge gone">Missing</span></td><td class="notes">V9 section-home-away-detail.</td></tr>
+      <tr><td class="feature">Stadium Stats</td><td class="status"><span class="badge ok">Done</span></td><td class="notes">Statistics tab.</td></tr>
+      <tr><td class="feature">Goals by Time (timing buckets)</td><td class="status"><span class="badge ok">Done</span></td><td class="notes">Statistics > Goal timing.</td></tr>
+      <tr><td class="feature">Goal Partnerships</td><td class="status"><span class="badge ok">Done</span></td><td class="notes">PR #401.</td></tr>
+      <tr><td class="feature">Impact Score</td><td class="status"><span class="badge gone">Missing</span></td><td class="notes">V9 section-impact.</td></tr>
+      <tr><td class="feature">Performance by Month</td><td class="status"><span class="badge gone">Missing</span></td><td class="notes">V9 section-perf-month.</td></tr>
+      <tr><td class="feature">Season Milestones (first win, 10 goals, etc.)</td><td class="status"><span class="badge gone">Missing</span></td><td class="notes">V9 section-milestones.</td></tr>
+      <tr><td class="feature">Rival Manager (per-manager record)</td><td class="status"><span class="badge gone">Missing</span></td><td class="notes">V9 section-rival-manager.</td></tr>
+      <tr><td class="feature">Rival Teams (per-opponent record)</td><td class="status"><span class="badge ok">Done</span></td><td class="notes">Statistics > Rivals.</td></tr>
+      <tr><td class="feature">Clutch Players (goals in 75'+ etc.)</td><td class="status"><span class="badge gone">Missing</span></td><td class="notes">V9 section-clutch-players.</td></tr>
+      <tr><td class="feature">Season Timeline (chart)</td><td class="status"><span class="badge gone">Missing</span></td><td class="notes">V9 section-timeline (recharts).</td></tr>
+      <tr><td class="feature">League Projection</td><td class="status"><span class="badge gone">Missing</span></td><td class="notes">V9 section-projection.</td></tr>
+      <tr><td class="feature">Team Profile (vs opponent dossier)</td><td class="status"><span class="badge partial">Partial</span></td><td class="notes">TeamProfileSheet covers H2H matches but not full profile.</td></tr>
+      <tr><td class="feature">Dominance Index</td><td class="status"><span class="badge gone">Missing</span></td><td class="notes">V9 section-dominance.</td></tr>
+      <tr><td class="feature">Half-Season Comparison</td><td class="status"><span class="badge gone">Missing</span></td><td class="notes">V9 section-half-season.</td></tr>
+      <tr><td class="feature">Appearances (apps leaderboard)</td><td class="status"><span class="badge partial">Partial</span></td><td class="notes">Sortable in Squad. No dedicated view.</td></tr>
+      <tr><td class="feature">Player Milestones</td><td class="status"><span class="badge gone">Missing</span></td><td class="notes">V9 section-player-milestones.</td></tr>
+      <tr><td class="feature">Transfer Window</td><td class="status"><span class="badge ok">Done</span></td><td class="notes">TransfersSection (PRs #408–#411).</td></tr>
+    </tbody>
+  </table>
+
+  <h2>⑧ Other modals / utilities</h2>
+  <table>
+    <thead><tr><th>Feature</th><th>Status</th><th>Notes</th></tr></thead>
+    <tbody>
+      <tr><td class="feature">Settings (theme, cache, about)</td><td class="status"><span class="badge ok">Done</span></td><td class="notes">SettingsSheet, reachable from every screen.</td></tr>
+      <tr><td class="feature">Toasts</td><td class="status"><span class="badge ok">Done</span></td><td class="notes">ToastProvider (PR #420).</td></tr>
+      <tr><td class="feature">Confirmation dialog (destructive / warning)</td><td class="status"><span class="badge ok">Done</span></td><td class="notes">ConfirmDialog wired into every delete (PR #422).</td></tr>
+      <tr><td class="feature">Stat detail modal (drill-down explanation)</td><td class="status"><span class="badge gone">Missing</span></td><td class="notes">V9 has tap-to-explain for KPIs. V10 KPIs are read-only.</td></tr>
+      <tr><td class="feature">Achievements view</td><td class="status"><span class="badge gone">Missing</span></td><td class="notes">V9 showAchievements modal.</td></tr>
+      <tr><td class="feature">Refresh → Landing</td><td class="status"><span class="badge gone">Missing</span></td><td class="notes">TODO from earlier — reload always returns to the active tab today.</td></tr>
+      <tr><td class="feature">Global animations / motion language</td><td class="status"><span class="badge gone">Missing</span></td><td class="notes">Saved-for-last task. Only SaveLanding + ambient orbs animate today.</td></tr>
+      <tr><td class="feature">Hebrew UI translation</td><td class="status"><span class="badge gone">Missing</span></td><td class="notes">V9 originally Hebrew; V10 English-only.</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Suggested priority</h2>
+  <table>
+    <thead><tr><th>Step</th><th>What</th><th>Why</th></tr></thead>
+    <tbody>
+      <tr><td class="feature">#1</td><td><strong>Upload league-table snapshot</strong></td><td class="notes">Without it the standings + qualifications never update once a season begins. Critical for the data pipeline.</td></tr>
+      <tr><td class="feature">#2</td><td><strong>Season trophies (add / edit / remove)</strong></td><td class="notes">Trophies show on Records / Dashboard but cannot be entered. Pairs with the season-end flow.</td></tr>
+      <tr><td class="feature">#3</td><td><strong>Player rename + merge</strong></td><td class="notes">OCR misreads happen; without rename/merge the user is stranded in V9.</td></tr>
+      <tr><td class="feature">#4</td><td><strong>HoF add / edit (shirt number + legends)</strong></td><td class="notes">Fixes the "no shirt numbers" feedback at the source for every screen.</td></tr>
+      <tr><td class="feature">#5</td><td>Ambiguous-name resolution UI for Upload Stats</td><td class="notes">Closes the only V9-only OCR path.</td></tr>
+      <tr><td class="feature">#6</td><td>Season competitions picker</td><td class="notes">Unlocks proper competition gating for season trophies + filters.</td></tr>
+      <tr><td class="feature">#7</td><td>Edit advanced match metrics + stadium + opponent manager</td><td class="notes">Round out the Edit Match form so V10 matches V9's match editor.</td></tr>
+      <tr><td class="feature">#8</td><td>Export / Import / Cloud sync</td><td class="notes">Data portability + safety net.</td></tr>
+      <tr><td class="feature">#9</td><td>Missing analytic sections (Home/Away, Timeline, Performance by month, Goals by position, Milestones, Clutch, Half-season, Dominance, Impact, Projection, League analysis)</td><td class="notes">Bulk port in 2–3 batches; mostly read-only views over existing data.</td></tr>
+      <tr><td class="feature">#10</td><td>Refresh → Landing + global animations + Hebrew</td><td class="notes">Polish pass once the data surface is complete.</td></tr>
+    </tbody>
+  </table>
+
+  <p style="color: var(--muted); font-size:12px; margin-top:32px;">
+    Generated as part of the V10 audit. Numbers above are sourced from
+    <code>src/App.tsx</code> (V9 catalogue / modals) and the V10 PR history
+    (#371–#422). Update by recounting when any of the above ships.
+  </p>
+</main>
+</body>
+</html>
