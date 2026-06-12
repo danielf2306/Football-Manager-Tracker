@@ -369,6 +369,31 @@ function formatDate(iso: string): string {
 
 /* ─── Edit Match form ─────────────────────────────────────────────────── */
 
+type EditableGoalEvent = {
+  /** Stable client-side key — server ids aren't preserved across the
+   * full-replace path the API uses for goal_events. */
+  uid: string;
+  player_name: string;
+  assist_player_name: string;
+  minute: number;
+  is_penalty: boolean;
+  is_own_goal: boolean;
+};
+
+type EditablePlayerStat = {
+  uid: string;
+  player_id: number;
+  name: string;
+  goals: number;
+  assists: number;
+  rating: number;
+  yellow_cards: number;
+  red_cards: number;
+};
+
+let editUidCounter = 0;
+const nextEditUid = () => `edit-${++editUidCounter}`;
+
 function EditMatchForm({
   match,
   onCancel,
@@ -384,16 +409,47 @@ function EditMatchForm({
   const [venue, setVenue] = React.useState<'home' | 'away'>(match.venue);
   const [goalsFor, setGoalsFor] = React.useState<string>(String(match.goals_for));
   const [goalsAgainst, setGoalsAgainst] = React.useState<string>(String(match.goals_against));
+
+  const [goalEvents, setGoalEvents] = React.useState<EditableGoalEvent[]>(() =>
+    (match.goal_events ?? []).map((g) => ({
+      uid: nextEditUid(),
+      player_name: g.player_name ?? '',
+      assist_player_name: g.assist_player_name ?? '',
+      minute: Number(g.minute) || 0,
+      is_penalty: !!g.is_penalty,
+      is_own_goal: !!g.is_own_goal,
+    })),
+  );
+
+  const [playerStats, setPlayerStats] = React.useState<EditablePlayerStat[]>(() =>
+    (match.player_stats ?? []).map((p) => ({
+      uid: nextEditUid(),
+      player_id: p.player_id,
+      name: p.name,
+      goals: Number(p.goals) || 0,
+      assists: Number(p.assists) || 0,
+      rating: Number(p.rating) || 0,
+      yellow_cards: Number(p.yellow_cards) || 0,
+      red_cards: Number(p.red_cards) || 0,
+    })),
+  );
+
   const [saving, setSaving] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
 
   const competitionOptions = React.useMemo(() => {
-    // Show the known list plus the current value if it's not in there yet
-    // (e.g. a save with a custom-named cup).
     const set = new Set<string>(ALL_KNOWN_COMPETITIONS);
     if (match.competition) set.add(match.competition);
     return [...set].sort();
   }, [match.competition]);
+
+  // Suggestion list for goal-event name fields — start from the players we
+  // already know about in this match, so most picks are one tap.
+  const playerSuggestions = React.useMemo(() => {
+    const set = new Set<string>();
+    for (const p of playerStats) if (p.name) set.add(p.name);
+    return [...set].sort();
+  }, [playerStats]);
 
   const canSave =
     opponent.trim().length > 0 &&
@@ -415,6 +471,25 @@ function EditMatchForm({
         venue,
         goals_for: Number(goalsFor) || 0,
         goals_against: Number(goalsAgainst) || 0,
+        // goal_events: full-replace. The server deletes then re-inserts,
+        // matching player names back to player_id rows.
+        goal_events: goalEvents.map((g) => ({
+          player_name: g.player_name.trim(),
+          assist_player_name: g.assist_player_name.trim() || null,
+          minute: Number(g.minute) || 0,
+          is_penalty: g.is_penalty ? 1 : 0,
+          is_own_goal: g.is_own_goal ? 1 : 0,
+        })),
+        // player_stats: per-row upsert. Players removed from this array
+        // also have their match_player_stats / match_goals dropped.
+        player_stats: playerStats.map((p) => ({
+          player_id: p.player_id,
+          goals: p.goals,
+          assists: p.assists,
+          rating: p.rating,
+          yellow_cards: p.yellow_cards,
+          red_cards: p.red_cards,
+        })),
       };
       const res = await fetch(`/api/matches/${match.id}`, {
         method: 'PUT',
@@ -435,12 +510,13 @@ function EditMatchForm({
 
   return (
     <form
-      className="p-4 space-y-4"
+      className="p-4 space-y-5"
       onSubmit={(e) => {
         e.preventDefault();
         handleSave();
       }}
     >
+      {/* ─── Basics ──────────────────────────────────────────────── */}
       <Field label="Opponent">
         <input
           type="text"
@@ -504,6 +580,90 @@ function EditMatchForm({
         </div>
       </Field>
 
+      {/* ─── Goal events ─────────────────────────────────────────── */}
+      <section>
+        <div className="flex items-baseline justify-between mb-2">
+          <span className="text-[10px] uppercase tracking-widest text-gray-500 font-semibold">
+            Goal events ({goalEvents.length})
+          </span>
+          <button
+            type="button"
+            onClick={() =>
+              setGoalEvents((prev) => [
+                ...prev,
+                {
+                  uid: nextEditUid(),
+                  player_name: '',
+                  assist_player_name: '',
+                  minute: 0,
+                  is_penalty: false,
+                  is_own_goal: false,
+                },
+              ])
+            }
+            className="text-[11px] uppercase tracking-widest font-semibold team-text hover:underline"
+          >
+            + Add
+          </button>
+        </div>
+
+        {goalEvents.length === 0 ? (
+          <p className="text-[11px] text-gray-500">No goals recorded.</p>
+        ) : (
+          <ul className="space-y-2">
+            {goalEvents.map((g, idx) => (
+              <GoalEventRowEditor
+                key={g.uid}
+                event={g}
+                playerSuggestions={playerSuggestions}
+                onChange={(next) =>
+                  setGoalEvents((prev) => {
+                    const out = [...prev];
+                    out[idx] = next;
+                    return out;
+                  })
+                }
+                onRemove={() =>
+                  setGoalEvents((prev) => prev.filter((_, i) => i !== idx))
+                }
+              />
+            ))}
+          </ul>
+        )}
+      </section>
+
+      {/* ─── Player stats ────────────────────────────────────────── */}
+      <section>
+        <div className="flex items-baseline justify-between mb-2">
+          <span className="text-[10px] uppercase tracking-widest text-gray-500 font-semibold">
+            Player stats ({playerStats.length})
+          </span>
+        </div>
+
+        {playerStats.length === 0 ? (
+          <p className="text-[11px] text-gray-500">No players in this match.</p>
+        ) : (
+          <div className="rounded-md border border-[#1f2030] overflow-hidden divide-y divide-[#1f2030]">
+            {playerStats.map((p, idx) => (
+              <PlayerStatRowEditor
+                key={p.uid}
+                stat={p}
+                onChange={(next) =>
+                  setPlayerStats((prev) => {
+                    const out = [...prev];
+                    out[idx] = next;
+                    return out;
+                  })
+                }
+                onRemove={() =>
+                  setPlayerStats((prev) => prev.filter((_, i) => i !== idx))
+                }
+              />
+            ))}
+          </div>
+        )}
+      </section>
+
       {error && (
         <p className="text-xs text-rose-400 bg-rose-500/10 border border-rose-500/30 rounded-md px-3 py-2">
           {error}
@@ -527,6 +687,190 @@ function EditMatchForm({
         </button>
       </div>
     </form>
+  );
+}
+
+function GoalEventRowEditor({
+  event,
+  playerSuggestions,
+  onChange,
+  onRemove,
+}: {
+  event: EditableGoalEvent;
+  playerSuggestions: string[];
+  onChange: (next: EditableGoalEvent) => void;
+  onRemove: () => void;
+  key?: React.Key;
+}) {
+  const listId = React.useId();
+  return (
+    <li className="rounded-md border border-[#1f2030] bg-[#0a0a15] p-2.5 space-y-2">
+      <div className="grid grid-cols-[56px_1fr_auto] gap-2 items-end">
+        <label className="block">
+          <span className="text-[9px] uppercase tracking-widest text-gray-500 font-semibold">
+            Min
+          </span>
+          <input
+            type="number"
+            min={0}
+            max={130}
+            inputMode="numeric"
+            value={event.minute || ''}
+            onChange={(e) =>
+              onChange({ ...event, minute: Number(e.target.value) || 0 })
+            }
+            className="mt-0.5 w-full bg-[#0c0c14] border border-[#1f2030] rounded px-2 py-1.5 text-sm text-white tabular-nums focus:outline-none focus:border-[#2a2a3a]"
+          />
+        </label>
+        <label className="block">
+          <span className="text-[9px] uppercase tracking-widest text-gray-500 font-semibold">
+            {event.is_own_goal ? 'OG against' : 'Scorer'}
+          </span>
+          <input
+            type="text"
+            list={listId}
+            value={event.player_name}
+            onChange={(e) => onChange({ ...event, player_name: e.target.value })}
+            placeholder={event.is_own_goal ? 'Opponent player' : 'Player name'}
+            className="mt-0.5 w-full bg-[#0c0c14] border border-[#1f2030] rounded px-2 py-1.5 text-sm text-white focus:outline-none focus:border-[#2a2a3a]"
+          />
+          <datalist id={listId}>
+            {playerSuggestions.map((s) => (
+              <option key={s} value={s} />
+            ))}
+          </datalist>
+        </label>
+        <button
+          type="button"
+          onClick={onRemove}
+          aria-label="Remove goal event"
+          className="w-8 h-8 rounded-md bg-rose-500/10 border border-rose-500/30 text-rose-300 hover:text-white hover:bg-rose-500/20 text-sm"
+        >
+          ✕
+        </button>
+      </div>
+      {!event.is_own_goal && (
+        <label className="block">
+          <span className="text-[9px] uppercase tracking-widest text-gray-500 font-semibold">
+            Assist (optional)
+          </span>
+          <input
+            type="text"
+            list={listId}
+            value={event.assist_player_name}
+            onChange={(e) =>
+              onChange({ ...event, assist_player_name: e.target.value })
+            }
+            placeholder="Player name"
+            className="mt-0.5 w-full bg-[#0c0c14] border border-[#1f2030] rounded px-2 py-1.5 text-sm text-white focus:outline-none focus:border-[#2a2a3a]"
+          />
+        </label>
+      )}
+      <div className="flex gap-2 text-[11px]">
+        <label className="inline-flex items-center gap-1.5 cursor-pointer">
+          <input
+            type="checkbox"
+            checked={event.is_penalty}
+            onChange={(e) => onChange({ ...event, is_penalty: e.target.checked })}
+            className="accent-[color:var(--team)]"
+          />
+          Penalty
+        </label>
+        <label className="inline-flex items-center gap-1.5 cursor-pointer">
+          <input
+            type="checkbox"
+            checked={event.is_own_goal}
+            onChange={(e) => onChange({ ...event, is_own_goal: e.target.checked })}
+            className="accent-[color:var(--team)]"
+          />
+          Own goal
+        </label>
+      </div>
+    </li>
+  );
+}
+
+function PlayerStatRowEditor({
+  stat,
+  onChange,
+  onRemove,
+}: {
+  stat: EditablePlayerStat;
+  onChange: (next: EditablePlayerStat) => void;
+  onRemove: () => void;
+  key?: React.Key;
+}) {
+  return (
+    <div className="grid grid-cols-[1fr_auto] gap-2 p-2.5 items-center">
+      <div>
+        <p className="text-sm text-white font-semibold truncate">{stat.name}</p>
+        <div className="mt-1.5 grid grid-cols-5 gap-1.5">
+          <StatNumberInput
+            label="G"
+            value={stat.goals}
+            onChange={(v) => onChange({ ...stat, goals: v })}
+          />
+          <StatNumberInput
+            label="A"
+            value={stat.assists}
+            onChange={(v) => onChange({ ...stat, assists: v })}
+          />
+          <StatNumberInput
+            label="Rat"
+            value={stat.rating}
+            step={0.1}
+            onChange={(v) => onChange({ ...stat, rating: v })}
+          />
+          <StatNumberInput
+            label="YC"
+            value={stat.yellow_cards}
+            onChange={(v) => onChange({ ...stat, yellow_cards: v })}
+          />
+          <StatNumberInput
+            label="RC"
+            value={stat.red_cards}
+            onChange={(v) => onChange({ ...stat, red_cards: v })}
+          />
+        </div>
+      </div>
+      <button
+        type="button"
+        onClick={onRemove}
+        aria-label={`Remove ${stat.name}`}
+        className="w-8 h-8 rounded-md bg-rose-500/10 border border-rose-500/30 text-rose-300 hover:text-white hover:bg-rose-500/20 text-sm shrink-0"
+      >
+        ✕
+      </button>
+    </div>
+  );
+}
+
+function StatNumberInput({
+  label,
+  value,
+  step = 1,
+  onChange,
+}: {
+  label: string;
+  value: number;
+  step?: number;
+  onChange: (v: number) => void;
+}) {
+  return (
+    <label className="block">
+      <span className="block text-[8px] uppercase tracking-widest text-gray-500 text-center">
+        {label}
+      </span>
+      <input
+        type="number"
+        min={0}
+        step={step}
+        inputMode="decimal"
+        value={value || ''}
+        onChange={(e) => onChange(Number(e.target.value) || 0)}
+        className="mt-0.5 w-full bg-[#0c0c14] border border-[#1f2030] rounded px-1.5 py-1 text-sm text-white text-center tabular-nums focus:outline-none focus:border-[#2a2a3a]"
+      />
+    </label>
   );
 }
 
