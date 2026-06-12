@@ -155,6 +155,20 @@
     align-items: center;
   }
   .legend strong { color: var(--text); }
+  .scope-tag {
+    display: inline-block;
+    background: rgba(37,99,235,0.12);
+    color: var(--team);
+    border: 1px solid rgba(37,99,235,0.35);
+    padding: 1px 8px;
+    border-radius: 999px;
+    font-size: 9px;
+    text-transform: uppercase;
+    letter-spacing: 0.18em;
+    font-weight: 700;
+    margin-left: 6px;
+    vertical-align: middle;
+  }
   @media (max-width: 720px) {
     .totals { grid-template-columns: repeat(2, 1fr); }
     td.depends { display: none; }
@@ -164,23 +178,24 @@
 </head>
 <body>
 <main>
-  <p class="tag">FM Stats Tracker · V10 plan</p>
+  <p class="tag">FM Stats Tracker · V10 plan · re-ordered</p>
   <h1>Completion roadmap</h1>
   <p class="lede">
-    Every remaining item from the V9 → V10 audit, sequenced into seven phases.
-    Dependencies are respected so each phase ships independently. Effort is a
-    rough size — S (a single afternoon), M (a couple of PRs), L (a small week).
+    Re-sequenced after feedback — every data-entry path comes first, split by
+    the scope of what's being entered (save → season → match → player). Then
+    portability, then analytics, then polish. Effort is rough: S (an
+    afternoon), M (a couple of PRs), L (a small week).
   </p>
 
   <div class="totals">
     <div class="kpi"><p class="label">Remaining items</p><p class="value">39</p></div>
-    <div class="kpi"><p class="label">Planned PRs</p><p class="value">~26</p></div>
+    <div class="kpi"><p class="label">Data-entry items</p><p class="value">18</p></div>
     <div class="kpi"><p class="label">Phases</p><p class="value">7</p></div>
-    <div class="kpi"><p class="label">Estimated effort</p><p class="value">L</p></div>
+    <div class="kpi"><p class="label">Total effort</p><p class="value">L</p></div>
   </div>
 
   <div class="legend">
-    <span class="pill p1">P1</span> blocks data entry today
+    <span class="pill p1">P1</span> data entry — blocks the rest
     <span class="pill p2">P2</span> ports a real V9 feature
     <span class="pill p3">P3</span> polish &amp; nice-to-have
     <strong style="margin-left:auto">Effort: S / M / L</strong>
@@ -189,18 +204,18 @@
   <!-- ─── Phase 1 ─────────────────────────────────────────────── -->
   <section class="phase">
     <header>
-      <h3>Phase 1 — Data entry pipeline <span class="pill p1">P1</span></h3>
-      <p>Six things that V10 cannot do today without falling back to V9. Until they ship, the dataset behind the redesign goes stale.</p>
+      <h3>Phase 1 — Season-level data entry <span class="pill p1">P1</span></h3>
+      <p>Everything attached to a season that V10 can't enter today: standings, competitions, and trophies.</p>
     </header>
     <table>
       <thead><tr><th>#</th><th>Item</th><th>Depends on</th><th>Effort</th><th>Notes</th></tr></thead>
       <tbody>
-        <tr><td class="idx">1</td><td class="name">Upload league-table snapshot</td><td class="depends">—</td><td class="effort">M</td><td class="notes">Reuse the existing Upload sheet pattern. Calls POST /api/seasons/:id/league-tables (OCR via Claude is already there server-side).</td></tr>
-        <tr><td class="idx">2</td><td class="name">Edit league-table row</td><td class="depends">#1</td><td class="effort">S</td><td class="notes">Inline editor for points deduction / position override (PUT /api/league-table-entries/:id).</td></tr>
+        <tr><td class="idx">1</td><td class="name">Upload league-table snapshot</td><td class="depends">—</td><td class="effort">M</td><td class="notes">Sheet that reuses the OCR pipeline (POST /api/seasons/:id/league-tables). Single most-blocking gap.</td></tr>
+        <tr><td class="idx">2</td><td class="name">Edit league-table row</td><td class="depends">#1</td><td class="effort">S</td><td class="notes">Inline edit for points deduction / position override (PUT /api/league-table-entries/:id).</td></tr>
         <tr><td class="idx">3</td><td class="name">Delete league-table snapshot</td><td class="depends">#1</td><td class="effort">S</td><td class="notes">Trash icon next to each chip in the history picker → ConfirmDialog.</td></tr>
         <tr><td class="idx">4</td><td class="name">Season competitions picker</td><td class="depends">—</td><td class="effort">S</td><td class="notes">Multi-select inside SeasonManagerSheet. Drives which competitions trophies / filters can offer.</td></tr>
-        <tr><td class="idx">5</td><td class="name">Season trophies (add / edit / remove)</td><td class="depends">#4</td><td class="effort">M</td><td class="notes">Sheet from SeasonManagerSheet or Dashboard. POST /api/seasons/:id/trophies. Surfaces immediately on TrophiesStrip and Records.</td></tr>
-        <tr><td class="idx">6</td><td class="name">Ambiguous-name resolution UI for OCR</td><td class="depends">—</td><td class="effort">M</td><td class="notes">UploadStatsSheet already detects needsResolution. Build the picker — closes the only V9-only OCR path.</td></tr>
+        <tr><td class="idx">5</td><td class="name">Season trophies (add / edit / remove)</td><td class="depends">#4</td><td class="effort">M</td><td class="notes">Sheet from SeasonManagerSheet or Dashboard. POST /api/seasons/:id/trophies. Surfaces immediately on TrophiesStrip + Records.</td></tr>
+        <tr><td class="idx">6</td><td class="name">League qualification rules editor (per-season override)</td><td class="depends">#1</td><td class="effort">S</td><td class="notes">Override the default Champion / CL / EL slots per season.</td></tr>
       </tbody>
     </table>
   </section>
@@ -208,19 +223,16 @@
   <!-- ─── Phase 2 ─────────────────────────────────────────────── -->
   <section class="phase">
     <header>
-      <h3>Phase 2 — Players &amp; Hall of Fame <span class="pill p1">P1</span></h3>
-      <p>The shirt-number gap, retired players, OCR misreads — all fixed at the source.</p>
+      <h3>Phase 2 — Match-level data entry <span class="pill p1">P1</span></h3>
+      <p>Close the gap inside Edit Match plus the only V9-only OCR path.</p>
     </header>
     <table>
       <thead><tr><th>#</th><th>Item</th><th>Depends on</th><th>Effort</th><th>Notes</th></tr></thead>
       <tbody>
-        <tr><td class="idx">7</td><td class="name">Player rename + merge</td><td class="depends">—</td><td class="effort">M</td><td class="notes">Edit Player sheet from PlayerProfileSheet header. Handles the 409-conflict merge dialog the backend already returns.</td></tr>
-        <tr><td class="idx">8</td><td class="name">Player position / secondary</td><td class="depends">#7</td><td class="effort">S</td><td class="notes">Same sheet, position select + comma-separated secondary positions.</td></tr>
-        <tr><td class="idx">9</td><td class="name">Retire / restore player</td><td class="depends">#7</td><td class="effort">S</td><td class="notes">Toggle on the same sheet, drives the "Retired" pill in Squad.</td></tr>
-        <tr><td class="idx">10</td><td class="name">Reset player season stats</td><td class="depends">#7</td><td class="effort">S</td><td class="notes">Destructive action with ConfirmDialog. POST /api/seasons/:id/players/:playerId/reset.</td></tr>
-        <tr><td class="idx">11</td><td class="name">HoF entry add / edit / delete</td><td class="depends">—</td><td class="effort">M</td><td class="notes">Records tab gets an "Edit" mode per category (top scorer / assister / appearances / legend). Shirt numbers populate ShirtNumber across V10.</td></tr>
-        <tr><td class="idx">12</td><td class="name">Historical trophy cabinet (multi-year)</td><td class="depends">#11</td><td class="effort">S</td><td class="notes">Extend HoF edit to cover seeded year strings.</td></tr>
-        <tr><td class="idx">13</td><td class="name">Age records (youngest / oldest scorer / assister)</td><td class="depends">—</td><td class="effort">S</td><td class="notes">Server already computes these in /api/hall-of-fame; just needs a tile in Records.</td></tr>
+        <tr><td class="idx">7</td><td class="name">Ambiguous-name resolution UI for OCR</td><td class="depends">—</td><td class="effort">M</td><td class="notes">UploadStatsSheet already detects needsResolution. Build the picker for OCR misreads — closes the only V9-only OCR path.</td></tr>
+        <tr><td class="idx">8</td><td class="name">Advanced match metrics editor</td><td class="depends">—</td><td class="effort">M</td><td class="notes">Collapsible block inside Edit Match for ~20 fields (possession, xG, shots, fouls, corners, crosses, pass %, etc.).</td></tr>
+        <tr><td class="idx">9</td><td class="name">Stadium picker with suggestions</td><td class="depends">—</td><td class="effort">S</td><td class="notes">Autocomplete from /api/stadiums; persists per match.</td></tr>
+        <tr><td class="idx">10</td><td class="name">Opponent manager &amp; formation</td><td class="depends">—</td><td class="effort">S</td><td class="notes">Two text fields in Edit Match; the OCR already populates them server-side.</td></tr>
       </tbody>
     </table>
   </section>
@@ -228,15 +240,19 @@
   <!-- ─── Phase 3 ─────────────────────────────────────────────── -->
   <section class="phase">
     <header>
-      <h3>Phase 3 — Edit Match parity <span class="pill p2">P2</span></h3>
-      <p>Round out the match editor so V10 covers every field V9 does.</p>
+      <h3>Phase 3 — Player &amp; Hall-of-Fame data entry <span class="pill p1">P1</span></h3>
+      <p>Players (rename / merge / position / retire) and the Hall of Fame CRUD that drives shirt numbers across every screen.</p>
     </header>
     <table>
       <thead><tr><th>#</th><th>Item</th><th>Depends on</th><th>Effort</th><th>Notes</th></tr></thead>
       <tbody>
-        <tr><td class="idx">14</td><td class="name">Advanced match metrics editor</td><td class="depends">—</td><td class="effort">M</td><td class="notes">Collapsible block inside Edit Match. ~20 fields (possession, xG, shots, fouls, corners, crosses, pass %, etc.).</td></tr>
-        <tr><td class="idx">15</td><td class="name">Stadium picker with suggestions</td><td class="depends">—</td><td class="effort">S</td><td class="notes">Autocomplete from /api/stadiums.</td></tr>
-        <tr><td class="idx">16</td><td class="name">Opponent manager &amp; formation</td><td class="depends">—</td><td class="effort">S</td><td class="notes">Two text fields in Edit Match; the OCR already populates them server-side.</td></tr>
+        <tr><td class="idx">11</td><td class="name">Player rename + merge</td><td class="depends">—</td><td class="effort">M</td><td class="notes">Edit Player sheet from PlayerProfileSheet header. Handles the 409-conflict merge dialog the backend already returns.</td></tr>
+        <tr><td class="idx">12</td><td class="name">Player position / secondary</td><td class="depends">#11</td><td class="effort">S</td><td class="notes">Same sheet, position select + comma-separated secondaries.</td></tr>
+        <tr><td class="idx">13</td><td class="name">Retire / restore player</td><td class="depends">#11</td><td class="effort">S</td><td class="notes">Toggle on the same sheet, drives a "Retired" pill in Squad.</td></tr>
+        <tr><td class="idx">14</td><td class="name">Reset player season stats</td><td class="depends">#11</td><td class="effort">S</td><td class="notes">Destructive action with ConfirmDialog. POST /api/seasons/:id/players/:playerId/reset.</td></tr>
+        <tr><td class="idx">15</td><td class="name">HoF entry add / edit / delete</td><td class="depends">—</td><td class="effort">M</td><td class="notes">Records tab "Edit" mode per category (top scorer / assister / appearances / legend). Shirt numbers populate ShirtNumber across V10.</td></tr>
+        <tr><td class="idx">16</td><td class="name">Historical trophy cabinet (multi-year)</td><td class="depends">#15</td><td class="effort">S</td><td class="notes">Extend HoF edit to cover seeded year strings.</td></tr>
+        <tr><td class="idx">17</td><td class="name">Age records (youngest / oldest scorer / assister)</td><td class="depends">—</td><td class="effort">S</td><td class="notes">Server already computes them in /api/hall-of-fame; just needs a tile in Records.</td></tr>
       </tbody>
     </table>
   </section>
@@ -244,25 +260,15 @@
   <!-- ─── Phase 4 ─────────────────────────────────────────────── -->
   <section class="phase">
     <header>
-      <h3>Phase 4 — Missing analytic sections <span class="pill p2">P2</span></h3>
-      <p>Read-only views over data we already fetch. Batched across 3 PRs by theme.</p>
+      <h3>Phase 4 — Save-level data entry <span class="pill p1">P1</span></h3>
+      <p>Moving an entire save in or out of V10. Smallest two ship first; Drive sync is the only L-effort item in the data-entry block.</p>
     </header>
     <table>
       <thead><tr><th>#</th><th>Item</th><th>Depends on</th><th>Effort</th><th>Notes</th></tr></thead>
       <tbody>
-        <tr><td class="idx">17</td><td class="name">Home vs Away + Home/Away Details</td><td class="depends">—</td><td class="effort">S</td><td class="notes">New collapsible in Statistics. W/D/L + goals + form per venue.</td></tr>
-        <tr><td class="idx">18</td><td class="name">Performance by Month</td><td class="depends">—</td><td class="effort">S</td><td class="notes">Recharts bar grouped by month over the season.</td></tr>
-        <tr><td class="idx">19</td><td class="name">Season Timeline (chart)</td><td class="depends">—</td><td class="effort">M</td><td class="notes">Cumulative points / goals line. Recharts is already in deps.</td></tr>
-        <tr><td class="idx">20</td><td class="name">Goals by Position</td><td class="depends">—</td><td class="effort">S</td><td class="notes">Donut or stacked bar from playerStats + position lookup.</td></tr>
-        <tr><td class="idx">21</td><td class="name">Season Milestones</td><td class="depends">—</td><td class="effort">S</td><td class="notes">First win / first clean sheet / 10 goals reached. Pure derivation.</td></tr>
-        <tr><td class="idx">22</td><td class="name">Player Milestones (50G / 100 apps)</td><td class="depends">—</td><td class="effort">S</td><td class="notes">Same shape, scoped to player career.</td></tr>
-        <tr><td class="idx">23</td><td class="name">Rival Manager</td><td class="depends">#16</td><td class="effort">S</td><td class="notes">Aggregates against opponent_manager values across matches.</td></tr>
-        <tr><td class="idx">24</td><td class="name">Clutch Players (goals 75'+)</td><td class="depends">—</td><td class="effort">S</td><td class="notes">Filter goal_events by minute.</td></tr>
-        <tr><td class="idx">25</td><td class="name">Impact Score</td><td class="depends">—</td><td class="effort">S</td><td class="notes">Composite from G/A/Rating, weighted. V9 formula is in App.tsx.</td></tr>
-        <tr><td class="idx">26</td><td class="name">Dominance Index</td><td class="depends">—</td><td class="effort">S</td><td class="notes">Composite from possession + xG vs allowed + shot accuracy.</td></tr>
-        <tr><td class="idx">27</td><td class="name">Half-Season Comparison</td><td class="depends">—</td><td class="effort">S</td><td class="notes">Split season around the midpoint of matches.</td></tr>
-        <tr><td class="idx">28</td><td class="name">League Projection</td><td class="depends">#1</td><td class="effort">M</td><td class="notes">Project points / position from current win rate over remaining matches.</td></tr>
-        <tr><td class="idx">29</td><td class="name">League Analysis (xG vs actual)</td><td class="depends">—</td><td class="effort">S</td><td class="notes">Compare xG totals vs goals scored / conceded.</td></tr>
+        <tr><td class="idx">18</td><td class="name">Export save as JSON</td><td class="depends">—</td><td class="effort">S</td><td class="notes">GET /api/saves/:saveId/export already returns the blob; just a button + download.</td></tr>
+        <tr><td class="idx">19</td><td class="name">Import save from JSON</td><td class="depends">—</td><td class="effort">S</td><td class="notes">SavesHome → "Import" tile, POST /api/saves/import.</td></tr>
+        <tr><td class="idx">20</td><td class="name">Cloud sync (Google Drive)</td><td class="depends">#18, #19</td><td class="effort">L</td><td class="notes">Largest single item — needs auth flow + Drive picker. Only ship after #18+#19 unblock the manual fallback.</td></tr>
       </tbody>
     </table>
   </section>
@@ -270,20 +276,25 @@
   <!-- ─── Phase 5 ─────────────────────────────────────────────── -->
   <section class="phase">
     <header>
-      <h3>Phase 5 — Drill-downs &amp; partials promoted to full <span class="pill p2">P2</span></h3>
-      <p>Convert the "Partial" rows in the audit into proper destinations.</p>
+      <h3>Phase 5 — Analytic sections from V9 <span class="pill p2">P2</span></h3>
+      <p>Read-only views over the data Phases 1–4 unlock. Ship in batches of 3–4 sections per PR to keep diffs scannable.</p>
     </header>
     <table>
       <thead><tr><th>#</th><th>Item</th><th>Depends on</th><th>Effort</th><th>Notes</th></tr></thead>
       <tbody>
-        <tr><td class="idx">30</td><td class="name">Global player search</td><td class="depends">—</td><td class="effort">S</td><td class="notes">Slash-command-style box on Squad / Records.</td></tr>
-        <tr><td class="idx">31</td><td class="name">Stat detail modal (tap any KPI)</td><td class="depends">—</td><td class="effort">M</td><td class="notes">Sheet that explains the math + lists the contributing matches.</td></tr>
-        <tr><td class="idx">32</td><td class="name">Achievements view</td><td class="depends">—</td><td class="effort">S</td><td class="notes">Single-page list with locked/unlocked states, sourced from the existing milestones data.</td></tr>
-        <tr><td class="idx">33</td><td class="name">Team Profile dossier (full)</td><td class="depends">—</td><td class="effort">M</td><td class="notes">Extend TeamProfileSheet with form, manager history, stadium splits.</td></tr>
-        <tr><td class="idx">34</td><td class="name">Goal Contributions leaderboard (G+A)</td><td class="depends">—</td><td class="effort">S</td><td class="notes">Dedicated section ordered by G+A; promote partial → full.</td></tr>
-        <tr><td class="idx">35</td><td class="name">Player Ratings leaderboard (min apps filter)</td><td class="depends">—</td><td class="effort">S</td><td class="notes">As above for avg rating.</td></tr>
-        <tr><td class="idx">36</td><td class="name">Appearances leaderboard</td><td class="depends">—</td><td class="effort">S</td><td class="notes">As above for matches played.</td></tr>
-        <tr><td class="idx">37</td><td class="name">Momentum / Form across all teams</td><td class="depends">#1</td><td class="effort">S</td><td class="notes">Extend the form pips concept to the full league table.</td></tr>
+        <tr><td class="idx">21</td><td class="name">Home vs Away + Home/Away Details</td><td class="depends">—</td><td class="effort">S</td><td class="notes">New collapsible in Statistics. W/D/L + goals + form per venue.</td></tr>
+        <tr><td class="idx">22</td><td class="name">Performance by Month</td><td class="depends">—</td><td class="effort">S</td><td class="notes">Recharts bar grouped by month over the season.</td></tr>
+        <tr><td class="idx">23</td><td class="name">Season Timeline (chart)</td><td class="depends">—</td><td class="effort">M</td><td class="notes">Cumulative points / goals line. Recharts already in deps.</td></tr>
+        <tr><td class="idx">24</td><td class="name">Goals by Position</td><td class="depends">#12</td><td class="effort">S</td><td class="notes">Donut or stacked bar from playerStats + position lookup.</td></tr>
+        <tr><td class="idx">25</td><td class="name">Season Milestones</td><td class="depends">—</td><td class="effort">S</td><td class="notes">First win / first clean sheet / 10 goals reached. Pure derivation.</td></tr>
+        <tr><td class="idx">26</td><td class="name">Player Milestones (50G / 100 apps)</td><td class="depends">—</td><td class="effort">S</td><td class="notes">Same shape, scoped to player career.</td></tr>
+        <tr><td class="idx">27</td><td class="name">Rival Manager</td><td class="depends">#10</td><td class="effort">S</td><td class="notes">Aggregates against opponent_manager values across matches.</td></tr>
+        <tr><td class="idx">28</td><td class="name">Clutch Players (goals 75'+)</td><td class="depends">—</td><td class="effort">S</td><td class="notes">Filter goal_events by minute.</td></tr>
+        <tr><td class="idx">29</td><td class="name">Impact Score</td><td class="depends">—</td><td class="effort">S</td><td class="notes">Composite from G/A/Rating, weighted. V9 formula is in App.tsx.</td></tr>
+        <tr><td class="idx">30</td><td class="name">Dominance Index</td><td class="depends">—</td><td class="effort">S</td><td class="notes">Composite from possession + xG vs allowed + shot accuracy.</td></tr>
+        <tr><td class="idx">31</td><td class="name">Half-Season Comparison</td><td class="depends">—</td><td class="effort">S</td><td class="notes">Split season around the midpoint of matches.</td></tr>
+        <tr><td class="idx">32</td><td class="name">League Projection</td><td class="depends">#1</td><td class="effort">M</td><td class="notes">Project points / position from current win rate over remaining matches.</td></tr>
+        <tr><td class="idx">33</td><td class="name">League Analysis (xG vs actual)</td><td class="depends">—</td><td class="effort">S</td><td class="notes">Compare xG totals vs goals scored / conceded.</td></tr>
       </tbody>
     </table>
   </section>
@@ -291,15 +302,20 @@
   <!-- ─── Phase 6 ─────────────────────────────────────────────── -->
   <section class="phase">
     <header>
-      <h3>Phase 6 — Data portability <span class="pill p3">P3</span></h3>
-      <p>Move data out of and into V10. Bigger PRs but discrete.</p>
+      <h3>Phase 6 — Drill-downs &amp; partial → full <span class="pill p2">P2</span></h3>
+      <p>Convert every "Partial" row from the audit into a proper destination.</p>
     </header>
     <table>
       <thead><tr><th>#</th><th>Item</th><th>Depends on</th><th>Effort</th><th>Notes</th></tr></thead>
       <tbody>
-        <tr><td class="idx">38</td><td class="name">Export save as JSON</td><td class="depends">—</td><td class="effort">S</td><td class="notes">GET /api/saves/:saveId/export already returns the blob; just need a button + download.</td></tr>
-        <tr><td class="idx">39</td><td class="name">Import save from JSON</td><td class="depends">—</td><td class="effort">S</td><td class="notes">SavesHome → "Import" tile, POST /api/saves/import.</td></tr>
-        <tr><td class="idx">40</td><td class="name">Cloud sync (Google Drive)</td><td class="depends">#38, #39</td><td class="effort">L</td><td class="notes">Largest single item — needs auth flow + Drive picker.</td></tr>
+        <tr><td class="idx">34</td><td class="name">Global player search</td><td class="depends">—</td><td class="effort">S</td><td class="notes">Slash-command-style box on Squad / Records.</td></tr>
+        <tr><td class="idx">35</td><td class="name">Stat detail modal (tap any KPI)</td><td class="depends">—</td><td class="effort">M</td><td class="notes">Sheet that explains the math + lists the contributing matches.</td></tr>
+        <tr><td class="idx">36</td><td class="name">Achievements view</td><td class="depends">—</td><td class="effort">S</td><td class="notes">Single-page list with locked / unlocked states, sourced from milestones data.</td></tr>
+        <tr><td class="idx">37</td><td class="name">Team Profile dossier (full)</td><td class="depends">#10</td><td class="effort">M</td><td class="notes">Extend TeamProfileSheet with form, manager history, stadium splits.</td></tr>
+        <tr><td class="idx">38</td><td class="name">Goal Contributions leaderboard (G+A)</td><td class="depends">—</td><td class="effort">S</td><td class="notes">Dedicated section ordered by G+A; promote partial → full.</td></tr>
+        <tr><td class="idx">39</td><td class="name">Player Ratings leaderboard (min apps filter)</td><td class="depends">—</td><td class="effort">S</td><td class="notes">As above for avg rating.</td></tr>
+        <tr><td class="idx">40</td><td class="name">Appearances leaderboard</td><td class="depends">—</td><td class="effort">S</td><td class="notes">As above for matches played.</td></tr>
+        <tr><td class="idx">41</td><td class="name">Momentum / Form across all teams</td><td class="depends">#1</td><td class="effort">S</td><td class="notes">Extend the form pips concept to the full league table.</td></tr>
       </tbody>
     </table>
   </section>
@@ -313,27 +329,23 @@
     <table>
       <thead><tr><th>#</th><th>Item</th><th>Depends on</th><th>Effort</th><th>Notes</th></tr></thead>
       <tbody>
-        <tr><td class="idx">41</td><td class="name">Refresh → Landing</td><td class="depends">—</td><td class="effort">S</td><td class="notes">Drop the persisted tab state on hard reload so V10 always opens on the splash.</td></tr>
-        <tr><td class="idx">42</td><td class="name">Global animation language</td><td class="depends">—</td><td class="effort">M</td><td class="notes">Page transitions, list stagger, tile micro-interactions. Establish a small motion vocab (durations, easings).</td></tr>
-        <tr><td class="idx">43</td><td class="name">Hebrew translation</td><td class="depends">—</td><td class="effort">L</td><td class="notes">Lift every literal string into a t() helper. Persist the language choice in Settings.</td></tr>
+        <tr><td class="idx">42</td><td class="name">Refresh → Landing</td><td class="depends">—</td><td class="effort">S</td><td class="notes">Drop the persisted tab state on hard reload so V10 always opens on the splash.</td></tr>
+        <tr><td class="idx">43</td><td class="name">Global animation language</td><td class="depends">—</td><td class="effort">M</td><td class="notes">Page transitions, list stagger, tile micro-interactions. Establish a small motion vocab (durations, easings).</td></tr>
+        <tr><td class="idx">44</td><td class="name">Hebrew translation</td><td class="depends">—</td><td class="effort">L</td><td class="notes">Lift every literal string into a t() helper. Persist the language choice in Settings.</td></tr>
       </tbody>
     </table>
   </section>
 
-  <h2>Suggested execution order</h2>
+  <h2>Why this order</h2>
   <ol style="color: var(--muted); line-height: 1.7;">
-    <li><strong style="color: var(--text);">Phase 1 first</strong> — without league-table upload + trophies + competitions, the rest of the analytics misses the data they describe.</li>
-    <li><strong style="color: var(--text);">Phase 2 next</strong> — fixing shirt numbers and OCR misreads cascades into every screen automatically.</li>
-    <li><strong style="color: var(--text);">Phase 3 in parallel</strong> — Edit Match parity is small and independent; can ship alongside #1 or #2.</li>
-    <li><strong style="color: var(--text);">Phase 4 in batches of 3–4 sections</strong> — keep each PR scannable.</li>
-    <li><strong style="color: var(--text);">Phase 5</strong> — promote the partials.</li>
-    <li><strong style="color: var(--text);">Phase 6</strong> — portability + sync.</li>
-    <li><strong style="color: var(--text);">Phase 7</strong> — polish &amp; localisation last, on top of finished data surfaces.</li>
+    <li><strong style="color: var(--text);">Phases 1–4 are pure data entry</strong>, sorted by scope — season → match → player → save. Nothing downstream is useful until the user can actually get data <em>into</em> V10.</li>
+    <li><strong style="color: var(--text);">Phase 5</strong> picks up the analytic sections last, because every chart there describes data that Phases 1–4 unlock (league tables, trophies, advanced metrics, opponent managers, player positions).</li>
+    <li><strong style="color: var(--text);">Phase 6</strong> closes the "Partial" rows from the audit — promotes drill-downs and leaderboards to proper destinations.</li>
+    <li><strong style="color: var(--text);">Phase 7</strong> — refresh-to-landing, animations, Hebrew — only useful on a fully populated app.</li>
   </ol>
 
   <p style="color: var(--muted); font-size:12px; margin-top:32px;">
-    Generated alongside <code>docs/v9-vs-v10-audit.html</code>. Update both
-    when items ship.
+    Re-ordered version of the original roadmap. Sits next to <code>docs/v9-vs-v10-audit.html</code>. Update both when items ship.
   </p>
 </main>
 </body>
