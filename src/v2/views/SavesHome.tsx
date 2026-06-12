@@ -29,7 +29,38 @@ export type SavesHomeProps = {
 
 export function SavesHome({ saves, onOpenSave, onBack, onOpenSettings }: SavesHomeProps) {
   const [creating, setCreating] = React.useState(false);
+  const [importing, setImporting] = React.useState(false);
+  const fileRef = React.useRef<HTMLInputElement>(null);
   const { showToast } = useToast();
+
+  const handleImportFile = async (file: File) => {
+    if (importing) return;
+    setImporting(true);
+    try {
+      const text = await file.text();
+      const data = JSON.parse(text);
+      const res = await fetch('/api/saves/import', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      });
+      if (!res.ok) {
+        const j = await res.json().catch(() => ({}));
+        throw new Error(j.error || `HTTP ${res.status}`);
+      }
+      const json = await res.json();
+      showToast({ tone: 'success', message: 'Save imported' });
+      if (json.saveId != null) onOpenSave(Number(json.saveId));
+    } catch (e: any) {
+      showToast({
+        tone: 'error',
+        message: e.message || 'Invalid save file',
+      });
+    } finally {
+      setImporting(false);
+      if (fileRef.current) fileRef.current.value = '';
+    }
+  };
 
   return (
     <main className="max-w-6xl mx-auto px-3 md:px-6 py-6 md:py-8 pb-24">
@@ -64,12 +95,30 @@ export function SavesHome({ saves, onOpenSave, onBack, onOpenSettings }: SavesHo
           )}
           <button
             type="button"
+            onClick={() => fileRef.current?.click()}
+            disabled={importing}
+            className="px-3 py-2 rounded-md bg-[#0a0a15] border border-[#1f2030] text-sm text-gray-300 hover:text-white hover:border-[#2a2a3a] font-semibold disabled:opacity-50"
+          >
+            {importing ? 'Importing…' : 'Import'}
+          </button>
+          <button
+            type="button"
             onClick={() => setCreating(true)}
             className="px-3 py-2 rounded-md team-bg text-sm text-white font-semibold hover:opacity-90"
           >
             + New save
           </button>
         </div>
+        <input
+          ref={fileRef}
+          type="file"
+          accept="application/json,.json"
+          className="hidden"
+          onChange={(e) => {
+            const f = e.target.files?.[0];
+            if (f) handleImportFile(f);
+          }}
+        />
       </header>
 
       {saves.length === 0 ? (
