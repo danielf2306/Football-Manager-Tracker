@@ -1,7 +1,9 @@
 import * as React from 'react';
 import { Sheet, SheetTitle, SheetDescription, SheetCloseButton } from '@/src/components/ui/Sheet';
 import { LabelTiny } from '@/src/components/ui/LabelTiny';
+import { ConfirmDialog } from '@/src/components/ui/ConfirmDialog';
 import { ALL_KNOWN_COMPETITIONS } from '@/src/leagues';
+import { useToast } from '../hooks/ToastProvider';
 
 /* ──────────────────────────────────────────────────────────────────────────
    MatchDetailSheet — slides up (mobile) / in (desktop) when a match is
@@ -62,6 +64,8 @@ export type MatchDetailSheetProps = {
    * via the `match` prop).
    */
   onMatchUpdated?: () => void;
+  /** Same as onMatchUpdated but fires after a destructive delete. */
+  onMatchDeleted?: () => void;
 };
 
 export function MatchDetailSheet({
@@ -69,15 +73,40 @@ export function MatchDetailSheet({
   clubName,
   onClose,
   onMatchUpdated,
+  onMatchDeleted,
 }: MatchDetailSheetProps) {
   const open = match !== null;
   const [editing, setEditing] = React.useState(false);
+  const [confirmingDelete, setConfirmingDelete] = React.useState(false);
+  const [deleting, setDeleting] = React.useState(false);
+  const { showToast } = useToast();
 
   // Reset edit mode any time we open a different match (or close).
   const matchId = match?.id ?? null;
   React.useEffect(() => {
     setEditing(false);
+    setConfirmingDelete(false);
   }, [matchId]);
+
+  const handleDelete = async () => {
+    if (!match || deleting) return;
+    setDeleting(true);
+    try {
+      const res = await fetch(`/api/matches/${match.id}`, { method: 'DELETE' });
+      if (!res.ok) {
+        const j = await res.json().catch(() => ({}));
+        throw new Error(j.error || `HTTP ${res.status}`);
+      }
+      setConfirmingDelete(false);
+      onMatchDeleted?.();
+      onClose();
+      showToast({ tone: 'success', message: 'Match deleted' });
+    } catch (e: any) {
+      showToast({ tone: 'error', message: e.message || 'Delete failed' });
+    } finally {
+      setDeleting(false);
+    }
+  };
 
   return (
     <Sheet
@@ -96,14 +125,24 @@ export function MatchDetailSheet({
               </SheetDescription>
             </div>
             {!editing && (
-              <button
-                type="button"
-                onClick={() => setEditing(true)}
-                className="text-[11px] uppercase tracking-widest font-semibold text-gray-400 hover:text-white px-2 py-1 rounded-md border border-[#1f2030] hover:border-[#2a2a3a]"
-                aria-label="Edit match"
-              >
-                Edit
-              </button>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setEditing(true)}
+                  className="text-[11px] uppercase tracking-widest font-semibold text-gray-400 hover:text-white px-2 py-1 rounded-md border border-[#1f2030] hover:border-[#2a2a3a]"
+                  aria-label="Edit match"
+                >
+                  Edit
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirmingDelete(true)}
+                  className="text-[11px] uppercase tracking-widest font-semibold text-rose-300 hover:text-white px-2 py-1 rounded-md border border-rose-500/40 hover:bg-rose-500/10"
+                  aria-label="Delete match"
+                >
+                  Delete
+                </button>
+              </div>
             )}
             <SheetCloseButton>✕</SheetCloseButton>
           </>
@@ -119,6 +158,19 @@ export function MatchDetailSheet({
             setEditing(false);
             onMatchUpdated?.();
           }}
+        />
+      )}
+
+      {match && (
+        <ConfirmDialog
+          open={confirmingDelete}
+          onClose={() => setConfirmingDelete(false)}
+          onConfirm={handleDelete}
+          tone="destructive"
+          icon="🗑"
+          title="Delete this match?"
+          description={`${match.opponent} · ${match.goals_for}-${match.goals_against}. This also removes player ratings and goal events recorded against it.`}
+          confirmLabel={deleting ? 'Deleting…' : 'Delete'}
         />
       )}
     </Sheet>

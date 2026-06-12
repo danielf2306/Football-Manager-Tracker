@@ -188,6 +188,16 @@ export default function AppV2() {
             }}
             onBackToSaves={showSavesGrid}
             onClubSwitched={refetchSaves}
+            onSaveDeleted={() => {
+              // Clear the active selection so AppV2 re-derives `landingSave`
+              // from the remaining saves after the refetch.
+              setActiveSaveId(null);
+              setEntered(false);
+              persistActiveSave(null);
+              persistEntered(null);
+              setShowingSavesGrid(true);
+              refetchSaves();
+            }}
           />
         )}
         {level === 'scope' && explicit && (
