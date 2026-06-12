@@ -44,7 +44,10 @@ type SuccessSummary = {
 };
 
 type AmbiguousSummary = {
-  ambiguousNames: Record<string, unknown>;
+  /** ocrName → array of "Existing Player" entries (last one is "Create new \"…\""). */
+  ambiguousNames: Record<string, string[]>;
+  /** Cached matchesData so we can re-post with resolutions without re-OCRing. */
+  matchesData: unknown;
 };
 
 export function UploadStatsSheet({
@@ -115,7 +118,10 @@ export function UploadStatsSheet({
         throw new Error(json.error || `HTTP ${res.status}`);
       }
       if (json.needsResolution) {
-        setAmbiguous({ ambiguousNames: json.ambiguousNames ?? {} });
+        setAmbiguous({
+          ambiguousNames: (json.ambiguousNames ?? {}) as Record<string, string[]>,
+          matchesData: json.matchesData,
+        });
         setStage('done');
         return;
       }
@@ -157,12 +163,18 @@ export function UploadStatsSheet({
           <SuccessPanel summary={success} onClose={onClose} />
         )}
 
-        {stage === 'done' && ambiguous && (
+        {stage === 'done' && ambiguous && seasonId !== null && (
           <AmbiguousPanel
             summary={ambiguous}
+            seasonId={seasonId}
             onCancel={() => {
               setAmbiguous(null);
               setStage('idle');
+            }}
+            onResolved={(result) => {
+              setAmbiguous(null);
+              setSuccess(result);
+              if (result.matchesInserted > 0) onUploaded();
             }}
           />
         )}
@@ -340,36 +352,124 @@ function SuccessPanel({
 
 function AmbiguousPanel({
   summary,
+  seasonId,
   onCancel,
+  onResolved,
 }: {
   summary: AmbiguousSummary;
+  seasonId: number;
   onCancel: () => void;
+  onResolved: (result: SuccessSummary) => void;
 }) {
   const names = Object.keys(summary.ambiguousNames);
+  // Default each name to its first option (the closest DB match) so the
+  // common path is "review + submit" instead of "fill every row from
+  // scratch".
+  const [choices, setChoices] = React.useState<Record<string, string>>(() => {
+    const out: Record<string, string> = {};
+    for (const n of names) {
+      out[n] = summary.ambiguousNames[n]?.[0] ?? '';
+    }
+    return out;
+  });
+  const [submitting, setSubmitting] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
+
+  const allChosen = names.every((n) => !!choices[n]);
+
+  const handleSubmit = async () => {
+    if (!allChosen || submitting) return;
+    setSubmitting(true);
+    setError(null);
+    try {
+      const res = await fetch('/api/upload-stats', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          seasonId,
+          cachedMatchesData: summary.matchesData,
+          playerNameResolutions: choices,
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json.error || `HTTP ${res.status}`);
+      if (json.needsResolution) {
+        // Shouldn't usually happen, but guard against new ambiguity.
+        throw new Error('Server still reports ambiguous names — try again.');
+      }
+      onResolved({
+        matchesInserted: Number(json.matchesInserted) || 0,
+        duplicates: (json.duplicateMatches?.length as number) || 0,
+        playersWithoutPosition: (json.playersWithoutPosition as string[]) || [],
+      });
+    } catch (e: any) {
+      setError(e.message || 'Resolution failed');
+      setSubmitting(false);
+    }
+  };
+
   return (
     <div className="space-y-3">
       <KpiTile>
-        <p className="text-xs text-amber-400 font-semibold mb-2">
-          Claude found {names.length}{' '}
-          {names.length === 1 ? 'ambiguous name' : 'ambiguous names'}
+        <p className="text-xs text-amber-400 font-semibold">
+          {names.length} {names.length === 1 ? 'name needs' : 'names need'} confirmation
         </p>
-        <ul className="text-sm text-white space-y-1">
-          {names.map((n) => (
-            <li key={n}>· {n}</li>
-          ))}
-        </ul>
-        <p className="text-[11px] text-gray-400 mt-3">
-          Resolve them in the V9 app for now — the matched matches haven't
-          been saved yet. We'll add the V10 resolution flow in a follow-up.
+        <p className="text-[11px] text-gray-500 mt-1">
+          For each OCR name, pick the existing player it matches — or create a
+          new player record.
         </p>
       </KpiTile>
-      <button
-        type="button"
-        onClick={onCancel}
-        className="w-full px-3 py-2.5 rounded-md bg-[#0a0a15] border border-[#1f2030] text-sm text-gray-300 hover:text-white"
-      >
-        Start over
-      </button>
+
+      <div className="rounded-md border border-[#1f2030] divide-y divide-[#1f2030]">
+        {names.map((ocrName) => {
+          const options = summary.ambiguousNames[ocrName] ?? [];
+          return (
+            <div key={ocrName} className="p-3 space-y-2 bg-[#0a0a15]">
+              <p className="text-xs text-gray-400">
+                OCR read:{' '}
+                <span className="text-white font-semibold">{ocrName}</span>
+              </p>
+              <select
+                value={choices[ocrName] ?? ''}
+                onChange={(e) =>
+                  setChoices((prev) => ({ ...prev, [ocrName]: e.target.value }))
+                }
+                className="w-full bg-[#0c0c14] border border-[#1f2030] rounded px-2 py-1.5 text-sm text-white focus:outline-none focus:border-[#2a2a3a]"
+              >
+                {options.map((o) => (
+                  <option key={o} value={o} className="bg-[#0a0a15]">
+                    {o}
+                  </option>
+                ))}
+              </select>
+            </div>
+          );
+        })}
+      </div>
+
+      {error && (
+        <p className="text-xs text-rose-400 bg-rose-500/10 border border-rose-500/30 rounded-md px-3 py-2">
+          {error}
+        </p>
+      )}
+
+      <div className="flex gap-2">
+        <button
+          type="button"
+          onClick={onCancel}
+          className="flex-1 px-3 py-2.5 rounded-md bg-[#0a0a15] border border-[#1f2030] text-sm text-gray-300 hover:text-white"
+        >
+          Start over
+        </button>
+        <button
+          type="button"
+          onClick={handleSubmit}
+          disabled={!allChosen || submitting}
+          className="flex-1 px-3 py-2.5 rounded-md team-bg text-sm text-white font-semibold disabled:opacity-50 disabled:cursor-not-allowed"
+        >
+          {submitting ? 'Saving…' : 'Confirm & save'}
+        </button>
+      </div>
     </div>
   );
 }
