@@ -116,6 +116,14 @@ export default function AppV2() {
     [persistActiveSave, persistEntered]
   );
 
+  // Settings sheet is owned at the root so every screen shares the same
+  // instance. Must stay above any early returns — moving it below the
+  // loading / error guards (where it lived briefly) makes React call a
+  // different number of hooks on the first vs second render, which is
+  // exactly the #310 "rendered more hooks" error.
+  const [settingsOpen, setSettingsOpen] = React.useState(false);
+  const openSettings = React.useCallback(() => setSettingsOpen(true), []);
+
   if (loading) {
     return (
       <div className="min-h-screen bg-[#07070d] text-gray-400 flex items-center justify-center">
@@ -147,9 +155,6 @@ export default function AppV2() {
         : entered && explicit
           ? 'scope'
           : 'landing';
-
-  const [settingsOpen, setSettingsOpen] = React.useState(false);
-  const openSettings = React.useCallback(() => setSettingsOpen(true), []);
 
   return (
     <ThemeProvider primaryColor={landingSave?.team_color ?? null}>
