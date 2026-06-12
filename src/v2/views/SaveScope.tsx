@@ -411,6 +411,10 @@ export function SaveScope({
           refetchStats();
           showToast({ tone: 'success', message: 'Match updated' });
         }}
+        onMatchDeleted={() => {
+          setSelectedMatchId(null);
+          refetchStats();
+        }}
       />
 
       <PlayerProfileSheet
@@ -455,12 +459,19 @@ export function SaveScope({
         onChanged={(createdId, action) => {
           refetchSeasons();
           if (createdId) setActiveSeasonId(createdId);
+          if (action === 'deleted') {
+            // Drop the picker selection so the effect below picks the next
+            // available season for us.
+            setActiveSeasonId(null);
+          }
           if (action === 'created') {
             showToast({ tone: 'success', message: 'Season created' });
           } else if (action === 'ended') {
             showToast({ tone: 'success', message: 'Season ended' });
           } else if (action === 'reopened') {
             showToast({ tone: 'success', message: 'Season reopened' });
+          } else if (action === 'deleted') {
+            showToast({ tone: 'success', message: 'Season deleted' });
           }
         }}
         onCompare={() => setCompareOpen(true)}

@@ -4,6 +4,7 @@ import { useFetch } from '../hooks/useFetch';
 import { getTeamTheme, withAlpha } from '@/src/lib/theme';
 import type { Save } from '../types/api';
 import { ClubFormSheet } from './ClubFormSheet';
+import { ConfirmDialog } from '@/src/components/ui/ConfirmDialog';
 import { useToast } from '../hooks/ToastProvider';
 
 /* ──────────────────────────────────────────────────────────────────────────
@@ -30,6 +31,8 @@ export type SaveLandingProps = {
   onBackToSaves: () => void;
   /** Called after a successful "Switch club" so the parent can refetch /api/saves. */
   onClubSwitched?: () => void;
+  /** Called after the save is deleted so the parent can refetch + route. */
+  onSaveDeleted?: () => void;
   onOpenSettings?: () => void;
 };
 
@@ -38,6 +41,7 @@ export function SaveLanding({
   onEnter,
   onBackToSaves,
   onClubSwitched,
+  onSaveDeleted,
   onOpenSettings,
 }: SaveLandingProps) {
   const {
@@ -49,7 +53,29 @@ export function SaveLanding({
   const theme = getTeamTheme(save.team_color);
   const initials = clubInitials(save.team_name ?? save.name);
   const [switching, setSwitching] = React.useState(false);
+  const [confirmingDelete, setConfirmingDelete] = React.useState(false);
+  const [deleting, setDeleting] = React.useState(false);
   const { showToast } = useToast();
+
+  const handleDelete = async () => {
+    if (deleting) return;
+    setDeleting(true);
+    try {
+      const res = await fetch(`/api/saves/${save.id}`, { method: 'DELETE' });
+      if (!res.ok) {
+        const j = await res.json().catch(() => ({}));
+        throw new Error(j.error || `HTTP ${res.status}`);
+      }
+      setConfirmingDelete(false);
+      onSaveDeleted?.();
+      onBackToSaves();
+      showToast({ tone: 'success', message: 'Save deleted' });
+    } catch (e: any) {
+      showToast({ tone: 'error', message: e.message || 'Delete failed' });
+    } finally {
+      setDeleting(false);
+    }
+  };
 
   return (
     <main className="relative min-h-screen flex flex-col items-center justify-between px-5 py-6 text-center overflow-hidden">
@@ -134,13 +160,23 @@ export function SaveLanding({
         >
           My Saves
         </button>
-        <button
-          type="button"
-          onClick={() => setSwitching(true)}
-          className="text-[11px] text-gray-500 hover:text-white pt-1 transition-colors"
-        >
-          Switch club within this save →
-        </button>
+        <div className="flex items-center justify-center gap-3 pt-1">
+          <button
+            type="button"
+            onClick={() => setSwitching(true)}
+            className="text-[11px] text-gray-500 hover:text-white transition-colors"
+          >
+            Switch club →
+          </button>
+          <span aria-hidden="true" className="text-gray-700 text-[10px]">·</span>
+          <button
+            type="button"
+            onClick={() => setConfirmingDelete(true)}
+            className="text-[11px] text-rose-400 hover:text-rose-300 transition-colors"
+          >
+            Delete save
+          </button>
+        </div>
         <p className="text-[10px] uppercase tracking-widest text-gray-600 pt-1">
           FM Stats Tracker · V10 Beta
         </p>
@@ -159,6 +195,17 @@ export function SaveLanding({
           onClubSwitched?.();
           showToast({ tone: 'success', message: 'Club switched' });
         }}
+      />
+
+      <ConfirmDialog
+        open={confirmingDelete}
+        onClose={() => setConfirmingDelete(false)}
+        onConfirm={handleDelete}
+        tone="destructive"
+        icon="🗑"
+        title={`Delete ${save.team_name ?? save.name}?`}
+        description="This deletes every season, match, player stat, transfer, and trophy attached to the save. There is no undo."
+        confirmLabel={deleting ? 'Deleting…' : 'Delete save'}
       />
     </main>
   );

@@ -7,6 +7,8 @@ import {
 } from '@/src/components/ui/Sheet';
 import { KpiTile } from '@/src/components/ui/KpiTile';
 import { LabelTiny } from '@/src/components/ui/LabelTiny';
+import { ConfirmDialog } from '@/src/components/ui/ConfirmDialog';
+import { useToast } from '../hooks/ToastProvider';
 
 /* ──────────────────────────────────────────────────────────────────────────
    SeasonManagerSheet — create / end / reopen seasons from inside a save.
@@ -46,7 +48,7 @@ export type SeasonManagerSheetProps = {
    */
   onChanged: (
     createdSeasonId?: number,
-    action?: 'created' | 'ended' | 'reopened',
+    action?: 'created' | 'ended' | 'reopened' | 'deleted',
   ) => void;
   /** Open the compare-seasons sheet. Routed via the parent so it can mount it. */
   onCompare?: () => void;
@@ -65,13 +67,38 @@ export function SeasonManagerSheet({
   onCompare,
 }: SeasonManagerSheetProps) {
   const [mode, setMode] = React.useState<Mode>('menu');
+  const [confirmingDelete, setConfirmingDelete] = React.useState(false);
+  const [deleting, setDeleting] = React.useState(false);
+  const { showToast } = useToast();
 
   // Reset to the menu every time the sheet opens fresh.
   React.useEffect(() => {
-    if (open) setMode('menu');
+    if (open) {
+      setMode('menu');
+      setConfirmingDelete(false);
+    }
   }, [open]);
 
   const isEnded = (activeSeason?.is_ended ?? 0) === 1;
+
+  const handleDelete = async () => {
+    if (!activeSeason || deleting) return;
+    setDeleting(true);
+    try {
+      const res = await fetch(`/api/seasons/${activeSeason.id}`, { method: 'DELETE' });
+      if (!res.ok) {
+        const j = await res.json().catch(() => ({}));
+        throw new Error(j.error || `HTTP ${res.status}`);
+      }
+      setConfirmingDelete(false);
+      onChanged(undefined, 'deleted');
+      onClose();
+    } catch (e: any) {
+      showToast({ tone: 'error', message: e.message || 'Delete failed' });
+    } finally {
+      setDeleting(false);
+    }
+  };
 
   return (
     <Sheet
@@ -110,6 +137,7 @@ export function SeasonManagerSheet({
             onCreate={() => setMode('create')}
             onEnd={() => setMode('end')}
             onReopen={() => setMode('reopen')}
+            onDelete={() => setConfirmingDelete(true)}
             onCompare={
               onCompare
                 ? () => {
@@ -152,6 +180,19 @@ export function SeasonManagerSheet({
           />
         )}
       </div>
+
+      {activeSeason && (
+        <ConfirmDialog
+          open={confirmingDelete}
+          onClose={() => setConfirmingDelete(false)}
+          onConfirm={handleDelete}
+          tone="destructive"
+          icon="🗑"
+          title={`Delete ${activeSeason.name}?`}
+          description="Every match, player stat, and goal event in this season is removed. The save itself stays."
+          confirmLabel={deleting ? 'Deleting…' : 'Delete season'}
+        />
+      )}
     </Sheet>
   );
 }
@@ -165,6 +206,7 @@ function Menu({
   onCreate,
   onEnd,
   onReopen,
+  onDelete,
   onCompare,
 }: {
   activeSeason: ActiveSeason | null;
@@ -173,6 +215,7 @@ function Menu({
   onCreate: () => void;
   onEnd: () => void;
   onReopen: () => void;
+  onDelete: () => void;
   onCompare?: () => void;
 }) {
   return (
@@ -225,6 +268,16 @@ function Menu({
           onClick={onCompare}
         />
       )}
+
+      {activeSeason && (
+        <ActionRow
+          title="Delete this season"
+          description="Permanently removes the season and every match in it."
+          icon="🗑"
+          onClick={onDelete}
+          tone="destructive"
+        />
+      )}
     </div>
   );
 }
@@ -240,7 +293,7 @@ function ActionRow({
   description: string;
   icon: string;
   onClick: () => void;
-  tone?: 'default' | 'warning';
+  tone?: 'default' | 'warning' | 'destructive';
 }) {
   return (
     <button
@@ -254,7 +307,9 @@ function ActionRow({
           'w-9 h-9 rounded-md flex items-center justify-center text-lg font-bold shrink-0 ' +
           (tone === 'warning'
             ? 'bg-amber-500/10 text-amber-400 border border-amber-500/30'
-            : 'team-bg-soft team-text team-border border')
+            : tone === 'destructive'
+              ? 'bg-rose-500/10 text-rose-400 border border-rose-500/30'
+              : 'team-bg-soft team-text team-border border')
         }
       >
         {icon}
