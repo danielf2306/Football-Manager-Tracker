@@ -49,13 +49,15 @@ export type PlayerSummary = {
 
 export type PlayerProfileSheetProps = {
   player: PlayerSummary | null;
+  /** Active save — required so we only show this save's seasons. */
+  saveId: number;
   onClose: () => void;
 };
 
-export function PlayerProfileSheet({ player, onClose }: PlayerProfileSheetProps) {
+export function PlayerProfileSheet({ player, saveId, onClose }: PlayerProfileSheetProps) {
   const open = player !== null;
   const url = player
-    ? `/api/players/${encodeURIComponent(player.name)}/seasons`
+    ? `/api/players/${encodeURIComponent(player.name)}/seasons?saveId=${saveId}`
     : null;
   const { data, loading } = useFetch<PlayerSeasonsResponse>(url);
 
