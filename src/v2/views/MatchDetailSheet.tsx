@@ -42,11 +42,21 @@ export type FullMatch = {
   possession?: number;
   xg?: number;
   oppda?: number;
+  shot_conversion?: number;
   total_shots?: number;
   shots_on_target?: number;
+  penalties_won?: number;
+  penalties_scored?: number;
   corners?: number;
   fouls?: number;
+  crosses_completed?: number;
+  crosses_total?: number;
+  clear_cut_chances?: number;
   pass_accuracy?: number;
+  woodwork?: number;
+  final_third_passes?: number;
+  offsides?: number;
+  own_goals?: number;
   opponent_manager?: string | null;
   opponent_formation?: string | null;
   stadium?: string | null;
@@ -462,6 +472,48 @@ function EditMatchForm({
   const [goalsFor, setGoalsFor] = React.useState<string>(String(match.goals_for));
   const [goalsAgainst, setGoalsAgainst] = React.useState<string>(String(match.goals_against));
 
+  // Context fields — stadium + opponent manager / formation.
+  const [stadium, setStadium] = React.useState(match.stadium ?? '');
+  const [opponentManager, setOpponentManager] = React.useState(match.opponent_manager ?? '');
+  const [opponentFormation, setOpponentFormation] = React.useState(match.opponent_formation ?? '');
+
+  // Advanced metrics — kept as strings so empty input is honoured.
+  const numericInitial = (v: number | undefined) =>
+    v == null || v === 0 ? '' : String(v);
+  const [possession, setPossession] = React.useState(numericInitial(match.possession));
+  const [xg, setXg] = React.useState(numericInitial(match.xg));
+  const [oppda, setOppda] = React.useState(numericInitial(match.oppda));
+  const [shotConversion, setShotConversion] = React.useState(numericInitial(match.shot_conversion));
+  const [totalShots, setTotalShots] = React.useState(numericInitial(match.total_shots));
+  const [shotsOnTarget, setShotsOnTarget] = React.useState(numericInitial(match.shots_on_target));
+  const [penaltiesScored, setPenaltiesScored] = React.useState(numericInitial(match.penalties_scored));
+  const [penaltiesWon, setPenaltiesWon] = React.useState(numericInitial(match.penalties_won));
+  const [corners, setCorners] = React.useState(numericInitial(match.corners));
+  const [fouls, setFouls] = React.useState(numericInitial(match.fouls));
+  const [crossesCompleted, setCrossesCompleted] = React.useState(numericInitial(match.crosses_completed));
+  const [crossesTotal, setCrossesTotal] = React.useState(numericInitial(match.crosses_total));
+  const [clearCutChances, setClearCutChances] = React.useState(numericInitial(match.clear_cut_chances));
+  const [passAccuracy, setPassAccuracy] = React.useState(numericInitial(match.pass_accuracy));
+  const [woodwork, setWoodwork] = React.useState(numericInitial(match.woodwork));
+  const [finalThirdPasses, setFinalThirdPasses] = React.useState(numericInitial(match.final_third_passes));
+  const [offsides, setOffsides] = React.useState(numericInitial(match.offsides));
+  const [ownGoals, setOwnGoals] = React.useState(numericInitial(match.own_goals));
+
+  const [showAdvanced, setShowAdvanced] = React.useState(false);
+  const [stadiumOptions, setStadiumOptions] = React.useState<string[]>([]);
+  React.useEffect(() => {
+    let cancelled = false;
+    fetch('/api/stadiums')
+      .then((r) => r.json())
+      .then((rows: Array<{ name: string }>) => {
+        if (!cancelled) setStadiumOptions(rows.map((r) => r.name).filter(Boolean));
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   const [goalEvents, setGoalEvents] = React.useState<EditableGoalEvent[]>(() =>
     (match.goal_events ?? []).map((g) => ({
       uid: nextEditUid(),
@@ -513,6 +565,7 @@ function EditMatchForm({
     setSaving(true);
     setError(null);
     try {
+      const num = (v: string) => (v.trim() === '' ? 0 : Number(v) || 0);
       const body = {
         // Preserve every existing field so the backend's full-update
         // statement doesn't blank advanced metrics out.
@@ -523,6 +576,27 @@ function EditMatchForm({
         venue,
         goals_for: Number(goalsFor) || 0,
         goals_against: Number(goalsAgainst) || 0,
+        stadium: stadium.trim() || null,
+        opponent_manager: opponentManager.trim() || null,
+        opponent_formation: opponentFormation.trim() || null,
+        possession: num(possession),
+        xg: num(xg),
+        oppda: num(oppda),
+        shot_conversion: num(shotConversion),
+        total_shots: num(totalShots),
+        shots_on_target: num(shotsOnTarget),
+        penalties_scored: num(penaltiesScored),
+        penalties_won: num(penaltiesWon),
+        corners: num(corners),
+        fouls: num(fouls),
+        crosses_completed: num(crossesCompleted),
+        crosses_total: num(crossesTotal),
+        clear_cut_chances: num(clearCutChances),
+        pass_accuracy: num(passAccuracy),
+        woodwork: num(woodwork),
+        final_third_passes: num(finalThirdPasses),
+        offsides: num(offsides),
+        own_goals: num(ownGoals),
         // goal_events: full-replace. The server deletes then re-inserts,
         // matching player names back to player_id rows.
         goal_events: goalEvents.map((g) => ({
@@ -631,6 +705,93 @@ function EditMatchForm({
           />
         </div>
       </Field>
+
+      {/* ─── Match context ───────────────────────────────────────── */}
+      <section className="space-y-3">
+        <Field label="Stadium">
+          <input
+            type="text"
+            list="match-stadium-suggestions"
+            value={stadium}
+            onChange={(e) => setStadium(e.target.value)}
+            placeholder="e.g. Old Trafford"
+            className="w-full bg-[#0a0a15] border border-[#1f2030] rounded-md px-3 py-2 text-sm text-white focus:outline-none focus:border-[#2a2a3a]"
+          />
+          <datalist id="match-stadium-suggestions">
+            {stadiumOptions.map((s) => (
+              <option key={s} value={s} />
+            ))}
+          </datalist>
+        </Field>
+
+        <div className="grid grid-cols-2 gap-2">
+          <Field label="Opponent manager">
+            <input
+              type="text"
+              value={opponentManager}
+              onChange={(e) => setOpponentManager(e.target.value)}
+              placeholder="e.g. Pep Guardiola"
+              className="w-full bg-[#0a0a15] border border-[#1f2030] rounded-md px-3 py-2 text-sm text-white focus:outline-none focus:border-[#2a2a3a]"
+            />
+          </Field>
+
+          <Field label="Opponent formation">
+            <input
+              type="text"
+              value={opponentFormation}
+              onChange={(e) => setOpponentFormation(e.target.value)}
+              placeholder="e.g. 4-3-3"
+              className="w-full bg-[#0a0a15] border border-[#1f2030] rounded-md px-3 py-2 text-sm text-white focus:outline-none focus:border-[#2a2a3a]"
+            />
+          </Field>
+        </div>
+      </section>
+
+      {/* ─── Advanced metrics (collapsible) ──────────────────────── */}
+      <section>
+        <button
+          type="button"
+          onClick={() => setShowAdvanced((v) => !v)}
+          aria-expanded={showAdvanced}
+          className="flex items-center gap-2 mb-2 w-full text-left group select-none"
+        >
+          <span className="text-[10px] uppercase tracking-widest text-gray-500 font-semibold group-hover:text-gray-300 transition-colors">
+            Advanced metrics
+          </span>
+          <span
+            aria-hidden="true"
+            className={
+              'ml-auto text-gray-500 text-[10px] transition-transform duration-150 ' +
+              (showAdvanced ? 'rotate-180' : '')
+            }
+          >
+            ▾
+          </span>
+        </button>
+
+        {showAdvanced && (
+          <div className="rounded-md border border-[#1f2030] bg-[#0a0a15] p-3 grid grid-cols-2 gap-2">
+            <AdvancedInput label="Possession %" value={possession} onChange={setPossession} step={0.1} />
+            <AdvancedInput label="xG" value={xg} onChange={setXg} step={0.01} />
+            <AdvancedInput label="OPPDA" value={oppda} onChange={setOppda} step={0.01} />
+            <AdvancedInput label="Shot conv %" value={shotConversion} onChange={setShotConversion} step={0.1} />
+            <AdvancedInput label="Total shots" value={totalShots} onChange={setTotalShots} />
+            <AdvancedInput label="Shots on target" value={shotsOnTarget} onChange={setShotsOnTarget} />
+            <AdvancedInput label="Pens scored" value={penaltiesScored} onChange={setPenaltiesScored} />
+            <AdvancedInput label="Pens won" value={penaltiesWon} onChange={setPenaltiesWon} />
+            <AdvancedInput label="Corners" value={corners} onChange={setCorners} />
+            <AdvancedInput label="Fouls" value={fouls} onChange={setFouls} />
+            <AdvancedInput label="Crosses ✓" value={crossesCompleted} onChange={setCrossesCompleted} />
+            <AdvancedInput label="Crosses total" value={crossesTotal} onChange={setCrossesTotal} />
+            <AdvancedInput label="Clear-cut chances" value={clearCutChances} onChange={setClearCutChances} />
+            <AdvancedInput label="Pass accuracy %" value={passAccuracy} onChange={setPassAccuracy} step={0.1} />
+            <AdvancedInput label="Woodwork" value={woodwork} onChange={setWoodwork} />
+            <AdvancedInput label="Final-third passes" value={finalThirdPasses} onChange={setFinalThirdPasses} />
+            <AdvancedInput label="Offsides" value={offsides} onChange={setOffsides} />
+            <AdvancedInput label="Own goals" value={ownGoals} onChange={setOwnGoals} />
+          </div>
+        )}
+      </section>
 
       {/* ─── Goal events ─────────────────────────────────────────── */}
       <section>
@@ -986,5 +1147,35 @@ function ScoreInput({
         className="w-full bg-transparent text-2xl font-bold text-white tabular-nums focus:outline-none mt-0.5"
       />
     </div>
+  );
+}
+
+function AdvancedInput({
+  label,
+  value,
+  onChange,
+  step = 1,
+}: {
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  step?: number;
+}) {
+  return (
+    <label className="block">
+      <span className="block text-[9px] uppercase tracking-widest text-gray-500">
+        {label}
+      </span>
+      <input
+        type="number"
+        min={0}
+        step={step}
+        inputMode="decimal"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder="0"
+        className="mt-0.5 w-full bg-[#0c0c14] border border-[#1f2030] rounded px-2 py-1.5 text-sm text-white tabular-nums focus:outline-none focus:border-[#2a2a3a]"
+      />
+    </label>
   );
 }
