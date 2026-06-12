@@ -228,10 +228,22 @@ export function SaveScope({
     rules: Array<{ position: number; competition: string }>;
   }>(qualUrl, { persistKey: qualUrl ?? undefined });
   const qualOverrides = React.useMemo(() => {
+    if (!qualData?.rules || qualData.rules.length === 0) return undefined;
     const map: Record<number, string> = {};
-    for (const r of qualData?.rules ?? []) map[r.position] = r.competition;
+    for (const r of qualData.rules) map[r.position] = r.competition;
     return map;
   }, [qualData]);
+
+  // Memoised so the SeasonManagerSheet's activeLeagueName prop stays stable
+  // across renders — otherwise downstream effects that depend on it (or that
+  // depend on derived values from it) would think it changed every paint.
+  const activeLeagueName = React.useMemo(
+    () => detectLeagueCompetition(stats?.matches ?? []),
+    [stats?.matches],
+  );
+  // Defaulted-matches-played for the league-table upload sheet. Memoised so
+  // its identity doesn't change on every render of SaveScope.
+  const teamMatchesPlayed = stats?.teamStats?.matches_played;
 
   // Shirt numbers live on hall_of_fame — fetched per club name.
   const hofUrl = activeSave.team_name
@@ -494,7 +506,7 @@ export function SaveScope({
       <UploadLeagueTableSheet
         open={leagueUploadOpen}
         seasonId={activeSeasonId}
-        defaultMatchesPlayed={stats?.teamStats?.matches_played}
+        defaultMatchesPlayed={teamMatchesPlayed}
         onClose={() => setLeagueUploadOpen(false)}
         onUploaded={refetchLeagueTables}
       />
@@ -527,7 +539,7 @@ export function SaveScope({
         activeSeason={activeSeason}
         existingSeasonNames={(seasons ?? []).map((s) => s.name)}
         totalSeasonCount={seasons?.length ?? 0}
-        activeLeagueName={detectLeagueCompetition(stats?.matches ?? [])}
+        activeLeagueName={activeLeagueName}
         onClose={() => setSeasonManagerOpen(false)}
         onChanged={(createdId, action) => {
           refetchSeasons();
