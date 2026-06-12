@@ -190,6 +190,7 @@ export type DashboardProps = {
    * defeat the point of hoisting).
    */
   leagueSnapshots?: LeagueSnapshot[] | null;
+  leagueQualOverrides?: Record<number, string>;
   onUploadLeagueTable?: () => void;
   onEditLeagueEntry?: (entry: LeagueEntry) => void;
   onDeleteLeagueSnapshot?: (snapshotId: number) => void;
@@ -205,6 +206,7 @@ export function Dashboard({
   onGoToMatches,
   onSelectTeam,
   leagueSnapshots,
+  leagueQualOverrides,
   onUploadLeagueTable,
   onEditLeagueEntry,
   onDeleteLeagueSnapshot,
@@ -293,6 +295,7 @@ export function Dashboard({
             snapshots={snapshots}
             teamName={activeSave?.team_name ?? null}
             leagueName={leagueName}
+            qualOverrides={leagueQualOverrides}
             userForm={userForm}
             onSelectTeam={onSelectTeam}
             onUploadSnapshot={onUploadLeagueTable}

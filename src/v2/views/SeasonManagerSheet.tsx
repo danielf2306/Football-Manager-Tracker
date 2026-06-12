@@ -9,7 +9,8 @@ import { KpiTile } from '@/src/components/ui/KpiTile';
 import { LabelTiny } from '@/src/components/ui/LabelTiny';
 import { ConfirmDialog } from '@/src/components/ui/ConfirmDialog';
 import { useToast } from '../hooks/ToastProvider';
-import { ALL_KNOWN_COMPETITIONS } from '@/src/leagues';
+import { ALL_KNOWN_COMPETITIONS, LEAGUE_FORMATS } from '@/src/leagues';
+import { QUAL, type QualKey } from '@/src/leagueThemes';
 
 /* ──────────────────────────────────────────────────────────────────────────
    SeasonManagerSheet — create / end / reopen seasons from inside a save.
@@ -42,6 +43,9 @@ export type SeasonManagerSheetProps = {
   existingSeasonNames: string[];
   /** Total number of saved seasons — drives whether "Compare" is offered. */
   totalSeasonCount: number;
+  /** Active league name (detected from competitions). Drives the
+   *  qualification rules editor's default rules + row count. */
+  activeLeagueName?: string | null;
   onClose: () => void;
   /**
    * Fires after any successful mutation. The parent refetches seasons; the
@@ -61,7 +65,8 @@ type Mode =
   | 'end'
   | 'reopen'
   | 'competitions'
-  | 'trophies';
+  | 'trophies'
+  | 'qualifications';
 
 export function SeasonManagerSheet({
   open,
@@ -69,6 +74,7 @@ export function SeasonManagerSheet({
   activeSeason,
   existingSeasonNames,
   totalSeasonCount,
+  activeLeagueName,
   onClose,
   onChanged,
   onCompare,
@@ -127,7 +133,9 @@ export function SeasonManagerSheet({
                       ? 'Reopen season'
                       : mode === 'competitions'
                         ? 'Competitions'
-                        : 'Trophies'}
+                        : mode === 'trophies'
+                          ? 'Trophies'
+                          : 'Qualification rules'}
             </SheetTitle>
             <SheetDescription>
               {mode === 'menu'
@@ -145,12 +153,14 @@ export function SeasonManagerSheet({
             activeSeason={activeSeason}
             isEnded={isEnded}
             totalSeasonCount={totalSeasonCount}
+            hasLeague={!!activeLeagueName}
             onCreate={() => setMode('create')}
             onEnd={() => setMode('end')}
             onReopen={() => setMode('reopen')}
             onDelete={() => setConfirmingDelete(true)}
             onEditCompetitions={() => setMode('competitions')}
             onEditTrophies={() => setMode('trophies')}
+            onEditQualifications={() => setMode('qualifications')}
             onCompare={
               onCompare
                 ? () => {
@@ -214,6 +224,18 @@ export function SeasonManagerSheet({
             }}
           />
         )}
+        {mode === 'qualifications' && activeSeason && (
+          <QualificationsForm
+            seasonId={activeSeason.id}
+            leagueName={activeLeagueName ?? null}
+            onCancel={() => setMode('menu')}
+            onSaved={() => {
+              showToast({ tone: 'success', message: 'Rules saved' });
+              onChanged();
+              setMode('menu');
+            }}
+          />
+        )}
       </div>
 
       {activeSeason && (
@@ -238,23 +260,27 @@ function Menu({
   activeSeason,
   isEnded,
   totalSeasonCount,
+  hasLeague,
   onCreate,
   onEnd,
   onReopen,
   onDelete,
   onEditCompetitions,
   onEditTrophies,
+  onEditQualifications,
   onCompare,
 }: {
   activeSeason: ActiveSeason | null;
   isEnded: boolean;
   totalSeasonCount: number;
+  hasLeague: boolean;
   onCreate: () => void;
   onEnd: () => void;
   onReopen: () => void;
   onDelete: () => void;
   onEditCompetitions: () => void;
   onEditTrophies: () => void;
+  onEditQualifications: () => void;
   onCompare?: () => void;
 }) {
   return (
@@ -314,6 +340,15 @@ function Menu({
           description="Add, edit, or remove the season's silverware and finishes."
           icon="🏆"
           onClick={onEditTrophies}
+        />
+      )}
+
+      {activeSeason && hasLeague && (
+        <ActionRow
+          title="Qualification rules"
+          description="Override the default Champion / CL / EL slots for this season's league."
+          icon="🏅"
+          onClick={onEditQualifications}
         />
       )}
 
@@ -1037,4 +1072,163 @@ function labelForResult(value: string): string {
   if (value === 'position-1') return 'Winner';
   if (value === 'position-2') return 'Runner Up';
   return value;
+}
+
+/* ─── Qualification rules ─────────────────────────────────────────────── */
+
+const QUAL_OPTIONS: Array<{ value: string; label: string }> = [
+  { value: '', label: '— Use default —' },
+  { value: 'None', label: '— None —' },
+  ...(Object.entries(QUAL) as Array<[QualKey, { label: string }]>).map(
+    ([, q]) => ({ value: q.label, label: q.label }),
+  ),
+];
+
+function QualificationsForm({
+  seasonId,
+  leagueName,
+  onCancel,
+  onSaved,
+}: {
+  seasonId: number;
+  leagueName: string | null;
+  onCancel: () => void;
+  onSaved: () => void;
+}) {
+  const fmt = leagueName ? LEAGUE_FORMATS[leagueName] : undefined;
+  const totalTeams = fmt?.totalTeams ?? 20;
+  const defaults = fmt?.defaultRules ?? {};
+
+  // Sparse map: position → override value. Empty / missing means "use the
+  // default" (which is what the standings already paint without any rules).
+  const [overrides, setOverrides] = React.useState<Record<number, string>>({});
+  const [loading, setLoading] = React.useState(true);
+  const [saving, setSaving] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
+
+  React.useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    fetch(`/api/seasons/${seasonId}/league-qualifications`)
+      .then((r) => r.json())
+      .then((json: { rules: Array<{ position: number; competition: string }> }) => {
+        if (cancelled) return;
+        const map: Record<number, string> = {};
+        for (const r of json.rules ?? []) map[r.position] = r.competition;
+        setOverrides(map);
+        setLoading(false);
+      })
+      .catch(() => !cancelled && setLoading(false));
+    return () => {
+      cancelled = true;
+    };
+  }, [seasonId]);
+
+  const handleSave = async () => {
+    setSaving(true);
+    setError(null);
+    try {
+      // Send only non-default, non-empty overrides; the backend wipes the
+      // existing rule set and inserts whatever we hand it.
+      const rules = Object.entries(overrides)
+        .filter(([, v]) => v && v !== '')
+        .map(([pos, v]) => ({ position: Number(pos), competition: v }));
+      const res = await fetch(`/api/seasons/${seasonId}/league-qualifications`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ rules }),
+      });
+      if (!res.ok) {
+        const j = await res.json().catch(() => ({}));
+        throw new Error(j.error || `HTTP ${res.status}`);
+      }
+      onSaved();
+    } catch (e: any) {
+      setError(e.message || 'Save failed');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const positions = Array.from({ length: totalTeams }, (_, i) => i + 1);
+
+  return (
+    <div className="space-y-3">
+      <p className="text-xs text-gray-400">
+        Override the league's default qualification for this season only.
+        Leave a position at "Use default" to fall back to the standard rule.
+      </p>
+
+      {leagueName ? (
+        <p className="text-[11px] text-gray-500">
+          League: <span className="text-white">{leagueName}</span> · {totalTeams} teams
+        </p>
+      ) : (
+        <p className="text-[11px] text-amber-400 bg-amber-500/10 border border-amber-500/30 rounded-md px-3 py-2">
+          League not detected yet. Pick competitions first so the rules editor
+          knows which league this season runs in.
+        </p>
+      )}
+
+      {loading ? (
+        <p className="text-xs text-gray-500">Loading…</p>
+      ) : (
+        <div className="max-h-80 overflow-y-auto rounded-md border border-[#1f2030] divide-y divide-[#1f2030]">
+          {positions.map((p) => {
+            const def = defaults[p];
+            const value = overrides[p] ?? '';
+            return (
+              <div
+                key={p}
+                className="grid grid-cols-[44px_1fr] gap-2 px-3 py-2 items-center bg-[#0a0a15]"
+              >
+                <span className="text-xs text-gray-400 tabular-nums font-semibold">
+                  #{p}
+                </span>
+                <select
+                  value={value}
+                  onChange={(e) =>
+                    setOverrides((prev) => ({ ...prev, [p]: e.target.value }))
+                  }
+                  className="bg-[#0c0c14] border border-[#1f2030] rounded px-2 py-1.5 text-xs text-white focus:outline-none focus:border-[#2a2a3a]"
+                >
+                  {QUAL_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value} className="bg-[#0a0a15]">
+                      {opt.value === '' && def
+                        ? `— Default: ${def} —`
+                        : opt.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {error && (
+        <p className="text-xs text-rose-400 bg-rose-500/10 border border-rose-500/30 rounded-md px-3 py-2">
+          {error}
+        </p>
+      )}
+
+      <div className="flex gap-2 pt-1">
+        <button
+          type="button"
+          onClick={onCancel}
+          className="flex-1 px-3 py-2.5 rounded-md bg-[#0a0a15] border border-[#1f2030] text-sm text-gray-300 hover:text-white hover:border-[#2a2a3a]"
+        >
+          Back
+        </button>
+        <button
+          type="button"
+          onClick={handleSave}
+          disabled={saving}
+          className="flex-1 px-3 py-2.5 rounded-md team-bg text-sm text-white font-semibold disabled:opacity-50"
+        >
+          {saving ? 'Saving…' : 'Save'}
+        </button>
+      </div>
+    </div>
+  );
 }
