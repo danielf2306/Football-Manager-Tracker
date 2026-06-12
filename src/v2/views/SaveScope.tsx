@@ -221,12 +221,15 @@ export function SaveScope({
 
   // Per-season qualification rule overrides. Drives the colour band on the
   // league table when the user customises the league's defaults.
+  // NB: deliberately *not* persisted with stale-while-revalidate — using a
+  // dynamic persistKey here was the trigger for an infinite render loop on
+  // first paint of a save that had no override data yet.
   const qualUrl = activeSeasonId
     ? `/api/seasons/${activeSeasonId}/league-qualifications`
     : null;
   const { data: qualData, refetch: refetchQualifications } = useFetch<{
     rules: Array<{ position: number; competition: string }>;
-  }>(qualUrl, { persistKey: qualUrl ?? undefined });
+  }>(qualUrl);
   const qualOverrides = React.useMemo(() => {
     if (!qualData?.rules || qualData.rules.length === 0) return undefined;
     const map: Record<number, string> = {};
