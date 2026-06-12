@@ -394,7 +394,7 @@ function DefencePanel({ teamStats }: { teamStats: StatisticsTeam }) {
         <Row
           label="Yellow cards"
           value={teamStats.total_yellow_cards}
-          sub={`${(teamStats.total_yellow_cards / teamStats.matches_played).toFixed(2)} / match`}
+          sub={`${teamStats.matches_played > 0 ? (teamStats.total_yellow_cards / teamStats.matches_played).toFixed(2) : '0.00'} / match`}
         />
         <Row
           label="Red cards"

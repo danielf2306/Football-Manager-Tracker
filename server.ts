@@ -1879,7 +1879,7 @@ app.post('/api/player-split', async (req, res) => {
     try {
       for (const matchId of matchIdsToMove) {
         await db.run(
-          'UPDATE match_goals SET scorer_player_id = ? WHERE scorer_player_id = ? AND match_id = ?',
+          'UPDATE match_goals SET player_id = ? WHERE player_id = ? AND match_id = ?',
           newPlayer.id, origPlayer.id, matchId
         );
         await db.run(
@@ -4439,7 +4439,9 @@ app.post('/api/upload-stats', async (req, res) => {
           }
           if (m.goal_events) {
             for (const ge of m.goal_events) {
+              if (ge.player_name === oldName) ge.player_name = newName;
               if (ge.scorer === oldName) ge.scorer = newName;
+              if (ge.assist_player_name === oldName) ge.assist_player_name = newName;
               if (ge.assister === oldName) ge.assister = newName;
             }
           }
@@ -4535,7 +4537,7 @@ app.post('/api/upload-stats', async (req, res) => {
           m.players = m.players.filter((p: any) => !skipSet.has(p.name));
         }
         if (m.goal_events && Array.isArray(m.goal_events)) {
-          m.goal_events = m.goal_events.filter((ge: any) => !skipSet.has(ge.scorer) && !skipSet.has(ge.assister));
+          m.goal_events = m.goal_events.filter((ge: any) => !skipSet.has(ge.player_name) && !skipSet.has(ge.scorer) && !skipSet.has(ge.assist_player_name) && !skipSet.has(ge.assister));
         }
       }
     }
