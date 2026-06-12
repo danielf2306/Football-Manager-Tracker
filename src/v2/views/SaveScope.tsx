@@ -11,6 +11,7 @@ import { SquadList } from './SquadList';
 import { Statistics } from './Statistics';
 import { Records } from './Records';
 import { TeamProfileSheet } from './TeamProfileSheet';
+import { UploadStatsSheet } from './UploadStatsSheet';
 
 /* ──────────────────────────────────────────────────────────────────────────
    SaveScope — the in-save shell. Owns:
@@ -289,6 +290,9 @@ export function SaveScope({
   );
   const handleClearTeam = React.useCallback(() => setSelectedTeam(null), []);
 
+  // Upload-stats sheet — opened from the FAB on the Matches tab.
+  const [uploadOpen, setUploadOpen] = React.useState(false);
+
   return (
     <>
       <NavShell
@@ -342,6 +346,7 @@ export function SaveScope({
           <MatchesList
             matches={stats?.matches ?? []}
             onSelect={setSelectedMatchId}
+            onUpload={() => setUploadOpen(true)}
           />
         )}
         {tab === 'squad' && (
@@ -392,6 +397,13 @@ export function SaveScope({
           setSelectedTeam(null);
           setSelectedMatchId(id);
         }}
+      />
+
+      <UploadStatsSheet
+        open={uploadOpen}
+        seasonId={activeSeasonId}
+        onClose={() => setUploadOpen(false)}
+        onUploaded={refetchStats}
       />
     </>
   );

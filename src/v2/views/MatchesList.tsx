@@ -22,9 +22,10 @@ export type MatchRow = {
 export type MatchesListProps = {
   matches: MatchRow[];
   onSelect: (matchId: number) => void;
+  onUpload?: () => void;
 };
 
-export function MatchesList({ matches, onSelect }: MatchesListProps) {
+export function MatchesList({ matches, onSelect, onUpload }: MatchesListProps) {
   const [filter, setFilter] = React.useState<string>('All');
 
   const competitions = React.useMemo(() => {
@@ -38,12 +39,24 @@ export function MatchesList({ matches, onSelect }: MatchesListProps) {
 
   if (matches.length === 0) {
     return (
-      <div className="max-w-6xl mx-auto px-3 md:px-6 py-4 md:py-6">
+      <div className="max-w-6xl mx-auto px-3 md:px-6 py-4 md:py-6 relative">
+        {onUpload && <UploadFab onClick={onUpload} />}
         <KpiTile>
           <EmptyState
             icon={<span>⚽</span>}
             title="No matches yet"
-            description="Upload a Football Manager screenshot in the legacy app to populate this season."
+            description="Upload a Football Manager screenshot to populate this season."
+            cta={
+              onUpload ? (
+                <button
+                  type="button"
+                  onClick={onUpload}
+                  className="px-4 py-2 rounded-md team-bg text-sm text-white font-semibold"
+                >
+                  Upload screenshots
+                </button>
+              ) : undefined
+            }
           />
         </KpiTile>
       </div>
@@ -54,7 +67,8 @@ export function MatchesList({ matches, onSelect }: MatchesListProps) {
   const groups = React.useMemo(() => groupByMonth(shown), [shown]);
 
   return (
-    <div className="max-w-6xl mx-auto px-3 md:px-6 py-4 md:py-6">
+    <div className="max-w-6xl mx-auto px-3 md:px-6 py-4 md:py-6 relative">
+      {onUpload && <UploadFab onClick={onUpload} />}
       {competitions.length > 2 && (
         <div className="flex items-center gap-1.5 overflow-x-auto pb-3 -mx-4 px-4 md:mx-0 md:px-0">
           {competitions.map((c) => (
@@ -177,4 +191,17 @@ function formatDate(iso: string): string {
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso);
   if (!m) return iso;
   return `${m[3]}/${m[2]}/${m[1].slice(2)}`;
+}
+
+function UploadFab({ onClick }: { onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label="Upload match screenshots"
+      className="fixed bottom-20 right-4 md:bottom-6 md:right-6 z-30 w-14 h-14 rounded-full team-bg text-white text-2xl font-bold shadow-lg shadow-black/40 hover:scale-105 active:scale-95 transition-transform"
+    >
+      +
+    </button>
+  );
 }
