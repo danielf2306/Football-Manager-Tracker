@@ -177,6 +177,16 @@ body::before {
 [data-theme="light"] .text-gray-500 { color: var(--text-muted) !important; }
 [data-theme="light"] .text-gray-600 { color: var(--text-dim) !important; }
 
+/* Text-on-colour exceptions. Anywhere we layer text-white *on top of* a
+   filled team-coloured surface (shirt numbers, CTAs, the active-row
+   highlight in the standings) the white needs to stay white — otherwise
+   the light-mode .text-white override turns the foreground dark and the
+   number disappears against a vivid blue/red badge. */
+[data-theme="light"] .team-bg .text-white,
+[data-theme="light"] .team-bg.text-white {
+  color: #ffffff !important;
+}
+
 /* Dividers */
 [data-theme="light"] .divide-gray-800 > :not([hidden]) ~ :not([hidden]) { border-color: var(--divide-color) !important; }
 [data-theme="light"] .divide-gray-800\/50 > :not([hidden]) ~ :not([hidden]) { border-color: var(--divide-color) !important; }
