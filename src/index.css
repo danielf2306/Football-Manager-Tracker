@@ -121,6 +121,46 @@ body::before {
 [data-theme="light"] .bg-\[\#0d0d18\] { background-color: var(--surface-deep) !important; }
 [data-theme="light"] .bg-\[\#1a1a2e\] { background-color: var(--tooltip-bg) !important; }
 
+/* V10-specific palette overrides. The redesigned screens use a darker family
+   of hex values than V9 — without these the light theme leaves the page bg,
+   sticky headers, bottom nav, and every card / tile sitting on the original
+   near-black. */
+[data-theme="light"] .bg-\[\#07070d\] { background-color: var(--surface-page) !important; }
+[data-theme="light"] .bg-\[\#07070d\]\/95 { background-color: rgba(240, 242, 245, 0.92) !important; }
+[data-theme="light"] .bg-\[\#0a0a15\]\/95 { background-color: rgba(249, 250, 251, 0.92) !important; }
+[data-theme="light"] .bg-\[\#0c0c14\] { background-color: var(--surface-primary) !important; color: var(--text-primary) !important; }
+[data-theme="light"] .bg-\[\#1f2030\] { background-color: var(--surface-tertiary) !important; }
+[data-theme="light"] .border-\[\#1f2030\] { border-color: var(--border-primary) !important; }
+[data-theme="light"] .border-\[\#2a2a3a\] { border-color: var(--border-subtle) !important; }
+[data-theme="light"] .hover\:border-\[\#2a2a3a\]:hover { border-color: var(--border-subtle) !important; }
+[data-theme="light"] .divide-\[\#1f2030\] > :not([hidden]) ~ :not([hidden]) { border-color: var(--divide-color) !important; }
+
+/* Translucent white overlays — V10 uses these on glassmorphic surfaces over
+   the dark backdrop. On light bg they need to be inverted (a translucent
+   dark tint) so the surface actually reads as a surface. */
+[data-theme="light"] .bg-white\/\[0\.02\] { background-color: rgba(15, 23, 42, 0.025) !important; }
+[data-theme="light"] .bg-white\/\[0\.03\] { background-color: rgba(15, 23, 42, 0.04) !important; }
+[data-theme="light"] .bg-white\/\[0\.04\] { background-color: rgba(15, 23, 42, 0.05) !important; }
+[data-theme="light"] .bg-white\/\[0\.06\] { background-color: rgba(15, 23, 42, 0.08) !important; }
+[data-theme="light"] .bg-white\/\[0\.08\] { background-color: rgba(15, 23, 42, 0.1) !important; }
+[data-theme="light"] .hover\:bg-white\/\[0\.02\]:hover { background-color: rgba(15, 23, 42, 0.04) !important; }
+[data-theme="light"] .hover\:bg-white\/\[0\.06\]:hover { background-color: rgba(15, 23, 42, 0.08) !important; }
+[data-theme="light"] .active\:bg-white\/\[0\.06\]:active { background-color: rgba(15, 23, 42, 0.1) !important; }
+[data-theme="light"] .border-white\/10 { border-color: rgba(15, 23, 42, 0.12) !important; }
+
+/* The body::before ambient gradient stays — it just needs to ride a lot
+   lighter so it doesn't muddy the white surfaces. */
+[data-theme="light"] body::before { opacity: 0.25; }
+
+/* And the body itself flips to the page surface so the area outside any
+   container (e.g. behind the sticky header / bottom nav, or below the
+   final tile) doesn't show the original dark base. */
+[data-theme="light"] html,
+[data-theme="light"] body {
+  background-color: var(--surface-page);
+  color: var(--text-primary);
+}
+
 /* Borders */
 [data-theme="light"] .border-gray-800 { border-color: var(--border-primary) !important; }
 [data-theme="light"] .border-gray-800\/50 { border-color: var(--border-secondary) !important; }
