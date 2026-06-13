@@ -1,0 +1,39 @@
+name: Capture screenshots
+
+# Run this from your phone: GitHub → repo → Actions tab → "Capture screenshots"
+# → "Run workflow" → paste your app URL → Run. When it finishes, open the run
+# and download the "screenshots" artifact (a ZIP of every screen, mobile +
+# desktop, dark + light). No computer needed.
+
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        description: 'App URL to screenshot (e.g. your Render URL)'
+        required: true
+        default: 'https://your-app.onrender.com'
+
+jobs:
+  screenshots:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install Playwright + Chromium
+        run: |
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+
+      - name: Capture
+        run: node scripts/capture-screenshots.mjs --url "${{ github.event.inputs.url }}" --out ./out
+
+      - name: Upload screenshots
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: out/
+          if-no-files-found: warn
