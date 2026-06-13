@@ -172,10 +172,16 @@ export type CareerSummaryViewProps = {
    *  Pass them in so we don't double-fetch the same endpoint. */
   career: CareerStats | null;
   loading?: boolean;
-  /** Called when the user taps a player name (search results, future
-   *  leaderboards). Mirrors the existing player-select callback wiring
-   *  the rest of the home tab uses. */
+  /** Tap a player name (search, leaderboard, clutch, partnership) → open
+   *  PlayerProfileSheet. */
   onSelectPlayer?: (name: string) => void;
+  /** Tap a Season card / League PPM row → jump to that season's
+   *  Dashboard (HomeView flips to Season mode). */
+  onSelectSeason?: (seasonId: number) => void;
+  /** Tap a Rival row → open TeamProfileSheet (handler lives in SaveScope). */
+  onSelectTeam?: (teamName: string) => void;
+  /** Tap a By-competition row → switch to the Matches tab. */
+  onGoToMatches?: () => void;
 };
 
 export function CareerSummaryView({
@@ -184,6 +190,9 @@ export function CareerSummaryView({
   career,
   loading = false,
   onSelectPlayer,
+  onSelectSeason,
+  onSelectTeam,
+  onGoToMatches,
 }: CareerSummaryViewProps) {
   const hofUrl = teamName
     ? `/api/hall-of-fame/${encodeURIComponent(teamName)}?saveId=${saveId}`
@@ -237,9 +246,17 @@ export function CareerSummaryView({
         totalTrophies={hof?.totalTrophies ?? null}
       />
       <PlayerSearch saveId={saveId} onSelect={onSelectPlayer} />
-      {records?.leaguePpm && <LeaguePpmSection data={records.leaguePpm} />}
+      {records?.leaguePpm && (
+        <LeaguePpmSection
+          data={records.leaguePpm}
+          onSelectSeason={onSelectSeason}
+        />
+      )}
       {records?.byCompetition && records.byCompetition.length > 0 && (
-        <ByCompetitionSection rows={records.byCompetition} />
+        <ByCompetitionSection
+          rows={records.byCompetition}
+          onTap={onGoToMatches}
+        />
       )}
       {records?.streaks && <StreaksSection data={records.streaks} />}
       {records?.leaderboards && records.leaderboards.total_players > 0 && (
@@ -250,12 +267,16 @@ export function CareerSummaryView({
       )}
       {records?.transfers && <TransfersSection data={records.transfers} />}
       {records?.seasons && records.seasons.length > 0 && (
-        <SeasonsListSection rows={records.seasons} />
+        <SeasonsListSection
+          rows={records.seasons}
+          onSelectSeason={onSelectSeason}
+        />
       )}
       {records?.rivals && records.rivals.length > 0 && (
         <RivalsSection
           rows={records.rivals}
           total={records.total_rivals ?? records.rivals.length}
+          onSelectTeam={onSelectTeam}
         />
       )}
       {records?.clutch && records.clutch.length > 0 && (
@@ -647,8 +668,10 @@ function PlayerSearch({
 
 function LeaguePpmSection({
   data,
+  onSelectSeason,
 }: {
   data: NonNullable<CareerRecordsResponse['leaguePpm']>;
+  onSelectSeason?: (seasonId: number) => void;
 }) {
   const [showAll, setShowAll] = React.useState(false);
 
@@ -699,6 +722,7 @@ function LeaguePpmSection({
               key={s.season_id}
               row={s}
               maxPpm={Math.max(3, data.best?.league_ppm ?? 3)}
+              onSelect={onSelectSeason}
             />
           ))}
         </ul>
@@ -745,10 +769,19 @@ function PpmStat({
   );
 }
 
-function PpmRowItem({ row, maxPpm }: { row: PpmRow; maxPpm: number; key?: React.Key }) {
+function PpmRowItem({
+  row,
+  maxPpm,
+  onSelect,
+}: {
+  row: PpmRow;
+  maxPpm: number;
+  onSelect?: (seasonId: number) => void;
+  key?: React.Key;
+}) {
   const pct = maxPpm > 0 ? Math.min(100, (row.league_ppm / maxPpm) * 100) : 0;
-  return (
-    <li className="grid grid-cols-[60px_1fr_40px] items-center gap-3 px-3 py-2">
+  const inner = (
+    <>
       <span className="text-xs font-semibold text-white truncate">
         {row.season_name}
       </span>
@@ -761,13 +794,53 @@ function PpmRowItem({ row, maxPpm }: { row: PpmRow; maxPpm: number; key?: React.
       <span className="text-sm font-bold tabular-nums team-text text-right">
         {row.league_ppm.toFixed(2)}
       </span>
+    </>
+  );
+  if (!onSelect) {
+    return (
+      <li className="grid grid-cols-[60px_1fr_40px] items-center gap-3 px-3 py-2">
+        {inner}
+      </li>
+    );
+  }
+  return (
+    <li>
+      <button
+        type="button"
+        onClick={() => onSelect(row.season_id)}
+        className="w-full grid grid-cols-[60px_1fr_40px] items-center gap-3 px-3 py-2 text-left hover:bg-white/[0.02] transition-colors"
+      >
+        {inner}
+      </button>
     </li>
   );
 }
 
 /* ─── By competition ──────────────────────────────────────────────────── */
 
-function ByCompetitionSection({ rows }: { rows: ByCompetitionRow[] }) {
+function ByCompetitionSection({
+  rows,
+  onTap,
+}: {
+  rows: ByCompetitionRow[];
+  onTap?: () => void;
+}) {
+  const renderInner = (row: ByCompetitionRow) => (
+    <>
+      <p className="text-sm font-semibold text-white truncate">
+        {row.competition}
+      </p>
+      <div className="flex items-baseline gap-2 text-[11px] tabular-nums">
+        <span className="text-gray-400">{row.points}P</span>
+        <span className="team-text">{row.wins}W</span>
+        <span className="text-gray-500">{row.draws}D</span>
+        <span className="text-rose-400">{row.losses}L</span>
+        <span className="text-gray-300 ml-1">
+          {row.goals_for}–{row.goals_against}
+        </span>
+      </div>
+    </>
+  );
   return (
     <section>
       <div className="flex items-baseline justify-between mb-2">
@@ -778,25 +851,27 @@ function ByCompetitionSection({ rows }: { rows: ByCompetitionRow[] }) {
       </div>
       <KpiTile noPadding className="overflow-hidden">
         <ul className="divide-y divide-[#1f2030]">
-          {rows.map((row) => (
-            <li
-              key={row.competition}
-              className="grid grid-cols-[1fr_auto] gap-2 px-3 py-2.5 items-center"
-            >
-              <p className="text-sm font-semibold text-white truncate">
-                {row.competition}
-              </p>
-              <div className="flex items-baseline gap-2 text-[11px] tabular-nums">
-                <span className="text-gray-400">{row.points}P</span>
-                <span className="team-text">{row.wins}W</span>
-                <span className="text-gray-500">{row.draws}D</span>
-                <span className="text-rose-400">{row.losses}L</span>
-                <span className="text-gray-300 ml-1">
-                  {row.goals_for}–{row.goals_against}
-                </span>
-              </div>
-            </li>
-          ))}
+          {rows.map((row) =>
+            onTap ? (
+              <li key={row.competition}>
+                <button
+                  type="button"
+                  onClick={onTap}
+                  className="w-full grid grid-cols-[1fr_auto] gap-2 px-3 py-2.5 items-center text-left hover:bg-white/[0.02] transition-colors"
+                  title="Open Matches tab"
+                >
+                  {renderInner(row)}
+                </button>
+              </li>
+            ) : (
+              <li
+                key={row.competition}
+                className="grid grid-cols-[1fr_auto] gap-2 px-3 py-2.5 items-center"
+              >
+                {renderInner(row)}
+              </li>
+            ),
+          )}
         </ul>
       </KpiTile>
     </section>
@@ -1133,7 +1208,13 @@ function formatMoney(value: number): string {
 
 /* ─── Season by season (Wave 4) ──────────────────────────────────────── */
 
-function SeasonsListSection({ rows }: { rows: SeasonCardRow[] }) {
+function SeasonsListSection({
+  rows,
+  onSelectSeason,
+}: {
+  rows: SeasonCardRow[];
+  onSelectSeason?: (seasonId: number) => void;
+}) {
   return (
     <section>
       <div className="flex items-baseline justify-between mb-2">
@@ -1145,7 +1226,11 @@ function SeasonsListSection({ rows }: { rows: SeasonCardRow[] }) {
       <KpiTile noPadding className="overflow-hidden">
         <ul className="divide-y divide-[#1f2030]">
           {rows.map((s) => (
-            <SeasonCard key={s.season_id} row={s} />
+            <SeasonCard
+              key={s.season_id}
+              row={s}
+              onSelect={onSelectSeason}
+            />
           ))}
         </ul>
       </KpiTile>
@@ -1153,15 +1238,24 @@ function SeasonsListSection({ rows }: { rows: SeasonCardRow[] }) {
   );
 }
 
-function SeasonCard({ row }: { row: SeasonCardRow; key?: React.Key }) {
+function SeasonCard({
+  row,
+  onSelect,
+}: {
+  row: SeasonCardRow;
+  onSelect?: (seasonId: number) => void;
+  key?: React.Key;
+}) {
   const wins = row.trophies.filter(
     (t) => t.result === 'winner' || t.result === 'position-1',
   ).length;
   const runners = row.trophies.filter(
     (t) => t.result === 'runner-up' || t.result === 'position-2',
   ).length;
-  return (
-    <li className="px-3 py-2.5">
+  // Two render shapes — a button when we have a jump handler, a plain
+  // li otherwise — so the row is keyboard-reachable when interactive.
+  const innerBody = (
+    <>
       <div className="flex items-baseline gap-2">
         <p className="text-sm font-bold text-white truncate flex-1">
           {row.season_name}
@@ -1217,13 +1311,36 @@ function SeasonCard({ row }: { row: SeasonCardRow; key?: React.Key }) {
             ))}
         </div>
       )}
-    </li>
+    </>
   );
+  if (onSelect) {
+    return (
+      <li>
+        <button
+          type="button"
+          onClick={() => onSelect(row.season_id)}
+          className="w-full text-left px-3 py-2.5 hover:bg-white/[0.02] transition-colors"
+          title={`Open ${row.season_name}`}
+        >
+          {innerBody}
+        </button>
+      </li>
+    );
+  }
+  return <li className="px-3 py-2.5">{innerBody}</li>;
 }
 
 /* ─── Rivals (Wave 5) ────────────────────────────────────────────────── */
 
-function RivalsSection({ rows, total }: { rows: RivalRow[]; total: number }) {
+function RivalsSection({
+  rows,
+  total,
+  onSelectTeam,
+}: {
+  rows: RivalRow[];
+  total: number;
+  onSelectTeam?: (teamName: string) => void;
+}) {
   const [showAll, setShowAll] = React.useState(false);
   const visible = showAll ? rows : rows.slice(0, 5);
   return (
@@ -1235,7 +1352,12 @@ function RivalsSection({ rows, total }: { rows: RivalRow[]; total: number }) {
       <KpiTile noPadding className="overflow-hidden">
         <ul className="divide-y divide-[#1f2030]">
           {visible.map((r, i) => (
-            <RivalItem key={r.opponent} rank={i + 1} row={r} />
+            <RivalItem
+              key={r.opponent}
+              rank={i + 1}
+              row={r}
+              onSelect={onSelectTeam}
+            />
           ))}
         </ul>
         {total > 5 && (
@@ -1252,9 +1374,18 @@ function RivalsSection({ rows, total }: { rows: RivalRow[]; total: number }) {
   );
 }
 
-function RivalItem({ rank, row }: { rank: number; row: RivalRow; key?: React.Key }) {
-  return (
-    <li className="px-3 py-2.5">
+function RivalItem({
+  rank,
+  row,
+  onSelect,
+}: {
+  rank: number;
+  row: RivalRow;
+  onSelect?: (teamName: string) => void;
+  key?: React.Key;
+}) {
+  const inner = (
+    <>
       <div className="flex items-baseline gap-2">
         <span className="text-[11px] font-bold tabular-nums text-gray-500 w-5 text-right">
           {rank}.
@@ -1276,8 +1407,23 @@ function RivalItem({ rank, row }: { rank: number; row: RivalRow; key?: React.Key
           ▲ {row.current_win_streak} in a row
         </span>
       )}
-    </li>
+    </>
   );
+  if (onSelect) {
+    return (
+      <li>
+        <button
+          type="button"
+          onClick={() => onSelect(row.opponent)}
+          className="w-full text-left px-3 py-2.5 hover:bg-white/[0.02] transition-colors"
+          title={`Open ${row.opponent}`}
+        >
+          {inner}
+        </button>
+      </li>
+    );
+  }
+  return <li className="px-3 py-2.5">{inner}</li>;
 }
 
 /* ─── Clutch players (Wave 5) ────────────────────────────────────────── */

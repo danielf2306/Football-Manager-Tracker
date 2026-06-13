@@ -36,11 +36,39 @@ export type HomeViewProps = DashboardProps & {
   /** Career Summary search hands a player name up to SaveScope so the
    *  shared PlayerProfileSheet can hydrate the rest. */
   onSelectPlayerByName?: (name: string) => void;
+  /** Tap on a Season card / League PPM row jumps the user straight to
+   *  that season's Dashboard. We flip the mode to Season locally so the
+   *  body swaps too. */
+  onJumpToSeason?: (seasonId: number) => void;
+  /** Tap on a "By competition" row goes to the Matches tab. */
+  onGoToMatchesTab?: () => void;
 };
 
 export function HomeView(props: HomeViewProps) {
-  const { activeSave, stats, activeSeasonName, onSelectPlayerByName } = props;
+  const {
+    activeSave,
+    stats,
+    activeSeasonName,
+    onSelectPlayerByName,
+    onJumpToSeason,
+    onSelectTeam,
+    onGoToMatchesTab,
+  } = props;
   const [mode, setMode] = useHomeMode(activeSave.id);
+
+  // Jumping to a season from the Career Summary should land the user on
+  // that season's Dashboard, not on All Stats.
+  const handleJump = React.useCallback(
+    (seasonId: number) => {
+      onJumpToSeason?.(seasonId);
+      setMode('season');
+    },
+    [onJumpToSeason, setMode],
+  );
+  // Same pattern for the competition row → matches tab.
+  const handleGoToMatches = React.useCallback(() => {
+    onGoToMatchesTab?.();
+  }, [onGoToMatchesTab]);
 
   const { data: career, loading } = useFetch<CareerStats>(
     `/api/saves/${activeSave.id}/stats`,
@@ -73,6 +101,9 @@ export function HomeView(props: HomeViewProps) {
           career={career}
           loading={loading}
           onSelectPlayer={onSelectPlayerByName}
+          onSelectSeason={handleJump}
+          onSelectTeam={onSelectTeam}
+          onGoToMatches={handleGoToMatches}
         />
       )}
     </div>
