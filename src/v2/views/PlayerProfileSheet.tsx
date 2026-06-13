@@ -29,14 +29,40 @@ type SeasonRow = {
   red_cards: number;
 };
 
+type MatchRef = {
+  date: string | null;
+  opponent: string;
+  competition: string;
+  venue: string;
+  score: string;
+  ageYears: number | null;
+};
+type Milestone = {
+  type: 'goals' | 'assists' | 'apps';
+  value: number;
+  label: string;
+  date: string | null;
+  opponent: string;
+};
+type Transfer = { season: string | null; type: string; club: string | null; fee: string | null };
+type Partner = { name: string; count: number };
+
 type PlayerSeasonsResponse = {
   playerName: string;
   playerId: number;
   position: string | null;
   secondary_positions: string | null;
   retired: number;
+  is_youth?: number;
   birth_date: string | null;
   shirt_number: number | null;
+  debut?: MatchRef | null;
+  lastMatch?: MatchRef | null;
+  milestones?: Milestone[];
+  transfers?: Transfer[];
+  realWorld?: { goals: number; assists: number; apps: number };
+  clutch?: { lateGoals: number; penalties: number; goalsInWins: number };
+  partnerships?: { assistedBy: Partner[]; scoredFor: Partner[] };
   seasons: SeasonRow[];
 };
 
@@ -160,6 +186,7 @@ export function PlayerProfileSheet({
         {player && (
           <Body
             player={player}
+            data={data}
             seasons={data?.seasons ?? null}
             retired={data?.retired === 1}
             loading={loading && !data}
@@ -188,11 +215,13 @@ export function PlayerProfileSheet({
 
 function Body({
   player,
+  data,
   seasons,
   retired,
   loading,
 }: {
   player: PlayerSummary;
+  data: PlayerSeasonsResponse | null;
   seasons: SeasonRow[] | null;
   retired: boolean;
   loading: boolean;
@@ -253,11 +282,41 @@ function Body({
 
   return (
     <div className="p-4 space-y-4">
-      {retired && (
-        <div className="inline-flex items-center gap-1.5 px-2 py-1 rounded-md text-[10px] uppercase tracking-widest font-bold bg-amber-500/10 border border-amber-500/30 text-amber-300">
-          <span aria-hidden="true">⏹</span> Retired
-        </div>
-      )}
+      {/* Meta chips — youth, secondary positions, age, real-world totals */}
+      {(() => {
+        const secondaries = (data?.secondary_positions || '')
+          .split(',')
+          .map((x) => x.trim())
+          .filter(Boolean);
+        const rw = data?.realWorld;
+        const hasRw = rw && (rw.goals > 0 || rw.assists > 0 || rw.apps > 0);
+        const age = data?.lastMatch?.ageYears ?? null;
+        if (!retired && !data?.is_youth && secondaries.length === 0 && !hasRw && age == null)
+          return null;
+        return (
+          <div className="flex flex-wrap gap-1.5">
+            {retired && (
+              <Chip className="bg-amber-500/10 border-amber-500/30 text-amber-300">⏹ Retired</Chip>
+            )}
+            {data?.is_youth ? (
+              <Chip className="bg-sky-500/10 border-sky-500/30 text-sky-300">Youth product</Chip>
+            ) : null}
+            {secondaries.map((sp) => (
+              <React.Fragment key={sp}>
+                <Chip className="bg-[#12121c] border-[#1f2030] text-gray-400">{sp}</Chip>
+              </React.Fragment>
+            ))}
+            {age != null && (
+              <Chip className="bg-[#12121c] border-[#1f2030] text-gray-400">Age {age}</Chip>
+            )}
+            {hasRw && (
+              <Chip className="bg-emerald-500/10 border-emerald-500/30 text-emerald-300">
+                ★ RW {rw!.goals}G {rw!.assists}A {rw!.apps} Apps
+              </Chip>
+            )}
+          </div>
+        );
+      })()}
 
       {/* Career hero strip */}
       {totals && (
@@ -317,6 +376,111 @@ function Body({
         </section>
       )}
 
+      {/* Debut & last match */}
+      {(data?.debut || data?.lastMatch) && (
+        <section>
+          <LabelTiny className="mb-2">Debut & last match</LabelTiny>
+          <div className="grid grid-cols-2 gap-2">
+            {([['Debut', data?.debut], ['Last match', data?.lastMatch]] as const).map(
+              ([label, m]) =>
+                m ? (
+                  <KpiTile key={label} className="!p-2.5">
+                    <p className="text-[9px] uppercase tracking-widest text-gray-500">{label}</p>
+                    <p className="text-sm font-semibold text-white truncate mt-0.5">
+                      vs {m.opponent}
+                    </p>
+                    <p className="text-[10px] text-gray-500 mt-0.5">
+                      {m.date || '—'}
+                      {m.ageYears != null ? ` · age ${m.ageYears}` : ''}
+                    </p>
+                    <p className="text-[10px] text-gray-600">
+                      {m.competition} · {m.score}
+                    </p>
+                  </KpiTile>
+                ) : (
+                  <div key={label} />
+                )
+            )}
+          </div>
+        </section>
+      )}
+
+      {/* Clutch */}
+      {data?.clutch &&
+        (data.clutch.lateGoals > 0 ||
+          data.clutch.penalties > 0 ||
+          data.clutch.goalsInWins > 0) && (
+          <section>
+            <LabelTiny className="mb-2">Clutch</LabelTiny>
+            <div className="grid grid-cols-3 gap-2">
+              <CareerTile label="Late goals" value={data.clutch.lateGoals} tone="team" />
+              <CareerTile label="Goals in wins" value={data.clutch.goalsInWins} tone="team" />
+              <CareerTile label="Penalties" value={data.clutch.penalties} />
+            </div>
+          </section>
+        )}
+
+      {/* Partnerships */}
+      {data?.partnerships &&
+        (data.partnerships.assistedBy.length > 0 ||
+          data.partnerships.scoredFor.length > 0) && (
+          <section>
+            <LabelTiny className="mb-2">Partnerships</LabelTiny>
+            <div className="grid grid-cols-2 gap-2">
+              {([
+                ['Set up by', data.partnerships.assistedBy],
+                ['Assists for', data.partnerships.scoredFor],
+              ] as const).map(([label, list]) =>
+                list.length > 0 ? (
+                  <KpiTile key={label} noPadding className="overflow-hidden">
+                    <p className="text-[9px] uppercase tracking-widest text-gray-500 px-2.5 pt-2">
+                      {label}
+                    </p>
+                    <ul className="divide-y divide-[#1f2030] mt-1">
+                      {list.map((p) => (
+                        <li
+                          key={p.name}
+                          className="flex items-center justify-between px-2.5 py-1.5"
+                        >
+                          <span className="text-xs text-gray-300 truncate">{p.name}</span>
+                          <span className="text-xs font-bold team-text tabular-nums ml-2">
+                            {p.count}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </KpiTile>
+                ) : (
+                  <div key={label} />
+                )
+              )}
+            </div>
+          </section>
+        )}
+
+      {/* Career milestones */}
+      {data?.milestones && data.milestones.length > 0 && (
+        <section>
+          <LabelTiny className="mb-2">Career milestones</LabelTiny>
+          <div className="flex flex-wrap gap-1.5">
+            {data.milestones.map((ms, i) => (
+              <div
+                key={i}
+                className="px-2.5 py-1.5 rounded-md border border-[#1f2030] bg-[#12121c]"
+              >
+                <span className="text-xs font-bold team-text">{ms.label}</span>
+                {(ms.date || ms.opponent) && (
+                  <span className="text-[9px] text-gray-500 ml-1.5">
+                    {ms.date || ''}
+                    {ms.opponent ? ` vs ${ms.opponent}` : ''}
+                  </span>
+                )}
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
       {/* Season-by-season */}
       <section>
         <LabelTiny className="mb-2">Season by season</LabelTiny>
@@ -362,7 +526,55 @@ function Body({
           </KpiTile>
         )}
       </section>
+
+      {/* Transfer ledger */}
+      {data?.transfers && data.transfers.length > 0 && (
+        <section>
+          <LabelTiny className="mb-2">Transfers</LabelTiny>
+          <KpiTile noPadding className="overflow-hidden">
+            <ul className="divide-y divide-[#1f2030]">
+              {data.transfers.map((t, i) => {
+                const arrival = ['Bought', 'Free', 'Loan', 'Youth', 'Returned'].includes(t.type);
+                return (
+                  <li key={i} className="flex items-center justify-between px-3 py-2 gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span
+                        className={
+                          'text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded shrink-0 ' +
+                          (arrival
+                            ? 'bg-emerald-500/15 text-emerald-400'
+                            : 'bg-rose-500/15 text-rose-400')
+                        }
+                      >
+                        {t.type}
+                      </span>
+                      <span className="text-xs text-gray-300 truncate">{t.club || '—'}</span>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      {t.fee && <span className="text-[11px] text-gray-400">{t.fee}</span>}
+                      {t.season && <span className="text-[10px] text-gray-600">{t.season}</span>}
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          </KpiTile>
+        </section>
+      )}
     </div>
+  );
+}
+
+function Chip({ children, className = '' }: { children: React.ReactNode; className?: string }) {
+  return (
+    <span
+      className={
+        'inline-flex items-center text-[10px] font-semibold px-2 py-1 rounded-md border ' +
+        className
+      }
+    >
+      {children}
+    </span>
   );
 }
 
