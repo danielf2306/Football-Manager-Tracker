@@ -7,6 +7,7 @@ import {
 } from '@/src/components/ui/Sheet';
 import { KpiTile } from '@/src/components/ui/KpiTile';
 import { LabelTiny } from '@/src/components/ui/LabelTiny';
+import { DriveImagePickerSheet } from './DriveImagePickerSheet';
 
 /* ──────────────────────────────────────────────────────────────────────────
    UploadStatsSheet — V10 entry point for adding matches via OCR.
@@ -85,6 +86,27 @@ export function UploadStatsSheet({
     setImages(next);
   };
 
+  const [driveOpen, setDriveOpen] = React.useState(false);
+  // Pulled Drive images come back as data URLs from the server; convert
+  // them to File objects so the rest of the pipeline (compress + submit)
+  // doesn't need a separate code path.
+  const handleDrivePicked = async (
+    picked: Array<{ id: string; name: string; dataUrl: string }>,
+  ) => {
+    const next = [...images];
+    for (const p of picked) {
+      if (next.length >= MAX_IMAGES) break;
+      try {
+        const res = await fetch(p.dataUrl);
+        const blob = await res.blob();
+        next.push(new File([blob], p.name || `${p.id}.jpg`, { type: blob.type || 'image/jpeg' }));
+      } catch {
+        /* ignore individual failures */
+      }
+    }
+    setImages(next);
+  };
+
   const removeImage = (idx: number) => {
     setImages((prev) => prev.filter((_, i) => i !== idx));
   };
@@ -141,6 +163,7 @@ export function UploadStatsSheet({
   };
 
   return (
+    <>
     <Sheet
       open={open}
       onClose={onClose}
@@ -186,6 +209,7 @@ export function UploadStatsSheet({
               onPick={handlePick}
               onRemove={removeImage}
               disabled={stage === 'compressing' || stage === 'uploading'}
+              onPickFromDrive={() => setDriveOpen(true)}
             />
 
             <div>
@@ -227,6 +251,16 @@ export function UploadStatsSheet({
         )}
       </div>
     </Sheet>
+
+    <DriveImagePickerSheet
+      open={driveOpen}
+      maxPick={MAX_IMAGES - images.length}
+      onClose={() => setDriveOpen(false)}
+      onPicked={(picked) => {
+        void handleDrivePicked(picked);
+      }}
+    />
+    </>
   );
 }
 
@@ -235,11 +269,13 @@ function ImagePicker({
   onPick,
   onRemove,
   disabled,
+  onPickFromDrive,
 }: {
   images: File[];
   onPick: (files: FileList | null) => void;
   onRemove: (idx: number) => void;
   disabled: boolean;
+  onPickFromDrive?: () => void;
 }) {
   const inputRef = React.useRef<HTMLInputElement>(null);
   const previews = React.useMemo(() => images.map((f) => URL.createObjectURL(f)), [images]);
@@ -291,6 +327,16 @@ function ImagePicker({
           </button>
         )}
       </div>
+      {onPickFromDrive && images.length < MAX_IMAGES && (
+        <button
+          type="button"
+          onClick={onPickFromDrive}
+          disabled={disabled}
+          className="w-full mt-2 px-3 py-2 rounded-md bg-[#0a0a15] border border-[#1f2030] text-gray-300 hover:text-white hover:border-[#2a2a3a] text-xs font-semibold disabled:opacity-50 flex items-center justify-center gap-2"
+        >
+          <span aria-hidden="true">📁</span> Pick from Google Drive
+        </button>
+      )}
       <input
         ref={inputRef}
         type="file"

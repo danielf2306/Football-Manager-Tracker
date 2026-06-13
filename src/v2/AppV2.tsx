@@ -6,7 +6,6 @@ import { SavesHome } from './views/SavesHome';
 import { SaveLanding } from './views/SaveLanding';
 import { SaveScope } from './views/SaveScope';
 import { SettingsSheet, applyStoredTheme } from './views/SettingsSheet';
-import { DriveSyncSheet } from './views/DriveSyncSheet';
 import { ToastProvider } from './hooks/ToastProvider';
 
 // Apply the saved theme as early as possible so the first paint matches the
@@ -125,8 +124,6 @@ export default function AppV2() {
   // exactly the #310 "rendered more hooks" error.
   const [settingsOpen, setSettingsOpen] = React.useState(false);
   const openSettings = React.useCallback(() => setSettingsOpen(true), []);
-  const [driveSyncOpen, setDriveSyncOpen] = React.useState(false);
-  const openDriveSync = React.useCallback(() => setDriveSyncOpen(true), []);
 
   if (loading) {
     return (
@@ -213,20 +210,7 @@ export default function AppV2() {
           />
         )}
 
-          <SettingsSheet
-            open={settingsOpen}
-            onClose={() => setSettingsOpen(false)}
-            onOpenDriveSync={openDriveSync}
-          />
-          <DriveSyncSheet
-            open={driveSyncOpen}
-            saves={allSaves}
-            onClose={() => setDriveSyncOpen(false)}
-            onImported={(id) => {
-              refetchSaves();
-              pickSave(id);
-            }}
-          />
+          <SettingsSheet open={settingsOpen} onClose={() => setSettingsOpen(false)} />
         </div>
       </ToastProvider>
     </ThemeProvider>
