@@ -198,6 +198,7 @@ export function PlayerProfileSheet({
       <EditPlayerSheet
         open={editOpen && editable !== null}
         player={editable}
+        saveId={saveId}
         activeSeasonId={activeSeasonId}
         activeSeasonName={activeSeasonName}
         onClose={() => setEditOpen(false)}
