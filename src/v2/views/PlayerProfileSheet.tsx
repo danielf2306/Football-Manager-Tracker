@@ -9,6 +9,7 @@ import { KpiTile } from '@/src/components/ui/KpiTile';
 import { LabelTiny } from '@/src/components/ui/LabelTiny';
 import { ShirtNumber } from '@/src/components/ui/ShirtNumber';
 import { useFetch } from '../hooks/useFetch';
+import { CountUp } from '../components/motion';
 import { EditPlayerSheet, type EditablePlayer } from './EditPlayerSheet';
 
 /* ──────────────────────────────────────────────────────────────────────────
@@ -590,17 +591,15 @@ function CareerTile({
   tone?: 'default' | 'team';
 }) {
   return (
-    <KpiTile className="text-center !p-2">
-      <p className="text-[9px] uppercase tracking-widest text-gray-500">{label}</p>
-      <p
-        className={
-          'text-lg font-bold tabular-nums mt-0.5 ' +
-          (tone === 'team' ? 'team-text' : 'text-white')
-        }
-      >
-        {value}
+    <div
+      className="rounded-2xl border text-center"
+      style={{ background: 'var(--surface)', borderColor: 'var(--line-soft)', padding: 10, fontFamily: 'var(--font-sans)' }}
+    >
+      <p className="text-[9px] font-bold uppercase tracking-[0.1em]" style={{ color: 'var(--ink-3)' }}>{label}</p>
+      <p className="fmx-exp fmx-num mt-1" style={{ fontSize: 20, fontWeight: 800, color: tone === 'team' ? 'var(--accent)' : 'var(--ink)' }}>
+        {typeof value === 'number' ? <CountUp value={value} dur={800} /> : value}
       </p>
-    </KpiTile>
+    </div>
   );
 }
 
