@@ -873,6 +873,677 @@ app.get('/api/saves/:saveId/seasons-advanced', async (req, res) => {
 });
 
 // ──────────────────────────────────────────────────────────────────────────
+// GET /api/saves/:saveId/career-records
+// Aggregates the Career-Summary sections that go beyond the basic counters
+// /stats already returns: per-competition breakdown, current + best
+// streaks, and per-season League Points-per-Match. Future waves layer
+// leaderboards, transfers, season-by-season, rivals, clutch, partnerships,
+// and stadium records on top of the same handler.
+// ──────────────────────────────────────────────────────────────────────────
+app.get('/api/saves/:saveId/career-records', async (req, res) => {
+  const saveId = Number(req.params.saveId);
+  try {
+    // Pull every match attached to this save, ordered chronologically. The
+    // streak walker depends on this order; the rest of the aggregations
+    // sort their own slices.
+    const matches = await db.all(`
+      SELECT m.id, m.season_id, m.match_date, m.competition,
+        m.goals_for, m.goals_against, m.opponent, m.venue,
+        se.name as season_name
+      FROM tenures t
+      JOIN seasons se ON se.tenure_id = t.id
+      JOIN matches m ON m.season_id = se.id
+      WHERE t.save_id = ?
+      ORDER BY COALESCE(m.match_date, '9999-12-31') ASC, m.id ASC
+    `, saveId) as any[];
+
+    // ── By competition ──────────────────────────────────────────────
+    const compMap = new Map<string, { played: number; wins: number; draws: number; losses: number; goals_for: number; goals_against: number }>();
+    for (const m of matches) {
+      const k = m.competition || '—';
+      const row = compMap.get(k) ?? { played: 0, wins: 0, draws: 0, losses: 0, goals_for: 0, goals_against: 0 };
+      row.played += 1;
+      if (m.goals_for > m.goals_against) row.wins += 1;
+      else if (m.goals_for === m.goals_against) row.draws += 1;
+      else row.losses += 1;
+      row.goals_for += Number(m.goals_for) || 0;
+      row.goals_against += Number(m.goals_against) || 0;
+      compMap.set(k, row);
+    }
+    const byCompetition = Array.from(compMap.entries())
+      .map(([competition, row]) => ({
+        competition,
+        ...row,
+        points: row.wins * 3 + row.draws,
+      }))
+      .sort((a, b) => b.played - a.played);
+
+    // ── Streaks ─────────────────────────────────────────────────────
+    // Tail-aligned current streak: walk from the most recent match
+    // backwards until the streak's invariant breaks. Best streak: walk
+    // forwards through the full sequence tracking max-so-far.
+    const orderedDesc = [...matches].reverse();
+    const currentWalkBack = (predicate: (m: any) => boolean): number => {
+      let n = 0;
+      for (const m of orderedDesc) {
+        if (predicate(m)) n += 1;
+        else break;
+      }
+      return n;
+    };
+    const bestWalkForward = (predicate: (m: any) => boolean): number => {
+      let best = 0;
+      let curr = 0;
+      for (const m of matches) {
+        if (predicate(m)) {
+          curr += 1;
+          if (curr > best) best = curr;
+        } else {
+          curr = 0;
+        }
+      }
+      return best;
+    };
+
+    // The "league" for the streak labels is the per-season most-played
+    // competition; matched at filter time using the season_id → name lookup.
+    const seasonLeagueMap = new Map<number, string>();
+    {
+      const perSeasonCompCounts = new Map<number, Map<string, number>>();
+      for (const m of matches) {
+        const inner = perSeasonCompCounts.get(m.season_id) ?? new Map<string, number>();
+        inner.set(m.competition, (inner.get(m.competition) ?? 0) + 1);
+        perSeasonCompCounts.set(m.season_id, inner);
+      }
+      for (const [sid, inner] of perSeasonCompCounts.entries()) {
+        let best: string | null = null;
+        let bestN = 0;
+        for (const [c, n] of inner.entries()) {
+          if (n > bestN) { bestN = n; best = c; }
+        }
+        if (best) seasonLeagueMap.set(sid, best);
+      }
+    }
+    const isLeague = (m: any): boolean => seasonLeagueMap.get(m.season_id) === m.competition;
+
+    const win = (m: any) => m.goals_for > m.goals_against;
+    const draw = (m: any) => m.goals_for === m.goals_against;
+    const unbeaten = (m: any) => m.goals_for >= m.goals_against;
+    const scoring = (m: any) => m.goals_for > 0;
+    const cleanSheet = (m: any) => m.goals_against === 0;
+
+    const streaks = {
+      current: {
+        win: currentWalkBack(win),
+        league_win: currentWalkBack((m) => isLeague(m) && win(m)),
+        unbeaten: currentWalkBack(unbeaten),
+        scoring: currentWalkBack(scoring),
+        clean_sheet: currentWalkBack(cleanSheet),
+      },
+      best: {
+        win: bestWalkForward(win),
+        league_win: bestWalkForward((m) => isLeague(m) && win(m)),
+        unbeaten: bestWalkForward(unbeaten),
+        scoring: bestWalkForward(scoring),
+        clean_sheet: bestWalkForward(cleanSheet),
+      },
+    };
+    // suppress unused warning for `draw` — kept for future streak types
+    void draw;
+
+    // Best player scoring streak — consecutive matches with at least one
+    // goal for a single player. Surfaces V9's "Best scoring streak" tile.
+    let bestPlayerScoringStreak: { player_name: string; matches: number; goals: number } | null = null;
+    try {
+      const matchIds = matches.map((m: any) => m.id);
+      if (matchIds.length > 0) {
+        const ph = matchIds.map(() => '?').join(',');
+        const mps = await db.all(`
+          SELECT mps.match_id, mps.player_id, mps.goals, p.name
+          FROM match_player_stats mps
+          JOIN players p ON p.id = mps.player_id
+          WHERE mps.match_id IN (${ph}) AND mps.goals > 0
+        `, ...matchIds) as any[];
+        const scorerByMatch = new Map<number, Map<number, { name: string; goals: number }>>();
+        for (const r of mps) {
+          const inner = scorerByMatch.get(r.match_id) ?? new Map();
+          inner.set(r.player_id, { name: r.name, goals: Number(r.goals) || 0 });
+          scorerByMatch.set(r.match_id, inner);
+        }
+        // For each player, walk the chronological match list and track the
+        // longest run of matches with at least one goal.
+        type Run = { matches: number; goals: number };
+        const playerRuns = new Map<number, { name: string; best: Run; curr: Run }>();
+        for (const m of matches) {
+          const scorers = scorerByMatch.get(m.id);
+          // Players who scored in this match — extend their current run.
+          // Players who didn't score — reset their current run.
+          const playersThisMatch = new Set<number>();
+          if (scorers) {
+            for (const [pid, info] of scorers.entries()) {
+              playersThisMatch.add(pid);
+              const slot = playerRuns.get(pid) ?? {
+                name: info.name,
+                best: { matches: 0, goals: 0 },
+                curr: { matches: 0, goals: 0 },
+              };
+              slot.curr.matches += 1;
+              slot.curr.goals += info.goals;
+              if (slot.curr.matches > slot.best.matches) slot.best = { ...slot.curr };
+              playerRuns.set(pid, slot);
+            }
+          }
+          for (const [pid, slot] of playerRuns.entries()) {
+            if (!playersThisMatch.has(pid)) {
+              slot.curr = { matches: 0, goals: 0 };
+            }
+          }
+        }
+        for (const [, slot] of playerRuns.entries()) {
+          if (
+            !bestPlayerScoringStreak ||
+            slot.best.matches > bestPlayerScoringStreak.matches ||
+            (slot.best.matches === bestPlayerScoringStreak.matches &&
+              slot.best.goals > bestPlayerScoringStreak.goals)
+          ) {
+            bestPlayerScoringStreak = {
+              player_name: slot.name,
+              matches: slot.best.matches,
+              goals: slot.best.goals,
+            };
+          }
+        }
+      }
+    } catch (_) { /* best-effort */ }
+
+    // ── League PPM per season ──────────────────────────────────────
+    type PpmRow = {
+      season_id: number;
+      season_name: string;
+      league_name: string | null;
+      league_matches: number;
+      league_points: number;
+      league_ppm: number;
+    };
+    const ppmBySeason = new Map<number, PpmRow>();
+    for (const m of matches) {
+      const leagueName = seasonLeagueMap.get(m.season_id) ?? null;
+      if (!leagueName) continue;
+      if (m.competition !== leagueName) continue;
+      const row = ppmBySeason.get(m.season_id) ?? {
+        season_id: m.season_id,
+        season_name: m.season_name,
+        league_name: leagueName,
+        league_matches: 0,
+        league_points: 0,
+        league_ppm: 0,
+      };
+      row.league_matches += 1;
+      if (m.goals_for > m.goals_against) row.league_points += 3;
+      else if (m.goals_for === m.goals_against) row.league_points += 1;
+      ppmBySeason.set(m.season_id, row);
+    }
+    const seasonsPpm: PpmRow[] = [];
+    for (const row of ppmBySeason.values()) {
+      row.league_ppm = row.league_matches > 0 ? row.league_points / row.league_matches : 0;
+      row.league_ppm = Number(row.league_ppm.toFixed(2));
+      seasonsPpm.push(row);
+    }
+    // Chronological for the "Show all" view in CareerSummaryView.
+    seasonsPpm.sort((a, b) => a.season_id - b.season_id);
+    const totalLeaguePoints = seasonsPpm.reduce((acc, r) => acc + r.league_points, 0);
+    const totalLeagueMatches = seasonsPpm.reduce((acc, r) => acc + r.league_matches, 0);
+    const careerPpm = totalLeagueMatches > 0
+      ? Number((totalLeaguePoints / totalLeagueMatches).toFixed(2))
+      : 0;
+    let bestPpm: PpmRow | null = null;
+    let worstPpm: PpmRow | null = null;
+    for (const r of seasonsPpm) {
+      if (r.league_matches === 0) continue;
+      if (!bestPpm || r.league_ppm > bestPpm.league_ppm) bestPpm = r;
+      if (!worstPpm || r.league_ppm < worstPpm.league_ppm) worstPpm = r;
+    }
+    const leaguePpm = {
+      career_ppm: careerPpm,
+      best: bestPpm,
+      worst: worstPpm,
+      seasons: seasonsPpm,
+    };
+
+    // ── Per-season summary cards (Wave 4) ───────────────────────────
+    type SeasonCardRow = {
+      season_id: number;
+      season_name: string;
+      played: number;
+      wins: number;
+      draws: number;
+      losses: number;
+      goals_for: number;
+      goals_against: number;
+      league_points: number;
+      league_name: string | null;
+      trophies: Array<{ competition: string; result: string }>;
+      net_spend: number | null;
+    };
+    const seasonCardMap = new Map<number, SeasonCardRow>();
+    for (const m of matches) {
+      const row = seasonCardMap.get(m.season_id) ?? {
+        season_id: m.season_id,
+        season_name: m.season_name,
+        played: 0,
+        wins: 0,
+        draws: 0,
+        losses: 0,
+        goals_for: 0,
+        goals_against: 0,
+        league_points: 0,
+        league_name: seasonLeagueMap.get(m.season_id) ?? null,
+        trophies: [] as Array<{ competition: string; result: string }>,
+        net_spend: null,
+      };
+      row.played += 1;
+      if (m.goals_for > m.goals_against) row.wins += 1;
+      else if (m.goals_for === m.goals_against) row.draws += 1;
+      else row.losses += 1;
+      row.goals_for += Number(m.goals_for) || 0;
+      row.goals_against += Number(m.goals_against) || 0;
+      if (m.competition === row.league_name) {
+        if (m.goals_for > m.goals_against) row.league_points += 3;
+        else if (m.goals_for === m.goals_against) row.league_points += 1;
+      }
+      seasonCardMap.set(m.season_id, row);
+    }
+    // Attach trophies per season.
+    try {
+      const seasonIds = Array.from(seasonCardMap.keys());
+      if (seasonIds.length > 0) {
+        const ph = seasonIds.map(() => '?').join(',');
+        const tRows = await db.all(
+          `SELECT season_id, competition, result FROM season_trophies WHERE season_id IN (${ph})`,
+          ...seasonIds,
+        ) as any[];
+        for (const t of tRows) {
+          const slot = seasonCardMap.get(t.season_id);
+          if (slot) slot.trophies.push({ competition: t.competition, result: t.result });
+        }
+      }
+    } catch (_) { /* trophies are best-effort */ }
+    // Attach net spend per season — players signed/sold during the season's
+    // signed_season_id window. parseTransferFee handles the textual fees.
+    try {
+      const seasonIds = Array.from(seasonCardMap.keys());
+      if (seasonIds.length > 0) {
+        const ph = seasonIds.map(() => '?').join(',');
+        const playerRows = await db.all(
+          `SELECT signed_season_id, transfer_fee, transfer_type FROM players WHERE signed_season_id IN (${ph})`,
+          ...seasonIds,
+        ) as any[];
+        for (const p of playerRows) {
+          const slot = seasonCardMap.get(p.signed_season_id);
+          if (!slot) continue;
+          const fee = parseTransferFee(p.transfer_fee);
+          if (fee == null) continue;
+          if (isIncomingPaidTransfer(p.transfer_type)) {
+            slot.net_spend = (slot.net_spend ?? 0) - fee;
+          } else {
+            slot.net_spend = (slot.net_spend ?? 0) + fee;
+          }
+        }
+        // player_transfers events on top — pt.season_id is the source of
+        // truth when the row exists.
+        try {
+          const ptRows = await db.all(
+            `SELECT season_id, fee, transfer_type FROM player_transfers WHERE season_id IN (${ph})`,
+            ...seasonIds,
+          ) as any[];
+          for (const pt of ptRows) {
+            const slot = seasonCardMap.get(pt.season_id);
+            if (!slot) continue;
+            const fee = parseTransferFee(pt.fee);
+            if (fee == null) continue;
+            if (isIncomingPaidTransfer(pt.transfer_type)) {
+              slot.net_spend = (slot.net_spend ?? 0) - fee;
+            } else {
+              slot.net_spend = (slot.net_spend ?? 0) + fee;
+            }
+          }
+        } catch (_) { /* legacy DBs */ }
+      }
+    } catch (_) { /* net spend optional */ }
+    const seasonsList = Array.from(seasonCardMap.values()).sort(
+      (a, b) => b.season_id - a.season_id,
+    );
+
+    // ── Transfer ledger career totals (Wave 4) ──────────────────────
+    let transfers: { spent: number; received: number; net: number } | null = null;
+    try {
+      // Spent / received roll up paid incoming transfers vs sold outgoing
+      // transfers across every season of this save. Mirrors V9's
+      // /api/saves/:saveId/compare-summary logic but kept inline here so
+      // CareerSummary doesn't have to fan out to two endpoints.
+      let spent = 0;
+      let received = 0;
+      try {
+        const players = await db.all(`
+          SELECT p.transfer_fee, p.transfer_type
+          FROM players p
+          WHERE p.signed_season_id IN (
+            SELECT se.id FROM seasons se
+            JOIN tenures t ON t.id = se.tenure_id
+            WHERE t.save_id = ?
+          )
+        `, saveId) as any[];
+        for (const p of players) {
+          const fee = parseTransferFee(p.transfer_fee);
+          if (fee == null) continue;
+          if (isIncomingPaidTransfer(p.transfer_type)) spent += fee;
+          else received += fee;
+        }
+      } catch (_) { /* missing columns on legacy DBs */ }
+      try {
+        const pt = await db.all(`
+          SELECT pt.fee, pt.transfer_type
+          FROM player_transfers pt
+          WHERE pt.save_id = ?
+        `, saveId) as any[];
+        for (const r of pt) {
+          const fee = parseTransferFee(r.fee);
+          if (fee == null) continue;
+          if (isIncomingPaidTransfer(r.transfer_type)) spent += fee;
+          else received += fee;
+        }
+      } catch (_) { /* legacy schema */ }
+      transfers = { spent, received, net: received - spent };
+    } catch (_) { /* leave null */ }
+
+    // ── Leaderboards (Wave 4) ───────────────────────────────────────
+    let leaderboards: any = null;
+    try {
+      // Save-scoped player aggregates — total apps / goals / assists /
+      // weighted rating across every season in this save.
+      const rows = await db.all(`
+        SELECT p.id, p.name,
+          CAST(COUNT(DISTINCT mps.match_id) AS INTEGER) as apps,
+          CAST(COALESCE(SUM(mps.goals), 0) AS INTEGER) as goals,
+          CAST(COALESCE(SUM(mps.assists), 0) AS INTEGER) as assists,
+          AVG(CASE WHEN mps.rating > 0 THEN mps.rating ELSE NULL END) as avg_rating,
+          CAST(SUM(CASE WHEN mps.rating > 0 THEN 1 ELSE 0 END) AS INTEGER) as rated
+        FROM players p
+        JOIN match_player_stats mps ON mps.player_id = p.id
+        JOIN matches m ON m.id = mps.match_id
+        JOIN seasons se ON se.id = m.season_id
+        JOIN tenures t ON t.id = se.tenure_id
+        WHERE t.save_id = ?
+        GROUP BY p.id, p.name
+      `, saveId) as any[];
+      const players = rows.map((r: any) => ({
+        id: r.id,
+        name: r.name,
+        apps: Number(r.apps) || 0,
+        goals: Number(r.goals) || 0,
+        assists: Number(r.assists) || 0,
+        avg_rating: r.avg_rating != null ? Number(Number(r.avg_rating).toFixed(2)) : null,
+        rated: Number(r.rated) || 0,
+      }));
+      const ratingEligible = players.filter((p: any) => p.rated >= 3);
+      const slice = (arr: any[], key: string, minThreshold = 0) =>
+        arr
+          .filter((p: any) => (p[key] ?? 0) > minThreshold)
+          .sort((a: any, b: any) => (b[key] ?? 0) - (a[key] ?? 0))
+          .slice(0, 20);
+      leaderboards = {
+        total_players: players.length,
+        goals: slice(players, 'goals'),
+        assists: slice(players, 'assists'),
+        apps: slice(players, 'apps'),
+        rating: ratingEligible
+          .sort((a: any, b: any) => (b.avg_rating ?? 0) - (a.avg_rating ?? 0))
+          .slice(0, 20),
+      };
+    } catch (_) { /* leave null */ }
+
+    // ── Rivals (Wave 5) ─────────────────────────────────────────────
+    type RivalRow = {
+      opponent: string;
+      played: number;
+      wins: number;
+      draws: number;
+      losses: number;
+      goals_for: number;
+      goals_against: number;
+      points: number;
+      seasons: number;
+      win_rate: number;
+      current_win_streak: number;
+    };
+    const rivalMap = new Map<string, { row: RivalRow; seasonsSeen: Set<number> }>();
+    // Per opponent, walk in chronological order and track the run of W's
+    // ending at the most recent match.
+    const matchesByOpponent = new Map<string, any[]>();
+    for (const m of matches) {
+      if (!m.opponent) continue;
+      const list = matchesByOpponent.get(m.opponent) ?? [];
+      list.push(m);
+      matchesByOpponent.set(m.opponent, list);
+    }
+    for (const [opponent, list] of matchesByOpponent.entries()) {
+      const row: RivalRow = {
+        opponent,
+        played: 0, wins: 0, draws: 0, losses: 0,
+        goals_for: 0, goals_against: 0,
+        points: 0, seasons: 0, win_rate: 0, current_win_streak: 0,
+      };
+      const seasonsSeen = new Set<number>();
+      for (const m of list) {
+        row.played += 1;
+        if (m.goals_for > m.goals_against) { row.wins += 1; row.points += 3; }
+        else if (m.goals_for === m.goals_against) { row.draws += 1; row.points += 1; }
+        else row.losses += 1;
+        row.goals_for += Number(m.goals_for) || 0;
+        row.goals_against += Number(m.goals_against) || 0;
+        seasonsSeen.add(m.season_id);
+      }
+      row.seasons = seasonsSeen.size;
+      row.win_rate = row.played > 0 ? Math.round((row.wins / row.played) * 100) : 0;
+      // current run: walk backwards from latest match
+      const rev = [...list].reverse();
+      for (const m of rev) {
+        if (m.goals_for > m.goals_against) row.current_win_streak += 1;
+        else break;
+      }
+      rivalMap.set(opponent, { row, seasonsSeen });
+    }
+    const rivals = Array.from(rivalMap.values())
+      .map((v) => v.row)
+      .filter((r) => r.played >= 3)
+      .sort((a, b) => b.points - a.points || b.played - a.played);
+
+    // ── Clutch players (Wave 5) ────────────────────────────────────
+    let clutch: any[] = [];
+    try {
+      const matchIds = matches.map((m: any) => m.id);
+      if (matchIds.length > 0) {
+        const ph = matchIds.map(() => '?').join(',');
+        // For each goal, derive whether it was late (>=80'), whether it
+        // came in a "big game" (vs a top rival = opponent in rivals list
+        // with >=5 matches), and whether it was a winning goal (last goal
+        // of a winning match).
+        const goalRows = await db.all(`
+          SELECT mg.match_id, mg.player_id, mg.minute, mg.is_penalty, mg.is_own_goal,
+            p.name, m.goals_for, m.goals_against, m.opponent
+          FROM match_goals mg
+          JOIN matches m ON m.id = mg.match_id
+          LEFT JOIN players p ON p.id = mg.player_id
+          WHERE mg.match_id IN (${ph}) AND mg.is_own_goal = 0
+          ORDER BY mg.match_id ASC, mg.minute ASC, mg.id ASC
+        `, ...matchIds) as any[];
+        const bigGameOpponents = new Set(
+          rivals.filter((r) => r.played >= 5 && r.win_rate <= 70).map((r) => r.opponent),
+        );
+        // Group goals by match to identify the winning goal.
+        const goalsByMatch = new Map<number, any[]>();
+        for (const g of goalRows) {
+          const list = goalsByMatch.get(g.match_id) ?? [];
+          list.push(g);
+          goalsByMatch.set(g.match_id, list);
+        }
+        const playerMap = new Map<number, any>();
+        for (const [, goals] of goalsByMatch.entries()) {
+          const lastWinGoal = (() => {
+            const first = goals[0];
+            if (!first) return null;
+            if (first.goals_for <= first.goals_against) return null;
+            // Find the goal that broke the tie *into* a lead — the user's
+            // (goals_against + 1)-th tally. Mirrors V9's helper.
+            const lead = first.goals_for;
+            const allowed = first.goals_against;
+            const winningIndex = allowed; // 0-indexed: after `allowed` goals we're tied; the next is the lead-breaker
+            void lead;
+            return goals[winningIndex] ?? goals[goals.length - 1];
+          })();
+          for (const g of goals) {
+            if (!g.player_id) continue;
+            const slot = playerMap.get(g.player_id) ?? {
+              player_id: g.player_id,
+              name: g.name,
+              late: 0,
+              winners: 0,
+              big_games: new Set<number>(),
+            };
+            if (Number(g.minute) >= 80) slot.late += 1;
+            if (lastWinGoal && lastWinGoal.player_id === g.player_id && g.minute === lastWinGoal.minute) {
+              slot.winners += 1;
+            }
+            if (bigGameOpponents.has(g.opponent)) slot.big_games.add(g.match_id);
+            playerMap.set(g.player_id, slot);
+          }
+        }
+        clutch = Array.from(playerMap.values())
+          .map((p: any) => {
+            const bigGames = p.big_games.size;
+            const score = p.late * 4 + p.winners * 6 + bigGames * 3;
+            return {
+              player_id: p.player_id,
+              name: p.name,
+              late: p.late,
+              winners: p.winners,
+              big_games: bigGames,
+              score,
+            };
+          })
+          .filter((p: any) => p.score > 0)
+          .sort((a: any, b: any) => b.score - a.score)
+          .slice(0, 20);
+      }
+    } catch (e: any) {
+      console.error('[career-records] clutch error:', e.message);
+    }
+
+    // ── Goal partnerships (Wave 5) ─────────────────────────────────
+    let partnerships: any[] = [];
+    try {
+      const partRows = await db.all(`
+        SELECT
+          ap.id as assister_id, ap.name as assister_name,
+          sp.id as scorer_id,  sp.name as scorer_name,
+          CAST(COUNT(*) AS INTEGER) as goals
+        FROM match_goals mg
+        JOIN matches m ON m.id = mg.match_id
+        JOIN seasons se ON se.id = m.season_id
+        JOIN tenures t ON t.id = se.tenure_id
+        JOIN players sp ON sp.id = mg.player_id
+        JOIN players ap ON ap.id = mg.assist_player_id
+        WHERE t.save_id = ? AND mg.is_own_goal = 0 AND mg.assist_player_id IS NOT NULL
+        GROUP BY ap.id, ap.name, sp.id, sp.name
+        HAVING CAST(COUNT(*) AS INTEGER) >= 4
+        ORDER BY goals DESC
+        LIMIT 20
+      `, saveId) as any[];
+      partnerships = partRows.map((r: any) => ({
+        assister: r.assister_name,
+        scorer: r.scorer_name,
+        goals: Number(r.goals) || 0,
+      }));
+    } catch (_) { /* legacy */ }
+
+    // ── Stadium records (Wave 5) ───────────────────────────────────
+    let stadiums: any = null;
+    try {
+      const stRows = await db.all(`
+        SELECT m.stadium,
+          CAST(COUNT(*) AS INTEGER) as played,
+          CAST(SUM(CASE WHEN m.goals_for > m.goals_against THEN 1 ELSE 0 END) AS INTEGER) as wins,
+          CAST(SUM(CASE WHEN m.goals_for = m.goals_against THEN 1 ELSE 0 END) AS INTEGER) as draws,
+          CAST(SUM(CASE WHEN m.goals_for < m.goals_against THEN 1 ELSE 0 END) AS INTEGER) as losses,
+          CAST(COALESCE(SUM(m.goals_for), 0) AS INTEGER) as goals_for,
+          CAST(COALESCE(SUM(m.goals_against), 0) AS INTEGER) as goals_against,
+          MIN(m.match_date) as first_match
+        FROM matches m
+        JOIN seasons se ON se.id = m.season_id
+        JOIN tenures t ON t.id = se.tenure_id
+        WHERE t.save_id = ? AND m.stadium IS NOT NULL AND m.stadium != ''
+        GROUP BY m.stadium
+      `, saveId) as any[];
+      const all = stRows.map((r: any) => {
+        const played = Number(r.played) || 0;
+        const wins = Number(r.wins) || 0;
+        const draws = Number(r.draws) || 0;
+        return {
+          stadium: r.stadium,
+          played,
+          wins,
+          draws,
+          losses: Number(r.losses) || 0,
+          goals_for: Number(r.goals_for) || 0,
+          goals_against: Number(r.goals_against) || 0,
+          win_rate: played > 0 ? Math.round((wins / played) * 1000) / 10 : 0,
+          first_match: r.first_match,
+        };
+      });
+      // Try to identify the home ground — most-played stadium across
+      // matches the save's team played at HOME. Falls back to most-played
+      // overall if home matches don't differentiate.
+      const homeRow = await db.get(`
+        SELECT m.stadium, CAST(COUNT(*) AS INTEGER) as cnt
+        FROM matches m
+        JOIN seasons se ON se.id = m.season_id
+        JOIN tenures t ON t.id = se.tenure_id
+        WHERE t.save_id = ? AND m.venue = 'home' AND m.stadium IS NOT NULL AND m.stadium != ''
+        GROUP BY m.stadium ORDER BY cnt DESC LIMIT 1
+      `, saveId) as any;
+      const homeName = homeRow?.stadium ?? null;
+      const featured = homeName ? all.find((s: any) => s.stadium === homeName) ?? null : null;
+      stadiums = {
+        featured,
+        all: all.sort((a: any, b: any) => b.played - a.played || b.win_rate - a.win_rate),
+      };
+    } catch (e: any) {
+      console.error('[career-records] stadiums error:', e.message);
+    }
+
+    res.json({
+      byCompetition,
+      streaks: {
+        ...streaks,
+        best_player_scoring: bestPlayerScoringStreak,
+      },
+      leaguePpm,
+      seasons: seasonsList,
+      transfers,
+      leaderboards,
+      rivals: rivals.slice(0, 25),
+      total_rivals: rivals.length,
+      clutch,
+      partnerships,
+      stadiums,
+    });
+  } catch (err: any) {
+    console.error('[career-records] error:', err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ──────────────────────────────────────────────────────────────────────────
 // GET /api/saves/:saveId/compare-summary
 // Returns a single object with everything the Compare Saves view needs:
 // career summary, achievements, playing style, signature players, league

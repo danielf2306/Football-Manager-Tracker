@@ -47,6 +47,124 @@ type HofResponse = {
   trophies?: Record<string, HofTrophy>;
 };
 
+type ByCompetitionRow = {
+  competition: string;
+  played: number;
+  wins: number;
+  draws: number;
+  losses: number;
+  goals_for: number;
+  goals_against: number;
+  points: number;
+};
+
+type PpmRow = {
+  season_id: number;
+  season_name: string;
+  league_name: string | null;
+  league_matches: number;
+  league_points: number;
+  league_ppm: number;
+};
+
+type SeasonCardRow = {
+  season_id: number;
+  season_name: string;
+  played: number;
+  wins: number;
+  draws: number;
+  losses: number;
+  goals_for: number;
+  goals_against: number;
+  league_points: number;
+  league_name: string | null;
+  trophies: Array<{ competition: string; result: string }>;
+  net_spend: number | null;
+};
+
+type LeaderboardPlayer = {
+  id: number;
+  name: string;
+  apps: number;
+  goals: number;
+  assists: number;
+  avg_rating: number | null;
+  rated?: number;
+};
+
+type RivalRow = {
+  opponent: string;
+  played: number;
+  wins: number;
+  draws: number;
+  losses: number;
+  goals_for: number;
+  goals_against: number;
+  points: number;
+  seasons: number;
+  win_rate: number;
+  current_win_streak: number;
+};
+
+type ClutchRow = {
+  player_id: number;
+  name: string;
+  late: number;
+  winners: number;
+  big_games: number;
+  score: number;
+};
+
+type PartnershipRow = {
+  assister: string;
+  scorer: string;
+  goals: number;
+};
+
+type StadiumRow = {
+  stadium: string;
+  played: number;
+  wins: number;
+  draws: number;
+  losses: number;
+  goals_for: number;
+  goals_against: number;
+  win_rate: number;
+  first_match: string | null;
+};
+
+type CareerRecordsResponse = {
+  byCompetition?: ByCompetitionRow[];
+  streaks?: {
+    current?: { win?: number; league_win?: number; unbeaten?: number; scoring?: number; clean_sheet?: number };
+    best?: { win?: number; league_win?: number; unbeaten?: number; scoring?: number; clean_sheet?: number };
+    best_player_scoring?: { player_name: string; matches: number; goals: number } | null;
+  };
+  leaguePpm?: {
+    career_ppm: number;
+    best: PpmRow | null;
+    worst: PpmRow | null;
+    seasons: PpmRow[];
+  };
+  seasons?: SeasonCardRow[];
+  transfers?: { spent: number; received: number; net: number } | null;
+  leaderboards?: {
+    total_players: number;
+    goals: LeaderboardPlayer[];
+    assists: LeaderboardPlayer[];
+    apps: LeaderboardPlayer[];
+    rating: LeaderboardPlayer[];
+  } | null;
+  rivals?: RivalRow[];
+  total_rivals?: number;
+  clutch?: ClutchRow[];
+  partnerships?: PartnershipRow[];
+  stadiums?: {
+    featured: StadiumRow | null;
+    all: StadiumRow[];
+  } | null;
+};
+
 export type CareerSummaryViewProps = {
   saveId: number;
   teamName: string | null;
@@ -72,6 +190,10 @@ export function CareerSummaryView({
     : null;
   const { data: hof } = useFetch<HofResponse>(hofUrl, {
     persistKey: hofUrl ?? undefined,
+  });
+  const recordsUrl = `/api/saves/${saveId}/career-records`;
+  const { data: records } = useFetch<CareerRecordsResponse>(recordsUrl, {
+    persistKey: recordsUrl,
   });
 
   if (loading && !career) {
@@ -115,10 +237,42 @@ export function CareerSummaryView({
         totalTrophies={hof?.totalTrophies ?? null}
       />
       <PlayerSearch saveId={saveId} onSelect={onSelectPlayer} />
-      {/* Wave 3+ slot in below:
-          • League PPM · By competition · Streaks
-          • Leaderboards · Transfers · Season-by-season
-          • Rivals · Clutch · Partnerships · Stadium records */}
+      {records?.leaguePpm && <LeaguePpmSection data={records.leaguePpm} />}
+      {records?.byCompetition && records.byCompetition.length > 0 && (
+        <ByCompetitionSection rows={records.byCompetition} />
+      )}
+      {records?.streaks && <StreaksSection data={records.streaks} />}
+      {records?.leaderboards && records.leaderboards.total_players > 0 && (
+        <LeaderboardsSection
+          data={records.leaderboards}
+          onSelectPlayer={onSelectPlayer}
+        />
+      )}
+      {records?.transfers && <TransfersSection data={records.transfers} />}
+      {records?.seasons && records.seasons.length > 0 && (
+        <SeasonsListSection rows={records.seasons} />
+      )}
+      {records?.rivals && records.rivals.length > 0 && (
+        <RivalsSection
+          rows={records.rivals}
+          total={records.total_rivals ?? records.rivals.length}
+        />
+      )}
+      {records?.clutch && records.clutch.length > 0 && (
+        <ClutchSection
+          rows={records.clutch}
+          onSelectPlayer={onSelectPlayer}
+        />
+      )}
+      {records?.partnerships && records.partnerships.length > 0 && (
+        <PartnershipsSection
+          rows={records.partnerships}
+          onSelectPlayer={onSelectPlayer}
+        />
+      )}
+      {records?.stadiums && records.stadiums.all.length > 0 && (
+        <StadiumsSection data={records.stadiums} />
+      )}
     </div>
   );
 }
@@ -486,5 +640,934 @@ function PlayerSearch({
         </KpiTile>
       )}
     </section>
+  );
+}
+
+/* ─── League points per match ─────────────────────────────────────────── */
+
+function LeaguePpmSection({
+  data,
+}: {
+  data: NonNullable<CareerRecordsResponse['leaguePpm']>;
+}) {
+  const [showAll, setShowAll] = React.useState(false);
+
+  // Default visible set per spec: top 2 best seasons by PPM. Falls back to
+  // whatever's there if the user has fewer than two recorded seasons.
+  const visibleSeasons = React.useMemo(() => {
+    if (showAll) return data.seasons;
+    return [...data.seasons]
+      .filter((s) => s.league_matches > 0)
+      .sort((a, b) => b.league_ppm - a.league_ppm)
+      .slice(0, 2);
+  }, [data.seasons, showAll]);
+
+  if (data.seasons.length === 0) return null;
+
+  const leagueLabel = data.best?.league_name ?? data.worst?.league_name ?? null;
+
+  return (
+    <section>
+      <div className="flex items-baseline justify-between mb-2">
+        <LabelTiny>League points / match</LabelTiny>
+        {leagueLabel && (
+          <p className="text-[10px] text-gray-500">{leagueLabel}</p>
+        )}
+      </div>
+      <div className="grid grid-cols-3 gap-2 mb-2">
+        <PpmStat label="Career" value={data.career_ppm.toFixed(2)} tone="team" />
+        <PpmStat
+          label="Best"
+          value={data.best ? data.best.league_ppm.toFixed(2) : '–'}
+          sub={data.best?.season_name}
+          tone="team"
+        />
+        <PpmStat
+          label="Worst"
+          value={data.worst ? data.worst.league_ppm.toFixed(2) : '–'}
+          sub={data.worst?.season_name}
+          tone="loss"
+        />
+      </div>
+      <p className="text-[10px] text-gray-500 uppercase tracking-widest mb-1.5">
+        {showAll ? 'All seasons · chronological' : 'Best 2 seasons'}
+      </p>
+      <KpiTile noPadding className="overflow-hidden">
+        <ul className="divide-y divide-[#1f2030]">
+          {visibleSeasons.map((s) => (
+            <PpmRowItem
+              key={s.season_id}
+              row={s}
+              maxPpm={Math.max(3, data.best?.league_ppm ?? 3)}
+            />
+          ))}
+        </ul>
+        {data.seasons.length > 2 && (
+          <button
+            type="button"
+            onClick={() => setShowAll((v) => !v)}
+            className="w-full px-3 py-2.5 border-t border-[#1f2030] text-[10px] uppercase tracking-widest font-semibold text-gray-500 hover:text-white"
+          >
+            {showAll
+              ? 'Show best 2 only'
+              : `Show all ${data.seasons.length} chronologically ▾`}
+          </button>
+        )}
+      </KpiTile>
+    </section>
+  );
+}
+
+function PpmStat({
+  label,
+  value,
+  sub,
+  tone = 'team',
+}: {
+  label: string;
+  value: React.ReactNode;
+  sub?: string;
+  tone?: 'team' | 'loss';
+}) {
+  return (
+    <KpiTile className="text-center !p-2">
+      <p className="text-[9px] text-gray-500 uppercase tracking-widest">{label}</p>
+      <p
+        className={
+          'text-lg font-bold tabular-nums mt-0.5 ' +
+          (tone === 'team' ? 'team-text' : 'text-rose-400')
+        }
+      >
+        {value}
+      </p>
+      {sub && <p className="text-[10px] text-gray-500 truncate mt-0.5">{sub}</p>}
+    </KpiTile>
+  );
+}
+
+function PpmRowItem({ row, maxPpm }: { row: PpmRow; maxPpm: number; key?: React.Key }) {
+  const pct = maxPpm > 0 ? Math.min(100, (row.league_ppm / maxPpm) * 100) : 0;
+  return (
+    <li className="grid grid-cols-[60px_1fr_40px] items-center gap-3 px-3 py-2">
+      <span className="text-xs font-semibold text-white truncate">
+        {row.season_name}
+      </span>
+      <div className="h-2 rounded-full bg-white/[0.04] overflow-hidden">
+        <div
+          className="h-full rounded-full team-bg"
+          style={{ width: `${pct}%` }}
+        />
+      </div>
+      <span className="text-sm font-bold tabular-nums team-text text-right">
+        {row.league_ppm.toFixed(2)}
+      </span>
+    </li>
+  );
+}
+
+/* ─── By competition ──────────────────────────────────────────────────── */
+
+function ByCompetitionSection({ rows }: { rows: ByCompetitionRow[] }) {
+  return (
+    <section>
+      <div className="flex items-baseline justify-between mb-2">
+        <LabelTiny>By competition</LabelTiny>
+        <p className="text-[10px] text-gray-500">
+          {rows.length} {rows.length === 1 ? 'comp' : 'comps'}
+        </p>
+      </div>
+      <KpiTile noPadding className="overflow-hidden">
+        <ul className="divide-y divide-[#1f2030]">
+          {rows.map((row) => (
+            <li
+              key={row.competition}
+              className="grid grid-cols-[1fr_auto] gap-2 px-3 py-2.5 items-center"
+            >
+              <p className="text-sm font-semibold text-white truncate">
+                {row.competition}
+              </p>
+              <div className="flex items-baseline gap-2 text-[11px] tabular-nums">
+                <span className="text-gray-400">{row.points}P</span>
+                <span className="team-text">{row.wins}W</span>
+                <span className="text-gray-500">{row.draws}D</span>
+                <span className="text-rose-400">{row.losses}L</span>
+                <span className="text-gray-300 ml-1">
+                  {row.goals_for}–{row.goals_against}
+                </span>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </KpiTile>
+    </section>
+  );
+}
+
+/* ─── Streaks ─────────────────────────────────────────────────────────── */
+
+type StreakRow = {
+  key: string;
+  label: string;
+  current: number;
+  best: number;
+  hidden?: boolean;
+  sub?: string;
+};
+
+function StreaksSection({
+  data,
+}: {
+  data: NonNullable<CareerRecordsResponse['streaks']>;
+}) {
+  const [expanded, setExpanded] = React.useState(false);
+  const current = data.current ?? {};
+  const best = data.best ?? {};
+
+  const rows: StreakRow[] = [
+    {
+      key: 'win',
+      label: 'Win streak',
+      current: current.win ?? 0,
+      best: best.win ?? 0,
+    },
+    {
+      key: 'league_win',
+      label: 'League win streak',
+      current: current.league_win ?? 0,
+      best: best.league_win ?? 0,
+    },
+    {
+      key: 'unbeaten',
+      label: 'Unbeaten streak',
+      current: current.unbeaten ?? 0,
+      best: best.unbeaten ?? 0,
+    },
+    {
+      key: 'scoring',
+      label: 'Scoring run',
+      current: current.scoring ?? 0,
+      best: best.scoring ?? 0,
+    },
+    {
+      key: 'clean_sheet',
+      label: 'Clean-sheet streak',
+      current: current.clean_sheet ?? 0,
+      best: best.clean_sheet ?? 0,
+      hidden: true,
+    },
+  ];
+  if (data.best_player_scoring && data.best_player_scoring.matches > 0) {
+    rows.push({
+      key: 'player_scoring',
+      label: 'Player scoring streak',
+      current: 0,
+      best: data.best_player_scoring.matches,
+      hidden: true,
+      sub: `${data.best_player_scoring.player_name} · ${data.best_player_scoring.goals} goals`,
+    });
+  }
+
+  const visible = expanded ? rows : rows.filter((r) => !r.hidden);
+  const hiddenCount = rows.length - rows.filter((r) => !r.hidden).length;
+
+  return (
+    <section>
+      <div className="flex items-baseline justify-between mb-2">
+        <LabelTiny>Streaks</LabelTiny>
+        <p className="text-[10px] text-gray-500">current · best</p>
+      </div>
+      <KpiTile noPadding className="overflow-hidden">
+        <ul className="divide-y divide-[#1f2030]">
+          {visible.map((row) => (
+            <li
+              key={row.key}
+              className="flex items-center justify-between gap-3 px-3 py-3"
+            >
+              <div className="min-w-0">
+                <p className="text-sm text-white font-semibold truncate">
+                  {row.label}
+                </p>
+                <p className="text-[10px] text-gray-500 truncate">
+                  {row.sub ??
+                    (row.current > 0 ? 'Running' : 'No active streak')}
+                </p>
+              </div>
+              <div className="shrink-0 text-right">
+                <p
+                  className={
+                    'text-lg font-bold tabular-nums ' +
+                    (row.current > 0 ? 'team-text' : 'text-white')
+                  }
+                >
+                  {row.current}
+                  <span className="text-[10px] text-gray-500 font-normal ml-1">
+                    / {row.best} best
+                  </span>
+                </p>
+              </div>
+            </li>
+          ))}
+        </ul>
+        {hiddenCount > 0 && (
+          <button
+            type="button"
+            onClick={() => setExpanded((v) => !v)}
+            className="w-full px-3 py-2.5 border-t border-[#1f2030] text-[10px] uppercase tracking-widest font-semibold text-gray-500 hover:text-white"
+          >
+            {expanded ? 'Show less' : `Show ${hiddenCount} more ▾`}
+          </button>
+        )}
+      </KpiTile>
+    </section>
+  );
+}
+
+/* ─── Leaderboards (Wave 4) ───────────────────────────────────────────── */
+
+type LeaderboardKey = 'goals' | 'assists' | 'apps' | 'rating';
+
+function LeaderboardsSection({
+  data,
+  onSelectPlayer,
+}: {
+  data: NonNullable<CareerRecordsResponse['leaderboards']>;
+  onSelectPlayer?: (name: string) => void;
+}) {
+  const [key, setKey] = React.useState<LeaderboardKey>('goals');
+  const rows = data[key];
+  const valueKey: keyof LeaderboardPlayer = key === 'apps' ? 'apps' : key === 'rating' ? 'avg_rating' : key;
+  const valueSuffix =
+    key === 'goals' ? 'goals' : key === 'assists' ? 'assists' : key === 'apps' ? 'apps' : '';
+
+  return (
+    <section>
+      <div className="flex items-baseline justify-between mb-2">
+        <LabelTiny>All-time leaderboards</LabelTiny>
+        <p className="text-[10px] text-gray-500">
+          {data.total_players} {data.total_players === 1 ? 'player' : 'players'}
+        </p>
+      </div>
+      <div className="flex gap-1.5 mb-2 overflow-x-auto">
+        {(['goals', 'assists', 'apps', 'rating'] as const).map((k) => (
+          <LeaderboardTab
+            key={k}
+            label={k === 'apps' ? 'Apps' : k === 'rating' ? 'Rating' : k === 'goals' ? 'Goals' : 'Assists'}
+            active={key === k}
+            onClick={() => setKey(k)}
+          />
+        ))}
+      </div>
+      {rows.length === 0 ? (
+        <KpiTile>
+          <p className="text-xs text-gray-500 text-center py-3">
+            No players ranked yet for this category.
+          </p>
+        </KpiTile>
+      ) : (
+        <KpiTile noPadding className="overflow-hidden">
+          <ul className="divide-y divide-[#1f2030]">
+            {rows.slice(0, 10).map((p, i) => (
+              <LeaderboardItem
+                key={p.id}
+                rank={i + 1}
+                player={p}
+                value={formatLeaderboardValue(p, valueKey)}
+                valueSuffix={valueSuffix}
+                onSelect={onSelectPlayer}
+              />
+            ))}
+          </ul>
+          {rows.length > 10 && (
+            <p className="px-3 py-2.5 border-t border-[#1f2030] text-[10px] uppercase tracking-widest font-semibold text-gray-500 text-center">
+              + {rows.length - 10} more
+            </p>
+          )}
+        </KpiTile>
+      )}
+    </section>
+  );
+}
+
+function formatLeaderboardValue(p: LeaderboardPlayer, key: keyof LeaderboardPlayer): React.ReactNode {
+  const raw = p[key];
+  if (raw == null) return '–';
+  if (key === 'avg_rating' && typeof raw === 'number') return raw.toFixed(2);
+  return raw;
+}
+
+function LeaderboardTab({
+  label,
+  active,
+  onClick,
+}: {
+  label: string;
+  active: boolean;
+  onClick: () => void;
+  key?: React.Key;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={
+        'shrink-0 px-3 py-1.5 rounded-md text-xs font-bold uppercase tracking-wider border transition-colors ' +
+        (active
+          ? 'team-bg-soft team-text team-border'
+          : 'bg-[#0a0a15] border-[#1f2030] text-gray-400 hover:text-white hover:border-[#2a2a3a]')
+      }
+    >
+      {label}
+    </button>
+  );
+}
+
+function LeaderboardItem({
+  rank,
+  player,
+  value,
+  valueSuffix,
+  onSelect,
+}: {
+  rank: number;
+  player: LeaderboardPlayer;
+  value: React.ReactNode;
+  valueSuffix: string;
+  onSelect?: (name: string) => void;
+  key?: React.Key;
+}) {
+  const medalCls =
+    rank === 1
+      ? 'bg-amber-500/10 border-amber-500/30 text-amber-300'
+      : rank === 2
+        ? 'bg-slate-300/10 border-slate-300/30 text-slate-300'
+        : rank === 3
+          ? 'bg-orange-500/10 border-orange-500/30 text-orange-300'
+          : 'bg-[#1f2030] border-[#1f2030] text-gray-500';
+  return (
+    <li>
+      <button
+        type="button"
+        onClick={() => onSelect?.(player.name)}
+        className="w-full flex items-center gap-3 px-3 py-2.5 text-left hover:bg-white/[0.02] transition-colors"
+      >
+        <span
+          className={
+            'shrink-0 w-6 h-6 rounded-md flex items-center justify-center text-[11px] font-bold tabular-nums border ' +
+            medalCls
+          }
+        >
+          {rank}
+        </span>
+        <div className="flex-1 min-w-0">
+          <p className="text-sm text-white truncate">{player.name}</p>
+          <p className="text-[10px] text-gray-500 truncate">
+            {player.apps} apps · {player.goals}G · {player.assists}A
+          </p>
+        </div>
+        <p className="text-base font-bold team-text tabular-nums shrink-0">
+          {value}
+          {valueSuffix && <span className="text-[10px] text-gray-500 font-normal ml-1">{valueSuffix}</span>}
+        </p>
+      </button>
+    </li>
+  );
+}
+
+/* ─── Transfers (Wave 4) ──────────────────────────────────────────────── */
+
+function TransfersSection({
+  data,
+}: {
+  data: NonNullable<NonNullable<CareerRecordsResponse['transfers']>>;
+}) {
+  return (
+    <section>
+      <div className="flex items-baseline justify-between mb-2">
+        <LabelTiny>Transfer ledger</LabelTiny>
+        <p className="text-[10px] text-gray-500">all time</p>
+      </div>
+      <div className="grid grid-cols-3 gap-2">
+        <TransferTile label="Spent" value={formatMoney(data.spent)} tone="loss" />
+        <TransferTile label="Received" value={formatMoney(data.received)} tone="team" />
+        <TransferTile
+          label="Net"
+          value={`${data.net >= 0 ? '+' : '−'}${formatMoney(Math.abs(data.net))}`}
+          tone={data.net >= 0 ? 'team' : 'loss'}
+        />
+      </div>
+    </section>
+  );
+}
+
+function TransferTile({
+  label,
+  value,
+  tone,
+}: {
+  label: string;
+  value: React.ReactNode;
+  tone: 'team' | 'loss';
+}) {
+  return (
+    <KpiTile className="text-center !p-3">
+      <p className="text-[9px] text-gray-500 uppercase tracking-widest">{label}</p>
+      <p
+        className={
+          'text-lg font-bold tabular-nums mt-0.5 ' +
+          (tone === 'team' ? 'team-text' : 'text-rose-400')
+        }
+      >
+        {value}
+      </p>
+    </KpiTile>
+  );
+}
+
+function formatMoney(value: number): string {
+  const sign = value < 0 ? '-' : '';
+  const abs = Math.abs(value);
+  if (abs >= 1_000_000) return `${sign}€${(abs / 1_000_000).toFixed(1)}M`;
+  if (abs >= 1_000) return `${sign}€${(abs / 1_000).toFixed(0)}K`;
+  return `${sign}€${abs}`;
+}
+
+/* ─── Season by season (Wave 4) ──────────────────────────────────────── */
+
+function SeasonsListSection({ rows }: { rows: SeasonCardRow[] }) {
+  return (
+    <section>
+      <div className="flex items-baseline justify-between mb-2">
+        <LabelTiny>Season by season</LabelTiny>
+        <p className="text-[10px] text-gray-500">
+          {rows.length} {rows.length === 1 ? 'season' : 'seasons'}
+        </p>
+      </div>
+      <KpiTile noPadding className="overflow-hidden">
+        <ul className="divide-y divide-[#1f2030]">
+          {rows.map((s) => (
+            <SeasonCard key={s.season_id} row={s} />
+          ))}
+        </ul>
+      </KpiTile>
+    </section>
+  );
+}
+
+function SeasonCard({ row }: { row: SeasonCardRow; key?: React.Key }) {
+  const wins = row.trophies.filter(
+    (t) => t.result === 'winner' || t.result === 'position-1',
+  ).length;
+  const runners = row.trophies.filter(
+    (t) => t.result === 'runner-up' || t.result === 'position-2',
+  ).length;
+  return (
+    <li className="px-3 py-2.5">
+      <div className="flex items-baseline gap-2">
+        <p className="text-sm font-bold text-white truncate flex-1">
+          {row.season_name}
+        </p>
+        {row.net_spend != null && (
+          <p
+            className={
+              'text-xs font-bold tabular-nums ' +
+              (row.net_spend >= 0 ? 'team-text' : 'text-rose-400')
+            }
+          >
+            {row.net_spend >= 0 ? '+' : '−'}
+            {formatMoney(Math.abs(row.net_spend))}
+          </p>
+        )}
+      </div>
+      <p className="text-[11px] text-gray-500 truncate mt-0.5">
+        <span className="text-gray-400">{row.league_points}P</span>
+        {' · '}
+        <span className="team-text">{row.wins}W</span> {row.draws}D{' '}
+        <span className="text-rose-400">{row.losses}L</span>
+        {' · '}
+        {row.goals_for}–{row.goals_against}
+        {row.league_name && <span className="text-gray-600"> · {row.league_name}</span>}
+      </p>
+      {row.trophies.length > 0 && (
+        <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+          {wins > 0 && (
+            <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/10 border border-amber-500/30 text-amber-300">
+              🏆 × {wins}
+            </span>
+          )}
+          {runners > 0 && (
+            <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-300/10 border border-slate-300/30 text-slate-300">
+              🥈 × {runners}
+            </span>
+          )}
+          {row.trophies
+            .filter(
+              (t) =>
+                !['winner', 'position-1', 'runner-up', 'position-2'].includes(
+                  t.result,
+                ),
+            )
+            .slice(0, 3)
+            .map((t) => (
+              <span
+                key={`${t.competition}-${t.result}`}
+                className="text-[10px] px-1.5 py-0.5 rounded bg-[#0a0a15] border border-[#1f2030] text-gray-400"
+              >
+                {t.competition}
+              </span>
+            ))}
+        </div>
+      )}
+    </li>
+  );
+}
+
+/* ─── Rivals (Wave 5) ────────────────────────────────────────────────── */
+
+function RivalsSection({ rows, total }: { rows: RivalRow[]; total: number }) {
+  const [showAll, setShowAll] = React.useState(false);
+  const visible = showAll ? rows : rows.slice(0, 5);
+  return (
+    <section>
+      <div className="flex items-baseline justify-between mb-2">
+        <LabelTiny>Rival teams</LabelTiny>
+        <p className="text-[10px] text-gray-500">min 3 matches</p>
+      </div>
+      <KpiTile noPadding className="overflow-hidden">
+        <ul className="divide-y divide-[#1f2030]">
+          {visible.map((r, i) => (
+            <RivalItem key={r.opponent} rank={i + 1} row={r} />
+          ))}
+        </ul>
+        {total > 5 && (
+          <button
+            type="button"
+            onClick={() => setShowAll((v) => !v)}
+            className="w-full px-3 py-2.5 border-t border-[#1f2030] text-[10px] uppercase tracking-widest font-semibold text-gray-500 hover:text-white"
+          >
+            {showAll ? 'Show top 5 only' : `View all ${total} rivals ▾`}
+          </button>
+        )}
+      </KpiTile>
+    </section>
+  );
+}
+
+function RivalItem({ rank, row }: { rank: number; row: RivalRow; key?: React.Key }) {
+  return (
+    <li className="px-3 py-2.5">
+      <div className="flex items-baseline gap-2">
+        <span className="text-[11px] font-bold tabular-nums text-gray-500 w-5 text-right">
+          {rank}.
+        </span>
+        <p className="flex-1 text-sm font-bold text-white truncate">
+          {row.opponent}
+        </p>
+        <span className="text-sm font-bold tabular-nums team-text">
+          {row.win_rate}%
+        </span>
+      </div>
+      <p className="text-[10px] text-gray-500 mt-0.5 ml-7 tabular-nums">
+        {row.points}P · {row.seasons} {row.seasons === 1 ? 'season' : 'seasons'} ·{' '}
+        <span className="team-text">{row.wins}W</span> {row.draws}D{' '}
+        <span className="text-rose-400">{row.losses}L</span>
+      </p>
+      {row.current_win_streak >= 2 && (
+        <span className="ml-7 mt-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/30 text-[10px] text-emerald-300 font-bold">
+          ▲ {row.current_win_streak} in a row
+        </span>
+      )}
+    </li>
+  );
+}
+
+/* ─── Clutch players (Wave 5) ────────────────────────────────────────── */
+
+function ClutchSection({
+  rows,
+  onSelectPlayer,
+}: {
+  rows: ClutchRow[];
+  onSelectPlayer?: (name: string) => void;
+}) {
+  const [showAll, setShowAll] = React.useState(false);
+  const visible = showAll ? rows : rows.slice(0, 5);
+  return (
+    <section>
+      <div className="flex items-baseline justify-between mb-2">
+        <LabelTiny>Clutch players</LabelTiny>
+        <p className="text-[10px] text-gray-500">all time</p>
+      </div>
+      <KpiTile noPadding className="overflow-hidden">
+        <ul className="divide-y divide-[#1f2030]">
+          {visible.map((r, i) => (
+            <li key={r.player_id}>
+              <button
+                type="button"
+                onClick={() => onSelectPlayer?.(r.name)}
+                className="w-full px-3 py-2.5 text-left hover:bg-white/[0.02] transition-colors"
+              >
+                <div className="flex items-baseline gap-2">
+                  <span className="text-[11px] font-bold tabular-nums text-gray-500 w-5 text-right">
+                    {i + 1}.
+                  </span>
+                  <p className="flex-1 text-sm font-bold text-white truncate">
+                    {r.name}
+                  </p>
+                  <span className="text-base font-bold tabular-nums text-white">
+                    {r.score}
+                  </span>
+                </div>
+                <p className="text-[10px] text-gray-500 mt-0.5 ml-7 tabular-nums">
+                  <span className="text-amber-300">{r.late} late</span>
+                  {' · '}
+                  <span className="team-text">{r.winners} winners</span>
+                  {' · '}
+                  <span className="text-blue-300">{r.big_games} big games</span>
+                </p>
+              </button>
+            </li>
+          ))}
+        </ul>
+        {rows.length > 5 && (
+          <button
+            type="button"
+            onClick={() => setShowAll((v) => !v)}
+            className="w-full px-3 py-2.5 border-t border-[#1f2030] text-[10px] uppercase tracking-widest font-semibold text-gray-500 hover:text-white"
+          >
+            {showAll ? 'Show top 5 only' : `View all ${rows.length} ▾`}
+          </button>
+        )}
+      </KpiTile>
+    </section>
+  );
+}
+
+/* ─── Partnerships (Wave 5) ──────────────────────────────────────────── */
+
+function PartnershipsSection({
+  rows,
+  onSelectPlayer,
+}: {
+  rows: PartnershipRow[];
+  onSelectPlayer?: (name: string) => void;
+}) {
+  return (
+    <section>
+      <div className="flex items-baseline justify-between mb-2">
+        <LabelTiny>Goal partnerships</LabelTiny>
+        <p className="text-[10px] text-gray-500">min 4 goals</p>
+      </div>
+      <KpiTile noPadding className="overflow-hidden">
+        <ul className="divide-y divide-[#1f2030]">
+          {rows.slice(0, 8).map((r, i) => (
+            <li
+              key={`${r.assister}-${r.scorer}`}
+              className="grid grid-cols-[20px_1fr_auto] items-center gap-3 px-3 py-2.5"
+            >
+              <span className="text-[11px] font-bold tabular-nums text-gray-500 text-right">
+                {i + 1}.
+              </span>
+              <div className="text-sm font-semibold truncate">
+                <button
+                  type="button"
+                  onClick={() => onSelectPlayer?.(r.assister)}
+                  className="text-blue-300 hover:underline"
+                >
+                  {r.assister}
+                </button>
+                <span className="text-gray-500 mx-1.5">→</span>
+                <button
+                  type="button"
+                  onClick={() => onSelectPlayer?.(r.scorer)}
+                  className="team-text hover:underline"
+                >
+                  {r.scorer}
+                </button>
+              </div>
+              <span className="text-base font-bold team-text tabular-nums">
+                {r.goals}
+                <span className="text-[10px] text-gray-500 font-normal ml-1">goals</span>
+              </span>
+            </li>
+          ))}
+        </ul>
+      </KpiTile>
+    </section>
+  );
+}
+
+/* ─── Stadium records (Wave 5) ───────────────────────────────────────── */
+
+type StadiumSort = 'played' | 'win_rate' | 'wins' | 'losses';
+
+function StadiumsSection({
+  data,
+}: {
+  data: NonNullable<CareerRecordsResponse['stadiums']>;
+}) {
+  const [sort, setSort] = React.useState<StadiumSort>('played');
+  const [showAll, setShowAll] = React.useState(false);
+
+  const sorted = React.useMemo(() => {
+    const arr = [...data.all];
+    if (sort === 'win_rate') return arr.sort((a, b) => b.win_rate - a.win_rate);
+    if (sort === 'wins') return arr.sort((a, b) => b.wins - a.wins);
+    if (sort === 'losses') return arr.sort((a, b) => b.losses - a.losses);
+    return arr.sort((a, b) => b.played - a.played);
+  }, [data.all, sort]);
+
+  const visible = showAll ? sorted : sorted.slice(0, 5);
+
+  return (
+    <section>
+      <div className="flex items-baseline justify-between mb-2">
+        <LabelTiny>Stadium records</LabelTiny>
+        <p className="text-[10px] text-gray-500">
+          {data.all.length} {data.all.length === 1 ? 'stadium' : 'stadiums'}
+        </p>
+      </div>
+      {data.featured && <StadiumFeatured row={data.featured} />}
+      <div className="flex gap-1.5 mt-2 mb-2 overflow-x-auto">
+        {(['played', 'win_rate', 'wins', 'losses'] as const).map((s) => (
+          <StadiumSortChip
+            key={s}
+            label={
+              s === 'played'
+                ? 'Played'
+                : s === 'win_rate'
+                  ? 'Win %'
+                  : s === 'wins'
+                    ? 'Wins'
+                    : 'Losses'
+            }
+            active={sort === s}
+            onClick={() => setSort(s)}
+          />
+        ))}
+      </div>
+      <KpiTile noPadding className="overflow-hidden">
+        <ul className="divide-y divide-[#1f2030]">
+          {visible.map((row) => (
+            <li key={row.stadium} className="px-3 py-2.5">
+              <div className="flex items-baseline gap-2">
+                <p className="flex-1 text-sm font-bold text-white truncate">
+                  {row.stadium}
+                </p>
+                <span className="text-sm font-bold tabular-nums team-text">
+                  {row.win_rate.toFixed(1)}%
+                </span>
+              </div>
+              <p className="text-[10px] text-gray-500 mt-0.5 tabular-nums">
+                <span className="text-gray-400">{row.played}P</span> ·{' '}
+                <span className="team-text">{row.wins}W</span> {row.draws}D{' '}
+                <span className="text-rose-400">{row.losses}L</span> ·{' '}
+                {row.goals_for}–{row.goals_against}
+              </p>
+            </li>
+          ))}
+        </ul>
+        {sorted.length > 5 && (
+          <button
+            type="button"
+            onClick={() => setShowAll((v) => !v)}
+            className="w-full px-3 py-2.5 border-t border-[#1f2030] text-[10px] uppercase tracking-widest font-semibold text-gray-500 hover:text-white"
+          >
+            {showAll
+              ? 'Show top 5 only'
+              : `View all ${sorted.length} stadiums ▾`}
+          </button>
+        )}
+      </KpiTile>
+    </section>
+  );
+}
+
+function StadiumFeatured({ row }: { row: StadiumRow }) {
+  return (
+    <div
+      className="rounded-2xl border team-border p-3 md:p-4 relative overflow-hidden mb-2"
+      style={{
+        background:
+          'radial-gradient(circle at 80% 0%, var(--team-soft) 0%, transparent 60%), var(--bg-card, #0c0c14)',
+      }}
+    >
+      <div className="flex items-center gap-2 mb-2">
+        <span className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-widest team-text">
+          <span className="inline-block w-1.5 h-1.5 rounded-full team-bg animate-pulse"></span>
+          Home ground
+        </span>
+        <span className="ml-auto text-[10px] team-text font-bold">
+          {row.played} home matches
+        </span>
+      </div>
+      <h3 className="text-base font-bold text-white">{row.stadium}</h3>
+      <div className="grid grid-cols-2 gap-1.5 mt-2">
+        <StadiumCell
+          label="Record"
+          value={
+            <span className="tabular-nums">
+              <span className="team-text">{row.wins}W</span> {row.draws}D{' '}
+              <span className="text-rose-400">{row.losses}L</span>
+            </span>
+          }
+        />
+        <StadiumCell
+          label="Win rate"
+          value={
+            <span className="team-text">
+              {row.win_rate.toFixed(1)}%
+            </span>
+          }
+        />
+        <StadiumCell
+          label="Goals"
+          value={`${row.goals_for} : ${row.goals_against}`}
+        />
+        <StadiumCell label="Played" value={row.played} />
+      </div>
+    </div>
+  );
+}
+
+function StadiumCell({
+  label,
+  value,
+}: {
+  label: string;
+  value: React.ReactNode;
+}) {
+  return (
+    <div className="bg-[#0a0a15] border border-[#1f2030] rounded-lg px-3 py-2">
+      <p className="text-[9px] text-gray-500 uppercase tracking-widest font-semibold">
+        {label}
+      </p>
+      <p className="text-sm font-bold mt-0.5 tabular-nums">{value}</p>
+    </div>
+  );
+}
+
+function StadiumSortChip({
+  label,
+  active,
+  onClick,
+}: {
+  label: string;
+  active: boolean;
+  onClick: () => void;
+  key?: React.Key;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={
+        'shrink-0 px-2.5 py-1 rounded text-[10px] font-bold uppercase tracking-widest border ' +
+        (active
+          ? 'team-bg-soft team-text team-border'
+          : 'bg-[#0a0a15] border-[#1f2030] text-gray-500 hover:text-white hover:border-[#2a2a3a]')
+      }
+    >
+      {label}
+    </button>
   );
 }
