@@ -284,6 +284,25 @@
       font-size: 14px; font-weight: 800; font-variant-numeric: tabular-nums;
     }
     .stat-list .row .val.team { color: var(--team-text); }
+    .stat-list .row.tappable { cursor: pointer; transition: background 120ms; }
+    .stat-list .row.tappable:hover { background: rgba(255,255,255,0.02); }
+    .stat-list .row .val .chev-inline {
+      color: var(--vdim); font-weight: 400; margin-left: 4px; font-size: 12px;
+    }
+
+    /* Show-more footer button — shared by Advanced stats / PPM / Streaks */
+    .show-more {
+      width: 100%;
+      display: flex; align-items: center; justify-content: center; gap: 6px;
+      padding: 10px 14px;
+      background: none; border: none; border-top: 1px solid var(--border);
+      color: var(--dim);
+      font-size: 11px; font-weight: 700;
+      text-transform: uppercase; letter-spacing: 0.16em;
+      cursor: pointer;
+    }
+    .show-more:hover { color: var(--text); background: rgba(255,255,255,0.02); }
+    .show-more .chev { font-size: 10px; color: inherit; }
 
     /* ─── Trophy rows ──────────────────────────────────── */
     .trophy {
@@ -814,31 +833,23 @@
         </div>
       </section>
 
-      <!-- ─── 3 · Advanced stats (collapsible, restrained) ─── -->
+      <!-- ─── 3 · Advanced stats (key visible · rest under Show more · tap a row → per-season values) ─── -->
       <section>
-        <button class="collapsible">
+        <div class="lbl-section">
           <span class="lbl-tiny">Advanced stats</span>
-          <span class="meta">17 metrics</span>
-          <span class="chev">▾</span>
-        </button>
+          <span class="right">tap a row · per-season</span>
+        </div>
         <div class="stat-list">
-          <div class="row"><span class="name">Possession</span><span class="val team">54.0%</span></div>
-          <div class="row"><span class="name">xG / match</span><span class="val">2.75</span></div>
-          <div class="row"><span class="name">OPPDA</span><span class="val">17.20</span></div>
-          <div class="row"><span class="name">Shot conversion</span><span class="val team">14.4%</span></div>
-          <div class="row"><span class="name">Shots on target</span><span class="val team">47.2%</span></div>
-          <div class="row"><span class="name">Pass accuracy</span><span class="val team">89.3%</span></div>
-          <div class="row"><span class="name">Crossing accuracy</span><span class="val">25.6%</span></div>
-          <div class="row"><span class="name">Shots / match</span><span class="val">22.9</span></div>
-          <div class="row"><span class="name">On target / match</span><span class="val">10.8</span></div>
-          <div class="row"><span class="name">Corners / match</span><span class="val">10.0</span></div>
-          <div class="row"><span class="name">Clear-cut chances</span><span class="val">2.6</span></div>
-          <div class="row"><span class="name">Final-third passes</span><span class="val">140.1</span></div>
-          <div class="row"><span class="name">Fouls / match</span><span class="val">11.0</span></div>
-          <div class="row"><span class="name">Offsides / match</span><span class="val">3.9</span></div>
-          <div class="row"><span class="name">Woodwork / match</span><span class="val">1.5</span></div>
-          <div class="row"><span class="name">Penalties scored</span><span class="val team">50 / 52</span></div>
-          <div class="row"><span class="name">Own goals</span><span class="val">15</span></div>
+          <div class="row tappable"><span class="name">Possession</span><span class="val team">54.0% <span class="chev-inline">→</span></span></div>
+          <div class="row tappable"><span class="name">xG / match</span><span class="val">2.75 <span class="chev-inline">→</span></span></div>
+          <div class="row tappable"><span class="name">Shot conversion</span><span class="val team">14.4% <span class="chev-inline">→</span></span></div>
+          <div class="row tappable"><span class="name">Pass accuracy</span><span class="val team">89.3% <span class="chev-inline">→</span></span></div>
+          <div class="row tappable"><span class="name">On target / match</span><span class="val">10.8 <span class="chev-inline">→</span></span></div>
+          <div class="row tappable"><span class="name">Penalties scored</span><span class="val team">50 / 52 <span class="chev-inline">→</span></span></div>
+          <button class="show-more" type="button">
+            <span>Show 11 more</span>
+            <span class="chev">▾</span>
+          </button>
         </div>
       </section>
 
@@ -869,49 +880,33 @@
         </div>
       </section>
 
-      <!-- ─── 6 · League points per match ─── -->
+      <!-- ─── 6 · League points / match (top 2 seasons visible · Show all → chronological) ─── -->
       <section>
-        <button class="collapsible">
+        <div class="lbl-section">
           <span class="lbl-tiny">League points / match</span>
-          <span class="meta">Ligat Ha'Al · 36 max</span>
-          <span class="chev">▾</span>
-        </button>
+          <span class="right">Ligat Ha'Al · 36 max</span>
+        </div>
         <div class="kpi-2col" style="grid-template-columns: repeat(3, 1fr); margin-bottom: 6px;">
           <div class="t team"><div class="l">Career</div><div class="v">2.67</div><div class="sub">~96 / 36</div></div>
           <div class="t team"><div class="l">Best</div><div class="v">3.00</div><div class="sub">2030/31</div></div>
           <div class="t"><div class="l">Worst</div><div class="v" style="color:var(--neg)">2.11</div><div class="sub">2025/26</div></div>
         </div>
+        <p class="lbl-tiny" style="margin: 12px 0 6px;">Best 2 seasons</p>
         <div class="stat-list">
           <div class="ppm-row">
-            <span class="label">2025/26</span>
-            <div class="bar"><div class="fill partial" style="width: 70.3%"></div></div>
-            <span class="v">2.11</span>
-          </div>
-          <div class="ppm-row">
-            <span class="label">2026/27</span>
-            <div class="bar"><div class="fill" style="width: 96.3%"></div></div>
-            <span class="v">2.89</span>
-          </div>
-          <div class="ppm-row">
-            <span class="label">2027/28</span>
-            <div class="bar"><div class="fill" style="width: 86.0%"></div></div>
-            <span class="v">2.58</span>
-          </div>
-          <div class="ppm-row">
-            <span class="label">2028/29</span>
-            <div class="bar"><div class="fill" style="width: 94.4%"></div></div>
-            <span class="v">2.83</span>
+            <span class="label">2030/31</span>
+            <div class="bar"><div class="fill" style="width: 25%; background: linear-gradient(90deg, var(--gold), var(--team-text));"></div></div>
+            <span class="v">3.00</span>
           </div>
           <div class="ppm-row">
             <span class="label">2029/30</span>
             <div class="bar"><div class="fill" style="width: 97.2%"></div></div>
             <span class="v">2.92</span>
           </div>
-          <div class="ppm-row">
-            <span class="label">2030/31</span>
-            <div class="bar"><div class="fill" style="width: 25%; background: linear-gradient(90deg, var(--gold), var(--team-text));"></div></div>
-            <span class="v">3.00</span>
-          </div>
+          <button class="show-more" type="button">
+            <span>Show all 6 chronologically</span>
+            <span class="chev">▾</span>
+          </button>
         </div>
       </section>
 
@@ -954,13 +949,12 @@
         </div>
       </section>
 
-      <!-- ─── 8 · Streaks (single section, current + best) ─── -->
+      <!-- ─── 8 · Streaks (4 key visible · Show all reveals the rest) ─── -->
       <section>
-        <button class="collapsible">
+        <div class="lbl-section">
           <span class="lbl-tiny">Streaks</span>
-          <span class="meta">current + all-time best</span>
-          <span class="chev">▾</span>
-        </button>
+          <span class="right">current · best</span>
+        </div>
         <div class="stat-list">
           <div class="streak">
             <div>
@@ -994,22 +988,10 @@
             <div class="v">65 <span class="unit">/ 65 best</span></div>
             <span></span>
           </div>
-          <div class="streak">
-            <div>
-              <div class="name">Clean-sheet streak</div>
-              <div class="sub">Best — 25/26 season</div>
-            </div>
-            <div class="v muted">7 <span class="unit">matches</span></div>
-            <span></span>
-          </div>
-          <div class="streak">
-            <div>
-              <div class="name">Player scoring streak</div>
-              <div class="sub">Solomon · 8 goals</div>
-            </div>
-            <div class="v muted">7 <span class="unit">matches</span></div>
-            <span></span>
-          </div>
+          <button class="show-more" type="button">
+            <span>Show 2 more</span>
+            <span class="chev">▾</span>
+          </button>
         </div>
       </section>
 
