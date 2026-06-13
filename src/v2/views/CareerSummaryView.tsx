@@ -12,6 +12,8 @@ import {
   type StatPerSeasonRow,
 } from './StatPerSeasonSheet';
 import { StreakMatchesSheet, type StreakMatch } from './StreakMatchesSheet';
+import { TrophyDetailSheet } from './TrophyDetailSheet';
+import { StadiumDetailSheet } from './StadiumDetailSheet';
 
 /* ──────────────────────────────────────────────────────────────────────────
    CareerSummaryView — the All-Stats body of the Home tab.
@@ -241,6 +243,8 @@ export function CareerSummaryView({
 }: CareerSummaryViewProps) {
   const [headlineKey, setHeadlineKey] = React.useState<HeadlineKey | null>(null);
   const [streakKey, setStreakKey] = React.useState<StreakKey | null>(null);
+  const [trophyKey, setTrophyKey] = React.useState<string | null>(null);
+  const [stadiumName, setStadiumName] = React.useState<string | null>(null);
   const hofUrl = teamName
     ? `/api/hall-of-fame/${encodeURIComponent(teamName)}?saveId=${saveId}`
     : null;
@@ -251,6 +255,15 @@ export function CareerSummaryView({
   const { data: records } = useFetch<CareerRecordsResponse>(recordsUrl, {
     persistKey: recordsUrl,
   });
+
+  // FM season name → id lookup so trophy years (which arrive as season
+  // names from /api/hall-of-fame) can be tapped to jump into the
+  // matching season's Dashboard. Computed once per records snapshot.
+  const fmSeasonByName = React.useMemo(() => {
+    const map: Record<string, number> = {};
+    for (const s of records?.seasons ?? []) map[s.season_name] = s.season_id;
+    return map;
+  }, [records?.seasons]);
 
   if (loading && !career) {
     return (
@@ -295,6 +308,7 @@ export function CareerSummaryView({
       <TrophyCabinet
         trophies={hof?.trophies ?? null}
         totalTrophies={hof?.totalTrophies ?? null}
+        onSelectTrophy={setTrophyKey}
       />
       <PlayerSearch saveId={saveId} onSelect={onSelectPlayer} />
       {records?.leaguePpm && (
@@ -345,7 +359,10 @@ export function CareerSummaryView({
         />
       )}
       {records?.stadiums && records.stadiums.all.length > 0 && (
-        <StadiumsSection data={records.stadiums} />
+        <StadiumsSection
+          data={records.stadiums}
+          onSelectStadium={setStadiumName}
+        />
       )}
 
       <HeadlineDetailSheet
@@ -358,6 +375,28 @@ export function CareerSummaryView({
         streakKey={streakKey}
         matches={records?.streaks?.matches ?? null}
         onClose={() => setStreakKey(null)}
+        onSelectMatch={onSelectMatch}
+      />
+      <TrophyDetailSheet
+        open={trophyKey !== null}
+        title={
+          (trophyKey && hof?.trophies?.[trophyKey]?.name) ??
+          trophyKey?.replace(/^trophy_/, '').replace(/_/g, ' ') ??
+          ''
+        }
+        historicalYears={
+          (trophyKey && hof?.trophies?.[trophyKey]?.years) ?? []
+        }
+        fmYears={(trophyKey && hof?.trophies?.[trophyKey]?.fmYears) ?? []}
+        fmSeasonByName={fmSeasonByName}
+        onClose={() => setTrophyKey(null)}
+        onSelectSeason={onSelectSeason}
+      />
+      <StadiumDetailSheet
+        open={stadiumName !== null}
+        stadiumName={stadiumName}
+        teamName={teamName}
+        onClose={() => setStadiumName(null)}
         onSelectMatch={onSelectMatch}
       />
     </div>
@@ -766,9 +805,11 @@ const TROPHY_NAME_FALLBACK: Record<string, string> = {
 function TrophyCabinet({
   trophies,
   totalTrophies,
+  onSelectTrophy,
 }: {
   trophies: Record<string, HofTrophy> | null;
   totalTrophies: number | null;
+  onSelectTrophy?: (key: string) => void;
 }) {
   const rows = React.useMemo(() => {
     if (!trophies) return [] as Array<{ key: string; name: string; total: number }>;
@@ -795,29 +836,46 @@ function TrophyCabinet({
       </div>
       <KpiTile noPadding className="overflow-hidden">
         <ul className="divide-y divide-[#1f2030]">
-          {rows.map((row) => (
-            <li
-              key={row.key}
-              className="flex items-center gap-3 px-3 py-2.5"
-            >
-              <span
-                className="shrink-0 w-7 h-7 rounded-md flex items-center justify-center text-xs font-bold tabular-nums"
-                style={{
-                  background: 'rgba(251,191,36,0.10)',
-                  border: '1px solid rgba(251,191,36,0.30)',
-                  color: '#fbbf24',
-                }}
+          {rows.map((row) => {
+            const inner = (
+              <>
+                <span
+                  className="shrink-0 w-7 h-7 rounded-md flex items-center justify-center text-xs font-bold tabular-nums"
+                  style={{
+                    background: 'rgba(251,191,36,0.10)',
+                    border: '1px solid rgba(251,191,36,0.30)',
+                    color: '#fbbf24',
+                  }}
+                >
+                  {row.total}
+                </span>
+                <p className="flex-1 text-sm text-white font-semibold truncate">
+                  {row.name}
+                </p>
+                <span className="text-[10px] text-gray-500 uppercase tracking-widest">
+                  {row.total === 1 ? '× 1' : `× ${row.total}`}
+                </span>
+              </>
+            );
+            return onSelectTrophy ? (
+              <li key={row.key}>
+                <button
+                  type="button"
+                  onClick={() => onSelectTrophy(row.key)}
+                  className="w-full flex items-center gap-3 px-3 py-2.5 text-left hover:bg-white/[0.02] transition-colors"
+                >
+                  {inner}
+                </button>
+              </li>
+            ) : (
+              <li
+                key={row.key}
+                className="flex items-center gap-3 px-3 py-2.5"
               >
-                {row.total}
-              </span>
-              <p className="flex-1 text-sm text-white font-semibold truncate">
-                {row.name}
-              </p>
-              <span className="text-[10px] text-gray-500 uppercase tracking-widest">
-                {row.total === 1 ? '× 1' : `× ${row.total}`}
-              </span>
-            </li>
-          ))}
+                {inner}
+              </li>
+            );
+          })}
         </ul>
       </KpiTile>
     </section>
@@ -945,12 +1003,22 @@ function LeaguePpmSection({
           value={data.best ? data.best.league_ppm.toFixed(2) : '–'}
           sub={data.best?.season_name}
           tone="team"
+          onClick={
+            data.best && onSelectSeason
+              ? () => onSelectSeason(data.best!.season_id)
+              : undefined
+          }
         />
         <PpmStat
           label="Worst"
           value={data.worst ? data.worst.league_ppm.toFixed(2) : '–'}
           sub={data.worst?.season_name}
           tone="loss"
+          onClick={
+            data.worst && onSelectSeason
+              ? () => onSelectSeason(data.worst!.season_id)
+              : undefined
+          }
         />
       </div>
       <p className="text-[10px] text-gray-500 uppercase tracking-widest mb-1.5">
@@ -988,14 +1056,25 @@ function PpmStat({
   value,
   sub,
   tone = 'team',
+  onClick,
 }: {
   label: string;
   value: React.ReactNode;
   sub?: string;
   tone?: 'team' | 'loss';
+  onClick?: () => void;
 }) {
   return (
-    <KpiTile className="text-center !p-2">
+    <KpiTile
+      role={onClick ? 'button' : undefined}
+      tabIndex={onClick ? 0 : undefined}
+      onClick={onClick}
+      onKeyDown={onClick ? (e) => (e.key === 'Enter' ? onClick() : undefined) : undefined}
+      className={
+        'text-center !p-2 ' +
+        (onClick ? 'cursor-pointer hover:border-[#2a2a3a] transition-colors' : '')
+      }
+    >
       <p className="text-[9px] text-gray-500 uppercase tracking-widest">{label}</p>
       <p
         className={
@@ -1822,8 +1901,10 @@ type StadiumSort = 'played' | 'win_rate' | 'wins' | 'losses';
 
 function StadiumsSection({
   data,
+  onSelectStadium,
 }: {
   data: NonNullable<CareerRecordsResponse['stadiums']>;
+  onSelectStadium?: (name: string) => void;
 }) {
   const [sort, setSort] = React.useState<StadiumSort>('played');
   const [showAll, setShowAll] = React.useState(false);
@@ -1846,7 +1927,9 @@ function StadiumsSection({
           {data.all.length} {data.all.length === 1 ? 'stadium' : 'stadiums'}
         </p>
       </div>
-      {data.featured && <StadiumFeatured row={data.featured} />}
+      {data.featured && (
+        <StadiumFeatured row={data.featured} onSelect={onSelectStadium} />
+      )}
       <div className="flex gap-1.5 mt-2 mb-2 overflow-x-auto">
         {(['played', 'win_rate', 'wins', 'losses'] as const).map((s) => (
           <StadiumSortChip
@@ -1867,24 +1950,41 @@ function StadiumsSection({
       </div>
       <KpiTile noPadding className="overflow-hidden">
         <ul className="divide-y divide-[#1f2030]">
-          {visible.map((row) => (
-            <li key={row.stadium} className="px-3 py-2.5">
-              <div className="flex items-baseline gap-2">
-                <p className="flex-1 text-sm font-bold text-white truncate">
-                  {row.stadium}
+          {visible.map((row) => {
+            const inner = (
+              <>
+                <div className="flex items-baseline gap-2">
+                  <p className="flex-1 text-sm font-bold text-white truncate">
+                    {row.stadium}
+                  </p>
+                  <span className="text-sm font-bold tabular-nums team-text">
+                    {row.win_rate.toFixed(1)}%
+                  </span>
+                </div>
+                <p className="text-[10px] text-gray-500 mt-0.5 tabular-nums">
+                  <span className="text-gray-400">{row.played}P</span> ·{' '}
+                  <span className="team-text">{row.wins}W</span> {row.draws}D{' '}
+                  <span className="text-rose-400">{row.losses}L</span> ·{' '}
+                  {row.goals_for}–{row.goals_against}
                 </p>
-                <span className="text-sm font-bold tabular-nums team-text">
-                  {row.win_rate.toFixed(1)}%
-                </span>
-              </div>
-              <p className="text-[10px] text-gray-500 mt-0.5 tabular-nums">
-                <span className="text-gray-400">{row.played}P</span> ·{' '}
-                <span className="team-text">{row.wins}W</span> {row.draws}D{' '}
-                <span className="text-rose-400">{row.losses}L</span> ·{' '}
-                {row.goals_for}–{row.goals_against}
-              </p>
-            </li>
-          ))}
+              </>
+            );
+            return onSelectStadium ? (
+              <li key={row.stadium}>
+                <button
+                  type="button"
+                  onClick={() => onSelectStadium(row.stadium)}
+                  className="w-full text-left px-3 py-2.5 hover:bg-white/[0.02] transition-colors"
+                >
+                  {inner}
+                </button>
+              </li>
+            ) : (
+              <li key={row.stadium} className="px-3 py-2.5">
+                {inner}
+              </li>
+            );
+          })}
         </ul>
         {sorted.length > 5 && (
           <button
@@ -1902,10 +2002,26 @@ function StadiumsSection({
   );
 }
 
-function StadiumFeatured({ row }: { row: StadiumRow }) {
+function StadiumFeatured({
+  row,
+  onSelect,
+}: {
+  row: StadiumRow;
+  onSelect?: (name: string) => void;
+}) {
+  const handleTap = onSelect ? () => onSelect(row.stadium) : undefined;
   return (
     <div
-      className="rounded-2xl border team-border p-3 md:p-4 relative overflow-hidden mb-2"
+      role={handleTap ? 'button' : undefined}
+      tabIndex={handleTap ? 0 : undefined}
+      onClick={handleTap}
+      onKeyDown={
+        handleTap ? (e) => (e.key === 'Enter' ? handleTap() : undefined) : undefined
+      }
+      className={
+        'rounded-2xl border team-border p-3 md:p-4 relative overflow-hidden mb-2 ' +
+        (handleTap ? 'cursor-pointer hover:brightness-110 transition' : '')
+      }
       style={{
         background:
           'radial-gradient(circle at 80% 0%, var(--team-soft) 0%, transparent 60%), var(--bg-card, #0c0c14)',
