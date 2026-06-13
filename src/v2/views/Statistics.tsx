@@ -2,10 +2,7 @@ import * as React from 'react';
 import { KpiTile } from '@/src/components/ui/KpiTile';
 import { LabelTiny } from '@/src/components/ui/LabelTiny';
 import { EmptyState } from '@/src/components/ui/EmptyState';
-import {
-  CollapsibleSection,
-  CollapseControls,
-} from '../components/CollapsibleSection';
+import { CollapseControls } from '../components/CollapsibleSection';
 import { useCollapseGroup } from '../hooks/useCollapseGroup';
 import {
   GoalPartnershipsSection,
@@ -162,10 +159,11 @@ const STATS_SECTION_IDS = [
 type StatSectionId = (typeof STATS_SECTION_IDS)[number];
 
 /* ─── Category grouping (mirrors V9's SECTION_CATEGORIES) ──────────────
-   Each Statistics section belongs to one of seven themed categories,
+   Each Statistics section belongs to one of eight themed categories,
    matching V9's classification so the same mental model carries across
    versions. Transfers is its own sheet in V10, so it's not represented
-   here. */
+   here; Stadiums gets its own category since the venue analytics don't
+   belong with general match analysis. */
 type StatCategoryId =
   | 'leagueAnalysisCat'
   | 'playersCat'
@@ -173,7 +171,8 @@ type StatCategoryId =
   | 'streaksCat'
   | 'projectionsCat'
   | 'lineupCat'
-  | 'rivalsCat';
+  | 'rivalsCat'
+  | 'stadiumsCat';
 
 const STAT_CATEGORIES: ReadonlyArray<{
   id: StatCategoryId;
@@ -187,6 +186,7 @@ const STAT_CATEGORIES: ReadonlyArray<{
   { id: 'projectionsCat', label: 'Projections', emoji: '📐' },
   { id: 'lineupCat', label: 'Lineup & Partnerships', emoji: '🤝' },
   { id: 'rivalsCat', label: 'Rivals', emoji: '⚔️' },
+  { id: 'stadiumsCat', label: 'Stadiums', emoji: '🏟️' },
 ];
 
 const STAT_CATEGORY_IDS = STAT_CATEGORIES.map((c) => c.id);
@@ -211,7 +211,7 @@ const SECTION_TO_CATEGORY: Record<StatSectionId, StatCategoryId> = {
   rivalManager: 'rivalsCat',
   partnerships: 'lineupCat',
   rivals: 'rivalsCat',
-  stadiums: 'analysisCat',
+  stadiums: 'stadiumsCat',
 };
 
 export function Statistics({
@@ -226,19 +226,7 @@ export function Statistics({
   players,
   shirtByName,
 }: StatisticsProps) {
-  const sectionGroup = useCollapseGroup('stats', STATS_SECTION_IDS);
   const categoryGroup = useCollapseGroup('stats-categories', STAT_CATEGORY_IDS);
-
-  // Expand-all / collapse-all should act on both layers — otherwise the
-  // user clicks "Expand all" and still has to open every category by hand.
-  const expandAll = React.useCallback(() => {
-    categoryGroup.expandAll();
-    sectionGroup.expandAll();
-  }, [categoryGroup, sectionGroup]);
-  const collapseAll = React.useCallback(() => {
-    categoryGroup.collapseAll();
-    sectionGroup.collapseAll();
-  }, [categoryGroup, sectionGroup]);
 
   if (!teamStats || teamStats.matches_played === 0) {
     return (
@@ -258,225 +246,144 @@ export function Statistics({
     ? BUCKET_ORDER.reduce((sum, b) => sum + (goalTiming[b] ?? 0), 0)
     : 0;
 
-  // Build one renderer per section that knows its own visibility predicate
-  // and produces a CollapsibleSection node. Grouping by category then
-  // becomes a flat lookup — no JSX duplication across categories.
+  // Build one renderer per section. Sections inside an open category are
+  // never collapsed — V9 expands the whole group at once, so the per-
+  // section toggle would just be a redundant second click.
   const sectionRenderers: Record<StatSectionId, () => React.ReactNode> = {
     homeAway: () =>
       matches && matches.length > 0 ? (
-        <CollapsibleSection
-          title="Home vs Away"
-          open={sectionGroup.isOpen('homeAway')}
-          onToggle={() => sectionGroup.toggle('homeAway')}
-        >
+        <SectionBlock title="Home vs Away">
           <HomeAwaySection matches={matches} />
-        </CollapsibleSection>
+        </SectionBlock>
       ) : null,
     perfMonth: () =>
       matches && matches.length > 0 ? (
-        <CollapsibleSection
+        <SectionBlock
           title="Performance by month"
           meta={`${countMonths(matches)} ${countMonths(matches) === 1 ? 'month' : 'months'}`}
-          open={sectionGroup.isOpen('perfMonth')}
-          onToggle={() => sectionGroup.toggle('perfMonth')}
         >
           <PerformanceByMonthSection matches={matches} />
-        </CollapsibleSection>
+        </SectionBlock>
       ) : null,
     goalsByPosition: () =>
       players && players.some((p) => p.goals > 0) ? (
-        <CollapsibleSection
+        <SectionBlock
           title="Goals by position"
           meta={`${players.reduce((s, p) => s + p.goals, 0)} scored`}
-          open={sectionGroup.isOpen('goalsByPosition')}
-          onToggle={() => sectionGroup.toggle('goalsByPosition')}
         >
           <GoalsByPositionSection players={players} />
-        </CollapsibleSection>
+        </SectionBlock>
       ) : null,
     timing: () =>
       goalTiming && goalsTotal > 0 ? (
-        <CollapsibleSection
-          title="Goal timing"
-          meta={`${goalsTotal} goals`}
-          open={sectionGroup.isOpen('timing')}
-          onToggle={() => sectionGroup.toggle('timing')}
-        >
+        <SectionBlock title="Goal timing" meta={`${goalsTotal} goals`}>
           <GoalTimingChart timing={goalTiming} />
-        </CollapsibleSection>
+        </SectionBlock>
       ) : null,
     attack: () => (
-      <CollapsibleSection
-        title="Attack & build-up"
-        open={sectionGroup.isOpen('attack')}
-        onToggle={() => sectionGroup.toggle('attack')}
-      >
+      <SectionBlock title="Attack & build-up">
         <AttackPanel teamStats={teamStats} />
-      </CollapsibleSection>
+      </SectionBlock>
     ),
     defence: () => (
-      <CollapsibleSection
-        title="Defence & discipline"
-        open={sectionGroup.isOpen('defence')}
-        onToggle={() => sectionGroup.toggle('defence')}
-      >
+      <SectionBlock title="Defence & discipline">
         <DefencePanel teamStats={teamStats} />
-      </CollapsibleSection>
+      </SectionBlock>
     ),
     timeline: () =>
       matches && matches.length > 0 ? (
-        <CollapsibleSection
+        <SectionBlock
           title="Season timeline"
           meta={`${matches.filter((m) => m.match_date).length} dated`}
-          open={sectionGroup.isOpen('timeline')}
-          onToggle={() => sectionGroup.toggle('timeline')}
         >
           <SeasonTimelineSection matches={matches} />
-        </CollapsibleSection>
+        </SectionBlock>
       ) : null,
     milestones: () =>
       matches && matches.length > 0 ? (
-        <CollapsibleSection
-          title="Season milestones"
-          open={sectionGroup.isOpen('milestones')}
-          onToggle={() => sectionGroup.toggle('milestones')}
-        >
+        <SectionBlock title="Season milestones">
           <SeasonMilestonesSection matches={matches} players={players ?? []} />
-        </CollapsibleSection>
+        </SectionBlock>
       ) : null,
     halfSeason: () =>
       matches && matches.length >= 4 ? (
-        <CollapsibleSection
-          title="Half-season comparison"
-          open={sectionGroup.isOpen('halfSeason')}
-          onToggle={() => sectionGroup.toggle('halfSeason')}
-        >
+        <SectionBlock title="Half-season comparison">
           <HalfSeasonComparisonSection matches={matches} />
-        </CollapsibleSection>
+        </SectionBlock>
       ) : null,
     leagueProjection: () =>
       matches && matches.length > 0 ? (
-        <CollapsibleSection
-          title="League projection"
-          open={sectionGroup.isOpen('leagueProjection')}
-          onToggle={() => sectionGroup.toggle('leagueProjection')}
-        >
+        <SectionBlock title="League projection">
           <LeagueProjectionSection matches={matches} />
-        </CollapsibleSection>
+        </SectionBlock>
       ) : null,
     leagueAnalysis: () =>
       matches && matches.length > 0 ? (
-        <CollapsibleSection
-          title="League analysis"
-          meta="xG vs actual"
-          open={sectionGroup.isOpen('leagueAnalysis')}
-          onToggle={() => sectionGroup.toggle('leagueAnalysis')}
-        >
+        <SectionBlock title="League analysis" meta="xG vs actual">
           <LeagueAnalysisSection matches={matches} />
-        </CollapsibleSection>
+        </SectionBlock>
       ) : null,
     momentum: () =>
       matches && matches.length > 0 ? (
-        <CollapsibleSection
-          title="Momentum"
-          meta="last 5 matches"
-          open={sectionGroup.isOpen('momentum')}
-          onToggle={() => sectionGroup.toggle('momentum')}
-        >
+        <SectionBlock title="Momentum" meta="last 5 matches">
           <MomentumSection matches={matches} />
-        </CollapsibleSection>
+        </SectionBlock>
       ) : null,
     goalContributions: () =>
       players && players.length > 0 ? (
-        <CollapsibleSection
-          title="Goal contributions"
-          meta="G + A"
-          open={sectionGroup.isOpen('goalContributions')}
-          onToggle={() => sectionGroup.toggle('goalContributions')}
-        >
+        <SectionBlock title="Goal contributions" meta="G + A">
           <GoalContributionsSection players={players} />
-        </CollapsibleSection>
+        </SectionBlock>
       ) : null,
     playerMilestones: () =>
       players && players.length > 0 ? (
-        <CollapsibleSection
-          title="Player milestones"
-          meta="this season"
-          open={sectionGroup.isOpen('playerMilestones')}
-          onToggle={() => sectionGroup.toggle('playerMilestones')}
-        >
+        <SectionBlock title="Player milestones" meta="this season">
           <PlayerMilestonesSection players={players} />
-        </CollapsibleSection>
+        </SectionBlock>
       ) : null,
     dominance: () =>
       matches && matches.length > 0 ? (
-        <CollapsibleSection
-          title="Dominance index"
-          open={sectionGroup.isOpen('dominance')}
-          onToggle={() => sectionGroup.toggle('dominance')}
-        >
+        <SectionBlock title="Dominance index">
           <DominanceIndexSection matches={matches} />
-        </CollapsibleSection>
+        </SectionBlock>
       ) : null,
     impact: () =>
       players && players.length > 0 && matches && matches.length > 0 ? (
-        <CollapsibleSection
-          title="Impact score"
-          open={sectionGroup.isOpen('impact')}
-          onToggle={() => sectionGroup.toggle('impact')}
-        >
+        <SectionBlock title="Impact score">
           <ImpactScoreSection players={players} matches={matches} />
-        </CollapsibleSection>
+        </SectionBlock>
       ) : null,
     rivalManager: () =>
       matches && matches.some((m) => m.opponent_manager) ? (
-        <CollapsibleSection
-          title="Rival managers"
-          open={sectionGroup.isOpen('rivalManager')}
-          onToggle={() => sectionGroup.toggle('rivalManager')}
-        >
+        <SectionBlock title="Rival managers">
           <RivalManagerSection matches={matches} />
-        </CollapsibleSection>
+        </SectionBlock>
       ) : null,
     partnerships: () =>
       matchesWithGoals && matchesWithGoals.length > 0 ? (
-        <CollapsibleSection
-          title="Goal partnerships"
-          open={sectionGroup.isOpen('partnerships')}
-          onToggle={() => sectionGroup.toggle('partnerships')}
-        >
+        <SectionBlock title="Goal partnerships">
           <GoalPartnershipsSection
             matches={matchesWithGoals}
             shirtByName={shirtByName}
           />
-        </CollapsibleSection>
+        </SectionBlock>
       ) : null,
     rivals: () =>
       matches && matches.length > 0 ? (
-        <CollapsibleSection
-          title="Rivals"
-          meta={`${countOpponents(matches)} faced`}
-          open={sectionGroup.isOpen('rivals')}
-          onToggle={() => sectionGroup.toggle('rivals')}
-        >
+        <SectionBlock title="Rivals" meta={`${countOpponents(matches)} faced`}>
           <RivalsSection matches={matches} />
-        </CollapsibleSection>
+        </SectionBlock>
       ) : null,
     stadiums: () =>
       stadiumStats && stadiumStats.length > 0 ? (
-        <CollapsibleSection
-          title="Stadiums"
-          meta={`${stadiumStats.length} visited`}
-          open={sectionGroup.isOpen('stadiums')}
-          onToggle={() => sectionGroup.toggle('stadiums')}
-        >
+        <SectionBlock title="Stadiums" meta={`${stadiumStats.length} visited`}>
           <StadiumsSection
             stadiums={stadiumStats}
             fortress={fortress ?? null}
             mostGoalsStadium={mostGoalsStadium ?? null}
             mostCSStadium={mostCSStadium ?? null}
           />
-        </CollapsibleSection>
+        </SectionBlock>
       ) : null,
   };
 
@@ -489,7 +396,10 @@ export function Statistics({
         <HeadlineRow teamStats={teamStats} />
       </section>
 
-      <CollapseControls onExpandAll={expandAll} onCollapseAll={collapseAll} />
+      <CollapseControls
+        onExpandAll={categoryGroup.expandAll}
+        onCollapseAll={categoryGroup.collapseAll}
+      />
 
       {STAT_CATEGORIES.map((cat) => {
         const sectionIds = STATS_SECTION_IDS.filter(
@@ -522,6 +432,28 @@ export function Statistics({
         );
       })}
     </div>
+  );
+}
+
+/* ─── Section block — title + meta + body, always open ────────────────── */
+
+function SectionBlock({
+  title,
+  meta,
+  children,
+}: {
+  title: React.ReactNode;
+  meta?: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  return (
+    <section>
+      <div className="flex items-center gap-2 mb-2">
+        <LabelTiny>{title}</LabelTiny>
+        {meta && <span className="text-[10px] text-gray-500">{meta}</span>}
+      </div>
+      {children}
+    </section>
   );
 }
 
