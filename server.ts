@@ -923,26 +923,41 @@ app.get('/api/saves/:saveId/career-records', async (req, res) => {
     // backwards until the streak's invariant breaks. Best streak: walk
     // forwards through the full sequence tracking max-so-far.
     const orderedDesc = [...matches].reverse();
-    const currentWalkBack = (predicate: (m: any) => boolean): number => {
-      let n = 0;
+    // Compact projection — same shape every streak / per-season sheet uses
+    // for its match rows. Dropped on the server so the client never has to
+    // strip large opaque match objects.
+    const projectMatch = (m: any) => ({
+      id: m.id,
+      season_id: m.season_id,
+      season_name: m.season_name,
+      match_date: m.match_date,
+      competition: m.competition,
+      opponent: m.opponent,
+      venue: m.venue,
+      goals_for: Number(m.goals_for) || 0,
+      goals_against: Number(m.goals_against) || 0,
+    });
+    const currentWalkBack = (predicate: (m: any) => boolean): { count: number; matches: any[] } => {
+      const out: any[] = [];
       for (const m of orderedDesc) {
-        if (predicate(m)) n += 1;
+        if (predicate(m)) out.push(projectMatch(m));
         else break;
       }
-      return n;
+      // Display order: oldest → newest, mirrors the per-streak narrative.
+      return { count: out.length, matches: out.reverse() };
     };
-    const bestWalkForward = (predicate: (m: any) => boolean): number => {
-      let best = 0;
-      let curr = 0;
+    const bestWalkForward = (predicate: (m: any) => boolean): { count: number; matches: any[] } => {
+      let bestRun: any[] = [];
+      let curr: any[] = [];
       for (const m of matches) {
         if (predicate(m)) {
-          curr += 1;
-          if (curr > best) best = curr;
+          curr.push(projectMatch(m));
+          if (curr.length > bestRun.length) bestRun = [...curr];
         } else {
-          curr = 0;
+          curr = [];
         }
       }
-      return best;
+      return { count: bestRun.length, matches: bestRun };
     };
 
     // The "league" for the streak labels is the per-season most-played
@@ -986,6 +1001,36 @@ app.get('/api/saves/:saveId/career-records', async (req, res) => {
         unbeaten: bestWalkForward(unbeaten),
         scoring: bestWalkForward(scoring),
         clean_sheet: bestWalkForward(cleanSheet),
+      },
+    };
+    // Convert {count, matches} to flat counts for the legacy clients while
+    // keeping the matches alongside for the drill-down sheets.
+    const streakSummary = {
+      current: {
+        win: streaks.current.win.count,
+        league_win: streaks.current.league_win.count,
+        unbeaten: streaks.current.unbeaten.count,
+        scoring: streaks.current.scoring.count,
+        clean_sheet: streaks.current.clean_sheet.count,
+      },
+      best: {
+        win: streaks.best.win.count,
+        league_win: streaks.best.league_win.count,
+        unbeaten: streaks.best.unbeaten.count,
+        scoring: streaks.best.scoring.count,
+        clean_sheet: streaks.best.clean_sheet.count,
+      },
+      matches: {
+        current_win: streaks.current.win.matches,
+        current_league_win: streaks.current.league_win.matches,
+        current_unbeaten: streaks.current.unbeaten.matches,
+        current_scoring: streaks.current.scoring.matches,
+        current_clean_sheet: streaks.current.clean_sheet.matches,
+        best_win: streaks.best.win.matches,
+        best_league_win: streaks.best.league_win.matches,
+        best_unbeaten: streaks.best.unbeaten.matches,
+        best_scoring: streaks.best.scoring.matches,
+        best_clean_sheet: streaks.best.clean_sheet.matches,
       },
     };
     // suppress unused warning for `draw` — kept for future streak types
@@ -1120,6 +1165,7 @@ app.get('/api/saves/:saveId/career-records', async (req, res) => {
       losses: number;
       goals_for: number;
       goals_against: number;
+      clean_sheets: number;
       league_points: number;
       league_name: string | null;
       trophies: Array<{ competition: string; result: string }>;
@@ -1136,6 +1182,7 @@ app.get('/api/saves/:saveId/career-records', async (req, res) => {
         losses: 0,
         goals_for: 0,
         goals_against: 0,
+        clean_sheets: 0,
         league_points: 0,
         league_name: seasonLeagueMap.get(m.season_id) ?? null,
         trophies: [] as Array<{ competition: string; result: string }>,
@@ -1147,6 +1194,7 @@ app.get('/api/saves/:saveId/career-records', async (req, res) => {
       else row.losses += 1;
       row.goals_for += Number(m.goals_for) || 0;
       row.goals_against += Number(m.goals_against) || 0;
+      if (m.goals_against === 0) row.clean_sheets += 1;
       if (m.competition === row.league_name) {
         if (m.goals_for > m.goals_against) row.league_points += 3;
         else if (m.goals_for === m.goals_against) row.league_points += 1;
@@ -1524,7 +1572,7 @@ app.get('/api/saves/:saveId/career-records', async (req, res) => {
     res.json({
       byCompetition,
       streaks: {
-        ...streaks,
+        ...streakSummary,
         best_player_scoring: bestPlayerScoringStreak,
       },
       leaguePpm,
