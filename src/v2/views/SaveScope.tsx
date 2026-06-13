@@ -493,6 +493,8 @@ export function SaveScope({
             matchesWithGoals={stats?.matches as never}
             players={stats?.playerStats ?? []}
             shirtByName={shirtByName}
+            leagueSnapshots={leagueTables?.snapshots ?? null}
+            teamName={activeSave.team_name ?? null}
           />
         )}
         {tab === 'records' && (
