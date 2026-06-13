@@ -2533,11 +2533,12 @@ export default function App() {
         body: JSON.stringify({ archived }),
       });
       if (!res.ok) throw new Error((await res.json()).error);
-      setSaves(prev => prev.map(s => s.id === saveId ? { ...s, is_archived: archived ? 1 : 0 } : s));
+      const updatedSaves = saves.map(s => s.id === saveId ? { ...s, is_archived: archived ? 1 : 0 } : s);
+      setSaves(updatedSaves);
       // If we just archived the currently-active save, hand control to another
       // non-archived save so the app doesn't end up "main-less".
       if (archived && selectedSave?.id === saveId) {
-        const next = saves.find(s => s.id !== saveId && !s.is_archived);
+        const next = updatedSaves.find(s => s.id !== saveId && !s.is_archived);
         setSelectedSeason(null);
         setTeamOverviewData(null);
         setSelectedSave(next || null);
@@ -2996,7 +2997,7 @@ export default function App() {
         throw new Error(responseData.error || `Server error: ${res.status}`);
       }
       
-      setSeasons([responseData, ...seasons]);
+      setSeasons(prev => [responseData, ...prev]);
 
       // Save competitions BEFORE setting selectedSeason, because the useEffect
       // triggered by setSelectedSeason calls fetchSeasonStats which reads competitions
@@ -3776,10 +3777,12 @@ export default function App() {
   };
 
   const compressImageFile = (file: File): Promise<string> => {
-    return new Promise<string>((resolve) => {
+    return new Promise<string>((resolve, reject) => {
       const reader = new FileReader();
+      reader.onerror = () => reject(new Error('Failed to read file'));
       reader.onloadend = () => {
         const img = new window.Image();
+        img.onerror = () => resolve(reader.result as string);
         img.onload = () => {
           const canvas = document.createElement('canvas');
           const MAX_WIDTH = 1600;
@@ -4784,6 +4787,7 @@ export default function App() {
     setGoalPartnershipsData(null);
     setClutchData(null);
     setShowAllPartnerships(false);
+    setSelectedCompetition('All');
     if (!teamOverviewData) fetchTeamOverview();
   };
 
@@ -14150,7 +14154,7 @@ export default function App() {
                   className={cn("text-[10px] sm:text-xs px-2 py-1 rounded-md transition-colors border", matchSortKey === s.key ? 'bg-gray-700/60 border-gray-600 text-white' : 'bg-gray-800/30 border-gray-800 text-gray-500 hover:text-gray-300 hover:bg-gray-800/50')}
                   onClick={() => {
                     if (matchSortKey === s.key) setMatchSortDir(matchSortDir === 'asc' ? 'desc' : 'asc');
-                    else { setMatchSortKey(s.key); setMatchSortDir(s.key === 'date' ? 'desc' : 'desc'); }
+                    else { setMatchSortKey(s.key); setMatchSortDir(s.key === 'date' ? 'desc' : 'asc'); }
                   }}
                 >
                   {s.label}
