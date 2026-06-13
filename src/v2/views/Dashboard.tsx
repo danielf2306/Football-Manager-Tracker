@@ -210,6 +210,7 @@ export function Dashboard({
   onUploadLeagueTable,
   onEditLeagueEntry,
   onDeleteLeagueSnapshot,
+  chromeless = false,
 }: DashboardProps) {
   const stats = statsProp ?? null;
   const shirtByName = shirtProp ?? {};
@@ -251,8 +252,19 @@ export function Dashboard({
       );
   }, [sortedMatches, leagueName]);
 
+  // When mounted inside HomeView the parent already provides the
+  // max-w-6xl wrapper so the hero + body share padding; rendering our own
+  // here would double-pad. The legacy non-chromeless mount still gets the
+  // wrapper for backwards compat (no current caller, but the prop is
+  // documented as type-safe for future standalone use).
+  const Wrapper: React.FC<{ children: React.ReactNode }> = chromeless
+    ? ({ children }) => <>{children}</>
+    : ({ children }) => (
+        <div className="max-w-6xl mx-auto px-3 md:px-6 py-4 md:py-6">{children}</div>
+      );
+
   return (
-    <div className="max-w-6xl mx-auto px-3 md:px-6 py-4 md:py-6">
+    <Wrapper>
       {!activeSave ? (
         <KpiTile>
           <EmptyState
@@ -314,7 +326,7 @@ export function Dashboard({
           <TopScorersSection players={stats?.playerStats ?? []} shirtByName={shirtByName} />
         </>
       )}
-    </div>
+    </Wrapper>
   );
 }
 

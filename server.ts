@@ -668,6 +668,69 @@ app.get('/api/saves/:saveId/stats', async (req, res) => {
       LEFT JOIN matches m ON m.season_id = se.id
       WHERE t.save_id = ?
     `, saveId) as any;
+
+    // Career-wide advanced metrics — the 17 tiles V9 surfaces on its
+    // all-time home screen. We average per-match values across matches
+    // where the metric is present (the partial-data guards mirror the
+    // per-season stats endpoint).
+    let advanced: any = null;
+    try {
+      const adv = await db.get(`
+        SELECT
+          AVG(CASE WHEN m.possession > 0 THEN m.possession ELSE NULL END) as avg_possession,
+          AVG(CASE WHEN m.xg > 0 THEN m.xg ELSE NULL END) as avg_xg,
+          AVG(CASE WHEN m.oppda > 0 THEN m.oppda ELSE NULL END) as avg_oppda,
+          AVG(CASE WHEN m.shot_conversion > 0 THEN m.shot_conversion ELSE NULL END) as avg_shot_conversion,
+          AVG(CASE WHEN m.pass_accuracy > 0 THEN m.pass_accuracy ELSE NULL END) as avg_pass_accuracy,
+          AVG(CASE WHEN m.total_shots > 0 THEN m.total_shots ELSE NULL END) as avg_shots,
+          AVG(CASE WHEN m.shots_on_target > 0 THEN m.shots_on_target ELSE NULL END) as avg_shots_on_target,
+          AVG(CASE WHEN m.corners > 0 THEN m.corners ELSE NULL END) as avg_corners,
+          AVG(CASE WHEN m.clear_cut_chances > 0 THEN m.clear_cut_chances ELSE NULL END) as avg_ccc,
+          AVG(CASE WHEN m.final_third_passes > 0 THEN m.final_third_passes ELSE NULL END) as avg_final_third,
+          AVG(CASE WHEN m.fouls > 0 THEN m.fouls ELSE NULL END) as avg_fouls,
+          AVG(CASE WHEN m.offsides > 0 THEN m.offsides ELSE NULL END) as avg_offsides,
+          AVG(CASE WHEN m.woodwork > 0 THEN m.woodwork ELSE NULL END) as avg_woodwork,
+          CAST(COALESCE(SUM(m.penalties_scored), 0) AS INTEGER) as penalties_scored,
+          CAST(COALESCE(SUM(m.penalties_won), 0) AS INTEGER) as penalties_won,
+          CAST(COALESCE(SUM(m.own_goals), 0) AS INTEGER) as own_goals,
+          CAST(COALESCE(SUM(m.total_shots), 0) AS INTEGER) as total_shots,
+          CAST(COALESCE(SUM(m.shots_on_target), 0) AS INTEGER) as total_shots_on_target,
+          CAST(COALESCE(SUM(m.total_crosses_completed), 0) AS INTEGER) as total_crosses_completed,
+          CAST(COALESCE(SUM(m.total_crosses_total), 0) AS INTEGER) as total_crosses_total
+        FROM tenures t
+        JOIN seasons se ON se.tenure_id = t.id
+        JOIN matches m ON m.season_id = se.id
+        WHERE t.save_id = ?
+      `, saveId) as any;
+      if (adv) {
+        const crossesPct = adv.total_crosses_total > 0
+          ? (adv.total_crosses_completed / adv.total_crosses_total) * 100
+          : null;
+        const shotsOnTargetPct = adv.total_shots > 0
+          ? (adv.total_shots_on_target / adv.total_shots) * 100
+          : null;
+        advanced = {
+          avg_possession: adv.avg_possession != null ? Number(Number(adv.avg_possession).toFixed(1)) : null,
+          avg_xg: adv.avg_xg != null ? Number(Number(adv.avg_xg).toFixed(2)) : null,
+          avg_oppda: adv.avg_oppda != null ? Number(Number(adv.avg_oppda).toFixed(2)) : null,
+          avg_shot_conversion: adv.avg_shot_conversion != null ? Number(Number(adv.avg_shot_conversion).toFixed(1)) : null,
+          avg_pass_accuracy: adv.avg_pass_accuracy != null ? Number(Number(adv.avg_pass_accuracy).toFixed(1)) : null,
+          avg_shots: adv.avg_shots != null ? Number(Number(adv.avg_shots).toFixed(1)) : null,
+          avg_shots_on_target: adv.avg_shots_on_target != null ? Number(Number(adv.avg_shots_on_target).toFixed(1)) : null,
+          shots_on_target_pct: shotsOnTargetPct != null ? Number(shotsOnTargetPct.toFixed(1)) : null,
+          crossing_accuracy: crossesPct != null ? Number(crossesPct.toFixed(1)) : null,
+          avg_corners: adv.avg_corners != null ? Number(Number(adv.avg_corners).toFixed(1)) : null,
+          avg_ccc: adv.avg_ccc != null ? Number(Number(adv.avg_ccc).toFixed(1)) : null,
+          avg_final_third: adv.avg_final_third != null ? Number(Number(adv.avg_final_third).toFixed(1)) : null,
+          avg_fouls: adv.avg_fouls != null ? Number(Number(adv.avg_fouls).toFixed(1)) : null,
+          avg_offsides: adv.avg_offsides != null ? Number(Number(adv.avg_offsides).toFixed(1)) : null,
+          avg_woodwork: adv.avg_woodwork != null ? Number(Number(adv.avg_woodwork).toFixed(1)) : null,
+          penalties_scored: Number(adv.penalties_scored) || 0,
+          penalties_won: Number(adv.penalties_won) || 0,
+          own_goals: Number(adv.own_goals) || 0,
+        };
+      }
+    } catch (_) { /* leave advanced as null on legacy DBs missing columns */ }
     // Trophies = season_trophies rows with result='winner' / 'position-1'.
     // Two paths so orphan seasons (tenure_id NULL but team_name matching this
     // save's club) still count, mirroring the /api/seasons handler:
@@ -691,7 +754,119 @@ app.get('/api/saves/:saveId/stats', async (req, res) => {
       `, saveId, saveId) as any;
       trophies = Number(t?.cnt) || 0;
     } catch (_) { /* fall through */ }
-    res.json({ ...(stats || {}), trophies });
+    res.json({ ...(stats || {}), trophies, advanced });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Save-scoped player search — Career Summary surfaces this as the
+// "search players across all seasons" input. Returns the players who
+// have a match_player_stats row in any season of this save, ranked by
+// total apps so the most familiar names float to the top.
+app.get('/api/saves/:saveId/players/search', async (req, res) => {
+  const saveId = Number(req.params.saveId);
+  const q = String(req.query.q ?? '').trim();
+  if (q.length < 2) return res.json({ players: [] });
+  try {
+    const rows = await db.all(`
+      SELECT p.id, p.name, p.position,
+        CAST(COUNT(DISTINCT mps.match_id) AS INTEGER) as apps,
+        CAST(COALESCE(SUM(mps.goals), 0) AS INTEGER) as goals
+      FROM players p
+      JOIN match_player_stats mps ON mps.player_id = p.id
+      JOIN matches m ON m.id = mps.match_id
+      JOIN seasons se ON se.id = m.season_id
+      JOIN tenures t ON t.id = se.tenure_id
+      WHERE t.save_id = ? AND LOWER(p.name) LIKE LOWER(?)
+      GROUP BY p.id, p.name, p.position
+      ORDER BY apps DESC, goals DESC
+      LIMIT 20
+    `, saveId, `%${q}%`) as any[];
+    res.json({
+      players: rows.map((r: any) => ({
+        id: r.id,
+        name: r.name,
+        position: r.position ?? null,
+        apps: Number(r.apps) || 0,
+        goals: Number(r.goals) || 0,
+      })),
+    });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Per-season breakdown of every advanced stat — powers the "tap a row →
+// per-season values" sheet on the Career Summary Advanced stats list.
+app.get('/api/saves/:saveId/seasons-advanced', async (req, res) => {
+  const saveId = Number(req.params.saveId);
+  try {
+    const rows = await db.all(`
+      SELECT
+        se.id, se.name, se.created_at,
+        AVG(CASE WHEN m.possession > 0 THEN m.possession ELSE NULL END) as avg_possession,
+        AVG(CASE WHEN m.xg > 0 THEN m.xg ELSE NULL END) as avg_xg,
+        AVG(CASE WHEN m.oppda > 0 THEN m.oppda ELSE NULL END) as avg_oppda,
+        AVG(CASE WHEN m.shot_conversion > 0 THEN m.shot_conversion ELSE NULL END) as avg_shot_conversion,
+        AVG(CASE WHEN m.pass_accuracy > 0 THEN m.pass_accuracy ELSE NULL END) as avg_pass_accuracy,
+        AVG(CASE WHEN m.total_shots > 0 THEN m.total_shots ELSE NULL END) as avg_shots,
+        AVG(CASE WHEN m.shots_on_target > 0 THEN m.shots_on_target ELSE NULL END) as avg_shots_on_target,
+        AVG(CASE WHEN m.corners > 0 THEN m.corners ELSE NULL END) as avg_corners,
+        AVG(CASE WHEN m.clear_cut_chances > 0 THEN m.clear_cut_chances ELSE NULL END) as avg_ccc,
+        AVG(CASE WHEN m.final_third_passes > 0 THEN m.final_third_passes ELSE NULL END) as avg_final_third,
+        AVG(CASE WHEN m.fouls > 0 THEN m.fouls ELSE NULL END) as avg_fouls,
+        AVG(CASE WHEN m.offsides > 0 THEN m.offsides ELSE NULL END) as avg_offsides,
+        AVG(CASE WHEN m.woodwork > 0 THEN m.woodwork ELSE NULL END) as avg_woodwork,
+        CAST(COALESCE(SUM(m.penalties_scored), 0) AS INTEGER) as penalties_scored,
+        CAST(COALESCE(SUM(m.penalties_won), 0) AS INTEGER) as penalties_won,
+        CAST(COALESCE(SUM(m.own_goals), 0) AS INTEGER) as own_goals,
+        CAST(COALESCE(SUM(m.total_shots), 0) AS INTEGER) as total_shots,
+        CAST(COALESCE(SUM(m.shots_on_target), 0) AS INTEGER) as total_shots_on_target,
+        CAST(COALESCE(SUM(m.total_crosses_completed), 0) AS INTEGER) as total_crosses_completed,
+        CAST(COALESCE(SUM(m.total_crosses_total), 0) AS INTEGER) as total_crosses_total,
+        CAST(COUNT(m.id) AS INTEGER) as matches_played
+      FROM seasons se
+      JOIN tenures t ON t.id = se.tenure_id
+      LEFT JOIN matches m ON m.season_id = se.id
+      WHERE t.save_id = ?
+      GROUP BY se.id, se.name, se.created_at
+      ORDER BY se.created_at ASC
+    `, saveId) as any[];
+
+    const seasons = rows.map((r: any) => {
+      const crossesPct = r.total_crosses_total > 0
+        ? (r.total_crosses_completed / r.total_crosses_total) * 100
+        : null;
+      const shotsOnTargetPct = r.total_shots > 0
+        ? (r.total_shots_on_target / r.total_shots) * 100
+        : null;
+      return {
+        id: r.id,
+        name: r.name,
+        matches_played: Number(r.matches_played) || 0,
+        avg_possession: r.avg_possession != null ? Number(Number(r.avg_possession).toFixed(1)) : null,
+        avg_xg: r.avg_xg != null ? Number(Number(r.avg_xg).toFixed(2)) : null,
+        avg_oppda: r.avg_oppda != null ? Number(Number(r.avg_oppda).toFixed(2)) : null,
+        avg_shot_conversion: r.avg_shot_conversion != null ? Number(Number(r.avg_shot_conversion).toFixed(1)) : null,
+        avg_pass_accuracy: r.avg_pass_accuracy != null ? Number(Number(r.avg_pass_accuracy).toFixed(1)) : null,
+        avg_shots: r.avg_shots != null ? Number(Number(r.avg_shots).toFixed(1)) : null,
+        avg_shots_on_target: r.avg_shots_on_target != null ? Number(Number(r.avg_shots_on_target).toFixed(1)) : null,
+        shots_on_target_pct: shotsOnTargetPct != null ? Number(shotsOnTargetPct.toFixed(1)) : null,
+        crossing_accuracy: crossesPct != null ? Number(crossesPct.toFixed(1)) : null,
+        avg_corners: r.avg_corners != null ? Number(Number(r.avg_corners).toFixed(1)) : null,
+        avg_ccc: r.avg_ccc != null ? Number(Number(r.avg_ccc).toFixed(1)) : null,
+        avg_final_third: r.avg_final_third != null ? Number(Number(r.avg_final_third).toFixed(1)) : null,
+        avg_fouls: r.avg_fouls != null ? Number(Number(r.avg_fouls).toFixed(1)) : null,
+        avg_offsides: r.avg_offsides != null ? Number(Number(r.avg_offsides).toFixed(1)) : null,
+        avg_woodwork: r.avg_woodwork != null ? Number(Number(r.avg_woodwork).toFixed(1)) : null,
+        penalties_scored: Number(r.penalties_scored) || 0,
+        penalties_won: Number(r.penalties_won) || 0,
+        own_goals: Number(r.own_goals) || 0,
+      };
+    });
+
+    res.json({ seasons });
   } catch (err: any) {
     res.status(500).json({ error: err.message });
   }

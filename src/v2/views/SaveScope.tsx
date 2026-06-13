@@ -2,7 +2,7 @@ import * as React from 'react';
 import { NavShell, type NavTab } from '../components/NavShell';
 import { useFetch } from '../hooks/useFetch';
 import type { Save } from '../types/api';
-import { Dashboard } from './Dashboard';
+import { HomeView } from './HomeView';
 import type { LeagueSnapshot, LeagueEntry } from './LeagueTableSection';
 import { MatchesList } from './MatchesList';
 import { MatchDetailSheet, type FullMatch } from './MatchDetailSheet';
@@ -289,7 +289,10 @@ export function SaveScope({
     name: string;
     position: string | null;
     shirtNumber?: number;
-    fallback: {
+    /** Optional — only the squad-list select path has the active-season
+     *  numbers ready. The Career Summary search path opens the profile
+     *  with the name only and lets /api/players/:name/seasons hydrate it. */
+    fallback?: {
       matches_played: number;
       goals: number;
       assists: number;
@@ -324,6 +327,20 @@ export function SaveScope({
     [shirtByName],
   );
   const handleClearPlayer = React.useCallback(() => setSelectedPlayer(null), []);
+
+  // Name-only entry point — used by the Career Summary player search, which
+  // only has a name to hand over. PlayerProfileSheet hydrates the rest from
+  // /api/players/:name/seasons, so a minimal stub is enough to open it.
+  const handleSelectPlayerByName = React.useCallback(
+    (name: string) => {
+      setSelectedPlayer({
+        name,
+        position: null,
+        shirtNumber: shirtByName[name],
+      });
+    },
+    [shirtByName],
+  );
 
   const [selectedTeam, setSelectedTeam] = React.useState<string | null>(null);
   const handleSelectTeam = React.useCallback(
@@ -407,7 +424,7 @@ export function SaveScope({
         onOpenSettings={onOpenSettings}
       >
         {tab === 'home' && (
-          <Dashboard
+          <HomeView
             saves={saves}
             activeSave={activeSave}
             onActiveSaveChange={onActiveSaveChange}
@@ -425,6 +442,7 @@ export function SaveScope({
             onUploadLeagueTable={() => setLeagueUploadOpen(true)}
             onEditLeagueEntry={setEditingEntry}
             onDeleteLeagueSnapshot={setDeletingSnapshotId}
+            onSelectPlayerByName={handleSelectPlayerByName}
           />
         )}
         {tab === 'matches' && (

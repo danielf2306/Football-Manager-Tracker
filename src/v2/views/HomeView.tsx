@@ -1,0 +1,118 @@
+import * as React from 'react';
+import type { Save } from '../types/api';
+import { useFetch } from '../hooks/useFetch';
+import { useHomeMode } from '../hooks/useHomeMode';
+import { HomeHero } from './HomeHero';
+import { CareerSummaryView } from './CareerSummaryView';
+import { Dashboard, type DashboardProps } from './Dashboard';
+
+/* ──────────────────────────────────────────────────────────────────────────
+   HomeView — the Home tab shell. Wraps the existing Dashboard with a
+   compact club hero + Season/All-Stats toggle, and swaps the body to
+   CareerSummaryView when the user picks the all-stats mode.
+
+   The mode persists per-save in useHomeMode. Career stats
+   (/api/saves/:id/stats) are fetched here so both the hero sub-line and
+   the All-Stats body share a single request.
+   ────────────────────────────────────────────────────────────────────── */
+
+type CareerStats = {
+  total_matches?: number;
+  wins?: number;
+  draws?: number;
+  losses?: number;
+  goals_for?: number;
+  goals_against?: number;
+  clean_sheets?: number;
+  season_count?: number;
+  trophies?: number;
+};
+
+export type HomeViewProps = DashboardProps & {
+  /** Always required from SaveScope — the home view is only mounted when
+   *  a save is active. Restated as required (Dashboard treats it as
+   *  optional) so we can render the hero unconditionally. */
+  activeSave: Save;
+  /** Career Summary search hands a player name up to SaveScope so the
+   *  shared PlayerProfileSheet can hydrate the rest. */
+  onSelectPlayerByName?: (name: string) => void;
+};
+
+export function HomeView(props: HomeViewProps) {
+  const { activeSave, stats, activeSeasonName, onSelectPlayerByName } = props;
+  const [mode, setMode] = useHomeMode(activeSave.id);
+
+  const { data: career, loading } = useFetch<CareerStats>(
+    `/api/saves/${activeSave.id}/stats`,
+    { persistKey: `career-stats:${activeSave.id}` },
+  );
+
+  const seasonSub = buildSeasonSub({
+    seasonName: activeSeasonName,
+    matchesPlayed: stats?.teamStats?.matches_played,
+  });
+  const allStatsSub = buildAllStatsSub(career);
+
+  return (
+    <div className="max-w-6xl mx-auto px-3 md:px-6 py-4 md:py-6">
+      <HomeHero
+        clubName={activeSave.team_name ?? activeSave.name}
+        initials={clubInitials(activeSave.team_name ?? activeSave.name)}
+        seasonSub={seasonSub}
+        allStatsSub={allStatsSub}
+        mode={mode}
+        onModeChange={setMode}
+      />
+
+      {mode === 'season' ? (
+        <Dashboard {...props} chromeless />
+      ) : (
+        <CareerSummaryView
+          saveId={activeSave.id}
+          teamName={activeSave.team_name}
+          career={career}
+          loading={loading}
+          onSelectPlayer={onSelectPlayerByName}
+        />
+      )}
+    </div>
+  );
+}
+
+function buildSeasonSub(args: {
+  seasonName: string | null | undefined;
+  matchesPlayed: number | undefined;
+}): string | null {
+  const bits: string[] = [];
+  if (args.seasonName) bits.push(args.seasonName);
+  if (args.matchesPlayed != null && args.matchesPlayed > 0) {
+    bits.push(`${args.matchesPlayed} matches`);
+  }
+  return bits.length > 0 ? bits.join(' · ') : null;
+}
+
+function buildAllStatsSub(career: CareerStats | null): string | null {
+  if (!career || !career.total_matches) return null;
+  const seasons = career.season_count ?? 0;
+  const trophies = career.trophies ?? 0;
+  const winRate =
+    career.total_matches > 0
+      ? ((career.wins ?? 0) / career.total_matches) * 100
+      : 0;
+  return [
+    `${seasons} ${seasons === 1 ? 'season' : 'seasons'}`,
+    `${trophies} ${trophies === 1 ? 'title' : 'titles'}`,
+    `${winRate.toFixed(1)}% win rate`,
+  ].join(' · ');
+}
+
+function clubInitials(name: string | null | undefined): string {
+  if (!name) return '?';
+  const words = name.split(/\s+/).filter(Boolean);
+  if (words.length === 1) return words[0].slice(0, 3).toUpperCase();
+  return words
+    .map((w) => w[0])
+    .join('')
+    .slice(0, 4)
+    .toUpperCase();
+}
