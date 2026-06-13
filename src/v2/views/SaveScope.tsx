@@ -1,5 +1,7 @@
 import * as React from 'react';
 import { NavShell, type NavTab } from '../components/NavShell';
+import { MissingDataBadge } from '../components/MissingDataBadge';
+import { MatchCountAnomalyBadge } from '../components/MatchCountAnomalyBadge';
 import { useFetch } from '../hooks/useFetch';
 import type { Save } from '../types/api';
 import { HomeView } from './HomeView';
@@ -440,6 +442,21 @@ export function SaveScope({
         onTabChange={switchTab}
         onBackToHome={onBackToHome}
         onOpenSettings={onOpenSettings}
+        headerActions={
+          <>
+            <MatchCountAnomalyBadge />
+            <MissingDataBadge
+              saveId={activeSave.id}
+              onSelectPlayer={(p) =>
+                setSelectedPlayer({
+                  name: p.name,
+                  position: p.position,
+                  shirtNumber: shirtByName[p.name],
+                })
+              }
+            />
+          </>
+        }
       >
         {tab === 'home' && (
           <HomeView

@@ -29,7 +29,6 @@ applyStoredTheme();
    ────────────────────────────────────────────────────────────────────── */
 
 const ACTIVE_SAVE_KEY = 'fm-v10-active-save';
-const ENTERED_KEY = 'fm-v10-entered-save';
 
 type Level = 'savesHome' | 'landing' | 'scope';
 
@@ -43,19 +42,14 @@ function readStoredSaveId(): number | null {
   }
 }
 
-function readEntered(saveId: number | null): boolean {
-  if (saveId === null) return false;
-  try {
-    return localStorage.getItem(ENTERED_KEY) === String(saveId);
-  } catch {
-    return false;
-  }
-}
-
 export default function AppV2() {
   const { data: saves, loading, error, refetch: refetchSaves } = useFetch<Save[]>('/api/saves');
   const [activeSaveId, setActiveSaveId] = React.useState<number | null>(readStoredSaveId);
-  const [entered, setEntered] = React.useState<boolean>(() => readEntered(readStoredSaveId()));
+  // "Entered" is intentionally NOT persisted — a hard refresh on any
+  // in-save tab returns the user to the SaveLanding splash for the active
+  // save. This matches V9's behaviour and gives every reload a calm,
+  // hero-card entry point instead of dropping straight into stats.
+  const [entered, setEntered] = React.useState<boolean>(false);
   // True only after the user explicitly taps "My Saves". Reset by picking
   // a save or by entering the dashboard — landing is the default state.
   const [showingSavesGrid, setShowingSavesGrid] = React.useState(false);
@@ -69,13 +63,11 @@ export default function AppV2() {
     }
   }, []);
 
-  const persistEntered = React.useCallback((id: number | null) => {
-    try {
-      if (id === null) localStorage.removeItem(ENTERED_KEY);
-      else localStorage.setItem(ENTERED_KEY, String(id));
-    } catch {
-      /* ignore */
-    }
+  // Kept for source compatibility — the persisted "entered" flag was
+  // removed in favour of the Refresh → Landing behaviour above, so this
+  // is a no-op. Removing all the callers below would inflate the diff.
+  const persistEntered = React.useCallback((_id: number | null) => {
+    /* no-op: entered is now session-only */
   }, []);
 
   const pickSave = React.useCallback(

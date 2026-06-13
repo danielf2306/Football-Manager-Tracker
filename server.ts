@@ -3767,6 +3767,56 @@ app.get('/api/admin/match-count-anomalies', async (_req, res) => {
   }
 });
 
+// Players who appear in any match within this save but are missing key
+// metadata — position, shirt number, birth date, or transfer history. Drives
+// the top-bar "!" alert on V10. Retired players are excluded since their
+// record is already considered closed.
+app.get('/api/saves/:saveId/players-missing-data', async (req, res) => {
+  const saveId = Number(req.params.saveId);
+  if (!Number.isInteger(saveId)) return res.status(400).json({ error: 'Invalid saveId' });
+  try {
+    const rows: any[] = await db.all(`
+      SELECT p.id, p.name, p.position, p.shirt_number, p.birth_date,
+        CAST(COUNT(DISTINCT mps.match_id) AS INTEGER) AS apps,
+        CAST(COALESCE(SUM(mps.goals), 0) AS INTEGER) AS goals,
+        CAST(COALESCE(SUM(mps.assists), 0) AS INTEGER) AS assists,
+        CAST((SELECT COUNT(*) FROM player_transfers pt WHERE pt.player_id = p.id) AS INTEGER) AS transfer_count
+      FROM players p
+      JOIN match_player_stats mps ON mps.player_id = p.id
+      JOIN matches m ON m.id = mps.match_id
+      JOIN seasons se ON se.id = m.season_id
+      JOIN tenures t ON t.id = se.tenure_id
+      WHERE t.save_id = ? AND COALESCE(p.retired, 0) = 0
+      GROUP BY p.id, p.name, p.position, p.shirt_number, p.birth_date
+    `, saveId);
+    const players = rows
+      .map((r: any) => ({
+        id: r.id,
+        name: r.name,
+        position: r.position ?? null,
+        shirt_number: r.shirt_number ?? null,
+        birth_date: r.birth_date ?? null,
+        apps: Number(r.apps) || 0,
+        goals: Number(r.goals) || 0,
+        assists: Number(r.assists) || 0,
+        transfer_count: Number(r.transfer_count) || 0,
+      }))
+      .map((p) => {
+        const missing: string[] = [];
+        if (!p.position) missing.push('position');
+        if (p.shirt_number == null) missing.push('shirt');
+        if (!p.birth_date) missing.push('birthDate');
+        if (p.transfer_count === 0) missing.push('transfers');
+        return { ...p, missing };
+      })
+      .filter((p) => p.missing.length > 0)
+      .sort((a, b) => b.apps - a.apps || a.name.localeCompare(b.name));
+    res.json({ players });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 // Admin: initialize the full schema on the Neon PostgreSQL database.
 // Safe to run on an empty or existing DB — all statements use IF NOT EXISTS.
 // Must be called before any sync/push when pointing at a fresh Neon project.
