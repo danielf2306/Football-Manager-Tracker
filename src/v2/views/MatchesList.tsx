@@ -23,9 +23,19 @@ export type MatchesListProps = {
   matches: MatchRow[];
   onSelect: (matchId: number) => void;
   onUpload?: () => void;
+  /** Opens the manual match-entry sheet (no OCR). */
+  onAddManually?: () => void;
+  /** Active season id — drives the "Download CSV" link. Hidden when null. */
+  seasonId?: number | null;
 };
 
-export function MatchesList({ matches, onSelect, onUpload }: MatchesListProps) {
+export function MatchesList({
+  matches,
+  onSelect,
+  onUpload,
+  onAddManually,
+  seasonId,
+}: MatchesListProps) {
   const [filter, setFilter] = React.useState<string>('All');
 
   const competitions = React.useMemo(() => {
@@ -48,7 +58,7 @@ export function MatchesList({ matches, onSelect, onUpload }: MatchesListProps) {
   if (matches.length === 0) {
     return (
       <div className="max-w-6xl mx-auto px-3 md:px-6 py-4 md:py-6 relative">
-        {onUpload && <UploadFab onClick={onUpload} />}
+        <FabStack onUpload={onUpload} onAddManually={onAddManually} />
         <KpiTile>
           <EmptyState
             icon={<span>⚽</span>}
@@ -73,21 +83,34 @@ export function MatchesList({ matches, onSelect, onUpload }: MatchesListProps) {
 
   return (
     <div className="max-w-6xl mx-auto px-3 md:px-6 py-4 md:py-6 relative">
-      {onUpload && <UploadFab onClick={onUpload} />}
-      {competitions.length > 2 && (
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-3 -mx-4 px-4 md:mx-0 md:px-0">
-          {competitions.map((c) => (
-            <Chip
-              key={c}
-              active={c === filter}
-              onClick={() => setFilter(c)}
-              className="whitespace-nowrap"
-            >
-              {c}
-            </Chip>
-          ))}
-        </div>
-      )}
+      <FabStack onUpload={onUpload} onAddManually={onAddManually} />
+      <div className="flex items-center justify-between gap-3 pb-3">
+        {competitions.length > 2 ? (
+          <div className="flex-1 flex items-center gap-1.5 overflow-x-auto -mx-4 px-4 md:mx-0 md:px-0">
+            {competitions.map((c) => (
+              <Chip
+                key={c}
+                active={c === filter}
+                onClick={() => setFilter(c)}
+                className="whitespace-nowrap"
+              >
+                {c}
+              </Chip>
+            ))}
+          </div>
+        ) : (
+          <div className="flex-1" />
+        )}
+        {seasonId != null && (
+          <a
+            href={`/api/seasons/${seasonId}/export.csv`}
+            title="Download every match in this season as CSV"
+            className="shrink-0 text-[10px] uppercase tracking-widest font-semibold text-gray-400 hover:text-white border border-[#1f2030] hover:border-[#2a2a3a] rounded px-2 py-1"
+          >
+            ⬇ CSV
+          </a>
+        )}
+      </div>
 
       <div className="space-y-5">
         {groups.map(([monthLabel, items]) => (
@@ -198,15 +221,37 @@ function formatDate(iso: string): string {
   return `${m[3]}/${m[2]}/${m[1].slice(2)}`;
 }
 
-function UploadFab({ onClick }: { onClick: () => void }) {
+function FabStack({
+  onUpload,
+  onAddManually,
+}: {
+  onUpload?: () => void;
+  onAddManually?: () => void;
+}) {
+  if (!onUpload && !onAddManually) return null;
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-label="Upload match screenshots"
-      className="fixed bottom-20 right-4 md:bottom-6 md:right-6 z-30 w-14 h-14 rounded-full team-bg text-white text-2xl font-bold shadow-lg shadow-black/40 hover:scale-105 active:scale-95 transition-transform"
-    >
-      +
-    </button>
+    <div className="fixed bottom-20 right-4 md:bottom-6 md:right-6 z-30 flex flex-col items-end gap-2">
+      {onAddManually && (
+        <button
+          type="button"
+          onClick={onAddManually}
+          aria-label="Add match manually"
+          title="Add match manually"
+          className="w-11 h-11 rounded-full bg-[#12121c] border border-[#1f2030] text-gray-300 text-lg shadow-lg shadow-black/40 hover:text-white hover:border-[#2a2a3a] active:scale-95 transition-transform"
+        >
+          ✎
+        </button>
+      )}
+      {onUpload && (
+        <button
+          type="button"
+          onClick={onUpload}
+          aria-label="Upload match screenshots"
+          className="w-14 h-14 rounded-full team-bg text-white text-2xl font-bold shadow-lg shadow-black/40 hover:scale-105 active:scale-95 transition-transform"
+        >
+          +
+        </button>
+      )}
+    </div>
   );
 }

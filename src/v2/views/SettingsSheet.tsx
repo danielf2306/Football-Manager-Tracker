@@ -40,9 +40,19 @@ export function applyStoredTheme(): void {
 export type SettingsSheetProps = {
   open: boolean;
   onClose: () => void;
+  /** When set, the Export section surfaces a JSON save-backup button.
+   *  CSV export of a single season lives in the Matches tab header
+   *  since it's intrinsically season-scoped. */
+  activeSaveId?: number | null;
+  activeSaveName?: string | null;
 };
 
-export function SettingsSheet({ open, onClose }: SettingsSheetProps) {
+export function SettingsSheet({
+  open,
+  onClose,
+  activeSaveId,
+  activeSaveName,
+}: SettingsSheetProps) {
   const [theme, setTheme] = React.useState<Theme>(() => readTheme());
   const [cleared, setCleared] = React.useState(false);
 
@@ -111,6 +121,33 @@ export function SettingsSheet({ open, onClose }: SettingsSheetProps) {
             />
           </div>
         </section>
+
+        {activeSaveId != null && (
+          <section>
+            <LabelTiny className="mb-2">Export</LabelTiny>
+            <div className="rounded-lg bg-[#0a0a15] border border-[#1f2030] p-3 space-y-3">
+              <div>
+                <p className="text-sm text-white font-semibold">
+                  Save backup (JSON)
+                </p>
+                <p className="text-[11px] text-gray-500 mt-0.5">
+                  Full snapshot of{' '}
+                  <span className="text-white">{activeSaveName ?? 'this save'}</span> —
+                  seasons, matches, players, Hall of Fame, league tables.
+                </p>
+              </div>
+              <a
+                href={`/api/saves/${activeSaveId}/export`}
+                className="block w-full text-center px-3 py-2 rounded-md team-bg text-sm text-white font-semibold"
+              >
+                Download JSON
+              </a>
+              <p className="text-[10px] text-gray-500 border-t border-[#1f2030] pt-2">
+                For per-season CSV matches, use the ⬇ link on the Matches tab.
+              </p>
+            </div>
+          </section>
+        )}
 
         <section>
           <LabelTiny className="mb-2">Maintenance</LabelTiny>

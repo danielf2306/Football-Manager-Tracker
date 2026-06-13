@@ -202,7 +202,12 @@ export default function AppV2() {
           />
         )}
 
-          <SettingsSheet open={settingsOpen} onClose={() => setSettingsOpen(false)} />
+          <SettingsSheet
+            open={settingsOpen}
+            onClose={() => setSettingsOpen(false)}
+            activeSaveId={landingSave?.id ?? null}
+            activeSaveName={landingSave?.team_name ?? landingSave?.name ?? null}
+          />
         </div>
       </ToastProvider>
     </ThemeProvider>

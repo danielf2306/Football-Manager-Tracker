@@ -4946,6 +4946,100 @@ app.post('/api/matches/bulk-delete', async (req, res) => {
   }
 });
 
+// Manually create a match without going through OCR. Used by V10's
+// AddMatchSheet for the case where the user wants to enter a match by
+// hand (e.g. correcting a missed game, recording a historical fixture).
+// Required: opponent, competition, goals_for, goals_against, venue.
+// Everything else is optional and defaults to 0 / null.
+app.post('/api/seasons/:seasonId/matches', async (req, res) => {
+  const seasonId = Number(req.params.seasonId);
+  if (!Number.isInteger(seasonId)) return res.status(400).json({ error: 'Invalid seasonId' });
+  const {
+    opponent, competition, match_date,
+    goals_for, goals_against, venue,
+    possession, xg, oppda, shot_conversion,
+    total_shots, shots_on_target,
+    corners, fouls, offsides,
+    pass_accuracy, clear_cut_chances, woodwork, final_third_passes,
+    crosses_completed, crosses_total,
+    penalties_won, penalties_scored, own_goals,
+    opponent_manager, opponent_formation,
+  } = req.body || {};
+  const stadium = normalizeStadium(req.body?.stadium);
+  if (!opponent || !competition) {
+    return res.status(400).json({ error: 'opponent and competition are required' });
+  }
+  if (goals_for == null || goals_against == null) {
+    return res.status(400).json({ error: 'goals_for and goals_against are required' });
+  }
+  try {
+    const result = await db.run(`
+      INSERT INTO matches (
+        season_id, opponent, competition, match_date,
+        goals_for, goals_against, venue,
+        possession, xg, oppda, shot_conversion,
+        total_shots, shots_on_target,
+        corners, fouls, offsides,
+        pass_accuracy, clear_cut_chances, woodwork, final_third_passes,
+        crosses_completed, crosses_total,
+        penalties_won, penalties_scored, own_goals,
+        opponent_manager, opponent_formation, stadium
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `,
+      seasonId, opponent, competition, match_date || null,
+      Number(goals_for) || 0, Number(goals_against) || 0, venue || 'home',
+      Number(possession) || 0, Number(xg) || 0, Number(oppda) || 0, Number(shot_conversion) || 0,
+      Number(total_shots) || 0, Number(shots_on_target) || 0,
+      Number(corners) || 0, Number(fouls) || 0, Number(offsides) || 0,
+      Number(pass_accuracy) || 0, Number(clear_cut_chances) || 0, Number(woodwork) || 0, Number(final_third_passes) || 0,
+      Number(crosses_completed) || 0, Number(crosses_total) || 0,
+      Number(penalties_won) || 0, Number(penalties_scored) || 0, Number(own_goals) || 0,
+      opponent_manager || null, opponent_formation || null, stadium || null,
+    );
+    res.json({ matchId: result.lastInsertRowid, ok: true });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// CSV export of a season's matches — drives the V10 Matches "Download
+// CSV" link. One row per match, all numeric stats included.
+app.get('/api/seasons/:seasonId/export.csv', async (req, res) => {
+  const seasonId = Number(req.params.seasonId);
+  if (!Number.isInteger(seasonId)) return res.status(400).send('Invalid seasonId');
+  try {
+    const season = await db.get('SELECT * FROM seasons WHERE id = ?', seasonId) as any;
+    if (!season) return res.status(404).send('Season not found');
+    const matches = await db.all(`
+      SELECT * FROM matches WHERE season_id = ? ORDER BY match_date NULLS LAST, id
+    `, seasonId) as any[];
+    const cols = [
+      'id', 'match_date', 'opponent', 'competition', 'venue', 'stadium',
+      'goals_for', 'goals_against', 'possession', 'xg', 'oppda', 'shot_conversion',
+      'total_shots', 'shots_on_target', 'corners', 'fouls', 'offsides',
+      'pass_accuracy', 'clear_cut_chances', 'woodwork', 'final_third_passes',
+      'penalties_won', 'penalties_scored', 'own_goals',
+      'opponent_manager', 'opponent_formation',
+    ];
+    const escape = (v: any): string => {
+      if (v == null) return '';
+      const s = String(v);
+      if (/[",\n]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
+      return s;
+    };
+    const lines = [cols.join(',')];
+    for (const m of matches) {
+      lines.push(cols.map((c) => escape(m[c])).join(','));
+    }
+    const filename = `fm_${(season.name || 'season').replace(/\s+/g, '_')}_${new Date().toISOString().slice(0, 10)}.csv`;
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+    res.send(lines.join('\n'));
+  } catch (err: any) {
+    res.status(500).send(err.message);
+  }
+});
+
 // Update season properties (team_name, team_color)
 app.put('/api/seasons/:id', async (req, res) => {
   const { name, team_name, team_color, league_name } = req.body;
