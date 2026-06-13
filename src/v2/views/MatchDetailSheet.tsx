@@ -208,11 +208,12 @@ function MatchDetailBody({
 
   const events = (match.goal_events ?? []).slice().sort((a, b) => a.minute - b.minute);
 
-  const topPerformers = React.useMemo(() => {
+  // Every player who featured, best-rated first — the full squad, not a top-5
+  // slice (the old cap hid most of the lineup on the match page).
+  const squad = React.useMemo(() => {
     return (match.player_stats ?? [])
       .slice()
-      .sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0))
-      .slice(0, 5);
+      .sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0));
   }, [match.player_stats]);
 
   return (
@@ -264,12 +265,12 @@ function MatchDetailBody({
         </section>
       )}
 
-      {/* Top performers */}
-      {topPerformers.length > 0 && (
+      {/* Squad — everyone who played */}
+      {squad.length > 0 && (
         <section>
-          <LabelTiny className="mb-2">Top performers</LabelTiny>
+          <LabelTiny className="mb-2">Squad ({squad.length})</LabelTiny>
           <ul className="space-y-1.5">
-            {topPerformers.map((p) => (
+            {squad.map((p) => (
               <PlayerRow key={p.player_id} player={p} />
             ))}
           </ul>

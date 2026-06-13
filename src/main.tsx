@@ -1,9 +1,21 @@
-import React, {StrictMode} from 'react';
+import React, {StrictMode, Suspense, lazy} from 'react';
 import {createRoot} from 'react-dom/client';
-import App from './App.tsx';
-import AppV2 from './v2/AppV2';
 import { VersionPicker, VersionSwitcher, resolveVersion } from './VersionPicker';
 import './index.css';
+
+// V9 (legacy App.tsx, ~1.2 MB) and V10 (the src/v2 redesign) are two complete,
+// independent apps. Loading them lazily means a visitor only downloads the one
+// they actually pick — not both — which roughly halves the initial JS.
+const App = lazy(() => import('./App.tsx'));
+const AppV2 = lazy(() => import('./v2/AppV2'));
+
+function VersionLoading() {
+  return (
+    <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#07070d', color: '#6b7280', fontFamily: 'system-ui, sans-serif', fontSize: '0.8rem' }}>
+      Loading…
+    </div>
+  );
+}
 
 // Users pick between Version 9 (legacy) and Version 10 (redesign beta) on
 // first visit; the choice is persisted in localStorage. `?v=9` / `?v=10`
@@ -122,19 +134,20 @@ class ErrorBoundary extends React.Component<{ children: React.ReactNode }, Error
 
 function Root() {
   if (version === null) return <VersionPicker />;
-  if (version === '10') {
-    return (
-      <>
-        <AppV2 />
-        <VersionSwitcher current="10" />
-      </>
-    );
-  }
   return (
-    <>
-      <App />
-      <VersionSwitcher current="9" />
-    </>
+    <Suspense fallback={<VersionLoading />}>
+      {version === '10' ? (
+        <>
+          <AppV2 />
+          <VersionSwitcher current="10" />
+        </>
+      ) : (
+        <>
+          <App />
+          <VersionSwitcher current="9" />
+        </>
+      )}
+    </Suspense>
   );
 }
 
