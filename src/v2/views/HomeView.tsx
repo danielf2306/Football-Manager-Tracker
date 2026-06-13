@@ -104,6 +104,7 @@ export function HomeView(props: HomeViewProps) {
           onSelectSeason={handleJump}
           onSelectTeam={onSelectTeam}
           onGoToMatches={handleGoToMatches}
+          onSelectMatch={props.onSelectMatch}
         />
       )}
     </div>

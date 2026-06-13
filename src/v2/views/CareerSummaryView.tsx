@@ -7,6 +7,11 @@ import {
   AdvancedStatPerSeasonSheet,
   type AdvancedMetricKey,
 } from './AdvancedStatPerSeasonSheet';
+import {
+  StatPerSeasonSheet,
+  type StatPerSeasonRow,
+} from './StatPerSeasonSheet';
+import { StreakMatchesSheet, type StreakMatch } from './StreakMatchesSheet';
 
 /* ──────────────────────────────────────────────────────────────────────────
    CareerSummaryView — the All-Stats body of the Home tab.
@@ -76,10 +81,24 @@ type SeasonCardRow = {
   losses: number;
   goals_for: number;
   goals_against: number;
+  clean_sheets: number;
   league_points: number;
   league_name: string | null;
   trophies: Array<{ competition: string; result: string }>;
   net_spend: number | null;
+};
+
+type StreakMatchesBlock = {
+  current_win?: StreakMatch[];
+  current_league_win?: StreakMatch[];
+  current_unbeaten?: StreakMatch[];
+  current_scoring?: StreakMatch[];
+  current_clean_sheet?: StreakMatch[];
+  best_win?: StreakMatch[];
+  best_league_win?: StreakMatch[];
+  best_unbeaten?: StreakMatch[];
+  best_scoring?: StreakMatch[];
+  best_clean_sheet?: StreakMatch[];
 };
 
 type LeaderboardPlayer = {
@@ -138,6 +157,7 @@ type CareerRecordsResponse = {
   streaks?: {
     current?: { win?: number; league_win?: number; unbeaten?: number; scoring?: number; clean_sheet?: number };
     best?: { win?: number; league_win?: number; unbeaten?: number; scoring?: number; clean_sheet?: number };
+    matches?: StreakMatchesBlock;
     best_player_scoring?: { player_name: string; matches: number; goals: number } | null;
   };
   leaguePpm?: {
@@ -182,7 +202,31 @@ export type CareerSummaryViewProps = {
   onSelectTeam?: (teamName: string) => void;
   /** Tap a By-competition row → switch to the Matches tab. */
   onGoToMatches?: () => void;
+  /** Tap a match in a streak/headline drill-down → open MatchDetailSheet. */
+  onSelectMatch?: (matchId: number) => void;
 };
+
+type HeadlineKey =
+  | 'matches'
+  | 'wins'
+  | 'draws'
+  | 'losses'
+  | 'goals_for'
+  | 'goals_against'
+  | 'clean_sheets'
+  | 'win_rate';
+
+type StreakKey =
+  | 'current_win'
+  | 'current_league_win'
+  | 'current_unbeaten'
+  | 'current_scoring'
+  | 'current_clean_sheet'
+  | 'best_win'
+  | 'best_league_win'
+  | 'best_unbeaten'
+  | 'best_scoring'
+  | 'best_clean_sheet';
 
 export function CareerSummaryView({
   saveId,
@@ -193,7 +237,10 @@ export function CareerSummaryView({
   onSelectSeason,
   onSelectTeam,
   onGoToMatches,
+  onSelectMatch,
 }: CareerSummaryViewProps) {
+  const [headlineKey, setHeadlineKey] = React.useState<HeadlineKey | null>(null);
+  const [streakKey, setStreakKey] = React.useState<StreakKey | null>(null);
   const hofUrl = teamName
     ? `/api/hall-of-fame/${encodeURIComponent(teamName)}?saveId=${saveId}`
     : null;
@@ -236,7 +283,11 @@ export function CareerSummaryView({
 
   return (
     <div className="space-y-4 md:space-y-5">
-      <HeadlineGrid career={career} winRate={winRate} />
+      <HeadlineGrid
+        career={career}
+        winRate={winRate}
+        onSelect={setHeadlineKey}
+      />
       <AdvancedStatsSection
         saveId={saveId}
         advanced={career.advanced ?? null}
@@ -258,7 +309,9 @@ export function CareerSummaryView({
           onTap={onGoToMatches}
         />
       )}
-      {records?.streaks && <StreaksSection data={records.streaks} />}
+      {records?.streaks && (
+        <StreaksSection data={records.streaks} onSelect={setStreakKey} />
+      )}
       {records?.leaderboards && records.leaderboards.total_players > 0 && (
         <LeaderboardsSection
           data={records.leaderboards}
@@ -294,7 +347,131 @@ export function CareerSummaryView({
       {records?.stadiums && records.stadiums.all.length > 0 && (
         <StadiumsSection data={records.stadiums} />
       )}
+
+      <HeadlineDetailSheet
+        statKey={headlineKey}
+        seasons={records?.seasons ?? []}
+        onClose={() => setHeadlineKey(null)}
+        onSelectSeason={onSelectSeason}
+      />
+      <StreakDetailSheet
+        streakKey={streakKey}
+        matches={records?.streaks?.matches ?? null}
+        onClose={() => setStreakKey(null)}
+        onSelectMatch={onSelectMatch}
+      />
     </div>
+  );
+}
+
+/* ─── Headline drill-down ─────────────────────────────────────────────── */
+
+const HEADLINE_LABELS: Record<HeadlineKey, string> = {
+  matches: 'Matches',
+  wins: 'Wins',
+  draws: 'Drawn',
+  losses: 'Lost',
+  goals_for: 'Goals for',
+  goals_against: 'Goals against',
+  clean_sheets: 'Clean sheets',
+  win_rate: 'Win rate',
+};
+
+function headlineValueForSeason(key: HeadlineKey, s: SeasonCardRow): React.ReactNode {
+  switch (key) {
+    case 'matches':
+      return s.played;
+    case 'wins':
+      return s.wins;
+    case 'draws':
+      return s.draws;
+    case 'losses':
+      return s.losses;
+    case 'goals_for':
+      return s.goals_for;
+    case 'goals_against':
+      return s.goals_against;
+    case 'clean_sheets':
+      return s.clean_sheets;
+    case 'win_rate':
+      return s.played > 0 ? `${((s.wins / s.played) * 100).toFixed(1)}%` : '0.0%';
+  }
+}
+
+function HeadlineDetailSheet({
+  statKey,
+  seasons,
+  onClose,
+  onSelectSeason,
+}: {
+  statKey: HeadlineKey | null;
+  seasons: SeasonCardRow[];
+  onClose: () => void;
+  onSelectSeason?: (seasonId: number) => void;
+}) {
+  const rows: StatPerSeasonRow[] = React.useMemo(() => {
+    if (!statKey) return [];
+    return seasons.map((s) => ({
+      key: s.season_id,
+      label: s.season_name,
+      sub: `${s.played} ${s.played === 1 ? 'match' : 'matches'}`,
+      value: headlineValueForSeason(statKey, s),
+      highlight:
+        statKey === 'wins' ||
+        statKey === 'clean_sheets' ||
+        statKey === 'win_rate' ||
+        statKey === 'goals_for',
+      onSelect: onSelectSeason ? () => onSelectSeason(s.season_id) : undefined,
+    }));
+  }, [statKey, seasons, onSelectSeason]);
+  return (
+    <StatPerSeasonSheet
+      open={statKey !== null}
+      title={statKey ? HEADLINE_LABELS[statKey] : ''}
+      rows={rows}
+      onClose={onClose}
+    />
+  );
+}
+
+/* ─── Streak drill-down ───────────────────────────────────────────────── */
+
+const STREAK_LABELS: Record<StreakKey, { title: string; description: string }> = {
+  current_win: { title: 'Current win streak', description: 'Most recent consecutive wins' },
+  current_league_win: { title: 'Current league win streak', description: 'Most recent league-only wins' },
+  current_unbeaten: { title: 'Current unbeaten streak', description: 'Most recent wins + draws' },
+  current_scoring: { title: 'Current scoring run', description: 'Most recent matches where we scored' },
+  current_clean_sheet: { title: 'Current clean-sheet streak', description: 'Most recent matches without conceding' },
+  best_win: { title: 'Best win streak', description: 'Longest run of consecutive wins' },
+  best_league_win: { title: 'Best league win streak', description: 'Longest league-only winning run' },
+  best_unbeaten: { title: 'Best unbeaten streak', description: 'Longest run without a loss' },
+  best_scoring: { title: 'Best scoring run', description: 'Longest run scoring in every match' },
+  best_clean_sheet: { title: 'Best clean-sheet streak', description: 'Longest run without conceding' },
+};
+
+function StreakDetailSheet({
+  streakKey,
+  matches,
+  onClose,
+  onSelectMatch,
+}: {
+  streakKey: StreakKey | null;
+  matches: StreakMatchesBlock | null;
+  onClose: () => void;
+  onSelectMatch?: (matchId: number) => void;
+}) {
+  const open = streakKey !== null;
+  const label = streakKey ? STREAK_LABELS[streakKey] : null;
+  const list = streakKey && matches ? (matches[streakKey] ?? []) : [];
+  return (
+    <StreakMatchesSheet
+      open={open}
+      title={label?.title ?? ''}
+      description={label?.description}
+      matches={list}
+      onClose={onClose}
+      onSelectMatch={onSelectMatch}
+    />
   );
 }
 
@@ -303,29 +480,64 @@ export function CareerSummaryView({
 function HeadlineGrid({
   career,
   winRate,
+  onSelect,
 }: {
   career: CareerStats;
   winRate: string;
+  onSelect?: (key: HeadlineKey) => void;
 }) {
   return (
     <section>
       <LabelTiny className="mb-2">Headline</LabelTiny>
       <div className="grid grid-cols-2 gap-2 mb-2">
-        <BigTile label="Matches" value={career.total_matches ?? 0} />
-        <BigTile label="Wins" value={career.wins ?? 0} tone="team" />
+        <BigTile
+          label="Matches"
+          value={career.total_matches ?? 0}
+          onClick={onSelect ? () => onSelect('matches') : undefined}
+        />
+        <BigTile
+          label="Wins"
+          value={career.wins ?? 0}
+          tone="team"
+          onClick={onSelect ? () => onSelect('wins') : undefined}
+        />
       </div>
       <div className="grid grid-cols-4 gap-2 mb-2">
-        <SmallTile label="Drawn" value={career.draws ?? 0} />
-        <SmallTile label="Lost" value={career.losses ?? 0} tone="loss" />
-        <SmallTile label="CS" value={career.clean_sheets ?? 0} tone="team" />
-        <SmallTile label="Win %" value={winRate} tone="team" />
+        <SmallTile
+          label="Drawn"
+          value={career.draws ?? 0}
+          onClick={onSelect ? () => onSelect('draws') : undefined}
+        />
+        <SmallTile
+          label="Lost"
+          value={career.losses ?? 0}
+          tone="loss"
+          onClick={onSelect ? () => onSelect('losses') : undefined}
+        />
+        <SmallTile
+          label="CS"
+          value={career.clean_sheets ?? 0}
+          tone="team"
+          onClick={onSelect ? () => onSelect('clean_sheets') : undefined}
+        />
+        <SmallTile
+          label="Win %"
+          value={winRate}
+          tone="team"
+          onClick={onSelect ? () => onSelect('win_rate') : undefined}
+        />
       </div>
       <div className="grid grid-cols-2 gap-2">
-        <BigTile label="Goals for" value={career.goals_for ?? 0} />
+        <BigTile
+          label="Goals for"
+          value={career.goals_for ?? 0}
+          onClick={onSelect ? () => onSelect('goals_for') : undefined}
+        />
         <BigTile
           label="Goals against"
           value={career.goals_against ?? 0}
           tone="loss"
+          onClick={onSelect ? () => onSelect('goals_against') : undefined}
         />
       </div>
     </section>
@@ -336,13 +548,15 @@ function BigTile({
   label,
   value,
   tone = 'default',
+  onClick,
 }: {
   label: string;
   value: React.ReactNode;
   tone?: 'default' | 'team' | 'loss';
+  onClick?: () => void;
 }) {
-  return (
-    <KpiTile>
+  const inner = (
+    <>
       <p className="text-[10px] text-gray-500 uppercase tracking-widest">
         {label}
       </p>
@@ -358,6 +572,17 @@ function BigTile({
       >
         {value}
       </p>
+    </>
+  );
+  return (
+    <KpiTile
+      role={onClick ? 'button' : undefined}
+      tabIndex={onClick ? 0 : undefined}
+      onClick={onClick}
+      onKeyDown={onClick ? (e) => (e.key === 'Enter' ? onClick() : undefined) : undefined}
+      className={onClick ? 'cursor-pointer hover:border-[#2a2a3a] transition-colors' : ''}
+    >
+      {inner}
     </KpiTile>
   );
 }
@@ -366,13 +591,15 @@ function SmallTile({
   label,
   value,
   tone = 'default',
+  onClick,
 }: {
   label: string;
   value: React.ReactNode;
   tone?: 'default' | 'team' | 'loss';
+  onClick?: () => void;
 }) {
-  return (
-    <KpiTile className="text-center !p-2">
+  const inner = (
+    <>
       <p className="text-[9px] text-gray-500 uppercase tracking-widest">
         {label}
       </p>
@@ -388,6 +615,20 @@ function SmallTile({
       >
         {value}
       </p>
+    </>
+  );
+  return (
+    <KpiTile
+      role={onClick ? 'button' : undefined}
+      tabIndex={onClick ? 0 : undefined}
+      onClick={onClick}
+      onKeyDown={onClick ? (e) => (e.key === 'Enter' ? onClick() : undefined) : undefined}
+      className={
+        'text-center !p-2 ' +
+        (onClick ? 'cursor-pointer hover:border-[#2a2a3a] transition-colors' : '')
+      }
+    >
+      {inner}
     </KpiTile>
   );
 }
@@ -891,8 +1132,10 @@ type StreakRow = {
 
 function StreaksSection({
   data,
+  onSelect,
 }: {
   data: NonNullable<CareerRecordsResponse['streaks']>;
+  onSelect?: (key: StreakKey) => void;
 }) {
   const [expanded, setExpanded] = React.useState(false);
   const current = data.current ?? {};
@@ -953,35 +1196,66 @@ function StreaksSection({
       </div>
       <KpiTile noPadding className="overflow-hidden">
         <ul className="divide-y divide-[#1f2030]">
-          {visible.map((row) => (
-            <li
-              key={row.key}
-              className="flex items-center justify-between gap-3 px-3 py-3"
-            >
-              <div className="min-w-0">
-                <p className="text-sm text-white font-semibold truncate">
-                  {row.label}
-                </p>
-                <p className="text-[10px] text-gray-500 truncate">
-                  {row.sub ??
-                    (row.current > 0 ? 'Running' : 'No active streak')}
-                </p>
-              </div>
-              <div className="shrink-0 text-right">
-                <p
-                  className={
-                    'text-lg font-bold tabular-nums ' +
-                    (row.current > 0 ? 'team-text' : 'text-white')
-                  }
-                >
-                  {row.current}
-                  <span className="text-[10px] text-gray-500 font-normal ml-1">
-                    / {row.best} best
-                  </span>
-                </p>
-              </div>
-            </li>
-          ))}
+          {visible.map((row) => {
+            // Player-scoring streak doesn't ship with a per-match list yet
+            // (it's a player aggregate, not a team streak), so the row is
+            // read-only. Everything else opens the matches that compose it.
+            const targetKey: StreakKey | null =
+              row.key === 'player_scoring'
+                ? null
+                : row.current > 0
+                  ? (`current_${row.key}` as StreakKey)
+                  : (`best_${row.key}` as StreakKey);
+            const handleTap =
+              targetKey && onSelect ? () => onSelect(targetKey) : undefined;
+            const inner = (
+              <>
+                <div className="min-w-0">
+                  <p className="text-sm text-white font-semibold truncate">
+                    {row.label}
+                  </p>
+                  <p className="text-[10px] text-gray-500 truncate">
+                    {row.sub ??
+                      (row.current > 0 ? 'Running' : 'No active streak')}
+                  </p>
+                </div>
+                <div className="shrink-0 text-right">
+                  <p
+                    className={
+                      'text-lg font-bold tabular-nums ' +
+                      (row.current > 0 ? 'team-text' : 'text-white')
+                    }
+                  >
+                    {row.current}
+                    <span className="text-[10px] text-gray-500 font-normal ml-1">
+                      / {row.best} best
+                    </span>
+                  </p>
+                </div>
+              </>
+            );
+            if (handleTap) {
+              return (
+                <li key={row.key}>
+                  <button
+                    type="button"
+                    onClick={handleTap}
+                    className="w-full flex items-center justify-between gap-3 px-3 py-3 text-left hover:bg-white/[0.02] transition-colors"
+                  >
+                    {inner}
+                  </button>
+                </li>
+              );
+            }
+            return (
+              <li
+                key={row.key}
+                className="flex items-center justify-between gap-3 px-3 py-3"
+              >
+                {inner}
+              </li>
+            );
+          })}
         </ul>
         {hiddenCount > 0 && (
           <button
