@@ -1262,19 +1262,39 @@ app.get('/api/saves/:saveId/career-records', async (req, res) => {
       (a, b) => b.season_id - a.season_id,
     );
 
-    // ── Transfer ledger career totals (Wave 4) ──────────────────────
-    let transfers: { spent: number; received: number; net: number } | null = null;
+    // ── Transfer ledger (Wave 4) ────────────────────────────────────
+    // Returns both the career totals AND the per-player breakdown so
+    // tapping a tile on the client can open a drill-down (Spent =
+    // incoming-paid list, Received = outgoing-paid list, Net = both).
+    type TxItem = {
+      player_id: number | null;
+      player_name: string;
+      fee: number;
+      fee_str: string | null;
+      club: string | null;
+      transfer_type: string | null;
+      season_id: number | null;
+      season_name: string | null;
+      source: 'players' | 'player_transfers';
+    };
+    let transfers: {
+      spent: number;
+      received: number;
+      net: number;
+      incoming: TxItem[];
+      outgoing: TxItem[];
+    } | null = null;
     try {
-      // Spent / received roll up paid incoming transfers vs sold outgoing
-      // transfers across every season of this save. Mirrors V9's
-      // /api/saves/:saveId/compare-summary logic but kept inline here so
-      // CareerSummary doesn't have to fan out to two endpoints.
       let spent = 0;
       let received = 0;
+      const incoming: TxItem[] = [];
+      const outgoing: TxItem[] = [];
       try {
         const players = await db.all(`
-          SELECT p.transfer_fee, p.transfer_type
+          SELECT p.id, p.name, p.transfer_fee, p.transfer_type, p.signed_from, p.signed_season_id,
+            se.name as season_name
           FROM players p
+          LEFT JOIN seasons se ON se.id = p.signed_season_id
           WHERE p.signed_season_id IN (
             SELECT se.id FROM seasons se
             JOIN tenures t ON t.id = se.tenure_id
@@ -1284,24 +1304,64 @@ app.get('/api/saves/:saveId/career-records', async (req, res) => {
         for (const p of players) {
           const fee = parseTransferFee(p.transfer_fee);
           if (fee == null) continue;
-          if (isIncomingPaidTransfer(p.transfer_type)) spent += fee;
-          else received += fee;
+          const item: TxItem = {
+            player_id: p.id,
+            player_name: p.name,
+            fee,
+            fee_str: p.transfer_fee ?? null,
+            club: p.signed_from ?? null,
+            transfer_type: p.transfer_type ?? null,
+            season_id: p.signed_season_id ?? null,
+            season_name: p.season_name ?? null,
+            source: 'players',
+          };
+          if (isIncomingPaidTransfer(p.transfer_type)) {
+            spent += fee;
+            incoming.push(item);
+          } else {
+            received += fee;
+            outgoing.push(item);
+          }
         }
       } catch (_) { /* missing columns on legacy DBs */ }
       try {
         const pt = await db.all(`
-          SELECT pt.fee, pt.transfer_type
+          SELECT pt.fee, pt.transfer_type, pt.club, pt.season_id, pt.season_label,
+            p.id as player_id, p.name as player_name,
+            se.name as season_name
           FROM player_transfers pt
+          JOIN players p ON p.id = pt.player_id
+          LEFT JOIN seasons se ON se.id = pt.season_id
           WHERE pt.save_id = ?
         `, saveId) as any[];
         for (const r of pt) {
           const fee = parseTransferFee(r.fee);
           if (fee == null) continue;
-          if (isIncomingPaidTransfer(r.transfer_type)) spent += fee;
-          else received += fee;
+          const item: TxItem = {
+            player_id: r.player_id,
+            player_name: r.player_name,
+            fee,
+            fee_str: r.fee ?? null,
+            club: r.club ?? null,
+            transfer_type: r.transfer_type ?? null,
+            season_id: r.season_id ?? null,
+            season_name: r.season_name ?? r.season_label ?? null,
+            source: 'player_transfers',
+          };
+          if (isIncomingPaidTransfer(r.transfer_type)) {
+            spent += fee;
+            incoming.push(item);
+          } else {
+            received += fee;
+            outgoing.push(item);
+          }
         }
       } catch (_) { /* legacy schema */ }
-      transfers = { spent, received, net: received - spent };
+      // Sort biggest-deal-first so the drill-down opens with the most
+      // expensive moves at the top.
+      incoming.sort((a, b) => b.fee - a.fee);
+      outgoing.sort((a, b) => b.fee - a.fee);
+      transfers = { spent, received, net: received - spent, incoming, outgoing };
     } catch (_) { /* leave null */ }
 
     // ── Leaderboards (Wave 4) ───────────────────────────────────────
