@@ -247,6 +247,12 @@ const PG_SCHEMA = `
     country TEXT
   );
 
+  CREATE TABLE IF NOT EXISTS app_config (
+    key TEXT PRIMARY KEY,
+    value TEXT,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+  );
+
   CREATE TABLE IF NOT EXISTS stadiums (
     id SERIAL PRIMARY KEY,
     name TEXT NOT NULL,
@@ -417,6 +423,8 @@ const SQLITE_MIGRATIONS = [
   { sql: 'ALTER TABLE stadiums ADD COLUMN rw_goals_for INTEGER DEFAULT 0', label: 'rw_goals_for' },
   { sql: 'ALTER TABLE stadiums ADD COLUMN rw_goals_against INTEGER DEFAULT 0', label: 'rw_goals_against' },
   { sql: 'ALTER TABLE stadiums ADD COLUMN rw_notes TEXT', label: 'rw_notes' },
+  { sql: 'ALTER TABLE saves ADD COLUMN drive_file_id TEXT', label: 'saves_drive_file_id' },
+  { sql: 'ALTER TABLE saves ADD COLUMN drive_last_sync_at TIMESTAMP', label: 'saves_drive_last_sync_at' },
 ];
 
 // Hall of Fame table creation (separate because it's a full CREATE TABLE, not ALTER)
@@ -515,6 +523,12 @@ const LEAGUE_TABLE_SCHEMA = `
     name TEXT NOT NULL UNIQUE,
     league TEXT,
     country TEXT
+  );
+
+  CREATE TABLE IF NOT EXISTS app_config (
+    key TEXT PRIMARY KEY,
+    value TEXT,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
   );
 
   CREATE TABLE IF NOT EXISTS stadiums (
