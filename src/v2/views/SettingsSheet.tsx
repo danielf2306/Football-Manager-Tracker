@@ -40,12 +40,9 @@ export function applyStoredTheme(): void {
 export type SettingsSheetProps = {
   open: boolean;
   onClose: () => void;
-  /** Opens the Google Drive sync sheet — owned by AppV2 so the sheet
-   *  stays mounted even after Settings closes. */
-  onOpenDriveSync?: () => void;
 };
 
-export function SettingsSheet({ open, onClose, onOpenDriveSync }: SettingsSheetProps) {
+export function SettingsSheet({ open, onClose }: SettingsSheetProps) {
   const [theme, setTheme] = React.useState<Theme>(() => readTheme());
   const [cleared, setCleared] = React.useState(false);
 
@@ -114,31 +111,6 @@ export function SettingsSheet({ open, onClose, onOpenDriveSync }: SettingsSheetP
             />
           </div>
         </section>
-
-        {onOpenDriveSync && (
-          <section>
-            <LabelTiny className="mb-2">Cloud sync</LabelTiny>
-            <div className="rounded-lg bg-[#0a0a15] border border-[#1f2030] p-3 space-y-3">
-              <div>
-                <p className="text-sm text-white font-semibold">Google Drive</p>
-                <p className="text-[11px] text-gray-500 mt-0.5">
-                  Push and pull saves to Drive so they follow you across
-                  machines.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  onClose();
-                  onOpenDriveSync();
-                }}
-                className="w-full px-3 py-2 rounded-md team-bg-soft team-border border team-text text-sm font-semibold"
-              >
-                Open Drive sync →
-              </button>
-            </div>
-          </section>
-        )}
 
         <section>
           <LabelTiny className="mb-2">Maintenance</LabelTiny>
