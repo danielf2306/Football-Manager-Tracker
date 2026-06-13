@@ -4,6 +4,7 @@ import { LabelTiny } from '@/src/components/ui/LabelTiny';
 import { ClubBadge } from '@/src/components/ui/ClubBadge';
 import { EmptyState } from '@/src/components/ui/EmptyState';
 import { ShirtNumber } from '@/src/components/ui/ShirtNumber';
+import { CountUp, Ring, GlowField, resultTint } from '../components/motion';
 import type { Save } from '../types/api';
 import {
   LeagueTableSection,
@@ -361,17 +362,12 @@ function LastMatchHero({
       : match.goals_for === match.goals_against
         ? 'D'
         : 'L';
-  const resultStyles = {
-    W: 'from-emerald-500/15 to-transparent border-emerald-500/30',
-    D: 'from-gray-500/10 to-transparent border-gray-500/30',
-    L: 'from-rose-500/15 to-transparent border-rose-500/30',
-  } as const;
-  const resultText = {
-    W: 'text-emerald-400',
-    D: 'text-gray-400',
-    L: 'text-rose-400',
-  } as const;
-  const resultLabel = { W: 'Win', D: 'Draw', L: 'Loss' } as const;
+  const tint = resultTint(result);
+  const pill = {
+    W: { bg: 'var(--pos-soft)', fg: 'var(--pos)', label: 'WIN' },
+    D: { bg: 'var(--surface-3)', fg: 'var(--ink-2)', label: 'DRAW' },
+    L: { bg: 'var(--neg-soft)', fg: 'var(--neg)', label: 'LOSS' },
+  }[result];
 
   const homeName = match.venue === 'home' ? clubName ?? 'You' : match.opponent;
   const awayName = match.venue === 'home' ? match.opponent : clubName ?? 'You';
@@ -379,39 +375,64 @@ function LastMatchHero({
   const awayScore = match.venue === 'home' ? match.goals_against : match.goals_for;
 
   return (
-    <section className="mt-6">
-      <LabelTiny className="mb-2">Last match</LabelTiny>
+    <section className="mt-6" style={{ fontFamily: 'var(--font-sans)' }}>
+      <div className="flex items-center justify-between mb-2">
+        <span className="text-[11px] font-bold uppercase tracking-[0.13em]" style={{ color: 'var(--ink-3)' }}>
+          Last match
+        </span>
+        {match.match_date && (
+          <span className="fmx-num text-[11px] font-semibold" style={{ color: 'var(--ink-3)' }}>
+            {formatDate(match.match_date)}
+          </span>
+        )}
+      </div>
       <div
         role={onClick ? 'button' : undefined}
         tabIndex={onClick ? 0 : undefined}
         onClick={onClick}
         onKeyDown={onClick ? (e) => (e.key === 'Enter' ? onClick() : undefined) : undefined}
-        className={`bg-gradient-to-br border rounded-2xl p-4 md:p-5 ${resultStyles[result]} ${onClick ? 'cursor-pointer hover:brightness-110' : ''}`}
+        className={`fmx-press relative overflow-hidden rounded-2xl border ${onClick ? 'cursor-pointer' : ''}`}
+        style={{
+          background:
+            'linear-gradient(150deg, color-mix(in srgb, ' +
+            tint +
+            ' 14%, var(--surface)), var(--surface) 62%)',
+          borderColor: 'color-mix(in srgb, ' + tint + ' 30%, var(--line-soft))',
+          padding: '18px 16px',
+        }}
       >
-        <div className="flex items-center justify-between text-[10px] uppercase tracking-widest text-gray-500 mb-3">
-          <span>{match.competition}</span>
-          {match.match_date && <span>{formatDate(match.match_date)}</span>}
-        </div>
-
-        <div className="flex items-center justify-between gap-3">
+        <GlowField tint={tint} />
+        <div className="relative flex items-center justify-between gap-2">
           <div className="flex-1 min-w-0 text-right">
-            <p className="text-sm md:text-base font-semibold text-white truncate">{homeName}</p>
-            <p className="text-[10px] text-gray-500">Home</p>
+            <p className="text-[13px] font-bold truncate" style={{ color: 'var(--ink)' }}>{homeName}</p>
+            <p className="text-[10.5px] font-semibold" style={{ color: 'var(--ink-3)' }}>Home</p>
           </div>
-          <div className="flex items-center gap-1.5 md:gap-3 tabular-nums">
-            <span className="text-2xl md:text-4xl font-bold text-white">{homeScore}</span>
-            <span className="text-gray-600 text-lg md:text-2xl">–</span>
-            <span className="text-2xl md:text-4xl font-bold text-white">{awayScore}</span>
+          <div className="text-center shrink-0">
+            <div
+              className="fmx-exp fmx-num"
+              style={{ fontSize: 40, fontWeight: 800, letterSpacing: '-0.02em', lineHeight: 1, color: 'var(--ink)' }}
+            >
+              <CountUp value={homeScore} dur={650} />
+              <span style={{ color: 'var(--ink-4)', margin: '0 5px' }}>–</span>
+              <CountUp value={awayScore} dur={650} />
+            </div>
+            <div className="mt-2.5">
+              <span
+                className="inline-flex items-center h-[22px] px-2.5 rounded-full text-[11px] font-bold tracking-wide"
+                style={{ background: pill.bg, color: pill.fg }}
+              >
+                {pill.label}
+              </span>
+            </div>
           </div>
           <div className="flex-1 min-w-0">
-            <p className="text-sm md:text-base font-semibold text-white truncate">{awayName}</p>
-            <p className="text-[10px] text-gray-500">Away</p>
+            <p className="text-[13px] font-bold truncate" style={{ color: 'var(--ink)' }}>{awayName}</p>
+            <p className="text-[10.5px] font-semibold" style={{ color: 'var(--ink-3)' }}>Away</p>
           </div>
         </div>
-
-        <div className="mt-3 pt-3 border-t border-white/5 flex items-center justify-center">
-          <span className={`text-xs font-bold uppercase tracking-widest ${resultText[result]}`}>
-            {resultLabel[result]}
+        <div className="relative mt-3 pt-2 text-center" style={{ borderTop: '1px solid var(--line-soft)' }}>
+          <span className="text-[10.5px] font-semibold uppercase tracking-[0.12em]" style={{ color: 'var(--ink-3)' }}>
+            {match.competition}
           </span>
         </div>
       </div>
@@ -535,55 +556,87 @@ function KpiGridSection({
   // a snapshot — the table is the source of truth (handles deductions,
   // adjustments, league-played-but-not-uploaded gaps).
   const displayPoints = standing?.points ?? leaguePoints;
+  const total = overall.w + overall.d + overall.l;
+  const winRate = total > 0 ? Math.round((overall.w / total) * 100) : 0;
 
   return (
-    <section className="mt-6">
-      <LabelTiny className="mb-2">Season summary</LabelTiny>
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
-        <KpiCard label="Matches" value={overall.w + overall.d + overall.l} />
-        <KpiCard label="Wins" value={overall.w} tone="team" />
-        <KpiCard label="W–D–L" value={`${overall.w}-${overall.d}-${overall.l}`} small />
-        {standing ? (
-          <KpiCard
-            label="Position"
-            value={ordinal(standing.position)}
-            tone="team"
-            sub={`of ${standing.totalTeams}`}
-            tooltip={league ? `Latest snapshot · ${league}` : 'Latest league snapshot'}
-          />
-        ) : (
-          <KpiCard
-            label="League points"
-            value={displayPoints}
-            tone="team"
-            tooltip={
-              league
-                ? `${league} only · upload a league table for the position`
-                : 'League points'
-            }
-          />
-        )}
-        {standing && (
-          <KpiCard
-            label="League points"
-            value={displayPoints}
-            small
-            tooltip={league ? `${league} only` : 'League points'}
-          />
-        )}
-        <KpiCard
-          label="Goals"
-          value={`${teamStats?.goals_for ?? 0}–${teamStats?.goals_against ?? 0}`}
-          small
+    <section className="mt-6" style={{ fontFamily: 'var(--font-sans)' }}>
+      <span className="block mb-2 text-[11px] font-bold uppercase tracking-[0.13em]" style={{ color: 'var(--ink-3)' }}>
+        Season summary
+      </span>
+
+      {/* Headline card: position/points + win-rate ring + W-D-L */}
+      <div
+        className="relative overflow-hidden rounded-2xl border"
+        style={{ background: 'var(--surface)', borderColor: 'var(--line-soft)', padding: 16 }}
+      >
+        <div
+          className="absolute"
+          style={{ right: -30, top: -30, width: 120, height: 120, borderRadius: '50%', background: 'var(--accent-soft)' }}
         />
-        <KpiCard label="Possession" value={`${teamStats?.average_possession ?? '0.0'}%`} small />
-        <KpiCard label="xG / match" value={teamStats?.xg ?? '0.00'} small />
+        <div className="relative flex items-start justify-between gap-3">
+          <div>
+            <div className="text-[11px] font-bold uppercase tracking-[0.1em]" style={{ color: 'var(--accent)' }}>
+              {standing ? 'Position' : 'Points'}
+            </div>
+            <div className="flex items-baseline gap-2 mt-1">
+              <span className="fmx-exp fmx-num" style={{ fontSize: 44, fontWeight: 800, lineHeight: 0.9, letterSpacing: '-0.03em', color: 'var(--ink)' }}>
+                {standing ? (
+                  <>
+                    <CountUp value={standing.position} dur={700} />
+                    <span style={{ fontSize: 17, color: 'var(--ink-3)' }}>{ordinalSuffix(standing.position)}</span>
+                  </>
+                ) : (
+                  <CountUp value={displayPoints} dur={700} />
+                )}
+              </span>
+              <span className="fmx-num text-[12px] font-semibold" style={{ color: 'var(--ink-3)' }}>
+                {standing ? `of ${standing.totalTeams}` : 'pts'}
+              </span>
+            </div>
+            <div className="fmx-num mt-2 text-[12px] font-semibold" style={{ color: 'var(--ink-3)' }}>
+              {standing ? `${displayPoints} pts` : league ? `${league} only` : 'League points'}
+            </div>
+          </div>
+
+          <Ring pct={winRate} size={72} sw={7} tint="var(--accent)">
+            <div className="text-center">
+              <div className="fmx-exp fmx-num" style={{ fontSize: 16, fontWeight: 800, lineHeight: 1, color: 'var(--ink)' }}>
+                <CountUp value={winRate} suffix="%" />
+              </div>
+              <div className="text-[8px] font-bold tracking-[0.06em]" style={{ color: 'var(--ink-3)' }}>WINS</div>
+            </div>
+          </Ring>
+        </div>
+
+        <div className="relative mt-3 flex gap-2">
+          {([['W', overall.w, 'var(--pos)', 'var(--pos-soft)'], ['D', overall.d, 'var(--ink-2)', 'var(--surface-3)'], ['L', overall.l, 'var(--neg)', 'var(--neg-soft)']] as const).map(
+            ([k, v, fg, bg]) => (
+              <div key={k} className="flex-1 rounded-xl px-3 py-2 text-center" style={{ background: bg }}>
+                <div className="fmx-exp fmx-num" style={{ fontSize: 18, fontWeight: 800, color: fg }}>
+                  <CountUp value={v} dur={600} />
+                </div>
+                <div className="text-[9px] font-bold uppercase tracking-[0.1em]" style={{ color: 'var(--ink-3)' }}>
+                  {k === 'W' ? 'Won' : k === 'D' ? 'Drawn' : 'Lost'}
+                </div>
+              </div>
+            ),
+          )}
+        </div>
+      </div>
+
+      {/* KPI grid */}
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-2 mt-3">
+        <KpiCard label="Matches" value={total} countUp />
+        <KpiCard label="Goals" value={`${teamStats?.goals_for ?? 0}–${teamStats?.goals_against ?? 0}`} />
+        <KpiCard label="Possession" value={`${teamStats?.average_possession ?? '0.0'}%`} />
+        <KpiCard label="xG / match" value={teamStats?.xg ?? '0.00'} />
         <KpiCard
           label="Shot conversion"
           value={teamStats?.shot_conversion ? `${teamStats.shot_conversion}%` : '0%'}
-          small
           tooltip="Goals as a % of total shots."
         />
+        {standing && <KpiCard label="League points" value={displayPoints} countUp />}
       </div>
     </section>
   );
@@ -592,38 +645,34 @@ function KpiGridSection({
 function KpiCard({
   label,
   value,
-  tone = 'default',
-  small = false,
   tooltip,
-  sub,
+  countUp = false,
 }: {
   label: string;
   value: React.ReactNode;
-  tone?: 'default' | 'team';
-  small?: boolean;
   tooltip?: string;
-  sub?: string;
+  countUp?: boolean;
 }) {
   return (
-    <KpiTile>
-      <p
-        className="text-[10px] text-gray-500 uppercase tracking-wider"
-        title={tooltip}
-      >
+    <div
+      className="rounded-2xl border"
+      style={{ background: 'var(--surface)', borderColor: 'var(--line-soft)', padding: 14 }}
+    >
+      <div className="text-[10.5px] font-bold uppercase tracking-[0.08em]" style={{ color: 'var(--ink-3)' }} title={tooltip}>
         {label}
-      </p>
-      <p
-        className={
-          (small ? 'text-base' : 'text-2xl') +
-          ' font-bold tabular-nums mt-1 ' +
-          (tone === 'team' ? 'team-text' : 'text-white')
-        }
-      >
-        {value}
-      </p>
-      {sub && <p className="text-[10px] text-gray-500 mt-0.5">{sub}</p>}
-    </KpiTile>
+      </div>
+      <div className="fmx-exp fmx-num mt-1.5" style={{ fontSize: 22, fontWeight: 800, color: 'var(--ink)' }}>
+        {countUp && typeof value === 'number' ? <CountUp value={value} dur={800} /> : value}
+      </div>
+    </div>
   );
+}
+
+/** Bare ordinal suffix ("st" / "nd" / "rd" / "th") for a position number. */
+function ordinalSuffix(n: number): string {
+  const s = ['th', 'st', 'nd', 'rd'];
+  const v = n % 100;
+  return s[(v - 20) % 10] ?? s[v] ?? s[0];
 }
 
 /* ─── Streaks ─────────────────────────────────────────────────────────── */
