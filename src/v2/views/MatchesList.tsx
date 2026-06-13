@@ -1,7 +1,5 @@
 import * as React from 'react';
 import { KpiTile } from '@/src/components/ui/KpiTile';
-import { LabelTiny } from '@/src/components/ui/LabelTiny';
-import { Chip } from '@/src/components/ui/Chip';
 import { EmptyState } from '@/src/components/ui/EmptyState';
 
 /* ──────────────────────────────────────────────────────────────────────────
@@ -82,20 +80,15 @@ export function MatchesList({
   }
 
   return (
-    <div className="max-w-6xl mx-auto px-3 md:px-6 py-4 md:py-6 relative">
+    <div className="max-w-6xl mx-auto px-3 md:px-6 py-4 md:py-6 relative" style={{ fontFamily: 'var(--font-sans)' }}>
       <FabStack onUpload={onUpload} onAddManually={onAddManually} />
       <div className="flex items-center justify-between gap-3 pb-3">
         {competitions.length > 2 ? (
-          <div className="flex-1 flex items-center gap-1.5 overflow-x-auto -mx-4 px-4 md:mx-0 md:px-0">
+          <div className="flex-1 flex items-center gap-2 overflow-x-auto -mx-4 px-4 md:mx-0 md:px-0" style={{ scrollbarWidth: 'none' }}>
             {competitions.map((c) => (
-              <Chip
-                key={c}
-                active={c === filter}
-                onClick={() => setFilter(c)}
-                className="whitespace-nowrap"
-              >
+              <CompChip key={c} active={c === filter} onClick={() => setFilter(c)}>
                 {c}
-              </Chip>
+              </CompChip>
             ))}
           </div>
         ) : (
@@ -105,7 +98,8 @@ export function MatchesList({
           <a
             href={`/api/seasons/${seasonId}/export.csv`}
             title="Download every match in this season as CSV"
-            className="shrink-0 text-[10px] uppercase tracking-widest font-semibold text-gray-400 hover:text-white border border-[#1f2030] hover:border-[#2a2a3a] rounded px-2 py-1"
+            className="shrink-0 text-[10px] uppercase tracking-widest font-semibold rounded px-2 py-1 border"
+            style={{ color: 'var(--ink-3)', borderColor: 'var(--line)' }}
           >
             ⬇ CSV
           </a>
@@ -115,10 +109,15 @@ export function MatchesList({
       <div className="space-y-5">
         {groups.map(([monthLabel, items]) => (
           <section key={monthLabel}>
-            <LabelTiny className="mb-2">
-              {monthLabel} · {items.length} {items.length === 1 ? 'match' : 'matches'}
-            </LabelTiny>
-            <div className="space-y-2">
+            <div className="flex items-center justify-between mb-2.5">
+              <h2 className="text-[12px] font-bold uppercase tracking-[0.13em]" style={{ color: 'var(--ink-3)' }}>
+                {monthLabel}
+              </h2>
+              <span className="text-[11px] font-semibold" style={{ color: 'var(--ink-4)' }}>
+                {items.length} {items.length === 1 ? 'match' : 'matches'}
+              </span>
+            </div>
+            <div className="space-y-2.5">
               {items.map((m) => (
                 <MatchRowCard key={m.id} match={m} onSelect={() => onSelect(m.id)} />
               ))}
@@ -130,6 +129,32 @@ export function MatchesList({
   );
 }
 
+function CompChip({
+  active,
+  onClick,
+  children,
+}: {
+  active: boolean;
+  onClick: () => void;
+  children: React.ReactNode;
+  key?: React.Key;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="fmx-press shrink-0 h-8 px-3.5 rounded-full text-[12.5px] font-semibold whitespace-nowrap transition-colors"
+      style={
+        active
+          ? { background: 'var(--accent)', color: 'var(--on-accent)', border: '1px solid transparent' }
+          : { background: 'var(--surface-2)', color: 'var(--ink-2)', border: '1px solid var(--line)' }
+      }
+    >
+      {children}
+    </button>
+  );
+}
+
 function MatchRowCard({ match, onSelect }: { match: MatchRow; onSelect: () => void; key?: React.Key }) {
   const result =
     match.goals_for > match.goals_against
@@ -137,45 +162,46 @@ function MatchRowCard({ match, onSelect }: { match: MatchRow; onSelect: () => vo
       : match.goals_for === match.goals_against
         ? 'D'
         : 'L';
+  const tint = result === 'W' ? 'var(--pos)' : result === 'L' ? 'var(--neg)' : 'var(--ink-2)';
 
   return (
     <button
       type="button"
       onClick={onSelect}
-      className="w-full text-left"
+      className="fmx-press w-full text-left rounded-2xl border flex items-center gap-3 px-4 py-3"
+      style={{ background: 'var(--surface)', borderColor: 'var(--line-soft)' }}
     >
-      <KpiTile className="flex items-center gap-3 !py-3 hover:border-[#2a2a3a] transition-colors">
-        <ResultPill result={result} />
-        <div className="flex-1 min-w-0">
-          <p className="text-sm text-white truncate">
-            <span className="tabular-nums">
-              {match.goals_for}–{match.goals_against}
-            </span>{' '}
-            {match.venue === 'home' ? 'vs' : '@'} {match.opponent}
-          </p>
-          <p className="text-[10px] text-gray-500 truncate">
-            {match.competition}
-            {match.match_date && ` · ${formatDate(match.match_date)}`}
-          </p>
-        </div>
-        <span className="text-gray-600 text-xs">→</span>
-      </KpiTile>
+      <FormDot result={result} />
+      <div className="flex-1 min-w-0">
+        <p className="text-[14.5px] font-bold truncate" style={{ color: 'var(--ink)' }}>
+          {match.venue === 'home' ? 'vs ' : '@ '}
+          {match.opponent}
+        </p>
+        <p className="text-[11.5px] font-medium truncate mt-px" style={{ color: 'var(--ink-3)' }}>
+          {match.competition}
+          {match.match_date && ` · ${formatDate(match.match_date)}`}
+        </p>
+      </div>
+      <span className="fmx-exp fmx-num text-[14px] font-extrabold shrink-0" style={{ color: tint }}>
+        {match.goals_for}
+        <span style={{ opacity: 0.4, margin: '0 2px' }}>–</span>
+        {match.goals_against}
+      </span>
+      <span className="shrink-0" style={{ color: 'var(--ink-4)' }}>›</span>
     </button>
   );
 }
 
-function ResultPill({ result }: { result: 'W' | 'D' | 'L' }) {
-  const styles = {
-    W: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/40',
-    D: 'bg-gray-500/15 text-gray-400 border-gray-500/40',
-    L: 'bg-rose-500/15 text-rose-400 border-rose-500/40',
-  } as const;
+function FormDot({ result }: { result: 'W' | 'D' | 'L' }) {
+  const map = {
+    W: { bg: 'var(--pos-soft)', fg: 'var(--pos)' },
+    D: { bg: 'var(--surface-3)', fg: 'var(--ink-2)' },
+    L: { bg: 'var(--neg-soft)', fg: 'var(--neg)' },
+  }[result];
   return (
     <span
-      className={
-        'shrink-0 w-7 h-7 rounded-md border text-xs font-bold flex items-center justify-center ' +
-        styles[result]
-      }
+      className="fmx-exp shrink-0 grid place-items-center text-[12px] font-extrabold"
+      style={{ width: 26, height: 26, borderRadius: 8, background: map.bg, color: map.fg }}
     >
       {result}
     </span>
@@ -230,14 +256,15 @@ function FabStack({
 }) {
   if (!onUpload && !onAddManually) return null;
   return (
-    <div className="fixed bottom-20 right-4 md:bottom-6 md:right-6 z-30 flex flex-col items-end gap-2">
+    <div className="fixed bottom-24 right-4 md:bottom-6 md:right-6 z-30 flex flex-col items-end gap-2.5">
       {onAddManually && (
         <button
           type="button"
           onClick={onAddManually}
           aria-label="Add match manually"
           title="Add match manually"
-          className="w-11 h-11 rounded-full bg-[#12121c] border border-[#1f2030] text-gray-300 text-lg shadow-lg shadow-black/40 hover:text-white hover:border-[#2a2a3a] active:scale-95 transition-transform"
+          className="fmx-press w-11 h-11 rounded-2xl grid place-items-center text-lg"
+          style={{ background: 'var(--surface-2)', border: '1px solid var(--line)', color: 'var(--ink-2)' }}
         >
           ✎
         </button>
@@ -247,7 +274,12 @@ function FabStack({
           type="button"
           onClick={onUpload}
           aria-label="Upload match screenshots"
-          className="w-14 h-14 rounded-full team-bg text-white text-2xl font-bold shadow-lg shadow-black/40 hover:scale-105 active:scale-95 transition-transform"
+          className="fmx-press w-14 h-14 rounded-[18px] grid place-items-center text-2xl font-bold"
+          style={{
+            background: 'linear-gradient(150deg, var(--accent), var(--accent-deep))',
+            color: 'var(--on-accent)',
+            boxShadow: '0 10px 24px -8px var(--accent)',
+          }}
         >
           +
         </button>
