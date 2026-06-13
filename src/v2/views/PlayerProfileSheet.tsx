@@ -119,6 +119,7 @@ export function PlayerProfileSheet({
           position: data.position,
           secondary_positions: data.secondary_positions,
           retired: data.retired,
+          is_youth: data.is_youth ?? 0,
           birth_date: data.birth_date,
           shirt_number: data.shirt_number,
         }

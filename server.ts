@@ -3781,18 +3781,19 @@ app.get('/api/saves/:saveId/players-missing-data', async (req, res) => {
   if (!Number.isInteger(saveId)) return res.status(400).json({ error: 'Invalid saveId' });
   try {
     const rows: any[] = await db.all(`
-      SELECT p.id, p.name, p.position, p.shirt_number, p.birth_date,
+      SELECT p.id, p.name, p.position, p.shirt_number, p.birth_date, p.is_youth,
         CAST(COUNT(DISTINCT mps.match_id) AS INTEGER) AS apps,
         CAST(COALESCE(SUM(mps.goals), 0) AS INTEGER) AS goals,
         CAST(COALESCE(SUM(mps.assists), 0) AS INTEGER) AS assists,
-        CAST((SELECT COUNT(*) FROM player_transfers pt WHERE pt.player_id = p.id) AS INTEGER) AS transfer_count
+        CAST((SELECT COUNT(*) FROM player_transfers pt WHERE pt.player_id = p.id) AS INTEGER) AS transfer_count,
+        CAST((SELECT COUNT(*) FROM player_transfers pt WHERE pt.player_id = p.id AND pt.transfer_type = 'Youth') AS INTEGER) AS youth_count
       FROM players p
       JOIN match_player_stats mps ON mps.player_id = p.id
       JOIN matches m ON m.id = mps.match_id
       JOIN seasons se ON se.id = m.season_id
       JOIN tenures t ON t.id = se.tenure_id
       WHERE t.save_id = ? AND COALESCE(p.retired, 0) = 0
-      GROUP BY p.id, p.name, p.position, p.shirt_number, p.birth_date
+      GROUP BY p.id, p.name, p.position, p.shirt_number, p.birth_date, p.is_youth
     `, saveId);
 
     // Shirt numbers are stored on hall_of_fame (keyed by player_name), not on
@@ -3825,13 +3826,16 @@ app.get('/api/saves/:saveId/players-missing-data', async (req, res) => {
         goals: Number(r.goals) || 0,
         assists: Number(r.assists) || 0,
         transfer_count: Number(r.transfer_count) || 0,
+        // Academy products legitimately have no transfer record, so they must
+        // not be flagged for "missing transfers".
+        is_youth: Number(r.is_youth) > 0 || Number(r.youth_count) > 0,
       }))
       .map((p) => {
         const missing: string[] = [];
         if (!p.position) missing.push('position');
         if (p.shirt_number == null) missing.push('shirt');
         if (!p.birth_date) missing.push('birthDate');
-        if (p.transfer_count === 0) missing.push('transfers');
+        if (p.transfer_count === 0 && !p.is_youth) missing.push('transfers');
         return { ...p, missing };
       })
       .filter((p) => p.missing.length > 0)
@@ -8362,7 +8366,7 @@ app.get('/api/players/:name/seasons', async (req, res) => {
 // Update player name and/or position
 app.put('/api/players/:id', async (req, res) => {
   const playerId = req.params.id;
-  const { name, position, secondary_positions, retired, birth_date, shirt_number, mergeInto, signed_from, transfer_type, transfer_fee, signed_season_id } = req.body;
+  const { name, position, secondary_positions, retired, is_youth, birth_date, shirt_number, mergeInto, signed_from, transfer_type, transfer_fee, signed_season_id } = req.body;
 
   if (!name) return res.status(400).json({ error: 'Name is required' });
 
@@ -8461,6 +8465,10 @@ app.put('/api/players/:id', async (req, res) => {
     if (retired !== undefined) {
       fields.push('retired = ?');
       params.push(retired ? 1 : 0);
+    }
+    if (is_youth !== undefined) {
+      fields.push('is_youth = ?');
+      params.push(is_youth ? 1 : 0);
     }
     if (birth_date !== undefined) {
       fields.push('birth_date = ?');
