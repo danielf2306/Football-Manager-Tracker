@@ -6874,6 +6874,23 @@ app.get('/api/players/:name/seasons', async (req, res) => {
       ORDER BY s.created_at ASC
     `, ...params);
 
+    // Shirt numbers were stored exclusively on hall_of_fame until V10 added
+    // a players.shirt_number column. Existing rows have NULL on players, so
+    // fall back to the freshest non-null HoF mirror to keep edits hydrated.
+    let resolvedShirtNumber: number | null =
+      player.shirt_number != null ? Number(player.shirt_number) : null;
+    if (resolvedShirtNumber == null) {
+      try {
+        const hofShirt = await db.get(
+          'SELECT shirt_number FROM hall_of_fame WHERE player_name = ? AND shirt_number IS NOT NULL ORDER BY id ASC LIMIT 1',
+          playerName,
+        ) as any;
+        if (hofShirt?.shirt_number != null) {
+          resolvedShirtNumber = Number(hofShirt.shirt_number);
+        }
+      } catch { /* HoF lookup is best-effort */ }
+    }
+
     // PostgreSQL returns COUNT / SUM as strings (bigint / numeric). Coerce
     // every aggregate to a real number so the frontend can math on them
     // without accidental string concatenation.
@@ -6884,7 +6901,7 @@ app.get('/api/players/:name/seasons', async (req, res) => {
       secondary_positions: player.secondary_positions ?? null,
       retired: Number(player.retired) === 1 ? 1 : 0,
       birth_date: player.birth_date ?? null,
-      shirt_number: player.shirt_number != null ? Number(player.shirt_number) : null,
+      shirt_number: resolvedShirtNumber,
       seasons: seasonStats.map((s: any) => ({
         season_id: s.season_id,
         season_name: s.season_name,
