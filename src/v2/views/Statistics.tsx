@@ -81,12 +81,25 @@ export type MatchForRivals = {
   goals_against: number;
   venue: 'home' | 'away';
   match_date: string | null;
+  /** Optional fields the new analytic sections need. SaveScope already
+   *  passes the full match objects, the types stay optional so anything
+   *  built on a thinner projection still type-checks. */
+  opponent_manager?: string | null;
+  possession?: number;
+  xg?: number;
+  pass_accuracy?: number;
+  total_shots?: number;
+  clear_cut_chances?: number;
+  player_stats?: Array<{ name: string }>;
 };
 
 export type PlayerForPosition = {
+  name: string;
   position: string | null;
   goals: number;
   assists?: number;
+  matches_played?: number;
+  avg_rating?: number | null;
 };
 
 export type StatisticsProps = {
@@ -129,6 +142,11 @@ const STATS_SECTION_IDS = [
   'timing',
   'attack',
   'defence',
+  'timeline',
+  'milestones',
+  'dominance',
+  'impact',
+  'rivalManager',
   'partnerships',
   'rivals',
   'stadiums',
@@ -238,6 +256,57 @@ export function Statistics({
       >
         <DefencePanel teamStats={teamStats} />
       </CollapsibleSection>
+
+      {matches && matches.length > 0 && (
+        <CollapsibleSection
+          title="Season timeline"
+          meta={`${matches.filter((m) => m.match_date).length} dated`}
+          open={group.isOpen('timeline')}
+          onToggle={() => group.toggle('timeline')}
+        >
+          <SeasonTimelineSection matches={matches} />
+        </CollapsibleSection>
+      )}
+
+      {matches && matches.length > 0 && (
+        <CollapsibleSection
+          title="Season milestones"
+          open={group.isOpen('milestones')}
+          onToggle={() => group.toggle('milestones')}
+        >
+          <SeasonMilestonesSection matches={matches} players={players ?? []} />
+        </CollapsibleSection>
+      )}
+
+      {matches && matches.length > 0 && (
+        <CollapsibleSection
+          title="Dominance index"
+          open={group.isOpen('dominance')}
+          onToggle={() => group.toggle('dominance')}
+        >
+          <DominanceIndexSection matches={matches} />
+        </CollapsibleSection>
+      )}
+
+      {players && players.length > 0 && matches && matches.length > 0 && (
+        <CollapsibleSection
+          title="Impact score"
+          open={group.isOpen('impact')}
+          onToggle={() => group.toggle('impact')}
+        >
+          <ImpactScoreSection players={players} matches={matches} />
+        </CollapsibleSection>
+      )}
+
+      {matches && matches.some((m) => m.opponent_manager) && (
+        <CollapsibleSection
+          title="Rival managers"
+          open={group.isOpen('rivalManager')}
+          onToggle={() => group.toggle('rivalManager')}
+        >
+          <RivalManagerSection matches={matches} />
+        </CollapsibleSection>
+      )}
 
       {matchesWithGoals && matchesWithGoals.length > 0 && (
         <CollapsibleSection
@@ -1243,6 +1312,486 @@ function GoalsByPositionSection({ players }: { players: PlayerForPosition[] }) {
               </span>
               <span className="text-[10px] text-gray-500 tabular-nums w-10 text-right">
                 {pct.toFixed(0)}%
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+    </KpiTile>
+  );
+}
+
+/* ─── Season timeline (#23) ───────────────────────────────────────────── */
+
+function SeasonTimelineSection({ matches }: { matches: MatchForRivals[] }) {
+  // Chronological order — date primary, fall back to original index when
+  // dates are missing so we stay deterministic.
+  const ordered = React.useMemo(() => {
+    return [...matches]
+      .filter((m) => m.match_date)
+      .sort((a, b) => (a.match_date ?? '').localeCompare(b.match_date ?? ''));
+  }, [matches]);
+  if (ordered.length < 2) {
+    return (
+      <KpiTile className="text-center">
+        <p className="text-xs text-gray-500">
+          Add at least two dated matches to draw the timeline.
+        </p>
+      </KpiTile>
+    );
+  }
+  type Point = { x: number; pts: number; gd: number };
+  let pts = 0;
+  let gd = 0;
+  const points: Point[] = ordered.map((m, i) => {
+    if (m.goals_for > m.goals_against) pts += 3;
+    else if (m.goals_for === m.goals_against) pts += 1;
+    gd += m.goals_for - m.goals_against;
+    return { x: i, pts, gd };
+  });
+  const maxPts = points[points.length - 1].pts;
+  const minGd = Math.min(0, ...points.map((p) => p.gd));
+  const maxGd = Math.max(0, ...points.map((p) => p.gd));
+  const W = 320;
+  const H = 120;
+  const xFor = (i: number) =>
+    points.length > 1 ? (i / (points.length - 1)) * W : W / 2;
+  const yForPts = (v: number) => H - (maxPts > 0 ? (v / maxPts) * H : 0);
+  const gdRange = Math.max(1, maxGd - minGd);
+  const yForGd = (v: number) => H - ((v - minGd) / gdRange) * H;
+  const ptsPath = points
+    .map((p, i) => `${i === 0 ? 'M' : 'L'} ${xFor(p.x)} ${yForPts(p.pts)}`)
+    .join(' ');
+  const gdPath = points
+    .map((p, i) => `${i === 0 ? 'M' : 'L'} ${xFor(p.x)} ${yForGd(p.gd)}`)
+    .join(' ');
+  return (
+    <KpiTile>
+      <div className="flex items-baseline justify-between mb-2">
+        <p className="text-[10px] text-gray-500 uppercase tracking-widest font-semibold">
+          Cumulative points & goal difference
+        </p>
+        <p className="text-[10px] text-gray-500 tabular-nums">
+          {points.length} matches
+        </p>
+      </div>
+      <svg
+        viewBox={`0 0 ${W} ${H}`}
+        className="w-full h-32"
+        preserveAspectRatio="none"
+      >
+        <line
+          x1={0}
+          y1={H}
+          x2={W}
+          y2={H}
+          stroke="#1f2030"
+          strokeWidth={1}
+        />
+        <path
+          d={gdPath}
+          fill="none"
+          stroke="rgba(96,165,250,0.65)"
+          strokeWidth={1.5}
+        />
+        <path
+          d={ptsPath}
+          fill="none"
+          stroke="var(--team)"
+          strokeWidth={2}
+        />
+      </svg>
+      <div className="flex items-center gap-3 mt-2 text-[10px]">
+        <span className="inline-flex items-center gap-1">
+          <span
+            className="inline-block w-3 h-0.5 rounded"
+            style={{ background: 'var(--team)' }}
+          />
+          <span className="text-gray-400">Points</span>{' '}
+          <span className="team-text font-bold tabular-nums">{maxPts}</span>
+        </span>
+        <span className="inline-flex items-center gap-1">
+          <span className="inline-block w-3 h-0.5 rounded bg-blue-400/60" />
+          <span className="text-gray-400">GD</span>{' '}
+          <span className="text-blue-300 font-bold tabular-nums">
+            {gd >= 0 ? `+${gd}` : gd}
+          </span>
+        </span>
+      </div>
+    </KpiTile>
+  );
+}
+
+/* ─── Season milestones (#25) ─────────────────────────────────────────── */
+
+type Milestone = {
+  key: string;
+  label: string;
+  detail: string;
+  matchIndex?: number;
+  achieved: boolean;
+};
+
+function SeasonMilestonesSection({
+  matches,
+  players,
+}: {
+  matches: MatchForRivals[];
+  players: PlayerForPosition[];
+}) {
+  const ordered = React.useMemo(() => {
+    return [...matches]
+      .filter((m) => m.match_date)
+      .sort((a, b) => (a.match_date ?? '').localeCompare(b.match_date ?? ''));
+  }, [matches]);
+
+  const items: Milestone[] = [];
+  // First win
+  const firstWin = ordered.findIndex((m) => m.goals_for > m.goals_against);
+  items.push({
+    key: 'firstWin',
+    label: 'First win',
+    detail:
+      firstWin >= 0
+        ? `${ordered[firstWin].opponent} · MD ${firstWin + 1}`
+        : 'Not yet',
+    achieved: firstWin >= 0,
+  });
+  // First clean sheet
+  const firstCS = ordered.findIndex((m) => m.goals_against === 0);
+  items.push({
+    key: 'firstCs',
+    label: 'First clean sheet',
+    detail:
+      firstCS >= 0
+        ? `${ordered[firstCS].opponent} · MD ${firstCS + 1}`
+        : 'Not yet',
+    achieved: firstCS >= 0,
+  });
+  // 10 / 25 / 50 goals scored
+  let cumGf = 0;
+  for (const target of [10, 25, 50, 100]) {
+    const idx = ordered.findIndex((_, i) => {
+      cumGf = 0;
+      for (let j = 0; j <= i; j++) cumGf += ordered[j].goals_for;
+      return cumGf >= target;
+    });
+    items.push({
+      key: `goals_${target}`,
+      label: `${target} goals scored`,
+      detail: idx >= 0 ? `MD ${idx + 1}` : 'Not yet',
+      achieved: idx >= 0,
+    });
+  }
+  // Best player of the season heading
+  if (players.length > 0) {
+    const topScorer = players
+      .filter((p) => p.goals > 0)
+      .sort((a, b) => b.goals - a.goals)[0];
+    if (topScorer) {
+      items.push({
+        key: 'leadingScorer',
+        label: 'Leading scorer',
+        detail: `${topScorer.name} · ${topScorer.goals} goals`,
+        achieved: true,
+      });
+    }
+  }
+
+  return (
+    <KpiTile noPadding className="overflow-hidden">
+      <ul className="divide-y divide-[#1f2030]">
+        {items.map((m) => (
+          <li
+            key={m.key}
+            className="flex items-center justify-between gap-3 px-3 py-2.5"
+          >
+            <div className="min-w-0">
+              <p className="text-sm text-white font-semibold truncate">
+                {m.label}
+              </p>
+              <p className="text-[10px] text-gray-500 truncate">{m.detail}</p>
+            </div>
+            <span
+              className={
+                'text-xs font-bold uppercase tracking-widest shrink-0 ' +
+                (m.achieved ? 'team-text' : 'text-gray-600')
+              }
+            >
+              {m.achieved ? '✓' : '—'}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </KpiTile>
+  );
+}
+
+/* ─── Dominance index (#30) ───────────────────────────────────────────── */
+
+function calcMatchDominance(m: {
+  possession?: number;
+  xg?: number;
+  pass_accuracy?: number;
+  total_shots?: number;
+  clear_cut_chances?: number;
+}): { score: number; breakdown: Array<{ label: string; pct: number }> } {
+  let score = 0;
+  let count = 0;
+  const breakdown: Array<{ label: string; pct: number }> = [];
+  if (m.possession && m.possession > 0) {
+    const c = (m.possession / 100) * 25;
+    score += c;
+    count += 1;
+    breakdown.push({ label: 'Possession', pct: Math.round((c / 25) * 100) });
+  }
+  if (m.xg && m.xg > 0) {
+    const c = Math.min(m.xg / 3, 1) * 25;
+    score += c;
+    count += 1;
+    breakdown.push({ label: 'xG', pct: Math.round((c / 25) * 100) });
+  }
+  if (m.pass_accuracy && m.pass_accuracy > 0) {
+    const c = (m.pass_accuracy / 100) * 20;
+    score += c;
+    count += 1;
+    breakdown.push({ label: 'Pass accuracy', pct: Math.round((c / 20) * 100) });
+  }
+  if (m.total_shots && m.total_shots > 0) {
+    const c = Math.min(m.total_shots / 20, 1) * 15;
+    score += c;
+    count += 1;
+    breakdown.push({ label: 'Shots', pct: Math.round((c / 15) * 100) });
+  }
+  if (m.clear_cut_chances && m.clear_cut_chances > 0) {
+    const c = Math.min(m.clear_cut_chances / 5, 1) * 15;
+    score += c;
+    count += 1;
+    breakdown.push({ label: 'CCC', pct: Math.round((c / 15) * 100) });
+  }
+  return {
+    score: count > 0 ? (score / count) * (100 / 25) : 0,
+    breakdown,
+  };
+}
+
+function DominanceIndexSection({ matches }: { matches: MatchForRivals[] }) {
+  const withData = matches.filter(
+    (m) => (m.possession ?? 0) > 0 || (m.xg ?? 0) > 0,
+  );
+  if (withData.length === 0) {
+    return (
+      <KpiTile className="text-center">
+        <p className="text-xs text-gray-500">
+          Add advanced metrics to compute the Dominance Index.
+        </p>
+      </KpiTile>
+    );
+  }
+  const totals = new Map<string, { sum: number; count: number }>();
+  let scoreSum = 0;
+  for (const m of withData) {
+    const { score, breakdown } = calcMatchDominance(m);
+    scoreSum += score;
+    for (const b of breakdown) {
+      const slot = totals.get(b.label) ?? { sum: 0, count: 0 };
+      slot.sum += b.pct;
+      slot.count += 1;
+      totals.set(b.label, slot);
+    }
+  }
+  const avg = scoreSum / withData.length;
+  const breakdown = Array.from(totals.entries()).map(([label, slot]) => ({
+    label,
+    avgPct: slot.count > 0 ? slot.sum / slot.count : 0,
+  }));
+  return (
+    <KpiTile>
+      <div className="flex items-baseline justify-between mb-3">
+        <p className="text-[10px] text-gray-500 uppercase tracking-widest font-semibold">
+          Dominance index
+        </p>
+        <p className="text-3xl font-extrabold tabular-nums team-text">
+          {avg.toFixed(0)}
+        </p>
+      </div>
+      <p className="text-[11px] text-gray-500 mb-3">
+        Weighted composite of possession, xG, pass accuracy, shot volume and
+        clear-cut chances — averaged across {withData.length} matches.
+      </p>
+      <ul className="space-y-1.5">
+        {breakdown.map((b) => (
+          <li key={b.label} className="flex items-center gap-2">
+            <span className="w-24 text-[10px] text-gray-400 truncate">
+              {b.label}
+            </span>
+            <div className="flex-1 h-1.5 bg-white/[0.04] rounded-full overflow-hidden">
+              <div
+                className="h-full team-bg rounded-full"
+                style={{ width: `${b.avgPct}%` }}
+              />
+            </div>
+            <span className="w-10 text-[10px] font-bold tabular-nums team-text text-right">
+              {b.avgPct.toFixed(0)}%
+            </span>
+          </li>
+        ))}
+      </ul>
+    </KpiTile>
+  );
+}
+
+/* ─── Impact score (#29) ──────────────────────────────────────────────── */
+
+function ImpactScoreSection({
+  players,
+  matches,
+}: {
+  players: PlayerForPosition[];
+  matches: MatchForRivals[];
+}) {
+  // Win rate WITH the player on the pitch — needs the per-match player
+  // appearance list. We accept this is approximate when player_stats is
+  // missing on the projection; in that case we fall back to season win
+  // rate so the weighted score still has a sensible signal.
+  const seasonWins = matches.filter((m) => m.goals_for > m.goals_against).length;
+  const seasonWinRate = matches.length > 0 ? (seasonWins / matches.length) * 100 : 0;
+
+  const rows = players
+    .map((p) => {
+      const playerMatches = matches.filter(
+        (m) =>
+          Array.isArray(m.player_stats) &&
+          m.player_stats!.some((ps) => ps.name === p.name),
+      );
+      const wins = playerMatches.filter(
+        (m) => m.goals_for > m.goals_against,
+      ).length;
+      const apps = playerMatches.length > 0
+        ? playerMatches.length
+        : (p.matches_played ?? 0);
+      const winRateWith =
+        playerMatches.length > 0
+          ? (wins / playerMatches.length) * 100
+          : seasonWinRate;
+      const goalsPerMatch = apps > 0 ? p.goals / apps : 0;
+      const assistsPerMatch = apps > 0 ? (p.assists ?? 0) / apps : 0;
+      const rating = p.avg_rating ?? 0;
+      const impact =
+        winRateWith * 0.30 +
+        goalsPerMatch * 25 * 0.25 +
+        assistsPerMatch * 25 * 0.20 +
+        rating * 3 * 0.25;
+      return {
+        name: p.name,
+        impact: Number(impact.toFixed(1)),
+        apps,
+        winRateWith: Math.round(winRateWith),
+        goals: p.goals,
+        assists: p.assists ?? 0,
+        rating,
+      };
+    })
+    .filter((r) => r.apps >= 5)
+    .sort((a, b) => b.impact - a.impact)
+    .slice(0, 8);
+
+  if (rows.length === 0) {
+    return (
+      <KpiTile className="text-center">
+        <p className="text-xs text-gray-500">
+          Players need at least 5 apps before an Impact score is meaningful.
+        </p>
+      </KpiTile>
+    );
+  }
+
+  return (
+    <KpiTile noPadding className="overflow-hidden">
+      <ul className="divide-y divide-[#1f2030]">
+        {rows.map((r, i) => (
+          <li
+            key={r.name}
+            className="grid grid-cols-[18px_1fr_auto] items-center gap-3 px-3 py-2.5"
+          >
+            <span className="text-[11px] font-bold tabular-nums text-gray-500 text-right">
+              {i + 1}
+            </span>
+            <div className="min-w-0">
+              <p className="text-sm text-white font-semibold truncate">
+                {r.name}
+              </p>
+              <p className="text-[10px] text-gray-500 tabular-nums truncate">
+                {r.apps} apps · <span className="team-text">{r.goals}G</span> {r.assists}A · {r.winRateWith}% win
+              </p>
+            </div>
+            <span className="text-base font-bold tabular-nums team-text">
+              {r.impact.toFixed(1)}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </KpiTile>
+  );
+}
+
+/* ─── Rival managers (#27) ────────────────────────────────────────────── */
+
+function RivalManagerSection({ matches }: { matches: MatchForRivals[] }) {
+  const map = new Map<
+    string,
+    { manager: string; played: number; wins: number; draws: number; losses: number; gf: number; ga: number }
+  >();
+  for (const m of matches) {
+    const name = (m.opponent_manager ?? '').trim();
+    if (!name) continue;
+    const slot = map.get(name) ?? {
+      manager: name,
+      played: 0,
+      wins: 0,
+      draws: 0,
+      losses: 0,
+      gf: 0,
+      ga: 0,
+    };
+    slot.played += 1;
+    if (m.goals_for > m.goals_against) slot.wins += 1;
+    else if (m.goals_for === m.goals_against) slot.draws += 1;
+    else slot.losses += 1;
+    slot.gf += m.goals_for;
+    slot.ga += m.goals_against;
+    map.set(name, slot);
+  }
+  const rows = Array.from(map.values()).sort((a, b) => b.played - a.played);
+  if (rows.length === 0) {
+    return (
+      <KpiTile className="text-center">
+        <p className="text-xs text-gray-500">
+          No opponent managers recorded yet.
+        </p>
+      </KpiTile>
+    );
+  }
+  return (
+    <KpiTile noPadding className="overflow-hidden">
+      <ul className="divide-y divide-[#1f2030]">
+        {rows.slice(0, 10).map((r) => {
+          const winRate = r.played > 0 ? (r.wins / r.played) * 100 : 0;
+          return (
+            <li
+              key={r.manager}
+              className="flex items-baseline justify-between gap-3 px-3 py-2.5"
+            >
+              <div className="min-w-0">
+                <p className="text-sm text-white font-semibold truncate">
+                  {r.manager}
+                </p>
+                <p className="text-[10px] text-gray-500 tabular-nums">
+                  {r.played}P · <span className="team-text">{r.wins}W</span> {r.draws}D <span className="text-rose-400">{r.losses}L</span> · {r.gf}–{r.ga}
+                </p>
+              </div>
+              <span className="text-sm font-bold tabular-nums team-text shrink-0">
+                {winRate.toFixed(0)}%
               </span>
             </li>
           );
