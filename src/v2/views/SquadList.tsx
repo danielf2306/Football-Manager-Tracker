@@ -1,8 +1,5 @@
 import * as React from 'react';
 import { KpiTile } from '@/src/components/ui/KpiTile';
-import { LabelTiny } from '@/src/components/ui/LabelTiny';
-import { Chip } from '@/src/components/ui/Chip';
-import { ShirtNumber } from '@/src/components/ui/ShirtNumber';
 import { EmptyState } from '@/src/components/ui/EmptyState';
 import { prefetchFetch } from '../hooks/useFetch';
 import { TransfersSection } from './TransfersSection';
@@ -151,37 +148,43 @@ export const SquadList = React.memo(function SquadList({
   }
 
   return (
-    <div className="max-w-6xl mx-auto px-3 md:px-6 py-4 md:py-6 space-y-3 md:space-y-4">
+    <div className="max-w-6xl mx-auto px-3 md:px-6 py-4 md:py-6 space-y-3.5" style={{ fontFamily: 'var(--font-sans)' }}>
       {/* Role filter */}
-      <div className="flex items-center gap-1.5 overflow-x-auto -mx-4 px-4 md:mx-0 md:px-0">
+      <div className="flex items-center gap-2 overflow-x-auto -mx-4 px-4 md:mx-0 md:px-0" style={{ scrollbarWidth: 'none' }}>
         {['All', ...Object.keys(ROLE_GROUPS)].map((r) => (
-          <Chip
-            key={r}
-            active={r === role}
-            onClick={() => setRole(r)}
-            className="whitespace-nowrap"
-          >
+          <RoleChip key={r} active={r === role} onClick={() => setRole(r)}>
             {r}
-          </Chip>
+          </RoleChip>
         ))}
       </div>
 
-      {/* Sort tabs */}
-      <div className="flex items-center gap-3 text-[11px] uppercase tracking-wider text-gray-500">
-        <span>Sort by</span>
-        <SortTab label="Apps" value="apps" active={sort} onChange={setSort} />
-        <SortTab label="Goals" value="goals" active={sort} onChange={setSort} />
-        <SortTab label="Assists" value="assists" active={sort} onChange={setSort} />
-        <SortTab label="Rating" value="rating" active={sort} onChange={setSort} />
+      {/* Sort segmented */}
+      <div className="flex gap-0.5 p-[3px] rounded-[11px]" style={{ background: 'var(--surface-2)', border: '1px solid var(--line-soft)' }}>
+        {(
+          [
+            ['apps', 'Apps'],
+            ['goals', 'Goals'],
+            ['assists', 'Assists'],
+            ['rating', 'Rating'],
+          ] as ReadonlyArray<readonly [SortKey, string]>
+        ).map(([k, l]) => (
+          <SegBtn key={k} active={sort === k} onClick={() => setSort(k)}>
+            {l}
+          </SegBtn>
+        ))}
       </div>
 
-      {/* Player table */}
-      <LabelTiny className="mb-2">
+      <span className="block text-[12px] font-bold uppercase tracking-[0.13em]" style={{ color: 'var(--ink-3)' }}>
         {filtered.length} {filtered.length === 1 ? 'player' : 'players'}
-      </LabelTiny>
-      <KpiTile noPadding className="overflow-hidden">
+      </span>
+
+      {/* Player table */}
+      <div className="rounded-2xl border overflow-hidden" style={{ background: 'var(--surface)', borderColor: 'var(--line-soft)' }}>
         {/* Desktop header */}
-        <div className="hidden md:grid grid-cols-[40px_44px_1fr_60px_60px_60px_60px] gap-2 px-4 py-2 text-[10px] uppercase tracking-wider text-gray-500 border-b border-[#1f2030]">
+        <div
+          className="hidden md:grid grid-cols-[40px_44px_1fr_60px_60px_60px_60px] gap-2 px-4 py-2.5 text-[9.5px] font-bold uppercase tracking-[0.06em]"
+          style={{ color: 'var(--ink-4)', borderBottom: '1px solid var(--line-soft)' }}
+        >
           <span>#</span>
           <span>Pos</span>
           <span>Player</span>
@@ -190,10 +193,11 @@ export const SquadList = React.memo(function SquadList({
           <span className="text-right">A</span>
           <span className="text-right">Rating</span>
         </div>
-        <ul className="divide-y divide-[#1f2030]">
-          {filtered.map((p) => (
+        <ul>
+          {filtered.map((p, i) => (
             <PlayerRow
               key={p.id}
+              index={i}
               player={p}
               shirtByName={shirtByName}
               saveId={saveId}
@@ -201,32 +205,43 @@ export const SquadList = React.memo(function SquadList({
             />
           ))}
         </ul>
-      </KpiTile>
+      </div>
 
       <TransfersSection seasonId={seasonId} shirtByName={shirtByName} />
     </div>
   );
 });
 
-function SortTab({
-  label,
-  value,
-  active,
-  onChange,
-}: {
-  label: string;
-  value: SortKey;
-  active: SortKey;
-  onChange: (k: SortKey) => void;
-}) {
-  const isActive = value === active;
+function RoleChip({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode; key?: React.Key }) {
   return (
     <button
       type="button"
-      onClick={() => onChange(value)}
-      className={isActive ? 'team-text font-semibold' : 'text-gray-400 hover:text-white'}
+      onClick={onClick}
+      className="fmx-press shrink-0 h-8 px-3.5 rounded-full text-[12.5px] font-semibold whitespace-nowrap transition-colors"
+      style={
+        active
+          ? { background: 'var(--accent)', color: 'var(--on-accent)', border: '1px solid transparent' }
+          : { background: 'var(--surface-2)', color: 'var(--ink-2)', border: '1px solid var(--line)' }
+      }
     >
-      {label}
+      {children}
+    </button>
+  );
+}
+
+function SegBtn({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode; key?: React.Key }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="flex-1 py-[7px] rounded-lg text-[12.5px] font-semibold transition-colors"
+      style={
+        active
+          ? { background: 'var(--surface-3)', color: 'var(--ink)', boxShadow: '0 1px 2px rgba(0,0,0,.25)' }
+          : { background: 'transparent', color: 'var(--ink-3)' }
+      }
+    >
+      {children}
     </button>
   );
 }
@@ -236,15 +251,19 @@ function PlayerRow({
   shirtByName,
   saveId,
   onSelect,
+  index,
 }: {
   player: SquadPlayer;
   shirtByName: Record<string, number>;
   saveId: number;
   onSelect?: () => void;
+  index: number;
   key?: React.Key;
 }) {
   const shirt = shirtByName[player.name];
   const rating = player.avg_rating;
+  const ratingTint =
+    rating == null ? 'var(--ink-4)' : rating >= 7.5 ? 'var(--pos)' : rating >= 7 ? 'var(--ink)' : rating >= 6 ? 'var(--ink-2)' : 'var(--ink-3)';
   // Warm the cache when the user shows intent — hover (desktop) or keyboard
   // focus. We deliberately do NOT prefetch on touchstart: on mobile that
   // fires on every row a finger sweeps during scroll, saturating the
@@ -254,6 +273,18 @@ function PlayerRow({
     ? () => prefetchFetch(`/api/players/${encodeURIComponent(player.name)}/seasons?saveId=${saveId}`)
     : undefined;
 
+  const shirtBadge =
+    shirt != null ? (
+      <span
+        className="fmx-num inline-grid place-items-center text-[12px] font-extrabold"
+        style={{ width: 22, height: 22, borderRadius: 7, background: 'var(--accent-soft)', color: 'var(--accent)' }}
+      >
+        {shirt}
+      </span>
+    ) : (
+      <span className="text-[11px] font-bold" style={{ color: 'var(--ink-4)' }}>{player.position ?? '–'}</span>
+    );
+
   return (
     <li
       role={onSelect ? 'button' : undefined}
@@ -261,85 +292,45 @@ function PlayerRow({
       onClick={onSelect}
       onMouseEnter={prefetch}
       onFocus={prefetch}
-      onKeyDown={
-        onSelect ? (e) => (e.key === 'Enter' ? onSelect() : undefined) : undefined
-      }
+      onKeyDown={onSelect ? (e) => (e.key === 'Enter' ? onSelect() : undefined) : undefined}
       className={
-        'grid grid-cols-[44px_1fr_auto] md:grid-cols-[40px_44px_1fr_60px_60px_60px_60px] gap-2 px-4 py-2.5 items-center hover:bg-white/[0.02] ' +
-        (onSelect ? 'cursor-pointer touch-manipulation active:bg-white/[0.06] transition-colors' : '')
+        'grid grid-cols-[36px_1fr_auto] md:grid-cols-[40px_44px_1fr_60px_60px_60px_60px] gap-2 px-4 py-2.5 items-center ' +
+        (onSelect ? 'fmx-press cursor-pointer touch-manipulation' : '')
       }
+      style={{ borderTop: index > 0 ? '1px solid var(--line-soft)' : 'none' }}
     >
-      {/* Shirt number / placeholder */}
-      <div className="md:hidden">
-        {shirt != null ? (
-          <ShirtNumber number={shirt} size="sm" />
-        ) : (
-          <span className="shrink-0 w-[26px] h-[26px] rounded-md bg-[#1f2030] flex items-center justify-center text-[10px] text-gray-400 font-bold">
-            {player.position ?? '–'}
-          </span>
-        )}
-      </div>
+      {/* Shirt (mobile shows shirt only) */}
+      <span className="md:hidden text-center">{shirtBadge}</span>
 
       {/* Desktop dedicated columns */}
-      <span className="hidden md:block text-center">
-        {shirt != null ? <ShirtNumber number={shirt} size="sm" /> : <span className="text-gray-600">–</span>}
-      </span>
-      <span className="hidden md:block text-center text-[10px] text-gray-400 font-bold">
+      <span className="hidden md:flex justify-center">{shirtBadge}</span>
+      <span className="hidden md:block text-center text-[10px] font-bold" style={{ color: 'var(--ink-4)' }}>
         {player.position ?? '–'}
       </span>
 
       <div className="min-w-0">
-        <p className="text-sm text-white truncate">{player.name}</p>
-        <p className="text-[10px] text-gray-500 md:hidden">
-          {player.matches_played} apps · {player.goals}G · {player.assists}A
-          {rating != null && ` · ${rating.toFixed(2)}`}
+        <p className="text-[13.5px] font-bold truncate" style={{ color: 'var(--ink)' }}>{player.name}</p>
+        <p className="text-[10.5px] font-medium md:hidden" style={{ color: 'var(--ink-4)' }}>
+          {player.position ?? '–'} · {player.matches_played} apps · {player.goals}G {player.assists}A
         </p>
       </div>
 
       {/* Mobile-only inline rating */}
-      <span
-        className={
-          'md:hidden text-sm font-bold tabular-nums ' +
-          (rating != null && rating >= 7.5
-            ? 'team-text'
-            : rating != null && rating >= 7
-              ? 'text-white'
-              : 'text-gray-500')
-        }
-      >
+      <span className="fmx-exp fmx-num md:hidden text-[14px] font-extrabold" style={{ color: ratingTint }}>
         {rating != null ? rating.toFixed(2) : '–'}
       </span>
 
       {/* Desktop columns */}
-      <span className="hidden md:block text-right text-sm tabular-nums text-white">
+      <span className="hidden md:block fmx-num text-right text-[13px] font-semibold" style={{ color: 'var(--ink-2)' }}>
         {player.matches_played}
       </span>
-      <span
-        className={
-          'hidden md:block text-right text-sm tabular-nums ' +
-          (player.goals > 0 ? 'team-text font-semibold' : 'text-gray-500')
-        }
-      >
+      <span className="hidden md:block fmx-num text-right text-[13px] font-bold" style={{ color: player.goals > 0 ? 'var(--gold)' : 'var(--ink-4)' }}>
         {player.goals}
       </span>
-      <span
-        className={
-          'hidden md:block text-right text-sm tabular-nums ' +
-          (player.assists > 0 ? 'text-white font-semibold' : 'text-gray-500')
-        }
-      >
+      <span className="hidden md:block fmx-num text-right text-[13px] font-bold" style={{ color: player.assists > 0 ? 'var(--accent)' : 'var(--ink-4)' }}>
         {player.assists}
       </span>
-      <span
-        className={
-          'hidden md:block text-right text-sm font-bold tabular-nums ' +
-          (rating != null && rating >= 7.5
-            ? 'team-text'
-            : rating != null && rating >= 7
-              ? 'text-white'
-              : 'text-gray-500')
-        }
-      >
+      <span className="hidden md:block fmx-exp fmx-num text-right text-[13.5px] font-extrabold" style={{ color: ratingTint }}>
         {rating != null ? rating.toFixed(2) : '–'}
       </span>
     </li>
