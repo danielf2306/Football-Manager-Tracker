@@ -63,9 +63,35 @@ async function setTheme(page, theme) {
   });
 }
 
+// Render's free tier sleeps and returns 502 Bad Gateway for ~30-60s while it
+// wakes. Poll until the app answers with a healthy status so we don't capture
+// error pages.
+async function warmUp(page) {
+  for (let i = 0; i < 30; i += 1) {
+    try {
+      const resp = await page.goto(`${BASE}/?v=10`, {
+        waitUntil: 'domcontentloaded',
+        timeout: 30000,
+      });
+      const status = resp ? resp.status() : 0;
+      if (status >= 200 && status < 400) {
+        console.log(`  app awake (HTTP ${status}) after ${i} retr${i === 1 ? 'y' : 'ies'}`);
+        return true;
+      }
+      console.log(`  warming… HTTP ${status} (attempt ${i + 1}/30)`);
+    } catch (e) {
+      console.log(`  warming… ${e.message.split('\n')[0]} (attempt ${i + 1}/30)`);
+    }
+    await page.waitForTimeout(5000);
+  }
+  console.log('  WARNING: app never returned a healthy status — capturing anyway');
+  return false;
+}
+
 async function gotoApp(page) {
-  await page.goto(`${BASE}/?v=10`, { waitUntil: 'networkidle' }).catch(() => {});
-  await settle(page, 1200);
+  await warmUp(page);
+  await page.waitForLoadState('networkidle').catch(() => {});
+  await settle(page, 1500);
   await step('version picker', async () => {
     await clickFirst(page, [
       { role: 'button', name: /version 10|try version 10/i },
