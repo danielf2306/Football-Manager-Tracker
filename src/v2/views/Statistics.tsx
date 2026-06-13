@@ -83,6 +83,12 @@ export type MatchForRivals = {
   match_date: string | null;
 };
 
+export type PlayerForPosition = {
+  position: string | null;
+  goals: number;
+  assists?: number;
+};
+
 export type StatisticsProps = {
   teamStats: StatisticsTeam | null;
   goalTiming?: GoalTimingBuckets;
@@ -97,6 +103,8 @@ export type StatisticsProps = {
    * for both; the structural type difference is just for documentation.
    */
   matchesWithGoals?: PartnershipMatch[];
+  /** Season player stats — drives the Goals-by-position donut. */
+  players?: PlayerForPosition[];
   shirtByName?: Record<string, number>;
 };
 
@@ -115,6 +123,9 @@ const BUCKET_ORDER: Array<keyof GoalTimingBuckets> = [
 // summary the rest of the page drills into, so they stay pinned above
 // the collapse controls and aren't governed by this set.
 const STATS_SECTION_IDS = [
+  'homeAway',
+  'perfMonth',
+  'goalsByPosition',
   'timing',
   'attack',
   'defence',
@@ -132,6 +143,7 @@ export function Statistics({
   mostCSStadium,
   matches,
   matchesWithGoals,
+  players,
   shirtByName,
 }: StatisticsProps) {
   const group = useCollapseGroup('stats', STATS_SECTION_IDS);
@@ -167,6 +179,38 @@ export function Statistics({
         onExpandAll={group.expandAll}
         onCollapseAll={group.collapseAll}
       />
+
+      {matches && matches.length > 0 && (
+        <CollapsibleSection
+          title="Home vs Away"
+          open={group.isOpen('homeAway')}
+          onToggle={() => group.toggle('homeAway')}
+        >
+          <HomeAwaySection matches={matches} />
+        </CollapsibleSection>
+      )}
+
+      {matches && matches.length > 0 && (
+        <CollapsibleSection
+          title="Performance by month"
+          meta={`${countMonths(matches)} ${countMonths(matches) === 1 ? 'month' : 'months'}`}
+          open={group.isOpen('perfMonth')}
+          onToggle={() => group.toggle('perfMonth')}
+        >
+          <PerformanceByMonthSection matches={matches} />
+        </CollapsibleSection>
+      )}
+
+      {players && players.some((p) => p.goals > 0) && (
+        <CollapsibleSection
+          title="Goals by position"
+          meta={`${players.reduce((s, p) => s + p.goals, 0)} scored`}
+          open={group.isOpen('goalsByPosition')}
+          onToggle={() => group.toggle('goalsByPosition')}
+        >
+          <GoalsByPositionSection players={players} />
+        </CollapsibleSection>
+      )}
 
       {goalTiming && goalsTotal > 0 && (
         <CollapsibleSection
@@ -967,5 +1011,243 @@ function RivalRowItem({ row }: { row: RivalRow; key?: React.Key }) {
         {row.winRate}%
       </span>
     </li>
+  );
+}
+
+/* ─── Home vs Away (#21) ──────────────────────────────────────────────── */
+
+function HomeAwaySection({ matches }: { matches: MatchForRivals[] }) {
+  const home = matches.filter((m) => m.venue === 'home');
+  const away = matches.filter((m) => m.venue === 'away');
+  const venue = (rows: MatchForRivals[]) => {
+    const wins = rows.filter((m) => m.goals_for > m.goals_against).length;
+    const draws = rows.filter((m) => m.goals_for === m.goals_against).length;
+    const losses = rows.length - wins - draws;
+    const gf = rows.reduce((s, m) => s + m.goals_for, 0);
+    const ga = rows.reduce((s, m) => s + m.goals_against, 0);
+    const winRate = rows.length > 0 ? (wins / rows.length) * 100 : 0;
+    return { played: rows.length, wins, draws, losses, gf, ga, winRate };
+  };
+  const h = venue(home);
+  const a = venue(away);
+  return (
+    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+      <VenueCard label="Home" stats={h} accent="team" />
+      <VenueCard label="Away" stats={a} accent="loss" />
+    </div>
+  );
+}
+
+function VenueCard({
+  label,
+  stats,
+  accent,
+}: {
+  label: string;
+  stats: { played: number; wins: number; draws: number; losses: number; gf: number; ga: number; winRate: number };
+  accent: 'team' | 'loss';
+}) {
+  return (
+    <KpiTile>
+      <div className="flex items-baseline justify-between mb-2">
+        <p className="text-[10px] text-gray-500 uppercase tracking-widest font-semibold">{label}</p>
+        <p
+          className={
+            'text-lg font-bold tabular-nums ' +
+            (accent === 'team' ? 'team-text' : 'text-rose-400')
+          }
+        >
+          {stats.winRate.toFixed(1)}%
+        </p>
+      </div>
+      <p className="text-sm text-white font-bold tabular-nums">
+        {stats.played}P · <span className="team-text">{stats.wins}W</span>{' '}
+        {stats.draws}D <span className="text-rose-400">{stats.losses}L</span>
+      </p>
+      <p className="text-[11px] text-gray-500 mt-1 tabular-nums">
+        Goals {stats.gf} – {stats.ga} ·{' '}
+        {stats.played > 0 ? (stats.gf / stats.played).toFixed(2) : '0.00'} /m for ·{' '}
+        {stats.played > 0 ? (stats.ga / stats.played).toFixed(2) : '0.00'} /m against
+      </p>
+    </KpiTile>
+  );
+}
+
+/* ─── Performance by month (#22) ──────────────────────────────────────── */
+
+function PerformanceByMonthSection({ matches }: { matches: MatchForRivals[] }) {
+  const order = [
+    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+  ];
+  type MonthAgg = { key: string; label: string; played: number; wins: number; draws: number; losses: number; gf: number; ga: number };
+  const buckets = new Map<string, MonthAgg>();
+  for (const m of matches) {
+    if (!m.match_date) continue;
+    const mm = /^(\d{4})-(\d{2})/.exec(m.match_date);
+    if (!mm) continue;
+    const year = mm[1];
+    const monthIdx = Number(mm[2]) - 1;
+    if (monthIdx < 0 || monthIdx > 11) continue;
+    const key = `${year}-${mm[2]}`;
+    const label = `${order[monthIdx]} ${year.slice(2)}`;
+    const slot = buckets.get(key) ?? {
+      key, label,
+      played: 0, wins: 0, draws: 0, losses: 0, gf: 0, ga: 0,
+    };
+    slot.played += 1;
+    if (m.goals_for > m.goals_against) slot.wins += 1;
+    else if (m.goals_for === m.goals_against) slot.draws += 1;
+    else slot.losses += 1;
+    slot.gf += m.goals_for;
+    slot.ga += m.goals_against;
+    buckets.set(key, slot);
+  }
+  const rows = Array.from(buckets.values()).sort((a, b) => a.key.localeCompare(b.key));
+  if (rows.length === 0) {
+    return (
+      <KpiTile className="text-center">
+        <p className="text-xs text-gray-500">No dated matches yet.</p>
+      </KpiTile>
+    );
+  }
+  const max = Math.max(...rows.map((r) => r.played));
+  return (
+    <KpiTile noPadding className="overflow-hidden">
+      <ul className="divide-y divide-[#1f2030]">
+        {rows.map((r) => {
+          const winRate = r.played > 0 ? (r.wins / r.played) * 100 : 0;
+          return (
+            <li
+              key={r.key}
+              className="grid grid-cols-[80px_1fr_56px] items-center gap-3 px-3 py-2.5"
+            >
+              <span className="text-xs font-semibold text-white truncate">{r.label}</span>
+              <div className="flex items-center gap-1 h-3">
+                {Array.from({ length: r.played }).map((_, i) => {
+                  const isWin = i < r.wins;
+                  const isDraw = i >= r.wins && i < r.wins + r.draws;
+                  return (
+                    <span
+                      key={i}
+                      className={
+                        'flex-1 h-full rounded-sm ' +
+                        (isWin
+                          ? 'bg-emerald-500/70'
+                          : isDraw
+                            ? 'bg-gray-500/70'
+                            : 'bg-rose-500/70')
+                      }
+                      style={{ minWidth: 4, maxWidth: `${100 / max}%` }}
+                    />
+                  );
+                })}
+              </div>
+              <span className="text-xs font-bold tabular-nums team-text text-right">
+                {winRate.toFixed(0)}%
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+    </KpiTile>
+  );
+}
+
+function countMonths(matches: MatchForRivals[]): number {
+  const set = new Set<string>();
+  for (const m of matches) {
+    if (!m.match_date) continue;
+    const mm = /^(\d{4})-(\d{2})/.exec(m.match_date);
+    if (mm) set.add(`${mm[1]}-${mm[2]}`);
+  }
+  return set.size;
+}
+
+/* ─── Goals by position (#24) ─────────────────────────────────────────── */
+
+const POSITION_GROUPS: Array<{
+  key: string;
+  label: string;
+  test: RegExp;
+  color: string;
+}> = [
+  { key: 'forward', label: 'Forward', test: /^(ST|CF|LW|RW|LM|RM|LWB|RWB)$/i, color: '#fb7185' },
+  { key: 'midfield', label: 'Midfield', test: /^(CAM|CM|CDM)$/i, color: '#fbbf24' },
+  { key: 'defence', label: 'Defence', test: /^(CB|LB|RB)$/i, color: '#60a5fa' },
+  { key: 'goalkeeper', label: 'Goalkeeper', test: /^GK$/i, color: '#a78bfa' },
+];
+
+function GoalsByPositionSection({ players }: { players: PlayerForPosition[] }) {
+  const buckets = new Map<string, number>();
+  let unknown = 0;
+  let total = 0;
+  for (const p of players) {
+    const g = p.goals ?? 0;
+    if (g <= 0) continue;
+    total += g;
+    const group = p.position
+      ? POSITION_GROUPS.find((gp) => gp.test.test(p.position!))
+      : null;
+    if (!group) {
+      unknown += g;
+      continue;
+    }
+    buckets.set(group.key, (buckets.get(group.key) ?? 0) + g);
+  }
+  if (total === 0) {
+    return (
+      <KpiTile className="text-center">
+        <p className="text-xs text-gray-500">No goals attributed to positions yet.</p>
+      </KpiTile>
+    );
+  }
+  const rows = POSITION_GROUPS
+    .map((g) => ({ ...g, goals: buckets.get(g.key) ?? 0 }))
+    .filter((g) => g.goals > 0);
+  if (unknown > 0) {
+    rows.push({
+      key: 'unknown', label: 'Unknown', test: /.*/, color: '#6b7280', goals: unknown,
+    } as any);
+  }
+  return (
+    <KpiTile>
+      {/* Stacked horizontal bar — proportions instead of a real donut so it
+          stays sharp on every viewport without a chart library. */}
+      <div className="flex h-3 rounded-full overflow-hidden mb-3">
+        {rows.map((r) => (
+          <div
+            key={r.key}
+            style={{
+              background: r.color,
+              width: `${(r.goals / total) * 100}%`,
+            }}
+            title={`${r.label}: ${r.goals}`}
+          />
+        ))}
+      </div>
+      <ul className="space-y-1.5">
+        {rows.map((r) => {
+          const pct = (r.goals / total) * 100;
+          return (
+            <li key={r.key} className="flex items-center gap-2">
+              <span
+                className="inline-block w-2.5 h-2.5 rounded-full shrink-0"
+                style={{ background: r.color }}
+              />
+              <span className="flex-1 text-xs text-white font-semibold truncate">
+                {r.label}
+              </span>
+              <span className="text-xs font-bold tabular-nums team-text">
+                {r.goals}
+              </span>
+              <span className="text-[10px] text-gray-500 tabular-nums w-10 text-right">
+                {pct.toFixed(0)}%
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+    </KpiTile>
   );
 }

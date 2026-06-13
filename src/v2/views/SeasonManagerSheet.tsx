@@ -57,6 +57,8 @@ export type SeasonManagerSheetProps = {
   ) => void;
   /** Open the compare-seasons sheet. Routed via the parent so it can mount it. */
   onCompare?: () => void;
+  /** Open the V9-style Season Review modal for the active season. */
+  onReview?: () => void;
 };
 
 type Mode =
@@ -78,6 +80,7 @@ export function SeasonManagerSheet({
   onClose,
   onChanged,
   onCompare,
+  onReview,
 }: SeasonManagerSheetProps) {
   const [mode, setMode] = React.useState<Mode>('menu');
   const [confirmingDelete, setConfirmingDelete] = React.useState(false);
@@ -166,6 +169,14 @@ export function SeasonManagerSheet({
                 ? () => {
                     onClose();
                     onCompare();
+                  }
+                : undefined
+            }
+            onReview={
+              onReview
+                ? () => {
+                    onClose();
+                    onReview();
                   }
                 : undefined
             }
@@ -269,6 +280,7 @@ function Menu({
   onEditTrophies,
   onEditQualifications,
   onCompare,
+  onReview,
 }: {
   activeSeason: ActiveSeason | null;
   isEnded: boolean;
@@ -282,6 +294,7 @@ function Menu({
   onEditTrophies: () => void;
   onEditQualifications: () => void;
   onCompare?: () => void;
+  onReview?: () => void;
 }) {
   return (
     <div className="space-y-3">
@@ -349,6 +362,15 @@ function Menu({
           description="Override the default Champion / CL / EL slots for this season's league."
           icon="🏅"
           onClick={onEditQualifications}
+        />
+      )}
+
+      {activeSeason && onReview && (
+        <ActionRow
+          title="Season review"
+          description="W/D/L · awards · trophies · per-competition leaders · delta vs last year."
+          icon="🎯"
+          onClick={onReview}
         />
       )}
 
