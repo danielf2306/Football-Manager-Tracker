@@ -3,54 +3,64 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>V10 — Career Summary mockup</title>
+  <title>V10 — Career Summary (Records tab rebuild)</title>
   <style>
+    /* ──────────────────────────────────────────────────────────────
+       V10 DESIGN TOKENS — pulled straight from the live codebase.
+       No V9 carry-over: single team accent, KpiTile cards, LabelTiny
+       section heads, divide-y leaderboards, restrained typography.
+       ────────────────────────────────────────────────────────────── */
     :root {
-      --bg: #07070d;
-      --bg-card: #0c0c14;
-      --bg-soft: #0a0a15;
-      --bg-deep: #050509;
-      --border: #1f2030;
-      --border-hover: #2a2a3a;
-      --text: #f3f4f6;
-      --muted: #9ca3af;
-      --dim: #6b7280;
-      --very-dim: #4b5563;
-      --team: #16a34a;
-      --team-bright: #22c55e;
-      --team-glow: #34d399;
-      --team-soft: rgba(22,163,74,0.12);
-      --team-border: rgba(22,163,74,0.35);
-      --up: #34d399;
-      --down: #fb7185;
-      --gold: #fbbf24;
-      --silver: #cbd5e1;
-      --bronze: #fb923c;
-      --blue: #60a5fa;
-      --purple: #a78bfa;
-      --orange: #fb923c;
-      --rose: #fb7185;
-      --emerald: #34d399;
-      --amber: #fbbf24;
-      --yellow: #facc15;
+      --bg:         #07070d;
+      --bg-card:    #0c0c14;
+      --bg-soft:    #0a0a15;
+      --border:     #1f2030;
+      --border-h:   #2a2a3a;
+      --text:       #f3f4f6;
+      --muted:      #9ca3af;
+      --dim:        #6b7280;
+      --vdim:       #4b5563;
+
+      /* Single team accent — every "highlighted" value resolves to one
+         of these. No multi-colour stats grid. */
+      --team:       #16a34a;
+      --team-soft:  rgba(22,163,74,0.10);
+      --team-border:rgba(22,163,74,0.30);
+      --team-text:  #34d399;
+
+      /* Only two semantic colours outside the team accent: positive
+         delta (win-ish) and negative (loss-ish). Match V10 result
+         pills exactly. */
+      --pos:        #34d399;
+      --neg:        #fb7185;
+      --gold:       #fbbf24;
     }
     * { box-sizing: border-box; }
     html, body { margin: 0; padding: 0; }
     body {
-      background: var(--bg-deep);
+      background: #050509;
       color: var(--text);
       font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif;
       padding: 24px 12px;
       min-height: 100vh;
     }
-    h1, h2, h3, h4, p { margin: 0; }
+    h1, h2, h3, p { margin: 0; }
 
-    .page-header {
-      max-width: 480px; margin: 0 auto 24px; text-align: center;
+    .page-head {
+      max-width: 540px; margin: 0 auto 24px; text-align: center;
     }
-    .page-header h1 { font-size: 22px; font-weight: 800; }
-    .page-header p { color: var(--dim); font-size: 13px; margin-top: 6px; line-height: 1.5; }
+    .page-head h1 { font-size: 22px; font-weight: 800; }
+    .page-head p { color: var(--dim); font-size: 13px; margin-top: 6px; line-height: 1.5; }
+    .page-head .tag {
+      display: inline-block; margin-top: 10px;
+      padding: 3px 10px; border-radius: 99px;
+      background: var(--team-soft); color: var(--team-text);
+      font-size: 10px; text-transform: uppercase;
+      letter-spacing: 0.18em; font-weight: 800;
+      border: 1px solid var(--team-border);
+    }
 
+    /* ─── device frame ──────────────────────────────────── */
     .device {
       max-width: 420px; margin: 0 auto;
       background: var(--bg);
@@ -60,1440 +70,1365 @@
       box-shadow: 0 40px 80px rgba(0,0,0,0.8);
     }
     .status-bar {
-      height: 28px;
-      background: #000;
+      height: 28px; background: #000;
       display: flex; align-items: center; justify-content: space-between;
-      padding: 0 18px;
-      font-size: 12px;
-      color: #fff;
+      padding: 0 18px; font-size: 12px;
     }
-    .status-bar .right { display: flex; gap: 6px; opacity: 0.7; font-size: 10px; }
+    .status-bar .r { display: flex; gap: 6px; opacity: 0.7; font-size: 10px; }
+
+    /* ─── NavShell sticky header (V10) ──────────────────── */
+    .navshell-header {
+      position: sticky; top: 0; z-index: 20;
+      background: rgba(7,7,13,0.95); backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
+    }
+    .navshell-header .top {
+      display: flex; align-items: center; gap: 10px;
+      padding: 8px 12px 6px;
+    }
+    .navshell-header .back {
+      width: 32px; height: 32px; border-radius: 8px;
+      background: var(--bg-soft); border: 1px solid var(--border);
+      color: var(--muted); display: grid; place-items: center; cursor: pointer;
+    }
+    .navshell-header .title { flex: 1; min-width: 0; }
+    .navshell-header .title h1 {
+      font-size: 14px; font-weight: 800; line-height: 1.2;
+    }
+    .navshell-header .title p { font-size: 10px; color: var(--dim); line-height: 1.2; margin-top: 2px; }
+    .navshell-header .settings {
+      width: 32px; height: 32px; border-radius: 8px;
+      background: var(--bg-soft); border: 1px solid var(--border);
+      color: var(--muted); display: grid; place-items: center; cursor: pointer;
+    }
+    .navshell-header .pickers {
+      display: flex; gap: 6px; overflow-x: auto;
+      padding: 0 12px 8px; align-items: center;
+    }
+    .navshell-header .picker {
+      flex-shrink: 0;
+      background: var(--bg-soft); border: 1px solid var(--border);
+      border-radius: 8px; padding: 4px 6px 4px 8px;
+      display: inline-flex; align-items: center; gap: 6px;
+      font-size: 12px; color: var(--text);
+    }
+    .navshell-header .picker .l {
+      font-size: 9px; text-transform: uppercase; letter-spacing: 0.15em;
+      font-weight: 700; color: var(--dim);
+    }
+
+    /* Bottom nav (V10 NAV_TABS) */
     .nav-bottom {
-      position: sticky; bottom: 0;
-      display: grid; grid-template-columns: repeat(4, 1fr);
-      background: rgba(0,0,0,0.92);
-      backdrop-filter: blur(20px);
+      position: sticky; bottom: 0; z-index: 30;
+      display: grid; grid-template-columns: repeat(5, 1fr);
+      background: rgba(7,7,13,0.95); backdrop-filter: blur(20px);
       border-top: 1px solid var(--border);
-      padding: 8px 0 22px;
-      z-index: 30;
+      padding: 8px 0 18px;
     }
     .nav-bottom .nb {
       display: flex; flex-direction: column; align-items: center; gap: 2px;
-      font-size: 10px; font-weight: 700; text-transform: uppercase;
-      color: var(--dim); letter-spacing: 0.1em;
-    }
-    .nav-bottom .nb.active { color: var(--team-bright); }
-    .nav-bottom .nb .emoji { font-size: 18px; }
-
-    .content { padding: 14px 14px 0; display: flex; flex-direction: column; gap: 20px; }
-
-    /* ───────── Header / hero badge ──────────────────── */
-    .header-row {
-      display: flex; align-items: center; gap: 12px;
-      padding: 6px 0;
-    }
-    .badge {
-      width: 64px; height: 64px; border-radius: 50%;
-      background: radial-gradient(circle at 30% 30%, rgba(34,197,94,0.7), rgba(22,163,74,0.2));
-      border: 3px solid var(--team-bright);
-      display: grid; place-items: center;
-      flex-shrink: 0;
-      box-shadow: 0 0 30px rgba(34,197,94,0.5);
-      animation: pulse 3s ease-in-out infinite;
-      position: relative;
-    }
-    .badge::before {
-      content: '';
-      position: absolute;
-      inset: -6px;
-      border-radius: 50%;
-      border: 1px solid rgba(34,197,94,0.4);
-      animation: ring 3s ease-out infinite;
-    }
-    .badge .glyph {
-      width: 36px; height: 36px;
-      display: grid; place-items: center;
-      border-radius: 50%;
-      background: var(--bg-card);
-      color: var(--team-bright); font-size: 16px; font-weight: 800;
-    }
-    .badge .glyph .star { font-size: 14px; }
-    .badge .glyph .mhfc { font-size: 6px; letter-spacing: 0.1em; position: absolute; bottom: 22px; }
-
-    .title-block { flex: 1; min-width: 0; }
-    .title-block h1 {
-      font-size: 28px; font-weight: 900; line-height: 1.05; letter-spacing: -0.02em;
-    }
-    .title-block .sub {
-      font-size: 12px; color: var(--dim); margin-top: 4px;
-    }
-    .header-actions { display: flex; gap: 6px; flex-shrink: 0; }
-    .header-actions .ab {
-      width: 34px; height: 34px; border-radius: 50%;
-      background: var(--bg-card); border: 1px solid var(--border);
-      display: grid; place-items: center; font-size: 16px; cursor: pointer;
-    }
-
-    .chip-row { display: flex; flex-wrap: wrap; gap: 6px; }
-    .chip {
-      display: inline-flex; align-items: center; gap: 6px;
-      padding: 7px 12px; border-radius: 99px;
-      font-size: 12px; font-weight: 600;
-      background: var(--bg-card); border: 1px solid var(--border);
-      color: var(--muted); cursor: pointer;
-    }
-    .chip.active { color: var(--team-bright); border-color: var(--team-border); background: var(--team-soft); }
-    .chip.blue { color: var(--blue); border-color: rgba(96,165,250,0.30); background: rgba(96,165,250,0.08); }
-
-    /* ───────── Section headings ─────────────────────── */
-    .section-label {
-      display: flex; align-items: center; gap: 8px;
-      font-size: 11px; font-weight: 800; text-transform: uppercase;
-      letter-spacing: 0.18em;
-    }
-    .section-label.team { color: var(--team-bright); }
-    .section-label.amber { color: var(--amber); }
-    .section-label.muted { color: var(--very-dim); }
-    .section-label .icon { font-size: 14px; }
-    .section-label .pill {
-      margin-left: auto;
-      padding: 2px 8px;
-      font-size: 10px;
-      background: rgba(251,191,36,0.10);
-      color: var(--amber);
-      border: 1px solid rgba(251,191,36,0.25);
-      border-radius: 99px;
-      font-weight: 700;
-      letter-spacing: 0.12em;
-    }
-    .section-label .meta-right {
-      margin-left: auto;
-      font-size: 11px;
+      font-size: 10px; font-weight: 500;
       color: var(--dim);
-      font-weight: 500;
-      letter-spacing: 0.06em;
-      text-transform: none;
     }
+    .nav-bottom .nb.active { color: var(--team-text); }
+    .nav-bottom .nb .e { font-size: 16px; }
 
-    /* ───────── KPI Hero grid ─────────────────────────── */
-    .kpi-hero {
-      display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
-    }
-    .kpi-hero .tile {
-      background: var(--bg-card); border: 1px solid var(--border);
-      border-radius: 14px; padding: 16px;
-    }
-    .kpi-hero .tile .l {
-      font-size: 11px; text-transform: uppercase; letter-spacing: 0.16em;
-      color: var(--dim); font-weight: 600;
-    }
-    .kpi-hero .tile .v {
-      font-size: 38px; font-weight: 900; margin-top: 4px;
-      font-variant-numeric: tabular-nums; line-height: 1;
-    }
-    .v.green { color: var(--team-bright); }
-    .v.red { color: var(--down); }
-    .v.gray { color: var(--silver); }
+    /* ─── content shell ─────────────────────────────────── */
+    .content { padding: 16px 12px 24px; display: flex; flex-direction: column; gap: 24px; }
 
-    /* ───────── Section card ─────────────────────────── */
-    .section-card {
-      background: var(--bg-card); border: 1px solid var(--border);
-      border-radius: 16px; padding: 16px;
+    /* LabelTiny — the only label style V10 uses */
+    .lbl-tiny {
+      font-size: 10px; text-transform: uppercase; letter-spacing: 0.16em;
+      color: var(--vdim); font-weight: 600;
     }
-    .section-card > .section-label { margin-bottom: 14px; }
-
-    /* ───────── Advanced stats grid ──────────────────── */
-    .adv-grid {
-      display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
+    .lbl-tiny.team { color: var(--team-text); }
+    .lbl-section {
+      display: flex; align-items: baseline; justify-content: space-between;
+      margin-bottom: 8px;
     }
-    .adv-tile {
-      background: var(--bg-soft); border: 1px solid var(--border);
-      border-radius: 10px; padding: 12px; text-align: center;
+    .lbl-section .right {
+      font-size: 10px; color: var(--vdim); font-weight: 500;
     }
-    .adv-tile .v {
-      font-size: 22px; font-weight: 800; font-variant-numeric: tabular-nums;
-    }
-    .adv-tile .l {
-      font-size: 9px; text-transform: uppercase; letter-spacing: 0.16em;
-      color: var(--dim); margin-top: 4px;
-    }
-    .v.c-green { color: var(--team-bright); }
-    .v.c-blue  { color: var(--blue); }
-    .v.c-red   { color: var(--down); }
-    .v.c-purple{ color: var(--purple); }
-    .v.c-amber { color: var(--amber); }
-    .v.c-yellow{ color: var(--yellow); }
-    .v.c-white { color: var(--text); }
-
-    /* ───────── Trophies expandable rows ─────────────── */
-    .trophy-row {
-      display: flex; align-items: center; padding: 12px 0;
-      border-top: 1px solid var(--border);
-      font-size: 14px;
+    .lbl-section .right a {
+      color: var(--team-text); font-weight: 700;
+      letter-spacing: 0.05em; text-transform: none;
       cursor: pointer;
     }
-    .trophy-row:first-of-type { border-top: none; }
-    .trophy-row .comp { flex: 1; font-weight: 700; }
-    .trophy-row.league .comp { color: var(--team-bright); }
-    .trophy-row.toto .comp, .trophy-row.state .comp, .trophy-row.super .comp { color: var(--orange); }
-    .trophy-row.cl .comp { color: var(--purple); }
-    .trophy-row.clq .comp { color: var(--blue); }
-    .trophy-row.ecl .comp { color: var(--team-bright); }
-    .trophy-row.confl .comp { color: var(--yellow); }
-    .trophy-row .right {
-      display: flex; align-items: center; gap: 6px;
-      font-weight: 700; color: var(--amber);
-    }
-    .trophy-row .chev { color: var(--dim); }
 
-    /* ───────── Search ───────────────────────────────── */
-    .search-bar {
-      display: flex; align-items: center; gap: 10px;
-      padding: 12px 14px; background: var(--bg-card);
-      border: 1px solid var(--border); border-radius: 14px;
+    /* KpiTile — the V10 card */
+    .kpi {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px 14px;
     }
-    .search-bar .ico { color: var(--blue); font-size: 16px; }
-    .search-bar input {
-      background: none; border: none; outline: none; color: var(--text);
-      font-size: 14px; flex: 1; font-family: inherit;
-    }
-    .search-bar input::placeholder { color: var(--dim); }
+    .kpi.no-padding { padding: 0; }
 
-    /* ───────── League PPM ──────────────────────────── */
-    .ppm-three {
-      display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;
-      margin-bottom: 14px;
+    /* ─── club hero ─────────────────────────────────────── */
+    .club-hero {
+      position: relative;
+      border-radius: 18px;
+      padding: 18px;
+      background:
+        radial-gradient(circle at 20% 0%, rgba(22,163,74,0.18), transparent 55%),
+        linear-gradient(135deg, rgba(22,163,74,0.08), rgba(22,163,74,0.01) 60%);
+      border: 1px solid var(--team-border);
+      overflow: hidden;
     }
-    .ppm-tile {
-      text-align: center; padding: 12px 6px;
-      background: var(--bg-soft); border: 1px solid var(--border);
-      border-radius: 10px;
-    }
-    .ppm-tile .l {
-      font-size: 11px; color: var(--dim); font-weight: 600;
-    }
-    .ppm-tile.career .l { color: var(--team-bright); }
-    .ppm-tile.best .l { color: var(--team-bright); }
-    .ppm-tile.worst .l { color: var(--down); }
-    .ppm-tile .v {
-      font-size: 26px; font-weight: 900; margin-top: 2px;
-      font-variant-numeric: tabular-nums;
-    }
-    .ppm-tile.career .v, .ppm-tile.best .v { color: var(--team-bright); }
-    .ppm-tile.worst .v { color: var(--down); }
-    .ppm-tile .s {
-      font-size: 10px; color: var(--dim); margin-top: 2px;
-    }
-    .ppm-row {
-      display: grid; grid-template-columns: 80px 1fr 30px; gap: 8px;
-      align-items: center;
-      padding: 5px 0;
-      font-size: 11px;
-    }
-    .ppm-row .label { font-weight: 800; color: var(--text); }
-    .ppm-row .bar {
-      height: 22px; border-radius: 6px;
-      background: rgba(255,255,255,0.04);
-      position: relative; overflow: hidden;
-    }
-    .ppm-row .bar .fill {
-      height: 100%; border-radius: 6px;
-      display: flex; align-items: center; padding: 0 8px;
-      font-size: 11px; font-weight: 700;
-    }
-    .ppm-row.full-season .bar .fill {
-      background: linear-gradient(90deg, var(--emerald), var(--team-bright));
-      color: #073018;
-      justify-content: flex-end;
-    }
-    .ppm-row.partial .bar .fill {
-      background: linear-gradient(90deg, var(--orange), var(--amber));
-      color: #2a1500;
-      justify-content: flex-end;
-    }
-    .ppm-row .right { color: var(--dim); text-align: right; font-variant-numeric: tabular-nums; }
-    .ppm-foot {
-      font-size: 11px; color: var(--dim); margin-top: 10px; line-height: 1.5;
-    }
-
-    /* ───────── By competition rows ───────────────────── */
-    .comp-row {
-      display: flex; align-items: center; padding: 12px 0;
-      border-top: 1px solid var(--border); gap: 12px;
-      font-size: 12px;
-    }
-    .comp-row:first-of-type { border-top: none; }
-    .comp-row .name { flex: 1; font-weight: 700; font-size: 14px; }
-    .comp-row .nums { display: flex; gap: 10px; align-items: baseline; }
-    .comp-row .nums span { font-variant-numeric: tabular-nums; font-weight: 700; }
-    .comp-row .nums .p { color: var(--muted); }
-    .comp-row .nums .w { color: var(--team-bright); }
-    .comp-row .nums .d { color: var(--muted); }
-    .comp-row .nums .l { color: var(--down); }
-    .comp-row .nums .gd { color: var(--text); }
-    .comp-row.lh-cl .name { color: var(--team-bright); }
-    .comp-row.ucl .name { color: var(--purple); }
-    .comp-row.state .name { color: var(--orange); }
-    .comp-row.clq .name { color: var(--blue); }
-    .comp-row.toto .name { color: var(--orange); }
-    .comp-row.confl .name { color: var(--yellow); }
-    .comp-row.ecl .name { color: var(--team-bright); }
-
-    /* ───────── Streaks list ──────────────────────────── */
-    .streak-row {
-      display: flex; align-items: center; padding: 14px 0; gap: 12px;
-      border-top: 1px solid var(--border);
-    }
-    .streak-row:first-of-type { border-top: none; }
-    .streak-row .ic {
-      width: 36px; height: 36px; border-radius: 8px;
+    .club-hero .row { display: flex; align-items: center; gap: 12px; }
+    .club-hero .badge {
+      width: 48px; height: 48px; border-radius: 14px;
+      background: var(--team-soft); border: 1px solid var(--team-border);
       display: grid; place-items: center;
-      flex-shrink: 0;
+      flex-shrink: 0; font-size: 18px;
+      color: var(--team-text); font-weight: 800;
+    }
+    .club-hero .meta { flex: 1; min-width: 0; }
+    .club-hero .meta .label {
+      font-size: 10px; text-transform: uppercase; letter-spacing: 0.16em;
+      color: var(--team-text); font-weight: 800;
+    }
+    .club-hero .meta .name {
+      font-size: 17px; font-weight: 800; margin-top: 2px; line-height: 1.15;
+    }
+    .club-hero .meta .sub {
+      font-size: 11px; color: var(--dim); margin-top: 3px;
+    }
+    .club-hero .actions { display: flex; gap: 4px; flex-shrink: 0; }
+    .club-hero .actions button {
+      width: 30px; height: 30px; border-radius: 8px;
       background: rgba(255,255,255,0.04);
       border: 1px solid var(--border);
-      font-size: 16px;
-    }
-    .streak-row .name {
-      flex: 1; font-weight: 700; font-size: 15px;
-    }
-    .streak-row .v {
-      font-size: 26px; font-weight: 900; font-variant-numeric: tabular-nums;
-    }
-    .streak-row .lbl { font-size: 12px; color: var(--dim); margin-left: 4px; }
-    .streak-row .chev { color: var(--very-dim); margin-left: 6px; }
-    .streak-row .sub { font-size: 11px; color: var(--team-bright); }
-
-    /* ───────── Tabs ────────────────────────────────── */
-    .tabs {
-      display: flex; gap: 8px; overflow-x: auto;
-      padding: 4px 0 6px;
-    }
-    .tab {
-      flex-shrink: 0;
-      padding: 7px 12px; border-radius: 10px;
-      font-size: 13px; font-weight: 700;
-      background: var(--bg-soft); border: 1px solid var(--border);
-      color: var(--muted); cursor: pointer;
-      display: inline-flex; align-items: center; gap: 6px;
-    }
-    .tab.active { color: var(--team-bright); border-color: var(--team-border); background: var(--team-soft); }
-    .tab.amber.active { color: var(--amber); border-color: rgba(251,191,36,0.35); background: rgba(251,191,36,0.10); }
-    .tab .emoji { font-size: 14px; }
-
-    .stat-mini-tabs {
-      margin-left: auto;
-      display: inline-flex; gap: 2px;
-      background: rgba(255,255,255,0.03);
-      border-radius: 8px; padding: 2px;
-      font-size: 11px;
-    }
-    .stat-mini-tabs button {
-      padding: 3px 8px; border-radius: 6px;
-      background: none; border: none; color: var(--very-dim);
-      font-weight: 700; cursor: pointer;
-    }
-    .stat-mini-tabs button.active {
-      background: var(--team-soft); color: var(--team-bright);
-      border: 1px solid var(--team-border);
+      color: var(--muted); cursor: pointer; font-size: 13px;
     }
 
-    /* ───────── Podium ──────────────────────────────── */
-    .podium {
-      display: grid; grid-template-columns: 1fr 1.15fr 1fr;
-      align-items: end; gap: 8px;
-      padding: 4px 0 14px;
+    /* ─── 4-up summary tiles right under hero ────────── */
+    .summary {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px;
     }
-    .podium .col {
-      text-align: center;
+    .summary .t {
+      background: var(--bg-card); border: 1px solid var(--border);
+      border-radius: 12px; padding: 10px 6px; text-align: center;
     }
-    .podium .label {
-      font-size: 13px; font-weight: 800; margin-bottom: 4px; color: var(--text);
+    .summary .t .l {
+      font-size: 9px; text-transform: uppercase; letter-spacing: 0.15em;
+      color: var(--dim); font-weight: 600;
     }
-    .podium .v {
-      font-size: 18px; font-weight: 800; color: var(--team-bright);
-      font-variant-numeric: tabular-nums; margin-bottom: 6px;
-    }
-    .podium .medal { font-size: 18px; }
-    .podium .col .bar {
-      border-radius: 12px 12px 0 0;
-      width: 100%;
-    }
-    .podium .col.gold .bar {
-      height: 140px;
-      background: linear-gradient(180deg, #fde68a, #f59e0b);
-    }
-    .podium .col.silver .bar {
-      height: 100px;
-      background: linear-gradient(180deg, #e2e8f0, #94a3b8);
-    }
-    .podium .col.bronze .bar {
-      height: 80px;
-      background: linear-gradient(180deg, #fdba74, #b45309);
-    }
-    .leaderboard-row {
-      display: grid; grid-template-columns: 24px 1fr auto 50px; gap: 10px;
-      align-items: center;
-      padding: 12px 0;
-      border-top: 1px solid var(--border);
-    }
-    .leaderboard-row .rank {
-      font-size: 16px; font-weight: 800; color: var(--team-bright);
-      text-align: center;
-    }
-    .leaderboard-row .name { font-size: 15px; font-weight: 700; }
-    .leaderboard-row .stat {
-      font-size: 16px; font-weight: 800; color: var(--team-bright);
-      text-align: right;
-    }
-    .leaderboard-row .stat .lbl { font-weight: 500; color: var(--dim); margin-left: 2px; font-size: 13px; }
-    .leaderboard-row .gap {
-      font-size: 12px; color: var(--very-dim); text-align: right;
+    .summary .t .v {
+      font-size: 18px; font-weight: 800; margin-top: 2px;
       font-variant-numeric: tabular-nums;
+    }
+    .summary .t.team .v { color: var(--team-text); }
+
+    /* ─── KPI 2-col grid (same as Dashboard "Season summary") ─ */
+    .kpi-2col {
+      display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px;
+    }
+    .kpi-2col .t {
+      background: var(--bg-card); border: 1px solid var(--border);
+      border-radius: 12px; padding: 12px 14px;
+    }
+    .kpi-2col .l {
+      font-size: 10px; text-transform: uppercase; letter-spacing: 0.16em;
+      color: var(--dim);
+    }
+    .kpi-2col .v {
+      font-size: 24px; font-weight: 800; margin-top: 4px;
+      font-variant-numeric: tabular-nums;
+    }
+    .kpi-2col .t.team .v { color: var(--team-text); }
+    .kpi-2col .t .sub {
+      font-size: 10px; color: var(--vdim); margin-top: 1px;
+    }
+
+    /* ─── Form pips (W/D/L) ─────────────────────────── */
+    .pips { display: inline-flex; gap: 3px; }
+    .pip {
+      display: inline-grid; place-items: center;
+      width: 14px; height: 14px; border-radius: 4px;
+      font-size: 8px; font-weight: 800;
+    }
+    .pip.W { background: rgba(52,211,153,0.20); color: #6ee7b7; }
+    .pip.D { background: rgba(156,163,175,0.20); color: #d1d5db; }
+    .pip.L { background: rgba(251,113,133,0.20); color: #fda4af; }
+
+    /* ─── Collapsible section (V10 CollapsibleSection) ─── */
+    .collapsible {
+      width: 100%; display: flex; align-items: baseline; gap: 6px;
+      padding: 0; background: none; border: none; cursor: pointer;
+      margin-bottom: 8px; text-align: left;
+    }
+    .collapsible .lbl-tiny { color: var(--vdim); }
+    .collapsible .meta {
+      font-size: 10px; color: var(--dim); margin-left: 2px;
+    }
+    .collapsible .chev {
+      margin-left: auto; color: var(--vdim); font-size: 10px;
+    }
+
+    /* ─── Stat list rows (advanced stats — restrained) ─── */
+    .stat-list {
+      background: var(--bg-card); border: 1px solid var(--border);
+      border-radius: 14px; overflow: hidden;
+    }
+    .stat-list .row {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 10px 14px;
+    }
+    .stat-list .row + .row { border-top: 1px solid var(--border); }
+    .stat-list .row .name {
+      font-size: 12px; color: var(--muted);
+      text-transform: uppercase; letter-spacing: 0.12em; font-weight: 600;
+    }
+    .stat-list .row .val {
+      font-size: 14px; font-weight: 800; font-variant-numeric: tabular-nums;
+    }
+    .stat-list .row .val.team { color: var(--team-text); }
+
+    /* ─── Trophy rows ──────────────────────────────────── */
+    .trophy {
+      display: grid; grid-template-columns: 22px 1fr auto auto;
+      align-items: center; gap: 10px;
+      padding: 10px 14px;
+    }
+    .trophy + .trophy { border-top: 1px solid var(--border); }
+    .trophy .ic {
+      width: 22px; height: 22px; border-radius: 6px;
+      background: rgba(251,191,36,0.10);
+      border: 1px solid rgba(251,191,36,0.30);
+      display: grid; place-items: center;
+      color: var(--gold); font-size: 11px; font-weight: 800;
+    }
+    .trophy .ic.silver {
+      background: rgba(203,213,225,0.08);
+      border-color: rgba(203,213,225,0.25);
+      color: #cbd5e1;
+    }
+    .trophy .ic.qual {
+      background: var(--team-soft); border-color: var(--team-border);
+      color: var(--team-text);
+    }
+    .trophy .name { font-size: 13px; font-weight: 700; }
+    .trophy .res { font-size: 11px; color: var(--muted); }
+    .trophy .res.muted { color: var(--vdim); }
+    .trophy .chev { color: var(--vdim); font-size: 11px; }
+
+    /* ─── PPM bars ─────────────────────────────────────── */
+    .ppm-row {
+      display: grid; grid-template-columns: 56px 1fr 32px;
+      align-items: center; gap: 10px;
+      padding: 8px 14px;
+    }
+    .ppm-row + .ppm-row { border-top: 1px solid var(--border); }
+    .ppm-row .label { font-size: 11px; font-weight: 700; }
+    .ppm-row .bar {
+      height: 8px; border-radius: 4px;
+      background: rgba(255,255,255,0.04);
+      overflow: hidden;
+    }
+    .ppm-row .bar .fill {
+      height: 100%; border-radius: 4px;
+      background: linear-gradient(90deg, var(--team), var(--team-text));
+    }
+    .ppm-row .bar .fill.partial {
+      background: linear-gradient(90deg, rgba(251,191,36,0.85), rgba(251,191,36,0.55));
+    }
+    .ppm-row .v {
+      font-size: 12px; font-weight: 800; text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* ─── Competition rows ────────────────────────────── */
+    .comp-row {
+      display: grid; grid-template-columns: 1fr auto;
+      align-items: center; gap: 8px;
+      padding: 10px 14px;
+    }
+    .comp-row + .comp-row { border-top: 1px solid var(--border); }
+    .comp-row .name { font-size: 13px; font-weight: 700; }
+    .comp-row .stats {
+      display: flex; gap: 6px; align-items: baseline;
+      font-size: 11px; font-variant-numeric: tabular-nums;
+    }
+    .comp-row .stats .p { color: var(--muted); font-weight: 700; }
+    .comp-row .stats .w { color: var(--team-text); font-weight: 700; }
+    .comp-row .stats .d { color: var(--muted); }
+    .comp-row .stats .l { color: var(--neg); font-weight: 700; }
+    .comp-row .stats .gd { color: var(--text); font-weight: 700; }
+
+    /* ─── Streak rows ─────────────────────────────────── */
+    .streak {
+      display: grid; grid-template-columns: 1fr auto auto;
+      align-items: center; gap: 10px;
+      padding: 12px 14px;
+    }
+    .streak + .streak { border-top: 1px solid var(--border); }
+    .streak .name { font-size: 13px; font-weight: 700; }
+    .streak .sub { font-size: 10px; color: var(--dim); margin-top: 2px; }
+    .streak .v {
+      font-size: 18px; font-weight: 800; font-variant-numeric: tabular-nums;
+      color: var(--team-text);
+    }
+    .streak .v.muted { color: var(--text); }
+    .streak .unit {
+      font-size: 10px; color: var(--dim);
+      text-transform: uppercase; letter-spacing: 0.12em;
+    }
+
+    /* ─── Leaderboard (Top scorers style — mirrors Dashboard TopScorersSection) ─── */
+    .lb-row {
+      display: grid; grid-template-columns: 18px 22px 1fr auto;
+      align-items: center; gap: 10px;
+      padding: 10px 14px;
+    }
+    .lb-row + .lb-row { border-top: 1px solid var(--border); }
+    .lb-row .rank {
+      font-size: 11px; text-align: center; color: var(--vdim); font-weight: 800;
+    }
+    .lb-row.gold .rank, .lb-row.gold .shirt {
+      color: var(--gold); border-color: rgba(251,191,36,0.40);
+      background: rgba(251,191,36,0.10);
+    }
+    .lb-row.silver .rank, .lb-row.silver .shirt {
+      color: #cbd5e1; border-color: rgba(203,213,225,0.30);
+      background: rgba(203,213,225,0.08);
+    }
+    .lb-row.bronze .rank, .lb-row.bronze .shirt {
+      color: #fb923c; border-color: rgba(251,146,60,0.30);
+      background: rgba(251,146,60,0.10);
+    }
+    .lb-row .shirt {
+      width: 22px; height: 22px; border-radius: 5px;
+      display: grid; place-items: center;
+      font-size: 10px; font-weight: 800;
+      background: var(--team-soft); border: 1px solid var(--team-border);
+      color: var(--team-text);
+      font-variant-numeric: tabular-nums;
+    }
+    .lb-row .name {
+      font-size: 13px; color: var(--text); font-weight: 600;
+    }
+    .lb-row .sub { font-size: 10px; color: var(--dim); margin-top: 1px; }
+    .lb-row .v {
+      font-size: 14px; font-weight: 800; font-variant-numeric: tabular-nums;
+      color: var(--team-text); text-align: right;
+    }
+    .lb-row .v .gap {
+      font-size: 9px; color: var(--vdim); font-weight: 500;
+      margin-top: 1px; display: block;
     }
     .view-all {
-      text-align: center; padding: 14px 0 0;
-      font-size: 14px; color: var(--team-bright); font-weight: 700; cursor: pointer;
-    }
-    .view-all .chev { font-size: 11px; }
-
-    /* ───────── Transfers ─────────────────────────────── */
-    .tx-grid {
-      display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;
-    }
-    .tx-tile {
-      padding: 16px 10px; border-radius: 14px; text-align: center;
-      border: 1px solid;
-    }
-    .tx-tile.spent { background: rgba(251,113,133,0.06); border-color: rgba(251,113,133,0.30); }
-    .tx-tile.received { background: rgba(52,211,153,0.06); border-color: rgba(52,211,153,0.30); }
-    .tx-tile.net { background: rgba(52,211,153,0.10); border-color: rgba(52,211,153,0.40); }
-    .tx-tile .l {
+      display: block; text-align: center; padding: 10px 14px;
       font-size: 11px; text-transform: uppercase; letter-spacing: 0.16em;
-      font-weight: 800;
-    }
-    .tx-tile.spent .l { color: var(--rose); }
-    .tx-tile.received .l { color: var(--emerald); }
-    .tx-tile.net .l { color: var(--emerald); }
-    .tx-tile .v {
-      font-size: 24px; font-weight: 900; margin-top: 6px;
-      font-variant-numeric: tabular-nums;
-    }
-    .tx-tile.spent .v { color: var(--rose); }
-    .tx-tile.received .v { color: var(--emerald); }
-    .tx-tile.net .v { color: var(--emerald); }
-    .tx-tile.net .pre {
-      display: block; font-size: 14px; font-weight: 700; margin-top: 2px; color: var(--emerald);
-    }
-
-    /* ───────── Season cards ──────────────────────────── */
-    .season-card {
-      background: var(--bg-soft); border: 1px solid var(--border);
-      border-radius: 12px; padding: 14px;
-      margin-bottom: 8px;
-      display: flex; flex-direction: column; gap: 6px;
+      font-weight: 700; color: var(--dim);
+      border-top: 1px solid var(--border);
       cursor: pointer;
     }
-    .season-card .top {
-      display: flex; align-items: center; justify-content: space-between; gap: 8px;
-    }
-    .season-card .name { font-weight: 800; font-size: 15px; }
-    .season-card .trophies {
-      display: flex; gap: 4px; font-size: 13px;
-      color: var(--amber);
-    }
-    .season-card .trophies .silver { color: var(--silver); }
-    .season-card .trophies .dim { color: var(--very-dim); opacity: 0.7; }
-    .season-card .nums {
-      display: flex; gap: 10px; font-size: 13px; flex-wrap: wrap;
-    }
-    .season-card .nums span { font-variant-numeric: tabular-nums; font-weight: 700; }
-    .season-card .nums .p { color: var(--muted); }
-    .season-card .nums .w { color: var(--team-bright); }
-    .season-card .nums .d { color: var(--muted); }
-    .season-card .nums .l { color: var(--down); }
-    .season-card .nums .scoreline { color: var(--muted); }
-    .season-card .nums .avg { color: var(--very-dim); }
-    .season-card .nums .net.pos { color: var(--team-bright); }
-    .season-card .nums .net.neg { color: var(--down); }
+    .view-all:hover { color: var(--text); }
 
-    /* ───────── Rival rows ──────────────────────────── */
-    .rival-row {
-      padding: 14px 0;
-      border-top: 1px solid var(--border);
+    /* ─── Mini-tabs above leaderboards (G/A/P/Rtg) ─────── */
+    .stat-toggle {
+      display: inline-flex; background: var(--bg-soft);
+      border: 1px solid var(--border); border-radius: 8px;
+      padding: 2px; gap: 1px;
     }
-    .rival-row:first-of-type { border-top: none; }
-    .rival-row .top {
-      display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+    .stat-toggle button {
+      padding: 3px 8px; border-radius: 6px;
+      background: none; border: none; color: var(--vdim);
+      font-size: 10px; font-weight: 800; cursor: pointer;
+      text-transform: uppercase; letter-spacing: 0.10em;
     }
-    .rival-row .rank {
-      font-size: 16px; font-weight: 800; color: var(--very-dim);
-      width: 24px;
+    .stat-toggle button.active {
+      background: var(--team-soft); color: var(--team-text);
     }
-    .rival-row .team {
-      font-size: 15px; font-weight: 800;
-      margin-right: 6px;
-    }
-    .rival-row .points {
-      font-size: 11px; color: var(--dim);
-      font-variant-numeric: tabular-nums;
-    }
-    .rival-row .seasons {
-      font-size: 11px; color: var(--dim);
-    }
-    .rival-row .wdl {
-      font-size: 13px; font-weight: 700;
-      margin-left: auto;
-      font-variant-numeric: tabular-nums;
-    }
-    .rival-row .wdl .w { color: var(--team-bright); }
-    .rival-row .wdl .d { color: var(--muted); }
-    .rival-row .wdl .l { color: var(--down); }
-    .rival-row .wr {
-      font-size: 16px; font-weight: 800; color: var(--team-bright);
-    }
-    .rival-row .pill {
-      margin-top: 4px; margin-left: 24px;
-      display: inline-block; font-size: 11px; padding: 4px 10px;
-      border-radius: 99px;
-      background: rgba(52,211,153,0.10);
-      border: 1px solid rgba(52,211,153,0.30);
-      color: var(--team-bright); font-weight: 700;
-    }
-    .rival-row .chev { color: var(--very-dim); margin-left: 4px; }
 
-    /* ───────── Clutch ─────────────────────────────── */
-    .clutch-row {
+    /* ─── Inline tab pills (Goals/Assists/Top Rated/Apps) ─── */
+    .pill-tabs {
+      display: flex; gap: 4px; overflow-x: auto;
+      margin-bottom: 8px;
+    }
+    .pill-tabs .pt {
+      flex-shrink: 0;
+      padding: 5px 10px; border-radius: 8px;
       background: var(--bg-soft); border: 1px solid var(--border);
-      border-radius: 12px; padding: 14px;
-      display: grid; grid-template-columns: 24px 1fr auto;
+      font-size: 11px; font-weight: 700;
+      color: var(--muted); cursor: pointer;
+    }
+    .pill-tabs .pt.active {
+      background: var(--team-soft); border-color: var(--team-border);
+      color: var(--team-text);
+    }
+
+    /* ─── Transfer row (3-up) ──────────────────────────── */
+    .tx-3 {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;
+    }
+    .tx-3 .t {
+      background: var(--bg-card); border: 1px solid var(--border);
+      border-radius: 12px; padding: 12px 8px; text-align: center;
+    }
+    .tx-3 .t .l {
+      font-size: 9px; text-transform: uppercase; letter-spacing: 0.15em;
+      color: var(--dim);
+    }
+    .tx-3 .t .v {
+      font-size: 18px; font-weight: 800; margin-top: 4px;
+      font-variant-numeric: tabular-nums;
+    }
+    .tx-3 .t.pos .v { color: var(--team-text); }
+    .tx-3 .t.neg .v { color: var(--neg); }
+
+    /* ─── Season cards (mirror MatchesList card style) ─── */
+    .season-row {
+      display: grid; grid-template-columns: auto 1fr auto;
       align-items: center; gap: 10px;
-      margin-bottom: 6px;
+      padding: 12px 14px;
     }
-    .clutch-row .rank { font-size: 16px; color: var(--very-dim); font-weight: 800; text-align: center; }
-    .clutch-row .name { font-size: 15px; font-weight: 800; }
-    .clutch-row .sub {
-      display: flex; gap: 8px; font-size: 11px; margin-top: 2px;
+    .season-row + .season-row { border-top: 1px solid var(--border); }
+    .season-row .pos-pill {
+      min-width: 32px; height: 32px; border-radius: 8px;
+      background: var(--bg-soft); border: 1px solid var(--border);
+      display: grid; place-items: center;
+      font-size: 12px; font-weight: 800; color: var(--team-text);
+      font-variant-numeric: tabular-nums;
+      padding: 0 6px;
     }
-    .clutch-row .sub .late { color: var(--orange); }
-    .clutch-row .sub .winners { color: var(--team-bright); }
-    .clutch-row .sub .big { color: var(--blue); }
-    .clutch-row .score { font-size: 22px; font-weight: 900; }
-
-    /* ───────── Partnerships ─────────────────────────── */
-    .pship-row {
-      display: flex; align-items: center; gap: 10px;
-      padding: 14px 0;
-      border-top: 1px solid var(--border);
-      font-size: 14px;
+    .season-row .body { min-width: 0; }
+    .season-row .body .top {
+      display: flex; align-items: baseline; gap: 8px;
     }
-    .pship-row:first-of-type { border-top: none; }
-    .pship-row .rk { color: var(--very-dim); font-weight: 800; font-size: 13px; }
-    .pship-row .from { color: var(--blue); font-weight: 700; }
-    .pship-row .arrow { color: var(--very-dim); }
-    .pship-row .to { color: var(--team-bright); font-weight: 700; }
-    .pship-row .ct {
-      margin-left: auto; font-size: 16px; font-weight: 800;
+    .season-row .body .top .name {
+      font-size: 13px; font-weight: 700;
+    }
+    .season-row .body .top .net {
+      margin-left: auto; font-size: 11px; font-weight: 700;
       font-variant-numeric: tabular-nums;
     }
-    .pship-row .lbl { font-size: 12px; color: var(--dim); margin-left: 2px; font-weight: 500; }
-
-    /* ───────── Stadium featured + list ──────────────── */
-    .stadium-featured {
-      border: 1px solid var(--team-border);
-      border-radius: 16px;
-      padding: 16px;
-      background:
-        radial-gradient(circle at 30% 10%, rgba(34,197,94,0.18), transparent 60%),
-        rgba(22,163,74,0.04);
-      margin-bottom: 14px;
+    .season-row .body .top .net.pos { color: var(--team-text); }
+    .season-row .body .top .net.neg { color: var(--neg); }
+    .season-row .body .sub {
+      display: flex; gap: 6px; margin-top: 3px;
+      font-size: 10px; color: var(--dim); font-variant-numeric: tabular-nums;
     }
-    .stadium-featured .top {
-      display: flex; justify-content: space-between; align-items: center; gap: 6px;
-      margin-bottom: 8px;
+    .season-row .body .sub .w { color: var(--team-text); font-weight: 700; }
+    .season-row .body .sub .l { color: var(--neg); font-weight: 700; }
+    .season-row .body .trophies {
+      display: inline-flex; gap: 2px; margin-top: 6px;
     }
-    .stadium-featured .live {
-      font-size: 11px; font-weight: 800; color: var(--team-bright);
-      display: flex; align-items: center; gap: 6px;
-      letter-spacing: 0.14em; text-transform: uppercase;
-    }
-    .stadium-featured .live .dot {
-      width: 8px; height: 8px; border-radius: 50%;
-      background: var(--team-bright);
-      box-shadow: 0 0 12px var(--team-bright);
-      animation: blink 1.5s ease-in-out infinite;
-    }
-    .stadium-featured .home {
-      font-size: 11px; font-weight: 800;
-      color: var(--team-bright); display: flex; align-items: center; gap: 4px;
-    }
-    .stadium-featured .matches {
-      font-size: 11px; padding: 4px 10px;
-      border-radius: 99px;
-      background: var(--team-soft);
-      border: 1px solid var(--team-border);
-      color: var(--team-bright); font-weight: 700;
-    }
-    .stadium-featured h3 {
-      font-size: 24px; font-weight: 800; letter-spacing: -0.01em;
-      margin: 4px 0 14px;
-    }
-    .stadium-featured .four {
-      display: grid; grid-template-columns: 1fr 1fr;
-      background: rgba(0,0,0,0.45); border-radius: 14px;
-      overflow: hidden;
-      border: 1px solid rgba(22,163,74,0.25);
-    }
-    .stadium-featured .four .cell {
-      padding: 12px;
-      text-align: center;
-      border-right: 1px solid rgba(22,163,74,0.20);
-      border-bottom: 1px solid rgba(22,163,74,0.20);
-    }
-    .stadium-featured .four .cell:nth-child(2n) { border-right: none; }
-    .stadium-featured .four .cell:nth-last-child(-n+2) { border-bottom: none; }
-    .stadium-featured .four .l {
-      font-size: 11px; color: var(--dim); letter-spacing: 0.18em; text-transform: uppercase;
-      font-weight: 700;
-    }
-    .stadium-featured .four .v {
-      margin-top: 4px;
-      font-size: 18px; font-weight: 800; font-variant-numeric: tabular-nums;
-    }
-    .stadium-featured .four .v .w { color: var(--team-bright); }
-    .stadium-featured .four .v .d { color: var(--muted); }
-    .stadium-featured .four .v .l { color: var(--down); }
-    .stadium-featured .four .v.streak { color: var(--orange); }
-    .stadium-featured .foot {
-      display: flex; justify-content: space-between; align-items: center;
-      margin-top: 14px;
-    }
-    .stadium-featured .since {
-      font-size: 11px; color: var(--dim);
-      display: inline-flex; align-items: center; gap: 4px;
-    }
-    .stadium-featured .prev {
-      font-size: 12px; font-weight: 700;
-      color: var(--team-bright);
-      padding: 6px 12px;
-      border: 1px solid var(--team-border); border-radius: 99px;
-      background: var(--team-soft);
-      cursor: pointer;
-    }
-
-    .sort-row {
-      display: flex; gap: 4px; align-items: center; padding: 6px 0 12px; overflow-x: auto;
+    .season-row .body .trophies .t {
       font-size: 11px;
     }
-    .sort-row .lbl { color: var(--dim); letter-spacing: 0.16em; text-transform: uppercase; font-weight: 700; }
-    .sort-row .opt {
-      padding: 4px 10px; border-radius: 8px;
-      background: none; border: 1px solid transparent; color: var(--dim);
-      font-weight: 700; font-size: 11px; cursor: pointer;
+    .season-row .arrow { color: var(--vdim); font-size: 12px; }
+
+    /* ─── Rival rows ────────────────────────────────── */
+    .rival {
+      display: grid; grid-template-columns: 1fr auto;
+      align-items: center; padding: 12px 14px; gap: 10px;
     }
-    .sort-row .opt.active {
-      color: var(--team-bright); background: var(--team-soft); border-color: var(--team-border);
+    .rival + .rival { border-top: 1px solid var(--border); }
+    .rival .name { font-size: 13px; font-weight: 700; }
+    .rival .meta {
+      display: flex; gap: 8px; margin-top: 2px;
+      font-size: 10px; color: var(--dim);
+    }
+    .rival .meta .form { color: var(--text); }
+    .rival .wr {
+      font-size: 14px; font-weight: 800; color: var(--team-text);
+      text-align: right; font-variant-numeric: tabular-nums;
+    }
+    .rival .wr .sub {
+      font-size: 9px; color: var(--vdim);
+      text-transform: uppercase; letter-spacing: 0.16em;
+      margin-top: 1px;
+    }
+    .rival-streak {
+      margin-top: 6px;
+      display: inline-flex; align-items: center; gap: 4px;
+      padding: 2px 6px; border-radius: 6px;
+      background: var(--team-soft); border: 1px solid var(--team-border);
+      color: var(--team-text); font-size: 10px; font-weight: 700;
+    }
+
+    /* ─── Clutch rows ────────────────────────────────── */
+    .clutch {
+      display: grid; grid-template-columns: 18px 22px 1fr auto;
+      align-items: center; gap: 10px;
+      padding: 10px 14px;
+    }
+    .clutch + .clutch { border-top: 1px solid var(--border); }
+    .clutch .rank {
+      font-size: 11px; text-align: center; color: var(--vdim); font-weight: 800;
+    }
+    .clutch .shirt {
+      width: 22px; height: 22px; border-radius: 5px;
+      display: grid; place-items: center;
+      font-size: 10px; font-weight: 800;
+      background: var(--team-soft); border: 1px solid var(--team-border);
+      color: var(--team-text);
+    }
+    .clutch .body .name {
+      font-size: 13px; font-weight: 700;
+    }
+    .clutch .body .meta {
+      display: flex; gap: 6px;
+      font-size: 10px; color: var(--dim); margin-top: 2px;
+      font-variant-numeric: tabular-nums;
+    }
+    .clutch .body .meta span { font-weight: 600; }
+    .clutch .v {
+      font-size: 14px; font-weight: 800; color: var(--team-text);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* ─── Partnership rows ────────────────────────────── */
+    .pship {
+      display: grid; grid-template-columns: 18px 1fr auto auto;
+      align-items: center; gap: 10px;
+      padding: 10px 14px;
+    }
+    .pship + .pship { border-top: 1px solid var(--border); }
+    .pship .rk {
+      font-size: 10px; color: var(--vdim); font-weight: 800; text-align: center;
+    }
+    .pship .pair {
+      display: flex; align-items: center; gap: 6px;
+      font-size: 13px; font-weight: 700;
+    }
+    .pship .from { color: var(--text); }
+    .pship .arrow { color: var(--vdim); font-size: 11px; }
+    .pship .to { color: var(--team-text); }
+    .pship .v {
+      font-size: 13px; font-weight: 800; color: var(--team-text);
+      font-variant-numeric: tabular-nums;
+    }
+    .pship .v .gap { font-size: 9px; color: var(--dim); margin-left: 3px; font-weight: 500; }
+    .pship .chev { color: var(--vdim); font-size: 11px; }
+
+    /* ─── Search bar ────────────────────────────────── */
+    .search {
+      display: flex; align-items: center; gap: 10px;
+      padding: 10px 14px; background: var(--bg-card);
+      border: 1px solid var(--border); border-radius: 12px;
+    }
+    .search .ico { color: var(--dim); font-size: 14px; }
+    .search input {
+      background: none; border: none; outline: none;
+      color: var(--text); font-size: 13px; flex: 1; font-family: inherit;
+    }
+    .search input::placeholder { color: var(--vdim); }
+
+    /* ─── Stadium featured (V10 KpiTile w/ ambient glow) ─── */
+    .stadium-hero {
+      position: relative; overflow: hidden;
+      border-radius: 14px; padding: 14px;
+      background:
+        radial-gradient(circle at 80% 0%, rgba(22,163,74,0.10), transparent 60%),
+        var(--bg-card);
+      border: 1px solid var(--team-border);
+    }
+    .stadium-hero .head {
+      display: flex; align-items: center; gap: 6px;
+    }
+    .stadium-hero .live {
+      font-size: 9px; font-weight: 800; color: var(--team-text);
+      display: inline-flex; align-items: center; gap: 5px;
+      letter-spacing: 0.18em; text-transform: uppercase;
+    }
+    .stadium-hero .live .dot {
+      width: 6px; height: 6px; border-radius: 50%;
+      background: var(--team-text);
+      box-shadow: 0 0 8px var(--team-text);
+      animation: blink 1.6s ease-in-out infinite;
+    }
+    .stadium-hero .home {
+      font-size: 9px; font-weight: 800; color: var(--team-text);
+      letter-spacing: 0.18em; text-transform: uppercase;
+      margin-left: 6px;
+    }
+    .stadium-hero .matches {
+      margin-left: auto;
+      font-size: 10px; padding: 3px 8px;
+      border-radius: 99px;
+      background: var(--team-soft); border: 1px solid var(--team-border);
+      color: var(--team-text); font-weight: 700;
+    }
+    .stadium-hero h3 {
+      font-size: 18px; font-weight: 800; margin: 10px 0 12px;
+      letter-spacing: -0.01em;
+    }
+    .stadium-hero .grid {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 6px;
+    }
+    .stadium-hero .cell {
+      background: var(--bg-soft); border: 1px solid var(--border);
+      border-radius: 8px; padding: 8px 10px;
+    }
+    .stadium-hero .cell .l {
+      font-size: 9px; text-transform: uppercase; letter-spacing: 0.16em;
+      color: var(--dim);
+    }
+    .stadium-hero .cell .v {
+      font-size: 16px; font-weight: 800; font-variant-numeric: tabular-nums;
+      margin-top: 2px;
+    }
+    .stadium-hero .cell .v .w { color: var(--team-text); }
+    .stadium-hero .cell .v .d { color: var(--muted); }
+    .stadium-hero .cell .v .l { color: var(--neg); }
+    .stadium-hero .cell.team .v { color: var(--team-text); }
+    .stadium-hero .foot {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-top: 10px;
+    }
+    .stadium-hero .since { font-size: 10px; color: var(--dim); }
+    .stadium-hero .prev {
+      font-size: 10px; font-weight: 700; color: var(--team-text);
+      padding: 4px 10px; border-radius: 99px;
+      background: var(--team-soft); border: 1px solid var(--team-border);
     }
 
     .stadium-row {
-      display: grid; grid-template-columns: 40px 1fr auto auto;
+      display: grid; grid-template-columns: 1fr auto auto;
       align-items: center; gap: 10px;
-      padding: 14px 0;
-      border-top: 1px solid var(--border);
+      padding: 10px 14px;
     }
-    .stadium-row:first-of-type { border-top: none; }
-    .stadium-row .ico {
-      width: 36px; height: 36px; border-radius: 8px;
-      display: grid; place-items: center;
-      background: rgba(255,255,255,0.04);
-      border: 1px solid var(--border);
-      font-size: 16px;
+    .stadium-row + .stadium-row { border-top: 1px solid var(--border); }
+    .stadium-row .body .name { font-size: 13px; font-weight: 700; }
+    .stadium-row .body .meta {
+      display: flex; gap: 5px; margin-top: 2px;
+      font-size: 10px; font-variant-numeric: tabular-nums;
     }
-    .stadium-row .name { font-size: 14px; font-weight: 800; }
-    .stadium-row .sub {
-      display: flex; gap: 8px; font-size: 11px;
-      align-items: baseline;
-      font-variant-numeric: tabular-nums;
-    }
-    .stadium-row .sub .p { color: var(--muted); font-weight: 700; }
-    .stadium-row .sub .w { color: var(--team-bright); font-weight: 700; }
-    .stadium-row .sub .d { color: var(--muted); font-weight: 700; }
-    .stadium-row .sub .l { color: var(--down); font-weight: 700; }
-    .stadium-row .sub .score { color: var(--muted); font-weight: 700; }
+    .stadium-row .body .meta .p { color: var(--muted); font-weight: 700; }
+    .stadium-row .body .meta .w { color: var(--team-text); font-weight: 700; }
+    .stadium-row .body .meta .d { color: var(--muted); }
+    .stadium-row .body .meta .l { color: var(--neg); font-weight: 700; }
+    .stadium-row .body .meta .gd { color: var(--text); }
     .stadium-row .streak-pill {
-      padding: 3px 8px; border-radius: 99px;
-      background: rgba(52,211,153,0.10);
-      color: var(--team-bright); border: 1px solid rgba(52,211,153,0.30);
-      font-size: 11px; font-weight: 700;
+      font-size: 9px; padding: 2px 6px; border-radius: 5px;
+      background: var(--team-soft); border: 1px solid var(--team-border);
+      color: var(--team-text); font-weight: 700;
     }
     .stadium-row .wr {
-      text-align: right;
+      font-size: 13px; font-weight: 800; color: var(--team-text);
+      font-variant-numeric: tabular-nums; text-align: right;
     }
-    .stadium-row .wr .l { font-size: 10px; color: var(--dim); text-transform: uppercase; letter-spacing: 0.16em; }
-    .stadium-row .wr .v { font-size: 15px; font-weight: 800; color: var(--team-bright); }
-    .stadium-row .chev { color: var(--very-dim); }
+    .stadium-row .wr .l {
+      font-size: 8px; text-transform: uppercase; letter-spacing: 0.16em;
+      color: var(--vdim); font-weight: 600; margin-bottom: 1px;
+    }
 
-    @keyframes pulse {
-      0%, 100% { transform: scale(1); box-shadow: 0 0 30px rgba(34,197,94,0.5); }
-      50%      { transform: scale(1.04); box-shadow: 0 0 40px rgba(34,197,94,0.75); }
+    .sort-row {
+      display: flex; gap: 4px; align-items: center;
+      padding: 8px 14px; border-top: 1px solid var(--border);
+      font-size: 10px;
     }
-    @keyframes ring {
-      0%   { transform: scale(1); opacity: 0.5; }
-      100% { transform: scale(1.35); opacity: 0; }
+    .sort-row .lbl {
+      color: var(--dim); letter-spacing: 0.16em;
+      text-transform: uppercase; font-weight: 700;
     }
+    .sort-row .opt {
+      padding: 3px 8px; border-radius: 6px;
+      background: none; border: 1px solid transparent; color: var(--dim);
+      font-weight: 700; font-size: 10px; cursor: pointer;
+      text-transform: uppercase; letter-spacing: 0.12em;
+    }
+    .sort-row .opt.active {
+      color: var(--team-text); background: var(--team-soft);
+      border-color: var(--team-border);
+    }
+
     @keyframes blink {
       0%, 100% { opacity: 1; }
-      50%      { opacity: 0.4; }
+      50%      { opacity: 0.45; }
     }
   </style>
 </head>
 <body>
-  <div class="page-header">
-    <h1>Career Summary · V10 mockup</h1>
-    <p>The all-seasons home screen — Records tab fully reworked to match V9's "All Stats" parity. Scroll the device.</p>
+  <div class="page-head">
+    <h1>Career Summary · V10 design language</h1>
+    <p>Single team accent, KpiTile cards, LabelTiny sections, divide-y lists — matching the existing Dashboard / LeagueTableSection / TopScorersSection patterns. No V9 carry-over.</p>
+    <span class="tag">V10 tokens</span>
   </div>
 
   <div class="device">
     <div class="status-bar">
       <span>09:49</span>
-      <div class="right"><span>📶</span><span>📡</span><span>94%</span></div>
+      <div class="r"><span>📶</span><span>94%</span></div>
+    </div>
+
+    <!-- NavShell header (sticky) -->
+    <div class="navshell-header">
+      <div class="top">
+        <button class="back">←</button>
+        <div class="title">
+          <h1>Maccabi Haifa</h1>
+          <p>All-time records · 6 seasons</p>
+        </div>
+        <button class="settings">⚙</button>
+      </div>
+      <div class="pickers">
+        <span class="picker"><span class="l">Save</span> Maccabi Haifa ▾</span>
+        <span class="picker"><span class="l">Season</span> 2030/31 ▾</span>
+      </div>
     </div>
 
     <div class="content">
 
-      <!-- ─── Header ──────────────────────── -->
-      <div class="header-row">
-        <div class="badge">
-          <div class="glyph">
-            <div style="position:relative">
-              <div class="star">★</div>
-              <div class="mhfc">MHFC</div>
+      <!-- ─── 1 · Club hero ─────────────────────────── -->
+      <section class="club-hero">
+        <div class="row">
+          <div class="badge">★</div>
+          <div class="meta">
+            <div class="label">All-time records</div>
+            <div class="name">Maccabi Haifa</div>
+            <div class="sub">6 seasons · 80.7% win rate · 17 titles</div>
+          </div>
+          <div class="actions">
+            <button title="Latest season">📅</button>
+            <button title="Hall of Fame">🏛</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ─── 2 · KPI summary (Dashboard's "Season summary" pattern) ─── -->
+      <section>
+        <p class="lbl-tiny" style="margin-bottom: 8px;">Headline</p>
+        <div class="kpi-2col" style="margin-bottom: 6px;">
+          <div class="t"><div class="l">Matches</div><div class="v">336</div></div>
+          <div class="t team"><div class="l">Wins</div><div class="v">271</div></div>
+        </div>
+        <div class="summary">
+          <div class="t"><div class="l">Drawn</div><div class="v">30</div></div>
+          <div class="t"><div class="l">Lost</div><div class="v">35</div></div>
+          <div class="t team"><div class="l">CS</div><div class="v">149</div></div>
+          <div class="t team"><div class="l">Win %</div><div class="v">80.7</div></div>
+        </div>
+        <div class="kpi-2col" style="margin-top: 6px;">
+          <div class="t"><div class="l">Goals for</div><div class="v">1108</div></div>
+          <div class="t"><div class="l">Goals against</div><div class="v">320</div></div>
+        </div>
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-top: 8px;">
+          <span class="lbl-tiny">Recent league form</span>
+          <span class="pips">
+            <span class="pip W">W</span><span class="pip W">W</span><span class="pip D">D</span><span class="pip W">W</span><span class="pip W">W</span>
+          </span>
+        </div>
+      </section>
+
+      <!-- ─── 3 · Advanced stats (collapsible, restrained) ─── -->
+      <section>
+        <button class="collapsible">
+          <span class="lbl-tiny">Advanced stats</span>
+          <span class="meta">17 metrics</span>
+          <span class="chev">▾</span>
+        </button>
+        <div class="stat-list">
+          <div class="row"><span class="name">Possession</span><span class="val team">54.0%</span></div>
+          <div class="row"><span class="name">xG / match</span><span class="val">2.75</span></div>
+          <div class="row"><span class="name">OPPDA</span><span class="val">17.20</span></div>
+          <div class="row"><span class="name">Shot conversion</span><span class="val team">14.4%</span></div>
+          <div class="row"><span class="name">Shots on target</span><span class="val team">47.2%</span></div>
+          <div class="row"><span class="name">Pass accuracy</span><span class="val team">89.3%</span></div>
+          <div class="row"><span class="name">Crossing accuracy</span><span class="val">25.6%</span></div>
+          <div class="row"><span class="name">Shots / match</span><span class="val">22.9</span></div>
+          <div class="row"><span class="name">On target / match</span><span class="val">10.8</span></div>
+          <div class="row"><span class="name">Corners / match</span><span class="val">10.0</span></div>
+          <div class="row"><span class="name">Clear-cut chances</span><span class="val">2.6</span></div>
+          <div class="row"><span class="name">Final-third passes</span><span class="val">140.1</span></div>
+          <div class="row"><span class="name">Fouls / match</span><span class="val">11.0</span></div>
+          <div class="row"><span class="name">Offsides / match</span><span class="val">3.9</span></div>
+          <div class="row"><span class="name">Woodwork / match</span><span class="val">1.5</span></div>
+          <div class="row"><span class="name">Penalties scored</span><span class="val team">50 / 52</span></div>
+          <div class="row"><span class="name">Own goals</span><span class="val">15</span></div>
+        </div>
+      </section>
+
+      <!-- ─── 4 · Trophy cabinet (collapsible) ─── -->
+      <section>
+        <button class="collapsible">
+          <span class="lbl-tiny">Trophy cabinet</span>
+          <span class="meta">17 titles · 8 competitions</span>
+          <span class="chev">▾</span>
+        </button>
+        <div class="stat-list">
+          <div class="trophy"><span class="ic">5</span><span class="name">Ligat Ha'Al</span><span class="res">Champions × 5</span><span class="chev">→</span></div>
+          <div class="trophy"><span class="ic">4</span><span class="name">Toto Cup</span><span class="res">Winners × 4</span><span class="chev">→</span></div>
+          <div class="trophy"><span class="ic">4</span><span class="name">State Cup</span><span class="res">Winners × 4</span><span class="chev">→</span></div>
+          <div class="trophy"><span class="ic">4</span><span class="name">Super Cup</span><span class="res">Winners × 4</span><span class="chev">→</span></div>
+          <div class="trophy"><span class="ic silver">2</span><span class="name">Champions League</span><span class="res">Runner-up</span><span class="chev">→</span></div>
+          <div class="trophy"><span class="ic qual">✓</span><span class="name">CL Qualifiers</span><span class="res muted">Qualified · 6 seasons</span><span class="chev">→</span></div>
+          <div class="trophy"><span class="ic silver">16</span><span class="name">Conference League</span><span class="res">Round of 16</span><span class="chev">→</span></div>
+          <div class="trophy"><span class="ic qual">✓</span><span class="name">ECL Qualifiers</span><span class="res muted">Qualified · 2 seasons</span><span class="chev">→</span></div>
+        </div>
+      </section>
+
+      <!-- ─── 5 · Search ─── -->
+      <section>
+        <div class="search">
+          <span class="ico">⌕</span>
+          <input placeholder="Search players across all seasons…" />
+        </div>
+      </section>
+
+      <!-- ─── 6 · League points per match ─── -->
+      <section>
+        <button class="collapsible">
+          <span class="lbl-tiny">League points / match</span>
+          <span class="meta">Ligat Ha'Al · 36 max</span>
+          <span class="chev">▾</span>
+        </button>
+        <div class="kpi-2col" style="grid-template-columns: repeat(3, 1fr); margin-bottom: 6px;">
+          <div class="t team"><div class="l">Career</div><div class="v">2.67</div><div class="sub">~96 / 36</div></div>
+          <div class="t team"><div class="l">Best</div><div class="v">3.00</div><div class="sub">2030/31</div></div>
+          <div class="t"><div class="l">Worst</div><div class="v" style="color:var(--neg)">2.11</div><div class="sub">2025/26</div></div>
+        </div>
+        <div class="stat-list">
+          <div class="ppm-row">
+            <span class="label">2025/26</span>
+            <div class="bar"><div class="fill partial" style="width: 70.3%"></div></div>
+            <span class="v">2.11</span>
+          </div>
+          <div class="ppm-row">
+            <span class="label">2026/27</span>
+            <div class="bar"><div class="fill" style="width: 96.3%"></div></div>
+            <span class="v">2.89</span>
+          </div>
+          <div class="ppm-row">
+            <span class="label">2027/28</span>
+            <div class="bar"><div class="fill" style="width: 86.0%"></div></div>
+            <span class="v">2.58</span>
+          </div>
+          <div class="ppm-row">
+            <span class="label">2028/29</span>
+            <div class="bar"><div class="fill" style="width: 94.4%"></div></div>
+            <span class="v">2.83</span>
+          </div>
+          <div class="ppm-row">
+            <span class="label">2029/30</span>
+            <div class="bar"><div class="fill" style="width: 97.2%"></div></div>
+            <span class="v">2.92</span>
+          </div>
+          <div class="ppm-row">
+            <span class="label">2030/31</span>
+            <div class="bar"><div class="fill" style="width: 25%; background: linear-gradient(90deg, var(--gold), var(--team-text));"></div></div>
+            <span class="v">3.00</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- ─── 7 · By competition ─── -->
+      <section>
+        <button class="collapsible">
+          <span class="lbl-tiny">By competition</span>
+          <span class="meta">7 comps · 336 matches</span>
+          <span class="chev">▾</span>
+        </button>
+        <div class="stat-list">
+          <div class="comp-row">
+            <span class="name">Ligat Ha'Al</span>
+            <div class="stats"><span class="p">189P</span> <span class="w">165W</span> <span class="d">12D</span> <span class="l">12L</span> · <span class="gd">626–148</span></div>
+          </div>
+          <div class="comp-row">
+            <span class="name">Champions League</span>
+            <div class="stats"><span class="p">55P</span> <span class="w">28W</span> <span class="d">12D</span> <span class="l">15L</span> · <span class="gd">118–76</span></div>
+          </div>
+          <div class="comp-row">
+            <span class="name">State Cup</span>
+            <div class="stats"><span class="p">36P</span> <span class="w">35W</span> <span class="d">1D</span> <span class="l">0L</span> · <span class="gd">182–21</span></div>
+          </div>
+          <div class="comp-row">
+            <span class="name">CL Qualifiers</span>
+            <div class="stats"><span class="p">23P</span> <span class="w">18W</span> <span class="d">4D</span> <span class="l">1L</span> · <span class="gd">90–29</span></div>
+          </div>
+          <div class="comp-row">
+            <span class="name">Toto Cup</span>
+            <div class="stats"><span class="p">12P</span> <span class="w">11W</span> <span class="d">0D</span> <span class="l">1L</span> · <span class="gd">38–15</span></div>
+          </div>
+          <div class="comp-row">
+            <span class="name">Conference League</span>
+            <div class="stats"><span class="p">10P</span> <span class="w">4W</span> <span class="d">1D</span> <span class="l">5L</span> · <span class="gd">12–16</span></div>
+          </div>
+          <div class="comp-row">
+            <span class="name">ECL Qualifiers</span>
+            <div class="stats"><span class="p">6P</span> <span class="w">5W</span> <span class="d">0D</span> <span class="l">1L</span> · <span class="gd">22–10</span></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ─── 8 · Streaks (single section, current + best) ─── -->
+      <section>
+        <button class="collapsible">
+          <span class="lbl-tiny">Streaks</span>
+          <span class="meta">current + all-time best</span>
+          <span class="chev">▾</span>
+        </button>
+        <div class="stat-list">
+          <div class="streak">
+            <div>
+              <div class="name">Win streak</div>
+              <div class="sub">Current</div>
             </div>
+            <div class="v muted">3 <span class="unit">/ 14 best</span></div>
+            <span></span>
+          </div>
+          <div class="streak">
+            <div>
+              <div class="name">League win streak</div>
+              <div class="sub">Current</div>
+            </div>
+            <div class="v">35 <span class="unit">/ 35 best</span></div>
+            <span></span>
+          </div>
+          <div class="streak">
+            <div>
+              <div class="name">Unbeaten streak</div>
+              <div class="sub">Current</div>
+            </div>
+            <div class="v muted">3 <span class="unit">/ 36 best</span></div>
+            <span></span>
+          </div>
+          <div class="streak">
+            <div>
+              <div class="name">Scoring run</div>
+              <div class="sub">Current</div>
+            </div>
+            <div class="v">65 <span class="unit">/ 65 best</span></div>
+            <span></span>
+          </div>
+          <div class="streak">
+            <div>
+              <div class="name">Clean-sheet streak</div>
+              <div class="sub">Best — 25/26 season</div>
+            </div>
+            <div class="v muted">7 <span class="unit">matches</span></div>
+            <span></span>
+          </div>
+          <div class="streak">
+            <div>
+              <div class="name">Player scoring streak</div>
+              <div class="sub">Solomon · 8 goals</div>
+            </div>
+            <div class="v muted">7 <span class="unit">matches</span></div>
+            <span></span>
           </div>
         </div>
-        <div class="title-block">
-          <h1>Maccabi<br>Haifa</h1>
-          <p class="sub">6 seasons · All Stats</p>
-        </div>
-        <div class="header-actions">
-          <button class="ab">🌞</button>
-          <button class="ab">⬆️</button>
-          <button class="ab">⋯</button>
-        </div>
-      </div>
+      </section>
 
-      <div class="chip-row">
-        <span class="chip active">📅 Latest Season</span>
-        <span class="chip blue">🔄 Switch to Leicester City</span>
-        <span class="chip">🏛️ Hall of Fame</span>
-      </div>
-
-      <!-- ─── 8 KPI hero ──────────────────── -->
-      <div class="kpi-hero">
-        <div class="tile"><div class="l">Played</div><div class="v">336</div></div>
-        <div class="tile"><div class="l">Wins</div><div class="v green">271</div></div>
-        <div class="tile"><div class="l">Draws</div><div class="v gray">30</div></div>
-        <div class="tile"><div class="l">Losses</div><div class="v red">35</div></div>
-        <div class="tile"><div class="l">Goals For</div><div class="v">1108</div></div>
-        <div class="tile"><div class="l">Goals Against</div><div class="v red">320</div></div>
-        <div class="tile"><div class="l">Clean Sheets</div><div class="v green">149</div></div>
-        <div class="tile"><div class="l">Win Rate</div><div class="v green">80.7%</div></div>
-      </div>
-
-      <!-- ─── Advanced stats ──────────────── -->
-      <div class="section-card">
-        <div class="section-label muted">📊 Advanced Stats</div>
-        <div class="adv-grid">
-          <div class="adv-tile"><div class="v c-green">54.0%</div><div class="l">Possession</div></div>
-          <div class="adv-tile"><div class="v c-blue">2.75</div><div class="l">xG</div></div>
-          <div class="adv-tile"><div class="v c-red">17.20</div><div class="l">OPPDA</div></div>
-          <div class="adv-tile"><div class="v c-purple">14.4%</div><div class="l">Shot Conversion</div></div>
-          <div class="adv-tile"><div class="v c-green">47.2%</div><div class="l">Shots on Target</div></div>
-          <div class="adv-tile"><div class="v c-blue">89.3%</div><div class="l">Pass Accuracy</div></div>
-          <div class="adv-tile"><div class="v c-amber">25.6%</div><div class="l">Crossing Accuracy</div></div>
-          <div class="adv-tile"><div class="v c-purple">22.9</div><div class="l">Shots / Match</div></div>
-          <div class="adv-tile"><div class="v c-green">10.8</div><div class="l">On Target / Match</div></div>
-          <div class="adv-tile"><div class="v c-blue">10.0</div><div class="l">Corners / Match</div></div>
-          <div class="adv-tile"><div class="v c-amber">2.6</div><div class="l">Clear-cut Chances</div></div>
-          <div class="adv-tile"><div class="v c-blue">140.1</div><div class="l">Final-third Passes</div></div>
-          <div class="adv-tile"><div class="v c-red">11.0</div><div class="l">Fouls / Match</div></div>
-          <div class="adv-tile"><div class="v c-red">3.9</div><div class="l">Offsides / Match</div></div>
-          <div class="adv-tile"><div class="v c-yellow">1.5</div><div class="l">Woodwork / Match</div></div>
-          <div class="adv-tile"><div class="v c-purple">50/52</div><div class="l">Penalties</div></div>
-          <div class="adv-tile" style="grid-column: span 2;"><div class="v c-white">15</div><div class="l">Own Goals</div></div>
+      <!-- ─── 9 · Top scorers leaderboard (mirrors Dashboard TopScorersSection) ─── -->
+      <section>
+        <div class="lbl-section">
+          <span class="lbl-tiny">All-time leaderboards</span>
+          <span class="right">25+ apps</span>
         </div>
-      </div>
-
-      <!-- ─── Trophies & Achievements ─────── -->
-      <div class="section-card">
-        <div class="section-label">
-          <span class="icon">🏆</span>
-          <span style="color: var(--text); font-size: 14px; font-weight: 800; letter-spacing: 0;">Trophies &amp; Achievements</span>
-          <span class="pill">17 TITLES</span>
+        <div class="pill-tabs">
+          <span class="pt active">Goals</span>
+          <span class="pt">Assists</span>
+          <span class="pt">Apps</span>
+          <span class="pt">Rating</span>
         </div>
-        <div class="trophy-row league">
-          <span class="comp">Ligat Ha'Al</span>
-          <span class="right">5×🏆</span>
-          <span class="chev">▾</span>
-        </div>
-        <div class="trophy-row toto">
-          <span class="comp">Toto Cup</span>
-          <span class="right">4×🏆</span>
-          <span class="chev">▾</span>
-        </div>
-        <div class="trophy-row state">
-          <span class="comp">State Cup</span>
-          <span class="right">4×🏆</span>
-          <span class="chev">▾</span>
-        </div>
-        <div class="trophy-row super">
-          <span class="comp">Super Cup</span>
-          <span class="right">4×🏆</span>
-          <span class="chev">▾</span>
-        </div>
-        <div class="trophy-row cl">
-          <span class="comp">Champions League</span>
-          <span class="right" style="color:var(--silver)">🥈 Runner-up</span>
-          <span class="chev">▾</span>
-        </div>
-        <div class="trophy-row clq">
-          <span class="comp">CL Qualifiers</span>
-          <span class="right" style="color:var(--blue)">✓ Qualified</span>
-          <span class="chev">▾</span>
-        </div>
-        <div class="trophy-row confl">
-          <span class="comp">Conference League</span>
-          <span class="right" style="color:var(--yellow)">⚪ Round of 16</span>
-          <span class="chev">▾</span>
-        </div>
-        <div class="trophy-row ecl">
-          <span class="comp">ECL Qualifiers</span>
-          <span class="right" style="color:var(--team-bright)">✓ Qualified</span>
-          <span class="chev">▾</span>
-        </div>
-      </div>
-
-      <!-- ─── Search players ──────────────── -->
-      <div class="search-bar">
-        <span class="ico">🔍</span>
-        <input placeholder="Search players across all seasons…" />
-      </div>
-
-      <!-- ─── League PPM ───────────────────── -->
-      <div class="section-card">
-        <div class="section-label muted">
-          <span class="icon">📈</span>
-          <span style="color: var(--text); font-size: 13px; font-weight: 800; letter-spacing: 0;">League Points Per Match</span>
-          <span class="meta-right">Ligat Ha'Al · 36 max</span>
-        </div>
-        <div class="ppm-three">
-          <div class="ppm-tile career"><div class="l">Career PPM</div><div class="v">2.67</div><div class="s">~96 pts / 36</div></div>
-          <div class="ppm-tile best"><div class="l">Best</div><div class="v">3.00</div><div class="s">2030/31</div></div>
-          <div class="ppm-tile worst"><div class="l">Worst</div><div class="v">2.11</div><div class="s">2025/26</div></div>
-        </div>
-        <div class="ppm-row partial">
-          <span class="label">2025/26</span>
-          <div class="bar"><div class="fill" style="width: 70.3%">76 pts · 36M&nbsp;<b style="margin-left:6px">2.11</b></div></div>
-          <span class="right">~76</span>
-        </div>
-        <div class="ppm-row full-season">
-          <span class="label">2026/27</span>
-          <div class="bar"><div class="fill" style="width: 96.3%">104 pts · 36M&nbsp;<b style="margin-left:6px">2.89</b></div></div>
-          <span class="right">~104</span>
-        </div>
-        <div class="ppm-row full-season">
-          <span class="label">2027/28</span>
-          <div class="bar"><div class="fill" style="width: 86.0%">93 pts · 36M&nbsp;<b style="margin-left:6px">2.58</b></div></div>
-          <span class="right">~93</span>
-        </div>
-        <div class="ppm-row full-season">
-          <span class="label">2028/29</span>
-          <div class="bar"><div class="fill" style="width: 94.4%">102 pts · 36M&nbsp;<b style="margin-left:6px">2.83</b></div></div>
-          <span class="right">~102</span>
-        </div>
-        <div class="ppm-row full-season">
-          <span class="label">2029/30</span>
-          <div class="bar"><div class="fill" style="width: 97.2%">105 pts · 36M&nbsp;<b style="margin-left:6px">2.92</b></div></div>
-          <span class="right">~105</span>
-        </div>
-        <div class="ppm-row full-season">
-          <span class="label">2030/31</span>
-          <div class="bar"><div class="fill" style="width: 25%; background: linear-gradient(90deg,#10b981,#22c55e)">27 pts · 9M&nbsp;<b style="margin-left:6px">3.00</b></div></div>
-          <span class="right">9/36</span>
-        </div>
-        <p class="ppm-foot">Tap a season to open it filtered to Ligat Ha'Al. "~N" on the right = projected points over a full 36-match season (shown only when the season is nearly complete).</p>
-      </div>
-
-      <!-- ─── By Competition ──────────────── -->
-      <div class="section-card">
-        <div class="section-label muted">
-          <span class="icon">🛡️ 🏆</span>
-          <span style="color: var(--text); font-size: 13px; font-weight: 800; letter-spacing: 0;">By Competition</span>
-        </div>
-        <div class="comp-row lh-cl">
-          <span class="name">Ligat Ha'Al</span>
-          <div class="nums"><span class="p">189P</span><span class="w">165W</span><span class="d">12D</span><span class="l">12L</span><span class="gd">626-148</span></div>
-        </div>
-        <div class="comp-row ucl">
-          <span class="name">Champions League</span>
-          <div class="nums"><span class="p">55P</span><span class="w">28W</span><span class="d">12D</span><span class="l">15L</span><span class="gd">118-76</span></div>
-        </div>
-        <div class="comp-row state">
-          <span class="name">State Cup</span>
-          <div class="nums"><span class="p">36P</span><span class="w">35W</span><span class="d">1D</span><span class="l">0L</span><span class="gd">182-21</span></div>
-        </div>
-        <div class="comp-row clq">
-          <span class="name">CL Qualifiers</span>
-          <div class="nums"><span class="p">23P</span><span class="w">18W</span><span class="d">4D</span><span class="l">1L</span><span class="gd">90-29</span></div>
-        </div>
-        <div class="comp-row toto">
-          <span class="name">Toto Cup</span>
-          <div class="nums"><span class="p">12P</span><span class="w">11W</span><span class="d">0D</span><span class="l">1L</span><span class="gd">38-15</span></div>
-        </div>
-        <div class="comp-row confl">
-          <span class="name">Conference League</span>
-          <div class="nums"><span class="p">10P</span><span class="w">4W</span><span class="d">1D</span><span class="l">5L</span><span class="gd">12-16</span></div>
-        </div>
-        <div class="comp-row ecl">
-          <span class="name">ECL Qualifiers</span>
-          <div class="nums"><span class="p">6P</span><span class="w">5W</span><span class="d">0D</span><span class="l">1L</span><span class="gd">22-10</span></div>
-        </div>
-      </div>
-
-      <!-- ─── Current Streaks ─────────────── -->
-      <div class="section-card">
-        <div class="section-label muted">
-          <span class="icon">💚🔥</span>
-          <span style="color: var(--text); font-size: 13px; font-weight: 800; letter-spacing: 0;">Current Streaks <span style="color:var(--dim); font-weight:600; letter-spacing:0;">· across seasons</span></span>
-        </div>
-        <div class="streak-row">
-          <div class="ic" style="color:var(--amber)">🏆</div>
-          <div class="name">Current Win Streak</div>
-          <div class="v">3<span class="lbl">Matches</span></div>
-          <span class="chev">▾</span>
-        </div>
-        <div class="streak-row">
-          <div class="ic" style="color:var(--amber)">🏆</div>
-          <div class="name">Current League Win Streak</div>
-          <div class="v">35<span class="lbl">Matches</span></div>
-          <span class="chev">▾</span>
-        </div>
-        <div class="streak-row">
-          <div class="ic" style="color:var(--team-bright)">🛡️</div>
-          <div class="name">Current Unbeaten Streak</div>
-          <div class="v">3<span class="lbl">Matches</span></div>
-          <span class="chev">▾</span>
-        </div>
-        <div class="streak-row">
-          <div class="ic" style="color:var(--rose)">🎯</div>
-          <div class="name">Current Scoring Run</div>
-          <div class="v">65<span class="lbl">Matches</span></div>
-          <span class="chev">▾</span>
-        </div>
-      </div>
-
-      <!-- ─── Best Streaks ─────────────────── -->
-      <div class="section-card">
-        <div class="section-label muted">
-          <span class="icon">🔥🥇</span>
-          <span style="color: var(--text); font-size: 13px; font-weight: 800; letter-spacing: 0;">All-Time Best Streaks</span>
-        </div>
-        <div class="streak-row">
-          <div class="ic" style="color:var(--amber)">🏆</div>
-          <div class="name">Best Win Streak</div>
-          <div class="v">14<span class="lbl">Matches</span></div>
-          <span class="chev">▾</span>
-        </div>
-        <div class="streak-row">
-          <div class="ic" style="color:var(--amber)">🏆</div>
-          <div class="name">Best League Win Streak</div>
-          <div class="v">35<span class="lbl">Matches</span></div>
-          <span class="chev">▾</span>
-        </div>
-        <div class="streak-row">
-          <div class="ic" style="color:var(--team-bright)">🛡️</div>
-          <div class="name">Best Unbeaten Streak</div>
-          <div class="v">36<span class="lbl">Matches</span></div>
-          <span class="chev">▾</span>
-        </div>
-        <div class="streak-row">
-          <div class="ic" style="color:var(--blue)">🛡️</div>
-          <div class="name">Best Clean Sheet Streak</div>
-          <div class="v">7<span class="lbl">Matches</span></div>
-          <span class="chev">▾</span>
-        </div>
-        <div class="streak-row">
-          <div class="ic" style="color:var(--rose)">🎯</div>
-          <div class="name">Best Scoring Run</div>
-          <div class="v">65<span class="lbl">Matches</span></div>
-          <span class="chev">▾</span>
-        </div>
-        <div class="streak-row">
-          <div class="ic" style="color:var(--rose)">🎯</div>
-          <div>
-            <div class="name" style="margin-bottom:2px">Best Scoring Streak</div>
-            <div class="sub">Solomon</div>
-          </div>
-          <div class="v" style="margin-left:auto">7<span class="lbl">Matches</span></div>
-          <span class="chev">▾</span>
-        </div>
-      </div>
-
-      <!-- ─── Leaderboards (Top Scorers) ─── -->
-      <div class="section-card">
-        <div class="tabs">
-          <span class="tab active"><span class="emoji">⚽</span>Goals</span>
-          <span class="tab"><span class="emoji">⚡</span>Assists</span>
-          <span class="tab"><span class="emoji">⭐</span>Top Rated</span>
-          <span class="tab"><span class="emoji">👤</span>Appearances</span>
-        </div>
-        <div class="section-label team" style="margin-top:12px">
-          Top Scorers
-          <span class="pill" style="background: var(--team-soft); color: var(--team-bright); border-color: var(--team-border); margin-left:8px">25+ APPS</span>
-          <div class="stat-mini-tabs">
-            <button class="active">G</button>
-            <button>A</button>
-            <button>P</button>
-            <button>Rtg</button>
-          </div>
-        </div>
-        <div class="podium">
-          <div class="col silver">
-            <div class="medal">🥈</div>
-            <div class="label">Dappa</div>
-            <div class="v">69</div>
-            <div class="bar"></div>
-          </div>
-          <div class="col gold">
-            <div class="medal">👑🥇</div>
-            <div class="label">Gonstad</div>
+        <div class="stat-list">
+          <div class="lb-row gold">
+            <span class="rank">1</span>
+            <span class="shirt">10</span>
+            <div>
+              <div class="name">Gonstad</div>
+              <div class="sub">154 apps · 32 assists</div>
+            </div>
             <div class="v">97</div>
-            <div class="bar"></div>
           </div>
-          <div class="col bronze">
-            <div class="medal">🥉</div>
-            <div class="label">Khalaili</div>
-            <div class="v">66</div>
-            <div class="bar"></div>
+          <div class="lb-row silver">
+            <span class="rank">2</span>
+            <span class="shirt">7</span>
+            <div>
+              <div class="name">Dappa</div>
+              <div class="sub">150 apps · 25 assists</div>
+            </div>
+            <div class="v">69<span class="gap">−28</span></div>
           </div>
+          <div class="lb-row bronze">
+            <span class="rank">3</span>
+            <span class="shirt">9</span>
+            <div>
+              <div class="name">Khalaili</div>
+              <div class="sub">200 apps · 42 assists</div>
+            </div>
+            <div class="v">66<span class="gap">−31</span></div>
+          </div>
+          <div class="lb-row">
+            <span class="rank">4</span>
+            <span class="shirt">11</span>
+            <div>
+              <div class="name">Gannon Doak</div>
+              <div class="sub">121 apps · 18 assists</div>
+            </div>
+            <div class="v">60<span class="gap">−37</span></div>
+          </div>
+          <div class="lb-row">
+            <span class="rank">5</span>
+            <span class="shirt">8</span>
+            <div>
+              <div class="name">Nico Paz</div>
+              <div class="sub">98 apps · 21 assists</div>
+            </div>
+            <div class="v">51<span class="gap">−46</span></div>
+          </div>
+          <div class="lb-row">
+            <span class="rank">6</span>
+            <span class="shirt">21</span>
+            <div>
+              <div class="name">Solomon</div>
+              <div class="sub">130 apps · 14 assists</div>
+            </div>
+            <div class="v">44<span class="gap">−53</span></div>
+          </div>
+          <div class="lb-row">
+            <span class="rank">7</span>
+            <span class="shirt">19</span>
+            <div>
+              <div class="name">Liberali</div>
+              <div class="sub">130 apps · 9 assists</div>
+            </div>
+            <div class="v">39<span class="gap">−58</span></div>
+          </div>
+          <a class="view-all">View all 54 →</a>
         </div>
-        <div class="leaderboard-row">
-          <span class="rank">4</span><span class="name">Gannon Doak</span>
-          <span class="stat">60<span class="lbl">goals</span></span><span class="gap">-37</span>
-        </div>
-        <div class="leaderboard-row">
-          <span class="rank">5</span><span class="name">Nico Paz</span>
-          <span class="stat">51<span class="lbl">goals</span></span><span class="gap">-46</span>
-        </div>
-        <div class="leaderboard-row">
-          <span class="rank">6</span><span class="name">Solomon</span>
-          <span class="stat">44<span class="lbl">goals</span></span><span class="gap">-53</span>
-        </div>
-        <div class="leaderboard-row">
-          <span class="rank">7</span><span class="name">Liberali</span>
-          <span class="stat">39<span class="lbl">goals</span></span><span class="gap">-58</span>
-        </div>
-        <div class="leaderboard-row">
-          <span class="rank">8</span><span class="name">Borgersen</span>
-          <span class="stat">39<span class="lbl">goals</span></span><span class="gap">-58</span>
-        </div>
-        <div class="leaderboard-row">
-          <span class="rank">9</span><span class="name">Alajbegović</span>
-          <span class="stat">38<span class="lbl">goals</span></span><span class="gap">-59</span>
-        </div>
-        <div class="leaderboard-row">
-          <span class="rank">10</span><span class="name">Allende</span>
-          <span class="stat">37<span class="lbl">goals</span></span><span class="gap">-60</span>
-        </div>
-        <div class="view-all"><span class="chev">▾</span> View All 54</div>
-      </div>
+      </section>
 
-      <!-- ─── All-Time Appearances ─────── -->
-      <div class="section-card">
-        <div class="section-label team">
-          👤 All-Time Appearances
-          <div class="stat-mini-tabs">
-            <button class="active">P</button>
-            <button>G</button>
-            <button>A</button>
-            <button>Rtg</button>
-          </div>
+      <!-- ─── 10 · Transfers ─── -->
+      <section>
+        <p class="lbl-tiny" style="margin-bottom: 8px;">Transfer ledger · all time</p>
+        <div class="tx-3">
+          <div class="t neg"><div class="l">Spent</div><div class="v">€815M</div></div>
+          <div class="t pos"><div class="l">Received</div><div class="v">€925.7M</div></div>
+          <div class="t pos"><div class="l">Net</div><div class="v">+€110.7M</div></div>
         </div>
-        <div class="podium" style="margin-top:8px">
-          <div class="col silver">
-            <div class="medal">🥈</div>
-            <div class="label">Bataille</div>
-            <div class="v">174</div>
-            <div class="bar"></div>
-          </div>
-          <div class="col gold">
-            <div class="medal">👑🥇</div>
-            <div class="label">Khalaili</div>
-            <div class="v">200</div>
-            <div class="bar"></div>
-          </div>
-          <div class="col bronze">
-            <div class="medal">🥉</div>
-            <div class="label">Haikin</div>
-            <div class="v">173</div>
-            <div class="bar"></div>
-          </div>
-        </div>
-        <div class="leaderboard-row"><span class="rank">4</span><span class="name">Abo Fani</span><span class="stat">160<span class="lbl">apps</span></span><span class="gap">-40</span></div>
-        <div class="leaderboard-row"><span class="rank">5</span><span class="name">Cornud</span><span class="stat">159<span class="lbl">apps</span></span><span class="gap">-41</span></div>
-        <div class="leaderboard-row"><span class="rank">6</span><span class="name">Gonstad</span><span class="stat">154<span class="lbl">apps</span></span><span class="gap">-46</span></div>
-        <div class="leaderboard-row"><span class="rank">7</span><span class="name">Dappa</span><span class="stat">150<span class="lbl">apps</span></span><span class="gap">-50</span></div>
-        <div class="leaderboard-row"><span class="rank">8</span><span class="name">Ofri Arad</span><span class="stat">146<span class="lbl">apps</span></span><span class="gap">-54</span></div>
-        <div class="view-all"><span class="chev">▾</span> View All 94</div>
-      </div>
+      </section>
 
-      <!-- ─── Transfer Finances ────────── -->
-      <div class="section-card">
-        <div class="section-label muted">
-          <span class="icon">💰</span>
-          <span style="color: var(--text); font-size: 13px; font-weight: 800; letter-spacing: 0;">Transfer Finances <span style="color:var(--dim); font-weight:600; letter-spacing:0;">· all time</span></span>
+      <!-- ─── 11 · Season by season (MatchesList card style) ─── -->
+      <section>
+        <p class="lbl-tiny" style="margin-bottom: 8px;">Season by season · 6 seasons</p>
+        <div class="stat-list">
+          <div class="season-row">
+            <div class="pos-pill">1st</div>
+            <div class="body">
+              <div class="top">
+                <span class="name">2030/31</span>
+                <span class="net pos">+€213.8M</span>
+              </div>
+              <div class="sub">20 GW · <span class="w">18W</span> 0D <span class="l">2L</span> · 79–19 · 22.5 avg</div>
+              <div class="trophies"><span class="t">🏆</span></div>
+            </div>
+            <span class="arrow">→</span>
+          </div>
+          <div class="season-row">
+            <div class="pos-pill">1st</div>
+            <div class="body">
+              <div class="top">
+                <span class="name">2029/30</span>
+                <span class="net pos">+€102.7M</span>
+              </div>
+              <div class="sub">67P · <span class="w">57W</span> 5D <span class="l">5L</span> · 265–54 · 22.8 avg</div>
+              <div class="trophies"><span class="t">🏆</span><span class="t">🏆</span><span class="t">🏆</span><span class="t">🏆</span><span class="t">🥈</span></div>
+            </div>
+            <span class="arrow">→</span>
+          </div>
+          <div class="season-row">
+            <div class="pos-pill">1st</div>
+            <div class="body">
+              <div class="top">
+                <span class="name">2028/29</span>
+                <span class="net neg">−€119.3M</span>
+              </div>
+              <div class="sub">64P · <span class="w">55W</span> 5D <span class="l">4L</span> · 222–46 · 23.1 avg</div>
+              <div class="trophies"><span class="t">🏆</span><span class="t">🏆</span><span class="t">🏆</span><span class="t">🏆</span><span class="t">🥈</span></div>
+            </div>
+            <span class="arrow">→</span>
+          </div>
+          <div class="season-row">
+            <div class="pos-pill">1st</div>
+            <div class="body">
+              <div class="top">
+                <span class="name">2027/28</span>
+                <span class="net neg">−€14.8M</span>
+              </div>
+              <div class="sub">60P · <span class="w">47W</span> 2D <span class="l">11L</span> · 201–64 · 23.2 avg</div>
+              <div class="trophies"><span class="t">🏆</span><span class="t">🏆</span><span class="t">🥈</span><span class="t">🥈</span></div>
+            </div>
+            <span class="arrow">→</span>
+          </div>
+          <div class="season-row">
+            <div class="pos-pill">1st</div>
+            <div class="body">
+              <div class="top">
+                <span class="name">2026/27</span>
+                <span class="net neg">−€37.9M</span>
+              </div>
+              <div class="sub">64P · <span class="w">55W</span> 6D <span class="l">3L</span> · 192–51 · 23.8 avg</div>
+              <div class="trophies"><span class="t">🏆</span><span class="t">🏆</span><span class="t">🥈</span><span class="t">🥈</span></div>
+            </div>
+            <span class="arrow">→</span>
+          </div>
+          <div class="season-row">
+            <div class="pos-pill">2nd</div>
+            <div class="body">
+              <div class="top">
+                <span class="name">2025/26</span>
+                <span class="net neg">−€33.8M</span>
+              </div>
+              <div class="sub">61P · <span class="w">39W</span> 12D <span class="l">10L</span> · 149–86 · 24.9 avg</div>
+              <div class="trophies"><span class="t">🏆</span><span class="t">🥈</span><span class="t">🥈</span></div>
+            </div>
+            <span class="arrow">→</span>
+          </div>
         </div>
-        <div class="tx-grid">
-          <div class="tx-tile spent">
-            <div class="l">Spent</div>
-            <div class="v">€815M</div>
-          </div>
-          <div class="tx-tile received">
-            <div class="l">Received</div>
-            <div class="v">€925.7M</div>
-          </div>
-          <div class="tx-tile net">
-            <div class="l">Net</div>
-            <div class="v"><span class="pre">+</span>€110.7M</div>
-          </div>
-        </div>
-      </div>
+      </section>
 
-      <!-- ─── Season by Season ───────────── -->
-      <div class="section-card">
-        <div class="section-label muted">
-          <span class="icon">📅</span>
-          <span style="color: var(--text); font-size: 13px; font-weight: 800; letter-spacing: 0;">Season by Season</span>
+      <!-- ─── 12 · Rivals ─── -->
+      <section>
+        <div class="lbl-section">
+          <span class="lbl-tiny">Rival teams</span>
+          <span class="right">min 3 matches</span>
         </div>
-        <div class="season-card">
-          <div class="top">
-            <span class="name">2029/30 Season</span>
-            <div class="trophies"><span>✓</span><span>🏆</span><span>🏆</span><span>🏆</span><span>🏆</span><span class="silver">🥈</span></div>
+        <div class="stat-list">
+          <div class="rival">
+            <div>
+              <div class="name">Maccabi Tel Aviv</div>
+              <div class="meta"><span class="form">29P · 6 seasons</span> · <span>24W 0D 5L</span></div>
+              <span class="rival-streak">▲ 4 in a row</span>
+            </div>
+            <div class="wr">83%<div class="sub">win rate</div></div>
           </div>
-          <div class="nums">
-            <span class="p">67P</span><span class="w">57W</span><span class="d">5D</span><span class="l">5L</span>
-            <span class="scoreline">265-54</span><span class="avg">Avg 22.8</span>
-            <span class="net pos">+€102.7M</span>
+          <div class="rival">
+            <div>
+              <div class="name">Beitar Jerusalem</div>
+              <div class="meta"><span class="form">25P · 6 seasons</span> · <span>23W 1D 1L</span></div>
+              <span class="rival-streak">▲ 21 in a row</span>
+            </div>
+            <div class="wr">92%<div class="sub">win rate</div></div>
           </div>
+          <div class="rival">
+            <div>
+              <div class="name">Hapoel Tel Aviv</div>
+              <div class="meta"><span class="form">22P · 6 seasons</span> · <span>16W 3D 3L</span></div>
+              <span class="rival-streak">▲ 4 in a row</span>
+            </div>
+            <div class="wr">73%<div class="sub">win rate</div></div>
+          </div>
+          <div class="rival">
+            <div>
+              <div class="name">Hapoel Petah Tikva</div>
+              <div class="meta"><span class="form">21P · 6 seasons</span> · <span>19W 0D 2L</span></div>
+              <span class="rival-streak">▲ 12 in a row</span>
+            </div>
+            <div class="wr">90%<div class="sub">win rate</div></div>
+          </div>
+          <div class="rival">
+            <div>
+              <div class="name">Maccabi Netanya</div>
+              <div class="meta"><span class="form">18P · 6 seasons</span> · <span>17W 1D 0L</span></div>
+              <span class="rival-streak">▲ 13 in a row</span>
+            </div>
+            <div class="wr">94%<div class="sub">win rate</div></div>
+          </div>
+          <a class="view-all">View all 25 rivals →</a>
         </div>
-        <div class="season-card">
-          <div class="top">
-            <span class="name">2028/29 Season</span>
-            <div class="trophies"><span>✓</span><span class="silver">🥈</span><span>🏆</span><span>🏆</span><span>🏆</span><span>🏆</span></div>
-          </div>
-          <div class="nums">
-            <span class="p">64P</span><span class="w">55W</span><span class="d">5D</span><span class="l">4L</span>
-            <span class="scoreline">222-46</span><span class="avg">Avg 23.1</span>
-            <span class="net neg">−€119.3M</span>
-          </div>
-        </div>
-        <div class="season-card">
-          <div class="top">
-            <span class="name">2027/28 Season</span>
-            <div class="trophies"><span>✓</span><span class="silver">🥈</span><span>🏆</span><span>🏆</span><span class="silver">🥈</span></div>
-          </div>
-          <div class="nums">
-            <span class="p">60P</span><span class="w">47W</span><span class="d">2D</span><span class="l">11L</span>
-            <span class="scoreline">201-64</span><span class="avg">Avg 23.2</span>
-            <span class="net neg">−€14.8M</span>
-          </div>
-        </div>
-        <div class="season-card">
-          <div class="top">
-            <span class="name">2026/27 Season</span>
-            <div class="trophies"><span>✓</span><span class="silver">🥈</span><span>🏆</span><span>🏆</span><span class="silver">🥈</span></div>
-          </div>
-          <div class="nums">
-            <span class="p">64P</span><span class="w">55W</span><span class="d">6D</span><span class="l">3L</span>
-            <span class="scoreline">192-51</span><span class="avg">Avg 23.8</span>
-            <span class="net neg">−€37.9M</span>
-          </div>
-        </div>
-        <div class="season-card">
-          <div class="top">
-            <span class="name">2025/26 Season</span>
-            <div class="trophies"><span class="silver">🥈</span><span>✓</span><span>🏆</span><span class="silver">🥈</span><span>🏆</span></div>
-          </div>
-          <div class="nums">
-            <span class="p">61P</span><span class="w">39W</span><span class="d">12D</span><span class="l">10L</span>
-            <span class="scoreline">149-86</span><span class="avg">Avg 24.9</span>
-            <span class="net neg">−€33.8M</span>
-          </div>
-        </div>
-        <div class="season-card">
-          <div class="top">
-            <span class="name">2030/31 Season</span>
-            <div class="trophies"><span>🏆</span></div>
-          </div>
-          <div class="nums">
-            <span class="p">20P</span><span class="w">18W</span><span class="d">0D</span><span class="l">2L</span>
-            <span class="scoreline">79-19</span><span class="avg">Avg 22.5</span>
-            <span class="net pos">+€213.8M</span>
-          </div>
-        </div>
-      </div>
+      </section>
 
-      <!-- ─── Rival Teams ──────────────────── -->
-      <div class="section-card">
-        <div class="section-label">
-          <span class="icon">⚔️</span>
-          <span style="color: var(--text); font-size: 14px; font-weight: 800; letter-spacing: 0;">Rival Teams</span>
-          <span class="meta-right">min 3 matches</span>
+      <!-- ─── 13 · Clutch players ─── -->
+      <section>
+        <div class="lbl-section">
+          <span class="lbl-tiny">Clutch players</span>
+          <span class="right">all time</span>
         </div>
-        <div class="rival-row">
-          <div class="top">
-            <span class="rank">1.</span>
-            <span class="team">Maccabi Tel Aviv</span>
-            <span class="points">29P</span>
-            <span class="seasons">6 seasons</span>
-            <span class="wdl"><span class="w">24W</span> <span class="d">0D</span> <span class="l">5L</span></span>
-            <span class="wr">83%</span>
+        <div class="pill-tabs">
+          <span class="pt active">Top clutch</span>
+          <span class="pt">Late goals 80+</span>
+          <span class="pt">Winning goals</span>
+          <span class="pt">Big games</span>
+        </div>
+        <div class="stat-list">
+          <div class="clutch">
+            <span class="rank">1</span>
+            <span class="shirt">10</span>
+            <div class="body">
+              <div class="name">Gonstad</div>
+              <div class="meta"><span>16 late</span>·<span>18 winners</span>·<span>48 big games</span></div>
+            </div>
+            <span class="v">216</span>
+          </div>
+          <div class="clutch">
+            <span class="rank">2</span>
+            <span class="shirt">8</span>
+            <div class="body">
+              <div class="name">Nico Paz</div>
+              <div class="meta"><span>5 late</span>·<span>21 winners</span>·<span>29 big games</span></div>
+            </div>
+            <span class="v">157</span>
+          </div>
+          <div class="clutch">
+            <span class="rank">3</span>
+            <span class="shirt">9</span>
+            <div class="body">
+              <div class="name">Khalaili</div>
+              <div class="meta"><span>14 late</span>·<span>13 winners</span>·<span>29 big games</span></div>
+            </div>
+            <span class="v">152</span>
+          </div>
+          <div class="clutch">
+            <span class="rank">4</span>
+            <span class="shirt">7</span>
+            <div class="body">
+              <div class="name">Dappa</div>
+              <div class="meta"><span>7 late</span>·<span>14 winners</span>·<span>27 big games</span></div>
+            </div>
+            <span class="v">131</span>
+          </div>
+          <div class="clutch">
+            <span class="rank">5</span>
+            <span class="shirt">11</span>
+            <div class="body">
+              <div class="name">Gannon Doak</div>
+              <div class="meta"><span>15 winners</span>·<span>30 big games</span></div>
+            </div>
+            <span class="v">120</span>
+          </div>
+          <a class="view-all">View all 10 →</a>
+        </div>
+      </section>
+
+      <!-- ─── 14 · Partnerships ─── -->
+      <section>
+        <div class="lbl-section">
+          <span class="lbl-tiny">Goal partnerships</span>
+          <span class="right">min 8 goals</span>
+        </div>
+        <div class="stat-list">
+          <div class="pship">
+            <span class="rk">1</span>
+            <span class="pair"><span class="from">Spiten</span> <span class="arrow">→</span> <span class="to">Dappa</span></span>
+            <span class="v">16<span class="gap">goals</span></span>
             <span class="chev">▾</span>
           </div>
-          <span class="pill">🔥 4 wins in a row</span>
-        </div>
-        <div class="rival-row">
-          <div class="top">
-            <span class="rank">2.</span>
-            <span class="team">Beitar Jerusalem</span>
-            <span class="points">25P</span>
-            <span class="seasons">6 seasons</span>
-            <span class="wdl"><span class="w">23W</span> <span class="d">1D</span> <span class="l">1L</span></span>
-            <span class="wr">92%</span>
+          <div class="pship">
+            <span class="rk">2</span>
+            <span class="pair"><span class="from">Gannon Doak</span> <span class="arrow">→</span> <span class="to">Gonstad</span></span>
+            <span class="v">10<span class="gap">goals</span></span>
             <span class="chev">▾</span>
           </div>
-          <span class="pill">🔥 21 wins in a row</span>
-        </div>
-        <div class="rival-row">
-          <div class="top">
-            <span class="rank">3.</span>
-            <span class="team">Hapoel Tel Aviv</span>
-            <span class="points">22P</span>
-            <span class="seasons">6 seasons</span>
-            <span class="wdl"><span class="w">16W</span> <span class="d">3D</span> <span class="l">3L</span></span>
-            <span class="wr">73%</span>
+          <div class="pship">
+            <span class="rk">3</span>
+            <span class="pair"><span class="from">Khalaili</span> <span class="arrow">→</span> <span class="to">Gonstad</span></span>
+            <span class="v">10<span class="gap">goals</span></span>
             <span class="chev">▾</span>
           </div>
-          <span class="pill">🔥 4 wins in a row</span>
-        </div>
-        <div class="rival-row">
-          <div class="top">
-            <span class="rank">4.</span>
-            <span class="team">Hapoel Petah Tikva</span>
-            <span class="points">21P</span>
-            <span class="seasons">6 seasons</span>
-            <span class="wdl"><span class="w">19W</span> <span class="d">0D</span> <span class="l">2L</span></span>
-            <span class="wr">90%</span>
+          <div class="pship">
+            <span class="rk">4</span>
+            <span class="pair"><span class="from">Khalaili</span> <span class="arrow">→</span> <span class="to">Dappa</span></span>
+            <span class="v">9<span class="gap">goals</span></span>
             <span class="chev">▾</span>
           </div>
-          <span class="pill">🔥 12 wins in a row</span>
-        </div>
-        <div class="rival-row">
-          <div class="top">
-            <span class="rank">5.</span>
-            <span class="team">Maccabi Netanya</span>
-            <span class="points">18P</span>
-            <span class="seasons">6 seasons</span>
-            <span class="wdl"><span class="w">17W</span> <span class="d">1D</span> <span class="l">0L</span></span>
-            <span class="wr">94%</span>
+          <div class="pship">
+            <span class="rk">5</span>
+            <span class="pair"><span class="from">Alajbegović</span> <span class="arrow">→</span> <span class="to">Gonstad</span></span>
+            <span class="v">9<span class="gap">goals</span></span>
             <span class="chev">▾</span>
           </div>
-          <span class="pill">🔥 13 wins in a row</span>
+          <a class="view-all">View all partnerships →</a>
         </div>
-        <div class="view-all"><span class="chev">▾</span> View All 25 Rivals</div>
-      </div>
+      </section>
 
-      <!-- ─── Clutch Players ──────────────── -->
-      <div class="section-card">
-        <div class="section-label">
-          <span class="icon" style="color:var(--amber)">⚡</span>
-          <span style="color: var(--text); font-size: 14px; font-weight: 800; letter-spacing: 0;">Clutch Players</span>
-          <span class="meta-right">all-time</span>
-        </div>
-        <div class="tabs" style="margin-bottom:10px">
-          <span class="tab amber active">Top Clutch</span>
-          <span class="tab">Late Goals (80+)</span>
-          <span class="tab">Winning Goals</span>
-          <span class="tab">Big Games</span>
-        </div>
-        <div class="clutch-row">
-          <span class="rank">1.</span>
-          <div>
-            <div class="name">Gonstad</div>
-            <div class="sub"><span class="late">16 late</span><span class="winners">18 winners</span><span class="big">48 big game</span></div>
-          </div>
-          <span class="score">216</span>
-        </div>
-        <div class="clutch-row">
-          <span class="rank">2.</span>
-          <div>
-            <div class="name">Nico Paz</div>
-            <div class="sub"><span class="late">5 late</span><span class="winners">21 winners</span><span class="big">29 big game</span></div>
-          </div>
-          <span class="score">157</span>
-        </div>
-        <div class="clutch-row">
-          <span class="rank">3.</span>
-          <div>
-            <div class="name">Khalaili</div>
-            <div class="sub"><span class="late">14 late</span><span class="winners">13 winners</span><span class="big">29 big game</span></div>
-          </div>
-          <span class="score">152</span>
-        </div>
-        <div class="clutch-row">
-          <span class="rank">4.</span>
-          <div>
-            <div class="name">Dappa</div>
-            <div class="sub"><span class="late">7 late</span><span class="winners">14 winners</span><span class="big">27 big game</span></div>
-          </div>
-          <span class="score">131</span>
-        </div>
-        <div class="clutch-row">
-          <span class="rank">5.</span>
-          <div>
-            <div class="name">Gannon Doak</div>
-            <div class="sub"><span class="winners">15 winners</span><span class="big">30 big game</span></div>
-          </div>
-          <span class="score">120</span>
-        </div>
-        <div class="view-all"><span class="chev">▾</span> View All 10</div>
-      </div>
-
-      <!-- ─── Partnerships ─────────────────── -->
-      <div class="section-card">
-        <div class="section-label">
-          <span class="icon" style="color:var(--team-bright)">🔗</span>
-          <span style="color: var(--text); font-size: 14px; font-weight: 800; letter-spacing: 0;">All-Time Goal Partnerships</span>
-          <span class="meta-right">min 8 goals</span>
-        </div>
-        <div class="pship-row">
-          <span class="rk">#1</span><span class="from">Spiten</span><span class="arrow">→</span><span class="to">Dappa</span>
-          <span class="ct">16<span class="lbl">goals</span> <span class="rk">▾</span></span>
-        </div>
-        <div class="pship-row">
-          <span class="rk">#2</span><span class="from">Gannon Doak</span><span class="arrow">→</span><span class="to">Gonstad</span>
-          <span class="ct">10<span class="lbl">goals</span> <span class="rk">▾</span></span>
-        </div>
-        <div class="pship-row">
-          <span class="rk">#3</span><span class="from">Khalaili</span><span class="arrow">→</span><span class="to">Gonstad</span>
-          <span class="ct">10<span class="lbl">goals</span> <span class="rk">▾</span></span>
-        </div>
-        <div class="pship-row">
-          <span class="rk">#4</span><span class="from">Khalaili</span><span class="arrow">→</span><span class="to">Dappa</span>
-          <span class="ct">9<span class="lbl">goals</span> <span class="rk">▾</span></span>
-        </div>
-        <div class="pship-row">
-          <span class="rk">#5</span><span class="from">Alajbegović</span><span class="arrow">→</span><span class="to">Gonstad</span>
-          <span class="ct">9<span class="lbl">goals</span> <span class="rk">▾</span></span>
-        </div>
-        <div class="view-all"><span class="chev">▾</span> View All Partnerships</div>
-      </div>
-
-      <!-- ─── Stadium Records ─────────────── -->
-      <div class="section-card">
-        <div class="section-label muted">
-          <span class="icon">📍</span>
-          <span style="color: var(--team-bright); font-size: 13px; font-weight: 800; letter-spacing: 0.18em;">Stadium Records</span>
-          <span class="pill" style="background: var(--team-soft); color: var(--team-bright); border-color: var(--team-border);">56 STADIUMS</span>
+      <!-- ─── 15 · Stadium records ─── -->
+      <section>
+        <div class="lbl-section">
+          <span class="lbl-tiny">Stadium records</span>
+          <span class="right">56 stadiums</span>
         </div>
 
-        <div class="stadium-featured">
-          <div class="top">
-            <span class="live"><span class="dot"></span>LIVE</span>
-            <span class="home">📍 HOME GROUND</span>
-            <span class="matches">5 home matches</span>
+        <div class="stadium-hero">
+          <div class="head">
+            <span class="live"><span class="dot"></span>Live</span>
+            <span class="home">home ground</span>
+            <span class="matches">5 home</span>
           </div>
           <h3>Maccabi Haifa Stadium</h3>
-          <div class="four">
+          <div class="grid">
             <div class="cell">
               <div class="l">Record</div>
               <div class="v"><span class="w">5W</span> <span class="d">0D</span> <span class="l">0L</span></div>
             </div>
-            <div class="cell">
-              <div class="l">Win Rate</div>
-              <div class="v" style="color:var(--team-bright)">100%</div>
+            <div class="cell team">
+              <div class="l">Win rate</div>
+              <div class="v">100%</div>
             </div>
             <div class="cell">
               <div class="l">Goals</div>
               <div class="v">27 : 3</div>
             </div>
-            <div class="cell">
-              <div class="l">Win Streak</div>
-              <div class="v streak">5</div>
+            <div class="cell team">
+              <div class="l">Win streak</div>
+              <div class="v">5</div>
             </div>
           </div>
           <div class="foot">
-            <span class="since">✨ Since Nov 2030</span>
+            <span class="since">Since Nov 2030</span>
             <button class="prev">Previous →</button>
           </div>
         </div>
 
-        <div class="sort-row">
-          <span class="lbl">Sort:</span>
-          <button class="opt active">Best</button>
-          <button class="opt">Win%</button>
-          <button class="opt">Played</button>
-          <button class="opt">Wins</button>
-          <button class="opt">Losses</button>
+        <div class="stat-list" style="margin-top: 10px;">
+          <div class="sort-row" style="border-top: none;">
+            <span class="lbl">Sort</span>
+            <button class="opt active">Best</button>
+            <button class="opt">Win %</button>
+            <button class="opt">Played</button>
+            <button class="opt">Wins</button>
+            <button class="opt">Losses</button>
+          </div>
+          <div class="stadium-row">
+            <div class="body">
+              <div class="name">Teddy Stadium</div>
+              <div class="meta"><span class="p">19P</span> · <span class="w">18W</span> <span class="d">1D</span> <span class="l">0L</span> · <span class="gd">57–15</span></div>
+            </div>
+            <span class="streak-pill">18W</span>
+            <div class="wr"><div class="l">win%</div>94.7</div>
+          </div>
+          <div class="stadium-row">
+            <div class="body">
+              <div class="name">Ramat Gan Stadium</div>
+              <div class="meta"><span class="p">13P</span> · <span class="w">12W</span> <span class="d">1D</span> <span class="l">0L</span> · <span class="gd">48–14</span></div>
+            </div>
+            <span class="streak-pill">11W</span>
+            <div class="wr"><div class="l">win%</div>92.3</div>
+          </div>
+          <div class="stadium-row">
+            <div class="body">
+              <div class="name">HaMoshava Stadium</div>
+              <div class="meta"><span class="p">13P</span> · <span class="w">12W</span> <span class="d">0D</span> <span class="l">1L</span> · <span class="gd">52–12</span></div>
+            </div>
+            <span class="streak-pill">9W</span>
+            <div class="wr"><div class="l">win%</div>92.3</div>
+          </div>
+          <div class="stadium-row">
+            <div class="body">
+              <div class="name">Bloomfield Stadium</div>
+              <div class="meta"><span class="p">19P</span> · <span class="w">14W</span> <span class="d">2D</span> <span class="l">3L</span> · <span class="gd">62–22</span></div>
+            </div>
+            <span class="streak-pill" style="opacity: 0;">—</span>
+            <div class="wr"><div class="l">win%</div>73.7</div>
+          </div>
+          <a class="view-all">View all 56 stadiums →</a>
         </div>
+      </section>
 
-        <div class="stadium-row">
-          <div class="ic">🏟️</div>
-          <div>
-            <div class="name">Teddy Stadium</div>
-            <div class="sub"><span class="p">19P</span><span class="w">18W</span><span class="d">1D</span><span class="l">0L</span><span class="score">57-15</span></div>
-          </div>
-          <span class="streak-pill">18W streak</span>
-          <div class="wr"><div class="l">Win%</div><div class="v">94.7%</div></div>
-        </div>
-        <div class="stadium-row">
-          <div class="ic">🏟️</div>
-          <div>
-            <div class="name">Ramat Gan Stadium</div>
-            <div class="sub"><span class="p">13P</span><span class="w">12W</span><span class="d">1D</span><span class="l">0L</span><span class="score">48-14</span></div>
-          </div>
-          <span class="streak-pill">11W streak</span>
-          <div class="wr"><div class="l">Win%</div><div class="v">92.3%</div></div>
-        </div>
-        <div class="stadium-row">
-          <div class="ic">🏟️</div>
-          <div>
-            <div class="name">HaMoshava Stadium</div>
-            <div class="sub"><span class="p">13P</span><span class="w">12W</span><span class="d">0D</span><span class="l">1L</span><span class="score">52-12</span></div>
-          </div>
-          <span class="streak-pill">9W streak</span>
-          <div class="wr"><div class="l">Win%</div><div class="v">92.3%</div></div>
-        </div>
-        <div class="stadium-row">
-          <div class="ic">🏟️</div>
-          <div>
-            <div class="name">Bloomfield Stadium</div>
-            <div class="sub"><span class="p">19P</span><span class="w">14W</span><span class="d">2D</span><span class="l">3L</span><span class="score">62-22</span></div>
-          </div>
-          <div class="wr"><div class="l">Win%</div><div class="v">73.7%</div></div>
-        </div>
-
-        <div class="view-all"><span class="chev">▾</span> View All 56 Stadiums</div>
-      </div>
-
-      <div style="height:8px"></div>
+      <div style="height: 4px;"></div>
     </div>
 
-    <!-- ─── Bottom nav ──────────────────── -->
+    <!-- ─── Bottom nav ─── -->
     <div class="nav-bottom">
-      <div class="nb active"><span class="emoji">🏠</span>Home</div>
-      <div class="nb"><span class="emoji">📅</span>Season</div>
-      <div class="nb"><span class="emoji">🏅</span>HoF</div>
-      <div class="nb"><span class="emoji">📸</span>Upload</div>
+      <div class="nb"><span class="e">🏠</span>Home</div>
+      <div class="nb"><span class="e">📋</span>Matches</div>
+      <div class="nb"><span class="e">👥</span>Squad</div>
+      <div class="nb"><span class="e">📊</span>Stats</div>
+      <div class="nb active"><span class="e">🏆</span>Records</div>
     </div>
   </div>
 </body>
