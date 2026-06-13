@@ -3789,12 +3789,32 @@ app.get('/api/saves/:saveId/players-missing-data', async (req, res) => {
       WHERE t.save_id = ? AND COALESCE(p.retired, 0) = 0
       GROUP BY p.id, p.name, p.position, p.shirt_number, p.birth_date
     `, saveId);
+
+    // Shirt numbers are stored on hall_of_fame (keyed by player_name), not on
+    // the players table, so resolve each player's number from the Hall of Fame
+    // of the save's team(s) — exactly how every display surface reads it.
+    // Without this the panel flags every player as missing a shirt even though
+    // almost all of them have one.
+    const tenures: any[] = await db.all('SELECT team_name FROM tenures WHERE save_id = ?', saveId);
+    const hofShirtByName: Record<string, number> = {};
+    if (tenures.length > 0) {
+      const hofRows: any[] = await db.all(
+        `SELECT player_name, shirt_number FROM hall_of_fame
+         WHERE shirt_number IS NOT NULL AND player_name IS NOT NULL
+           AND team_name IN (${tenures.map(() => '?').join(',')})`,
+        ...tenures.map((t: any) => t.team_name)
+      );
+      for (const h of hofRows) {
+        if (!(h.player_name in hofShirtByName)) hofShirtByName[h.player_name] = Number(h.shirt_number);
+      }
+    }
+
     const players = rows
       .map((r: any) => ({
         id: r.id,
         name: r.name,
         position: r.position ?? null,
-        shirt_number: r.shirt_number ?? null,
+        shirt_number: r.shirt_number ?? hofShirtByName[r.name] ?? null,
         birth_date: r.birth_date ?? null,
         apps: Number(r.apps) || 0,
         goals: Number(r.goals) || 0,
