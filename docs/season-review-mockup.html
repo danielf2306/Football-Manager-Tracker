@@ -1,0 +1,842 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>V10 — Season Review mockup</title>
+  <style>
+    :root {
+      --bg: #07070d;
+      --bg-card: #0c0c14;
+      --bg-soft: #0a0a15;
+      --border: #1f2030;
+      --border-hover: #2a2a3a;
+      --text: #f3f4f6;
+      --muted: #9ca3af;
+      --dim: #6b7280;
+      --very-dim: #4b5563;
+      --team: #16a34a;            /* example: Maccabi Haifa green */
+      --team-soft: rgba(22,163,74,0.12);
+      --team-border: rgba(22,163,74,0.35);
+      --up: #34d399;
+      --down: #fb7185;
+      --gold: #fbbf24;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; }
+    body {
+      background: #050509;
+      color: var(--text);
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif;
+      padding: 24px;
+      min-height: 100vh;
+    }
+    h1, h2, h3, h4, p { margin: 0; }
+    .preview-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 32px;
+      max-width: 1200px;
+      margin: 0 auto;
+    }
+    @media (min-width: 980px) {
+      .preview-grid { grid-template-columns: 420px 1fr; }
+    }
+    .device-frame {
+      background: var(--bg);
+      border-radius: 24px;
+      border: 1px solid var(--border);
+      overflow: hidden;
+      box-shadow: 0 28px 60px rgba(0,0,0,0.6);
+    }
+    .device-frame.mobile {
+      max-width: 420px;
+      margin: 0 auto;
+    }
+    .device-frame.desktop {
+      max-width: 100%;
+      margin: 0 auto;
+    }
+    .frame-label {
+      text-align: center;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.18em;
+      color: var(--very-dim);
+      margin-bottom: 8px;
+      font-weight: 700;
+    }
+
+    /* ─── Sheet chrome ─────────────────────────── */
+    .sheet-header {
+      background: var(--bg);
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .sheet-handle {
+      width: 36px;
+      height: 4px;
+      background: #374151;
+      border-radius: 2px;
+      margin: 8px auto 4px;
+      display: block;
+    }
+    .sheet-title {
+      flex: 1;
+      min-width: 0;
+    }
+    .sheet-title h2 {
+      font-size: 16px;
+      font-weight: 800;
+    }
+    .sheet-title p {
+      font-size: 11px;
+      color: var(--dim);
+      margin-top: 2px;
+    }
+    .sheet-close {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg-soft);
+      color: var(--muted);
+      font-size: 13px;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+    }
+    .sheet-body {
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      max-height: calc(100vh - 80px);
+      overflow-y: auto;
+    }
+
+    /* ─── Hero strip ──────────────────────────── */
+    .hero {
+      border-radius: 16px;
+      padding: 16px;
+      background:
+        radial-gradient(circle at 30% 0%, rgba(22,163,74,0.20), transparent 60%),
+        linear-gradient(135deg, rgba(22,163,74,0.10), rgba(22,163,74,0.02));
+      border: 1px solid var(--team-border);
+      position: relative;
+      overflow: hidden;
+    }
+    .hero::after {
+      content: '';
+      position: absolute;
+      right: -40px;
+      bottom: -40px;
+      width: 160px;
+      height: 160px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(22,163,74,0.35), transparent 70%);
+      filter: blur(20px);
+      pointer-events: none;
+    }
+    .hero-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .hero-badge {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: var(--team-soft);
+      border: 1px solid var(--team-border);
+      display: grid;
+      place-items: center;
+      font-size: 18px;
+    }
+    .hero-meta {
+      flex: 1;
+      min-width: 0;
+    }
+    .hero-meta .label {
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.16em;
+      color: var(--team);
+      font-weight: 800;
+    }
+    .hero-meta .name {
+      font-size: 16px;
+      font-weight: 700;
+      margin-top: 2px;
+    }
+    .hero-record {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .hero-record .cell {
+      text-align: center;
+      padding: 10px 6px;
+      border-radius: 10px;
+      background: rgba(255,255,255,0.03);
+      border: 1px solid var(--border);
+    }
+    .hero-record .cell .v {
+      font-size: 22px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+    }
+    .hero-record .cell .l {
+      font-size: 9px;
+      text-transform: uppercase;
+      letter-spacing: 0.16em;
+      color: var(--dim);
+      margin-top: 2px;
+    }
+    .cell.W .v { color: var(--up); }
+    .cell.D .v { color: var(--muted); }
+    .cell.L .v { color: var(--down); }
+    .hero-bar {
+      display: flex;
+      width: 100%;
+      height: 6px;
+      border-radius: 99px;
+      overflow: hidden;
+      background: rgba(255,255,255,0.06);
+    }
+    .hero-bar > span.w { background: var(--up); }
+    .hero-bar > span.d { background: var(--very-dim); }
+    .hero-bar > span.l { background: var(--down); }
+    .hero-bar-meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: 10px;
+      color: var(--dim);
+      margin-top: 6px;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+    }
+
+    /* ─── Section label ──────────────────────── */
+    .label-tiny {
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.16em;
+      color: var(--very-dim);
+      font-weight: 800;
+      margin-bottom: 8px;
+    }
+
+    /* ─── KPI grid ────────────────────────────── */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+    @media (min-width: 980px) {
+      .kpi-grid { grid-template-columns: repeat(4, 1fr); }
+    }
+    .kpi-tile {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 12px;
+      position: relative;
+    }
+    .kpi-tile .l {
+      font-size: 9px;
+      text-transform: uppercase;
+      letter-spacing: 0.16em;
+      color: var(--dim);
+    }
+    .kpi-tile .v {
+      font-size: 18px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      margin-top: 2px;
+    }
+    .kpi-tile.team .v { color: var(--team); }
+    .kpi-tile .delta {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 5px;
+      border-radius: 999px;
+      font-variant-numeric: tabular-nums;
+    }
+    .delta.up { background: rgba(52,211,153,0.12); color: var(--up); }
+    .delta.down { background: rgba(251,113,133,0.12); color: var(--down); }
+    .delta.flat { background: rgba(156,163,175,0.12); color: var(--muted); }
+
+    /* ─── Top players ─────────────────────────── */
+    .top-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 8px;
+    }
+    @media (min-width: 980px) {
+      .top-grid { grid-template-columns: repeat(3, 1fr); }
+    }
+    .top-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      cursor: pointer;
+    }
+    .top-card .shirt {
+      width: 36px;
+      height: 36px;
+      border-radius: 8px;
+      background: var(--team-soft);
+      border: 1px solid var(--team-border);
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      font-size: 12px;
+      color: var(--team);
+      font-variant-numeric: tabular-nums;
+      flex-shrink: 0;
+    }
+    .top-card .info { flex: 1; min-width: 0; }
+    .top-card .role {
+      font-size: 9px;
+      text-transform: uppercase;
+      letter-spacing: 0.16em;
+      color: var(--dim);
+      font-weight: 800;
+    }
+    .top-card .name {
+      font-size: 13px;
+      font-weight: 700;
+      margin-top: 2px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .top-card .stat {
+      font-size: 18px;
+      font-weight: 800;
+      color: var(--team);
+      font-variant-numeric: tabular-nums;
+      flex-shrink: 0;
+    }
+    .top-card.gold .stat { color: var(--gold); }
+    .top-card.gold .shirt { background: rgba(251,191,36,0.12); border-color: rgba(251,191,36,0.4); color: var(--gold); }
+
+    /* ─── Trophies + competition leaders ──── */
+    .trophy-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .trophy-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 10px;
+      border-radius: 10px;
+      background: rgba(251,191,36,0.10);
+      border: 1px solid rgba(251,191,36,0.35);
+    }
+    .trophy-chip .icon { font-size: 16px; }
+    .trophy-chip .text { font-size: 11px; color: var(--gold); font-weight: 800; }
+
+    .competition {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+    }
+    .competition .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+    }
+    .competition .header .name {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.16em;
+      color: var(--muted);
+    }
+    .competition .leaders {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+    }
+    .competition .leader {
+      padding: 10px 12px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .competition .leader + .leader { border-left: 1px solid var(--border); }
+    .competition .leader .role {
+      font-size: 9px;
+      text-transform: uppercase;
+      letter-spacing: 0.16em;
+      color: var(--dim);
+      font-weight: 800;
+    }
+    .competition .leader .name {
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .competition .leader .stat {
+      font-size: 14px;
+      font-weight: 800;
+      color: var(--team);
+      font-variant-numeric: tabular-nums;
+      margin-left: auto;
+    }
+
+    /* ─── Footer ─────────────────────────────── */
+    .footer {
+      display: flex;
+      gap: 8px;
+      padding-top: 8px;
+    }
+    .btn-primary, .btn-ghost {
+      flex: 1;
+      padding: 10px 14px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 700;
+      text-align: center;
+      cursor: pointer;
+      border: 1px solid transparent;
+    }
+    .btn-primary {
+      background: var(--team);
+      color: white;
+    }
+    .btn-ghost {
+      background: var(--bg-soft);
+      border-color: var(--border);
+      color: var(--muted);
+    }
+
+    /* ─── Page header ────────────────────────── */
+    .page-header {
+      max-width: 1200px;
+      margin: 0 auto 24px;
+      text-align: center;
+    }
+    .page-header h1 {
+      font-size: 22px;
+      font-weight: 800;
+    }
+    .page-header p {
+      color: var(--dim);
+      font-size: 13px;
+      margin-top: 6px;
+    }
+  </style>
+</head>
+<body>
+  <div class="page-header">
+    <h1>Season Review · V10 mockup</h1>
+    <p>Sheet rendered from the season picker ⋯ menu (and auto-offered when a season is ended). Mobile + desktop side-by-side.</p>
+  </div>
+
+  <div class="preview-grid">
+
+    <!-- ─────────── MOBILE ─────────── -->
+    <div>
+      <div class="frame-label">Mobile · bottom sheet</div>
+      <div class="device-frame mobile">
+        <span class="sheet-handle"></span>
+        <div class="sheet-header">
+          <div class="sheet-title">
+            <h2>Season Review</h2>
+            <p>25/26 · Maccabi Haifa</p>
+          </div>
+          <button class="sheet-close">✕</button>
+        </div>
+        <div class="sheet-body">
+
+          <!-- Hero -->
+          <section class="hero">
+            <div class="hero-row">
+              <div class="hero-badge">🏆</div>
+              <div class="hero-meta">
+                <div class="label">Champions of Israel</div>
+                <div class="name">25/26 · 36 matches</div>
+              </div>
+            </div>
+            <div class="hero-record">
+              <div class="cell W"><div class="v">24</div><div class="l">Won</div></div>
+              <div class="cell D"><div class="v">8</div><div class="l">Drawn</div></div>
+              <div class="cell L"><div class="v">4</div><div class="l">Lost</div></div>
+            </div>
+            <div class="hero-bar">
+              <span class="w" style="width: 66.7%"></span>
+              <span class="d" style="width: 22.2%"></span>
+              <span class="l" style="width: 11.1%"></span>
+            </div>
+            <div class="hero-bar-meta">
+              <span>Win rate · 66.7%</span>
+              <span>80 pts</span>
+            </div>
+          </section>
+
+          <!-- KPI grid -->
+          <section>
+            <div class="label-tiny">Numbers</div>
+            <div class="kpi-grid">
+              <div class="kpi-tile team">
+                <div class="delta up">+12</div>
+                <div class="l">Goals for</div>
+                <div class="v">68</div>
+              </div>
+              <div class="kpi-tile">
+                <div class="delta down">−5</div>
+                <div class="l">Goals against</div>
+                <div class="v">28</div>
+              </div>
+              <div class="kpi-tile">
+                <div class="delta up">+3</div>
+                <div class="l">Clean sheets</div>
+                <div class="v">14</div>
+              </div>
+              <div class="kpi-tile">
+                <div class="delta up">+1.6</div>
+                <div class="l">avg xG</div>
+                <div class="v">2.14</div>
+              </div>
+              <div class="kpi-tile">
+                <div class="delta flat">±0</div>
+                <div class="l">Possession</div>
+                <div class="v">58.2%</div>
+              </div>
+              <div class="kpi-tile team">
+                <div class="delta up">+9</div>
+                <div class="l">Win rate</div>
+                <div class="v">66.7%</div>
+              </div>
+            </div>
+          </section>
+
+          <!-- Top players -->
+          <section>
+            <div class="label-tiny">Season MVPs</div>
+            <div class="top-grid">
+              <div class="top-card gold">
+                <div class="shirt">10</div>
+                <div class="info">
+                  <div class="role">Top scorer</div>
+                  <div class="name">Liel Abeda</div>
+                </div>
+                <div class="stat">27</div>
+              </div>
+              <div class="top-card">
+                <div class="shirt">7</div>
+                <div class="info">
+                  <div class="role">Top assister</div>
+                  <div class="name">Sun Menahem</div>
+                </div>
+                <div class="stat">14</div>
+              </div>
+              <div class="top-card">
+                <div class="shirt">4</div>
+                <div class="info">
+                  <div class="role">Top rated</div>
+                  <div class="name">Dean David</div>
+                </div>
+                <div class="stat">7.62</div>
+              </div>
+            </div>
+          </section>
+
+          <!-- Trophies -->
+          <section>
+            <div class="label-tiny">Trophies won</div>
+            <div class="trophy-row">
+              <div class="trophy-chip">
+                <span class="icon">🏆</span>
+                <span class="text">Ligat Ha'Al · Champions</span>
+              </div>
+              <div class="trophy-chip">
+                <span class="icon">🥈</span>
+                <span class="text">State Cup · Runner-up</span>
+              </div>
+            </div>
+          </section>
+
+          <!-- Competition leaders -->
+          <section>
+            <div class="label-tiny">Per-competition leaders</div>
+            <div class="competition">
+              <div class="header">
+                <span class="name">Ligat Ha'Al</span>
+                <span style="font-size:10px;color:var(--dim)">26 matches</span>
+              </div>
+              <div class="leaders">
+                <div class="leader">
+                  <div>
+                    <div class="role">Top scorer</div>
+                    <div class="name">L. Abeda</div>
+                  </div>
+                  <div class="stat">19</div>
+                </div>
+                <div class="leader">
+                  <div>
+                    <div class="role">Top assister</div>
+                    <div class="name">S. Menahem</div>
+                  </div>
+                  <div class="stat">11</div>
+                </div>
+              </div>
+            </div>
+            <div class="competition" style="margin-top:8px">
+              <div class="header">
+                <span class="name">State Cup</span>
+                <span style="font-size:10px;color:var(--dim)">6 matches</span>
+              </div>
+              <div class="leaders">
+                <div class="leader">
+                  <div>
+                    <div class="role">Top scorer</div>
+                    <div class="name">D. David</div>
+                  </div>
+                  <div class="stat">5</div>
+                </div>
+                <div class="leader">
+                  <div>
+                    <div class="role">Top assister</div>
+                    <div class="name">L. Abeda</div>
+                  </div>
+                  <div class="stat">3</div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <div class="footer">
+            <button class="btn-ghost">Close</button>
+            <button class="btn-primary">Share season →</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ─────────── DESKTOP ─────────── -->
+    <div>
+      <div class="frame-label">Desktop · right-side panel</div>
+      <div class="device-frame desktop">
+        <div class="sheet-header">
+          <div class="sheet-title">
+            <h2>Season Review</h2>
+            <p>25/26 · Maccabi Haifa · compared to 24/25</p>
+          </div>
+          <button class="sheet-close">✕</button>
+        </div>
+        <div class="sheet-body" style="max-height: 760px;">
+
+          <section class="hero">
+            <div class="hero-row">
+              <div class="hero-badge">🏆</div>
+              <div class="hero-meta">
+                <div class="label">Champions of Israel</div>
+                <div class="name">25/26 · 36 matches across all comps</div>
+              </div>
+            </div>
+            <div class="hero-record">
+              <div class="cell W"><div class="v">24</div><div class="l">Won</div></div>
+              <div class="cell D"><div class="v">8</div><div class="l">Drawn</div></div>
+              <div class="cell L"><div class="v">4</div><div class="l">Lost</div></div>
+            </div>
+            <div class="hero-bar">
+              <span class="w" style="width: 66.7%"></span>
+              <span class="d" style="width: 22.2%"></span>
+              <span class="l" style="width: 11.1%"></span>
+            </div>
+            <div class="hero-bar-meta">
+              <span>Win rate · 66.7% (+9 vs 24/25)</span>
+              <span>80 pts</span>
+            </div>
+          </section>
+
+          <section>
+            <div class="label-tiny">Numbers — vs 24/25</div>
+            <div class="kpi-grid">
+              <div class="kpi-tile team">
+                <div class="delta up">+12</div>
+                <div class="l">Goals for</div>
+                <div class="v">68</div>
+              </div>
+              <div class="kpi-tile">
+                <div class="delta down">−5</div>
+                <div class="l">Goals against</div>
+                <div class="v">28</div>
+              </div>
+              <div class="kpi-tile">
+                <div class="delta up">+3</div>
+                <div class="l">Clean sheets</div>
+                <div class="v">14</div>
+              </div>
+              <div class="kpi-tile">
+                <div class="delta up">+0.42</div>
+                <div class="l">avg xG</div>
+                <div class="v">2.14</div>
+              </div>
+              <div class="kpi-tile">
+                <div class="delta flat">±0</div>
+                <div class="l">Possession</div>
+                <div class="v">58.2%</div>
+              </div>
+              <div class="kpi-tile team">
+                <div class="delta up">+9</div>
+                <div class="l">Win rate</div>
+                <div class="v">66.7%</div>
+              </div>
+              <div class="kpi-tile">
+                <div class="delta up">+4</div>
+                <div class="l">Matches</div>
+                <div class="v">36</div>
+              </div>
+              <div class="kpi-tile">
+                <div class="delta up">+17</div>
+                <div class="l">Pts (league)</div>
+                <div class="v">80</div>
+              </div>
+            </div>
+          </section>
+
+          <section>
+            <div class="label-tiny">Season MVPs</div>
+            <div class="top-grid">
+              <div class="top-card gold">
+                <div class="shirt">10</div>
+                <div class="info">
+                  <div class="role">Top scorer</div>
+                  <div class="name">Liel Abeda</div>
+                </div>
+                <div class="stat">27</div>
+              </div>
+              <div class="top-card">
+                <div class="shirt">7</div>
+                <div class="info">
+                  <div class="role">Top assister</div>
+                  <div class="name">Sun Menahem</div>
+                </div>
+                <div class="stat">14</div>
+              </div>
+              <div class="top-card">
+                <div class="shirt">4</div>
+                <div class="info">
+                  <div class="role">Top rated</div>
+                  <div class="name">Dean David</div>
+                </div>
+                <div class="stat">7.62</div>
+              </div>
+            </div>
+          </section>
+
+          <section>
+            <div class="label-tiny">Trophies won</div>
+            <div class="trophy-row">
+              <div class="trophy-chip">
+                <span class="icon">🏆</span>
+                <span class="text">Ligat Ha'Al · Champions</span>
+              </div>
+              <div class="trophy-chip">
+                <span class="icon">🥈</span>
+                <span class="text">State Cup · Runner-up</span>
+              </div>
+            </div>
+          </section>
+
+          <section>
+            <div class="label-tiny">Per-competition leaders</div>
+            <div class="competition">
+              <div class="header">
+                <span class="name">Ligat Ha'Al</span>
+                <span style="font-size:10px;color:var(--dim)">26 matches</span>
+              </div>
+              <div class="leaders">
+                <div class="leader">
+                  <div>
+                    <div class="role">Top scorer</div>
+                    <div class="name">L. Abeda</div>
+                  </div>
+                  <div class="stat">19</div>
+                </div>
+                <div class="leader">
+                  <div>
+                    <div class="role">Top assister</div>
+                    <div class="name">S. Menahem</div>
+                  </div>
+                  <div class="stat">11</div>
+                </div>
+              </div>
+            </div>
+            <div class="competition" style="margin-top:8px">
+              <div class="header">
+                <span class="name">State Cup</span>
+                <span style="font-size:10px;color:var(--dim)">6 matches</span>
+              </div>
+              <div class="leaders">
+                <div class="leader">
+                  <div>
+                    <div class="role">Top scorer</div>
+                    <div class="name">D. David</div>
+                  </div>
+                  <div class="stat">5</div>
+                </div>
+                <div class="leader">
+                  <div>
+                    <div class="role">Top assister</div>
+                    <div class="name">L. Abeda</div>
+                  </div>
+                  <div class="stat">3</div>
+                </div>
+              </div>
+            </div>
+            <div class="competition" style="margin-top:8px">
+              <div class="header">
+                <span class="name">CL Qualifiers</span>
+                <span style="font-size:10px;color:var(--dim)">4 matches</span>
+              </div>
+              <div class="leaders">
+                <div class="leader">
+                  <div>
+                    <div class="role">Top scorer</div>
+                    <div class="name">L. Abeda</div>
+                  </div>
+                  <div class="stat">3</div>
+                </div>
+                <div class="leader">
+                  <div>
+                    <div class="role">Top assister</div>
+                    <div class="name">D. David</div>
+                  </div>
+                  <div class="stat">2</div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <div class="footer">
+            <button class="btn-ghost">Close</button>
+            <button class="btn-primary">Share season →</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</body>
+</html>
