@@ -342,6 +342,19 @@ export function SaveScope({
     [shirtByName],
   );
 
+  // Career Summary entry points — Season card / PPM row jump straight to
+  // the per-season Dashboard (Season mode), and the competition row jumps
+  // to the Matches tab so the user can filter from there.
+  const handleJumpToSeason = React.useCallback(
+    (seasonId: number) => {
+      setActiveSeasonId(seasonId);
+    },
+    [],
+  );
+  const handleGoToMatchesTab = React.useCallback(() => {
+    switchTab('matches');
+  }, [switchTab]);
+
   const [selectedTeam, setSelectedTeam] = React.useState<string | null>(null);
   const handleSelectTeam = React.useCallback(
     (name: string) => setSelectedTeam(name),
@@ -443,6 +456,8 @@ export function SaveScope({
             onEditLeagueEntry={setEditingEntry}
             onDeleteLeagueSnapshot={setDeletingSnapshotId}
             onSelectPlayerByName={handleSelectPlayerByName}
+            onJumpToSeason={handleJumpToSeason}
+            onGoToMatchesTab={handleGoToMatchesTab}
           />
         )}
         {tab === 'matches' && (
