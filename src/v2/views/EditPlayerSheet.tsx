@@ -56,6 +56,8 @@ export type EditablePlayer = {
 export type EditPlayerSheetProps = {
   open: boolean;
   player: EditablePlayer | null;
+  /** Active save — scopes the transfer ledger to this save. */
+  saveId: number;
   /** Active season — required for the "Reset this season" action. */
   activeSeasonId: number | null;
   activeSeasonName: string | null;
@@ -85,9 +87,32 @@ type ConflictState = {
   existingPlayer: { id: number; name: string; position: string | null; stats: PlayerStats };
 };
 
+type Transfer = {
+  id: number;
+  transfer_type: string;
+  club: string | null;
+  fee: string | null;
+  season_display: string | null;
+  season_label: string | null;
+};
+
+const TRANSFER_TYPES = [
+  'Bought',
+  'Free',
+  'Loan',
+  'Youth',
+  'Returned',
+  'Sold',
+  'Released',
+  'Loan Out',
+  'Retired',
+] as const;
+const ARRIVAL_TYPES = ['Bought', 'Free', 'Loan', 'Youth', 'Returned'];
+
 export function EditPlayerSheet({
   open,
   player,
+  saveId,
   activeSeasonId,
   activeSeasonName,
   onClose,
@@ -106,7 +131,69 @@ export function EditPlayerSheet({
   const [resetGoalsOpen, setResetGoalsOpen] = React.useState(false);
   const [resetAssistsOpen, setResetAssistsOpen] = React.useState(false);
   const [resetting, setResetting] = React.useState(false);
+  // Transfer ledger
+  const [transfers, setTransfers] = React.useState<Transfer[]>([]);
+  const [knownClubs, setKnownClubs] = React.useState<string[]>([]);
+  const [newType, setNewType] = React.useState<string>('Bought');
+  const [newClub, setNewClub] = React.useState('');
+  const [newFee, setNewFee] = React.useState('');
+  const [newSeason, setNewSeason] = React.useState('');
+  const [savingTransfer, setSavingTransfer] = React.useState(false);
   const { showToast } = useToast();
+
+  const loadTransfers = React.useCallback(async () => {
+    if (!player) return;
+    try {
+      const res = await fetch(
+        `/api/players/${player.id}/transfers?save_id=${saveId}`,
+      );
+      const json = await res.json().catch(() => ({}));
+      setTransfers(Array.isArray(json.transfers) ? json.transfers : []);
+    } catch {
+      setTransfers([]);
+    }
+  }, [player, saveId]);
+
+  const addTransfer = async () => {
+    if (!player || savingTransfer || !newType) return;
+    setSavingTransfer(true);
+    try {
+      const res = await fetch(`/api/players/${player.id}/transfers`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          transfer_type: newType,
+          club: newClub.trim() || null,
+          fee: newFee.trim() || null,
+          season_label: newSeason.trim() || null,
+          save_id: saveId,
+        }),
+      });
+      if (!res.ok) {
+        const j = await res.json().catch(() => ({}));
+        throw new Error(j.error || `HTTP ${res.status}`);
+      }
+      setNewClub('');
+      setNewFee('');
+      setNewSeason('');
+      await loadTransfers();
+      showToast({ tone: 'success', message: 'Transfer added' });
+    } catch (e: any) {
+      showToast({ tone: 'error', message: e.message || 'Add failed' });
+    } finally {
+      setSavingTransfer(false);
+    }
+  };
+
+  const removeTransfer = async (id: number) => {
+    try {
+      const res = await fetch(`/api/player-transfers/${id}`, { method: 'DELETE' });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      await loadTransfers();
+    } catch (e: any) {
+      showToast({ tone: 'error', message: e.message || 'Delete failed' });
+    }
+  };
 
   // Reset the form whenever a new player flows in (or the sheet re-opens).
   React.useEffect(() => {
@@ -126,8 +213,24 @@ export function EditPlayerSheet({
       setError(null);
       setConflict(null);
       setSaving(false);
+      // Transfer ledger
+      setNewType('Bought');
+      setNewClub('');
+      setNewFee('');
+      setNewSeason(activeSeasonName ?? '');
+      loadTransfers();
+      fetch('/api/known-clubs')
+        .then((r) => r.json())
+        .then((rows) =>
+          setKnownClubs(
+            Array.isArray(rows)
+              ? rows.map((c: any) => c.name).filter(Boolean)
+              : [],
+          ),
+        )
+        .catch(() => setKnownClubs([]));
     }
-  }, [open, player]);
+  }, [open, player, activeSeasonName, loadTransfers]);
 
   const toggleSecondary = (pos: string) => {
     setSecondaries((prev) =>
@@ -376,6 +479,116 @@ export function EditPlayerSheet({
                   className="w-4 h-4 accent-current"
                 />
               </label>
+            </section>
+
+            <section className="space-y-2">
+              <LabelTiny>Transfers</LabelTiny>
+              {transfers.length > 0 && (
+                <ul className="rounded-md border border-[#1f2030] overflow-hidden divide-y divide-[#1f2030]">
+                  {transfers.map((t) => {
+                    const arrival = ARRIVAL_TYPES.includes(t.transfer_type);
+                    return (
+                      <li
+                        key={t.id}
+                        className="flex items-center justify-between gap-2 px-3 py-2 bg-[#0a0a15]"
+                      >
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span
+                            className={
+                              'text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded shrink-0 ' +
+                              (arrival
+                                ? 'bg-emerald-500/15 text-emerald-400'
+                                : 'bg-rose-500/15 text-rose-400')
+                            }
+                          >
+                            {t.transfer_type}
+                          </span>
+                          <span className="text-xs text-gray-300 truncate">
+                            {t.club || '—'}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0">
+                          {t.fee && (
+                            <span className="text-[11px] text-gray-400">{t.fee}</span>
+                          )}
+                          {(t.season_display || t.season_label) && (
+                            <span className="text-[10px] text-gray-600">
+                              {t.season_display || t.season_label}
+                            </span>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => removeTransfer(t.id)}
+                            aria-label="Remove transfer"
+                            className="text-gray-600 hover:text-rose-400 text-sm leading-none px-1"
+                          >
+                            ✕
+                          </button>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+
+              {/* Add transfer */}
+              <div className="rounded-md border border-[#1f2030] bg-[#0c0c14] p-2.5 space-y-2">
+                <div className="grid grid-cols-2 gap-2">
+                  <select
+                    value={newType}
+                    onChange={(e) => setNewType(e.target.value)}
+                    className="bg-[#0a0a15] border border-[#1f2030] rounded-md px-2 py-2 text-xs text-white focus:outline-none focus:border-[#2a2a3a]"
+                  >
+                    {TRANSFER_TYPES.map((t) => (
+                      <option key={t} value={t}>
+                        {t}
+                      </option>
+                    ))}
+                  </select>
+                  <input
+                    type="text"
+                    value={newSeason}
+                    onChange={(e) => setNewSeason(e.target.value)}
+                    placeholder="Season (e.g. 2024/25)"
+                    className="bg-[#0a0a15] border border-[#1f2030] rounded-md px-2 py-2 text-xs text-white focus:outline-none focus:border-[#2a2a3a]"
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <input
+                    type="text"
+                    list="known-clubs"
+                    value={newClub}
+                    onChange={(e) => setNewClub(e.target.value)}
+                    placeholder="Club"
+                    className="bg-[#0a0a15] border border-[#1f2030] rounded-md px-2 py-2 text-xs text-white focus:outline-none focus:border-[#2a2a3a]"
+                  />
+                  <input
+                    type="text"
+                    value={newFee}
+                    onChange={(e) => setNewFee(e.target.value)}
+                    placeholder="Fee (e.g. £2.5M)"
+                    className="bg-[#0a0a15] border border-[#1f2030] rounded-md px-2 py-2 text-xs text-white focus:outline-none focus:border-[#2a2a3a]"
+                  />
+                  <datalist id="known-clubs">
+                    {knownClubs.map((c) => (
+                      <option key={c} value={c} />
+                    ))}
+                  </datalist>
+                </div>
+                <button
+                  type="button"
+                  onClick={addTransfer}
+                  disabled={savingTransfer || !newType}
+                  className="w-full px-3 py-2 rounded-md bg-[#0a0a15] border border-[#1f2030] text-xs font-semibold text-gray-300 hover:text-white hover:border-[#2a2a3a] disabled:opacity-50"
+                >
+                  {savingTransfer ? 'Adding…' : '+ Add transfer'}
+                </button>
+              </div>
+              <p className="text-[10px] text-gray-500">
+                Arrivals (Bought / Free / Loan / Youth / Returned) and departures
+                (Sold / Released / Loan Out / Retired) feed the transfer ledger
+                and clear the "missing transfer" alert.
+              </p>
             </section>
 
             {activeSeasonId != null && (
