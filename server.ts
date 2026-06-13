@@ -9690,10 +9690,23 @@ async function startServer() {
     app.use(vite.middlewares);
   } else {
     console.log(`[Production] Serving static files from ${distPath}`);
-    app.use(express.static(distPath));
+    app.use(express.static(distPath, {
+      setHeaders(res, filePath) {
+        // Vite emits content-hashed filenames under /assets — they can be
+        // cached forever, so repeat visits and post-deploy loads skip the
+        // network for the big vendor chunks. index.html must stay fresh since
+        // it points at the current hashes.
+        if (filePath.includes(`${path.sep}assets${path.sep}`)) {
+          res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+        } else if (filePath.endsWith('index.html')) {
+          res.setHeader('Cache-Control', 'no-cache');
+        }
+      },
+    }));
     // SPA catch-all: serve index.html for any non-API route
     app.get('*', (req, res) => {
       if (!req.path.startsWith('/api/')) {
+        res.setHeader('Cache-Control', 'no-cache');
         res.sendFile('index.html', { root: distPath });
       }
     });
