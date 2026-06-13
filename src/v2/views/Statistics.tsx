@@ -154,6 +154,11 @@ const STATS_SECTION_IDS = [
   'momentum',
   'goalContributions',
   'playerMilestones',
+  'ratingsHistogram',
+  'hotPlayers',
+  'powerRankings',
+  'comparePlayers',
+  'tacticalDna',
   'dominance',
   'impact',
   'rivalManager',
@@ -213,6 +218,11 @@ const SECTION_TO_CATEGORY: Record<StatSectionId, StatCategoryId> = {
   momentum: 'analysisCat',
   goalContributions: 'playersCat',
   playerMilestones: 'playersCat',
+  ratingsHistogram: 'playersCat',
+  hotPlayers: 'playersCat',
+  powerRankings: 'playersCat',
+  comparePlayers: 'playersCat',
+  tacticalDna: 'analysisCat',
   dominance: 'streaksCat',
   impact: 'playersCat',
   rivalManager: 'rivalsCat',
@@ -360,6 +370,44 @@ export function Statistics({
           <PlayerMilestonesSection players={players} />
         </SectionBlock>
       ) : null,
+    ratingsHistogram: () => {
+      const rich = (matchesWithGoals ?? matches) as unknown as RichMatch[] | undefined;
+      return rich && rich.some((m) => (m.player_stats ?? []).some((p) => (p.rating ?? 0) > 0)) ? (
+        <SectionBlock title="Ratings distribution" meta="all match ratings">
+          <RatingsHistogramSection matches={rich} />
+        </SectionBlock>
+      ) : null;
+    },
+    hotPlayers: () => {
+      const rich = (matchesWithGoals ?? matches) as unknown as RichMatch[] | undefined;
+      return rich && rich.length > 0 ? (
+        <SectionBlock title="Hot players" meta="last 5 matches">
+          <HotPlayersSection matches={rich} />
+        </SectionBlock>
+      ) : null;
+    },
+    powerRankings: () => {
+      const rich = (matchesWithGoals ?? matches) as unknown as RichMatch[] | undefined;
+      return rich && rich.length > 0 ? (
+        <SectionBlock title="Power rankings" meta="form vs season">
+          <PowerRankingsSection matches={rich} />
+        </SectionBlock>
+      ) : null;
+    },
+    comparePlayers: () =>
+      players && players.length >= 2 ? (
+        <SectionBlock title="Compare players" meta="head to head">
+          <ComparePlayersSection players={players} />
+        </SectionBlock>
+      ) : null,
+    tacticalDna: () => {
+      const rich = (matchesWithGoals ?? matches) as unknown as RichMatch[] | undefined;
+      return rich && rich.length > 0 ? (
+        <SectionBlock title="Tactical DNA" meta="playing identity">
+          <TacticalDnaSection matches={rich} />
+        </SectionBlock>
+      ) : null;
+    },
     dominance: () =>
       matches && matches.length > 0 ? (
         <SectionBlock title="Dominance index">
@@ -455,6 +503,360 @@ export function Statistics({
 }
 
 /* ─── Section block — title + meta + body, always open ────────────────── */
+
+/* ─── Ported V10 analytic sections (were built in V9 by mistake) ──────── */
+
+type RichPlayerStat = {
+  name: string;
+  goals?: number;
+  assists?: number;
+  rating?: number;
+};
+type RichMatch = {
+  match_date: string | null;
+  venue: 'home' | 'away';
+  goals_for: number;
+  goals_against: number;
+  competition: string;
+  possession?: number;
+  opponent_formation?: string | null;
+  player_stats?: RichPlayerStat[];
+};
+
+function ratingTone(r: number): string {
+  return r >= 7.5 ? 'team-text' : r >= 7 ? 'text-white' : r >= 6 ? 'text-amber-400' : 'text-rose-400';
+}
+
+function RatingsHistogramSection({ matches }: { matches: RichMatch[] }) {
+  const ratings: number[] = [];
+  matches.forEach((m) =>
+    (m.player_stats ?? []).forEach((p) => {
+      if ((p.rating ?? 0) > 0) ratings.push(p.rating as number);
+    })
+  );
+  if (ratings.length === 0) return null;
+  const buckets = [
+    { label: '<6', min: -Infinity, max: 6 },
+    { label: '6.0', min: 6, max: 6.5 },
+    { label: '6.5', min: 6.5, max: 7 },
+    { label: '7.0', min: 7, max: 7.5 },
+    { label: '7.5', min: 7.5, max: 8 },
+    { label: '8.0', min: 8, max: 8.5 },
+    { label: '8.5+', min: 8.5, max: Infinity },
+  ];
+  const counts = buckets.map((b) => ratings.filter((r) => r >= b.min && r < b.max).length);
+  const max = Math.max(1, ...counts);
+  const avg = ratings.reduce((s, r) => s + r, 0) / ratings.length;
+  const pct7 = Math.round((ratings.filter((r) => r >= 7).length / ratings.length) * 100);
+  return (
+    <KpiTile>
+      <div className="flex items-center justify-between mb-3">
+        <p className="text-[11px] text-gray-400">
+          Avg <span className={'font-bold ' + ratingTone(avg)}>{avg.toFixed(2)}</span>
+        </p>
+        <p className="text-[11px] text-gray-400">
+          ≥7.0 <span className="font-bold team-text">{pct7}%</span>
+        </p>
+        <p className="text-[11px] text-gray-500">{ratings.length} ratings</p>
+      </div>
+      <div className="flex items-end gap-1.5 h-32">
+        {buckets.map((b, i) => (
+          <div key={b.label} className="flex-1 flex flex-col items-center justify-end gap-1">
+            <span className="text-[9px] text-gray-500 tabular-nums">{counts[i]}</span>
+            <div
+              className="w-full team-bg rounded-t"
+              style={{ height: `${(counts[i] / max) * 100}%`, minHeight: counts[i] > 0 ? 2 : 0 }}
+            />
+            <span className="text-[9px] text-gray-600">{b.label}</span>
+          </div>
+        ))}
+      </div>
+    </KpiTile>
+  );
+}
+
+function HotPlayersSection({ matches }: { matches: RichMatch[] }) {
+  const last5 = [...matches]
+    .sort((a, b) => new Date(b.match_date ?? 0).getTime() - new Date(a.match_date ?? 0).getTime())
+    .slice(0, 5);
+  const map: Record<string, { name: string; ratings: number[]; goals: number; assists: number; contrib: number }> = {};
+  last5.forEach((m) =>
+    (m.player_stats ?? []).forEach((p) => {
+      if (!map[p.name]) map[p.name] = { name: p.name, ratings: [], goals: 0, assists: 0, contrib: 0 };
+      const e = map[p.name];
+      if ((p.rating ?? 0) > 0) e.ratings.push(p.rating as number);
+      e.goals += p.goals ?? 0;
+      e.assists += p.assists ?? 0;
+      if ((p.goals ?? 0) > 0 || (p.assists ?? 0) > 0) e.contrib++;
+    })
+  );
+  const rows = Object.values(map)
+    .map((p) => {
+      const avg = p.ratings.length ? p.ratings.reduce((s, r) => s + r, 0) / p.ratings.length : 0;
+      return { ...p, avg, heat: avg * 10 + p.goals * 5 + p.assists * 3 };
+    })
+    .filter((p) => p.avg >= 7 || p.contrib >= 3)
+    .sort((a, b) => b.heat - a.heat)
+    .slice(0, 8);
+  if (rows.length === 0)
+    return (
+      <KpiTile className="text-center">
+        <p className="text-xs text-gray-500">No standout form in the last 5.</p>
+      </KpiTile>
+    );
+  const max = rows[0].heat;
+  return (
+    <KpiTile noPadding className="overflow-hidden">
+      <ul className="divide-y divide-[#1f2030]">
+        {rows.map((p, i) => (
+          <li key={p.name} className="grid grid-cols-[18px_1fr_auto] items-center gap-3 px-3 py-2.5">
+            <span className="text-[11px] font-bold tabular-nums text-gray-500 text-right">{i + 1}</span>
+            <div className="min-w-0">
+              <p className="text-sm text-white font-semibold truncate">{p.name}</p>
+              <div className="mt-1 h-1.5 bg-white/[0.04] rounded-full overflow-hidden">
+                <div className="h-full bg-orange-400 rounded-full" style={{ width: `${(p.heat / max) * 100}%` }} />
+              </div>
+              <p className="text-[10px] text-gray-500 tabular-nums mt-1">
+                <span className={'font-bold ' + ratingTone(p.avg)}>{p.avg.toFixed(1)}</span> avg ·{' '}
+                <span className="team-text font-bold">{p.goals}G</span> {p.assists}A · {p.contrib}/5
+              </p>
+            </div>
+            <span className="text-sm font-bold text-orange-400 tabular-nums">{p.heat.toFixed(0)}</span>
+          </li>
+        ))}
+      </ul>
+    </KpiTile>
+  );
+}
+
+function PowerRankingsSection({ matches }: { matches: RichMatch[] }) {
+  const ordered = [...matches].sort(
+    (a, b) => new Date(a.match_date ?? 0).getTime() - new Date(b.match_date ?? 0).getTime()
+  );
+  const map: Record<string, { name: string; stats: { g: number; a: number; r: number }[] }> = {};
+  ordered.forEach((m) =>
+    (m.player_stats ?? []).forEach((p) => {
+      if (!map[p.name]) map[p.name] = { name: p.name, stats: [] };
+      map[p.name].stats.push({ g: p.goals ?? 0, a: p.assists ?? 0, r: p.rating ?? 0 });
+    })
+  );
+  const rows = Object.values(map)
+    .filter((p) => p.stats.length >= 2)
+    .map((p) => {
+      const rated = p.stats.filter((s) => s.r > 0);
+      const seasonAvg = rated.length ? rated.reduce((s, x) => s + x.r, 0) / rated.length : 0;
+      const recent = p.stats.slice(-5);
+      const recentRated = recent.filter((s) => s.r > 0);
+      const recentAvg = recentRated.length ? recentRated.reduce((s, x) => s + x.r, 0) / recentRated.length : 0;
+      const rg = recent.reduce((s, x) => s + x.g, 0);
+      const ra = recent.reduce((s, x) => s + x.a, 0);
+      const power =
+        recentAvg * 10 + (recent.length ? rg / recent.length : 0) * 15 + (recent.length ? ra / recent.length : 0) * 10;
+      const diff = recentAvg - seasonAvg;
+      const trend = diff > 0.3 ? 'up' : diff < -0.3 ? 'down' : 'flat';
+      return { name: p.name, power, recentAvg, seasonAvg, rg, ra, trend };
+    })
+    .sort((a, b) => b.power - a.power)
+    .slice(0, 8);
+  if (rows.length === 0)
+    return (
+      <KpiTile className="text-center">
+        <p className="text-xs text-gray-500">Need 2+ matches per player.</p>
+      </KpiTile>
+    );
+  const max = rows[0].power;
+  return (
+    <KpiTile noPadding className="overflow-hidden">
+      <ul className="divide-y divide-[#1f2030]">
+        {rows.map((p, i) => (
+          <li key={p.name} className="grid grid-cols-[18px_1fr_auto] items-center gap-3 px-3 py-2.5">
+            <span className="text-[11px] font-bold tabular-nums text-gray-500 text-right">{i + 1}</span>
+            <div className="min-w-0">
+              <p className="text-sm text-white font-semibold truncate">
+                {p.name}{' '}
+                <span
+                  className={
+                    'text-[10px] ' +
+                    (p.trend === 'up' ? 'text-emerald-400' : p.trend === 'down' ? 'text-rose-400' : 'text-gray-500')
+                  }
+                >
+                  {p.trend === 'up' ? '▲' : p.trend === 'down' ? '▼' : '●'}
+                </span>
+              </p>
+              <div className="mt-1 h-1.5 bg-white/[0.04] rounded-full overflow-hidden">
+                <div className="h-full team-bg rounded-full" style={{ width: `${(p.power / max) * 100}%` }} />
+              </div>
+              <p className="text-[10px] text-gray-500 tabular-nums mt-1">
+                recent <span className={'font-bold ' + ratingTone(p.recentAvg)}>{p.recentAvg.toFixed(2)}</span> ·{' '}
+                <span className="team-text font-bold">{p.rg}G</span> {p.ra}A in last 5
+              </p>
+            </div>
+            <span className="text-sm font-bold team-text tabular-nums">{p.power.toFixed(0)}</span>
+          </li>
+        ))}
+      </ul>
+    </KpiTile>
+  );
+}
+
+function ComparePlayersSection({ players }: { players: PlayerForPosition[] }) {
+  const sorted = React.useMemo(() => [...players].sort((a, b) => a.name.localeCompare(b.name)), [players]);
+  const [a, setA] = React.useState('');
+  const [b, setB] = React.useState('');
+  const p1 = players.find((p) => p.name === a);
+  const p2 = players.find((p) => p.name === b);
+  const rows =
+    p1 && p2
+      ? [
+          { label: 'Goals', v1: p1.goals, v2: p2.goals },
+          { label: 'Assists', v1: p1.assists ?? 0, v2: p2.assists ?? 0 },
+          { label: 'Apps', v1: p1.matches_played ?? 0, v2: p2.matches_played ?? 0 },
+          { label: 'Avg rating', v1: +(p1.avg_rating ?? 0).toFixed(2), v2: +(p2.avg_rating ?? 0).toFixed(2) },
+        ]
+      : [];
+  return (
+    <KpiTile>
+      <div className="grid grid-cols-2 gap-2 mb-3">
+        {[
+          [a, setA] as const,
+          [b, setB] as const,
+        ].map(([val, set], i) => (
+          <select
+            key={i}
+            value={val}
+            onChange={(e) => set(e.target.value)}
+            className="bg-[#0a0a15] border border-[#1f2030] rounded-md text-white text-xs p-2 focus:outline-none focus:border-[#2a2a3a]"
+          >
+            <option value="">Player {i + 1}</option>
+            {sorted.map((p) => (
+              <option key={p.name} value={p.name}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+        ))}
+      </div>
+      {p1 && p2 && a !== b ? (
+        <div className="space-y-2">
+          <div className="flex items-center justify-between px-1">
+            <span className="text-xs font-bold team-text truncate">{p1.name}</span>
+            <span className="text-[10px] text-gray-500">vs</span>
+            <span className="text-xs font-bold text-rose-400 truncate">{p2.name}</span>
+          </div>
+          {rows.map((r) => {
+            const m = Math.max(r.v1, r.v2, 0.01);
+            return (
+              <div key={r.label}>
+                <div className="flex items-center justify-between mb-1">
+                  <span className="text-xs font-bold team-text tabular-nums">{r.v1}</span>
+                  <span className="text-[10px] text-gray-500 uppercase">{r.label}</span>
+                  <span className="text-xs font-bold text-rose-400 tabular-nums">{r.v2}</span>
+                </div>
+                <div className="flex items-center gap-1 h-1.5">
+                  <div className="flex-1 flex justify-end">
+                    <div className="h-full team-bg rounded-full" style={{ width: `${(r.v1 / m) * 100}%` }} />
+                  </div>
+                  <div className="flex-1">
+                    <div className="h-full bg-rose-400 rounded-full" style={{ width: `${(r.v2 / m) * 100}%` }} />
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      ) : (
+        <p className="text-xs text-gray-500 text-center py-2">
+          {a && a === b ? 'Pick two different players' : 'Select two players to compare'}
+        </p>
+      )}
+    </KpiTile>
+  );
+}
+
+function TacticalDnaSection({ matches }: { matches: RichMatch[] }) {
+  const possMatches = matches.filter((m) => (m.possession ?? 0) > 0);
+  const avgPoss = possMatches.length
+    ? +(possMatches.reduce((s, m) => s + (m.possession ?? 0), 0) / possMatches.length).toFixed(1)
+    : 0;
+  const style = avgPoss > 55 ? 'Dominant' : avgPoss >= 45 ? 'Balanced' : 'Counter-attack';
+  const rec = (ms: RichMatch[]) => ({
+    w: ms.filter((m) => m.goals_for > m.goals_against).length,
+    d: ms.filter((m) => m.goals_for === m.goals_against).length,
+    l: ms.filter((m) => m.goals_for < m.goals_against).length,
+  });
+  const home = rec(matches.filter((m) => m.venue === 'home'));
+  const away = rec(matches.filter((m) => m.venue === 'away'));
+  const homeN = matches.filter((m) => m.venue === 'home').length;
+  const awayN = matches.filter((m) => m.venue === 'away').length;
+  const formMap: Record<string, { w: number; d: number; l: number; n: number }> = {};
+  matches.forEach((m) => {
+    const f = m.opponent_formation;
+    if (!f) return;
+    if (!formMap[f]) formMap[f] = { w: 0, d: 0, l: 0, n: 0 };
+    formMap[f].n++;
+    if (m.goals_for > m.goals_against) formMap[f].w++;
+    else if (m.goals_for === m.goals_against) formMap[f].d++;
+    else formMap[f].l++;
+  });
+  const formations = Object.entries(formMap)
+    .filter(([, v]) => v.n >= 2)
+    .sort((x, y) => y[1].w / y[1].n - x[1].w / x[1].n);
+  return (
+    <div className="space-y-2">
+      {avgPoss > 0 && (
+        <KpiTile>
+          <p className="text-[9px] uppercase tracking-widest text-gray-500">Playing style</p>
+          <div className="flex items-center gap-2 mt-0.5">
+            <span className="text-lg font-bold team-text">{style}</span>
+            <span className="text-xs text-gray-400">{avgPoss}% avg possession</span>
+          </div>
+          <div className="mt-2 h-1.5 bg-white/[0.04] rounded-full overflow-hidden">
+            <div className="h-full team-bg rounded-full" style={{ width: `${avgPoss}%` }} />
+          </div>
+        </KpiTile>
+      )}
+      {(homeN > 0 || awayN > 0) && (
+        <div className="grid grid-cols-2 gap-2">
+          <KpiTile className="!p-2.5">
+            <p className="text-[9px] uppercase tracking-widest text-emerald-400">Home</p>
+            <p className="text-sm font-bold text-white mt-0.5">
+              {home.w}W {home.d}D {home.l}L
+            </p>
+            <p className="text-[10px] text-gray-500">{homeN} matches</p>
+          </KpiTile>
+          <KpiTile className="!p-2.5">
+            <p className="text-[9px] uppercase tracking-widest text-sky-400">Away</p>
+            <p className="text-sm font-bold text-white mt-0.5">
+              {away.w}W {away.d}D {away.l}L
+            </p>
+            <p className="text-[10px] text-gray-500">{awayN} matches</p>
+          </KpiTile>
+        </div>
+      )}
+      {formations.length > 0 && (
+        <KpiTile noPadding className="overflow-hidden">
+          <p className="text-[9px] uppercase tracking-widest text-gray-500 px-3 pt-2">Formations faced</p>
+          <ul className="divide-y divide-[#1f2030] mt-1">
+            {formations.map(([f, v]) => {
+              const wr = Math.round((v.w / v.n) * 100);
+              return (
+                <li key={f} className="flex items-center justify-between px-3 py-2">
+                  <span className="text-xs text-white font-medium">{f}</span>
+                  <span className="text-[10px] tabular-nums">
+                    <span className="text-emerald-400 font-bold">{v.w}W</span>{' '}
+                    <span className="text-gray-400">{v.d}D</span>{' '}
+                    <span className="text-rose-400 font-bold">{v.l}L</span>{' '}
+                    <span className="team-text font-bold ml-1">{wr}%</span>
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        </KpiTile>
+      )}
+    </div>
+  );
+}
 
 function SectionBlock({
   title,
