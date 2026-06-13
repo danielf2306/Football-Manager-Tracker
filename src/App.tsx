@@ -4782,6 +4782,27 @@ export default function App() {
   const sectionStyle = (id: string): React.CSSProperties => ({ order: sectionOrderMap[id] ?? 9999 });
   const categoryHeaderOrder = (catId: string): number => sectionOrderMap[`__cat_${catId}`] ?? 9999;
 
+  // Shirt numbers live on hall_of_fame (keyed by player name). The Records
+  // leaderboards read them from the always-fresh hallOfFameData, but the
+  // missing-data badge/panel was reading shirtNumber off teamOverviewData,
+  // which isn't refetched after a HoF edit — so it kept flagging "No #" for
+  // players whose number already shows on Records. Resolve from the same fresh
+  // HoF source so the badge can't disagree with the leaderboards.
+  const hofShirtByName = useMemo(() => {
+    const map: Record<string, number> = {};
+    for (const e of (hallOfFameData?.rawEntries || [])) {
+      if (e.player_name && e.shirt_number != null && !(e.player_name in map)) map[e.player_name] = Number(e.shirt_number);
+    }
+    for (const p of (hallOfFameData?.allPlayers || [])) {
+      if (p.name && p.shirtNumber != null && !(p.name in map)) map[p.name] = Number(p.shirtNumber);
+    }
+    return map;
+  }, [hallOfFameData]);
+  const resolvePlayerShirt = (p: any): number | null => {
+    if ((p?.shirtNumber ?? null) != null) return p.shirtNumber;
+    return p?.name != null && p.name in hofShirtByName ? hofShirtByName[p.name] : null;
+  };
+
   const navigateToHome = () => {
     setSelectedSeason(null);
     setMatches([]);
@@ -5268,7 +5289,7 @@ export default function App() {
               const retiredMap = hallOfFameData?.playerRetiredMap || {};
               const missingCount = allCombined.filter((p: any) => {
                 if (p.retired || retiredMap[p.name]) return false;
-                const missingPosOrShirt = !p.position || (p.shirtNumber ?? null) == null;
+                const missingPosOrShirt = !p.position || resolvePlayerShirt(p) == null;
                 const missingBirthDate = p._isFmPlayer && !p.birthDate && !p.birth_date;
                 // Missing transfer history — only check for FM-data players (not historical HoF entries),
                 // and skip youth players
@@ -5492,7 +5513,7 @@ export default function App() {
         const retiredMap = hallOfFameData?.playerRetiredMap || {};
         const missing = [...fmP, ...hofP].filter((p: any) => {
           if (p.retired || retiredMap[p.name]) return false;
-          const missingPosOrShirt = !p.position || (p.shirtNumber ?? null) == null;
+          const missingPosOrShirt = !p.position || resolvePlayerShirt(p) == null;
           const missingBirthDate = p._isFmPlayer && !p.birthDate && !p.birth_date;
           const missingTransfer = p._isFmPlayer && !p.isYouth && (!p.transferCount || p.transferCount === 0);
           return missingPosOrShirt || missingTransfer || missingBirthDate;
@@ -5513,7 +5534,7 @@ export default function App() {
                     onClick={() => {
                       setEditingHofEntry({
                         player_name: p.name, _original_name: p.name, team_name: teamName,
-                        shirt_number: p.shirtNumber ?? null, position: p.position || null,
+                        shirt_number: resolvePlayerShirt(p), position: p.position || null,
                         detail: '', category: 'most_appearances',
                         fm_goals: p.goals || 0, fm_assists: p.assists || 0, fm_apps: p.matches || p.apps || 0,
                         rw_goals: 0, rw_assists: 0, rw_apps: 0,
@@ -5530,7 +5551,7 @@ export default function App() {
                     </div>
                     <div className="flex gap-1.5 flex-shrink-0 ml-2 flex-wrap justify-end">
                       {!p.position && <span className="text-[9px] text-rose-400 bg-rose-500/15 px-1.5 py-0.5 rounded">No Pos</span>}
-                      {p.shirtNumber == null && <span className="text-[9px] text-rose-400 bg-rose-500/15 px-1.5 py-0.5 rounded">No #</span>}
+                      {resolvePlayerShirt(p) == null && <span className="text-[9px] text-rose-400 bg-rose-500/15 px-1.5 py-0.5 rounded">No #</span>}
                       {p._isFmPlayer && !p.isYouth && (!p.transferCount || p.transferCount === 0) && <span className="text-[9px] text-rose-400 bg-rose-500/15 px-1.5 py-0.5 rounded">No Transfer</span>}
                     </div>
                   </button>
@@ -7939,7 +7960,7 @@ export default function App() {
                       const mc = allP.filter((p: any) => {
                         if (p.retired || retiredMap[p.name]) return false;
                         const hasFmData = p.matches > 0 || p.goals > 0 || p.assists > 0;
-                        return !p.position || (p.shirtNumber ?? null) == null || (hasFmData && !p.birthDate && !p.birth_date && !birthDateMap[p.name]);
+                        return !p.position || resolvePlayerShirt(p) == null || (hasFmData && !p.birthDate && !p.birth_date && !birthDateMap[p.name]);
                       }).length;
                       if (mc === 0) return null;
                       return (
