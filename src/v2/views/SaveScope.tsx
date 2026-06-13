@@ -16,6 +16,7 @@ import { UploadLeagueTableSheet } from './UploadLeagueTableSheet';
 import { EditLeagueRowSheet } from './EditLeagueRowSheet';
 import { ConfirmDialog } from '@/src/components/ui/ConfirmDialog';
 import { SeasonManagerSheet } from './SeasonManagerSheet';
+import { SeasonReviewSheet } from './SeasonReviewSheet';
 import { CompareSeasonsSheet } from './CompareSeasonsSheet';
 import { useToast } from '../hooks/ToastProvider';
 
@@ -170,6 +171,8 @@ export function SaveScope({
   const [seasonManagerOpen, setSeasonManagerOpen] = React.useState(false);
   // Side-by-side season comparison sheet.
   const [compareOpen, setCompareOpen] = React.useState(false);
+  // V9's Season Review recap — opened from the season picker ⋯ menu.
+  const [reviewOpen, setReviewOpen] = React.useState(false);
   const [activeSeasonId, setActiveSeasonId] = React.useState<number | null>(() =>
     readStoredSeason(activeSave.id)
   );
@@ -486,6 +489,7 @@ export function SaveScope({
             mostCSStadium={stats?.mostCSStadium ?? null}
             matches={stats?.matches as never}
             matchesWithGoals={stats?.matches as never}
+            players={stats?.playerStats ?? []}
             shirtByName={shirtByName}
           />
         )}
@@ -604,6 +608,7 @@ export function SaveScope({
           }
         }}
         onCompare={() => setCompareOpen(true)}
+        onReview={() => setReviewOpen(true)}
       />
 
       <CompareSeasonsSheet
@@ -611,6 +616,14 @@ export function SaveScope({
         seasons={seasons ?? []}
         defaultSelectedId={activeSeasonId}
         onClose={() => setCompareOpen(false)}
+      />
+
+      <SeasonReviewSheet
+        open={reviewOpen}
+        seasonId={activeSeasonId}
+        seasonName={activeSeason?.name ?? null}
+        onClose={() => setReviewOpen(false)}
+        onSelectPlayer={handleSelectPlayerByName}
       />
     </>
   );
