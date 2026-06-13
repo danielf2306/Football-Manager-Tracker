@@ -2572,7 +2572,7 @@ app.get('/api/hall-of-fame/:teamName', async (req, res) => {
         `SELECT st.*, s.name as season_name FROM season_trophies st JOIN seasons s ON st.season_id = s.id WHERE st.season_id IN (${ph})`,
         ...seasonIds) as any[];
       fmPlayerStats = await db.all(
-        `SELECT p.name, p.id as player_id, p.position, p.secondary_positions, p.retired, p.birth_date, p.signed_from, p.transfer_type, p.transfer_fee, p.signed_season_id, p.left_to, p.departure_type, p.departure_fee,
+        `SELECT p.name, p.id as player_id, p.position, p.secondary_positions, p.retired, p.birth_date, p.is_youth, p.signed_from, p.transfer_type, p.transfer_fee, p.signed_season_id, p.left_to, p.departure_type, p.departure_fee,
          SUM(mps.goals) as goals, SUM(mps.assists) as assists, COUNT(DISTINCT mps.match_id) as matches,
          AVG(CASE WHEN mps.rating > 0 THEN mps.rating ELSE NULL END) as avg_rating,
          (SELECT COUNT(*) FROM player_transfers pt WHERE pt.player_id = p.id) as transfer_count,
@@ -2893,7 +2893,7 @@ app.get('/api/hall-of-fame/:teamName', async (req, res) => {
             departureType: p.departure_type || null,
             departureFee: p.departure_fee || null,
             transferCount: Number(p.transfer_count) || 0,
-            isYouth: Number(p.youth_count) > 0,
+            isYouth: Number(p.is_youth) > 0 || Number(p.youth_count) > 0,
             debutAge: debutRetireData[p.name]?.debutAge ?? null,
             debutDate: debutRetireData[p.name]?.debutDate ?? null,
             debutOpponent: debutRetireData[p.name]?.debutOpponent ?? null,
@@ -3117,7 +3117,7 @@ app.post('/api/stadium-merge', async (req, res) => {
 // Rename a player and/or update position/retired status across the entire DB
 app.post('/api/player-rename', async (req, res) => {
   try {
-    const { oldName, newName, position, shirtNumber, retired, signed_from, transfer_type, transfer_fee, signed_season_id, left_to, departure_type, departure_fee, birth_date, secondary_positions } = req.body;
+    const { oldName, newName, position, shirtNumber, retired, isYouth, signed_from, transfer_type, transfer_fee, signed_season_id, left_to, departure_type, departure_fee, birth_date, secondary_positions } = req.body;
     if (!oldName) return res.status(400).json({ error: 'Missing fields' });
 
     let player = await db.get('SELECT id FROM players WHERE name = ?', oldName) as any;
@@ -3151,6 +3151,11 @@ app.post('/api/player-rename', async (req, res) => {
     // Update retired flag if explicitly provided
     if (retired !== undefined) {
       await db.run('UPDATE players SET retired = ? WHERE id = ?', retired ? 1 : 0, player.id);
+    }
+
+    // Update youth-academy flag if explicitly provided
+    if (isYouth !== undefined) {
+      try { await db.run('UPDATE players SET is_youth = ? WHERE id = ?', isYouth ? 1 : 0, player.id); } catch (e: any) { console.error('[player-rename] is_youth update error:', e.message); }
     }
 
     // Update transfer info if provided
@@ -7394,8 +7399,10 @@ app.get('/api/teams/:teamName/overview', async (req, res) => {
         playerMap[s.name].ratedMatches += 1;
       }
     });
-    // Look up transfer counts per player so the client can flag missing transfer history
+    // Look up transfer counts + the manual youth-academy flag per player so the
+    // client can flag missing transfer history and badge academy products.
     const transferCountMap: Record<number, { total: number; youth: number }> = {};
+    const youthFlagMap: Record<number, boolean> = {};
     try {
       const playerIds = Object.values(playerMap).map(p => p.playerId).filter((id): id is number => id != null);
       if (playerIds.length > 0) {
@@ -7409,6 +7416,10 @@ app.get('/api/teams/:teamName/overview', async (req, res) => {
           transferCountMap[r.player_id].total += 1;
           if (r.transfer_type === 'Youth') transferCountMap[r.player_id].youth += 1;
         });
+        try {
+          const yRows = await db.all(`SELECT id, is_youth FROM players WHERE id IN (${tPlaceholders})`, ...playerIds) as any[];
+          yRows.forEach((r: any) => { if (Number(r.is_youth) > 0) youthFlagMap[r.id] = true; });
+        } catch {}
       }
     } catch {}
     const players = Object.values(playerMap).map(p => {
@@ -7417,7 +7428,7 @@ app.get('/api/teams/:teamName/overview', async (req, res) => {
         ...p,
         avgRating: p.ratedMatches > 0 ? Number((p.totalRating / p.ratedMatches).toFixed(2)) : 0,
         transferCount: tc?.total || 0,
-        isYouth: (tc?.youth || 0) > 0,
+        isYouth: (tc?.youth || 0) > 0 || (p.playerId != null && !!youthFlagMap[p.playerId]),
       };
     }).sort((a, b) => (b.goals + b.assists) - (a.goals + a.assists));
 

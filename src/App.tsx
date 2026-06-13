@@ -2197,7 +2197,7 @@ export default function App() {
   const [homeLeaderboardTab, setHomeLeaderboardTab] = useState<'goals' | 'assists' | 'rated' | 'apps'>('goals');
 
   // Section layout reorder
-  const DEFAULT_SECTION_ORDER = ['section-totals', 'section-last-match', 'section-matches', 'section-advanced-stats', 'section-player-search', 'section-top-scorers', 'section-contributions', 'section-position-charts', 'section-streaks', 'section-ratings', 'section-ratings-histogram', 'section-hot-players', 'section-power-rankings', 'section-momentum-form', 'section-home-away', 'section-home-away-detail', 'section-tactical-dna', 'section-stadium-stats', 'section-goals-timing', 'section-partnerships', 'section-impact', 'section-perf-month', 'section-milestones', 'section-rival-manager', 'section-rival-teams', 'section-clutch-players', 'section-timeline', 'section-projection', 'section-team-profile', 'section-dominance', 'section-half-season', 'section-league-table', 'section-league-analysis', 'section-appearances', 'section-player-milestones', 'section-transfers', 'section-upload'];
+  const DEFAULT_SECTION_ORDER = ['section-totals', 'section-last-match', 'section-matches', 'section-advanced-stats', 'section-player-search', 'section-top-scorers', 'section-contributions', 'section-position-charts', 'section-streaks', 'section-ratings', 'section-ratings-histogram', 'section-hot-players', 'section-power-rankings', 'section-player-compare', 'section-momentum-form', 'section-home-away', 'section-home-away-detail', 'section-tactical-dna', 'section-stadium-stats', 'section-goals-timing', 'section-partnerships', 'section-impact', 'section-perf-month', 'section-milestones', 'section-rival-manager', 'section-rival-teams', 'section-clutch-players', 'section-timeline', 'section-season-race', 'section-projection', 'section-team-profile', 'section-dominance', 'section-half-season', 'section-league-table', 'section-league-analysis', 'section-appearances', 'section-player-milestones', 'section-transfers', 'section-upload'];
   const [sectionOrder, setSectionOrder] = useState<string[]>(() => {
     try {
       const saved = localStorage.getItem('fm-section-order');
@@ -2312,6 +2312,8 @@ export default function App() {
     'section-ratings-histogram': 'Ratings Distribution',
     'section-hot-players': 'Hot Players',
     'section-power-rankings': 'Power Rankings',
+    'section-player-compare': 'Compare Players',
+    'section-season-race': 'Season Race',
     'section-tactical-dna': 'Tactical DNA',
     'section-momentum-form': 'Momentum / Form',
     'section-home-away': 'Home vs Away',
@@ -2367,9 +2369,9 @@ export default function App() {
   const ALWAYS_VISIBLE_SECTIONS = new Set(['section-totals', 'section-last-match', 'section-matches', 'section-advanced-stats', 'section-league-table', 'section-upload']);
   const SECTION_CATEGORIES: { id: string; label: string; emoji: string; sections: string[] }[] = [
     { id: 'cat-league-analysis', label: 'League Analysis', emoji: '📈', sections: ['section-league-analysis'] },
-    { id: 'cat-players', label: 'Players', emoji: '👤', sections: ['section-top-scorers', 'section-contributions', 'section-ratings', 'section-ratings-histogram', 'section-hot-players', 'section-power-rankings', 'section-appearances', 'section-player-milestones', 'section-clutch-players', 'section-impact'] },
+    { id: 'cat-players', label: 'Players', emoji: '👤', sections: ['section-top-scorers', 'section-contributions', 'section-ratings', 'section-ratings-histogram', 'section-hot-players', 'section-power-rankings', 'section-player-compare', 'section-appearances', 'section-player-milestones', 'section-clutch-players', 'section-impact'] },
     { id: 'cat-analysis', label: 'Match Analysis', emoji: '📊', sections: ['section-home-away', 'section-home-away-detail', 'section-tactical-dna', 'section-stadium-stats', 'section-goals-timing', 'section-perf-month', 'section-momentum-form'] },
-    { id: 'cat-streaks', label: 'Streaks & Records', emoji: '🔥', sections: ['section-streaks', 'section-milestones', 'section-timeline', 'section-dominance', 'section-half-season'] },
+    { id: 'cat-streaks', label: 'Streaks & Records', emoji: '🔥', sections: ['section-streaks', 'section-milestones', 'section-timeline', 'section-season-race', 'section-dominance', 'section-half-season'] },
     { id: 'cat-projections', label: 'Projections', emoji: '📐', sections: ['section-projection', 'section-team-profile'] },
     { id: 'cat-lineup', label: 'Lineup & Partnerships', emoji: '🤝', sections: ['section-position-charts', 'section-partnerships'] },
     { id: 'cat-rivals', label: 'Rivals', emoji: '⚔️', sections: ['section-rival-manager', 'section-rival-teams'] },
@@ -3295,6 +3297,7 @@ export default function App() {
     const shirtNum = rawEntry?.shirt_number ?? allDbEntries.find((e: any) => e.shirt_number != null)?.shirt_number ?? hofPlayer?.shirtNumber ?? overviewPlayer?.shirtNumber ?? fallback.shirtNumber ?? null;
     const position = hofPlayer?.position || overviewPlayer?.position || hallOfFameData?.playerPositionMap?.[playerName] || null;
     const retired = hofPlayer?.retired || hallOfFameData?.playerRetiredMap?.[playerName] || false;
+    const isYouth = !!(hofPlayer?.isYouth || overviewPlayer?.isYouth);
     const playerId = hofPlayer?.playerId || overviewPlayer?.playerId || playerStats.find(p => p.name === playerName)?.id || null;
     const birthDate = hofPlayer?.birthDate || overviewPlayer?.birth_date || hallOfFameData?.playerBirthDateMap?.[playerName] || playerStats.find(p => p.name === playerName)?.birth_date || null;
     const secondaryPositions = hofPlayer?.secondaryPositions || overviewPlayer?.secondary_positions || playerStats.find(p => p.name === playerName)?.secondary_positions || null;
@@ -3310,6 +3313,7 @@ export default function App() {
       shirt_number: shirtNum,
       position: position,
       retired: retired,
+      is_youth: isYouth,
       detail: rawEntry?.detail || fallback.detail || '',
       category: rawEntry?.category || fallback.category,
       // FM stats (read-only)
@@ -5535,6 +5539,7 @@ export default function App() {
                       setEditingHofEntry({
                         player_name: p.name, _original_name: p.name, team_name: teamName,
                         shirt_number: resolvePlayerShirt(p), position: p.position || null,
+                        is_youth: !!p.isYouth,
                         detail: '', category: 'most_appearances',
                         fm_goals: p.goals || 0, fm_assists: p.assists || 0, fm_apps: p.matches || p.apps || 0,
                         rw_goals: 0, rw_assists: 0, rw_apps: 0,
@@ -6761,6 +6766,7 @@ export default function App() {
                         <p className="text-xs sm:text-sm font-bold text-white break-words">
                           {p.name}
                           {(p.rwGoals > 0 || p.rwAssists > 0 || p.rwApps > 0) && <span className="text-emerald-400 text-[10px] ml-1">★</span>}
+                          {p.isYouth && <span className="text-[9px] text-sky-300 bg-sky-500/15 px-1.5 py-0.5 rounded ml-1.5 align-middle">Youth</span>}
                         </p>
                         <div className="flex gap-3 text-[10px] mt-0.5">
                           <span className="text-emerald-400">{Number(p.goals) + Number(p.rwGoals || 0)}G</span>
@@ -7426,6 +7432,24 @@ export default function App() {
                   </button>
                 </div>
 
+                {/* Youth-academy toggle */}
+                <div className="mb-4">
+                  <button
+                    onClick={() => setEditingHofEntry({ ...editingHofEntry, is_youth: !editingHofEntry.is_youth })}
+                    className={cn("w-full flex items-center justify-between px-3 py-2.5 rounded-lg border text-sm font-medium transition-colors",
+                      editingHofEntry.is_youth
+                        ? "border-sky-500/50 bg-sky-500/10 text-sky-300"
+                        : "border-gray-700 bg-[#0a0a15] text-gray-500 hover:text-gray-300 hover:border-gray-600"
+                    )}>
+                    <span className="flex items-center gap-2">
+                      <Sparkles className="w-4 h-4" />
+                      {editingHofEntry.is_youth ? 'Youth academy product' : 'Mark as Youth product'}
+                    </span>
+                    {editingHofEntry.is_youth && <span className="text-sky-400 text-xs">✓</span>}
+                  </button>
+                  <p className="text-[10px] text-gray-600 mt-1 px-1">Academy graduates won't be flagged for missing transfer history.</p>
+                </div>
+
                 {/* Split / Merge Player */}
                 {hasFm && (
                   <div className="mb-4 flex gap-2">
@@ -7730,6 +7754,7 @@ export default function App() {
                             position: editingHofEntry.position,
                             shirtNumber: shirtNum,
                             retired: editingHofEntry.retired,
+                            isYouth: editingHofEntry.is_youth,
                             birth_date: editingHofEntry.birth_date,
                             secondary_positions: editingHofEntry.secondary_positions,
                           }),
@@ -14854,6 +14879,133 @@ export default function App() {
               );
             })()}
 
+            {/* Compare Players (inline head-to-head) */}
+            {isSectionVisible('section-player-compare') && playerStats.length >= 2 && (() => {
+              const p1 = playerStats.find(p => p.name === comparePlayer1);
+              const p2 = playerStats.find(p => p.name === comparePlayer2);
+              const stats = p1 && p2 ? [
+                { label: 'Goals', v1: p1.goals, v2: p2.goals },
+                { label: 'Assists', v1: p1.assists, v2: p2.assists },
+                { label: 'Appearances', v1: p1.matches_played, v2: p2.matches_played },
+                { label: 'Avg Rating', v1: +(p1.avg_rating || 0).toFixed(2), v2: +(p2.avg_rating || 0).toFixed(2) },
+                { label: 'Goals/Match', v1: p1.matches_played > 0 ? +(p1.goals / p1.matches_played).toFixed(2) : 0, v2: p2.matches_played > 0 ? +(p2.goals / p2.matches_played).toFixed(2) : 0 },
+                { label: 'Assists/Match', v1: p1.matches_played > 0 ? +(p1.assists / p1.matches_played).toFixed(2) : 0, v2: p2.matches_played > 0 ? +(p2.assists / p2.matches_played).toFixed(2) : 0 },
+              ] : [];
+              return (
+                <div id="section-player-compare" style={sectionStyle('section-player-compare')} className="bg-[#12121c] rounded-2xl border border-gray-800 overflow-hidden shadow-lg shadow-black/30">
+                  <div className="px-5 py-3 border-b border-gray-800 flex items-center justify-between">
+                    <span className="flex items-center gap-2">
+                      <Swords className="w-5 h-5" style={{ color: '#f43f5e' }} />
+                      <h3 className="text-lg font-bold text-white">Compare Players</h3>
+                    </span>
+                    <button onClick={() => { setShowPlayerCompare(true); }} className="text-xs font-medium px-3 py-1 rounded-lg border border-gray-700 text-gray-300 hover:bg-gray-800 transition-colors">Expand</button>
+                  </div>
+                  <div className="p-4 space-y-3">
+                    <div className="grid grid-cols-2 gap-3">
+                      <select value={comparePlayer1} onChange={e => setComparePlayer1(e.target.value)} className="bg-[#0a0a15] border border-gray-800 rounded-lg text-white text-sm p-2 focus:outline-none focus:border-gray-600">
+                        <option value="">Select Player 1</option>
+                        {[...playerStats].sort((a, b) => a.name.localeCompare(b.name)).map(p => <option key={p.id} value={p.name}>{p.name}</option>)}
+                      </select>
+                      <select value={comparePlayer2} onChange={e => setComparePlayer2(e.target.value)} className="bg-[#0a0a15] border border-gray-800 rounded-lg text-white text-sm p-2 focus:outline-none focus:border-gray-600">
+                        <option value="">Select Player 2</option>
+                        {[...playerStats].sort((a, b) => a.name.localeCompare(b.name)).map(p => <option key={p.id} value={p.name}>{p.name}</option>)}
+                      </select>
+                    </div>
+                    {p1 && p2 && comparePlayer1 !== comparePlayer2 ? (
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between px-1">
+                          <span className="text-sm font-bold" style={{ color: theme.primary }}>{p1.name}</span>
+                          <span className="text-xs text-gray-500">vs</span>
+                          <span className="text-sm font-bold text-rose-400">{p2.name}</span>
+                        </div>
+                        {stats.map(stat => {
+                          const max = Math.max(stat.v1, stat.v2, 0.01);
+                          return (
+                            <div key={stat.label} className="bg-[#0a0a15] border border-gray-800 rounded-lg p-2.5">
+                              <div className="flex items-center justify-between mb-1.5">
+                                <span className="text-xs font-bold" style={{ color: theme.primary }}>{stat.v1}</span>
+                                <span className="text-[10px] text-gray-500 uppercase font-semibold">{stat.label}</span>
+                                <span className="text-xs font-bold text-rose-400">{stat.v2}</span>
+                              </div>
+                              <div className="flex items-center gap-1 h-1.5">
+                                <div className="flex-1 flex justify-end"><div className="h-full rounded-full" style={{ width: `${(stat.v1 / max) * 100}%`, backgroundColor: theme.primary }} /></div>
+                                <div className="flex-1"><div className="h-full rounded-full" style={{ width: `${(stat.v2 / max) * 100}%`, backgroundColor: '#f43f5e' }} /></div>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    ) : (
+                      <p className="text-xs text-gray-500 text-center py-3">{comparePlayer1 && comparePlayer1 === comparePlayer2 ? 'Pick two different players' : 'Select two players to compare'}</p>
+                    )}
+                  </div>
+                </div>
+              );
+            })()}
+
+            {/* Season Race (cumulative form across seasons) */}
+            {isSectionVisible('section-season-race') && seasons.length >= 1 && matches.length > 0 && (() => {
+              return (
+                <div id="section-season-race" style={sectionStyle('section-season-race')} className="bg-[#12121c] rounded-2xl border border-gray-800 overflow-hidden shadow-lg shadow-black/30">
+                  <div className="px-5 py-3 border-b border-gray-800 flex items-center justify-between">
+                    <span className="flex items-center gap-2">
+                      <TrendingUp className="w-5 h-5" style={{ color: '#22d3ee' }} />
+                      <h3 className="text-lg font-bold text-white">Season Race</h3>
+                    </span>
+                    {seasonRaceData.length > 0 && (
+                      <button onClick={() => setShowSeasonRace(true)} className="text-xs font-medium px-3 py-1 rounded-lg border border-gray-700 text-gray-300 hover:bg-gray-800 transition-colors">Expand</button>
+                    )}
+                  </div>
+                  <p className="px-5 pt-2 text-[10px] text-gray-500">Cumulative form across seasons (W=+1, D=0, L=−1)</p>
+                  <div className="p-4">
+                    {loadingSeasonRace ? (
+                      <div className="text-center py-8"><RefreshCw className="w-5 h-5 text-gray-500 animate-spin mx-auto" /></div>
+                    ) : seasonRaceData.length === 0 ? (
+                      <button onClick={() => fetchSeasonRace()} className="w-full py-3 rounded-xl border border-gray-700 text-sm font-medium text-gray-300 hover:bg-gray-800/50 transition-colors">Load season race</button>
+                    ) : (() => {
+                      const raceColors = ['#10b981', '#f59e0b', '#3b82f6', '#8b5cf6', '#ef4444', '#14b8a6', '#ec4899', '#6366f1'];
+                      const maxMatchday = Math.max(...seasonRaceData.map((s: any) => s.points.length));
+                      const chartData: any[] = [];
+                      for (let i = 0; i < maxMatchday; i++) {
+                        const point: any = { matchday: i + 1 };
+                        seasonRaceData.forEach((s: any) => { if (i < s.points.length) point[s.seasonName] = s.points[i].form; });
+                        chartData.push(point);
+                      }
+                      return (
+                        <div>
+                          <div className="h-64">
+                            <ResponsiveContainer width="100%" height="100%">
+                              <LineChart data={chartData} margin={{ top: 5, right: 5, left: -25, bottom: 5 }}>
+                                <CartesianGrid strokeDasharray="3 3" stroke={chartGrid} />
+                                <XAxis dataKey="matchday" tick={{ fill: chartAxisFill, fontSize: 10 }} axisLine={{ stroke: '#374151' }} tickLine={false} />
+                                <YAxis tick={{ fill: chartAxisFill, fontSize: 10 }} axisLine={false} tickLine={false} />
+                                <RechartsTooltip contentStyle={chartTooltipStyle} />
+                                <ReferenceLine y={0} stroke="#374151" strokeDasharray="3 3" />
+                                {seasonRaceData.map((s: any, idx: number) => (
+                                  <Line key={s.seasonId} type="monotone" dataKey={s.seasonName}
+                                    stroke={s.seasonId === selectedSeason?.id ? theme.primary : raceColors[idx % raceColors.length]}
+                                    strokeWidth={s.seasonId === selectedSeason?.id ? 3 : 1.5} dot={false}
+                                    strokeDasharray={s.seasonId === selectedSeason?.id ? undefined : '5 5'} />
+                                ))}
+                              </LineChart>
+                            </ResponsiveContainer>
+                          </div>
+                          <div className="flex flex-wrap gap-2 mt-3 justify-center">
+                            {seasonRaceData.map((s: any, idx: number) => (
+                              <div key={s.seasonId} className="flex items-center gap-1.5">
+                                <div className="w-3 h-1 rounded-full" style={{ backgroundColor: s.seasonId === selectedSeason?.id ? theme.primary : raceColors[idx % raceColors.length] }} />
+                                <span className={cn('text-[10px]', s.seasonId === selectedSeason?.id ? 'text-white font-bold' : 'text-gray-500')}>{s.seasonName}</span>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      );
+                    })()}
+                  </div>
+                </div>
+              );
+            })()}
+
             {/* Momentum / Form Toggle */}
             {isSectionVisible('section-momentum-form') && matches.length > 0 && (() => {
               return (
@@ -17903,6 +18055,8 @@ export default function App() {
             if (s === 'section-ratings-histogram') return matches.some(m => (m.player_stats || []).some(ps => (ps.rating || 0) > 0));
             if (s === 'section-hot-players') return matches.length > 0;
             if (s === 'section-power-rankings') return (powerRankingsData?.rankings?.length || 0) > 0;
+            if (s === 'section-player-compare') return playerStats.length >= 2;
+            if (s === 'section-season-race') return seasons.length >= 1 && matches.length > 0;
             if (s === 'section-tactical-dna') return matches.length > 0;
             return true;
           }).length;
@@ -18121,6 +18275,8 @@ export default function App() {
                       'section-ratings-histogram': <BarChart3 className="w-3.5 h-3.5" />,
                       'section-hot-players': <Flame className="w-3.5 h-3.5" />,
                       'section-power-rankings': <TrendingUp className="w-3.5 h-3.5" />,
+                      'section-player-compare': <Swords className="w-3.5 h-3.5" />,
+                      'section-season-race': <TrendingUp className="w-3.5 h-3.5" />,
                       'section-tactical-dna': <Activity className="w-3.5 h-3.5" />,
                       'section-momentum-form': <TrendingUp className="w-3.5 h-3.5" />,
                       'section-home-away': <Home className="w-3.5 h-3.5" />,
@@ -18359,6 +18515,8 @@ export default function App() {
                     { id: 'section-ratings-histogram', label: 'Ratings Distribution', icon: <BarChart3 className="w-3.5 h-3.5" /> },
                     { id: 'section-hot-players', label: 'Hot Players', icon: <Flame className="w-3.5 h-3.5" /> },
                     { id: 'section-power-rankings', label: 'Power Rankings', icon: <TrendingUp className="w-3.5 h-3.5" /> },
+                    { id: 'section-player-compare', label: 'Compare Players', icon: <Swords className="w-3.5 h-3.5" /> },
+                    { id: 'section-season-race', label: 'Season Race', icon: <TrendingUp className="w-3.5 h-3.5" /> },
                     { id: 'section-tactical-dna', label: 'Tactical DNA', icon: <Activity className="w-3.5 h-3.5" /> },
                     { id: 'section-momentum-form', label: 'Momentum / Form', icon: <TrendingUp className="w-3.5 h-3.5" /> },
                     { id: 'section-home-away', label: 'Home vs Away', icon: <Home className="w-3.5 h-3.5" /> },
