@@ -3434,7 +3434,8 @@ export default function App() {
   // Fetch Cross-Season Player Comparison
   const fetchPlayerComparison = async (playerName: string) => {
     try {
-      const res = await fetch(`/api/players/${encodeURIComponent(playerName)}/seasons`);
+      const saveQs = selectedSave?.id ? `?saveId=${selectedSave.id}` : '';
+      const res = await fetch(`/api/players/${encodeURIComponent(playerName)}/seasons${saveQs}`);
       const data = await res.json();
       setPlayerComparisonData(data);
       setPlayerComparisonName(playerName);
@@ -20799,6 +20800,41 @@ GOOGLE_API_KEY=your_api_key`}
               </div>
               <div className="h-px" style={{ background: 'linear-gradient(90deg,transparent,#f43f5e55,transparent)' }} />
               <div className="p-5 space-y-6 max-h-[75vh] overflow-y-auto">
+                {/* Player meta header */}
+                {(() => {
+                  const d = playerComparisonData;
+                  const secondaries = (d.secondary_positions || '').split(',').map((x: string) => x.trim()).filter(Boolean);
+                  const hasMeta = d.shirt_number != null || d.position || secondaries.length > 0 || d.is_youth || d.birth_date;
+                  if (!hasMeta) return null;
+                  return (
+                    <div className="flex flex-wrap items-center gap-2">
+                      {d.shirt_number != null && <span className="text-xs font-black px-2 py-1 rounded-lg" style={{ background: theme.primary + '22', color: theme.primary, border: `1px solid ${theme.primary}44` }}>#{d.shirt_number}</span>}
+                      {d.position && <span className="text-[11px] font-bold px-2 py-1 rounded-lg" style={{ backgroundColor: (POSITION_COLORS[d.position] || '#6b7280') + '20', color: POSITION_COLORS[d.position] || '#6b7280' }}>{POSITION_LABELS[d.position] || d.position}</span>}
+                      {secondaries.map((sp: string) => <span key={sp} className="text-[11px] px-2 py-1 rounded-lg bg-gray-800/60 text-gray-400 border border-gray-700">{POSITION_LABELS[sp] || sp}</span>)}
+                      {d.is_youth ? <span className="text-[11px] px-2 py-1 rounded-lg bg-sky-500/15 text-sky-300 border border-sky-500/30">Youth product</span> : null}
+                      {d.retired ? <span className="text-[11px] px-2 py-1 rounded-lg bg-gray-500/15 text-gray-400 border border-gray-600/40">Retired</span> : null}
+                      {d.lastMatch?.ageYears != null && <span className="text-[11px] px-2 py-1 rounded-lg bg-gray-800/60 text-gray-400 border border-gray-700">Age {d.lastMatch.ageYears}</span>}
+                      {(d.realWorld && (d.realWorld.goals > 0 || d.realWorld.assists > 0 || d.realWorld.apps > 0)) && (
+                        <span className="text-[11px] px-2 py-1 rounded-lg bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">★ RW {d.realWorld.goals}G {d.realWorld.assists}A {d.realWorld.apps} Apps</span>
+                      )}
+                    </div>
+                  );
+                })()}
+
+                {/* Debut & Last match */}
+                {(playerComparisonData.debut || playerComparisonData.lastMatch) && (
+                  <div className="grid grid-cols-2 gap-3">
+                    {[['Debut', playerComparisonData.debut], ['Last Match', playerComparisonData.lastMatch]].map(([label, mObj]: any) => mObj && (
+                      <div key={label} className="bg-[#0a0a15] border border-gray-800 rounded-xl p-3">
+                        <p className="text-[10px] text-gray-500 uppercase font-semibold tracking-wider mb-1">{label}</p>
+                        <p className="text-sm font-bold text-white truncate">vs {mObj.opponent}</p>
+                        <p className="text-[10px] text-gray-500 mt-0.5">{mObj.date || '—'}{mObj.ageYears != null ? ` · age ${mObj.ageYears}` : ''}</p>
+                        <p className="text-[10px] text-gray-600">{mObj.competition} · {mObj.score}</p>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
                 {/* Stats table */}
                 <div className="overflow-x-auto">
                   <table className="w-full text-sm">
@@ -20850,6 +20886,97 @@ GOOGLE_API_KEY=your_api_key`}
                         <Bar dataKey="assists" stackId="a" fill="#3b82f6" name="Assists" radius={[4, 4, 0, 0]} />
                       </BarChart>
                     </ResponsiveContainer>
+                  </div>
+                )}
+
+                {/* Clutch */}
+                {playerComparisonData.clutch && (playerComparisonData.clutch.lateGoals > 0 || playerComparisonData.clutch.penalties > 0 || playerComparisonData.clutch.goalsInWins > 0) && (
+                  <div>
+                    <p className="text-[10px] text-gray-500 uppercase font-semibold tracking-wider mb-2">Clutch</p>
+                    <div className="grid grid-cols-3 gap-3">
+                      <div className="bg-[#0a0a15] border border-gray-800 rounded-xl p-3 text-center">
+                        <p className="text-xl font-black text-orange-400">{playerComparisonData.clutch.lateGoals}</p>
+                        <p className="text-[10px] text-gray-500">Late goals (80'+)</p>
+                      </div>
+                      <div className="bg-[#0a0a15] border border-gray-800 rounded-xl p-3 text-center">
+                        <p className="text-xl font-black text-emerald-400">{playerComparisonData.clutch.goalsInWins}</p>
+                        <p className="text-[10px] text-gray-500">Goals in wins</p>
+                      </div>
+                      <div className="bg-[#0a0a15] border border-gray-800 rounded-xl p-3 text-center">
+                        <p className="text-xl font-black text-amber-400">{playerComparisonData.clutch.penalties}</p>
+                        <p className="text-[10px] text-gray-500">Penalties</p>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* Partnerships */}
+                {playerComparisonData.partnerships && (playerComparisonData.partnerships.assistedBy?.length > 0 || playerComparisonData.partnerships.scoredFor?.length > 0) && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {playerComparisonData.partnerships.assistedBy?.length > 0 && (
+                      <div className="bg-[#0a0a15] border border-gray-800 rounded-xl p-3">
+                        <p className="text-[10px] text-gray-500 uppercase font-semibold tracking-wider mb-2">Set up most by</p>
+                        {playerComparisonData.partnerships.assistedBy.map((pp: any) => (
+                          <button key={pp.name} onClick={() => { setShowPlayerComparison(false); navigateToPlayer(pp.name); }} className="w-full flex items-center justify-between py-1 text-left hover:text-white">
+                            <span className="text-xs text-gray-300 truncate">{pp.name}</span>
+                            <span className="text-xs font-bold text-blue-400 flex-shrink-0 ml-2">{pp.count}</span>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                    {playerComparisonData.partnerships.scoredFor?.length > 0 && (
+                      <div className="bg-[#0a0a15] border border-gray-800 rounded-xl p-3">
+                        <p className="text-[10px] text-gray-500 uppercase font-semibold tracking-wider mb-2">Assists most for</p>
+                        {playerComparisonData.partnerships.scoredFor.map((pp: any) => (
+                          <button key={pp.name} onClick={() => { setShowPlayerComparison(false); navigateToPlayer(pp.name); }} className="w-full flex items-center justify-between py-1 text-left hover:text-white">
+                            <span className="text-xs text-gray-300 truncate">{pp.name}</span>
+                            <span className="text-xs font-bold text-emerald-400 flex-shrink-0 ml-2">{pp.count}</span>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* Career milestones */}
+                {playerComparisonData.milestones?.length > 0 && (
+                  <div>
+                    <p className="text-[10px] text-gray-500 uppercase font-semibold tracking-wider mb-2">Career Milestones</p>
+                    <div className="flex flex-wrap gap-2">
+                      {playerComparisonData.milestones.map((ms: any, i: number) => {
+                        const c = ms.type === 'goals' ? '#10b981' : ms.type === 'assists' ? '#3b82f6' : '#f59e0b';
+                        return (
+                          <div key={i} className="bg-[#0a0a15] border border-gray-800 rounded-lg px-2.5 py-1.5" style={{ borderColor: c + '40' }}>
+                            <span className="text-xs font-bold" style={{ color: c }}>{ms.label}</span>
+                            {(ms.date || ms.opponent) && <span className="text-[9px] text-gray-500 ml-1.5">{ms.date || ''}{ms.opponent ? ` vs ${ms.opponent}` : ''}</span>}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {/* Transfer ledger */}
+                {playerComparisonData.transfers?.length > 0 && (
+                  <div>
+                    <p className="text-[10px] text-gray-500 uppercase font-semibold tracking-wider mb-2">Transfers</p>
+                    <div className="divide-y divide-gray-800/50 bg-[#0a0a15] border border-gray-800 rounded-xl overflow-hidden">
+                      {playerComparisonData.transfers.map((t: any, i: number) => {
+                        const arrival = ['Bought', 'Free', 'Loan', 'Youth', 'Returned'].includes(t.type);
+                        return (
+                          <div key={i} className="flex items-center justify-between px-3 py-2">
+                            <div className="flex items-center gap-2 min-w-0">
+                              <span className={cn('text-[10px] font-bold px-1.5 py-0.5 rounded flex-shrink-0', arrival ? 'bg-emerald-500/15 text-emerald-400' : 'bg-rose-500/15 text-rose-400')}>{t.type}</span>
+                              <span className="text-xs text-gray-300 truncate">{t.club || '—'}</span>
+                            </div>
+                            <div className="flex items-center gap-3 flex-shrink-0 ml-2">
+                              {t.fee && <span className="text-[11px] text-gray-400">{t.fee}</span>}
+                              {t.season && <span className="text-[10px] text-gray-600">{t.season}</span>}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
                   </div>
                 )}
               </div>
