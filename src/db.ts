@@ -65,7 +65,8 @@ const PG_SCHEMA = `
     retired INTEGER DEFAULT 0,
     birth_date TEXT,
     secondary_positions TEXT,
-    shirt_number INTEGER
+    shirt_number INTEGER,
+    is_youth INTEGER DEFAULT 0
   );
 
   CREATE TABLE IF NOT EXISTS matches (
@@ -416,6 +417,7 @@ const SQLITE_MIGRATIONS = [
   { sql: 'ALTER TABLE players ADD COLUMN birth_date TEXT', label: 'birth_date' },
   { sql: 'ALTER TABLE players ADD COLUMN secondary_positions TEXT', label: 'secondary_positions' },
   { sql: 'ALTER TABLE players ADD COLUMN shirt_number INTEGER', label: 'players_shirt_number' },
+  { sql: 'ALTER TABLE players ADD COLUMN is_youth INTEGER DEFAULT 0', label: 'players_is_youth' },
   { sql: 'ALTER TABLE matches ADD COLUMN stadium TEXT', label: 'stadium' },
   { sql: 'ALTER TABLE stadiums ADD COLUMN rw_wins INTEGER DEFAULT 0', label: 'rw_wins' },
   { sql: 'ALTER TABLE stadiums ADD COLUMN rw_draws INTEGER DEFAULT 0', label: 'rw_draws' },
@@ -1709,6 +1711,7 @@ export async function initPgDb(): Promise<Db> {
     'ALTER TABLE players ADD COLUMN IF NOT EXISTS birth_date TEXT',
     'ALTER TABLE players ADD COLUMN IF NOT EXISTS secondary_positions TEXT',
     'ALTER TABLE players ADD COLUMN IF NOT EXISTS shirt_number INTEGER',
+    'ALTER TABLE players ADD COLUMN IF NOT EXISTS is_youth INTEGER DEFAULT 0',
   ]) {
     try { await db.run(stmt); } catch (e: any) {
       if (!e.message?.includes('already exists')) console.warn('[db] PG migration warning:', e.message);
