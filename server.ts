@@ -8178,7 +8178,7 @@ app.get('/api/players/:name/seasons', async (req, res) => {
   const playerName = decodeURIComponent(req.params.name);
   const saveId = req.query.saveId ? Number(req.query.saveId) : null;
   try {
-    const player = await db.get('SELECT id, position, secondary_positions, retired, birth_date, shirt_number FROM players WHERE name = ?', playerName) as any;
+    const player = await db.get('SELECT id, position, secondary_positions, retired, birth_date, shirt_number, is_youth, signed_from, transfer_type, transfer_fee, left_to, departure_type, departure_fee FROM players WHERE name = ?', playerName) as any;
     if (!player) return res.status(404).json({ error: 'Player not found' });
 
     // Save-scoped join via tenures so a player who's appeared in multiple
@@ -8220,6 +8220,104 @@ app.get('/api/players/:name/seasons', async (req, res) => {
       } catch { /* HoF lookup is best-effort */ }
     }
 
+    // ── Extra player-page data (V9 parity) ──────────────────────────────
+    // Every appearance in chronological order — drives debut / last match,
+    // age records and career milestones without extra round-trips.
+    const appearances = await db.all(`
+      SELECT m.id, m.match_date, m.opponent, m.competition, m.venue, m.goals_for, m.goals_against,
+        mps.goals, mps.assists, mps.rating
+      FROM match_player_stats mps
+      JOIN matches m ON mps.match_id = m.id
+      JOIN seasons s ON m.season_id = s.id
+      ${saveScope}
+      ORDER BY COALESCE(m.match_date, '9999-12-31') ASC, m.id ASC
+    `, ...params) as any[];
+
+    const bd = player.birth_date;
+    const matchInfo = (m: any) => ({
+      date: m.match_date || null,
+      opponent: m.opponent,
+      competition: m.competition,
+      venue: m.venue || 'home',
+      score: `${m.goals_for}-${m.goals_against}`,
+      ageYears: bd && m.match_date ? calculateAgeAtDate(bd, m.match_date) : null,
+    });
+    const debut = appearances.length > 0 ? matchInfo(appearances[0]) : null;
+    const lastMatch = appearances.length > 0 ? matchInfo(appearances[appearances.length - 1]) : null;
+
+    // Career milestones — the match where a cumulative threshold was crossed.
+    const milestones: any[] = [];
+    const thresholds: Record<'goals' | 'assists' | 'apps', number[]> = {
+      goals: [1, 10, 25, 50, 100, 150, 200],
+      assists: [1, 10, 25, 50, 100],
+      apps: [1, 50, 100, 150, 200, 300],
+    };
+    let cumG = 0, cumA = 0, cumApps = 0;
+    for (const m of appearances) {
+      const beforeG = cumG, beforeA = cumA, beforeApps = cumApps;
+      cumG += Number(m.goals) || 0; cumA += Number(m.assists) || 0; cumApps += 1;
+      for (const t of thresholds.goals) if (beforeG < t && cumG >= t) milestones.push({ type: 'goals', value: t, label: `${t} Goal${t > 1 ? 's' : ''}`, date: m.match_date || null, opponent: m.opponent });
+      for (const t of thresholds.assists) if (beforeA < t && cumA >= t) milestones.push({ type: 'assists', value: t, label: `${t} Assist${t > 1 ? 's' : ''}`, date: m.match_date || null, opponent: m.opponent });
+      for (const t of thresholds.apps) if (beforeApps < t && cumApps >= t) milestones.push({ type: 'apps', value: t, label: `${t} Appearance${t > 1 ? 's' : ''}`, date: m.match_date || null, opponent: m.opponent });
+    }
+
+    // Transfer ledger.
+    const transferRows = await db.all(
+      `SELECT season_label, transfer_type, club, fee FROM player_transfers WHERE player_id = ?${saveId ? ' AND (save_id = ? OR save_id IS NULL)' : ''} ORDER BY id ASC`,
+      ...(saveId ? [player.id, saveId] : [player.id])
+    ) as any[];
+    const transfers = transferRows.map((t: any) => ({
+      season: t.season_label || null,
+      type: t.transfer_type,
+      club: t.club || null,
+      fee: t.fee || null,
+    }));
+
+    // Real-world (Hall of Fame) historical totals, if seeded.
+    const rwRows = await db.all(
+      `SELECT category, MAX(numeric_value) as v FROM hall_of_fame WHERE player_name = ? AND category IN ('top_scorer','top_assister','most_appearances') GROUP BY category`,
+      playerName
+    ) as any[];
+    const rwMap: Record<string, number> = {};
+    rwRows.forEach((r: any) => { rwMap[r.category] = Number(r.v) || 0; });
+    const realWorld = {
+      goals: rwMap['top_scorer'] || 0,
+      assists: rwMap['top_assister'] || 0,
+      apps: rwMap['most_appearances'] || 0,
+    };
+
+    // Clutch + partnerships from goal events.
+    let clutch = { lateGoals: 0, penalties: 0, goalsInWins: 0 };
+    const assistedByCount: Record<string, number> = {};
+    const scoredForCount: Record<string, number> = {};
+    try {
+      const goalEvents = await db.all(`
+        SELECT mg.minute, mg.is_penalty, mg.player_id, mg.assist_player_id,
+          ps.name as scorer_name, pa.name as assister_name,
+          m.goals_for, m.goals_against
+        FROM match_goals mg
+        JOIN matches m ON mg.match_id = m.id
+        JOIN seasons s ON m.season_id = s.id
+        LEFT JOIN players ps ON mg.player_id = ps.id
+        LEFT JOIN players pa ON mg.assist_player_id = pa.id
+        ${saveId ? 'JOIN tenures t ON s.tenure_id = t.id WHERE t.save_id = ?' : 'WHERE 1=1'}
+          AND (mg.player_id = ? OR mg.assist_player_id = ?)
+      `, ...(saveId ? [saveId, player.id, player.id] : [player.id, player.id])) as any[];
+      for (const g of goalEvents) {
+        if (g.player_id === player.id) {
+          if (Number(g.minute) >= 80) clutch.lateGoals++;
+          if (Number(g.is_penalty) === 1) clutch.penalties++;
+          if (Number(g.goals_for) > Number(g.goals_against)) clutch.goalsInWins++;
+          if (g.assister_name) assistedByCount[g.assister_name] = (assistedByCount[g.assister_name] || 0) + 1;
+        }
+        if (g.assist_player_id === player.id && g.scorer_name) {
+          scoredForCount[g.scorer_name] = (scoredForCount[g.scorer_name] || 0) + 1;
+        }
+      }
+    } catch { /* goal-event data is best-effort */ }
+    const topPartners = (m: Record<string, number>) => Object.entries(m).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([name, count]) => ({ name, count }));
+    const partnerships = { assistedBy: topPartners(assistedByCount), scoredFor: topPartners(scoredForCount) };
+
     // PostgreSQL returns COUNT / SUM as strings (bigint / numeric). Coerce
     // every aggregate to a real number so the frontend can math on them
     // without accidental string concatenation.
@@ -8229,8 +8327,22 @@ app.get('/api/players/:name/seasons', async (req, res) => {
       position: player.position ?? null,
       secondary_positions: player.secondary_positions ?? null,
       retired: Number(player.retired) === 1 ? 1 : 0,
+      is_youth: Number(player.is_youth) > 0 || transferRows.some((t: any) => t.transfer_type === 'Youth') ? 1 : 0,
       birth_date: player.birth_date ?? null,
       shirt_number: resolvedShirtNumber,
+      signed_from: player.signed_from ?? null,
+      transfer_type: player.transfer_type ?? null,
+      transfer_fee: player.transfer_fee ?? null,
+      left_to: player.left_to ?? null,
+      departure_type: player.departure_type ?? null,
+      departure_fee: player.departure_fee ?? null,
+      debut,
+      lastMatch,
+      milestones,
+      transfers,
+      realWorld,
+      clutch,
+      partnerships,
       seasons: seasonStats.map((s: any) => ({
         season_id: s.season_id,
         season_name: s.season_name,
