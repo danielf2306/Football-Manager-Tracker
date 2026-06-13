@@ -1,4 +1,7 @@
 @import "tailwindcss";
+/* Redesign typeface — Archivo + Archivo Expanded (loaded now; applied to
+   screens during the screen-by-screen port, not globally yet). */
+@import url('https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&family=Archivo+Expanded:wght@600;700;800&display=swap');
 
 /* ─── V10 atmospheric animations ─── */
 @keyframes fm-drift-a {
@@ -291,4 +294,131 @@ html, body, #root {
   header > div {
     max-width: 100% !important;
   }
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
+   REDESIGN LAYER ("fmx") — broadcast-grade dark UI.
+
+   Foundation only: design tokens, type vars, and motion keyframes. These are
+   NEW names (--bg / --surface / --ink / --accent / fmx-* / .fmx-*) that the
+   current screens don't reference, so nothing changes until a screen opts in
+   during the screen-by-screen port. The accent is aliased onto the existing
+   per-club --team vars so club theming flows automatically.
+   ═══════════════════════════════════════════════════════════════════════ */
+:root,
+[data-theme='dark'] {
+  /* surfaces — deep, slightly cool */
+  --bg: #0a0e14;
+  --surface: #111722;
+  --surface-2: #18202e;
+  --surface-3: #202a3a;
+  --line: #29354a;
+  --line-soft: #1d2737;
+  /* text ramp */
+  --ink: #f3f6fc;
+  --ink-2: #aab6c9;
+  --ink-3: #6b7993;
+  --ink-4: #47536b;
+  /* accent = active club colour (follows ThemeProvider's --team) */
+  --accent: var(--team, #3b6ff5);
+  --accent-deep: color-mix(in srgb, var(--team, #3b6ff5) 78%, #000);
+  --accent-soft: var(--team-soft, rgba(59, 111, 245, 0.16));
+  --on-accent: #ffffff;
+  /* semantics */
+  --pos: #34d399;
+  --neg: #f4607a;
+  --warn: #f5b945;
+  --gold: #f5c451;
+  --sky: #5aa9ff;
+  --pos-soft: rgba(52, 211, 153, 0.13);
+  --neg-soft: rgba(244, 96, 122, 0.13);
+  --gold-soft: rgba(245, 196, 81, 0.14);
+  --sky-soft: rgba(90, 169, 255, 0.13);
+  /* radii + elevation + type */
+  --r-s: 10px;
+  --r-m: 16px;
+  --r-l: 22px;
+  --fmx-shadow: 0 10px 30px -12px rgba(0, 0, 0, 0.7);
+  --font-exp: 'Archivo Expanded', 'Archivo', system-ui, sans-serif;
+  --font-sans: 'Archivo', system-ui, -apple-system, Segoe UI, sans-serif;
+}
+
+[data-theme='light'] {
+  --bg: #eef1f7;
+  --surface: #ffffff;
+  --surface-2: #f4f6fb;
+  --surface-3: #e9edf5;
+  --line: #dbe1ec;
+  --line-soft: #e7ebf2;
+  --ink: #0f1622;
+  --ink-2: #44506a;
+  --ink-3: #7c889c;
+  --ink-4: #aab2c2;
+  --fmx-shadow: 0 12px 28px -16px rgba(20, 30, 50, 0.28);
+}
+
+/* Type helpers */
+.fmx-exp { font-family: var(--font-exp); }
+.fmx-num { font-variant-numeric: tabular-nums; font-feature-settings: 'tnum'; }
+
+/* ── Motion primitives (keyframes + opt-in classes) ──
+   Base state is the END state (no fill-mode / no opacity:0 default), so a
+   static render — or reduced-motion — always shows finished content. */
+
+/* staggered screen-enter rise */
+.fmx-stagger > * { animation: fmx-rise 0.5s cubic-bezier(0.2, 0.7, 0.3, 1); }
+.fmx-stagger > *:nth-child(1) { animation-delay: 0.02s; }
+.fmx-stagger > *:nth-child(2) { animation-delay: 0.06s; }
+.fmx-stagger > *:nth-child(3) { animation-delay: 0.1s; }
+.fmx-stagger > *:nth-child(4) { animation-delay: 0.14s; }
+.fmx-stagger > *:nth-child(5) { animation-delay: 0.18s; }
+.fmx-stagger > *:nth-child(6) { animation-delay: 0.22s; }
+.fmx-stagger > *:nth-child(7) { animation-delay: 0.26s; }
+@keyframes fmx-rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+
+/* staggered bar fill — set --bi: index on each bar's inner <i> */
+.fmx-bar { height: 7px; border-radius: 999px; background: var(--surface-3); overflow: hidden; }
+.fmx-bar > i {
+  display: block; height: 100%; border-radius: 999px; background: var(--accent);
+  animation: fmx-bar-grow 0.9s cubic-bezier(0.2, 0.8, 0.3, 1) backwards;
+  animation-delay: calc(var(--bi, 0) * 70ms);
+}
+@keyframes fmx-bar-grow { from { width: 0 !important; } }
+
+/* press: scale + ripple */
+.fmx-press { position: relative; overflow: hidden; }
+.fmx-press:active { transform: scale(0.98); transition: transform 0.1s; }
+.fmx-ripple {
+  position: absolute; border-radius: 50%; transform: scale(0); pointer-events: none;
+  background: currentColor; opacity: 0.16; animation: fmx-ripple 0.55s ease-out forwards;
+}
+@keyframes fmx-ripple { to { transform: scale(2.4); opacity: 0; } }
+
+/* directional screen slides — set data-dir on the scroll container */
+[data-dir='fwd'] > .fmx-screen { animation: fmx-slide-fwd 0.34s cubic-bezier(0.2, 0.7, 0.3, 1); }
+[data-dir='back'] > .fmx-screen { animation: fmx-slide-back 0.34s cubic-bezier(0.2, 0.7, 0.3, 1); }
+@keyframes fmx-slide-fwd { from { transform: translateX(26px); } }
+@keyframes fmx-slide-back { from { transform: translateX(-26px); } }
+
+/* ambient result-tinted glow blobs */
+.fmx-glow-blob { animation: fmx-blob-breathe 9s ease-in-out infinite alternate; }
+.fmx-glow-blob-2 { animation-duration: 12s; animation-delay: -3s; }
+@keyframes fmx-blob-breathe { 0% { transform: translate(0, 0) scale(1); } 100% { transform: translate(-6%, 8%) scale(1.18); } }
+
+/* animated tab-bar dot + icon lift */
+.fmx-tab-ico { transition: transform 0.26s cubic-bezier(0.2, 1.5, 0.5, 1); }
+.fmx-tab.is-active .fmx-tab-ico { transform: translateY(-2px) scale(1.12); }
+.fmx-tab-dot {
+  width: 5px; height: 5px; border-radius: 50%; background: var(--accent);
+  transform: scale(0); transition: transform 0.26s cubic-bezier(0.2, 1.6, 0.5, 1);
+}
+.fmx-tab.is-active .fmx-tab-dot { transform: scale(1); }
+
+@media (prefers-reduced-motion: reduce) {
+  .fmx-stagger > *,
+  .fmx-bar > i,
+  .fmx-ripple,
+  .fmx-glow-blob,
+  [data-dir] > .fmx-screen { animation: none !important; }
+  .fmx-press:active { transform: none; }
 }
