@@ -14,6 +14,11 @@ import {
 import { StreakMatchesSheet, type StreakMatch } from './StreakMatchesSheet';
 import { TrophyDetailSheet } from './TrophyDetailSheet';
 import { StadiumDetailSheet } from './StadiumDetailSheet';
+import {
+  TransferLedgerSheet,
+  type TransferLedgerItem,
+  type TransferLedgerView,
+} from './TransferLedgerSheet';
 
 /* ──────────────────────────────────────────────────────────────────────────
    CareerSummaryView — the All-Stats body of the Home tab.
@@ -169,7 +174,13 @@ type CareerRecordsResponse = {
     seasons: PpmRow[];
   };
   seasons?: SeasonCardRow[];
-  transfers?: { spent: number; received: number; net: number } | null;
+  transfers?: {
+    spent: number;
+    received: number;
+    net: number;
+    incoming?: TransferLedgerItem[];
+    outgoing?: TransferLedgerItem[];
+  } | null;
   leaderboards?: {
     total_players: number;
     goals: LeaderboardPlayer[];
@@ -245,6 +256,7 @@ export function CareerSummaryView({
   const [streakKey, setStreakKey] = React.useState<StreakKey | null>(null);
   const [trophyKey, setTrophyKey] = React.useState<string | null>(null);
   const [stadiumName, setStadiumName] = React.useState<string | null>(null);
+  const [transferView, setTransferView] = React.useState<TransferLedgerView | null>(null);
   const hofUrl = teamName
     ? `/api/hall-of-fame/${encodeURIComponent(teamName)}?saveId=${saveId}`
     : null;
@@ -332,7 +344,12 @@ export function CareerSummaryView({
           onSelectPlayer={onSelectPlayer}
         />
       )}
-      {records?.transfers && <TransfersSection data={records.transfers} />}
+      {records?.transfers && (
+        <TransfersSection
+          data={records.transfers}
+          onSelect={setTransferView}
+        />
+      )}
       {records?.seasons && records.seasons.length > 0 && (
         <SeasonsListSection
           rows={records.seasons}
@@ -398,6 +415,18 @@ export function CareerSummaryView({
         teamName={teamName}
         onClose={() => setStadiumName(null)}
         onSelectMatch={onSelectMatch}
+      />
+      <TransferLedgerSheet
+        open={transferView !== null}
+        view={transferView ?? 'all'}
+        spent={records?.transfers?.spent ?? 0}
+        received={records?.transfers?.received ?? 0}
+        net={records?.transfers?.net ?? 0}
+        incoming={records?.transfers?.incoming ?? []}
+        outgoing={records?.transfers?.outgoing ?? []}
+        onClose={() => setTransferView(null)}
+        onSelectPlayer={onSelectPlayer}
+        onSelectSeason={onSelectSeason}
       />
     </div>
   );
@@ -1505,22 +1534,35 @@ function LeaderboardItem({
 
 function TransfersSection({
   data,
+  onSelect,
 }: {
   data: NonNullable<NonNullable<CareerRecordsResponse['transfers']>>;
+  onSelect?: (view: TransferLedgerView) => void;
 }) {
   return (
     <section>
       <div className="flex items-baseline justify-between mb-2">
         <LabelTiny>Transfer ledger</LabelTiny>
-        <p className="text-[10px] text-gray-500">all time</p>
+        <p className="text-[10px] text-gray-500">tap a tile · per-deal breakdown</p>
       </div>
       <div className="grid grid-cols-3 gap-2">
-        <TransferTile label="Spent" value={formatMoney(data.spent)} tone="loss" />
-        <TransferTile label="Received" value={formatMoney(data.received)} tone="team" />
+        <TransferTile
+          label="Spent"
+          value={formatMoney(data.spent)}
+          tone="loss"
+          onClick={onSelect ? () => onSelect('incoming') : undefined}
+        />
+        <TransferTile
+          label="Received"
+          value={formatMoney(data.received)}
+          tone="team"
+          onClick={onSelect ? () => onSelect('outgoing') : undefined}
+        />
         <TransferTile
           label="Net"
           value={`${data.net >= 0 ? '+' : '−'}${formatMoney(Math.abs(data.net))}`}
           tone={data.net >= 0 ? 'team' : 'loss'}
+          onClick={onSelect ? () => onSelect('all') : undefined}
         />
       </div>
     </section>
@@ -1531,13 +1573,24 @@ function TransferTile({
   label,
   value,
   tone,
+  onClick,
 }: {
   label: string;
   value: React.ReactNode;
   tone: 'team' | 'loss';
+  onClick?: () => void;
 }) {
   return (
-    <KpiTile className="text-center !p-3">
+    <KpiTile
+      role={onClick ? 'button' : undefined}
+      tabIndex={onClick ? 0 : undefined}
+      onClick={onClick}
+      onKeyDown={onClick ? (e) => (e.key === 'Enter' ? onClick() : undefined) : undefined}
+      className={
+        'text-center !p-3 ' +
+        (onClick ? 'cursor-pointer hover:border-[#2a2a3a] transition-colors' : '')
+      }
+    >
       <p className="text-[9px] text-gray-500 uppercase tracking-widest">{label}</p>
       <p
         className={
