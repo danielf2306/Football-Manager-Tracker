@@ -144,6 +144,11 @@ const STATS_SECTION_IDS = [
   'defence',
   'timeline',
   'milestones',
+  'halfSeason',
+  'leagueAnalysis',
+  'momentum',
+  'goalContributions',
+  'playerMilestones',
   'dominance',
   'impact',
   'rivalManager',
@@ -275,6 +280,60 @@ export function Statistics({
           onToggle={() => group.toggle('milestones')}
         >
           <SeasonMilestonesSection matches={matches} players={players ?? []} />
+        </CollapsibleSection>
+      )}
+
+      {matches && matches.length >= 4 && (
+        <CollapsibleSection
+          title="Half-season comparison"
+          open={group.isOpen('halfSeason')}
+          onToggle={() => group.toggle('halfSeason')}
+        >
+          <HalfSeasonComparisonSection matches={matches} />
+        </CollapsibleSection>
+      )}
+
+      {matches && matches.length > 0 && (
+        <CollapsibleSection
+          title="League analysis"
+          meta="xG vs actual"
+          open={group.isOpen('leagueAnalysis')}
+          onToggle={() => group.toggle('leagueAnalysis')}
+        >
+          <LeagueAnalysisSection matches={matches} />
+        </CollapsibleSection>
+      )}
+
+      {matches && matches.length > 0 && (
+        <CollapsibleSection
+          title="Momentum"
+          meta="last 5 matches"
+          open={group.isOpen('momentum')}
+          onToggle={() => group.toggle('momentum')}
+        >
+          <MomentumSection matches={matches} />
+        </CollapsibleSection>
+      )}
+
+      {players && players.length > 0 && (
+        <CollapsibleSection
+          title="Goal contributions"
+          meta="G + A"
+          open={group.isOpen('goalContributions')}
+          onToggle={() => group.toggle('goalContributions')}
+        >
+          <GoalContributionsSection players={players} />
+        </CollapsibleSection>
+      )}
+
+      {players && players.length > 0 && (
+        <CollapsibleSection
+          title="Player milestones"
+          meta="this season"
+          open={group.isOpen('playerMilestones')}
+          onToggle={() => group.toggle('playerMilestones')}
+        >
+          <PlayerMilestonesSection players={players} />
         </CollapsibleSection>
       )}
 
@@ -1796,6 +1855,403 @@ function RivalManagerSection({ matches }: { matches: MatchForRivals[] }) {
             </li>
           );
         })}
+      </ul>
+    </KpiTile>
+  );
+}
+
+/* ─── Half-season comparison (#31) ────────────────────────────────────── */
+
+function HalfSeasonComparisonSection({ matches }: { matches: MatchForRivals[] }) {
+  const ordered = React.useMemo(
+    () =>
+      [...matches]
+        .filter((m) => m.match_date)
+        .sort((a, b) => (a.match_date ?? '').localeCompare(b.match_date ?? '')),
+    [matches],
+  );
+  if (ordered.length < 4) {
+    return (
+      <KpiTile className="text-center">
+        <p className="text-xs text-gray-500">
+          At least 4 dated matches required for the split.
+        </p>
+      </KpiTile>
+    );
+  }
+  const mid = Math.floor(ordered.length / 2);
+  const aRows = ordered.slice(0, mid);
+  const bRows = ordered.slice(mid);
+  const summary = (rows: MatchForRivals[]) => {
+    const wins = rows.filter((m) => m.goals_for > m.goals_against).length;
+    const draws = rows.filter((m) => m.goals_for === m.goals_against).length;
+    const losses = rows.length - wins - draws;
+    const gf = rows.reduce((s, m) => s + m.goals_for, 0);
+    const ga = rows.reduce((s, m) => s + m.goals_against, 0);
+    return {
+      played: rows.length,
+      wins, draws, losses,
+      gf, ga,
+      ppm: rows.length > 0 ? (wins * 3 + draws) / rows.length : 0,
+      winRate: rows.length > 0 ? (wins / rows.length) * 100 : 0,
+    };
+  };
+  const a = summary(aRows);
+  const b = summary(bRows);
+  const rows: Array<{ label: string; a: string; b: string; delta: number; invert?: boolean }> = [
+    { label: 'Win rate', a: `${a.winRate.toFixed(1)}%`, b: `${b.winRate.toFixed(1)}%`, delta: b.winRate - a.winRate },
+    { label: 'PPM', a: a.ppm.toFixed(2), b: b.ppm.toFixed(2), delta: b.ppm - a.ppm },
+    { label: 'Goals for', a: String(a.gf), b: String(b.gf), delta: b.gf - a.gf },
+    { label: 'Goals against', a: String(a.ga), b: String(b.ga), delta: b.ga - a.ga, invert: true },
+  ];
+  return (
+    <KpiTile noPadding className="overflow-hidden">
+      <div className="grid grid-cols-3 gap-2 px-3 py-2 border-b border-[#1f2030] text-[10px] uppercase tracking-widest text-gray-500 font-semibold">
+        <span>Metric</span>
+        <span className="text-center">1st half ({a.played})</span>
+        <span className="text-center">2nd half ({b.played})</span>
+      </div>
+      <ul className="divide-y divide-[#1f2030]">
+        {rows.map((r) => {
+          const trend = r.delta === 0 ? 'flat' : r.delta > 0 ? 'up' : 'down';
+          const positive = r.invert ? r.delta < 0 : r.delta > 0;
+          const negative = r.invert ? r.delta > 0 : r.delta < 0;
+          return (
+            <li
+              key={r.label}
+              className="grid grid-cols-3 items-center gap-2 px-3 py-2.5"
+            >
+              <span className="text-xs text-gray-400 font-semibold">{r.label}</span>
+              <span className="text-sm font-bold tabular-nums text-white text-center">{r.a}</span>
+              <span
+                className={
+                  'text-sm font-bold tabular-nums text-center ' +
+                  (positive
+                    ? 'team-text'
+                    : negative
+                      ? 'text-rose-400'
+                      : 'text-white')
+                }
+              >
+                {r.b}
+                {trend !== 'flat' && (
+                  <span className="text-[10px] ml-1">
+                    {trend === 'up' ? '▲' : '▼'}
+                  </span>
+                )}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+    </KpiTile>
+  );
+}
+
+/* ─── League analysis · xG vs actual (#33) ────────────────────────────── */
+
+function LeagueAnalysisSection({ matches }: { matches: MatchForRivals[] }) {
+  const withXg = matches.filter((m) => (m.xg ?? 0) > 0);
+  if (withXg.length === 0) {
+    return (
+      <KpiTile className="text-center">
+        <p className="text-xs text-gray-500">
+          Add xG values to compare against actual goals.
+        </p>
+      </KpiTile>
+    );
+  }
+  const totalXg = withXg.reduce((s, m) => s + (m.xg ?? 0), 0);
+  const totalGoals = withXg.reduce((s, m) => s + m.goals_for, 0);
+  const diff = totalGoals - totalXg;
+  const perMatch = diff / withXg.length;
+  const tone = diff > 0 ? 'team' : 'loss';
+  return (
+    <KpiTile>
+      <div className="grid grid-cols-3 gap-2 mb-3">
+        <Mini label="Total xG" value={totalXg.toFixed(2)} />
+        <Mini label="Goals" value={totalGoals} tone="team" />
+        <Mini
+          label="Δ vs xG"
+          value={`${diff >= 0 ? '+' : ''}${diff.toFixed(2)}`}
+          tone={tone}
+        />
+      </div>
+      <p className="text-[11px] text-gray-500">
+        {diff > 0 ? (
+          <>
+            Outperforming xG by{' '}
+            <span className="team-text font-bold">{perMatch.toFixed(2)}</span>{' '}
+            per match across {withXg.length} matches.
+          </>
+        ) : diff < 0 ? (
+          <>
+            Underperforming xG by{' '}
+            <span className="text-rose-400 font-bold">{(-perMatch).toFixed(2)}</span>{' '}
+            per match across {withXg.length} matches.
+          </>
+        ) : (
+          <>Goals matching expected output exactly across {withXg.length} matches.</>
+        )}
+      </p>
+    </KpiTile>
+  );
+}
+
+function Mini({
+  label,
+  value,
+  tone = 'default',
+}: {
+  label: string;
+  value: React.ReactNode;
+  tone?: 'default' | 'team' | 'loss';
+}) {
+  return (
+    <KpiTile className="text-center !p-2">
+      <p className="text-[9px] text-gray-500 uppercase tracking-widest">
+        {label}
+      </p>
+      <p
+        className={
+          'text-base font-bold tabular-nums mt-0.5 ' +
+          (tone === 'team'
+            ? 'team-text'
+            : tone === 'loss'
+              ? 'text-rose-400'
+              : 'text-white')
+        }
+      >
+        {value}
+      </p>
+    </KpiTile>
+  );
+}
+
+/* ─── Momentum / form (#41) ───────────────────────────────────────────── */
+
+function MomentumSection({ matches }: { matches: MatchForRivals[] }) {
+  const ordered = React.useMemo(
+    () =>
+      [...matches]
+        .filter((m) => m.match_date)
+        .sort((a, b) =>
+          (b.match_date ?? '').localeCompare(a.match_date ?? ''),
+        )
+        .slice(0, 5)
+        .reverse(),
+    [matches],
+  );
+  if (ordered.length === 0) {
+    return (
+      <KpiTile className="text-center">
+        <p className="text-xs text-gray-500">No dated matches yet.</p>
+      </KpiTile>
+    );
+  }
+  const wins = ordered.filter((m) => m.goals_for > m.goals_against).length;
+  const draws = ordered.filter((m) => m.goals_for === m.goals_against).length;
+  const pts = wins * 3 + draws;
+  return (
+    <KpiTile>
+      <div className="flex items-center justify-between mb-2">
+        <p className="text-[10px] text-gray-500 uppercase tracking-widest font-semibold">
+          Last {ordered.length}
+        </p>
+        <p className="text-sm font-bold tabular-nums team-text">
+          {pts} pts
+        </p>
+      </div>
+      <ul className="divide-y divide-[#1f2030]">
+        {ordered.map((m) => {
+          const result =
+            m.goals_for > m.goals_against
+              ? 'W'
+              : m.goals_for === m.goals_against
+                ? 'D'
+                : 'L';
+          const tone =
+            result === 'W'
+              ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/40'
+              : result === 'D'
+                ? 'bg-gray-500/15 text-gray-400 border-gray-500/40'
+                : 'bg-rose-500/15 text-rose-400 border-rose-500/40';
+          return (
+            <li
+              key={m.opponent + (m.match_date ?? '')}
+              className="flex items-center gap-3 py-2"
+            >
+              <span
+                className={
+                  'shrink-0 w-6 h-6 rounded-md border text-[11px] font-bold flex items-center justify-center ' +
+                  tone
+                }
+              >
+                {result}
+              </span>
+              <div className="flex-1 min-w-0">
+                <p className="text-sm text-white truncate">
+                  <span className="tabular-nums">
+                    {m.goals_for}–{m.goals_against}
+                  </span>{' '}
+                  {m.venue === 'home' ? 'vs' : '@'} {m.opponent}
+                </p>
+                <p className="text-[10px] text-gray-500 truncate">
+                  {m.competition}
+                </p>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </KpiTile>
+  );
+}
+
+/* ─── Goal contributions (#38) ────────────────────────────────────────── */
+
+function GoalContributionsSection({ players }: { players: PlayerForPosition[] }) {
+  const rows = players
+    .map((p) => ({
+      ...p,
+      contributions: p.goals + (p.assists ?? 0),
+    }))
+    .filter((p) => p.contributions > 0)
+    .sort((a, b) => b.contributions - a.contributions || b.goals - a.goals)
+    .slice(0, 10);
+  if (rows.length === 0) {
+    return (
+      <KpiTile className="text-center">
+        <p className="text-xs text-gray-500">
+          No goals or assists recorded yet.
+        </p>
+      </KpiTile>
+    );
+  }
+  const max = rows[0].contributions;
+  return (
+    <KpiTile noPadding className="overflow-hidden">
+      <ul className="divide-y divide-[#1f2030]">
+        {rows.map((p, i) => {
+          const pct = max > 0 ? (p.contributions / max) * 100 : 0;
+          return (
+            <li
+              key={p.name}
+              className="grid grid-cols-[18px_1fr_auto] items-center gap-3 px-3 py-2.5"
+            >
+              <span className="text-[11px] font-bold tabular-nums text-gray-500 text-right">
+                {i + 1}
+              </span>
+              <div className="min-w-0">
+                <p className="text-sm text-white font-semibold truncate">
+                  {p.name}
+                </p>
+                <div className="mt-1 h-1.5 bg-white/[0.04] rounded-full overflow-hidden">
+                  <div
+                    className="h-full team-bg rounded-full"
+                    style={{ width: `${pct}%` }}
+                  />
+                </div>
+                <p className="text-[10px] text-gray-500 tabular-nums mt-1">
+                  <span className="team-text font-bold">{p.goals}G</span> +{' '}
+                  {p.assists ?? 0}A
+                </p>
+              </div>
+              <span className="text-base font-bold tabular-nums team-text">
+                {p.contributions}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+    </KpiTile>
+  );
+}
+
+/* ─── Player milestones (#26) ─────────────────────────────────────────── */
+
+type PlayerMilestone = {
+  player: string;
+  label: string;
+  detail: string;
+  achieved: boolean;
+};
+
+function PlayerMilestonesSection({ players }: { players: PlayerForPosition[] }) {
+  const items: PlayerMilestone[] = [];
+  for (const p of players) {
+    const apps = p.matches_played ?? 0;
+    // Apps milestones
+    for (const target of [10, 25, 50]) {
+      if (apps >= target) {
+        items.push({
+          player: p.name,
+          label: `${target} apps`,
+          detail: `${apps} this season`,
+          achieved: true,
+        });
+        break;
+      }
+    }
+    // Goals milestones
+    for (const target of [5, 10, 20, 30, 50]) {
+      if (p.goals >= target) {
+        items.push({
+          player: p.name,
+          label: `${target} goals`,
+          detail: `${p.goals} this season`,
+          achieved: true,
+        });
+        break;
+      }
+    }
+    // Assists milestones
+    for (const target of [5, 10, 20]) {
+      if ((p.assists ?? 0) >= target) {
+        items.push({
+          player: p.name,
+          label: `${target} assists`,
+          detail: `${p.assists ?? 0} this season`,
+          achieved: true,
+        });
+        break;
+      }
+    }
+  }
+  // Sort by achievement size (use the numeric prefix of the label).
+  items.sort((a, b) => {
+    const an = parseInt(a.label, 10) || 0;
+    const bn = parseInt(b.label, 10) || 0;
+    return bn - an;
+  });
+  if (items.length === 0) {
+    return (
+      <KpiTile className="text-center">
+        <p className="text-xs text-gray-500">
+          No player has reached a milestone yet this season.
+        </p>
+      </KpiTile>
+    );
+  }
+  return (
+    <KpiTile noPadding className="overflow-hidden">
+      <ul className="divide-y divide-[#1f2030]">
+        {items.slice(0, 12).map((m, i) => (
+          <li
+            key={`${m.player}-${m.label}-${i}`}
+            className="flex items-center justify-between gap-3 px-3 py-2.5"
+          >
+            <div className="min-w-0">
+              <p className="text-sm text-white font-semibold truncate">
+                {m.player}
+              </p>
+              <p className="text-[10px] text-gray-500 truncate">{m.detail}</p>
+            </div>
+            <span className="text-xs font-bold uppercase tracking-widest team-text shrink-0">
+              {m.label}
+            </span>
+          </li>
+        ))}
       </ul>
     </KpiTile>
   );
