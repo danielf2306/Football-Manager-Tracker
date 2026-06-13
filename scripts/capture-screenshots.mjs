@@ -104,7 +104,9 @@ async function captureAll(page, themeTag) {
 
   await tab(page, 'Matches'); await shot(page, `matches-${themeTag}`);
   await step('open first match', async () => {
-    const row = page.locator('button, a').filter({ hasText: /vs|@/ }).first();
+    // Match cards are <button>s whose label includes the score, e.g. "2–1 vs …".
+    const row = page.getByRole('button').filter({ hasText: /\d+\s*[–-]\s*\d+/ }).first();
+    await row.waitFor({ state: 'visible', timeout: 4000 });
     await row.click({ timeout: 3000 });
     await settle(page, 900);
     await shot(page, `match-detail-${themeTag}`);
@@ -116,7 +118,9 @@ async function captureAll(page, themeTag) {
 
   await tab(page, 'Squad'); await shot(page, `squad-${themeTag}`);
   await step('open first player', async () => {
-    const row = page.locator('button').nth(1);
+    // Squad rows are <li role="button"> (not <button>).
+    const row = page.locator('li[role="button"]').first();
+    await row.waitFor({ state: 'visible', timeout: 4000 });
     await row.click({ timeout: 3000 });
     await settle(page, 900);
     await shot(page, `player-profile-${themeTag}`);
