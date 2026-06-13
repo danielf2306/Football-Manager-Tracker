@@ -257,6 +257,7 @@ export function CareerSummaryView({
   const [trophyKey, setTrophyKey] = React.useState<string | null>(null);
   const [stadiumName, setStadiumName] = React.useState<string | null>(null);
   const [transferView, setTransferView] = React.useState<TransferLedgerView | null>(null);
+  const [ppmSheetOpen, setPpmSheetOpen] = React.useState(false);
   const hofUrl = teamName
     ? `/api/hall-of-fame/${encodeURIComponent(teamName)}?saveId=${saveId}`
     : null;
@@ -327,6 +328,7 @@ export function CareerSummaryView({
         <LeaguePpmSection
           data={records.leaguePpm}
           onSelectSeason={onSelectSeason}
+          onOpenSheet={() => setPpmSheetOpen(true)}
         />
       )}
       {records?.byCompetition && records.byCompetition.length > 0 && (
@@ -427,6 +429,29 @@ export function CareerSummaryView({
         onClose={() => setTransferView(null)}
         onSelectPlayer={onSelectPlayer}
         onSelectSeason={onSelectSeason}
+      />
+      <StatPerSeasonSheet
+        open={ppmSheetOpen}
+        title="League PPM"
+        description={
+          records?.leaguePpm
+            ? `Career · ${records.leaguePpm.career_ppm.toFixed(2)}`
+            : 'Per-season values'
+        }
+        rows={(records?.leaguePpm?.seasons ?? [])
+          .filter((s) => s.league_matches > 0)
+          .sort((a, b) => b.league_ppm - a.league_ppm)
+          .map((s) => ({
+            key: s.season_id,
+            label: s.season_name,
+            sub: `${s.league_points} pts · ${s.league_matches} matches${s.league_name ? ` · ${s.league_name}` : ''}`,
+            value: s.league_ppm.toFixed(2),
+            highlight: true,
+            onSelect: onSelectSeason
+              ? () => onSelectSeason(s.season_id)
+              : undefined,
+          }))}
+        onClose={() => setPpmSheetOpen(false)}
       />
     </div>
   );
@@ -997,9 +1022,13 @@ function PlayerSearch({
 function LeaguePpmSection({
   data,
   onSelectSeason,
+  onOpenSheet,
 }: {
   data: NonNullable<CareerRecordsResponse['leaguePpm']>;
   onSelectSeason?: (seasonId: number) => void;
+  /** Tapping Career / Best / Worst tiles opens the per-season list,
+   *  consistent with how the Headline tiles behave. */
+  onOpenSheet?: () => void;
 }) {
   const [showAll, setShowAll] = React.useState(false);
 
@@ -1026,28 +1055,25 @@ function LeaguePpmSection({
         )}
       </div>
       <div className="grid grid-cols-3 gap-2 mb-2">
-        <PpmStat label="Career" value={data.career_ppm.toFixed(2)} tone="team" />
+        <PpmStat
+          label="Career"
+          value={data.career_ppm.toFixed(2)}
+          tone="team"
+          onClick={onOpenSheet}
+        />
         <PpmStat
           label="Best"
           value={data.best ? data.best.league_ppm.toFixed(2) : '–'}
           sub={data.best?.season_name}
           tone="team"
-          onClick={
-            data.best && onSelectSeason
-              ? () => onSelectSeason(data.best!.season_id)
-              : undefined
-          }
+          onClick={onOpenSheet}
         />
         <PpmStat
           label="Worst"
           value={data.worst ? data.worst.league_ppm.toFixed(2) : '–'}
           sub={data.worst?.season_name}
           tone="loss"
-          onClick={
-            data.worst && onSelectSeason
-              ? () => onSelectSeason(data.worst!.season_id)
-              : undefined
-          }
+          onClick={onOpenSheet}
         />
       </div>
       <p className="text-[10px] text-gray-500 uppercase tracking-widest mb-1.5">

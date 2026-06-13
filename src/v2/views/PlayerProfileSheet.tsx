@@ -109,17 +109,36 @@ export function PlayerProfileSheet({
           player && (
             <>
               <div className="flex items-center gap-3 min-w-0">
-                {player.shirtNumber != null ? (
-                  <ShirtNumber number={player.shirtNumber} size="md" tone="team" />
-                ) : (
-                  <span className="shrink-0 w-[26px] h-[26px] rounded-md bg-[#1f2030] text-[10px] text-gray-400 font-bold flex items-center justify-center">
-                    {player.position ?? '–'}
-                  </span>
-                )}
-                <div className="min-w-0">
-                  <SheetTitle>{player.name}</SheetTitle>
-                  <SheetDescription>{player.position ?? 'Position unknown'}</SheetDescription>
-                </div>
+                {(() => {
+                  // Career-Summary search hands us name-only stubs; the
+                  // fetched data.* has the canonical position + shirt
+                  // number once /api/players/:name/seasons returns. Prefer
+                  // the prop when it carries the value so the header
+                  // doesn't flicker, but fall through to the fetched copy
+                  // so "Position unknown" never appears for a player who
+                  // actually has one on file.
+                  const resolvedShirt =
+                    player.shirtNumber ??
+                    (data?.shirt_number != null ? data.shirt_number : undefined);
+                  const resolvedPosition = player.position ?? data?.position ?? null;
+                  return (
+                    <>
+                      {resolvedShirt != null ? (
+                        <ShirtNumber number={resolvedShirt} size="md" tone="team" />
+                      ) : (
+                        <span className="shrink-0 w-[26px] h-[26px] rounded-md bg-[#1f2030] text-[10px] text-gray-400 font-bold flex items-center justify-center">
+                          {resolvedPosition ?? '–'}
+                        </span>
+                      )}
+                      <div className="min-w-0">
+                        <SheetTitle>{player.name}</SheetTitle>
+                        <SheetDescription>
+                          {resolvedPosition ?? 'Position unknown'}
+                        </SheetDescription>
+                      </div>
+                    </>
+                  );
+                })()}
               </div>
               <div className="flex items-center gap-1.5 shrink-0">
                 {editable && (
