@@ -14,6 +14,7 @@ import { Statistics } from './Statistics';
 import { Records } from './Records';
 import { TeamProfileSheet } from './TeamProfileSheet';
 import { UploadStatsSheet } from './UploadStatsSheet';
+import { AddMatchSheet } from './AddMatchSheet';
 import { UploadLeagueTableSheet } from './UploadLeagueTableSheet';
 import { EditLeagueRowSheet } from './EditLeagueRowSheet';
 import { ConfirmDialog } from '@/src/components/ui/ConfirmDialog';
@@ -371,6 +372,7 @@ export function SaveScope({
 
   // Upload-stats sheet — opened from the FAB on the Matches tab.
   const [uploadOpen, setUploadOpen] = React.useState(false);
+  const [addMatchOpen, setAddMatchOpen] = React.useState(false);
   const [leagueUploadOpen, setLeagueUploadOpen] = React.useState(false);
   // Row-level edit + snapshot-level delete state for the standings.
   const [editingEntry, setEditingEntry] = React.useState<LeagueEntry | null>(null);
@@ -487,6 +489,8 @@ export function SaveScope({
             matches={stats?.matches ?? []}
             onSelect={setSelectedMatchId}
             onUpload={() => setUploadOpen(true)}
+            onAddManually={() => setAddMatchOpen(true)}
+            seasonId={activeSeasonId}
           />
         )}
         {tab === 'squad' && (
@@ -566,6 +570,16 @@ export function SaveScope({
           refetchStats();
           showToast({ tone: 'success', message: 'Matches added' });
         }}
+      />
+
+      <AddMatchSheet
+        open={addMatchOpen}
+        seasonId={activeSeasonId}
+        knownCompetitions={Array.from(
+          new Set(((stats?.matches as any[]) ?? []).map((m: any) => m.competition).filter(Boolean)),
+        )}
+        onClose={() => setAddMatchOpen(false)}
+        onAdded={refetchStats}
       />
 
       <UploadLeagueTableSheet
