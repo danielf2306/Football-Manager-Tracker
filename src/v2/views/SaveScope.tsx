@@ -17,6 +17,7 @@ import { EditLeagueRowSheet } from './EditLeagueRowSheet';
 import { ConfirmDialog } from '@/src/components/ui/ConfirmDialog';
 import { SeasonManagerSheet } from './SeasonManagerSheet';
 import { SeasonReviewSheet } from './SeasonReviewSheet';
+import { AchievementsSheet } from './AchievementsSheet';
 import { CompareSeasonsSheet } from './CompareSeasonsSheet';
 import { useToast } from '../hooks/ToastProvider';
 
@@ -173,6 +174,7 @@ export function SaveScope({
   const [compareOpen, setCompareOpen] = React.useState(false);
   // V9's Season Review recap — opened from the season picker ⋯ menu.
   const [reviewOpen, setReviewOpen] = React.useState(false);
+  const [achievementsOpen, setAchievementsOpen] = React.useState(false);
   const [activeSeasonId, setActiveSeasonId] = React.useState<number | null>(() =>
     readStoredSeason(activeSave.id)
   );
@@ -609,6 +611,7 @@ export function SaveScope({
         }}
         onCompare={() => setCompareOpen(true)}
         onReview={() => setReviewOpen(true)}
+        onAchievements={() => setAchievementsOpen(true)}
       />
 
       <CompareSeasonsSheet
@@ -624,6 +627,13 @@ export function SaveScope({
         seasonName={activeSeason?.name ?? null}
         onClose={() => setReviewOpen(false)}
         onSelectPlayer={handleSelectPlayerByName}
+      />
+
+      <AchievementsSheet
+        open={achievementsOpen}
+        seasonId={activeSeasonId}
+        seasonName={activeSeason?.name ?? null}
+        onClose={() => setAchievementsOpen(false)}
       />
     </>
   );
