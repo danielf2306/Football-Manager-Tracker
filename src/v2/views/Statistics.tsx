@@ -8,6 +8,7 @@ import {
   GoalPartnershipsSection,
   type PartnershipMatch,
 } from './GoalPartnershipsSection';
+import type { LeagueSnapshot } from './LeagueTableSection';
 import { LEAGUE_FORMATS } from '@/src/leagues';
 
 /* ──────────────────────────────────────────────────────────────────────────
@@ -117,6 +118,10 @@ export type StatisticsProps = {
   /** Season player stats — drives the Goals-by-position donut. */
   players?: PlayerForPosition[];
   shirtByName?: Record<string, number>;
+  /** League table snapshots — drive the new League Analysis zone breakdown. */
+  leagueSnapshots?: LeagueSnapshot[] | null;
+  /** Used to exclude the user's own row when defining zone membership. */
+  teamName?: string | null;
 };
 
 const BUCKET_ORDER: Array<keyof GoalTimingBuckets> = [
@@ -145,6 +150,7 @@ const STATS_SECTION_IDS = [
   'halfSeason',
   'leagueProjection',
   'leagueAnalysis',
+  'xgAnalysis',
   'momentum',
   'goalContributions',
   'playerMilestones',
@@ -203,6 +209,7 @@ const SECTION_TO_CATEGORY: Record<StatSectionId, StatCategoryId> = {
   halfSeason: 'streaksCat',
   leagueProjection: 'projectionsCat',
   leagueAnalysis: 'leagueAnalysisCat',
+  xgAnalysis: 'leagueAnalysisCat',
   momentum: 'analysisCat',
   goalContributions: 'playersCat',
   playerMilestones: 'playersCat',
@@ -225,6 +232,8 @@ export function Statistics({
   matchesWithGoals,
   players,
   shirtByName,
+  leagueSnapshots,
+  teamName,
 }: StatisticsProps) {
   const categoryGroup = useCollapseGroup('stats-categories', STAT_CATEGORY_IDS);
 
@@ -318,9 +327,19 @@ export function Statistics({
         </SectionBlock>
       ) : null,
     leagueAnalysis: () =>
+      matches && matches.length > 0 && leagueSnapshots && leagueSnapshots.length > 0 ? (
+        <SectionBlock title="League analysis" meta="by table zone">
+          <LeagueAnalysisSection
+            matches={matches}
+            snapshots={leagueSnapshots}
+            teamName={teamName ?? null}
+          />
+        </SectionBlock>
+      ) : null,
+    xgAnalysis: () =>
       matches && matches.length > 0 ? (
-        <SectionBlock title="League analysis" meta="xG vs actual">
-          <LeagueAnalysisSection matches={matches} />
+        <SectionBlock title="xG analysis" meta="xG vs actual">
+          <XgAnalysisSection matches={matches} />
         </SectionBlock>
       ) : null,
     momentum: () =>
@@ -2039,7 +2058,457 @@ function HalfSeasonComparisonSection({ matches }: { matches: MatchForRivals[] })
 
 /* ─── League analysis · xG vs actual (#33) ────────────────────────────── */
 
-function LeagueAnalysisSection({ matches }: { matches: MatchForRivals[] }) {
+/* ─── League Analysis (#39) ───────────────────────────────────────────
+   Breaks the user's league campaign down by table zone (top / middle /
+   bottom) using a chosen league-table snapshot as the source of truth.
+   Mirrors V9's "League Analysis" screen: matchday picker → zones →
+   per-zone summary + head-to-head list. */
+
+type ZoneId = 'top' | 'middle' | 'bottom';
+
+type ZoneAgg = {
+  matches: number;
+  wins: number;
+  draws: number;
+  losses: number;
+  goalsFor: number;
+  goalsAgainst: number;
+  perOpponent: Map<
+    string,
+    { wins: number; draws: number; losses: number; goalsFor: number; goalsAgainst: number }
+  >;
+};
+
+const EMPTY_AGG = (): ZoneAgg => ({
+  matches: 0,
+  wins: 0,
+  draws: 0,
+  losses: 0,
+  goalsFor: 0,
+  goalsAgainst: 0,
+  perOpponent: new Map(),
+});
+
+function LeagueAnalysisSection({
+  matches,
+  snapshots,
+  teamName,
+}: {
+  matches: MatchForRivals[];
+  snapshots: LeagueSnapshot[];
+  teamName: string | null;
+}) {
+  // The most-played competition is treated as "the league" — same
+  // heuristic the Dashboard uses for points / position.
+  const leagueName = React.useMemo(() => {
+    if (matches.length === 0) return null;
+    const counts = new Map<string, number>();
+    for (const m of matches) counts.set(m.competition, (counts.get(m.competition) ?? 0) + 1);
+    let best: string | null = null;
+    let max = 0;
+    for (const [c, n] of counts)
+      if (n > max) {
+        max = n;
+        best = c;
+      }
+    return best;
+  }, [matches]);
+
+  const leagueMatches = React.useMemo(
+    () => matches.filter((m) => m.competition === leagueName),
+    [matches, leagueName],
+  );
+
+  // Snapshots sorted by matchday (oldest → newest). Each becomes a pill.
+  const sortedSnapshots = React.useMemo(
+    () =>
+      [...snapshots].sort((a, b) => {
+        if (a.matches_played_at_upload !== b.matches_played_at_upload) {
+          return a.matches_played_at_upload - b.matches_played_at_upload;
+        }
+        return a.uploaded_at.localeCompare(b.uploaded_at);
+      }),
+    [snapshots],
+  );
+
+  const [selectedId, setSelectedId] = React.useState<number | null>(null);
+  const active =
+    sortedSnapshots.find((s) => s.id === selectedId) ??
+    sortedSnapshots[sortedSnapshots.length - 1] ??
+    null;
+
+  if (!active) {
+    return (
+      <KpiTile className="text-center">
+        <p className="text-xs text-gray-500">
+          Upload a league table to break the season down by zone.
+        </p>
+      </KpiTile>
+    );
+  }
+
+  // Define zones from the active snapshot. Top 6 / bottom 6 mirrors V9 on
+  // a 24-team league; we shrink to top/bottom 3 when the league is small
+  // so the middle zone isn't empty.
+  const { zoneByTeam, zoneSizes, zoneTeams } = React.useMemo(() => {
+    const sorted = [...active.entries].sort((a, b) => a.position - b.position);
+    const n = sorted.length;
+    const cut = n >= 14 ? 6 : Math.max(2, Math.floor(n / 4));
+    const zoneByTeam = new Map<string, ZoneId>();
+    const zoneTeams: Record<ZoneId, string[]> = { top: [], middle: [], bottom: [] };
+    sorted.forEach((entry, idx) => {
+      if (entry.team_name === teamName) return;
+      let zone: ZoneId;
+      if (idx < cut) zone = 'top';
+      else if (idx >= n - cut) zone = 'bottom';
+      else zone = 'middle';
+      zoneByTeam.set(entry.team_name, zone);
+      zoneTeams[zone].push(entry.team_name);
+    });
+    return {
+      zoneByTeam,
+      zoneSizes: {
+        top: zoneTeams.top.length,
+        middle: zoneTeams.middle.length,
+        bottom: zoneTeams.bottom.length,
+      },
+      zoneTeams,
+    };
+  }, [active, teamName]);
+
+  // Roll up the user's league matches against each zone.
+  const zones = React.useMemo(() => {
+    const agg: Record<ZoneId, ZoneAgg> = {
+      top: EMPTY_AGG(),
+      middle: EMPTY_AGG(),
+      bottom: EMPTY_AGG(),
+    };
+    for (const m of leagueMatches) {
+      const zone = zoneByTeam.get(m.opponent);
+      if (!zone) continue;
+      const a = agg[zone];
+      a.matches++;
+      a.goalsFor += m.goals_for;
+      a.goalsAgainst += m.goals_against;
+      if (m.goals_for > m.goals_against) a.wins++;
+      else if (m.goals_for === m.goals_against) a.draws++;
+      else a.losses++;
+      const cur =
+        a.perOpponent.get(m.opponent) ??
+        { wins: 0, draws: 0, losses: 0, goalsFor: 0, goalsAgainst: 0 };
+      cur.goalsFor += m.goals_for;
+      cur.goalsAgainst += m.goals_against;
+      if (m.goals_for > m.goals_against) cur.wins++;
+      else if (m.goals_for === m.goals_against) cur.draws++;
+      else cur.losses++;
+      a.perOpponent.set(m.opponent, cur);
+    }
+    return agg;
+  }, [leagueMatches, zoneByTeam]);
+
+  const overall = React.useMemo(() => {
+    let w = 0;
+    let d = 0;
+    let l = 0;
+    let gf = 0;
+    let ga = 0;
+    for (const m of leagueMatches) {
+      gf += m.goals_for;
+      ga += m.goals_against;
+      if (m.goals_for > m.goals_against) w++;
+      else if (m.goals_for === m.goals_against) d++;
+      else l++;
+    }
+    const pts = w * 3 + d;
+    const played = w + d + l;
+    return {
+      wins: w,
+      draws: d,
+      losses: l,
+      goalsFor: gf,
+      goalsAgainst: ga,
+      goalDifference: gf - ga,
+      points: pts,
+      played,
+      ppm: played > 0 ? pts / played : 0,
+    };
+  }, [leagueMatches]);
+
+  const userTeamName = teamName ?? null;
+  // PTS deduction from the active snapshot (e.g. -6 in V9 example).
+  const deduction = React.useMemo(() => {
+    const me = active.entries.find(
+      (e) => e.is_user_team === 1 || e.team_name === userTeamName,
+    );
+    return me?.points_deduction ?? 0;
+  }, [active, userTeamName]);
+
+  const totalLeagueTeams = active.entries.length;
+  const sectionHeader = `${leagueName ?? 'League'} · zones defined by matchday ${active.matches_played_at_upload}`;
+
+  return (
+    <div className="space-y-3">
+      {/* Snapshot picker */}
+      <div className="flex flex-wrap gap-1.5">
+        {sortedSnapshots.map((s) => {
+          const isActive = s.id === active.id;
+          return (
+            <button
+              key={s.id}
+              type="button"
+              onClick={() => setSelectedId(s.id)}
+              className={
+                'px-2.5 py-1 rounded-full text-[11px] font-semibold tabular-nums border transition-colors ' +
+                (isActive
+                  ? 'team-bg-soft team-border team-text'
+                  : 'bg-[#0a0a15] border-[#1f2030] text-gray-400 hover:text-white hover:border-[#2a2a3a]')
+              }
+            >
+              {s.matches_played_at_upload}M
+            </button>
+          );
+        })}
+      </div>
+      <p className="text-[10px] text-gray-500 uppercase tracking-widest">
+        {sectionHeader}
+      </p>
+
+      {/* Overall summary */}
+      <div className="grid grid-cols-3 gap-2">
+        <Mini label="W-D-L" value={`${overall.wins}-${overall.draws}-${overall.losses}`} />
+        <Mini label="GF:GA" value={`${overall.goalsFor}:${overall.goalsAgainst}`} />
+        <Mini
+          label="GD"
+          value={`${overall.goalDifference >= 0 ? '+' : ''}${overall.goalDifference}`}
+          tone={overall.goalDifference >= 0 ? 'team' : 'loss'}
+        />
+        <Mini label="PTS" value={overall.points} tone="team" />
+        <Mini
+          label="Deduction"
+          value={deduction !== 0 ? deduction : '—'}
+          tone={deduction < 0 ? 'loss' : 'default'}
+        />
+        <Mini label="PPM" value={overall.ppm.toFixed(2)} />
+      </div>
+
+      {/* Zone PPM comparison bars */}
+      <KpiTile>
+        <ul className="space-y-1.5">
+          <ZoneBar label="Overall" ppm={overall.ppm} max={3} tone="team" />
+          <ZoneBar label="vs Top" ppm={zonePpm(zones.top)} max={3} tone="top" />
+          <ZoneBar label="vs Middle" ppm={zonePpm(zones.middle)} max={3} tone="middle" />
+          <ZoneBar label="vs Bottom" ppm={zonePpm(zones.bottom)} max={3} tone="bottom" />
+        </ul>
+      </KpiTile>
+
+      {/* Per-zone cards */}
+      <ZoneCard
+        id="top"
+        title="Top"
+        emoji="🏆"
+        accent="border-l-amber-500/60"
+        range={`(1–${zoneSizes.top})`}
+        zoneSize={zoneSizes.top}
+        totalTeams={totalLeagueTeams}
+        agg={zones.top}
+        overallPpm={overall.ppm}
+        teams={zoneTeams.top}
+      />
+      <ZoneCard
+        id="middle"
+        title="Middle"
+        emoji="📊"
+        accent="border-l-sky-500/60"
+        range={`(${zoneSizes.top + 1}–${zoneSizes.top + zoneSizes.middle})`}
+        zoneSize={zoneSizes.middle}
+        totalTeams={totalLeagueTeams}
+        agg={zones.middle}
+        overallPpm={overall.ppm}
+        teams={zoneTeams.middle}
+      />
+      <ZoneCard
+        id="bottom"
+        title="Bottom"
+        emoji="📉"
+        accent="border-l-rose-500/60"
+        range={`(${zoneSizes.top + zoneSizes.middle + 1}–${totalLeagueTeams})`}
+        zoneSize={zoneSizes.bottom}
+        totalTeams={totalLeagueTeams}
+        agg={zones.bottom}
+        overallPpm={overall.ppm}
+        teams={zoneTeams.bottom}
+      />
+    </div>
+  );
+}
+
+function zonePpm(agg: ZoneAgg): number {
+  if (agg.matches === 0) return 0;
+  return (agg.wins * 3 + agg.draws) / agg.matches;
+}
+
+function ZoneBar({
+  label,
+  ppm,
+  max,
+  tone,
+}: {
+  label: string;
+  ppm: number;
+  max: number;
+  tone: 'team' | 'top' | 'middle' | 'bottom';
+}) {
+  const widthPct = Math.min(100, (ppm / max) * 100);
+  const toneClass =
+    tone === 'team'
+      ? 'team-bg'
+      : tone === 'top'
+        ? 'bg-amber-500'
+        : tone === 'middle'
+          ? 'bg-sky-500'
+          : 'bg-rose-500';
+  return (
+    <li className="flex items-center gap-2">
+      <span className="text-[10px] text-gray-400 w-20">{label}</span>
+      <div className="flex-1 h-5 bg-[#0a0a15] rounded overflow-hidden">
+        <div
+          className={`h-full ${toneClass} transition-[width]`}
+          style={{ width: `${widthPct}%` }}
+        />
+      </div>
+      <span className="text-xs w-12 text-right tabular-nums font-bold text-white">
+        {ppm.toFixed(2)}
+      </span>
+    </li>
+  );
+}
+
+function ZoneCard({
+  title,
+  emoji,
+  accent,
+  range,
+  zoneSize,
+  agg,
+  overallPpm,
+  teams,
+}: {
+  id: ZoneId;
+  title: string;
+  emoji: string;
+  accent: string;
+  range: string;
+  zoneSize: number;
+  totalTeams: number;
+  agg: ZoneAgg;
+  overallPpm: number;
+  teams: string[];
+}) {
+  if (zoneSize === 0) return null;
+  const ppm = zonePpm(agg);
+  const delta = ppm - overallPpm;
+  return (
+    <KpiTile className={`!p-0 overflow-hidden border-l-4 ${accent}`}>
+      <div className="p-3 space-y-2">
+        <div className="flex items-center justify-between gap-2">
+          <p className="text-sm font-semibold text-white flex items-center gap-1.5">
+            <span aria-hidden="true">{emoji}</span>
+            {title}
+            <span className="text-[10px] text-gray-500 font-normal">{range}</span>
+          </p>
+          <p className="text-[10px] text-gray-500 tabular-nums">
+            {zoneSize} {zoneSize === 1 ? 'club' : 'clubs'} · {agg.matches} played
+          </p>
+        </div>
+
+        <div className="grid grid-cols-4 gap-2">
+          <Mini label="W-D-L" value={`${agg.wins}-${agg.draws}-${agg.losses}`} />
+          <Mini label="GF:GA" value={`${agg.goalsFor}:${agg.goalsAgainst}`} />
+          <Mini
+            label="GD"
+            value={`${agg.goalsFor - agg.goalsAgainst >= 0 ? '+' : ''}${agg.goalsFor - agg.goalsAgainst}`}
+            tone={agg.goalsFor - agg.goalsAgainst >= 0 ? 'team' : 'loss'}
+          />
+          <Mini label="PTS" value={agg.wins * 3 + agg.draws} tone="team" />
+        </div>
+
+        <div className="flex items-center gap-2">
+          <span className="text-[10px] text-gray-400 w-12">PPM</span>
+          <div className="flex-1 h-4 bg-[#0a0a15] rounded overflow-hidden">
+            <div
+              className="h-full team-bg"
+              style={{ width: `${Math.min(100, (ppm / 3) * 100)}%` }}
+            />
+          </div>
+          <span className="text-xs tabular-nums font-bold text-white w-12 text-right">
+            {ppm.toFixed(2)}
+          </span>
+          <span
+            className={
+              'text-[10px] tabular-nums px-1.5 py-0.5 rounded ' +
+              (delta > 0
+                ? 'text-emerald-400 bg-emerald-500/10'
+                : delta < 0
+                  ? 'text-rose-400 bg-rose-500/10'
+                  : 'text-gray-500 bg-[#0a0a15]')
+            }
+          >
+            {delta >= 0 ? '+' : ''}
+            {delta.toFixed(2)}
+          </span>
+        </div>
+
+        {/* Head-to-head per opponent in this zone (only those we've played
+            at least once — silent on the rest). */}
+        {agg.perOpponent.size > 0 && (
+          <div>
+            <p className="text-[10px] uppercase tracking-widest text-gray-500 mt-2 mb-1">
+              Head-to-head
+            </p>
+            <ul className="divide-y divide-[#1f2030]">
+              {teams
+                .map((t) => ({ team: t, rec: agg.perOpponent.get(t) }))
+                .filter(
+                  (
+                    e,
+                  ): e is {
+                    team: string;
+                    rec: {
+                      wins: number;
+                      draws: number;
+                      losses: number;
+                      goalsFor: number;
+                      goalsAgainst: number;
+                    };
+                  } => Boolean(e.rec),
+                )
+                .map(({ team, rec }) => (
+                  <li
+                    key={team}
+                    className="flex items-center justify-between gap-2 py-1.5"
+                  >
+                    <span className="text-xs text-white truncate">{team}</span>
+                    <span className="text-[11px] tabular-nums font-semibold flex items-center gap-2 shrink-0">
+                      <span className="text-emerald-400">{rec.wins}</span>
+                      <span className="text-gray-500">-</span>
+                      <span className="text-gray-300">{rec.draws}</span>
+                      <span className="text-gray-500">-</span>
+                      <span className="text-rose-400">{rec.losses}</span>
+                      <span className="text-gray-500 w-12 text-right">
+                        {rec.goalsFor}:{rec.goalsAgainst}
+                      </span>
+                    </span>
+                  </li>
+                ))}
+            </ul>
+          </div>
+        )}
+      </div>
+    </KpiTile>
+  );
+}
+
+function XgAnalysisSection({ matches }: { matches: MatchForRivals[] }) {
   const withXg = matches.filter((m) => (m.xg ?? 0) > 0);
   if (withXg.length === 0) {
     return (
@@ -2269,19 +2738,6 @@ type PlayerMilestone = {
 function PlayerMilestonesSection({ players }: { players: PlayerForPosition[] }) {
   const items: PlayerMilestone[] = [];
   for (const p of players) {
-    const apps = p.matches_played ?? 0;
-    // Apps milestones
-    for (const target of [10, 25, 50]) {
-      if (apps >= target) {
-        items.push({
-          player: p.name,
-          label: `${target} apps`,
-          detail: `${apps} this season`,
-          achieved: true,
-        });
-        break;
-      }
-    }
     // Goals milestones
     for (const target of [5, 10, 20, 30, 50]) {
       if (p.goals >= target) {
