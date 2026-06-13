@@ -1,6 +1,4 @@
 import * as React from 'react';
-import { LabelTiny } from '@/src/components/ui/LabelTiny';
-import { cn } from '@/src/lib/utils';
 import type { HomeMode } from '../hooks/useHomeMode';
 
 /* ──────────────────────────────────────────────────────────────────────────
@@ -32,27 +30,23 @@ export function HomeHero({
 }: HomeHeroProps) {
   const isAllStats = mode === 'all-stats';
   return (
-    <section
-      className="relative overflow-hidden rounded-2xl border team-border p-3 md:p-4 mb-4"
-      style={{
-        background:
-          'radial-gradient(circle at 20% 0%, var(--team-soft) 0%, transparent 55%), linear-gradient(135deg, var(--team-soft) 0%, transparent 60%)',
-      }}
-    >
+    <section className="mb-4" style={{ fontFamily: 'var(--font-sans)' }}>
       <div className="flex items-center gap-3">
         <div
-          className="shrink-0 w-10 h-10 md:w-12 md:h-12 rounded-xl team-bg-soft team-border border flex items-center justify-center team-text text-sm md:text-base font-bold tracking-wide"
+          className="fmx-exp shrink-0 w-[38px] h-[38px] md:w-[42px] md:h-[42px] rounded-xl grid place-items-center text-[13px] font-extrabold"
+          style={{
+            background: 'linear-gradient(150deg, var(--accent), var(--accent-deep))',
+            color: 'var(--on-accent)',
+            boxShadow: '0 6px 16px -6px var(--accent)',
+          }}
         >
           {initials}
         </div>
         <div className="flex-1 min-w-0">
-          <LabelTiny tone="team">
-            {isAllStats ? 'All-time records' : 'Active season'}
-          </LabelTiny>
-          <h2 className="text-sm md:text-base font-bold text-white truncate leading-tight">
+          <h2 className="text-[16px] font-bold truncate leading-tight" style={{ color: 'var(--ink)' }}>
             {clubName}
           </h2>
-          <p className="text-[11px] text-gray-500 truncate mt-0.5">
+          <p className="text-[11.5px] font-medium truncate mt-0.5" style={{ color: 'var(--ink-3)' }}>
             {isAllStats ? allStatsSub ?? '—' : seasonSub ?? '—'}
           </p>
         </div>
@@ -61,20 +55,11 @@ export function HomeHero({
       <div
         role="tablist"
         aria-label="Home view"
-        className="mt-3 grid grid-cols-2 gap-1 p-1 rounded-xl bg-black/30 team-border border"
+        className="mt-3 flex gap-0.5 p-[3px] rounded-[11px]"
+        style={{ background: 'var(--surface-2)', border: '1px solid var(--line-soft)' }}
       >
-        <ToggleButton
-          active={mode === 'season'}
-          onClick={() => onModeChange('season')}
-          label="Season"
-          icon="📅"
-        />
-        <ToggleButton
-          active={mode === 'all-stats'}
-          onClick={() => onModeChange('all-stats')}
-          label="All stats"
-          icon="🌐"
-        />
+        <ToggleButton active={mode === 'season'} onClick={() => onModeChange('season')} label="Season" />
+        <ToggleButton active={mode === 'all-stats'} onClick={() => onModeChange('all-stats')} label="All stats" />
       </div>
     </section>
   );
@@ -84,12 +69,10 @@ function ToggleButton({
   active,
   onClick,
   label,
-  icon,
 }: {
   active: boolean;
   onClick: () => void;
   label: string;
-  icon: string;
 }) {
   return (
     <button
@@ -97,16 +80,13 @@ function ToggleButton({
       role="tab"
       aria-selected={active}
       onClick={onClick}
-      className={cn(
-        'flex items-center justify-center gap-2 py-2 rounded-lg text-xs font-bold transition-colors',
+      className="flex-1 py-[7px] rounded-lg text-[12.5px] font-semibold transition-colors"
+      style={
         active
-          ? 'team-bg-soft team-text team-border border'
-          : 'text-gray-400 hover:text-white',
-      )}
+          ? { background: 'var(--surface-3)', color: 'var(--ink)', boxShadow: '0 1px 2px rgba(0,0,0,.25)' }
+          : { background: 'transparent', color: 'var(--ink-3)' }
+      }
     >
-      <span aria-hidden="true" className="text-sm">
-        {icon}
-      </span>
       {label}
     </button>
   );
