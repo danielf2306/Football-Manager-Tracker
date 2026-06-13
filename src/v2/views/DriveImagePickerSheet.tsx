@@ -182,7 +182,7 @@ export function DriveImagePickerSheet({
       }
     >
       <div className="p-4 space-y-4">
-        {status === undefined ? (
+        {!status ? (
           <p className="text-center text-[11px] text-gray-500 py-6">
             Checking…
           </p>
