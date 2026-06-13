@@ -1,0 +1,137 @@
+import * as React from 'react';
+import { useFetch } from '../hooks/useFetch';
+
+/* ──────────────────────────────────────────────────────────────────────────
+   MissingDataBadge — V9-style top-bar alert.
+
+   Shows a red "!" with a count badge whenever the save has active (non-
+   retired) players that appear in matches but are missing their position,
+   shirt number, birth date, or transfer history. Clicking opens a popover
+   list; clicking a player in the popover fires `onSelectPlayer` so the
+   parent can open the EditPlayerSheet for them.
+   ────────────────────────────────────────────────────────────────────── */
+
+export type MissingDataPlayer = {
+  id: number;
+  name: string;
+  position: string | null;
+  shirt_number: number | null;
+  birth_date: string | null;
+  apps: number;
+  goals: number;
+  assists: number;
+  transfer_count: number;
+  missing: Array<'position' | 'shirt' | 'birthDate' | 'transfers'>;
+};
+
+const TAG_LABEL: Record<MissingDataPlayer['missing'][number], string> = {
+  position: 'No Pos',
+  shirt: 'No #',
+  birthDate: 'No DOB',
+  transfers: 'No Transfer',
+};
+
+export function MissingDataBadge({
+  saveId,
+  onSelectPlayer,
+}: {
+  saveId: number;
+  onSelectPlayer: (player: { id: number; name: string; position: string | null }) => void;
+}) {
+  const { data, refetch } = useFetch<{ players: MissingDataPlayer[] }>(
+    `/api/saves/${saveId}/players-missing-data`,
+  );
+  const [open, setOpen] = React.useState(false);
+  const players = data?.players ?? [];
+
+  // Refetch whenever the popover opens so an edit that just closed the
+  // sheet immediately reflects in the count.
+  React.useEffect(() => {
+    if (open) refetch();
+  }, [open, refetch]);
+
+  if (players.length === 0) return null;
+
+  return (
+    <div className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-label={`${players.length} players missing data`}
+        title={`${players.length} players missing position, shirt #, birth date, or transfer history`}
+        className="shrink-0 relative w-8 h-8 md:w-9 md:h-9 rounded-lg bg-rose-500/10 border border-rose-500/40 text-rose-300 hover:text-white hover:bg-rose-500/20 flex items-center justify-center font-bold"
+      >
+        !
+        <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-rose-500 text-white text-[9px] font-bold flex items-center justify-center tabular-nums">
+          {players.length > 99 ? '99+' : players.length}
+        </span>
+      </button>
+
+      {open && (
+        <>
+          {/* Backdrop to close on outside click. */}
+          <div
+            className="fixed inset-0 z-40"
+            onClick={() => setOpen(false)}
+            aria-hidden="true"
+          />
+          <div
+            role="dialog"
+            aria-label="Players missing data"
+            className="absolute right-0 mt-2 z-50 w-80 max-w-[92vw] max-h-[70vh] overflow-hidden rounded-2xl bg-[#12121c] border border-rose-500/30 shadow-2xl shadow-black/60"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-4 py-3 border-b border-[#1f2030] flex items-center justify-between">
+              <p className="text-sm font-bold text-rose-300">
+                Missing data · {players.length}
+              </p>
+              <button
+                type="button"
+                onClick={() => setOpen(false)}
+                aria-label="Close"
+                className="text-gray-500 hover:text-white text-base leading-none"
+              >
+                ✕
+              </button>
+            </div>
+            <ul className="overflow-y-auto max-h-[60vh] divide-y divide-[#1f2030]">
+              {players.map((p) => (
+                <li key={p.id}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onSelectPlayer({
+                        id: p.id,
+                        name: p.name,
+                        position: p.position,
+                      });
+                      setOpen(false);
+                    }}
+                    className="w-full px-4 py-2.5 flex items-center justify-between gap-2 hover:bg-[#1a1a26] text-left"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm text-white truncate">{p.name}</p>
+                      <p className="text-[10px] text-gray-500 tabular-nums">
+                        {p.apps} apps · {p.goals}G {p.assists}A
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap gap-1 justify-end shrink-0">
+                      {p.missing.map((m) => (
+                        <span
+                          key={m}
+                          className="text-[9px] uppercase tracking-wider font-semibold text-rose-300 bg-rose-500/15 border border-rose-500/30 rounded px-1.5 py-0.5"
+                        >
+                          {TAG_LABEL[m]}
+                        </span>
+                      ))}
+                    </div>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}

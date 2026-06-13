@@ -39,6 +39,9 @@ export type NavShellProps = {
   onBackToHome: () => void;
   /** Opens the app-wide Settings sheet — owned by AppV2. */
   onOpenSettings?: () => void;
+  /** Optional buttons rendered in the header just before the Settings cog
+   *  (e.g. missing-data badge, match-count anomaly badge). */
+  headerActions?: React.ReactNode;
   children: React.ReactNode;
 };
 
@@ -50,6 +53,7 @@ export function NavShell({
   onTabChange,
   onBackToHome,
   onOpenSettings,
+  headerActions,
   children,
 }: NavShellProps) {
   return (
@@ -81,6 +85,7 @@ export function NavShell({
           {pickers && (
             <div className="hidden md:flex items-center gap-2">{pickers}</div>
           )}
+          {headerActions}
           {onOpenSettings && (
             <button
               type="button"
