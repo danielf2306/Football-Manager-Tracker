@@ -159,6 +159,61 @@ const STATS_SECTION_IDS = [
   'stadiums',
 ] as const;
 
+type StatSectionId = (typeof STATS_SECTION_IDS)[number];
+
+/* ─── Category grouping (mirrors V9's SECTION_CATEGORIES) ──────────────
+   Each Statistics section belongs to one of seven themed categories,
+   matching V9's classification so the same mental model carries across
+   versions. Transfers is its own sheet in V10, so it's not represented
+   here. */
+type StatCategoryId =
+  | 'leagueAnalysisCat'
+  | 'playersCat'
+  | 'analysisCat'
+  | 'streaksCat'
+  | 'projectionsCat'
+  | 'lineupCat'
+  | 'rivalsCat';
+
+const STAT_CATEGORIES: ReadonlyArray<{
+  id: StatCategoryId;
+  label: string;
+  emoji: string;
+}> = [
+  { id: 'leagueAnalysisCat', label: 'League Analysis', emoji: '📈' },
+  { id: 'playersCat', label: 'Players', emoji: '👤' },
+  { id: 'analysisCat', label: 'Match Analysis', emoji: '📊' },
+  { id: 'streaksCat', label: 'Streaks & Records', emoji: '🔥' },
+  { id: 'projectionsCat', label: 'Projections', emoji: '📐' },
+  { id: 'lineupCat', label: 'Lineup & Partnerships', emoji: '🤝' },
+  { id: 'rivalsCat', label: 'Rivals', emoji: '⚔️' },
+];
+
+const STAT_CATEGORY_IDS = STAT_CATEGORIES.map((c) => c.id);
+
+const SECTION_TO_CATEGORY: Record<StatSectionId, StatCategoryId> = {
+  homeAway: 'analysisCat',
+  perfMonth: 'analysisCat',
+  goalsByPosition: 'lineupCat',
+  timing: 'analysisCat',
+  attack: 'analysisCat',
+  defence: 'analysisCat',
+  timeline: 'streaksCat',
+  milestones: 'streaksCat',
+  halfSeason: 'streaksCat',
+  leagueProjection: 'projectionsCat',
+  leagueAnalysis: 'leagueAnalysisCat',
+  momentum: 'analysisCat',
+  goalContributions: 'playersCat',
+  playerMilestones: 'playersCat',
+  dominance: 'streaksCat',
+  impact: 'playersCat',
+  rivalManager: 'rivalsCat',
+  partnerships: 'lineupCat',
+  rivals: 'rivalsCat',
+  stadiums: 'analysisCat',
+};
+
 export function Statistics({
   teamStats,
   goalTiming,
@@ -171,7 +226,19 @@ export function Statistics({
   players,
   shirtByName,
 }: StatisticsProps) {
-  const group = useCollapseGroup('stats', STATS_SECTION_IDS);
+  const sectionGroup = useCollapseGroup('stats', STATS_SECTION_IDS);
+  const categoryGroup = useCollapseGroup('stats-categories', STAT_CATEGORY_IDS);
+
+  // Expand-all / collapse-all should act on both layers — otherwise the
+  // user clicks "Expand all" and still has to open every category by hand.
+  const expandAll = React.useCallback(() => {
+    categoryGroup.expandAll();
+    sectionGroup.expandAll();
+  }, [categoryGroup, sectionGroup]);
+  const collapseAll = React.useCallback(() => {
+    categoryGroup.collapseAll();
+    sectionGroup.collapseAll();
+  }, [categoryGroup, sectionGroup]);
 
   if (!teamStats || teamStats.matches_played === 0) {
     return (
@@ -191,6 +258,228 @@ export function Statistics({
     ? BUCKET_ORDER.reduce((sum, b) => sum + (goalTiming[b] ?? 0), 0)
     : 0;
 
+  // Build one renderer per section that knows its own visibility predicate
+  // and produces a CollapsibleSection node. Grouping by category then
+  // becomes a flat lookup — no JSX duplication across categories.
+  const sectionRenderers: Record<StatSectionId, () => React.ReactNode> = {
+    homeAway: () =>
+      matches && matches.length > 0 ? (
+        <CollapsibleSection
+          title="Home vs Away"
+          open={sectionGroup.isOpen('homeAway')}
+          onToggle={() => sectionGroup.toggle('homeAway')}
+        >
+          <HomeAwaySection matches={matches} />
+        </CollapsibleSection>
+      ) : null,
+    perfMonth: () =>
+      matches && matches.length > 0 ? (
+        <CollapsibleSection
+          title="Performance by month"
+          meta={`${countMonths(matches)} ${countMonths(matches) === 1 ? 'month' : 'months'}`}
+          open={sectionGroup.isOpen('perfMonth')}
+          onToggle={() => sectionGroup.toggle('perfMonth')}
+        >
+          <PerformanceByMonthSection matches={matches} />
+        </CollapsibleSection>
+      ) : null,
+    goalsByPosition: () =>
+      players && players.some((p) => p.goals > 0) ? (
+        <CollapsibleSection
+          title="Goals by position"
+          meta={`${players.reduce((s, p) => s + p.goals, 0)} scored`}
+          open={sectionGroup.isOpen('goalsByPosition')}
+          onToggle={() => sectionGroup.toggle('goalsByPosition')}
+        >
+          <GoalsByPositionSection players={players} />
+        </CollapsibleSection>
+      ) : null,
+    timing: () =>
+      goalTiming && goalsTotal > 0 ? (
+        <CollapsibleSection
+          title="Goal timing"
+          meta={`${goalsTotal} goals`}
+          open={sectionGroup.isOpen('timing')}
+          onToggle={() => sectionGroup.toggle('timing')}
+        >
+          <GoalTimingChart timing={goalTiming} />
+        </CollapsibleSection>
+      ) : null,
+    attack: () => (
+      <CollapsibleSection
+        title="Attack & build-up"
+        open={sectionGroup.isOpen('attack')}
+        onToggle={() => sectionGroup.toggle('attack')}
+      >
+        <AttackPanel teamStats={teamStats} />
+      </CollapsibleSection>
+    ),
+    defence: () => (
+      <CollapsibleSection
+        title="Defence & discipline"
+        open={sectionGroup.isOpen('defence')}
+        onToggle={() => sectionGroup.toggle('defence')}
+      >
+        <DefencePanel teamStats={teamStats} />
+      </CollapsibleSection>
+    ),
+    timeline: () =>
+      matches && matches.length > 0 ? (
+        <CollapsibleSection
+          title="Season timeline"
+          meta={`${matches.filter((m) => m.match_date).length} dated`}
+          open={sectionGroup.isOpen('timeline')}
+          onToggle={() => sectionGroup.toggle('timeline')}
+        >
+          <SeasonTimelineSection matches={matches} />
+        </CollapsibleSection>
+      ) : null,
+    milestones: () =>
+      matches && matches.length > 0 ? (
+        <CollapsibleSection
+          title="Season milestones"
+          open={sectionGroup.isOpen('milestones')}
+          onToggle={() => sectionGroup.toggle('milestones')}
+        >
+          <SeasonMilestonesSection matches={matches} players={players ?? []} />
+        </CollapsibleSection>
+      ) : null,
+    halfSeason: () =>
+      matches && matches.length >= 4 ? (
+        <CollapsibleSection
+          title="Half-season comparison"
+          open={sectionGroup.isOpen('halfSeason')}
+          onToggle={() => sectionGroup.toggle('halfSeason')}
+        >
+          <HalfSeasonComparisonSection matches={matches} />
+        </CollapsibleSection>
+      ) : null,
+    leagueProjection: () =>
+      matches && matches.length > 0 ? (
+        <CollapsibleSection
+          title="League projection"
+          open={sectionGroup.isOpen('leagueProjection')}
+          onToggle={() => sectionGroup.toggle('leagueProjection')}
+        >
+          <LeagueProjectionSection matches={matches} />
+        </CollapsibleSection>
+      ) : null,
+    leagueAnalysis: () =>
+      matches && matches.length > 0 ? (
+        <CollapsibleSection
+          title="League analysis"
+          meta="xG vs actual"
+          open={sectionGroup.isOpen('leagueAnalysis')}
+          onToggle={() => sectionGroup.toggle('leagueAnalysis')}
+        >
+          <LeagueAnalysisSection matches={matches} />
+        </CollapsibleSection>
+      ) : null,
+    momentum: () =>
+      matches && matches.length > 0 ? (
+        <CollapsibleSection
+          title="Momentum"
+          meta="last 5 matches"
+          open={sectionGroup.isOpen('momentum')}
+          onToggle={() => sectionGroup.toggle('momentum')}
+        >
+          <MomentumSection matches={matches} />
+        </CollapsibleSection>
+      ) : null,
+    goalContributions: () =>
+      players && players.length > 0 ? (
+        <CollapsibleSection
+          title="Goal contributions"
+          meta="G + A"
+          open={sectionGroup.isOpen('goalContributions')}
+          onToggle={() => sectionGroup.toggle('goalContributions')}
+        >
+          <GoalContributionsSection players={players} />
+        </CollapsibleSection>
+      ) : null,
+    playerMilestones: () =>
+      players && players.length > 0 ? (
+        <CollapsibleSection
+          title="Player milestones"
+          meta="this season"
+          open={sectionGroup.isOpen('playerMilestones')}
+          onToggle={() => sectionGroup.toggle('playerMilestones')}
+        >
+          <PlayerMilestonesSection players={players} />
+        </CollapsibleSection>
+      ) : null,
+    dominance: () =>
+      matches && matches.length > 0 ? (
+        <CollapsibleSection
+          title="Dominance index"
+          open={sectionGroup.isOpen('dominance')}
+          onToggle={() => sectionGroup.toggle('dominance')}
+        >
+          <DominanceIndexSection matches={matches} />
+        </CollapsibleSection>
+      ) : null,
+    impact: () =>
+      players && players.length > 0 && matches && matches.length > 0 ? (
+        <CollapsibleSection
+          title="Impact score"
+          open={sectionGroup.isOpen('impact')}
+          onToggle={() => sectionGroup.toggle('impact')}
+        >
+          <ImpactScoreSection players={players} matches={matches} />
+        </CollapsibleSection>
+      ) : null,
+    rivalManager: () =>
+      matches && matches.some((m) => m.opponent_manager) ? (
+        <CollapsibleSection
+          title="Rival managers"
+          open={sectionGroup.isOpen('rivalManager')}
+          onToggle={() => sectionGroup.toggle('rivalManager')}
+        >
+          <RivalManagerSection matches={matches} />
+        </CollapsibleSection>
+      ) : null,
+    partnerships: () =>
+      matchesWithGoals && matchesWithGoals.length > 0 ? (
+        <CollapsibleSection
+          title="Goal partnerships"
+          open={sectionGroup.isOpen('partnerships')}
+          onToggle={() => sectionGroup.toggle('partnerships')}
+        >
+          <GoalPartnershipsSection
+            matches={matchesWithGoals}
+            shirtByName={shirtByName}
+          />
+        </CollapsibleSection>
+      ) : null,
+    rivals: () =>
+      matches && matches.length > 0 ? (
+        <CollapsibleSection
+          title="Rivals"
+          meta={`${countOpponents(matches)} faced`}
+          open={sectionGroup.isOpen('rivals')}
+          onToggle={() => sectionGroup.toggle('rivals')}
+        >
+          <RivalsSection matches={matches} />
+        </CollapsibleSection>
+      ) : null,
+    stadiums: () =>
+      stadiumStats && stadiumStats.length > 0 ? (
+        <CollapsibleSection
+          title="Stadiums"
+          meta={`${stadiumStats.length} visited`}
+          open={sectionGroup.isOpen('stadiums')}
+          onToggle={() => sectionGroup.toggle('stadiums')}
+        >
+          <StadiumsSection
+            stadiums={stadiumStats}
+            fortress={fortress ?? null}
+            mostGoalsStadium={mostGoalsStadium ?? null}
+            mostCSStadium={mostCSStadium ?? null}
+          />
+        </CollapsibleSection>
+      ) : null,
+  };
+
   return (
     <div className="max-w-6xl mx-auto px-3 md:px-6 py-4 md:py-6 space-y-4 md:space-y-5">
       {/* Headline metrics: always visible — never collapsible. They're
@@ -200,225 +489,81 @@ export function Statistics({
         <HeadlineRow teamStats={teamStats} />
       </section>
 
-      <CollapseControls
-        onExpandAll={group.expandAll}
-        onCollapseAll={group.collapseAll}
-      />
+      <CollapseControls onExpandAll={expandAll} onCollapseAll={collapseAll} />
 
-      {matches && matches.length > 0 && (
-        <CollapsibleSection
-          title="Home vs Away"
-          open={group.isOpen('homeAway')}
-          onToggle={() => group.toggle('homeAway')}
-        >
-          <HomeAwaySection matches={matches} />
-        </CollapsibleSection>
-      )}
-
-      {matches && matches.length > 0 && (
-        <CollapsibleSection
-          title="Performance by month"
-          meta={`${countMonths(matches)} ${countMonths(matches) === 1 ? 'month' : 'months'}`}
-          open={group.isOpen('perfMonth')}
-          onToggle={() => group.toggle('perfMonth')}
-        >
-          <PerformanceByMonthSection matches={matches} />
-        </CollapsibleSection>
-      )}
-
-      {players && players.some((p) => p.goals > 0) && (
-        <CollapsibleSection
-          title="Goals by position"
-          meta={`${players.reduce((s, p) => s + p.goals, 0)} scored`}
-          open={group.isOpen('goalsByPosition')}
-          onToggle={() => group.toggle('goalsByPosition')}
-        >
-          <GoalsByPositionSection players={players} />
-        </CollapsibleSection>
-      )}
-
-      {goalTiming && goalsTotal > 0 && (
-        <CollapsibleSection
-          title="Goal timing"
-          meta={`${goalsTotal} goals`}
-          open={group.isOpen('timing')}
-          onToggle={() => group.toggle('timing')}
-        >
-          <GoalTimingChart timing={goalTiming} />
-        </CollapsibleSection>
-      )}
-
-      <CollapsibleSection
-        title="Attack & build-up"
-        open={group.isOpen('attack')}
-        onToggle={() => group.toggle('attack')}
-      >
-        <AttackPanel teamStats={teamStats} />
-      </CollapsibleSection>
-
-      <CollapsibleSection
-        title="Defence & discipline"
-        open={group.isOpen('defence')}
-        onToggle={() => group.toggle('defence')}
-      >
-        <DefencePanel teamStats={teamStats} />
-      </CollapsibleSection>
-
-      {matches && matches.length > 0 && (
-        <CollapsibleSection
-          title="Season timeline"
-          meta={`${matches.filter((m) => m.match_date).length} dated`}
-          open={group.isOpen('timeline')}
-          onToggle={() => group.toggle('timeline')}
-        >
-          <SeasonTimelineSection matches={matches} />
-        </CollapsibleSection>
-      )}
-
-      {matches && matches.length > 0 && (
-        <CollapsibleSection
-          title="Season milestones"
-          open={group.isOpen('milestones')}
-          onToggle={() => group.toggle('milestones')}
-        >
-          <SeasonMilestonesSection matches={matches} players={players ?? []} />
-        </CollapsibleSection>
-      )}
-
-      {matches && matches.length >= 4 && (
-        <CollapsibleSection
-          title="Half-season comparison"
-          open={group.isOpen('halfSeason')}
-          onToggle={() => group.toggle('halfSeason')}
-        >
-          <HalfSeasonComparisonSection matches={matches} />
-        </CollapsibleSection>
-      )}
-
-      {matches && matches.length > 0 && (
-        <CollapsibleSection
-          title="League projection"
-          open={group.isOpen('leagueProjection')}
-          onToggle={() => group.toggle('leagueProjection')}
-        >
-          <LeagueProjectionSection matches={matches} />
-        </CollapsibleSection>
-      )}
-
-      {matches && matches.length > 0 && (
-        <CollapsibleSection
-          title="League analysis"
-          meta="xG vs actual"
-          open={group.isOpen('leagueAnalysis')}
-          onToggle={() => group.toggle('leagueAnalysis')}
-        >
-          <LeagueAnalysisSection matches={matches} />
-        </CollapsibleSection>
-      )}
-
-      {matches && matches.length > 0 && (
-        <CollapsibleSection
-          title="Momentum"
-          meta="last 5 matches"
-          open={group.isOpen('momentum')}
-          onToggle={() => group.toggle('momentum')}
-        >
-          <MomentumSection matches={matches} />
-        </CollapsibleSection>
-      )}
-
-      {players && players.length > 0 && (
-        <CollapsibleSection
-          title="Goal contributions"
-          meta="G + A"
-          open={group.isOpen('goalContributions')}
-          onToggle={() => group.toggle('goalContributions')}
-        >
-          <GoalContributionsSection players={players} />
-        </CollapsibleSection>
-      )}
-
-      {players && players.length > 0 && (
-        <CollapsibleSection
-          title="Player milestones"
-          meta="this season"
-          open={group.isOpen('playerMilestones')}
-          onToggle={() => group.toggle('playerMilestones')}
-        >
-          <PlayerMilestonesSection players={players} />
-        </CollapsibleSection>
-      )}
-
-      {matches && matches.length > 0 && (
-        <CollapsibleSection
-          title="Dominance index"
-          open={group.isOpen('dominance')}
-          onToggle={() => group.toggle('dominance')}
-        >
-          <DominanceIndexSection matches={matches} />
-        </CollapsibleSection>
-      )}
-
-      {players && players.length > 0 && matches && matches.length > 0 && (
-        <CollapsibleSection
-          title="Impact score"
-          open={group.isOpen('impact')}
-          onToggle={() => group.toggle('impact')}
-        >
-          <ImpactScoreSection players={players} matches={matches} />
-        </CollapsibleSection>
-      )}
-
-      {matches && matches.some((m) => m.opponent_manager) && (
-        <CollapsibleSection
-          title="Rival managers"
-          open={group.isOpen('rivalManager')}
-          onToggle={() => group.toggle('rivalManager')}
-        >
-          <RivalManagerSection matches={matches} />
-        </CollapsibleSection>
-      )}
-
-      {matchesWithGoals && matchesWithGoals.length > 0 && (
-        <CollapsibleSection
-          title="Goal partnerships"
-          open={group.isOpen('partnerships')}
-          onToggle={() => group.toggle('partnerships')}
-        >
-          <GoalPartnershipsSection
-            matches={matchesWithGoals}
-            shirtByName={shirtByName}
-          />
-        </CollapsibleSection>
-      )}
-
-      {matches && matches.length > 0 && (
-        <CollapsibleSection
-          title="Rivals"
-          meta={`${countOpponents(matches)} faced`}
-          open={group.isOpen('rivals')}
-          onToggle={() => group.toggle('rivals')}
-        >
-          <RivalsSection matches={matches} />
-        </CollapsibleSection>
-      )}
-
-      {stadiumStats && stadiumStats.length > 0 && (
-        <CollapsibleSection
-          title="Stadiums"
-          meta={`${stadiumStats.length} visited`}
-          open={group.isOpen('stadiums')}
-          onToggle={() => group.toggle('stadiums')}
-        >
-          <StadiumsSection
-            stadiums={stadiumStats}
-            fortress={fortress ?? null}
-            mostGoalsStadium={mostGoalsStadium ?? null}
-            mostCSStadium={mostCSStadium ?? null}
-          />
-        </CollapsibleSection>
-      )}
+      {STAT_CATEGORIES.map((cat) => {
+        const sectionIds = STATS_SECTION_IDS.filter(
+          (s) => SECTION_TO_CATEGORY[s] === cat.id,
+        );
+        const nodes = sectionIds
+          .map((id) => ({ id, node: sectionRenderers[id]() }))
+          .filter((entry): entry is { id: StatSectionId; node: React.ReactNode } =>
+            Boolean(entry.node),
+          );
+        if (nodes.length === 0) return null;
+        const open = categoryGroup.isOpen(cat.id);
+        return (
+          <section key={cat.id}>
+            <CategoryHeader
+              emoji={cat.emoji}
+              label={cat.label}
+              count={nodes.length}
+              open={open}
+              onToggle={() => categoryGroup.toggle(cat.id)}
+            />
+            {open && (
+              <div className="mt-3 space-y-4 md:space-y-5">
+                {nodes.map(({ id, node }) => (
+                  <React.Fragment key={id}>{node}</React.Fragment>
+                ))}
+              </div>
+            )}
+          </section>
+        );
+      })}
     </div>
+  );
+}
+
+/* ─── Category header (mirrors V9's category row) ─────────────────────── */
+
+function CategoryHeader({
+  emoji,
+  label,
+  count,
+  open,
+  onToggle,
+}: {
+  emoji: string;
+  label: string;
+  count: number;
+  open: boolean;
+  onToggle: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onToggle}
+      aria-expanded={open}
+      className="flex items-center justify-between w-full px-4 py-3 rounded-2xl border border-[#1f2030] bg-[#12121c] hover:border-[#2a2a3a] transition-colors select-none"
+    >
+      <span className="flex items-center gap-2 text-sm font-semibold text-white">
+        <span aria-hidden="true">{emoji}</span>
+        {label}
+        <span className="text-[10px] text-gray-500 bg-[#0a0a15] px-2 py-0.5 rounded-full tabular-nums">
+          {count}
+        </span>
+      </span>
+      <span
+        aria-hidden="true"
+        className={
+          'text-gray-400 text-xs transition-transform duration-150 ' +
+          (open ? 'rotate-180' : '')
+        }
+      >
+        ▾
+      </span>
+    </button>
   );
 }
 
