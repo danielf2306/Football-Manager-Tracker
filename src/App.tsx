@@ -2197,7 +2197,7 @@ export default function App() {
   const [homeLeaderboardTab, setHomeLeaderboardTab] = useState<'goals' | 'assists' | 'rated' | 'apps'>('goals');
 
   // Section layout reorder
-  const DEFAULT_SECTION_ORDER = ['section-totals', 'section-last-match', 'section-matches', 'section-advanced-stats', 'section-player-search', 'section-top-scorers', 'section-contributions', 'section-position-charts', 'section-streaks', 'section-ratings', 'section-momentum-form', 'section-home-away', 'section-home-away-detail', 'section-stadium-stats', 'section-goals-timing', 'section-partnerships', 'section-impact', 'section-perf-month', 'section-milestones', 'section-rival-manager', 'section-rival-teams', 'section-clutch-players', 'section-timeline', 'section-projection', 'section-team-profile', 'section-dominance', 'section-half-season', 'section-league-table', 'section-league-analysis', 'section-appearances', 'section-player-milestones', 'section-transfers', 'section-upload'];
+  const DEFAULT_SECTION_ORDER = ['section-totals', 'section-last-match', 'section-matches', 'section-advanced-stats', 'section-player-search', 'section-top-scorers', 'section-contributions', 'section-position-charts', 'section-streaks', 'section-ratings', 'section-ratings-histogram', 'section-hot-players', 'section-power-rankings', 'section-momentum-form', 'section-home-away', 'section-home-away-detail', 'section-tactical-dna', 'section-stadium-stats', 'section-goals-timing', 'section-partnerships', 'section-impact', 'section-perf-month', 'section-milestones', 'section-rival-manager', 'section-rival-teams', 'section-clutch-players', 'section-timeline', 'section-projection', 'section-team-profile', 'section-dominance', 'section-half-season', 'section-league-table', 'section-league-analysis', 'section-appearances', 'section-player-milestones', 'section-transfers', 'section-upload'];
   const [sectionOrder, setSectionOrder] = useState<string[]>(() => {
     try {
       const saved = localStorage.getItem('fm-section-order');
@@ -2309,6 +2309,10 @@ export default function App() {
     'section-position-charts': 'Goals by Position',
     'section-streaks': 'Active Streaks',
     'section-ratings': 'Player Ratings',
+    'section-ratings-histogram': 'Ratings Distribution',
+    'section-hot-players': 'Hot Players',
+    'section-power-rankings': 'Power Rankings',
+    'section-tactical-dna': 'Tactical DNA',
     'section-momentum-form': 'Momentum / Form',
     'section-home-away': 'Home vs Away',
     'section-home-away-detail': 'Home / Away Details',
@@ -2363,8 +2367,8 @@ export default function App() {
   const ALWAYS_VISIBLE_SECTIONS = new Set(['section-totals', 'section-last-match', 'section-matches', 'section-advanced-stats', 'section-league-table', 'section-upload']);
   const SECTION_CATEGORIES: { id: string; label: string; emoji: string; sections: string[] }[] = [
     { id: 'cat-league-analysis', label: 'League Analysis', emoji: '📈', sections: ['section-league-analysis'] },
-    { id: 'cat-players', label: 'Players', emoji: '👤', sections: ['section-top-scorers', 'section-contributions', 'section-ratings', 'section-appearances', 'section-player-milestones', 'section-clutch-players', 'section-impact'] },
-    { id: 'cat-analysis', label: 'Match Analysis', emoji: '📊', sections: ['section-home-away', 'section-home-away-detail', 'section-stadium-stats', 'section-goals-timing', 'section-perf-month', 'section-momentum-form'] },
+    { id: 'cat-players', label: 'Players', emoji: '👤', sections: ['section-top-scorers', 'section-contributions', 'section-ratings', 'section-ratings-histogram', 'section-hot-players', 'section-power-rankings', 'section-appearances', 'section-player-milestones', 'section-clutch-players', 'section-impact'] },
+    { id: 'cat-analysis', label: 'Match Analysis', emoji: '📊', sections: ['section-home-away', 'section-home-away-detail', 'section-tactical-dna', 'section-stadium-stats', 'section-goals-timing', 'section-perf-month', 'section-momentum-form'] },
     { id: 'cat-streaks', label: 'Streaks & Records', emoji: '🔥', sections: ['section-streaks', 'section-milestones', 'section-timeline', 'section-dominance', 'section-half-season'] },
     { id: 'cat-projections', label: 'Projections', emoji: '📐', sections: ['section-projection', 'section-team-profile'] },
     { id: 'cat-lineup', label: 'Lineup & Partnerships', emoji: '🤝', sections: ['section-position-charts', 'section-partnerships'] },
@@ -2850,6 +2854,8 @@ export default function App() {
       } catch (_) {}
       // Fetch clutch players for this season
       fetchClutchPlayers({ seasonId, competition });
+      // Fetch power rankings so the inline Statistics section can render
+      fetchPowerRankings(seasonId);
     } catch (error) {
       console.error('Failed to fetch stats:', error);
     }
@@ -3386,11 +3392,12 @@ export default function App() {
   };
 
   // Fetch Power Rankings
-  const fetchPowerRankings = async () => {
-    if (!selectedSeason) return;
+  const fetchPowerRankings = async (seasonIdOverride?: number) => {
+    const sid = seasonIdOverride ?? selectedSeason?.id;
+    if (!sid) return;
     setLoadingPowerRankings(true);
     try {
-      const res = await fetch(`/api/seasons/${selectedSeason.id}/power-rankings`);
+      const res = await fetch(`/api/seasons/${sid}/power-rankings`);
       const data = await res.json();
       setPowerRankingsData(data);
     } catch (e) { console.error('Failed to fetch power rankings:', e); }
@@ -14612,6 +14619,220 @@ export default function App() {
               );
             })()}
 
+            {/* Ratings Distribution (histogram) */}
+            {isSectionVisible('section-ratings-histogram') && matches.some(m => (m.player_stats || []).some(ps => (ps.rating || 0) > 0)) && (() => {
+              const ratings: number[] = [];
+              matches.forEach(m => (m.player_stats || []).forEach(ps => { if (ps.rating && ps.rating > 0) ratings.push(ps.rating); }));
+              if (ratings.length === 0) return null;
+              const buckets = [
+                { label: '<6.0', min: -Infinity, max: 6.0, rep: 5 },
+                { label: '6.0–6.4', min: 6.0, max: 6.5, rep: 6 },
+                { label: '6.5–6.9', min: 6.5, max: 7.0, rep: 6 },
+                { label: '7.0–7.4', min: 7.0, max: 7.5, rep: 7 },
+                { label: '7.5–7.9', min: 7.5, max: 8.0, rep: 7 },
+                { label: '8.0–8.4', min: 8.0, max: 8.5, rep: 8 },
+                { label: '8.5+', min: 8.5, max: Infinity, rep: 9 },
+              ];
+              const data = buckets.map(b => ({ label: b.label, count: ratings.filter(r => r >= b.min && r < b.max).length, color: getRatingHex(b.rep) }));
+              const sorted = [...ratings].sort((a, b) => a - b);
+              const avg = ratings.reduce((s, r) => s + r, 0) / ratings.length;
+              const median = sorted.length % 2 ? sorted[(sorted.length - 1) / 2] : (sorted[sorted.length / 2 - 1] + sorted[sorted.length / 2]) / 2;
+              const pctAbove7 = Math.round((ratings.filter(r => r >= 7).length / ratings.length) * 100);
+              return (
+                <div id="section-ratings-histogram" style={sectionStyle('section-ratings-histogram')} className="bg-[#12121c] rounded-2xl border border-gray-800 overflow-hidden shadow-lg shadow-black/30">
+                  <div className="px-5 py-3 border-b border-gray-800 flex items-center justify-between">
+                    <span className="flex items-center gap-2">
+                      <BarChart3 className="w-5 h-5" style={{ color: theme.primary }} />
+                      <h3 className="text-lg font-bold text-white">Ratings Distribution</h3>
+                    </span>
+                    <span className="text-[10px] text-gray-500">{ratings.length} ratings</span>
+                  </div>
+                  <div className="p-2 sm:p-4">
+                    <div className="grid grid-cols-3 gap-2 mb-3">
+                      <div className="bg-[#0a0a15] border border-gray-800 rounded-xl p-2.5 text-center">
+                        <p className="text-[10px] text-gray-500 uppercase font-semibold tracking-wider">Average</p>
+                        <p className={cn("text-lg font-black", getRatingColor(avg))}>{avg.toFixed(2)}</p>
+                      </div>
+                      <div className="bg-[#0a0a15] border border-gray-800 rounded-xl p-2.5 text-center">
+                        <p className="text-[10px] text-gray-500 uppercase font-semibold tracking-wider">Median</p>
+                        <p className={cn("text-lg font-black", getRatingColor(median))}>{median.toFixed(2)}</p>
+                      </div>
+                      <div className="bg-[#0a0a15] border border-gray-800 rounded-xl p-2.5 text-center">
+                        <p className="text-[10px] text-gray-500 uppercase font-semibold tracking-wider">≥ 7.0</p>
+                        <p className="text-lg font-black text-emerald-400">{pctAbove7}%</p>
+                      </div>
+                    </div>
+                    <div className="h-56">
+                      <ResponsiveContainer width="100%" height="100%">
+                        <BarChart data={data} margin={{ top: 10, right: 5, left: -25, bottom: 5 }}>
+                          <CartesianGrid strokeDasharray="3 3" stroke={chartGrid} vertical={false} />
+                          <XAxis dataKey="label" tick={{ fill: chartAxisFill, fontSize: 10 }} axisLine={{ stroke: '#374151' }} tickLine={false} interval={0} />
+                          <YAxis tick={{ fill: chartAxisFill, fontSize: 11 }} axisLine={false} tickLine={false} allowDecimals={false} />
+                          <RechartsTooltip
+                            cursor={{ fill: 'rgba(255,255,255,0.04)' }}
+                            contentStyle={{ ...chartTooltipStyle, borderRadius: '12px', padding: '8px 12px' }}
+                            formatter={(value: any) => [`${value} ratings`, 'Count']}
+                          />
+                          <Bar dataKey="count" radius={[4, 4, 0, 0]}>
+                            {data.map((d, i) => <Cell key={i} fill={d.color} />)}
+                          </Bar>
+                        </BarChart>
+                      </ResponsiveContainer>
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
+
+            {/* Hot Players (preview → full modal) */}
+            {isSectionVisible('section-hot-players') && matches.length > 0 && (() => {
+              const sortedMatches = [...matches].sort((a, b) => new Date(b.match_date).getTime() - new Date(a.match_date).getTime());
+              const last5 = sortedMatches.slice(0, 5);
+              const playerMap: Record<string, { name: string; ratings: number[]; goals: number; assists: number; matchesWithContribution: number; position?: string | null }> = {};
+              last5.forEach(m => {
+                (m.player_stats || []).forEach(ps => {
+                  if (!playerMap[ps.name]) playerMap[ps.name] = { name: ps.name, ratings: [], goals: 0, assists: 0, matchesWithContribution: 0, position: null };
+                  const entry = playerMap[ps.name];
+                  if (ps.rating && ps.rating > 0) entry.ratings.push(ps.rating);
+                  entry.goals += ps.goals || 0;
+                  entry.assists += ps.assists || 0;
+                  if ((ps.goals || 0) > 0 || (ps.assists || 0) > 0) entry.matchesWithContribution++;
+                });
+              });
+              playerStats.forEach(ps => { if (playerMap[ps.name]) playerMap[ps.name].position = ps.position; });
+              const hotPlayers = Object.values(playerMap).filter(p => {
+                const avgRating = p.ratings.length > 0 ? p.ratings.reduce((a, b) => a + b, 0) / p.ratings.length : 0;
+                return avgRating >= 7.0 || p.matchesWithContribution >= 3;
+              }).map(p => {
+                const avgRating = p.ratings.length > 0 ? +(p.ratings.reduce((a, b) => a + b, 0) / p.ratings.length).toFixed(1) : 0;
+                const heatScore = (avgRating * 10) + (p.goals * 5) + (p.assists * 3);
+                return { ...p, avgRating, heatScore: +heatScore.toFixed(1) };
+              }).sort((a, b) => b.heatScore - a.heatScore);
+              if (hotPlayers.length === 0) return null;
+              return (
+                <div id="section-hot-players" style={sectionStyle('section-hot-players')} className="bg-[#12121c] rounded-2xl border border-gray-800 overflow-hidden shadow-lg shadow-black/30">
+                  <div className="px-5 py-3 border-b border-gray-800 flex items-center justify-between">
+                    <span className="flex items-center gap-2">
+                      <Flame className="w-5 h-5 text-orange-400" />
+                      <h3 className="text-lg font-bold text-white">Hot Players</h3>
+                    </span>
+                    <button onClick={() => setShowHotPlayers(true)} className="text-xs font-medium px-3 py-1 rounded-lg border border-gray-700 text-gray-300 hover:bg-gray-800 transition-colors">View All</button>
+                  </div>
+                  <p className="px-5 pt-2 text-[10px] text-gray-500">Form over the last {last5.length} matches</p>
+                  <div className="divide-y divide-gray-800/50">
+                    {hotPlayers.slice(0, 5).map((player, idx) => (
+                      <button key={player.name} className="w-full px-4 py-2.5 flex items-center gap-3 hover:bg-gray-800/30 transition-colors text-left" onClick={() => navigateToPlayer(player.name)}>
+                        <span className="w-6 flex justify-center flex-shrink-0">{idx < 3 ? <Flame className="w-4 h-4 text-orange-400" /> : <span className="text-xs font-bold text-gray-600">{idx + 1}</span>}</span>
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center gap-2">
+                            <span className="text-sm font-medium text-white truncate">{player.name}</span>
+                            {player.position && (
+                              <span className="text-[10px] px-1.5 py-0.5 rounded font-bold" style={{ backgroundColor: (POSITION_COLORS[player.position] || '#6b7280') + '20', color: POSITION_COLORS[player.position] || '#6b7280' }}>{POSITION_LABELS[player.position] || player.position}</span>
+                            )}
+                          </div>
+                          <span className="text-[10px] text-gray-500">
+                            <span className={cn("font-bold", getRatingColor(player.avgRating))}>{player.avgRating}</span> avg
+                            <span className="text-gray-600 mx-1">·</span>
+                            <span className="text-emerald-400 font-bold">{player.goals}G</span> <span className="text-blue-400 font-bold">{player.assists}A</span>
+                          </span>
+                        </div>
+                        <span className="text-sm font-black text-orange-400 flex-shrink-0">{player.heatScore}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              );
+            })()}
+
+            {/* Power Rankings (preview → full modal) */}
+            {isSectionVisible('section-power-rankings') && powerRankingsData?.rankings?.length > 0 && (() => {
+              const rankings = powerRankingsData.rankings as any[];
+              return (
+                <div id="section-power-rankings" style={sectionStyle('section-power-rankings')} className="bg-[#12121c] rounded-2xl border border-gray-800 overflow-hidden shadow-lg shadow-black/30">
+                  <div className="px-5 py-3 border-b border-gray-800 flex items-center justify-between">
+                    <span className="flex items-center gap-2">
+                      <TrendingUp className="w-5 h-5" style={{ color: theme.primary }} />
+                      <h3 className="text-lg font-bold text-white">Power Rankings</h3>
+                    </span>
+                    <button onClick={() => setShowPowerRankings(true)} className="text-xs font-medium px-3 py-1 rounded-lg border border-gray-700 text-gray-300 hover:bg-gray-800 transition-colors">View All</button>
+                  </div>
+                  <p className="px-5 pt-2 text-[10px] text-gray-500">Last 5 matches form vs season average</p>
+                  <div className="divide-y divide-gray-800/50">
+                    {rankings.slice(0, 5).map((player: any, idx: number) => (
+                      <button key={player.playerId} className="w-full px-4 py-2.5 flex items-center gap-3 hover:bg-gray-800/30 transition-colors text-left" onClick={() => navigateToPlayer(player.name)}>
+                        <span className={cn("w-5 text-center font-bold text-xs flex-shrink-0", idx === 0 ? 'text-amber-400' : idx === 1 ? 'text-gray-300' : idx === 2 ? 'text-amber-700' : 'text-gray-600')}>{idx + 1}</span>
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center gap-2">
+                            <span className="text-sm font-medium text-white truncate">{player.name}</span>
+                            <span className={cn('text-[10px] font-bold px-1.5 py-0.5 rounded', player.trend === 'rising' ? 'bg-emerald-500/20 text-emerald-400' : player.trend === 'falling' ? 'bg-rose-500/20 text-rose-400' : 'bg-gray-700/50 text-gray-400')}>
+                              {player.trend === 'rising' ? '▲' : player.trend === 'falling' ? '▼' : '●'}
+                            </span>
+                          </div>
+                          <span className="text-[10px] text-gray-500">
+                            Recent <span className={cn("font-bold", getRatingColor(Number(player.recentAvgRating)))}>{player.recentAvgRating}</span>
+                            <span className="text-gray-600 mx-1">·</span>
+                            <span className="text-emerald-400 font-bold">{player.recentGoals}G</span> <span className="text-blue-400 font-bold">{player.recentAssists}A</span> in last 5
+                          </span>
+                        </div>
+                        <span className="text-sm font-black flex-shrink-0" style={{ color: theme.primary }}>{player.powerScore}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              );
+            })()}
+
+            {/* Tactical DNA (summary → full modal) */}
+            {isSectionVisible('section-tactical-dna') && matches.length > 0 && (() => {
+              const possMatches = matches.filter(m => m.possession > 0);
+              const avgPossession = possMatches.length > 0 ? +(possMatches.reduce((acc, m) => acc + m.possession, 0) / possMatches.length).toFixed(1) : 0;
+              const playingStyle = avgPossession > 55 ? 'Dominant' : avgPossession >= 45 ? 'Balanced' : 'Counter-Attack';
+              const styleColor = playingStyle === 'Dominant' ? '#10b981' : playingStyle === 'Balanced' ? '#f59e0b' : '#ef4444';
+              const homeMatches = matches.filter(m => m.venue === 'home' || m.venue === 'Home');
+              const awayMatches = matches.filter(m => m.venue === 'away' || m.venue === 'Away');
+              const rec = (ms: typeof matches) => ({ w: ms.filter(m => m.goals_for > m.goals_against).length, d: ms.filter(m => m.goals_for === m.goals_against).length, l: ms.filter(m => m.goals_for < m.goals_against).length });
+              const homeR = rec(homeMatches); const awayR = rec(awayMatches);
+              return (
+                <div id="section-tactical-dna" style={sectionStyle('section-tactical-dna')} className="bg-[#12121c] rounded-2xl border border-gray-800 overflow-hidden shadow-lg shadow-black/30">
+                  <div className="px-5 py-3 border-b border-gray-800 flex items-center justify-between">
+                    <span className="flex items-center gap-2">
+                      <Activity className="w-5 h-5" style={{ color: '#a855f7' }} />
+                      <h3 className="text-lg font-bold text-white">Tactical DNA</h3>
+                    </span>
+                    <button onClick={() => setShowTacticalDNA(true)} className="text-xs font-medium px-3 py-1 rounded-lg border border-gray-700 text-gray-300 hover:bg-gray-800 transition-colors">View Full</button>
+                  </div>
+                  <div className="p-4 space-y-3">
+                    {avgPossession > 0 && (
+                      <div className="bg-[#0a0a15] border border-gray-800 rounded-xl p-3">
+                        <p className="text-[10px] text-gray-500 uppercase font-semibold tracking-wider mb-2">Playing Style</p>
+                        <div className="flex items-center gap-3">
+                          <div className="text-xl font-black" style={{ color: styleColor }}>{playingStyle}</div>
+                          <div className="text-xs text-gray-400">{avgPossession}% avg possession</div>
+                        </div>
+                        <div className="mt-2 w-full bg-gray-800 rounded-full h-2 overflow-hidden">
+                          <div className="h-full rounded-full" style={{ width: `${avgPossession}%`, backgroundColor: styleColor }} />
+                        </div>
+                      </div>
+                    )}
+                    {(homeMatches.length > 0 || awayMatches.length > 0) && (
+                      <div className="grid grid-cols-2 gap-3">
+                        <div className="bg-[#0a0a15] border border-gray-800 rounded-xl p-3">
+                          <div className="flex items-center gap-2 mb-1.5"><Home className="w-4 h-4 text-emerald-400" /><p className="text-xs font-semibold text-emerald-400 uppercase">Home</p></div>
+                          <p className="text-sm font-bold text-white">{homeR.w}W {homeR.d}D {homeR.l}L</p>
+                          <p className="text-[10px] text-gray-500">{homeMatches.length} matches</p>
+                        </div>
+                        <div className="bg-[#0a0a15] border border-gray-800 rounded-xl p-3">
+                          <div className="flex items-center gap-2 mb-1.5"><Plane className="w-4 h-4 text-blue-400" /><p className="text-xs font-semibold text-blue-400 uppercase">Away</p></div>
+                          <p className="text-sm font-bold text-white">{awayR.w}W {awayR.d}D {awayR.l}L</p>
+                          <p className="text-[10px] text-gray-500">{awayMatches.length} matches</p>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              );
+            })()}
+
             {/* Momentum / Form Toggle */}
             {isSectionVisible('section-momentum-form') && matches.length > 0 && (() => {
               return (
@@ -17658,6 +17879,10 @@ export default function App() {
             if (s === 'section-rival-manager') return seasonManagers.length > 0 && seasonManagers[0]?.allTime?.total >= 2;
             if (s === 'section-position-charts') return playerStats.length > 0;
             if (s === 'section-rival-teams') return matches.length > 0;
+            if (s === 'section-ratings-histogram') return matches.some(m => (m.player_stats || []).some(ps => (ps.rating || 0) > 0));
+            if (s === 'section-hot-players') return matches.length > 0;
+            if (s === 'section-power-rankings') return (powerRankingsData?.rankings?.length || 0) > 0;
+            if (s === 'section-tactical-dna') return matches.length > 0;
             return true;
           }).length;
           if (visibleCount === 0) return null;
@@ -17872,6 +18097,10 @@ export default function App() {
                       'section-position-charts': <Users className="w-3.5 h-3.5" />,
                       'section-streaks': <Flame className="w-3.5 h-3.5" />,
                       'section-ratings': <Star className="w-3.5 h-3.5" />,
+                      'section-ratings-histogram': <BarChart3 className="w-3.5 h-3.5" />,
+                      'section-hot-players': <Flame className="w-3.5 h-3.5" />,
+                      'section-power-rankings': <TrendingUp className="w-3.5 h-3.5" />,
+                      'section-tactical-dna': <Activity className="w-3.5 h-3.5" />,
                       'section-momentum-form': <TrendingUp className="w-3.5 h-3.5" />,
                       'section-home-away': <Home className="w-3.5 h-3.5" />,
                       'section-home-away-detail': <Plane className="w-3.5 h-3.5" />,
@@ -18106,6 +18335,10 @@ export default function App() {
                     { id: 'section-position-charts', label: 'Goals by Position', icon: <Users className="w-3.5 h-3.5" /> },
                     { id: 'section-streaks', label: 'Active Streaks', icon: <Flame className="w-3.5 h-3.5" /> },
                     { id: 'section-ratings', label: 'Player Ratings', icon: <Star className="w-3.5 h-3.5" /> },
+                    { id: 'section-ratings-histogram', label: 'Ratings Distribution', icon: <BarChart3 className="w-3.5 h-3.5" /> },
+                    { id: 'section-hot-players', label: 'Hot Players', icon: <Flame className="w-3.5 h-3.5" /> },
+                    { id: 'section-power-rankings', label: 'Power Rankings', icon: <TrendingUp className="w-3.5 h-3.5" /> },
+                    { id: 'section-tactical-dna', label: 'Tactical DNA', icon: <Activity className="w-3.5 h-3.5" /> },
                     { id: 'section-momentum-form', label: 'Momentum / Form', icon: <TrendingUp className="w-3.5 h-3.5" /> },
                     { id: 'section-home-away', label: 'Home vs Away', icon: <Home className="w-3.5 h-3.5" /> },
                     { id: 'section-home-away-detail', label: 'Home / Away Details', icon: <Plane className="w-3.5 h-3.5" /> },
