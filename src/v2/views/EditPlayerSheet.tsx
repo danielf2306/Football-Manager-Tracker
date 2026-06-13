@@ -48,6 +48,7 @@ export type EditablePlayer = {
   position: string | null;
   secondary_positions: string | null;
   retired: number;
+  is_youth?: number;
   birth_date: string | null;
   shirt_number: number | null;
 };
@@ -96,6 +97,7 @@ export function EditPlayerSheet({
   const [position, setPosition] = React.useState('');
   const [secondaries, setSecondaries] = React.useState<string[]>([]);
   const [retired, setRetired] = React.useState(false);
+  const [isYouth, setIsYouth] = React.useState(false);
   const [birthDate, setBirthDate] = React.useState('');
   const [shirtNumber, setShirtNumber] = React.useState('');
   const [saving, setSaving] = React.useState(false);
@@ -118,6 +120,7 @@ export function EditPlayerSheet({
           .filter(Boolean),
       );
       setRetired(player.retired === 1);
+      setIsYouth(player.is_youth === 1);
       setBirthDate(player.birth_date ?? '');
       setShirtNumber(player.shirt_number != null ? String(player.shirt_number) : '');
       setError(null);
@@ -143,6 +146,7 @@ export function EditPlayerSheet({
         secondary_positions:
           secondaries.length > 0 ? secondaries.join(',') : null,
         retired: retired ? 1 : 0,
+        is_youth: isYouth ? 1 : 0,
         birth_date: birthDate.trim() || null,
         shirt_number: shirtNumber.trim() ? Number(shirtNumber) : null,
       };
@@ -351,6 +355,24 @@ export function EditPlayerSheet({
                   type="checkbox"
                   checked={retired}
                   onChange={(e) => setRetired(e.target.checked)}
+                  className="w-4 h-4 accent-current"
+                />
+              </label>
+            </section>
+
+            <section>
+              <label className="flex items-center justify-between gap-3 bg-[#0c0c14] border border-[#1f2030] rounded-md px-3 py-2.5 cursor-pointer">
+                <div>
+                  <p className="text-sm text-white font-semibold">Youth product</p>
+                  <p className="text-[11px] text-gray-500">
+                    Academy graduate — exempt from the "missing transfer history"
+                    alert.
+                  </p>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={isYouth}
+                  onChange={(e) => setIsYouth(e.target.checked)}
                   className="w-4 h-4 accent-current"
                 />
               </label>
