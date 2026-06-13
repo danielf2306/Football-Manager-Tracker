@@ -11,6 +11,7 @@ import {
   GoalPartnershipsSection,
   type PartnershipMatch,
 } from './GoalPartnershipsSection';
+import { LEAGUE_FORMATS } from '@/src/leagues';
 
 /* ──────────────────────────────────────────────────────────────────────────
    Statistics — the season's advanced numbers, grouped by theme.
@@ -145,6 +146,7 @@ const STATS_SECTION_IDS = [
   'timeline',
   'milestones',
   'halfSeason',
+  'leagueProjection',
   'leagueAnalysis',
   'momentum',
   'goalContributions',
@@ -290,6 +292,16 @@ export function Statistics({
           onToggle={() => group.toggle('halfSeason')}
         >
           <HalfSeasonComparisonSection matches={matches} />
+        </CollapsibleSection>
+      )}
+
+      {matches && matches.length > 0 && (
+        <CollapsibleSection
+          title="League projection"
+          open={group.isOpen('leagueProjection')}
+          onToggle={() => group.toggle('leagueProjection')}
+        >
+          <LeagueProjectionSection matches={matches} />
         </CollapsibleSection>
       )}
 
@@ -2253,6 +2265,80 @@ function PlayerMilestonesSection({ players }: { players: PlayerForPosition[] }) 
           </li>
         ))}
       </ul>
+    </KpiTile>
+  );
+}
+
+/* ─── League projection (#32) ─────────────────────────────────────────── */
+
+function detectLeagueName(matches: MatchForRivals[]): string | null {
+  if (matches.length === 0) return null;
+  const counts = new Map<string, number>();
+  for (const m of matches) {
+    counts.set(m.competition, (counts.get(m.competition) ?? 0) + 1);
+  }
+  let best: string | null = null;
+  let max = 0;
+  for (const [c, n] of counts) {
+    if (n > max) {
+      max = n;
+      best = c;
+    }
+  }
+  return best;
+}
+
+function LeagueProjectionSection({ matches }: { matches: MatchForRivals[] }) {
+  const leagueName = detectLeagueName(matches);
+  const fmt = leagueName ? LEAGUE_FORMATS[leagueName] : null;
+  const leagueMatches = leagueName
+    ? matches.filter((m) => m.competition === leagueName)
+    : [];
+  if (!leagueName || leagueMatches.length === 0) {
+    return (
+      <KpiTile className="text-center">
+        <p className="text-xs text-gray-500">
+          Need a recognised league with at least one match to project.
+        </p>
+      </KpiTile>
+    );
+  }
+  const wins = leagueMatches.filter((m) => m.goals_for > m.goals_against).length;
+  const draws = leagueMatches.filter((m) => m.goals_for === m.goals_against).length;
+  const losses = leagueMatches.length - wins - draws;
+  const pts = wins * 3 + draws;
+  const ppm = pts / leagueMatches.length;
+  const totalMatches = fmt?.totalMatches ?? leagueMatches.length;
+  const remaining = Math.max(0, totalMatches - leagueMatches.length);
+  const projectedPts = Math.round(pts + ppm * remaining);
+  return (
+    <KpiTile>
+      <p className="text-[10px] text-gray-500 uppercase tracking-widest font-semibold mb-2">
+        {leagueName}
+        {fmt && ` · ${fmt.totalMatches} matches`}
+      </p>
+      <div className="grid grid-cols-3 gap-2 mb-3">
+        <Mini label="So far" value={`${pts} pts`} tone="team" />
+        <Mini label="PPM" value={ppm.toFixed(2)} tone="team" />
+        <Mini label="Projected" value={`${projectedPts} pts`} />
+      </div>
+      <p className="text-[11px] text-gray-500 tabular-nums">
+        {leagueMatches.length} played · {remaining} remaining ·{' '}
+        <span className="team-text font-bold">{wins}W</span> {draws}D{' '}
+        <span className="text-rose-400">{losses}L</span>
+      </p>
+      {remaining > 0 ? (
+        <p className="text-[11px] text-gray-500 mt-2">
+          Holding {ppm.toFixed(2)} pts/match across the remaining{' '}
+          {remaining} matches finishes the season on{' '}
+          <span className="team-text font-bold">{projectedPts}</span> points.
+        </p>
+      ) : (
+        <p className="text-[11px] text-gray-500 mt-2">
+          Season complete — final tally{' '}
+          <span className="team-text font-bold">{pts}</span> points.
+        </p>
+      )}
     </KpiTile>
   );
 }

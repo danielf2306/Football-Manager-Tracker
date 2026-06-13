@@ -59,6 +59,7 @@ export type SeasonManagerSheetProps = {
   onCompare?: () => void;
   /** Open the V9-style Season Review modal for the active season. */
   onReview?: () => void;
+  onAchievements?: () => void;
 };
 
 type Mode =
@@ -81,6 +82,7 @@ export function SeasonManagerSheet({
   onChanged,
   onCompare,
   onReview,
+  onAchievements,
 }: SeasonManagerSheetProps) {
   const [mode, setMode] = React.useState<Mode>('menu');
   const [confirmingDelete, setConfirmingDelete] = React.useState(false);
@@ -177,6 +179,14 @@ export function SeasonManagerSheet({
                 ? () => {
                     onClose();
                     onReview();
+                  }
+                : undefined
+            }
+            onAchievements={
+              onAchievements
+                ? () => {
+                    onClose();
+                    onAchievements();
                   }
                 : undefined
             }
@@ -281,6 +291,7 @@ function Menu({
   onEditQualifications,
   onCompare,
   onReview,
+  onAchievements,
 }: {
   activeSeason: ActiveSeason | null;
   isEnded: boolean;
@@ -295,6 +306,7 @@ function Menu({
   onEditQualifications: () => void;
   onCompare?: () => void;
   onReview?: () => void;
+  onAchievements?: () => void;
 }) {
   return (
     <div className="space-y-3">
@@ -371,6 +383,15 @@ function Menu({
           description="W/D/L · awards · trophies · per-competition leaders · delta vs last year."
           icon="🎯"
           onClick={onReview}
+        />
+      )}
+
+      {activeSeason && onAchievements && (
+        <ActionRow
+          title="Achievements"
+          description="Unlocked badges, in-progress targets, and the locked ones still to chase."
+          icon="🏅"
+          onClick={onAchievements}
         />
       )}
 
