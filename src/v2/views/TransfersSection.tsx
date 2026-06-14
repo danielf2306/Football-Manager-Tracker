@@ -149,7 +149,7 @@ function FinancesStrip({
   // finances.net = spent - received (positive = window cost us money).
   const profit = finances.net < 0;
   const netAbs = Math.abs(finances.net);
-  const netClass = profit ? 'text-emerald-400' : 'text-rose-400';
+  const netClass = profit ? 'text-[color:var(--pos)]' : 'text-[color:var(--neg)]';
   const netPrefix = profit ? '+' : '−';
   const netClickable = arrivalsAvailable || departuresAvailable;
   return (
@@ -213,10 +213,10 @@ function NetTile({
         }
         style={active ? { boxShadow: 'inset 0 0 0 1px var(--team-border)' } : undefined}
       >
-        <p className="text-[9px] uppercase tracking-widest text-gray-500 flex items-center justify-center gap-1">
+        <p className="text-[9px] uppercase tracking-widest text-[color:var(--ink-3)] flex items-center justify-center gap-1">
           Net
           {enabled && (
-            <span aria-hidden="true" className="text-gray-600 text-[9px]">
+            <span aria-hidden="true" className="text-[color:var(--ink-4)] text-[9px]">
               {active ? '▴' : '▾'}
             </span>
           )}
@@ -244,7 +244,7 @@ function ToggleTile({
   onClick: () => void;
   hint: string;
 }) {
-  const valueClass = tone === 'win' ? 'text-emerald-400' : 'text-rose-400';
+  const valueClass = tone === 'win' ? 'text-[color:var(--pos)]' : 'text-[color:var(--neg)]';
   // When there's nothing to reveal (e.g. a free-transfer window), the tile
   // stays passive — we don't want a clickable affordance with no payload.
   const Tag = enabled ? 'button' : 'div';
@@ -265,10 +265,10 @@ function ToggleTile({
       <KpiTile
         className={`text-center !p-2 transition-all touch-manipulation ${activeRing} ${enabled ? 'hover:border-[#2a2a3a]' : ''}`}
       >
-        <p className="text-[9px] uppercase tracking-widest text-gray-500 flex items-center justify-center gap-1">
+        <p className="text-[9px] uppercase tracking-widest text-[color:var(--ink-3)] flex items-center justify-center gap-1">
           {label}
           {enabled && (
-            <span aria-hidden="true" className="text-gray-600 text-[9px]">
+            <span aria-hidden="true" className="text-[color:var(--ink-4)] text-[9px]">
               {active ? '▴' : '▾'}
             </span>
           )}
@@ -298,7 +298,7 @@ function TransferColumn({
     direction === 'in'
       ? 'bg-emerald-500/[0.04] border-emerald-500/20'
       : 'bg-rose-500/[0.04] border-rose-500/20';
-  const titleClass = direction === 'in' ? 'text-emerald-400' : 'text-rose-400';
+  const titleClass = direction === 'in' ? 'text-[color:var(--pos)]' : 'text-[color:var(--neg)]';
   const arrow = direction === 'in' ? '↓' : '↑';
 
   return (
@@ -346,12 +346,12 @@ function TransferRow({
 
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-1.5 min-w-0">
-          <span className="text-xs text-white font-medium truncate">{transfer.name}</span>
+          <span className="text-xs text-[color:var(--ink)] font-medium truncate">{transfer.name}</span>
           {transfer.position && (
-            <span className="text-[9px] text-gray-500 shrink-0">{transfer.position}</span>
+            <span className="text-[9px] text-[color:var(--ink-3)] shrink-0">{transfer.position}</span>
           )}
         </div>
-        <p className="text-[10px] text-gray-500 truncate mt-px">
+        <p className="text-[10px] text-[color:var(--ink-3)] truncate mt-px">
           {transfer.transfer_type}
           {transfer.club ? ` ${connector} ${transfer.club}` : ''}
           {transfer.fee ? ` · ${transfer.fee}` : ''}
@@ -363,8 +363,8 @@ function TransferRow({
           className={
             'text-[9px] font-bold shrink-0 px-1.5 py-0.5 rounded tabular-nums ' +
             (profitPositive
-              ? 'text-emerald-400 bg-emerald-500/10'
-              : 'text-rose-400 bg-rose-500/10')
+              ? 'text-[color:var(--pos)] bg-emerald-500/10'
+              : 'text-[color:var(--neg)] bg-rose-500/10')
           }
           title={`Career P/L vs this club: spent ${formatMoney(playerFinance.spent)}, received ${formatMoney(playerFinance.received)}`}
         >

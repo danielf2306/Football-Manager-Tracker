@@ -313,8 +313,8 @@ function Menu({
       {activeSeason && (
         <KpiTile>
           <LabelTiny>Active season</LabelTiny>
-          <p className="text-base font-bold text-white mt-1">{activeSeason.name}</p>
-          <p className="text-[11px] text-gray-500 mt-0.5">
+          <p className="text-base font-bold text-[color:var(--ink)] mt-1">{activeSeason.name}</p>
+          <p className="text-[11px] text-[color:var(--ink-3)] mt-0.5">
             {isEnded
               ? activeSeason.league_position
                 ? `Ended · finished ${ordinal(activeSeason.league_position)}`
@@ -441,17 +441,17 @@ function ActionRow({
         className={
           'w-9 h-9 rounded-md flex items-center justify-center text-lg font-bold shrink-0 ' +
           (tone === 'warning'
-            ? 'bg-amber-500/10 text-amber-400 border border-amber-500/30'
+            ? 'bg-amber-500/10 text-[color:var(--gold)] border border-amber-500/30'
             : tone === 'destructive'
-              ? 'bg-rose-500/10 text-rose-400 border border-rose-500/30'
+              ? 'bg-rose-500/10 text-[color:var(--neg)] border border-rose-500/30'
               : 'team-bg-soft team-text team-border border')
         }
       >
         {icon}
       </span>
       <div className="min-w-0">
-        <p className="text-sm text-white font-semibold">{title}</p>
-        <p className="text-[11px] text-gray-500 truncate">{description}</p>
+        <p className="text-sm text-[color:var(--ink)] font-semibold">{title}</p>
+        <p className="text-[11px] text-[color:var(--ink-3)] truncate">{description}</p>
       </div>
     </button>
   );
@@ -509,7 +509,7 @@ function CreateForm({
       }}
     >
       <label className="block">
-        <span className="text-[10px] uppercase tracking-widest text-gray-500 font-semibold">
+        <span className="text-[10px] uppercase tracking-widest text-[color:var(--ink-3)] font-semibold">
           Season name
         </span>
         <input
@@ -517,13 +517,13 @@ function CreateForm({
           value={name}
           onChange={(e) => setName(e.target.value)}
           placeholder="e.g. 26/27 Season"
-          className="mt-1 w-full bg-[#0a0a15] border border-[#1f2030] rounded-md px-3 py-2 text-sm text-white focus:outline-none focus:border-[#2a2a3a]"
+          className="mt-1 w-full bg-[#0a0a15] border border-[#1f2030] rounded-md px-3 py-2 text-sm text-[color:var(--ink)] focus:outline-none focus:border-[#2a2a3a]"
           autoFocus
         />
       </label>
 
       {error && (
-        <p className="text-xs text-rose-400 bg-rose-500/10 border border-rose-500/30 rounded-md px-3 py-2">
+        <p className="text-xs text-[color:var(--neg)] bg-rose-500/10 border border-rose-500/30 rounded-md px-3 py-2">
           {error}
         </p>
       )}
@@ -532,7 +532,7 @@ function CreateForm({
         <button
           type="button"
           onClick={onCancel}
-          className="flex-1 px-3 py-2.5 rounded-md bg-[#0a0a15] border border-[#1f2030] text-sm text-gray-300 hover:text-white hover:border-[#2a2a3a]"
+          className="flex-1 px-3 py-2.5 rounded-md bg-[#0a0a15] border border-[#1f2030] text-sm text-[color:var(--ink-2)] hover:text-[color:var(--ink)] hover:border-[#2a2a3a]"
         >
           Back
         </button>
@@ -593,13 +593,13 @@ function EndForm({
         handleSubmit();
       }}
     >
-      <p className="text-xs text-gray-400">
-        Lock <span className="text-white font-semibold">{season.name}</span>. You can
+      <p className="text-xs text-[color:var(--ink-2)]">
+        Lock <span className="text-[color:var(--ink)] font-semibold">{season.name}</span>. You can
         still browse the season — new matches just won't go into it.
       </p>
 
       <label className="block">
-        <span className="text-[10px] uppercase tracking-widest text-gray-500 font-semibold">
+        <span className="text-[10px] uppercase tracking-widest text-[color:var(--ink-3)] font-semibold">
           Final league position (optional)
         </span>
         <input
@@ -609,13 +609,13 @@ function EndForm({
           value={position}
           onChange={(e) => setPosition(e.target.value)}
           placeholder="e.g. 4"
-          className="mt-1 w-full bg-[#0a0a15] border border-[#1f2030] rounded-md px-3 py-2 text-sm text-white focus:outline-none focus:border-[#2a2a3a]"
+          className="mt-1 w-full bg-[#0a0a15] border border-[#1f2030] rounded-md px-3 py-2 text-sm text-[color:var(--ink)] focus:outline-none focus:border-[#2a2a3a]"
           inputMode="numeric"
         />
       </label>
 
       {error && (
-        <p className="text-xs text-rose-400 bg-rose-500/10 border border-rose-500/30 rounded-md px-3 py-2">
+        <p className="text-xs text-[color:var(--neg)] bg-rose-500/10 border border-rose-500/30 rounded-md px-3 py-2">
           {error}
         </p>
       )}
@@ -624,7 +624,7 @@ function EndForm({
         <button
           type="button"
           onClick={onCancel}
-          className="flex-1 px-3 py-2.5 rounded-md bg-[#0a0a15] border border-[#1f2030] text-sm text-gray-300 hover:text-white hover:border-[#2a2a3a]"
+          className="flex-1 px-3 py-2.5 rounded-md bg-[#0a0a15] border border-[#1f2030] text-sm text-[color:var(--ink-2)] hover:text-[color:var(--ink)] hover:border-[#2a2a3a]"
         >
           Back
         </button>
@@ -672,13 +672,13 @@ function ReopenForm({
 
   return (
     <div className="space-y-4">
-      <p className="text-xs text-gray-400">
-        Unlock <span className="text-white font-semibold">{season.name}</span> so you
+      <p className="text-xs text-[color:var(--ink-2)]">
+        Unlock <span className="text-[color:var(--ink)] font-semibold">{season.name}</span> so you
         can keep entering matches into it.
       </p>
 
       {error && (
-        <p className="text-xs text-rose-400 bg-rose-500/10 border border-rose-500/30 rounded-md px-3 py-2">
+        <p className="text-xs text-[color:var(--neg)] bg-rose-500/10 border border-rose-500/30 rounded-md px-3 py-2">
           {error}
         </p>
       )}
@@ -687,7 +687,7 @@ function ReopenForm({
         <button
           type="button"
           onClick={onCancel}
-          className="flex-1 px-3 py-2.5 rounded-md bg-[#0a0a15] border border-[#1f2030] text-sm text-gray-300 hover:text-white hover:border-[#2a2a3a]"
+          className="flex-1 px-3 py-2.5 rounded-md bg-[#0a0a15] border border-[#1f2030] text-sm text-[color:var(--ink-2)] hover:text-[color:var(--ink)] hover:border-[#2a2a3a]"
         >
           Back
         </button>
@@ -695,7 +695,7 @@ function ReopenForm({
           type="button"
           onClick={handleSubmit}
           disabled={saving}
-          className="flex-1 px-3 py-2.5 rounded-md bg-amber-500 hover:bg-amber-600 text-sm text-white font-semibold disabled:opacity-50"
+          className="flex-1 px-3 py-2.5 rounded-md bg-[var(--gold)] hover:bg-amber-600 text-sm text-[color:var(--ink)] font-semibold disabled:opacity-50"
         >
           {saving ? 'Reopening…' : 'Reopen'}
         </button>
@@ -820,13 +820,13 @@ function CompetitionsForm({
 
   return (
     <div className="space-y-3">
-      <p className="text-xs text-gray-400">
+      <p className="text-xs text-[color:var(--ink-2)]">
         Pick every competition that runs this season. Trophy results and the
         match-filter chips both use this list.
       </p>
 
       {loading ? (
-        <p className="text-xs text-gray-500">Loading…</p>
+        <p className="text-xs text-[color:var(--ink-3)]">Loading…</p>
       ) : (
         <div className="rounded-md border border-[#1f2030] bg-[#0a0a15] max-h-72 overflow-y-auto divide-y divide-[#1f2030]">
           {allOptions.map((c) => (
@@ -840,7 +840,7 @@ function CompetitionsForm({
                 onChange={() => toggle(c)}
                 className="accent-[color:var(--team)]"
               />
-              <span className="text-sm text-white">{c}</span>
+              <span className="text-sm text-[color:var(--ink)]">{c}</span>
             </label>
           ))}
         </div>
@@ -852,19 +852,19 @@ function CompetitionsForm({
           value={extra}
           onChange={(e) => setExtra(e.target.value)}
           placeholder="Add custom competition"
-          className="bg-[#0a0a15] border border-[#1f2030] rounded-md px-3 py-2 text-sm text-white focus:outline-none focus:border-[#2a2a3a]"
+          className="bg-[#0a0a15] border border-[#1f2030] rounded-md px-3 py-2 text-sm text-[color:var(--ink)] focus:outline-none focus:border-[#2a2a3a]"
         />
         <button
           type="button"
           onClick={addExtra}
-          className="px-3 py-2 rounded-md bg-[#0a0a15] border border-[#1f2030] text-sm text-gray-300 hover:text-white hover:border-[#2a2a3a]"
+          className="px-3 py-2 rounded-md bg-[#0a0a15] border border-[#1f2030] text-sm text-[color:var(--ink-2)] hover:text-[color:var(--ink)] hover:border-[#2a2a3a]"
         >
           Add
         </button>
       </div>
 
       {error && (
-        <p className="text-xs text-rose-400 bg-rose-500/10 border border-rose-500/30 rounded-md px-3 py-2">
+        <p className="text-xs text-[color:var(--neg)] bg-rose-500/10 border border-rose-500/30 rounded-md px-3 py-2">
           {error}
         </p>
       )}
@@ -873,7 +873,7 @@ function CompetitionsForm({
         <button
           type="button"
           onClick={onCancel}
-          className="flex-1 px-3 py-2.5 rounded-md bg-[#0a0a15] border border-[#1f2030] text-sm text-gray-300 hover:text-white hover:border-[#2a2a3a]"
+          className="flex-1 px-3 py-2.5 rounded-md bg-[#0a0a15] border border-[#1f2030] text-sm text-[color:var(--ink-2)] hover:text-[color:var(--ink)] hover:border-[#2a2a3a]"
         >
           Back
         </button>
@@ -1001,15 +1001,15 @@ function TrophiesForm({
 
   return (
     <div className="space-y-3">
-      <p className="text-xs text-gray-400">
+      <p className="text-xs text-[color:var(--ink-2)]">
         Record how each competition finished. Wins surface in the Records
         cabinet and the dashboard trophies strip.
       </p>
 
       {loading ? (
-        <p className="text-xs text-gray-500">Loading…</p>
+        <p className="text-xs text-[color:var(--ink-3)]">Loading…</p>
       ) : trophies.length === 0 ? (
-        <p className="text-xs text-gray-500 italic">No trophies recorded yet.</p>
+        <p className="text-xs text-[color:var(--ink-3)] italic">No trophies recorded yet.</p>
       ) : (
         <ul className="divide-y divide-[#1f2030] rounded-md border border-[#1f2030] bg-[#0a0a15]">
           {trophies.map((t) => (
@@ -1018,10 +1018,10 @@ function TrophiesForm({
               className="flex items-center gap-2 px-3 py-2"
             >
               <div className="min-w-0 flex-1">
-                <p className="text-sm text-white truncate font-semibold">
+                <p className="text-sm text-[color:var(--ink)] truncate font-semibold">
                   {t.competition}
                 </p>
-                <p className="text-[11px] text-gray-500 truncate">
+                <p className="text-[11px] text-[color:var(--ink-3)] truncate">
                   {labelForResult(t.result)}
                   {t.details ? ` · ${t.details}` : ''}
                 </p>
@@ -1030,7 +1030,7 @@ function TrophiesForm({
                 type="button"
                 onClick={() => handleDelete(t.id)}
                 aria-label="Remove trophy"
-                className="w-7 h-7 rounded-md bg-rose-500/10 border border-rose-500/30 text-rose-300 hover:text-white hover:bg-rose-500/20 text-xs"
+                className="w-7 h-7 rounded-md bg-rose-500/10 border border-rose-500/30 text-rose-300 hover:text-[color:var(--ink)] hover:bg-rose-500/20 text-xs"
               >
                 ✕
               </button>
@@ -1040,13 +1040,13 @@ function TrophiesForm({
       )}
 
       <div className="space-y-2 rounded-md border border-dashed border-[#2a2a3a] p-3">
-        <p className="text-[10px] uppercase tracking-widest text-gray-500 font-semibold">
+        <p className="text-[10px] uppercase tracking-widest text-[color:var(--ink-3)] font-semibold">
           Add trophy
         </p>
         <select
           value={newCompetition}
           onChange={(e) => setNewCompetition(e.target.value)}
-          className="w-full bg-[#0a0a15] border border-[#1f2030] rounded-md px-3 py-2 text-sm text-white focus:outline-none focus:border-[#2a2a3a]"
+          className="w-full bg-[#0a0a15] border border-[#1f2030] rounded-md px-3 py-2 text-sm text-[color:var(--ink)] focus:outline-none focus:border-[#2a2a3a]"
         >
           {competitions.map((c) => (
             <option key={c} value={c} className="bg-[#0a0a15]">
@@ -1057,7 +1057,7 @@ function TrophiesForm({
         <select
           value={newResult}
           onChange={(e) => setNewResult(e.target.value)}
-          className="w-full bg-[#0a0a15] border border-[#1f2030] rounded-md px-3 py-2 text-sm text-white focus:outline-none focus:border-[#2a2a3a]"
+          className="w-full bg-[#0a0a15] border border-[#1f2030] rounded-md px-3 py-2 text-sm text-[color:var(--ink)] focus:outline-none focus:border-[#2a2a3a]"
         >
           {TROPHY_RESULTS.map((r) => (
             <option key={r.value} value={r.value} className="bg-[#0a0a15]">
@@ -1070,7 +1070,7 @@ function TrophiesForm({
           value={newDetails}
           onChange={(e) => setNewDetails(e.target.value)}
           placeholder="Details (optional, e.g. final vs X)"
-          className="w-full bg-[#0a0a15] border border-[#1f2030] rounded-md px-3 py-2 text-sm text-white focus:outline-none focus:border-[#2a2a3a]"
+          className="w-full bg-[#0a0a15] border border-[#1f2030] rounded-md px-3 py-2 text-sm text-[color:var(--ink)] focus:outline-none focus:border-[#2a2a3a]"
         />
         <button
           type="button"
@@ -1083,7 +1083,7 @@ function TrophiesForm({
       </div>
 
       {error && (
-        <p className="text-xs text-rose-400 bg-rose-500/10 border border-rose-500/30 rounded-md px-3 py-2">
+        <p className="text-xs text-[color:var(--neg)] bg-rose-500/10 border border-rose-500/30 rounded-md px-3 py-2">
           {error}
         </p>
       )}
@@ -1092,7 +1092,7 @@ function TrophiesForm({
         <button
           type="button"
           onClick={onCancel}
-          className="flex-1 px-3 py-2.5 rounded-md bg-[#0a0a15] border border-[#1f2030] text-sm text-gray-300 hover:text-white hover:border-[#2a2a3a]"
+          className="flex-1 px-3 py-2.5 rounded-md bg-[#0a0a15] border border-[#1f2030] text-sm text-[color:var(--ink-2)] hover:text-[color:var(--ink)] hover:border-[#2a2a3a]"
         >
           Back
         </button>
@@ -1197,24 +1197,24 @@ function QualificationsForm({
 
   return (
     <div className="space-y-3">
-      <p className="text-xs text-gray-400">
+      <p className="text-xs text-[color:var(--ink-2)]">
         Override the league's default qualification for this season only.
         Leave a position at "Use default" to fall back to the standard rule.
       </p>
 
       {leagueName ? (
-        <p className="text-[11px] text-gray-500">
-          League: <span className="text-white">{leagueName}</span> · {totalTeams} teams
+        <p className="text-[11px] text-[color:var(--ink-3)]">
+          League: <span className="text-[color:var(--ink)]">{leagueName}</span> · {totalTeams} teams
         </p>
       ) : (
-        <p className="text-[11px] text-amber-400 bg-amber-500/10 border border-amber-500/30 rounded-md px-3 py-2">
+        <p className="text-[11px] text-[color:var(--gold)] bg-amber-500/10 border border-amber-500/30 rounded-md px-3 py-2">
           League not detected yet. Pick competitions first so the rules editor
           knows which league this season runs in.
         </p>
       )}
 
       {loading ? (
-        <p className="text-xs text-gray-500">Loading…</p>
+        <p className="text-xs text-[color:var(--ink-3)]">Loading…</p>
       ) : (
         <div className="max-h-80 overflow-y-auto rounded-md border border-[#1f2030] divide-y divide-[#1f2030]">
           {positions.map((p) => {
@@ -1225,7 +1225,7 @@ function QualificationsForm({
                 key={p}
                 className="grid grid-cols-[44px_1fr] gap-2 px-3 py-2 items-center bg-[#0a0a15]"
               >
-                <span className="text-xs text-gray-400 tabular-nums font-semibold">
+                <span className="text-xs text-[color:var(--ink-2)] tabular-nums font-semibold">
                   #{p}
                 </span>
                 <select
@@ -1233,7 +1233,7 @@ function QualificationsForm({
                   onChange={(e) =>
                     setOverrides((prev) => ({ ...prev, [p]: e.target.value }))
                   }
-                  className="bg-[#0c0c14] border border-[#1f2030] rounded px-2 py-1.5 text-xs text-white focus:outline-none focus:border-[#2a2a3a]"
+                  className="bg-[#0c0c14] border border-[#1f2030] rounded px-2 py-1.5 text-xs text-[color:var(--ink)] focus:outline-none focus:border-[#2a2a3a]"
                 >
                   {QUAL_OPTIONS.map((opt) => (
                     <option key={opt.value} value={opt.value} className="bg-[#0a0a15]">
@@ -1250,7 +1250,7 @@ function QualificationsForm({
       )}
 
       {error && (
-        <p className="text-xs text-rose-400 bg-rose-500/10 border border-rose-500/30 rounded-md px-3 py-2">
+        <p className="text-xs text-[color:var(--neg)] bg-rose-500/10 border border-rose-500/30 rounded-md px-3 py-2">
           {error}
         </p>
       )}
@@ -1259,7 +1259,7 @@ function QualificationsForm({
         <button
           type="button"
           onClick={onCancel}
-          className="flex-1 px-3 py-2.5 rounded-md bg-[#0a0a15] border border-[#1f2030] text-sm text-gray-300 hover:text-white hover:border-[#2a2a3a]"
+          className="flex-1 px-3 py-2.5 rounded-md bg-[#0a0a15] border border-[#1f2030] text-sm text-[color:var(--ink-2)] hover:text-[color:var(--ink)] hover:border-[#2a2a3a]"
         >
           Back
         </button>

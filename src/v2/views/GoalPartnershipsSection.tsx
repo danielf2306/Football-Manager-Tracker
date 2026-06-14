@@ -42,7 +42,7 @@ export function GoalPartnershipsSection({
   if (pairs.length === 0) {
     return (
       <KpiTile>
-        <p className="text-xs text-gray-500 text-center py-3">
+        <p className="text-xs text-[color:var(--ink-3)] text-center py-3">
           No assisted goals recorded yet.
         </p>
       </KpiTile>
@@ -66,7 +66,7 @@ export function GoalPartnershipsSection({
     <div className="space-y-2">
       <KpiTile noPadding className="overflow-hidden">
         {/* Desktop header */}
-        <div className="hidden md:grid grid-cols-[1fr_auto_1fr_60px] gap-3 px-3 py-2 text-[10px] uppercase tracking-wider text-gray-500 border-b border-[#1f2030]">
+        <div className="hidden md:grid grid-cols-[1fr_auto_1fr_60px] gap-3 px-3 py-2 text-[10px] uppercase tracking-wider text-[color:var(--ink-3)] border-b border-[#1f2030]">
           <span>Assist</span>
           <span aria-hidden="true" />
           <span>Goal</span>
@@ -83,7 +83,7 @@ export function GoalPartnershipsSection({
         </ul>
       </KpiTile>
 
-      <div className="flex items-center justify-between text-[10px] text-gray-500">
+      <div className="flex items-center justify-between text-[10px] text-[color:var(--ink-3)]">
         <span>
           {totalAssistedGoals} assisted {totalAssistedGoals === 1 ? 'goal' : 'goals'} · {pairs.length}{' '}
           {pairs.length === 1 ? 'pair' : 'pairs'}
@@ -92,7 +92,7 @@ export function GoalPartnershipsSection({
           <button
             type="button"
             onClick={() => setShowAll((v) => !v)}
-            className="text-gray-400 hover:text-white"
+            className="text-[color:var(--ink-2)] hover:text-[color:var(--ink)]"
           >
             {showAll ? 'Show less' : `Show all (+${belowThresholdCount})`}
           </button>
@@ -106,7 +106,7 @@ export function GoalPartnershipsSection({
           <button
             type="button"
             onClick={() => setShowAll(false)}
-            className="text-[10px] uppercase tracking-widest font-semibold text-gray-400 hover:text-white px-3 py-1.5 rounded-md bg-[#0a0a15] border border-[#1f2030]"
+            className="text-[10px] uppercase tracking-widest font-semibold text-[color:var(--ink-2)] hover:text-[color:var(--ink)] px-3 py-1.5 rounded-md bg-[#0a0a15] border border-[#1f2030]"
           >
             Show less
           </button>
@@ -134,16 +134,16 @@ function PartnershipRow({
     <li className="grid grid-cols-[1fr_auto_1fr_auto] md:grid-cols-[1fr_auto_1fr_60px] gap-3 px-3 py-2.5 items-center">
       <div className="flex items-center gap-2 min-w-0">
         <ShirtNumber number={assisterShirt} size="sm" tone="muted" />
-        <span className="text-sm text-white truncate">{pair.assister}</span>
+        <span className="text-sm text-[color:var(--ink)] truncate">{pair.assister}</span>
       </div>
 
-      <span aria-hidden="true" className="text-gray-600 text-sm">
+      <span aria-hidden="true" className="text-[color:var(--ink-4)] text-sm">
         →
       </span>
 
       <div className="flex items-center gap-2 min-w-0">
         <ShirtNumber number={scorerShirt} size="sm" tone="team" />
-        <span className="text-sm text-white truncate">{pair.scorer}</span>
+        <span className="text-sm text-[color:var(--ink)] truncate">{pair.scorer}</span>
       </div>
 
       <span className="text-right text-sm font-bold tabular-nums team-text shrink-0">

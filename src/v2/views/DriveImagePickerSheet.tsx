@@ -163,7 +163,7 @@ export function DriveImagePickerSheet({
               type="button"
               onClick={onClose}
               disabled={confirming}
-              className="flex-1 px-3 py-2.5 rounded-md bg-[#0a0a15] border border-[#1f2030] text-sm text-gray-300 hover:text-white disabled:opacity-50"
+              className="flex-1 px-3 py-2.5 rounded-md bg-[#0a0a15] border border-[#1f2030] text-sm text-[color:var(--ink-2)] hover:text-[color:var(--ink)] disabled:opacity-50"
             >
               Cancel
             </button>
@@ -183,7 +183,7 @@ export function DriveImagePickerSheet({
     >
       <div className="p-4 space-y-4">
         {!status ? (
-          <p className="text-center text-[11px] text-gray-500 py-6">
+          <p className="text-center text-[11px] text-[color:var(--ink-3)] py-6">
             Checking…
           </p>
         ) : !status.configured ? (
@@ -191,7 +191,7 @@ export function DriveImagePickerSheet({
             <p className="text-sm text-rose-300 font-bold">
               Drive picker isn't configured
             </p>
-            <p className="text-[11px] text-gray-400 mt-1">
+            <p className="text-[11px] text-[color:var(--ink-2)] mt-1">
               Set <code className="text-amber-300">GOOGLE_CLIENT_ID</code> and{' '}
               <code className="text-amber-300">GOOGLE_CLIENT_SECRET</code> on
               the server, then add{' '}
@@ -204,8 +204,8 @@ export function DriveImagePickerSheet({
           </KpiTile>
         ) : !status.connected ? (
           <KpiTile>
-            <p className="text-sm text-white font-bold">Connect Google Drive</p>
-            <p className="text-[11px] text-gray-500 mt-1">
+            <p className="text-sm text-[color:var(--ink)] font-bold">Connect Google Drive</p>
+            <p className="text-[11px] text-[color:var(--ink-3)] mt-1">
               V10 only requests <strong>read access</strong> to pull the FM
               screenshots you tap on.
             </p>
@@ -218,18 +218,18 @@ export function DriveImagePickerSheet({
             </button>
           </KpiTile>
         ) : !images ? (
-          <p className="text-center text-[11px] text-gray-500 py-6">
+          <p className="text-center text-[11px] text-[color:var(--ink-3)] py-6">
             Loading images…
           </p>
         ) : images.files.length === 0 ? (
           <KpiTile className="text-center">
-            <p className="text-xs text-gray-500">
+            <p className="text-xs text-[color:var(--ink-3)]">
               No image files found on this Drive account.
             </p>
             <button
               type="button"
               onClick={() => refetchImages()}
-              className="mt-3 text-[11px] uppercase tracking-widest font-semibold text-gray-400 hover:text-white"
+              className="mt-3 text-[11px] uppercase tracking-widest font-semibold text-[color:var(--ink-2)] hover:text-[color:var(--ink)]"
             >
               Refresh ↻
             </button>
@@ -259,7 +259,7 @@ export function DriveImagePickerSheet({
                       referrerPolicy="no-referrer"
                     />
                   ) : (
-                    <div className="w-full h-full flex items-center justify-center bg-[#0a0a15] text-[10px] text-gray-500 p-1 text-center">
+                    <div className="w-full h-full flex items-center justify-center bg-[#0a0a15] text-[10px] text-[color:var(--ink-3)] p-1 text-center">
                       {file.name}
                     </div>
                   )}

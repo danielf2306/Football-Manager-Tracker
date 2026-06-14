@@ -349,7 +349,7 @@ export function EditPlayerSheet({
                 type="button"
                 onClick={onClose}
                 disabled={saving}
-                className="flex-1 px-3 py-2.5 rounded-md bg-[#0a0a15] border border-[#1f2030] text-sm text-gray-300 hover:text-white disabled:opacity-50"
+                className="flex-1 px-3 py-2.5 rounded-md bg-[#0a0a15] border border-[#1f2030] text-sm text-[color:var(--ink-2)] hover:text-[color:var(--ink)] disabled:opacity-50"
               >
                 Cancel
               </button>
@@ -373,9 +373,9 @@ export function EditPlayerSheet({
                 type="text"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                className="w-full bg-[#0c0c14] border border-[#1f2030] rounded-md px-3 py-2 text-sm text-white focus:outline-none focus:border-[#2a2a3a]"
+                className="w-full bg-[#0c0c14] border border-[#1f2030] rounded-md px-3 py-2 text-sm text-[color:var(--ink)] focus:outline-none focus:border-[#2a2a3a]"
               />
-              <p className="text-[10px] text-gray-500">
+              <p className="text-[10px] text-[color:var(--ink-3)]">
                 Renaming to an existing player name asks you to merge.
               </p>
             </section>
@@ -408,7 +408,7 @@ export function EditPlayerSheet({
                   />
                 ))}
               </div>
-              <p className="text-[10px] text-gray-500">
+              <p className="text-[10px] text-[color:var(--ink-3)]">
                 Pick any roles the player can fill alongside the primary.
               </p>
             </section>
@@ -423,9 +423,9 @@ export function EditPlayerSheet({
                   value={shirtNumber}
                   onChange={(e) => setShirtNumber(e.target.value)}
                   placeholder="—"
-                  className="w-full bg-[#0c0c14] border border-[#1f2030] rounded-md px-3 py-2 text-sm text-white tabular-nums focus:outline-none focus:border-[#2a2a3a]"
+                  className="w-full bg-[#0c0c14] border border-[#1f2030] rounded-md px-3 py-2 text-sm text-[color:var(--ink)] tabular-nums focus:outline-none focus:border-[#2a2a3a]"
                 />
-                <p className="text-[10px] text-gray-500">
+                <p className="text-[10px] text-[color:var(--ink-3)]">
                   Propagates to every Hall-of-Fame row for this player.
                 </p>
               </div>
@@ -435,9 +435,9 @@ export function EditPlayerSheet({
                   type="date"
                   value={birthDate}
                   onChange={(e) => setBirthDate(e.target.value)}
-                  className="w-full bg-[#0c0c14] border border-[#1f2030] rounded-md px-3 py-2 text-sm text-white focus:outline-none focus:border-[#2a2a3a]"
+                  className="w-full bg-[#0c0c14] border border-[#1f2030] rounded-md px-3 py-2 text-sm text-[color:var(--ink)] focus:outline-none focus:border-[#2a2a3a]"
                 />
-                <p className="text-[10px] text-gray-500">
+                <p className="text-[10px] text-[color:var(--ink-3)]">
                   Powers the Age records on the Records tab.
                 </p>
               </div>
@@ -446,10 +446,10 @@ export function EditPlayerSheet({
             <section>
               <label className="flex items-center justify-between gap-3 bg-[#0c0c14] border border-[#1f2030] rounded-md px-3 py-2.5 cursor-pointer">
                 <div>
-                  <p className="text-sm text-white font-semibold">
+                  <p className="text-sm text-[color:var(--ink)] font-semibold">
                     Retired
                   </p>
-                  <p className="text-[11px] text-gray-500">
+                  <p className="text-[11px] text-[color:var(--ink-3)]">
                     Hides the player from active squad views but keeps every
                     historical stat intact.
                   </p>
@@ -466,8 +466,8 @@ export function EditPlayerSheet({
             <section>
               <label className="flex items-center justify-between gap-3 bg-[#0c0c14] border border-[#1f2030] rounded-md px-3 py-2.5 cursor-pointer">
                 <div>
-                  <p className="text-sm text-white font-semibold">Youth product</p>
-                  <p className="text-[11px] text-gray-500">
+                  <p className="text-sm text-[color:var(--ink)] font-semibold">Youth product</p>
+                  <p className="text-[11px] text-[color:var(--ink-3)]">
                     Academy graduate — exempt from the "missing transfer history"
                     alert.
                   </p>
@@ -497,22 +497,22 @@ export function EditPlayerSheet({
                             className={
                               'text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded shrink-0 ' +
                               (arrival
-                                ? 'bg-emerald-500/15 text-emerald-400'
-                                : 'bg-rose-500/15 text-rose-400')
+                                ? 'bg-emerald-500/15 text-[color:var(--pos)]'
+                                : 'bg-rose-500/15 text-[color:var(--neg)]')
                             }
                           >
                             {t.transfer_type}
                           </span>
-                          <span className="text-xs text-gray-300 truncate">
+                          <span className="text-xs text-[color:var(--ink-2)] truncate">
                             {t.club || '—'}
                           </span>
                         </div>
                         <div className="flex items-center gap-2 shrink-0">
                           {t.fee && (
-                            <span className="text-[11px] text-gray-400">{t.fee}</span>
+                            <span className="text-[11px] text-[color:var(--ink-2)]">{t.fee}</span>
                           )}
                           {(t.season_display || t.season_label) && (
-                            <span className="text-[10px] text-gray-600">
+                            <span className="text-[10px] text-[color:var(--ink-4)]">
                               {t.season_display || t.season_label}
                             </span>
                           )}
@@ -520,7 +520,7 @@ export function EditPlayerSheet({
                             type="button"
                             onClick={() => removeTransfer(t.id)}
                             aria-label="Remove transfer"
-                            className="text-gray-600 hover:text-rose-400 text-sm leading-none px-1"
+                            className="text-[color:var(--ink-4)] hover:text-[color:var(--neg)] text-sm leading-none px-1"
                           >
                             ✕
                           </button>
@@ -537,7 +537,7 @@ export function EditPlayerSheet({
                   <select
                     value={newType}
                     onChange={(e) => setNewType(e.target.value)}
-                    className="bg-[#0a0a15] border border-[#1f2030] rounded-md px-2 py-2 text-xs text-white focus:outline-none focus:border-[#2a2a3a]"
+                    className="bg-[#0a0a15] border border-[#1f2030] rounded-md px-2 py-2 text-xs text-[color:var(--ink)] focus:outline-none focus:border-[#2a2a3a]"
                   >
                     {TRANSFER_TYPES.map((t) => (
                       <option key={t} value={t}>
@@ -550,7 +550,7 @@ export function EditPlayerSheet({
                     value={newSeason}
                     onChange={(e) => setNewSeason(e.target.value)}
                     placeholder="Season (e.g. 2024/25)"
-                    className="bg-[#0a0a15] border border-[#1f2030] rounded-md px-2 py-2 text-xs text-white focus:outline-none focus:border-[#2a2a3a]"
+                    className="bg-[#0a0a15] border border-[#1f2030] rounded-md px-2 py-2 text-xs text-[color:var(--ink)] focus:outline-none focus:border-[#2a2a3a]"
                   />
                 </div>
                 <div className="grid grid-cols-2 gap-2">
@@ -560,14 +560,14 @@ export function EditPlayerSheet({
                     value={newClub}
                     onChange={(e) => setNewClub(e.target.value)}
                     placeholder="Club"
-                    className="bg-[#0a0a15] border border-[#1f2030] rounded-md px-2 py-2 text-xs text-white focus:outline-none focus:border-[#2a2a3a]"
+                    className="bg-[#0a0a15] border border-[#1f2030] rounded-md px-2 py-2 text-xs text-[color:var(--ink)] focus:outline-none focus:border-[#2a2a3a]"
                   />
                   <input
                     type="text"
                     value={newFee}
                     onChange={(e) => setNewFee(e.target.value)}
                     placeholder="Fee (e.g. £2.5M)"
-                    className="bg-[#0a0a15] border border-[#1f2030] rounded-md px-2 py-2 text-xs text-white focus:outline-none focus:border-[#2a2a3a]"
+                    className="bg-[#0a0a15] border border-[#1f2030] rounded-md px-2 py-2 text-xs text-[color:var(--ink)] focus:outline-none focus:border-[#2a2a3a]"
                   />
                   <datalist id="known-clubs">
                     {knownClubs.map((c) => (
@@ -579,12 +579,12 @@ export function EditPlayerSheet({
                   type="button"
                   onClick={addTransfer}
                   disabled={savingTransfer || !newType}
-                  className="w-full px-3 py-2 rounded-md bg-[#0a0a15] border border-[#1f2030] text-xs font-semibold text-gray-300 hover:text-white hover:border-[#2a2a3a] disabled:opacity-50"
+                  className="w-full px-3 py-2 rounded-md bg-[#0a0a15] border border-[#1f2030] text-xs font-semibold text-[color:var(--ink-2)] hover:text-[color:var(--ink)] hover:border-[#2a2a3a] disabled:opacity-50"
                 >
                   {savingTransfer ? 'Adding…' : '+ Add transfer'}
                 </button>
               </div>
-              <p className="text-[10px] text-gray-500">
+              <p className="text-[10px] text-[color:var(--ink-3)]">
                 Arrivals (Bought / Free / Loan / Youth / Returned) and departures
                 (Sold / Released / Loan Out / Retired) feed the transfer ledger
                 and clear the "missing transfer" alert.
@@ -612,7 +612,7 @@ export function EditPlayerSheet({
                     Reset assists
                   </button>
                 </div>
-                <p className="text-[10px] text-gray-500">
+                <p className="text-[10px] text-[color:var(--ink-3)]">
                   Wipes the player's contribution to this season only. Career
                   totals from other seasons stay intact.
                 </p>
@@ -620,7 +620,7 @@ export function EditPlayerSheet({
             )}
 
             {error && (
-              <p className="text-xs text-rose-400 bg-rose-500/10 border border-rose-500/30 rounded-md px-3 py-2">
+              <p className="text-xs text-[color:var(--neg)] bg-rose-500/10 border border-rose-500/30 rounded-md px-3 py-2">
                 {error}
               </p>
             )}
@@ -683,7 +683,7 @@ function PositionChip({
         'px-2.5 py-1 rounded-md text-[11px] font-bold uppercase tracking-wider border transition-colors ' +
         (active
           ? 'team-bg-soft team-text team-border'
-          : 'bg-[#0a0a15] border-[#1f2030] text-gray-400 hover:text-white hover:border-[#2a2a3a]')
+          : 'bg-[#0a0a15] border-[#1f2030] text-[color:var(--ink-2)] hover:text-[color:var(--ink)] hover:border-[#2a2a3a]')
       }
     >
       {label}
@@ -712,8 +712,8 @@ function MergeConflictDialog({
     >
       <div className="w-full md:max-w-md bg-[#0c0c14] border-t md:border md:rounded-2xl border-[#1f2030] p-4 md:p-5 md:m-4 space-y-3">
         <div>
-          <p className="text-base font-bold text-white">Merge players?</p>
-          <p className="text-[11px] text-gray-500 mt-1">{conflict.message}</p>
+          <p className="text-base font-bold text-[color:var(--ink)]">Merge players?</p>
+          <p className="text-[11px] text-[color:var(--ink-3)] mt-1">{conflict.message}</p>
         </div>
 
         <div className="grid grid-cols-1 gap-2">
@@ -737,7 +737,7 @@ function MergeConflictDialog({
           type="button"
           onClick={onCancel}
           disabled={saving}
-          className="w-full px-3 py-2.5 rounded-md bg-[#0a0a15] border border-[#1f2030] text-sm text-gray-300 hover:text-white disabled:opacity-50"
+          className="w-full px-3 py-2.5 rounded-md bg-[#0a0a15] border border-[#1f2030] text-sm text-[color:var(--ink-2)] hover:text-[color:var(--ink)] disabled:opacity-50"
         >
           Cancel
         </button>
@@ -767,8 +767,8 @@ function ConflictOption({
       disabled={disabled}
       className="text-left bg-[#0a0a15] border border-[#1f2030] hover:border-[#2a2a3a] rounded-md p-3 disabled:opacity-50"
     >
-      <p className="text-sm font-semibold text-white">{label}</p>
-      <p className="text-[11px] text-gray-500 mt-0.5">{sub}</p>
+      <p className="text-sm font-semibold text-[color:var(--ink)]">{label}</p>
+      <p className="text-[11px] text-[color:var(--ink-3)] mt-0.5">{sub}</p>
       <div className="mt-2 grid grid-cols-4 gap-2 text-center">
         <Stat label="Apps" value={Number(stats.matches) || 0} />
         <Stat label="Goals" value={Number(stats.goals) || 0} />
@@ -785,8 +785,8 @@ function ConflictOption({
 function Stat({ label, value }: { label: string; value: React.ReactNode }) {
   return (
     <KpiTile className="!p-2 text-center">
-      <p className="text-[9px] uppercase tracking-widest text-gray-500">{label}</p>
-      <p className="text-sm font-bold text-white tabular-nums mt-0.5">{value}</p>
+      <p className="text-[9px] uppercase tracking-widest text-[color:var(--ink-3)]">{label}</p>
+      <p className="text-sm font-bold text-[color:var(--ink)] tabular-nums mt-0.5">{value}</p>
     </KpiTile>
   );
 }

@@ -143,13 +143,13 @@ export function LeagueTableSection({
       <div className="flex items-baseline justify-between mb-2">
         <LabelTiny>
           Standings · MD {active.matches_played_at_upload}
-          {!isViewingLatest && <span className="text-gray-500 normal-case"> · history</span>}
+          {!isViewingLatest && <span className="text-[color:var(--ink-3)] normal-case"> · history</span>}
         </LabelTiny>
         {canExpand && (
           <button
             type="button"
             onClick={() => setShowAll((v) => !v)}
-            className="text-[10px] uppercase tracking-widest font-semibold text-gray-400 hover:text-white"
+            className="text-[10px] uppercase tracking-widest font-semibold text-[color:var(--ink-2)] hover:text-[color:var(--ink)]"
           >
             {showAll ? 'Show less' : `Show all (${active.entries.length})`}
           </button>
@@ -172,7 +172,7 @@ export function LeagueTableSection({
                     'shrink-0 inline-flex items-stretch rounded-md text-[10px] font-semibold uppercase tracking-wider border ' +
                     (isActive
                       ? 'team-bg-soft team-text team-border'
-                      : 'bg-[#0a0a15] text-gray-400 border-[#1f2030] hover:text-white hover:border-[#2a2a3a]')
+                      : 'bg-[#0a0a15] text-[color:var(--ink-2)] border-[#1f2030] hover:text-[color:var(--ink)] hover:border-[#2a2a3a]')
                   }
                   title={s.label ?? `Matchday ${s.matches_played_at_upload}`}
                 >
@@ -188,7 +188,7 @@ export function LeagueTableSection({
                       type="button"
                       onClick={() => onDeleteSnapshot(s.id)}
                       aria-label={`Delete MD ${s.matches_played_at_upload} snapshot`}
-                      className="px-1.5 border-l border-inherit text-gray-500 hover:text-rose-400"
+                      className="px-1.5 border-l border-inherit text-[color:var(--ink-3)] hover:text-[color:var(--neg)]"
                     >
                       ✕
                     </button>
@@ -200,7 +200,7 @@ export function LeagueTableSection({
             <button
               type="button"
               onClick={onUploadSnapshot}
-              className="shrink-0 px-2 py-1 rounded-md text-[10px] font-semibold uppercase tracking-wider border border-dashed border-[#2a2a3a] text-gray-400 hover:text-white hover:border-[#3a3a4a]"
+              className="shrink-0 px-2 py-1 rounded-md text-[10px] font-semibold uppercase tracking-wider border border-dashed border-[#2a2a3a] text-[color:var(--ink-2)] hover:text-[color:var(--ink)] hover:border-[#3a3a4a]"
               title="Upload a new league table screenshot"
             >
               + Upload
@@ -211,7 +211,7 @@ export function LeagueTableSection({
 
       <KpiTile noPadding className="overflow-hidden">
         {/* Desktop header */}
-        <div className="hidden md:grid grid-cols-[28px_1fr_36px_30px_30px_30px_44px_44px_42px_44px] gap-2 px-3 py-2 text-[10px] uppercase tracking-wider text-gray-500 border-b border-[#1f2030]">
+        <div className="hidden md:grid grid-cols-[28px_1fr_36px_30px_30px_30px_44px_44px_42px_44px] gap-2 px-3 py-2 text-[10px] uppercase tracking-wider text-[color:var(--ink-3)] border-b border-[#1f2030]">
           <span className="text-right">#</span>
           <span>Team</span>
           <span className="text-right">MP</span>
@@ -229,7 +229,7 @@ export function LeagueTableSection({
             item.kind === 'gap' ? (
               <li
                 key={`gap-${i}`}
-                className="text-center text-[10px] text-gray-600 py-1.5 select-none"
+                className="text-center text-[10px] text-[color:var(--ink-4)] py-1.5 select-none"
               >
                 · · ·
               </li>
@@ -263,7 +263,7 @@ export function LeagueTableSection({
           <button
             type="button"
             onClick={() => setShowAll(false)}
-            className="text-[10px] uppercase tracking-widest font-semibold text-gray-400 hover:text-white px-3 py-1.5 rounded-md bg-[#0a0a15] border border-[#1f2030]"
+            className="text-[10px] uppercase tracking-widest font-semibold text-[color:var(--ink-2)] hover:text-[color:var(--ink)] px-3 py-1.5 rounded-md bg-[#0a0a15] border border-[#1f2030]"
           >
             Show less
           </button>
@@ -273,7 +273,7 @@ export function LeagueTableSection({
       {legendKeys.length > 0 && (
         <ul className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-2">
           {legendKeys.map((k) => (
-            <li key={k} className="flex items-center gap-1.5 text-[10px] text-gray-400">
+            <li key={k} className="flex items-center gap-1.5 text-[10px] text-[color:var(--ink-2)]">
               <span
                 aria-hidden="true"
                 className="inline-block w-2 h-2 rounded-sm"
@@ -308,7 +308,7 @@ function TableRow({
 }) {
   const gd = entry.goal_difference;
   const gdClass =
-    gd > 0 ? 'text-emerald-400' : gd < 0 ? 'text-rose-400' : 'text-gray-500';
+    gd > 0 ? 'text-[color:var(--pos)]' : gd < 0 ? 'text-[color:var(--neg)]' : 'text-[color:var(--ink-3)]';
   const qualColor = qualKey ? QUAL[qualKey].color : null;
   const qualLabel = qualKey ? QUAL[qualKey].label : null;
 
@@ -328,7 +328,7 @@ function TableRow({
       <span
         className={
           'text-right text-xs tabular-nums ' +
-          (isUser ? 'team-text font-bold' : 'text-gray-400')
+          (isUser ? 'team-text font-bold' : 'text-[color:var(--ink-2)]')
         }
       >
         {entry.position}
@@ -343,7 +343,7 @@ function TableRow({
               onClick={() => onSelect(entry.team_name)}
               className={
                 'text-sm truncate text-left hover:underline focus:outline-none focus-visible:underline min-w-0 ' +
-                (isUser ? 'team-text font-bold' : 'text-white')
+                (isUser ? 'team-text font-bold' : 'text-[color:var(--ink)]')
               }
             >
               {entry.team_name}
@@ -351,7 +351,7 @@ function TableRow({
           ) : (
             <p
               className={
-                'text-sm truncate ' + (isUser ? 'team-text font-bold' : 'text-white')
+                'text-sm truncate ' + (isUser ? 'team-text font-bold' : 'text-[color:var(--ink)]')
               }
             >
               {entry.team_name}
@@ -367,13 +367,13 @@ function TableRow({
               }}
               aria-label={`Edit ${entry.team_name}`}
               title="Edit row"
-              className="ml-auto md:ml-1 text-gray-500 hover:text-white text-xs shrink-0"
+              className="ml-auto md:ml-1 text-[color:var(--ink-3)] hover:text-[color:var(--ink)] text-xs shrink-0"
             >
               ✎
             </button>
           )}
         </div>
-        <p className="text-[10px] text-gray-500 md:hidden truncate">
+        <p className="text-[10px] text-[color:var(--ink-3)] md:hidden truncate">
           {entry.matches_played} MP · {entry.wins}W {entry.draws}D {entry.losses}L · GD{' '}
           <span className={gdClass}>
             {gd > 0 ? '+' : ''}
@@ -386,29 +386,29 @@ function TableRow({
       <span
         className={
           'md:hidden text-sm font-bold tabular-nums ' +
-          (isUser ? 'team-text' : 'text-white')
+          (isUser ? 'team-text' : 'text-[color:var(--ink)]')
         }
       >
         {entry.points}
       </span>
 
       {/* Desktop columns */}
-      <span className="hidden md:block text-right text-xs tabular-nums text-gray-300">
+      <span className="hidden md:block text-right text-xs tabular-nums text-[color:var(--ink-2)]">
         {entry.matches_played}
       </span>
-      <span className="hidden md:block text-right text-xs tabular-nums text-gray-300">
+      <span className="hidden md:block text-right text-xs tabular-nums text-[color:var(--ink-2)]">
         {entry.wins}
       </span>
-      <span className="hidden md:block text-right text-xs tabular-nums text-gray-400">
+      <span className="hidden md:block text-right text-xs tabular-nums text-[color:var(--ink-2)]">
         {entry.draws}
       </span>
-      <span className="hidden md:block text-right text-xs tabular-nums text-gray-400">
+      <span className="hidden md:block text-right text-xs tabular-nums text-[color:var(--ink-2)]">
         {entry.losses}
       </span>
-      <span className="hidden md:block text-right text-xs tabular-nums text-gray-300">
+      <span className="hidden md:block text-right text-xs tabular-nums text-[color:var(--ink-2)]">
         {entry.goals_for}
       </span>
-      <span className="hidden md:block text-right text-xs tabular-nums text-gray-400">
+      <span className="hidden md:block text-right text-xs tabular-nums text-[color:var(--ink-2)]">
         {entry.goals_against}
       </span>
       <span
@@ -422,7 +422,7 @@ function TableRow({
       <span
         className={
           'hidden md:block text-right text-sm font-bold tabular-nums ' +
-          (isUser ? 'team-text' : 'text-white')
+          (isUser ? 'team-text' : 'text-[color:var(--ink)]')
         }
       >
         {entry.points}
@@ -444,7 +444,7 @@ function TrendIcon({ trend }: { trend: 'up' | 'down' | 'flat' | null }) {
     return (
       <span
         aria-label="Position improved"
-        className="shrink-0 text-emerald-400 text-[10px] leading-none"
+        className="shrink-0 text-[color:var(--pos)] text-[10px] leading-none"
       >
         ▲
       </span>
@@ -454,7 +454,7 @@ function TrendIcon({ trend }: { trend: 'up' | 'down' | 'flat' | null }) {
     return (
       <span
         aria-label="Position dropped"
-        className="shrink-0 text-rose-400 text-[10px] leading-none"
+        className="shrink-0 text-[color:var(--neg)] text-[10px] leading-none"
       >
         ▼
       </span>
@@ -463,7 +463,7 @@ function TrendIcon({ trend }: { trend: 'up' | 'down' | 'flat' | null }) {
   return (
     <span
       aria-label="Position unchanged"
-      className="shrink-0 text-gray-600 text-[10px] leading-none"
+      className="shrink-0 text-[color:var(--ink-4)] text-[10px] leading-none"
     >
       −
     </span>
@@ -483,7 +483,7 @@ function FormPips({ form }: { form: Array<'W' | 'D' | 'L'> }) {
             (r === 'W'
               ? 'bg-emerald-500/30 text-emerald-300'
               : r === 'D'
-                ? 'bg-gray-500/30 text-gray-300'
+                ? 'bg-gray-500/30 text-[color:var(--ink-2)]'
                 : 'bg-rose-500/30 text-rose-300')
           }
         >

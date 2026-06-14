@@ -99,7 +99,7 @@ export function Records({ saveId, teamName }: RecordsProps) {
     return (
       <div className="max-w-6xl mx-auto px-3 md:px-6 py-4 md:py-6">
         <KpiTile>
-          <p className="text-xs text-gray-500 text-center py-4">Crunching the all-time numbers…</p>
+          <p className="text-xs text-[color:var(--ink-3)] text-center py-4">Crunching the all-time numbers…</p>
         </KpiTile>
       </div>
     );
@@ -174,7 +174,7 @@ function RecordsBody({
           <button
             type="button"
             onClick={() => setHofOpen(true)}
-            className="px-2 py-1 rounded-md bg-[#0a0a15] border border-[#1f2030] text-gray-400 hover:text-white hover:border-[#2a2a3a] text-[10px] uppercase tracking-widest font-semibold"
+            className="px-2 py-1 rounded-md bg-[#0a0a15] border border-[#1f2030] text-[color:var(--ink-2)] hover:text-[color:var(--ink)] hover:border-[#2a2a3a] text-[10px] uppercase tracking-widest font-semibold"
           >
             Hall of Fame
           </button>
@@ -294,7 +294,7 @@ function CareerHero({
             <p className="text-[10px] uppercase tracking-widest font-bold" style={{ color: '#fbbf24' }}>
               All-time records
             </p>
-            <p className="text-sm md:text-base text-gray-300 truncate">
+            <p className="text-sm md:text-base text-[color:var(--ink-2)] truncate">
               {teamName ?? 'This save'} · {seasons} {seasons === 1 ? 'season' : 'seasons'}
             </p>
           </div>
@@ -323,12 +323,12 @@ function HeroStat({
   tone?: 'default' | 'team' | 'gold';
 }) {
   const cls =
-    tone === 'gold' ? 'text-[#fbbf24]' : tone === 'team' ? 'team-text' : 'text-white';
+    tone === 'gold' ? 'text-[#fbbf24]' : tone === 'team' ? 'team-text' : 'text-[color:var(--ink)]';
   return (
     <div className="text-center">
       <p className={`text-xl md:text-2xl font-bold tabular-nums ${cls}`}>{value}</p>
-      <p className="text-[9px] uppercase tracking-widest text-gray-500 mt-0.5">{label}</p>
-      {sub && <p className="text-[9px] text-gray-500 mt-0.5">{sub}</p>}
+      <p className="text-[9px] uppercase tracking-widest text-[color:var(--ink-3)] mt-0.5">{label}</p>
+      {sub && <p className="text-[9px] text-[color:var(--ink-3)] mt-0.5">{sub}</p>}
     </div>
   );
 }
@@ -339,7 +339,7 @@ function TrophyCabinet({ trophies }: { trophies: Trophy[] }) {
   if (trophies.length === 0) {
     return (
       <KpiTile>
-        <p className="text-xs text-gray-500 text-center py-3">No trophies yet.</p>
+        <p className="text-xs text-[color:var(--ink-3)] text-center py-3">No trophies yet.</p>
       </KpiTile>
     );
   }
@@ -356,7 +356,7 @@ function TrophyCabinet({ trophies }: { trophies: Trophy[] }) {
           }}
         >
           <p className="text-lg">{trophyEmoji(t.kind)}</p>
-          <p className="text-xs font-semibold text-white mt-1 leading-tight">
+          <p className="text-xs font-semibold text-[color:var(--ink)] mt-1 leading-tight">
             {t.competition}
           </p>
           <p
@@ -432,7 +432,7 @@ function SignaturePlayers({
   if (items.length === 0) {
     return (
       <KpiTile>
-        <p className="text-xs text-gray-500 text-center py-3">No signatures yet.</p>
+        <p className="text-xs text-[color:var(--ink-3)] text-center py-3">No signatures yet.</p>
       </KpiTile>
     );
   }
@@ -444,9 +444,9 @@ function SignaturePlayers({
           <li key={i.label} className="flex items-center gap-3 px-3 py-3">
             <span className="text-xl">{i.icon}</span>
             <div className="flex-1 min-w-0">
-              <p className="text-[10px] uppercase tracking-wider text-gray-500">{i.label}</p>
-              <p className="text-sm text-white font-semibold truncate">{i.value}</p>
-              {i.sub && <p className="text-[10px] text-gray-500 truncate">{i.sub}</p>}
+              <p className="text-[10px] uppercase tracking-wider text-[color:var(--ink-3)]">{i.label}</p>
+              <p className="text-sm text-[color:var(--ink)] font-semibold truncate">{i.value}</p>
+              {i.sub && <p className="text-[10px] text-[color:var(--ink-3)] truncate">{i.sub}</p>}
             </div>
           </li>
         ))}
@@ -517,9 +517,9 @@ function RecordsList({
           <li key={i.label} className="flex items-center gap-3 px-3 py-3">
             <span className="text-xl">{i.icon}</span>
             <div className="flex-1 min-w-0">
-              <p className="text-[10px] uppercase tracking-wider text-gray-500">{i.label}</p>
-              <p className="text-sm text-white font-semibold truncate">{i.value}</p>
-              {i.sub && <p className="text-[10px] text-gray-500 truncate">{i.sub}</p>}
+              <p className="text-[10px] uppercase tracking-wider text-[color:var(--ink-3)]">{i.label}</p>
+              <p className="text-sm text-[color:var(--ink)] font-semibold truncate">{i.value}</p>
+              {i.sub && <p className="text-[10px] text-[color:var(--ink-3)] truncate">{i.sub}</p>}
             </div>
           </li>
         ))}
@@ -561,10 +561,10 @@ function AgeRecordsList({ records }: { records: AgeRecord[] }) {
           <li key={r.label} className="flex items-center gap-3 px-3 py-3">
             <span className="text-xl">{iconFor(r.label)}</span>
             <div className="flex-1 min-w-0">
-              <p className="text-[10px] uppercase tracking-wider text-gray-500">
+              <p className="text-[10px] uppercase tracking-wider text-[color:var(--ink-3)]">
                 {r.label}
               </p>
-              <p className="text-sm text-white font-semibold truncate">{r.detail}</p>
+              <p className="text-sm text-[color:var(--ink)] font-semibold truncate">{r.detail}</p>
             </div>
             <span className="text-sm font-bold tabular-nums team-text shrink-0">
               {Number(r.value).toFixed(1)} yrs
@@ -603,11 +603,11 @@ function StyleTile({
 }) {
   return (
     <KpiTile>
-      <p className="text-[10px] uppercase tracking-wider text-gray-500">{label}</p>
+      <p className="text-[10px] uppercase tracking-wider text-[color:var(--ink-3)]">{label}</p>
       <p
         className={
           'text-base md:text-lg font-bold tabular-nums mt-1 ' +
-          (tone === 'team' ? 'team-text' : 'text-white')
+          (tone === 'team' ? 'team-text' : 'text-[color:var(--ink)]')
         }
       >
         {value}

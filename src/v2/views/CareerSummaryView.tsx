@@ -650,7 +650,7 @@ function BigTile({
 }) {
   const inner = (
     <>
-      <p className="text-[10px] text-gray-500 uppercase tracking-widest">
+      <p className="text-[10px] text-[color:var(--ink-3)] uppercase tracking-widest">
         {label}
       </p>
       <p
@@ -659,8 +659,8 @@ function BigTile({
           (tone === 'team'
             ? 'team-text'
             : tone === 'loss'
-              ? 'text-rose-400'
-              : 'text-white')
+              ? 'text-[color:var(--neg)]'
+              : 'text-[color:var(--ink)]')
         }
       >
         {value}
@@ -693,7 +693,7 @@ function SmallTile({
 }) {
   const inner = (
     <>
-      <p className="text-[9px] text-gray-500 uppercase tracking-widest">
+      <p className="text-[9px] text-[color:var(--ink-3)] uppercase tracking-widest">
         {label}
       </p>
       <p
@@ -702,8 +702,8 @@ function SmallTile({
           (tone === 'team'
             ? 'team-text'
             : tone === 'loss'
-              ? 'text-rose-400'
-              : 'text-white')
+              ? 'text-[color:var(--neg)]'
+              : 'text-[color:var(--ink)]')
         }
       >
         {value}
@@ -799,7 +799,7 @@ function AdvancedStatsSection({
     <section>
       <div className="flex items-baseline justify-between mb-2">
         <LabelTiny>Advanced stats</LabelTiny>
-        <p className="text-[10px] text-gray-500">tap a row · per-season</p>
+        <p className="text-[10px] text-[color:var(--ink-3)]">tap a row · per-season</p>
       </div>
       <KpiTile noPadding className="overflow-hidden">
         <ul className="divide-y divide-[#1f2030]">
@@ -810,17 +810,17 @@ function AdvancedStatsSection({
                 onClick={() => setTappedKey(row.key)}
                 className="w-full flex items-center justify-between px-3 py-2.5 text-left hover:bg-white/[0.02] transition-colors"
               >
-                <span className="text-xs text-gray-400 uppercase tracking-wider font-semibold">
+                <span className="text-xs text-[color:var(--ink-2)] uppercase tracking-wider font-semibold">
                   {row.label}
                 </span>
                 <span
                   className={
                     'text-sm font-bold tabular-nums ' +
-                    (row.team ? 'team-text' : 'text-white')
+                    (row.team ? 'team-text' : 'text-[color:var(--ink)]')
                   }
                 >
                   {formatAdvanced(row, advanced[row.key])}
-                  <span className="text-gray-600 ml-1.5 text-xs">→</span>
+                  <span className="text-[color:var(--ink-4)] ml-1.5 text-xs">→</span>
                 </span>
               </button>
             </li>
@@ -829,7 +829,7 @@ function AdvancedStatsSection({
         <button
           type="button"
           onClick={() => setExpanded((v) => !v)}
-          className="w-full px-3 py-2.5 border-t border-[#1f2030] text-[10px] uppercase tracking-widest font-semibold text-gray-500 hover:text-white"
+          className="w-full px-3 py-2.5 border-t border-[#1f2030] text-[10px] uppercase tracking-widest font-semibold text-[color:var(--ink-3)] hover:text-[color:var(--ink)]"
         >
           {expanded ? 'Show less' : `Show ${hiddenCount} more ▾`}
         </button>
@@ -884,7 +884,7 @@ function TrophyCabinet({
     <section>
       <div className="flex items-baseline justify-between mb-2">
         <LabelTiny>Trophy cabinet</LabelTiny>
-        <p className="text-[10px] text-gray-500">
+        <p className="text-[10px] text-[color:var(--ink-3)]">
           {totalTrophies ?? rows.reduce((acc, r) => acc + r.total, 0)} titles
         </p>
       </div>
@@ -903,10 +903,10 @@ function TrophyCabinet({
                 >
                   {row.total}
                 </span>
-                <p className="flex-1 text-sm text-white font-semibold truncate">
+                <p className="flex-1 text-sm text-[color:var(--ink)] font-semibold truncate">
                   {row.name}
                 </p>
-                <span className="text-[10px] text-gray-500 uppercase tracking-widest">
+                <span className="text-[10px] text-[color:var(--ink-3)] uppercase tracking-widest">
                   {row.total === 1 ? '× 1' : `× ${row.total}`}
                 </span>
               </>
@@ -965,23 +965,23 @@ function PlayerSearch({
     <section>
       <LabelTiny className="mb-2">Search players</LabelTiny>
       <div className="bg-[#0c0c14] border border-[#1f2030] rounded-xl px-3 py-2 flex items-center gap-2">
-        <span className="text-gray-500 text-sm" aria-hidden="true">⌕</span>
+        <span className="text-[color:var(--ink-3)] text-sm" aria-hidden="true">⌕</span>
         <input
           type="search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Search players across all seasons…"
-          className="flex-1 bg-transparent border-none outline-none text-sm text-white placeholder-gray-600"
+          className="flex-1 bg-transparent border-none outline-none text-sm text-[color:var(--ink)] placeholder-gray-600"
         />
       </div>
       {trimmed.length >= 2 && (
         <KpiTile noPadding className="overflow-hidden mt-2">
           {loading && !data ? (
-            <p className="text-center text-[11px] text-gray-500 py-4">
+            <p className="text-center text-[11px] text-[color:var(--ink-3)] py-4">
               Searching…
             </p>
           ) : !data || data.players.length === 0 ? (
-            <p className="text-center text-[11px] text-gray-500 py-4">
+            <p className="text-center text-[11px] text-[color:var(--ink-3)] py-4">
               No players match "{trimmed}".
             </p>
           ) : (
@@ -993,13 +993,13 @@ function PlayerSearch({
                     onClick={() => onSelect?.(p.name)}
                     className="w-full flex items-center gap-3 px-3 py-2 text-left hover:bg-white/[0.02] transition-colors"
                   >
-                    <span className="shrink-0 w-[22px] h-[22px] rounded-[5px] flex items-center justify-center text-[9px] font-bold bg-[#1f2030] text-gray-300">
+                    <span className="shrink-0 w-[22px] h-[22px] rounded-[5px] flex items-center justify-center text-[9px] font-bold bg-[#1f2030] text-[color:var(--ink-2)]">
                       {p.position ?? '–'}
                     </span>
                     <div className="flex-1 min-w-0">
-                      <p className="text-sm text-white truncate">{p.name}</p>
+                      <p className="text-sm text-[color:var(--ink)] truncate">{p.name}</p>
                       {(p.apps != null || p.goals != null) && (
-                        <p className="text-[10px] text-gray-500">
+                        <p className="text-[10px] text-[color:var(--ink-3)]">
                           {p.apps != null ? `${p.apps} apps` : null}
                           {p.apps != null && p.goals != null ? ' · ' : null}
                           {p.goals != null ? `${p.goals} goals` : null}
@@ -1051,7 +1051,7 @@ function LeaguePpmSection({
       <div className="flex items-baseline justify-between mb-2">
         <LabelTiny>League points / match</LabelTiny>
         {leagueLabel && (
-          <p className="text-[10px] text-gray-500">{leagueLabel}</p>
+          <p className="text-[10px] text-[color:var(--ink-3)]">{leagueLabel}</p>
         )}
       </div>
       <div className="grid grid-cols-3 gap-2 mb-2">
@@ -1076,7 +1076,7 @@ function LeaguePpmSection({
           onClick={onOpenSheet}
         />
       </div>
-      <p className="text-[10px] text-gray-500 uppercase tracking-widest mb-1.5">
+      <p className="text-[10px] text-[color:var(--ink-3)] uppercase tracking-widest mb-1.5">
         {showAll ? 'All seasons · chronological' : 'Best 2 seasons'}
       </p>
       <KpiTile noPadding className="overflow-hidden">
@@ -1094,7 +1094,7 @@ function LeaguePpmSection({
           <button
             type="button"
             onClick={() => setShowAll((v) => !v)}
-            className="w-full px-3 py-2.5 border-t border-[#1f2030] text-[10px] uppercase tracking-widest font-semibold text-gray-500 hover:text-white"
+            className="w-full px-3 py-2.5 border-t border-[#1f2030] text-[10px] uppercase tracking-widest font-semibold text-[color:var(--ink-3)] hover:text-[color:var(--ink)]"
           >
             {showAll
               ? 'Show best 2 only'
@@ -1130,16 +1130,16 @@ function PpmStat({
         (onClick ? 'cursor-pointer hover:border-[#2a2a3a] transition-colors' : '')
       }
     >
-      <p className="text-[9px] text-gray-500 uppercase tracking-widest">{label}</p>
+      <p className="text-[9px] text-[color:var(--ink-3)] uppercase tracking-widest">{label}</p>
       <p
         className={
           'text-lg font-bold tabular-nums mt-0.5 ' +
-          (tone === 'team' ? 'team-text' : 'text-rose-400')
+          (tone === 'team' ? 'team-text' : 'text-[color:var(--neg)]')
         }
       >
         {value}
       </p>
-      {sub && <p className="text-[10px] text-gray-500 truncate mt-0.5">{sub}</p>}
+      {sub && <p className="text-[10px] text-[color:var(--ink-3)] truncate mt-0.5">{sub}</p>}
     </KpiTile>
   );
 }
@@ -1157,7 +1157,7 @@ function PpmRowItem({
   const pct = maxPpm > 0 ? Math.min(100, (row.league_ppm / maxPpm) * 100) : 0;
   const inner = (
     <>
-      <span className="text-xs font-semibold text-white truncate">
+      <span className="text-xs font-semibold text-[color:var(--ink)] truncate">
         {row.season_name}
       </span>
       <div className="h-2 rounded-full bg-white/[0.04] overflow-hidden">
@@ -1202,15 +1202,15 @@ function ByCompetitionSection({
 }) {
   const renderInner = (row: ByCompetitionRow) => (
     <>
-      <p className="text-sm font-semibold text-white truncate">
+      <p className="text-sm font-semibold text-[color:var(--ink)] truncate">
         {row.competition}
       </p>
       <div className="flex items-baseline gap-2 text-[11px] tabular-nums">
-        <span className="text-gray-400">{row.points}P</span>
+        <span className="text-[color:var(--ink-2)]">{row.points}P</span>
         <span className="team-text">{row.wins}W</span>
-        <span className="text-gray-500">{row.draws}D</span>
-        <span className="text-rose-400">{row.losses}L</span>
-        <span className="text-gray-300 ml-1">
+        <span className="text-[color:var(--ink-3)]">{row.draws}D</span>
+        <span className="text-[color:var(--neg)]">{row.losses}L</span>
+        <span className="text-[color:var(--ink-2)] ml-1">
           {row.goals_for}–{row.goals_against}
         </span>
       </div>
@@ -1220,7 +1220,7 @@ function ByCompetitionSection({
     <section>
       <div className="flex items-baseline justify-between mb-2">
         <LabelTiny>By competition</LabelTiny>
-        <p className="text-[10px] text-gray-500">
+        <p className="text-[10px] text-[color:var(--ink-3)]">
           {rows.length} {rows.length === 1 ? 'comp' : 'comps'}
         </p>
       </div>
@@ -1326,7 +1326,7 @@ function StreaksSection({
     <section>
       <div className="flex items-baseline justify-between mb-2">
         <LabelTiny>Streaks</LabelTiny>
-        <p className="text-[10px] text-gray-500">current · best</p>
+        <p className="text-[10px] text-[color:var(--ink-3)]">current · best</p>
       </div>
       <KpiTile noPadding className="overflow-hidden">
         <ul className="divide-y divide-[#1f2030]">
@@ -1345,10 +1345,10 @@ function StreaksSection({
             const inner = (
               <>
                 <div className="min-w-0">
-                  <p className="text-sm text-white font-semibold truncate">
+                  <p className="text-sm text-[color:var(--ink)] font-semibold truncate">
                     {row.label}
                   </p>
-                  <p className="text-[10px] text-gray-500 truncate">
+                  <p className="text-[10px] text-[color:var(--ink-3)] truncate">
                     {row.sub ??
                       (row.current > 0 ? 'Running' : 'No active streak')}
                   </p>
@@ -1357,11 +1357,11 @@ function StreaksSection({
                   <p
                     className={
                       'text-lg font-bold tabular-nums ' +
-                      (row.current > 0 ? 'team-text' : 'text-white')
+                      (row.current > 0 ? 'team-text' : 'text-[color:var(--ink)]')
                     }
                   >
                     {row.current}
-                    <span className="text-[10px] text-gray-500 font-normal ml-1">
+                    <span className="text-[10px] text-[color:var(--ink-3)] font-normal ml-1">
                       / {row.best} best
                     </span>
                   </p>
@@ -1395,7 +1395,7 @@ function StreaksSection({
           <button
             type="button"
             onClick={() => setExpanded((v) => !v)}
-            className="w-full px-3 py-2.5 border-t border-[#1f2030] text-[10px] uppercase tracking-widest font-semibold text-gray-500 hover:text-white"
+            className="w-full px-3 py-2.5 border-t border-[#1f2030] text-[10px] uppercase tracking-widest font-semibold text-[color:var(--ink-3)] hover:text-[color:var(--ink)]"
           >
             {expanded ? 'Show less' : `Show ${hiddenCount} more ▾`}
           </button>
@@ -1426,7 +1426,7 @@ function LeaderboardsSection({
     <section>
       <div className="flex items-baseline justify-between mb-2">
         <LabelTiny>All-time leaderboards</LabelTiny>
-        <p className="text-[10px] text-gray-500">
+        <p className="text-[10px] text-[color:var(--ink-3)]">
           {data.total_players} {data.total_players === 1 ? 'player' : 'players'}
         </p>
       </div>
@@ -1442,7 +1442,7 @@ function LeaderboardsSection({
       </div>
       {rows.length === 0 ? (
         <KpiTile>
-          <p className="text-xs text-gray-500 text-center py-3">
+          <p className="text-xs text-[color:var(--ink-3)] text-center py-3">
             No players ranked yet for this category.
           </p>
         </KpiTile>
@@ -1461,7 +1461,7 @@ function LeaderboardsSection({
             ))}
           </ul>
           {rows.length > 10 && (
-            <p className="px-3 py-2.5 border-t border-[#1f2030] text-[10px] uppercase tracking-widest font-semibold text-gray-500 text-center">
+            <p className="px-3 py-2.5 border-t border-[#1f2030] text-[10px] uppercase tracking-widest font-semibold text-[color:var(--ink-3)] text-center">
               + {rows.length - 10} more
             </p>
           )}
@@ -1496,7 +1496,7 @@ function LeaderboardTab({
         'shrink-0 px-3 py-1.5 rounded-md text-xs font-bold uppercase tracking-wider border transition-colors ' +
         (active
           ? 'team-bg-soft team-text team-border'
-          : 'bg-[#0a0a15] border-[#1f2030] text-gray-400 hover:text-white hover:border-[#2a2a3a]')
+          : 'bg-[#0a0a15] border-[#1f2030] text-[color:var(--ink-2)] hover:text-[color:var(--ink)] hover:border-[#2a2a3a]')
       }
     >
       {label}
@@ -1525,7 +1525,7 @@ function LeaderboardItem({
         ? 'bg-slate-300/10 border-slate-300/30 text-slate-300'
         : rank === 3
           ? 'bg-orange-500/10 border-orange-500/30 text-orange-300'
-          : 'bg-[#1f2030] border-[#1f2030] text-gray-500';
+          : 'bg-[#1f2030] border-[#1f2030] text-[color:var(--ink-3)]';
   return (
     <li>
       <button
@@ -1542,14 +1542,14 @@ function LeaderboardItem({
           {rank}
         </span>
         <div className="flex-1 min-w-0">
-          <p className="text-sm text-white truncate">{player.name}</p>
-          <p className="text-[10px] text-gray-500 truncate">
+          <p className="text-sm text-[color:var(--ink)] truncate">{player.name}</p>
+          <p className="text-[10px] text-[color:var(--ink-3)] truncate">
             {player.apps} apps · {player.goals}G · {player.assists}A
           </p>
         </div>
         <p className="text-base font-bold team-text tabular-nums shrink-0">
           {value}
-          {valueSuffix && <span className="text-[10px] text-gray-500 font-normal ml-1">{valueSuffix}</span>}
+          {valueSuffix && <span className="text-[10px] text-[color:var(--ink-3)] font-normal ml-1">{valueSuffix}</span>}
         </p>
       </button>
     </li>
@@ -1569,7 +1569,7 @@ function TransfersSection({
     <section>
       <div className="flex items-baseline justify-between mb-2">
         <LabelTiny>Transfer ledger</LabelTiny>
-        <p className="text-[10px] text-gray-500">tap a tile · per-deal breakdown</p>
+        <p className="text-[10px] text-[color:var(--ink-3)]">tap a tile · per-deal breakdown</p>
       </div>
       <div className="grid grid-cols-3 gap-2">
         <TransferTile
@@ -1617,11 +1617,11 @@ function TransferTile({
         (onClick ? 'cursor-pointer hover:border-[#2a2a3a] transition-colors' : '')
       }
     >
-      <p className="text-[9px] text-gray-500 uppercase tracking-widest">{label}</p>
+      <p className="text-[9px] text-[color:var(--ink-3)] uppercase tracking-widest">{label}</p>
       <p
         className={
           'text-lg font-bold tabular-nums mt-0.5 ' +
-          (tone === 'team' ? 'team-text' : 'text-rose-400')
+          (tone === 'team' ? 'team-text' : 'text-[color:var(--neg)]')
         }
       >
         {value}
@@ -1651,7 +1651,7 @@ function SeasonsListSection({
     <section>
       <div className="flex items-baseline justify-between mb-2">
         <LabelTiny>Season by season</LabelTiny>
-        <p className="text-[10px] text-gray-500">
+        <p className="text-[10px] text-[color:var(--ink-3)]">
           {rows.length} {rows.length === 1 ? 'season' : 'seasons'}
         </p>
       </div>
@@ -1689,14 +1689,14 @@ function SeasonCard({
   const innerBody = (
     <>
       <div className="flex items-baseline gap-2">
-        <p className="text-sm font-bold text-white truncate flex-1">
+        <p className="text-sm font-bold text-[color:var(--ink)] truncate flex-1">
           {row.season_name}
         </p>
         {row.net_spend != null && (
           <p
             className={
               'text-xs font-bold tabular-nums ' +
-              (row.net_spend >= 0 ? 'team-text' : 'text-rose-400')
+              (row.net_spend >= 0 ? 'team-text' : 'text-[color:var(--neg)]')
             }
           >
             {row.net_spend >= 0 ? '+' : '−'}
@@ -1704,14 +1704,14 @@ function SeasonCard({
           </p>
         )}
       </div>
-      <p className="text-[11px] text-gray-500 truncate mt-0.5">
-        <span className="text-gray-400">{row.league_points}P</span>
+      <p className="text-[11px] text-[color:var(--ink-3)] truncate mt-0.5">
+        <span className="text-[color:var(--ink-2)]">{row.league_points}P</span>
         {' · '}
         <span className="team-text">{row.wins}W</span> {row.draws}D{' '}
-        <span className="text-rose-400">{row.losses}L</span>
+        <span className="text-[color:var(--neg)]">{row.losses}L</span>
         {' · '}
         {row.goals_for}–{row.goals_against}
-        {row.league_name && <span className="text-gray-600"> · {row.league_name}</span>}
+        {row.league_name && <span className="text-[color:var(--ink-4)]"> · {row.league_name}</span>}
       </p>
       {row.trophies.length > 0 && (
         <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
@@ -1736,7 +1736,7 @@ function SeasonCard({
             .map((t) => (
               <span
                 key={`${t.competition}-${t.result}`}
-                className="text-[10px] px-1.5 py-0.5 rounded bg-[#0a0a15] border border-[#1f2030] text-gray-400"
+                className="text-[10px] px-1.5 py-0.5 rounded bg-[#0a0a15] border border-[#1f2030] text-[color:var(--ink-2)]"
               >
                 {t.competition}
               </span>
@@ -1779,7 +1779,7 @@ function RivalsSection({
     <section>
       <div className="flex items-baseline justify-between mb-2">
         <LabelTiny>Rival teams</LabelTiny>
-        <p className="text-[10px] text-gray-500">min 3 matches</p>
+        <p className="text-[10px] text-[color:var(--ink-3)]">min 3 matches</p>
       </div>
       <KpiTile noPadding className="overflow-hidden">
         <ul className="divide-y divide-[#1f2030]">
@@ -1796,7 +1796,7 @@ function RivalsSection({
           <button
             type="button"
             onClick={() => setShowAll((v) => !v)}
-            className="w-full px-3 py-2.5 border-t border-[#1f2030] text-[10px] uppercase tracking-widest font-semibold text-gray-500 hover:text-white"
+            className="w-full px-3 py-2.5 border-t border-[#1f2030] text-[10px] uppercase tracking-widest font-semibold text-[color:var(--ink-3)] hover:text-[color:var(--ink)]"
           >
             {showAll ? 'Show top 5 only' : `View all ${total} rivals ▾`}
           </button>
@@ -1819,20 +1819,20 @@ function RivalItem({
   const inner = (
     <>
       <div className="flex items-baseline gap-2">
-        <span className="text-[11px] font-bold tabular-nums text-gray-500 w-5 text-right">
+        <span className="text-[11px] font-bold tabular-nums text-[color:var(--ink-3)] w-5 text-right">
           {rank}.
         </span>
-        <p className="flex-1 text-sm font-bold text-white truncate">
+        <p className="flex-1 text-sm font-bold text-[color:var(--ink)] truncate">
           {row.opponent}
         </p>
         <span className="text-sm font-bold tabular-nums team-text">
           {row.win_rate}%
         </span>
       </div>
-      <p className="text-[10px] text-gray-500 mt-0.5 ml-7 tabular-nums">
+      <p className="text-[10px] text-[color:var(--ink-3)] mt-0.5 ml-7 tabular-nums">
         {row.points}P · {row.seasons} {row.seasons === 1 ? 'season' : 'seasons'} ·{' '}
         <span className="team-text">{row.wins}W</span> {row.draws}D{' '}
-        <span className="text-rose-400">{row.losses}L</span>
+        <span className="text-[color:var(--neg)]">{row.losses}L</span>
       </p>
       {row.current_win_streak >= 2 && (
         <span className="ml-7 mt-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/30 text-[10px] text-emerald-300 font-bold">
@@ -1873,7 +1873,7 @@ function ClutchSection({
     <section>
       <div className="flex items-baseline justify-between mb-2">
         <LabelTiny>Clutch players</LabelTiny>
-        <p className="text-[10px] text-gray-500">all time</p>
+        <p className="text-[10px] text-[color:var(--ink-3)]">all time</p>
       </div>
       <KpiTile noPadding className="overflow-hidden">
         <ul className="divide-y divide-[#1f2030]">
@@ -1885,22 +1885,22 @@ function ClutchSection({
                 className="w-full px-3 py-2.5 text-left hover:bg-white/[0.02] transition-colors"
               >
                 <div className="flex items-baseline gap-2">
-                  <span className="text-[11px] font-bold tabular-nums text-gray-500 w-5 text-right">
+                  <span className="text-[11px] font-bold tabular-nums text-[color:var(--ink-3)] w-5 text-right">
                     {i + 1}.
                   </span>
-                  <p className="flex-1 text-sm font-bold text-white truncate">
+                  <p className="flex-1 text-sm font-bold text-[color:var(--ink)] truncate">
                     {r.name}
                   </p>
-                  <span className="text-base font-bold tabular-nums text-white">
+                  <span className="text-base font-bold tabular-nums text-[color:var(--ink)]">
                     {r.score}
                   </span>
                 </div>
-                <p className="text-[10px] text-gray-500 mt-0.5 ml-7 tabular-nums">
+                <p className="text-[10px] text-[color:var(--ink-3)] mt-0.5 ml-7 tabular-nums">
                   <span className="text-amber-300">{r.late} late</span>
                   {' · '}
                   <span className="team-text">{r.winners} winners</span>
                   {' · '}
-                  <span className="text-blue-300">{r.big_games} big games</span>
+                  <span className="text-[color:var(--sky)]">{r.big_games} big games</span>
                 </p>
               </button>
             </li>
@@ -1910,7 +1910,7 @@ function ClutchSection({
           <button
             type="button"
             onClick={() => setShowAll((v) => !v)}
-            className="w-full px-3 py-2.5 border-t border-[#1f2030] text-[10px] uppercase tracking-widest font-semibold text-gray-500 hover:text-white"
+            className="w-full px-3 py-2.5 border-t border-[#1f2030] text-[10px] uppercase tracking-widest font-semibold text-[color:var(--ink-3)] hover:text-[color:var(--ink)]"
           >
             {showAll ? 'Show top 5 only' : `View all ${rows.length} ▾`}
           </button>
@@ -1933,7 +1933,7 @@ function PartnershipsSection({
     <section>
       <div className="flex items-baseline justify-between mb-2">
         <LabelTiny>Goal partnerships</LabelTiny>
-        <p className="text-[10px] text-gray-500">min 4 goals</p>
+        <p className="text-[10px] text-[color:var(--ink-3)]">min 4 goals</p>
       </div>
       <KpiTile noPadding className="overflow-hidden">
         <ul className="divide-y divide-[#1f2030]">
@@ -1942,18 +1942,18 @@ function PartnershipsSection({
               key={`${r.assister}-${r.scorer}`}
               className="grid grid-cols-[20px_1fr_auto] items-center gap-3 px-3 py-2.5"
             >
-              <span className="text-[11px] font-bold tabular-nums text-gray-500 text-right">
+              <span className="text-[11px] font-bold tabular-nums text-[color:var(--ink-3)] text-right">
                 {i + 1}.
               </span>
               <div className="text-sm font-semibold truncate">
                 <button
                   type="button"
                   onClick={() => onSelectPlayer?.(r.assister)}
-                  className="text-blue-300 hover:underline"
+                  className="text-[color:var(--sky)] hover:underline"
                 >
                   {r.assister}
                 </button>
-                <span className="text-gray-500 mx-1.5">→</span>
+                <span className="text-[color:var(--ink-3)] mx-1.5">→</span>
                 <button
                   type="button"
                   onClick={() => onSelectPlayer?.(r.scorer)}
@@ -1964,7 +1964,7 @@ function PartnershipsSection({
               </div>
               <span className="text-base font-bold team-text tabular-nums">
                 {r.goals}
-                <span className="text-[10px] text-gray-500 font-normal ml-1">goals</span>
+                <span className="text-[10px] text-[color:var(--ink-3)] font-normal ml-1">goals</span>
               </span>
             </li>
           ))}
@@ -2002,7 +2002,7 @@ function StadiumsSection({
     <section>
       <div className="flex items-baseline justify-between mb-2">
         <LabelTiny>Stadium records</LabelTiny>
-        <p className="text-[10px] text-gray-500">
+        <p className="text-[10px] text-[color:var(--ink-3)]">
           {data.all.length} {data.all.length === 1 ? 'stadium' : 'stadiums'}
         </p>
       </div>
@@ -2033,17 +2033,17 @@ function StadiumsSection({
             const inner = (
               <>
                 <div className="flex items-baseline gap-2">
-                  <p className="flex-1 text-sm font-bold text-white truncate">
+                  <p className="flex-1 text-sm font-bold text-[color:var(--ink)] truncate">
                     {row.stadium}
                   </p>
                   <span className="text-sm font-bold tabular-nums team-text">
                     {row.win_rate.toFixed(1)}%
                   </span>
                 </div>
-                <p className="text-[10px] text-gray-500 mt-0.5 tabular-nums">
-                  <span className="text-gray-400">{row.played}P</span> ·{' '}
+                <p className="text-[10px] text-[color:var(--ink-3)] mt-0.5 tabular-nums">
+                  <span className="text-[color:var(--ink-2)]">{row.played}P</span> ·{' '}
                   <span className="team-text">{row.wins}W</span> {row.draws}D{' '}
-                  <span className="text-rose-400">{row.losses}L</span> ·{' '}
+                  <span className="text-[color:var(--neg)]">{row.losses}L</span> ·{' '}
                   {row.goals_for}–{row.goals_against}
                 </p>
               </>
@@ -2069,7 +2069,7 @@ function StadiumsSection({
           <button
             type="button"
             onClick={() => setShowAll((v) => !v)}
-            className="w-full px-3 py-2.5 border-t border-[#1f2030] text-[10px] uppercase tracking-widest font-semibold text-gray-500 hover:text-white"
+            className="w-full px-3 py-2.5 border-t border-[#1f2030] text-[10px] uppercase tracking-widest font-semibold text-[color:var(--ink-3)] hover:text-[color:var(--ink)]"
           >
             {showAll
               ? 'Show top 5 only'
@@ -2115,14 +2115,14 @@ function StadiumFeatured({
           {row.played} home matches
         </span>
       </div>
-      <h3 className="text-base font-bold text-white">{row.stadium}</h3>
+      <h3 className="text-base font-bold text-[color:var(--ink)]">{row.stadium}</h3>
       <div className="grid grid-cols-2 gap-1.5 mt-2">
         <StadiumCell
           label="Record"
           value={
             <span className="tabular-nums">
               <span className="team-text">{row.wins}W</span> {row.draws}D{' '}
-              <span className="text-rose-400">{row.losses}L</span>
+              <span className="text-[color:var(--neg)]">{row.losses}L</span>
             </span>
           }
         />
@@ -2153,7 +2153,7 @@ function StadiumCell({
 }) {
   return (
     <div className="bg-[#0a0a15] border border-[#1f2030] rounded-lg px-3 py-2">
-      <p className="text-[9px] text-gray-500 uppercase tracking-widest font-semibold">
+      <p className="text-[9px] text-[color:var(--ink-3)] uppercase tracking-widest font-semibold">
         {label}
       </p>
       <p className="text-sm font-bold mt-0.5 tabular-nums">{value}</p>
@@ -2179,7 +2179,7 @@ function StadiumSortChip({
         'shrink-0 px-2.5 py-1 rounded text-[10px] font-bold uppercase tracking-widest border ' +
         (active
           ? 'team-bg-soft team-text team-border'
-          : 'bg-[#0a0a15] border-[#1f2030] text-gray-500 hover:text-white hover:border-[#2a2a3a]')
+          : 'bg-[#0a0a15] border-[#1f2030] text-[color:var(--ink-3)] hover:text-[color:var(--ink)] hover:border-[#2a2a3a]')
       }
     >
       {label}

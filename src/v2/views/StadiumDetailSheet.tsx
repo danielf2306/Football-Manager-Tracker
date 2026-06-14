@@ -101,9 +101,9 @@ export function StadiumDetailSheet({
     >
       <div className="p-4 space-y-4">
         {loading && !data ? (
-          <p className="text-center text-[11px] text-gray-500 py-6">Loading…</p>
+          <p className="text-center text-[11px] text-[color:var(--ink-3)] py-6">Loading…</p>
         ) : !data ? (
-          <p className="text-center text-[11px] text-gray-500 py-6">
+          <p className="text-center text-[11px] text-[color:var(--ink-3)] py-6">
             Couldn't load this stadium's records.
           </p>
         ) : (
@@ -142,13 +142,13 @@ export function StadiumDetailSheet({
                       <>
                         <ResultPill result={result} />
                         <div className="flex-1 min-w-0">
-                          <p className="text-sm text-white truncate">
+                          <p className="text-sm text-[color:var(--ink)] truncate">
                             <span className="tabular-nums">
                               {m.goals_for}–{m.goals_against}
                             </span>{' '}
                             {m.venue === 'home' ? 'vs' : '@'} {m.opponent}
                           </p>
-                          <p className="text-[10px] text-gray-500 truncate">
+                          <p className="text-[10px] text-[color:var(--ink-3)] truncate">
                             {m.competition}
                             {m.match_date && ` · ${formatDate(m.match_date)}`}
                             {m.season_name && ` · ${m.season_name}`}
@@ -177,7 +177,7 @@ export function StadiumDetailSheet({
                   })}
                 </ul>
                 {data.matches.length > 50 && (
-                  <p className="px-3 py-2.5 border-t border-[#1f2030] text-[10px] uppercase tracking-widest text-gray-500 text-center font-semibold">
+                  <p className="px-3 py-2.5 border-t border-[#1f2030] text-[10px] uppercase tracking-widest text-[color:var(--ink-3)] text-center font-semibold">
                     + {data.matches.length - 50} earlier matches
                   </p>
                 )}
@@ -244,14 +244,14 @@ function Tile({
 }) {
   return (
     <KpiTile className={'text-center ' + (small ? '!p-2' : '!p-2.5')}>
-      <p className="text-[9px] text-gray-500 uppercase tracking-widest">
+      <p className="text-[9px] text-[color:var(--ink-3)] uppercase tracking-widest">
         {label}
       </p>
       <p
         className={
           (small ? 'text-sm' : 'text-base') +
           ' font-bold tabular-nums mt-0.5 ' +
-          (tone === 'team' ? 'team-text' : 'text-white')
+          (tone === 'team' ? 'team-text' : 'text-[color:var(--ink)]')
         }
       >
         {value}
@@ -262,9 +262,9 @@ function Tile({
 
 function ResultPill({ result }: { result: 'W' | 'D' | 'L' }) {
   const styles = {
-    W: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/40',
-    D: 'bg-gray-500/15 text-gray-400 border-gray-500/40',
-    L: 'bg-rose-500/15 text-rose-400 border-rose-500/40',
+    W: 'bg-emerald-500/15 text-[color:var(--pos)] border-emerald-500/40',
+    D: 'bg-gray-500/15 text-[color:var(--ink-2)] border-gray-500/40',
+    L: 'bg-rose-500/15 text-[color:var(--neg)] border-rose-500/40',
   } as const;
   return (
     <span

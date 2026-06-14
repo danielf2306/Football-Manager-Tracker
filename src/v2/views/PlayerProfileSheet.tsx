@@ -154,7 +154,7 @@ export function PlayerProfileSheet({
                       {resolvedShirt != null ? (
                         <ShirtNumber number={resolvedShirt} size="md" tone="team" />
                       ) : (
-                        <span className="shrink-0 w-[26px] h-[26px] rounded-md bg-[#1f2030] text-[10px] text-gray-400 font-bold flex items-center justify-center">
+                        <span className="shrink-0 w-[26px] h-[26px] rounded-md bg-[#1f2030] text-[10px] text-[color:var(--ink-2)] font-bold flex items-center justify-center">
                           {resolvedPosition ?? '–'}
                         </span>
                       )}
@@ -173,7 +173,7 @@ export function PlayerProfileSheet({
                   <button
                     type="button"
                     onClick={() => setEditOpen(true)}
-                    className="text-[11px] uppercase tracking-widest font-semibold text-gray-400 hover:text-white px-2 py-1 rounded-md border border-[#1f2030] hover:border-[#2a2a3a]"
+                    className="text-[11px] uppercase tracking-widest font-semibold text-[color:var(--ink-2)] hover:text-[color:var(--ink)] px-2 py-1 rounded-md border border-[#1f2030] hover:border-[#2a2a3a]"
                     aria-label="Edit player"
                   >
                     Edit
@@ -306,11 +306,11 @@ function Body({
             ) : null}
             {secondaries.map((sp) => (
               <React.Fragment key={sp}>
-                <Chip className="bg-[#12121c] border-[#1f2030] text-gray-400">{sp}</Chip>
+                <Chip className="bg-[#12121c] border-[#1f2030] text-[color:var(--ink-2)]">{sp}</Chip>
               </React.Fragment>
             ))}
             {age != null && (
-              <Chip className="bg-[#12121c] border-[#1f2030] text-gray-400">Age {age}</Chip>
+              <Chip className="bg-[#12121c] border-[#1f2030] text-[color:var(--ink-2)]">Age {age}</Chip>
             )}
             {hasRw && (
               <Chip className="bg-emerald-500/10 border-emerald-500/30 text-emerald-300">
@@ -340,15 +340,15 @@ function Body({
             />
           </div>
           {(totals.yellow_cards > 0 || totals.red_cards > 0) && (
-            <p className="text-[10px] text-gray-500 mt-2">
+            <p className="text-[10px] text-[color:var(--ink-3)] mt-2">
               Discipline:
               {totals.yellow_cards > 0 && (
-                <span className="text-amber-400 ml-1">
+                <span className="text-[color:var(--gold)] ml-1">
                   {totals.yellow_cards}🟨
                 </span>
               )}
               {totals.red_cards > 0 && (
-                <span className="text-rose-400 ml-1">{totals.red_cards}🟥</span>
+                <span className="text-[color:var(--neg)] ml-1">{totals.red_cards}🟥</span>
               )}
             </p>
           )}
@@ -362,10 +362,10 @@ function Body({
           <KpiTile className="team-bg-soft team-border">
             <div className="flex items-center justify-between">
               <div className="min-w-0">
-                <p className="text-sm font-bold text-white truncate">
+                <p className="text-sm font-bold text-[color:var(--ink)] truncate">
                   {bestSeason.season_name}
                 </p>
-                <p className="text-[10px] text-gray-400 mt-0.5">
+                <p className="text-[10px] text-[color:var(--ink-2)] mt-0.5">
                   {bestSeason.matches} apps
                   {bestSeason.avg_rating != null &&
                     ` · ${bestSeason.avg_rating.toFixed(2)} avg`}
@@ -388,15 +388,15 @@ function Body({
               ([label, m]) =>
                 m ? (
                   <KpiTile key={label} className="!p-2.5">
-                    <p className="text-[9px] uppercase tracking-widest text-gray-500">{label}</p>
-                    <p className="text-sm font-semibold text-white truncate mt-0.5">
+                    <p className="text-[9px] uppercase tracking-widest text-[color:var(--ink-3)]">{label}</p>
+                    <p className="text-sm font-semibold text-[color:var(--ink)] truncate mt-0.5">
                       vs {m.opponent}
                     </p>
-                    <p className="text-[10px] text-gray-500 mt-0.5">
+                    <p className="text-[10px] text-[color:var(--ink-3)] mt-0.5">
                       {m.date || '—'}
                       {m.ageYears != null ? ` · age ${m.ageYears}` : ''}
                     </p>
-                    <p className="text-[10px] text-gray-600">
+                    <p className="text-[10px] text-[color:var(--ink-4)]">
                       {m.competition} · {m.score}
                     </p>
                   </KpiTile>
@@ -436,7 +436,7 @@ function Body({
               ] as const).map(([label, list]) =>
                 list.length > 0 ? (
                   <KpiTile key={label} noPadding className="overflow-hidden">
-                    <p className="text-[9px] uppercase tracking-widest text-gray-500 px-2.5 pt-2">
+                    <p className="text-[9px] uppercase tracking-widest text-[color:var(--ink-3)] px-2.5 pt-2">
                       {label}
                     </p>
                     <ul className="divide-y divide-[#1f2030] mt-1">
@@ -445,7 +445,7 @@ function Body({
                           key={p.name}
                           className="flex items-center justify-between px-2.5 py-1.5"
                         >
-                          <span className="text-xs text-gray-300 truncate">{p.name}</span>
+                          <span className="text-xs text-[color:var(--ink-2)] truncate">{p.name}</span>
                           <span className="text-xs font-bold team-text tabular-nums ml-2">
                             {p.count}
                           </span>
@@ -473,7 +473,7 @@ function Body({
               >
                 <span className="text-xs font-bold team-text">{ms.label}</span>
                 {(ms.date || ms.opponent) && (
-                  <span className="text-[9px] text-gray-500 ml-1.5">
+                  <span className="text-[9px] text-[color:var(--ink-3)] ml-1.5">
                     {ms.date || ''}
                     {ms.opponent ? ` vs ${ms.opponent}` : ''}
                   </span>
@@ -503,7 +503,7 @@ function Body({
           </KpiTile>
         ) : !seasons || seasons.length === 0 ? (
           <KpiTile>
-            <p className="text-xs text-gray-500 text-center py-3">
+            <p className="text-xs text-[color:var(--ink-3)] text-center py-3">
               {player.fallback
                 ? 'Active season only — no historic stats yet.'
                 : 'No career stats yet.'}
@@ -512,7 +512,7 @@ function Body({
         ) : (
           <KpiTile noPadding className="overflow-hidden">
             {/* Desktop header */}
-            <div className="hidden md:grid grid-cols-[1fr_50px_50px_50px_60px] gap-2 px-3 py-2 text-[10px] uppercase tracking-wider text-gray-500 border-b border-[#1f2030]">
+            <div className="hidden md:grid grid-cols-[1fr_50px_50px_50px_60px] gap-2 px-3 py-2 text-[10px] uppercase tracking-wider text-[color:var(--ink-3)] border-b border-[#1f2030]">
               <span>Season</span>
               <span className="text-right">Apps</span>
               <span className="text-right">G</span>
@@ -545,17 +545,17 @@ function Body({
                         className={
                           'text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded shrink-0 ' +
                           (arrival
-                            ? 'bg-emerald-500/15 text-emerald-400'
-                            : 'bg-rose-500/15 text-rose-400')
+                            ? 'bg-emerald-500/15 text-[color:var(--pos)]'
+                            : 'bg-rose-500/15 text-[color:var(--neg)]')
                         }
                       >
                         {t.type}
                       </span>
-                      <span className="text-xs text-gray-300 truncate">{t.club || '—'}</span>
+                      <span className="text-xs text-[color:var(--ink-2)] truncate">{t.club || '—'}</span>
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
-                      {t.fee && <span className="text-[11px] text-gray-400">{t.fee}</span>}
-                      {t.season && <span className="text-[10px] text-gray-600">{t.season}</span>}
+                      {t.fee && <span className="text-[11px] text-[color:var(--ink-2)]">{t.fee}</span>}
+                      {t.season && <span className="text-[10px] text-[color:var(--ink-4)]">{t.season}</span>}
                     </div>
                   </li>
                 );
@@ -608,14 +608,14 @@ function SeasonRowItem({ row }: { row: SeasonRow; key?: React.Key }) {
     row.avg_rating != null && row.avg_rating >= 7.5
       ? 'team-text'
       : row.avg_rating != null && row.avg_rating >= 7
-        ? 'text-white'
-        : 'text-gray-400';
+        ? 'text-[color:var(--ink)]'
+        : 'text-[color:var(--ink-2)]';
 
   return (
     <li className="grid grid-cols-[1fr_auto] md:grid-cols-[1fr_50px_50px_50px_60px] gap-2 px-3 py-2.5 items-center">
       <div className="min-w-0">
-        <p className="text-sm text-white truncate">{row.season_name}</p>
-        <p className="text-[10px] text-gray-500 truncate md:hidden">
+        <p className="text-sm text-[color:var(--ink)] truncate">{row.season_name}</p>
+        <p className="text-[10px] text-[color:var(--ink-3)] truncate md:hidden">
           {row.matches} apps · {row.goals}G · {row.assists}A
         </p>
       </div>
@@ -626,13 +626,13 @@ function SeasonRowItem({ row }: { row: SeasonRow; key?: React.Key }) {
       </span>
 
       {/* Desktop columns */}
-      <span className="hidden md:block text-right text-sm tabular-nums text-white">
+      <span className="hidden md:block text-right text-sm tabular-nums text-[color:var(--ink)]">
         {row.matches}
       </span>
       <span
         className={
           'hidden md:block text-right text-sm tabular-nums ' +
-          (row.goals > 0 ? 'team-text font-semibold' : 'text-gray-500')
+          (row.goals > 0 ? 'team-text font-semibold' : 'text-[color:var(--ink-3)]')
         }
       >
         {row.goals}
@@ -640,7 +640,7 @@ function SeasonRowItem({ row }: { row: SeasonRow; key?: React.Key }) {
       <span
         className={
           'hidden md:block text-right text-sm tabular-nums ' +
-          (row.assists > 0 ? 'text-white font-semibold' : 'text-gray-500')
+          (row.assists > 0 ? 'text-[color:var(--ink)] font-semibold' : 'text-[color:var(--ink-3)]')
         }
       >
         {row.assists}

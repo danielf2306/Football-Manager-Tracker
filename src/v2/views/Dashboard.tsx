@@ -485,7 +485,7 @@ function TrophiesStrip({
                 <p className="text-xs font-semibold" style={{ color: '#fbbf24' }}>
                   {t.competition}
                 </p>
-                <p className="text-[10px] text-gray-400">
+                <p className="text-[10px] text-[color:var(--ink-2)]">
                   {prettyResult(t.result)}
                   {t.details ? ` · ${t.details}` : ''}
                 </p>
@@ -710,11 +710,11 @@ function StreaksStrip({ streaks }: { streaks?: Streaks }) {
           <KpiTile key={i.label} className="flex items-center gap-3">
             <span className="text-xl">{i.emoji}</span>
             <div className="flex-1">
-              <p className="text-[10px] text-gray-500 uppercase tracking-wider">{i.label}</p>
+              <p className="text-[10px] text-[color:var(--ink-3)] uppercase tracking-wider">{i.label}</p>
               <p
                 className={
                   'text-xl font-bold tabular-nums ' +
-                  (i.value > 0 ? 'team-text' : 'text-gray-500')
+                  (i.value > 0 ? 'team-text' : 'text-[color:var(--ink-3)]')
                 }
               >
                 {i.value}
@@ -756,17 +756,17 @@ function TopScorersSection({
             const shirt = shirtByName[p.name];
             return (
               <li key={p.id} className="flex items-center gap-3 px-3 py-2.5">
-                <span className="w-4 text-center text-xs font-bold text-gray-500">{i + 1}</span>
+                <span className="w-4 text-center text-xs font-bold text-[color:var(--ink-3)]">{i + 1}</span>
                 {shirt != null ? (
                   <ShirtNumber number={shirt} size="sm" tone={i === 0 ? 'team' : 'muted'} />
                 ) : p.position ? (
-                  <span className="shrink-0 w-[22px] h-[22px] rounded-[5px] flex items-center justify-center text-[9px] font-bold bg-[#1f2030] text-gray-300">
+                  <span className="shrink-0 w-[22px] h-[22px] rounded-[5px] flex items-center justify-center text-[9px] font-bold bg-[#1f2030] text-[color:var(--ink-2)]">
                     {p.position}
                   </span>
                 ) : null}
                 <div className="flex-1 min-w-0">
-                  <p className="text-sm text-white truncate">{p.name}</p>
-                  <p className="text-[10px] text-gray-500">
+                  <p className="text-sm text-[color:var(--ink)] truncate">{p.name}</p>
+                  <p className="text-[10px] text-[color:var(--ink-3)]">
                     {p.matches_played} {p.matches_played === 1 ? 'app' : 'apps'} · {p.assists}{' '}
                     {p.assists === 1 ? 'assist' : 'assists'}
                   </p>
@@ -829,18 +829,18 @@ function RecentMatchesSection({
             >
               <ResultPill result={result} />
               <div className="flex-1 min-w-0">
-                <p className="text-sm text-white truncate">
+                <p className="text-sm text-[color:var(--ink)] truncate">
                   <span className="tabular-nums">
                     {m.goals_for}–{m.goals_against}
                   </span>{' '}
                   {m.venue === 'home' ? 'vs' : '@'} {m.opponent}
                 </p>
-                <p className="text-[10px] text-gray-500 truncate">
+                <p className="text-[10px] text-[color:var(--ink-3)] truncate">
                   {m.competition}
                   {m.match_date && ` · ${formatDate(m.match_date)}`}
                 </p>
               </div>
-              {handleClick && <span className="text-gray-600 text-xs">→</span>}
+              {handleClick && <span className="text-[color:var(--ink-4)] text-xs">→</span>}
             </KpiTile>
           );
         })}
@@ -851,9 +851,9 @@ function RecentMatchesSection({
 
 function ResultPill({ result }: { result: 'W' | 'D' | 'L' }) {
   const styles = {
-    W: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/40',
-    D: 'bg-gray-500/15 text-gray-400 border-gray-500/40',
-    L: 'bg-rose-500/15 text-rose-400 border-rose-500/40',
+    W: 'bg-emerald-500/15 text-[color:var(--pos)] border-emerald-500/40',
+    D: 'bg-gray-500/15 text-[color:var(--ink-2)] border-gray-500/40',
+    L: 'bg-rose-500/15 text-[color:var(--neg)] border-rose-500/40',
   } as const;
   return (
     <span

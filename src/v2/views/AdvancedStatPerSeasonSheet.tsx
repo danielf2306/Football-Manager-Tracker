@@ -90,9 +90,9 @@ export function AdvancedStatPerSeasonSheet({
     >
       <div className="p-4 space-y-3">
         {loading && !data ? (
-          <p className="text-center text-[11px] text-gray-500 py-6">Loading…</p>
+          <p className="text-center text-[11px] text-[color:var(--ink-3)] py-6">Loading…</p>
         ) : rows.length === 0 ? (
-          <p className="text-center text-[11px] text-gray-500 py-6">
+          <p className="text-center text-[11px] text-[color:var(--ink-3)] py-6">
             No matches yet.
           </p>
         ) : (
@@ -110,10 +110,10 @@ export function AdvancedStatPerSeasonSheet({
                     className="flex items-center justify-between px-3 py-2.5"
                   >
                     <div className="min-w-0">
-                      <p className="text-sm text-white font-semibold truncate">
+                      <p className="text-sm text-[color:var(--ink)] font-semibold truncate">
                         {s.name}
                       </p>
-                      <p className="text-[10px] text-gray-500">
+                      <p className="text-[10px] text-[color:var(--ink-3)]">
                         {s.matches_played}{' '}
                         {s.matches_played === 1 ? 'match' : 'matches'}
                       </p>
@@ -121,7 +121,7 @@ export function AdvancedStatPerSeasonSheet({
                     <span
                       className={
                         'text-sm font-bold tabular-nums shrink-0 ml-3 ' +
-                        (raw == null ? 'text-gray-500' : 'team-text')
+                        (raw == null ? 'text-[color:var(--ink-3)]' : 'team-text')
                       }
                     >
                       {value}

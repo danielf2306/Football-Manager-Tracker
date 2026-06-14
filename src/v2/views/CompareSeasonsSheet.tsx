@@ -124,7 +124,7 @@ export function CompareSeasonsSheet({
 
         {selectedIds.length < 2 && (
           <KpiTile>
-            <p className="text-xs text-gray-500 text-center py-3">
+            <p className="text-xs text-[color:var(--ink-3)] text-center py-3">
               Tap two or more seasons above to compare them.
             </p>
           </KpiTile>
@@ -132,7 +132,7 @@ export function CompareSeasonsSheet({
 
         {selectedIds.length >= 2 && loading && !data && (
           <KpiTile>
-            <p className="text-xs text-gray-500 text-center py-3 animate-pulse">
+            <p className="text-xs text-[color:var(--ink-3)] text-center py-3 animate-pulse">
               Crunching the numbers…
             </p>
           </KpiTile>
@@ -167,7 +167,7 @@ function SeasonPicker({
           <button
             type="button"
             onClick={onClear}
-            className="text-[10px] uppercase tracking-widest font-semibold text-gray-400 hover:text-white"
+            className="text-[10px] uppercase tracking-widest font-semibold text-[color:var(--ink-2)] hover:text-[color:var(--ink)]"
           >
             Clear
           </button>
@@ -225,7 +225,7 @@ function ComparisonGrid({ seasons }: { seasons: ComparedSeason[] }) {
         {/* Data rows */}
         {rows.map((row) => (
           <React.Fragment key={row.label}>
-            <div className="text-[10px] uppercase tracking-widest text-gray-500 self-center">
+            <div className="text-[10px] uppercase tracking-widest text-[color:var(--ink-3)] self-center">
               {row.label}
             </div>
             {seasons.map((s) => {
@@ -250,7 +250,7 @@ function ComparisonGrid({ seasons }: { seasons: ComparedSeason[] }) {
           gridTemplateColumns: `120px repeat(${seasons.length}, minmax(0, 1fr))`,
         }}
       >
-        <div className="text-[10px] uppercase tracking-widest text-gray-500 self-center">
+        <div className="text-[10px] uppercase tracking-widest text-[color:var(--ink-3)] self-center">
           Top scorer
         </div>
         {seasons.map((s) => (
@@ -261,7 +261,7 @@ function ComparisonGrid({ seasons }: { seasons: ComparedSeason[] }) {
           />
         ))}
 
-        <div className="text-[10px] uppercase tracking-widest text-gray-500 self-center">
+        <div className="text-[10px] uppercase tracking-widest text-[color:var(--ink-3)] self-center">
           Top assister
         </div>
         {seasons.map((s) => (
@@ -281,7 +281,7 @@ function ComparisonGrid({ seasons }: { seasons: ComparedSeason[] }) {
             gridTemplateColumns: `120px repeat(${seasons.length}, minmax(0, 1fr))`,
           }}
         >
-          <div className="text-[10px] uppercase tracking-widest text-gray-500 self-center">
+          <div className="text-[10px] uppercase tracking-widest text-[color:var(--ink-3)] self-center">
             Trophies
           </div>
           {seasons.map((s) => (
@@ -302,9 +302,9 @@ function SeasonHeader({ season }: { season: ComparedSeason; key?: React.Key }) {
         borderColor: season.teamColor ? `${season.teamColor}55` : '#1f2030',
       }}
     >
-      <p className="text-[11px] font-bold text-white truncate">{season.name}</p>
+      <p className="text-[11px] font-bold text-[color:var(--ink)] truncate">{season.name}</p>
       {season.teamName && (
-        <p className="text-[9px] text-gray-400 truncate">{season.teamName}</p>
+        <p className="text-[9px] text-[color:var(--ink-2)] truncate">{season.teamName}</p>
       )}
     </div>
   );
@@ -317,7 +317,7 @@ function Cell({ value, highlight }: { value: string; highlight: boolean; key?: R
         'rounded-md px-2 py-1.5 text-center text-sm font-semibold tabular-nums ' +
         (highlight
           ? 'team-bg-soft team-text border team-border'
-          : 'bg-[#0a0a15] text-white border border-[#1f2030]')
+          : 'bg-[#0a0a15] text-[color:var(--ink)] border border-[#1f2030]')
       }
     >
       {value}
@@ -335,7 +335,7 @@ function TopPlayerCell({
 }) {
   return (
     <div className="rounded-md px-2 py-1.5 bg-[#0a0a15] border border-[#1f2030] text-center min-w-0">
-      <p className="text-xs text-white truncate font-semibold">{name ?? '—'}</p>
+      <p className="text-xs text-[color:var(--ink)] truncate font-semibold">{name ?? '—'}</p>
       <p className="text-[10px] team-text tabular-nums">{value}</p>
     </div>
   );
@@ -352,7 +352,7 @@ function TrophiesCell({
   );
   if (wins.length === 0) {
     return (
-      <div className="rounded-md px-2 py-1.5 bg-[#0a0a15] border border-[#1f2030] text-center text-[11px] text-gray-500">
+      <div className="rounded-md px-2 py-1.5 bg-[#0a0a15] border border-[#1f2030] text-center text-[11px] text-[color:var(--ink-3)]">
         —
       </div>
     );
@@ -360,7 +360,7 @@ function TrophiesCell({
   return (
     <div className="rounded-md px-2 py-1.5 bg-[#0a0a15] border border-[#1f2030] text-center">
       <p className="text-xs team-text font-semibold leading-tight">🏆 {wins.length}</p>
-      <p className="text-[9px] text-gray-400 truncate leading-tight">
+      <p className="text-[9px] text-[color:var(--ink-2)] truncate leading-tight">
         {wins.map((w) => w.competition).join(' · ')}
       </p>
     </div>

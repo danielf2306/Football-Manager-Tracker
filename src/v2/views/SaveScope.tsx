@@ -443,7 +443,7 @@ export function SaveScope({
               onClick={() => setSeasonManagerOpen(true)}
               aria-label="Manage seasons"
               title="Manage seasons"
-              className="shrink-0 w-7 h-7 rounded-lg bg-[#0a0a15] border border-[#1f2030] text-gray-400 hover:text-white hover:border-[#2a2a3a] flex items-center justify-center text-sm"
+              className="shrink-0 w-7 h-7 rounded-lg bg-[#0a0a15] border border-[#1f2030] text-[color:var(--ink-2)] hover:text-[color:var(--ink)] hover:border-[#2a2a3a] flex items-center justify-center text-sm"
             >
               ⋯
             </button>
@@ -737,13 +737,13 @@ function PickerSelect({
 }) {
   return (
     <label className="shrink-0 flex items-center gap-1.5 bg-[#0a0a15] border border-[#1f2030] rounded-lg pl-2 pr-0.5 py-1">
-      <span className="text-[9px] uppercase tracking-widest text-gray-500 font-semibold">
+      <span className="text-[9px] uppercase tracking-widest text-[color:var(--ink-3)] font-semibold">
         {label}
       </span>
       <select
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="bg-transparent text-xs text-white py-0.5 focus:outline-none cursor-pointer max-w-[120px] md:max-w-[160px] truncate"
+        className="bg-transparent text-xs text-[color:var(--ink)] py-0.5 focus:outline-none cursor-pointer max-w-[120px] md:max-w-[160px] truncate"
       >
         {options.map((o) => (
           <option key={o.value} value={o.value} className="bg-[#0a0a15]">

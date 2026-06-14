@@ -119,7 +119,7 @@ export function SaveLanding({
           onClick={onOpenSettings}
           aria-label="Settings"
           title="Settings"
-          className="absolute top-4 right-4 z-20 w-9 h-9 rounded-md bg-white/[0.04] backdrop-blur-md border border-white/10 text-gray-300 hover:text-white hover:bg-white/[0.08] flex items-center justify-center text-base"
+          className="absolute top-4 right-4 z-20 w-9 h-9 rounded-md bg-white/[0.04] backdrop-blur-md border border-white/10 text-[color:var(--ink-2)] hover:text-[color:var(--ink)] hover:bg-white/[0.08] flex items-center justify-center text-base"
         >
           ⚙
         </button>
@@ -151,10 +151,10 @@ export function SaveLanding({
         <div>
           <LabelTiny tone="team">Football Manager</LabelTiny>
           <h1 className="text-3xl font-bold leading-tight">
-            <span className="text-white">Stats </span>
+            <span className="text-[color:var(--ink)]">Stats </span>
             <span className="team-text">Tracker</span>
           </h1>
-          <p className="text-base text-white font-semibold mt-2 tracking-wide">
+          <p className="text-base text-[color:var(--ink)] font-semibold mt-2 tracking-wide">
             {save.team_name ?? save.name}
           </p>
         </div>
@@ -172,7 +172,7 @@ export function SaveLanding({
         <button
           type="button"
           onClick={onEnter}
-          className="group relative w-full overflow-hidden text-white text-sm font-bold py-3.5 rounded-2xl shadow-lg transition-transform active:scale-[0.98]"
+          className="group relative w-full overflow-hidden text-[color:var(--ink)] text-sm font-bold py-3.5 rounded-2xl shadow-lg transition-transform active:scale-[0.98]"
           style={{
             background: `linear-gradient(135deg, ${theme.primary} 0%, ${withAlpha(theme.primary, 0.7)} 100%)`,
             boxShadow: `0 12px 32px ${withAlpha(theme.primary, 0.4)}`,
@@ -187,7 +187,7 @@ export function SaveLanding({
         <button
           type="button"
           onClick={onBackToSaves}
-          className="w-full bg-white/[0.03] backdrop-blur-sm border border-white/10 text-gray-200 hover:text-white hover:bg-white/[0.06] text-sm font-semibold py-3 rounded-2xl transition-colors"
+          className="w-full bg-white/[0.03] backdrop-blur-sm border border-white/10 text-gray-200 hover:text-[color:var(--ink)] hover:bg-white/[0.06] text-sm font-semibold py-3 rounded-2xl transition-colors"
         >
           My Saves
         </button>
@@ -195,7 +195,7 @@ export function SaveLanding({
           <button
             type="button"
             onClick={() => setSwitching(true)}
-            className="text-[11px] text-gray-500 hover:text-white transition-colors"
+            className="text-[11px] text-[color:var(--ink-3)] hover:text-[color:var(--ink)] transition-colors"
           >
             Switch club →
           </button>
@@ -204,7 +204,7 @@ export function SaveLanding({
             type="button"
             onClick={handleExport}
             disabled={exporting}
-            className="text-[11px] text-gray-500 hover:text-white transition-colors disabled:opacity-50"
+            className="text-[11px] text-[color:var(--ink-3)] hover:text-[color:var(--ink)] transition-colors disabled:opacity-50"
           >
             {exporting ? 'Exporting…' : 'Export save'}
           </button>
@@ -212,12 +212,12 @@ export function SaveLanding({
           <button
             type="button"
             onClick={() => setConfirmingDelete(true)}
-            className="text-[11px] text-rose-400 hover:text-rose-300 transition-colors"
+            className="text-[11px] text-[color:var(--neg)] hover:text-rose-300 transition-colors"
           >
             Delete save
           </button>
         </div>
-        <p className="text-[10px] uppercase tracking-widest text-gray-600 pt-1">
+        <p className="text-[10px] uppercase tracking-widest text-[color:var(--ink-4)] pt-1">
           FM Stats Tracker · V10 Beta
         </p>
       </div>
@@ -328,7 +328,7 @@ function BadgeMedallion({
           )}`,
         }}
       >
-        <span className="text-4xl font-extrabold text-white tracking-wide drop-shadow-lg">
+        <span className="text-4xl font-extrabold text-[color:var(--ink)] tracking-wide drop-shadow-lg">
           {initials}
         </span>
       </div>
@@ -364,12 +364,12 @@ function HeroStat({
       <p
         className={
           'text-xl font-bold tabular-nums ' +
-          (tone === 'team' ? 'team-text' : 'text-white')
+          (tone === 'team' ? 'team-text' : 'text-[color:var(--ink)]')
         }
       >
         {value}
       </p>
-      <p className="text-[9px] uppercase tracking-widest text-gray-500 mt-0.5">{label}</p>
+      <p className="text-[9px] uppercase tracking-widest text-[color:var(--ink-3)] mt-0.5">{label}</p>
     </div>
   );
 }

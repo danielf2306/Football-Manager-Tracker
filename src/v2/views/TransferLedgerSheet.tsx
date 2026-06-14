@@ -144,13 +144,13 @@ function SummaryTile({
 }) {
   return (
     <KpiTile className="text-center !p-2">
-      <p className="text-[9px] text-gray-500 uppercase tracking-widest">
+      <p className="text-[9px] text-[color:var(--ink-3)] uppercase tracking-widest">
         {label}
       </p>
       <p
         className={
           'text-base font-bold tabular-nums mt-0.5 ' +
-          (tone === 'team' ? 'team-text' : 'text-rose-400')
+          (tone === 'team' ? 'team-text' : 'text-[color:var(--neg)]')
         }
       >
         {value}
@@ -176,13 +176,13 @@ function TxList({
   return (
     <section>
       <div className="flex items-baseline justify-between mb-2">
-        <p className="text-[10px] text-gray-500 uppercase tracking-widest font-semibold">
+        <p className="text-[10px] text-[color:var(--ink-3)] uppercase tracking-widest font-semibold">
           {label}
         </p>
         <p
           className={
             'text-[11px] font-bold tabular-nums ' +
-            (tone === 'team' ? 'team-text' : 'text-rose-400')
+            (tone === 'team' ? 'team-text' : 'text-[color:var(--neg)]')
           }
         >
           {items.length} {items.length === 1 ? 'deal' : 'deals'} ·{' '}
@@ -191,7 +191,7 @@ function TxList({
       </div>
       {items.length === 0 ? (
         <KpiTile>
-          <p className="text-xs text-gray-500 text-center py-3">
+          <p className="text-xs text-[color:var(--ink-3)] text-center py-3">
             No paid {label.toLowerCase()} transfers yet.
           </p>
         </KpiTile>
@@ -229,22 +229,22 @@ function TxRow({
   const inner = (
     <>
       <div className="flex-1 min-w-0">
-        <p className="text-sm text-white font-semibold truncate">
+        <p className="text-sm text-[color:var(--ink)] font-semibold truncate">
           {item.player_name}
         </p>
-        <p className="text-[10px] text-gray-500 truncate">
+        <p className="text-[10px] text-[color:var(--ink-3)] truncate">
           {item.club && <span>{item.club}</span>}
           {item.club && item.season_name && ' · '}
           {item.season_name}
           {item.transfer_type && (
-            <span className="text-gray-600"> · {item.transfer_type}</span>
+            <span className="text-[color:var(--ink-4)]"> · {item.transfer_type}</span>
           )}
         </p>
       </div>
       <span
         className={
           'shrink-0 ml-3 text-sm font-bold tabular-nums ' +
-          (tone === 'team' ? 'team-text' : 'text-rose-400')
+          (tone === 'team' ? 'team-text' : 'text-[color:var(--neg)]')
         }
       >
         {item.fee_str ?? formatMoney(item.fee)}

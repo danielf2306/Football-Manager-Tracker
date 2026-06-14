@@ -108,11 +108,11 @@ export function SeasonReviewSheet({
     >
       <div className="p-4 space-y-4">
         {loading && !data ? (
-          <p className="text-center text-[11px] text-gray-500 py-6">
+          <p className="text-center text-[11px] text-[color:var(--ink-3)] py-6">
             Crunching the season…
           </p>
         ) : !current ? (
-          <p className="text-center text-[11px] text-gray-500 py-6">
+          <p className="text-center text-[11px] text-[color:var(--ink-3)] py-6">
             No matches recorded for this season yet.
           </p>
         ) : (
@@ -187,12 +187,12 @@ function Trophies({
                       ? 'text-amber-300'
                       : isRunnerUp
                         ? 'text-slate-200'
-                        : 'text-white')
+                        : 'text-[color:var(--ink)]')
                   }
                 >
                   {t.competition}
                 </p>
-                <p className="text-[10px] text-gray-400">
+                <p className="text-[10px] text-[color:var(--ink-2)]">
                   {label}
                   {t.details ? ` · ${t.details}` : ''}
                 </p>
@@ -283,17 +283,17 @@ function AwardTile({
     tint === 'amber'
       ? 'text-amber-300'
       : tint === 'blue'
-        ? 'text-blue-300'
+        ? 'text-[color:var(--sky)]'
         : 'text-purple-300';
   const inner = (
     <>
       <p className={'text-[9px] uppercase tracking-widest font-bold ' + tintCls}>
         {role}
       </p>
-      <p className="text-sm text-white font-bold truncate mt-1">{name}</p>
+      <p className="text-sm text-[color:var(--ink)] font-bold truncate mt-1">{name}</p>
       <p className={'text-lg font-extrabold tabular-nums mt-0.5 ' + tintCls}>
         {value}
-        <span className="text-[10px] text-gray-500 font-normal ml-1">{unit}</span>
+        <span className="text-[10px] text-[color:var(--ink-3)] font-normal ml-1">{unit}</span>
       </p>
     </>
   );
@@ -344,7 +344,7 @@ function Tile({
 }) {
   return (
     <KpiTile className="text-center !p-2">
-      <p className="text-[9px] text-gray-500 uppercase tracking-widest">
+      <p className="text-[9px] text-[color:var(--ink-3)] uppercase tracking-widest">
         {label}
       </p>
       <p
@@ -353,8 +353,8 @@ function Tile({
           (tone === 'team'
             ? 'team-text'
             : tone === 'loss'
-              ? 'text-rose-400'
-              : 'text-white')
+              ? 'text-[color:var(--neg)]'
+              : 'text-[color:var(--ink)]')
         }
       >
         {value}
@@ -377,7 +377,7 @@ function Comparison({
       <section>
         <LabelTiny className="mb-2">vs previous season</LabelTiny>
         <KpiTile className="text-center">
-          <p className="text-xs text-gray-500">
+          <p className="text-xs text-[color:var(--ink-3)]">
             No earlier season recorded for this team.
           </p>
         </KpiTile>
@@ -448,13 +448,13 @@ function Comparison({
                 className="flex items-baseline justify-between gap-3 px-3 py-2.5"
               >
                 <div className="min-w-0">
-                  <p className="text-[10px] text-gray-500 uppercase tracking-widest">
+                  <p className="text-[10px] text-[color:var(--ink-3)] uppercase tracking-widest">
                     {r.label}
                   </p>
-                  <p className="text-sm font-bold text-white tabular-nums mt-0.5">
+                  <p className="text-sm font-bold text-[color:var(--ink)] tabular-nums mt-0.5">
                     {r.curr}
                   </p>
-                  <p className="text-[10px] text-gray-500 tabular-nums">
+                  <p className="text-[10px] text-[color:var(--ink-3)] tabular-nums">
                     prev: {r.prev}
                   </p>
                 </div>
@@ -464,8 +464,8 @@ function Comparison({
                     (positive
                       ? 'team-text'
                       : negative
-                        ? 'text-rose-400'
-                        : 'text-gray-500')
+                        ? 'text-[color:var(--neg)]'
+                        : 'text-[color:var(--ink-3)]')
                   }
                 >
                   {trend === 'up' ? '▲' : trend === 'down' ? '▼' : '—'}{' '}
@@ -512,8 +512,8 @@ function CompetitionLeaders({
         {entries.map(([comp, cl]) => (
           <KpiTile key={comp}>
             <div className="flex items-baseline justify-between mb-2">
-              <p className="text-sm font-bold text-white truncate">{comp}</p>
-              <p className="text-[10px] text-gray-500">{cl.matches} matches</p>
+              <p className="text-sm font-bold text-[color:var(--ink)] truncate">{comp}</p>
+              <p className="text-[10px] text-[color:var(--ink-3)]">{cl.matches} matches</p>
             </div>
             <div className="grid grid-cols-3 gap-2">
               <LeaderCell
@@ -529,7 +529,7 @@ function CompetitionLeaders({
               />
               <LeaderCell
                 label="Top assister"
-                tint="text-blue-300"
+                tint="text-[color:var(--sky)]"
                 name={cl.topAssister?.name}
                 value={cl.topAssister ? `${cl.topAssister.assists} A` : '—'}
                 onClick={
@@ -575,7 +575,7 @@ function LeaderCell({
       <p className={'text-[9px] uppercase tracking-widest font-bold ' + tint}>
         {label}
       </p>
-      <p className="text-xs text-white font-bold truncate mt-0.5">
+      <p className="text-xs text-[color:var(--ink)] font-bold truncate mt-0.5">
         {name ?? '—'}
       </p>
       <p className={'text-[10px] font-bold tabular-nums mt-0.5 ' + tint}>

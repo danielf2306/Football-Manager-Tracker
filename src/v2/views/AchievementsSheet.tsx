@@ -80,9 +80,9 @@ export function AchievementsSheet({
     >
       <div className="p-4 space-y-4">
         {loading && list.length === 0 ? (
-          <p className="text-center text-[11px] text-gray-500 py-6">Loading…</p>
+          <p className="text-center text-[11px] text-[color:var(--ink-3)] py-6">Loading…</p>
         ) : list.length === 0 ? (
-          <p className="text-center text-[11px] text-gray-500 py-6">
+          <p className="text-center text-[11px] text-[color:var(--ink-3)] py-6">
             No achievements to track yet — upload matches to unlock the first.
           </p>
         ) : (
@@ -140,25 +140,25 @@ function Row({ achievement }: { achievement: Achievement; key?: React.Key }) {
           <p
             className={
               'text-sm font-bold truncate ' +
-              (achievement.unlocked ? 'text-amber-300' : 'text-white')
+              (achievement.unlocked ? 'text-amber-300' : 'text-[color:var(--ink)]')
             }
           >
             {achievement.unlocked ? '🏆 ' : ''}
             {achievement.title}
           </p>
-          <p className="text-[11px] text-gray-500 truncate">
+          <p className="text-[11px] text-[color:var(--ink-3)] truncate">
             {achievement.description}
           </p>
         </div>
         {achievement.target ? (
-          <span className="text-[11px] text-gray-400 tabular-nums shrink-0">
+          <span className="text-[11px] text-[color:var(--ink-2)] tabular-nums shrink-0">
             {achievement.progress ?? 0} / {achievement.target}
           </span>
         ) : (
           <span
             className={
               'text-[11px] uppercase tracking-widest shrink-0 ' +
-              (achievement.unlocked ? 'text-amber-300' : 'text-gray-500')
+              (achievement.unlocked ? 'text-amber-300' : 'text-[color:var(--ink-3)]')
             }
           >
             {achievement.unlocked ? 'Unlocked' : 'Locked'}

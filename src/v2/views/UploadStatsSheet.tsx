@@ -219,13 +219,13 @@ export function UploadStatsSheet({
                 onChange={(e) => setText(e.target.value)}
                 rows={3}
                 placeholder="e.g. opponent name, formation, anything Claude should know."
-                className="w-full bg-[#0a0a15] border border-[#1f2030] rounded-md px-3 py-2 text-sm text-white focus:outline-none focus:border-[#2a2a3a]"
+                className="w-full bg-[#0a0a15] border border-[#1f2030] rounded-md px-3 py-2 text-sm text-[color:var(--ink)] focus:outline-none focus:border-[#2a2a3a]"
                 disabled={stage === 'compressing' || stage === 'uploading'}
               />
             </div>
 
             {error && (
-              <p className="text-xs text-rose-400 bg-rose-500/10 border border-rose-500/30 rounded-md px-3 py-2">
+              <p className="text-xs text-[color:var(--neg)] bg-rose-500/10 border border-rose-500/30 rounded-md px-3 py-2">
                 {error}
               </p>
             )}
@@ -243,7 +243,7 @@ export function UploadStatsSheet({
             </button>
 
             {stage === 'uploading' && (
-              <p className="text-[10px] text-gray-500 text-center">
+              <p className="text-[10px] text-[color:var(--ink-3)] text-center">
                 This can take 10–30 seconds. Don't close the sheet.
               </p>
             )}
@@ -289,7 +289,7 @@ function ImagePicker({
     <div>
       <div className="flex items-baseline justify-between mb-1.5">
         <LabelTiny>Screenshots</LabelTiny>
-        <span className="text-[10px] text-gray-500">
+        <span className="text-[10px] text-[color:var(--ink-3)]">
           {images.length} / {MAX_IMAGES}
         </span>
       </div>
@@ -309,7 +309,7 @@ function ImagePicker({
               onClick={() => onRemove(i)}
               disabled={disabled}
               aria-label="Remove screenshot"
-              className="absolute top-1 right-1 w-6 h-6 rounded-full bg-black/70 text-white text-xs flex items-center justify-center hover:bg-black/90 disabled:opacity-50"
+              className="absolute top-1 right-1 w-6 h-6 rounded-full bg-black/70 text-[color:var(--ink)] text-xs flex items-center justify-center hover:bg-black/90 disabled:opacity-50"
             >
               ✕
             </button>
@@ -320,7 +320,7 @@ function ImagePicker({
             type="button"
             onClick={() => inputRef.current?.click()}
             disabled={disabled}
-            className="aspect-square rounded-md border-2 border-dashed border-[#1f2030] text-gray-500 hover:text-white hover:border-[#2a2a3a] flex flex-col items-center justify-center gap-1 text-xs disabled:opacity-50"
+            className="aspect-square rounded-md border-2 border-dashed border-[#1f2030] text-[color:var(--ink-3)] hover:text-[color:var(--ink)] hover:border-[#2a2a3a] flex flex-col items-center justify-center gap-1 text-xs disabled:opacity-50"
           >
             <span className="text-2xl leading-none">+</span>
             <span>Add</span>
@@ -332,7 +332,7 @@ function ImagePicker({
           type="button"
           onClick={onPickFromDrive}
           disabled={disabled}
-          className="w-full mt-2 px-3 py-2 rounded-md bg-[#0a0a15] border border-[#1f2030] text-gray-300 hover:text-white hover:border-[#2a2a3a] text-xs font-semibold disabled:opacity-50 flex items-center justify-center gap-2"
+          className="w-full mt-2 px-3 py-2 rounded-md bg-[#0a0a15] border border-[#1f2030] text-[color:var(--ink-2)] hover:text-[color:var(--ink)] hover:border-[#2a2a3a] text-xs font-semibold disabled:opacity-50 flex items-center justify-center gap-2"
         >
           <span aria-hidden="true">📁</span> Pick from Google Drive
         </button>
@@ -365,20 +365,20 @@ function SuccessPanel({
         <p className="text-2xl font-bold team-text tabular-nums">
           {summary.matchesInserted}
         </p>
-        <p className="text-[10px] uppercase tracking-widest text-gray-500 mt-1">
+        <p className="text-[10px] uppercase tracking-widest text-[color:var(--ink-3)] mt-1">
           {summary.matchesInserted === 1 ? 'Match added' : 'Matches added'}
         </p>
       </KpiTile>
 
       {summary.duplicates > 0 && (
-        <p className="text-[11px] text-amber-400 bg-amber-500/10 border border-amber-500/30 rounded-md px-3 py-2">
+        <p className="text-[11px] text-[color:var(--gold)] bg-amber-500/10 border border-amber-500/30 rounded-md px-3 py-2">
           Skipped {summary.duplicates} duplicate{' '}
           {summary.duplicates === 1 ? 'match' : 'matches'} already in this season.
         </p>
       )}
 
       {summary.playersWithoutPosition.length > 0 && (
-        <p className="text-[11px] text-gray-400">
+        <p className="text-[11px] text-[color:var(--ink-2)]">
           {summary.playersWithoutPosition.length}{' '}
           {summary.playersWithoutPosition.length === 1 ? 'player has' : 'players have'} no
           position set — set them later from the squad list.
@@ -457,10 +457,10 @@ function AmbiguousPanel({
   return (
     <div className="space-y-3">
       <KpiTile>
-        <p className="text-xs text-amber-400 font-semibold">
+        <p className="text-xs text-[color:var(--gold)] font-semibold">
           {names.length} {names.length === 1 ? 'name needs' : 'names need'} confirmation
         </p>
-        <p className="text-[11px] text-gray-500 mt-1">
+        <p className="text-[11px] text-[color:var(--ink-3)] mt-1">
           For each OCR name, pick the existing player it matches — or create a
           new player record.
         </p>
@@ -471,16 +471,16 @@ function AmbiguousPanel({
           const options = summary.ambiguousNames[ocrName] ?? [];
           return (
             <div key={ocrName} className="p-3 space-y-2 bg-[#0a0a15]">
-              <p className="text-xs text-gray-400">
+              <p className="text-xs text-[color:var(--ink-2)]">
                 OCR read:{' '}
-                <span className="text-white font-semibold">{ocrName}</span>
+                <span className="text-[color:var(--ink)] font-semibold">{ocrName}</span>
               </p>
               <select
                 value={choices[ocrName] ?? ''}
                 onChange={(e) =>
                   setChoices((prev) => ({ ...prev, [ocrName]: e.target.value }))
                 }
-                className="w-full bg-[#0c0c14] border border-[#1f2030] rounded px-2 py-1.5 text-sm text-white focus:outline-none focus:border-[#2a2a3a]"
+                className="w-full bg-[#0c0c14] border border-[#1f2030] rounded px-2 py-1.5 text-sm text-[color:var(--ink)] focus:outline-none focus:border-[#2a2a3a]"
               >
                 {options.map((o) => (
                   <option key={o} value={o} className="bg-[#0a0a15]">
@@ -494,7 +494,7 @@ function AmbiguousPanel({
       </div>
 
       {error && (
-        <p className="text-xs text-rose-400 bg-rose-500/10 border border-rose-500/30 rounded-md px-3 py-2">
+        <p className="text-xs text-[color:var(--neg)] bg-rose-500/10 border border-rose-500/30 rounded-md px-3 py-2">
           {error}
         </p>
       )}
@@ -503,7 +503,7 @@ function AmbiguousPanel({
         <button
           type="button"
           onClick={onCancel}
-          className="flex-1 px-3 py-2.5 rounded-md bg-[#0a0a15] border border-[#1f2030] text-sm text-gray-300 hover:text-white"
+          className="flex-1 px-3 py-2.5 rounded-md bg-[#0a0a15] border border-[#1f2030] text-sm text-[color:var(--ink-2)] hover:text-[color:var(--ink)]"
         >
           Start over
         </button>

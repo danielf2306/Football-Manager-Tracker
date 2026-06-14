@@ -167,7 +167,7 @@ export function AddMatchSheet({
             type="button"
             onClick={onClose}
             disabled={saving}
-            className="flex-1 px-3 py-2.5 rounded-md bg-[#0a0a15] border border-[#1f2030] text-sm text-gray-300 hover:text-white disabled:opacity-50"
+            className="flex-1 px-3 py-2.5 rounded-md bg-[#0a0a15] border border-[#1f2030] text-sm text-[color:var(--ink-2)] hover:text-[color:var(--ink)] disabled:opacity-50"
           >
             Cancel
           </button>
@@ -184,7 +184,7 @@ export function AddMatchSheet({
     >
       <div className="p-4 space-y-4">
         <KpiTile>
-          <p className="text-[10px] text-gray-500 uppercase tracking-widest mb-2">
+          <p className="text-[10px] text-[color:var(--ink-3)] uppercase tracking-widest mb-2">
             Required
           </p>
           <div className="grid grid-cols-2 gap-3">
@@ -255,7 +255,7 @@ export function AddMatchSheet({
         </KpiTile>
 
         <KpiTile>
-          <p className="text-[10px] text-gray-500 uppercase tracking-widest mb-2">
+          <p className="text-[10px] text-[color:var(--ink-3)] uppercase tracking-widest mb-2">
             Optional — advanced stats
           </p>
           <div className="grid grid-cols-2 gap-3">
@@ -323,7 +323,7 @@ export function AddMatchSheet({
         </KpiTile>
 
         {error && (
-          <p className="text-xs text-rose-400 bg-rose-500/10 border border-rose-500/30 rounded-md px-3 py-2">
+          <p className="text-xs text-[color:var(--neg)] bg-rose-500/10 border border-rose-500/30 rounded-md px-3 py-2">
             {error}
           </p>
         )}
@@ -333,7 +333,7 @@ export function AddMatchSheet({
 }
 
 const INPUT =
-  'w-full bg-[#0c0c14] border border-[#1f2030] rounded-md px-3 py-2 text-sm text-white focus:outline-none focus:border-[#2a2a3a]';
+  'w-full bg-[#0c0c14] border border-[#1f2030] rounded-md px-3 py-2 text-sm text-[color:var(--ink)] focus:outline-none focus:border-[#2a2a3a]';
 
 function Field({
   label,
@@ -370,7 +370,7 @@ function VenueChip({
         'flex-1 px-3 py-2 rounded-md text-xs font-bold uppercase tracking-wider border transition-colors ' +
         (active
           ? 'team-bg-soft team-text team-border'
-          : 'bg-[#0a0a15] border-[#1f2030] text-gray-400 hover:text-white hover:border-[#2a2a3a]')
+          : 'bg-[#0a0a15] border-[#1f2030] text-[color:var(--ink-2)] hover:text-[color:var(--ink)] hover:border-[#2a2a3a]')
       }
     >
       {label}
