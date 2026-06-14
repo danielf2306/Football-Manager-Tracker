@@ -119,14 +119,14 @@ export default function AppV2() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#07070d] text-gray-400 flex items-center justify-center">
+      <div className="min-h-screen bg-[#07070d] text-[color:var(--ink-2)] flex items-center justify-center">
         Loading…
       </div>
     );
   }
   if (error) {
     return (
-      <div className="min-h-screen bg-[#07070d] text-rose-400 flex items-center justify-center p-4">
+      <div className="min-h-screen bg-[#07070d] text-[color:var(--neg)] flex items-center justify-center p-4">
         Failed to load saves: {error}
       </div>
     );

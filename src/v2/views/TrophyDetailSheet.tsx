@@ -60,14 +60,14 @@ export function TrophyDetailSheet({
     >
       <div className="p-4 space-y-3">
         {total === 0 ? (
-          <p className="text-center text-[11px] text-gray-500 py-6">
+          <p className="text-center text-[11px] text-[color:var(--ink-3)] py-6">
             No titles recorded yet.
           </p>
         ) : (
           <>
             {fmYears.length > 0 && (
               <section>
-                <p className="text-[10px] uppercase tracking-widest text-gray-500 mb-1.5 font-semibold">
+                <p className="text-[10px] uppercase tracking-widest text-[color:var(--ink-3)] mb-1.5 font-semibold">
                   FM seasons
                 </p>
                 <KpiTile noPadding className="overflow-hidden">
@@ -90,11 +90,11 @@ export function TrophyDetailSheet({
                           >
                             🏆
                           </span>
-                          <p className="flex-1 text-sm text-white font-semibold truncate">
+                          <p className="flex-1 text-sm text-[color:var(--ink)] font-semibold truncate">
                             {name}
                           </p>
                           {handleTap && (
-                            <span className="text-gray-500 text-xs">→</span>
+                            <span className="text-[color:var(--ink-3)] text-xs">→</span>
                           )}
                         </>
                       );
@@ -124,7 +124,7 @@ export function TrophyDetailSheet({
 
             {historicalYears.length > 0 && (
               <section>
-                <p className="text-[10px] uppercase tracking-widest text-gray-500 mb-1.5 font-semibold">
+                <p className="text-[10px] uppercase tracking-widest text-[color:var(--ink-3)] mb-1.5 font-semibold">
                   Historical
                 </p>
                 <KpiTile noPadding className="overflow-hidden">
@@ -144,10 +144,10 @@ export function TrophyDetailSheet({
                         >
                           🏆
                         </span>
-                        <p className="flex-1 text-sm text-white font-semibold truncate">
+                        <p className="flex-1 text-sm text-[color:var(--ink)] font-semibold truncate">
                           {year}
                         </p>
-                        <span className="text-[10px] text-gray-500 uppercase tracking-widest">
+                        <span className="text-[10px] text-[color:var(--ink-3)] uppercase tracking-widest">
                           Seed
                         </span>
                       </li>

@@ -59,10 +59,10 @@ export function MissingDataBadge({
         onClick={() => setOpen((v) => !v)}
         aria-label={`${players.length} players missing data`}
         title={`${players.length} players missing position, shirt #, birth date, or transfer history`}
-        className="shrink-0 relative w-8 h-8 md:w-9 md:h-9 rounded-lg bg-rose-500/10 border border-rose-500/40 text-rose-300 hover:text-white hover:bg-rose-500/20 flex items-center justify-center font-bold"
+        className="shrink-0 relative w-8 h-8 md:w-9 md:h-9 rounded-lg bg-rose-500/10 border border-rose-500/40 text-rose-300 hover:text-[color:var(--ink)] hover:bg-rose-500/20 flex items-center justify-center font-bold"
       >
         !
-        <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-rose-500 text-white text-[9px] font-bold flex items-center justify-center tabular-nums">
+        <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-[var(--neg)] text-white text-[9px] font-bold flex items-center justify-center tabular-nums">
           {players.length > 99 ? '99+' : players.length}
         </span>
       </button>
@@ -89,7 +89,7 @@ export function MissingDataBadge({
                 type="button"
                 onClick={() => setOpen(false)}
                 aria-label="Close"
-                className="text-gray-500 hover:text-white text-base leading-none"
+                className="text-[color:var(--ink-3)] hover:text-[color:var(--ink)] text-base leading-none"
               >
                 ✕
               </button>
@@ -110,8 +110,8 @@ export function MissingDataBadge({
                     className="w-full px-4 py-2.5 flex items-center justify-between gap-2 hover:bg-[#1a1a26] text-left"
                   >
                     <div className="min-w-0 flex-1">
-                      <p className="text-sm text-white truncate">{p.name}</p>
-                      <p className="text-[10px] text-gray-500 tabular-nums">
+                      <p className="text-sm text-[color:var(--ink)] truncate">{p.name}</p>
+                      <p className="text-[10px] text-[color:var(--ink-3)] tabular-nums">
                         {p.apps} apps · {p.goals}G {p.assists}A
                       </p>
                     </div>

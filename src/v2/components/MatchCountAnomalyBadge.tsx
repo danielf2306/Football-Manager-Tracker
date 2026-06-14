@@ -39,10 +39,10 @@ export function MatchCountAnomalyBadge() {
         onClick={() => setOpen((v) => !v)}
         aria-label={`${anomalies.length} match-count anomalies`}
         title={`${anomalies.length} season(s) with over-limit match counts`}
-        className="shrink-0 relative w-8 h-8 md:w-9 md:h-9 rounded-lg bg-amber-500/10 border border-amber-500/40 text-amber-300 hover:text-white hover:bg-amber-500/20 flex items-center justify-center"
+        className="shrink-0 relative w-8 h-8 md:w-9 md:h-9 rounded-lg bg-amber-500/10 border border-amber-500/40 text-amber-300 hover:text-[color:var(--ink)] hover:bg-amber-500/20 flex items-center justify-center"
       >
         <span aria-hidden="true">⚠</span>
-        <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-amber-500 text-white text-[9px] font-bold flex items-center justify-center tabular-nums">
+        <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-[var(--gold)] text-[color:var(--ink)] text-[9px] font-bold flex items-center justify-center tabular-nums">
           {anomalies.length > 99 ? '99+' : anomalies.length}
         </span>
       </button>
@@ -68,7 +68,7 @@ export function MatchCountAnomalyBadge() {
                 type="button"
                 onClick={() => setOpen(false)}
                 aria-label="Close"
-                className="text-gray-500 hover:text-white text-base leading-none"
+                className="text-[color:var(--ink-3)] hover:text-[color:var(--ink)] text-base leading-none"
               >
                 ✕
               </button>
@@ -79,10 +79,10 @@ export function MatchCountAnomalyBadge() {
                   key={`${a.season_id}-${a.competition}-${i}`}
                   className="px-4 py-2.5"
                 >
-                  <p className="text-sm text-white truncate">
+                  <p className="text-sm text-[color:var(--ink)] truncate">
                     {a.season_name}{a.team_name ? ` · ${a.team_name}` : ''}
                   </p>
-                  <p className="text-[10px] text-gray-400 mt-0.5 truncate">
+                  <p className="text-[10px] text-[color:var(--ink-2)] mt-0.5 truncate">
                     {a.competition} —{' '}
                     <span className="tabular-nums">
                       {a.match_count}/{a.max_allowed ?? '?'}
@@ -96,7 +96,7 @@ export function MatchCountAnomalyBadge() {
                 </li>
               ))}
             </ul>
-            <div className="px-4 py-2 border-t border-[#1f2030] text-[10px] text-gray-500">
+            <div className="px-4 py-2 border-t border-[#1f2030] text-[10px] text-[color:var(--ink-3)]">
               Delete the extra match from the Matches tab to clear the alert.
             </div>
           </div>

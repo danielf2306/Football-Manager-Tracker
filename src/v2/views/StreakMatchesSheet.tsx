@@ -62,7 +62,7 @@ export function StreakMatchesSheet({
     >
       <div className="p-4 space-y-3">
         {matches.length === 0 ? (
-          <p className="text-center text-[11px] text-gray-500 py-6">
+          <p className="text-center text-[11px] text-[color:var(--ink-3)] py-6">
             No matches in this streak yet.
           </p>
         ) : (
@@ -80,13 +80,13 @@ export function StreakMatchesSheet({
                   <>
                     <ResultPill result={result} />
                     <div className="flex-1 min-w-0">
-                      <p className="text-sm text-white truncate">
+                      <p className="text-sm text-[color:var(--ink)] truncate">
                         <span className="tabular-nums">
                           {m.goals_for}–{m.goals_against}
                         </span>{' '}
                         {m.venue === 'home' ? 'vs' : '@'} {m.opponent}
                       </p>
-                      <p className="text-[10px] text-gray-500 truncate">
+                      <p className="text-[10px] text-[color:var(--ink-3)] truncate">
                         {m.competition}
                         {m.match_date && ` · ${formatDate(m.match_date)}`}
                         {` · ${m.season_name}`}
@@ -120,9 +120,9 @@ export function StreakMatchesSheet({
 
 function ResultPill({ result }: { result: 'W' | 'D' | 'L' }) {
   const styles = {
-    W: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/40',
-    D: 'bg-gray-500/15 text-gray-400 border-gray-500/40',
-    L: 'bg-rose-500/15 text-rose-400 border-rose-500/40',
+    W: 'bg-emerald-500/15 text-[color:var(--pos)] border-emerald-500/40',
+    D: 'bg-gray-500/15 text-[color:var(--ink-2)] border-gray-500/40',
+    L: 'bg-rose-500/15 text-[color:var(--neg)] border-rose-500/40',
   } as const;
   return (
     <span

@@ -127,12 +127,12 @@ export function SettingsSheet({
             <LabelTiny className="mb-2">Export</LabelTiny>
             <div className="rounded-lg bg-[#0a0a15] border border-[#1f2030] p-3 space-y-3">
               <div>
-                <p className="text-sm text-white font-semibold">
+                <p className="text-sm text-[color:var(--ink)] font-semibold">
                   Save backup (JSON)
                 </p>
-                <p className="text-[11px] text-gray-500 mt-0.5">
+                <p className="text-[11px] text-[color:var(--ink-3)] mt-0.5">
                   Full snapshot of{' '}
-                  <span className="text-white">{activeSaveName ?? 'this save'}</span> —
+                  <span className="text-[color:var(--ink)]">{activeSaveName ?? 'this save'}</span> —
                   seasons, matches, players, Hall of Fame, league tables.
                 </p>
               </div>
@@ -142,7 +142,7 @@ export function SettingsSheet({
               >
                 Download JSON
               </a>
-              <p className="text-[10px] text-gray-500 border-t border-[#1f2030] pt-2">
+              <p className="text-[10px] text-[color:var(--ink-3)] border-t border-[#1f2030] pt-2">
                 For per-season CSV matches, use the ⬇ link on the Matches tab.
               </p>
             </div>
@@ -153,8 +153,8 @@ export function SettingsSheet({
           <LabelTiny className="mb-2">Maintenance</LabelTiny>
           <div className="rounded-lg bg-[#0a0a15] border border-[#1f2030] p-3 space-y-3">
             <div>
-              <p className="text-sm text-white font-semibold">Clear local cache</p>
-              <p className="text-[11px] text-gray-500 mt-0.5">
+              <p className="text-sm text-[color:var(--ink)] font-semibold">Clear local cache</p>
+              <p className="text-[11px] text-[color:var(--ink-3)] mt-0.5">
                 Wipes the stale-while-revalidate cache so the next load fetches
                 everything fresh from the server. The page will reload.
               </p>
@@ -163,7 +163,7 @@ export function SettingsSheet({
               type="button"
               onClick={handleClearCache}
               disabled={cleared}
-              className="w-full px-3 py-2 rounded-md bg-rose-500/10 border border-rose-500/40 text-rose-300 hover:text-white hover:bg-rose-500/20 text-sm font-semibold disabled:opacity-50"
+              className="w-full px-3 py-2 rounded-md bg-rose-500/10 border border-rose-500/40 text-rose-300 hover:text-[color:var(--ink)] hover:bg-rose-500/20 text-sm font-semibold disabled:opacity-50"
             >
               {cleared ? 'Clearing & reloading…' : 'Clear cache'}
             </button>
@@ -173,11 +173,11 @@ export function SettingsSheet({
         <section>
           <LabelTiny className="mb-2">About</LabelTiny>
           <div className="rounded-lg bg-[#0a0a15] border border-[#1f2030] p-3">
-            <p className="text-sm text-white font-semibold">FM Stats Tracker</p>
-            <p className="text-[11px] text-gray-500 mt-0.5">
+            <p className="text-sm text-[color:var(--ink)] font-semibold">FM Stats Tracker</p>
+            <p className="text-[11px] text-[color:var(--ink-3)] mt-0.5">
               V10 Beta — track Football Manager seasons, players, and matches.
             </p>
-            <p className="text-[10px] text-gray-600 mt-2 uppercase tracking-widest">
+            <p className="text-[10px] text-[color:var(--ink-4)] mt-2 uppercase tracking-widest">
               Need V9? Toggle versions from the home screen.
             </p>
           </div>
@@ -207,7 +207,7 @@ function ThemeButton({
         'flex items-center justify-center gap-2 px-3 py-3 rounded-lg border text-sm font-semibold transition-colors ' +
         (active
           ? 'team-bg-soft team-text team-border'
-          : 'bg-[#0a0a15] border-[#1f2030] text-gray-400 hover:text-white hover:border-[#2a2a3a]')
+          : 'bg-[#0a0a15] border-[#1f2030] text-[color:var(--ink-2)] hover:text-[color:var(--ink)] hover:border-[#2a2a3a]')
       }
     >
       <span aria-hidden="true">{icon}</span>

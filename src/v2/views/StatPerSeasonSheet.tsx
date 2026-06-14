@@ -69,9 +69,9 @@ export function StatPerSeasonSheet({
     >
       <div className="p-4 space-y-3">
         {loading && rows.length === 0 ? (
-          <p className="text-center text-[11px] text-gray-500 py-6">Loading…</p>
+          <p className="text-center text-[11px] text-[color:var(--ink-3)] py-6">Loading…</p>
         ) : rows.length === 0 ? (
-          <p className="text-center text-[11px] text-gray-500 py-6">
+          <p className="text-center text-[11px] text-[color:var(--ink-3)] py-6">
             No values recorded yet.
           </p>
         ) : (
@@ -92,15 +92,15 @@ function StatRow({ row }: { row: StatPerSeasonRow; key?: React.Key }) {
   const inner = (
     <>
       <div className="min-w-0">
-        <p className="text-sm text-white font-semibold truncate">{row.label}</p>
+        <p className="text-sm text-[color:var(--ink)] font-semibold truncate">{row.label}</p>
         {row.sub && (
-          <p className="text-[10px] text-gray-500 truncate">{row.sub}</p>
+          <p className="text-[10px] text-[color:var(--ink-3)] truncate">{row.sub}</p>
         )}
       </div>
       <span
         className={
           'text-sm font-bold tabular-nums shrink-0 ml-3 ' +
-          (row.highlight ? 'team-text' : 'text-white')
+          (row.highlight ? 'team-text' : 'text-[color:var(--ink)]')
         }
       >
         {row.value}

@@ -36,7 +36,7 @@ export function CollapsibleSection({
         aria-expanded={open}
         className="flex items-center gap-2 mb-2 w-full text-left group select-none"
       >
-        <LabelTiny className="group-hover:text-gray-300 transition-colors">{title}</LabelTiny>
+        <LabelTiny className="group-hover:text-[color:var(--ink-2)] transition-colors">{title}</LabelTiny>
         {meta && <span className="text-[10px] text-[color:var(--ink-3)] ml-1">{meta}</span>}
         <span
           aria-hidden="true"

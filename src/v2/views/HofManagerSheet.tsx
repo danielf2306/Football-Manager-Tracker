@@ -180,7 +180,7 @@ export function HofManagerSheet({
             <button
               type="button"
               onClick={() => setEditing('new')}
-              className="w-full px-3 py-2 rounded-md border border-dashed border-[#2a2a3a] text-xs uppercase tracking-widest font-semibold text-gray-300 hover:text-white hover:border-[#3a3a4a]"
+              className="w-full px-3 py-2 rounded-md border border-dashed border-[#2a2a3a] text-xs uppercase tracking-widest font-semibold text-[color:var(--ink-2)] hover:text-[color:var(--ink)] hover:border-[#3a3a4a]"
             >
               + Add{' '}
               {activeCategory === 'trophy'
@@ -191,9 +191,9 @@ export function HofManagerSheet({
             </button>
 
             {loading ? (
-              <p className="text-center text-[11px] text-gray-500 py-6">Loading…</p>
+              <p className="text-center text-[11px] text-[color:var(--ink-3)] py-6">Loading…</p>
             ) : filtered.length === 0 ? (
-              <p className="text-center text-[11px] text-gray-500 py-6">
+              <p className="text-center text-[11px] text-[color:var(--ink-3)] py-6">
                 Nothing seeded yet. Add the first entry above.
               </p>
             ) : (
@@ -204,15 +204,15 @@ export function HofManagerSheet({
                     className="flex items-start gap-3 px-3 py-2.5 bg-[#0a0a15]"
                   >
                     <div className="flex-1 min-w-0">
-                      <p className="text-sm text-white font-semibold truncate">
+                      <p className="text-sm text-[color:var(--ink)] font-semibold truncate">
                         {e.player_name ?? e.value ?? '—'}
                         {e.shirt_number != null && (
-                          <span className="ml-1.5 text-[10px] text-gray-500">
+                          <span className="ml-1.5 text-[10px] text-[color:var(--ink-3)]">
                             #{e.shirt_number}
                           </span>
                         )}
                       </p>
-                      <p className="text-[10px] text-gray-500 truncate">
+                      <p className="text-[10px] text-[color:var(--ink-3)] truncate">
                         {summary(activeCategory, e)}
                       </p>
                     </div>
@@ -221,7 +221,7 @@ export function HofManagerSheet({
                         type="button"
                         onClick={() => setEditing(e)}
                         aria-label="Edit"
-                        className="text-gray-500 hover:text-white text-xs px-1.5 py-1"
+                        className="text-[color:var(--ink-3)] hover:text-[color:var(--ink)] text-xs px-1.5 py-1"
                       >
                         ✎
                       </button>
@@ -229,7 +229,7 @@ export function HofManagerSheet({
                         type="button"
                         onClick={() => setDeletingId(e.id)}
                         aria-label="Delete"
-                        className="text-gray-500 hover:text-rose-400 text-xs px-1.5 py-1"
+                        className="text-[color:var(--ink-3)] hover:text-[color:var(--neg)] text-xs px-1.5 py-1"
                       >
                         ✕
                       </button>
@@ -287,7 +287,7 @@ function CategoryChip({
         'px-2.5 py-1 rounded-md text-[10px] uppercase tracking-widest font-semibold border ' +
         (active
           ? 'team-bg-soft team-text team-border'
-          : 'bg-[#0a0a15] border-[#1f2030] text-gray-400 hover:text-white hover:border-[#2a2a3a]')
+          : 'bg-[#0a0a15] border-[#1f2030] text-[color:var(--ink-2)] hover:text-[color:var(--ink)] hover:border-[#2a2a3a]')
       }
     >
       {label}
@@ -404,9 +404,9 @@ function EntryForm({
             value={trophyName}
             onChange={(e) => setTrophyName(e.target.value)}
             placeholder="State Cup"
-            className="w-full bg-[#0c0c14] border border-[#1f2030] rounded-md px-3 py-2 text-sm text-white focus:outline-none focus:border-[#2a2a3a]"
+            className="w-full bg-[#0c0c14] border border-[#1f2030] rounded-md px-3 py-2 text-sm text-[color:var(--ink)] focus:outline-none focus:border-[#2a2a3a]"
           />
-          <p className="text-[10px] text-gray-500">
+          <p className="text-[10px] text-[color:var(--ink-3)]">
             New trophies are slugged as <code>trophy_&lt;name&gt;</code>.
             Editing an existing trophy keeps the original slug.
           </p>
@@ -418,7 +418,7 @@ function EntryForm({
             type="text"
             value={playerName}
             onChange={(e) => setPlayerName(e.target.value)}
-            className="w-full bg-[#0c0c14] border border-[#1f2030] rounded-md px-3 py-2 text-sm text-white focus:outline-none focus:border-[#2a2a3a]"
+            className="w-full bg-[#0c0c14] border border-[#1f2030] rounded-md px-3 py-2 text-sm text-[color:var(--ink)] focus:outline-none focus:border-[#2a2a3a]"
           />
         </section>
       )}
@@ -432,9 +432,9 @@ function EntryForm({
             value={numericValue}
             onChange={(e) => setNumericValue(e.target.value)}
             placeholder="0"
-            className="w-full bg-[#0c0c14] border border-[#1f2030] rounded-md px-3 py-2 text-sm text-white tabular-nums focus:outline-none focus:border-[#2a2a3a]"
+            className="w-full bg-[#0c0c14] border border-[#1f2030] rounded-md px-3 py-2 text-sm text-[color:var(--ink)] tabular-nums focus:outline-none focus:border-[#2a2a3a]"
           />
-          <p className="text-[10px] text-gray-500">
+          <p className="text-[10px] text-[color:var(--ink-3)]">
             Real-world total. FM totals from current saves are added on top
             automatically.
           </p>
@@ -450,7 +450,7 @@ function EntryForm({
           value={detail}
           onChange={(e) => setDetail(e.target.value)}
           placeholder={isTrophy ? '1995/96, 1996/97, 2001/02' : ''}
-          className="w-full bg-[#0c0c14] border border-[#1f2030] rounded-md px-3 py-2 text-sm text-white focus:outline-none focus:border-[#2a2a3a]"
+          className="w-full bg-[#0c0c14] border border-[#1f2030] rounded-md px-3 py-2 text-sm text-[color:var(--ink)] focus:outline-none focus:border-[#2a2a3a]"
         />
       </section>
 
@@ -463,9 +463,9 @@ function EntryForm({
             max={99}
             value={shirtNumber}
             onChange={(e) => setShirtNumber(e.target.value)}
-            className="w-full bg-[#0c0c14] border border-[#1f2030] rounded-md px-3 py-2 text-sm text-white tabular-nums focus:outline-none focus:border-[#2a2a3a]"
+            className="w-full bg-[#0c0c14] border border-[#1f2030] rounded-md px-3 py-2 text-sm text-[color:var(--ink)] tabular-nums focus:outline-none focus:border-[#2a2a3a]"
           />
-          <p className="text-[10px] text-gray-500">
+          <p className="text-[10px] text-[color:var(--ink-3)]">
             Propagates to every category for this player, so the ShirtNumber
             chip lines up across V10.
           </p>
@@ -473,7 +473,7 @@ function EntryForm({
       )}
 
       {error && (
-        <p className="text-xs text-rose-400 bg-rose-500/10 border border-rose-500/30 rounded-md px-3 py-2">
+        <p className="text-xs text-[color:var(--neg)] bg-rose-500/10 border border-rose-500/30 rounded-md px-3 py-2">
           {error}
         </p>
       )}
@@ -483,7 +483,7 @@ function EntryForm({
           type="button"
           onClick={onCancel}
           disabled={saving}
-          className="flex-1 px-3 py-2.5 rounded-md bg-[#0a0a15] border border-[#1f2030] text-sm text-gray-300 hover:text-white disabled:opacity-50"
+          className="flex-1 px-3 py-2.5 rounded-md bg-[#0a0a15] border border-[#1f2030] text-sm text-[color:var(--ink-2)] hover:text-[color:var(--ink)] disabled:opacity-50"
         >
           Cancel
         </button>

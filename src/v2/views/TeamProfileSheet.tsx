@@ -131,7 +131,7 @@ function Body({
     return (
       <div className="p-4">
         <KpiTile>
-          <p className="text-xs text-gray-500 text-center py-3">
+          <p className="text-xs text-[color:var(--ink-3)] text-center py-3">
             {isSelf
               ? 'No matches against yourself — pick another club from the table.'
               : `No matches against ${teamName} recorded yet.`}
@@ -221,10 +221,10 @@ function Body({
                 className={
                   'inline-flex items-center justify-center w-7 h-7 rounded-md text-[11px] font-bold border ' +
                   (r === 'W'
-                    ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/40'
+                    ? 'bg-emerald-500/15 text-[color:var(--pos)] border-emerald-500/40'
                     : r === 'D'
-                      ? 'bg-gray-500/15 text-gray-400 border-gray-500/40'
-                      : 'bg-rose-500/15 text-rose-400 border-rose-500/40')
+                      ? 'bg-gray-500/15 text-[color:var(--ink-2)] border-gray-500/40'
+                      : 'bg-rose-500/15 text-[color:var(--neg)] border-rose-500/40')
                 }
               >
                 {r}
@@ -283,7 +283,7 @@ function Body({
               ))}
           </ul>
           {projectedMatches.length > 50 && (
-            <p className="px-3 py-2.5 border-t border-[#1f2030] text-[10px] uppercase tracking-widest font-semibold text-gray-500 text-center">
+            <p className="px-3 py-2.5 border-t border-[#1f2030] text-[10px] uppercase tracking-widest font-semibold text-[color:var(--ink-3)] text-center">
               + {projectedMatches.length - 50} earlier
             </p>
           )}
@@ -335,10 +335,10 @@ function SplitRow({
   return (
     <li className="flex items-baseline justify-between gap-3 px-3 py-2.5">
       <div className="min-w-0">
-        <p className="text-sm text-white font-semibold truncate">{row.label}</p>
-        <p className="text-[10px] text-gray-500 tabular-nums">
+        <p className="text-sm text-[color:var(--ink)] font-semibold truncate">{row.label}</p>
+        <p className="text-[10px] text-[color:var(--ink-3)] tabular-nums">
           {row.played}P · <span className="team-text">{row.wins}W</span>{' '}
-          {row.draws}D <span className="text-rose-400">{row.losses}L</span> · {row.gf}–{row.ga}
+          {row.draws}D <span className="text-[color:var(--neg)]">{row.losses}L</span> · {row.gf}–{row.ga}
         </p>
       </div>
       <span className="text-sm font-bold tabular-nums team-text shrink-0">
@@ -364,10 +364,10 @@ function MatchRow({
         : 'L';
   const resultClass =
     result === 'W'
-      ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
+      ? 'bg-emerald-500/15 text-[color:var(--pos)] border-emerald-500/30'
       : result === 'D'
-        ? 'bg-gray-500/10 text-gray-300 border-gray-500/30'
-        : 'bg-rose-500/15 text-rose-400 border-rose-500/30';
+        ? 'bg-gray-500/10 text-[color:var(--ink-2)] border-gray-500/30'
+        : 'bg-rose-500/15 text-[color:var(--neg)] border-rose-500/30';
 
   return (
     <li
@@ -389,20 +389,20 @@ function MatchRow({
       </span>
 
       <div className="min-w-0">
-        <p className="text-sm text-white tabular-nums">
+        <p className="text-sm text-[color:var(--ink)] tabular-nums">
           {match.goals_for} – {match.goals_against}
-          <span className="text-gray-500 ml-2 text-[11px]">
+          <span className="text-[color:var(--ink-3)] ml-2 text-[11px]">
             {match.venue === 'home' ? '· H' : '· A'}
           </span>
         </p>
-        <p className="text-[10px] text-gray-500 truncate">
+        <p className="text-[10px] text-[color:var(--ink-3)] truncate">
           {match.match_date ? formatDate(match.match_date) : 'No date'}
           {match.competition ? ` · ${match.competition}` : ''}
         </p>
       </div>
 
       {onSelect && (
-        <span className="text-gray-600 text-sm shrink-0">›</span>
+        <span className="text-[color:var(--ink-4)] text-sm shrink-0">›</span>
       )}
     </li>
   );
@@ -419,15 +419,15 @@ function SummaryTile({
 }) {
   const valueClass =
     tone === 'win'
-      ? 'text-emerald-400'
+      ? 'text-[color:var(--pos)]'
       : tone === 'loss'
-        ? 'text-rose-400'
+        ? 'text-[color:var(--neg)]'
         : tone === 'draw'
           ? 'text-gray-200'
-          : 'text-white';
+          : 'text-[color:var(--ink)]';
   return (
     <KpiTile className="text-center !p-2">
-      <p className="text-[9px] uppercase tracking-widest text-gray-500">{label}</p>
+      <p className="text-[9px] uppercase tracking-widest text-[color:var(--ink-3)]">{label}</p>
       <p className={`text-lg font-bold tabular-nums mt-0.5 ${valueClass}`}>{value}</p>
     </KpiTile>
   );

@@ -145,7 +145,7 @@ export function UploadLeagueTableSheet({
                 onClick={() => setImage(null)}
                 aria-label="Remove screenshot"
                 disabled={stage === 'compressing' || stage === 'uploading'}
-                className="absolute top-1.5 right-1.5 w-7 h-7 rounded-full bg-black/70 text-white text-xs flex items-center justify-center hover:bg-black/90 disabled:opacity-50"
+                className="absolute top-1.5 right-1.5 w-7 h-7 rounded-full bg-black/70 text-[color:var(--ink)] text-xs flex items-center justify-center hover:bg-black/90 disabled:opacity-50"
               >
                 ✕
               </button>
@@ -155,7 +155,7 @@ export function UploadLeagueTableSheet({
               type="button"
               onClick={() => inputRef.current?.click()}
               disabled={stage === 'compressing' || stage === 'uploading'}
-              className="w-full aspect-video rounded-md border-2 border-dashed border-[#1f2030] text-gray-500 hover:text-white hover:border-[#2a2a3a] flex flex-col items-center justify-center gap-1 text-xs disabled:opacity-50"
+              className="w-full aspect-video rounded-md border-2 border-dashed border-[#1f2030] text-[color:var(--ink-3)] hover:text-[color:var(--ink)] hover:border-[#2a2a3a] flex flex-col items-center justify-center gap-1 text-xs disabled:opacity-50"
             >
               <span className="text-2xl leading-none">+</span>
               <span>Add table screenshot</span>
@@ -176,7 +176,7 @@ export function UploadLeagueTableSheet({
 
         {/* Matches played */}
         <label className="block">
-          <span className="text-[10px] uppercase tracking-widest text-gray-500 font-semibold">
+          <span className="text-[10px] uppercase tracking-widest text-[color:var(--ink-3)] font-semibold">
             Matches played at upload
           </span>
           <input
@@ -187,16 +187,16 @@ export function UploadLeagueTableSheet({
             value={matchesPlayed}
             onChange={(e) => setMatchesPlayed(e.target.value)}
             placeholder="e.g. 10"
-            className="mt-1 w-full bg-[#0a0a15] border border-[#1f2030] rounded-md px-3 py-2 text-sm text-white focus:outline-none focus:border-[#2a2a3a]"
+            className="mt-1 w-full bg-[#0a0a15] border border-[#1f2030] rounded-md px-3 py-2 text-sm text-[color:var(--ink)] focus:outline-none focus:border-[#2a2a3a]"
           />
-          <span className="block text-[10px] text-gray-500 mt-1">
+          <span className="block text-[10px] text-[color:var(--ink-3)] mt-1">
             Used by the snapshot history picker to keep uploads in order.
           </span>
         </label>
 
         {/* Optional label */}
         <label className="block">
-          <span className="text-[10px] uppercase tracking-widest text-gray-500 font-semibold">
+          <span className="text-[10px] uppercase tracking-widest text-[color:var(--ink-3)] font-semibold">
             Label (optional)
           </span>
           <input
@@ -204,12 +204,12 @@ export function UploadLeagueTableSheet({
             value={label}
             onChange={(e) => setLabel(e.target.value)}
             placeholder="e.g. End of regular phase"
-            className="mt-1 w-full bg-[#0a0a15] border border-[#1f2030] rounded-md px-3 py-2 text-sm text-white focus:outline-none focus:border-[#2a2a3a]"
+            className="mt-1 w-full bg-[#0a0a15] border border-[#1f2030] rounded-md px-3 py-2 text-sm text-[color:var(--ink)] focus:outline-none focus:border-[#2a2a3a]"
           />
         </label>
 
         {error && (
-          <p className="text-xs text-rose-400 bg-rose-500/10 border border-rose-500/30 rounded-md px-3 py-2">
+          <p className="text-xs text-[color:var(--neg)] bg-rose-500/10 border border-rose-500/30 rounded-md px-3 py-2">
             {error}
           </p>
         )}
@@ -227,7 +227,7 @@ export function UploadLeagueTableSheet({
         </button>
 
         {stage === 'uploading' && (
-          <p className="text-[10px] text-gray-500 text-center">
+          <p className="text-[10px] text-[color:var(--ink-3)] text-center">
             This can take 10–30 seconds. Don't close the sheet.
           </p>
         )}

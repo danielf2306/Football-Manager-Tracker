@@ -173,7 +173,7 @@ function ToastItem({
       >
         {tone.icon}
       </span>
-      <p className="text-sm text-white flex-1 min-w-0">{toast.message}</p>
+      <p className="text-sm text-[color:var(--ink)] flex-1 min-w-0">{toast.message}</p>
       {toast.action && (
         <button
           type="button"
@@ -190,7 +190,7 @@ function ToastItem({
         type="button"
         onClick={onDismiss}
         aria-label="Dismiss"
-        className="text-gray-500 hover:text-white text-xs shrink-0 -my-0.5 -mr-0.5 w-6 h-6 flex items-center justify-center"
+        className="text-[color:var(--ink-3)] hover:text-[color:var(--ink)] text-xs shrink-0 -my-0.5 -mr-0.5 w-6 h-6 flex items-center justify-center"
       >
         ✕
       </button>

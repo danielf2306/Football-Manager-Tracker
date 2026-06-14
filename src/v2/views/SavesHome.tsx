@@ -70,14 +70,14 @@ export function SavesHome({ saves, onOpenSave, onBack, onOpenSettings }: SavesHo
             <button
               type="button"
               onClick={onBack}
-              className="text-xs text-gray-400 hover:text-white mb-3 inline-flex items-center gap-1"
+              className="text-xs text-[color:var(--ink-2)] hover:text-[color:var(--ink)] mb-3 inline-flex items-center gap-1"
             >
               ← Back
             </button>
           )}
           <LabelTiny>FM Tracker</LabelTiny>
-          <h1 className="text-xl md:text-2xl font-bold text-white">Your saves</h1>
-          <p className="text-xs md:text-sm text-gray-500 mt-1">
+          <h1 className="text-xl md:text-2xl font-bold text-[color:var(--ink)]">Your saves</h1>
+          <p className="text-xs md:text-sm text-[color:var(--ink-3)] mt-1">
             Pick a career to open it.
           </p>
         </div>
@@ -88,7 +88,7 @@ export function SavesHome({ saves, onOpenSave, onBack, onOpenSettings }: SavesHo
               onClick={onOpenSettings}
               aria-label="Settings"
               title="Settings"
-              className="w-9 h-9 rounded-md bg-[#0a0a15] border border-[#1f2030] text-gray-400 hover:text-white hover:border-[#2a2a3a] flex items-center justify-center text-base"
+              className="w-9 h-9 rounded-md bg-[#0a0a15] border border-[#1f2030] text-[color:var(--ink-2)] hover:text-[color:var(--ink)] hover:border-[#2a2a3a] flex items-center justify-center text-base"
             >
               ⚙
             </button>
@@ -97,7 +97,7 @@ export function SavesHome({ saves, onOpenSave, onBack, onOpenSettings }: SavesHo
             type="button"
             onClick={() => fileRef.current?.click()}
             disabled={importing}
-            className="px-3 py-2 rounded-md bg-[#0a0a15] border border-[#1f2030] text-sm text-gray-300 hover:text-white hover:border-[#2a2a3a] font-semibold disabled:opacity-50"
+            className="px-3 py-2 rounded-md bg-[#0a0a15] border border-[#1f2030] text-sm text-[color:var(--ink-2)] hover:text-[color:var(--ink)] hover:border-[#2a2a3a] font-semibold disabled:opacity-50"
           >
             {importing ? 'Importing…' : 'Import'}
           </button>
@@ -167,13 +167,13 @@ function NewSaveTile({ onClick }: { onClick: () => void }) {
       onClick={onClick}
       className="text-left rounded-2xl border-2 border-dashed border-[#1f2030] p-4 hover:border-[#2a2a3a] hover:bg-white/[0.02] transition-colors flex flex-col items-center justify-center gap-2 min-h-[140px] group"
     >
-      <span className="w-10 h-10 rounded-xl bg-[#0a0a15] border border-[#1f2030] text-gray-400 group-hover:text-white text-2xl flex items-center justify-center leading-none">
+      <span className="w-10 h-10 rounded-xl bg-[#0a0a15] border border-[#1f2030] text-[color:var(--ink-2)] group-hover:text-[color:var(--ink)] text-2xl flex items-center justify-center leading-none">
         +
       </span>
-      <span className="text-sm font-semibold text-gray-300 group-hover:text-white">
+      <span className="text-sm font-semibold text-[color:var(--ink-2)] group-hover:text-[color:var(--ink)]">
         New save
       </span>
-      <span className="text-[11px] text-gray-500 text-center">
+      <span className="text-[11px] text-[color:var(--ink-3)] text-center">
         Start a new career
       </span>
     </button>
@@ -203,19 +203,19 @@ function SaveCard({ save, onOpen }: { save: Save; onOpen: () => void; key?: Reac
           <div className="w-4 h-4 rounded-full" style={{ background: theme.primary }} />
         </div>
         <div className="min-w-0">
-          <p className="text-base font-bold text-white truncate">
+          <p className="text-base font-bold text-[color:var(--ink)] truncate">
             {save.team_name ?? save.name}
           </p>
-          <p className="text-[11px] text-gray-500 truncate">{save.name}</p>
+          <p className="text-[11px] text-[color:var(--ink-3)] truncate">{save.name}</p>
         </div>
       </div>
 
-      <div className="flex items-center justify-between text-[11px] text-gray-400">
+      <div className="flex items-center justify-between text-[11px] text-[color:var(--ink-2)]">
         <span>
           {save.season_count} {save.season_count === 1 ? 'season' : 'seasons'}
         </span>
         {save.last_match_at && (
-          <span className="text-gray-500">
+          <span className="text-[color:var(--ink-3)]">
             Last match {formatRelative(save.last_match_at)}
           </span>
         )}

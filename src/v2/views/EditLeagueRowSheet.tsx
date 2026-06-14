@@ -115,7 +115,7 @@ export function EditLeagueRowSheet({ entry, onClose, onUpdated }: EditLeagueRowS
               inputMode="numeric"
               value={position}
               onChange={(e) => setPosition(e.target.value)}
-              className="w-full bg-[#0a0a15] border border-[#1f2030] rounded-md px-3 py-2 text-sm text-white focus:outline-none focus:border-[#2a2a3a]"
+              className="w-full bg-[#0a0a15] border border-[#1f2030] rounded-md px-3 py-2 text-sm text-[color:var(--ink)] focus:outline-none focus:border-[#2a2a3a]"
             />
           </Field>
 
@@ -127,7 +127,7 @@ export function EditLeagueRowSheet({ entry, onClose, onUpdated }: EditLeagueRowS
               inputMode="numeric"
               value={points}
               onChange={(e) => setPoints(e.target.value)}
-              className="w-full bg-[#0a0a15] border border-[#1f2030] rounded-md px-3 py-2 text-sm text-white focus:outline-none focus:border-[#2a2a3a]"
+              className="w-full bg-[#0a0a15] border border-[#1f2030] rounded-md px-3 py-2 text-sm text-[color:var(--ink)] focus:outline-none focus:border-[#2a2a3a]"
             />
           </Field>
 
@@ -142,24 +142,24 @@ export function EditLeagueRowSheet({ entry, onClose, onUpdated }: EditLeagueRowS
                 value={pointsDeduction}
                 onChange={(e) => setPointsDeduction(e.target.value)}
                 placeholder="0"
-                className="bg-[#0a0a15] border border-[#1f2030] rounded-md px-3 py-2 text-sm text-white tabular-nums focus:outline-none focus:border-[#2a2a3a]"
+                className="bg-[#0a0a15] border border-[#1f2030] rounded-md px-3 py-2 text-sm text-[color:var(--ink)] tabular-nums focus:outline-none focus:border-[#2a2a3a]"
               />
               <input
                 type="text"
                 value={deductionReason}
                 onChange={(e) => setDeductionReason(e.target.value)}
                 placeholder="Reason (e.g. financial breach)"
-                className="bg-[#0a0a15] border border-[#1f2030] rounded-md px-3 py-2 text-sm text-white focus:outline-none focus:border-[#2a2a3a]"
+                className="bg-[#0a0a15] border border-[#1f2030] rounded-md px-3 py-2 text-sm text-[color:var(--ink)] focus:outline-none focus:border-[#2a2a3a]"
               />
             </div>
-            <p className="text-[10px] text-gray-500 mt-1">
+            <p className="text-[10px] text-[color:var(--ink-3)] mt-1">
               The deduction stays attached to this team in future snapshots
               automatically — no need to re-enter it every upload.
             </p>
           </div>
 
           {error && (
-            <p className="text-xs text-rose-400 bg-rose-500/10 border border-rose-500/30 rounded-md px-3 py-2">
+            <p className="text-xs text-[color:var(--neg)] bg-rose-500/10 border border-rose-500/30 rounded-md px-3 py-2">
               {error}
             </p>
           )}
@@ -168,7 +168,7 @@ export function EditLeagueRowSheet({ entry, onClose, onUpdated }: EditLeagueRowS
             <button
               type="button"
               onClick={onClose}
-              className="flex-1 px-3 py-2.5 rounded-md bg-[#0a0a15] border border-[#1f2030] text-sm text-gray-300 hover:text-white hover:border-[#2a2a3a]"
+              className="flex-1 px-3 py-2.5 rounded-md bg-[#0a0a15] border border-[#1f2030] text-sm text-[color:var(--ink-2)] hover:text-[color:var(--ink)] hover:border-[#2a2a3a]"
             >
               Cancel
             </button>
@@ -189,7 +189,7 @@ export function EditLeagueRowSheet({ entry, onClose, onUpdated }: EditLeagueRowS
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <label className="block">
-      <span className="text-[10px] uppercase tracking-widest text-gray-500 font-semibold">
+      <span className="text-[10px] uppercase tracking-widest text-[color:var(--ink-3)] font-semibold">
         {label}
       </span>
       <div className="mt-1">{children}</div>

@@ -524,7 +524,7 @@ type RichMatch = {
 };
 
 function ratingTone(r: number): string {
-  return r >= 7.5 ? 'team-text' : r >= 7 ? 'text-white' : r >= 6 ? 'text-amber-400' : 'text-rose-400';
+  return r >= 7.5 ? 'team-text' : r >= 7 ? 'text-[color:var(--ink)]' : r >= 6 ? 'text-[color:var(--gold)]' : 'text-[color:var(--neg)]';
 }
 
 function RatingsHistogramSection({ matches }: { matches: RichMatch[] }) {
@@ -551,23 +551,23 @@ function RatingsHistogramSection({ matches }: { matches: RichMatch[] }) {
   return (
     <KpiTile>
       <div className="flex items-center justify-between mb-3">
-        <p className="text-[11px] text-gray-400">
+        <p className="text-[11px] text-[color:var(--ink-2)]">
           Avg <span className={'font-bold ' + ratingTone(avg)}>{avg.toFixed(2)}</span>
         </p>
-        <p className="text-[11px] text-gray-400">
+        <p className="text-[11px] text-[color:var(--ink-2)]">
           ≥7.0 <span className="font-bold team-text">{pct7}%</span>
         </p>
-        <p className="text-[11px] text-gray-500">{ratings.length} ratings</p>
+        <p className="text-[11px] text-[color:var(--ink-3)]">{ratings.length} ratings</p>
       </div>
       <div className="flex items-end gap-1.5 h-32">
         {buckets.map((b, i) => (
           <div key={b.label} className="flex-1 flex flex-col items-center justify-end gap-1">
-            <span className="text-[9px] text-gray-500 tabular-nums">{counts[i]}</span>
+            <span className="text-[9px] text-[color:var(--ink-3)] tabular-nums">{counts[i]}</span>
             <div
               className="w-full team-bg rounded-t"
               style={{ height: `${(counts[i] / max) * 100}%`, minHeight: counts[i] > 0 ? 2 : 0 }}
             />
-            <span className="text-[9px] text-gray-600">{b.label}</span>
+            <span className="text-[9px] text-[color:var(--ink-4)]">{b.label}</span>
           </div>
         ))}
       </div>
@@ -601,7 +601,7 @@ function HotPlayersSection({ matches }: { matches: RichMatch[] }) {
   if (rows.length === 0)
     return (
       <KpiTile className="text-center">
-        <p className="text-xs text-gray-500">No standout form in the last 5.</p>
+        <p className="text-xs text-[color:var(--ink-3)]">No standout form in the last 5.</p>
       </KpiTile>
     );
   const max = rows[0].heat;
@@ -610,18 +610,18 @@ function HotPlayersSection({ matches }: { matches: RichMatch[] }) {
       <ul className="divide-y divide-[#1f2030]">
         {rows.map((p, i) => (
           <li key={p.name} className="grid grid-cols-[18px_1fr_auto] items-center gap-3 px-3 py-2.5">
-            <span className="text-[11px] font-bold tabular-nums text-gray-500 text-right">{i + 1}</span>
+            <span className="text-[11px] font-bold tabular-nums text-[color:var(--ink-3)] text-right">{i + 1}</span>
             <div className="min-w-0">
-              <p className="text-sm text-white font-semibold truncate">{p.name}</p>
+              <p className="text-sm text-[color:var(--ink)] font-semibold truncate">{p.name}</p>
               <div className="mt-1 h-1.5 bg-white/[0.04] rounded-full overflow-hidden">
-                <div className="h-full bg-orange-400 rounded-full" style={{ width: `${(p.heat / max) * 100}%` }} />
+                <div className="h-full bg-[var(--warn)] rounded-full" style={{ width: `${(p.heat / max) * 100}%` }} />
               </div>
-              <p className="text-[10px] text-gray-500 tabular-nums mt-1">
+              <p className="text-[10px] text-[color:var(--ink-3)] tabular-nums mt-1">
                 <span className={'font-bold ' + ratingTone(p.avg)}>{p.avg.toFixed(1)}</span> avg ·{' '}
                 <span className="team-text font-bold">{p.goals}G</span> {p.assists}A · {p.contrib}/5
               </p>
             </div>
-            <span className="text-sm font-bold text-orange-400 tabular-nums">{p.heat.toFixed(0)}</span>
+            <span className="text-sm font-bold text-[color:var(--warn)] tabular-nums">{p.heat.toFixed(0)}</span>
           </li>
         ))}
       </ul>
@@ -661,7 +661,7 @@ function PowerRankingsSection({ matches }: { matches: RichMatch[] }) {
   if (rows.length === 0)
     return (
       <KpiTile className="text-center">
-        <p className="text-xs text-gray-500">Need 2+ matches per player.</p>
+        <p className="text-xs text-[color:var(--ink-3)]">Need 2+ matches per player.</p>
       </KpiTile>
     );
   const max = rows[0].power;
@@ -670,14 +670,14 @@ function PowerRankingsSection({ matches }: { matches: RichMatch[] }) {
       <ul className="divide-y divide-[#1f2030]">
         {rows.map((p, i) => (
           <li key={p.name} className="grid grid-cols-[18px_1fr_auto] items-center gap-3 px-3 py-2.5">
-            <span className="text-[11px] font-bold tabular-nums text-gray-500 text-right">{i + 1}</span>
+            <span className="text-[11px] font-bold tabular-nums text-[color:var(--ink-3)] text-right">{i + 1}</span>
             <div className="min-w-0">
-              <p className="text-sm text-white font-semibold truncate">
+              <p className="text-sm text-[color:var(--ink)] font-semibold truncate">
                 {p.name}{' '}
                 <span
                   className={
                     'text-[10px] ' +
-                    (p.trend === 'up' ? 'text-emerald-400' : p.trend === 'down' ? 'text-rose-400' : 'text-gray-500')
+                    (p.trend === 'up' ? 'text-[color:var(--pos)]' : p.trend === 'down' ? 'text-[color:var(--neg)]' : 'text-[color:var(--ink-3)]')
                   }
                 >
                   {p.trend === 'up' ? '▲' : p.trend === 'down' ? '▼' : '●'}
@@ -686,7 +686,7 @@ function PowerRankingsSection({ matches }: { matches: RichMatch[] }) {
               <div className="mt-1 h-1.5 bg-white/[0.04] rounded-full overflow-hidden">
                 <div className="h-full team-bg rounded-full" style={{ width: `${(p.power / max) * 100}%` }} />
               </div>
-              <p className="text-[10px] text-gray-500 tabular-nums mt-1">
+              <p className="text-[10px] text-[color:var(--ink-3)] tabular-nums mt-1">
                 recent <span className={'font-bold ' + ratingTone(p.recentAvg)}>{p.recentAvg.toFixed(2)}</span> ·{' '}
                 <span className="team-text font-bold">{p.rg}G</span> {p.ra}A in last 5
               </p>
@@ -725,7 +725,7 @@ function ComparePlayersSection({ players }: { players: PlayerForPosition[] }) {
             key={i}
             value={val}
             onChange={(e) => set(e.target.value)}
-            className="bg-[#0a0a15] border border-[#1f2030] rounded-md text-white text-xs p-2 focus:outline-none focus:border-[#2a2a3a]"
+            className="bg-[#0a0a15] border border-[#1f2030] rounded-md text-[color:var(--ink)] text-xs p-2 focus:outline-none focus:border-[#2a2a3a]"
           >
             <option value="">Player {i + 1}</option>
             {sorted.map((p) => (
@@ -740,8 +740,8 @@ function ComparePlayersSection({ players }: { players: PlayerForPosition[] }) {
         <div className="space-y-2">
           <div className="flex items-center justify-between px-1">
             <span className="text-xs font-bold team-text truncate">{p1.name}</span>
-            <span className="text-[10px] text-gray-500">vs</span>
-            <span className="text-xs font-bold text-rose-400 truncate">{p2.name}</span>
+            <span className="text-[10px] text-[color:var(--ink-3)]">vs</span>
+            <span className="text-xs font-bold text-[color:var(--neg)] truncate">{p2.name}</span>
           </div>
           {rows.map((r) => {
             const m = Math.max(r.v1, r.v2, 0.01);
@@ -749,15 +749,15 @@ function ComparePlayersSection({ players }: { players: PlayerForPosition[] }) {
               <div key={r.label}>
                 <div className="flex items-center justify-between mb-1">
                   <span className="text-xs font-bold team-text tabular-nums">{r.v1}</span>
-                  <span className="text-[10px] text-gray-500 uppercase">{r.label}</span>
-                  <span className="text-xs font-bold text-rose-400 tabular-nums">{r.v2}</span>
+                  <span className="text-[10px] text-[color:var(--ink-3)] uppercase">{r.label}</span>
+                  <span className="text-xs font-bold text-[color:var(--neg)] tabular-nums">{r.v2}</span>
                 </div>
                 <div className="flex items-center gap-1 h-1.5">
                   <div className="flex-1 flex justify-end">
                     <div className="h-full team-bg rounded-full" style={{ width: `${(r.v1 / m) * 100}%` }} />
                   </div>
                   <div className="flex-1">
-                    <div className="h-full bg-rose-400 rounded-full" style={{ width: `${(r.v2 / m) * 100}%` }} />
+                    <div className="h-full bg-[var(--neg)] rounded-full" style={{ width: `${(r.v2 / m) * 100}%` }} />
                   </div>
                 </div>
               </div>
@@ -765,7 +765,7 @@ function ComparePlayersSection({ players }: { players: PlayerForPosition[] }) {
           })}
         </div>
       ) : (
-        <p className="text-xs text-gray-500 text-center py-2">
+        <p className="text-xs text-[color:var(--ink-3)] text-center py-2">
           {a && a === b ? 'Pick two different players' : 'Select two players to compare'}
         </p>
       )}
@@ -805,10 +805,10 @@ function TacticalDnaSection({ matches }: { matches: RichMatch[] }) {
     <div className="space-y-2">
       {avgPoss > 0 && (
         <KpiTile>
-          <p className="text-[9px] uppercase tracking-widest text-gray-500">Playing style</p>
+          <p className="text-[9px] uppercase tracking-widest text-[color:var(--ink-3)]">Playing style</p>
           <div className="flex items-center gap-2 mt-0.5">
             <span className="text-lg font-bold team-text">{style}</span>
-            <span className="text-xs text-gray-400">{avgPoss}% avg possession</span>
+            <span className="text-xs text-[color:var(--ink-2)]">{avgPoss}% avg possession</span>
           </div>
           <div className="mt-2 h-1.5 bg-white/[0.04] rounded-full overflow-hidden">
             <div className="h-full team-bg rounded-full" style={{ width: `${avgPoss}%` }} />
@@ -818,34 +818,34 @@ function TacticalDnaSection({ matches }: { matches: RichMatch[] }) {
       {(homeN > 0 || awayN > 0) && (
         <div className="grid grid-cols-2 gap-2">
           <KpiTile className="!p-2.5">
-            <p className="text-[9px] uppercase tracking-widest text-emerald-400">Home</p>
-            <p className="text-sm font-bold text-white mt-0.5">
+            <p className="text-[9px] uppercase tracking-widest text-[color:var(--pos)]">Home</p>
+            <p className="text-sm font-bold text-[color:var(--ink)] mt-0.5">
               {home.w}W {home.d}D {home.l}L
             </p>
-            <p className="text-[10px] text-gray-500">{homeN} matches</p>
+            <p className="text-[10px] text-[color:var(--ink-3)]">{homeN} matches</p>
           </KpiTile>
           <KpiTile className="!p-2.5">
-            <p className="text-[9px] uppercase tracking-widest text-sky-400">Away</p>
-            <p className="text-sm font-bold text-white mt-0.5">
+            <p className="text-[9px] uppercase tracking-widest text-[color:var(--sky)]">Away</p>
+            <p className="text-sm font-bold text-[color:var(--ink)] mt-0.5">
               {away.w}W {away.d}D {away.l}L
             </p>
-            <p className="text-[10px] text-gray-500">{awayN} matches</p>
+            <p className="text-[10px] text-[color:var(--ink-3)]">{awayN} matches</p>
           </KpiTile>
         </div>
       )}
       {formations.length > 0 && (
         <KpiTile noPadding className="overflow-hidden">
-          <p className="text-[9px] uppercase tracking-widest text-gray-500 px-3 pt-2">Formations faced</p>
+          <p className="text-[9px] uppercase tracking-widest text-[color:var(--ink-3)] px-3 pt-2">Formations faced</p>
           <ul className="divide-y divide-[#1f2030] mt-1">
             {formations.map(([f, v]) => {
               const wr = Math.round((v.w / v.n) * 100);
               return (
                 <li key={f} className="flex items-center justify-between px-3 py-2">
-                  <span className="text-xs text-white font-medium">{f}</span>
+                  <span className="text-xs text-[color:var(--ink)] font-medium">{f}</span>
                   <span className="text-[10px] tabular-nums">
-                    <span className="text-emerald-400 font-bold">{v.w}W</span>{' '}
-                    <span className="text-gray-400">{v.d}D</span>{' '}
-                    <span className="text-rose-400 font-bold">{v.l}L</span>{' '}
+                    <span className="text-[color:var(--pos)] font-bold">{v.w}W</span>{' '}
+                    <span className="text-[color:var(--ink-2)]">{v.d}D</span>{' '}
+                    <span className="text-[color:var(--neg)] font-bold">{v.l}L</span>{' '}
                     <span className="team-text font-bold ml-1">{wr}%</span>
                   </span>
                 </li>
@@ -871,7 +871,7 @@ function SectionBlock({
     <section>
       <div className="flex items-center gap-2 mb-2">
         <LabelTiny>{title}</LabelTiny>
-        {meta && <span className="text-[10px] text-gray-500">{meta}</span>}
+        {meta && <span className="text-[10px] text-[color:var(--ink-3)]">{meta}</span>}
       </div>
       {children}
     </section>
@@ -900,17 +900,17 @@ function CategoryHeader({
       aria-expanded={open}
       className="flex items-center justify-between w-full px-4 py-3 rounded-2xl border border-[#1f2030] bg-[#12121c] hover:border-[#2a2a3a] transition-colors select-none"
     >
-      <span className="flex items-center gap-2 text-sm font-semibold text-white">
+      <span className="flex items-center gap-2 text-sm font-semibold text-[color:var(--ink)]">
         <span aria-hidden="true">{emoji}</span>
         {label}
-        <span className="text-[10px] text-gray-500 bg-[#0a0a15] px-2 py-0.5 rounded-full tabular-nums">
+        <span className="text-[10px] text-[color:var(--ink-3)] bg-[#0a0a15] px-2 py-0.5 rounded-full tabular-nums">
           {count}
         </span>
       </span>
       <span
         aria-hidden="true"
         className={
-          'text-gray-400 text-xs transition-transform duration-150 ' +
+          'text-[color:var(--ink-2)] text-xs transition-transform duration-150 ' +
           (open ? 'rotate-180' : '')
         }
       >
@@ -970,11 +970,11 @@ function HeadlineTile({
 }) {
   return (
     <KpiTile className="text-center" title={hint}>
-      <p className="text-[10px] uppercase tracking-wider text-gray-500">{label}</p>
+      <p className="text-[10px] uppercase tracking-wider text-[color:var(--ink-3)]">{label}</p>
       <p
         className={
           'text-2xl font-bold tabular-nums mt-1 ' +
-          (tone === 'team' ? 'team-text' : 'text-white')
+          (tone === 'team' ? 'team-text' : 'text-[color:var(--ink)]')
         }
       >
         {value}
@@ -997,7 +997,7 @@ function GoalTimingChart({ timing }: { timing: GoalTimingBuckets }) {
           const widthPct = (value / max) * 100;
           return (
             <li key={bucket} className="flex items-center gap-2">
-              <span className="text-[10px] text-gray-500 w-12 tabular-nums">
+              <span className="text-[10px] text-[color:var(--ink-3)] w-12 tabular-nums">
                 {bucket}'
               </span>
               <div className="flex-1 h-5 bg-[#0a0a15] rounded overflow-hidden">
@@ -1006,14 +1006,14 @@ function GoalTimingChart({ timing }: { timing: GoalTimingBuckets }) {
                   style={{ width: `${widthPct}%` }}
                 />
               </div>
-              <span className="text-xs w-6 text-right tabular-nums font-bold text-white">
+              <span className="text-xs w-6 text-right tabular-nums font-bold text-[color:var(--ink)]">
                 {value}
               </span>
             </li>
           );
         })}
       </ul>
-      <p className="text-[10px] text-gray-500 mt-3">
+      <p className="text-[10px] text-[color:var(--ink-3)] mt-3">
         When your goals were scored. Half-time breaks at the 45+ bucket;
         last bracket counts injury-time goals (90'+).
       </p>
@@ -1105,13 +1105,13 @@ function Row({
     valueTone === 'team'
       ? 'team-text'
       : valueTone === 'rose'
-        ? 'text-rose-400'
-        : 'text-white';
+        ? 'text-[color:var(--neg)]'
+        : 'text-[color:var(--ink)]';
   return (
     <li className="flex items-center justify-between px-3 py-2.5 gap-3">
       <div className="min-w-0">
-        <p className="text-xs text-gray-300 truncate">{label}</p>
-        {sub && <p className="text-[10px] text-gray-500 truncate">{sub}</p>}
+        <p className="text-xs text-[color:var(--ink-2)] truncate">{label}</p>
+        {sub && <p className="text-[10px] text-[color:var(--ink-3)] truncate">{sub}</p>}
       </div>
       <p className={`text-sm font-bold tabular-nums shrink-0 ${valueClass}`}>{value}</p>
     </li>
@@ -1192,7 +1192,7 @@ function StadiumsSection({
       </div>
 
       {/* Sort + show-all toggle */}
-      <div className="flex items-center gap-3 text-[11px] uppercase tracking-wider text-gray-500 mb-2 flex-wrap">
+      <div className="flex items-center gap-3 text-[11px] uppercase tracking-wider text-[color:var(--ink-3)] mb-2 flex-wrap">
         <span>Sort by</span>
         <StadiumSortTab label="Matches" value="matches" active={sort} onChange={setSort} />
         <StadiumSortTab label="Win %" value="winRate" active={sort} onChange={setSort} />
@@ -1201,7 +1201,7 @@ function StadiumsSection({
           <button
             type="button"
             onClick={() => setShowAll(true)}
-            className="ml-auto text-gray-400 hover:text-white normal-case tracking-normal text-[10px]"
+            className="ml-auto text-[color:var(--ink-2)] hover:text-[color:var(--ink)] normal-case tracking-normal text-[10px]"
           >
             Show all (+{hiddenCount})
           </button>
@@ -1210,7 +1210,7 @@ function StadiumsSection({
           <button
             type="button"
             onClick={() => setShowAll(false)}
-            className="ml-auto text-gray-400 hover:text-white normal-case tracking-normal text-[10px]"
+            className="ml-auto text-[color:var(--ink-2)] hover:text-[color:var(--ink)] normal-case tracking-normal text-[10px]"
           >
             Hide one-off
           </button>
@@ -1220,7 +1220,7 @@ function StadiumsSection({
       {/* Stadium rows */}
       <KpiTile noPadding className="overflow-hidden">
         {/* Desktop header */}
-        <div className="hidden md:grid grid-cols-[1fr_60px_80px_80px_60px] gap-2 px-4 py-2 text-[10px] uppercase tracking-wider text-gray-500 border-b border-[#1f2030]">
+        <div className="hidden md:grid grid-cols-[1fr_60px_80px_80px_60px] gap-2 px-4 py-2 text-[10px] uppercase tracking-wider text-[color:var(--ink-3)] border-b border-[#1f2030]">
           <span>Stadium</span>
           <span className="text-right">Apps</span>
           <span className="text-right">W-D-L</span>
@@ -1256,18 +1256,18 @@ function HighlightCard({
     <KpiTile className={tone === 'team' ? 'team-bg-soft team-border' : ''}>
       <div className="flex items-center gap-2 mb-1.5">
         <span className="text-lg">{icon}</span>
-        <p className="text-[10px] uppercase tracking-wider text-gray-500 font-semibold">{label}</p>
+        <p className="text-[10px] uppercase tracking-wider text-[color:var(--ink-3)] font-semibold">{label}</p>
       </div>
-      <p className="text-sm font-semibold text-white truncate">{stadium}</p>
+      <p className="text-sm font-semibold text-[color:var(--ink)] truncate">{stadium}</p>
       <p
         className={
           'text-xl font-bold tabular-nums mt-1 ' +
-          (tone === 'team' ? 'team-text' : 'text-white')
+          (tone === 'team' ? 'team-text' : 'text-[color:var(--ink)]')
         }
       >
         {value}
       </p>
-      {sub && <p className="text-[10px] text-gray-500 mt-0.5">{sub}</p>}
+      {sub && <p className="text-[10px] text-[color:var(--ink-3)] mt-0.5">{sub}</p>}
     </KpiTile>
   );
 }
@@ -1288,7 +1288,7 @@ function StadiumSortTab({
     <button
       type="button"
       onClick={() => onChange(value)}
-      className={isActive ? 'team-text font-semibold' : 'text-gray-400 hover:text-white'}
+      className={isActive ? 'team-text font-semibold' : 'text-[color:var(--ink-2)] hover:text-[color:var(--ink)]'}
     >
       {label}
     </button>
@@ -1309,18 +1309,18 @@ function StadiumRowItem({
     stadium.winRate >= 60
       ? 'team-text'
       : stadium.winRate >= 40
-        ? 'text-white'
-        : 'text-rose-400';
+        ? 'text-[color:var(--ink)]'
+        : 'text-[color:var(--neg)]';
 
   return (
     <li className="grid grid-cols-[1fr_auto] md:grid-cols-[1fr_60px_80px_80px_60px] gap-2 px-4 py-2.5 items-center hover:bg-white/[0.02]">
       {/* Stadium name */}
       <div className="min-w-0">
-        <p className="text-sm text-white truncate">
+        <p className="text-sm text-[color:var(--ink)] truncate">
           {isFortress && <span className="mr-1">🏰</span>}
           {stadium.stadium}
         </p>
-        <p className="text-[10px] text-gray-500 md:hidden">
+        <p className="text-[10px] text-[color:var(--ink-3)] md:hidden">
           {stadium.matches} apps · {wdl} · {goals}
         </p>
       </div>
@@ -1331,13 +1331,13 @@ function StadiumRowItem({
       </span>
 
       {/* Desktop columns */}
-      <span className="hidden md:block text-right text-sm tabular-nums text-white">
+      <span className="hidden md:block text-right text-sm tabular-nums text-[color:var(--ink)]">
         {stadium.matches}
       </span>
-      <span className="hidden md:block text-right text-sm tabular-nums text-gray-300 font-mono">
+      <span className="hidden md:block text-right text-sm tabular-nums text-[color:var(--ink-2)] font-mono">
         {wdl}
       </span>
-      <span className="hidden md:block text-right text-sm tabular-nums text-gray-300">
+      <span className="hidden md:block text-right text-sm tabular-nums text-[color:var(--ink-2)]">
         {goals}
       </span>
       <span className={`hidden md:block text-right text-sm font-bold tabular-nums ${winColor}`}>
@@ -1456,7 +1456,7 @@ function RivalsSection({ matches }: { matches: MatchForRivals[] }) {
       </div>
 
       {/* Sort + show-all toggle */}
-      <div className="flex items-center gap-3 text-[11px] uppercase tracking-wider text-gray-500 mb-2 flex-wrap">
+      <div className="flex items-center gap-3 text-[11px] uppercase tracking-wider text-[color:var(--ink-3)] mb-2 flex-wrap">
         <span>Sort by</span>
         <RivalSortTab label="Matches" value="matches" active={sort} onChange={setSort} />
         <RivalSortTab label="Wins" value="wins" active={sort} onChange={setSort} />
@@ -1467,7 +1467,7 @@ function RivalsSection({ matches }: { matches: MatchForRivals[] }) {
           <button
             type="button"
             onClick={() => setShowAll(true)}
-            className="ml-auto text-gray-400 hover:text-white normal-case tracking-normal text-[10px]"
+            className="ml-auto text-[color:var(--ink-2)] hover:text-[color:var(--ink)] normal-case tracking-normal text-[10px]"
           >
             Show all (+{hiddenCount})
           </button>
@@ -1476,7 +1476,7 @@ function RivalsSection({ matches }: { matches: MatchForRivals[] }) {
           <button
             type="button"
             onClick={() => setShowAll(false)}
-            className="ml-auto text-gray-400 hover:text-white normal-case tracking-normal text-[10px]"
+            className="ml-auto text-[color:var(--ink-2)] hover:text-[color:var(--ink)] normal-case tracking-normal text-[10px]"
           >
             Hide one-off
           </button>
@@ -1486,7 +1486,7 @@ function RivalsSection({ matches }: { matches: MatchForRivals[] }) {
       {/* Table */}
       <KpiTile noPadding className="overflow-hidden">
         {/* Desktop header */}
-        <div className="hidden md:grid grid-cols-[1fr_60px_80px_80px_60px] gap-2 px-4 py-2 text-[10px] uppercase tracking-wider text-gray-500 border-b border-[#1f2030]">
+        <div className="hidden md:grid grid-cols-[1fr_60px_80px_80px_60px] gap-2 px-4 py-2 text-[10px] uppercase tracking-wider text-[color:var(--ink-3)] border-b border-[#1f2030]">
           <span>Opponent</span>
           <span className="text-right">Apps</span>
           <span className="text-right">W-D-L</span>
@@ -1571,16 +1571,16 @@ function RivalHighlight({
   tone?: 'default' | 'team' | 'rose';
 }) {
   const valueClass =
-    tone === 'team' ? 'team-text' : tone === 'rose' ? 'text-rose-400' : 'text-white';
+    tone === 'team' ? 'team-text' : tone === 'rose' ? 'text-[color:var(--neg)]' : 'text-[color:var(--ink)]';
   return (
     <KpiTile>
       <div className="flex items-center gap-2 mb-1.5">
         <span className="text-lg">{icon}</span>
-        <p className="text-[10px] uppercase tracking-wider text-gray-500 font-semibold">{label}</p>
+        <p className="text-[10px] uppercase tracking-wider text-[color:var(--ink-3)] font-semibold">{label}</p>
       </div>
-      <p className="text-sm font-semibold text-white truncate">{opponent}</p>
+      <p className="text-sm font-semibold text-[color:var(--ink)] truncate">{opponent}</p>
       <p className={`text-xl font-bold tabular-nums mt-1 ${valueClass}`}>{value}</p>
-      {sub && <p className="text-[10px] text-gray-500 mt-0.5 truncate">{sub}</p>}
+      {sub && <p className="text-[10px] text-[color:var(--ink-3)] mt-0.5 truncate">{sub}</p>}
     </KpiTile>
   );
 }
@@ -1601,7 +1601,7 @@ function RivalSortTab({
     <button
       type="button"
       onClick={() => onChange(value)}
-      className={isActive ? 'team-text font-semibold' : 'text-gray-400 hover:text-white'}
+      className={isActive ? 'team-text font-semibold' : 'text-[color:var(--ink-2)] hover:text-[color:var(--ink)]'}
     >
       {label}
     </button>
@@ -1615,17 +1615,17 @@ function RivalRowItem({ row }: { row: RivalRow; key?: React.Key }) {
     row.winRate >= 60
       ? 'team-text'
       : row.winRate >= 40
-        ? 'text-white'
-        : 'text-rose-400';
+        ? 'text-[color:var(--ink)]'
+        : 'text-[color:var(--neg)]';
 
   return (
     <li className="grid grid-cols-[1fr_auto] md:grid-cols-[1fr_60px_80px_80px_60px] gap-2 px-4 py-2.5 items-center hover:bg-white/[0.02]">
       <div className="min-w-0">
-        <p className="text-sm text-white truncate">{row.opponent}</p>
-        <p className="text-[10px] text-gray-500 truncate md:hidden">
+        <p className="text-sm text-[color:var(--ink)] truncate">{row.opponent}</p>
+        <p className="text-[10px] text-[color:var(--ink-3)] truncate md:hidden">
           {row.matches} apps · {wdl} · {goals}
         </p>
-        <p className="text-[10px] text-gray-500 truncate hidden md:block">
+        <p className="text-[10px] text-[color:var(--ink-3)] truncate hidden md:block">
           {Array.from(row.competitions).join(' · ')}
         </p>
       </div>
@@ -1636,13 +1636,13 @@ function RivalRowItem({ row }: { row: RivalRow; key?: React.Key }) {
       </span>
 
       {/* Desktop columns */}
-      <span className="hidden md:block text-right text-sm tabular-nums text-white">
+      <span className="hidden md:block text-right text-sm tabular-nums text-[color:var(--ink)]">
         {row.matches}
       </span>
-      <span className="hidden md:block text-right text-sm tabular-nums text-gray-300 font-mono">
+      <span className="hidden md:block text-right text-sm tabular-nums text-[color:var(--ink-2)] font-mono">
         {wdl}
       </span>
-      <span className="hidden md:block text-right text-sm tabular-nums text-gray-300">
+      <span className="hidden md:block text-right text-sm tabular-nums text-[color:var(--ink-2)]">
         {goals}
       </span>
       <span className={`hidden md:block text-right text-sm font-bold tabular-nums ${winColor}`}>
@@ -1688,21 +1688,21 @@ function VenueCard({
   return (
     <KpiTile>
       <div className="flex items-baseline justify-between mb-2">
-        <p className="text-[10px] text-gray-500 uppercase tracking-widest font-semibold">{label}</p>
+        <p className="text-[10px] text-[color:var(--ink-3)] uppercase tracking-widest font-semibold">{label}</p>
         <p
           className={
             'text-lg font-bold tabular-nums ' +
-            (accent === 'team' ? 'team-text' : 'text-rose-400')
+            (accent === 'team' ? 'team-text' : 'text-[color:var(--neg)]')
           }
         >
           {stats.winRate.toFixed(1)}%
         </p>
       </div>
-      <p className="text-sm text-white font-bold tabular-nums">
+      <p className="text-sm text-[color:var(--ink)] font-bold tabular-nums">
         {stats.played}P · <span className="team-text">{stats.wins}W</span>{' '}
-        {stats.draws}D <span className="text-rose-400">{stats.losses}L</span>
+        {stats.draws}D <span className="text-[color:var(--neg)]">{stats.losses}L</span>
       </p>
-      <p className="text-[11px] text-gray-500 mt-1 tabular-nums">
+      <p className="text-[11px] text-[color:var(--ink-3)] mt-1 tabular-nums">
         Goals {stats.gf} – {stats.ga} ·{' '}
         {stats.played > 0 ? (stats.gf / stats.played).toFixed(2) : '0.00'} /m for ·{' '}
         {stats.played > 0 ? (stats.ga / stats.played).toFixed(2) : '0.00'} /m against
@@ -1745,7 +1745,7 @@ function PerformanceByMonthSection({ matches }: { matches: MatchForRivals[] }) {
   if (rows.length === 0) {
     return (
       <KpiTile className="text-center">
-        <p className="text-xs text-gray-500">No dated matches yet.</p>
+        <p className="text-xs text-[color:var(--ink-3)]">No dated matches yet.</p>
       </KpiTile>
     );
   }
@@ -1760,7 +1760,7 @@ function PerformanceByMonthSection({ matches }: { matches: MatchForRivals[] }) {
               key={r.key}
               className="grid grid-cols-[80px_1fr_56px] items-center gap-3 px-3 py-2.5"
             >
-              <span className="text-xs font-semibold text-white truncate">{r.label}</span>
+              <span className="text-xs font-semibold text-[color:var(--ink)] truncate">{r.label}</span>
               <div className="flex items-center gap-1 h-3">
                 {Array.from({ length: r.played }).map((_, i) => {
                   const isWin = i < r.wins;
@@ -1836,7 +1836,7 @@ function GoalsByPositionSection({ players }: { players: PlayerForPosition[] }) {
   if (total === 0) {
     return (
       <KpiTile className="text-center">
-        <p className="text-xs text-gray-500">No goals attributed to positions yet.</p>
+        <p className="text-xs text-[color:var(--ink-3)]">No goals attributed to positions yet.</p>
       </KpiTile>
     );
   }
@@ -1873,13 +1873,13 @@ function GoalsByPositionSection({ players }: { players: PlayerForPosition[] }) {
                 className="inline-block w-2.5 h-2.5 rounded-full shrink-0"
                 style={{ background: r.color }}
               />
-              <span className="flex-1 text-xs text-white font-semibold truncate">
+              <span className="flex-1 text-xs text-[color:var(--ink)] font-semibold truncate">
                 {r.label}
               </span>
               <span className="text-xs font-bold tabular-nums team-text">
                 {r.goals}
               </span>
-              <span className="text-[10px] text-gray-500 tabular-nums w-10 text-right">
+              <span className="text-[10px] text-[color:var(--ink-3)] tabular-nums w-10 text-right">
                 {pct.toFixed(0)}%
               </span>
             </li>
@@ -1903,7 +1903,7 @@ function SeasonTimelineSection({ matches }: { matches: MatchForRivals[] }) {
   if (ordered.length < 2) {
     return (
       <KpiTile className="text-center">
-        <p className="text-xs text-gray-500">
+        <p className="text-xs text-[color:var(--ink-3)]">
           Add at least two dated matches to draw the timeline.
         </p>
       </KpiTile>
@@ -1937,10 +1937,10 @@ function SeasonTimelineSection({ matches }: { matches: MatchForRivals[] }) {
   return (
     <KpiTile>
       <div className="flex items-baseline justify-between mb-2">
-        <p className="text-[10px] text-gray-500 uppercase tracking-widest font-semibold">
+        <p className="text-[10px] text-[color:var(--ink-3)] uppercase tracking-widest font-semibold">
           Cumulative points & goal difference
         </p>
-        <p className="text-[10px] text-gray-500 tabular-nums">
+        <p className="text-[10px] text-[color:var(--ink-3)] tabular-nums">
           {points.length} matches
         </p>
       </div>
@@ -1976,13 +1976,13 @@ function SeasonTimelineSection({ matches }: { matches: MatchForRivals[] }) {
             className="inline-block w-3 h-0.5 rounded"
             style={{ background: 'var(--team)' }}
           />
-          <span className="text-gray-400">Points</span>{' '}
+          <span className="text-[color:var(--ink-2)]">Points</span>{' '}
           <span className="team-text font-bold tabular-nums">{maxPts}</span>
         </span>
         <span className="inline-flex items-center gap-1">
           <span className="inline-block w-3 h-0.5 rounded bg-blue-400/60" />
-          <span className="text-gray-400">GD</span>{' '}
-          <span className="text-blue-300 font-bold tabular-nums">
+          <span className="text-[color:var(--ink-2)]">GD</span>{' '}
+          <span className="text-[color:var(--sky)] font-bold tabular-nums">
             {gd >= 0 ? `+${gd}` : gd}
           </span>
         </span>
@@ -2076,15 +2076,15 @@ function SeasonMilestonesSection({
             className="flex items-center justify-between gap-3 px-3 py-2.5"
           >
             <div className="min-w-0">
-              <p className="text-sm text-white font-semibold truncate">
+              <p className="text-sm text-[color:var(--ink)] font-semibold truncate">
                 {m.label}
               </p>
-              <p className="text-[10px] text-gray-500 truncate">{m.detail}</p>
+              <p className="text-[10px] text-[color:var(--ink-3)] truncate">{m.detail}</p>
             </div>
             <span
               className={
                 'text-xs font-bold uppercase tracking-widest shrink-0 ' +
-                (m.achieved ? 'team-text' : 'text-gray-600')
+                (m.achieved ? 'team-text' : 'text-[color:var(--ink-4)]')
               }
             >
               {m.achieved ? '✓' : '—'}
@@ -2151,7 +2151,7 @@ function DominanceIndexSection({ matches }: { matches: MatchForRivals[] }) {
   if (withData.length === 0) {
     return (
       <KpiTile className="text-center">
-        <p className="text-xs text-gray-500">
+        <p className="text-xs text-[color:var(--ink-3)]">
           Add advanced metrics to compute the Dominance Index.
         </p>
       </KpiTile>
@@ -2177,21 +2177,21 @@ function DominanceIndexSection({ matches }: { matches: MatchForRivals[] }) {
   return (
     <KpiTile>
       <div className="flex items-baseline justify-between mb-3">
-        <p className="text-[10px] text-gray-500 uppercase tracking-widest font-semibold">
+        <p className="text-[10px] text-[color:var(--ink-3)] uppercase tracking-widest font-semibold">
           Dominance index
         </p>
         <p className="text-3xl font-extrabold tabular-nums team-text">
           {avg.toFixed(0)}
         </p>
       </div>
-      <p className="text-[11px] text-gray-500 mb-3">
+      <p className="text-[11px] text-[color:var(--ink-3)] mb-3">
         Weighted composite of possession, xG, pass accuracy, shot volume and
         clear-cut chances — averaged across {withData.length} matches.
       </p>
       <ul className="space-y-1.5">
         {breakdown.map((b) => (
           <li key={b.label} className="flex items-center gap-2">
-            <span className="w-24 text-[10px] text-gray-400 truncate">
+            <span className="w-24 text-[10px] text-[color:var(--ink-2)] truncate">
               {b.label}
             </span>
             <div className="flex-1 h-1.5 bg-white/[0.04] rounded-full overflow-hidden">
@@ -2268,7 +2268,7 @@ function ImpactScoreSection({
   if (rows.length === 0) {
     return (
       <KpiTile className="text-center">
-        <p className="text-xs text-gray-500">
+        <p className="text-xs text-[color:var(--ink-3)]">
           Players need at least 5 apps before an Impact score is meaningful.
         </p>
       </KpiTile>
@@ -2283,14 +2283,14 @@ function ImpactScoreSection({
             key={r.name}
             className="grid grid-cols-[18px_1fr_auto] items-center gap-3 px-3 py-2.5"
           >
-            <span className="text-[11px] font-bold tabular-nums text-gray-500 text-right">
+            <span className="text-[11px] font-bold tabular-nums text-[color:var(--ink-3)] text-right">
               {i + 1}
             </span>
             <div className="min-w-0">
-              <p className="text-sm text-white font-semibold truncate">
+              <p className="text-sm text-[color:var(--ink)] font-semibold truncate">
                 {r.name}
               </p>
-              <p className="text-[10px] text-gray-500 tabular-nums truncate">
+              <p className="text-[10px] text-[color:var(--ink-3)] tabular-nums truncate">
                 {r.apps} apps · <span className="team-text">{r.goals}G</span> {r.assists}A · {r.winRateWith}% win
               </p>
             </div>
@@ -2335,7 +2335,7 @@ function RivalManagerSection({ matches }: { matches: MatchForRivals[] }) {
   if (rows.length === 0) {
     return (
       <KpiTile className="text-center">
-        <p className="text-xs text-gray-500">
+        <p className="text-xs text-[color:var(--ink-3)]">
           No opponent managers recorded yet.
         </p>
       </KpiTile>
@@ -2352,11 +2352,11 @@ function RivalManagerSection({ matches }: { matches: MatchForRivals[] }) {
               className="flex items-baseline justify-between gap-3 px-3 py-2.5"
             >
               <div className="min-w-0">
-                <p className="text-sm text-white font-semibold truncate">
+                <p className="text-sm text-[color:var(--ink)] font-semibold truncate">
                   {r.manager}
                 </p>
-                <p className="text-[10px] text-gray-500 tabular-nums">
-                  {r.played}P · <span className="team-text">{r.wins}W</span> {r.draws}D <span className="text-rose-400">{r.losses}L</span> · {r.gf}–{r.ga}
+                <p className="text-[10px] text-[color:var(--ink-3)] tabular-nums">
+                  {r.played}P · <span className="team-text">{r.wins}W</span> {r.draws}D <span className="text-[color:var(--neg)]">{r.losses}L</span> · {r.gf}–{r.ga}
                 </p>
               </div>
               <span className="text-sm font-bold tabular-nums team-text shrink-0">
@@ -2383,7 +2383,7 @@ function HalfSeasonComparisonSection({ matches }: { matches: MatchForRivals[] })
   if (ordered.length < 4) {
     return (
       <KpiTile className="text-center">
-        <p className="text-xs text-gray-500">
+        <p className="text-xs text-[color:var(--ink-3)]">
           At least 4 dated matches required for the split.
         </p>
       </KpiTile>
@@ -2416,7 +2416,7 @@ function HalfSeasonComparisonSection({ matches }: { matches: MatchForRivals[] })
   ];
   return (
     <KpiTile noPadding className="overflow-hidden">
-      <div className="grid grid-cols-3 gap-2 px-3 py-2 border-b border-[#1f2030] text-[10px] uppercase tracking-widest text-gray-500 font-semibold">
+      <div className="grid grid-cols-3 gap-2 px-3 py-2 border-b border-[#1f2030] text-[10px] uppercase tracking-widest text-[color:var(--ink-3)] font-semibold">
         <span>Metric</span>
         <span className="text-center">1st half ({a.played})</span>
         <span className="text-center">2nd half ({b.played})</span>
@@ -2431,16 +2431,16 @@ function HalfSeasonComparisonSection({ matches }: { matches: MatchForRivals[] })
               key={r.label}
               className="grid grid-cols-3 items-center gap-2 px-3 py-2.5"
             >
-              <span className="text-xs text-gray-400 font-semibold">{r.label}</span>
-              <span className="text-sm font-bold tabular-nums text-white text-center">{r.a}</span>
+              <span className="text-xs text-[color:var(--ink-2)] font-semibold">{r.label}</span>
+              <span className="text-sm font-bold tabular-nums text-[color:var(--ink)] text-center">{r.a}</span>
               <span
                 className={
                   'text-sm font-bold tabular-nums text-center ' +
                   (positive
                     ? 'team-text'
                     : negative
-                      ? 'text-rose-400'
-                      : 'text-white')
+                      ? 'text-[color:var(--neg)]'
+                      : 'text-[color:var(--ink)]')
                 }
               >
                 {r.b}
@@ -2542,7 +2542,7 @@ function LeagueAnalysisSection({
   if (!active) {
     return (
       <KpiTile className="text-center">
-        <p className="text-xs text-gray-500">
+        <p className="text-xs text-[color:var(--ink-3)]">
           Upload a league table to break the season down by zone.
         </p>
       </KpiTile>
@@ -2663,7 +2663,7 @@ function LeagueAnalysisSection({
                 'px-2.5 py-1 rounded-full text-[11px] font-semibold tabular-nums border transition-colors ' +
                 (isActive
                   ? 'team-bg-soft team-border team-text'
-                  : 'bg-[#0a0a15] border-[#1f2030] text-gray-400 hover:text-white hover:border-[#2a2a3a]')
+                  : 'bg-[#0a0a15] border-[#1f2030] text-[color:var(--ink-2)] hover:text-[color:var(--ink)] hover:border-[#2a2a3a]')
               }
             >
               {s.matches_played_at_upload}M
@@ -2671,7 +2671,7 @@ function LeagueAnalysisSection({
           );
         })}
       </div>
-      <p className="text-[10px] text-gray-500 uppercase tracking-widest">
+      <p className="text-[10px] text-[color:var(--ink-3)] uppercase tracking-widest">
         {sectionHeader}
       </p>
 
@@ -2765,20 +2765,20 @@ function ZoneBar({
     tone === 'team'
       ? 'team-bg'
       : tone === 'top'
-        ? 'bg-amber-500'
+        ? 'bg-[var(--gold)]'
         : tone === 'middle'
           ? 'bg-sky-500'
-          : 'bg-rose-500';
+          : 'bg-[var(--neg)]';
   return (
     <li className="flex items-center gap-2">
-      <span className="text-[10px] text-gray-400 w-20">{label}</span>
+      <span className="text-[10px] text-[color:var(--ink-2)] w-20">{label}</span>
       <div className="flex-1 h-5 bg-[#0a0a15] rounded overflow-hidden">
         <div
           className={`h-full ${toneClass} transition-[width]`}
           style={{ width: `${widthPct}%` }}
         />
       </div>
-      <span className="text-xs w-12 text-right tabular-nums font-bold text-white">
+      <span className="text-xs w-12 text-right tabular-nums font-bold text-[color:var(--ink)]">
         {ppm.toFixed(2)}
       </span>
     </li>
@@ -2813,12 +2813,12 @@ function ZoneCard({
     <KpiTile className={`!p-0 overflow-hidden border-l-4 ${accent}`}>
       <div className="p-3 space-y-2">
         <div className="flex items-center justify-between gap-2">
-          <p className="text-sm font-semibold text-white flex items-center gap-1.5">
+          <p className="text-sm font-semibold text-[color:var(--ink)] flex items-center gap-1.5">
             <span aria-hidden="true">{emoji}</span>
             {title}
-            <span className="text-[10px] text-gray-500 font-normal">{range}</span>
+            <span className="text-[10px] text-[color:var(--ink-3)] font-normal">{range}</span>
           </p>
-          <p className="text-[10px] text-gray-500 tabular-nums">
+          <p className="text-[10px] text-[color:var(--ink-3)] tabular-nums">
             {zoneSize} {zoneSize === 1 ? 'club' : 'clubs'} · {agg.matches} played
           </p>
         </div>
@@ -2835,24 +2835,24 @@ function ZoneCard({
         </div>
 
         <div className="flex items-center gap-2">
-          <span className="text-[10px] text-gray-400 w-12">PPM</span>
+          <span className="text-[10px] text-[color:var(--ink-2)] w-12">PPM</span>
           <div className="flex-1 h-4 bg-[#0a0a15] rounded overflow-hidden">
             <div
               className="h-full team-bg"
               style={{ width: `${Math.min(100, (ppm / 3) * 100)}%` }}
             />
           </div>
-          <span className="text-xs tabular-nums font-bold text-white w-12 text-right">
+          <span className="text-xs tabular-nums font-bold text-[color:var(--ink)] w-12 text-right">
             {ppm.toFixed(2)}
           </span>
           <span
             className={
               'text-[10px] tabular-nums px-1.5 py-0.5 rounded ' +
               (delta > 0
-                ? 'text-emerald-400 bg-emerald-500/10'
+                ? 'text-[color:var(--pos)] bg-emerald-500/10'
                 : delta < 0
-                  ? 'text-rose-400 bg-rose-500/10'
-                  : 'text-gray-500 bg-[#0a0a15]')
+                  ? 'text-[color:var(--neg)] bg-rose-500/10'
+                  : 'text-[color:var(--ink-3)] bg-[#0a0a15]')
             }
           >
             {delta >= 0 ? '+' : ''}
@@ -2864,7 +2864,7 @@ function ZoneCard({
             at least once — silent on the rest). */}
         {agg.perOpponent.size > 0 && (
           <div>
-            <p className="text-[10px] uppercase tracking-widest text-gray-500 mt-2 mb-1">
+            <p className="text-[10px] uppercase tracking-widest text-[color:var(--ink-3)] mt-2 mb-1">
               Head-to-head
             </p>
             <ul className="divide-y divide-[#1f2030]">
@@ -2889,14 +2889,14 @@ function ZoneCard({
                     key={team}
                     className="flex items-center justify-between gap-2 py-1.5"
                   >
-                    <span className="text-xs text-white truncate">{team}</span>
+                    <span className="text-xs text-[color:var(--ink)] truncate">{team}</span>
                     <span className="text-[11px] tabular-nums font-semibold flex items-center gap-2 shrink-0">
-                      <span className="text-emerald-400">{rec.wins}</span>
-                      <span className="text-gray-500">-</span>
-                      <span className="text-gray-300">{rec.draws}</span>
-                      <span className="text-gray-500">-</span>
-                      <span className="text-rose-400">{rec.losses}</span>
-                      <span className="text-gray-500 w-12 text-right">
+                      <span className="text-[color:var(--pos)]">{rec.wins}</span>
+                      <span className="text-[color:var(--ink-3)]">-</span>
+                      <span className="text-[color:var(--ink-2)]">{rec.draws}</span>
+                      <span className="text-[color:var(--ink-3)]">-</span>
+                      <span className="text-[color:var(--neg)]">{rec.losses}</span>
+                      <span className="text-[color:var(--ink-3)] w-12 text-right">
                         {rec.goalsFor}:{rec.goalsAgainst}
                       </span>
                     </span>
@@ -2915,7 +2915,7 @@ function XgAnalysisSection({ matches }: { matches: MatchForRivals[] }) {
   if (withXg.length === 0) {
     return (
       <KpiTile className="text-center">
-        <p className="text-xs text-gray-500">
+        <p className="text-xs text-[color:var(--ink-3)]">
           Add xG values to compare against actual goals.
         </p>
       </KpiTile>
@@ -2937,7 +2937,7 @@ function XgAnalysisSection({ matches }: { matches: MatchForRivals[] }) {
           tone={tone}
         />
       </div>
-      <p className="text-[11px] text-gray-500">
+      <p className="text-[11px] text-[color:var(--ink-3)]">
         {diff > 0 ? (
           <>
             Outperforming xG by{' '}
@@ -2947,7 +2947,7 @@ function XgAnalysisSection({ matches }: { matches: MatchForRivals[] }) {
         ) : diff < 0 ? (
           <>
             Underperforming xG by{' '}
-            <span className="text-rose-400 font-bold">{(-perMatch).toFixed(2)}</span>{' '}
+            <span className="text-[color:var(--neg)] font-bold">{(-perMatch).toFixed(2)}</span>{' '}
             per match across {withXg.length} matches.
           </>
         ) : (
@@ -2969,7 +2969,7 @@ function Mini({
 }) {
   return (
     <KpiTile className="text-center !p-2">
-      <p className="text-[9px] text-gray-500 uppercase tracking-widest">
+      <p className="text-[9px] text-[color:var(--ink-3)] uppercase tracking-widest">
         {label}
       </p>
       <p
@@ -2978,8 +2978,8 @@ function Mini({
           (tone === 'team'
             ? 'team-text'
             : tone === 'loss'
-              ? 'text-rose-400'
-              : 'text-white')
+              ? 'text-[color:var(--neg)]'
+              : 'text-[color:var(--ink)]')
         }
       >
         {value}
@@ -3005,7 +3005,7 @@ function MomentumSection({ matches }: { matches: MatchForRivals[] }) {
   if (ordered.length === 0) {
     return (
       <KpiTile className="text-center">
-        <p className="text-xs text-gray-500">No dated matches yet.</p>
+        <p className="text-xs text-[color:var(--ink-3)]">No dated matches yet.</p>
       </KpiTile>
     );
   }
@@ -3015,7 +3015,7 @@ function MomentumSection({ matches }: { matches: MatchForRivals[] }) {
   return (
     <KpiTile>
       <div className="flex items-center justify-between mb-2">
-        <p className="text-[10px] text-gray-500 uppercase tracking-widest font-semibold">
+        <p className="text-[10px] text-[color:var(--ink-3)] uppercase tracking-widest font-semibold">
           Last {ordered.length}
         </p>
         <p className="text-sm font-bold tabular-nums team-text">
@@ -3032,10 +3032,10 @@ function MomentumSection({ matches }: { matches: MatchForRivals[] }) {
                 : 'L';
           const tone =
             result === 'W'
-              ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/40'
+              ? 'bg-emerald-500/15 text-[color:var(--pos)] border-emerald-500/40'
               : result === 'D'
-                ? 'bg-gray-500/15 text-gray-400 border-gray-500/40'
-                : 'bg-rose-500/15 text-rose-400 border-rose-500/40';
+                ? 'bg-gray-500/15 text-[color:var(--ink-2)] border-gray-500/40'
+                : 'bg-rose-500/15 text-[color:var(--neg)] border-rose-500/40';
           return (
             <li
               key={m.opponent + (m.match_date ?? '')}
@@ -3050,13 +3050,13 @@ function MomentumSection({ matches }: { matches: MatchForRivals[] }) {
                 {result}
               </span>
               <div className="flex-1 min-w-0">
-                <p className="text-sm text-white truncate">
+                <p className="text-sm text-[color:var(--ink)] truncate">
                   <span className="tabular-nums">
                     {m.goals_for}–{m.goals_against}
                   </span>{' '}
                   {m.venue === 'home' ? 'vs' : '@'} {m.opponent}
                 </p>
-                <p className="text-[10px] text-gray-500 truncate">
+                <p className="text-[10px] text-[color:var(--ink-3)] truncate">
                   {m.competition}
                 </p>
               </div>
@@ -3082,7 +3082,7 @@ function GoalContributionsSection({ players }: { players: PlayerForPosition[] })
   if (rows.length === 0) {
     return (
       <KpiTile className="text-center">
-        <p className="text-xs text-gray-500">
+        <p className="text-xs text-[color:var(--ink-3)]">
           No goals or assists recorded yet.
         </p>
       </KpiTile>
@@ -3099,11 +3099,11 @@ function GoalContributionsSection({ players }: { players: PlayerForPosition[] })
               key={p.name}
               className="grid grid-cols-[18px_1fr_auto] items-center gap-3 px-3 py-2.5"
             >
-              <span className="text-[11px] font-bold tabular-nums text-gray-500 text-right">
+              <span className="text-[11px] font-bold tabular-nums text-[color:var(--ink-3)] text-right">
                 {i + 1}
               </span>
               <div className="min-w-0">
-                <p className="text-sm text-white font-semibold truncate">
+                <p className="text-sm text-[color:var(--ink)] font-semibold truncate">
                   {p.name}
                 </p>
                 <div className="mt-1 h-1.5 bg-white/[0.04] rounded-full overflow-hidden">
@@ -3112,7 +3112,7 @@ function GoalContributionsSection({ players }: { players: PlayerForPosition[] })
                     style={{ width: `${pct}%` }}
                   />
                 </div>
-                <p className="text-[10px] text-gray-500 tabular-nums mt-1">
+                <p className="text-[10px] text-[color:var(--ink-3)] tabular-nums mt-1">
                   <span className="team-text font-bold">{p.goals}G</span> +{' '}
                   {p.assists ?? 0}A
                 </p>
@@ -3174,7 +3174,7 @@ function PlayerMilestonesSection({ players }: { players: PlayerForPosition[] }) 
   if (items.length === 0) {
     return (
       <KpiTile className="text-center">
-        <p className="text-xs text-gray-500">
+        <p className="text-xs text-[color:var(--ink-3)]">
           No player has reached a milestone yet this season.
         </p>
       </KpiTile>
@@ -3189,10 +3189,10 @@ function PlayerMilestonesSection({ players }: { players: PlayerForPosition[] }) 
             className="flex items-center justify-between gap-3 px-3 py-2.5"
           >
             <div className="min-w-0">
-              <p className="text-sm text-white font-semibold truncate">
+              <p className="text-sm text-[color:var(--ink)] font-semibold truncate">
                 {m.player}
               </p>
-              <p className="text-[10px] text-gray-500 truncate">{m.detail}</p>
+              <p className="text-[10px] text-[color:var(--ink-3)] truncate">{m.detail}</p>
             </div>
             <span className="text-xs font-bold uppercase tracking-widest team-text shrink-0">
               {m.label}
@@ -3232,7 +3232,7 @@ function LeagueProjectionSection({ matches }: { matches: MatchForRivals[] }) {
   if (!leagueName || leagueMatches.length === 0) {
     return (
       <KpiTile className="text-center">
-        <p className="text-xs text-gray-500">
+        <p className="text-xs text-[color:var(--ink-3)]">
           Need a recognised league with at least one match to project.
         </p>
       </KpiTile>
@@ -3248,7 +3248,7 @@ function LeagueProjectionSection({ matches }: { matches: MatchForRivals[] }) {
   const projectedPts = Math.round(pts + ppm * remaining);
   return (
     <KpiTile>
-      <p className="text-[10px] text-gray-500 uppercase tracking-widest font-semibold mb-2">
+      <p className="text-[10px] text-[color:var(--ink-3)] uppercase tracking-widest font-semibold mb-2">
         {leagueName}
         {fmt && ` · ${fmt.totalMatches} matches`}
       </p>
@@ -3257,19 +3257,19 @@ function LeagueProjectionSection({ matches }: { matches: MatchForRivals[] }) {
         <Mini label="PPM" value={ppm.toFixed(2)} tone="team" />
         <Mini label="Projected" value={`${projectedPts} pts`} />
       </div>
-      <p className="text-[11px] text-gray-500 tabular-nums">
+      <p className="text-[11px] text-[color:var(--ink-3)] tabular-nums">
         {leagueMatches.length} played · {remaining} remaining ·{' '}
         <span className="team-text font-bold">{wins}W</span> {draws}D{' '}
-        <span className="text-rose-400">{losses}L</span>
+        <span className="text-[color:var(--neg)]">{losses}L</span>
       </p>
       {remaining > 0 ? (
-        <p className="text-[11px] text-gray-500 mt-2">
+        <p className="text-[11px] text-[color:var(--ink-3)] mt-2">
           Holding {ppm.toFixed(2)} pts/match across the remaining{' '}
           {remaining} matches finishes the season on{' '}
           <span className="team-text font-bold">{projectedPts}</span> points.
         </p>
       ) : (
-        <p className="text-[11px] text-gray-500 mt-2">
+        <p className="text-[11px] text-[color:var(--ink-3)] mt-2">
           Season complete — final tally{' '}
           <span className="team-text font-bold">{pts}</span> points.
         </p>

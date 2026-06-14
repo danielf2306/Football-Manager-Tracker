@@ -173,7 +173,7 @@ export function ClubFormSheet(props: ClubFormSheetProps) {
               value={saveName}
               onChange={(e) => setSaveName(e.target.value)}
               placeholder="e.g. Career 3, Leicester revival"
-              className="w-full bg-[#0a0a15] border border-[#1f2030] rounded-md px-3 py-2 text-sm text-white focus:outline-none focus:border-[#2a2a3a]"
+              className="w-full bg-[#0a0a15] border border-[#1f2030] rounded-md px-3 py-2 text-sm text-[color:var(--ink)] focus:outline-none focus:border-[#2a2a3a]"
               autoFocus
             />
           </Field>
@@ -185,7 +185,7 @@ export function ClubFormSheet(props: ClubFormSheetProps) {
             value={teamName}
             onChange={(e) => setTeamName(e.target.value)}
             placeholder="e.g. Leicester City"
-            className="w-full bg-[#0a0a15] border border-[#1f2030] rounded-md px-3 py-2 text-sm text-white focus:outline-none focus:border-[#2a2a3a]"
+            className="w-full bg-[#0a0a15] border border-[#1f2030] rounded-md px-3 py-2 text-sm text-[color:var(--ink)] focus:outline-none focus:border-[#2a2a3a]"
             autoFocus={mode === 'switch-club'}
           />
         </Field>
@@ -200,7 +200,7 @@ export function ClubFormSheet(props: ClubFormSheetProps) {
                 onClick={() => setTeamColor(c)}
               />
             ))}
-            <label className="ml-1 flex items-center gap-1.5 text-[11px] text-gray-400 cursor-pointer">
+            <label className="ml-1 flex items-center gap-1.5 text-[11px] text-[color:var(--ink-2)] cursor-pointer">
               <input
                 type="color"
                 value={teamColor.startsWith('#') ? teamColor : `#${teamColor}`}
@@ -213,7 +213,7 @@ export function ClubFormSheet(props: ClubFormSheetProps) {
         </Field>
 
         {error && (
-          <p className="text-xs text-rose-400 bg-rose-500/10 border border-rose-500/30 rounded-md px-3 py-2">
+          <p className="text-xs text-[color:var(--neg)] bg-rose-500/10 border border-rose-500/30 rounded-md px-3 py-2">
             {error}
           </p>
         )}
@@ -222,14 +222,14 @@ export function ClubFormSheet(props: ClubFormSheetProps) {
           <button
             type="button"
             onClick={onClose}
-            className="flex-1 px-3 py-2.5 rounded-md bg-[#0a0a15] border border-[#1f2030] text-sm text-gray-300 hover:text-white hover:border-[#2a2a3a]"
+            className="flex-1 px-3 py-2.5 rounded-md bg-[#0a0a15] border border-[#1f2030] text-sm text-[color:var(--ink-2)] hover:text-[color:var(--ink)] hover:border-[#2a2a3a]"
           >
             Cancel
           </button>
           <button
             type="submit"
             disabled={!canSubmit}
-            className="flex-1 px-3 py-2.5 rounded-md text-sm text-white font-semibold disabled:opacity-50 disabled:cursor-not-allowed"
+            className="flex-1 px-3 py-2.5 rounded-md text-sm text-[color:var(--ink)] font-semibold disabled:opacity-50 disabled:cursor-not-allowed"
             style={{ background: teamColor }}
           >
             {submitLabel}
@@ -243,7 +243,7 @@ export function ClubFormSheet(props: ClubFormSheetProps) {
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <label className="block">
-      <span className="text-[10px] uppercase tracking-widest text-gray-500 font-semibold">
+      <span className="text-[10px] uppercase tracking-widest text-[color:var(--ink-3)] font-semibold">
         {label}
       </span>
       <div className="mt-1">{children}</div>
