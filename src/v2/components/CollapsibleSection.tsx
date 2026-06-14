@@ -37,11 +37,11 @@ export function CollapsibleSection({
         className="flex items-center gap-2 mb-2 w-full text-left group select-none"
       >
         <LabelTiny className="group-hover:text-gray-300 transition-colors">{title}</LabelTiny>
-        {meta && <span className="text-[10px] text-gray-500 ml-1">{meta}</span>}
+        {meta && <span className="text-[10px] text-[color:var(--ink-3)] ml-1">{meta}</span>}
         <span
           aria-hidden="true"
           className={cn(
-            'ml-auto text-gray-500 text-[10px] transition-transform duration-150',
+            'ml-auto text-[color:var(--ink-3)] text-[10px] transition-transform duration-150',
             open && 'rotate-180'
           )}
         >
@@ -77,14 +77,14 @@ export function CollapseControls({
       <button
         type="button"
         onClick={onExpandAll}
-        className="px-2 py-1 rounded-md bg-[#0a0a15] border border-[#1f2030] text-gray-400 hover:text-white hover:border-[#2a2a3a]"
+        className="px-2 py-1 rounded-md bg-[var(--surface-2)] border border-[color:var(--line)] text-[color:var(--ink-2)] hover:text-[color:var(--ink)] hover:border-[color:var(--line)]"
       >
         Expand all
       </button>
       <button
         type="button"
         onClick={onCollapseAll}
-        className="px-2 py-1 rounded-md bg-[#0a0a15] border border-[#1f2030] text-gray-400 hover:text-white hover:border-[#2a2a3a]"
+        className="px-2 py-1 rounded-md bg-[var(--surface-2)] border border-[color:var(--line)] text-[color:var(--ink-2)] hover:text-[color:var(--ink)] hover:border-[color:var(--line)]"
       >
         Collapse all
       </button>

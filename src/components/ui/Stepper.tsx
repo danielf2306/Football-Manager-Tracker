@@ -39,7 +39,7 @@ export function Stepper({ steps, current, className }: StepperProps) {
                   'w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-bold',
                   isDone && 'team-bg-soft team-border team-text border',
                   isActive && 'team-bg text-white',
-                  !isDone && !isActive && 'bg-[#1f2030] text-gray-500'
+                  !isDone && !isActive && 'bg-[var(--surface-3)] text-[color:var(--ink-3)]'
                 )}
               >
                 {isDone ? '✓' : i + 1}
@@ -48,7 +48,7 @@ export function Stepper({ steps, current, className }: StepperProps) {
                 <div
                   className={cn(
                     'flex-1 h-[2px]',
-                    i < current ? 'team-bg' : 'bg-gray-800'
+                    i < current ? 'team-bg' : 'bg-[var(--surface-3)]'
                   )}
                 />
               )}
@@ -57,7 +57,7 @@ export function Stepper({ steps, current, className }: StepperProps) {
         })}
       </div>
       {steps.some((s) => s.label) && (
-        <div className="flex items-center justify-between text-[10px] uppercase tracking-wider text-gray-500 mt-1.5">
+        <div className="flex items-center justify-between text-[10px] uppercase tracking-wider text-[color:var(--ink-3)] mt-1.5">
           {steps.map((s, i) => (
             <span
               key={i}

@@ -63,7 +63,7 @@ export function ShirtNumber({
       className={cn(
         'shrink-0 flex items-center justify-center font-bold',
         SIZE_CLASSES[size],
-        tone === 'team' ? 'team-bg text-white' : 'bg-[#1f2030] text-gray-300',
+        tone === 'team' ? 'team-bg text-white' : 'bg-[var(--surface-3)] text-[color:var(--ink-2)]',
         className
       )}
     >

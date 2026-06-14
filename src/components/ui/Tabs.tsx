@@ -53,7 +53,7 @@ export function Tabs<T extends string = string>({
               'border transition-colors',
               active
                 ? 'team-bg-soft team-border team-text'
-                : 'border-transparent text-gray-400 hover:text-white'
+                : 'border-transparent text-[color:var(--ink-3)] hover:text-[color:var(--ink)]'
             )}
           >
             {item.label}

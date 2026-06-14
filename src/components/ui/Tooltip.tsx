@@ -28,7 +28,7 @@ export function Tooltip({ icon, title, children, footnote, className }: TooltipP
   return (
     <div
       className={cn(
-        'rounded-lg border border-gray-800 bg-[#0c0c14] p-3 shadow-2xl',
+        'rounded-lg border border-[color:var(--line)] bg-[var(--surface)] p-3 shadow-2xl',
         'max-w-xs',
         className
       )}
@@ -36,11 +36,11 @@ export function Tooltip({ icon, title, children, footnote, className }: TooltipP
     >
       <div className="flex items-center gap-2 mb-1">
         {icon && <span className="team-text text-xs shrink-0">{icon}</span>}
-        <p className="text-xs font-bold text-white">{title}</p>
+        <p className="text-xs font-bold text-[color:var(--ink)]">{title}</p>
       </div>
-      <p className="text-[11px] text-gray-400 leading-relaxed">{children}</p>
+      <p className="text-[11px] text-[color:var(--ink-2)] leading-relaxed">{children}</p>
       {footnote && (
-        <p className="text-[10px] text-gray-500 mt-2 pt-2 border-t border-gray-800">
+        <p className="text-[10px] text-[color:var(--ink-3)] mt-2 pt-2 border-t border-[color:var(--line-soft)]">
           {footnote}
         </p>
       )}

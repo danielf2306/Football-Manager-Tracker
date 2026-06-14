@@ -69,7 +69,7 @@ export function ConfirmDialog({
     <DialogPrimitive.Root open={open} onOpenChange={(o) => !o && onClose()}>
       <DialogPrimitive.Portal>
         <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/60 backdrop-blur-[2px] data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0" />
-        <DialogPrimitive.Content className="fixed z-50 left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 bg-[#0c0c14] border border-gray-800 rounded-xl p-5 max-w-sm w-[calc(100%-2rem)] shadow-2xl data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 data-[state=closed]:zoom-out-95">
+        <DialogPrimitive.Content className="fixed z-50 left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 bg-[var(--surface)] border border-[color:var(--line)] rounded-xl p-5 max-w-sm w-[calc(100%-2rem)] shadow-2xl data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 data-[state=closed]:zoom-out-95">
           {icon && (
             <div
               className={cn(
@@ -80,11 +80,11 @@ export function ConfirmDialog({
               <span className={cn('text-xl', styles.iconText)}>{icon}</span>
             </div>
           )}
-          <DialogPrimitive.Title className="text-base font-bold text-white text-center mb-1">
+          <DialogPrimitive.Title className="text-base font-bold text-[color:var(--ink)] text-center mb-1">
             {title}
           </DialogPrimitive.Title>
           {description && (
-            <DialogPrimitive.Description className="text-xs text-gray-400 text-center mb-4">
+            <DialogPrimitive.Description className="text-xs text-[color:var(--ink-2)] text-center mb-4">
               {description}
             </DialogPrimitive.Description>
           )}
@@ -94,7 +94,7 @@ export function ConfirmDialog({
             <DialogPrimitive.Close asChild>
               <button
                 type="button"
-                className="flex-1 text-xs text-gray-400 hover:text-white border border-gray-700 rounded-lg py-2"
+                className="flex-1 text-xs text-[color:var(--ink-2)] hover:text-[color:var(--ink)] border border-[color:var(--line)] rounded-lg py-2"
               >
                 {cancelLabel}
               </button>
