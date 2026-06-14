@@ -112,6 +112,7 @@ type SeasonStats = {
     avg_rating: number | null;
     yellow_cards?: number;
     red_cards?: number;
+    shirt_number?: number | null;
   }>;
   matches: FullMatch[];
   streaks: Streaks;
@@ -261,7 +262,15 @@ export function SaveScope({
   });
   const shirtByName = React.useMemo(() => {
     const map: Record<string, number> = {};
-    // Seeded historical rows first — these are the canonical squad numbers.
+    // Explicit per-player shirt numbers (set via Edit Player → players.shirt_number)
+    // win — otherwise a number the user just typed wouldn't show in the squad,
+    // which only ever read the Hall of Fame.
+    for (const p of stats?.playerStats ?? []) {
+      if (p.name && p.shirt_number != null && !(p.name in map)) {
+        map[p.name] = p.shirt_number;
+      }
+    }
+    // Seeded historical rows next — these are the canonical squad numbers.
     for (const h of hof?.rawEntries ?? []) {
       if (h.player_name && h.shirt_number != null && !(h.player_name in map)) {
         map[h.player_name] = h.shirt_number;
@@ -281,7 +290,7 @@ export function SaveScope({
       }
     }
     return map;
-  }, [hof]);
+  }, [hof, stats?.playerStats]);
 
   // Selected match for the detail sheet.
   const [selectedMatchId, setSelectedMatchId] = React.useState<number | null>(null);
