@@ -8208,6 +8208,20 @@ app.get('/api/players/:name/seasons', async (req, res) => {
       ORDER BY s.created_at ASC
     `, ...params);
 
+    // Hall-of-Fame is keyed by team name (no save column), so the by-name
+    // lookups below (shirt fallback + real-world totals) must be scoped to the
+    // ACTIVE save's team(s). Otherwise a player who merely shares a NAME with
+    // someone in another save/club pulls that other save's HoF numbers.
+    let saveTeamNames: string[] = [];
+    if (saveId) {
+      try {
+        const tn = (await db.all('SELECT DISTINCT team_name FROM tenures WHERE save_id = ?', saveId)) as any[];
+        saveTeamNames = tn.map((r: any) => r.team_name).filter(Boolean);
+      } catch { /* best-effort */ }
+    }
+    const hofTeamClause =
+      saveTeamNames.length > 0 ? ` AND team_name IN (${saveTeamNames.map(() => '?').join(',')})` : '';
+
     // Shirt numbers were stored exclusively on hall_of_fame until V10 added
     // a players.shirt_number column. Existing rows have NULL on players, so
     // fall back to the freshest non-null HoF mirror to keep edits hydrated.
@@ -8216,8 +8230,8 @@ app.get('/api/players/:name/seasons', async (req, res) => {
     if (resolvedShirtNumber == null) {
       try {
         const hofShirt = await db.get(
-          'SELECT shirt_number FROM hall_of_fame WHERE player_name = ? AND shirt_number IS NOT NULL ORDER BY id ASC LIMIT 1',
-          playerName,
+          `SELECT shirt_number FROM hall_of_fame WHERE player_name = ? AND shirt_number IS NOT NULL${hofTeamClause} ORDER BY id ASC LIMIT 1`,
+          playerName, ...saveTeamNames,
         ) as any;
         if (hofShirt?.shirt_number != null) {
           resolvedShirtNumber = Number(hofShirt.shirt_number);
@@ -8278,10 +8292,11 @@ app.get('/api/players/:name/seasons', async (req, res) => {
       fee: t.fee || null,
     }));
 
-    // Real-world (Hall of Fame) historical totals, if seeded.
+    // Real-world (Hall of Fame) historical totals, if seeded — scoped to the
+    // active save's team(s) so a same-name player elsewhere doesn't bleed in.
     const rwRows = await db.all(
-      `SELECT category, MAX(numeric_value) as v FROM hall_of_fame WHERE player_name = ? AND category IN ('top_scorer','top_assister','most_appearances') GROUP BY category`,
-      playerName
+      `SELECT category, MAX(numeric_value) as v FROM hall_of_fame WHERE player_name = ? AND category IN ('top_scorer','top_assister','most_appearances')${hofTeamClause} GROUP BY category`,
+      playerName, ...saveTeamNames
     ) as any[];
     const rwMap: Record<string, number> = {};
     rwRows.forEach((r: any) => { rwMap[r.category] = Number(r.v) || 0; });
