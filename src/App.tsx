@@ -9210,8 +9210,8 @@ export default function App() {
                           <div className="px-4 pb-3 space-y-3">
                             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                               {[
-                                { label: 'Goals For', value: r.goalsFor, sub: `${(r.goalsFor / r.matches).toFixed(1)}/match` },
-                                { label: 'Goals Against', value: r.goalsAgainst, sub: `${(r.goalsAgainst / r.matches).toFixed(1)}/match` },
+                                { label: 'Goals For', value: r.goalsFor, sub: r.matches > 0 ? `${(r.goalsFor / r.matches).toFixed(1)}/match` : '0/match' },
+                                { label: 'Goals Against', value: r.goalsAgainst, sub: r.matches > 0 ? `${(r.goalsAgainst / r.matches).toFixed(1)}/match` : '0/match' },
                                 { label: 'Home', value: `${r.homeRecord.w}W ${r.homeRecord.d}D ${r.homeRecord.l}L`, sub: null },
                                 { label: 'Away', value: `${r.awayRecord.w}W ${r.awayRecord.d}D ${r.awayRecord.l}L`, sub: null },
                               ].map(card => (
@@ -20547,7 +20547,7 @@ export default function App() {
                       // Stats grid
                       const stats = [
                         { label: 'MATCHES', value: String(matches.length) },
-                        { label: 'WIN RATE', value: `${(wins / matches.length * 100).toFixed(0)}%` },
+                        { label: 'WIN RATE', value: matches.length > 0 ? `${(wins / matches.length * 100).toFixed(0)}%` : '0%' },
                         { label: 'CLEAN SHEETS', value: String(matches.filter(m => m.goals_against === 0).length) },
                         { label: 'AVG POSSESSION', value: teamStats.average_possession ? `${teamStats.average_possession}%` : '-' },
                         { label: 'AVG XG', value: teamStats.xg || '-' },

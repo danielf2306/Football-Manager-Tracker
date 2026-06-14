@@ -3067,8 +3067,8 @@ app.post('/api/player-merge', async (req, res) => {
       for (const ss of sourceStats) {
         const targetStat = await tx.get('SELECT * FROM match_player_stats WHERE player_id = ? AND match_id = ?', target.id, ss.match_id) as any;
         if (targetStat) {
-          await tx.run(`UPDATE match_player_stats SET goals = goals + ?, assists = assists + ?, rating = CASE WHEN rating > 0 THEN rating ELSE ? END, yellow_cards = yellow_cards + ?, red_cards = red_cards + ? WHERE id = ?`,
-            ss.goals, ss.assists, ss.rating, ss.yellow_cards, ss.red_cards, targetStat.id);
+          await tx.run(`UPDATE match_player_stats SET goals = goals + ?, assists = assists + ?, rating = CASE WHEN ? > rating THEN ? ELSE rating END, yellow_cards = yellow_cards + ?, red_cards = red_cards + ? WHERE id = ?`,
+            ss.goals, ss.assists, ss.rating, ss.rating, ss.yellow_cards, ss.red_cards, targetStat.id);
           await tx.run('DELETE FROM match_player_stats WHERE id = ?', ss.id);
         } else {
           await tx.run('UPDATE match_player_stats SET player_id = ? WHERE id = ?', target.id, ss.id);
