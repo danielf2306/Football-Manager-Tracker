@@ -402,7 +402,16 @@ function GoalEventRow({ event }: { event: GoalEvent; key?: React.Key }) {
 }
 
 function PlayerRow({ player }: { player: MatchPlayerStat; key?: React.Key }) {
-  const tint = player.rating >= 7.5 ? 'var(--pos)' : player.rating >= 7 ? 'var(--ink)' : player.rating >= 6 ? 'var(--warn)' : 'var(--neg)';
+  const rated = player.rating > 0;
+  const tint = !rated
+    ? 'var(--ink-4)'
+    : player.rating >= 7.5
+      ? 'var(--pos)'
+      : player.rating >= 7
+        ? 'var(--ink)'
+        : player.rating >= 6
+          ? 'var(--warn)'
+          : 'var(--neg)';
   return (
     <li className="flex items-center gap-3 rounded-xl border px-3 py-2.5" style={{ background: 'var(--surface)', borderColor: 'var(--line-soft)' }}>
       <div className="flex-1 min-w-0">
@@ -415,7 +424,7 @@ function PlayerRow({ player }: { player: MatchPlayerStat; key?: React.Key }) {
         </p>
       </div>
       <span className="fmx-exp fmx-num text-[15px] font-extrabold" style={{ color: tint }}>
-        {player.rating.toFixed(1)}
+        {rated ? player.rating.toFixed(1) : '–'}
       </span>
     </li>
   );

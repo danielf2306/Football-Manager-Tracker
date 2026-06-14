@@ -3807,7 +3807,8 @@ app.get('/api/saves/:saveId/players-missing-data', async (req, res) => {
       const hofRows: any[] = await db.all(
         `SELECT player_name, shirt_number FROM hall_of_fame
          WHERE shirt_number IS NOT NULL AND player_name IS NOT NULL
-           AND team_name IN (${tenures.map(() => '?').join(',')})`,
+           AND team_name IN (${tenures.map(() => '?').join(',')})
+         ORDER BY id ASC`,
         ...tenures.map((t: any) => t.team_name)
       );
       for (const h of hofRows) {
