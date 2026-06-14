@@ -1,5 +1,4 @@
 import * as React from 'react';
-import { cn } from '@/src/lib/utils';
 
 /* ──────────────────────────────────────────────────────────────────────────
    NavShell — the chrome that wraps every in-save screen.
@@ -57,34 +56,33 @@ export function NavShell({
   children,
 }: NavShellProps) {
   return (
-    <div className="min-h-screen flex flex-col">
+    <div className="min-h-screen flex flex-col" style={{ background: 'var(--bg)', color: 'var(--ink)', fontFamily: 'var(--font-sans)' }}>
       {/* Top header — sticky so it's always reachable */}
-      <header className="sticky top-0 z-30 bg-[#07070d]/95 backdrop-blur border-b border-[#1f2030]">
-        {/* Title row: back arrow + save / season title + (desktop only) pickers.
-            On mobile pickers move to a dedicated second row below, otherwise
-            the h1 gets shrunk to zero width on narrow screens (360px). */}
+      <header
+        className="sticky top-0 z-30 backdrop-blur"
+        style={{ background: 'color-mix(in srgb, var(--bg) 84%, transparent)', borderBottom: '1px solid var(--line-soft)' }}
+      >
         <div className="max-w-6xl mx-auto px-3 md:px-6 py-2 md:py-3 flex items-center gap-2 md:gap-3">
           <button
             type="button"
             onClick={onBackToHome}
             aria-label="Back to saves"
-            className="shrink-0 w-8 h-8 md:w-9 md:h-9 rounded-lg bg-[#0a0a15] border border-[#1f2030] text-gray-400 hover:text-white hover:border-[#2a2a3a] flex items-center justify-center"
+            className="fmx-press shrink-0 w-8 h-8 md:w-9 md:h-9 rounded-[11px] grid place-items-center"
+            style={{ background: 'var(--surface-2)', border: '1px solid var(--line)', color: 'var(--ink-2)' }}
           >
             ←
           </button>
           <div className="min-w-0 flex-1">
-            <h1 className="text-sm md:text-lg font-bold text-white truncate leading-tight">
+            <h1 className="text-[15px] md:text-lg font-bold truncate leading-tight" style={{ color: 'var(--ink)' }}>
               {saveTitle}
             </h1>
             {seasonName && (
-              <p className="text-[10px] md:text-[11px] text-gray-500 truncate leading-tight">
+              <p className="text-[10.5px] md:text-[11.5px] font-medium truncate leading-tight" style={{ color: 'var(--ink-3)' }}>
                 {seasonName}
               </p>
             )}
           </div>
-          {pickers && (
-            <div className="hidden md:flex items-center gap-2">{pickers}</div>
-          )}
+          {pickers && <div className="hidden md:flex items-center gap-2">{pickers}</div>}
           {headerActions}
           {onOpenSettings && (
             <button
@@ -92,32 +90,25 @@ export function NavShell({
               onClick={onOpenSettings}
               aria-label="Settings"
               title="Settings"
-              className="shrink-0 w-8 h-8 md:w-9 md:h-9 rounded-lg bg-[#0a0a15] border border-[#1f2030] text-gray-400 hover:text-white hover:border-[#2a2a3a] flex items-center justify-center text-base"
+              className="fmx-press shrink-0 w-8 h-8 md:w-9 md:h-9 rounded-[11px] grid place-items-center text-base"
+              style={{ background: 'var(--surface-2)', border: '1px solid var(--line)', color: 'var(--ink-2)' }}
             >
               ⚙
             </button>
           )}
         </div>
 
-        {/* Mobile pickers row — horizontally scrollable so two long select
-            labels don't crush each other on a 360px viewport. */}
         {pickers && (
-          <div className="md:hidden px-3 pb-2 -mx-0 overflow-x-auto">
+          <div className="md:hidden px-3 pb-2 overflow-x-auto">
             <div className="flex items-center gap-1.5 min-w-min">{pickers}</div>
           </div>
         )}
 
         {/* Desktop tabs — inline */}
-        <nav className="hidden md:block border-t border-[#1f2030]">
+        <nav className="hidden md:block" style={{ borderTop: '1px solid var(--line-soft)' }}>
           <div className="max-w-6xl mx-auto px-3 md:px-6 flex items-center gap-1">
             {NAV_TABS.map((t) => (
-              <NavButton
-                key={t.value}
-                tab={t}
-                active={t.value === active}
-                onClick={() => onTabChange(t.value)}
-                variant="top"
-              />
+              <NavButton key={t.value} tab={t} active={t.value === active} onClick={() => onTabChange(t.value)} variant="top" />
             ))}
           </div>
         </nav>
@@ -126,16 +117,13 @@ export function NavShell({
       <main className="flex-1 pb-24 md:pb-8">{children}</main>
 
       {/* Mobile bottom nav */}
-      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-30 bg-[#07070d]/95 backdrop-blur border-t border-[#1f2030] pb-[env(safe-area-inset-bottom,0px)]">
+      <nav
+        className="md:hidden fixed bottom-0 left-0 right-0 z-30 backdrop-blur pb-[env(safe-area-inset-bottom,0px)]"
+        style={{ background: 'color-mix(in srgb, var(--surface) 90%, transparent)', borderTop: '1px solid var(--line)' }}
+      >
         <div className="grid grid-cols-5">
           {NAV_TABS.map((t) => (
-            <NavButton
-              key={t.value}
-              tab={t}
-              active={t.value === active}
-              onClick={() => onTabChange(t.value)}
-              variant="bottom"
-            />
+            <NavButton key={t.value} tab={t} active={t.value === active} onClick={() => onTabChange(t.value)} variant="bottom" />
           ))}
         </div>
       </nav>
@@ -153,9 +141,6 @@ function NavButton({
   active: boolean;
   onClick: () => void;
   variant: 'top' | 'bottom';
-  // The project ships without @types/react, so React's reserved `key`
-  // doesn't get stripped from the implicit prop type. Declaring it keeps
-  // call sites with `<NavButton key=...>` type-clean.
   key?: React.Key;
 }) {
   if (variant === 'top') {
@@ -163,12 +148,8 @@ function NavButton({
       <button
         type="button"
         onClick={onClick}
-        className={cn(
-          'px-3 py-3 text-sm font-medium border-b-2 -mb-px transition-colors',
-          active
-            ? 'team-text border-[color:var(--team)]'
-            : 'text-gray-400 border-transparent hover:text-white'
-        )}
+        className="px-3 py-3 text-sm font-semibold border-b-2 -mb-px transition-colors"
+        style={active ? { color: 'var(--accent)', borderColor: 'var(--accent)' } : { color: 'var(--ink-3)', borderColor: 'transparent' }}
       >
         {tab.label}
       </button>
@@ -178,13 +159,12 @@ function NavButton({
     <button
       type="button"
       onClick={onClick}
-      className={cn(
-        'flex flex-col items-center gap-0.5 py-2.5',
-        active ? 'team-text' : 'text-gray-500'
-      )}
+      className={'fmx-tab relative flex flex-col items-center gap-1 py-2.5 ' + (active ? 'is-active' : '')}
+      style={{ color: active ? 'var(--accent)' : 'var(--ink-4)' }}
     >
-      <span className="text-base leading-none">{tab.emoji}</span>
-      <span className="text-[10px] font-medium">{tab.label}</span>
+      <span className="fmx-tab-ico text-base leading-none">{tab.emoji}</span>
+      <span className="text-[10px] font-semibold">{tab.label}</span>
+      <span className="fmx-tab-dot" style={{ position: 'absolute', bottom: 2, left: '50%', marginLeft: -2.5 }} />
     </button>
   );
 }
