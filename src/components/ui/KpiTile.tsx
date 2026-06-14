@@ -21,8 +21,8 @@ export const KpiTile = React.forwardRef<HTMLDivElement, KpiTileProps>(
   ({ className, tone = 'default', noPadding = false, ...props }, ref) => {
     const toneClasses =
       tone === 'team'
-        ? 'team-bg-soft border-[color:var(--team-border)]'
-        : 'bg-[#12121c] border-[#1f2030]';
+        ? 'bg-[var(--accent-soft)] border-[color:var(--accent)]'
+        : 'bg-[var(--surface)] border-[color:var(--line-soft)]';
 
     return (
       <div

@@ -40,14 +40,14 @@ export function EmptyState({
           className="absolute inset-[-8px] rounded-full border border-dashed"
           style={{ borderColor: 'rgba(255,255,255,0.06)' }}
         />
-        <span className="team-text text-3xl">{icon}</span>
+        <span className="text-[color:var(--accent)] text-3xl">{icon}</span>
       </div>
-      <h3 className="text-base font-bold text-white mb-1">{title}</h3>
+      <h3 className="text-base font-bold text-[color:var(--ink)] mb-1">{title}</h3>
       {description && (
-        <p className="text-xs text-gray-400 mb-5 px-3 max-w-sm mx-auto">{description}</p>
+        <p className="text-xs text-[color:var(--ink-2)] mb-5 px-3 max-w-sm mx-auto">{description}</p>
       )}
       {cta}
-      {secondary && <div className="text-[10px] text-gray-500 mt-3">{secondary}</div>}
+      {secondary && <div className="text-[10px] text-[color:var(--ink-3)] mt-3">{secondary}</div>}
     </div>
   );
 }

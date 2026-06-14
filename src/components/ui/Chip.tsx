@@ -21,10 +21,10 @@ export const Chip = React.forwardRef<HTMLButtonElement, ChipProps>(
       ref={ref}
       type={type ?? 'button'}
       className={cn(
-        'rounded-lg border text-[11px] px-[10px] py-[5px] transition-colors',
+        'rounded-full border text-[12px] font-semibold px-3 py-[5px] transition-colors',
         active
-          ? 'team-bg-soft team-border team-text font-semibold'
-          : 'bg-[#0a0a15] border-[#1f2030] text-gray-400 hover:border-gray-600',
+          ? 'bg-[var(--accent)] border-transparent text-[color:var(--on-accent)]'
+          : 'bg-[var(--surface-2)] border-[color:var(--line)] text-[color:var(--ink-2)]',
         className
       )}
       {...props}

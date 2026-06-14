@@ -28,7 +28,7 @@ export function Toggle({ checked, onChange, disabled, className, ...aria }: Togg
       className={cn(
         'relative w-9 h-5 rounded-full transition-colors duration-200',
         'disabled:opacity-50 disabled:cursor-not-allowed',
-        checked ? 'team-bg' : 'bg-[#1f2030]',
+        checked ? 'bg-[var(--accent)]' : 'bg-[var(--surface-3)]',
         className
       )}
       {...aria}
