@@ -8588,11 +8588,16 @@ app.get('/api/players/:id/transfers', async (req, res) => {
   try {
     // Scope to a specific save when ?save_id= is given. The player profile
     // modal always passes it; older callers that don't pass it get every
-    // transfer for the player (back-compat).
+    // transfer for the player (back-compat). Legacy rows saved without a
+    // save_id (save_id IS NULL) are always included so transfers entered
+    // before save scoping — or by a caller that didn't pass saveId — still
+    // show up. This matches the player-profile read (/:name/seasons), which
+    // used the same `OR save_id IS NULL` rule; the two paths diverging was
+    // why some players' transfers appeared in the profile but vanished here.
     const saveId = req.query.save_id ? Number(req.query.save_id) : null;
     const rows = saveId
       ? await db.all(
-          `SELECT pt.*, s.name as season_name FROM player_transfers pt LEFT JOIN seasons s ON pt.season_id = s.id WHERE pt.player_id = ? AND pt.save_id = ? ORDER BY COALESCE(s.name, pt.season_label) ASC, pt.created_at ASC`,
+          `SELECT pt.*, s.name as season_name FROM player_transfers pt LEFT JOIN seasons s ON pt.season_id = s.id WHERE pt.player_id = ? AND (pt.save_id = ? OR pt.save_id IS NULL) ORDER BY COALESCE(s.name, pt.season_label) ASC, pt.created_at ASC`,
           Number(req.params.id), saveId
         ) as any[]
       : await db.all(
