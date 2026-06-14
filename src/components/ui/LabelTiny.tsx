@@ -17,7 +17,7 @@ export function LabelTiny({ className, tone = 'muted', ...props }: LabelTinyProp
     <p
       className={cn(
         'text-[9px] font-semibold uppercase tracking-[0.12em]',
-        tone === 'team' ? 'team-text' : 'text-gray-500',
+        tone === 'team' ? 'text-[color:var(--accent)]' : 'text-[color:var(--ink-3)]',
         className
       )}
       {...props}

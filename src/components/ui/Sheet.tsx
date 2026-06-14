@@ -54,7 +54,7 @@ export function Sheet({
         <DialogPrimitive.Content
           aria-label={ariaLabel}
           className={cn(
-            'fixed z-50 bg-[#0c0c14] border-gray-800 shadow-2xl flex flex-col',
+            'fixed z-50 bg-[var(--surface)] border-[color:var(--line)] shadow-2xl flex flex-col',
             // Mobile: bottom sheet, full width, rounded top.
             'inset-x-0 bottom-0 rounded-t-3xl border-t',
             expanded ? 'max-h-[100dvh] h-[100dvh]' : 'max-h-[90dvh]',
@@ -66,7 +66,7 @@ export function Sheet({
             'md:max-h-none md:h-full md:rounded-none md:border-t-0 md:border-l',
             'md:data-[state=closed]:slide-out-to-right md:data-[state=open]:slide-in-from-right'
           )}
-          style={{ ['--sheet-w' as never]: `${desktopWidth}px` }}
+          style={{ ['--sheet-w' as never]: `${desktopWidth}px`, color: 'var(--ink)', fontFamily: 'var(--font-sans)' }}
         >
           <style>{`
             @media (min-width: 768px) {
@@ -81,11 +81,11 @@ export function Sheet({
               aria-label={expanded ? 'Collapse sheet' : 'Expand sheet to fullscreen'}
               className="md:hidden flex justify-center pt-2 pb-1 group"
             >
-              <div className="w-10 h-1 rounded-full bg-gray-700 group-hover:bg-gray-500 group-active:bg-gray-400 transition-colors" />
+              <div className="w-10 h-1 rounded-full transition-colors" style={{ background: 'var(--surface-3)' }} />
             </button>
 
             {header && (
-              <div className="px-4 py-3 border-b border-gray-800 flex items-center justify-between gap-2">
+              <div className="px-4 py-3 flex items-center justify-between gap-2" style={{ borderBottom: '1px solid var(--line-soft)' }}>
                 {header}
               </div>
             )}
@@ -93,7 +93,7 @@ export function Sheet({
             <div className="flex-1 overflow-y-auto">{children}</div>
 
             {footer && (
-              <div className="px-4 py-3 border-t border-gray-800 bg-[#0a0a15]">{footer}</div>
+              <div className="px-4 py-3" style={{ borderTop: '1px solid var(--line-soft)', background: 'var(--surface-2)' }}>{footer}</div>
             )}
           </div>
         </DialogPrimitive.Content>
@@ -108,7 +108,7 @@ export function Sheet({
  */
 export function SheetTitle({ children, className }: { children: React.ReactNode; className?: string }) {
   return (
-    <DialogPrimitive.Title className={cn('text-base font-bold text-white', className)}>
+    <DialogPrimitive.Title className={cn('text-base font-bold text-[color:var(--ink)]', className)}>
       {children}
     </DialogPrimitive.Title>
   );
@@ -122,7 +122,7 @@ export function SheetDescription({
   className?: string;
 }) {
   return (
-    <DialogPrimitive.Description className={cn('text-[11px] text-gray-500', className)}>
+    <DialogPrimitive.Description className={cn('text-[11px] text-[color:var(--ink-3)]', className)}>
       {children}
     </DialogPrimitive.Description>
   );
@@ -134,7 +134,7 @@ export function SheetDescription({
  */
 export function SheetCloseButton({ children }: { children: React.ReactNode }) {
   return (
-    <DialogPrimitive.Close className="text-gray-500 hover:text-white shrink-0">
+    <DialogPrimitive.Close className="text-[color:var(--ink-3)] hover:text-[color:var(--ink)] shrink-0">
       {children}
     </DialogPrimitive.Close>
   );

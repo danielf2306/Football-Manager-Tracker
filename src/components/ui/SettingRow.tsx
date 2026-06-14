@@ -49,20 +49,20 @@ export function SettingRow({
       {...(onClick ? { type: 'button' as const, onClick } : {})}
       className={cn(
         'flex items-center gap-3 px-[14px] py-3 w-full text-left',
-        'border-b border-[rgba(31,32,48,0.5)] last:border-b-0',
+        'border-b border-[color:var(--line-soft)] last:border-b-0',
         onClick && 'hover:bg-white/[0.02]',
         className
       )}
     >
       {icon && (
-        <span className={cn('shrink-0', destructive ? 'text-rose-400' : 'text-gray-400')}>
+        <span className={cn('shrink-0', destructive ? 'text-[color:var(--neg)]' : 'text-[color:var(--ink-3)]')}>
           {icon}
         </span>
       )}
       <span className="flex-1 min-w-0">
-        <p className={cn('text-sm', destructive ? 'text-rose-400' : 'text-white')}>{label}</p>
+        <p className={cn('text-sm', destructive ? 'text-[color:var(--neg)]' : 'text-[color:var(--ink)]')}>{label}</p>
         {description && (
-          <p className="text-[10px] text-gray-500 mt-0.5 truncate">{description}</p>
+          <p className="text-[10px] text-[color:var(--ink-3)] mt-0.5 truncate">{description}</p>
         )}
       </span>
       {trailing && <span className="shrink-0 flex items-center gap-2">{trailing}</span>}
