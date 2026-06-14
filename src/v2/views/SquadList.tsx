@@ -14,6 +14,11 @@ export type SquadPlayer = {
   id: number;
   name: string;
   position: string | null;
+  /** Per-player shirt number straight off the players row (set via Edit
+   *  Player). Present on season-stats playerStats; prefer it over the
+   *  Hall-of-Fame-derived shirtByName map so a number the user just saved
+   *  shows immediately. */
+  shirt_number?: number | null;
   goals: number;
   assists: number;
   matches_played: number;
@@ -260,7 +265,9 @@ function PlayerRow({
   index: number;
   key?: React.Key;
 }) {
-  const shirt = shirtByName[player.name];
+  // The player's own row wins (Edit Player → players.shirt_number); fall back
+  // to the Hall-of-Fame-derived map for historical/seeded squad numbers.
+  const shirt = player.shirt_number ?? shirtByName[player.name];
   const rating = player.avg_rating;
   const ratingTint =
     rating == null ? 'var(--ink-4)' : rating >= 7.5 ? 'var(--pos)' : rating >= 7 ? 'var(--ink)' : rating >= 6 ? 'var(--ink-2)' : 'var(--ink-3)';
