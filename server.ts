@@ -8377,6 +8377,18 @@ app.get('/api/players/:name/seasons', async (req, res) => {
     const topPartners = (m: Record<string, number>) => Object.entries(m).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([name, count]) => ({ name, count }));
     const partnerships = { assistedBy: topPartners(assistedByCount), scoredFor: topPartners(scoredForCount) };
 
+    // Legend flag — a hall_of_fame 'legend' entry for this player on the
+    // active save's team. Expose the entry id + team so the client can toggle.
+    let legendEntryId: number | null = null;
+    const legendTeamName: string | null = saveTeamNames[0] ?? null;
+    try {
+      const leg = await db.get(
+        `SELECT id FROM hall_of_fame WHERE player_name = ? AND category = 'legend'${hofTeamClause} ORDER BY id ASC LIMIT 1`,
+        playerName, ...saveTeamNames,
+      ) as any;
+      if (leg?.id != null) legendEntryId = Number(leg.id);
+    } catch { /* best-effort */ }
+
     // PostgreSQL returns COUNT / SUM as strings (bigint / numeric). Coerce
     // every aggregate to a real number so the frontend can math on them
     // without accidental string concatenation.
@@ -8389,6 +8401,9 @@ app.get('/api/players/:name/seasons', async (req, res) => {
       is_youth: Number(player.is_youth) > 0 || transferRows.some((t: any) => t.transfer_type === 'Youth') ? 1 : 0,
       birth_date: player.birth_date ?? null,
       shirt_number: resolvedShirtNumber,
+      is_legend: legendEntryId != null ? 1 : 0,
+      legend_entry_id: legendEntryId,
+      team_name: legendTeamName,
       signed_from: player.signed_from ?? null,
       transfer_type: player.transfer_type ?? null,
       transfer_fee: player.transfer_fee ?? null,
