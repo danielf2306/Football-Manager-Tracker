@@ -96,6 +96,17 @@ type Transfer = {
   season_label: string | null;
 };
 
+type SplitMatch = {
+  match_id: number;
+  match_date: string | null;
+  opponent: string;
+  competition: string;
+  season_name: string;
+  goals: number;
+  assists: number;
+  rating: number | null;
+};
+
 const TRANSFER_TYPES = [
   'Bought',
   'Free',
@@ -146,7 +157,72 @@ export function EditPlayerSheet({
   const [newFeeUnit, setNewFeeUnit] = React.useState<'K' | 'M'>('M');
   const [newSeason, setNewSeason] = React.useState('');
   const [savingTransfer, setSavingTransfer] = React.useState(false);
+  // Split player
+  const [splitOpen, setSplitOpen] = React.useState(false);
+  const [splitName, setSplitName] = React.useState('');
+  const [splitMatches, setSplitMatches] = React.useState<SplitMatch[]>([]);
+  const [matchesLoading, setMatchesLoading] = React.useState(false);
+  const [selectedMatches, setSelectedMatches] = React.useState<Set<number>>(new Set());
+  const [splitting, setSplitting] = React.useState(false);
   const { showToast } = useToast();
+
+  const loadMatches = React.useCallback(async () => {
+    if (!player) return;
+    setMatchesLoading(true);
+    try {
+      const res = await fetch(
+        `/api/players/${encodeURIComponent(player.name)}/matches?saveId=${saveId}`,
+      );
+      const json = await res.json().catch(() => ({}));
+      setSplitMatches(Array.isArray(json.matches) ? json.matches : []);
+    } catch {
+      setSplitMatches([]);
+    } finally {
+      setMatchesLoading(false);
+    }
+  }, [player, saveId]);
+
+  const toggleMatch = (id: number) =>
+    setSelectedMatches((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+
+  const handleSplit = async () => {
+    if (!player || splitting) return;
+    const newName = splitName.trim();
+    if (!newName) { setError('Enter a name for the new player.'); return; }
+    if (selectedMatches.size === 0) { setError('Select at least one match to move.'); return; }
+    setSplitting(true);
+    setError(null);
+    try {
+      const res = await fetch('/api/player-split', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          originalPlayerName: player.name,
+          newPlayerName: newName,
+          matchIdsToMove: [...selectedMatches],
+        }),
+      });
+      if (!res.ok) {
+        const j = await res.json().catch(() => ({}));
+        throw new Error(j.error || `HTTP ${res.status}`);
+      }
+      showToast({
+        tone: 'success',
+        message: `Moved ${selectedMatches.size} ${selectedMatches.size === 1 ? 'match' : 'matches'} to ${newName}`,
+      });
+      onUpdated({ targetId: player.id, name: player.name });
+      onClose();
+    } catch (e: any) {
+      setError(e.message || 'Split failed');
+    } finally {
+      setSplitting(false);
+    }
+  };
 
   const loadTransfers = React.useCallback(async () => {
     if (!player) return;
@@ -229,6 +305,12 @@ export function EditPlayerSheet({
       setNewFeeAmt('');
       setNewFeeUnit('M');
       setNewSeason(activeSeasonName ?? '');
+      // Split player
+      setSplitOpen(false);
+      setSplitName('');
+      setSplitMatches([]);
+      setSelectedMatches(new Set());
+      setSplitting(false);
       loadTransfers();
       fetch('/api/known-clubs')
         .then((r) => r.json())
@@ -648,6 +730,100 @@ export function EditPlayerSheet({
                 </p>
               </section>
             )}
+
+            <section className="space-y-2">
+              <LabelTiny>Split player</LabelTiny>
+              {!splitOpen ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSplitOpen(true);
+                    loadMatches();
+                  }}
+                  className="w-full px-3 py-2 rounded-md bg-[#0a0a15] border border-[#1f2030] text-xs text-[color:var(--ink-2)] hover:text-[color:var(--ink)] hover:border-[#2a2a3a]"
+                >
+                  Move some matches to a different player…
+                </button>
+              ) : (
+                <div className="space-y-2">
+                  <input
+                    type="text"
+                    value={splitName}
+                    onChange={(e) => setSplitName(e.target.value)}
+                    placeholder="New player name"
+                    className="w-full bg-[#0a0a15] border border-[#1f2030] rounded-md px-3 py-2 text-sm text-[color:var(--ink)] focus:outline-none focus:border-[#2a2a3a]"
+                  />
+                  <div className="max-h-56 overflow-y-auto rounded-md border border-[#1f2030] divide-y divide-[#1f2030]">
+                    {matchesLoading ? (
+                      <p className="text-center text-[11px] text-[color:var(--ink-3)] py-4">Loading…</p>
+                    ) : splitMatches.length === 0 ? (
+                      <p className="text-center text-[11px] text-[color:var(--ink-3)] py-4">No matches found.</p>
+                    ) : (
+                      splitMatches.map((m) => {
+                        const on = selectedMatches.has(m.match_id);
+                        return (
+                          <button
+                            key={m.match_id}
+                            type="button"
+                            onClick={() => toggleMatch(m.match_id)}
+                            className={
+                              'w-full flex items-center gap-2 px-3 py-2 text-left transition-colors ' +
+                              (on ? 'team-bg-soft' : 'hover:bg-white/[0.02]')
+                            }
+                          >
+                            <span
+                              className={
+                                'shrink-0 w-4 h-4 rounded border flex items-center justify-center text-[10px] ' +
+                                (on ? 'team-bg team-border text-white' : 'border-[#2a2a3a] text-transparent')
+                              }
+                            >
+                              ✓
+                            </span>
+                            <div className="flex-1 min-w-0">
+                              <p className="text-xs text-[color:var(--ink)] truncate">
+                                {m.opponent}{' '}
+                                <span className="text-[color:var(--ink-3)]">{m.competition}</span>
+                              </p>
+                              <p className="text-[10px] text-[color:var(--ink-3)] truncate tabular-nums">
+                                {m.season_name} · {m.match_date ?? '—'} · {m.goals}G {m.assists}A
+                                {m.rating != null ? ` · ${m.rating}` : ''}
+                              </p>
+                            </div>
+                          </button>
+                        );
+                      })
+                    )}
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSplitOpen(false);
+                        setSelectedMatches(new Set());
+                        setSplitName('');
+                      }}
+                      className="flex-1 px-3 py-2 rounded-md bg-[#0a0a15] border border-[#1f2030] text-xs text-[color:var(--ink-2)] hover:text-[color:var(--ink)]"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleSplit}
+                      disabled={splitting || selectedMatches.size === 0 || !splitName.trim()}
+                      className="flex-1 px-3 py-2 rounded-md team-bg text-xs text-white font-semibold disabled:opacity-50"
+                    >
+                      {splitting
+                        ? 'Moving…'
+                        : `Move ${selectedMatches.size} ${selectedMatches.size === 1 ? 'match' : 'matches'}`}
+                    </button>
+                  </div>
+                  <p className="text-[10px] text-[color:var(--ink-3)]">
+                    Creates the new player if needed and moves the selected matches'
+                    goals / assists / ratings to them.
+                  </p>
+                </div>
+              )}
+            </section>
 
             {error && (
               <p className="text-xs text-[color:var(--neg)] bg-rose-500/10 border border-rose-500/30 rounded-md px-3 py-2">

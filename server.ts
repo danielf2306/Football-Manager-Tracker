@@ -3082,6 +3082,44 @@ app.post('/api/player-split', async (req, res) => {
   }
 });
 
+// A player's individual matches (save-scoped) — used by the split UI so the
+// user can pick which matches to move to a different player.
+app.get('/api/players/:name/matches', async (req, res) => {
+  const playerName = decodeURIComponent(req.params.name);
+  const saveId = req.query.saveId ? Number(req.query.saveId) : null;
+  try {
+    const player = await db.get('SELECT id FROM players WHERE name = ?', playerName) as any;
+    if (!player) return res.status(404).json({ error: 'Player not found' });
+    const saveScope = saveId
+      ? 'JOIN tenures t ON s.tenure_id = t.id WHERE t.save_id = ? AND mps.player_id = ?'
+      : 'WHERE mps.player_id = ?';
+    const params = saveId ? [saveId, player.id] : [player.id];
+    const rows = await db.all(`
+      SELECT m.id as match_id, m.match_date, m.opponent, m.competition, s.name as season_name,
+        mps.goals, mps.assists, mps.rating
+      FROM match_player_stats mps
+      JOIN matches m ON mps.match_id = m.id
+      JOIN seasons s ON m.season_id = s.id
+      ${saveScope}
+      ORDER BY COALESCE(m.match_date, '9999-12-31') DESC, m.id DESC
+    `, ...params) as any[];
+    res.json({
+      matches: rows.map((r: any) => ({
+        match_id: r.match_id,
+        match_date: r.match_date ?? null,
+        opponent: r.opponent,
+        competition: r.competition,
+        season_name: r.season_name,
+        goals: Number(r.goals) || 0,
+        assists: Number(r.assists) || 0,
+        rating: r.rating != null && Number(r.rating) > 0 ? Number(r.rating) : null,
+      })),
+    });
+  } catch (error: any) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
 // Merge two players: move all stats from source to target, then delete source
 app.post('/api/player-merge', async (req, res) => {
   try {
