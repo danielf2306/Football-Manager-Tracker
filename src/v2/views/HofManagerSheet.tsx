@@ -8,6 +8,44 @@ import {
 import { ConfirmDialog } from '@/src/components/ui/ConfirmDialog';
 import { LabelTiny } from '@/src/components/ui/LabelTiny';
 import { useToast } from '../hooks/ToastProvider';
+import { COUNTRIES } from '@/src/leagues';
+import { EditPlayerSheet, type EditablePlayer } from './EditPlayerSheet';
+
+/* Country-aware trophy list — mirrors the V9 "Add Trophy" dropdown so the
+   slug we store matches the seed / FM-import convention the server groups by. */
+function slugForTrophyCompetition(country: string | undefined, comp: string): string {
+  if (country === 'Israel') {
+    if (comp === "Ligat Ha'Al") return 'trophy_league';
+    if (comp === 'State Cup') return 'trophy_cup';
+    if (comp === 'Toto Cup') return 'trophy_toto';
+    if (comp === 'Super Cup') return 'trophy_super';
+  }
+  return 'trophy_' + comp.toLowerCase().replace(/\s+/g, '_').replace(/[^a-z0-9_]/g, '');
+}
+
+const TEAM_COUNTRY_MAP: Record<string, string> = (() => {
+  const map: Record<string, string> = {};
+  for (const [country, data] of Object.entries(COUNTRIES)) {
+    for (const team of data.teams) map[team] = country;
+  }
+  return map;
+})();
+
+function getAvailableTrophiesForCountry(
+  country: string | undefined,
+): { slug: string; label: string }[] {
+  const c = country ? COUNTRIES[country] : null;
+  if (!c) {
+    return [
+      { slug: 'trophy_league', label: "Ligat Ha'Al" },
+      { slug: 'trophy_cup', label: 'State Cup' },
+      { slug: 'trophy_toto', label: 'Toto Cup' },
+      { slug: 'trophy_super', label: 'Super Cup' },
+    ];
+  }
+  const comps: string[] = [...Object.keys(c.leagues), ...c.cups, ...c.superCups];
+  return comps.map((comp) => ({ slug: slugForTrophyCompetition(country, comp), label: comp }));
+}
 
 /* ──────────────────────────────────────────────────────────────────────────
    HofManagerSheet — CRUD for every Hall-of-Fame category of the active
@@ -71,7 +109,60 @@ export function HofManagerSheet({
   const [editing, setEditing] = React.useState<RawEntry | 'new' | null>(null);
   const [deletingId, setDeletingId] = React.useState<number | null>(null);
   const [deleting, setDeleting] = React.useState(false);
+  const [profilePlayer, setProfilePlayer] = React.useState<EditablePlayer | null>(null);
+  const [profileLoading, setProfileLoading] = React.useState(false);
   const { showToast } = useToast();
+
+  const fetchPlayerRecord = React.useCallback(
+    async (name: string): Promise<EditablePlayer | null> => {
+      const res = await fetch(
+        `/api/players/${encodeURIComponent(name)}/seasons?saveId=${saveId}`,
+      );
+      if (!res.ok) return null;
+      const d = await res.json();
+      if (d?.playerId == null) return null;
+      return {
+        id: d.playerId,
+        name: d.playerName ?? name,
+        position: d.position ?? null,
+        secondary_positions: d.secondary_positions ?? null,
+        retired: d.retired ?? 0,
+        is_youth: d.is_youth ?? 0,
+        birth_date: d.birth_date ?? null,
+        shirt_number: d.shirt_number ?? null,
+      };
+    },
+    [saveId],
+  );
+
+  // Open the full profile editor for a Hall-of-Fame player. HoF entries are
+  // name-only, so resolve the name to a players row — creating a stub via
+  // /api/player-rename if the legend has never appeared in a tracked match
+  // (mirrors how V9's HoF player card persists positions / birth date).
+  const openProfile = React.useCallback(
+    async (name: string) => {
+      if (!name || profileLoading) return;
+      setProfileLoading(true);
+      try {
+        let rec = await fetchPlayerRecord(name);
+        if (!rec) {
+          await fetch('/api/player-rename', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ oldName: name, retired: 0 }),
+          });
+          rec = await fetchPlayerRecord(name);
+        }
+        if (!rec) throw new Error('Could not load this player');
+        setProfilePlayer(rec);
+      } catch (e: any) {
+        showToast({ tone: 'error', message: e.message || 'Could not open profile' });
+      } finally {
+        setProfileLoading(false);
+      }
+    },
+    [fetchPlayerRecord, profileLoading, showToast],
+  );
 
   const refetch = React.useCallback(async () => {
     if (!teamName) return;
@@ -224,6 +315,20 @@ export function HofManagerSheet({
                       </p>
                     </div>
                     <div className="flex items-center gap-1 shrink-0">
+                      {activeCategory !== 'trophy' &&
+                        activeCategory !== 'record' &&
+                        e.player_name && (
+                          <button
+                            type="button"
+                            onClick={() => openProfile(e.player_name!)}
+                            disabled={profileLoading}
+                            aria-label="Edit player profile"
+                            title="Edit player profile (positions, birth date, transfers…)"
+                            className="text-[color:var(--ink-3)] hover:text-[color:var(--ink)] text-xs px-1.5 py-1 disabled:opacity-50"
+                          >
+                            👤
+                          </button>
+                        )}
                       <button
                         type="button"
                         onClick={() => setEditing(e)}
@@ -258,6 +363,20 @@ export function HofManagerSheet({
         title="Delete this entry?"
         description="The Hall-of-Fame row is permanently removed from this club. FM-derived data (from current saves) is still merged automatically and won't be affected."
         confirmLabel={deleting ? 'Deleting…' : 'Delete'}
+      />
+
+      <EditPlayerSheet
+        open={profilePlayer != null}
+        player={profilePlayer}
+        saveId={saveId}
+        activeSeasonId={null}
+        activeSeasonName={null}
+        onClose={() => setProfilePlayer(null)}
+        onUpdated={() => {
+          setProfilePlayer(null);
+          onChanged();
+          refetch();
+        }}
       />
     </>
   );
@@ -327,11 +446,23 @@ function EntryForm({
   const isRecord = category === 'record';
   const isPlayer = !isTrophy && !isRecord;
   const isEdit = initial !== null;
+  // New trophies are picked from the club's country-specific list (V9 parity);
+  // editing an existing trophy keeps its original slug + free-text name.
+  const trophyOptions = React.useMemo(
+    () => getAvailableTrophiesForCountry(TEAM_COUNTRY_MAP[teamName]),
+    [teamName],
+  );
+  const useTrophyDropdown = isTrophy && !isEdit;
+  const [trophySlug, setTrophySlug] = React.useState<string>(
+    initial?.category ?? trophyOptions[0]?.slug ?? 'trophy_league',
+  );
   const [playerName, setPlayerName] = React.useState(
     initial?.player_name ?? '',
   );
   // Holds the trophy name (trophy) or the record description (record).
-  const [valueText, setValueText] = React.useState(initial?.value ?? '');
+  const [valueText, setValueText] = React.useState(
+    initial?.value ?? (useTrophyDropdown ? (trophyOptions[0]?.label ?? '') : ''),
+  );
   const [numericValue, setNumericValue] = React.useState(
     initial?.numeric_value != null && Number(initial.numeric_value) > 0
       ? String(initial.numeric_value)
@@ -386,7 +517,7 @@ function EntryForm({
         }
       } else {
         const slug = isTrophy
-          ? `trophy_${value.toLowerCase().replace(/\s+/g, '_')}`
+          ? trophySlug
           : category;
         body.category = slug;
         const res = await fetch(
@@ -423,6 +554,26 @@ function EntryForm({
             className="w-full bg-[#0c0c14] border border-[#1f2030] rounded-md px-3 py-2 text-sm text-[color:var(--ink)] focus:outline-none focus:border-[#2a2a3a]"
           />
         </section>
+      ) : useTrophyDropdown ? (
+        <section className="space-y-1.5">
+          <LabelTiny>Trophy type</LabelTiny>
+          <select
+            value={trophySlug}
+            onChange={(e) => {
+              const slug = e.target.value;
+              setTrophySlug(slug);
+              const opt = trophyOptions.find((o) => o.slug === slug);
+              if (opt) setValueText(opt.label);
+            }}
+            className="w-full bg-[#0c0c14] border border-[#1f2030] rounded-md px-3 py-2 text-sm text-[color:var(--ink)] focus:outline-none focus:border-[#2a2a3a]"
+          >
+            {trophyOptions.map((o) => (
+              <option key={o.slug} value={o.slug}>
+                {o.label}
+              </option>
+            ))}
+          </select>
+        </section>
       ) : (
         <section className="space-y-1.5">
           <LabelTiny>{isTrophy ? 'Trophy name' : 'Record description'}</LabelTiny>
@@ -435,8 +586,7 @@ function EntryForm({
           />
           {isTrophy && (
             <p className="text-[10px] text-[color:var(--ink-3)]">
-              New trophies are slugged as <code>trophy_&lt;name&gt;</code>.
-              Editing an existing trophy keeps the original slug.
+              Editing an existing trophy keeps its original slug.
             </p>
           )}
         </section>
