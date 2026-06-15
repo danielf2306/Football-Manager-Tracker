@@ -72,7 +72,6 @@ function mapFmPosition(raw: string | null | undefined): string | null {
 // Hebrew → English translation maps (used in import and as safety net)
 const COMPETITION_NAME_MAP: Record<string, string> = {
   'ליגת העל': "Ligat Ha'Al",
-  'Premier League': "Ligat Ha'Al",
   'גביע המדינה': 'State Cup',
   'גביע הטוטו': 'Toto Cup',
   'ליגת האלופות': 'Champions League',

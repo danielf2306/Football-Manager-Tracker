@@ -331,12 +331,12 @@ const SQLITE_SCHEMA = `
 
   CREATE TABLE IF NOT EXISTS season_trophies (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
-    season_id INTEGER NOT NULL,
+    season_id INTEGER,
     competition TEXT NOT NULL,
     result TEXT NOT NULL,
     details TEXT,
-    FOREIGN KEY (season_id) REFERENCES seasons (id),
-    UNIQUE(season_id, competition)
+    season_label TEXT,
+    FOREIGN KEY (season_id) REFERENCES seasons (id)
   );
 
   CREATE TABLE IF NOT EXISTS preferences (
@@ -1316,7 +1316,6 @@ const VENUE_MIGRATIONS: [string, string][] = [
 
 const COMPETITION_MIGRATIONS: [string, string][] = [
   ['ליגת העל', "Ligat Ha'Al"],
-  ['Premier League', "Ligat Ha'Al"],
   ['גביע המדינה', 'State Cup'],
   ['גביע הטוטו', 'Toto Cup'],
   ['ליגת האלופות', 'Champions League'],
@@ -1888,9 +1887,6 @@ async function runDataMigrations(db: Db): Promise<void> {
     } catch (e: any) { /* ignore */ }
     try {
       await db.run('UPDATE seasons SET league_name = ? WHERE league_name = ?', to, from);
-    } catch (e: any) { /* ignore */ }
-    try {
-      await db.run('UPDATE league_table_snapshots SET competition = ? WHERE competition = ?', to, from);
     } catch (e: any) { /* ignore */ }
     try {
       await db.run('UPDATE OR IGNORE season_league_qualifications SET competition = ? WHERE competition = ?', to, from);
