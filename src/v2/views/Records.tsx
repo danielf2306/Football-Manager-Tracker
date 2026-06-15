@@ -80,10 +80,42 @@ type ClubRecord = {
   isFromFm?: boolean;
 };
 
+type LegendItem = {
+  name: string;
+  detail: string | null;
+  shirtNumber: number | null;
+  goals: number;
+  assists: number;
+  apps: number;
+};
+
 type HofResponse = {
   ageRecords?: AgeRecord[];
   records?: ClubRecord[];
+  legends?: LegendItem[];
+  topScorers?: { name: string; goals: number; shirtNumber: number | null }[];
+  topAssisters?: { name: string; assists: number; shirtNumber: number | null }[];
+  mostAppearances?: { name: string; apps: number; shirtNumber: number | null }[];
+  playerBirthDateMap?: Record<string, string>;
 };
+
+// Per-player stat totals used by the Milestones + Golden-generation sections.
+type StatTotals = { goals: number; assists: number; apps: number; shirt: number | null };
+function buildTotals(hof: HofResponse | null | undefined): Map<string, StatTotals> {
+  const map = new Map<string, StatTotals>();
+  const get = (name: string) =>
+    map.get(name) ?? { goals: 0, assists: 0, apps: 0, shirt: null as number | null };
+  for (const s of hof?.topScorers ?? []) {
+    const r = get(s.name); r.goals = s.goals; if (s.shirtNumber != null) r.shirt = s.shirtNumber; map.set(s.name, r);
+  }
+  for (const s of hof?.topAssisters ?? []) {
+    const r = get(s.name); r.assists = s.assists; if (s.shirtNumber != null) r.shirt = s.shirtNumber; map.set(s.name, r);
+  }
+  for (const s of hof?.mostAppearances ?? []) {
+    const r = get(s.name); r.apps = s.apps; if (s.shirtNumber != null) r.shirt = s.shirtNumber; map.set(s.name, r);
+  }
+  return map;
+}
 
 export type RecordsProps = {
   saveId: number;
@@ -142,6 +174,9 @@ export function Records({ saveId, teamName }: RecordsProps) {
       winRate={winRate}
       ageRecords={hof?.ageRecords ?? null}
       clubRecords={(hof?.records ?? []).filter((r) => !r.isFromFm)}
+      legends={hof?.legends ?? []}
+      totals={buildTotals(hof)}
+      birthDates={hof?.playerBirthDateMap ?? {}}
       onHofChanged={refetchHof}
     />
   );
@@ -150,6 +185,9 @@ export function Records({ saveId, teamName }: RecordsProps) {
 const RECORDS_SECTION_IDS = [
   'trophies',
   'players',
+  'legends',
+  'milestones',
+  'goldenGen',
   'records',
   'clubRecords',
   'ageRecords',
@@ -165,6 +203,9 @@ function RecordsBody({
   winRate,
   ageRecords,
   clubRecords,
+  legends,
+  totals,
+  birthDates,
   onHofChanged,
 }: {
   teamName: string | null;
@@ -175,6 +216,9 @@ function RecordsBody({
   winRate: number;
   ageRecords: AgeRecord[] | null;
   clubRecords: ClubRecord[];
+  legends: LegendItem[];
+  totals: Map<string, StatTotals>;
+  birthDates: Record<string, string>;
   onHofChanged: () => void;
 }) {
   const group = useCollapseGroup('records', RECORDS_SECTION_IDS);
@@ -225,6 +269,43 @@ function RecordsBody({
       >
         <SignaturePlayers players={comparison.players} />
       </CollapsibleSection>
+
+      {legends.length > 0 && (
+        <CollapsibleSection
+          title="Club legends"
+          meta={`${legends.length}`}
+          open={group.isOpen('legends')}
+          onToggle={() => group.toggle('legends')}
+        >
+          <LegendsShowcase legends={legends} />
+        </CollapsibleSection>
+      )}
+
+      {totals.size > 0 && (
+        <CollapsibleSection
+          title="Milestones"
+          meta="club thresholds"
+          open={group.isOpen('milestones')}
+          onToggle={() => group.toggle('milestones')}
+        >
+          <MilestonesSection totals={totals} />
+        </CollapsibleSection>
+      )}
+
+      {(() => {
+        const cohorts = buildGoldenGen(totals, birthDates);
+        if (cohorts.length === 0) return null;
+        return (
+          <CollapsibleSection
+            title="Golden generation"
+            meta="by birth year"
+            open={group.isOpen('goldenGen')}
+            onToggle={() => group.toggle('goldenGen')}
+          >
+            <GoldenGenSection cohorts={cohorts} />
+          </CollapsibleSection>
+        );
+      })()}
 
       <CollapsibleSection
         title="Records"
@@ -624,6 +705,173 @@ function ClubRecordsList({ records }: { records: ClubRecord[] }) {
         ))}
       </ul>
     </KpiTile>
+  );
+}
+
+/* ─── Club legends ────────────────────────────────────────────────────── */
+
+function LegendsShowcase({ legends }: { legends: LegendItem[] }) {
+  const sorted = [...legends].sort((a, b) => b.goals + b.assists - (a.goals + a.assists));
+  return (
+    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+      {sorted.map((l) => (
+        <div key={l.name} className="rounded-xl border border-amber-500/25 bg-amber-500/[0.06] p-3">
+          <div className="flex items-center gap-2">
+            <span className="shrink-0 w-7 h-7 rounded-md bg-amber-500/15 text-amber-300 text-xs font-bold flex items-center justify-center tabular-nums">
+              {l.shirtNumber != null ? l.shirtNumber : '★'}
+            </span>
+            <p className="text-sm font-semibold text-[color:var(--ink)] truncate">{l.name}</p>
+          </div>
+          <p className="text-[11px] text-[color:var(--ink-2)] mt-2 tabular-nums">
+            {l.goals > 0 && <span className="team-text font-bold">{l.goals}G </span>}
+            {l.assists > 0 && <span>{l.assists}A </span>}
+            {l.apps > 0 && <span className="text-[color:var(--ink-3)]">{l.apps} apps</span>}
+          </p>
+          {l.detail && <p className="text-[10px] text-[color:var(--ink-3)] mt-1 line-clamp-2">{l.detail}</p>}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/* ─── Milestones ──────────────────────────────────────────────────────── */
+
+const MILESTONE_DEFS = [
+  { id: 'goals' as const, label: 'Goals', thresholds: [25, 50, 100, 150, 200, 300, 400, 500] },
+  { id: 'assists' as const, label: 'Assists', thresholds: [25, 50, 75, 100, 150, 200, 300] },
+  { id: 'apps' as const, label: 'Apps', thresholds: [50, 100, 150, 200, 250, 300, 400, 500] },
+  { id: 'contributions' as const, label: 'G+A', thresholds: [50, 100, 150, 200, 300, 400, 500] },
+];
+type MilestoneCat = (typeof MILESTONE_DEFS)[number]['id'];
+
+function MilestonesSection({ totals }: { totals: Map<string, StatTotals> }) {
+  const [cat, setCat] = React.useState<MilestoneCat>('goals');
+  const def = MILESTONE_DEFS.find((d) => d.id === cat)!;
+  const valueOf = (t: StatTotals) =>
+    cat === 'goals' ? t.goals : cat === 'assists' ? t.assists : cat === 'apps' ? t.apps : t.goals + t.assists;
+  const min = def.thresholds[0];
+  const rows = [...totals.entries()]
+    .map(([name, t]) => ({ name, value: valueOf(t) }))
+    .filter((r) => r.value >= min)
+    .sort((a, b) => b.value - a.value);
+  const clubOf = (v: number) => {
+    let c = 0;
+    for (const th of def.thresholds) if (v >= th) c = th;
+    return c;
+  };
+  const medals = ['🥇', '🥈', '🥉'];
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap gap-1.5">
+        {MILESTONE_DEFS.map((d) => (
+          <button
+            key={d.id}
+            type="button"
+            onClick={() => setCat(d.id)}
+            className={
+              'px-2.5 py-1 rounded-md text-[10px] uppercase tracking-widest font-semibold border ' +
+              (cat === d.id
+                ? 'team-bg-soft team-text team-border'
+                : 'bg-[#0a0a15] border-[#1f2030] text-[color:var(--ink-2)] hover:text-[color:var(--ink)]')
+            }
+          >
+            {d.label}
+          </button>
+        ))}
+      </div>
+      {rows.length === 0 ? (
+        <KpiTile>
+          <p className="text-xs text-[color:var(--ink-3)] text-center py-3">
+            No-one in the {min}+ {def.label.toLowerCase()} club yet.
+          </p>
+        </KpiTile>
+      ) : (
+        <KpiTile noPadding className="overflow-hidden">
+          <ul className="divide-y divide-[#1f2030]">
+            {rows.slice(0, 12).map((r, i) => (
+              <li key={r.name} className="flex items-center gap-3 px-3 py-2.5">
+                <span className="w-6 text-center text-sm">
+                  {i < 3 ? medals[i] : <span className="text-[11px] text-[color:var(--ink-3)] tabular-nums">{i + 1}</span>}
+                </span>
+                <p className="flex-1 min-w-0 text-sm text-[color:var(--ink)] font-semibold truncate">{r.name}</p>
+                <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-300 font-bold tabular-nums shrink-0">
+                  {clubOf(r.value)}+ club
+                </span>
+                <span className="text-sm font-bold tabular-nums team-text w-10 text-right shrink-0">{r.value}</span>
+              </li>
+            ))}
+          </ul>
+        </KpiTile>
+      )}
+    </div>
+  );
+}
+
+/* ─── Golden generation ───────────────────────────────────────────────── */
+
+type Cohort = {
+  year: number;
+  players: { name: string; goals: number; assists: number }[];
+  contributions: number;
+  best: boolean;
+};
+
+function buildGoldenGen(
+  totals: Map<string, StatTotals>,
+  birthDates: Record<string, string>,
+): Cohort[] {
+  const byYear = new Map<number, { name: string; goals: number; assists: number }[]>();
+  for (const [name, bd] of Object.entries(birthDates)) {
+    const year = parseInt(String(bd).slice(0, 4), 10);
+    if (!year || Number.isNaN(year)) continue;
+    const t = totals.get(name);
+    if (!t || t.goals + t.assists + t.apps === 0) continue;
+    const arr = byYear.get(year) ?? [];
+    arr.push({ name, goals: t.goals, assists: t.assists });
+    byYear.set(year, arr);
+  }
+  const cohorts: Cohort[] = [...byYear.entries()]
+    .filter(([, players]) => players.length >= 2)
+    .map(([year, players]) => ({
+      year,
+      players: players.sort((a, b) => b.goals + b.assists - (a.goals + a.assists)),
+      contributions: players.reduce((s, p) => s + p.goals + p.assists, 0),
+      best: false,
+    }))
+    .sort((a, b) => a.year - b.year);
+  if (cohorts.length > 0) {
+    const top = cohorts.reduce((m, c) => (c.contributions > m.contributions ? c : m), cohorts[0]);
+    top.best = true;
+  }
+  return cohorts;
+}
+
+function GoldenGenSection({ cohorts }: { cohorts: Cohort[] }) {
+  return (
+    <div className="space-y-2">
+      {cohorts.map((c) => (
+        <KpiTile key={c.year}>
+          <div className="flex items-center justify-between mb-1.5">
+            <p className="text-sm font-bold text-[color:var(--ink)]">
+              {c.best && '👑 '}Class of {c.year}
+            </p>
+            <span className="text-[10px] text-[color:var(--ink-3)] tabular-nums">
+              {c.players.length} players · {c.contributions} G+A
+            </span>
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {c.players.map((p) => (
+              <span
+                key={p.name}
+                className="text-[11px] px-2 py-0.5 rounded-full bg-[#12121c] border border-[#1f2030] text-[color:var(--ink-2)]"
+              >
+                {p.name} <span className="team-text font-bold tabular-nums">{p.goals}G</span> {p.assists}A
+              </span>
+            ))}
+          </div>
+        </KpiTile>
+      ))}
+    </div>
   );
 }
 
