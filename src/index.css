@@ -190,6 +190,13 @@ body::before {
   color: #ffffff !important;
 }
 
+/* Some cards stay dark in BOTH themes (e.g. the stadium "home ground" hero,
+   whose background is a fixed dark gradient). Text on them must stay light
+   even under the light-theme .text-white override above — .text-on-dark is
+   the explicit opt-out for those surfaces. */
+.text-on-dark { color: #ffffff; }
+[data-theme="light"] .text-on-dark { color: #ffffff !important; }
+
 /* Dividers */
 [data-theme="light"] .divide-gray-800 > :not([hidden]) ~ :not([hidden]) { border-color: var(--divide-color) !important; }
 [data-theme="light"] .divide-gray-800\/50 > :not([hidden]) ~ :not([hidden]) { border-color: var(--divide-color) !important; }

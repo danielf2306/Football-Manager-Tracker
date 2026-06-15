@@ -62,7 +62,7 @@ export function MissingDataBadge({
         className="shrink-0 relative w-8 h-8 md:w-9 md:h-9 rounded-lg bg-rose-500/10 border border-rose-500/40 text-rose-300 hover:text-[color:var(--ink)] hover:bg-rose-500/20 flex items-center justify-center font-bold"
       >
         !
-        <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-[var(--neg)] text-white text-[9px] font-bold flex items-center justify-center tabular-nums">
+        <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-[var(--neg)] text-on-dark text-[9px] font-bold flex items-center justify-center tabular-nums">
           {players.length > 99 ? '99+' : players.length}
         </span>
       </button>
