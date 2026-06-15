@@ -8,6 +8,7 @@ import {
 } from '../components/CollapsibleSection';
 import { useCollapseGroup } from '../hooks/useCollapseGroup';
 import { HofManagerSheet } from './HofManagerSheet';
+import { PlayerProfileSheet } from './PlayerProfileSheet';
 
 /* ──────────────────────────────────────────────────────────────────────────
    Records — the all-time view of a save. Career hero, trophy cabinet,
@@ -229,6 +230,10 @@ function RecordsBody({
 }) {
   const group = useCollapseGroup('records', RECORDS_SECTION_IDS);
   const [hofOpen, setHofOpen] = React.useState(false);
+  const [profileName, setProfileName] = React.useState<string | null>(null);
+  const openProfile = (name: string | null) => {
+    if (name) setProfileName(name);
+  };
 
   return (
     <div className="max-w-6xl mx-auto px-3 md:px-6 py-4 md:py-6 space-y-4 md:space-y-5">
@@ -283,7 +288,7 @@ function RecordsBody({
           open={group.isOpen('legends')}
           onToggle={() => group.toggle('legends')}
         >
-          <LegendsShowcase legends={legends} />
+          <LegendsShowcase legends={legends} onSelect={openProfile} />
         </CollapsibleSection>
       )}
 
@@ -294,7 +299,7 @@ function RecordsBody({
           open={group.isOpen('milestones')}
           onToggle={() => group.toggle('milestones')}
         >
-          <MilestonesSection totals={totals} />
+          <MilestonesSection totals={totals} onSelect={openProfile} />
         </CollapsibleSection>
       )}
 
@@ -308,7 +313,7 @@ function RecordsBody({
             open={group.isOpen('goldenGen')}
             onToggle={() => group.toggle('goldenGen')}
           >
-            <GoldenGenSection cohorts={cohorts} />
+            <GoldenGenSection cohorts={cohorts} onSelect={openProfile} />
           </CollapsibleSection>
         );
       })()}
@@ -328,7 +333,7 @@ function RecordsBody({
           open={group.isOpen('clubRecords')}
           onToggle={() => group.toggle('clubRecords')}
         >
-          <ClubRecordsList records={clubRecords} />
+          <ClubRecordsList records={clubRecords} onSelect={openProfile} />
         </CollapsibleSection>
       )}
 
@@ -339,7 +344,7 @@ function RecordsBody({
           open={group.isOpen('ageRecords')}
           onToggle={() => group.toggle('ageRecords')}
         >
-          <AgeRecordsList records={ageRecords} />
+          <AgeRecordsList records={ageRecords} onSelect={openProfile} />
         </CollapsibleSection>
       )}
 
@@ -360,6 +365,13 @@ function RecordsBody({
           onChanged={onHofChanged}
         />
       )}
+
+      <PlayerProfileSheet
+        player={profileName ? { name: profileName, position: null } : null}
+        saveId={saveId}
+        onClose={() => setProfileName(null)}
+        onPlayerUpdated={onHofChanged}
+      />
     </div>
   );
 }
@@ -656,7 +668,13 @@ function ordinalize(n: number): string {
 
 /* ─── Age records ─────────────────────────────────────────────────────── */
 
-function AgeRecordsList({ records }: { records: AgeRecord[] }) {
+function AgeRecordsList({
+  records,
+  onSelect,
+}: {
+  records: AgeRecord[];
+  onSelect: (name: string | null) => void;
+}) {
   const iconFor = (label: string): string => {
     const l = label.toLowerCase();
     if (l.includes('youngest scorer')) return '👶';
@@ -668,47 +686,79 @@ function AgeRecordsList({ records }: { records: AgeRecord[] }) {
   return (
     <KpiTile noPadding className="overflow-hidden">
       <ul className="divide-y divide-[#1f2030]">
-        {records.map((r) => (
-          <li key={r.label} className="flex items-center gap-3 px-3 py-3">
-            <span className="text-xl">{iconFor(r.label)}</span>
-            <div className="flex-1 min-w-0">
-              <p className="text-[10px] uppercase tracking-wider text-[color:var(--ink-3)]">
-                {r.label}
-              </p>
-              <p className="text-sm text-[color:var(--ink)] font-semibold truncate">{r.detail}</p>
-            </div>
-            <span className="text-sm font-bold tabular-nums team-text shrink-0">
-              {Number(r.value).toFixed(1)} yrs
-            </span>
-          </li>
-        ))}
+        {records.map((r) => {
+          const inner = (
+            <>
+              <span className="text-xl">{iconFor(r.label)}</span>
+              <div className="flex-1 min-w-0">
+                <p className="text-[10px] uppercase tracking-wider text-[color:var(--ink-3)]">{r.label}</p>
+                <p className="text-sm text-[color:var(--ink)] font-semibold truncate">{r.detail}</p>
+              </div>
+              <span className="text-sm font-bold tabular-nums team-text shrink-0">
+                {Number(r.value).toFixed(1)} yrs
+              </span>
+            </>
+          );
+          return r.player ? (
+            <li key={r.label}>
+              <button
+                type="button"
+                onClick={() => onSelect(r.player)}
+                className="w-full flex items-center gap-3 px-3 py-3 text-left hover:bg-white/[0.02] transition-colors"
+              >
+                {inner}
+              </button>
+            </li>
+          ) : (
+            <li key={r.label} className="flex items-center gap-3 px-3 py-3">{inner}</li>
+          );
+        })}
       </ul>
     </KpiTile>
   );
 }
 
-function ClubRecordsList({ records }: { records: ClubRecord[] }) {
+function ClubRecordsList({
+  records,
+  onSelect,
+}: {
+  records: ClubRecord[];
+  onSelect: (name: string | null) => void;
+}) {
   return (
     <KpiTile noPadding className="overflow-hidden">
       <ul className="divide-y divide-[#1f2030]">
-        {records.map((r, i) => (
-          <li key={`${r.label}-${i}`} className="flex items-center gap-3 px-3 py-3">
-            <span className="text-xl">🏅</span>
-            <div className="flex-1 min-w-0">
-              <p className="text-sm text-[color:var(--ink)] font-semibold truncate">{r.label}</p>
-              {(r.detail || r.player) && (
-                <p className="text-[10px] uppercase tracking-wider text-[color:var(--ink-3)] truncate">
-                  {[r.player, r.detail].filter(Boolean).join(' · ')}
-                </p>
+        {records.map((r, i) => {
+          const inner = (
+            <>
+              <span className="text-xl">🏅</span>
+              <div className="flex-1 min-w-0">
+                <p className="text-sm text-[color:var(--ink)] font-semibold truncate">{r.label}</p>
+                {(r.detail || r.player) && (
+                  <p className="text-[10px] uppercase tracking-wider text-[color:var(--ink-3)] truncate">
+                    {[r.player, r.detail].filter(Boolean).join(' · ')}
+                  </p>
+                )}
+              </div>
+              {r.value != null && Number(r.value) !== 0 && (
+                <span className="text-base font-bold tabular-nums team-text shrink-0">{Number(r.value)}</span>
               )}
-            </div>
-            {r.value != null && Number(r.value) !== 0 && (
-              <span className="text-base font-bold tabular-nums team-text shrink-0">
-                {Number(r.value)}
-              </span>
-            )}
-          </li>
-        ))}
+            </>
+          );
+          return r.player ? (
+            <li key={`${r.label}-${i}`}>
+              <button
+                type="button"
+                onClick={() => onSelect(r.player)}
+                className="w-full flex items-center gap-3 px-3 py-3 text-left hover:bg-white/[0.02] transition-colors"
+              >
+                {inner}
+              </button>
+            </li>
+          ) : (
+            <li key={`${r.label}-${i}`} className="flex items-center gap-3 px-3 py-3">{inner}</li>
+          );
+        })}
       </ul>
     </KpiTile>
   );
@@ -716,12 +766,23 @@ function ClubRecordsList({ records }: { records: ClubRecord[] }) {
 
 /* ─── Club legends ────────────────────────────────────────────────────── */
 
-function LegendsShowcase({ legends }: { legends: LegendItem[] }) {
+function LegendsShowcase({
+  legends,
+  onSelect,
+}: {
+  legends: LegendItem[];
+  onSelect: (name: string | null) => void;
+}) {
   const sorted = [...legends].sort((a, b) => b.goals + b.assists - (a.goals + a.assists));
   return (
     <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
       {sorted.map((l) => (
-        <div key={l.name} className="rounded-xl border border-amber-500/25 bg-amber-500/[0.06] p-3">
+        <button
+          key={l.name}
+          type="button"
+          onClick={() => onSelect(l.name)}
+          className="text-left rounded-xl border border-amber-500/25 bg-amber-500/[0.06] p-3 hover:border-amber-500/50 transition-colors"
+        >
           <div className="flex items-center gap-2">
             <span className="shrink-0 w-7 h-7 rounded-md bg-amber-500/15 text-amber-300 text-xs font-bold flex items-center justify-center tabular-nums">
               {l.shirtNumber != null ? l.shirtNumber : '★'}
@@ -734,7 +795,7 @@ function LegendsShowcase({ legends }: { legends: LegendItem[] }) {
             {l.apps > 0 && <span className="text-[color:var(--ink-3)]">{l.apps} apps</span>}
           </p>
           {l.detail && <p className="text-[10px] text-[color:var(--ink-3)] mt-1 line-clamp-2">{l.detail}</p>}
-        </div>
+        </button>
       ))}
     </div>
   );
@@ -750,7 +811,13 @@ const MILESTONE_DEFS = [
 ];
 type MilestoneCat = (typeof MILESTONE_DEFS)[number]['id'];
 
-function MilestonesSection({ totals }: { totals: Map<string, StatTotals> }) {
+function MilestonesSection({
+  totals,
+  onSelect,
+}: {
+  totals: Map<string, StatTotals>;
+  onSelect: (name: string | null) => void;
+}) {
   const [cat, setCat] = React.useState<MilestoneCat>('goals');
   const def = MILESTONE_DEFS.find((d) => d.id === cat)!;
   const valueOf = (t: StatTotals) =>
@@ -795,15 +862,21 @@ function MilestonesSection({ totals }: { totals: Map<string, StatTotals> }) {
         <KpiTile noPadding className="overflow-hidden">
           <ul className="divide-y divide-[#1f2030]">
             {rows.slice(0, 12).map((r, i) => (
-              <li key={r.name} className="flex items-center gap-3 px-3 py-2.5">
-                <span className="w-6 text-center text-sm">
-                  {i < 3 ? medals[i] : <span className="text-[11px] text-[color:var(--ink-3)] tabular-nums">{i + 1}</span>}
-                </span>
-                <p className="flex-1 min-w-0 text-sm text-[color:var(--ink)] font-semibold truncate">{r.name}</p>
-                <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-300 font-bold tabular-nums shrink-0">
-                  {clubOf(r.value)}+ club
-                </span>
-                <span className="text-sm font-bold tabular-nums team-text w-10 text-right shrink-0">{r.value}</span>
+              <li key={r.name}>
+                <button
+                  type="button"
+                  onClick={() => onSelect(r.name)}
+                  className="w-full flex items-center gap-3 px-3 py-2.5 text-left hover:bg-white/[0.02] transition-colors"
+                >
+                  <span className="w-6 text-center text-sm">
+                    {i < 3 ? medals[i] : <span className="text-[11px] text-[color:var(--ink-3)] tabular-nums">{i + 1}</span>}
+                  </span>
+                  <p className="flex-1 min-w-0 text-sm text-[color:var(--ink)] font-semibold truncate">{r.name}</p>
+                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-300 font-bold tabular-nums shrink-0">
+                    {clubOf(r.value)}+ club
+                  </span>
+                  <span className="text-sm font-bold tabular-nums team-text w-10 text-right shrink-0">{r.value}</span>
+                </button>
               </li>
             ))}
           </ul>
@@ -852,7 +925,13 @@ function buildGoldenGen(
   return cohorts;
 }
 
-function GoldenGenSection({ cohorts }: { cohorts: Cohort[] }) {
+function GoldenGenSection({
+  cohorts,
+  onSelect,
+}: {
+  cohorts: Cohort[];
+  onSelect: (name: string | null) => void;
+}) {
   return (
     <div className="space-y-2">
       {cohorts.map((c) => (
@@ -867,12 +946,14 @@ function GoldenGenSection({ cohorts }: { cohorts: Cohort[] }) {
           </div>
           <div className="flex flex-wrap gap-1.5">
             {c.players.map((p) => (
-              <span
+              <button
                 key={p.name}
-                className="text-[11px] px-2 py-0.5 rounded-full bg-[#12121c] border border-[#1f2030] text-[color:var(--ink-2)]"
+                type="button"
+                onClick={() => onSelect(p.name)}
+                className="text-[11px] px-2 py-0.5 rounded-full bg-[#12121c] border border-[#1f2030] text-[color:var(--ink-2)] hover:text-[color:var(--ink)] hover:border-[#2a2a3a] transition-colors"
               >
                 {p.name} <span className="team-text font-bold tabular-nums">{p.goals}G</span> {p.assists}A
-              </span>
+              </button>
             ))}
           </div>
         </KpiTile>
