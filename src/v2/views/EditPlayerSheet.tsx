@@ -51,6 +51,10 @@ export type EditablePlayer = {
   is_youth?: number;
   birth_date: string | null;
   shirt_number: number | null;
+  /** Real-world Hall-of-Fame totals (added on top of FM stats). */
+  realWorld?: { goals: number; assists: number; apps: number };
+  is_legend?: number;
+  legend_entry_id?: number | null;
 };
 
 export type EditPlayerSheetProps = {
@@ -58,6 +62,9 @@ export type EditPlayerSheetProps = {
   player: EditablePlayer | null;
   /** Active save — scopes the transfer ledger to this save. */
   saveId: number;
+  /** Active club — when set, the Hall-of-Fame editing block (real-world
+   *  goals/assists/apps + legend) is shown and written to this team. */
+  teamName?: string | null;
   /** Active season — required for the "Reset this season" action. */
   activeSeasonId: number | null;
   activeSeasonName: string | null;
@@ -128,6 +135,7 @@ export function EditPlayerSheet({
   open,
   player,
   saveId,
+  teamName = null,
   activeSeasonId,
   activeSeasonName,
   onClose,
@@ -137,6 +145,11 @@ export function EditPlayerSheet({
   const [position, setPosition] = React.useState('');
   const [secondaries, setSecondaries] = React.useState<string[]>([]);
   const [retired, setRetired] = React.useState(false);
+  // Hall-of-Fame real-world totals + legend (only used when teamName is set).
+  const [rwGoals, setRwGoals] = React.useState('');
+  const [rwAssists, setRwAssists] = React.useState('');
+  const [rwApps, setRwApps] = React.useState('');
+  const [isLegend, setIsLegend] = React.useState(false);
   const [isYouth, setIsYouth] = React.useState(false);
   const [birthDate, setBirthDate] = React.useState('');
   const [shirtNumber, setShirtNumber] = React.useState('');
@@ -296,6 +309,10 @@ export function EditPlayerSheet({
       setIsYouth(player.is_youth === 1);
       setBirthDate(player.birth_date ?? '');
       setShirtNumber(player.shirt_number != null ? String(player.shirt_number) : '');
+      setRwGoals(player.realWorld && player.realWorld.goals > 0 ? String(player.realWorld.goals) : '');
+      setRwAssists(player.realWorld && player.realWorld.assists > 0 ? String(player.realWorld.assists) : '');
+      setRwApps(player.realWorld && player.realWorld.apps > 0 ? String(player.realWorld.apps) : '');
+      setIsLegend(player.is_legend === 1);
       setError(null);
       setConflict(null);
       setSaving(false);
@@ -368,6 +385,45 @@ export function EditPlayerSheet({
         throw new Error(j.error || `HTTP ${res.status}`);
       }
       const json = await res.json().catch(() => ({} as any));
+
+      // Hall-of-Fame real-world stats + legend (only in a club context). Only
+      // touch a category when it's non-zero now or was non-zero before, so
+      // editing an ordinary squad player never seeds empty HoF rows.
+      if (teamName) {
+        const finalName = name.trim() || player.name;
+        const shirt = shirtNumber.trim() ? Number(shirtNumber) : null;
+        const stats: Array<[string, number, number]> = [
+          ['top_scorer', Number(rwGoals) || 0, player.realWorld?.goals ?? 0],
+          ['top_assister', Number(rwAssists) || 0, player.realWorld?.assists ?? 0],
+          ['most_appearances', Number(rwApps) || 0, player.realWorld?.apps ?? 0],
+        ];
+        for (const [category, val, initial] of stats) {
+          if (val > 0 || initial > 0) {
+            await fetch(`/api/hall-of-fame/${encodeURIComponent(teamName)}`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                category, playerName: finalName, value: finalName,
+                numericValue: val, detail: null, shirtNumber: shirt, isFromFm: false,
+              }),
+            }).catch(() => {});
+          }
+        }
+        const wasLegend = player.is_legend === 1;
+        if (isLegend && !wasLegend) {
+          await fetch(`/api/hall-of-fame/${encodeURIComponent(teamName)}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              category: 'legend', playerName: finalName, value: 'Club Legend',
+              numericValue: 0, detail: null, shirtNumber: shirt, isFromFm: false,
+            }),
+          }).catch(() => {});
+        } else if (!isLegend && wasLegend && player.legend_entry_id != null) {
+          await fetch(`/api/hall-of-fame/${player.legend_entry_id}`, { method: 'DELETE' }).catch(() => {});
+        }
+      }
+
       onUpdated({
         merged: !!json.merged,
         targetId: json.targetId ?? player.id,
@@ -573,6 +629,62 @@ export function EditPlayerSheet({
                 />
               </label>
             </section>
+
+            {teamName && (
+              <section className="space-y-2">
+                <LabelTiny>Hall of Fame</LabelTiny>
+                <div className="grid grid-cols-3 gap-2">
+                  <div className="space-y-1.5">
+                    <p className="text-[10px] uppercase tracking-widest text-[color:var(--ink-3)] font-semibold">Goals</p>
+                    <input
+                      type="number"
+                      min={0}
+                      value={rwGoals}
+                      onChange={(e) => setRwGoals(e.target.value)}
+                      placeholder="0"
+                      className="w-full bg-[#0c0c14] border border-[#1f2030] rounded-md px-3 py-2 text-sm text-[color:var(--ink)] tabular-nums focus:outline-none focus:border-[#2a2a3a]"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <p className="text-[10px] uppercase tracking-widest text-[color:var(--ink-3)] font-semibold">Assists</p>
+                    <input
+                      type="number"
+                      min={0}
+                      value={rwAssists}
+                      onChange={(e) => setRwAssists(e.target.value)}
+                      placeholder="0"
+                      className="w-full bg-[#0c0c14] border border-[#1f2030] rounded-md px-3 py-2 text-sm text-[color:var(--ink)] tabular-nums focus:outline-none focus:border-[#2a2a3a]"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <p className="text-[10px] uppercase tracking-widest text-[color:var(--ink-3)] font-semibold">Apps</p>
+                    <input
+                      type="number"
+                      min={0}
+                      value={rwApps}
+                      onChange={(e) => setRwApps(e.target.value)}
+                      placeholder="0"
+                      className="w-full bg-[#0c0c14] border border-[#1f2030] rounded-md px-3 py-2 text-sm text-[color:var(--ink)] tabular-nums focus:outline-none focus:border-[#2a2a3a]"
+                    />
+                  </div>
+                </div>
+                <p className="text-[10px] text-[color:var(--ink-3)]">
+                  Real-world totals — FM stats from this save are added on top.
+                </p>
+                <label className="flex items-center justify-between gap-3 bg-[#0c0c14] border border-[#1f2030] rounded-md px-3 py-2.5 cursor-pointer">
+                  <div>
+                    <p className="text-sm text-[color:var(--ink)] font-semibold">⭐ Club legend</p>
+                    <p className="text-[11px] text-[color:var(--ink-3)]">Show in the club's legends showcase.</p>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={isLegend}
+                    onChange={(e) => setIsLegend(e.target.checked)}
+                    className="w-4 h-4 accent-current"
+                  />
+                </label>
+              </section>
+            )}
 
             <section className="space-y-2">
               <LabelTiny>Transfers</LabelTiny>

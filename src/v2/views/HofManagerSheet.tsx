@@ -198,6 +198,9 @@ export function HofManagerSheet({
         is_youth: d.is_youth ?? 0,
         birth_date: d.birth_date ?? null,
         shirt_number: d.shirt_number ?? null,
+        realWorld: d.realWorld ?? { goals: 0, assists: 0, apps: 0 },
+        is_legend: d.is_legend ?? 0,
+        legend_entry_id: d.legend_entry_id ?? null,
       };
     },
     [saveId],
@@ -546,6 +549,7 @@ export function HofManagerSheet({
         open={profilePlayer != null}
         player={profilePlayer}
         saveId={saveId}
+        teamName={teamName}
         activeSeasonId={null}
         activeSeasonName={null}
         onClose={() => setProfilePlayer(null)}
