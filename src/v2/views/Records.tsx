@@ -690,7 +690,9 @@ function AgeRecordsList({
             <>
               <span className="text-xl">{iconFor(r.label)}</span>
               <div className="flex-1 min-w-0">
-                <p className="text-[10px] uppercase tracking-wider text-[color:var(--ink-3)]">{r.label}</p>
+                <p className="text-[10px] uppercase tracking-wider text-[color:var(--ink-3)]">
+                  {r.label} <span className="team-text" title="From the save">★</span>
+                </p>
                 <p className="text-sm text-[color:var(--ink)] font-semibold truncate">{r.detail}</p>
               </div>
               <span className="text-sm font-bold tabular-nums team-text shrink-0">
@@ -713,6 +715,9 @@ function AgeRecordsList({
           );
         })}
       </ul>
+      <p className="px-3 py-2 text-[10px] text-[color:var(--ink-3)] border-t border-[#1f2030]">
+        <span className="team-text">★</span> derived from your save.
+      </p>
     </KpiTile>
   );
 }
