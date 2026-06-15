@@ -3235,7 +3235,7 @@ app.post('/api/hall-of-fame/:teamName', async (req, res) => {
         );
         // Propagate shirt_number across all categories for same player
         if (shirtNumber != null) {
-          await db.run('UPDATE hall_of_fame SET shirt_number = ? WHERE team_name = ? AND player_name = ? AND shirt_number IS NOT ?',
+          await db.run('UPDATE hall_of_fame SET shirt_number = ? WHERE team_name = ? AND player_name = ? AND shirt_number IS DISTINCT FROM ?',
             shirtNumber, teamName, playerName, shirtNumber);
         }
         res.json({ success: true, merged: true });
@@ -3249,7 +3249,7 @@ app.post('/api/hall-of-fame/:teamName', async (req, res) => {
     );
     // Propagate shirt_number across categories for same player
     if (playerName && shirtNumber != null) {
-      await db.run('UPDATE hall_of_fame SET shirt_number = ? WHERE team_name = ? AND player_name = ? AND shirt_number IS NOT ?',
+      await db.run('UPDATE hall_of_fame SET shirt_number = ? WHERE team_name = ? AND player_name = ? AND shirt_number IS DISTINCT FROM ?',
         shirtNumber, teamName, playerName, shirtNumber);
     }
     res.json({ success: true });
