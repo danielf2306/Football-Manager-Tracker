@@ -67,8 +67,12 @@ const PLAYER_CATEGORIES = [
   { id: 'legend', label: 'Legends', valueLabel: 'Honours' },
 ] as const;
 
-type PlayerCategory = (typeof PLAYER_CATEGORIES)[number]['id'];
-type Category = PlayerCategory | 'trophy' | 'record';
+// The three numeric player records are managed together on one "Add player"
+// form (name + goals + assists + apps), so we treat them as a single tab.
+const STAT_CATEGORIES = ['top_scorer', 'top_assister', 'most_appearances'] as const;
+type StatCategory = (typeof STAT_CATEGORIES)[number];
+
+type Category = 'players' | 'legend' | 'trophy' | 'record';
 
 type RawEntry = {
   id: number;
@@ -82,6 +86,37 @@ type RawEntry = {
   is_from_fm: number;
   sort_order: number | null;
 };
+
+// One row per player, aggregating their goals / assists / apps entries.
+type PlayerRow = {
+  name: string;
+  shirt: number | null;
+  detail: string | null;
+  goals: number;
+  assists: number;
+  apps: number;
+  ids: Partial<Record<StatCategory, number>>;
+};
+
+function mergePlayers(entries: RawEntry[]): PlayerRow[] {
+  const map = new Map<string, PlayerRow>();
+  for (const e of entries) {
+    if (!STAT_CATEGORIES.includes(e.category as StatCategory) || !e.player_name) continue;
+    const row =
+      map.get(e.player_name) ??
+      { name: e.player_name, shirt: null, detail: null, goals: 0, assists: 0, apps: 0, ids: {} };
+    const num = e.numeric_value != null ? Number(e.numeric_value) : 0;
+    if (e.category === 'top_scorer') { row.goals = num; row.ids.top_scorer = e.id; }
+    else if (e.category === 'top_assister') { row.assists = num; row.ids.top_assister = e.id; }
+    else if (e.category === 'most_appearances') { row.apps = num; row.ids.most_appearances = e.id; }
+    if (e.shirt_number != null) row.shirt = e.shirt_number;
+    if (e.detail && !row.detail) row.detail = e.detail;
+    map.set(e.player_name, row);
+  }
+  return [...map.values()].sort(
+    (a, b) => b.goals + b.assists + b.apps - (a.goals + a.assists + a.apps),
+  );
+}
 
 type HofResponse = {
   rawEntries: RawEntry[];
@@ -103,11 +138,11 @@ export function HofManagerSheet({
   onChanged,
 }: HofManagerSheetProps) {
   const [activeCategory, setActiveCategory] =
-    React.useState<Category>('top_scorer');
+    React.useState<Category>('players');
   const [entries, setEntries] = React.useState<RawEntry[]>([]);
   const [loading, setLoading] = React.useState(false);
-  const [editing, setEditing] = React.useState<RawEntry | 'new' | null>(null);
-  const [deletingId, setDeletingId] = React.useState<number | null>(null);
+  const [editing, setEditing] = React.useState<RawEntry | PlayerRow | 'new' | null>(null);
+  const [deleteTarget, setDeleteTarget] = React.useState<{ ids: number[]; label: string } | null>(null);
   const [deleting, setDeleting] = React.useState(false);
   const [profilePlayer, setProfilePlayer] = React.useState<EditablePlayer | null>(null);
   const [profileLoading, setProfileLoading] = React.useState(false);
@@ -188,28 +223,31 @@ export function HofManagerSheet({
     else setEditing(null);
   }, [open, refetch]);
 
-  // For "trophy" we filter on the trophy_ prefix; everything else is an
-  // exact category match.
-  const filtered = React.useMemo(() => {
-    if (activeCategory === 'trophy') {
-      return entries.filter((e) => (e.category ?? '').startsWith('trophy_'));
-    }
-    return entries.filter((e) => e.category === activeCategory);
-  }, [entries, activeCategory]);
+  // "players" merges the three stat categories into one row each; "trophy"
+  // matches the trophy_ prefix; legend / record are exact matches.
+  const filtered = React.useMemo(
+    () => entries.filter((e) => e.category === activeCategory),
+    [entries, activeCategory],
+  );
+  const trophyEntries = React.useMemo(
+    () => entries.filter((e) => (e.category ?? '').startsWith('trophy_')),
+    [entries],
+  );
+  const playerRows = React.useMemo(() => mergePlayers(entries), [entries]);
 
   const handleDelete = async () => {
-    if (deletingId == null || deleting) return;
+    if (!deleteTarget || deleting) return;
     setDeleting(true);
     try {
-      const res = await fetch(`/api/hall-of-fame/${deletingId}`, {
-        method: 'DELETE',
-      });
-      if (!res.ok) {
-        const j = await res.json().catch(() => ({}));
-        throw new Error(j.error || `HTTP ${res.status}`);
+      for (const id of deleteTarget.ids) {
+        const res = await fetch(`/api/hall-of-fame/${id}`, { method: 'DELETE' });
+        if (!res.ok) {
+          const j = await res.json().catch(() => ({}));
+          throw new Error(j.error || `HTTP ${res.status}`);
+        }
       }
       showToast({ tone: 'success', message: 'Entry deleted' });
-      setDeletingId(null);
+      setDeleteTarget(null);
       onChanged();
       refetch();
     } catch (e: any) {
@@ -230,7 +268,9 @@ export function HofManagerSheet({
           <>
             <div className="min-w-0">
               <SheetTitle>
-                {editing ? (editing === 'new' ? 'Add entry' : 'Edit entry') : 'Hall of Fame'}
+                {editing
+                  ? `${editing === 'new' ? 'Add' : 'Edit'} ${activeCategory === 'players' ? 'player' : activeCategory === 'trophy' ? 'trophy' : activeCategory === 'record' ? 'record' : 'legend'}`
+                  : 'Hall of Fame'}
               </SheetTitle>
               <SheetDescription>{teamName}</SheetDescription>
             </div>
@@ -239,38 +279,37 @@ export function HofManagerSheet({
         }
       >
         {editing ? (
-          <EntryForm
-            initial={editing === 'new' ? null : editing}
-            category={activeCategory}
-            teamName={teamName}
-            onCancel={() => setEditing(null)}
-            onSaved={() => {
-              setEditing(null);
-              onChanged();
-              refetch();
-            }}
-          />
+          activeCategory === 'players' ? (
+            <PlayerForm
+              initial={editing === 'new' ? null : (editing as PlayerRow)}
+              teamName={teamName}
+              onCancel={() => setEditing(null)}
+              onSaved={() => {
+                setEditing(null);
+                onChanged();
+                refetch();
+              }}
+            />
+          ) : (
+            <EntryForm
+              initial={editing === 'new' ? null : (editing as RawEntry)}
+              category={activeCategory}
+              teamName={teamName}
+              onCancel={() => setEditing(null)}
+              onSaved={() => {
+                setEditing(null);
+                onChanged();
+                refetch();
+              }}
+            />
+          )
         ) : (
           <div className="p-4 space-y-3">
             <div className="flex flex-wrap items-center gap-1.5">
-              {PLAYER_CATEGORIES.map((c) => (
-                <CategoryChip
-                  key={c.id}
-                  label={c.label}
-                  active={activeCategory === c.id}
-                  onClick={() => setActiveCategory(c.id)}
-                />
-              ))}
-              <CategoryChip
-                label="Trophies"
-                active={activeCategory === 'trophy'}
-                onClick={() => setActiveCategory('trophy')}
-              />
-              <CategoryChip
-                label="Records"
-                active={activeCategory === 'record'}
-                onClick={() => setActiveCategory('record')}
-              />
+              <CategoryChip label="Players" active={activeCategory === 'players'} onClick={() => setActiveCategory('players')} />
+              <CategoryChip label="Legends" active={activeCategory === 'legend'} onClick={() => setActiveCategory('legend')} />
+              <CategoryChip label="Trophies" active={activeCategory === 'trophy'} onClick={() => setActiveCategory('trophy')} />
+              <CategoryChip label="Records" active={activeCategory === 'record'} onClick={() => setActiveCategory('record')} />
             </div>
 
             <button
@@ -279,88 +318,145 @@ export function HofManagerSheet({
               className="w-full px-3 py-2 rounded-md border border-dashed border-[#2a2a3a] text-xs uppercase tracking-widest font-semibold text-[color:var(--ink-2)] hover:text-[color:var(--ink)] hover:border-[#3a3a4a]"
             >
               + Add{' '}
-              {activeCategory === 'trophy'
-                ? 'trophy'
-                : activeCategory === 'record'
-                  ? 'record'
-                  : PLAYER_CATEGORIES.find((c) => c.id === activeCategory)?.label
-                      .toLowerCase()
-                      .replace(/s$/, '')}
+              {activeCategory === 'players'
+                ? 'player'
+                : activeCategory === 'trophy'
+                  ? 'trophy'
+                  : activeCategory === 'record'
+                    ? 'record'
+                    : 'legend'}
             </button>
 
             {loading ? (
               <p className="text-center text-[11px] text-[color:var(--ink-3)] py-6">Loading…</p>
-            ) : filtered.length === 0 ? (
-              <p className="text-center text-[11px] text-[color:var(--ink-3)] py-6">
-                Nothing seeded yet. Add the first entry above.
-              </p>
+            ) : activeCategory === 'players' ? (
+              playerRows.length === 0 ? (
+                <p className="text-center text-[11px] text-[color:var(--ink-3)] py-6">
+                  No players yet. Add the first one above.
+                </p>
+              ) : (
+                <ul className="divide-y divide-[#1f2030] rounded-md border border-[#1f2030] overflow-hidden">
+                  {playerRows.map((p) => (
+                    <li key={p.name} className="flex items-start gap-3 px-3 py-2.5 bg-[#0a0a15]">
+                      <div className="flex-1 min-w-0">
+                        <p className="text-sm text-[color:var(--ink)] font-semibold truncate">
+                          {p.name}
+                          {p.shirt != null && (
+                            <span className="ml-1.5 text-[10px] text-[color:var(--ink-3)]">#{p.shirt}</span>
+                          )}
+                        </p>
+                        <p className="text-[10px] text-[color:var(--ink-3)] truncate tabular-nums">
+                          {p.goals} goals · {p.assists} assists · {p.apps} apps
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-1 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => openProfile(p.name)}
+                          disabled={profileLoading}
+                          aria-label="Edit player profile"
+                          title="Edit player profile (positions, birth date, transfers…)"
+                          className="text-[color:var(--ink-3)] hover:text-[color:var(--ink)] text-xs px-1.5 py-1 disabled:opacity-50"
+                        >
+                          👤
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setEditing(p)}
+                          aria-label="Edit"
+                          className="text-[color:var(--ink-3)] hover:text-[color:var(--ink)] text-xs px-1.5 py-1"
+                        >
+                          ✎
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setDeleteTarget({ ids: Object.values(p.ids), label: p.name })
+                          }
+                          aria-label="Delete"
+                          className="text-[color:var(--ink-3)] hover:text-[color:var(--neg)] text-xs px-1.5 py-1"
+                        >
+                          ✕
+                        </button>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )
             ) : (
-              <ul className="divide-y divide-[#1f2030] rounded-md border border-[#1f2030] overflow-hidden">
-                {filtered.map((e) => (
-                  <li
-                    key={e.id}
-                    className="flex items-start gap-3 px-3 py-2.5 bg-[#0a0a15]"
-                  >
-                    <div className="flex-1 min-w-0">
-                      <p className="text-sm text-[color:var(--ink)] font-semibold truncate">
-                        {e.player_name ?? e.value ?? '—'}
-                        {e.shirt_number != null && (
-                          <span className="ml-1.5 text-[10px] text-[color:var(--ink-3)]">
-                            #{e.shirt_number}
-                          </span>
-                        )}
-                      </p>
-                      <p className="text-[10px] text-[color:var(--ink-3)] truncate">
-                        {summary(activeCategory, e)}
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-1 shrink-0">
-                      {activeCategory !== 'trophy' &&
-                        activeCategory !== 'record' &&
-                        e.player_name && (
+              (() => {
+                const list = activeCategory === 'trophy' ? trophyEntries : filtered;
+                if (list.length === 0) {
+                  return (
+                    <p className="text-center text-[11px] text-[color:var(--ink-3)] py-6">
+                      Nothing seeded yet. Add the first entry above.
+                    </p>
+                  );
+                }
+                return (
+                  <ul className="divide-y divide-[#1f2030] rounded-md border border-[#1f2030] overflow-hidden">
+                    {list.map((e) => (
+                      <li key={e.id} className="flex items-start gap-3 px-3 py-2.5 bg-[#0a0a15]">
+                        <div className="flex-1 min-w-0">
+                          <p className="text-sm text-[color:var(--ink)] font-semibold truncate">
+                            {e.player_name ?? e.value ?? '—'}
+                            {e.shirt_number != null && (
+                              <span className="ml-1.5 text-[10px] text-[color:var(--ink-3)]">#{e.shirt_number}</span>
+                            )}
+                          </p>
+                          <p className="text-[10px] text-[color:var(--ink-3)] truncate">
+                            {summary(activeCategory, e)}
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-1 shrink-0">
+                          {activeCategory === 'legend' && e.player_name && (
+                            <button
+                              type="button"
+                              onClick={() => openProfile(e.player_name!)}
+                              disabled={profileLoading}
+                              aria-label="Edit player profile"
+                              title="Edit player profile (positions, birth date, transfers…)"
+                              className="text-[color:var(--ink-3)] hover:text-[color:var(--ink)] text-xs px-1.5 py-1 disabled:opacity-50"
+                            >
+                              👤
+                            </button>
+                          )}
                           <button
                             type="button"
-                            onClick={() => openProfile(e.player_name!)}
-                            disabled={profileLoading}
-                            aria-label="Edit player profile"
-                            title="Edit player profile (positions, birth date, transfers…)"
-                            className="text-[color:var(--ink-3)] hover:text-[color:var(--ink)] text-xs px-1.5 py-1 disabled:opacity-50"
+                            onClick={() => setEditing(e)}
+                            aria-label="Edit"
+                            className="text-[color:var(--ink-3)] hover:text-[color:var(--ink)] text-xs px-1.5 py-1"
                           >
-                            👤
+                            ✎
                           </button>
-                        )}
-                      <button
-                        type="button"
-                        onClick={() => setEditing(e)}
-                        aria-label="Edit"
-                        className="text-[color:var(--ink-3)] hover:text-[color:var(--ink)] text-xs px-1.5 py-1"
-                      >
-                        ✎
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setDeletingId(e.id)}
-                        aria-label="Delete"
-                        className="text-[color:var(--ink-3)] hover:text-[color:var(--neg)] text-xs px-1.5 py-1"
-                      >
-                        ✕
-                      </button>
-                    </div>
-                  </li>
-                ))}
-              </ul>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setDeleteTarget({ ids: [e.id], label: e.player_name ?? e.value ?? 'entry' })
+                            }
+                            aria-label="Delete"
+                            className="text-[color:var(--ink-3)] hover:text-[color:var(--neg)] text-xs px-1.5 py-1"
+                          >
+                            ✕
+                          </button>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                );
+              })()
             )}
           </div>
         )}
       </Sheet>
 
       <ConfirmDialog
-        open={deletingId != null}
-        onClose={() => setDeletingId(null)}
+        open={deleteTarget != null}
+        onClose={() => setDeleteTarget(null)}
         onConfirm={handleDelete}
         tone="destructive"
         icon="🗑"
-        title="Delete this entry?"
+        title={deleteTarget ? `Delete ${deleteTarget.label}?` : 'Delete this entry?'}
         description="The Hall-of-Fame row is permanently removed from this club. FM-derived data (from current saves) is still merged automatically and won't be affected."
         confirmLabel={deleting ? 'Deleting…' : 'Delete'}
       />
@@ -424,6 +520,207 @@ function CategoryChip({
     >
       {label}
     </button>
+  );
+}
+
+/* ─── Player form — one player, all three stat records at once ─────────── */
+
+const HOF_INPUT_CLASS =
+  'w-full bg-[#0c0c14] border border-[#1f2030] rounded-md px-3 py-2 text-sm text-[color:var(--ink)] focus:outline-none focus:border-[#2a2a3a]';
+
+function PlayerForm({
+  initial,
+  teamName,
+  onCancel,
+  onSaved,
+}: {
+  initial: PlayerRow | null;
+  teamName: string;
+  onCancel: () => void;
+  onSaved: () => void;
+}) {
+  const [name, setName] = React.useState(initial?.name ?? '');
+  const [goals, setGoals] = React.useState(
+    initial && initial.goals > 0 ? String(initial.goals) : '',
+  );
+  const [assists, setAssists] = React.useState(
+    initial && initial.assists > 0 ? String(initial.assists) : '',
+  );
+  const [apps, setApps] = React.useState(
+    initial && initial.apps > 0 ? String(initial.apps) : '',
+  );
+  const [detail, setDetail] = React.useState(initial?.detail ?? '');
+  const [shirtNumber, setShirtNumber] = React.useState(
+    initial?.shirt != null ? String(initial.shirt) : '',
+  );
+  const [saving, setSaving] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
+
+  const handleSave = async () => {
+    if (saving) return;
+    setError(null);
+    const trimmed = name.trim();
+    if (!trimmed) {
+      setError('Player name is required.');
+      return;
+    }
+    const g = Number(goals) || 0;
+    const a = Number(assists) || 0;
+    const ap = Number(apps) || 0;
+    if (!initial && g <= 0 && a <= 0 && ap <= 0) {
+      setError('Enter at least one of goals, assists or appearances.');
+      return;
+    }
+    const renamed = !!initial && initial.name !== trimmed;
+    const shirt = shirtNumber.trim() ? Number(shirtNumber) : null;
+    const det = detail.trim() || null;
+    const stats: { cat: StatCategory; val: number }[] = [
+      { cat: 'top_scorer', val: g },
+      { cat: 'top_assister', val: a },
+      { cat: 'most_appearances', val: ap },
+    ];
+    setSaving(true);
+    try {
+      for (const s of stats) {
+        const existingId = initial?.ids[s.cat];
+        if (s.val > 0) {
+          const res = await fetch(`/api/hall-of-fame/${encodeURIComponent(teamName)}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              category: s.cat,
+              playerName: trimmed,
+              value: trimmed,
+              numericValue: s.val,
+              detail: det,
+              shirtNumber: shirt,
+              isFromFm: false,
+            }),
+          });
+          if (!res.ok) {
+            const j = await res.json().catch(() => ({}));
+            throw new Error(j.error || `HTTP ${res.status}`);
+          }
+          // Renaming creates fresh rows under the new name; drop the old one.
+          if (renamed && existingId != null) {
+            await fetch(`/api/hall-of-fame/${existingId}`, { method: 'DELETE' });
+          }
+        } else if (existingId != null) {
+          // Cleared a stat — remove its entry.
+          const res = await fetch(`/api/hall-of-fame/${existingId}`, { method: 'DELETE' });
+          if (!res.ok) {
+            const j = await res.json().catch(() => ({}));
+            throw new Error(j.error || `HTTP ${res.status}`);
+          }
+        }
+      }
+      onSaved();
+    } catch (e: any) {
+      setError(e.message || 'Save failed');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="p-4 space-y-4">
+      <section className="space-y-1.5">
+        <LabelTiny>Player name</LabelTiny>
+        <input
+          type="text"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          className={HOF_INPUT_CLASS}
+        />
+      </section>
+
+      <div className="grid grid-cols-3 gap-2">
+        <section className="space-y-1.5">
+          <LabelTiny>Goals</LabelTiny>
+          <input
+            type="number"
+            min={0}
+            value={goals}
+            onChange={(e) => setGoals(e.target.value)}
+            placeholder="0"
+            className={HOF_INPUT_CLASS + ' tabular-nums'}
+          />
+        </section>
+        <section className="space-y-1.5">
+          <LabelTiny>Assists</LabelTiny>
+          <input
+            type="number"
+            min={0}
+            value={assists}
+            onChange={(e) => setAssists(e.target.value)}
+            placeholder="0"
+            className={HOF_INPUT_CLASS + ' tabular-nums'}
+          />
+        </section>
+        <section className="space-y-1.5">
+          <LabelTiny>Apps</LabelTiny>
+          <input
+            type="number"
+            min={0}
+            value={apps}
+            onChange={(e) => setApps(e.target.value)}
+            placeholder="0"
+            className={HOF_INPUT_CLASS + ' tabular-nums'}
+          />
+        </section>
+      </div>
+      <p className="text-[10px] text-[color:var(--ink-3)] -mt-2">
+        Real-world totals. FM totals from current saves are added on top
+        automatically. Leave a stat blank to skip it.
+      </p>
+
+      <section className="space-y-1.5">
+        <LabelTiny>Detail / description</LabelTiny>
+        <input
+          type="text"
+          value={detail}
+          onChange={(e) => setDetail(e.target.value)}
+          className={HOF_INPUT_CLASS}
+        />
+      </section>
+
+      <section className="space-y-1.5">
+        <LabelTiny>Shirt number (optional)</LabelTiny>
+        <input
+          type="number"
+          min={0}
+          max={99}
+          value={shirtNumber}
+          onChange={(e) => setShirtNumber(e.target.value)}
+          className={HOF_INPUT_CLASS + ' tabular-nums'}
+        />
+      </section>
+
+      {error && (
+        <p className="text-xs text-[color:var(--neg)] bg-rose-500/10 border border-rose-500/30 rounded-md px-3 py-2">
+          {error}
+        </p>
+      )}
+
+      <div className="flex items-center gap-2 pt-2">
+        <button
+          type="button"
+          onClick={onCancel}
+          disabled={saving}
+          className="flex-1 px-3 py-2.5 rounded-md bg-[#0a0a15] border border-[#1f2030] text-sm text-[color:var(--ink-2)] hover:text-[color:var(--ink)] disabled:opacity-50"
+        >
+          Cancel
+        </button>
+        <button
+          type="button"
+          onClick={handleSave}
+          disabled={saving}
+          className="flex-1 px-3 py-2.5 rounded-md team-bg text-sm text-white font-semibold disabled:opacity-50"
+        >
+          {saving ? 'Saving…' : initial ? 'Save changes' : 'Add'}
+        </button>
+      </div>
+    </div>
   );
 }
 
