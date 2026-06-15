@@ -2115,7 +2115,7 @@ function StadiumFeatured({
           {row.played} home matches
         </span>
       </div>
-      <h3 className="text-base font-bold text-[color:var(--ink)]">{row.stadium}</h3>
+      <h3 className="text-base font-bold text-white">{row.stadium}</h3>
       <div className="grid grid-cols-2 gap-1.5 mt-2">
         <StadiumCell
           label="Record"

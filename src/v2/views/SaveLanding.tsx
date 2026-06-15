@@ -132,7 +132,7 @@ export function SaveLanding({
           style={{
             background: 'rgba(255,255,255,0.06)',
             borderColor: withAlpha(theme.primary, 0.35),
-            color: '#e2e8f0',
+            color: 'var(--ink-2)',
           }}
         >
           <span
@@ -187,7 +187,7 @@ export function SaveLanding({
         <button
           type="button"
           onClick={onBackToSaves}
-          className="w-full bg-white/[0.03] backdrop-blur-sm border border-white/10 text-gray-200 hover:text-[color:var(--ink)] hover:bg-white/[0.06] text-sm font-semibold py-3 rounded-2xl transition-colors"
+          className="w-full bg-white/[0.03] backdrop-blur-sm border border-white/10 text-[color:var(--ink-2)] hover:text-[color:var(--ink)] hover:bg-white/[0.06] text-sm font-semibold py-3 rounded-2xl transition-colors"
         >
           My Saves
         </button>
@@ -199,7 +199,7 @@ export function SaveLanding({
           >
             Switch club →
           </button>
-          <span aria-hidden="true" className="text-gray-700 text-[10px]">·</span>
+          <span aria-hidden="true" className="text-[color:var(--ink-4)] text-[10px]">·</span>
           <button
             type="button"
             onClick={handleExport}
@@ -208,7 +208,7 @@ export function SaveLanding({
           >
             {exporting ? 'Exporting…' : 'Export save'}
           </button>
-          <span aria-hidden="true" className="text-gray-700 text-[10px]">·</span>
+          <span aria-hidden="true" className="text-[color:var(--ink-4)] text-[10px]">·</span>
           <button
             type="button"
             onClick={() => setConfirmingDelete(true)}
