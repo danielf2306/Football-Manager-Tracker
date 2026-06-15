@@ -747,6 +747,13 @@ export function Statistics({
                 {nodes.map(({ id, node }) => (
                   <React.Fragment key={id}>{node}</React.Fragment>
                 ))}
+                <button
+                  type="button"
+                  onClick={() => categoryGroup.toggle(cat.id)}
+                  className="w-full px-3 py-2 rounded-xl border border-[#1f2030] bg-[#12121c] text-[10px] uppercase tracking-widest font-semibold text-[color:var(--ink-3)] hover:text-[color:var(--ink)] hover:border-[#2a2a3a] transition-colors"
+                >
+                  Collapse {cat.label} ▴
+                </button>
               </div>
             )}
           </section>
