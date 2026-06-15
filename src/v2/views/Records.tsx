@@ -634,13 +634,18 @@ function RecordsList({
           <li key={i.label} className="flex items-center gap-3 px-3 py-3">
             <span className="text-xl">{i.icon}</span>
             <div className="flex-1 min-w-0">
-              <p className="text-[10px] uppercase tracking-wider text-[color:var(--ink-3)]">{i.label}</p>
-              <p className="text-sm text-[color:var(--ink)] font-semibold truncate">{i.value}</p>
+              <p className="text-[10px] uppercase tracking-wider text-[color:var(--ink-3)]">
+                {i.label} <span className="team-text" title="From the save">★</span>
+              </p>
+              <p className="text-sm team-text font-semibold truncate">{i.value}</p>
               {i.sub && <p className="text-[10px] text-[color:var(--ink-3)] truncate">{i.sub}</p>}
             </div>
           </li>
         ))}
       </ul>
+      <p className="px-3 py-2 text-[10px] text-[color:var(--ink-3)] border-t border-[#1f2030]">
+        <span className="team-text">★</span> derived from your save. Manually-added records appear plain below.
+      </p>
     </KpiTile>
   );
 }
@@ -735,7 +740,7 @@ function ClubRecordsList({
                 )}
               </div>
               {r.value != null && Number(r.value) !== 0 && (
-                <span className="text-base font-bold tabular-nums team-text shrink-0">{Number(r.value)}</span>
+                <span className="text-base font-bold tabular-nums text-[color:var(--ink)] shrink-0">{Number(r.value)}</span>
               )}
             </>
           );

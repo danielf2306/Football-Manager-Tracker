@@ -387,12 +387,11 @@ export function HofManagerSheet({
                 }
                 return (
                   <ul className="divide-y divide-[#1f2030] rounded-md border border-[#1f2030] overflow-hidden">
-                    {list.map((item, i) => {
+                    {list.slice(0, 10).map((item, i) => {
                       const manual = playersByName.get(item.name);
                       const manualId = manual?.ids[statCat];
                       const hasFm = item.fm > 0;
                       const hasRw = item.realWorld > 0;
-                      const hasBoth = hasFm && hasRw;
                       const splitParts = [
                         hasFm ? `${item.fm} save` : null,
                         hasRw ? `${item.realWorld} real-world` : null,
@@ -415,7 +414,7 @@ export function HofManagerSheet({
                               }
                             >
                               {item.name}
-                              {hasBoth && <span className="team-text"> ★</span>}
+                              {hasFm && <span className="team-text" title="Includes stats from the save"> ★</span>}
                               {item.shirt != null && (
                                 <span className="ml-1.5 text-[10px] text-[color:var(--ink-3)] font-normal">#{item.shirt}</span>
                               )}
