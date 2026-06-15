@@ -15,6 +15,7 @@ export type PartnershipMatch = {
     player_name?: string | null;
     assist_player_name?: string | null;
     is_own_goal?: boolean | number | null;
+    is_penalty?: boolean | number | null;
   }>;
 };
 

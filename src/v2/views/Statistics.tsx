@@ -141,6 +141,10 @@ const BUCKET_ORDER: Array<keyof GoalTimingBuckets> = [
 const STATS_SECTION_IDS = [
   'homeAway',
   'perfMonth',
+  'perCompetition',
+  'winMargin',
+  'resultRates',
+  'goalSource',
   'goalsByPosition',
   'timing',
   'attack',
@@ -205,6 +209,10 @@ const STAT_CATEGORY_IDS = STAT_CATEGORIES.map((c) => c.id);
 const SECTION_TO_CATEGORY: Record<StatSectionId, StatCategoryId> = {
   homeAway: 'analysisCat',
   perfMonth: 'analysisCat',
+  perCompetition: 'analysisCat',
+  winMargin: 'analysisCat',
+  resultRates: 'analysisCat',
+  goalSource: 'analysisCat',
   goalsByPosition: 'lineupCat',
   timing: 'analysisCat',
   attack: 'analysisCat',
@@ -284,6 +292,32 @@ export function Statistics({
           <PerformanceByMonthSection matches={matches} />
         </SectionBlock>
       ) : null,
+    perCompetition: () =>
+      matches && new Set(matches.map((m) => m.competition || 'Other')).size > 1 ? (
+        <SectionBlock title="By competition" meta={`${new Set(matches.map((m) => m.competition || 'Other')).size} comps`}>
+          <PerCompetitionSection matches={matches} />
+        </SectionBlock>
+      ) : null,
+    winMargin: () =>
+      matches && matches.length > 0 ? (
+        <SectionBlock title="Winning margins" meta="how games are decided">
+          <WinningMarginSection matches={matches} />
+        </SectionBlock>
+      ) : null,
+    resultRates: () =>
+      matches && matches.length > 0 ? (
+        <SectionBlock title="Result rates" meta="clean sheets · BTTS">
+          <ResultRatesSection matches={matches} />
+        </SectionBlock>
+      ) : null,
+    goalSource: () => {
+      const rich = (matchesWithGoals ?? matches) as unknown as PartnershipMatch[] | undefined;
+      return rich && rich.some((m) => (m.goal_events ?? []).length > 0) ? (
+        <SectionBlock title="Goal source" meta="open play · penalty">
+          <GoalSourceSection matches={rich} />
+        </SectionBlock>
+      ) : null;
+    },
     goalsByPosition: () =>
       players && players.some((p) => p.goals > 0) ? (
         <SectionBlock
@@ -1801,6 +1835,221 @@ function countMonths(matches: MatchForRivals[]): number {
     if (mm) set.add(`${mm[1]}-${mm[2]}`);
   }
   return set.size;
+}
+
+/* ─── Small shared stat tile (label over big value) ───────────────────── */
+
+function MiniStat({
+  label,
+  value,
+  sub,
+  tone = 'default',
+}: {
+  label: string;
+  value: React.ReactNode;
+  sub?: string;
+  tone?: 'default' | 'team' | 'neg';
+}) {
+  const color = tone === 'team' ? 'team-text' : tone === 'neg' ? 'text-[color:var(--neg)]' : 'text-[color:var(--ink)]';
+  return (
+    <KpiTile className="text-center">
+      <p className="text-[9px] uppercase tracking-widest text-[color:var(--ink-3)] font-semibold">{label}</p>
+      <p className={`text-xl font-bold tabular-nums mt-0.5 ${color}`}>{value}</p>
+      {sub && <p className="text-[10px] text-[color:var(--ink-3)] mt-0.5 tabular-nums">{sub}</p>}
+    </KpiTile>
+  );
+}
+
+/* ─── Per-competition record (new) ────────────────────────────────────── */
+
+function PerCompetitionSection({ matches }: { matches: MatchForRivals[] }) {
+  const map = new Map<string, { comp: string; p: number; w: number; d: number; l: number; gf: number; ga: number }>();
+  for (const m of matches) {
+    const comp = m.competition || 'Other';
+    const s = map.get(comp) ?? { comp, p: 0, w: 0, d: 0, l: 0, gf: 0, ga: 0 };
+    s.p += 1;
+    if (m.goals_for > m.goals_against) s.w += 1;
+    else if (m.goals_for === m.goals_against) s.d += 1;
+    else s.l += 1;
+    s.gf += m.goals_for;
+    s.ga += m.goals_against;
+    map.set(comp, s);
+  }
+  const rows = Array.from(map.values())
+    .map((r) => ({ ...r, winRate: r.p > 0 ? (r.w / r.p) * 100 : 0, gd: r.gf - r.ga }))
+    .sort((a, b) => b.p - a.p || b.winRate - a.winRate);
+  if (rows.length === 0) return null;
+  return (
+    <KpiTile noPadding className="overflow-hidden">
+      <div className="hidden md:grid grid-cols-[1fr_44px_72px_60px_56px] gap-2 px-4 py-2 text-[10px] uppercase tracking-wider text-[color:var(--ink-3)] border-b border-[#1f2030]">
+        <span>Competition</span>
+        <span className="text-right">P</span>
+        <span className="text-right">W-D-L</span>
+        <span className="text-right">GD</span>
+        <span className="text-right">Win%</span>
+      </div>
+      <ul className="divide-y divide-[#1f2030]">
+        {rows.map((r) => {
+          const winColor = r.winRate >= 60 ? 'team-text' : r.winRate >= 40 ? 'text-[color:var(--ink)]' : 'text-[color:var(--neg)]';
+          const gdColor = r.gd > 0 ? 'team-text' : r.gd < 0 ? 'text-[color:var(--neg)]' : 'text-[color:var(--ink-2)]';
+          return (
+            <li key={r.comp} className="grid grid-cols-[1fr_auto] md:grid-cols-[1fr_44px_72px_60px_56px] gap-2 px-4 py-2.5 items-center">
+              <div className="min-w-0">
+                <p className="text-sm text-[color:var(--ink)] truncate">{r.comp}</p>
+                <p className="text-[10px] text-[color:var(--ink-3)] md:hidden tabular-nums">
+                  {r.p}P · {r.w}-{r.d}-{r.l} · GD {r.gd >= 0 ? '+' : ''}{r.gd}
+                </p>
+              </div>
+              <span className={`md:hidden text-sm font-bold tabular-nums ${winColor}`}>{r.winRate.toFixed(0)}%</span>
+              <span className="hidden md:block text-right text-sm tabular-nums text-[color:var(--ink)]">{r.p}</span>
+              <span className="hidden md:block text-right text-sm tabular-nums text-[color:var(--ink-2)] font-mono">{r.w}-{r.d}-{r.l}</span>
+              <span className={`hidden md:block text-right text-sm tabular-nums ${gdColor}`}>{r.gd >= 0 ? '+' : ''}{r.gd}</span>
+              <span className={`hidden md:block text-right text-sm font-bold tabular-nums ${winColor}`}>{r.winRate.toFixed(0)}%</span>
+            </li>
+          );
+        })}
+      </ul>
+    </KpiTile>
+  );
+}
+
+/* ─── Winning-margin distribution (new) ───────────────────────────────── */
+
+function WinningMarginSection({ matches }: { matches: MatchForRivals[] }) {
+  const winMargins = [0, 0, 0]; // by 1 / by 2 / by 3+
+  const lossMargins = [0, 0, 0];
+  let draws = 0;
+  const scoreCount = new Map<string, number>();
+  for (const m of matches) {
+    const diff = m.goals_for - m.goals_against;
+    const key = `${m.goals_for}–${m.goals_against}`;
+    scoreCount.set(key, (scoreCount.get(key) ?? 0) + 1);
+    if (diff === 0) { draws += 1; continue; }
+    const idx = Math.min(Math.abs(diff), 3) - 1;
+    if (diff > 0) winMargins[idx] += 1;
+    else lossMargins[idx] += 1;
+  }
+  const totalWins = winMargins.reduce((a, b) => a + b, 0);
+  const totalLosses = lossMargins.reduce((a, b) => a + b, 0);
+  const commonScore = [...scoreCount.entries()].sort((a, b) => b[1] - a[1])[0];
+  const max = Math.max(1, ...winMargins, ...lossMargins);
+  const labels = ['by 1', 'by 2', 'by 3+'];
+  return (
+    <div className="space-y-2">
+      <KpiTile>
+        <div className="space-y-3">
+          {labels.map((lbl, i) => (
+            <div key={lbl}>
+              <div className="flex items-center justify-between mb-1 text-[10px] uppercase tracking-wider">
+                <span className="team-text font-bold tabular-nums">{winMargins[i]}W</span>
+                <span className="text-[color:var(--ink-3)]">{lbl}</span>
+                <span className="text-[color:var(--neg)] font-bold tabular-nums">{lossMargins[i]}L</span>
+              </div>
+              <div className="flex items-center gap-1 h-2">
+                <div className="flex-1 flex justify-end">
+                  <div className="h-full team-bg rounded-full" style={{ width: `${(winMargins[i] / max) * 100}%` }} />
+                </div>
+                <div className="flex-1">
+                  <div className="h-full bg-[var(--neg)] rounded-full" style={{ width: `${(lossMargins[i] / max) * 100}%` }} />
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      </KpiTile>
+      <div className="grid grid-cols-3 gap-2">
+        <MiniStat label="Wins" value={totalWins} tone="team" />
+        <MiniStat label="Draws" value={draws} />
+        <MiniStat label="Losses" value={totalLosses} tone="neg" />
+      </div>
+      {commonScore && (
+        <p className="text-[11px] text-[color:var(--ink-3)] text-center">
+          Most common scoreline{' '}
+          <span className="text-[color:var(--ink)] font-bold tabular-nums">{commonScore[0]}</span>{' '}
+          ({commonScore[1]}×)
+        </p>
+      )}
+    </div>
+  );
+}
+
+/* ─── Result rates: clean sheets / failed to score / BTTS (new) ───────── */
+
+function ResultRatesSection({ matches }: { matches: MatchForRivals[] }) {
+  const calc = (rows: MatchForRivals[]) => {
+    const n = rows.length;
+    if (n === 0) return { n: 0, cs: 0, fts: 0, btts: 0 };
+    const cs = rows.filter((m) => m.goals_against === 0).length;
+    const fts = rows.filter((m) => m.goals_for === 0).length;
+    const btts = rows.filter((m) => m.goals_for > 0 && m.goals_against > 0).length;
+    return { n, cs: (cs / n) * 100, fts: (fts / n) * 100, btts: (btts / n) * 100 };
+  };
+  const all = calc(matches);
+  const home = calc(matches.filter((m) => m.venue === 'home'));
+  const away = calc(matches.filter((m) => m.venue === 'away'));
+  const cards: Array<{ label: string; key: 'cs' | 'fts' | 'btts'; tone: 'team' | 'neg' | 'default' }> = [
+    { label: 'Clean sheets', key: 'cs', tone: 'team' },
+    { label: 'Failed to score', key: 'fts', tone: 'neg' },
+    { label: 'Both teams scored', key: 'btts', tone: 'default' },
+  ];
+  return (
+    <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
+      {cards.map((c) => {
+        const color = c.tone === 'team' ? 'team-text' : c.tone === 'neg' ? 'text-[color:var(--neg)]' : 'text-[color:var(--ink)]';
+        return (
+          <KpiTile key={c.key}>
+            <p className="text-[10px] uppercase tracking-wider text-[color:var(--ink-3)] font-semibold">{c.label}</p>
+            <p className={`text-2xl font-bold tabular-nums mt-1 ${color}`}>{all[c.key].toFixed(0)}%</p>
+            <p className="text-[10px] text-[color:var(--ink-3)] mt-1 tabular-nums">
+              Home {home.n > 0 ? `${home[c.key].toFixed(0)}%` : '–'} · Away {away.n > 0 ? `${away[c.key].toFixed(0)}%` : '–'}
+            </p>
+          </KpiTile>
+        );
+      })}
+    </div>
+  );
+}
+
+/* ─── Goal source: open play / penalty / own goal (new) ───────────────── */
+
+function GoalSourceSection({ matches }: { matches: PartnershipMatch[] }) {
+  let pen = 0, og = 0, open = 0;
+  for (const m of matches) {
+    for (const g of m.goal_events ?? []) {
+      if (g.is_own_goal) og += 1;
+      else if (g.is_penalty) pen += 1;
+      else open += 1;
+    }
+  }
+  const total = pen + og + open;
+  if (total === 0) return null;
+  const segs: Array<{ label: string; value: number; bar: string; text: string }> = [
+    { label: 'Open play', value: open, bar: 'team-bg', text: 'team-text' },
+    { label: 'Penalty', value: pen, bar: 'bg-[var(--gold)]', text: 'text-[color:var(--gold)]' },
+    { label: 'Own goal (for)', value: og, bar: 'bg-[var(--sky)]', text: 'text-[color:var(--sky)]' },
+  ].filter((s) => s.value > 0);
+  return (
+    <KpiTile>
+      {/* Stacked proportion bar */}
+      <div className="flex h-3 rounded-full overflow-hidden mb-3" style={{ background: 'var(--surface-3)' }}>
+        {segs.map((s) => (
+          <div key={s.label} className={s.bar} style={{ width: `${(s.value / total) * 100}%` }} title={`${s.label}: ${s.value}`} />
+        ))}
+      </div>
+      <ul className="space-y-1.5">
+        {segs.map((s) => (
+          <li key={s.label} className="flex items-center justify-between text-xs">
+            <span className="text-[color:var(--ink-2)]">{s.label}</span>
+            <span className="tabular-nums">
+              <span className={`font-bold ${s.text}`}>{s.value}</span>
+              <span className="text-[color:var(--ink-3)]"> · {Math.round((s.value / total) * 100)}%</span>
+            </span>
+          </li>
+        ))}
+      </ul>
+      <p className="text-[10px] text-[color:var(--ink-3)] mt-2">{total} goals scored across all matches.</p>
+    </KpiTile>
+  );
 }
 
 /* ─── Goals by position (#24) ─────────────────────────────────────────── */
