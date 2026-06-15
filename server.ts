@@ -2762,7 +2762,7 @@ app.get('/api/hall-of-fame/:teamName', async (req, res) => {
     // Add FM-only top scorers (no DB entry in this category)
     fmPlayerStats.filter(p => p.goals > 0).forEach(p => {
       if (!topScorers.find(ts => ts.name === p.name)) {
-        topScorers.push({ name: p.name, goals: p.goals, realWorldGoals: 0, fmGoals: p.goals, detail: `FM: ${p.matches} matches`, shirtNumber: shirtMap[p.name] || null, isFromFm: true });
+        topScorers.push({ name: p.name, goals: Number(p.goals) || 0, realWorldGoals: 0, fmGoals: Number(p.goals) || 0, detail: `FM: ${p.matches} matches`, shirtNumber: shirtMap[p.name] || null, isFromFm: true });
       }
     });
     topScorers.sort((a, b) => b.goals - a.goals);
@@ -2783,7 +2783,7 @@ app.get('/api/hall-of-fame/:teamName', async (req, res) => {
     });
     fmPlayerStats.forEach(p => {
       if (!mostApps.find(a => a.name === p.name)) {
-        mostApps.push({ name: p.name, apps: p.matches, realWorldApps: 0, fmApps: p.matches, detail: `FM: ${p.goals}G ${p.assists}A`, shirtNumber: shirtMap[p.name] || null, isFromFm: true });
+        mostApps.push({ name: p.name, apps: Number(p.matches) || 0, realWorldApps: 0, fmApps: Number(p.matches) || 0, detail: `FM: ${p.goals}G ${p.assists}A`, shirtNumber: shirtMap[p.name] || null, isFromFm: true });
       }
     });
     mostApps.sort((a, b) => b.apps - a.apps);
@@ -2804,7 +2804,7 @@ app.get('/api/hall-of-fame/:teamName', async (req, res) => {
     });
     fmPlayerStats.filter(p => p.assists > 0).forEach(p => {
       if (!topAssisters.find(a => a.name === p.name)) {
-        topAssisters.push({ name: p.name, assists: p.assists, realWorldAssists: 0, fmAssists: p.assists, detail: `FM: ${p.matches} matches`, shirtNumber: shirtMap[p.name] || null, isFromFm: true });
+        topAssisters.push({ name: p.name, assists: Number(p.assists) || 0, realWorldAssists: 0, fmAssists: Number(p.assists) || 0, detail: `FM: ${p.matches} matches`, shirtNumber: shirtMap[p.name] || null, isFromFm: true });
       }
     });
     topAssisters.sort((a, b) => b.assists - a.assists);
