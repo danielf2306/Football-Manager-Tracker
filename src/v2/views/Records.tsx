@@ -196,7 +196,6 @@ const RECORDS_SECTION_IDS = [
   'milestones',
   'goldenGen',
   'records',
-  'clubRecords',
   'ageRecords',
   'style',
 ] as const;
@@ -320,22 +319,17 @@ function RecordsBody({
 
       <CollapsibleSection
         title="Records"
+        meta={clubRecords.length > 0 ? `${clubRecords.length} added` : undefined}
         open={group.isOpen('records')}
         onToggle={() => group.toggle('records')}
       >
-        <RecordsList comparison={comparison} winRate={winRate} totalMatches={totalMatches} />
+        <div className="space-y-2">
+          <RecordsList comparison={comparison} winRate={winRate} totalMatches={totalMatches} />
+          {clubRecords.length > 0 && (
+            <ClubRecordsList records={clubRecords} onSelect={openProfile} />
+          )}
+        </div>
       </CollapsibleSection>
-
-      {clubRecords.length > 0 && (
-        <CollapsibleSection
-          title="Club records"
-          meta={`${clubRecords.length} ${clubRecords.length === 1 ? 'entry' : 'entries'}`}
-          open={group.isOpen('clubRecords')}
-          onToggle={() => group.toggle('clubRecords')}
-        >
-          <ClubRecordsList records={clubRecords} onSelect={openProfile} />
-        </CollapsibleSection>
-      )}
 
       {ageRecords && ageRecords.length > 0 && (
         <CollapsibleSection
