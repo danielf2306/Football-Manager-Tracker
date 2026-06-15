@@ -153,11 +153,16 @@ const STATS_SECTION_IDS = [
   'timing',
   'attack',
   'defence',
+  'fixtureCongestion',
+  'redCardImpact',
   'timeline',
   'milestones',
   'halfSeason',
   'leagueProjection',
   'leagueAnalysis',
+  'positionTimeline',
+  'strengthOfSchedule',
+  'rollingForm',
   'xgAnalysis',
   'momentum',
   'goalContributions',
@@ -228,11 +233,16 @@ const SECTION_TO_CATEGORY: Record<StatSectionId, StatCategoryId> = {
   timing: 'analysisCat',
   attack: 'analysisCat',
   defence: 'analysisCat',
+  fixtureCongestion: 'analysisCat',
+  redCardImpact: 'analysisCat',
   timeline: 'streaksCat',
   milestones: 'streaksCat',
   halfSeason: 'streaksCat',
   leagueProjection: 'projectionsCat',
   leagueAnalysis: 'leagueAnalysisCat',
+  positionTimeline: 'leagueAnalysisCat',
+  strengthOfSchedule: 'leagueAnalysisCat',
+  rollingForm: 'leagueAnalysisCat',
   xgAnalysis: 'leagueAnalysisCat',
   momentum: 'analysisCat',
   goalContributions: 'playersCat',
@@ -361,6 +371,20 @@ export function Statistics({
         <DefencePanel teamStats={teamStats} />
       </SectionBlock>
     ),
+    fixtureCongestion: () =>
+      matches && matches.filter((m) => m.match_date).length >= 3 ? (
+        <SectionBlock title="Fixture congestion" meta="form by rest days">
+          <FixtureCongestionSection matches={matches} />
+        </SectionBlock>
+      ) : null,
+    redCardImpact: () => {
+      const rich = (matchesWithGoals ?? matches) as unknown as RichMatch[] | undefined;
+      return rich && rich.some((m) => (m.player_stats ?? []).some((p) => (p.red_cards ?? 0) > 0)) ? (
+        <SectionBlock title="Red-card impact" meta="results with vs without">
+          <RedCardImpactSection matches={rich} />
+        </SectionBlock>
+      ) : null;
+    },
     timeline: () =>
       matches && matches.length > 0 ? (
         <SectionBlock
@@ -396,6 +420,24 @@ export function Statistics({
             snapshots={leagueSnapshots}
             teamName={teamName ?? null}
           />
+        </SectionBlock>
+      ) : null,
+    positionTimeline: () =>
+      matches && leagueSnapshots && leagueSnapshots.length >= 2 ? (
+        <SectionBlock title="League position" meta="matchday by matchday">
+          <PositionTimelineSection snapshots={leagueSnapshots} teamName={teamName ?? null} />
+        </SectionBlock>
+      ) : null,
+    strengthOfSchedule: () =>
+      matches && matches.length > 0 && leagueSnapshots && leagueSnapshots.length > 0 ? (
+        <SectionBlock title="Strength of schedule" meta="form by opponent tier">
+          <StrengthOfScheduleSection matches={matches} snapshots={leagueSnapshots} teamName={teamName ?? null} />
+        </SectionBlock>
+      ) : null,
+    rollingForm: () =>
+      matches && matches.filter((m) => m.match_date).length >= 5 ? (
+        <SectionBlock title="Rolling form" meta="5-match PPG">
+          <RollingFormSection matches={matches} />
         </SectionBlock>
       ) : null,
     xgAnalysis: () =>
@@ -2422,6 +2464,196 @@ function SquadRelianceSection({ players }: { players: PlayerForPosition[] }) {
           {top1Pct >= 40 ? 'High reliance on the top scorer.' : 'Goals are spread well across the squad.'}
         </p>
       </KpiTile>
+    </div>
+  );
+}
+
+/* ─── League position timeline (new) ─────────────────────────────────── */
+
+function PositionTimelineSection({ snapshots, teamName }: { snapshots: LeagueSnapshot[]; teamName: string | null }) {
+  const pts = [...snapshots]
+    .sort((a, b) => a.matches_played_at_upload - b.matches_played_at_upload)
+    .map((s) => {
+      const u = s.entries.find((e) => e.is_user_team === 1 || (teamName != null && e.team_name === teamName));
+      return u ? { md: s.matches_played_at_upload, pos: u.position, total: s.entries.length } : null;
+    })
+    .filter((x): x is { md: number; pos: number; total: number } => x != null);
+  if (pts.length < 2) return null;
+  const totalTeams = Math.max(...pts.map((p) => p.total));
+  const best = Math.min(...pts.map((p) => p.pos));
+  const worst = Math.max(...pts.map((p) => p.pos));
+  const cur = pts[pts.length - 1];
+  const W = 300, H = 88, pad = 8;
+  const xs = (i: number) => pad + (pts.length === 1 ? 0 : (i / (pts.length - 1)) * (W - 2 * pad));
+  const ys = (pos: number) => pad + ((pos - 1) / Math.max(1, totalTeams - 1)) * (H - 2 * pad);
+  const d = pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${xs(i).toFixed(1)},${ys(p.pos).toFixed(1)}`).join(' ');
+  return (
+    <KpiTile>
+      <div className="flex items-center justify-between mb-2">
+        <p className="text-[11px] text-[color:var(--ink-3)]">Current <span className="team-text font-bold">#{cur.pos}</span> of {cur.total}</p>
+        <p className="text-[11px] text-[color:var(--ink-3)] tabular-nums">Best #{best} · Worst #{worst}</p>
+      </div>
+      <svg viewBox={`0 0 ${W} ${H}`} className="w-full" style={{ height: 88 }} preserveAspectRatio="none">
+        <path d={d} fill="none" stroke="var(--accent)" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
+        {pts.map((p, i) => <circle key={i} cx={xs(i)} cy={ys(p.pos)} r={2.2} fill="var(--accent)" />)}
+      </svg>
+      <p className="text-[10px] text-[color:var(--ink-3)] mt-1">Higher on the chart = better league position, across matchdays.</p>
+    </KpiTile>
+  );
+}
+
+/* ─── Strength of schedule (new) ──────────────────────────────────────── */
+
+function StrengthOfScheduleSection({ matches, snapshots, teamName }: { matches: MatchForRivals[]; snapshots: LeagueSnapshot[]; teamName: string | null }) {
+  const latest = [...snapshots].sort((a, b) => b.matches_played_at_upload - a.matches_played_at_upload)[0];
+  if (!latest || latest.entries.length === 0) return null;
+  const posByTeam = new Map<string, number>();
+  for (const e of latest.entries) {
+    if (teamName != null && e.team_name === teamName) continue;
+    posByTeam.set(e.team_name, e.position);
+  }
+  const median = latest.entries.length / 2;
+  type Agg = { p: number; w: number; d: number; l: number; pts: number };
+  const blank = (): Agg => ({ p: 0, w: 0, d: 0, l: 0, pts: 0 });
+  const top = blank(), bottom = blank();
+  for (const m of matches) {
+    const pos = posByTeam.get(m.opponent);
+    if (pos == null) continue; // not a current league opponent (cup ties etc.)
+    const b = pos <= median ? top : bottom;
+    b.p += 1;
+    if (m.goals_for > m.goals_against) { b.w += 1; b.pts += 3; }
+    else if (m.goals_for === m.goals_against) { b.d += 1; b.pts += 1; }
+    else b.l += 1;
+  }
+  if (top.p + bottom.p === 0) return null;
+  const Card = ({ label, a, tone }: { label: string; a: Agg; tone: 'team' | 'default' }) => (
+    <KpiTile>
+      <p className="text-[10px] uppercase tracking-wider text-[color:var(--ink-3)] font-semibold">{label}</p>
+      {a.p > 0 ? (
+        <>
+          <p className={`text-2xl font-bold tabular-nums mt-1 ${tone === 'team' ? 'team-text' : 'text-[color:var(--ink)]'}`}>{(a.pts / a.p).toFixed(2)}</p>
+          <p className="text-[10px] text-[color:var(--ink-3)] mt-0.5 tabular-nums">PPG · {a.w}-{a.d}-{a.l} in {a.p}</p>
+        </>
+      ) : (
+        <p className="text-sm text-[color:var(--ink-3)] mt-2">No matches</p>
+      )}
+    </KpiTile>
+  );
+  return (
+    <div className="grid grid-cols-2 gap-2">
+      <Card label="vs Top half" a={top} tone="default" />
+      <Card label="vs Bottom half" a={bottom} tone="team" />
+    </div>
+  );
+}
+
+/* ─── Rolling form (new) ──────────────────────────────────────────────── */
+
+function RollingFormSection({ matches }: { matches: MatchForRivals[] }) {
+  const dated = matches.filter((m) => m.match_date);
+  if (dated.length < 5) return null;
+  const win = 5;
+  const series: number[] = [];
+  for (let i = 0; i < dated.length; i++) {
+    const window = dated.slice(Math.max(0, i - win + 1), i + 1);
+    const p = window.reduce((s, m) => s + (m.goals_for > m.goals_against ? 3 : m.goals_for === m.goals_against ? 1 : 0), 0);
+    series.push(p / window.length);
+  }
+  const cur = series[series.length - 1];
+  const peak = Math.max(...series);
+  const trough = Math.min(...series);
+  const W = 300, H = 80, pad = 8;
+  const xs = (i: number) => pad + (series.length === 1 ? 0 : (i / (series.length - 1)) * (W - 2 * pad));
+  const ys = (v: number) => pad + (1 - v / 3) * (H - 2 * pad); // 0..3 PPG, 3 at top
+  const d = series.map((v, i) => `${i === 0 ? 'M' : 'L'}${xs(i).toFixed(1)},${ys(v).toFixed(1)}`).join(' ');
+  const tone = cur >= 2 ? 'team-text' : cur >= 1 ? 'text-[color:var(--ink)]' : 'text-[color:var(--neg)]';
+  return (
+    <KpiTile>
+      <div className="flex items-center justify-between mb-2">
+        <p className="text-[11px] text-[color:var(--ink-3)]">Now <span className={`font-bold ${tone}`}>{cur.toFixed(2)} PPG</span></p>
+        <p className="text-[11px] text-[color:var(--ink-3)] tabular-nums">Peak {peak.toFixed(2)} · Low {trough.toFixed(2)}</p>
+      </div>
+      <svg viewBox={`0 0 ${W} ${H}`} className="w-full" style={{ height: 80 }} preserveAspectRatio="none">
+        <line x1={pad} y1={ys(2)} x2={W - pad} y2={ys(2)} stroke="var(--line-soft)" strokeWidth={1} strokeDasharray="3 3" />
+        <path d={d} fill="none" stroke="var(--accent)" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
+      </svg>
+      <p className="text-[10px] text-[color:var(--ink-3)] mt-1">Rolling 5-match points-per-game (dashed = 2.0 PPG).</p>
+    </KpiTile>
+  );
+}
+
+/* ─── Shared W/D/L + PPG record card ──────────────────────────────────── */
+
+type RecordAgg = { p: number; w: number; d: number; l: number; pts: number };
+function emptyRecord(): RecordAgg { return { p: 0, w: 0, d: 0, l: 0, pts: 0 }; }
+function addResult(b: RecordAgg, goalsFor: number, goalsAgainst: number) {
+  b.p += 1;
+  if (goalsFor > goalsAgainst) { b.w += 1; b.pts += 3; }
+  else if (goalsFor === goalsAgainst) { b.d += 1; b.pts += 1; }
+  else b.l += 1;
+}
+function RecordCard({ label, agg, tone = 'default' }: { label: string; agg: RecordAgg; tone?: 'team' | 'default' | 'neg' }) {
+  const color = tone === 'team' ? 'team-text' : tone === 'neg' ? 'text-[color:var(--neg)]' : 'text-[color:var(--ink)]';
+  return (
+    <KpiTile>
+      <p className="text-[10px] uppercase tracking-wider text-[color:var(--ink-3)] font-semibold">{label}</p>
+      {agg.p > 0 ? (
+        <>
+          <p className={`text-2xl font-bold tabular-nums mt-1 ${color}`}>{(agg.pts / agg.p).toFixed(2)}</p>
+          <p className="text-[10px] text-[color:var(--ink-3)] mt-0.5 tabular-nums">PPG · {agg.w}-{agg.d}-{agg.l} in {agg.p}</p>
+        </>
+      ) : (
+        <p className="text-sm text-[color:var(--ink-3)] mt-2">–</p>
+      )}
+    </KpiTile>
+  );
+}
+
+/* ─── Fixture congestion effect (new) ─────────────────────────────────── */
+
+function FixtureCongestionSection({ matches }: { matches: MatchForRivals[] }) {
+  const dated = matches
+    .filter((m) => m.match_date)
+    .slice()
+    .sort((a, b) => (a.match_date! < b.match_date! ? -1 : a.match_date! > b.match_date! ? 1 : 0));
+  const congested = emptyRecord(), normal = emptyRecord(), rested = emptyRecord();
+  for (let i = 1; i < dated.length; i++) {
+    const gap = Math.round((new Date(dated[i].match_date!).getTime() - new Date(dated[i - 1].match_date!).getTime()) / 86400000);
+    const bucket = gap <= 3 ? congested : gap >= 6 ? rested : normal;
+    addResult(bucket, dated[i].goals_for, dated[i].goals_against);
+  }
+  if (congested.p + normal.p + rested.p === 0) return null;
+  return (
+    <div className="space-y-2">
+      <div className="grid grid-cols-3 gap-2">
+        <RecordCard label="Congested ≤3d" agg={congested} tone="neg" />
+        <RecordCard label="Normal 4–5d" agg={normal} />
+        <RecordCard label="Rested ≥6d" agg={rested} tone="team" />
+      </div>
+      <p className="text-[10px] text-[color:var(--ink-3)] text-center">Form by rest days before each match (first match of the season excluded).</p>
+    </div>
+  );
+}
+
+/* ─── Red-card impact (new) ───────────────────────────────────────────── */
+
+function RedCardImpactSection({ matches }: { matches: RichMatch[] }) {
+  const withRed = emptyRecord(), without = emptyRecord();
+  for (const m of matches) {
+    const reds = (m.player_stats ?? []).reduce((s, p) => s + (p.red_cards ?? 0), 0);
+    addResult(reds > 0 ? withRed : without, m.goals_for, m.goals_against);
+  }
+  if (withRed.p === 0) {
+    return (
+      <KpiTile className="text-center">
+        <p className="text-xs text-[color:var(--ink-3)]">No red cards recorded.</p>
+      </KpiTile>
+    );
+  }
+  return (
+    <div className="grid grid-cols-2 gap-2">
+      <RecordCard label="With a red card" agg={withRed} tone="neg" />
+      <RecordCard label="No red card" agg={without} tone="team" />
     </div>
   );
 }
