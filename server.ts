@@ -8260,8 +8260,18 @@ app.get('/api/players/:name/seasons', async (req, res) => {
   const playerName = decodeURIComponent(req.params.name);
   const saveId = req.query.saveId ? Number(req.query.saveId) : null;
   try {
-    const player = await db.get('SELECT id, position, secondary_positions, retired, birth_date, shirt_number, is_youth, signed_from, transfer_type, transfer_fee, left_to, departure_type, departure_fee FROM players WHERE name = ?', playerName) as any;
-    if (!player) return res.status(404).json({ error: 'Player not found' });
+    const playerCols = 'SELECT id, position, secondary_positions, retired, birth_date, shirt_number, is_youth, signed_from, transfer_type, transfer_fee, left_to, departure_type, departure_fee FROM players WHERE name = ?';
+    let player = await db.get(playerCols, playerName) as any;
+    if (!player) {
+      // Hall-of-Fame-only legends (real-world entries, no tracked matches) have
+      // no players row yet. If the name exists in the Hall of Fame, materialise
+      // a row so the profile is viewable + editable like any other player.
+      const hofRow = await db.get('SELECT id FROM hall_of_fame WHERE player_name = ? LIMIT 1', playerName) as any;
+      if (!hofRow) return res.status(404).json({ error: 'Player not found' });
+      await db.run('INSERT INTO players (name) VALUES (?)', playerName);
+      player = await db.get(playerCols, playerName) as any;
+      if (!player) return res.status(404).json({ error: 'Player not found' });
+    }
 
     // Save-scoped join via tenures so a player who's appeared in multiple
     // saves (same name, same player_id) only contributes the seasons

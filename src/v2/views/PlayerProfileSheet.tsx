@@ -157,6 +157,9 @@ export function PlayerProfileSheet({
           is_youth: data.is_youth ?? 0,
           birth_date: data.birth_date,
           shirt_number: data.shirt_number,
+          realWorld: data.realWorld ?? { goals: 0, assists: 0, apps: 0 },
+          is_legend: data.is_legend ?? 0,
+          legend_entry_id: data.legend_entry_id ?? null,
         }
       : null;
 
@@ -251,6 +254,7 @@ export function PlayerProfileSheet({
         open={editOpen && editable !== null}
         player={editable}
         saveId={saveId}
+        teamName={data?.team_name ?? null}
         activeSeasonId={activeSeasonId}
         activeSeasonName={activeSeasonName}
         onClose={() => setEditOpen(false)}
