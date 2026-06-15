@@ -182,10 +182,21 @@ const STATS_SECTION_IDS = [
   'comparePlayers',
   'tacticalDna',
   'dominance',
+  'seasonStreaks',
+  'seasonHighs',
+  'goalsProjection',
+  'outcomeProjection',
+  'topScorerPace',
+  'xgProjection',
   'impact',
+  'squadUsage',
+  'lineupCore',
+  'topCreators',
   'rivalManager',
   'partnerships',
   'rivals',
+  'formationsFaced',
+  'bogeyTeams',
   'stadiums',
 ] as const;
 
@@ -271,14 +282,25 @@ const SECTION_TO_CATEGORY: Record<StatSectionId, StatCategoryId> = {
   milestones: 'streaksCat',
   halfSeason: 'streaksCat',
   dominance: 'streaksCat',
+  seasonStreaks: 'streaksCat',
+  seasonHighs: 'streaksCat',
   // 📐 Projections
   leagueProjection: 'projectionsCat',
+  goalsProjection: 'projectionsCat',
+  outcomeProjection: 'projectionsCat',
+  topScorerPace: 'projectionsCat',
+  xgProjection: 'projectionsCat',
   // 🤝 Lineup & Partnerships
   goalsByPosition: 'lineupCat',
   partnerships: 'lineupCat',
+  squadUsage: 'lineupCat',
+  lineupCore: 'lineupCat',
+  topCreators: 'lineupCat',
   // ⚔️ Rivals
   rivalManager: 'rivalsCat',
   rivals: 'rivalsCat',
+  formationsFaced: 'rivalsCat',
+  bogeyTeams: 'rivalsCat',
   // 🏟️ Stadiums
   stadiums: 'stadiumsCat',
 };
@@ -426,6 +448,30 @@ export function Statistics({
       matches && matches.length > 0 ? (
         <SectionBlock title="League projection">
           <LeagueProjectionSection matches={matches} />
+        </SectionBlock>
+      ) : null,
+    goalsProjection: () =>
+      matches && matches.length > 0 ? (
+        <SectionBlock title="Goals projection" meta="full-season pace">
+          <GoalsProjectionSection matches={matches} />
+        </SectionBlock>
+      ) : null,
+    outcomeProjection: () =>
+      matches && matches.length > 0 ? (
+        <SectionBlock title="Outcome projection" meta="projected W-D-L">
+          <OutcomeProjectionSection matches={matches} />
+        </SectionBlock>
+      ) : null,
+    topScorerPace: () =>
+      players && players.length > 0 && matches && matches.length > 0 ? (
+        <SectionBlock title="Top-scorer pace" meta="goals on pace">
+          <TopScorerPaceSection players={players} matches={matches} />
+        </SectionBlock>
+      ) : null,
+    xgProjection: () =>
+      matches && matches.some((m) => (m.xg ?? 0) > 0) ? (
+        <SectionBlock title="xG projection" meta="finishing sustainability">
+          <XgProjectionSection matches={matches} />
         </SectionBlock>
       ) : null,
     leagueAnalysis: () =>
@@ -578,6 +624,18 @@ export function Statistics({
           <DominanceIndexSection matches={matches} />
         </SectionBlock>
       ) : null,
+    seasonStreaks: () =>
+      matches && matches.length > 0 ? (
+        <SectionBlock title="Season streaks" meta="longest runs">
+          <SeasonStreaksSection matches={matches} />
+        </SectionBlock>
+      ) : null,
+    seasonHighs: () =>
+      matches && matches.length > 0 ? (
+        <SectionBlock title="Season highs" meta="biggest results">
+          <SeasonHighsSection matches={matches} />
+        </SectionBlock>
+      ) : null,
     impact: () =>
       players && players.length > 0 && matches && matches.length > 0 ? (
         <SectionBlock title="Impact score">
@@ -599,10 +657,42 @@ export function Statistics({
           />
         </SectionBlock>
       ) : null,
+    squadUsage: () =>
+      players && players.length > 0 ? (
+        <SectionBlock title="Squad usage" meta="appearances by zone">
+          <SquadUsageSection players={players} />
+        </SectionBlock>
+      ) : null,
+    lineupCore: () =>
+      players && players.some((p) => (p.matches_played ?? 0) > 0) ? (
+        <SectionBlock title="Lineup core" meta="the regulars">
+          <LineupCoreSection players={players} />
+        </SectionBlock>
+      ) : null,
+    topCreators: () =>
+      players && players.some((p) => (p.assists ?? 0) > 0) ? (
+        <SectionBlock title="Top creators" meta="assist leaders">
+          <TopCreatorsSection players={players} />
+        </SectionBlock>
+      ) : null,
     rivals: () =>
       matches && matches.length > 0 ? (
         <SectionBlock title="Rivals" meta={`${countOpponents(matches)} faced`}>
           <RivalsSection matches={matches} />
+        </SectionBlock>
+      ) : null,
+    formationsFaced: () => {
+      const rich = (matchesWithGoals ?? matches) as unknown as RichMatch[] | undefined;
+      return rich && rich.some((m) => m.opponent_formation) ? (
+        <SectionBlock title="Formations faced" meta="record vs shape">
+          <FormationsFacedSection matches={rich} />
+        </SectionBlock>
+      ) : null;
+    },
+    bogeyTeams: () =>
+      matches && matches.length > 0 ? (
+        <SectionBlock title="Bogey teams" meta="toughest opponents">
+          <BogeyTeamsSection matches={matches} />
         </SectionBlock>
       ) : null,
     stadiums: () =>
@@ -2674,6 +2764,329 @@ function RedCardImpactSection({ matches }: { matches: RichMatch[] }) {
       <RecordCard label="With a red card" agg={withRed} tone="neg" />
       <RecordCard label="No red card" agg={without} tone="team" />
     </div>
+  );
+}
+
+/* ─── Season streaks (new) ────────────────────────────────────────────── */
+
+function SeasonStreaksSection({ matches }: { matches: MatchForRivals[] }) {
+  const seq = matches;
+  if (seq.length === 0) return null;
+  const longest = (pred: (m: MatchForRivals) => boolean) => {
+    let best = 0, cur = 0;
+    for (const m of seq) { if (pred(m)) { cur += 1; best = Math.max(best, cur); } else cur = 0; }
+    return best;
+  };
+  const isWin = (m: MatchForRivals) => m.goals_for > m.goals_against;
+  const rows: Array<{ label: string; value: number; tone: 'team' | 'neg' | 'default' }> = [
+    { label: 'Win streak', value: longest(isWin), tone: 'team' },
+    { label: 'Unbeaten', value: longest((m) => m.goals_for >= m.goals_against), tone: 'team' },
+    { label: 'Clean sheets', value: longest((m) => m.goals_against === 0), tone: 'team' },
+    { label: 'Scoring', value: longest((m) => m.goals_for > 0), tone: 'default' },
+    { label: 'Winless', value: longest((m) => !isWin(m)), tone: 'neg' },
+  ];
+  return (
+    <KpiTile>
+      <ul className="space-y-1.5">
+        {rows.map((r) => (
+          <li key={r.label} className="flex items-center justify-between">
+            <span className="text-xs text-[color:var(--ink-2)]">{r.label}</span>
+            <span className={`text-sm font-bold tabular-nums ${r.tone === 'team' ? 'team-text' : r.tone === 'neg' ? 'text-[color:var(--neg)]' : 'text-[color:var(--ink)]'}`}>{r.value}</span>
+          </li>
+        ))}
+      </ul>
+      <p className="text-[10px] text-[color:var(--ink-3)] mt-2">Longest consecutive runs this season.</p>
+    </KpiTile>
+  );
+}
+
+/* ─── Season highs (new) ──────────────────────────────────────────────── */
+
+function SeasonHighsSection({ matches }: { matches: MatchForRivals[] }) {
+  if (matches.length === 0) return null;
+  let biggestWin: MatchForRivals | null = null;
+  let heaviestLoss: MatchForRivals | null = null;
+  let highest: MatchForRivals | null = null;
+  for (const m of matches) {
+    const diff = m.goals_for - m.goals_against;
+    const tot = m.goals_for + m.goals_against;
+    if (diff > 0) {
+      const bd = biggestWin ? biggestWin.goals_for - biggestWin.goals_against : -1;
+      if (diff > bd || (diff === bd && biggestWin && m.goals_for > biggestWin.goals_for)) biggestWin = m;
+    }
+    if (diff < 0) {
+      const hd = heaviestLoss ? heaviestLoss.goals_for - heaviestLoss.goals_against : 1;
+      if (diff < hd) heaviestLoss = m;
+    }
+    if (!highest || tot > highest.goals_for + highest.goals_against) highest = m;
+  }
+  const items = [
+    biggestWin && { label: 'Biggest win', m: biggestWin, tone: 'team' as const },
+    heaviestLoss && { label: 'Heaviest defeat', m: heaviestLoss, tone: 'neg' as const },
+    highest && { label: 'Highest scoring', m: highest, tone: 'default' as const },
+  ].filter(Boolean) as Array<{ label: string; m: MatchForRivals; tone: 'team' | 'neg' | 'default' }>;
+  return (
+    <KpiTile noPadding className="overflow-hidden">
+      <ul className="divide-y divide-[#1f2030]">
+        {items.map((it) => (
+          <li key={it.label} className="flex items-center justify-between px-3 py-2.5">
+            <div className="min-w-0">
+              <p className="text-[10px] uppercase tracking-wider text-[color:var(--ink-3)] font-semibold">{it.label}</p>
+              <p className="text-sm text-[color:var(--ink)] truncate">{it.m.venue === 'home' ? 'vs' : '@'} {it.m.opponent}</p>
+            </div>
+            <span className={`text-base font-bold tabular-nums shrink-0 ${it.tone === 'team' ? 'team-text' : it.tone === 'neg' ? 'text-[color:var(--neg)]' : 'text-[color:var(--ink)]'}`}>{it.m.goals_for}–{it.m.goals_against}</span>
+          </li>
+        ))}
+      </ul>
+    </KpiTile>
+  );
+}
+
+/* ─── Projections (new): goals / outcome / top-scorer / xG ────────────── */
+
+function leagueSlice(matches: MatchForRivals[]) {
+  const leagueName = detectLeagueName(matches);
+  const fmt = leagueName ? LEAGUE_FORMATS[leagueName] : null;
+  const lm = leagueName ? matches.filter((m) => m.competition === leagueName) : [];
+  const total = fmt?.totalMatches ?? lm.length;
+  return { leagueName, lm, total };
+}
+
+function GoalsProjectionSection({ matches }: { matches: MatchForRivals[] }) {
+  const { leagueName, lm, total } = leagueSlice(matches);
+  if (!leagueName || lm.length === 0) return null;
+  const gf = lm.reduce((s, m) => s + m.goals_for, 0);
+  const ga = lm.reduce((s, m) => s + m.goals_against, 0);
+  const projGF = Math.round((gf / lm.length) * total);
+  const projGA = Math.round((ga / lm.length) * total);
+  return (
+    <KpiTile>
+      <div className="grid grid-cols-2 gap-2">
+        <Mini label="Proj. scored" value={projGF} tone="team" />
+        <Mini label="Proj. conceded" value={projGA} tone="loss" />
+      </div>
+      <p className="text-[11px] text-[color:var(--ink-3)] mt-2 tabular-nums">
+        {lm.length}/{total} league games · {gf}–{ga} so far · GD {projGF - projGA >= 0 ? '+' : ''}{projGF - projGA} projected.
+      </p>
+    </KpiTile>
+  );
+}
+
+function OutcomeProjectionSection({ matches }: { matches: MatchForRivals[] }) {
+  const { leagueName, lm, total } = leagueSlice(matches);
+  if (!leagueName || lm.length === 0) return null;
+  const w = lm.filter((m) => m.goals_for > m.goals_against).length;
+  const d = lm.filter((m) => m.goals_for === m.goals_against).length;
+  const l = lm.length - w - d;
+  const scale = total / lm.length;
+  return (
+    <KpiTile>
+      <div className="grid grid-cols-3 gap-2">
+        <Mini label="Wins" value={Math.round(w * scale)} tone="team" />
+        <Mini label="Draws" value={Math.round(d * scale)} />
+        <Mini label="Losses" value={Math.round(l * scale)} tone="loss" />
+      </div>
+      <p className="text-[11px] text-[color:var(--ink-3)] mt-2 tabular-nums">Projected W-D-L over {total} league games at current rate.</p>
+    </KpiTile>
+  );
+}
+
+function TopScorerPaceSection({ players, matches }: { players: PlayerForPosition[]; matches: MatchForRivals[] }) {
+  const { leagueName, lm, total } = leagueSlice(matches);
+  const top = [...players].sort((a, b) => (b.goals ?? 0) - (a.goals ?? 0))[0];
+  if (!leagueName || lm.length === 0 || !top || (top.goals ?? 0) === 0) return null;
+  const proj = Math.round(((top.goals ?? 0) / lm.length) * total);
+  const topA = [...players].sort((a, b) => (b.assists ?? 0) - (a.assists ?? 0))[0];
+  const projA = topA && (topA.assists ?? 0) > 0 ? Math.round(((topA.assists ?? 0) / lm.length) * total) : 0;
+  return (
+    <KpiTile>
+      <p className="text-[10px] uppercase tracking-widest text-[color:var(--ink-3)] font-semibold">Top scorer pace</p>
+      <p className="text-sm text-[color:var(--ink)] font-bold mt-1">{top.name}</p>
+      <p className="text-2xl font-bold team-text tabular-nums mt-0.5">{proj} <span className="text-sm text-[color:var(--ink-3)] font-semibold">goals projected</span></p>
+      <p className="text-[11px] text-[color:var(--ink-3)] mt-1 tabular-nums">{top.goals} in {lm.length} league games — on pace over {total}.</p>
+      {topA && projA > 0 && (
+        <p className="text-[11px] text-[color:var(--ink-3)] mt-1 tabular-nums">Top assists: {topA.name} — {projA} projected ({topA.assists} so far).</p>
+      )}
+    </KpiTile>
+  );
+}
+
+function XgProjectionSection({ matches }: { matches: MatchForRivals[] }) {
+  const { leagueName, lm, total } = leagueSlice(matches);
+  const xgGames = lm.filter((m) => (m.xg ?? 0) > 0);
+  if (!leagueName || xgGames.length === 0) return null;
+  const xgSum = xgGames.reduce((s, m) => s + (m.xg ?? 0), 0);
+  const gfSum = xgGames.reduce((s, m) => s + m.goals_for, 0);
+  const projXg = Math.round((xgSum / xgGames.length) * total);
+  const projActual = Math.round((gfSum / xgGames.length) * total);
+  const diff = projActual - projXg;
+  return (
+    <KpiTile>
+      <div className="grid grid-cols-2 gap-2">
+        <Mini label="Proj. goals (xG)" value={projXg} />
+        <Mini label="Proj. goals (actual)" value={projActual} tone="team" />
+      </div>
+      <p className="text-[11px] text-[color:var(--ink-3)] mt-2">
+        {diff > 0 ? `Out-performing xG by ~${diff} goals — finishing may regress.` : diff < 0 ? `Under-performing xG by ~${Math.abs(diff)} — more goals may come.` : 'Scoring in line with xG.'}
+      </p>
+      <p className="text-[10px] text-[color:var(--ink-3)] mt-1 tabular-nums">{xgGames.length} games with xG · {xgSum.toFixed(1)} xG vs {gfSum} scored.</p>
+    </KpiTile>
+  );
+}
+
+/* ─── Lineup (new): squad usage / core / creators ─────────────────────── */
+
+function zoneOf(pos: string | null | undefined): string {
+  if (!pos) return 'Other';
+  if (/^GK$/i.test(pos)) return 'Goalkeeper';
+  if (/^(C?B|LB|RB|LWB|RWB|D)/i.test(pos)) return 'Defence';
+  if (/^(CDM|CM|CAM|LM|RM|DM|AM|M)/i.test(pos)) return 'Midfield';
+  if (/^(ST|LW|RW|CF|SS|F|AML|AMR)/i.test(pos)) return 'Attack';
+  return 'Other';
+}
+
+function SquadUsageSection({ players }: { players: PlayerForPosition[] }) {
+  const zones = ['Goalkeeper', 'Defence', 'Midfield', 'Attack'];
+  const agg = new Map(zones.map((z) => [z, { apps: 0, count: 0 }]));
+  for (const p of players) {
+    const z = zoneOf(p.position);
+    const e = agg.get(z);
+    if (e) { e.apps += p.matches_played ?? 0; e.count += 1; }
+  }
+  const rows = zones.map((z) => ({ z, ...agg.get(z)! })).filter((r) => r.count > 0);
+  if (rows.length === 0) return null;
+  const max = Math.max(1, ...rows.map((r) => r.apps));
+  return (
+    <KpiTile>
+      <ul className="space-y-2.5">
+        {rows.map((r) => (
+          <li key={r.z}>
+            <div className="flex items-center justify-between mb-1 text-[11px]">
+              <span className="text-[color:var(--ink-2)]">{r.z}</span>
+              <span className="text-[color:var(--ink-3)] tabular-nums">{r.count} players · {r.apps} apps</span>
+            </div>
+            <div className="h-1.5 bg-white/[0.04] rounded-full overflow-hidden">
+              <div className="h-full team-bg rounded-full" style={{ width: `${(r.apps / max) * 100}%` }} />
+            </div>
+          </li>
+        ))}
+      </ul>
+    </KpiTile>
+  );
+}
+
+function LineupCoreSection({ players }: { players: PlayerForPosition[] }) {
+  const rows = [...players]
+    .map((p) => ({ name: p.name, pos: p.position, apps: p.matches_played ?? 0 }))
+    .filter((p) => p.apps > 0)
+    .sort((a, b) => b.apps - a.apps)
+    .slice(0, 11);
+  if (rows.length === 0) return null;
+  const max = rows[0].apps;
+  return (
+    <KpiTile noPadding className="overflow-hidden">
+      <ul className="divide-y divide-[#1f2030]">
+        {rows.map((p) => (
+          <li key={p.name} className="grid grid-cols-[1fr_auto] items-center gap-3 px-3 py-2">
+            <div className="min-w-0">
+              <p className="text-sm text-[color:var(--ink)] font-semibold truncate">{p.name} <span className="text-[10px] text-[color:var(--ink-3)]">{p.pos ?? ''}</span></p>
+              <div className="mt-1 h-1 bg-white/[0.04] rounded-full overflow-hidden"><div className="h-full team-bg rounded-full" style={{ width: `${(p.apps / max) * 100}%` }} /></div>
+            </div>
+            <span className="text-sm font-bold tabular-nums text-[color:var(--ink)]">{p.apps}</span>
+          </li>
+        ))}
+      </ul>
+      <p className="px-3 py-2 text-[10px] text-[color:var(--ink-3)] border-t border-[#1f2030]">The regulars — most appearances this season.</p>
+    </KpiTile>
+  );
+}
+
+function TopCreatorsSection({ players }: { players: PlayerForPosition[] }) {
+  const rows = [...players]
+    .map((p) => ({ name: p.name, assists: p.assists ?? 0, apps: p.matches_played ?? 0 }))
+    .filter((p) => p.assists > 0)
+    .sort((a, b) => b.assists - a.assists)
+    .slice(0, 10);
+  if (rows.length === 0) return null;
+  const max = rows[0].assists;
+  return (
+    <KpiTile noPadding className="overflow-hidden">
+      <ul className="divide-y divide-[#1f2030]">
+        {rows.map((p, i) => (
+          <li key={p.name} className="grid grid-cols-[18px_1fr_auto] items-center gap-3 px-3 py-2.5">
+            <span className="text-[11px] font-bold tabular-nums text-[color:var(--ink-3)] text-right">{i + 1}</span>
+            <div className="min-w-0">
+              <p className="text-sm text-[color:var(--ink)] font-semibold truncate">{p.name}</p>
+              <div className="mt-1 h-1.5 bg-white/[0.04] rounded-full overflow-hidden"><div className="h-full team-bg rounded-full" style={{ width: `${(p.assists / max) * 100}%` }} /></div>
+            </div>
+            <span className="text-right tabular-nums shrink-0">
+              <span className="text-sm font-bold team-text">{p.assists}</span>
+              <span className="block text-[10px] text-[color:var(--ink-3)]">{p.apps > 0 ? (p.assists / p.apps).toFixed(2) : '0'}/app</span>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </KpiTile>
+  );
+}
+
+/* ─── Rivals (new): formations faced / bogey teams ────────────────────── */
+
+function FormationsFacedSection({ matches }: { matches: RichMatch[] }) {
+  const map = new Map<string, { f: string; p: number; w: number; d: number; l: number }>();
+  for (const m of matches) {
+    const f = m.opponent_formation;
+    if (!f) continue;
+    const e = map.get(f) ?? { f, p: 0, w: 0, d: 0, l: 0 };
+    e.p += 1;
+    if (m.goals_for > m.goals_against) e.w += 1;
+    else if (m.goals_for === m.goals_against) e.d += 1;
+    else e.l += 1;
+    map.set(f, e);
+  }
+  const rows = [...map.values()].map((r) => ({ ...r, wr: r.p > 0 ? (r.w / r.p) * 100 : 0 })).sort((a, b) => b.p - a.p || b.wr - a.wr);
+  if (rows.length === 0) return null;
+  return (
+    <KpiTile noPadding className="overflow-hidden">
+      <ul className="divide-y divide-[#1f2030]">
+        {rows.map((r) => {
+          const c = r.wr >= 60 ? 'team-text' : r.wr >= 40 ? 'text-[color:var(--ink)]' : 'text-[color:var(--neg)]';
+          return (
+            <li key={r.f} className="flex items-center justify-between px-3 py-2.5">
+              <span className="text-sm text-[color:var(--ink)] font-medium">{r.f}</span>
+              <span className="text-[11px] tabular-nums">
+                <span className="team-text font-bold">{r.w}W</span> <span className="text-[color:var(--ink-2)]">{r.d}D</span> <span className="text-[color:var(--neg)] font-bold">{r.l}L</span>
+                <span className={`font-bold ml-1 ${c}`}>{r.wr.toFixed(0)}%</span>
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+    </KpiTile>
+  );
+}
+
+function BogeyTeamsSection({ matches }: { matches: MatchForRivals[] }) {
+  const rows = aggregateRivals(matches)
+    .filter((r) => r.matches >= 2)
+    .sort((a, b) => a.winRate - b.winRate || b.matches - a.matches)
+    .slice(0, 8);
+  if (rows.length === 0) return null;
+  return (
+    <KpiTile noPadding className="overflow-hidden">
+      <ul className="divide-y divide-[#1f2030]">
+        {rows.map((r) => (
+          <li key={r.opponent} className="flex items-center justify-between px-3 py-2.5">
+            <div className="min-w-0">
+              <p className="text-sm text-[color:var(--ink)] truncate">{r.opponent}</p>
+              <p className="text-[10px] text-[color:var(--ink-3)] tabular-nums">{r.wins}-{r.draws}-{r.losses} in {r.matches}</p>
+            </div>
+            <span className="text-sm font-bold tabular-nums text-[color:var(--neg)] shrink-0">{r.winRate.toFixed(0)}%</span>
+          </li>
+        ))}
+      </ul>
+      <p className="px-3 py-2 text-[10px] text-[color:var(--ink-3)] border-t border-[#1f2030]">Lowest win rate vs opponents faced 2+ times.</p>
+    </KpiTile>
   );
 }
 
