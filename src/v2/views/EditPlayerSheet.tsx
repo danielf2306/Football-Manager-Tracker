@@ -108,6 +108,10 @@ const TRANSFER_TYPES = [
   'Retired',
 ] as const;
 const ARRIVAL_TYPES = ['Bought', 'Free', 'Loan', 'Youth', 'Returned'];
+// Transfer types that never carry a fee — the fee input is hidden for these
+// (mirrors V9). Everything else (Bought / Loan / Sold / Loan Out) gets the
+// amount + K/M unit picker.
+const NO_FEE_TYPES = ['Free', 'Youth', 'Released', 'Retired', 'Returned'];
 
 export function EditPlayerSheet({
   open,
@@ -136,7 +140,10 @@ export function EditPlayerSheet({
   const [knownClubs, setKnownClubs] = React.useState<string[]>([]);
   const [newType, setNewType] = React.useState<string>('Bought');
   const [newClub, setNewClub] = React.useState('');
-  const [newFee, setNewFee] = React.useState('');
+  // Fee is entered as a plain amount + a K/M unit (like V9); the two combine
+  // into the stored "€<amt><unit>" string on save.
+  const [newFeeAmt, setNewFeeAmt] = React.useState('');
+  const [newFeeUnit, setNewFeeUnit] = React.useState<'K' | 'M'>('M');
   const [newSeason, setNewSeason] = React.useState('');
   const [savingTransfer, setSavingTransfer] = React.useState(false);
   const { showToast } = useToast();
@@ -164,7 +171,10 @@ export function EditPlayerSheet({
         body: JSON.stringify({
           transfer_type: newType,
           club: newClub.trim() || null,
-          fee: newFee.trim() || null,
+          fee:
+            !NO_FEE_TYPES.includes(newType) && newFeeAmt.trim()
+              ? `€${newFeeAmt.trim()}${newFeeUnit}`
+              : null,
           season_label: newSeason.trim() || null,
           save_id: saveId,
         }),
@@ -174,7 +184,7 @@ export function EditPlayerSheet({
         throw new Error(j.error || `HTTP ${res.status}`);
       }
       setNewClub('');
-      setNewFee('');
+      setNewFeeAmt('');
       setNewSeason('');
       await loadTransfers();
       showToast({ tone: 'success', message: 'Transfer added' });
@@ -216,7 +226,8 @@ export function EditPlayerSheet({
       // Transfer ledger
       setNewType('Bought');
       setNewClub('');
-      setNewFee('');
+      setNewFeeAmt('');
+      setNewFeeUnit('M');
       setNewSeason(activeSeasonName ?? '');
       loadTransfers();
       fetch('/api/known-clubs')
@@ -562,13 +573,32 @@ export function EditPlayerSheet({
                     placeholder="Club"
                     className="bg-[#0a0a15] border border-[#1f2030] rounded-md px-2 py-2 text-xs text-[color:var(--ink)] focus:outline-none focus:border-[#2a2a3a]"
                   />
-                  <input
-                    type="text"
-                    value={newFee}
-                    onChange={(e) => setNewFee(e.target.value)}
-                    placeholder="Fee (e.g. £2.5M)"
-                    className="bg-[#0a0a15] border border-[#1f2030] rounded-md px-2 py-2 text-xs text-[color:var(--ink)] focus:outline-none focus:border-[#2a2a3a]"
-                  />
+                  {!NO_FEE_TYPES.includes(newType) ? (
+                    <div className="flex gap-1">
+                      <span className="flex items-center px-1 text-xs text-[color:var(--ink-2)]">
+                        €
+                      </span>
+                      <input
+                        type="number"
+                        inputMode="decimal"
+                        value={newFeeAmt}
+                        onChange={(e) => setNewFeeAmt(e.target.value)}
+                        placeholder="0"
+                        className="min-w-0 flex-1 bg-[#0a0a15] border border-[#1f2030] rounded-md px-2 py-2 text-xs text-[color:var(--ink)] focus:outline-none focus:border-[#2a2a3a] [&::-webkit-inner-spin-button]:appearance-none"
+                      />
+                      <select
+                        value={newFeeUnit}
+                        onChange={(e) => setNewFeeUnit(e.target.value as 'K' | 'M')}
+                        className="bg-[#0a0a15] border border-[#1f2030] rounded-md px-2 py-2 text-xs text-[color:var(--ink)] focus:outline-none focus:border-[#2a2a3a]"
+                        aria-label="Fee unit"
+                      >
+                        <option value="K">K</option>
+                        <option value="M">M</option>
+                      </select>
+                    </div>
+                  ) : (
+                    <div />
+                  )}
                   <datalist id="known-clubs">
                     {knownClubs.map((c) => (
                       <option key={c} value={c} />
