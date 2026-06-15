@@ -9,7 +9,7 @@ import { KpiTile } from '@/src/components/ui/KpiTile';
 import { LabelTiny } from '@/src/components/ui/LabelTiny';
 import { ShirtNumber } from '@/src/components/ui/ShirtNumber';
 import { useFetch } from '../hooks/useFetch';
-import { CountUp } from '../components/motion';
+import { CountUp, ratingColor } from '../components/motion';
 import { EditPlayerSheet, type EditablePlayer } from './EditPlayerSheet';
 
 /* ──────────────────────────────────────────────────────────────────────────
@@ -334,9 +334,7 @@ function Body({
             <CareerTile
               label="Avg rating"
               value={totals.avg_rating != null ? totals.avg_rating.toFixed(2) : '–'}
-              tone={
-                totals.avg_rating != null && totals.avg_rating >= 7.5 ? 'team' : 'default'
-              }
+              valueColor={ratingColor(totals.avg_rating)}
             />
           </div>
           {(totals.yellow_cards > 0 || totals.red_cards > 0) && (
@@ -585,10 +583,13 @@ function CareerTile({
   label,
   value,
   tone = 'default',
+  valueColor,
 }: {
   label: string;
   value: React.ReactNode;
   tone?: 'default' | 'team';
+  /** Explicit value colour — overrides `tone` (e.g. rating green/grey/red). */
+  valueColor?: string;
 }) {
   return (
     <div
@@ -596,7 +597,7 @@ function CareerTile({
       style={{ background: 'var(--surface)', borderColor: 'var(--line-soft)', padding: 10, fontFamily: 'var(--font-sans)' }}
     >
       <p className="text-[9px] font-bold uppercase tracking-[0.1em]" style={{ color: 'var(--ink-3)' }}>{label}</p>
-      <p className="fmx-exp fmx-num mt-1" style={{ fontSize: 20, fontWeight: 800, color: tone === 'team' ? 'var(--accent)' : 'var(--ink)' }}>
+      <p className="fmx-exp fmx-num mt-1" style={{ fontSize: 20, fontWeight: 800, color: valueColor ?? (tone === 'team' ? 'var(--accent)' : 'var(--ink)') }}>
         {typeof value === 'number' ? <CountUp value={value} dur={800} /> : value}
       </p>
     </div>
@@ -604,12 +605,15 @@ function CareerTile({
 }
 
 function SeasonRowItem({ row }: { row: SeasonRow; key?: React.Key }) {
+  // ≥7 green, 6–6.99 grey, ≤5.99 red (mirrors ratingColor() in motion.tsx).
   const ratingClass =
-    row.avg_rating != null && row.avg_rating >= 7.5
-      ? 'team-text'
-      : row.avg_rating != null && row.avg_rating >= 7
-        ? 'text-[color:var(--ink)]'
-        : 'text-[color:var(--ink-2)]';
+    row.avg_rating == null
+      ? 'text-[color:var(--ink-4)]'
+      : row.avg_rating >= 7
+        ? 'text-[color:var(--pos)]'
+        : row.avg_rating >= 6
+          ? 'text-[color:var(--ink-2)]'
+          : 'text-[color:var(--neg)]';
 
   return (
     <li className="grid grid-cols-[1fr_auto] md:grid-cols-[1fr_50px_50px_50px_60px] gap-2 px-3 py-2.5 items-center">

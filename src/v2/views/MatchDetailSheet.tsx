@@ -4,7 +4,7 @@ import { LabelTiny } from '@/src/components/ui/LabelTiny';
 import { ConfirmDialog } from '@/src/components/ui/ConfirmDialog';
 import { ALL_KNOWN_COMPETITIONS } from '@/src/leagues';
 import { useToast } from '../hooks/ToastProvider';
-import { CountUp, GlowField, resultTint } from '../components/motion';
+import { CountUp, GlowField, resultTint, ratingColor } from '../components/motion';
 
 /* ──────────────────────────────────────────────────────────────────────────
    MatchDetailSheet — slides up (mobile) / in (desktop) when a match is
@@ -403,15 +403,7 @@ function GoalEventRow({ event }: { event: GoalEvent; key?: React.Key }) {
 
 function PlayerRow({ player }: { player: MatchPlayerStat; key?: React.Key }) {
   const rated = player.rating > 0;
-  const tint = !rated
-    ? 'var(--ink-4)'
-    : player.rating >= 7.5
-      ? 'var(--pos)'
-      : player.rating >= 7
-        ? 'var(--ink)'
-        : player.rating >= 6
-          ? 'var(--warn)'
-          : 'var(--neg)';
+  const tint = ratingColor(player.rating);
   return (
     <li className="flex items-center gap-3 rounded-xl border px-3 py-2.5" style={{ background: 'var(--surface)', borderColor: 'var(--line-soft)' }}>
       <div className="flex-1 min-w-0">

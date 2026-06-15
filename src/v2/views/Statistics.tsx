@@ -524,7 +524,8 @@ type RichMatch = {
 };
 
 function ratingTone(r: number): string {
-  return r >= 7.5 ? 'team-text' : r >= 7 ? 'text-[color:var(--ink)]' : r >= 6 ? 'text-[color:var(--gold)]' : 'text-[color:var(--neg)]';
+  // ≥7 green, 6–6.99 grey, ≤5.99 red (mirrors ratingColor() in motion.tsx).
+  return r >= 7 ? 'text-[color:var(--pos)]' : r >= 6 ? 'text-[color:var(--ink-2)]' : 'text-[color:var(--neg)]';
 }
 
 function RatingsHistogramSection({ matches }: { matches: RichMatch[] }) {

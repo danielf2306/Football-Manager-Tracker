@@ -2,6 +2,7 @@ import * as React from 'react';
 import { KpiTile } from '@/src/components/ui/KpiTile';
 import { EmptyState } from '@/src/components/ui/EmptyState';
 import { prefetchFetch } from '../hooks/useFetch';
+import { ratingColor } from '../components/motion';
 import { TransfersSection } from './TransfersSection';
 
 /* ──────────────────────────────────────────────────────────────────────────
@@ -269,8 +270,7 @@ function PlayerRow({
   // to the Hall-of-Fame-derived map for historical/seeded squad numbers.
   const shirt = player.shirt_number ?? shirtByName[player.name];
   const rating = player.avg_rating;
-  const ratingTint =
-    rating == null ? 'var(--ink-4)' : rating >= 7.5 ? 'var(--pos)' : rating >= 7 ? 'var(--ink)' : rating >= 6 ? 'var(--ink-2)' : 'var(--ink-3)';
+  const ratingTint = ratingColor(rating);
   // Warm the cache when the user shows intent — hover (desktop) or keyboard
   // focus. We deliberately do NOT prefetch on touchstart: on mobile that
   // fires on every row a finger sweeps during scroll, saturating the
