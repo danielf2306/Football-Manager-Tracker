@@ -101,6 +101,8 @@ export type PlayerForPosition = {
   avg_rating?: number | null;
   /** Present on season playerStats — used by the academy/youth section. */
   birth_date?: string | null;
+  /** Academy graduate: is_youth flag OR a 'Youth' transfer (set server-side). */
+  is_youth?: number | boolean | null;
   yellow_cards?: number;
   red_cards?: number;
 };
@@ -506,8 +508,8 @@ export function Statistics({
       const ref = matches && matches.length > 0
         ? matches.reduce((mx, m) => (m.match_date && m.match_date > mx ? m.match_date : mx), '') || null
         : null;
-      return players && players.some((p) => p.birth_date) ? (
-        <SectionBlock title="Academy & youth" meta="U23 impact">
+      return players && players.some((p) => !!p.is_youth) ? (
+        <SectionBlock title="Academy & youth" meta="graduates' impact">
           <YouthImpactSection players={players} refDate={ref} />
         </SectionBlock>
       ) : null;
@@ -2381,39 +2383,42 @@ function YouthImpactSection({ players, refDate }: { players: PlayerForPosition[]
     if (mo < 0 || (mo === 0 && ref.getDate() < d.getDate())) a -= 1;
     return a;
   };
-  const young = players
+  // Academy graduates: players the youth department produced (is_youth / 'Youth'
+  // transfer), regardless of current age.
+  const academy = players
+    .filter((p) => !!p.is_youth)
     .map((p) => ({
       name: p.name,
       age: ageOf(p.birth_date),
       goals: p.goals ?? 0,
       assists: p.assists ?? 0,
       apps: p.matches_played ?? 0,
+      ga: (p.goals ?? 0) + (p.assists ?? 0),
     }))
-    .filter((p): p is { name: string; age: number; goals: number; assists: number; apps: number } => p.age != null && p.age <= 23)
-    .map((p) => ({ ...p, ga: p.goals + p.assists }))
-    .sort((a, b) => b.ga - a.ga || a.age - b.age);
-  if (young.length === 0) {
+    .sort((a, b) => b.ga - a.ga || b.apps - a.apps);
+  if (academy.length === 0) {
     return (
       <KpiTile className="text-center">
-        <p className="text-xs text-[color:var(--ink-3)]">No U23 players with a birth date on file.</p>
+        <p className="text-xs text-[color:var(--ink-3)]">No academy graduates featured yet.</p>
       </KpiTile>
     );
   }
-  const u21 = young.filter((p) => p.age <= 21);
-  const sumGA = (arr: typeof young) => arr.reduce((s, p) => s + p.ga, 0);
+  const totalGA = academy.reduce((s, p) => s + p.ga, 0);
+  const totalApps = academy.reduce((s, p) => s + p.apps, 0);
   return (
     <div className="space-y-2">
       <div className="grid grid-cols-2 gap-2">
-        <MiniStat label="U21 G+A" value={sumGA(u21)} tone="team" sub={`${u21.length} player${u21.length === 1 ? '' : 's'}`} />
-        <MiniStat label="U23 G+A" value={sumGA(young)} sub={`${young.length} player${young.length === 1 ? '' : 's'}`} />
+        <MiniStat label="Academy G+A" value={totalGA} tone="team" sub={`${academy.length} graduate${academy.length === 1 ? '' : 's'}`} />
+        <MiniStat label="Academy apps" value={totalApps} sub="this season" />
       </div>
       <KpiTile noPadding className="overflow-hidden">
         <ul className="divide-y divide-[#1f2030]">
-          {young.slice(0, 8).map((p) => (
+          {academy.slice(0, 10).map((p) => (
             <li key={p.name} className="flex items-center justify-between px-3 py-2.5">
               <div className="min-w-0">
                 <p className="text-sm text-[color:var(--ink)] font-semibold truncate">
-                  {p.name} <span className="text-[10px] text-[color:var(--ink-3)]">age {p.age}</span>
+                  {p.name}
+                  {p.age != null && <span className="text-[10px] text-[color:var(--ink-3)]"> · age {p.age}</span>}
                 </p>
                 <p className="text-[10px] text-[color:var(--ink-3)] tabular-nums">{p.apps} apps</p>
               </div>
