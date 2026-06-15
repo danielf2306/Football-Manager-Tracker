@@ -376,8 +376,6 @@ export function HofManagerSheet({
             ) : isStatCategory(activeCategory) ? (
               (() => {
                 const statCat = activeCategory;
-                const statLabel =
-                  statCat === 'top_scorer' ? 'goals' : statCat === 'top_assister' ? 'assists' : 'apps';
                 const list = statLists[statCat];
                 if (list.length === 0) {
                   return (
@@ -392,31 +390,48 @@ export function HofManagerSheet({
                     {list.map((item, i) => {
                       const manual = playersByName.get(item.name);
                       const manualId = manual?.ids[statCat];
-                      const breakdown =
-                        item.realWorld > 0 && item.fm > 0
-                          ? `${item.realWorld} real-world + ${item.fm} FM`
-                          : item.realWorld > 0
-                            ? 'real-world'
-                            : 'FM only';
+                      const hasFm = item.fm > 0;
+                      const hasRw = item.realWorld > 0;
+                      const hasBoth = hasFm && hasRw;
+                      const splitParts = [
+                        hasFm ? `${item.fm} save` : null,
+                        hasRw ? `${item.realWorld} real-world` : null,
+                      ]
+                        .filter(Boolean)
+                        .join(' · ');
                       return (
                         <li
                           key={`${item.name}-${i}`}
-                          className="flex items-start gap-3 px-3 py-2.5 bg-[#0a0a15]"
+                          className="flex items-center gap-3 px-3 py-2.5 bg-[#0a0a15]"
                         >
-                          <span className="text-[11px] font-bold tabular-nums text-[color:var(--ink-3)] w-5 text-right pt-0.5">
+                          <span className="text-[11px] font-bold tabular-nums text-[color:var(--ink-3)] w-5 text-right">
                             {i + 1}
                           </span>
                           <div className="flex-1 min-w-0">
-                            <p className="text-sm text-[color:var(--ink)] font-semibold truncate">
+                            <p
+                              className={
+                                'text-sm font-semibold truncate ' +
+                                (hasFm ? 'team-text' : 'text-[color:var(--ink)]')
+                              }
+                            >
                               {item.name}
+                              {hasBoth && <span className="team-text"> ★</span>}
                               {item.shirt != null && (
-                                <span className="ml-1.5 text-[10px] text-[color:var(--ink-3)]">#{item.shirt}</span>
+                                <span className="ml-1.5 text-[10px] text-[color:var(--ink-3)] font-normal">#{item.shirt}</span>
                               )}
                             </p>
                             <p className="text-[10px] text-[color:var(--ink-3)] truncate tabular-nums">
-                              {item.total} {statLabel} · {breakdown}
+                              {splitParts}
                             </p>
                           </div>
+                          <span
+                            className={
+                              'text-sm font-bold tabular-nums shrink-0 ' +
+                              (hasFm ? 'team-text' : 'text-[color:var(--ink)]')
+                            }
+                          >
+                            {item.total}
+                          </span>
                           <div className="flex items-center gap-1 shrink-0">
                             <button
                               type="button"
