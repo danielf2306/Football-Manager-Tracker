@@ -3821,8 +3821,10 @@ export default function App() {
             resolve(reader.result as string);
           }
         };
+        img.onerror = () => resolve(reader.result as string);
         img.src = reader.result as string;
       };
+      reader.onerror = () => resolve('');
       reader.readAsDataURL(file);
     });
   };
@@ -6526,9 +6528,9 @@ export default function App() {
                   })}
                 </div>
                 {(hallOfFameData.totalAssisters || (hallOfFameData.topAssisters || []).length) > 20 && (
-                  <button onClick={() => setHofShowAll({ ...hofShowAll, assists: !showAll })}
+                  <button onClick={() => setHofShowAll({ ...hofShowAll, assists: !hofShowAll.assists })}
                     className="w-full py-2.5 text-xs font-medium text-gray-400 hover:text-white hover:bg-gray-800/30 transition-colors border-t border-gray-800">
-                    {showAll ? 'Show Less' : `Show More (50+ assists)`}
+                    {hofShowAll.assists ? 'Show Less' : `Show More (50+ assists)`}
                   </button>
                 )}
               </div>
@@ -17972,7 +17974,7 @@ export default function App() {
                 </div>
               </div>
             )}
-            {transfersData.arrivals?.length || 0 === 0 && transfersData.departures?.length || 0 === 0 && (
+            {!transfersData.arrivals?.length && !transfersData.departures?.length && (
               <div className="px-4 py-5 text-center text-gray-500 text-sm bg-[#0f0f1a] rounded-xl border border-dashed border-gray-700/50">
                 <GitBranch className="w-6 h-6 mx-auto mb-2 opacity-20" />
                 <p className="text-xs">No transfers recorded for this season.</p>
