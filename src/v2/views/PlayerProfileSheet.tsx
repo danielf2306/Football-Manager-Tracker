@@ -379,6 +379,26 @@ function Body({
         );
       })()}
 
+      {/* Real-world record — the central manually-added totals. Shown for
+          legends / manual entries who may have no tracked-save seasons. */}
+      {(() => {
+        const rw = data?.realWorld;
+        if (!rw || (rw.goals === 0 && rw.assists === 0 && rw.apps === 0)) return null;
+        return (
+          <section>
+            <LabelTiny className="mb-2">Real-world record</LabelTiny>
+            <div className="grid grid-cols-3 gap-2">
+              <CareerTile label="Goals" value={rw.goals} tone="team" />
+              <CareerTile label="Assists" value={rw.assists} tone="team" />
+              <CareerTile label="Apps" value={rw.apps} />
+            </div>
+            <p className="text-[10px] text-[color:var(--ink-3)] mt-2">
+              Manually-added totals. FM stats from tracked saves are added on top.
+            </p>
+          </section>
+        );
+      })()}
+
       {/* Career hero strip */}
       {totals && (
         <section>
@@ -562,7 +582,10 @@ function Body({
             <p className="text-xs text-[color:var(--ink-3)] text-center py-3">
               {player.fallback
                 ? 'Active season only — no historic stats yet.'
-                : 'No career stats yet.'}
+                : data?.realWorld &&
+                    (data.realWorld.goals > 0 || data.realWorld.assists > 0 || data.realWorld.apps > 0)
+                  ? 'Manually added — no manager-save matches.'
+                  : 'No career stats yet.'}
             </p>
           </KpiTile>
         ) : (
