@@ -3032,7 +3032,7 @@ app.post('/api/player-split', async (req, res) => {
     try {
       for (const matchId of matchIdsToMove) {
         await db.run(
-          'UPDATE match_goals SET scorer_player_id = ? WHERE scorer_player_id = ? AND match_id = ?',
+          'UPDATE match_goals SET player_id = ? WHERE player_id = ? AND match_id = ?',
           newPlayer.id, origPlayer.id, matchId
         );
         await db.run(
@@ -4333,7 +4333,7 @@ app.get('/api/seasons/:id/stats', async (req, res) => {
       currentOverallWinStreak = 0;
       currentOverallWinStreakMatches = [];
     }
-    if (m.competition === "Ligat Ha'Al") {
+    if (LEAGUE_COMPETITIONS.has(m.competition)) {
       if (m.goals_for > m.goals_against) {
         currentLeagueWinStreak++;
         currentLeagueWinStreakMatches.push(matchInfo);
@@ -6131,7 +6131,7 @@ app.post('/api/upload-stats', async (req, res) => {
       if (seasonIds.length > 0) {
         const ph = seasonIds.map(() => '?').join(',');
         const sIds = seasonIds.map((s: any) => s.id);
-        const insertedMatchIds = insertedMatches.map((m: any) => m.id);
+        const insertedMatchIds = insertedMatchData.map(({ matchId }) => Number(matchId));
         if (insertedMatchIds.length > 0) {
           const mph = insertedMatchIds.map(() => '?').join(',');
           for (const [playerName, playerId] of playerIdMap.entries()) {
@@ -7607,8 +7607,8 @@ app.get('/api/teams/:teamName/overview', async (req, res) => {
         if (currWinStreak > bestWinStreak) { bestWinStreak = currWinStreak; bestWinStreakMatches = [...currWinStreakMatches]; }
       } else { currWinStreak = 0; currWinStreakMatches = []; }
 
-      // League win streak (Ligat Ha'Al only)
-      if (m.competition === "Ligat Ha'Al") {
+      // League win streak
+      if (LEAGUE_COMPETITIONS.has(m.competition)) {
         if (m.goals_for > m.goals_against) {
           currLeagueWinStreak++; currLeagueWinStreakMatches.push(info);
           if (currLeagueWinStreak > bestLeagueWinStreak) { bestLeagueWinStreak = currLeagueWinStreak; bestLeagueWinStreakMatches = [...currLeagueWinStreakMatches]; }
