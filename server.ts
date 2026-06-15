@@ -1173,10 +1173,17 @@ app.get('/api/saves/:saveId/career-records', async (req, res) => {
       for (const [sid, inner] of perSeasonCompCounts.entries()) {
         let best: string | null = null;
         let bestN = 0;
+        // Prefer a recognised league competition (in LEAGUE_FORMATS) so cup /
+        // European matches never get counted as "league" points; only fall
+        // back to the most-played competition when no league is recognised.
+        let bestLeague: string | null = null;
+        let bestLeagueN = 0;
         for (const [c, n] of inner.entries()) {
           if (n > bestN) { bestN = n; best = c; }
+          if ((LEAGUE_FORMATS as any)[c] && n > bestLeagueN) { bestLeagueN = n; bestLeague = c; }
         }
-        if (best) seasonLeagueMap.set(sid, best);
+        const chosen = bestLeague ?? best;
+        if (chosen) seasonLeagueMap.set(sid, chosen);
       }
     }
     const isLeague = (m: any): boolean => seasonLeagueMap.get(m.season_id) === m.competition;
@@ -1593,7 +1600,15 @@ app.get('/api/saves/:saveId/career-records', async (req, res) => {
         avg_rating: r.avg_rating != null ? Number(Number(r.avg_rating).toFixed(2)) : null,
         rated: Number(r.rated) || 0,
       }));
-      const ratingEligible = players.filter((p: any) => p.rated >= 3);
+      // Career rating board spans every season, so a tiny sample (a player
+      // with a couple of cameo ratings) shouldn't top an all-time list.
+      // Require a meaningful body of rated appearances; fall back to a lower
+      // bar only if nobody clears it, so the board is never empty on short saves.
+      const RATING_MIN_APPS = 30;
+      const ratingQualified = players.filter((p: any) => p.rated >= RATING_MIN_APPS);
+      const ratingEligible = ratingQualified.length > 0
+        ? ratingQualified
+        : players.filter((p: any) => p.rated >= 3);
       const slice = (arr: any[], key: string, minThreshold = 0) =>
         arr
           .filter((p: any) => (p[key] ?? 0) > minThreshold)
@@ -2597,12 +2612,29 @@ app.get('/api/hall-of-fame/:teamName', async (req, res) => {
       'trophy_super': 'Super Cup',
     };
 
+    // Trophies are won over a SEASON, so normalise every year label to the
+    // "YYYY/YY Season" form. Seed data is inconsistent: some entries are
+    // already "1983/84 Season", others are a single end-year like "1984"
+    // (which is the same 1983/84 season). Converting + de-duplicating keeps
+    // one entry per title instead of double-counting.
+    const toSeasonLabel = (raw: string): string => {
+      const s = (raw || '').trim();
+      const seasonMatch = s.match(/^(\d{4})\/(\d{2})/);
+      if (seasonMatch) return `${seasonMatch[1]}/${seasonMatch[2]} Season`;
+      const yearMatch = s.match(/^(\d{4})$/);
+      if (yearMatch) {
+        const end = parseInt(yearMatch[1], 10);
+        return `${end - 1}/${String(end).slice(2)} Season`;
+      }
+      return s;
+    };
+
     // Collect ALL historical trophy entries (seed data has comma-separated years, manual adds have one year each)
     historical.filter(h => h.category?.startsWith('trophy_')).forEach(h => {
       const cat = h.category;
       if (!trophies[cat]) trophies[cat] = { name: h.value || trophyNameMap[cat] || cat, years: [], fmYears: [] };
       if (h.detail) {
-        h.detail.split(',').map((y: string) => y.trim()).filter(Boolean).forEach((y: string) => {
+        h.detail.split(',').map((y: string) => toSeasonLabel(y)).filter(Boolean).forEach((y: string) => {
           if (!trophies[cat].years.includes(y)) trophies[cat].years.push(y);
         });
       }
@@ -2611,7 +2643,7 @@ app.get('/api/hall-of-fame/:teamName', async (req, res) => {
     // Add FM trophies (winners only)
     fmTrophies.filter(t => t.result === 'winner' || t.result === 'position-1').forEach(t => {
       const comp = t.competition;
-      const year = t.season_name || '';
+      const year = toSeasonLabel(t.season_name || '');
       const catKey = comp === "Ligat Ha'Al" ? 'trophy_league' : comp === 'State Cup' ? 'trophy_cup' : comp === 'Toto Cup' ? 'trophy_toto' : comp === 'Super Cup' ? 'trophy_super' : `trophy_${comp.toLowerCase().replace(/\s+/g, '_')}`;
       if (!trophies[catKey]) trophies[catKey] = { name: comp, years: [], fmYears: [] };
       if (!trophies[catKey].years.includes(year) && !trophies[catKey].fmYears.includes(year)) {

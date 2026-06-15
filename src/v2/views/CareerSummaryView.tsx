@@ -21,6 +21,7 @@ import {
 } from './TransferLedgerSheet';
 import { useCollapseGroup } from '../hooks/useCollapseGroup';
 import { CollapseControls } from '../components/CollapsibleSection';
+import { LEAGUE_FORMATS } from '@/src/leagues';
 
 /* ──────────────────────────────────────────────────────────────────────────
    CareerSummaryView — the All-Stats body of the Home tab.
@@ -337,6 +338,16 @@ export function CareerSummaryView({
   const seasons = records?.seasons ?? [];
   const lb = records?.leaderboards ?? null;
 
+  // A season counts as "finished" once its recognised league is fully played
+  // out (league matches >= the format's full schedule). Seasons whose league
+  // isn't recognised are treated as finished so we never hide real history.
+  const completedSeasonIds = new Set<number>();
+  for (const p of records?.leaguePpm?.seasons ?? []) {
+    const fmt = p.league_name ? (LEAGUE_FORMATS as any)[p.league_name] : null;
+    if (!fmt || p.league_matches >= fmt.totalMatches) completedSeasonIds.add(p.season_id);
+  }
+  const completedSeasons = seasons.filter((s) => completedSeasonIds.has(s.season_id));
+
   // Bucket every section into its category. Each push is gated by the same
   // condition the section uses internally, so a category only appears when it
   // has real content and its count stays accurate.
@@ -443,9 +454,9 @@ export function CareerSummaryView({
       <StreaksSection data={records.streaks} onSelect={setStreakKey} />,
     );
   }
-  if (seasons.length > 0) {
+  if (completedSeasons.length > 0) {
     catNodes.streaksCat.push(
-      <BestWorstSeasonsSection seasons={seasons} onSelectSeason={onSelectSeason} />,
+      <BestWorstSeasonsSection seasons={completedSeasons} onSelectSeason={onSelectSeason} />,
     );
   }
 
@@ -500,6 +511,13 @@ export function CareerSummaryView({
                 {list.map((node, i) => (
                   <React.Fragment key={i}>{node}</React.Fragment>
                 ))}
+                <button
+                  type="button"
+                  onClick={() => cats.toggle(cat.id)}
+                  className="w-full px-3 py-2 rounded-xl border border-[color:var(--line)] bg-[var(--surface-2)] text-[10px] uppercase tracking-widest font-semibold text-[color:var(--ink-3)] hover:text-[color:var(--ink)] transition-colors"
+                >
+                  Collapse {cat.label} ▴
+                </button>
               </div>
             )}
           </section>
@@ -1989,32 +2007,86 @@ function TransfersSection({
   data: NonNullable<NonNullable<CareerRecordsResponse['transfers']>>;
   onSelect?: (view: TransferLedgerView) => void;
 }) {
+  // The tiles act as an inline filter — tapping one switches the deal list
+  // below without leaving the category. "View all" still opens the full sheet.
+  const [view, setView] = React.useState<TransferLedgerView>('all');
+  const incoming = data.incoming ?? [];
+  const outgoing = data.outgoing ?? [];
+  const tagged =
+    view === 'incoming'
+      ? incoming.map((it) => ({ it, dir: 'in' as const }))
+      : view === 'outgoing'
+        ? outgoing.map((it) => ({ it, dir: 'out' as const }))
+        : [
+            ...incoming.map((it) => ({ it, dir: 'in' as const })),
+            ...outgoing.map((it) => ({ it, dir: 'out' as const })),
+          ].sort((a, b) => b.it.fee - a.it.fee);
+  const shown = tagged.slice(0, 6);
   return (
     <section>
       <div className="flex items-baseline justify-between mb-2">
         <LabelTiny>Transfer ledger</LabelTiny>
-        <p className="text-[10px] text-[color:var(--ink-3)]">tap a tile · per-deal breakdown</p>
+        <p className="text-[10px] text-[color:var(--ink-3)]">tap a tile to filter</p>
       </div>
       <div className="grid grid-cols-3 gap-2">
         <TransferTile
           label="Spent"
           value={formatMoney(data.spent)}
           tone="loss"
-          onClick={onSelect ? () => onSelect('incoming') : undefined}
+          active={view === 'incoming'}
+          onClick={() => setView('incoming')}
         />
         <TransferTile
           label="Received"
           value={formatMoney(data.received)}
           tone="team"
-          onClick={onSelect ? () => onSelect('outgoing') : undefined}
+          active={view === 'outgoing'}
+          onClick={() => setView('outgoing')}
         />
         <TransferTile
           label="Net"
           value={`${data.net >= 0 ? '+' : '−'}${formatMoney(Math.abs(data.net))}`}
           tone={data.net >= 0 ? 'team' : 'loss'}
-          onClick={onSelect ? () => onSelect('all') : undefined}
+          active={view === 'all'}
+          onClick={() => setView('all')}
         />
       </div>
+      {shown.length > 0 && (
+        <KpiTile noPadding className="overflow-hidden mt-2">
+          <ul className="divide-y divide-[color:var(--line-soft)]">
+            {shown.map(({ it, dir }, i) => (
+              <li key={`${it.player_id ?? 'np'}-${i}`} className="flex items-center px-3 py-2.5">
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm text-[color:var(--ink)] font-semibold truncate">{it.player_name}</p>
+                  <p className="text-[10px] text-[color:var(--ink-3)] truncate">
+                    {it.club && <span>{it.club}</span>}
+                    {it.club && it.season_name && ' · '}
+                    {it.season_name}
+                  </p>
+                </div>
+                <span
+                  className={
+                    'shrink-0 ml-3 text-sm font-bold tabular-nums ' +
+                    (dir === 'out' ? 'team-text' : 'text-[color:var(--neg)]')
+                  }
+                >
+                  {dir === 'out' ? '+' : '−'}
+                  {it.fee_str ?? formatMoney(it.fee)}
+                </span>
+              </li>
+            ))}
+          </ul>
+          {onSelect && tagged.length > shown.length && (
+            <button
+              type="button"
+              onClick={() => onSelect(view)}
+              className="w-full px-3 py-2.5 border-t border-[color:var(--line-soft)] text-[10px] uppercase tracking-widest font-semibold text-[color:var(--ink-3)] hover:text-[color:var(--ink)] transition-colors"
+            >
+              View all {tagged.length} deals →
+            </button>
+          )}
+        </KpiTile>
+      )}
     </section>
   );
 }
@@ -2024,11 +2096,13 @@ function TransferTile({
   value,
   tone,
   onClick,
+  active = false,
 }: {
   label: string;
   value: React.ReactNode;
   tone: 'team' | 'loss';
   onClick?: () => void;
+  active?: boolean;
 }) {
   return (
     <KpiTile
@@ -2038,7 +2112,8 @@ function TransferTile({
       onKeyDown={onClick ? (e) => (e.key === 'Enter' ? onClick() : undefined) : undefined}
       className={
         'text-center !p-3 ' +
-        (onClick ? 'cursor-pointer hover:border-[#2a2a3a] transition-colors' : '')
+        (active ? 'team-border team-bg-soft ' : '') +
+        (onClick ? 'cursor-pointer hover:border-[color:var(--ink-4)] transition-colors' : '')
       }
     >
       <p className="text-[9px] text-[color:var(--ink-3)] uppercase tracking-widest">{label}</p>
