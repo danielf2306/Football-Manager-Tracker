@@ -55,6 +55,9 @@ type PlayerSeasonsResponse = {
   secondary_positions: string | null;
   retired: number;
   is_youth?: number;
+  is_legend?: number;
+  legend_entry_id?: number | null;
+  team_name?: string | null;
   birth_date: string | null;
   shirt_number: number | null;
   debut?: MatchRef | null;
@@ -109,6 +112,37 @@ export function PlayerProfileSheet({
     : null;
   const { data, loading, refetch } = useFetch<PlayerSeasonsResponse>(url);
   const [editOpen, setEditOpen] = React.useState(false);
+  const [legendBusy, setLegendBusy] = React.useState(false);
+
+  // Mark / unmark this player as a club legend — a hall_of_fame 'legend'
+  // entry on the save's team. Mirrors V9's "Mark as Legend" toggle.
+  const toggleLegend = async () => {
+    if (!data || !data.team_name || legendBusy) return;
+    setLegendBusy(true);
+    try {
+      if (data.is_legend && data.legend_entry_id != null) {
+        await fetch(`/api/hall-of-fame/${data.legend_entry_id}`, { method: 'DELETE' });
+      } else {
+        await fetch(`/api/hall-of-fame/${encodeURIComponent(data.team_name)}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            category: 'legend',
+            playerName: data.playerName,
+            value: 'Club Legend',
+            numericValue: 0,
+            detail: null,
+            shirtNumber: data.shirt_number ?? null,
+            isFromFm: false,
+          }),
+        });
+      }
+      await refetch();
+      onPlayerUpdated?.();
+    } finally {
+      setLegendBusy(false);
+    }
+  };
 
   // Build the EditablePlayer payload from the fetch — falls back to null
   // until we know the player id, position, etc.
@@ -169,6 +203,23 @@ export function PlayerProfileSheet({
                 })()}
               </div>
               <div className="flex items-center gap-1.5 shrink-0">
+                {data?.team_name && (
+                  <button
+                    type="button"
+                    onClick={toggleLegend}
+                    disabled={legendBusy}
+                    className={
+                      'text-[11px] uppercase tracking-widest font-semibold px-2 py-1 rounded-md border disabled:opacity-50 ' +
+                      (data.is_legend
+                        ? 'team-text team-border team-bg-soft'
+                        : 'text-[color:var(--ink-2)] hover:text-[color:var(--ink)] border-[#1f2030] hover:border-[#2a2a3a]')
+                    }
+                    aria-label={data.is_legend ? 'Unmark club legend' : 'Mark as club legend'}
+                    title={data.is_legend ? 'Marked as club legend — tap to remove' : 'Mark as club legend'}
+                  >
+                    {data.is_legend ? '⭐ Legend' : '☆ Legend'}
+                  </button>
+                )}
                 {editable && (
                   <button
                     type="button"
@@ -294,10 +345,13 @@ function Body({
         const rw = data?.realWorld;
         const hasRw = rw && (rw.goals > 0 || rw.assists > 0 || rw.apps > 0);
         const age = data?.lastMatch?.ageYears ?? null;
-        if (!retired && !data?.is_youth && secondaries.length === 0 && !hasRw && age == null)
+        if (!retired && !data?.is_youth && !data?.is_legend && secondaries.length === 0 && !hasRw && age == null)
           return null;
         return (
           <div className="flex flex-wrap gap-1.5">
+            {data?.is_legend ? (
+              <Chip className="bg-amber-500/10 border-amber-500/40 text-amber-300">⭐ Club legend</Chip>
+            ) : null}
             {retired && (
               <Chip className="bg-amber-500/10 border-amber-500/30 text-amber-300">⏹ Retired</Chip>
             )}
