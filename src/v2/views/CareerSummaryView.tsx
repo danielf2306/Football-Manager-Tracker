@@ -19,6 +19,8 @@ import {
   type TransferLedgerItem,
   type TransferLedgerView,
 } from './TransferLedgerSheet';
+import { useCollapseGroup } from '../hooks/useCollapseGroup';
+import { CollapseControls } from '../components/CollapsibleSection';
 
 /* ──────────────────────────────────────────────────────────────────────────
    CareerSummaryView — the All-Stats body of the Home tab.
@@ -241,6 +243,28 @@ type StreakKey =
   | 'best_scoring'
   | 'best_clean_sheet';
 
+/* ─── Career stat categories (mirrors the single-season Stats view) ───── */
+
+type CareerCatId =
+  | 'trajectoryCat'
+  | 'styleCat'
+  | 'legendsCat'
+  | 'honoursCat'
+  | 'streaksCat'
+  | 'rivalsCat'
+  | 'recruitmentCat';
+
+const CAREER_CATEGORIES: ReadonlyArray<{ id: CareerCatId; label: string; emoji: string }> = [
+  { id: 'trajectoryCat', label: 'Trajectory', emoji: '📈' },
+  { id: 'styleCat', label: 'Playing Style', emoji: '🎮' },
+  { id: 'legendsCat', label: 'Legends', emoji: '🎯' },
+  { id: 'honoursCat', label: 'Honours', emoji: '🏆' },
+  { id: 'streaksCat', label: 'Streaks & Records', emoji: '🔥' },
+  { id: 'rivalsCat', label: 'Rivals & Venues', emoji: '⚔️' },
+  { id: 'recruitmentCat', label: 'Recruitment', emoji: '💰' },
+];
+const CAREER_CAT_IDS = CAREER_CATEGORIES.map((c) => c.id);
+
 export function CareerSummaryView({
   saveId,
   teamName,
@@ -258,6 +282,8 @@ export function CareerSummaryView({
   const [stadiumName, setStadiumName] = React.useState<string | null>(null);
   const [transferView, setTransferView] = React.useState<TransferLedgerView | null>(null);
   const [ppmSheetOpen, setPpmSheetOpen] = React.useState(false);
+  const [advKey, setAdvKey] = React.useState<AdvancedMetricKey | null>(null);
+  const cats = useCollapseGroup('career-categories', CAREER_CAT_IDS);
   const hofUrl = teamName
     ? `/api/hall-of-fame/${encodeURIComponent(teamName)}?saveId=${saveId}`
     : null;
@@ -307,6 +333,146 @@ export function CareerSummaryView({
       ? (((career.wins ?? 0) / career.total_matches) * 100).toFixed(1)
       : '0.0';
 
+  const adv = career.advanced ?? null;
+  const seasons = records?.seasons ?? [];
+  const lb = records?.leaderboards ?? null;
+
+  // Bucket every section into its category. Each push is gated by the same
+  // condition the section uses internally, so a category only appears when it
+  // has real content and its count stays accurate.
+  const catNodes: Record<CareerCatId, React.ReactNode[]> = {
+    trajectoryCat: [],
+    styleCat: [],
+    legendsCat: [],
+    honoursCat: [],
+    streaksCat: [],
+    rivalsCat: [],
+    recruitmentCat: [],
+  };
+
+  // 📈 Trajectory
+  if (seasons.length > 0) {
+    catNodes.trajectoryCat.push(
+      <SeasonTrendChart
+        seasons={seasons}
+        label="League points by season"
+        valueOf={(s) => s.league_points}
+        format={(v) => String(v)}
+      />,
+      <SeasonTrendChart
+        seasons={seasons}
+        label="Goal difference by season"
+        valueOf={(s) => s.goals_for - s.goals_against}
+        format={(v) => `${v >= 0 ? '+' : ''}${v}`}
+      />,
+      <SeasonTrendChart
+        seasons={seasons}
+        label="Win % by season"
+        valueOf={(s) => (s.played > 0 ? (s.wins / s.played) * 100 : 0)}
+        format={(v) => `${v.toFixed(0)}%`}
+      />,
+    );
+  }
+  if (records?.leaguePpm) {
+    catNodes.trajectoryCat.push(
+      <LeaguePpmSection
+        data={records.leaguePpm}
+        onSelectSeason={onSelectSeason}
+        onOpenSheet={() => setPpmSheetOpen(true)}
+      />,
+    );
+  }
+  if (seasons.length > 0) {
+    catNodes.trajectoryCat.push(
+      <SeasonsListSection rows={seasons} onSelectSeason={onSelectSeason} />,
+    );
+  }
+
+  // 🎮 Playing Style — the 18 advanced metrics, split into themed groups.
+  if (adv) {
+    for (const g of STYLE_GROUPS) {
+      if (!g.keys.some((k) => adv[k] != null)) continue;
+      catNodes.styleCat.push(
+        <AdvancedGroup title={g.title} keys={g.keys} advanced={adv} onTap={setAdvKey} />,
+      );
+    }
+  }
+
+  // 🎯 Legends
+  if (lb && lb.total_players > 0) {
+    catNodes.legendsCat.push(
+      <LeaderboardsSection data={lb} onSelectPlayer={onSelectPlayer} />,
+      <GoalInvolvementSection goals={lb.goals} assists={lb.assists} onSelectPlayer={onSelectPlayer} />,
+    );
+  }
+  if (records?.clutch && records.clutch.length > 0) {
+    catNodes.legendsCat.push(
+      <ClutchSection rows={records.clutch} onSelectPlayer={onSelectPlayer} />,
+    );
+  }
+  if (records?.partnerships && records.partnerships.length > 0) {
+    catNodes.legendsCat.push(
+      <PartnershipsSection rows={records.partnerships} onSelectPlayer={onSelectPlayer} />,
+    );
+  }
+
+  // 🏆 Honours
+  if (hof?.trophies && Object.keys(hof.trophies).length > 0) {
+    catNodes.honoursCat.push(
+      <TrophyCabinet
+        trophies={hof.trophies}
+        totalTrophies={hof.totalTrophies ?? null}
+        onSelectTrophy={setTrophyKey}
+      />,
+    );
+  }
+  if (seasons.some((s) => s.trophies.length > 0)) {
+    catNodes.honoursCat.push(
+      <TrophyTimelineSection seasons={seasons} onSelectSeason={onSelectSeason} />,
+    );
+  }
+  if (records?.byCompetition && records.byCompetition.length > 0) {
+    catNodes.honoursCat.push(
+      <ByCompetitionSection rows={records.byCompetition} onTap={onGoToMatches} />,
+    );
+  }
+
+  // 🔥 Streaks & Records
+  if (records?.streaks) {
+    catNodes.streaksCat.push(
+      <StreaksSection data={records.streaks} onSelect={setStreakKey} />,
+    );
+  }
+  if (seasons.length > 0) {
+    catNodes.streaksCat.push(
+      <BestWorstSeasonsSection seasons={seasons} onSelectSeason={onSelectSeason} />,
+    );
+  }
+
+  // ⚔️ Rivals & Venues
+  if (records?.rivals && records.rivals.length > 0) {
+    catNodes.rivalsCat.push(
+      <RivalsSection
+        rows={records.rivals}
+        total={records.total_rivals ?? records.rivals.length}
+        onSelectTeam={onSelectTeam}
+      />,
+      <CareerBogeyTeamsSection rows={records.rivals} onSelectTeam={onSelectTeam} />,
+    );
+  }
+  if (records?.stadiums && records.stadiums.all.length > 0) {
+    catNodes.rivalsCat.push(
+      <StadiumsSection data={records.stadiums} onSelectStadium={setStadiumName} />,
+    );
+  }
+
+  // 💰 Recruitment
+  if (records?.transfers) {
+    catNodes.recruitmentCat.push(
+      <TransfersSection data={records.transfers} onSelect={setTransferView} />,
+    );
+  }
+
   return (
     <div className="space-y-4 md:space-y-5">
       <HeadlineGrid
@@ -314,75 +480,31 @@ export function CareerSummaryView({
         winRate={winRate}
         onSelect={setHeadlineKey}
       />
-      <AdvancedStatsSection
-        saveId={saveId}
-        advanced={career.advanced ?? null}
-      />
-      <TrophyCabinet
-        trophies={hof?.trophies ?? null}
-        totalTrophies={hof?.totalTrophies ?? null}
-        onSelectTrophy={setTrophyKey}
-      />
       <PlayerSearch saveId={saveId} onSelect={onSelectPlayer} />
-      {records?.leaguePpm && (
-        <LeaguePpmSection
-          data={records.leaguePpm}
-          onSelectSeason={onSelectSeason}
-          onOpenSheet={() => setPpmSheetOpen(true)}
-        />
-      )}
-      {records?.byCompetition && records.byCompetition.length > 0 && (
-        <ByCompetitionSection
-          rows={records.byCompetition}
-          onTap={onGoToMatches}
-        />
-      )}
-      {records?.streaks && (
-        <StreaksSection data={records.streaks} onSelect={setStreakKey} />
-      )}
-      {records?.leaderboards && records.leaderboards.total_players > 0 && (
-        <LeaderboardsSection
-          data={records.leaderboards}
-          onSelectPlayer={onSelectPlayer}
-        />
-      )}
-      {records?.transfers && (
-        <TransfersSection
-          data={records.transfers}
-          onSelect={setTransferView}
-        />
-      )}
-      {records?.seasons && records.seasons.length > 0 && (
-        <SeasonsListSection
-          rows={records.seasons}
-          onSelectSeason={onSelectSeason}
-        />
-      )}
-      {records?.rivals && records.rivals.length > 0 && (
-        <RivalsSection
-          rows={records.rivals}
-          total={records.total_rivals ?? records.rivals.length}
-          onSelectTeam={onSelectTeam}
-        />
-      )}
-      {records?.clutch && records.clutch.length > 0 && (
-        <ClutchSection
-          rows={records.clutch}
-          onSelectPlayer={onSelectPlayer}
-        />
-      )}
-      {records?.partnerships && records.partnerships.length > 0 && (
-        <PartnershipsSection
-          rows={records.partnerships}
-          onSelectPlayer={onSelectPlayer}
-        />
-      )}
-      {records?.stadiums && records.stadiums.all.length > 0 && (
-        <StadiumsSection
-          data={records.stadiums}
-          onSelectStadium={setStadiumName}
-        />
-      )}
+      <CollapseControls onExpandAll={cats.expandAll} onCollapseAll={cats.collapseAll} />
+      {CAREER_CATEGORIES.map((cat) => {
+        const list = catNodes[cat.id];
+        if (list.length === 0) return null;
+        const open = cats.isOpen(cat.id);
+        return (
+          <section key={cat.id}>
+            <CareerCategoryHeader
+              emoji={cat.emoji}
+              label={cat.label}
+              count={list.length}
+              open={open}
+              onToggle={() => cats.toggle(cat.id)}
+            />
+            {open && (
+              <div className="mt-3 space-y-4 md:space-y-5">
+                {list.map((node, i) => (
+                  <React.Fragment key={i}>{node}</React.Fragment>
+                ))}
+              </div>
+            )}
+          </section>
+        );
+      })}
 
       <HeadlineDetailSheet
         statKey={headlineKey}
@@ -452,6 +574,14 @@ export function CareerSummaryView({
               : undefined,
           }))}
         onClose={() => setPpmSheetOpen(false)}
+      />
+      <AdvancedStatPerSeasonSheet
+        open={advKey !== null}
+        saveId={saveId}
+        metricKey={advKey}
+        metricLabel={advKey ? METRIC_META[advKey].label : ''}
+        unit={advKey ? METRIC_META[advKey].unit : undefined}
+        onClose={() => setAdvKey(null)}
       />
     </div>
   );
@@ -739,26 +869,33 @@ type AdvancedRow = {
   hidden?: boolean;
 };
 
-// Order matches the visible/hidden split documented in the roadmap.
-const ADVANCED_ROWS: AdvancedRow[] = [
-  { key: 'avg_possession', label: 'Possession', unit: '%', team: true },
-  { key: 'avg_xg', label: 'xG / match' },
-  { key: 'avg_shot_conversion', label: 'Shot conversion', unit: '%', team: true },
-  { key: 'avg_pass_accuracy', label: 'Pass accuracy', unit: '%', team: true },
-  { key: 'avg_shots_on_target', label: 'On target / match' },
-  { key: 'penalties_scored', label: 'Penalties scored', team: true },
-  // Hidden by default — flipped on with Show more.
-  { key: 'avg_oppda', label: 'OPPDA', hidden: true },
-  { key: 'shots_on_target_pct', label: 'Shots on target', unit: '%', hidden: true, team: true },
-  { key: 'crossing_accuracy', label: 'Crossing accuracy', unit: '%', hidden: true },
-  { key: 'avg_shots', label: 'Shots / match', hidden: true },
-  { key: 'avg_corners', label: 'Corners / match', hidden: true },
-  { key: 'avg_ccc', label: 'Clear-cut chances', hidden: true },
-  { key: 'avg_final_third', label: 'Final-third passes', hidden: true },
-  { key: 'avg_fouls', label: 'Fouls / match', hidden: true },
-  { key: 'avg_offsides', label: 'Offsides / match', hidden: true },
-  { key: 'avg_woodwork', label: 'Woodwork / match', hidden: true },
-  { key: 'own_goals', label: 'Own goals', hidden: true },
+const METRIC_META: Record<AdvancedMetricKey, { label: string; unit?: string; team?: boolean }> = {
+  avg_possession: { label: 'Possession', unit: '%', team: true },
+  avg_xg: { label: 'xG / match' },
+  avg_oppda: { label: 'OPPDA' },
+  avg_shot_conversion: { label: 'Shot conversion', unit: '%', team: true },
+  avg_pass_accuracy: { label: 'Pass accuracy', unit: '%', team: true },
+  shots_on_target_pct: { label: 'Shots on target', unit: '%', team: true },
+  crossing_accuracy: { label: 'Crossing accuracy', unit: '%' },
+  avg_shots: { label: 'Shots / match' },
+  avg_shots_on_target: { label: 'On target / match' },
+  avg_corners: { label: 'Corners / match' },
+  avg_ccc: { label: 'Clear-cut chances' },
+  avg_final_third: { label: 'Final-third passes' },
+  avg_fouls: { label: 'Fouls / match' },
+  avg_offsides: { label: 'Offsides / match' },
+  avg_woodwork: { label: 'Woodwork / match' },
+  penalties_scored: { label: 'Penalties scored', team: true },
+  penalties_won: { label: 'Penalties won', team: true },
+  own_goals: { label: 'Own goals' },
+};
+
+// Playing-style groupings — every advanced metric lands in exactly one group.
+const STYLE_GROUPS: ReadonlyArray<{ id: string; title: string; keys: AdvancedMetricKey[] }> = [
+  { id: 'attacking', title: 'Attacking', keys: ['avg_possession', 'avg_final_third', 'avg_shots', 'avg_ccc', 'avg_corners'] },
+  { id: 'finishing', title: 'Finishing', keys: ['avg_xg', 'avg_shot_conversion', 'avg_shots_on_target', 'shots_on_target_pct', 'avg_woodwork', 'penalties_scored', 'penalties_won'] },
+  { id: 'buildup', title: 'Possession & build-up', keys: ['avg_pass_accuracy', 'crossing_accuracy', 'avg_oppda'] },
+  { id: 'discipline', title: 'Discipline & errors', keys: ['avg_fouls', 'avg_offsides', 'own_goals'] },
 ];
 
 function formatAdvanced(row: AdvancedRow, value: number | null | undefined): string {
@@ -776,38 +913,34 @@ function formatAdvanced(row: AdvancedRow, value: number | null | undefined): str
   return `${value.toFixed(1)}${row.unit ?? ''}`;
 }
 
-function AdvancedStatsSection({
-  saveId,
+/* ─── Playing-style metric group (tap a row → per-season drill-down) ───── */
+
+function AdvancedGroup({
+  title,
+  keys,
   advanced,
+  onTap,
 }: {
-  saveId: number;
-  advanced: AdvancedSnapshot | null;
+  title: string;
+  keys: AdvancedMetricKey[];
+  advanced: AdvancedSnapshot;
+  onTap: (key: AdvancedMetricKey) => void;
 }) {
-  const [expanded, setExpanded] = React.useState(false);
-  const [tappedKey, setTappedKey] = React.useState<AdvancedMetricKey | null>(null);
-
-  if (!advanced) return null;
-
-  const hiddenCount = ADVANCED_ROWS.filter((r) => r.hidden).length;
-  const visibleRows = ADVANCED_ROWS.filter((r) => expanded || !r.hidden);
-
-  const tapped = tappedKey
-    ? ADVANCED_ROWS.find((r) => r.key === tappedKey)
-    : null;
-
+  const rows = keys.map((k) => ({ key: k, ...METRIC_META[k] }));
+  if (!rows.some((r) => advanced[r.key] != null)) return null;
   return (
     <section>
       <div className="flex items-baseline justify-between mb-2">
-        <LabelTiny>Advanced stats</LabelTiny>
+        <LabelTiny>{title}</LabelTiny>
         <p className="text-[10px] text-[color:var(--ink-3)]">tap a row · per-season</p>
       </div>
       <KpiTile noPadding className="overflow-hidden">
-        <ul className="divide-y divide-[#1f2030]">
-          {visibleRows.map((row) => (
+        <ul className="divide-y divide-[color:var(--line-soft)]">
+          {rows.map((row) => (
             <li key={row.key}>
               <button
                 type="button"
-                onClick={() => setTappedKey(row.key)}
+                onClick={() => onTap(row.key)}
                 className="w-full flex items-center justify-between px-3 py-2.5 text-left hover:bg-white/[0.02] transition-colors"
               >
                 <span className="text-xs text-[color:var(--ink-2)] uppercase tracking-wider font-semibold">
@@ -826,23 +959,314 @@ function AdvancedStatsSection({
             </li>
           ))}
         </ul>
-        <button
-          type="button"
-          onClick={() => setExpanded((v) => !v)}
-          className="w-full px-3 py-2.5 border-t border-[#1f2030] text-[10px] uppercase tracking-widest font-semibold text-[color:var(--ink-3)] hover:text-[color:var(--ink)]"
-        >
-          {expanded ? 'Show less' : `Show ${hiddenCount} more ▾`}
-        </button>
       </KpiTile>
+    </section>
+  );
+}
 
-      <AdvancedStatPerSeasonSheet
-        open={tapped !== null && tapped !== undefined}
-        saveId={saveId}
-        metricKey={tappedKey}
-        metricLabel={tapped?.label ?? ''}
-        unit={tapped?.unit}
-        onClose={() => setTappedKey(null)}
-      />
+/* ─── Category header (theme-aware, mirrors the single-season Stats view) ─ */
+
+function CareerCategoryHeader({
+  emoji,
+  label,
+  count,
+  open,
+  onToggle,
+}: {
+  emoji: string;
+  label: string;
+  count: number;
+  open: boolean;
+  onToggle: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onToggle}
+      aria-expanded={open}
+      className="flex items-center justify-between w-full px-4 py-3 rounded-2xl border border-[color:var(--line)] bg-[var(--surface-2)] hover:border-[color:var(--ink-4)] transition-colors select-none"
+    >
+      <span className="flex items-center gap-2 text-sm font-semibold text-[color:var(--ink)]">
+        <span aria-hidden="true">{emoji}</span>
+        {label}
+        <span className="text-[10px] text-[color:var(--ink-3)] bg-[var(--surface-3)] px-2 py-0.5 rounded-full tabular-nums">
+          {count}
+        </span>
+      </span>
+      <span
+        aria-hidden="true"
+        className={
+          'text-[color:var(--ink-2)] text-xs transition-transform duration-150 ' +
+          (open ? 'rotate-180' : '')
+        }
+      >
+        ▾
+      </span>
+    </button>
+  );
+}
+
+/* ─── Season trend chart (points / GD / win% by season) ───────────────── */
+
+function SeasonTrendChart({
+  seasons,
+  valueOf,
+  label,
+  format,
+}: {
+  seasons: SeasonCardRow[];
+  valueOf: (s: SeasonCardRow) => number;
+  label: string;
+  format: (v: number) => string;
+}) {
+  const rows = [...seasons]
+    .sort((a, b) => a.season_id - b.season_id)
+    .map((s) => ({ name: s.season_name, v: valueOf(s) }));
+  if (rows.length === 0) return null;
+  const vals = rows.map((r) => r.v);
+  const max = Math.max(...vals, 0);
+  const min = Math.min(...vals, 0);
+  const range = max - min || 1;
+  return (
+    <section>
+      <div className="flex items-baseline justify-between mb-2">
+        <LabelTiny>{label}</LabelTiny>
+        <p className="text-[10px] text-[color:var(--ink-3)]">{rows.length} seasons</p>
+      </div>
+      <KpiTile>
+        <ul className="space-y-2">
+          {rows.map((r, i) => (
+            <li key={i} className="grid grid-cols-[3rem_1fr_2.75rem] items-center gap-2">
+              <span className="text-[10px] text-[color:var(--ink-3)] tabular-nums truncate">{r.name}</span>
+              <div className="h-2 bg-white/[0.05] rounded-full overflow-hidden">
+                <div
+                  className="h-full team-bg rounded-full"
+                  style={{ width: `${Math.max(4, ((r.v - min) / range) * 100)}%` }}
+                />
+              </div>
+              <span className="text-xs font-bold tabular-nums text-[color:var(--ink)] text-right">{format(r.v)}</span>
+            </li>
+          ))}
+        </ul>
+      </KpiTile>
+    </section>
+  );
+}
+
+/* ─── Best & worst seasons ────────────────────────────────────────────── */
+
+function BestWorstSeasonsSection({
+  seasons,
+  onSelectSeason,
+}: {
+  seasons: SeasonCardRow[];
+  onSelectSeason?: (id: number) => void;
+}) {
+  if (seasons.length === 0) return null;
+  const gd = (s: SeasonCardRow) => s.goals_for - s.goals_against;
+  const byPoints = [...seasons].sort((a, b) => b.league_points - a.league_points || gd(b) - gd(a));
+  const best = byPoints[0];
+  const worst = byPoints[byPoints.length - 1];
+  const mostGoals = [...seasons].sort((a, b) => b.goals_for - a.goals_for)[0];
+  const mostTrophies = [...seasons].sort((a, b) => b.trophies.length - a.trophies.length)[0];
+  const items: Array<{ label: string; s: SeasonCardRow; detail: string; tone: 'team' | 'neg' | 'default' }> = [
+    { label: 'Best season', s: best, detail: `${best.league_points} pts · ${best.wins}-${best.draws}-${best.losses}`, tone: 'team' },
+    { label: 'Toughest season', s: worst, detail: `${worst.league_points} pts · ${worst.wins}-${worst.draws}-${worst.losses}`, tone: 'neg' },
+    { label: 'Most goals', s: mostGoals, detail: `${mostGoals.goals_for} scored`, tone: 'default' },
+  ];
+  if (mostTrophies.trophies.length > 0) {
+    items.push({
+      label: 'Most silverware',
+      s: mostTrophies,
+      detail: `${mostTrophies.trophies.length} ${mostTrophies.trophies.length === 1 ? 'trophy' : 'trophies'}`,
+      tone: 'team',
+    });
+  }
+  return (
+    <section>
+      <div className="flex items-baseline justify-between mb-2">
+        <LabelTiny>Best &amp; worst seasons</LabelTiny>
+      </div>
+      <KpiTile noPadding className="overflow-hidden">
+        <ul className="divide-y divide-[color:var(--line-soft)]">
+          {items.map((it) => (
+            <li key={it.label}>
+              <button
+                type="button"
+                disabled={!onSelectSeason}
+                onClick={() => onSelectSeason?.(it.s.season_id)}
+                className="w-full flex items-center justify-between gap-3 px-3 py-2.5 text-left hover:bg-white/[0.02] transition-colors disabled:cursor-default"
+              >
+                <div className="min-w-0">
+                  <p className="text-[10px] uppercase tracking-wider text-[color:var(--ink-3)] font-semibold">{it.label}</p>
+                  <p className="text-sm text-[color:var(--ink)] truncate">{it.s.season_name}</p>
+                </div>
+                <span
+                  className={
+                    'text-xs font-bold tabular-nums shrink-0 text-right ' +
+                    (it.tone === 'team' ? 'team-text' : it.tone === 'neg' ? 'text-[color:var(--neg)]' : 'text-[color:var(--ink)]')
+                  }
+                >
+                  {it.detail}
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </KpiTile>
+    </section>
+  );
+}
+
+/* ─── Goal involvement (goals + assists leaders) ──────────────────────── */
+
+function GoalInvolvementSection({
+  goals,
+  assists,
+  onSelectPlayer,
+}: {
+  goals: LeaderboardPlayer[];
+  assists: LeaderboardPlayer[];
+  onSelectPlayer?: (name: string) => void;
+}) {
+  const map = new Map<number, LeaderboardPlayer>();
+  for (const p of [...goals, ...assists]) if (!map.has(p.id)) map.set(p.id, p);
+  const rows = [...map.values()]
+    .map((p) => ({ ...p, ga: p.goals + p.assists }))
+    .filter((p) => p.ga > 0)
+    .sort((a, b) => b.ga - a.ga)
+    .slice(0, 10);
+  if (rows.length === 0) return null;
+  const max = rows[0].ga;
+  return (
+    <section>
+      <div className="flex items-baseline justify-between mb-2">
+        <LabelTiny>Goal involvement</LabelTiny>
+        <p className="text-[10px] text-[color:var(--ink-3)]">goals + assists</p>
+      </div>
+      <KpiTile noPadding className="overflow-hidden">
+        <ul className="divide-y divide-[color:var(--line-soft)]">
+          {rows.map((p, i) => (
+            <li key={p.id}>
+              <button
+                type="button"
+                disabled={!onSelectPlayer}
+                onClick={() => onSelectPlayer?.(p.name)}
+                className="w-full grid grid-cols-[18px_1fr_auto] items-center gap-3 px-3 py-2.5 text-left hover:bg-white/[0.02] transition-colors disabled:cursor-default"
+              >
+                <span className="text-[11px] font-bold tabular-nums text-[color:var(--ink-3)] text-right">{i + 1}</span>
+                <div className="min-w-0">
+                  <p className="text-sm text-[color:var(--ink)] font-semibold truncate">{p.name}</p>
+                  <div className="mt-1 h-1.5 bg-white/[0.05] rounded-full overflow-hidden">
+                    <div className="h-full team-bg rounded-full" style={{ width: `${(p.ga / max) * 100}%` }} />
+                  </div>
+                </div>
+                <span className="text-right tabular-nums shrink-0">
+                  <span className="text-sm font-bold team-text">{p.ga}</span>
+                  <span className="block text-[10px] text-[color:var(--ink-3)]">{p.goals}G {p.assists}A</span>
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </KpiTile>
+    </section>
+  );
+}
+
+/* ─── Trophy timeline (honours by season) ─────────────────────────────── */
+
+function TrophyTimelineSection({
+  seasons,
+  onSelectSeason,
+}: {
+  seasons: SeasonCardRow[];
+  onSelectSeason?: (id: number) => void;
+}) {
+  const rows = [...seasons]
+    .sort((a, b) => b.season_id - a.season_id)
+    .filter((s) => s.trophies.length > 0);
+  if (rows.length === 0) return null;
+  return (
+    <section>
+      <div className="flex items-baseline justify-between mb-2">
+        <LabelTiny>Trophy timeline</LabelTiny>
+        <p className="text-[10px] text-[color:var(--ink-3)]">
+          {rows.length} winning {rows.length === 1 ? 'season' : 'seasons'}
+        </p>
+      </div>
+      <KpiTile noPadding className="overflow-hidden">
+        <ul className="divide-y divide-[color:var(--line-soft)]">
+          {rows.map((s) => (
+            <li key={s.season_id}>
+              <button
+                type="button"
+                disabled={!onSelectSeason}
+                onClick={() => onSelectSeason?.(s.season_id)}
+                className="w-full px-3 py-2.5 text-left hover:bg-white/[0.02] transition-colors disabled:cursor-default"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-sm text-[color:var(--ink)] font-semibold">{s.season_name}</span>
+                  <span className="text-[10px] text-[color:var(--ink-3)] tabular-nums shrink-0">{s.trophies.length}×</span>
+                </div>
+                <div className="flex flex-wrap gap-1 mt-1.5">
+                  {s.trophies.map((t, i) => (
+                    <span
+                      key={i}
+                      className="text-[10px] px-2 py-0.5 rounded-full bg-[var(--surface-3)] text-[color:var(--ink-2)]"
+                    >
+                      🏆 {t.competition}
+                    </span>
+                  ))}
+                </div>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </KpiTile>
+    </section>
+  );
+}
+
+/* ─── Bogey teams (lowest career win rate) ────────────────────────────── */
+
+function CareerBogeyTeamsSection({
+  rows,
+  onSelectTeam,
+}: {
+  rows: RivalRow[];
+  onSelectTeam?: (name: string) => void;
+}) {
+  const sorted = [...rows].sort((a, b) => a.win_rate - b.win_rate || b.played - a.played).slice(0, 8);
+  if (sorted.length === 0) return null;
+  return (
+    <section>
+      <div className="flex items-baseline justify-between mb-2">
+        <LabelTiny>Bogey teams</LabelTiny>
+        <p className="text-[10px] text-[color:var(--ink-3)]">lowest win rate</p>
+      </div>
+      <KpiTile noPadding className="overflow-hidden">
+        <ul className="divide-y divide-[color:var(--line-soft)]">
+          {sorted.map((r) => (
+            <li key={r.opponent}>
+              <button
+                type="button"
+                disabled={!onSelectTeam}
+                onClick={() => onSelectTeam?.(r.opponent)}
+                className="w-full flex items-center justify-between gap-3 px-3 py-2.5 text-left hover:bg-white/[0.02] transition-colors disabled:cursor-default"
+              >
+                <div className="min-w-0">
+                  <p className="text-sm text-[color:var(--ink)] truncate">{r.opponent}</p>
+                  <p className="text-[10px] text-[color:var(--ink-3)] tabular-nums">
+                    {r.wins}-{r.draws}-{r.losses} in {r.played}
+                  </p>
+                </div>
+                <span className="text-sm font-bold tabular-nums text-[color:var(--neg)] shrink-0">{r.win_rate.toFixed(0)}%</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </KpiTile>
     </section>
   );
 }
@@ -2115,7 +2539,7 @@ function StadiumFeatured({
           {row.played} home matches
         </span>
       </div>
-      <h3 className="text-base font-bold text-[color:var(--ink)]">{row.stadium}</h3>
+      <h3 className="text-base font-bold text-white">{row.stadium}</h3>
       <div className="grid grid-cols-2 gap-1.5 mt-2">
         <StadiumCell
           label="Record"
