@@ -106,13 +106,13 @@ function buildTotals(hof: HofResponse | null | undefined): Map<string, StatTotal
   const get = (name: string) =>
     map.get(name) ?? { goals: 0, assists: 0, apps: 0, shirt: null as number | null };
   for (const s of hof?.topScorers ?? []) {
-    const r = get(s.name); r.goals = s.goals; if (s.shirtNumber != null) r.shirt = s.shirtNumber; map.set(s.name, r);
+    const r = get(s.name); r.goals = Number(s.goals) || 0; if (s.shirtNumber != null) r.shirt = Number(s.shirtNumber); map.set(s.name, r);
   }
   for (const s of hof?.topAssisters ?? []) {
-    const r = get(s.name); r.assists = s.assists; if (s.shirtNumber != null) r.shirt = s.shirtNumber; map.set(s.name, r);
+    const r = get(s.name); r.assists = Number(s.assists) || 0; if (s.shirtNumber != null) r.shirt = Number(s.shirtNumber); map.set(s.name, r);
   }
   for (const s of hof?.mostAppearances ?? []) {
-    const r = get(s.name); r.apps = s.apps; if (s.shirtNumber != null) r.shirt = s.shirtNumber; map.set(s.name, r);
+    const r = get(s.name); r.apps = Number(s.apps) || 0; if (s.shirtNumber != null) r.shirt = Number(s.shirtNumber); map.set(s.name, r);
   }
   return map;
 }
@@ -174,7 +174,13 @@ export function Records({ saveId, teamName }: RecordsProps) {
       winRate={winRate}
       ageRecords={hof?.ageRecords ?? null}
       clubRecords={(hof?.records ?? []).filter((r) => !r.isFromFm)}
-      legends={hof?.legends ?? []}
+      legends={(hof?.legends ?? []).map((l) => ({
+        ...l,
+        goals: Number(l.goals) || 0,
+        assists: Number(l.assists) || 0,
+        apps: Number(l.apps) || 0,
+        shirtNumber: l.shirtNumber != null ? Number(l.shirtNumber) : null,
+      }))}
       totals={buildTotals(hof)}
       birthDates={hof?.playerBirthDateMap ?? {}}
       onHofChanged={refetchHof}
