@@ -200,7 +200,9 @@ type StatSectionId = (typeof STATS_SECTION_IDS)[number];
 type StatCategoryId =
   | 'leagueAnalysisCat'
   | 'playersCat'
+  | 'playersFormCat'
   | 'analysisCat'
+  | 'playingStyleCat'
   | 'streaksCat'
   | 'projectionsCat'
   | 'lineupCat'
@@ -212,9 +214,11 @@ const STAT_CATEGORIES: ReadonlyArray<{
   label: string;
   emoji: string;
 }> = [
-  { id: 'leagueAnalysisCat', label: 'League Analysis', emoji: '📈' },
-  { id: 'playersCat', label: 'Players', emoji: '👤' },
   { id: 'analysisCat', label: 'Match Analysis', emoji: '📊' },
+  { id: 'playingStyleCat', label: 'Playing Style', emoji: '🎮' },
+  { id: 'playersCat', label: 'Players · Goals', emoji: '🎯' },
+  { id: 'playersFormCat', label: 'Players · Form', emoji: '⭐' },
+  { id: 'leagueAnalysisCat', label: 'League Analysis', emoji: '📈' },
   { id: 'streaksCat', label: 'Streaks & Records', emoji: '🔥' },
   { id: 'projectionsCat', label: 'Projections', emoji: '📐' },
   { id: 'lineupCat', label: 'Lineup & Partnerships', emoji: '🤝' },
@@ -225,47 +229,57 @@ const STAT_CATEGORIES: ReadonlyArray<{
 const STAT_CATEGORY_IDS = STAT_CATEGORIES.map((c) => c.id);
 
 const SECTION_TO_CATEGORY: Record<StatSectionId, StatCategoryId> = {
+  // 📊 Match Analysis — results & context
   homeAway: 'analysisCat',
   perfMonth: 'analysisCat',
   perCompetition: 'analysisCat',
   winMargin: 'analysisCat',
   resultRates: 'analysisCat',
-  goalSource: 'analysisCat',
-  goalsByPosition: 'lineupCat',
-  timing: 'analysisCat',
-  attack: 'analysisCat',
-  defence: 'analysisCat',
+  momentum: 'analysisCat',
   fixtureCongestion: 'analysisCat',
-  redCardImpact: 'analysisCat',
-  timeline: 'streaksCat',
-  milestones: 'streaksCat',
-  halfSeason: 'streaksCat',
-  leagueProjection: 'projectionsCat',
+  // 🎮 Playing Style — attacking / defending identity
+  attack: 'playingStyleCat',
+  defence: 'playingStyleCat',
+  timing: 'playingStyleCat',
+  goalSource: 'playingStyleCat',
+  tacticalDna: 'playingStyleCat',
+  redCardImpact: 'playingStyleCat',
+  // 🎯 Players · Goals — contribution
+  goalContributions: 'playersCat',
+  decisiveness: 'playersCat',
+  multiGoal: 'playersCat',
+  squadReliance: 'playersCat',
+  penaltySpecialists: 'playersCat',
+  youthImpact: 'playersCat',
+  impact: 'playersCat',
+  // ⭐ Players · Form — ratings & form
+  ratingsHistogram: 'playersFormCat',
+  ratingConsistency: 'playersFormCat',
+  hotPlayers: 'playersFormCat',
+  powerRankings: 'playersFormCat',
+  comparePlayers: 'playersFormCat',
+  disciplineTable: 'playersFormCat',
+  playerMilestones: 'playersFormCat',
+  // 📈 League Analysis
   leagueAnalysis: 'leagueAnalysisCat',
   positionTimeline: 'leagueAnalysisCat',
   strengthOfSchedule: 'leagueAnalysisCat',
   rollingForm: 'leagueAnalysisCat',
   xgAnalysis: 'leagueAnalysisCat',
-  momentum: 'analysisCat',
-  goalContributions: 'playersCat',
-  decisiveness: 'playersCat',
-  multiGoal: 'playersCat',
-  squadReliance: 'playersCat',
-  ratingConsistency: 'playersCat',
-  penaltySpecialists: 'playersCat',
-  disciplineTable: 'playersCat',
-  youthImpact: 'playersCat',
-  playerMilestones: 'playersCat',
-  ratingsHistogram: 'playersCat',
-  hotPlayers: 'playersCat',
-  powerRankings: 'playersCat',
-  comparePlayers: 'playersCat',
-  tacticalDna: 'analysisCat',
+  // 🔥 Streaks & Records
+  timeline: 'streaksCat',
+  milestones: 'streaksCat',
+  halfSeason: 'streaksCat',
   dominance: 'streaksCat',
-  impact: 'playersCat',
-  rivalManager: 'rivalsCat',
+  // 📐 Projections
+  leagueProjection: 'projectionsCat',
+  // 🤝 Lineup & Partnerships
+  goalsByPosition: 'lineupCat',
   partnerships: 'lineupCat',
+  // ⚔️ Rivals
+  rivalManager: 'rivalsCat',
   rivals: 'rivalsCat',
+  // 🏟️ Stadiums
   stadiums: 'stadiumsCat',
 };
 
