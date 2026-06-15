@@ -67,12 +67,15 @@ const PLAYER_CATEGORIES = [
   { id: 'legend', label: 'Legends', valueLabel: 'Honours' },
 ] as const;
 
-// The three numeric player records are managed together on one "Add player"
-// form (name + goals + assists + apps), so we treat them as a single tab.
+// The three numeric player records each get a viewing tab, but adding /
+// editing happens on one shared "Add player" form (name + goals + assists +
+// apps), which writes all three entries at once.
 const STAT_CATEGORIES = ['top_scorer', 'top_assister', 'most_appearances'] as const;
 type StatCategory = (typeof STAT_CATEGORIES)[number];
+const isStatCategory = (c: Category): c is StatCategory =>
+  (STAT_CATEGORIES as readonly string[]).includes(c);
 
-type Category = 'players' | 'legend' | 'trophy' | 'record';
+type Category = StatCategory | 'legend' | 'trophy' | 'record';
 
 type RawEntry = {
   id: number;
@@ -98,7 +101,7 @@ type PlayerRow = {
   ids: Partial<Record<StatCategory, number>>;
 };
 
-function mergePlayers(entries: RawEntry[]): PlayerRow[] {
+function mergePlayers(entries: RawEntry[]): Map<string, PlayerRow> {
   const map = new Map<string, PlayerRow>();
   for (const e of entries) {
     if (!STAT_CATEGORIES.includes(e.category as StatCategory) || !e.player_name) continue;
@@ -113,14 +116,39 @@ function mergePlayers(entries: RawEntry[]): PlayerRow[] {
     if (e.detail && !row.detail) row.detail = e.detail;
     map.set(e.player_name, row);
   }
-  return [...map.values()].sort(
-    (a, b) => b.goals + b.assists + b.apps - (a.goals + a.assists + a.apps),
-  );
+  return map;
 }
+
+// A merged leaderboard row (manual real-world total + the current save's FM
+// total combined), normalised across the three stat categories.
+type StatItem = {
+  name: string;
+  total: number;
+  realWorld: number;
+  fm: number;
+  shirt: number | null;
+};
 
 type HofResponse = {
   rawEntries: RawEntry[];
+  topScorers?: { name: string; goals: number; realWorldGoals: number; fmGoals: number; shirtNumber: number | null }[];
+  topAssisters?: { name: string; assists: number; realWorldAssists: number; fmAssists: number; shirtNumber: number | null }[];
+  mostAppearances?: { name: string; apps: number; realWorldApps: number; fmApps: number; shirtNumber: number | null }[];
 };
+
+function normaliseStatLists(json: HofResponse): Record<StatCategory, StatItem[]> {
+  return {
+    top_scorer: (json.topScorers ?? []).map((s) => ({
+      name: s.name, total: s.goals, realWorld: s.realWorldGoals, fm: s.fmGoals, shirt: s.shirtNumber ?? null,
+    })),
+    top_assister: (json.topAssisters ?? []).map((s) => ({
+      name: s.name, total: s.assists, realWorld: s.realWorldAssists, fm: s.fmAssists, shirt: s.shirtNumber ?? null,
+    })),
+    most_appearances: (json.mostAppearances ?? []).map((s) => ({
+      name: s.name, total: s.apps, realWorld: s.realWorldApps, fm: s.fmApps, shirt: s.shirtNumber ?? null,
+    })),
+  };
+}
 
 export type HofManagerSheetProps = {
   open: boolean;
@@ -138,8 +166,13 @@ export function HofManagerSheet({
   onChanged,
 }: HofManagerSheetProps) {
   const [activeCategory, setActiveCategory] =
-    React.useState<Category>('players');
+    React.useState<Category>('top_scorer');
   const [entries, setEntries] = React.useState<RawEntry[]>([]);
+  const [statLists, setStatLists] = React.useState<Record<StatCategory, StatItem[]>>({
+    top_scorer: [],
+    top_assister: [],
+    most_appearances: [],
+  });
   const [loading, setLoading] = React.useState(false);
   const [editing, setEditing] = React.useState<RawEntry | PlayerRow | 'new' | null>(null);
   const [deleteTarget, setDeleteTarget] = React.useState<{ ids: number[]; label: string } | null>(null);
@@ -209,6 +242,7 @@ export function HofManagerSheet({
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const json = (await res.json()) as HofResponse;
       setEntries(json.rawEntries ?? []);
+      setStatLists(normaliseStatLists(json));
     } catch (e: any) {
       showToast({ tone: 'error', message: e.message || 'Load failed' });
     } finally {
@@ -223,8 +257,7 @@ export function HofManagerSheet({
     else setEditing(null);
   }, [open, refetch]);
 
-  // "players" merges the three stat categories into one row each; "trophy"
-  // matches the trophy_ prefix; legend / record are exact matches.
+  // "trophy" matches the trophy_ prefix; legend / record are exact matches.
   const filtered = React.useMemo(
     () => entries.filter((e) => e.category === activeCategory),
     [entries, activeCategory],
@@ -233,7 +266,9 @@ export function HofManagerSheet({
     () => entries.filter((e) => (e.category ?? '').startsWith('trophy_')),
     [entries],
   );
-  const playerRows = React.useMemo(() => mergePlayers(entries), [entries]);
+  // Name → the player's manually-entered real-world totals + entry ids, used
+  // to prefill the editor and to know which rows have a deletable manual row.
+  const playersByName = React.useMemo(() => mergePlayers(entries), [entries]);
 
   const handleDelete = async () => {
     if (!deleteTarget || deleting) return;
@@ -269,7 +304,7 @@ export function HofManagerSheet({
             <div className="min-w-0">
               <SheetTitle>
                 {editing
-                  ? `${editing === 'new' ? 'Add' : 'Edit'} ${activeCategory === 'players' ? 'player' : activeCategory === 'trophy' ? 'trophy' : activeCategory === 'record' ? 'record' : 'legend'}`
+                  ? `${editing === 'new' ? 'Add' : 'Edit'} ${isStatCategory(activeCategory) ? 'player' : activeCategory === 'trophy' ? 'trophy' : activeCategory === 'record' ? 'record' : 'legend'}`
                   : 'Hall of Fame'}
               </SheetTitle>
               <SheetDescription>{teamName}</SheetDescription>
@@ -279,7 +314,7 @@ export function HofManagerSheet({
         }
       >
         {editing ? (
-          activeCategory === 'players' ? (
+          isStatCategory(activeCategory) ? (
             <PlayerForm
               initial={editing === 'new' ? null : (editing as PlayerRow)}
               teamName={teamName}
@@ -306,8 +341,14 @@ export function HofManagerSheet({
         ) : (
           <div className="p-4 space-y-3">
             <div className="flex flex-wrap items-center gap-1.5">
-              <CategoryChip label="Players" active={activeCategory === 'players'} onClick={() => setActiveCategory('players')} />
-              <CategoryChip label="Legends" active={activeCategory === 'legend'} onClick={() => setActiveCategory('legend')} />
+              {PLAYER_CATEGORIES.map((c) => (
+                <CategoryChip
+                  key={c.id}
+                  label={c.label}
+                  active={activeCategory === c.id}
+                  onClick={() => setActiveCategory(c.id)}
+                />
+              ))}
               <CategoryChip label="Trophies" active={activeCategory === 'trophy'} onClick={() => setActiveCategory('trophy')} />
               <CategoryChip label="Records" active={activeCategory === 'record'} onClick={() => setActiveCategory('record')} />
             </div>
@@ -318,7 +359,7 @@ export function HofManagerSheet({
               className="w-full px-3 py-2 rounded-md border border-dashed border-[#2a2a3a] text-xs uppercase tracking-widest font-semibold text-[color:var(--ink-2)] hover:text-[color:var(--ink)] hover:border-[#3a3a4a]"
             >
               + Add{' '}
-              {activeCategory === 'players'
+              {isStatCategory(activeCategory)
                 ? 'player'
                 : activeCategory === 'trophy'
                   ? 'trophy'
@@ -329,60 +370,100 @@ export function HofManagerSheet({
 
             {loading ? (
               <p className="text-center text-[11px] text-[color:var(--ink-3)] py-6">Loading…</p>
-            ) : activeCategory === 'players' ? (
-              playerRows.length === 0 ? (
-                <p className="text-center text-[11px] text-[color:var(--ink-3)] py-6">
-                  No players yet. Add the first one above.
-                </p>
-              ) : (
-                <ul className="divide-y divide-[#1f2030] rounded-md border border-[#1f2030] overflow-hidden">
-                  {playerRows.map((p) => (
-                    <li key={p.name} className="flex items-start gap-3 px-3 py-2.5 bg-[#0a0a15]">
-                      <div className="flex-1 min-w-0">
-                        <p className="text-sm text-[color:var(--ink)] font-semibold truncate">
-                          {p.name}
-                          {p.shirt != null && (
-                            <span className="ml-1.5 text-[10px] text-[color:var(--ink-3)]">#{p.shirt}</span>
-                          )}
-                        </p>
-                        <p className="text-[10px] text-[color:var(--ink-3)] truncate tabular-nums">
-                          {p.goals} goals · {p.assists} assists · {p.apps} apps
-                        </p>
-                      </div>
-                      <div className="flex items-center gap-1 shrink-0">
-                        <button
-                          type="button"
-                          onClick={() => openProfile(p.name)}
-                          disabled={profileLoading}
-                          aria-label="Edit player profile"
-                          title="Edit player profile (positions, birth date, transfers…)"
-                          className="text-[color:var(--ink-3)] hover:text-[color:var(--ink)] text-xs px-1.5 py-1 disabled:opacity-50"
+            ) : isStatCategory(activeCategory) ? (
+              (() => {
+                const statCat = activeCategory;
+                const statLabel =
+                  statCat === 'top_scorer' ? 'goals' : statCat === 'top_assister' ? 'assists' : 'apps';
+                const list = statLists[statCat];
+                if (list.length === 0) {
+                  return (
+                    <p className="text-center text-[11px] text-[color:var(--ink-3)] py-6">
+                      No players yet. Add real-world totals above — FM players from
+                      this save appear here automatically.
+                    </p>
+                  );
+                }
+                return (
+                  <ul className="divide-y divide-[#1f2030] rounded-md border border-[#1f2030] overflow-hidden">
+                    {list.map((item, i) => {
+                      const manual = playersByName.get(item.name);
+                      const manualId = manual?.ids[statCat];
+                      const breakdown =
+                        item.realWorld > 0 && item.fm > 0
+                          ? `${item.realWorld} real-world + ${item.fm} FM`
+                          : item.realWorld > 0
+                            ? 'real-world'
+                            : 'FM only';
+                      return (
+                        <li
+                          key={`${item.name}-${i}`}
+                          className="flex items-start gap-3 px-3 py-2.5 bg-[#0a0a15]"
                         >
-                          👤
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setEditing(p)}
-                          aria-label="Edit"
-                          className="text-[color:var(--ink-3)] hover:text-[color:var(--ink)] text-xs px-1.5 py-1"
-                        >
-                          ✎
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setDeleteTarget({ ids: Object.values(p.ids), label: p.name })
-                          }
-                          aria-label="Delete"
-                          className="text-[color:var(--ink-3)] hover:text-[color:var(--neg)] text-xs px-1.5 py-1"
-                        >
-                          ✕
-                        </button>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              )
+                          <span className="text-[11px] font-bold tabular-nums text-[color:var(--ink-3)] w-5 text-right pt-0.5">
+                            {i + 1}
+                          </span>
+                          <div className="flex-1 min-w-0">
+                            <p className="text-sm text-[color:var(--ink)] font-semibold truncate">
+                              {item.name}
+                              {item.shirt != null && (
+                                <span className="ml-1.5 text-[10px] text-[color:var(--ink-3)]">#{item.shirt}</span>
+                              )}
+                            </p>
+                            <p className="text-[10px] text-[color:var(--ink-3)] truncate tabular-nums">
+                              {item.total} {statLabel} · {breakdown}
+                            </p>
+                          </div>
+                          <div className="flex items-center gap-1 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => openProfile(item.name)}
+                              disabled={profileLoading}
+                              aria-label="Edit player profile"
+                              title="Edit player profile (positions, birth date, transfers…)"
+                              className="text-[color:var(--ink-3)] hover:text-[color:var(--ink)] text-xs px-1.5 py-1 disabled:opacity-50"
+                            >
+                              👤
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setEditing(
+                                  manual ?? {
+                                    name: item.name,
+                                    shirt: item.shirt,
+                                    detail: null,
+                                    goals: 0,
+                                    assists: 0,
+                                    apps: 0,
+                                    ids: {},
+                                  },
+                                )
+                              }
+                              aria-label="Edit real-world totals"
+                              title="Edit real-world goals / assists / apps"
+                              className="text-[color:var(--ink-3)] hover:text-[color:var(--ink)] text-xs px-1.5 py-1"
+                            >
+                              ✎
+                            </button>
+                            {manualId != null && (
+                              <button
+                                type="button"
+                                onClick={() => setDeleteTarget({ ids: [manualId], label: item.name })}
+                                aria-label="Delete real-world entry"
+                                title="Remove the real-world entry (FM total stays)"
+                                className="text-[color:var(--ink-3)] hover:text-[color:var(--neg)] text-xs px-1.5 py-1"
+                              >
+                                ✕
+                              </button>
+                            )}
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                );
+              })()
             ) : (
               (() => {
                 const list = activeCategory === 'trophy' ? trophyEntries : filtered;
