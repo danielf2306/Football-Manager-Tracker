@@ -99,6 +99,10 @@ export type PlayerForPosition = {
   assists?: number;
   matches_played?: number;
   avg_rating?: number | null;
+  /** Present on season playerStats — used by the academy/youth section. */
+  birth_date?: string | null;
+  yellow_cards?: number;
+  red_cards?: number;
 };
 
 export type StatisticsProps = {
@@ -157,6 +161,13 @@ const STATS_SECTION_IDS = [
   'xgAnalysis',
   'momentum',
   'goalContributions',
+  'decisiveness',
+  'multiGoal',
+  'squadReliance',
+  'ratingConsistency',
+  'penaltySpecialists',
+  'disciplineTable',
+  'youthImpact',
   'playerMilestones',
   'ratingsHistogram',
   'hotPlayers',
@@ -225,6 +236,13 @@ const SECTION_TO_CATEGORY: Record<StatSectionId, StatCategoryId> = {
   xgAnalysis: 'leagueAnalysisCat',
   momentum: 'analysisCat',
   goalContributions: 'playersCat',
+  decisiveness: 'playersCat',
+  multiGoal: 'playersCat',
+  squadReliance: 'playersCat',
+  ratingConsistency: 'playersCat',
+  penaltySpecialists: 'playersCat',
+  disciplineTable: 'playersCat',
+  youthImpact: 'playersCat',
   playerMilestones: 'playersCat',
   ratingsHistogram: 'playersCat',
   hotPlayers: 'playersCat',
@@ -398,6 +416,60 @@ export function Statistics({
           <GoalContributionsSection players={players} />
         </SectionBlock>
       ) : null,
+    decisiveness: () =>
+      players && players.length > 0 ? (
+        <SectionBlock title="Decisiveness" meta="G+A per appearance">
+          <DecisivenessSection players={players} />
+        </SectionBlock>
+      ) : null,
+    multiGoal: () => {
+      const rich = (matchesWithGoals ?? matches) as unknown as RichMatch[] | undefined;
+      return rich && rich.some((m) => (m.player_stats ?? []).some((p) => (p.goals ?? 0) >= 2)) ? (
+        <SectionBlock title="Multi-goal games" meta="braces & hat-tricks">
+          <MultiGoalGamesSection matches={rich} />
+        </SectionBlock>
+      ) : null;
+    },
+    squadReliance: () =>
+      players && players.some((p) => (p.goals ?? 0) > 0) ? (
+        <SectionBlock title="Squad reliance" meta="goal concentration">
+          <SquadRelianceSection players={players} />
+        </SectionBlock>
+      ) : null,
+    ratingConsistency: () => {
+      const rich = (matchesWithGoals ?? matches) as unknown as RichMatch[] | undefined;
+      return rich && rich.length > 0 ? (
+        <SectionBlock title="Rating consistency" meta="lowest volatility">
+          <RatingConsistencySection matches={rich} />
+        </SectionBlock>
+      ) : null;
+    },
+    penaltySpecialists: () => {
+      const rich = (matchesWithGoals ?? matches) as unknown as PartnershipMatch[] | undefined;
+      return rich && rich.some((m) => (m.goal_events ?? []).some((g) => g.is_penalty)) ? (
+        <SectionBlock title="Penalty specialists" meta="spot-kick goals">
+          <PenaltySpecialistsSection matches={rich} />
+        </SectionBlock>
+      ) : null;
+    },
+    disciplineTable: () => {
+      const rich = (matchesWithGoals ?? matches) as unknown as RichMatch[] | undefined;
+      return rich && rich.some((m) => (m.player_stats ?? []).some((p) => (p.yellow_cards ?? 0) + (p.red_cards ?? 0) > 0)) ? (
+        <SectionBlock title="Discipline" meta="cards per game">
+          <DisciplineTableSection matches={rich} />
+        </SectionBlock>
+      ) : null;
+    },
+    youthImpact: () => {
+      const ref = matches && matches.length > 0
+        ? matches.reduce((mx, m) => (m.match_date && m.match_date > mx ? m.match_date : mx), '') || null
+        : null;
+      return players && players.some((p) => p.birth_date) ? (
+        <SectionBlock title="Academy & youth" meta="U23 impact">
+          <YouthImpactSection players={players} refDate={ref} />
+        </SectionBlock>
+      ) : null;
+    },
     playerMilestones: () =>
       players && players.length > 0 ? (
         <SectionBlock title="Player milestones" meta="this season">
@@ -545,6 +617,8 @@ type RichPlayerStat = {
   goals?: number;
   assists?: number;
   rating?: number;
+  yellow_cards?: number;
+  red_cards?: number;
 };
 type RichMatch = {
   match_date: string | null;
@@ -2049,6 +2123,306 @@ function GoalSourceSection({ matches }: { matches: PartnershipMatch[] }) {
       </ul>
       <p className="text-[10px] text-[color:var(--ink-3)] mt-2">{total} goals scored across all matches.</p>
     </KpiTile>
+  );
+}
+
+/* ─── Multi-goal games: braces / hat-tricks (new) ─────────────────────── */
+
+function MultiGoalGamesSection({ matches }: { matches: RichMatch[] }) {
+  const map = new Map<string, { name: string; braces: number; hatTricks: number; best: number }>();
+  for (const m of matches) {
+    for (const p of m.player_stats ?? []) {
+      const g = p.goals ?? 0;
+      if (g >= 2) {
+        const e = map.get(p.name) ?? { name: p.name, braces: 0, hatTricks: 0, best: 0 };
+        if (g >= 3) e.hatTricks += 1;
+        else e.braces += 1;
+        e.best = Math.max(e.best, g);
+        map.set(p.name, e);
+      }
+    }
+  }
+  const rows = [...map.values()]
+    .sort((a, b) => b.hatTricks - a.hatTricks || (b.hatTricks + b.braces) - (a.hatTricks + a.braces) || b.best - a.best)
+    .slice(0, 10);
+  if (rows.length === 0) {
+    return (
+      <KpiTile className="text-center">
+        <p className="text-xs text-[color:var(--ink-3)]">No multi-goal games yet.</p>
+      </KpiTile>
+    );
+  }
+  return (
+    <KpiTile noPadding className="overflow-hidden">
+      <ul className="divide-y divide-[#1f2030]">
+        {rows.map((r) => (
+          <li key={r.name} className="flex items-center justify-between gap-2 px-3 py-2.5">
+            <span className="text-sm text-[color:var(--ink)] font-semibold truncate">{r.name}</span>
+            <span className="text-[11px] tabular-nums shrink-0 text-right">
+              {r.hatTricks > 0 && <span className="team-text font-bold">{r.hatTricks} hat-trick{r.hatTricks > 1 ? 's' : ''}</span>}
+              {r.hatTricks > 0 && r.braces > 0 && <span className="text-[color:var(--ink-3)]"> · </span>}
+              {r.braces > 0 && <span className="text-[color:var(--ink-2)] font-bold">{r.braces} brace{r.braces > 1 ? 's' : ''}</span>}
+              <span className="text-[color:var(--ink-3)]"> · best {r.best}</span>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </KpiTile>
+  );
+}
+
+/* ─── Decisiveness: goal involvements per appearance (new) ────────────── */
+
+function DecisivenessSection({ players }: { players: PlayerForPosition[] }) {
+  const rows = players
+    .map((p) => {
+      const apps = p.matches_played ?? 0;
+      const ga = (p.goals ?? 0) + (p.assists ?? 0);
+      return { name: p.name, apps, ga, per: apps > 0 ? ga / apps : 0 };
+    })
+    .filter((p) => p.apps >= 3 && p.ga > 0)
+    .sort((a, b) => b.per - a.per || b.ga - a.ga)
+    .slice(0, 10);
+  if (rows.length === 0) return null;
+  const max = rows[0].per;
+  return (
+    <KpiTile noPadding className="overflow-hidden">
+      <ul className="divide-y divide-[#1f2030]">
+        {rows.map((p, i) => (
+          <li key={p.name} className="grid grid-cols-[18px_1fr_auto] items-center gap-3 px-3 py-2.5">
+            <span className="text-[11px] font-bold tabular-nums text-[color:var(--ink-3)] text-right">{i + 1}</span>
+            <div className="min-w-0">
+              <p className="text-sm text-[color:var(--ink)] font-semibold truncate">{p.name}</p>
+              <div className="mt-1 h-1.5 bg-white/[0.04] rounded-full overflow-hidden">
+                <div className="h-full team-bg rounded-full" style={{ width: `${(p.per / max) * 100}%` }} />
+              </div>
+            </div>
+            <span className="text-right tabular-nums shrink-0">
+              <span className="text-sm font-bold team-text">{p.per.toFixed(2)}</span>
+              <span className="block text-[10px] text-[color:var(--ink-3)]">{p.ga} in {p.apps}</span>
+            </span>
+          </li>
+        ))}
+      </ul>
+      <p className="px-3 py-2 text-[10px] text-[color:var(--ink-3)] border-t border-[#1f2030]">Goal involvements (G+A) per appearance. Min 3 apps.</p>
+    </KpiTile>
+  );
+}
+
+/* ─── Rating consistency: lowest volatility (new) ─────────────────────── */
+
+function RatingConsistencySection({ matches }: { matches: RichMatch[] }) {
+  const map = new Map<string, number[]>();
+  for (const m of matches) {
+    for (const p of m.player_stats ?? []) {
+      if ((p.rating ?? 0) > 0) {
+        const a = map.get(p.name) ?? [];
+        a.push(p.rating as number);
+        map.set(p.name, a);
+      }
+    }
+  }
+  const rows = [...map.entries()]
+    .filter(([, r]) => r.length >= 4)
+    .map(([name, r]) => {
+      const avg = r.reduce((s, x) => s + x, 0) / r.length;
+      const sd = Math.sqrt(r.reduce((s, x) => s + (x - avg) ** 2, 0) / r.length);
+      return { name, avg, sd, floor: Math.min(...r), n: r.length };
+    })
+    .sort((a, b) => a.sd - b.sd || b.avg - a.avg)
+    .slice(0, 10);
+  if (rows.length === 0) return null;
+  return (
+    <KpiTile noPadding className="overflow-hidden">
+      <p className="px-3 pt-2 pb-1 text-[10px] text-[color:var(--ink-3)]">Lower σ = steadier. Min 4 rated games.</p>
+      <ul className="divide-y divide-[#1f2030]">
+        {rows.map((r) => (
+          <li key={r.name} className="flex items-center justify-between gap-2 px-3 py-2.5">
+            <div className="min-w-0">
+              <p className="text-sm text-[color:var(--ink)] font-semibold truncate">{r.name}</p>
+              <p className="text-[10px] text-[color:var(--ink-3)] tabular-nums">
+                avg <span className={'font-bold ' + ratingTone(r.avg)}>{r.avg.toFixed(2)}</span> · floor {r.floor.toFixed(1)} · {r.n} games
+              </p>
+            </div>
+            <span className="text-sm font-bold tabular-nums text-[color:var(--ink)] shrink-0">σ {r.sd.toFixed(2)}</span>
+          </li>
+        ))}
+      </ul>
+    </KpiTile>
+  );
+}
+
+/* ─── Penalty specialists (new) ───────────────────────────────────────── */
+
+function PenaltySpecialistsSection({ matches }: { matches: PartnershipMatch[] }) {
+  const map = new Map<string, number>();
+  for (const m of matches) {
+    for (const g of m.goal_events ?? []) {
+      if (g.is_penalty && !g.is_own_goal && g.player_name) {
+        map.set(g.player_name, (map.get(g.player_name) ?? 0) + 1);
+      }
+    }
+  }
+  const rows = [...map.entries()].map(([name, pens]) => ({ name, pens })).sort((a, b) => b.pens - a.pens).slice(0, 10);
+  if (rows.length === 0) return null;
+  const total = rows.reduce((s, r) => s + r.pens, 0);
+  return (
+    <KpiTile noPadding className="overflow-hidden">
+      <ul className="divide-y divide-[#1f2030]">
+        {rows.map((r) => (
+          <li key={r.name} className="flex items-center justify-between px-3 py-2.5">
+            <span className="text-sm text-[color:var(--ink)] font-semibold truncate">{r.name}</span>
+            <span className="text-sm font-bold tabular-nums text-[color:var(--gold)] shrink-0">{r.pens} pen{r.pens > 1 ? 's' : ''}</span>
+          </li>
+        ))}
+      </ul>
+      <p className="px-3 py-2 text-[10px] text-[color:var(--ink-3)] border-t border-[#1f2030]">{total} penalties scored in total.</p>
+    </KpiTile>
+  );
+}
+
+/* ─── Discipline table (new) ──────────────────────────────────────────── */
+
+function DisciplineTableSection({ matches }: { matches: RichMatch[] }) {
+  const map = new Map<string, { name: string; y: number; r: number; apps: number }>();
+  for (const m of matches) {
+    for (const p of m.player_stats ?? []) {
+      const e = map.get(p.name) ?? { name: p.name, y: 0, r: 0, apps: 0 };
+      e.apps += 1;
+      e.y += p.yellow_cards ?? 0;
+      e.r += p.red_cards ?? 0;
+      map.set(p.name, e);
+    }
+  }
+  const rows = [...map.values()]
+    .map((p) => ({ ...p, cards: p.y + p.r, perGame: p.apps > 0 ? (p.y + p.r) / p.apps : 0 }))
+    .filter((p) => p.cards > 0)
+    .sort((a, b) => b.cards - a.cards || b.r - a.r)
+    .slice(0, 10);
+  if (rows.length === 0) {
+    return (
+      <KpiTile className="text-center">
+        <p className="text-xs text-[color:var(--ink-3)]">No cards recorded.</p>
+      </KpiTile>
+    );
+  }
+  return (
+    <KpiTile noPadding className="overflow-hidden">
+      <ul className="divide-y divide-[#1f2030]">
+        {rows.map((p) => (
+          <li key={p.name} className="flex items-center justify-between px-3 py-2.5">
+            <div className="min-w-0">
+              <p className="text-sm text-[color:var(--ink)] font-semibold truncate">{p.name}</p>
+              <p className="text-[10px] text-[color:var(--ink-3)] tabular-nums">{p.perGame.toFixed(2)} / game · {p.apps} apps</p>
+            </div>
+            <span className="text-[11px] tabular-nums shrink-0">
+              <span className="text-[color:var(--gold)] font-bold">{p.y} YC</span>
+              {p.r > 0 && <span className="text-[color:var(--neg)] font-bold ml-1.5">{p.r} RC</span>}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </KpiTile>
+  );
+}
+
+/* ─── Academy / youth impact (new) ────────────────────────────────────── */
+
+function YouthImpactSection({ players, refDate }: { players: PlayerForPosition[]; refDate: string | null }) {
+  const ref = refDate ? new Date(refDate) : new Date();
+  const ageOf = (bd?: string | null): number | null => {
+    if (!bd) return null;
+    const d = new Date(bd);
+    if (isNaN(d.getTime())) return null;
+    let a = ref.getFullYear() - d.getFullYear();
+    const mo = ref.getMonth() - d.getMonth();
+    if (mo < 0 || (mo === 0 && ref.getDate() < d.getDate())) a -= 1;
+    return a;
+  };
+  const young = players
+    .map((p) => ({
+      name: p.name,
+      age: ageOf(p.birth_date),
+      goals: p.goals ?? 0,
+      assists: p.assists ?? 0,
+      apps: p.matches_played ?? 0,
+    }))
+    .filter((p): p is { name: string; age: number; goals: number; assists: number; apps: number } => p.age != null && p.age <= 23)
+    .map((p) => ({ ...p, ga: p.goals + p.assists }))
+    .sort((a, b) => b.ga - a.ga || a.age - b.age);
+  if (young.length === 0) {
+    return (
+      <KpiTile className="text-center">
+        <p className="text-xs text-[color:var(--ink-3)]">No U23 players with a birth date on file.</p>
+      </KpiTile>
+    );
+  }
+  const u21 = young.filter((p) => p.age <= 21);
+  const sumGA = (arr: typeof young) => arr.reduce((s, p) => s + p.ga, 0);
+  return (
+    <div className="space-y-2">
+      <div className="grid grid-cols-2 gap-2">
+        <MiniStat label="U21 G+A" value={sumGA(u21)} tone="team" sub={`${u21.length} player${u21.length === 1 ? '' : 's'}`} />
+        <MiniStat label="U23 G+A" value={sumGA(young)} sub={`${young.length} player${young.length === 1 ? '' : 's'}`} />
+      </div>
+      <KpiTile noPadding className="overflow-hidden">
+        <ul className="divide-y divide-[#1f2030]">
+          {young.slice(0, 8).map((p) => (
+            <li key={p.name} className="flex items-center justify-between px-3 py-2.5">
+              <div className="min-w-0">
+                <p className="text-sm text-[color:var(--ink)] font-semibold truncate">
+                  {p.name} <span className="text-[10px] text-[color:var(--ink-3)]">age {p.age}</span>
+                </p>
+                <p className="text-[10px] text-[color:var(--ink-3)] tabular-nums">{p.apps} apps</p>
+              </div>
+              <span className="text-[11px] tabular-nums shrink-0">
+                <span className="team-text font-bold">{p.goals}G</span> <span className="text-[color:var(--ink-2)] font-bold">{p.assists}A</span>
+              </span>
+            </li>
+          ))}
+        </ul>
+      </KpiTile>
+    </div>
+  );
+}
+
+/* ─── Squad reliance / goal concentration (new) ───────────────────────── */
+
+function SquadRelianceSection({ players }: { players: PlayerForPosition[] }) {
+  const scorers = players
+    .map((p) => ({ name: p.name, goals: p.goals ?? 0 }))
+    .filter((p) => p.goals > 0)
+    .sort((a, b) => b.goals - a.goals);
+  const total = scorers.reduce((s, p) => s + p.goals, 0);
+  if (total === 0 || scorers.length === 0) return null;
+  const top1 = scorers[0];
+  const top3 = scorers.slice(0, 3).reduce((s, p) => s + p.goals, 0);
+  const top1Pct = (top1.goals / total) * 100;
+  const top3Pct = (top3 / total) * 100;
+  return (
+    <div className="space-y-2">
+      <div className="grid grid-cols-2 gap-2">
+        <MiniStat label="Top scorer share" value={`${top1Pct.toFixed(0)}%`} tone={top1Pct >= 40 ? 'neg' : 'team'} sub={`${top1.name} · ${top1.goals}G`} />
+        <MiniStat label="Top 3 share" value={`${top3Pct.toFixed(0)}%`} sub={`${scorers.length} scorers`} />
+      </div>
+      <KpiTile>
+        <div className="flex h-3 rounded-full overflow-hidden" style={{ background: 'var(--surface-3)' }}>
+          {scorers.slice(0, 8).map((p, i) => (
+            <div
+              key={p.name}
+              style={{
+                width: `${(p.goals / total) * 100}%`,
+                background: i === 0 ? 'var(--accent)' : `color-mix(in srgb, var(--accent) ${Math.max(20, 90 - i * 12)}%, var(--surface-3))`,
+              }}
+              title={`${p.name}: ${p.goals}`}
+            />
+          ))}
+        </div>
+        <p className="text-[10px] text-[color:var(--ink-3)] mt-2">
+          {top1Pct >= 40 ? 'High reliance on the top scorer.' : 'Goals are spread well across the squad.'}
+        </p>
+      </KpiTile>
+    </div>
   );
 }
 
