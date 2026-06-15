@@ -3,6 +3,7 @@ import { NavShell, type NavTab } from '../components/NavShell';
 import { MissingDataBadge } from '../components/MissingDataBadge';
 import { MatchCountAnomalyBadge } from '../components/MatchCountAnomalyBadge';
 import { useFetch } from '../hooks/useFetch';
+import { clearCollapseState } from '../hooks/useCollapseGroup';
 import type { Save } from '../types/api';
 import { HomeView } from './HomeView';
 import type { LeagueSnapshot, LeagueEntry } from './LeagueTableSection';
@@ -159,7 +160,13 @@ export function SaveScope({
   onBackToHome,
   onOpenSettings,
 }: SaveScopeProps) {
-  const [tab, setTab] = React.useState<NavTab>(readTab);
+  // Entering (or switching) a save always lands on Home with every category
+  // folded — regardless of where the user left off last time.
+  const [tab, setTab] = React.useState<NavTab>('home');
+  React.useEffect(() => {
+    setTab('home');
+    clearCollapseState();
+  }, [activeSave.id]);
   const switchTab = React.useCallback((next: NavTab) => {
     setTab(next);
     try {
@@ -679,18 +686,6 @@ export function SaveScope({
       />
     </>
   );
-}
-
-function readTab(): NavTab {
-  try {
-    const raw = localStorage.getItem(TAB_KEY);
-    if (raw === 'home' || raw === 'matches' || raw === 'squad' || raw === 'stats' || raw === 'records') {
-      return raw;
-    }
-  } catch {
-    /* ignore */
-  }
-  return 'home';
 }
 
 /**

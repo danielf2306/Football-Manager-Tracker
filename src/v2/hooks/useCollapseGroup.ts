@@ -33,6 +33,21 @@ function persist(groupId: string, set: Set<string>): void {
   }
 }
 
+/* Forget every persisted collapse group — used on save entry so the user
+   always lands on a fully-folded set of categories. */
+export function clearCollapseState(): void {
+  try {
+    const keys: string[] = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && k.startsWith(STORAGE_PREFIX)) keys.push(k);
+    }
+    keys.forEach((k) => localStorage.removeItem(k));
+  } catch {
+    /* ignore */
+  }
+}
+
 export type CollapseGroup = {
   isOpen: (id: string) => boolean;
   toggle: (id: string) => void;
