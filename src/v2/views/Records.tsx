@@ -72,8 +72,17 @@ type AgeRecord = {
   player: string | null;
 };
 
+type ClubRecord = {
+  label: string;
+  value: number | null;
+  detail: string | null;
+  player: string | null;
+  isFromFm?: boolean;
+};
+
 type HofResponse = {
   ageRecords?: AgeRecord[];
+  records?: ClubRecord[];
 };
 
 export type RecordsProps = {
@@ -132,6 +141,7 @@ export function Records({ saveId, teamName }: RecordsProps) {
       totalMatches={totalMatches}
       winRate={winRate}
       ageRecords={hof?.ageRecords ?? null}
+      clubRecords={(hof?.records ?? []).filter((r) => !r.isFromFm)}
       onHofChanged={refetchHof}
     />
   );
@@ -141,6 +151,7 @@ const RECORDS_SECTION_IDS = [
   'trophies',
   'players',
   'records',
+  'clubRecords',
   'ageRecords',
   'style',
 ] as const;
@@ -153,6 +164,7 @@ function RecordsBody({
   totalMatches,
   winRate,
   ageRecords,
+  clubRecords,
   onHofChanged,
 }: {
   teamName: string | null;
@@ -162,6 +174,7 @@ function RecordsBody({
   totalMatches: number;
   winRate: number;
   ageRecords: AgeRecord[] | null;
+  clubRecords: ClubRecord[];
   onHofChanged: () => void;
 }) {
   const group = useCollapseGroup('records', RECORDS_SECTION_IDS);
@@ -220,6 +233,17 @@ function RecordsBody({
       >
         <RecordsList comparison={comparison} winRate={winRate} totalMatches={totalMatches} />
       </CollapsibleSection>
+
+      {clubRecords.length > 0 && (
+        <CollapsibleSection
+          title="Club records"
+          meta={`${clubRecords.length} ${clubRecords.length === 1 ? 'entry' : 'entries'}`}
+          open={group.isOpen('clubRecords')}
+          onToggle={() => group.toggle('clubRecords')}
+        >
+          <ClubRecordsList records={clubRecords} />
+        </CollapsibleSection>
+      )}
 
       {ageRecords && ageRecords.length > 0 && (
         <CollapsibleSection
@@ -569,6 +593,33 @@ function AgeRecordsList({ records }: { records: AgeRecord[] }) {
             <span className="text-sm font-bold tabular-nums team-text shrink-0">
               {Number(r.value).toFixed(1)} yrs
             </span>
+          </li>
+        ))}
+      </ul>
+    </KpiTile>
+  );
+}
+
+function ClubRecordsList({ records }: { records: ClubRecord[] }) {
+  return (
+    <KpiTile noPadding className="overflow-hidden">
+      <ul className="divide-y divide-[#1f2030]">
+        {records.map((r, i) => (
+          <li key={`${r.label}-${i}`} className="flex items-center gap-3 px-3 py-3">
+            <span className="text-xl">🏅</span>
+            <div className="flex-1 min-w-0">
+              <p className="text-sm text-[color:var(--ink)] font-semibold truncate">{r.label}</p>
+              {(r.detail || r.player) && (
+                <p className="text-[10px] uppercase tracking-wider text-[color:var(--ink-3)] truncate">
+                  {[r.player, r.detail].filter(Boolean).join(' · ')}
+                </p>
+              )}
+            </div>
+            {r.value != null && Number(r.value) !== 0 && (
+              <span className="text-base font-bold tabular-nums team-text shrink-0">
+                {Number(r.value)}
+              </span>
+            )}
           </li>
         ))}
       </ul>

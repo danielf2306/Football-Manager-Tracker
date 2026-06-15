@@ -30,7 +30,7 @@ const PLAYER_CATEGORIES = [
 ] as const;
 
 type PlayerCategory = (typeof PLAYER_CATEGORIES)[number]['id'];
-type Category = PlayerCategory | 'trophy';
+type Category = PlayerCategory | 'trophy' | 'record';
 
 type RawEntry = {
   id: number;
@@ -175,6 +175,11 @@ export function HofManagerSheet({
                 active={activeCategory === 'trophy'}
                 onClick={() => setActiveCategory('trophy')}
               />
+              <CategoryChip
+                label="Records"
+                active={activeCategory === 'record'}
+                onClick={() => setActiveCategory('record')}
+              />
             </div>
 
             <button
@@ -185,9 +190,11 @@ export function HofManagerSheet({
               + Add{' '}
               {activeCategory === 'trophy'
                 ? 'trophy'
-                : PLAYER_CATEGORIES.find((c) => c.id === activeCategory)?.label
-                    .toLowerCase()
-                    .replace(/s$/, '')}
+                : activeCategory === 'record'
+                  ? 'record'
+                  : PLAYER_CATEGORIES.find((c) => c.id === activeCategory)?.label
+                      .toLowerCase()
+                      .replace(/s$/, '')}
             </button>
 
             {loading ? (
@@ -261,6 +268,12 @@ function summary(category: Category, e: RawEntry): string {
     const years = e.detail?.trim() ?? '';
     return years ? `Years: ${years}` : 'No years recorded';
   }
+  if (category === 'record') {
+    const num = e.numeric_value != null ? Number(e.numeric_value) : null;
+    return (
+      [num != null && num !== 0 ? String(num) : null, e.detail].filter(Boolean).join(' · ') || '—'
+    );
+  }
   const num = e.numeric_value != null ? Number(e.numeric_value) : null;
   const valueLabel = PLAYER_CATEGORIES.find(
     (c) => c.id === category,
@@ -311,11 +324,14 @@ function EntryForm({
   onSaved: () => void;
 }) {
   const isTrophy = category === 'trophy';
+  const isRecord = category === 'record';
+  const isPlayer = !isTrophy && !isRecord;
   const isEdit = initial !== null;
   const [playerName, setPlayerName] = React.useState(
     initial?.player_name ?? '',
   );
-  const [trophyName, setTrophyName] = React.useState(initial?.value ?? '');
+  // Holds the trophy name (trophy) or the record description (record).
+  const [valueText, setValueText] = React.useState(initial?.value ?? '');
   const [numericValue, setNumericValue] = React.useState(
     initial?.numeric_value != null && Number(initial.numeric_value) > 0
       ? String(initial.numeric_value)
@@ -335,22 +351,23 @@ function EntryForm({
   const handleSave = async () => {
     if (saving) return;
     setError(null);
-    const value = isTrophy ? trophyName.trim() : (initial?.value ?? playerName.trim());
-    if (isTrophy && !value) {
-      setError('Trophy name is required.');
+    const value =
+      isTrophy || isRecord ? valueText.trim() : (initial?.value ?? playerName.trim());
+    if ((isTrophy || isRecord) && !value) {
+      setError(isTrophy ? 'Trophy name is required.' : 'Record description is required.');
       return;
     }
-    if (!isTrophy && !playerName.trim()) {
+    if (isPlayer && !playerName.trim()) {
       setError('Player name is required.');
       return;
     }
 
     const body: Record<string, unknown> = {
-      playerName: isTrophy ? null : playerName.trim(),
+      playerName: isPlayer ? playerName.trim() : null,
       value,
       numericValue: isTrophy ? 0 : Number(numericValue) || 0,
       detail: detail.trim() || null,
-      shirtNumber: shirtNumber.trim() ? Number(shirtNumber) : null,
+      shirtNumber: isPlayer && shirtNumber.trim() ? Number(shirtNumber) : null,
       isFromFm: false,
     };
 
@@ -396,22 +413,7 @@ function EntryForm({
 
   return (
     <div className="p-4 space-y-4">
-      {isTrophy ? (
-        <section className="space-y-1.5">
-          <LabelTiny>Trophy name</LabelTiny>
-          <input
-            type="text"
-            value={trophyName}
-            onChange={(e) => setTrophyName(e.target.value)}
-            placeholder="State Cup"
-            className="w-full bg-[#0c0c14] border border-[#1f2030] rounded-md px-3 py-2 text-sm text-[color:var(--ink)] focus:outline-none focus:border-[#2a2a3a]"
-          />
-          <p className="text-[10px] text-[color:var(--ink-3)]">
-            New trophies are slugged as <code>trophy_&lt;name&gt;</code>.
-            Editing an existing trophy keeps the original slug.
-          </p>
-        </section>
-      ) : (
+      {isPlayer ? (
         <section className="space-y-1.5">
           <LabelTiny>Player name</LabelTiny>
           <input
@@ -421,40 +423,62 @@ function EntryForm({
             className="w-full bg-[#0c0c14] border border-[#1f2030] rounded-md px-3 py-2 text-sm text-[color:var(--ink)] focus:outline-none focus:border-[#2a2a3a]"
           />
         </section>
+      ) : (
+        <section className="space-y-1.5">
+          <LabelTiny>{isTrophy ? 'Trophy name' : 'Record description'}</LabelTiny>
+          <input
+            type="text"
+            value={valueText}
+            onChange={(e) => setValueText(e.target.value)}
+            placeholder={isTrophy ? 'State Cup' : 'Most wins in a season'}
+            className="w-full bg-[#0c0c14] border border-[#1f2030] rounded-md px-3 py-2 text-sm text-[color:var(--ink)] focus:outline-none focus:border-[#2a2a3a]"
+          />
+          {isTrophy && (
+            <p className="text-[10px] text-[color:var(--ink-3)]">
+              New trophies are slugged as <code>trophy_&lt;name&gt;</code>.
+              Editing an existing trophy keeps the original slug.
+            </p>
+          )}
+        </section>
       )}
 
       {!isTrophy && (
         <section className="space-y-1.5">
-          <LabelTiny>{valueLabel}</LabelTiny>
+          <LabelTiny>{isRecord ? 'Value' : valueLabel}</LabelTiny>
           <input
             type="number"
             min={0}
             value={numericValue}
             onChange={(e) => setNumericValue(e.target.value)}
-            placeholder="0"
+            placeholder={isRecord ? 'e.g. 28' : '0'}
             className="w-full bg-[#0c0c14] border border-[#1f2030] rounded-md px-3 py-2 text-sm text-[color:var(--ink)] tabular-nums focus:outline-none focus:border-[#2a2a3a]"
           />
           <p className="text-[10px] text-[color:var(--ink-3)]">
-            Real-world total. FM totals from current saves are added on top
-            automatically.
+            {isRecord
+              ? 'The record figure (optional).'
+              : 'Real-world total. FM totals from current saves are added on top automatically.'}
           </p>
         </section>
       )}
 
       <section className="space-y-1.5">
         <LabelTiny>
-          {isTrophy ? 'Years (comma-separated)' : 'Detail / description'}
+          {isTrophy
+            ? 'Years (comma-separated)'
+            : isRecord
+              ? 'Season'
+              : 'Detail / description'}
         </LabelTiny>
         <input
           type="text"
           value={detail}
           onChange={(e) => setDetail(e.target.value)}
-          placeholder={isTrophy ? '1995/96, 1996/97, 2001/02' : ''}
+          placeholder={isTrophy ? '1995/96, 1996/97, 2001/02' : isRecord ? '1993/94' : ''}
           className="w-full bg-[#0c0c14] border border-[#1f2030] rounded-md px-3 py-2 text-sm text-[color:var(--ink)] focus:outline-none focus:border-[#2a2a3a]"
         />
       </section>
 
-      {!isTrophy && (
+      {isPlayer && (
         <section className="space-y-1.5">
           <LabelTiny>Shirt number (optional)</LabelTiny>
           <input
