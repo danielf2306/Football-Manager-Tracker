@@ -560,7 +560,9 @@ function Body({
         </section>
       )}
 
-      {/* Season-by-season */}
+      {/* Season-by-season — hidden entirely for manual-only players (no
+          tracked manager-save matches). */}
+      {(loading || (seasons && seasons.length > 0) || player.fallback) && (
       <section>
         <LabelTiny className="mb-2">Season by season</LabelTiny>
         {loading ? (
@@ -580,12 +582,7 @@ function Body({
         ) : !seasons || seasons.length === 0 ? (
           <KpiTile>
             <p className="text-xs text-[color:var(--ink-3)] text-center py-3">
-              {player.fallback
-                ? 'Active season only — no historic stats yet.'
-                : data?.realWorld &&
-                    (data.realWorld.goals > 0 || data.realWorld.assists > 0 || data.realWorld.apps > 0)
-                  ? 'Manually added — no manager-save matches.'
-                  : 'No career stats yet.'}
+              Active season only — no historic stats yet.
             </p>
           </KpiTile>
         ) : (
@@ -608,6 +605,7 @@ function Body({
           </KpiTile>
         )}
       </section>
+      )}
 
       {/* Transfer ledger */}
       {data?.transfers && data.transfers.length > 0 && (
