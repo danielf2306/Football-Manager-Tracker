@@ -186,3 +186,18 @@ export function GlowField({ tint = 'var(--accent)' }: { tint?: string }) {
 export function resultTint(result: 'W' | 'D' | 'L'): string {
   return result === 'W' ? 'var(--pos)' : result === 'L' ? 'var(--neg)' : 'var(--accent)';
 }
+
+/**
+ * Canonical match-rating colour, used everywhere a rating is tinted by quality.
+ * Three bands (kept in one place so the thresholds stay consistent):
+ *   ≥ 7.00          → green  (--pos)
+ *   6.00 – 6.99     → grey   (--ink-2)
+ *   ≤ 5.99          → red    (--neg)
+ * An unrated/`null` value renders in the faint ink (--ink-4).
+ */
+export function ratingColor(rating: number | null | undefined): string {
+  if (rating == null || rating <= 0) return 'var(--ink-4)';
+  if (rating >= 7) return 'var(--pos)';
+  if (rating >= 6) return 'var(--ink-2)';
+  return 'var(--neg)';
+}
