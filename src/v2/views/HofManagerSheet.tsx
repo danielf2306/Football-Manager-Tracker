@@ -10,6 +10,7 @@ import { LabelTiny } from '@/src/components/ui/LabelTiny';
 import { useToast } from '../hooks/ToastProvider';
 import { COUNTRIES } from '@/src/leagues';
 import { EditPlayerSheet, type EditablePlayer } from './EditPlayerSheet';
+import { PlayerProfileSheet } from './PlayerProfileSheet';
 
 /* Country-aware trophy list — mirrors the V9 "Add Trophy" dropdown so the
    slug we store matches the seed / FM-import convention the server groups by. */
@@ -179,6 +180,7 @@ export function HofManagerSheet({
   const [deleting, setDeleting] = React.useState(false);
   const [profilePlayer, setProfilePlayer] = React.useState<EditablePlayer | null>(null);
   const [profileLoading, setProfileLoading] = React.useState(false);
+  const [profileViewName, setProfileViewName] = React.useState<string | null>(null);
   const { showToast } = useToast();
 
   const fetchPlayerRecord = React.useCallback(
@@ -419,7 +421,12 @@ export function HofManagerSheet({
                           <span className="text-[11px] font-bold tabular-nums text-[color:var(--ink-3)] w-5 text-right">
                             {i + 1}
                           </span>
-                          <div className="flex-1 min-w-0">
+                          <button
+                            type="button"
+                            onClick={() => setProfileViewName(item.name)}
+                            className="flex-1 min-w-0 text-left"
+                            aria-label={`Open ${item.name}`}
+                          >
                             <p
                               className={
                                 'text-sm font-semibold truncate ' +
@@ -435,7 +442,7 @@ export function HofManagerSheet({
                             <p className="text-[10px] text-[color:var(--ink-3)] truncate tabular-nums">
                               {splitParts}
                             </p>
-                          </div>
+                          </button>
                           <span
                             className={
                               'text-sm font-bold tabular-nums shrink-0 ' +
@@ -508,17 +515,36 @@ export function HofManagerSheet({
                   <ul className="divide-y divide-[#1f2030] rounded-md border border-[#1f2030] overflow-hidden">
                     {list.map((e) => (
                       <li key={e.id} className="flex items-start gap-3 px-3 py-2.5 bg-[#0a0a15]">
-                        <div className="flex-1 min-w-0">
-                          <p className="text-sm text-[color:var(--ink)] font-semibold truncate">
-                            {e.player_name ?? e.value ?? '—'}
-                            {e.shirt_number != null && (
-                              <span className="ml-1.5 text-[10px] text-[color:var(--ink-3)]">#{e.shirt_number}</span>
-                            )}
-                          </p>
-                          <p className="text-[10px] text-[color:var(--ink-3)] truncate">
-                            {summary(activeCategory, e)}
-                          </p>
-                        </div>
+                        {activeCategory === 'legend' && e.player_name ? (
+                          <button
+                            type="button"
+                            onClick={() => setProfileViewName(e.player_name!)}
+                            className="flex-1 min-w-0 text-left"
+                            aria-label={`Open ${e.player_name}`}
+                          >
+                            <p className="text-sm text-[color:var(--ink)] font-semibold truncate">
+                              {e.player_name}
+                              {e.shirt_number != null && (
+                                <span className="ml-1.5 text-[10px] text-[color:var(--ink-3)] font-normal">#{e.shirt_number}</span>
+                              )}
+                            </p>
+                            <p className="text-[10px] text-[color:var(--ink-3)] truncate">
+                              {summary(activeCategory, e)}
+                            </p>
+                          </button>
+                        ) : (
+                          <div className="flex-1 min-w-0">
+                            <p className="text-sm text-[color:var(--ink)] font-semibold truncate">
+                              {e.player_name ?? e.value ?? '—'}
+                              {e.shirt_number != null && (
+                                <span className="ml-1.5 text-[10px] text-[color:var(--ink-3)]">#{e.shirt_number}</span>
+                              )}
+                            </p>
+                            <p className="text-[10px] text-[color:var(--ink-3)] truncate">
+                              {summary(activeCategory, e)}
+                            </p>
+                          </div>
+                        )}
                         <div className="flex items-center gap-1 shrink-0">
                           {activeCategory === 'legend' && e.player_name && (
                             <button
@@ -582,6 +608,16 @@ export function HofManagerSheet({
         onClose={() => setProfilePlayer(null)}
         onUpdated={() => {
           setProfilePlayer(null);
+          onChanged();
+          refetch();
+        }}
+      />
+
+      <PlayerProfileSheet
+        player={profileViewName ? { name: profileViewName, position: null } : null}
+        saveId={saveId}
+        onClose={() => setProfileViewName(null)}
+        onPlayerUpdated={() => {
           onChanged();
           refetch();
         }}
