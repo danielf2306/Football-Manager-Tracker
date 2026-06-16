@@ -547,6 +547,63 @@ export function EditPlayerSheet({
               </p>
             </section>
 
+            {teamName && (
+              <section className="space-y-2 rounded-xl border border-[#1f2030] bg-[#0c0c14] p-3">
+                <LabelTiny>Real-world stats</LabelTiny>
+                <p className="text-[10px] text-[color:var(--ink-3)] -mt-1">
+                  Historical totals for a past player or a squad player — added
+                  on top of this save's FM stats.
+                </p>
+                <div className="grid grid-cols-3 gap-2">
+                  <div className="space-y-1.5">
+                    <p className="text-[10px] uppercase tracking-widest text-[color:var(--ink-3)] font-semibold">Goals</p>
+                    <input
+                      type="number"
+                      min={0}
+                      value={rwGoals}
+                      onChange={(e) => setRwGoals(e.target.value)}
+                      placeholder="0"
+                      className="w-full bg-[#0a0a15] border border-[#1f2030] rounded-md px-3 py-2 text-sm text-[color:var(--ink)] tabular-nums focus:outline-none focus:border-[#2a2a3a]"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <p className="text-[10px] uppercase tracking-widest text-[color:var(--ink-3)] font-semibold">Assists</p>
+                    <input
+                      type="number"
+                      min={0}
+                      value={rwAssists}
+                      onChange={(e) => setRwAssists(e.target.value)}
+                      placeholder="0"
+                      className="w-full bg-[#0a0a15] border border-[#1f2030] rounded-md px-3 py-2 text-sm text-[color:var(--ink)] tabular-nums focus:outline-none focus:border-[#2a2a3a]"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <p className="text-[10px] uppercase tracking-widest text-[color:var(--ink-3)] font-semibold">Apps</p>
+                    <input
+                      type="number"
+                      min={0}
+                      value={rwApps}
+                      onChange={(e) => setRwApps(e.target.value)}
+                      placeholder="0"
+                      className="w-full bg-[#0a0a15] border border-[#1f2030] rounded-md px-3 py-2 text-sm text-[color:var(--ink)] tabular-nums focus:outline-none focus:border-[#2a2a3a]"
+                    />
+                  </div>
+                </div>
+                <label className="flex items-center justify-between gap-3 bg-[#0a0a15] border border-[#1f2030] rounded-md px-3 py-2.5 cursor-pointer">
+                  <div>
+                    <p className="text-sm text-[color:var(--ink)] font-semibold">⭐ Club legend</p>
+                    <p className="text-[11px] text-[color:var(--ink-3)]">Show in the club's legends showcase.</p>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={isLegend}
+                    onChange={(e) => setIsLegend(e.target.checked)}
+                    className="w-4 h-4 accent-current"
+                  />
+                </label>
+              </section>
+            )}
+
             <section className="space-y-1.5">
               <LabelTiny>Primary position</LabelTiny>
               <div className="flex flex-wrap gap-1.5">
@@ -651,62 +708,6 @@ export function EditPlayerSheet({
                 />
               </label>
             </section>
-
-            {teamName && (
-              <section className="space-y-2">
-                <LabelTiny>Hall of Fame</LabelTiny>
-                <div className="grid grid-cols-3 gap-2">
-                  <div className="space-y-1.5">
-                    <p className="text-[10px] uppercase tracking-widest text-[color:var(--ink-3)] font-semibold">Goals</p>
-                    <input
-                      type="number"
-                      min={0}
-                      value={rwGoals}
-                      onChange={(e) => setRwGoals(e.target.value)}
-                      placeholder="0"
-                      className="w-full bg-[#0c0c14] border border-[#1f2030] rounded-md px-3 py-2 text-sm text-[color:var(--ink)] tabular-nums focus:outline-none focus:border-[#2a2a3a]"
-                    />
-                  </div>
-                  <div className="space-y-1.5">
-                    <p className="text-[10px] uppercase tracking-widest text-[color:var(--ink-3)] font-semibold">Assists</p>
-                    <input
-                      type="number"
-                      min={0}
-                      value={rwAssists}
-                      onChange={(e) => setRwAssists(e.target.value)}
-                      placeholder="0"
-                      className="w-full bg-[#0c0c14] border border-[#1f2030] rounded-md px-3 py-2 text-sm text-[color:var(--ink)] tabular-nums focus:outline-none focus:border-[#2a2a3a]"
-                    />
-                  </div>
-                  <div className="space-y-1.5">
-                    <p className="text-[10px] uppercase tracking-widest text-[color:var(--ink-3)] font-semibold">Apps</p>
-                    <input
-                      type="number"
-                      min={0}
-                      value={rwApps}
-                      onChange={(e) => setRwApps(e.target.value)}
-                      placeholder="0"
-                      className="w-full bg-[#0c0c14] border border-[#1f2030] rounded-md px-3 py-2 text-sm text-[color:var(--ink)] tabular-nums focus:outline-none focus:border-[#2a2a3a]"
-                    />
-                  </div>
-                </div>
-                <p className="text-[10px] text-[color:var(--ink-3)]">
-                  Real-world totals — FM stats from this save are added on top.
-                </p>
-                <label className="flex items-center justify-between gap-3 bg-[#0c0c14] border border-[#1f2030] rounded-md px-3 py-2.5 cursor-pointer">
-                  <div>
-                    <p className="text-sm text-[color:var(--ink)] font-semibold">⭐ Club legend</p>
-                    <p className="text-[11px] text-[color:var(--ink-3)]">Show in the club's legends showcase.</p>
-                  </div>
-                  <input
-                    type="checkbox"
-                    checked={isLegend}
-                    onChange={(e) => setIsLegend(e.target.checked)}
-                    className="w-4 h-4 accent-current"
-                  />
-                </label>
-              </section>
-            )}
 
             <section className="space-y-2">
               <LabelTiny>Transfers</LabelTiny>
