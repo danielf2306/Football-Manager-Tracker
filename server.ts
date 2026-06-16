@@ -3897,18 +3897,21 @@ app.get('/api/saves/:saveId/players-missing-data', async (req, res) => {
     `, saveId);
 
     // Manually-added past players — Hall-of-Fame entries for the save's team(s)
-    // with no tracked matches — so a legend missing a birth date still shows up.
+    // with no tracked matches. LEFT JOIN players so a legend that only exists
+    // in the Hall of Fame (no players row yet) still surfaces; their position /
+    // birth date come back null and are flagged accordingly.
     let pastRows: any[] = [];
     if (teamNames.length > 0) {
       const ph = teamNames.map(() => '?').join(',');
       pastRows = await db.all(`
-        SELECT p.id, p.name, p.position, p.shirt_number, p.birth_date, p.is_youth,
+        SELECT DISTINCT h.player_name AS name, p.id AS id, p.position, p.shirt_number, p.birth_date, p.is_youth,
           0 AS apps, 0 AS goals, 0 AS assists,
-          CAST((SELECT COUNT(*) FROM player_transfers pt WHERE pt.player_id = p.id) AS INTEGER) AS transfer_count,
-          CAST((SELECT COUNT(*) FROM player_transfers pt WHERE pt.player_id = p.id AND pt.transfer_type = 'Youth') AS INTEGER) AS youth_count
-        FROM players p
-        WHERE COALESCE(p.retired, 0) = 0
-          AND p.name IN (SELECT DISTINCT player_name FROM hall_of_fame WHERE player_name IS NOT NULL AND team_name IN (${ph}))
+          CAST(COALESCE((SELECT COUNT(*) FROM player_transfers pt WHERE pt.player_id = p.id), 0) AS INTEGER) AS transfer_count,
+          CAST(COALESCE((SELECT COUNT(*) FROM player_transfers pt WHERE pt.player_id = p.id AND pt.transfer_type = 'Youth'), 0) AS INTEGER) AS youth_count
+        FROM hall_of_fame h
+        LEFT JOIN players p ON p.name = h.player_name
+        WHERE h.player_name IS NOT NULL AND h.team_name IN (${ph})
+          AND COALESCE(p.retired, 0) = 0
       `, ...teamNames);
     }
 
@@ -3929,8 +3932,10 @@ app.get('/api/saves/:saveId/players-missing-data', async (req, res) => {
       }
     }
 
-    const matchIds = new Set(rows.map((r: any) => r.id));
-    const allRows = [...rows, ...pastRows.filter((r: any) => !matchIds.has(r.id))];
+    // De-dup by name — a Hall-of-Fame player may have no players row (null id),
+    // so name (unique in the players table) is the reliable key here.
+    const matchNames = new Set(rows.map((r: any) => r.name));
+    const allRows = [...rows, ...pastRows.filter((r: any) => !matchNames.has(r.name))];
 
     const players = allRows
       .map((r: any) => ({
