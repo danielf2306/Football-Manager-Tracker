@@ -3876,6 +3876,10 @@ app.get('/api/saves/:saveId/players-missing-data', async (req, res) => {
   const saveId = Number(req.params.saveId);
   if (!Number.isInteger(saveId)) return res.status(400).json({ error: 'Invalid saveId' });
   try {
+    const tenures: any[] = await db.all('SELECT team_name FROM tenures WHERE save_id = ?', saveId);
+    const teamNames: string[] = tenures.map((t: any) => t.team_name).filter(Boolean);
+
+    // Players who appear in this save's matches.
     const rows: any[] = await db.all(`
       SELECT p.id, p.name, p.position, p.shirt_number, p.birth_date, p.is_youth,
         CAST(COUNT(DISTINCT mps.match_id) AS INTEGER) AS apps,
@@ -3892,31 +3896,48 @@ app.get('/api/saves/:saveId/players-missing-data', async (req, res) => {
       GROUP BY p.id, p.name, p.position, p.shirt_number, p.birth_date, p.is_youth
     `, saveId);
 
+    // Manually-added past players — Hall-of-Fame entries for the save's team(s)
+    // with no tracked matches — so a legend missing a birth date still shows up.
+    let pastRows: any[] = [];
+    if (teamNames.length > 0) {
+      const ph = teamNames.map(() => '?').join(',');
+      pastRows = await db.all(`
+        SELECT p.id, p.name, p.position, p.shirt_number, p.birth_date, p.is_youth,
+          0 AS apps, 0 AS goals, 0 AS assists,
+          CAST((SELECT COUNT(*) FROM player_transfers pt WHERE pt.player_id = p.id) AS INTEGER) AS transfer_count,
+          CAST((SELECT COUNT(*) FROM player_transfers pt WHERE pt.player_id = p.id AND pt.transfer_type = 'Youth') AS INTEGER) AS youth_count
+        FROM players p
+        WHERE COALESCE(p.retired, 0) = 0
+          AND p.name IN (SELECT DISTINCT player_name FROM hall_of_fame WHERE player_name IS NOT NULL AND team_name IN (${ph}))
+      `, ...teamNames);
+    }
+
     // Shirt numbers are stored on hall_of_fame (keyed by player_name), not on
     // the players table, so resolve each player's number from the Hall of Fame
     // of the save's team(s) — exactly how every display surface reads it.
-    // Without this the panel flags every player as missing a shirt even though
-    // almost all of them have one.
-    const tenures: any[] = await db.all('SELECT team_name FROM tenures WHERE save_id = ?', saveId);
     const hofShirtByName: Record<string, number> = {};
-    if (tenures.length > 0) {
+    if (teamNames.length > 0) {
       const hofRows: any[] = await db.all(
         `SELECT player_name, shirt_number FROM hall_of_fame
          WHERE shirt_number IS NOT NULL AND player_name IS NOT NULL
-           AND team_name IN (${tenures.map(() => '?').join(',')})
+           AND team_name IN (${teamNames.map(() => '?').join(',')})
          ORDER BY id ASC`,
-        ...tenures.map((t: any) => t.team_name)
+        ...teamNames
       );
       for (const h of hofRows) {
         if (!(h.player_name in hofShirtByName)) hofShirtByName[h.player_name] = Number(h.shirt_number);
       }
     }
 
-    const players = rows
+    const matchIds = new Set(rows.map((r: any) => r.id));
+    const allRows = [...rows, ...pastRows.filter((r: any) => !matchIds.has(r.id))];
+
+    const players = allRows
       .map((r: any) => ({
         id: r.id,
         name: r.name,
         position: r.position ?? null,
+        // shirt_number 0 is a deliberate "no number" — keep it (only null is missing).
         shirt_number: r.shirt_number ?? hofShirtByName[r.name] ?? null,
         birth_date: r.birth_date ?? null,
         apps: Number(r.apps) || 0,
@@ -3932,7 +3953,9 @@ app.get('/api/saves/:saveId/players-missing-data', async (req, res) => {
         if (!p.position) missing.push('position');
         if (p.shirt_number == null) missing.push('shirt');
         if (!p.birth_date) missing.push('birthDate');
-        if (p.transfer_count === 0 && !p.is_youth) missing.push('transfers');
+        // Transfers only apply to the active squad — a historical/manual legend
+        // (no tracked apps) isn't expected to have a transfer record.
+        if (p.transfer_count === 0 && !p.is_youth && p.apps > 0) missing.push('transfers');
         return { ...p, missing };
       })
       .filter((p) => p.missing.length > 0)

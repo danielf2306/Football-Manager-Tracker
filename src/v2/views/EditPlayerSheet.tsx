@@ -593,7 +593,8 @@ export function EditPlayerSheet({
                   className="w-full bg-[#0c0c14] border border-[#1f2030] rounded-md px-3 py-2 text-sm text-[color:var(--ink)] tabular-nums focus:outline-none focus:border-[#2a2a3a]"
                 />
                 <p className="text-[10px] text-[color:var(--ink-3)]">
-                  Propagates to every Hall-of-Fame row for this player.
+                  Propagates to every Hall-of-Fame row for this player. Use 0
+                  for a player with no number.
                 </p>
               </div>
               <div className="space-y-1.5">
