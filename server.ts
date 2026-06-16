@@ -2203,13 +2203,14 @@ app.get('/api/saves/:saveId/compare-summary', async (req, res) => {
         if (matchIds.length > 0) {
           const mph = matchIds.map(() => '?').join(',');
           const playerAgg = await db.all(`
-            SELECT p.id, p.name, p.signed_from, p.transfer_fee,
+            SELECT p.id, p.name, p.signed_from, p.transfer_fee, p.is_youth,
+              (SELECT COUNT(*) FROM player_transfers pt WHERE pt.player_id = p.id AND pt.transfer_type = 'Youth') as youth_count,
               CAST(COALESCE(SUM(mps.goals), 0) AS INTEGER) as goals,
               CAST(COUNT(DISTINCT mps.match_id) AS INTEGER) as apps
             FROM match_player_stats mps
             JOIN players p ON p.id = mps.player_id
             WHERE mps.match_id IN (${mph})
-            GROUP BY p.id, p.name, p.signed_from, p.transfer_fee
+            GROUP BY p.id, p.name, p.signed_from, p.transfer_fee, p.is_youth
           `, ...matchIds) as any[];
 
           if (playerAgg.length > 0) {
@@ -2258,9 +2259,11 @@ app.get('/api/saves/:saveId/compare-summary', async (req, res) => {
               const most = candidates.reduce((acc, x) => (x.fee_num > acc.fee_num ? x : acc), candidates[0]);
               players.most_expensive = { name: most.name, fee: most.fee_str, from_club: most.from_club };
             }
-            // Youth promoted: no signed_from + has appearances
+            // Youth promoted: players actually flagged as academy products
+            // (the Youth toggle) or with a recorded "Youth" transfer event —
+            // not merely anyone missing a signed_from club.
             players.youth_promoted = playerAgg.filter(p =>
-              (!p.signed_from || String(p.signed_from).trim() === '') && p.apps > 0
+              Number(p.is_youth) > 0 || Number(p.youth_count) > 0
             ).length;
           }
         }
