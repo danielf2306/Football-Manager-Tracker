@@ -2828,17 +2828,23 @@ app.get('/api/hall-of-fame/:teamName', async (req, res) => {
 
     // Leaderboard eligibility: a player needs at least MIN_APPS total
     // appearances (real-world + FM) to make the scorer / assister / apps lists.
+    // Manually-added (real-world) players are always kept — they're intentional
+    // historical entries, not the few-game FM noise the threshold targets.
     const MIN_APPS = 5;
     const appsByName: Record<string, number> = {};
+    const manualPlayers = new Set<string>();
     historical
-      .filter((h: any) => h.category === 'most_appearances' && h.player_name)
+      .filter((h: any) => h.player_name && ['top_scorer', 'top_assister', 'most_appearances', 'legend'].includes(h.category))
       .forEach((h: any) => {
-        appsByName[h.player_name] = (appsByName[h.player_name] || 0) + (Number(h.numeric_value) || 0);
+        manualPlayers.add(h.player_name);
+        if (h.category === 'most_appearances') {
+          appsByName[h.player_name] = (appsByName[h.player_name] || 0) + (Number(h.numeric_value) || 0);
+        }
       });
     for (const [pname, fm] of Object.entries(fmStatsMap)) {
       appsByName[pname] = (appsByName[pname] || 0) + ((fm as any).matches || 0);
     }
-    const meetsApps = (name: string) => (appsByName[name] || 0) >= MIN_APPS;
+    const meetsApps = (name: string) => manualPlayers.has(name) || (appsByName[name] || 0) >= MIN_APPS;
     const eligScorers = topScorers.filter((p) => meetsApps(p.name));
     const eligAssisters = topAssisters.filter((p) => meetsApps(p.name));
     const eligApps = mostApps.filter((p) => meetsApps(p.name));
