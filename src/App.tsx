@@ -24,6 +24,8 @@ import {
   LEAGUE_COMPETITIONS,
 } from './leagues';
 
+const escHtml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
 const POSITION_COLORS: Record<string, string> = {
   'Goalkeeper': '#8b5cf6',
   'Defender': '#3b82f6',
@@ -3788,7 +3790,7 @@ export default function App() {
   };
 
   const compressImageFile = (file: File): Promise<string> => {
-    return new Promise<string>((resolve) => {
+    return new Promise<string>((resolve, reject) => {
       const reader = new FileReader();
       reader.onloadend = () => {
         const img = new window.Image();
@@ -3821,8 +3823,10 @@ export default function App() {
             resolve(reader.result as string);
           }
         };
+        img.onerror = () => reject(new Error(`Failed to load image: ${file.name}`));
         img.src = reader.result as string;
       };
+      reader.onerror = () => reject(new Error(`Failed to read file: ${file.name}`));
       reader.readAsDataURL(file);
     });
   };
@@ -3838,6 +3842,8 @@ export default function App() {
     const filesToProcess = imageFiles.slice(0, remainingSlots);
     Promise.all(filesToProcess.map(compressImageFile)).then(newImages => {
       setUploadImages(prev => [...prev, ...newImages]);
+    }).catch(() => {
+      setNotificationModal({ title: 'Image Error', message: 'One or more images failed to load. Please try again with different files.', type: 'error' });
     });
   };
 
@@ -9531,12 +9537,12 @@ export default function App() {
                               if (container) {
                                 container.innerHTML = (data.matches || []).map((m: any) =>
                                   `<div class="flex items-center justify-between text-[10px] py-1.5 border-b border-gray-800/30 last:border-0">
-                                    <span class="text-purple-400 font-bold">${m.minute ? m.minute + "'" : ''}</span>
-                                    <span class="text-gray-300">${m.opponent}</span>
+                                    <span class="text-purple-400 font-bold">${m.minute ? escHtml(String(m.minute)) + "'" : ''}</span>
+                                    <span class="text-gray-300">${escHtml(String(m.opponent || ''))}</span>
                                     <span class="text-gray-500">${m.goals_for}-${m.goals_against}</span>
-                                    <span class="text-gray-500">${m.competition || ''}</span>
-                                    <span class="text-gray-600">${m.season_name || ''}</span>
-                                    <span class="text-gray-600">${m.match_date || ''}</span>
+                                    <span class="text-gray-500">${escHtml(String(m.competition || ''))}</span>
+                                    <span class="text-gray-600">${escHtml(String(m.season_name || ''))}</span>
+                                    <span class="text-gray-600">${escHtml(String(m.match_date || ''))}</span>
                                   </div>`
                                 ).join('');
                                 container.classList.remove('hidden');
@@ -16430,10 +16436,10 @@ export default function App() {
                               if (container) {
                                 container.innerHTML = (data.matches || []).map((m: any) =>
                                   `<div class="flex items-center justify-between text-[10px] py-1 border-b border-gray-800/30 last:border-0">
-                                    <span class="text-gray-300">${m.opponent}</span>
+                                    <span class="text-gray-300">${escHtml(String(m.opponent || ''))}</span>
                                     <span class="text-gray-500">${m.goals_for}-${m.goals_against}</span>
-                                    <span class="text-gray-500">${m.minute ? m.minute + "'" : ''}</span>
-                                    <span class="text-gray-600">${m.match_date || ''}</span>
+                                    <span class="text-gray-500">${m.minute ? escHtml(String(m.minute)) + "'" : ''}</span>
+                                    <span class="text-gray-600">${escHtml(String(m.match_date || ''))}</span>
                                   </div>`
                                 ).join('');
                                 container.classList.remove('hidden');
