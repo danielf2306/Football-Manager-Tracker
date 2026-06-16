@@ -2826,18 +2826,35 @@ app.get('/api/hall-of-fame/:teamName', async (req, res) => {
       };
     });
 
+    // Leaderboard eligibility: a player needs at least MIN_APPS total
+    // appearances (real-world + FM) to make the scorer / assister / apps lists.
+    const MIN_APPS = 5;
+    const appsByName: Record<string, number> = {};
+    historical
+      .filter((h: any) => h.category === 'most_appearances' && h.player_name)
+      .forEach((h: any) => {
+        appsByName[h.player_name] = (appsByName[h.player_name] || 0) + (Number(h.numeric_value) || 0);
+      });
+    for (const [pname, fm] of Object.entries(fmStatsMap)) {
+      appsByName[pname] = (appsByName[pname] || 0) + ((fm as any).matches || 0);
+    }
+    const meetsApps = (name: string) => (appsByName[name] || 0) >= MIN_APPS;
+    const eligScorers = topScorers.filter((p) => meetsApps(p.name));
+    const eligAssisters = topAssisters.filter((p) => meetsApps(p.name));
+    const eligApps = mostApps.filter((p) => meetsApps(p.name));
+
     res.json({
       teamName,
       founded: 1913,
       totalTrophies: Object.values(trophies).reduce((acc, t) => acc + t.years.length + t.fmYears.length, 0),
       trophies,
       // Return top 20 + all above threshold for "Show More"
-      topScorers: topScorers.filter((p, i) => i < 20 || p.goals >= 50),
-      totalScorers: topScorers.length,
-      mostAppearances: mostApps.filter((p, i) => i < 20 || p.apps >= 100),
-      totalAppearances: mostApps.length,
-      topAssisters: topAssisters.filter((p, i) => i < 20 || p.assists >= 50),
-      totalAssisters: topAssisters.length,
+      topScorers: eligScorers.filter((p, i) => i < 20 || p.goals >= 50),
+      totalScorers: eligScorers.length,
+      mostAppearances: eligApps.filter((p, i) => i < 20 || p.apps >= 100),
+      totalAppearances: eligApps.length,
+      topAssisters: eligAssisters.filter((p, i) => i < 20 || p.assists >= 50),
+      totalAssisters: eligAssisters.length,
       legends,
       records: [...records, ...ageRecords],
       ageRecords,
