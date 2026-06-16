@@ -12,7 +12,7 @@ import { useFetch } from '../hooks/useFetch';
    ────────────────────────────────────────────────────────────────────── */
 
 export type MissingDataPlayer = {
-  id: number;
+  id: number | null;
   name: string;
   position: string | null;
   shirt_number: number | null;
@@ -36,7 +36,7 @@ export function MissingDataBadge({
   onSelectPlayer,
 }: {
   saveId: number;
-  onSelectPlayer: (player: { id: number; name: string; position: string | null }) => void;
+  onSelectPlayer: (player: { id: number | null; name: string; position: string | null }) => void;
 }) {
   const { data, refetch } = useFetch<{ players: MissingDataPlayer[] }>(
     `/api/saves/${saveId}/players-missing-data`,
@@ -96,7 +96,7 @@ export function MissingDataBadge({
             </div>
             <ul className="overflow-y-auto max-h-[60vh] divide-y divide-[#1f2030]">
               {players.map((p) => (
-                <li key={p.id}>
+                <li key={p.id ?? p.name}>
                   <button
                     type="button"
                     onClick={() => {
