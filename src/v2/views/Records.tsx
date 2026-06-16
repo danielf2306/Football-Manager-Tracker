@@ -94,11 +94,33 @@ type HofResponse = {
   ageRecords?: AgeRecord[];
   records?: ClubRecord[];
   legends?: LegendItem[];
-  topScorers?: { name: string; goals: number; shirtNumber: number | null }[];
-  topAssisters?: { name: string; assists: number; shirtNumber: number | null }[];
-  mostAppearances?: { name: string; apps: number; shirtNumber: number | null }[];
+  topScorers?: { name: string; goals: number; realWorldGoals: number; fmGoals: number; shirtNumber: number | null }[];
+  topAssisters?: { name: string; assists: number; realWorldAssists: number; fmAssists: number; shirtNumber: number | null }[];
+  mostAppearances?: { name: string; apps: number; realWorldApps: number; fmApps: number; shirtNumber: number | null }[];
   playerBirthDateMap?: Record<string, string>;
 };
+
+// A leaderboard row normalised across the three categories (combined total
+// plus the real-world / FM split that drives the ★ + colour rules).
+type LbItem = { name: string; total: number; realWorld: number; fm: number; shirt: number | null };
+function normLeaderboards(hof: HofResponse | null | undefined): {
+  scorers: LbItem[];
+  assisters: LbItem[];
+  apps: LbItem[];
+} {
+  const shirt = (s: number | null) => (s != null ? Number(s) : null);
+  return {
+    scorers: (hof?.topScorers ?? []).map((s) => ({
+      name: s.name, total: Number(s.goals) || 0, realWorld: Number(s.realWorldGoals) || 0, fm: Number(s.fmGoals) || 0, shirt: shirt(s.shirtNumber),
+    })),
+    assisters: (hof?.topAssisters ?? []).map((s) => ({
+      name: s.name, total: Number(s.assists) || 0, realWorld: Number(s.realWorldAssists) || 0, fm: Number(s.fmAssists) || 0, shirt: shirt(s.shirtNumber),
+    })),
+    apps: (hof?.mostAppearances ?? []).map((s) => ({
+      name: s.name, total: Number(s.apps) || 0, realWorld: Number(s.realWorldApps) || 0, fm: Number(s.fmApps) || 0, shirt: shirt(s.shirtNumber),
+    })),
+  };
+}
 
 // Per-player stat totals used by the Milestones + Golden-generation sections.
 type StatTotals = { goals: number; assists: number; apps: number; shirt: number | null };
@@ -183,6 +205,7 @@ export function Records({ saveId, teamName }: RecordsProps) {
         shirtNumber: l.shirtNumber != null ? Number(l.shirtNumber) : null,
       }))}
       totals={buildTotals(hof)}
+      leaderboards={normLeaderboards(hof)}
       birthDates={hof?.playerBirthDateMap ?? {}}
       onHofChanged={refetchHof}
     />
@@ -192,6 +215,9 @@ export function Records({ saveId, teamName }: RecordsProps) {
 const RECORDS_SECTION_IDS = [
   'trophies',
   'players',
+  'topScorers',
+  'topAssisters',
+  'mostApps',
   'legends',
   'milestones',
   'goldenGen',
@@ -211,6 +237,7 @@ function RecordsBody({
   clubRecords,
   legends,
   totals,
+  leaderboards,
   birthDates,
   onHofChanged,
 }: {
@@ -224,6 +251,7 @@ function RecordsBody({
   clubRecords: ClubRecord[];
   legends: LegendItem[];
   totals: Map<string, StatTotals>;
+  leaderboards: { scorers: LbItem[]; assisters: LbItem[]; apps: LbItem[] };
   birthDates: Record<string, string>;
   onHofChanged: () => void;
 }) {
@@ -279,6 +307,39 @@ function RecordsBody({
       >
         <SignaturePlayers players={comparison.players} />
       </CollapsibleSection>
+
+      {leaderboards.scorers.length > 0 && (
+        <CollapsibleSection
+          title="Top scorers"
+          meta="all-time"
+          open={group.isOpen('topScorers')}
+          onToggle={() => group.toggle('topScorers')}
+        >
+          <LeaderboardSection items={leaderboards.scorers} onSelect={openProfile} />
+        </CollapsibleSection>
+      )}
+
+      {leaderboards.assisters.length > 0 && (
+        <CollapsibleSection
+          title="Top assisters"
+          meta="all-time"
+          open={group.isOpen('topAssisters')}
+          onToggle={() => group.toggle('topAssisters')}
+        >
+          <LeaderboardSection items={leaderboards.assisters} onSelect={openProfile} />
+        </CollapsibleSection>
+      )}
+
+      {leaderboards.apps.length > 0 && (
+        <CollapsibleSection
+          title="Most appearances"
+          meta="all-time"
+          open={group.isOpen('mostApps')}
+          onToggle={() => group.toggle('mostApps')}
+        >
+          <LeaderboardSection items={leaderboards.apps} onSelect={openProfile} />
+        </CollapsibleSection>
+      )}
 
       {legends.length > 0 && (
         <CollapsibleSection
@@ -761,6 +822,58 @@ function ClubRecordsList({
             </li>
           ) : (
             <li key={`${r.label}-${i}`} className="flex items-center gap-3 px-3 py-3">{inner}</li>
+          );
+        })}
+      </ul>
+    </KpiTile>
+  );
+}
+
+/* ─── Top scorers / assisters / appearances ───────────────────────────── */
+
+function LeaderboardSection({
+  items,
+  onSelect,
+}: {
+  items: LbItem[];
+  onSelect: (name: string | null) => void;
+}) {
+  const top = items.slice(0, 10);
+  return (
+    <KpiTile noPadding className="overflow-hidden">
+      <ul className="divide-y divide-[#1f2030]">
+        {top.map((item, i) => {
+          const hasFm = item.fm > 0;
+          const hasRw = item.realWorld > 0;
+          const split = [
+            hasFm ? `${item.fm} save` : null,
+            hasRw ? `${item.realWorld} real-world` : null,
+          ]
+            .filter(Boolean)
+            .join(' · ');
+          return (
+            <li key={`${item.name}-${i}`}>
+              <button
+                type="button"
+                onClick={() => onSelect(item.name)}
+                className="w-full flex items-center gap-3 px-3 py-2.5 text-left hover:bg-white/[0.02] transition-colors"
+              >
+                <span className="text-[11px] font-bold tabular-nums text-[color:var(--ink-3)] w-5 text-right">{i + 1}</span>
+                <div className="flex-1 min-w-0">
+                  <p className={'text-sm font-semibold truncate ' + (hasFm ? 'team-text' : 'text-[color:var(--ink)]')}>
+                    {item.name}
+                    {hasFm && <span className="team-text" title="Includes stats from the save"> ★</span>}
+                    {item.shirt != null && (
+                      <span className="ml-1.5 text-[10px] text-[color:var(--ink-3)] font-normal">#{item.shirt}</span>
+                    )}
+                  </p>
+                  {split && <p className="text-[10px] text-[color:var(--ink-3)] truncate tabular-nums">{split}</p>}
+                </div>
+                <span className={'text-sm font-bold tabular-nums shrink-0 ' + (hasFm ? 'team-text' : 'text-[color:var(--ink)]')}>
+                  {item.total}
+                </span>
+              </button>
+            </li>
           );
         })}
       </ul>
