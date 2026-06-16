@@ -131,6 +131,24 @@ const ARRIVAL_TYPES = ['Bought', 'Free', 'Loan', 'Youth', 'Returned'];
 // amount + K/M unit picker.
 const NO_FEE_TYPES = ['Free', 'Youth', 'Released', 'Retired', 'Returned'];
 
+// Birth date is typed as DD/MM/YYYY (slashes auto-inserted) but stored as ISO
+// YYYY-MM-DD, so convert at the edges.
+function isoToDisplay(iso: string | null | undefined): string {
+  if (!iso) return '';
+  const m = String(iso).match(/^(\d{4})-(\d{2})-(\d{2})/);
+  return m ? `${m[3]}/${m[2]}/${m[1]}` : '';
+}
+function displayToIso(display: string): string {
+  const m = display.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+  return m ? `${m[3]}-${m[2]}-${m[1]}` : '';
+}
+function maskBirthDate(raw: string): string {
+  const d = raw.replace(/\D/g, '').slice(0, 8); // DDMMYYYY
+  if (d.length <= 2) return d;
+  if (d.length <= 4) return `${d.slice(0, 2)}/${d.slice(2)}`;
+  return `${d.slice(0, 2)}/${d.slice(2, 4)}/${d.slice(4)}`;
+}
+
 export function EditPlayerSheet({
   open,
   player,
@@ -307,7 +325,7 @@ export function EditPlayerSheet({
       );
       setRetired(player.retired === 1);
       setIsYouth(player.is_youth === 1);
-      setBirthDate(player.birth_date ?? '');
+      setBirthDate(isoToDisplay(player.birth_date));
       setShirtNumber(player.shirt_number != null ? String(player.shirt_number) : '');
       setRwGoals(player.realWorld && player.realWorld.goals > 0 ? String(player.realWorld.goals) : '');
       setRwAssists(player.realWorld && player.realWorld.assists > 0 ? String(player.realWorld.assists) : '');
@@ -360,7 +378,7 @@ export function EditPlayerSheet({
           secondaries.length > 0 ? secondaries.join(',') : null,
         retired: retired ? 1 : 0,
         is_youth: isYouth ? 1 : 0,
-        birth_date: birthDate.trim() || null,
+        birth_date: displayToIso(birthDate.trim()) || null,
         shirt_number: shirtNumber.trim() ? Number(shirtNumber) : null,
       };
       if (mergeInto) body.mergeInto = mergeInto;
@@ -581,13 +599,16 @@ export function EditPlayerSheet({
               <div className="space-y-1.5">
                 <LabelTiny>Birth date</LabelTiny>
                 <input
-                  type="date"
+                  type="text"
+                  inputMode="numeric"
+                  placeholder="DD/MM/YYYY"
+                  maxLength={10}
                   value={birthDate}
-                  onChange={(e) => setBirthDate(e.target.value)}
-                  className="w-full bg-[#0c0c14] border border-[#1f2030] rounded-md px-3 py-2 text-sm text-[color:var(--ink)] focus:outline-none focus:border-[#2a2a3a]"
+                  onChange={(e) => setBirthDate(maskBirthDate(e.target.value))}
+                  className="w-full bg-[#0c0c14] border border-[#1f2030] rounded-md px-3 py-2 text-sm text-[color:var(--ink)] tabular-nums focus:outline-none focus:border-[#2a2a3a]"
                 />
                 <p className="text-[10px] text-[color:var(--ink-3)]">
-                  Powers the Age records on the Records tab.
+                  Format DD/MM/YYYY — powers the Age records on the Records tab.
                 </p>
               </div>
             </section>
