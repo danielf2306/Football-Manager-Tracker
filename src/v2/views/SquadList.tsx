@@ -207,6 +207,7 @@ export const SquadList = React.memo(function SquadList({
               player={p}
               shirtByName={shirtByName}
               saveId={saveId}
+              sort={sort}
               onSelect={onSelectPlayer ? () => onSelectPlayer(p) : undefined}
             />
           ))}
@@ -258,12 +259,14 @@ function PlayerRow({
   saveId,
   onSelect,
   index,
+  sort,
 }: {
   player: SquadPlayer;
   shirtByName: Record<string, number>;
   saveId: number;
   onSelect?: () => void;
   index: number;
+  sort: SortKey;
   key?: React.Key;
 }) {
   // The player's own row wins (Edit Player → players.shirt_number); fall back
@@ -271,6 +274,16 @@ function PlayerRow({
   const shirt = player.shirt_number ?? shirtByName[player.name];
   const rating = player.avg_rating;
   const ratingTint = ratingColor(rating);
+  // The selected sort stat is the prominent value on the right, shown in the
+  // team accent (blue) — except Rating, which keeps its tinted-by-value concept.
+  const lead =
+    sort === 'apps'
+      ? { val: String(player.matches_played), color: 'var(--accent)' }
+      : sort === 'goals'
+        ? { val: String(player.goals), color: 'var(--accent)' }
+        : sort === 'assists'
+          ? { val: String(player.assists), color: 'var(--accent)' }
+          : { val: rating != null ? rating.toFixed(2) : '–', color: ratingTint };
   // Warm the cache when the user shows intent — hover (desktop) or keyboard
   // focus. We deliberately do NOT prefetch on touchstart: on mobile that
   // fires on every row a finger sweeps during scroll, saturating the
@@ -322,9 +335,9 @@ function PlayerRow({
         </p>
       </div>
 
-      {/* Mobile-only inline rating */}
-      <span className="fmx-exp fmx-num md:hidden text-[14px] font-extrabold" style={{ color: ratingTint }}>
-        {rating != null ? rating.toFixed(2) : '–'}
+      {/* Mobile-only inline value — reflects the selected sort stat. */}
+      <span className="fmx-exp fmx-num md:hidden text-[14px] font-extrabold" style={{ color: lead.color }}>
+        {lead.val}
       </span>
 
       {/* Desktop columns */}
