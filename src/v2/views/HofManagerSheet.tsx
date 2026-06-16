@@ -272,6 +272,14 @@ export function HofManagerSheet({
   // Name → the player's manually-entered real-world totals + entry ids, used
   // to prefill the editor and to know which rows have a deletable manual row.
   const playersByName = React.useMemo(() => mergePlayers(entries), [entries]);
+  // Name → the player's legend entry id (so the player form can toggle it).
+  const legendIdByName = React.useMemo(() => {
+    const map = new Map<string, number>();
+    for (const e of entries) {
+      if (e.category === 'legend' && e.player_name) map.set(e.player_name, e.id);
+    }
+    return map;
+  }, [entries]);
 
   const handleDelete = async () => {
     if (!deleteTarget || deleting) return;
@@ -321,6 +329,11 @@ export function HofManagerSheet({
             <PlayerForm
               initial={editing === 'new' ? null : (editing as PlayerRow)}
               teamName={teamName}
+              legendId={
+                editing && editing !== 'new'
+                  ? legendIdByName.get((editing as PlayerRow).name) ?? null
+                  : null
+              }
               onCancel={() => setEditing(null)}
               onSaved={() => {
                 setEditing(null);
@@ -630,11 +643,13 @@ const HOF_INPUT_CLASS =
 function PlayerForm({
   initial,
   teamName,
+  legendId,
   onCancel,
   onSaved,
 }: {
   initial: PlayerRow | null;
   teamName: string;
+  legendId: number | null;
   onCancel: () => void;
   onSaved: () => void;
 }) {
@@ -652,6 +667,7 @@ function PlayerForm({
   const [shirtNumber, setShirtNumber] = React.useState(
     initial?.shirt != null ? String(initial.shirt) : '',
   );
+  const [isLegend, setIsLegend] = React.useState(legendId != null);
   const [saving, setSaving] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
 
@@ -712,6 +728,22 @@ function PlayerForm({
             throw new Error(j.error || `HTTP ${res.status}`);
           }
         }
+      }
+      // Club-legend flag.
+      if (isLegend) {
+        await fetch(`/api/hall-of-fame/${encodeURIComponent(teamName)}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            category: 'legend', playerName: trimmed, value: 'Club Legend',
+            numericValue: 0, detail: det, shirtNumber: shirt, isFromFm: false,
+          }),
+        }).catch(() => {});
+        if (renamed && legendId != null) {
+          await fetch(`/api/hall-of-fame/${legendId}`, { method: 'DELETE' }).catch(() => {});
+        }
+      } else if (legendId != null) {
+        await fetch(`/api/hall-of-fame/${legendId}`, { method: 'DELETE' }).catch(() => {});
       }
       onSaved();
     } catch (e: any) {
@@ -794,6 +826,19 @@ function PlayerForm({
           className={HOF_INPUT_CLASS + ' tabular-nums'}
         />
       </section>
+
+      <label className="flex items-center justify-between gap-3 bg-[#0c0c14] border border-[#1f2030] rounded-md px-3 py-2.5 cursor-pointer">
+        <div>
+          <p className="text-sm text-[color:var(--ink)] font-semibold">⭐ Club legend</p>
+          <p className="text-[11px] text-[color:var(--ink-3)]">Show in the club's legends showcase.</p>
+        </div>
+        <input
+          type="checkbox"
+          checked={isLegend}
+          onChange={(e) => setIsLegend(e.target.checked)}
+          className="w-4 h-4 accent-current"
+        />
+      </label>
 
       {error && (
         <p className="text-xs text-[color:var(--neg)] bg-rose-500/10 border border-rose-500/30 rounded-md px-3 py-2">
