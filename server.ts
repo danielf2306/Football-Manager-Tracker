@@ -740,8 +740,8 @@ app.post('/api/saves/import', async (req, res) => {
       for (const s of (data.seasons || [])) {
         const newTenureId = s.tenure_id != null ? tenureIdMap[s.tenure_id] ?? null : null;
         const sRes = await tx.run(
-          'INSERT INTO seasons (name, team_name, team_color, tenure_id, created_at) VALUES (?, ?, ?, ?, ?)',
-          s.name, s.team_name || null, s.team_color || null, newTenureId ?? null, s.created_at || new Date().toISOString());
+          'INSERT INTO seasons (name, team_name, team_color, tenure_id, created_at, is_ended, league_position, league_name) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+          s.name, s.team_name || null, s.team_color || null, newTenureId ?? null, s.created_at || new Date().toISOString(), s.is_ended || 0, s.league_position || null, s.league_name || null);
         seasonIdMap[s.id] = sRes.lastInsertRowid;
       }
 
@@ -3091,7 +3091,7 @@ app.post('/api/player-split', async (req, res) => {
     try {
       for (const matchId of matchIdsToMove) {
         await db.run(
-          'UPDATE match_goals SET scorer_player_id = ? WHERE scorer_player_id = ? AND match_id = ?',
+          'UPDATE match_goals SET player_id = ? WHERE player_id = ? AND match_id = ?',
           newPlayer.id, origPlayer.id, matchId
         );
         await db.run(
@@ -5901,7 +5901,9 @@ app.post('/api/upload-stats', async (req, res) => {
           }
           if (m.goal_events) {
             for (const ge of m.goal_events) {
+              if (ge.player_name === oldName) ge.player_name = newName;
               if (ge.scorer === oldName) ge.scorer = newName;
+              if (ge.assist_player_name === oldName) ge.assist_player_name = newName;
               if (ge.assister === oldName) ge.assister = newName;
             }
           }
@@ -5997,7 +5999,7 @@ app.post('/api/upload-stats', async (req, res) => {
           m.players = m.players.filter((p: any) => !skipSet.has(p.name));
         }
         if (m.goal_events && Array.isArray(m.goal_events)) {
-          m.goal_events = m.goal_events.filter((ge: any) => !skipSet.has(ge.scorer) && !skipSet.has(ge.assister));
+          m.goal_events = m.goal_events.filter((ge: any) => !skipSet.has(ge.scorer) && !skipSet.has(ge.assister) && !skipSet.has(ge.player_name) && !skipSet.has(ge.assist_player_name));
         }
       }
     }
@@ -6263,7 +6265,7 @@ app.post('/api/upload-stats', async (req, res) => {
       if (seasonIds.length > 0) {
         const ph = seasonIds.map(() => '?').join(',');
         const sIds = seasonIds.map((s: any) => s.id);
-        const insertedMatchIds = insertedMatches.map((m: any) => m.id);
+        const insertedMatchIds = insertedMatchData.map((m: any) => m.matchId);
         if (insertedMatchIds.length > 0) {
           const mph = insertedMatchIds.map(() => '?').join(',');
           for (const [playerName, playerId] of playerIdMap.entries()) {
@@ -6812,7 +6814,7 @@ app.post('/api/seasons/:id/league-tables', async (req, res) => {
         ) as any;
         if (ourEntry?.info_marker === 'C') {
           const existingTrophy = await db.get(
-            "SELECT id FROM season_trophies WHERE season_id = ? AND competition = 'Ligat Ha\\'Al'",
+            "SELECT id FROM season_trophies WHERE season_id = ? AND competition = 'Ligat Ha''Al'",
             seasonId
           ) as any;
           if (!existingTrophy) {
@@ -9533,7 +9535,7 @@ app.get('/api/seasons/:id/achievements', async (req, res) => {
     });
 
     const topScorer = Object.entries(playerTotals).reduce((best, [name, p]) => p.goals > (best?.goals || 0) ? { name, ...p } : best, null as any);
-    const topAssister = Object.entries(playerTotals).reduce((best, [name, p]) => p.assists > (best?.goals || 0) ? { name, ...p } : best, null as any);
+    const topAssister = Object.entries(playerTotals).reduce((best, [name, p]) => p.assists > (best?.assists || 0) ? { name, ...p } : best, null as any);
 
     if (topScorer) {
       achievements.push({ id: 'scorer_20', title: 'Prolific Striker', description: `A player scores 20+ goals (${topScorer.name}: ${topScorer.goals})`, icon: 'target', unlocked: topScorer.goals >= 20, progress: topScorer.goals, target: 20 });
@@ -9944,18 +9946,6 @@ async function startServer() {
   startupLog('[startup] Initializing database...');
   db = await initDb();
   startupLog('[startup] Database initialized successfully');
-
-  // Keep-alive: ping the DB every 3 minutes so Neon never scales to zero
-  if (process.env.DATABASE_URL) {
-    setInterval(async () => {
-      try {
-        await db.get('SELECT 1 AS ok');
-      } catch (err: any) {
-        console.warn('[keepalive] DB ping failed:', err.message);
-      }
-    }, 3 * 60 * 1000);
-    startupLog('[keepalive] DB keep-alive started (3 min interval)');
-  }
 
   // Keep-alive: ping the DB every 3 minutes so Neon never scales to zero
   if (process.env.DATABASE_URL) {
