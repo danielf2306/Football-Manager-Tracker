@@ -538,7 +538,8 @@ const getSeasonMood = (trophyCount: number, pos?: number, isEnded?: boolean, tea
   const tc = teamColor || '#34d399';
   if (trophyCount >= 3) return { color: tc, label: 'TREBLE WINNERS' };
   if (trophyCount >= 2) return { color: tc, label: 'DOUBLE WINNERS' };
-  if (pos === 1 || trophyCount >= 1) return { color: tc, label: trophyCount > 0 ? 'CHAMPIONS' : 'CUP WINNERS' };
+  if (trophyCount >= 1) return { color: tc, label: pos === 1 ? 'CHAMPIONS' : 'CUP WINNERS' };
+  if (pos === 1) return { color: tc, label: 'CHAMPIONS' };
   if (pos && pos <= 3) return { color: '#94a3b8', label: `${pos}${['','st','nd','rd'][pos] || 'th'} PLACE` };
   if (pos && pos <= 6) return { color: '#6b7280', label: `${pos}th PLACE` };
   if (isEnded) return { color: '#6b7280', label: 'SEASON ENDED' };
@@ -17972,7 +17973,7 @@ export default function App() {
                 </div>
               </div>
             )}
-            {transfersData.arrivals?.length || 0 === 0 && transfersData.departures?.length || 0 === 0 && (
+            {(transfersData.arrivals?.length || 0) === 0 && (transfersData.departures?.length || 0) === 0 && (
               <div className="px-4 py-5 text-center text-gray-500 text-sm bg-[#0f0f1a] rounded-xl border border-dashed border-gray-700/50">
                 <GitBranch className="w-6 h-6 mx-auto mb-2 opacity-20" />
                 <p className="text-xs">No transfers recorded for this season.</p>
@@ -20547,7 +20548,7 @@ export default function App() {
                       // Stats grid
                       const stats = [
                         { label: 'MATCHES', value: String(matches.length) },
-                        { label: 'WIN RATE', value: `${(wins / matches.length * 100).toFixed(0)}%` },
+                        { label: 'WIN RATE', value: matches.length > 0 ? `${(wins / matches.length * 100).toFixed(0)}%` : '0%' },
                         { label: 'CLEAN SHEETS', value: String(matches.filter(m => m.goals_against === 0).length) },
                         { label: 'AVG POSSESSION', value: teamStats.average_possession ? `${teamStats.average_possession}%` : '-' },
                         { label: 'AVG XG', value: teamStats.xg || '-' },
