@@ -22,14 +22,19 @@ export interface Db extends DbClient {
 
 function convertPlaceholders(sql: string): string {
   let idx = 0;
-  // Don't convert ? inside single-quoted strings
   let inString = false;
   let result = '';
   for (let i = 0; i < sql.length; i++) {
     const ch = sql[i];
-    if (ch === "'" && (i === 0 || sql[i - 1] !== '\\')) {
-      inString = !inString;
-      result += ch;
+    if (ch === "'") {
+      if (inString && i + 1 < sql.length && sql[i + 1] === "'") {
+        // Escaped quote ('') inside a string — skip both
+        result += "''";
+        i++;
+      } else {
+        inString = !inString;
+        result += ch;
+      }
     } else if (ch === '?' && !inString) {
       result += `$${++idx}`;
     } else {
