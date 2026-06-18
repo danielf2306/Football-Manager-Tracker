@@ -5250,6 +5250,7 @@ export default function App() {
                 setNotificationModal({
                   title: 'Cloud Sync',
                   message: 'Push local data to cloud or pull from cloud?',
+                  type: 'info',
                   showCancel: true,
                   confirmLabel: 'Push to Cloud',
                   onConfirm: () => { setNotificationModal(null); pushToCloud(); },
@@ -5393,6 +5394,7 @@ export default function App() {
                 setNotificationModal({
                   title: 'Backup',
                   message: 'Would you like to export (download) or import (upload) a backup file?',
+                  type: 'info',
                   showCancel: true,
                   confirmLabel: 'Export',
                   onConfirm: () => { setNotificationModal(null); handleExport(); },
@@ -5455,6 +5457,7 @@ export default function App() {
                       setNotificationModal({
                         title: 'Cloud Sync',
                         message: 'Push local data to cloud or pull from cloud?',
+                        type: 'info',
                         showCancel: true,
                         confirmLabel: 'Push to Cloud',
                         onConfirm: () => { setNotificationModal(null); pushToCloud(); },
@@ -13325,6 +13328,7 @@ export default function App() {
                             setNotificationModal({
                               title: 'Reset Goals',
                               message: `Reset all goals for ${selectedPlayerCard.name} in this season (${selectedSeason.name})? This cannot be undone.`,
+                              type: 'warning',
                               showCancel: true,
                               confirmLabel: 'Reset',
                               onConfirm: async () => {
@@ -13351,6 +13355,7 @@ export default function App() {
                             setNotificationModal({
                               title: 'Reset Assists',
                               message: `Reset all assists for ${selectedPlayerCard.name} in this season (${selectedSeason.name})? This cannot be undone.`,
+                              type: 'warning',
                               showCancel: true,
                               confirmLabel: 'Reset',
                               onConfirm: async () => {
