@@ -3881,7 +3881,7 @@ app.get('/api/saves/:saveId/players-missing-data', async (req, res) => {
 
     // Players who appear in this save's matches.
     const rows: any[] = await db.all(`
-      SELECT p.id, p.name, p.position, p.shirt_number, p.birth_date, p.is_youth,
+      SELECT p.id, p.name, p.position, p.shirt_number, p.birth_date, p.is_youth, p.alerts_muted,
         CAST(COUNT(DISTINCT mps.match_id) AS INTEGER) AS apps,
         CAST(COALESCE(SUM(mps.goals), 0) AS INTEGER) AS goals,
         CAST(COALESCE(SUM(mps.assists), 0) AS INTEGER) AS assists,
@@ -3893,7 +3893,7 @@ app.get('/api/saves/:saveId/players-missing-data', async (req, res) => {
       JOIN seasons se ON se.id = m.season_id
       JOIN tenures t ON t.id = se.tenure_id
       WHERE t.save_id = ? AND COALESCE(p.retired, 0) = 0
-      GROUP BY p.id, p.name, p.position, p.shirt_number, p.birth_date, p.is_youth
+      GROUP BY p.id, p.name, p.position, p.shirt_number, p.birth_date, p.is_youth, p.alerts_muted
     `, saveId);
 
     // Manually-added past players — Hall-of-Fame entries for the save's team(s)
@@ -3904,7 +3904,7 @@ app.get('/api/saves/:saveId/players-missing-data', async (req, res) => {
     if (teamNames.length > 0) {
       const ph = teamNames.map(() => '?').join(',');
       pastRows = await db.all(`
-        SELECT DISTINCT h.player_name AS name, p.id AS id, p.position, p.shirt_number, p.birth_date, p.is_youth,
+        SELECT DISTINCT h.player_name AS name, p.id AS id, p.position, p.shirt_number, p.birth_date, p.is_youth, p.alerts_muted,
           0 AS apps, 0 AS goals, 0 AS assists,
           CAST(COALESCE((SELECT COUNT(*) FROM player_transfers pt WHERE pt.player_id = p.id), 0) AS INTEGER) AS transfer_count,
           CAST(COALESCE((SELECT COUNT(*) FROM player_transfers pt WHERE pt.player_id = p.id AND pt.transfer_type = 'Youth'), 0) AS INTEGER) AS youth_count
@@ -3952,6 +3952,9 @@ app.get('/api/saves/:saveId/players-missing-data', async (req, res) => {
         // Academy products legitimately have no transfer record, so they must
         // not be flagged for "missing transfers".
         is_youth: Number(r.is_youth) > 0 || Number(r.youth_count) > 0,
+        // Muted players still appear in the list (so they can be un-muted) but
+        // are excluded from the badge count on the client.
+        muted: Number(r.alerts_muted) > 0,
       }))
       .map((p) => {
         const missing: string[] = [];
@@ -3966,6 +3969,20 @@ app.get('/api/saves/:saveId/players-missing-data', async (req, res) => {
       .filter((p) => p.missing.length > 0)
       .sort((a, b) => b.apps - a.apps || a.name.localeCompare(b.name));
     res.json({ players });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Mute / un-mute a player in the missing-data alerts. By name so it also works
+// for Hall-of-Fame legends that don't have a players row yet (one is created).
+app.post('/api/players/:name/mute-alerts', async (req, res) => {
+  const playerName = decodeURIComponent(req.params.name);
+  const muted = req.body && req.body.muted ? 1 : 0;
+  try {
+    await db.run('INSERT OR IGNORE INTO players (name) VALUES (?)', playerName);
+    await db.run('UPDATE players SET alerts_muted = ? WHERE name = ?', muted, playerName);
+    res.json({ success: true, muted: muted === 1 });
   } catch (err: any) {
     res.status(500).json({ error: err.message });
   }
@@ -8316,7 +8333,7 @@ app.get('/api/players/:name/seasons', async (req, res) => {
   const playerName = decodeURIComponent(req.params.name);
   const saveId = req.query.saveId ? Number(req.query.saveId) : null;
   try {
-    const playerCols = 'SELECT id, position, secondary_positions, retired, birth_date, shirt_number, is_youth, signed_from, transfer_type, transfer_fee, left_to, departure_type, departure_fee FROM players WHERE name = ?';
+    const playerCols = 'SELECT id, position, secondary_positions, retired, birth_date, shirt_number, is_youth, alerts_muted, signed_from, transfer_type, transfer_fee, left_to, departure_type, departure_fee FROM players WHERE name = ?';
     let player = await db.get(playerCols, playerName) as any;
     if (!player) {
       // Hall-of-Fame-only legends (real-world entries, no tracked matches) have
@@ -8508,6 +8525,7 @@ app.get('/api/players/:name/seasons', async (req, res) => {
       is_legend: legendEntryId != null ? 1 : 0,
       legend_entry_id: legendEntryId,
       team_name: legendTeamName,
+      alerts_muted: Number(player.alerts_muted) > 0 ? 1 : 0,
       signed_from: player.signed_from ?? null,
       transfer_type: player.transfer_type ?? null,
       transfer_fee: player.transfer_fee ?? null,
@@ -8540,7 +8558,7 @@ app.get('/api/players/:name/seasons', async (req, res) => {
 // Update player name and/or position
 app.put('/api/players/:id', async (req, res) => {
   const playerId = req.params.id;
-  const { name, position, secondary_positions, retired, is_youth, birth_date, shirt_number, mergeInto, signed_from, transfer_type, transfer_fee, signed_season_id } = req.body;
+  const { name, position, secondary_positions, retired, is_youth, alerts_muted, birth_date, shirt_number, mergeInto, signed_from, transfer_type, transfer_fee, signed_season_id } = req.body;
 
   if (!name) return res.status(400).json({ error: 'Name is required' });
 
@@ -8643,6 +8661,10 @@ app.put('/api/players/:id', async (req, res) => {
     if (is_youth !== undefined) {
       fields.push('is_youth = ?');
       params.push(is_youth ? 1 : 0);
+    }
+    if (alerts_muted !== undefined) {
+      fields.push('alerts_muted = ?');
+      params.push(alerts_muted ? 1 : 0);
     }
     if (birth_date !== undefined) {
       fields.push('birth_date = ?');

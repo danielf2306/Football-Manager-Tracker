@@ -8,6 +8,7 @@ import {
 import { ConfirmDialog } from '@/src/components/ui/ConfirmDialog';
 import { KpiTile } from '@/src/components/ui/KpiTile';
 import { LabelTiny } from '@/src/components/ui/LabelTiny';
+import { Toggle } from '../components/Toggle';
 import { useToast } from '../hooks/ToastProvider';
 
 /* ──────────────────────────────────────────────────────────────────────────
@@ -55,6 +56,7 @@ export type EditablePlayer = {
   realWorld?: { goals: number; assists: number; apps: number };
   is_legend?: number;
   legend_entry_id?: number | null;
+  alerts_muted?: number;
 };
 
 export type EditPlayerSheetProps = {
@@ -168,6 +170,7 @@ export function EditPlayerSheet({
   const [rwAssists, setRwAssists] = React.useState('');
   const [rwApps, setRwApps] = React.useState('');
   const [isLegend, setIsLegend] = React.useState(false);
+  const [alertsMuted, setAlertsMuted] = React.useState(false);
   const [isYouth, setIsYouth] = React.useState(false);
   const [birthDate, setBirthDate] = React.useState('');
   const [shirtNumber, setShirtNumber] = React.useState('');
@@ -331,6 +334,7 @@ export function EditPlayerSheet({
       setRwAssists(player.realWorld && player.realWorld.assists > 0 ? String(player.realWorld.assists) : '');
       setRwApps(player.realWorld && player.realWorld.apps > 0 ? String(player.realWorld.apps) : '');
       setIsLegend(player.is_legend === 1);
+      setAlertsMuted(player.alerts_muted === 1);
       setError(null);
       setConflict(null);
       setSaving(false);
@@ -378,6 +382,7 @@ export function EditPlayerSheet({
           secondaries.length > 0 ? secondaries.join(',') : null,
         retired: retired ? 1 : 0,
         is_youth: isYouth ? 1 : 0,
+        alerts_muted: alertsMuted ? 1 : 0,
         birth_date: displayToIso(birthDate.trim()) || null,
         shirt_number: shirtNumber.trim() ? Number(shirtNumber) : null,
       };
@@ -707,6 +712,23 @@ export function EditPlayerSheet({
                   className="w-4 h-4 accent-current"
                 />
               </label>
+            </section>
+
+            <section>
+              <div className="flex items-center justify-between gap-3 bg-[#0c0c14] border border-[#1f2030] rounded-md px-3 py-2.5">
+                <div>
+                  <p className="text-sm text-[color:var(--ink)] font-semibold">Show in data alerts</p>
+                  <p className="text-[11px] text-[color:var(--ink-3)]">
+                    Turn off for a past / Hall-of-Fame player that can't have a
+                    full profile, so they stop flagging the missing-data badge.
+                  </p>
+                </div>
+                <Toggle
+                  checked={!alertsMuted}
+                  onChange={(next) => setAlertsMuted(!next)}
+                  ariaLabel="Show in data alerts"
+                />
+              </div>
             </section>
 
             <section className="space-y-2">

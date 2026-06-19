@@ -203,6 +203,7 @@ export function HofManagerSheet({
         realWorld: d.realWorld ?? { goals: 0, assists: 0, apps: 0 },
         is_legend: d.is_legend ?? 0,
         legend_entry_id: d.legend_entry_id ?? null,
+        alerts_muted: d.alerts_muted ?? 0,
       };
     },
     [saveId],
