@@ -2812,8 +2812,22 @@ app.get('/api/hall-of-fame/:teamName', async (req, res) => {
     });
     topAssisters.sort((a, b) => b.assists - a.assists);
 
+    // De-duplicate a list by player name, keeping the first occurrence. A
+    // player can end up with more than one row in a category (e.g. a seeded
+    // legend the user also added manually), which otherwise renders twice.
+    const dedupeByName = <T extends { name: string }>(list: T[]): T[] => {
+      const seen = new Set<string>();
+      const out: T[] = [];
+      for (const item of list) {
+        if (seen.has(item.name)) continue;
+        seen.add(item.name);
+        out.push(item);
+      }
+      return out;
+    };
+
     // Legends — enrich with stats from all categories
-    const legends = historical.filter(h => h.category === 'legend').map(h => {
+    const legends = dedupeByName(historical.filter(h => h.category === 'legend').map(h => {
       const fm = fmStatsMap[h.player_name];
       const rwGoalsEntry = historical.find(e => e.category === 'top_scorer' && e.player_name === h.player_name);
       const rwAppsEntry = historical.find(e => e.category === 'most_appearances' && e.player_name === h.player_name);
@@ -2827,7 +2841,7 @@ app.get('/api/hall-of-fame/:teamName', async (req, res) => {
         assists: Number(rwAssistsEntry?.numeric_value || 0) + (fm?.assists || 0),
         apps: Number(rwAppsEntry?.numeric_value || 0) + (fm?.matches || 0),
       };
-    });
+    }));
 
     // Leaderboard eligibility: a player needs at least MIN_APPS total
     // appearances (real-world + FM) to make the scorer / assister / apps lists.
@@ -2848,9 +2862,10 @@ app.get('/api/hall-of-fame/:teamName', async (req, res) => {
       appsByName[pname] = (appsByName[pname] || 0) + ((fm as any).matches || 0);
     }
     const meetsApps = (name: string) => manualPlayers.has(name) || (appsByName[name] || 0) >= MIN_APPS;
-    const eligScorers = topScorers.filter((p) => meetsApps(p.name));
-    const eligAssisters = topAssisters.filter((p) => meetsApps(p.name));
-    const eligApps = mostApps.filter((p) => meetsApps(p.name));
+    // Sorted highest-first already, so dedupe keeps the best row per player.
+    const eligScorers = dedupeByName(topScorers.filter((p) => meetsApps(p.name)));
+    const eligAssisters = dedupeByName(topAssisters.filter((p) => meetsApps(p.name)));
+    const eligApps = dedupeByName(mostApps.filter((p) => meetsApps(p.name)));
 
     res.json({
       teamName,
@@ -8405,10 +8420,19 @@ app.get('/api/players/:name/seasons', async (req, res) => {
       player.shirt_number != null ? Number(player.shirt_number) : null;
     if (resolvedShirtNumber == null) {
       try {
-        const hofShirt = await db.get(
+        let hofShirt = await db.get(
           `SELECT shirt_number FROM hall_of_fame WHERE player_name = ? AND shirt_number IS NOT NULL${hofTeamClause} ORDER BY id ASC LIMIT 1`,
           playerName, ...saveTeamNames,
         ) as any;
+        // Fallback: the seeded Hall-of-Fame team name may differ from this
+        // save's tenure/team (e.g. an English seed vs a localised save name),
+        // so retry unscoped before giving up.
+        if (hofShirt?.shirt_number == null && hofTeamClause) {
+          hofShirt = await db.get(
+            `SELECT shirt_number FROM hall_of_fame WHERE player_name = ? AND shirt_number IS NOT NULL ORDER BY id ASC LIMIT 1`,
+            playerName,
+          ) as any;
+        }
         if (hofShirt?.shirt_number != null) {
           resolvedShirtNumber = Number(hofShirt.shirt_number);
         }
@@ -8470,10 +8494,19 @@ app.get('/api/players/:name/seasons', async (req, res) => {
 
     // Real-world (Hall of Fame) historical totals, if seeded — scoped to the
     // active save's team(s) so a same-name player elsewhere doesn't bleed in.
-    const rwRows = await db.all(
+    let rwRows = await db.all(
       `SELECT category, MAX(numeric_value) as v FROM hall_of_fame WHERE player_name = ? AND category IN ('top_scorer','top_assister','most_appearances')${hofTeamClause} GROUP BY category`,
       playerName, ...saveTeamNames
     ) as any[];
+    // Fallback: the player's Hall-of-Fame entries exist but under a team name
+    // that doesn't match this save's tenures/team. Use them anyway so seeded
+    // legends still show their stats on the profile.
+    if (rwRows.length === 0 && hofTeamClause) {
+      rwRows = await db.all(
+        `SELECT category, MAX(numeric_value) as v FROM hall_of_fame WHERE player_name = ? AND category IN ('top_scorer','top_assister','most_appearances') GROUP BY category`,
+        playerName
+      ) as any[];
+    }
     const rwMap: Record<string, number> = {};
     rwRows.forEach((r: any) => { rwMap[r.category] = Number(r.v) || 0; });
     const realWorld = {
@@ -8519,13 +8552,28 @@ app.get('/api/players/:name/seasons', async (req, res) => {
     let legendEntryId: number | null = null;
     // Prefer the save's own team for writes (legend / real-world edits) so they
     // land under the team the Hall-of-Fame display reads from.
-    const legendTeamName: string | null = saveOwnTeam ?? saveTeamNames[0] ?? null;
+    let legendTeamName: string | null = saveOwnTeam ?? saveTeamNames[0] ?? null;
     try {
-      const leg = await db.get(
+      let leg = await db.get(
         `SELECT id FROM hall_of_fame WHERE player_name = ? AND category = 'legend'${hofTeamClause} ORDER BY id ASC LIMIT 1`,
         playerName, ...saveTeamNames,
       ) as any;
+      if (!leg && hofTeamClause) {
+        // Team-name mismatch between the save and the seeded Hall of Fame.
+        leg = await db.get(
+          `SELECT id FROM hall_of_fame WHERE player_name = ? AND category = 'legend' ORDER BY id ASC LIMIT 1`,
+          playerName,
+        ) as any;
+      }
       if (leg?.id != null) legendEntryId = Number(leg.id);
+      // Resolve a write team from the player's HoF entries if the save didn't.
+      if (!legendTeamName) {
+        const anyTeam = await db.get(
+          `SELECT team_name FROM hall_of_fame WHERE player_name = ? AND team_name IS NOT NULL LIMIT 1`,
+          playerName,
+        ) as any;
+        if (anyTeam?.team_name) legendTeamName = anyTeam.team_name;
+      }
     } catch { /* best-effort */ }
 
     // PostgreSQL returns COUNT / SUM as strings (bigint / numeric). Coerce
