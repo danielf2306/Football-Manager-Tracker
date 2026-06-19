@@ -1,5 +1,6 @@
 import * as React from 'react';
 import { useFetch } from '../hooks/useFetch';
+import { Toggle } from './Toggle';
 
 /* ──────────────────────────────────────────────────────────────────────────
    MissingDataBadge — V9-style top-bar alert.
@@ -21,6 +22,7 @@ export type MissingDataPlayer = {
   goals: number;
   assists: number;
   transfer_count: number;
+  muted: boolean;
   missing: Array<'position' | 'shirt' | 'birthDate' | 'transfers'>;
 };
 
@@ -43,6 +45,26 @@ export function MissingDataBadge({
   );
   const [open, setOpen] = React.useState(false);
   const players = data?.players ?? [];
+  const active = players.filter((p) => !p.muted);
+  const muted = players.filter((p) => p.muted);
+  // Active players first, muted ones (greyed, toggle off) after for un-muting.
+  const ordered = [...active, ...muted];
+
+  const toggleMute = React.useCallback(
+    async (name: string, nextMuted: boolean) => {
+      try {
+        await fetch(`/api/players/${encodeURIComponent(name)}/mute-alerts`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ muted: nextMuted }),
+        });
+        await refetch();
+      } catch {
+        /* ignore */
+      }
+    },
+    [refetch],
+  );
 
   // Refetch whenever the popover opens so an edit that just closed the
   // sheet immediately reflects in the count.
@@ -50,20 +72,22 @@ export function MissingDataBadge({
     if (open) refetch();
   }, [open, refetch]);
 
-  if (players.length === 0) return null;
+  // Only active (non-muted) players drive the badge; if all are muted there's
+  // nothing to action.
+  if (active.length === 0) return null;
 
   return (
     <div className="relative">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        aria-label={`${players.length} players missing data`}
-        title={`${players.length} players missing position, shirt #, birth date, or transfer history`}
+        aria-label={`${active.length} players missing data`}
+        title={`${active.length} players missing position, shirt #, birth date, or transfer history`}
         className="shrink-0 relative w-8 h-8 md:w-9 md:h-9 rounded-lg bg-rose-500/10 border border-rose-500/40 text-rose-300 hover:text-[color:var(--ink)] hover:bg-rose-500/20 flex items-center justify-center font-bold"
       >
         !
         <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-[var(--neg)] text-on-dark text-[9px] font-bold flex items-center justify-center tabular-nums">
-          {players.length > 99 ? '99+' : players.length}
+          {active.length > 99 ? '99+' : active.length}
         </span>
       </button>
 
@@ -83,7 +107,7 @@ export function MissingDataBadge({
           >
             <div className="px-4 py-3 border-b border-[#1f2030] flex items-center justify-between">
               <p className="text-sm font-bold text-rose-300">
-                Missing data · {players.length}
+                Missing data · {active.length}
               </p>
               <button
                 type="button"
@@ -95,8 +119,13 @@ export function MissingDataBadge({
               </button>
             </div>
             <ul className="overflow-y-auto max-h-[60vh] divide-y divide-[#1f2030]">
-              {players.map((p) => (
-                <li key={p.id ?? p.name}>
+              {ordered.map((p) => (
+                <li
+                  key={p.id ?? p.name}
+                  className={
+                    'px-4 py-2.5 flex items-center gap-2.5 ' + (p.muted ? 'opacity-50' : '')
+                  }
+                >
                   <button
                     type="button"
                     onClick={() => {
@@ -107,10 +136,17 @@ export function MissingDataBadge({
                       });
                       setOpen(false);
                     }}
-                    className="w-full px-4 py-2.5 flex items-center justify-between gap-2 hover:bg-[#1a1a26] text-left"
+                    className="min-w-0 flex-1 flex items-center justify-between gap-2 text-left rounded-md -mx-1 px-1 py-0.5 hover:bg-[#1a1a26]"
                   >
                     <div className="min-w-0 flex-1">
-                      <p className="text-sm text-[color:var(--ink)] truncate">{p.name}</p>
+                      <p
+                        className={
+                          'text-sm text-[color:var(--ink)] truncate ' +
+                          (p.muted ? 'line-through decoration-[color:var(--ink-4)]' : '')
+                        }
+                      >
+                        {p.name}
+                      </p>
                       <p className="text-[10px] text-[color:var(--ink-3)] tabular-nums">
                         {p.apps} apps · {p.goals}G {p.assists}A
                       </p>
@@ -126,6 +162,12 @@ export function MissingDataBadge({
                       ))}
                     </div>
                   </button>
+                  <Toggle
+                    size="sm"
+                    checked={!p.muted}
+                    onChange={(next) => toggleMute(p.name, !next)}
+                    ariaLabel={p.muted ? `Show ${p.name} in alerts` : `Mute ${p.name} in alerts`}
+                  />
                 </li>
               ))}
             </ul>

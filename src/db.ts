@@ -408,6 +408,7 @@ const SQLITE_MIGRATIONS = [
   { sql: 'ALTER TABLE players ADD COLUMN left_to TEXT', label: 'left_to' },
   { sql: 'ALTER TABLE players ADD COLUMN departure_type TEXT', label: 'departure_type' },
   { sql: 'ALTER TABLE players ADD COLUMN departure_fee TEXT', label: 'departure_fee' },
+  { sql: 'ALTER TABLE players ADD COLUMN alerts_muted INTEGER DEFAULT 0', label: 'alerts_muted' },
   { sql: 'ALTER TABLE seasons ADD COLUMN is_ended INTEGER DEFAULT 0', label: 'is_ended' },
   { sql: 'ALTER TABLE seasons ADD COLUMN league_position INTEGER', label: 'league_position' },
   { sql: 'ALTER TABLE seasons ADD COLUMN league_name TEXT', label: 'league_name' },

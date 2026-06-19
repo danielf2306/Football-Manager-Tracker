@@ -58,6 +58,7 @@ type PlayerSeasonsResponse = {
   is_legend?: number;
   legend_entry_id?: number | null;
   team_name?: string | null;
+  alerts_muted?: number;
   birth_date: string | null;
   shirt_number: number | null;
   debut?: MatchRef | null;
@@ -160,6 +161,7 @@ export function PlayerProfileSheet({
           realWorld: data.realWorld ?? { goals: 0, assists: 0, apps: 0 },
           is_legend: data.is_legend ?? 0,
           legend_entry_id: data.legend_entry_id ?? null,
+          alerts_muted: data.alerts_muted ?? 0,
         }
       : null;
 

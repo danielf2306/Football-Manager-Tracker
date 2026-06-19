@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>HoF alert toggle — concept</title>
+<style>
+  :root{
+    --bg:#0a0e14; --surface:#12121c; --surface-2:#171823; --line:#1f2030; --line-2:#2a2a3a;
+    --ink:#eef2fb; --ink-2:#aab6c9; --ink-3:#6b7993; --ink-4:#47536b;
+    --accent:#2f6df6;            /* team blue */
+    --accent-soft:rgba(47,109,246,.16);
+    --rose:#f4607a; --rose-soft:rgba(244,96,122,.12);
+    --on:#34c759;                /* iOS green */
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:
+      radial-gradient(900px circle at 0% 0%, rgba(47,109,246,.10) 0%, transparent 55%),
+      radial-gradient(1100px circle at 100% 100%, rgba(47,109,246,.07) 0%, transparent 60%), var(--bg);
+    color:var(--ink);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    min-height:100vh;padding:28px 16px 60px}
+  .wrap{max-width:760px;margin:0 auto;display:grid;gap:26px}
+  h1{font-size:22px;margin:0 0 2px}
+  .lede{color:var(--ink-2);max-width:60ch;margin:0}
+  .sec-title{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-3);font-weight:700;margin:8px 0 0}
+
+  /* ---------- iOS toggle ---------- */
+  .sw{position:relative;display:inline-flex;align-items:center;cursor:pointer;flex-shrink:0}
+  .sw input{position:absolute;opacity:0;width:100%;height:100%;margin:0;cursor:pointer}
+  .sw .track{width:46px;height:28px;border-radius:999px;background:#3a3a46;transition:background .22s ease;position:relative}
+  .sw .knob{position:absolute;top:2px;left:2px;width:24px;height:24px;border-radius:50%;background:#fff;
+    box-shadow:0 1px 3px rgba(0,0,0,.45);transition:transform .22s cubic-bezier(.3,1.3,.5,1)}
+  .sw input:checked + .track{background:var(--on)}
+  .sw input:checked + .track .knob{transform:translateX(18px)}
+  .sw.sm .track{width:38px;height:23px}
+  .sw.sm .knob{width:19px;height:19px}
+  .sw.sm input:checked + .track .knob{transform:translateX(15px)}
+
+  /* ---------- alert popover ---------- */
+  .pop{width:340px;max-width:100%;border-radius:20px;background:var(--surface);
+    border:1px solid var(--rose-soft);box-shadow:0 24px 60px -20px rgba(0,0,0,.7);overflow:hidden}
+  .pop .head{padding:12px 16px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between}
+  .pop .head b{color:#ff8fa3;font-size:14px}
+  .pop ul{list-style:none;margin:0;padding:0}
+  .pop li{padding:11px 14px;display:flex;align-items:center;gap:10px;border-top:1px solid var(--line)}
+  .pop li:first-child{border-top:none}
+  .pname{font-size:14px;color:var(--ink)}
+  .psub{font-size:10.5px;color:var(--ink-3);font-variant-numeric:tabular-nums}
+  .tags{display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end}
+  .tag{font-size:9px;text-transform:uppercase;letter-spacing:.06em;font-weight:700;color:#ff8fa3;
+    background:var(--rose-soft);border:1px solid rgba(244,96,122,.3);border-radius:5px;padding:2px 6px}
+  .muted{opacity:.45}
+  .muted .pname{text-decoration:line-through;text-decoration-color:var(--ink-4)}
+  .chip-hof{font-size:9px;font-weight:700;letter-spacing:.04em;color:#f5c451;background:rgba(245,196,81,.12);
+    border:1px solid rgba(245,196,81,.3);border-radius:999px;padding:1px 7px;margin-left:6px;vertical-align:middle}
+
+  /* ---------- edit-sheet card ---------- */
+  .card{border-radius:16px;background:var(--surface);border:1px solid var(--line);padding:14px 16px}
+  .row{display:flex;align-items:center;justify-content:space-between;gap:14px;
+    background:#0c0c14;border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+  .row .t{font-size:14px;font-weight:600;color:var(--ink)}
+  .row .d{font-size:11px;color:var(--ink-3);margin-top:2px;max-width:42ch}
+  .legend{font-size:11px;color:var(--ink-4);margin-top:8px}
+  .col{display:flex;flex-direction:column;gap:18px;align-items:flex-start}
+  .demo{display:flex;gap:22px;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px}
+  .demo .lab{font-size:12px;color:var(--ink-2);min-width:64px}
+  .badge-bell{display:inline-grid;place-items:center;width:34px;height:34px;border-radius:11px;
+    background:var(--rose-soft);border:1px solid rgba(244,96,122,.4);color:#ff8fa3;font-weight:800;position:relative}
+  .badge-bell .n{position:absolute;top:-6px;right:-6px;min-width:18px;height:18px;border-radius:999px;background:var(--rose);
+    color:#fff;font-size:10px;font-weight:800;display:grid;place-items:center;padding:0 4px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <h1>Mute a Hall-of-Fame player in the data alerts</h1>
+    <p class="lede">Every player is checked for a shirt number, birth date, position and transfer history. Past / Hall-of-Fame players legitimately can’t always have all of these, so an iOS-style switch lets you take them out of the alert. This is a visual concept — nothing is wired up.</p>
+  </header>
+
+  <!-- standalone toggle states -->
+  <p class="sec-title">The switch</p>
+  <div class="demo">
+    <span class="lab">On&nbsp;→ shown</span>
+    <label class="sw"><input type="checkbox" checked><span class="track"><span class="knob"></span></span></label>
+    <span class="lab" style="margin-left:18px">Off → muted</span>
+    <label class="sw"><input type="checkbox"><span class="track"><span class="knob"></span></span></label>
+  </div>
+
+  <!-- placement A: inside the alert popover -->
+  <p class="sec-title">Option A — toggle right inside the alert</p>
+  <div class="demo" style="align-items:flex-start">
+    <div class="badge-bell">!<span class="n">3</span></div>
+    <div class="pop">
+      <div class="head"><b>Missing data · 3</b><span style="color:var(--ink-3)">✕</span></div>
+      <ul>
+        <li>
+          <div style="flex:1;min-width:0">
+            <div class="pname">El Khannouss</div>
+            <div class="psub">31 apps · 18G 15A</div>
+          </div>
+          <div class="tags"><span class="tag">No DOB</span></div>
+        </li>
+        <li>
+          <div style="flex:1;min-width:0">
+            <div class="pname">Arthur Chandler <span class="chip-hof">HOF</span></div>
+            <div class="psub">Past player · 0 apps</div>
+          </div>
+          <div class="tags"><span class="tag">No Pos</span><span class="tag">No DOB</span><span class="tag">No #</span></div>
+          <label class="sw sm" title="Show in alerts"><input type="checkbox" checked><span class="track"><span class="knob"></span></span></label>
+        </li>
+        <li class="muted">
+          <div style="flex:1;min-width:0">
+            <div class="pname">Mike Stringfellow <span class="chip-hof">HOF</span></div>
+            <div class="psub">Muted — won’t show again</div>
+          </div>
+          <div class="tags"><span class="tag">No Pos</span><span class="tag">No DOB</span></div>
+          <label class="sw sm"><input type="checkbox"><span class="track"><span class="knob"></span></span></label>
+        </li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- placement B: on the player editor -->
+  <p class="sec-title">Option B — toggle on the player’s editor</p>
+  <div class="card col">
+    <div class="row" style="width:100%">
+      <div>
+        <div class="t">Show in data alerts</div>
+        <div class="d">Turn off for a past / Hall-of-Fame player that can’t have a full profile, so they stop flagging the “missing data” badge.</div>
+      </div>
+      <label class="sw"><input type="checkbox"><span class="track"><span class="knob"></span></span></label>
+    </div>
+    <p class="legend">When off, the player keeps all their stats — they’re just excluded from the missing-data check.</p>
+  </div>
+
+</div>
+</body>
+</html>
