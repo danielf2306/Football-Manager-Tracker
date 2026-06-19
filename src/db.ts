@@ -582,6 +582,20 @@ const MACCABI_HAIFA_SEED = [
   { team: 'Maccabi Haifa', category: 'record', player: 'Zahi Armeli', value: 'Most goals in a season', num: 25, shirt: 9, detail: '25 goals, 1987/88' },
 ];
 
+// Real-world playing positions for the seeded Maccabi Haifa legends. The
+// Hall-of-Fame table has no position column, and the seed never created
+// `players` rows, so these legends showed up on their profile cards with
+// "Position unknown". This map drives an idempotent `players` backfill on
+// startup so their position (and shirt number) hydrate everywhere — V9 and
+// V10 both read position straight off the players table.
+const MACCABI_HAIFA_LEGEND_PROFILES: { name: string; position: string; shirt: number }[] = [
+  { name: 'Zahi Armeli', position: 'ST', shirt: 9 },
+  { name: 'Yaniv Katan', position: 'ST', shirt: 7 },
+  { name: 'Reuven Atar', position: 'AM', shirt: 11 },
+  { name: 'Alon Harazi', position: 'DL', shirt: 3 },
+  { name: 'Nir Davidovich', position: 'GK', shirt: 1 },
+];
+
 // Top 10 leagues clubs seed data
 const KNOWN_CLUBS_SEED: { name: string; league: string; country: string }[] = [
   // Premier League (England)
@@ -1530,6 +1544,28 @@ async function initSqliteDb(): Promise<Db> {
     }
   }
 
+  // Backfill players rows for the seeded legends so their position + shirt
+  // number hydrate on their profile cards (the HoF seed never created players
+  // rows, and hall_of_fame has no position column). Runs after the column
+  // migrations above so players.position / players.shirt_number exist.
+  // Idempotent: COALESCE only fills a value that is still NULL, so user edits
+  // are never overwritten.
+  try {
+    const ensureP = sqliteDb.prepare('INSERT OR IGNORE INTO players (name) VALUES (?)');
+    const fillP = sqliteDb.prepare(
+      'UPDATE players SET position = COALESCE(position, ?), shirt_number = COALESCE(shirt_number, ?) WHERE name = ?'
+    );
+    const fillMany = sqliteDb.transaction(() => {
+      for (const p of MACCABI_HAIFA_LEGEND_PROFILES) {
+        ensureP.run(p.name);
+        fillP.run(p.position, p.shirt, p.name);
+      }
+    });
+    fillMany();
+  } catch (e: any) {
+    console.warn('[db] Legend profile backfill error:', e.message);
+  }
+
   // Migrate season_trophies to allow nullable season_id and add season_label
   try {
     const cols = sqliteDb.prepare('PRAGMA table_info(season_trophies)').all() as any[];
@@ -1774,6 +1810,21 @@ export async function initPgDb(): Promise<Db> {
     }
   } catch (e: any) {
     console.warn('[db] PG Hall of Fame seed error:', e.message);
+  }
+
+  // Backfill players rows for the seeded legends so their position + shirt
+  // number hydrate on their profile cards. Runs every startup (idempotent):
+  // COALESCE only fills a position/shirt that is still NULL, so user edits win.
+  try {
+    for (const p of MACCABI_HAIFA_LEGEND_PROFILES) {
+      await db.run('INSERT OR IGNORE INTO players (name) VALUES (?)', p.name);
+      await db.run(
+        'UPDATE players SET position = COALESCE(position, ?), shirt_number = COALESCE(shirt_number, ?) WHERE name = ?',
+        p.position, p.shirt, p.name
+      );
+    }
+  } catch (e: any) {
+    console.warn('[db] PG legend profile backfill error:', e.message);
   }
 
   // Seed known clubs — always upsert so missing seed clubs are backfilled on
