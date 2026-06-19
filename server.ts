@@ -3878,6 +3878,13 @@ app.get('/api/saves/:saveId/players-missing-data', async (req, res) => {
   try {
     const tenures: any[] = await db.all('SELECT team_name FROM tenures WHERE save_id = ?', saveId);
     const teamNames: string[] = tenures.map((t: any) => t.team_name).filter(Boolean);
+    // Hall-of-Fame is keyed by saves.team_name, which can differ from the
+    // tenure rows — include it so past players are matched the same way the
+    // Records / Hall-of-Fame display reads them.
+    try {
+      const saveRow = (await db.get('SELECT team_name FROM saves WHERE id = ?', saveId)) as any;
+      if (saveRow?.team_name && !teamNames.includes(saveRow.team_name)) teamNames.push(saveRow.team_name);
+    } catch { /* best-effort */ }
 
     // Players who appear in this save's matches.
     const rows: any[] = await db.all(`
@@ -8373,10 +8380,19 @@ app.get('/api/players/:name/seasons', async (req, res) => {
     // ACTIVE save's team(s). Otherwise a player who merely shares a NAME with
     // someone in another save/club pulls that other save's HoF numbers.
     let saveTeamNames: string[] = [];
+    let saveOwnTeam: string | null = null;
     if (saveId) {
       try {
         const tn = (await db.all('SELECT DISTINCT team_name FROM tenures WHERE save_id = ?', saveId)) as any[];
         saveTeamNames = tn.map((r: any) => r.team_name).filter(Boolean);
+      } catch { /* best-effort */ }
+      // Also include the save's own team_name — the Hall-of-Fame display keys
+      // off saves.team_name, which can differ from the tenure rows, so without
+      // this a legend's real-world totals wouldn't match here.
+      try {
+        const saveRow = (await db.get('SELECT team_name FROM saves WHERE id = ?', saveId)) as any;
+        saveOwnTeam = saveRow?.team_name ?? null;
+        if (saveOwnTeam && !saveTeamNames.includes(saveOwnTeam)) saveTeamNames.push(saveOwnTeam);
       } catch { /* best-effort */ }
     }
     const hofTeamClause =
@@ -8501,7 +8517,9 @@ app.get('/api/players/:name/seasons', async (req, res) => {
     // Legend flag — a hall_of_fame 'legend' entry for this player on the
     // active save's team. Expose the entry id + team so the client can toggle.
     let legendEntryId: number | null = null;
-    const legendTeamName: string | null = saveTeamNames[0] ?? null;
+    // Prefer the save's own team for writes (legend / real-world edits) so they
+    // land under the team the Hall-of-Fame display reads from.
+    const legendTeamName: string | null = saveOwnTeam ?? saveTeamNames[0] ?? null;
     try {
       const leg = await db.get(
         `SELECT id FROM hall_of_fame WHERE player_name = ? AND category = 'legend'${hofTeamClause} ORDER BY id ASC LIMIT 1`,
