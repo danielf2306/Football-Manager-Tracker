@@ -146,7 +146,8 @@ function createPgClient(queryFn: (sql: string, params?: any[]) => Promise<any>):
       const isInsert = /^\s*INSERT/i.test(pgSql);
 
       // For INSERT statements, add RETURNING id to get lastInsertRowid
-      if (isInsert && !/RETURNING/i.test(pgSql)) {
+      // Skip for ON CONFLICT DO NOTHING — conflicting rows return no rows
+      if (isInsert && !/RETURNING/i.test(pgSql) && !/ON CONFLICT DO NOTHING/i.test(pgSql)) {
         pgSql += ' RETURNING id';
       }
 
