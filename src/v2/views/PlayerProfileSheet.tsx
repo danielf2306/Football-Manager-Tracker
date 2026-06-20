@@ -263,10 +263,10 @@ export function PlayerProfileSheet({
         onUpdated={(result) => {
           refetch();
           onPlayerUpdated?.();
-          // If the player merged, the underlying row in the parent's stats
-          // list disappears — close the profile sheet so it doesn't sit on
-          // a stale name.
-          if (result.merged) onClose();
+          // If the player merged or was deleted, the underlying row in the
+          // parent's stats list disappears — close the profile sheet so it
+          // doesn't sit on a stale name.
+          if (result.merged || result.deleted) onClose();
         }}
       />
     </>

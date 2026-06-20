@@ -9179,6 +9179,30 @@ app.delete('/api/players/cleanup', async (req, res) => {
   }
 });
 
+// Permanently delete a player and their entire footprint. Used by the Edit
+// Player sheet's "Delete player" action — primarily for past / Hall-of-Fame
+// entries the user no longer wants, but works for any player. Match score
+// totals (matches.goals_for/against) are stored on the match and stay intact;
+// only this player's attribution (stats, goal events, transfers, HoF rows) is
+// removed.
+app.delete('/api/players/:id', async (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isFinite(id)) return res.status(400).json({ error: 'Invalid player id' });
+  try {
+    const player = await db.get('SELECT id, name FROM players WHERE id = ?', id) as any;
+    if (!player) return res.status(404).json({ error: 'Player not found' });
+    await db.run('DELETE FROM match_player_stats WHERE player_id = ?', id);
+    try { await db.run('DELETE FROM match_goals WHERE player_id = ?', id); } catch { /* table may not exist */ }
+    try { await db.run('UPDATE match_goals SET assist_player_id = NULL WHERE assist_player_id = ?', id); } catch { /* best-effort */ }
+    await db.run('DELETE FROM player_transfers WHERE player_id = ?', id);
+    await db.run('DELETE FROM hall_of_fame WHERE player_name = ?', player.name);
+    await db.run('DELETE FROM players WHERE id = ?', id);
+    res.json({ success: true, deleted: player.name });
+  } catch (error: any) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
 // Add a player to a match
 app.post('/api/matches/:id/players', async (req, res) => {
   const matchId = req.params.id;
