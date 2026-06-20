@@ -5570,13 +5570,13 @@ app.post('/api/upload-stats', async (req, res) => {
              After extracting all player stats in an away match, you MUST perform this validation:
              1. Look at the GOAL EVENTS TIMELINE in the screenshot — it shows who scored each goal (ball icon + player name + minute).
              2. For each goal event, check: does the player who scored have goals >= 1 in your extracted data?
-             3. If a player appears as a SCORER in the timeline but has 0 goals and some assists → YOU HAVE SWAPPED GOALS AND ASSISTS. Fix by swapping the goals and assists values for ALL players.
+             3. If a YOUR-team player appears as a SCORER in the timeline but has 0 goals and some assists → YOU HAVE SWAPPED GOALS AND ASSISTS. Fix by swapping the goals and assists values for ALL players. (Own goals are the exception — see step 5 — they belong to an opponent, not to your players.)
              4. Similarly, if a player who you gave goals to does NOT appear as a scorer in the timeline → the columns are swapped.
-             5. Sum all players' goals — it MUST equal goals_for exactly.
+             5. Sum all your players' goals, THEN ADD the number of own goals in your favour (is_own_goal events) — that total MUST equal goals_for exactly. (Own goals count toward goals_for but are NOT credited to any of your players, so do not force them onto a player to make the sum work.)
              6. If validation fails, re-examine the column headers and SWAP goals↔assists for all players.
            * ALSO VALIDATE FOR HOME MATCHES:
-             - Sum all players' goals. It MUST equal goals_for exactly.
-             - Check each goal event player has goals >= 1 in the player stats.
+             - Sum all your players' goals PLUS the own goals in your favour. It MUST equal goals_for exactly.
+             - Check each of your goal-event scorers has goals >= 1 in the player stats (own-goal events excepted — their scorer is an opponent).
              - If validation fails, re-examine the column headers and fix the mapping.
       8. CRITICAL — ONLY extract players who ACTUALLY PLAYED in the match:
          - Players who PLAYED have a NUMERIC rating (e.g., 6.5, 7.2, 8.1) displayed next to their name.
@@ -5633,7 +5633,10 @@ app.post('/api/upload-stats', async (req, res) => {
              → Extract as goal_event with is_penalty=true AND is_penalty_missed=true. Does NOT count as a goal.
           Rules:
           - Each event = ONE goal_event entry. If a player scored twice, add two entries.
-          - OWN GOALS: ONLY mark a goal as is_own_goal=true if you see the EXPLICIT text "o.g." or "o.g" next to a player's name in the match events timeline. This is a goal credited to YOUR team because an OPPONENT player put the ball into their own net (it counts toward goals_for). The player_name should be that OPPONENT player who scored the own goal. IMPORTANT: Regular goals scored by opponent players are NOT own goals — do NOT extract opponent goals at all. Only extract goals scored by YOUR team's players (and own goals explicitly marked with "o.g.").
+          - OWN GOALS: Mark a goal as is_own_goal=true in EITHER of these cases:
+            (a) You see the EXPLICIT text "o.g." or "o.g" next to a player's name in the timeline; OR
+            (b) The goal icon is on YOUR team's side (so it counts toward goals_for) but the only player name on that event is an OPPONENT player — i.e. a name that is NOT in your KNOWN PLAYERS list and not one of your players. A goal icon on your side credited to an opponent name is almost always an own goal in your favour, even when the "o.g." text is faint or missing.
+            In BOTH cases this is a goal credited to YOUR team because an OPPONENT player put the ball into their own net (it counts toward goals_for). Set player_name to that OPPONENT player's name and leave assist_player_name empty. Do NOT drop the event just because the scorer is not one of your players — that would undercount goals_for. IMPORTANT: Regular goals scored by opponent players (icon on the OPPONENT's side) are NOT own goals — do NOT extract those at all. Only extract goals scored by YOUR team's players, plus own goals (icon on YOUR side with an opponent name or "o.g.").
           - ASSISTS IN GOAL EVENTS: In the match events timeline, each goal event shows a goal/ball icon plus up to TWO player names — the SCORER and the ASSISTER.
             * *** THE GOAL ICON IS YOUR ANCHOR — USE THIS FIRST. *** The goal/ball icon sits on the side of the team that scored, immediately NEXT TO THE SCORER. So the SCORER is the player name CLOSEST to the goal icon, and the ASSISTER is the OTHER name (farther from the icon). This ONE rule is identical for home and away — do NOT mentally mirror anything: just find the icon and take the name adjacent to it as the scorer.
             * Left/right cross-check (it must AGREE with the icon rule above): HOME (your team on the LEFT, icon on the left) → scorer = LEFT name, assister = RIGHT name. AWAY (your team on the RIGHT, icon on the right) → scorer = RIGHT name, assister = LEFT name.
