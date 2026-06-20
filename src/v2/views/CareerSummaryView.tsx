@@ -20,7 +20,9 @@ import {
   type TransferLedgerView,
 } from './TransferLedgerSheet';
 import { useCollapseGroup } from '../hooks/useCollapseGroup';
+import { usePreferences } from '../hooks/PreferencesProvider';
 import { CollapseControls } from '../components/CollapsibleSection';
+import { PlayingStyleCard } from '../components/PlayingStyleCard';
 import { LEAGUE_FORMATS } from '@/src/leagues';
 
 /* ──────────────────────────────────────────────────────────────────────────
@@ -284,6 +286,7 @@ export function CareerSummaryView({
   const [transferView, setTransferView] = React.useState<TransferLedgerView | null>(null);
   const [ppmSheetOpen, setPpmSheetOpen] = React.useState(false);
   const [advKey, setAdvKey] = React.useState<AdvancedMetricKey | null>(null);
+  const { advanced } = usePreferences();
   const cats = useCollapseGroup('career-categories', CAREER_CAT_IDS);
   const hofUrl = teamName
     ? `/api/hall-of-fame/${encodeURIComponent(teamName)}?saveId=${saveId}`
@@ -399,8 +402,18 @@ export function CareerSummaryView({
     );
   }
 
-  // 🎮 Playing Style — the 18 advanced metrics, split into themed groups.
+  // 🎮 Playing Style — the tactical-identity banner + bars lead the section,
+  // followed by the themed advanced-metric groups.
   if (adv) {
+    catNodes.styleCat.push(
+      <PlayingStyleCard
+        poss={Math.round(adv.avg_possession ?? 0)}
+        xgm={adv.avg_xg ?? 0}
+        conv={Math.round(adv.avg_shot_conversion ?? 0)}
+        oppda={Math.round((adv.avg_oppda ?? 0) * 10) / 10}
+        advanced={advanced}
+      />,
+    );
     for (const g of STYLE_GROUPS) {
       if (!g.keys.some((k) => adv[k] != null)) continue;
       catNodes.styleCat.push(

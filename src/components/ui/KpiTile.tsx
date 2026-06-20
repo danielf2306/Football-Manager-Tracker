@@ -30,7 +30,7 @@ export const KpiTile = React.forwardRef<HTMLDivElement, KpiTileProps>(
         className={cn(
           'rounded-[14px] border',
           toneClasses,
-          !noPadding && 'p-[14px]',
+          !noPadding && 'fmx-card-pad',
           className
         )}
         {...props}

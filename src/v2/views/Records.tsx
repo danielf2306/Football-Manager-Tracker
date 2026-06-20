@@ -4,6 +4,8 @@ import { EmptyState } from '@/src/components/ui/EmptyState';
 import { useFetch } from '../hooks/useFetch';
 import { CollapseControls } from '../components/CollapsibleSection';
 import { useCollapseGroup } from '../hooks/useCollapseGroup';
+import { usePreferences } from '../hooks/PreferencesProvider';
+import { PlayingStyleCard } from '../components/PlayingStyleCard';
 import { HofManagerSheet } from './HofManagerSheet';
 import { PlayerProfileSheet } from './PlayerProfileSheet';
 
@@ -48,6 +50,8 @@ type CompareSummary = {
     avg_xg: number;
     avg_possession: number;
     avg_pass_accuracy: number;
+    avg_oppda: number;
+    avg_shot_conversion: number;
     home_win_pct: number;
     away_win_pct: number;
   };
@@ -136,7 +140,7 @@ export function Records({ saveId, teamName }: RecordsProps) {
 
   if (loading && !comparison) {
     return (
-      <div className="max-w-6xl mx-auto px-3 md:px-6 py-4 md:py-6">
+      <div className="max-w-6xl mx-auto fmx-gutter py-4 md:py-6">
         <KpiTile>
           <p className="text-xs text-[color:var(--ink-3)] text-center py-4">Crunching the all-time numbers…</p>
         </KpiTile>
@@ -146,7 +150,7 @@ export function Records({ saveId, teamName }: RecordsProps) {
 
   if (!comparison) {
     return (
-      <div className="max-w-6xl mx-auto px-3 md:px-6 py-4 md:py-6">
+      <div className="max-w-6xl mx-auto fmx-gutter py-4 md:py-6">
         <KpiTile>
           <EmptyState
             icon={<span>🏆</span>}
@@ -281,7 +285,7 @@ function RecordsBody({
   };
 
   return (
-    <div className="max-w-6xl mx-auto px-3 md:px-6 py-4 md:py-6 space-y-4 md:space-y-5">
+    <div className="max-w-6xl mx-auto fmx-gutter py-4 md:py-6 fmx-stack">
       <div className="flex items-center justify-end gap-1.5">
         {teamName && (
           <button
@@ -1015,15 +1019,23 @@ function GoldenGenSection({
 /* ─── Playing style ───────────────────────────────────────────────────── */
 
 function PlayingStyle({ style }: { style: CompareSummary['style'] }) {
+  const { advanced } = usePreferences();
   return (
-    <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
-      <StyleTile label="Goals / match" value={style.goals_per_match.toFixed(2)} tone="team" />
-      <StyleTile label="Conceded / match" value={style.ga_per_match.toFixed(2)} />
-      <StyleTile label="Avg xG" value={style.avg_xg.toFixed(2)} tone="team" />
-      <StyleTile label="Avg possession" value={`${style.avg_possession.toFixed(1)}%`} />
-      <StyleTile label="Avg pass acc." value={`${style.avg_pass_accuracy.toFixed(1)}%`} />
-      <StyleTile label="Home win rate" value={`${style.home_win_pct.toFixed(0)}%`} tone="team" />
-      <StyleTile label="Away win rate" value={`${style.away_win_pct.toFixed(0)}%`} />
+    <div className="space-y-2">
+      <PlayingStyleCard
+        poss={Math.round(style.avg_possession)}
+        xgm={style.avg_xg}
+        conv={Math.round(style.avg_shot_conversion)}
+        oppda={Math.round(style.avg_oppda * 10) / 10}
+        advanced={advanced}
+      />
+      {/* Records-only extras the identity card doesn't cover. */}
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
+        <StyleTile label="Goals / match" value={style.goals_per_match.toFixed(2)} tone="team" />
+        <StyleTile label="Conceded / match" value={style.ga_per_match.toFixed(2)} />
+        <StyleTile label="Home win rate" value={`${style.home_win_pct.toFixed(0)}%`} tone="team" />
+        <StyleTile label="Away win rate" value={`${style.away_win_pct.toFixed(0)}%`} />
+      </div>
     </div>
   );
 }

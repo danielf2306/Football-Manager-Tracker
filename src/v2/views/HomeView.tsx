@@ -89,7 +89,7 @@ export function HomeView(props: HomeViewProps) {
   const allStatsSub = buildAllStatsSub(career);
 
   return (
-    <div className="max-w-6xl mx-auto px-3 md:px-6 py-4 md:py-6">
+    <div className="max-w-6xl mx-auto fmx-gutter py-4 md:py-6">
       <HomeHero
         clubName={activeSave.team_name ?? activeSave.name}
         initials={clubInitials(activeSave.team_name ?? activeSave.name)}

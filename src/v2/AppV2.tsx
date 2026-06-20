@@ -7,10 +7,14 @@ import { SaveLanding } from './views/SaveLanding';
 import { SaveScope } from './views/SaveScope';
 import { SettingsSheet, applyStoredTheme } from './views/SettingsSheet';
 import { ToastProvider } from './hooks/ToastProvider';
+import { PreferencesProvider, applyStoredPreferences } from './hooks/PreferencesProvider';
 
 // Apply the saved theme as early as possible so the first paint matches the
 // user's preference instead of flashing dark → light.
 applyStoredTheme();
+// Same for density / pitch / advanced — set the <html> data-* attributes
+// before the first paint.
+applyStoredPreferences();
 
 /* ──────────────────────────────────────────────────────────────────────────
    AppV2 — entry point for the redesigned UI.
@@ -151,8 +155,9 @@ export default function AppV2() {
 
   return (
     <ThemeProvider primaryColor={landingSave?.team_color ?? null}>
+      <PreferencesProvider>
       <ToastProvider>
-        <div className="min-h-screen bg-[#07070d] text-gray-100">
+        <div className="fmx-app min-h-screen bg-[#07070d] text-gray-100">
         {level === 'savesHome' && (
           <SavesHome
             saves={allSaves}
@@ -210,6 +215,7 @@ export default function AppV2() {
           />
         </div>
       </ToastProvider>
+      </PreferencesProvider>
     </ThemeProvider>
   );
 }

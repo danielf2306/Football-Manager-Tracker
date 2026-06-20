@@ -141,7 +141,7 @@ export const SquadList = React.memo(function SquadList({
 
   if (players.length === 0) {
     return (
-      <div className="max-w-6xl mx-auto px-3 md:px-6 py-4 md:py-6">
+      <div className="max-w-6xl mx-auto fmx-gutter py-4 md:py-6">
         <KpiTile>
           <EmptyState
             icon={<span>👥</span>}
@@ -154,7 +154,7 @@ export const SquadList = React.memo(function SquadList({
   }
 
   return (
-    <div className="max-w-6xl mx-auto px-3 md:px-6 py-4 md:py-6 space-y-3.5" style={{ fontFamily: 'var(--font-sans)' }}>
+    <div className="max-w-6xl mx-auto fmx-gutter py-4 md:py-6 space-y-3.5" style={{ fontFamily: 'var(--font-sans)' }}>
       {/* Role filter */}
       <div className="flex items-center gap-2 overflow-x-auto -mx-4 px-4 md:mx-0 md:px-0" style={{ scrollbarWidth: 'none' }}>
         {['All', ...Object.keys(ROLE_GROUPS)].map((r) => (

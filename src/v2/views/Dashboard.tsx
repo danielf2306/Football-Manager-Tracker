@@ -261,7 +261,7 @@ export function Dashboard({
   const Wrapper: React.FC<{ children: React.ReactNode }> = chromeless
     ? ({ children }) => <>{children}</>
     : ({ children }) => (
-        <div className="max-w-6xl mx-auto px-3 md:px-6 py-4 md:py-6">{children}</div>
+        <div className="max-w-6xl mx-auto fmx-gutter py-4 md:py-6">{children}</div>
       );
 
   return (
