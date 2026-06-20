@@ -530,7 +530,8 @@ export function HofManagerSheet({
                               )}
                             </p>
                             <p className="text-[10px] text-[color:var(--ink-3)] truncate">
-                              {summary(activeCategory, e)}
+                              {rwPreview(playersByName.get(e.player_name)) ||
+                                summary(activeCategory, e)}
                             </p>
                           </button>
                         ) : (
@@ -625,6 +626,17 @@ export function HofManagerSheet({
       />
     </>
   );
+}
+
+// Real-world G/A/Apps preview for a legend — pulled from the player's
+// top_scorer / top_assister / most_appearances entries (zeros omitted).
+function rwPreview(row: PlayerRow | undefined): string {
+  if (!row) return '';
+  const parts: string[] = [];
+  if (row.goals > 0) parts.push(`${row.goals}G`);
+  if (row.assists > 0) parts.push(`${row.assists}A`);
+  if (row.apps > 0) parts.push(`${row.apps} apps`);
+  return parts.join(' · ');
 }
 
 function summary(category: Category, e: RawEntry): string {
