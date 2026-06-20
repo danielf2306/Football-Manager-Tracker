@@ -498,6 +498,8 @@ export function SaveScope({
             onSelectPlayerByName={handleSelectPlayerByName}
             onJumpToSeason={handleJumpToSeason}
             onGoToMatchesTab={handleGoToMatchesTab}
+            onUpload={() => setUploadOpen(true)}
+            onAddManually={() => setAddMatchOpen(true)}
           />
         )}
         {tab === 'matches' && (

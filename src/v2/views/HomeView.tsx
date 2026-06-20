@@ -5,6 +5,7 @@ import { useHomeMode } from '../hooks/useHomeMode';
 import { HomeHero } from './HomeHero';
 import { CareerSummaryView } from './CareerSummaryView';
 import { Dashboard, type DashboardProps } from './Dashboard';
+import { FabStack } from './MatchesList';
 
 /* ──────────────────────────────────────────────────────────────────────────
    HomeView — the Home tab shell. Wraps the existing Dashboard with a
@@ -42,6 +43,10 @@ export type HomeViewProps = DashboardProps & {
   onJumpToSeason?: (seasonId: number) => void;
   /** Tap on a "By competition" row goes to the Matches tab. */
   onGoToMatchesTab?: () => void;
+  /** Opens the screenshot-upload sheet from the Home FAB. */
+  onUpload?: () => void;
+  /** Opens the manual add-match sheet from the Home FAB. */
+  onAddManually?: () => void;
 };
 
 export function HomeView(props: HomeViewProps) {
@@ -53,6 +58,8 @@ export function HomeView(props: HomeViewProps) {
     onJumpToSeason,
     onSelectTeam,
     onGoToMatchesTab,
+    onUpload,
+    onAddManually,
   } = props;
   const [mode, setMode] = useHomeMode(activeSave.id);
 
@@ -107,6 +114,8 @@ export function HomeView(props: HomeViewProps) {
           onSelectMatch={props.onSelectMatch}
         />
       )}
+
+      <FabStack onUpload={onUpload} onAddManually={onAddManually} />
     </div>
   );
 }
