@@ -55,7 +55,7 @@ export function MatchesList({
 
   if (matches.length === 0) {
     return (
-      <div className="max-w-6xl mx-auto px-3 md:px-6 py-4 md:py-6 relative">
+      <div className="max-w-6xl mx-auto fmx-gutter py-4 md:py-6 relative">
         <FabStack onUpload={onUpload} onAddManually={onAddManually} />
         <KpiTile>
           <EmptyState
@@ -80,7 +80,7 @@ export function MatchesList({
   }
 
   return (
-    <div className="max-w-6xl mx-auto px-3 md:px-6 py-4 md:py-6 relative" style={{ fontFamily: 'var(--font-sans)' }}>
+    <div className="max-w-6xl mx-auto fmx-gutter py-4 md:py-6 relative" style={{ fontFamily: 'var(--font-sans)' }}>
       <FabStack onUpload={onUpload} onAddManually={onAddManually} />
       <div className="flex items-center justify-between gap-3 pb-3">
         {competitions.length > 2 ? (

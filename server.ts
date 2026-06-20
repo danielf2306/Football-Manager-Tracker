@@ -2005,7 +2005,7 @@ app.get('/api/saves/:saveId/compare-summary', async (req, res) => {
     if (ph) {
       allMatches = await db.all(`
         SELECT id, season_id, opponent, competition, match_date, goals_for, goals_against,
-               possession, xg, pass_accuracy, venue, opponent_manager
+               possession, xg, pass_accuracy, oppda, shot_conversion, venue, opponent_manager
         FROM matches WHERE season_id IN (${ph})
       `, ...seasonIds) as any[];
     }
@@ -2162,6 +2162,7 @@ app.get('/api/saves/:saveId/compare-summary', async (req, res) => {
     let style: any = {
       goals_per_match: 0, ga_per_match: 0,
       avg_xg: 0, avg_possession: 0, avg_pass_accuracy: 0,
+      avg_oppda: 0, avg_shot_conversion: 0,
       home_win_pct: 0, away_win_pct: 0,
     };
     try {
@@ -2171,6 +2172,8 @@ app.get('/api/saves/:saveId/compare-summary', async (req, res) => {
         let xgSum = 0, xgN = 0;
         let posSum = 0, posN = 0;
         let passSum = 0, passN = 0;
+        let oppSum = 0, oppN = 0;
+        let convSum = 0, convN = 0;
         let homeN = 0, homeW = 0;
         let awayN = 0, awayW = 0;
         for (const m of allMatches) {
@@ -2179,6 +2182,8 @@ app.get('/api/saves/:saveId/compare-summary', async (req, res) => {
           const xg = Number(m.xg); if (Number.isFinite(xg) && xg > 0) { xgSum += xg; xgN += 1; }
           const pos = Number(m.possession); if (Number.isFinite(pos) && pos > 0) { posSum += pos; posN += 1; }
           const pa = Number(m.pass_accuracy); if (Number.isFinite(pa) && pa > 0) { passSum += pa; passN += 1; }
+          const opp = Number(m.oppda); if (Number.isFinite(opp) && opp > 0) { oppSum += opp; oppN += 1; }
+          const conv = Number(m.shot_conversion); if (Number.isFinite(conv) && conv > 0) { convSum += conv; convN += 1; }
           const isWin = (Number(m.goals_for) || 0) > (Number(m.goals_against) || 0);
           if (m.venue === 'home') { homeN += 1; if (isWin) homeW += 1; }
           else if (m.venue === 'away') { awayN += 1; if (isWin) awayW += 1; }
@@ -2188,6 +2193,8 @@ app.get('/api/saves/:saveId/compare-summary', async (req, res) => {
         style.avg_xg = xgN > 0 ? xgSum / xgN : 0;
         style.avg_possession = posN > 0 ? posSum / posN : 0;
         style.avg_pass_accuracy = passN > 0 ? passSum / passN : 0;
+        style.avg_oppda = oppN > 0 ? oppSum / oppN : 0;
+        style.avg_shot_conversion = convN > 0 ? convSum / convN : 0;
         style.home_win_pct = homeN > 0 ? (homeW / homeN) * 100 : 0;
         style.away_win_pct = awayN > 0 ? (awayW / awayN) * 100 : 0;
       }

@@ -6,6 +6,7 @@ import {
   SheetCloseButton,
 } from '@/src/components/ui/Sheet';
 import { LabelTiny } from '@/src/components/ui/LabelTiny';
+import { usePreferences, type Density, type Pitch } from '../hooks/PreferencesProvider';
 
 /* ──────────────────────────────────────────────────────────────────────────
    SettingsSheet — app-wide preferences and maintenance actions for V10.
@@ -55,6 +56,7 @@ export function SettingsSheet({
 }: SettingsSheetProps) {
   const [theme, setTheme] = React.useState<Theme>(() => readTheme());
   const [cleared, setCleared] = React.useState(false);
+  const { density, pitch, advanced, setPref } = usePreferences();
 
   React.useEffect(() => {
     if (!open) setCleared(false);
@@ -122,6 +124,54 @@ export function SettingsSheet({
           </div>
         </section>
 
+        <section>
+          <LabelTiny className="mb-2">Density</LabelTiny>
+          <Segmented
+            options={[
+              ['compact', 'Compact'],
+              ['regular', 'Regular'],
+              ['comfy', 'Comfy'],
+            ]}
+            value={density}
+            onChange={(v) => setPref('density', v as Density)}
+          />
+        </section>
+
+        <section>
+          <LabelTiny className="mb-2">Pitch backdrop</LabelTiny>
+          <Segmented
+            options={[
+              ['off', 'Off'],
+              ['subtle', 'Subtle'],
+              ['bold', 'Bold'],
+            ]}
+            value={pitch}
+            onChange={(v) => setPref('pitch', v as Pitch)}
+          />
+        </section>
+
+        <section>
+          <LabelTiny className="mb-2">Data</LabelTiny>
+          <div className="rounded-lg bg-[#0a0a15] border border-[#1f2030] p-3 flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-sm text-[color:var(--ink)] font-semibold">Advanced metrics</p>
+              <p className="text-[11px] text-[color:var(--ink-3)] mt-0.5">
+                Show expected-stats figures (xG, OPPDA, pressing) across the app.
+              </p>
+            </div>
+            <div className="w-[124px] shrink-0">
+              <Segmented
+                options={[
+                  ['on', 'On'],
+                  ['off', 'Off'],
+                ]}
+                value={advanced ? 'on' : 'off'}
+                onChange={(v) => setPref('advanced', v === 'on')}
+              />
+            </div>
+          </div>
+        </section>
+
         {activeSaveId != null && (
           <section>
             <LabelTiny className="mb-2">Export</LabelTiny>
@@ -184,6 +234,44 @@ export function SettingsSheet({
         </section>
       </div>
     </Sheet>
+  );
+}
+
+function Segmented({
+  options,
+  value,
+  onChange,
+}: {
+  options: [string, string][];
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <div
+      role="group"
+      className="grid gap-1 p-1 rounded-lg bg-[#0a0a15] border border-[#1f2030]"
+      style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}
+    >
+      {options.map(([v, label]) => {
+        const active = value === v;
+        return (
+          <button
+            key={v}
+            type="button"
+            aria-pressed={active}
+            onClick={() => onChange(v)}
+            className={
+              'px-2 py-2 rounded-md text-[13px] font-semibold transition-colors ' +
+              (active
+                ? 'team-bg-soft team-text'
+                : 'text-[color:var(--ink-2)] hover:text-[color:var(--ink)]')
+            }
+          >
+            {label}
+          </button>
+        );
+      })}
+    </div>
   );
 }
 

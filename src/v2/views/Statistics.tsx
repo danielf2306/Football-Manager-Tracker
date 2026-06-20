@@ -4,6 +4,8 @@ import { LabelTiny } from '@/src/components/ui/LabelTiny';
 import { EmptyState } from '@/src/components/ui/EmptyState';
 import { CollapseControls } from '../components/CollapsibleSection';
 import { useCollapseGroup } from '../hooks/useCollapseGroup';
+import { usePreferences } from '../hooks/PreferencesProvider';
+import { PlayingStyleCard } from '../components/PlayingStyleCard';
 import {
   GoalPartnershipsSection,
   type PartnershipMatch,
@@ -320,10 +322,11 @@ export function Statistics({
   teamName,
 }: StatisticsProps) {
   const categoryGroup = useCollapseGroup('stats-categories', STAT_CATEGORY_IDS);
+  const { advanced } = usePreferences();
 
   if (!teamStats || teamStats.matches_played === 0) {
     return (
-      <div className="max-w-6xl mx-auto px-3 md:px-6 py-4 md:py-6">
+      <div className="max-w-6xl mx-auto fmx-gutter py-4 md:py-6">
         <KpiTile>
           <EmptyState
             icon={<span>📊</span>}
@@ -709,12 +712,23 @@ export function Statistics({
   };
 
   return (
-    <div className="max-w-6xl mx-auto px-3 md:px-6 py-4 md:py-6 space-y-4 md:space-y-5">
+    <div className="max-w-6xl mx-auto fmx-gutter py-4 md:py-6 fmx-stack">
       {/* Headline metrics: always visible — never collapsible. They're
           the summary every other section drills into. */}
       <section>
         <LabelTiny className="mb-2">Headline metrics</LabelTiny>
-        <HeadlineRow teamStats={teamStats} />
+        <HeadlineRow teamStats={teamStats} advanced={advanced} />
+      </section>
+
+      <section>
+        <LabelTiny className="mb-2">Playing style</LabelTiny>
+        <PlayingStyleCard
+          poss={toNum(teamStats.average_possession)}
+          xgm={toNum(teamStats.xg)}
+          conv={toNum(teamStats.shot_conversion)}
+          oppda={toNum(teamStats.oppda)}
+          advanced={advanced}
+        />
       </section>
 
       <CollapseControls
@@ -743,7 +757,7 @@ export function Statistics({
               onToggle={() => categoryGroup.toggle(cat.id)}
             />
             {open && (
-              <div className="mt-3 space-y-4 md:space-y-5">
+              <div className="mt-3 fmx-stack">
                 {nodes.map(({ id, node }) => (
                   <React.Fragment key={id}>{node}</React.Fragment>
                 ))}
@@ -1192,31 +1206,52 @@ function countOpponents(matches: MatchForRivals[]): number {
 
 /* ─── Headline ────────────────────────────────────────────────────────── */
 
-function HeadlineRow({ teamStats }: { teamStats: StatisticsTeam }) {
+/** Coerce the string-typed team stats ("53", "1.85", "14.2") to numbers for
+ *  the Playing-Style maths. Empty / non-numeric values fall back to 0. */
+function toNum(v: string | number | null | undefined): number {
+  if (typeof v === 'number') return v;
+  const n = parseFloat(String(v ?? ''));
+  return Number.isFinite(n) ? n : 0;
+}
+
+function HeadlineRow({
+  teamStats,
+  advanced,
+}: {
+  teamStats: StatisticsTeam;
+  advanced: boolean;
+}) {
+  // With advanced off, xG/match and OPPDA drop out — Possession and Shot
+  // conversion stay. Narrow the desktop grid so two tiles don't sit in a
+  // sparse 4-column row.
   return (
-    <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
+    <div className={'grid grid-cols-2 gap-2 ' + (advanced ? 'md:grid-cols-4' : 'md:grid-cols-2')}>
       <HeadlineTile
         label="Possession"
         value={`${teamStats.average_possession}%`}
         tone="team"
         hint="Average ball share per match"
       />
-      <HeadlineTile
-        label="xG / match"
-        value={teamStats.xg}
-        tone="team"
-        hint="Expected goals — quality of shooting chances"
-      />
+      {advanced && (
+        <HeadlineTile
+          label="xG / match"
+          value={teamStats.xg}
+          tone="team"
+          hint="Expected goals — quality of shooting chances"
+        />
+      )}
       <HeadlineTile
         label="Shot conversion"
         value={`${teamStats.shot_conversion}%`}
         hint="Goals scored as a % of total shots"
       />
-      <HeadlineTile
-        label="OPPDA"
-        value={teamStats.oppda}
-        hint="Opponent passes per defensive action — lower = higher press"
-      />
+      {advanced && (
+        <HeadlineTile
+          label="OPPDA"
+          value={teamStats.oppda}
+          hint="Opponent passes per defensive action — lower = higher press"
+        />
+      )}
     </div>
   );
 }

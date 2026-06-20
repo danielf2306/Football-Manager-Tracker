@@ -63,7 +63,7 @@ export function SavesHome({ saves, onOpenSave, onBack, onOpenSettings }: SavesHo
   };
 
   return (
-    <main className="max-w-6xl mx-auto px-3 md:px-6 py-6 md:py-8 pb-24">
+    <main className="max-w-6xl mx-auto fmx-gutter py-6 md:py-8 pb-24">
       <header className="mb-5 md:mb-6 flex items-end justify-between gap-3">
         <div className="min-w-0">
           {onBack && (
