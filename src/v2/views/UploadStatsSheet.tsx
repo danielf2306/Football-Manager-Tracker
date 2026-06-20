@@ -63,6 +63,10 @@ export function UploadStatsSheet({
   const [error, setError] = React.useState<string | null>(null);
   const [success, setSuccess] = React.useState<SuccessSummary | null>(null);
   const [ambiguous, setAmbiguous] = React.useState<AmbiguousSummary | null>(null);
+  // Live progress: how many images have finished compressing, and the
+  // byte-level upload percentage reported by the XHR upload stream.
+  const [compressDone, setCompressDone] = React.useState(0);
+  const [uploadPct, setUploadPct] = React.useState(0);
 
   // Reset state every time the sheet closes so the next open is clean.
   React.useEffect(() => {
@@ -73,6 +77,8 @@ export function UploadStatsSheet({
       setError(null);
       setSuccess(null);
       setAmbiguous(null);
+      setCompressDone(0);
+      setUploadPct(0);
     }
   }, [open]);
 
@@ -122,22 +128,30 @@ export function UploadStatsSheet({
     setError(null);
     setSuccess(null);
     setAmbiguous(null);
+    setCompressDone(0);
+    setUploadPct(0);
     setStage('compressing');
     try {
-      const compressed = await Promise.all(images.map(compressImage));
+      let done = 0;
+      const compressed = await Promise.all(
+        images.map(async (f) => {
+          const result = await compressImage(f);
+          setCompressDone(++done);
+          return result;
+        }),
+      );
       setStage('uploading');
-      const res = await fetch('/api/upload-stats', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+      const { ok, status, json } = await postJsonWithProgress(
+        '/api/upload-stats',
+        {
           seasonId,
           text: text.trim() || undefined,
           images: compressed,
-        }),
-      });
-      const json = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        throw new Error(json.error || `HTTP ${res.status}`);
+        },
+        setUploadPct,
+      );
+      if (!ok) {
+        throw new Error(json.error || `HTTP ${status}`);
       }
       if (json.needsResolution) {
         setAmbiguous({
@@ -236,17 +250,39 @@ export function UploadStatsSheet({
               disabled={!canSubmit}
               className="w-full px-3 py-3 rounded-md team-bg text-sm text-white font-semibold disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              {stage === 'compressing' && 'Compressing images…'}
-              {stage === 'uploading' && 'Reading with Claude…'}
+              {stage === 'compressing' &&
+                `Compressing… ${compressDone}/${images.length || 1}`}
+              {stage === 'uploading' &&
+                (uploadPct < 100 ? `Uploading… ${uploadPct}%` : 'Reading with Claude…')}
               {stage === 'idle' && 'Upload'}
               {stage === 'error' && 'Try again'}
             </button>
 
-            {stage === 'uploading' && (
-              <p className="text-[10px] text-[color:var(--ink-3)] text-center">
-                This can take 10–30 seconds. Don't close the sheet.
-              </p>
-            )}
+            {(stage === 'compressing' || stage === 'uploading') &&
+              (() => {
+                const compressPct = images.length
+                  ? Math.round((compressDone / images.length) * 100)
+                  : 100;
+                const pct = stage === 'compressing' ? compressPct : uploadPct;
+                // The Claude OCR step that follows a finished byte-upload has
+                // no measurable progress, so the bar goes indeterminate there.
+                const reading = stage === 'uploading' && uploadPct >= 100;
+                return (
+                  <div className="space-y-1.5">
+                    <ProgressBar value={pct} indeterminate={reading} />
+                    <div className="flex items-center justify-between text-[10px] text-[color:var(--ink-3)]">
+                      <span>
+                        {stage === 'compressing'
+                          ? `Compressing ${compressDone} / ${images.length || 1} images`
+                          : reading
+                            ? "Reading with Claude… don't close the sheet"
+                            : 'Uploading screenshots'}
+                      </span>
+                      <span className="tabular-nums">{reading ? '' : `${pct}%`}</span>
+                    </div>
+                  </div>
+                );
+              })()}
           </>
         )}
       </div>
@@ -518,6 +554,68 @@ function AmbiguousPanel({
       </div>
     </div>
   );
+}
+
+function ProgressBar({
+  value,
+  indeterminate,
+}: {
+  value: number;
+  indeterminate?: boolean;
+}) {
+  const pct = Math.max(0, Math.min(100, value));
+  return (
+    <div className="h-2 w-full rounded-full bg-[#0a0a15] border border-[#1f2030] overflow-hidden">
+      <div
+        className={`h-full rounded-full team-bg transition-[width] duration-200 ease-out ${
+          indeterminate ? 'animate-pulse' : ''
+        }`}
+        style={{ width: indeterminate ? '100%' : `${pct}%` }}
+      />
+    </div>
+  );
+}
+
+/* ─── POST JSON with upload-progress reporting ────────────────────────────
+   fetch() exposes no upload progress, so the byte-level "% uploaded" meter
+   needs XMLHttpRequest and its upload.onprogress stream. Once the body is
+   fully sent the server still has to run Claude OCR, which is unmeasurable —
+   the caller flips the bar to its indeterminate state at 100%. */
+
+function postJsonWithProgress(
+  url: string,
+  body: unknown,
+  onProgress: (pct: number) => void,
+): Promise<{ ok: boolean; status: number; json: any }> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', url);
+    xhr.setRequestHeader('Content-Type', 'application/json');
+    xhr.upload.onprogress = (e) => {
+      if (e.lengthComputable) {
+        onProgress(Math.round((e.loaded / e.total) * 100));
+      }
+    };
+    // Body fully sent — pin to 100 so the UI can switch to the indeterminate
+    // "Reading with Claude…" state while the server works.
+    xhr.upload.onload = () => onProgress(100);
+    xhr.onload = () => {
+      let json: any = {};
+      try {
+        json = JSON.parse(xhr.responseText);
+      } catch {
+        /* non-JSON / empty response */
+      }
+      resolve({
+        ok: xhr.status >= 200 && xhr.status < 300,
+        status: xhr.status,
+        json,
+      });
+    };
+    xhr.onerror = () => reject(new Error('Network error during upload'));
+    xhr.ontimeout = () => reject(new Error('Upload timed out'));
+    xhr.send(JSON.stringify(body));
+  });
 }
 
 /* ─── Client-side image compression (port of V9 logic) ────────────────── */
