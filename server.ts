@@ -256,7 +256,14 @@ app.get('/api/saves', async (req, res) => {
           JOIN seasons se2 ON m2.season_id = se2.id
           JOIN tenures tt ON se2.tenure_id = tt.id
           WHERE tt.save_id = s.id
-        ) as last_match_at
+        ) as last_match_at,
+        (
+          SELECT se3.league_name FROM seasons se3
+          JOIN tenures tt3 ON se3.tenure_id = tt3.id
+          WHERE tt3.save_id = s.id AND se3.league_name IS NOT NULL
+          ORDER BY se3.created_at DESC, se3.id DESC
+          LIMIT 1
+        ) as league_name
       FROM saves s
       LEFT JOIN tenures t ON t.id = s.current_tenure_id
       ${includeArchived ? '' : 'WHERE COALESCE(s.is_archived, 0) = 0'}

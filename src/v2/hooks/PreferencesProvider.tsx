@@ -19,22 +19,66 @@ import * as React from 'react';
 
 export type Density = 'compact' | 'regular' | 'comfy';
 export type Pitch = 'off' | 'subtle' | 'bold';
+/** The user's match-ball choice. 'auto' derives it from the active save's
+ *  league; the rest force a specific league ball. */
+export type Ball =
+  | 'auto'
+  | 'premier-league'
+  | 'championship'
+  | 'la-liga'
+  | 'bundesliga'
+  | 'serie-a'
+  | 'ligue-1'
+  | 'ligat-haal';
+/** Concrete ball ids (everything except 'auto') — also the data-ball values. */
+export type BallId = Exclude<Ball, 'auto'>;
 
 export type Preferences = {
   density: Density;
   pitch: Pitch;
   advanced: boolean;
+  ball: Ball;
 };
 
 const DENSITY_KEY = 'fm-v10-density';
 const PITCH_KEY = 'fm-v10-pitch';
 const ADVANCED_KEY = 'fm-v10-advanced';
+const BALL_KEY = 'fm-v10-ball';
 
 export const PREFERENCE_DEFAULTS: Preferences = {
   density: 'regular',
   pitch: 'bold',
   advanced: true,
+  ball: 'auto',
 };
+
+const BALL_VALUES: readonly Ball[] = [
+  'auto',
+  'premier-league',
+  'championship',
+  'la-liga',
+  'bundesliga',
+  'serie-a',
+  'ligue-1',
+  'ligat-haal',
+];
+
+/** Exact FM league_name → ball id. Names match src/leagues.ts. */
+const LEAGUE_TO_BALL: Record<string, BallId> = {
+  'Premier League': 'premier-league',
+  'EFL Championship': 'championship',
+  'La Liga': 'la-liga',
+  'Bundesliga': 'bundesliga',
+  'Serie A': 'serie-a',
+  'Ligue 1': 'ligue-1',
+  "Ligat Ha'Al": 'ligat-haal',
+};
+
+/** Map a save's league to its ball, or null when we have no dedicated ball. */
+export function leagueToBall(leagueName: string | null | undefined): BallId | null {
+  if (!leagueName) return null;
+  return LEAGUE_TO_BALL[leagueName] ?? null;
+}
 
 function readDensity(): Density {
   try {
@@ -67,7 +111,19 @@ function readAdvanced(): boolean {
   return PREFERENCE_DEFAULTS.advanced;
 }
 
-function writeAttributes(prefs: Preferences): void {
+function readBall(): Ball {
+  try {
+    const v = localStorage.getItem(BALL_KEY);
+    if (v && (BALL_VALUES as readonly string[]).includes(v)) return v as Ball;
+  } catch {
+    /* ignore */
+  }
+  return PREFERENCE_DEFAULTS.ball;
+}
+
+// data-ball is intentionally NOT written here — it's resolved separately by
+// BallController (auto needs the active save's league, unknown at boot).
+function writeAttributes(prefs: Pick<Preferences, 'density' | 'pitch' | 'advanced'>): void {
   if (typeof document === 'undefined') return;
   const root = document.documentElement;
   root.setAttribute('data-density', prefs.density);
@@ -96,6 +152,7 @@ export function PreferencesProvider({ children }: { children: React.ReactNode })
     density: readDensity(),
     pitch: readPitch(),
     advanced: readAdvanced(),
+    ball: readBall(),
   }));
 
   // Keep <html> data-* attributes in sync with state on every change.
@@ -110,7 +167,13 @@ export function PreferencesProvider({ children }: { children: React.ReactNode })
         const next = { ...prev, [key]: value };
         try {
           const storageKey =
-            key === 'density' ? DENSITY_KEY : key === 'pitch' ? PITCH_KEY : ADVANCED_KEY;
+            key === 'density'
+              ? DENSITY_KEY
+              : key === 'pitch'
+                ? PITCH_KEY
+                : key === 'ball'
+                  ? BALL_KEY
+                  : ADVANCED_KEY;
           localStorage.setItem(storageKey, String(value));
         } catch {
           /* private mode */
@@ -139,4 +202,25 @@ export function usePreferences(): Ctx {
     return { ...PREFERENCE_DEFAULTS, setPref: () => {} };
   }
   return ctx;
+}
+
+/* ──────────────────────────────────────────────────────────────────────────
+   BallController — resolves the effective match ball and writes it to the
+   `data-ball` attribute on <html>, which the CSS keys off to paint the right
+   ball. With ball='auto' it derives from the active save's league; otherwise
+   it forces the chosen league ball. Rendered (returns null) inside the
+   provider, fed the active save's league_name from AppV2.
+
+   Not folded into applyStoredPreferences() at boot because 'auto' needs the
+   save's league, which only loads after the initial paint.
+   ────────────────────────────────────────────────────────────────────── */
+export function BallController({ leagueName }: { leagueName: string | null }) {
+  const { ball } = usePreferences();
+  React.useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const effective: BallId | 'default' =
+      ball === 'auto' ? (leagueToBall(leagueName) ?? 'default') : ball;
+    document.documentElement.setAttribute('data-ball', effective);
+  }, [ball, leagueName]);
+  return null;
 }
