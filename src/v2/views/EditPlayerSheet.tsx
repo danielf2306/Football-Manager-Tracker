@@ -75,6 +75,9 @@ export type EditPlayerSheetProps = {
    *  refetch stats + close downstream sheets if the player was merged. */
   onUpdated: (result: {
     merged?: boolean;
+    /** The player was permanently deleted — parents should close any
+     *  downstream sheet pointing at them. */
+    deleted?: boolean;
     /** Final player id (target of merge, or original id for non-merge updates). */
     targetId?: number;
     /** New canonical name after the update — drives the parent's sheet title. */
@@ -180,6 +183,8 @@ export function EditPlayerSheet({
   const [resetGoalsOpen, setResetGoalsOpen] = React.useState(false);
   const [resetAssistsOpen, setResetAssistsOpen] = React.useState(false);
   const [resetting, setResetting] = React.useState(false);
+  const [deleteOpen, setDeleteOpen] = React.useState(false);
+  const [deleting, setDeleting] = React.useState(false);
   // Transfer ledger
   const [transfers, setTransfers] = React.useState<Transfer[]>([]);
   const [knownClubs, setKnownClubs] = React.useState<string[]>([]);
@@ -493,6 +498,26 @@ export function EditPlayerSheet({
       showToast({ tone: 'error', message: e.message || 'Reset failed' });
     } finally {
       setResetting(false);
+    }
+  };
+
+  const confirmDelete = async () => {
+    if (!player || deleting) return;
+    setDeleting(true);
+    try {
+      const res = await fetch(`/api/players/${player.id}`, { method: 'DELETE' });
+      if (!res.ok) {
+        const j = await res.json().catch(() => ({}));
+        throw new Error(j.error || `HTTP ${res.status}`);
+      }
+      showToast({ tone: 'success', message: `${player.name} deleted` });
+      setDeleteOpen(false);
+      onUpdated({ deleted: true, targetId: player.id, name: player.name });
+      onClose();
+    } catch (e: any) {
+      showToast({ tone: 'error', message: e.message || 'Delete failed' });
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -982,6 +1007,22 @@ export function EditPlayerSheet({
               )}
             </section>
 
+            <section className="space-y-2 pt-2 border-t border-[#1f2030]">
+              <LabelTiny>Danger zone</LabelTiny>
+              <button
+                type="button"
+                onClick={() => setDeleteOpen(true)}
+                disabled={deleting}
+                className="w-full px-3 py-2.5 rounded-md bg-rose-500/10 border border-rose-500/40 text-sm font-semibold text-rose-300 hover:bg-rose-500/20 disabled:opacity-50"
+              >
+                Delete player
+              </button>
+              <p className="text-[10px] text-[color:var(--ink-3)]">
+                Permanently removes this player and all their stats, transfers and
+                Hall-of-Fame entries. Match scores are unaffected. Cannot be undone.
+              </p>
+            </section>
+
             {error && (
               <p className="text-xs text-[color:var(--neg)] bg-rose-500/10 border border-rose-500/30 rounded-md px-3 py-2">
                 {error}
@@ -1011,6 +1052,17 @@ export function EditPlayerSheet({
         title={`Reset ${player?.name ?? 'player'}'s assists?`}
         description={`Every assist this player recorded in ${activeSeasonName ?? 'the active season'} is wiped. Cannot be undone.`}
         confirmLabel={resetting ? 'Resetting…' : 'Reset assists'}
+      />
+
+      <ConfirmDialog
+        open={deleteOpen}
+        onClose={() => setDeleteOpen(false)}
+        onConfirm={confirmDelete}
+        tone="destructive"
+        icon="🗑️"
+        title={`Delete ${player?.name ?? 'player'}?`}
+        description="Permanently removes this player along with every stat, transfer and Hall-of-Fame entry. Match scores stay intact. This cannot be undone."
+        confirmLabel={deleting ? 'Deleting…' : 'Delete player'}
       />
 
       {conflict && (
