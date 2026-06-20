@@ -5349,11 +5349,11 @@ app.post('/api/upload-stats', async (req, res) => {
   if (!seasonId) return res.status(400).json({ error: 'seasonId is required' });
   if (!cachedMatchesData && !text && (!images || images.length === 0)) return res.status(400).json({ error: 'text or images are required' });
 
-  // Get the season's team name for better Claude prompting
-  const season = await db.get('SELECT * FROM seasons WHERE id = ?', seasonId) as any;
-  const teamName = season?.team_name || 'the managed team';
-
   try {
+    // Get the season's team name for better Claude prompting
+    const season = await db.get('SELECT * FROM seasons WHERE id = ?', seasonId) as any;
+    const teamName = season?.team_name || 'the managed team';
+
     const contentParts: Anthropic.MessageParam['content'] = [];
 
     // Get existing player names from DB for this season to help Claude identify the right team
@@ -9267,8 +9267,10 @@ app.post('/api/import', async (req, res) => {
       await tx.run('DELETE FROM players');
       await tx.run('DELETE FROM seasons');
 
-      // Reset autoincrement counters
-      await tx.run("DELETE FROM sqlite_sequence WHERE name IN ('seasons','players','matches','match_player_stats','match_goals','season_competitions','season_trophies')");
+      // Reset autoincrement counters (SQLite only)
+      if (!db.isPg) {
+        await tx.run("DELETE FROM sqlite_sequence WHERE name IN ('seasons','players','matches','match_player_stats','match_goals','season_competitions','season_trophies')");
+      }
 
       // Insert seasons
       if (data.seasons?.length) {
@@ -9292,13 +9294,14 @@ app.post('/api/import', async (req, res) => {
           await tx.run(`INSERT INTO matches (id, season_id, created_at, opponent, competition, goals_for, goals_against,
             possession, xg, oppda, shot_conversion, match_date, shots_on_target, total_shots, penalties_won, penalties_scored,
             corners, fouls, crosses_completed, crosses_total, clear_cut_chances, pass_accuracy, woodwork, final_third_passes,
-            offsides, own_goals, venue, opponent_manager, opponent_formation) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            offsides, own_goals, venue, opponent_manager, opponent_formation, has_advanced_stats, stadium) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
             m.id, m.season_id, m.created_at, m.opponent, normalizeCompetition(m.competition),
             m.goals_for || 0, m.goals_against || 0, m.possession || 0, m.xg || 0, m.oppda || 0, m.shot_conversion || 0,
             m.match_date || null, m.shots_on_target || 0, m.total_shots || 0, m.penalties_won || 0, m.penalties_scored || 0,
             m.corners || 0, m.fouls || 0, m.crosses_completed || 0, m.crosses_total || 0, m.clear_cut_chances || 0,
             m.pass_accuracy || 0, m.woodwork || 0, m.final_third_passes || 0, m.offsides || 0, m.own_goals || 0,
-            normalizeVenue(m.venue || 'home'), m.opponent_manager || null, m.opponent_formation || null);
+            normalizeVenue(m.venue || 'home'), m.opponent_manager || null, m.opponent_formation || null,
+            m.has_advanced_stats !== undefined ? (m.has_advanced_stats ? 1 : 0) : 1, m.stadium || null);
         }
       }
 
@@ -9948,13 +9951,14 @@ app.post('/api/migrate-to-pg', async (req, res) => {
       for (const mg of batch) {
         const newMatchId = idMap.matches[mg.match_id] || mg.match_id;
         const newPlayerId = mg.player_id ? (idMap.players[mg.player_id] || mg.player_id) : null;
-        const params = [newMatchId, newPlayerId, mg.minute || null, mg.is_own_goal || 0, mg.is_penalty || 0, mg.og_player_name || null];
+        const newAssistPlayerId = mg.assist_player_id ? (idMap.players[mg.assist_player_id] || mg.assist_player_id) : null;
+        const params = [newMatchId, newPlayerId, mg.minute || null, mg.is_own_goal || 0, mg.is_penalty || 0, mg.og_player_name || null, newAssistPlayerId];
         const ph = params.map(() => `$${++paramIdx}`);
         placeholders.push(`(${ph.join(', ')})`);
         values.push(...params);
       }
       await client.query(
-        `INSERT INTO match_goals (match_id, player_id, minute, is_own_goal, is_penalty, og_player_name) VALUES ${placeholders.join(', ')}`,
+        `INSERT INTO match_goals (match_id, player_id, minute, is_own_goal, is_penalty, og_player_name, assist_player_id) VALUES ${placeholders.join(', ')}`,
         values
       );
     }

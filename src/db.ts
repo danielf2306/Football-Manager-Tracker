@@ -1531,7 +1531,7 @@ async function initSqliteDb(): Promise<Db> {
     for (const col of columns) {
       if (!existingNames.has(col)) {
         console.warn(`[db] Missing column "${col}" in table "${table}" — attempting re-migration`);
-        const migration = SQLITE_MIGRATIONS.find(m => m.label === col);
+        const migration = SQLITE_MIGRATIONS.find(m => m.label === col && m.sql.toLowerCase().includes(`alter table ${table} `));
         if (migration) {
           try {
             sqliteDb.prepare(migration.sql).run();
@@ -1942,7 +1942,7 @@ async function runDataMigrations(db: Db): Promise<void> {
       await db.run('UPDATE seasons SET league_name = ? WHERE league_name = ?', to, from);
     } catch (e: any) { /* ignore */ }
     try {
-      await db.run('UPDATE league_table_snapshots SET competition = ? WHERE competition = ?', to, from);
+      // Note: league_table_snapshots has no competition column — skip
     } catch (e: any) { /* ignore */ }
     try {
       await db.run('UPDATE OR IGNORE season_league_qualifications SET competition = ? WHERE competition = ?', to, from);

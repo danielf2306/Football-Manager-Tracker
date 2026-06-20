@@ -444,7 +444,7 @@ const TEAM_SHORT_NAMES: Record<string, string> = {
   'Hapoel Haifa': 'HHFC', 'Bnei Yehuda': 'BYFC', 'Maccabi Netanya': 'MNFC',
   'Liverpool': 'LFC', 'Manchester United': 'MUFC', 'Manchester City': 'MCFC',
   'Arsenal': 'AFC', 'Chelsea': 'CFC', 'Tottenham': 'THFC',
-  'Real Madrid': 'RMCF', 'Barcelona': 'FCB', 'Bayern Munich': 'FCB',
+  'Real Madrid': 'RMCF', 'Barcelona': 'FCB', 'Bayern Munich': 'BAY',
   'Juventus': 'JUVE', 'Paris Saint-Germain': 'PSG', 'Inter Milan': 'INTER',
   'AC Milan': 'ACM', 'Napoli': 'SSC', 'Borussia Dortmund': 'BVB',
 };
@@ -2682,13 +2682,16 @@ export default function App() {
   };
 
   const toggleCompareSelection = (saveId: number) => {
+    const isRemoving = compareSelection.includes(saveId);
     setCompareSelection(prev => {
       if (prev.includes(saveId)) return prev.filter(id => id !== saveId);
       if (prev.length >= 4) return prev;
       return [...prev, saveId];
     });
-    fetchCompareStats(saveId);
-    fetchCompareSummary(saveId);
+    if (!isRemoving) {
+      fetchCompareStats(saveId);
+      fetchCompareSummary(saveId);
+    }
   };
 
   const switchClub = async () => {
@@ -3789,8 +3792,9 @@ export default function App() {
   };
 
   const compressImageFile = (file: File): Promise<string> => {
-    return new Promise<string>((resolve) => {
+    return new Promise<string>((resolve, reject) => {
       const reader = new FileReader();
+      reader.onerror = () => reject(reader.error);
       reader.onloadend = () => {
         const img = new window.Image();
         img.onload = () => {
