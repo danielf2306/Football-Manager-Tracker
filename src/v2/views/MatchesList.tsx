@@ -247,7 +247,7 @@ function formatDate(iso: string): string {
   return `${m[3]}/${m[2]}/${m[1].slice(2)}`;
 }
 
-function FabStack({
+export function FabStack({
   onUpload,
   onAddManually,
 }: {
