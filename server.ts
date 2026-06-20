@@ -5467,7 +5467,7 @@ app.post('/api/upload-stats', async (req, res) => {
 
       D) MATCH EVENTS PANEL (FM26):
          - Each goal row shows the scorer and the assister with the minute; the minute may appear at the START or the END of the row (e.g., "4' L. Abada J. James" or "B. Johnson B. El Khannouss 20'").
-         - Scorer/assister sides follow the SAME home/away rule used elsewhere: HOME (your team on the left) → scorer on the LEFT, assister on the RIGHT; AWAY (your team on the right) → scorer on the RIGHT, assister on the LEFT. Only extract YOUR team's goals.
+         - The goal/ball icon sits next to the SCORER: take the player name CLOSEST to the goal icon as the scorer and the OTHER name as the assister. This is IDENTICAL for home and away — no mirroring needed. As a cross-check this means HOME (your team on the left, icon on the left) → scorer LEFT / assister RIGHT, and AWAY (your team on the right, icon on the right) → scorer RIGHT / assister LEFT. Only extract YOUR team's goals.
       ============================================================
       ${knownPlayersHint}
 
@@ -5633,10 +5633,11 @@ app.post('/api/upload-stats', async (req, res) => {
              → Extract as goal_event with is_penalty=true AND is_penalty_missed=true. Does NOT count as a goal.
           Rules:
           - Each event = ONE goal_event entry. If a player scored twice, add two entries.
-          - OWN GOALS: ONLY mark a goal as is_own_goal=true if you see the EXPLICIT text "o.g." or "o.g" next to a player's name in the match events timeline. This means one of YOUR players accidentally scored into their own net. The player_name should be YOUR player who scored the own goal. IMPORTANT: Regular goals scored by opponent players are NOT own goals — do NOT extract opponent goals at all. Only extract goals scored by YOUR team's players (and own goals explicitly marked with "o.g.").
-          - ASSISTS IN GOAL EVENTS: In the match events timeline, each goal event may show TWO player names — the SCORER and the ASSISTER.
-            * HOME matches (your team on the LEFT): The scorer name appears on the LEFT side, the assister name on the RIGHT side.
-            * AWAY matches (your team on the RIGHT): The scorer name appears on the RIGHT side, the assister name on the LEFT side.
+          - OWN GOALS: ONLY mark a goal as is_own_goal=true if you see the EXPLICIT text "o.g." or "o.g" next to a player's name in the match events timeline. This is a goal credited to YOUR team because an OPPONENT player put the ball into their own net (it counts toward goals_for). The player_name should be that OPPONENT player who scored the own goal. IMPORTANT: Regular goals scored by opponent players are NOT own goals — do NOT extract opponent goals at all. Only extract goals scored by YOUR team's players (and own goals explicitly marked with "o.g.").
+          - ASSISTS IN GOAL EVENTS: In the match events timeline, each goal event shows a goal/ball icon plus up to TWO player names — the SCORER and the ASSISTER.
+            * *** THE GOAL ICON IS YOUR ANCHOR — USE THIS FIRST. *** The goal/ball icon sits on the side of the team that scored, immediately NEXT TO THE SCORER. So the SCORER is the player name CLOSEST to the goal icon, and the ASSISTER is the OTHER name (farther from the icon). This ONE rule is identical for home and away — do NOT mentally mirror anything: just find the icon and take the name adjacent to it as the scorer.
+            * Left/right cross-check (it must AGREE with the icon rule above): HOME (your team on the LEFT, icon on the left) → scorer = LEFT name, assister = RIGHT name. AWAY (your team on the RIGHT, icon on the right) → scorer = RIGHT name, assister = LEFT name.
+            * MANDATORY VERIFY against the ratings panel: the name you picked as SCORER MUST have Gls ≥ 1. If your chosen scorer shows 0 goals while the OTHER name in the row has the goal, you assigned it backwards — SWAP scorer and assister for that event.
             * The goal event timeline shows BOTH teams' goals. ONLY extract goals scored by YOUR team ("${teamName}"). Skip all goals scored by the opponent.
             * If you can identify the assister for a goal, set assist_player_name to that player's SURNAME ONLY (no first-name initial).
             * The assist_player_name MUST be one of YOUR team's players (not an opponent).
@@ -5729,7 +5730,7 @@ app.post('/api/upload-stats', async (req, res) => {
           items: {
             type: 'object' as const,
             properties: {
-              player_name: { type: 'string' as const, description: "Scorer's name" },
+              player_name: { type: 'string' as const, description: "Scorer's name = the player whose name is CLOSEST to the goal/ball icon in the timeline (the icon sits next to the scorer, regardless of home/away). The other name in the event is the assister, not the scorer." },
               assist_player_name: { type: 'string' as const, description: "Assister's name (the player who provided the final pass before the goal). Only include if visible in the match events timeline. Must be one of YOUR team's players." },
               minute: { type: 'integer' as const, description: 'Minute the goal was scored' },
               is_own_goal: { type: 'boolean' as const, description: 'True if this goal is an own goal (marked with "o.g." next to the player name in the timeline). The player_name should be the OPPONENT player who scored the own goal. False for regular goals.' },
