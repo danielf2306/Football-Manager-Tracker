@@ -473,21 +473,39 @@ html[data-pitch='off'] { --pitch-op: 0; }
 .fmx-app::after {
   content: '';
   position: fixed;
-  bottom: 11%;
-  left: -44px;
-  width: 22px;
-  height: 22px;
+  bottom: 8%;
+  left: -52px;
+  width: 30px;
+  height: 30px;
   border-radius: 999px;
-  /* Above page content so it's actually visible rolling across, but below the
-     nav (z-30) and sheets (z-50) so it never covers chrome. pointer-events
-     none keeps it purely decorative. */
-  z-index: 20;
+  /* Sits BEHIND the content cards (below categories) so it never covers
+     anything — it peeks through the page background / gutters. Above the
+     .fmx-app background thanks to the root's isolation. */
+  z-index: -1;
   pointer-events: none;
-  opacity: calc(var(--pitch-op, 1) * 0.5);
-  background: radial-gradient(circle at 35% 30%, #ffffff, #c8ccd6 55%, #9298a6);
+  opacity: calc(var(--pitch-op, 1) * 0.85);
+  /* Top layer = the league ball photo (set per data-ball below); bottom layer
+     = a generic ball as a fallback when the image is missing/unknown league.
+     The photo is zoomed slightly + circle-clipped so the product-shot frame
+     reads as a round ball. */
+  background-image: var(--fmx-ball-img, none),
+    radial-gradient(circle at 35% 30%, #ffffff, #c8ccd6 55%, #9298a6);
+  background-size: 132%, cover;
+  background-position: center, center;
+  background-repeat: no-repeat, no-repeat;
   box-shadow: 0 2px 12px rgba(0, 0, 0, 0.45);
   animation: fmx-pitch-roll 26s linear infinite;
 }
+/* League ball artwork — files live in public/balls/. data-ball is set on
+   <html> by BallController (auto-derived from the save's league, or forced
+   from Settings). Unknown leagues fall through to the gradient fallback. */
+html[data-ball='premier-league'] .fmx-app::after { --fmx-ball-img: url('/balls/premier-league.jpg'); }
+html[data-ball='championship'] .fmx-app::after { --fmx-ball-img: url('/balls/championship.jpg'); }
+html[data-ball='la-liga'] .fmx-app::after { --fmx-ball-img: url('/balls/la-liga.webp'); }
+html[data-ball='bundesliga'] .fmx-app::after { --fmx-ball-img: url('/balls/bundesliga.jpg'); }
+html[data-ball='serie-a'] .fmx-app::after { --fmx-ball-img: url('/balls/serie-a.jpg'); }
+html[data-ball='ligue-1'] .fmx-app::after { --fmx-ball-img: url('/balls/ligue-1.jpg'); }
+html[data-ball='ligat-haal'] .fmx-app::after { --fmx-ball-img: url('/balls/ligat-haal.jpg'); }
 html[data-pitch='off'] .fmx-app::after { display: none; }
 
 @keyframes fmx-pitch-roll {

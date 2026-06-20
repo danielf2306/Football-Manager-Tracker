@@ -17,6 +17,8 @@ export type Save = {
   is_archived: 0 | 1;
   created_at: string;
   last_match_at: string | null;
+  /** League of the save's latest season — drives the auto match-ball. */
+  league_name?: string | null;
 };
 
 export type Season = {

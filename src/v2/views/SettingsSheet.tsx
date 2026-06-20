@@ -6,7 +6,7 @@ import {
   SheetCloseButton,
 } from '@/src/components/ui/Sheet';
 import { LabelTiny } from '@/src/components/ui/LabelTiny';
-import { usePreferences, type Density, type Pitch } from '../hooks/PreferencesProvider';
+import { usePreferences, type Density, type Pitch, type Ball } from '../hooks/PreferencesProvider';
 
 /* ──────────────────────────────────────────────────────────────────────────
    SettingsSheet — app-wide preferences and maintenance actions for V10.
@@ -56,7 +56,7 @@ export function SettingsSheet({
 }: SettingsSheetProps) {
   const [theme, setTheme] = React.useState<Theme>(() => readTheme());
   const [cleared, setCleared] = React.useState(false);
-  const { density, pitch, advanced, setPref } = usePreferences();
+  const { density, pitch, advanced, ball, setPref } = usePreferences();
 
   React.useEffect(() => {
     if (!open) setCleared(false);
@@ -151,6 +151,25 @@ export function SettingsSheet({
         </section>
 
         <section>
+          <LabelTiny className="mb-2">Match ball</LabelTiny>
+          <div className="grid grid-cols-2 gap-2">
+            {BALL_OPTIONS.map(([value, label]) => (
+              <BallOption
+                key={value}
+                value={value}
+                label={label}
+                active={ball === value}
+                onClick={() => setPref('ball', value)}
+              />
+            ))}
+          </div>
+          <p className="text-[10px] text-[color:var(--ink-3)] mt-2">
+            Auto picks the ball for the active save's league. Shown rolling in the
+            pitch backdrop (turn it off above to hide).
+          </p>
+        </section>
+
+        <section>
           <LabelTiny className="mb-2">Data</LabelTiny>
           <div className="rounded-lg bg-[#0a0a15] border border-[#1f2030] p-3 flex items-center justify-between gap-3">
             <div className="min-w-0">
@@ -234,6 +253,70 @@ export function SettingsSheet({
         </section>
       </div>
     </Sheet>
+  );
+}
+
+const BALL_OPTIONS: [Ball, string][] = [
+  ['auto', 'Auto (by league)'],
+  ['premier-league', 'Premier League'],
+  ['championship', 'Championship'],
+  ['la-liga', 'La Liga'],
+  ['bundesliga', 'Bundesliga'],
+  ['serie-a', 'Serie A'],
+  ['ligue-1', 'Ligue 1'],
+  ['ligat-haal', "Ligat Ha'Al"],
+];
+
+// Preview image for each ball (matches the files in public/balls/).
+const BALL_PREVIEW: Partial<Record<Ball, string>> = {
+  'premier-league': '/balls/premier-league.jpg',
+  'championship': '/balls/championship.jpg',
+  'la-liga': '/balls/la-liga.webp',
+  'bundesliga': '/balls/bundesliga.jpg',
+  'serie-a': '/balls/serie-a.jpg',
+  'ligue-1': '/balls/ligue-1.jpg',
+  'ligat-haal': '/balls/ligat-haal.jpg',
+};
+
+function BallOption({
+  value,
+  label,
+  active,
+  onClick,
+}: {
+  value: Ball;
+  label: string;
+  active: boolean;
+  onClick: () => void;
+  key?: React.Key;
+}) {
+  const preview = BALL_PREVIEW[value];
+  return (
+    <button
+      type="button"
+      aria-pressed={active}
+      onClick={onClick}
+      className={
+        'flex items-center gap-2 px-2.5 py-2 rounded-lg border text-left transition-colors ' +
+        (active
+          ? 'team-bg-soft team-text team-border'
+          : 'bg-[#0a0a15] border-[#1f2030] text-[color:var(--ink-2)] hover:text-[color:var(--ink)] hover:border-[#2a2a3a]')
+      }
+    >
+      <span
+        aria-hidden="true"
+        className="shrink-0 w-6 h-6 rounded-full border border-[#1f2030] bg-center bg-no-repeat"
+        style={
+          preview
+            ? { backgroundImage: `url('${preview}')`, backgroundSize: '132%' }
+            : {
+                background:
+                  'radial-gradient(circle at 35% 30%, #ffffff, #c8ccd6 55%, #9298a6)',
+              }
+        }
+      />
+      <span className="text-[12.5px] font-semibold truncate">{label}</span>
+    </button>
   );
 }
 
