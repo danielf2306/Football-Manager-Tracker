@@ -2,6 +2,7 @@ import * as React from 'react';
 import { KpiTile } from '@/src/components/ui/KpiTile';
 import { LabelTiny } from '@/src/components/ui/LabelTiny';
 import { EmptyState } from '@/src/components/ui/EmptyState';
+import { clubAccent } from '../lib/clubColor';
 import { useFetch } from '../hooks/useFetch';
 import {
   AdvancedStatPerSeasonSheet,
@@ -834,7 +835,7 @@ function BigTile({
       tabIndex={onClick ? 0 : undefined}
       onClick={onClick}
       onKeyDown={onClick ? (e) => (e.key === 'Enter' ? onClick() : undefined) : undefined}
-      className={onClick ? 'cursor-pointer hover:border-[#2a2a3a] transition-colors' : ''}
+      className={onClick ? 'cursor-pointer hover:border-[color:var(--accent)] transition-colors' : ''}
     >
       {inner}
     </KpiTile>
@@ -879,7 +880,7 @@ function SmallTile({
       onKeyDown={onClick ? (e) => (e.key === 'Enter' ? onClick() : undefined) : undefined}
       className={
         'text-center !p-2 ' +
-        (onClick ? 'cursor-pointer hover:border-[#2a2a3a] transition-colors' : '')
+        (onClick ? 'cursor-pointer hover:border-[color:var(--accent)] transition-colors' : '')
       }
     >
       {inner}
@@ -1287,7 +1288,12 @@ function CareerBogeyTeamsSection({
                 className="w-full flex items-center justify-between gap-3 px-3 py-2.5 text-left hover:bg-white/[0.02] transition-colors disabled:cursor-default"
               >
                 <div className="min-w-0">
-                  <p className="text-sm text-[color:var(--ink)] truncate">{r.opponent}</p>
+                  <p
+                    className="fmx-club-name text-sm font-semibold truncate"
+                    style={{ ['--club-h' as never]: clubAccent(r.opponent).h, ['--club-s' as never]: clubAccent(r.opponent).s }}
+                  >
+                    {r.opponent}
+                  </p>
                   <p className="text-[10px] text-[color:var(--ink-3)] tabular-nums">
                     {r.wins}-{r.draws}-{r.losses} in {r.played}
                   </p>
@@ -1344,7 +1350,7 @@ function TrophyCabinet({
         </p>
       </div>
       <KpiTile noPadding className="overflow-hidden">
-        <ul className="divide-y divide-[#1f2030]">
+        <ul className="divide-y divide-[color:var(--line)]">
           {rows.map((row) => {
             const inner = (
               <>
@@ -1419,7 +1425,7 @@ function PlayerSearch({
   return (
     <section>
       <LabelTiny className="mb-2">Search players</LabelTiny>
-      <div className="bg-[#0c0c14] border border-[#1f2030] rounded-xl px-3 py-2 flex items-center gap-2">
+      <div className="bg-[color:var(--surface-2)] border border-[color:var(--line)] rounded-xl px-3 py-2 flex items-center gap-2">
         <span className="text-[color:var(--ink-3)] text-sm" aria-hidden="true">⌕</span>
         <input
           type="search"
@@ -1440,7 +1446,7 @@ function PlayerSearch({
               No players match "{trimmed}".
             </p>
           ) : (
-            <ul className="divide-y divide-[#1f2030]">
+            <ul className="divide-y divide-[color:var(--line)]">
               {data.players.slice(0, 8).map((p) => (
                 <li key={p.id}>
                   <button
@@ -1448,7 +1454,7 @@ function PlayerSearch({
                     onClick={() => onSelect?.(p.name)}
                     className="w-full flex items-center gap-3 px-3 py-2 text-left hover:bg-white/[0.02] transition-colors"
                   >
-                    <span className="shrink-0 w-[22px] h-[22px] rounded-[5px] flex items-center justify-center text-[9px] font-bold bg-[#1f2030] text-[color:var(--ink-2)]">
+                    <span className="shrink-0 w-[22px] h-[22px] rounded-[5px] flex items-center justify-center text-[9px] font-bold bg-[color:var(--surface-3)] text-[color:var(--ink-2)]">
                       {p.position ?? '–'}
                     </span>
                     <div className="flex-1 min-w-0">
@@ -1535,7 +1541,7 @@ function LeaguePpmSection({
         {showAll ? 'All seasons · chronological' : 'Best 2 seasons'}
       </p>
       <KpiTile noPadding className="overflow-hidden">
-        <ul className="divide-y divide-[#1f2030]">
+        <ul className="divide-y divide-[color:var(--line)]">
           {visibleSeasons.map((s) => (
             <PpmRowItem
               key={s.season_id}
@@ -1549,7 +1555,7 @@ function LeaguePpmSection({
           <button
             type="button"
             onClick={() => setShowAll((v) => !v)}
-            className="w-full px-3 py-2.5 border-t border-[#1f2030] text-[10px] uppercase tracking-widest font-semibold text-[color:var(--ink-3)] hover:text-[color:var(--ink)]"
+            className="w-full px-3 py-2.5 border-t border-[color:var(--line)] text-[10px] uppercase tracking-widest font-semibold text-[color:var(--ink-3)] hover:text-[color:var(--ink)]"
           >
             {showAll
               ? 'Show best 2 only'
@@ -1582,7 +1588,7 @@ function PpmStat({
       onKeyDown={onClick ? (e) => (e.key === 'Enter' ? onClick() : undefined) : undefined}
       className={
         'text-center !p-2 ' +
-        (onClick ? 'cursor-pointer hover:border-[#2a2a3a] transition-colors' : '')
+        (onClick ? 'cursor-pointer hover:border-[color:var(--accent)] transition-colors' : '')
       }
     >
       <p className="text-[9px] text-[color:var(--ink-3)] uppercase tracking-widest">{label}</p>
@@ -1680,7 +1686,7 @@ function ByCompetitionSection({
         </p>
       </div>
       <KpiTile noPadding className="overflow-hidden">
-        <ul className="divide-y divide-[#1f2030]">
+        <ul className="divide-y divide-[color:var(--line)]">
           {rows.map((row) =>
             onTap ? (
               <li key={row.competition}>
@@ -1784,7 +1790,7 @@ function StreaksSection({
         <p className="text-[10px] text-[color:var(--ink-3)]">current · best</p>
       </div>
       <KpiTile noPadding className="overflow-hidden">
-        <ul className="divide-y divide-[#1f2030]">
+        <ul className="divide-y divide-[color:var(--line)]">
           {visible.map((row) => {
             // Player-scoring streak doesn't ship with a per-match list yet
             // (it's a player aggregate, not a team streak), so the row is
@@ -1850,7 +1856,7 @@ function StreaksSection({
           <button
             type="button"
             onClick={() => setExpanded((v) => !v)}
-            className="w-full px-3 py-2.5 border-t border-[#1f2030] text-[10px] uppercase tracking-widest font-semibold text-[color:var(--ink-3)] hover:text-[color:var(--ink)]"
+            className="w-full px-3 py-2.5 border-t border-[color:var(--line)] text-[10px] uppercase tracking-widest font-semibold text-[color:var(--ink-3)] hover:text-[color:var(--ink)]"
           >
             {expanded ? 'Show less' : `Show ${hiddenCount} more ▾`}
           </button>
@@ -1903,7 +1909,7 @@ function LeaderboardsSection({
         </KpiTile>
       ) : (
         <KpiTile noPadding className="overflow-hidden">
-          <ul className="divide-y divide-[#1f2030]">
+          <ul className="divide-y divide-[color:var(--line)]">
             {rows.slice(0, 10).map((p, i) => (
               <LeaderboardItem
                 key={p.id}
@@ -1916,7 +1922,7 @@ function LeaderboardsSection({
             ))}
           </ul>
           {rows.length > 10 && (
-            <p className="px-3 py-2.5 border-t border-[#1f2030] text-[10px] uppercase tracking-widest font-semibold text-[color:var(--ink-3)] text-center">
+            <p className="px-3 py-2.5 border-t border-[color:var(--line)] text-[10px] uppercase tracking-widest font-semibold text-[color:var(--ink-3)] text-center">
               + {rows.length - 10} more
             </p>
           )}
@@ -1951,7 +1957,7 @@ function LeaderboardTab({
         'shrink-0 px-3 py-1.5 rounded-md text-xs font-bold uppercase tracking-wider border transition-colors ' +
         (active
           ? 'team-bg-soft team-text team-border'
-          : 'bg-[#0a0a15] border-[#1f2030] text-[color:var(--ink-2)] hover:text-[color:var(--ink)] hover:border-[#2a2a3a]')
+          : 'bg-[color:var(--surface-2)] border-[color:var(--line)] text-[color:var(--ink-2)] hover:text-[color:var(--ink)] hover:border-[color:var(--accent)]')
       }
     >
       {label}
@@ -1980,7 +1986,7 @@ function LeaderboardItem({
         ? 'bg-slate-300/10 border-slate-300/30 text-slate-300'
         : rank === 3
           ? 'bg-orange-500/10 border-orange-500/30 text-orange-300'
-          : 'bg-[#1f2030] border-[#1f2030] text-[color:var(--ink-3)]';
+          : 'bg-[color:var(--surface-3)] border-[color:var(--line)] text-[color:var(--ink-3)]';
   return (
     <li>
       <button
@@ -2168,7 +2174,7 @@ function SeasonsListSection({
         </p>
       </div>
       <KpiTile noPadding className="overflow-hidden">
-        <ul className="divide-y divide-[#1f2030]">
+        <ul className="divide-y divide-[color:var(--line)]">
           {rows.map((s) => (
             <SeasonCard
               key={s.season_id}
@@ -2248,7 +2254,7 @@ function SeasonCard({
             .map((t) => (
               <span
                 key={`${t.competition}-${t.result}`}
-                className="text-[10px] px-1.5 py-0.5 rounded bg-[#0a0a15] border border-[#1f2030] text-[color:var(--ink-2)]"
+                className="text-[10px] px-1.5 py-0.5 rounded bg-[color:var(--surface-2)] border border-[color:var(--line)] text-[color:var(--ink-2)]"
               >
                 {t.competition}
               </span>
@@ -2294,7 +2300,7 @@ function RivalsSection({
         <p className="text-[10px] text-[color:var(--ink-3)]">min 3 matches</p>
       </div>
       <KpiTile noPadding className="overflow-hidden">
-        <ul className="divide-y divide-[#1f2030]">
+        <ul className="divide-y divide-[color:var(--line)]">
           {visible.map((r, i) => (
             <RivalItem
               key={r.opponent}
@@ -2308,7 +2314,7 @@ function RivalsSection({
           <button
             type="button"
             onClick={() => setShowAll((v) => !v)}
-            className="w-full px-3 py-2.5 border-t border-[#1f2030] text-[10px] uppercase tracking-widest font-semibold text-[color:var(--ink-3)] hover:text-[color:var(--ink)]"
+            className="w-full px-3 py-2.5 border-t border-[color:var(--line)] text-[10px] uppercase tracking-widest font-semibold text-[color:var(--ink-3)] hover:text-[color:var(--ink)]"
           >
             {showAll ? 'Show top 5 only' : `View all ${total} rivals ▾`}
           </button>
@@ -2328,13 +2334,17 @@ function RivalItem({
   onSelect?: (teamName: string) => void;
   key?: React.Key;
 }) {
+  const accent = clubAccent(row.opponent);
   const inner = (
     <>
       <div className="flex items-baseline gap-2">
         <span className="text-[11px] font-bold tabular-nums text-[color:var(--ink-3)] w-5 text-right">
           {rank}.
         </span>
-        <p className="flex-1 text-sm font-bold text-[color:var(--ink)] truncate">
+        <p
+          className="fmx-club-name flex-1 text-sm font-bold truncate"
+          style={{ ['--club-h' as never]: accent.h, ['--club-s' as never]: accent.s }}
+        >
           {row.opponent}
         </p>
         <span className="text-sm font-bold tabular-nums team-text">
@@ -2388,7 +2398,7 @@ function ClutchSection({
         <p className="text-[10px] text-[color:var(--ink-3)]">all time</p>
       </div>
       <KpiTile noPadding className="overflow-hidden">
-        <ul className="divide-y divide-[#1f2030]">
+        <ul className="divide-y divide-[color:var(--line)]">
           {visible.map((r, i) => (
             <li key={r.player_id}>
               <button
@@ -2422,7 +2432,7 @@ function ClutchSection({
           <button
             type="button"
             onClick={() => setShowAll((v) => !v)}
-            className="w-full px-3 py-2.5 border-t border-[#1f2030] text-[10px] uppercase tracking-widest font-semibold text-[color:var(--ink-3)] hover:text-[color:var(--ink)]"
+            className="w-full px-3 py-2.5 border-t border-[color:var(--line)] text-[10px] uppercase tracking-widest font-semibold text-[color:var(--ink-3)] hover:text-[color:var(--ink)]"
           >
             {showAll ? 'Show top 5 only' : `View all ${rows.length} ▾`}
           </button>
@@ -2448,7 +2458,7 @@ function PartnershipsSection({
         <p className="text-[10px] text-[color:var(--ink-3)]">min 4 goals</p>
       </div>
       <KpiTile noPadding className="overflow-hidden">
-        <ul className="divide-y divide-[#1f2030]">
+        <ul className="divide-y divide-[color:var(--line)]">
           {rows.slice(0, 8).map((r, i) => (
             <li
               key={`${r.assister}-${r.scorer}`}
@@ -2540,7 +2550,7 @@ function StadiumsSection({
         ))}
       </div>
       <KpiTile noPadding className="overflow-hidden">
-        <ul className="divide-y divide-[#1f2030]">
+        <ul className="divide-y divide-[color:var(--line)]">
           {visible.map((row) => {
             const inner = (
               <>
@@ -2581,7 +2591,7 @@ function StadiumsSection({
           <button
             type="button"
             onClick={() => setShowAll((v) => !v)}
-            className="w-full px-3 py-2.5 border-t border-[#1f2030] text-[10px] uppercase tracking-widest font-semibold text-[color:var(--ink-3)] hover:text-[color:var(--ink)]"
+            className="w-full px-3 py-2.5 border-t border-[color:var(--line)] text-[10px] uppercase tracking-widest font-semibold text-[color:var(--ink-3)] hover:text-[color:var(--ink)]"
           >
             {showAll
               ? 'Show top 5 only'
@@ -2615,7 +2625,7 @@ function StadiumFeatured({
       }
       style={{
         background:
-          'radial-gradient(circle at 80% 0%, var(--team-soft) 0%, transparent 60%), var(--bg-card, #0c0c14)',
+          'radial-gradient(circle at 80% 0%, var(--team-soft) 0%, transparent 60%), var(--bg-card, var(--surface))',
       }}
     >
       <div className="flex items-center gap-2 mb-2">
@@ -2664,7 +2674,7 @@ function StadiumCell({
   value: React.ReactNode;
 }) {
   return (
-    <div className="bg-[#0a0a15] border border-[#1f2030] rounded-lg px-3 py-2">
+    <div className="bg-[color:var(--surface-2)] border border-[color:var(--line)] rounded-lg px-3 py-2">
       <p className="text-[9px] text-[color:var(--ink-3)] uppercase tracking-widest font-semibold">
         {label}
       </p>
@@ -2691,7 +2701,7 @@ function StadiumSortChip({
         'shrink-0 px-2.5 py-1 rounded text-[10px] font-bold uppercase tracking-widest border ' +
         (active
           ? 'team-bg-soft team-text team-border'
-          : 'bg-[#0a0a15] border-[#1f2030] text-[color:var(--ink-3)] hover:text-[color:var(--ink)] hover:border-[#2a2a3a]')
+          : 'bg-[color:var(--surface-2)] border-[color:var(--line)] text-[color:var(--ink-3)] hover:text-[color:var(--ink)] hover:border-[color:var(--accent)]')
       }
     >
       {label}
