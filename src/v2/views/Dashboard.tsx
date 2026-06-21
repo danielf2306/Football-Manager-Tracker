@@ -5,6 +5,7 @@ import { ClubBadge } from '@/src/components/ui/ClubBadge';
 import { EmptyState } from '@/src/components/ui/EmptyState';
 import { ShirtNumber } from '@/src/components/ui/ShirtNumber';
 import { CountUp, Ring, GlowField, resultTint } from '../components/motion';
+import { clubAccent } from '../lib/clubColor';
 import type { Save } from '../types/api';
 import {
   LeagueTableSection,
@@ -373,6 +374,11 @@ function LastMatchHero({
   const awayName = match.venue === 'home' ? match.opponent : clubName ?? 'You';
   const homeScore = match.venue === 'home' ? match.goals_for : match.goals_against;
   const awayScore = match.venue === 'home' ? match.goals_against : match.goals_for;
+  // Tint the opponent's name with their club colour — same identity colouring
+  // as the matches list, so Home and Matches read consistently.
+  const accent = clubAccent(match.opponent);
+  const opponentSide: 'home' | 'away' = match.venue === 'home' ? 'away' : 'home';
+  const clubNameStyle = { ['--club-h' as never]: accent.h, ['--club-s' as never]: accent.s };
 
   return (
     <section className="mt-6" style={{ fontFamily: 'var(--font-sans)' }}>
@@ -404,7 +410,12 @@ function LastMatchHero({
         <GlowField tint={tint} />
         <div className="relative flex items-center justify-between gap-2">
           <div className="flex-1 min-w-0 text-right">
-            <p className="text-[13px] font-bold truncate" style={{ color: 'var(--ink)' }}>{homeName}</p>
+            <p
+              className={'text-[13px] font-bold truncate' + (opponentSide === 'home' ? ' fmx-club-name' : '')}
+              style={opponentSide === 'home' ? clubNameStyle : { color: 'var(--ink)' }}
+            >
+              {homeName}
+            </p>
             <p className="text-[10.5px] font-semibold" style={{ color: 'var(--ink-3)' }}>Home</p>
           </div>
           <div className="text-center shrink-0">
@@ -426,7 +437,12 @@ function LastMatchHero({
             </div>
           </div>
           <div className="flex-1 min-w-0">
-            <p className="text-[13px] font-bold truncate" style={{ color: 'var(--ink)' }}>{awayName}</p>
+            <p
+              className={'text-[13px] font-bold truncate' + (opponentSide === 'away' ? ' fmx-club-name' : '')}
+              style={opponentSide === 'away' ? clubNameStyle : { color: 'var(--ink)' }}
+            >
+              {awayName}
+            </p>
             <p className="text-[10.5px] font-semibold" style={{ color: 'var(--ink-3)' }}>Away</p>
           </div>
         </div>
@@ -751,7 +767,7 @@ function TopScorersSection({
     <section className="mt-6">
       <LabelTiny className="mb-2">Top scorers</LabelTiny>
       <KpiTile noPadding className="overflow-hidden">
-        <ul className="divide-y divide-[#1f2030]">
+        <ul className="divide-y divide-[color:var(--line)]">
           {top.map((p, i) => {
             const shirt = shirtByName[p.name];
             return (
@@ -760,7 +776,7 @@ function TopScorersSection({
                 {shirt != null ? (
                   <ShirtNumber number={shirt} size="sm" tone={i === 0 ? 'team' : 'muted'} />
                 ) : p.position ? (
-                  <span className="shrink-0 w-[22px] h-[22px] rounded-[5px] flex items-center justify-center text-[9px] font-bold bg-[#1f2030] text-[color:var(--ink-2)]">
+                  <span className="shrink-0 w-[22px] h-[22px] rounded-[5px] flex items-center justify-center text-[9px] font-bold bg-[color:var(--surface-3)] text-[color:var(--ink-2)]">
                     {p.position}
                   </span>
                 ) : null}
@@ -813,6 +829,7 @@ function RecentMatchesSection({
           const result =
             m.goals_for > m.goals_against ? 'W' : m.goals_for === m.goals_against ? 'D' : 'L';
           const handleClick = onSelect ? () => onSelect(m.id) : undefined;
+          const a = clubAccent(m.opponent);
           return (
             <KpiTile
               key={m.id}
@@ -824,7 +841,7 @@ function RecentMatchesSection({
               }
               className={
                 'flex items-center gap-3 !py-3 transition-colors ' +
-                (handleClick ? 'cursor-pointer hover:border-[#2a2a3a]' : '')
+                (handleClick ? 'cursor-pointer hover:border-[color:var(--accent)]' : '')
               }
             >
               <ResultPill result={result} />
@@ -833,7 +850,10 @@ function RecentMatchesSection({
                   <span className="tabular-nums">
                     {m.goals_for}–{m.goals_against}
                   </span>{' '}
-                  {m.venue === 'home' ? 'vs' : '@'} {m.opponent}
+                  {m.venue === 'home' ? 'vs' : '@'}{' '}
+                  <span className="fmx-club-name font-semibold" style={{ ['--club-h' as never]: a.h, ['--club-s' as never]: a.s }}>
+                    {m.opponent}
+                  </span>
                 </p>
                 <p className="text-[10px] text-[color:var(--ink-3)] truncate">
                   {m.competition}
@@ -881,8 +901,8 @@ function DashboardSkeleton() {
       <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
         {Array.from({ length: 8 }).map((_, i) => (
           <KpiTile key={i}>
-            <div className="h-3 w-16 bg-gray-800 rounded mb-2" />
-            <div className="h-7 w-12 bg-gray-800 rounded" />
+            <div className="h-3 w-16 bg-[color:var(--surface-3)] rounded mb-2" />
+            <div className="h-7 w-12 bg-[color:var(--surface-3)] rounded" />
           </KpiTile>
         ))}
       </div>
