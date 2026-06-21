@@ -15,8 +15,8 @@ export function ratingTier(r: number): { c: string; bg: string } {
   return { c: 'var(--ink-3)', bg: 'var(--surface-3)' };
 }
 
-export function RatingChip({ r, big = false }: { r: number; big?: boolean }) {
-  const t = ratingTier(r);
+export function RatingChip({ r, big = false }: { r: number | null; big?: boolean }) {
+  const t = r != null && r > 0 ? ratingTier(r) : { c: 'var(--ink-3)', bg: 'var(--surface-3)' };
   return (
     <span
       className="fmx-exp fmx-num text-center"
@@ -30,7 +30,7 @@ export function RatingChip({ r, big = false }: { r: number; big?: boolean }) {
         fontSize: big ? 15 : 13,
       }}
     >
-      {r.toFixed(2)}
+      {r != null && r > 0 ? r.toFixed(2) : '–'}
     </span>
   );
 }

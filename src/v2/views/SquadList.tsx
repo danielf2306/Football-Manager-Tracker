@@ -2,17 +2,19 @@ import * as React from 'react';
 import { KpiTile } from '@/src/components/ui/KpiTile';
 import { EmptyState } from '@/src/components/ui/EmptyState';
 import { prefetchFetch } from '../hooks/useFetch';
-import { ratingColor } from '../components/motion';
 import { TransfersSection } from './TransfersSection';
 import { useLineup } from '../hooks/useLineup';
 import { avgOf } from '../lib/bestXI';
 import { BestXICard } from '../components/BestXIPitch';
 import { SwapCard } from '../components/BestXISwap';
+import { RosterGroups } from '../components/SquadRoster';
+import { type Line, LINE, LINE_ORDER, lineOf } from '../lib/squadPositions';
 
 /* ──────────────────────────────────────────────────────────────────────────
-   SquadList — every player who appeared this season, sortable and
-   filterable by position role (GK / Def / Mid / Att). Uses playerStats
-   from the season-stats payload that the Dashboard already fetched.
+   SquadList — the redesigned Squad screen: a Best XI auto-picked on a pitch
+   (formation picker + tap-to-swap) above the full squad as rich cards grouped
+   by position line (GK / DEF / MID / ATT), with filter-by-line, sort and the
+   Transfer Window. Uses playerStats from the season-stats payload.
    ────────────────────────────────────────────────────────────────────── */
 
 export type SquadPlayer = {
@@ -39,13 +41,9 @@ export type SquadPlayer = {
 };
 
 type SortKey = 'apps' | 'goals' | 'assists' | 'rating';
+type LineFilter = 'All' | Line;
 
-const ROLE_GROUPS: Record<string, RegExp> = {
-  GK: /^(GK)$/i,
-  Defence: /^(C?B|LB|RB|LWB|RWB)$/i,
-  Midfield: /^(CDM|CM|CAM|LM|RM|DM|AM)$/i,
-  Attack: /^(ST|LW|RW|CF|SS|RM)$/i,
-};
+const LINE_FILTERS: ReadonlyArray<LineFilter> = ['All', ...LINE_ORDER];
 
 const SORT_KEY = 'fm-v10-squad-sort';
 const ROLE_KEY = 'fm-v10-squad-role';
@@ -86,8 +84,8 @@ export const SquadList = React.memo(function SquadList({
   const [sort, setSort] = React.useState<SortKey>(() =>
     readStored<SortKey>(SORT_KEY, ['apps', 'goals', 'assists', 'rating'] as const, 'apps')
   );
-  const [role, setRole] = React.useState<string>(() =>
-    readStored<string>(ROLE_KEY, ['All', ...Object.keys(ROLE_GROUPS)], 'All')
+  const [role, setRole] = React.useState<LineFilter>(() =>
+    readStored<LineFilter>(ROLE_KEY, LINE_FILTERS, 'All')
   );
 
   React.useEffect(() => {
@@ -143,16 +141,18 @@ export const SquadList = React.memo(function SquadList({
     };
   }, [players]);
 
-  const filtered = React.useMemo(() => {
-    const base =
-      role === 'All'
-        ? players
-        : players.filter((p) => {
-            const matcher = ROLE_GROUPS[role];
-            return matcher && p.position && matcher.test(p.position);
-          });
-    return [...base].sort((a, b) => sortBy(a, b, sort));
-  }, [players, role, sort]);
+  // Sort the whole squad once; the roster groups it by line and the active
+  // line filter decides which groups show.
+  const sorted = React.useMemo(() => [...players].sort((a, b) => sortBy(a, b, sort)), [players, sort]);
+  const visibleCount = React.useMemo(
+    () => (role === 'All' ? sorted.length : sorted.filter((p) => lineOf(p.position) === role).length),
+    [sorted, role]
+  );
+
+  const prefetchPlayer = React.useCallback(
+    (p: SquadPlayer) => prefetchFetch(`/api/players/${encodeURIComponent(p.name)}/seasons?saveId=${saveId}`),
+    [saveId]
+  );
 
   if (players.length === 0) {
     return (
@@ -184,10 +184,10 @@ export const SquadList = React.memo(function SquadList({
         />
       )}
 
-      {/* Role filter */}
+      {/* Line filter — All · GK · DEF · MID · ATT (active chip in the line colour). */}
       <div className="flex items-center gap-2 overflow-x-auto -mx-4 px-4 md:mx-0 md:px-0" style={{ scrollbarWidth: 'none' }}>
-        {['All', ...Object.keys(ROLE_GROUPS)].map((r) => (
-          <RoleChip key={r} active={r === role} onClick={() => setRole(r)}>
+        {LINE_FILTERS.map((r) => (
+          <RoleChip key={r} active={r === role} color={r === 'All' ? 'var(--accent)' : LINE[r].c} onClick={() => setRole(r)}>
             {r}
           </RoleChip>
         ))}
@@ -210,56 +210,48 @@ export const SquadList = React.memo(function SquadList({
       </div>
 
       <span className="block text-[12px] font-bold uppercase tracking-[0.13em]" style={{ color: 'var(--ink-3)' }}>
-        {filtered.length} {filtered.length === 1 ? 'player' : 'players'}
+        {visibleCount} {visibleCount === 1 ? 'player' : 'players'}
       </span>
 
-      {/* Player table */}
-      <div className="rounded-2xl border overflow-hidden" style={{ background: 'var(--surface)', borderColor: 'var(--line-soft)' }}>
-        {/* Desktop header */}
-        <div
-          className="hidden md:grid grid-cols-[40px_44px_1fr_60px_60px_60px_60px] gap-2 px-4 py-2.5 text-[9.5px] font-bold uppercase tracking-[0.06em]"
-          style={{ color: 'var(--ink-4)', borderBottom: '1px solid var(--line-soft)' }}
-        >
-          <span>#</span>
-          <span>Pos</span>
-          <span>Player</span>
-          <span className="text-right">Apps</span>
-          <span className="text-right">G</span>
-          <span className="text-right">A</span>
-          <span className="text-right">Rating</span>
-        </div>
-        <ul>
-          {filtered.map((p, i) => (
-            <PlayerRow
-              key={p.id}
-              index={i}
-              player={p}
-              shirtByName={shirtByName}
-              saveId={saveId}
-              sort={sort}
-              onSelect={onSelectPlayer ? () => onSelectPlayer(p) : undefined}
-            />
-          ))}
-        </ul>
-      </div>
+      {/* Position-line roster — rich cards grouped under line headers. */}
+      <RosterGroups
+        players={sorted}
+        lineFilter={role}
+        shirtByName={shirtByName}
+        onSelectPlayer={onSelectPlayer}
+        onPrefetchPlayer={prefetchPlayer}
+      />
 
       <TransfersSection seasonId={seasonId} shirtByName={shirtByName} />
     </div>
   );
 });
 
-function RoleChip({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode; key?: React.Key }) {
+function RoleChip({
+  active,
+  color,
+  onClick,
+  children,
+}: {
+  active: boolean;
+  color: string;
+  onClick: () => void;
+  children: React.ReactNode;
+  key?: React.Key;
+}) {
+  const swatch = children !== 'All';
   return (
     <button
       type="button"
       onClick={onClick}
-      className="fmx-press shrink-0 h-8 px-3.5 rounded-full text-[12.5px] font-semibold whitespace-nowrap transition-colors"
+      className="fmx-press shrink-0 inline-flex items-center gap-1.5 h-8 px-3.5 rounded-full text-[12.5px] font-semibold whitespace-nowrap transition-colors"
       style={
         active
-          ? { background: 'var(--accent)', color: 'var(--on-accent)', border: '1px solid transparent' }
+          ? { background: color, color: '#fff', border: '1px solid transparent' }
           : { background: 'var(--surface-2)', color: 'var(--ink-2)', border: '1px solid var(--line)' }
       }
     >
+      {swatch && <i style={{ width: 7, height: 7, borderRadius: 2, background: active ? '#fff' : color }} />}
       {children}
     </button>
   );
@@ -279,110 +271,6 @@ function SegBtn({ active, onClick, children }: { active: boolean; onClick: () =>
     >
       {children}
     </button>
-  );
-}
-
-function PlayerRow({
-  player,
-  shirtByName,
-  saveId,
-  onSelect,
-  index,
-  sort,
-}: {
-  player: SquadPlayer;
-  shirtByName: Record<string, number>;
-  saveId: number;
-  onSelect?: () => void;
-  index: number;
-  sort: SortKey;
-  key?: React.Key;
-}) {
-  // The player's own row wins (Edit Player → players.shirt_number); fall back
-  // to the Hall-of-Fame-derived map for historical/seeded squad numbers.
-  const shirt = player.shirt_number ?? shirtByName[player.name];
-  const rating = player.avg_rating;
-  const ratingTint = ratingColor(rating);
-  // The selected sort stat is the prominent value on the right, shown in the
-  // team accent (blue) — except Rating, which keeps its tinted-by-value concept.
-  const lead =
-    sort === 'apps'
-      ? { val: String(player.matches_played), color: 'var(--accent)' }
-      : sort === 'goals'
-        ? { val: String(player.goals), color: 'var(--accent)' }
-        : sort === 'assists'
-          ? { val: String(player.assists), color: 'var(--accent)' }
-          : { val: rating != null ? rating.toFixed(2) : '–', color: ratingTint };
-  // Warm the cache when the user shows intent — hover (desktop) or keyboard
-  // focus. We deliberately do NOT prefetch on touchstart: on mobile that
-  // fires on every row a finger sweeps during scroll, saturating the
-  // browser's per-origin connection pool and queueing the real click
-  // behind a pile of stale requests.
-  const prefetch = onSelect
-    ? () => prefetchFetch(`/api/players/${encodeURIComponent(player.name)}/seasons?saveId=${saveId}`)
-    : undefined;
-
-  const shirtBadge =
-    shirt != null ? (
-      <span
-        className="fmx-num inline-grid place-items-center text-[12px] font-extrabold"
-        style={{ width: 22, height: 22, borderRadius: 7, background: 'var(--accent-soft)', color: 'var(--accent)' }}
-      >
-        {shirt}
-      </span>
-    ) : (
-      <span className="text-[11px] font-bold" style={{ color: 'var(--ink-4)' }}>{player.position ?? '–'}</span>
-    );
-
-  return (
-    <li
-      role={onSelect ? 'button' : undefined}
-      tabIndex={onSelect ? 0 : undefined}
-      onClick={onSelect}
-      onMouseEnter={prefetch}
-      onFocus={prefetch}
-      onKeyDown={onSelect ? (e) => (e.key === 'Enter' ? onSelect() : undefined) : undefined}
-      className={
-        'grid grid-cols-[36px_1fr_auto] md:grid-cols-[40px_44px_1fr_60px_60px_60px_60px] gap-2 px-4 py-2.5 items-center ' +
-        (onSelect ? 'fmx-press cursor-pointer touch-manipulation' : '')
-      }
-      style={{ borderTop: index > 0 ? '1px solid var(--line-soft)' : 'none' }}
-    >
-      {/* Shirt (mobile shows shirt only) */}
-      <span className="md:hidden text-center">{shirtBadge}</span>
-
-      {/* Desktop dedicated columns */}
-      <span className="hidden md:flex justify-center">{shirtBadge}</span>
-      <span className="hidden md:block text-center text-[10px] font-bold" style={{ color: 'var(--ink-4)' }}>
-        {player.position ?? '–'}
-      </span>
-
-      <div className="min-w-0">
-        <p className="text-[13.5px] font-bold truncate" style={{ color: 'var(--ink)' }}>{player.name}</p>
-        <p className="text-[10.5px] font-medium md:hidden" style={{ color: 'var(--ink-4)' }}>
-          {player.position ?? '–'} · {player.matches_played} apps · {player.goals}G {player.assists}A
-        </p>
-      </div>
-
-      {/* Mobile-only inline value — reflects the selected sort stat. */}
-      <span className="fmx-exp fmx-num md:hidden text-[14px] font-extrabold" style={{ color: lead.color }}>
-        {lead.val}
-      </span>
-
-      {/* Desktop columns */}
-      <span className="hidden md:block fmx-num text-right text-[13px] font-semibold" style={{ color: 'var(--ink-2)' }}>
-        {player.matches_played}
-      </span>
-      <span className="hidden md:block fmx-num text-right text-[13px] font-bold" style={{ color: player.goals > 0 ? 'var(--gold)' : 'var(--ink-4)' }}>
-        {player.goals}
-      </span>
-      <span className="hidden md:block fmx-num text-right text-[13px] font-bold" style={{ color: player.assists > 0 ? 'var(--accent)' : 'var(--ink-4)' }}>
-        {player.assists}
-      </span>
-      <span className="hidden md:block fmx-exp fmx-num text-right text-[13.5px] font-extrabold" style={{ color: ratingTint }}>
-        {rating != null ? rating.toFixed(2) : '–'}
-      </span>
-    </li>
   );
 }
 
