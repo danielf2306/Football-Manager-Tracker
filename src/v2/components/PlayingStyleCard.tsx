@@ -13,11 +13,10 @@ import * as React from 'react';
    Pressing row — are conditionally rendered when `advanced` is false, rather
    than CSS-hidden, so they leave no layout gaps.
 
-   #7c5cff is the established Playing-Style category accent — kept literal
-   (it is not the team color).
+   The accent follows the active club colour (var(--team)).
    ────────────────────────────────────────────────────────────────────── */
 
-const STY = '#7c5cff';
+const STY = 'var(--team)';
 
 export type PlayingStyleKpis = {
   /** Average possession, 0–100. */
