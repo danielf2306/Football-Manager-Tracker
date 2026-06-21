@@ -617,6 +617,65 @@ function EditMatchForm({
   const [saving, setSaving] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
 
+  // ─── Add-player-to-match (parity with the v9 editor) ──────────────────
+  // Existing players are added in-memory (the PUT upserts new player_ids on
+  // save); a brand-new player needs a row minted server-side first to get an
+  // id, so it survives the save's "drop players not in the submitted list".
+  const [showAddPlayer, setShowAddPlayer] = React.useState(false);
+  const [allPlayers, setAllPlayers] = React.useState<Array<{ id: number; name: string; position: string | null }>>([]);
+  const [playerQuery, setPlayerQuery] = React.useState('');
+  const [newPlayerName, setNewPlayerName] = React.useState('');
+  const [newPlayerPosition, setNewPlayerPosition] = React.useState('');
+  const [addingPlayer, setAddingPlayer] = React.useState(false);
+
+  const openAddPlayer = () => {
+    setShowAddPlayer(true);
+    setPlayerQuery('');
+    setNewPlayerName('');
+    setNewPlayerPosition('');
+    if (allPlayers.length === 0) {
+      fetch('/api/players')
+        .then((r) => r.json())
+        .then((rows) => setAllPlayers(Array.isArray(rows) ? rows : []))
+        .catch(() => {});
+    }
+  };
+
+  const addExistingPlayer = (p: { id: number; name: string }) => {
+    setPlayerStats((prev) =>
+      prev.some((s) => s.player_id === p.id)
+        ? prev
+        : [...prev, { uid: nextEditUid(), player_id: p.id, name: p.name, goals: 0, assists: 0, rating: 0, yellow_cards: 0, red_cards: 0 }],
+    );
+    setShowAddPlayer(false);
+  };
+
+  const createAndAddPlayer = async () => {
+    const name = newPlayerName.trim();
+    if (!name || !newPlayerPosition || addingPlayer) return;
+    setAddingPlayer(true);
+    setError(null);
+    try {
+      const res = await fetch(`/api/matches/${match.id}/players`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, position: newPlayerPosition }),
+      });
+      const j = await res.json().catch(() => ({}));
+      if (!res.ok || !j.player_id) throw new Error(j.error || `HTTP ${res.status}`);
+      setPlayerStats((prev) =>
+        prev.some((s) => s.player_id === j.player_id)
+          ? prev
+          : [...prev, { uid: nextEditUid(), player_id: j.player_id, name: j.name || name, goals: 0, assists: 0, rating: 0, yellow_cards: 0, red_cards: 0 }],
+      );
+      setShowAddPlayer(false);
+    } catch (e: any) {
+      setError(e.message || 'Failed to add player');
+    } finally {
+      setAddingPlayer(false);
+    }
+  };
+
   const competitionOptions = React.useMemo(() => {
     const set = new Set<string>(ALL_KNOWN_COMPETITIONS);
     if (match.competition) set.add(match.competition);
@@ -927,10 +986,17 @@ function EditMatchForm({
           <span className="text-[10px] uppercase tracking-widest text-[color:var(--ink-3)] font-semibold">
             Player stats ({playerStats.length})
           </span>
+          <button
+            type="button"
+            onClick={openAddPlayer}
+            className="text-[11px] uppercase tracking-widest font-semibold team-text hover:underline"
+          >
+            + Add
+          </button>
         </div>
 
         {playerStats.length === 0 ? (
-          <p className="text-[11px] text-[color:var(--ink-3)]">No players in this match.</p>
+          <p className="text-[11px] text-[color:var(--ink-3)]">No players yet — use “+ Add” to record one.</p>
         ) : (
           <div className="rounded-md border border-[color:var(--line)] overflow-hidden divide-y divide-[color:var(--line)]">
             {playerStats.map((p, idx) => (
@@ -950,6 +1016,23 @@ function EditMatchForm({
               />
             ))}
           </div>
+        )}
+
+        {showAddPlayer && (
+          <AddPlayerPanel
+            allPlayers={allPlayers}
+            existingIds={new Set(playerStats.map((s) => s.player_id))}
+            query={playerQuery}
+            onQueryChange={setPlayerQuery}
+            newName={newPlayerName}
+            onNewNameChange={setNewPlayerName}
+            newPosition={newPlayerPosition}
+            onNewPositionChange={setNewPlayerPosition}
+            busy={addingPlayer}
+            onPickExisting={addExistingPlayer}
+            onCreate={createAndAddPlayer}
+            onClose={() => setShowAddPlayer(false)}
+          />
         )}
       </section>
 
@@ -1082,6 +1165,119 @@ function GoalEventRowEditor({
         </label>
       </div>
     </li>
+  );
+}
+
+function AddPlayerPanel({
+  allPlayers,
+  existingIds,
+  query,
+  onQueryChange,
+  newName,
+  onNewNameChange,
+  newPosition,
+  onNewPositionChange,
+  busy,
+  onPickExisting,
+  onCreate,
+  onClose,
+}: {
+  allPlayers: Array<{ id: number; name: string; position: string | null }>;
+  existingIds: Set<number>;
+  query: string;
+  onQueryChange: (v: string) => void;
+  newName: string;
+  onNewNameChange: (v: string) => void;
+  newPosition: string;
+  onNewPositionChange: (v: string) => void;
+  busy: boolean;
+  onPickExisting: (p: { id: number; name: string }) => void;
+  onCreate: () => void;
+  onClose: () => void;
+}) {
+  const matches = query.trim()
+    ? allPlayers
+        .filter((p) => !existingIds.has(p.id) && p.name.toLowerCase().includes(query.trim().toLowerCase()))
+        .slice(0, 8)
+    : [];
+  // Swallow Enter so typing in this panel never submits the whole edit form.
+  const noEnter = (e: React.KeyboardEvent) => {
+    if (e.key === 'Enter') e.preventDefault();
+  };
+  const fieldCls =
+    'w-full bg-[color:var(--surface)] border border-[color:var(--line)] rounded-md px-3 py-2 text-sm text-[color:var(--ink)] focus:outline-none focus:border-[color:var(--accent)] transition-colors';
+  return (
+    <div className="mt-2 rounded-lg border p-3 space-y-3" style={{ background: 'var(--surface-2)', borderColor: 'var(--line)' }}>
+      <div className="flex items-center justify-between">
+        <span className="text-[10px] uppercase tracking-widest font-semibold" style={{ color: 'var(--ink-2)' }}>
+          Add player to match
+        </span>
+        <button type="button" onClick={onClose} aria-label="Close" className="text-[color:var(--ink-3)] hover:text-[color:var(--ink)] text-sm">
+          ✕
+        </button>
+      </div>
+
+      <input
+        type="text"
+        value={query}
+        onChange={(e) => onQueryChange(e.target.value)}
+        onKeyDown={noEnter}
+        placeholder="Search existing players…"
+        className={fieldCls}
+        autoFocus
+      />
+      {query.trim() &&
+        (matches.length > 0 ? (
+          <div className="max-h-44 overflow-y-auto space-y-1 rounded-md border p-1" style={{ borderColor: 'var(--line)', background: 'var(--surface)' }}>
+            {matches.map((p) => (
+              <button
+                key={p.id}
+                type="button"
+                onClick={() => onPickExisting(p)}
+                className="w-full text-left px-3 py-2 rounded text-sm flex items-center justify-between hover:bg-[color:var(--surface-3)] transition-colors"
+                style={{ color: 'var(--ink-2)' }}
+              >
+                <span className="truncate">{p.name}</span>
+                {p.position && <span className="text-[11px] shrink-0 ml-2" style={{ color: 'var(--ink-4)' }}>{p.position}</span>}
+              </button>
+            ))}
+          </div>
+        ) : (
+          <p className="text-[11px]" style={{ color: 'var(--ink-4)' }}>No matching player — create one below.</p>
+        ))}
+
+      <div className="flex items-center gap-3">
+        <div className="flex-1 border-t" style={{ borderColor: 'var(--line)' }} />
+        <span className="text-[10px] uppercase tracking-widest" style={{ color: 'var(--ink-4)' }}>or create new</span>
+        <div className="flex-1 border-t" style={{ borderColor: 'var(--line)' }} />
+      </div>
+
+      <div className="grid grid-cols-2 gap-2">
+        <input
+          type="text"
+          value={newName}
+          onChange={(e) => onNewNameChange(e.target.value)}
+          onKeyDown={noEnter}
+          placeholder="Player name"
+          className={fieldCls}
+        />
+        <select value={newPosition} onChange={(e) => onNewPositionChange(e.target.value)} className={fieldCls}>
+          <option value="">Position…</option>
+          <option value="Goalkeeper">Goalkeeper</option>
+          <option value="Defender">Defender</option>
+          <option value="Midfielder">Midfielder</option>
+          <option value="Attacker">Attacker</option>
+        </select>
+      </div>
+      <button
+        type="button"
+        onClick={onCreate}
+        disabled={!newName.trim() || !newPosition || busy}
+        className="w-full py-2 rounded-md team-bg text-white text-sm font-semibold disabled:opacity-50 disabled:cursor-not-allowed"
+      >
+        {busy ? 'Adding…' : 'Create & add player'}
+      </button>
+    </div>
   );
 }
 
