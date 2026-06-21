@@ -532,6 +532,13 @@ type EditablePlayerStat = {
 let editUidCounter = 0;
 const nextEditUid = () => `edit-${++editUidCounter}`;
 
+/* Quick-pick opponent formations — same presets as the v9 editor, tappable
+   instead of typing. Free-text entry still works for anything off-list. */
+const FORMATION_PRESETS = [
+  '4-4-2', '4-3-3', '4-2-3-1', '4-1-2-3', '4-5-1', '4-4-2 Diamond',
+  '3-5-2', '3-4-3', '3-4-2-1', '5-3-2', '5-4-1',
+] as const;
+
 function EditMatchForm({
   match,
   onCancel,
@@ -879,6 +886,28 @@ function EditMatchForm({
               className="w-full bg-[color:var(--surface-2)] border border-[color:var(--line)] rounded-md px-3 py-2 text-sm text-[color:var(--ink)] focus:outline-none focus:border-[color:var(--accent)]"
             />
           </Field>
+        </div>
+
+        {/* Tap-to-pick formation presets (free-text above still works). */}
+        <div className="flex flex-wrap gap-1.5">
+          {FORMATION_PRESETS.map((f) => {
+            const active = opponentFormation.trim() === f;
+            return (
+              <button
+                key={f}
+                type="button"
+                onClick={() => setOpponentFormation(active ? '' : f)}
+                aria-pressed={active}
+                className={
+                  'fmx-press px-2.5 py-1 rounded-md text-[11px] font-bold border transition-colors ' +
+                  (active ? 'team-bg team-border text-white' : '')
+                }
+                style={active ? undefined : { background: 'var(--surface-2)', borderColor: 'var(--line)', color: 'var(--ink-3)' }}
+              >
+                {f}
+              </button>
+            );
+          })}
         </div>
       </section>
 
