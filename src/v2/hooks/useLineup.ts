@@ -47,6 +47,8 @@ export type UseLineup = {
   setPicking: React.Dispatch<React.SetStateAction<number | null>>;
   choose: (slotIdx: number, player: XIPlayer) => void;
   avgPlayers: XIPlayer[];
+  /** Whole squad mapped to the engine shape — candidates for the swap sheet. */
+  squad: XIPlayer[];
 };
 
 export function useLineup(players: SquadPlayer[]): UseLineup {
@@ -91,5 +93,5 @@ export function useLineup(players: SquadPlayer[]): UseLineup {
     [lineup]
   );
 
-  return { form, changeForm, lineup, picking, setPicking, choose, avgPlayers };
+  return { form, changeForm, lineup, picking, setPicking, choose, avgPlayers, squad };
 }

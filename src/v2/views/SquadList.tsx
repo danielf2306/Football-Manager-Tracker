@@ -7,6 +7,7 @@ import { TransfersSection } from './TransfersSection';
 import { useLineup } from '../hooks/useLineup';
 import { avgOf } from '../lib/bestXI';
 import { BestXICard } from '../components/BestXIPitch';
+import { SwapCard } from '../components/BestXISwap';
 
 /* ──────────────────────────────────────────────────────────────────────────
    SquadList — every player who appeared this season, sortable and
@@ -79,6 +80,7 @@ export const SquadList = React.memo(function SquadList({
   // Best XI state (formation persisted, manual swaps session-only).
   const xi = useLineup(players);
   const xiAvg = React.useMemo(() => avgOf(xi.lineup), [xi.lineup]);
+  const activeSlot = xi.picking != null ? xi.lineup.find((s) => s.idx === xi.picking) ?? null : null;
 
   // Sort + role filter persist across sessions — see #373 feedback.
   const [sort, setSort] = React.useState<SortKey>(() =>
@@ -170,6 +172,17 @@ export const SquadList = React.memo(function SquadList({
     <div className="max-w-6xl mx-auto fmx-gutter py-4 md:py-6 space-y-3.5" style={{ fontFamily: 'var(--font-sans)' }}>
       {/* Best XI hero — auto-picked eleven on a pitch with a formation picker. */}
       <BestXICard {...xi} avg={xiAvg} />
+
+      {/* Change-Player sheet for the selected slot. */}
+      {activeSlot && (
+        <SwapCard
+          slot={activeSlot}
+          squad={xi.squad}
+          lineup={xi.lineup}
+          onChoose={xi.choose}
+          onClose={() => xi.setPicking(null)}
+        />
+      )}
 
       {/* Role filter */}
       <div className="flex items-center gap-2 overflow-x-auto -mx-4 px-4 md:mx-0 md:px-0" style={{ scrollbarWidth: 'none' }}>
