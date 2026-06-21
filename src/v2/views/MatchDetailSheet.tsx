@@ -470,6 +470,22 @@ function formatDate(iso: string): string {
   return `${m[3]}/${m[2]}/${m[1].slice(2)}`;
 }
 
+/** ISO (YYYY-MM-DD) → DD/MM/YYYY for the editable date field. */
+function isoToDisplay(iso: string): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso);
+  return m ? `${m[3]}/${m[2]}/${m[1]}` : '';
+}
+
+/** DD/MM/YYYY (or D/M/YYYY) → ISO YYYY-MM-DD, or null when not a valid date. */
+function displayToIso(s: string): string | null {
+  const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(s.trim());
+  if (!m) return null;
+  const day = Number(m[1]);
+  const mon = Number(m[2]);
+  if (mon < 1 || mon > 12 || day < 1 || day > 31) return null;
+  return `${m[3]}-${String(mon).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+}
+
 /* ─── Edit Match form ─────────────────────────────────────────────────── */
 
 type EditableGoalEvent = {
@@ -516,6 +532,10 @@ function EditMatchForm({
   const [opponent, setOpponent] = React.useState(match.opponent);
   const [competition, setCompetition] = React.useState(match.competition);
   const [matchDate, setMatchDate] = React.useState(match.match_date ?? '');
+  // Editable date as DD/MM/YYYY text; matchDate stays ISO (YYYY-MM-DD) for the
+  // API. Native <input type="date"> can't be forced to DD/MM/YYYY, so we use a
+  // text field and convert.
+  const [dateText, setDateText] = React.useState(isoToDisplay(match.match_date ?? ''));
   const [venue, setVenue] = React.useState<'home' | 'away'>(match.venue);
   const [goalsFor, setGoalsFor] = React.useState<string>(String(match.goals_for));
   const [goalsAgainst, setGoalsAgainst] = React.useState<string>(String(match.goals_against));
@@ -787,9 +807,17 @@ function EditMatchForm({
 
             <Field label="Date">
               <input
-                type="date"
-                value={matchDate ?? ''}
-                onChange={(e) => setMatchDate(e.target.value)}
+                type="text"
+                inputMode="numeric"
+                placeholder="DD/MM/YYYY"
+                value={dateText}
+                onChange={(e) => {
+                  const v = e.target.value;
+                  setDateText(v);
+                  const iso = displayToIso(v);
+                  if (iso) setMatchDate(iso);
+                  else if (v.trim() === '') setMatchDate('');
+                }}
                 className="w-full bg-[color:var(--surface-2)] border border-[color:var(--line)] rounded-md px-3 py-2 text-sm text-[color:var(--ink)] focus:outline-none focus:border-[color:var(--accent)]"
               />
             </Field>
