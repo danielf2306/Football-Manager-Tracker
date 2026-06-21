@@ -409,7 +409,7 @@ export function HofManagerSheet({
                       const hasFm = item.fm > 0;
                       const hasRw = item.realWorld > 0;
                       const splitParts = [
-                        hasFm ? `${item.fm} save` : null,
+                        hasFm ? `${item.fm} FM Stats` : null,
                         hasRw ? `${item.realWorld} real-world` : null,
                       ]
                         .filter(Boolean)
