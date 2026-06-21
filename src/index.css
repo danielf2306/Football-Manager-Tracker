@@ -532,10 +532,10 @@ html[data-pitch='off'] { --pitch-op: 0; }
 .fmx-app::after {
   content: '';
   position: fixed;
-  bottom: 8%;
-  left: -52px;
-  width: 30px;
-  height: 30px;
+  top: 4%;
+  left: 4%;
+  width: 22px;
+  height: 22px;
   border-radius: 999px;
   /* Floats ABOVE the content (z-index 6, below the z-30 header / tab bar /
      FABs and below z-50 sheets), kept translucent and pointer-events:none so it
@@ -554,7 +554,12 @@ html[data-pitch='off'] { --pitch-op: 0; }
   background-position: center, center;
   background-repeat: no-repeat, no-repeat;
   box-shadow: 0 2px 12px rgba(0, 0, 0, 0.45);
-  animation: fmx-pitch-roll 20s linear infinite;
+  /* Orbits the four corners (stays on-screen — never exits the sides) while
+     spinning on its own axis, matching the design prototype's timing. The
+     orbit animates top/left; the spin animates transform — independent props,
+     so both run together on the one element. */
+  animation: fmx-ball-orbit 17s cubic-bezier(0.65, 0, 0.35, 1) infinite,
+    fmx-ball-spin 1.5s linear infinite;
 }
 /* League ball artwork — files live in public/balls/. data-ball is set on
    <html> by BallController (auto-derived from the save's league, or forced
@@ -568,9 +573,15 @@ html[data-ball='ligue-1'] .fmx-app::after { --fmx-ball-img: url('/balls/ligue-1.
 html[data-ball='ligat-haal'] .fmx-app::after { --fmx-ball-img: url('/balls/ligat-haal.jpg'); }
 html[data-pitch='off'] .fmx-app::after { display: none; }
 
-@keyframes fmx-pitch-roll {
-  from { transform: translateX(0) rotate(0deg); }
-  to { transform: translateX(calc(100vw + 88px)) rotate(1440deg); }
+@keyframes fmx-ball-spin {
+  to { transform: rotate(360deg); }
+}
+@keyframes fmx-ball-orbit {
+  0%   { top: 4%;  left: 4%; }
+  25%  { top: 4%;  left: 92%; }
+  50%  { top: 92%; left: 92%; }
+  75%  { top: 92%; left: 4%; }
+  100% { top: 4%;  left: 4%; }
 }
 
 /* Roll the ball only on mobile widths — the size the app is actually used on.
