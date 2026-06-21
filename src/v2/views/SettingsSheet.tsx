@@ -8,6 +8,7 @@ import {
 import { LabelTiny } from '@/src/components/ui/LabelTiny';
 import { usePreferences, type Density, type Pitch, type Ball } from '../hooks/PreferencesProvider';
 import { persistLocal } from '../lib/persist';
+import { pickVersion } from '@/src/VersionPicker';
 
 /* ──────────────────────────────────────────────────────────────────────────
    SettingsSheet — app-wide preferences and maintenance actions for V10.
@@ -243,9 +244,13 @@ export function SettingsSheet({
             <p className="text-[11px] text-[color:var(--ink-3)] mt-0.5">
               V10 Beta — track Football Manager seasons, players, and matches.
             </p>
-            <p className="text-[10px] text-[color:var(--ink-4)] mt-2 uppercase tracking-widest">
-              Need V9? Toggle versions from the home screen.
-            </p>
+            <button
+              type="button"
+              onClick={() => pickVersion('9')}
+              className="mt-3 w-full text-[12px] font-semibold uppercase tracking-widest px-3 py-2 rounded-md border border-[#1f2030] text-[color:var(--ink-2)] hover:text-[color:var(--ink)] hover:border-[#2a2a3a]"
+            >
+              ← Back to V9
+            </button>
           </div>
         </section>
       </div>

@@ -137,10 +137,8 @@ function Root() {
   return (
     <Suspense fallback={<VersionLoading />}>
       {version === '10' ? (
-        <>
-          <AppV2 />
-          <VersionSwitcher current="10" />
-        </>
+        // V10 surfaces "Back to V9" inside Settings → About (no floating pill).
+        <AppV2 />
       ) : (
         <>
           <App />
