@@ -1,10 +1,9 @@
 import * as React from 'react';
 import { KpiTile } from '@/src/components/ui/KpiTile';
 import { LabelTiny } from '@/src/components/ui/LabelTiny';
-import { ClubBadge } from '@/src/components/ui/ClubBadge';
 import { EmptyState } from '@/src/components/ui/EmptyState';
 import { ShirtNumber } from '@/src/components/ui/ShirtNumber';
-import { CountUp, Ring, GlowField, resultTint } from '../components/motion';
+import { CountUp, Ring } from '../components/motion';
 import { clubAccent } from '../lib/clubColor';
 import type { Save } from '../types/api';
 import {
@@ -35,6 +34,8 @@ type Match = {
   match_date: string | null;
   venue: 'home' | 'away';
   created_at?: string;
+  /** Present on the cached season payload — used for the broadcast scorers. */
+  goal_events?: Array<{ player_name: string; minute: number; is_own_goal?: boolean }>;
 };
 
 type Player = {
@@ -254,6 +255,39 @@ export function Dashboard({
       );
   }, [sortedMatches, leagueName]);
 
+  // League-only aggregate (points/PPG/scored/conceded use the league, not cups)
+  // for the Stat Board + League Pulse. Falls back to all competitions when no
+  // league is detected (cup-only seasons).
+  const agg = React.useMemo(() => {
+    const src = leagueName ? sortedMatches.filter((m) => m.competition === leagueName) : sortedMatches;
+    let won = 0, drawn = 0, lost = 0, gf = 0, ga = 0;
+    for (const m of src) {
+      gf += m.goals_for;
+      ga += m.goals_against;
+      if (m.goals_for > m.goals_against) won++;
+      else if (m.goals_for === m.goals_against) drawn++;
+      else lost++;
+    }
+    const played = won + drawn + lost;
+    return { played, won, drawn, lost, gf, ga, gd: gf - ga, points: won * 3 + drawn };
+  }, [sortedMatches, leagueName]);
+
+  // Freshest snapshot's full table — drives the League Pulse mini-ladder.
+  const ladder = React.useMemo(() => {
+    const snaps = snapshots ?? [];
+    if (snaps.length === 0) return [];
+    const sorted = [...snaps].sort((a, b) => {
+      if (b.matches_played_at_upload !== a.matches_played_at_upload) {
+        return b.matches_played_at_upload - a.matches_played_at_upload;
+      }
+      return b.uploaded_at.localeCompare(a.uploaded_at);
+    });
+    return [...sorted[0].entries].sort((x, y) => x.position - y.position);
+  }, [snapshots]);
+
+  const displayPoints = standing?.points ?? agg.points;
+  const winRate = agg.played > 0 ? Math.round((agg.won / agg.played) * 100) : 0;
+
   // When mounted inside HomeView the parent already provides the
   // max-w-6xl wrapper so the hero + body share padding; rendering our own
   // here would double-pad. The legacy non-chromeless mount still gets the
@@ -288,7 +322,7 @@ export function Dashboard({
       ) : (
         <>
           {lastMatch && (
-            <LastMatchHero
+            <LastMatchBroadcast
               match={lastMatch}
               clubName={activeSave.team_name}
               onClick={onSelectMatch ? () => onSelectMatch(lastMatch.id) : undefined}
@@ -299,11 +333,15 @@ export function Dashboard({
             <TrophiesStrip trophies={stats.seasonTrophies} />
           )}
 
-          <KpiGridSection
-            teamStats={stats?.teamStats ?? null}
-            matches={sortedMatches}
+          <LeaguePulse
             standing={standing}
+            displayPoints={displayPoints}
+            winRate={winRate}
+            played={agg.played}
+            ladder={ladder}
           />
+
+          <StatBoard agg={agg} displayPoints={displayPoints} />
 
           <LeagueTableSection
             snapshots={snapshots}
@@ -315,12 +353,6 @@ export function Dashboard({
             onUploadSnapshot={onUploadLeagueTable}
             onEditEntry={onEditLeagueEntry}
             onDeleteSnapshot={onDeleteLeagueSnapshot}
-          />
-
-          <RecentMatchesSection
-            matches={sortedMatches.slice(1, 6)}
-            onSelect={onSelectMatch}
-            onSeeAll={onGoToMatches}
           />
 
           <StreaksStrip streaks={stats?.streaks} />
@@ -343,53 +375,47 @@ function sortMatchesByDateDesc(matches: Match[]): Match[] {
   });
 }
 
-// The save / season pickers and the back-to-saves arrow now live in
-// SaveScope's NavShell header. Dashboard is rendered headless inside it.
+/* ─── Last match — broadcast scoreboard ───────────────────────────────── */
 
-/* ─── Last match hero ─────────────────────────────────────────────────── */
+function clubInitials(name: string): string {
+  return name.trim().split(/\s+/).map((w) => w[0]).slice(0, 3).join('').toUpperCase();
+}
+function firstWord(name: string): string {
+  return name.trim().split(/\s+/)[0] ?? name;
+}
 
-function LastMatchHero({
+function LastMatchBroadcast({
   match,
   clubName,
   onClick,
 }: {
   match: Match;
-  onClick?: () => void;
   clubName: string | null;
+  onClick?: () => void;
 }) {
-  const result =
-    match.goals_for > match.goals_against
-      ? 'W'
-      : match.goals_for === match.goals_against
-        ? 'D'
-        : 'L';
-  const tint = resultTint(result);
-  const pill = {
-    W: { bg: 'var(--pos-soft)', fg: 'var(--pos)', label: 'WIN' },
-    D: { bg: 'var(--surface-3)', fg: 'var(--ink-2)', label: 'DRAW' },
-    L: { bg: 'var(--neg-soft)', fg: 'var(--neg)', label: 'LOSS' },
-  }[result];
-
-  const homeName = match.venue === 'home' ? clubName ?? 'You' : match.opponent;
-  const awayName = match.venue === 'home' ? match.opponent : clubName ?? 'You';
-  const homeScore = match.venue === 'home' ? match.goals_for : match.goals_against;
-  const awayScore = match.venue === 'home' ? match.goals_against : match.goals_for;
-  // Tint the opponent's name with their club colour — same identity colouring
-  // as the matches list, so Home and Matches read consistently.
+  const res = match.goals_for > match.goals_against ? 'WIN' : match.goals_for < match.goals_against ? 'LOSS' : 'DRAW';
+  const resCls = match.goals_for > match.goals_against ? 'bc-win' : match.goals_for < match.goals_against ? 'bc-loss' : 'bc-draw';
+  const club = clubName ?? 'You';
   const accent = clubAccent(match.opponent);
-  const opponentSide: 'home' | 'away' = match.venue === 'home' ? 'away' : 'home';
-  const clubNameStyle = { ['--club-h' as never]: accent.h, ['--club-s' as never]: accent.s };
+
+  // Group our scorers (skip own goals) → "Name 12', 45'".
+  const byScorer: Array<{ name: string; mins: string[] }> = [];
+  for (const g of match.goal_events ?? []) {
+    if (g.is_own_goal) continue;
+    let e = byScorer.find((x) => x.name === g.player_name);
+    if (!e) {
+      e = { name: g.player_name, mins: [] };
+      byScorer.push(e);
+    }
+    e.mins.push(`${g.minute}'`);
+  }
 
   return (
     <section className="mt-6" style={{ fontFamily: 'var(--font-sans)' }}>
       <div className="flex items-center justify-between mb-2">
-        <span className="text-[11px] font-bold uppercase tracking-[0.13em]" style={{ color: 'var(--ink-3)' }}>
-          Last match
-        </span>
+        <span className="text-[11px] font-bold uppercase tracking-[0.13em]" style={{ color: 'var(--ink-3)' }}>Last Match</span>
         {match.match_date && (
-          <span className="fmx-num text-[11px] font-semibold" style={{ color: 'var(--ink-3)' }}>
-            {formatDate(match.match_date)}
-          </span>
+          <span className="fmx-num text-[11px] font-semibold" style={{ color: 'var(--ink-3)' }}>{formatDate(match.match_date)}</span>
         )}
       </div>
       <div
@@ -397,64 +423,171 @@ function LastMatchHero({
         tabIndex={onClick ? 0 : undefined}
         onClick={onClick}
         onKeyDown={onClick ? (e) => (e.key === 'Enter' ? onClick() : undefined) : undefined}
-        className={`fmx-press relative overflow-hidden rounded-2xl border ${onClick ? 'cursor-pointer' : ''}`}
-        style={{
-          background:
-            'linear-gradient(150deg, color-mix(in srgb, ' +
-            tint +
-            ' 14%, var(--surface)), var(--surface) 62%)',
-          borderColor: 'color-mix(in srgb, ' + tint + ' 30%, var(--line-soft))',
-          padding: '18px 16px',
-        }}
+        className={'fmx-press bc rounded-2xl border ' + (onClick ? 'cursor-pointer' : '')}
+        style={{ background: 'var(--surface)', borderColor: 'var(--line-soft)' }}
       >
-        <GlowField tint={tint} />
-        <div className="relative flex items-center justify-between gap-2">
-          <div className="flex-1 min-w-0 text-right">
-            <p
-              className={'text-[13px] font-bold truncate' + (opponentSide === 'home' ? ' fmx-club-name' : '')}
-              style={opponentSide === 'home' ? clubNameStyle : { color: 'var(--ink)' }}
-            >
-              {homeName}
-            </p>
-            <p className="text-[10.5px] font-semibold" style={{ color: 'var(--ink-3)' }}>Home</p>
+        <div className="bc-top">
+          <span className="comp">{match.competition}</span>
+          <span className="vn">{match.venue === 'home' ? 'Home' : 'Away'}</span>
+        </div>
+        <div className="bc-main">
+          <div className="bc-team">
+            <span className="fmx-exp grid place-items-center" style={{ width: 46, height: 46, borderRadius: 14, background: 'var(--accent-soft)', color: 'var(--accent)', fontSize: 15, fontWeight: 800 }}>
+              {clubInitials(club)}
+            </span>
+            <div className="bc-tn" style={{ color: 'var(--ink)' }}>{firstWord(club)}</div>
           </div>
-          <div className="text-center shrink-0">
-            <div
-              className="fmx-exp fmx-num"
-              style={{ fontSize: 40, fontWeight: 800, letterSpacing: '-0.02em', lineHeight: 1, color: 'var(--ink)' }}
-            >
-              <CountUp value={homeScore} dur={650} />
-              <span style={{ color: 'var(--ink-4)', margin: '0 5px' }}>–</span>
-              <CountUp value={awayScore} dur={650} />
-            </div>
-            <div className="mt-2.5">
-              <span
-                className="inline-flex items-center h-[22px] px-2.5 rounded-full text-[11px] font-bold tracking-wide"
-                style={{ background: pill.bg, color: pill.fg }}
-              >
-                {pill.label}
-              </span>
-            </div>
+          <div className="bc-score">
+            {match.goals_for}
+            <span className="bc-dash">–</span>
+            {match.goals_against}
           </div>
-          <div className="flex-1 min-w-0">
-            <p
-              className={'text-[13px] font-bold truncate' + (opponentSide === 'away' ? ' fmx-club-name' : '')}
-              style={opponentSide === 'away' ? clubNameStyle : { color: 'var(--ink)' }}
-            >
-              {awayName}
-            </p>
-            <p className="text-[10.5px] font-semibold" style={{ color: 'var(--ink-3)' }}>Away</p>
+          <div className="bc-team">
+            <span className="fmx-exp grid place-items-center" style={{ width: 46, height: 46, borderRadius: 14, background: 'var(--surface-3)', color: 'var(--ink-2)', fontSize: 15, fontWeight: 800 }}>
+              {clubInitials(match.opponent)}
+            </span>
+            <div className="bc-tn fmx-club-name" style={{ ['--club-h' as never]: accent.h, ['--club-s' as never]: accent.s }}>{firstWord(match.opponent)}</div>
           </div>
         </div>
-        <div className="relative mt-3 pt-2 text-center" style={{ borderTop: '1px solid var(--line-soft)' }}>
-          <span className="text-[10.5px] font-semibold uppercase tracking-[0.12em]" style={{ color: 'var(--ink-3)' }}>
-            {match.competition}
-          </span>
-        </div>
+        <div className={'bc-result ' + resCls}>FULL TIME · {res}</div>
+        {byScorer.length > 0 && (
+          <div className="bc-scorers">
+            {byScorer.map((s, i) => (
+              <span key={i} className="bc-chip"><b>{s.name}</b> {s.mins.join(', ')}</span>
+            ))}
+          </div>
+        )}
       </div>
     </section>
   );
 }
+
+/* ─── Season Summary — League Pulse ───────────────────────────────────── */
+
+function LeaguePulse({
+  standing,
+  displayPoints,
+  winRate,
+  played,
+  ladder,
+}: {
+  standing: Standing;
+  displayPoints: number;
+  winRate: number;
+  played: number;
+  ladder: LeagueEntry[];
+}) {
+  const totalMd = standing ? (standing.totalTeams - 1) * 2 : null;
+  const ppg = played > 0 ? (displayPoints / played).toFixed(2) : '0.00';
+  const clear =
+    standing && standing.position === 1 && ladder.length >= 2
+      ? (ladder[0].points ?? 0) - (ladder[1].points ?? 0)
+      : null;
+
+  return (
+    <section className="mt-6" style={{ fontFamily: 'var(--font-sans)' }}>
+      <span className="block mb-2 text-[11px] font-bold uppercase tracking-[0.13em]" style={{ color: 'var(--ink-3)' }}>Season Summary</span>
+      <div className="lp rounded-2xl border" style={{ background: 'var(--surface)', borderColor: 'var(--line-soft)' }}>
+        <div className="lp-top">
+          <div>
+            <div className="lp-lab">{standing ? 'League Position' : 'Points'}</div>
+            <div className="lp-pos">
+              {standing ? (
+                <>
+                  <CountUp value={standing.position} />
+                  <span>{ordinalSuffix(standing.position)}</span> <span className="lp-of">/ {standing.totalTeams}</span>
+                </>
+              ) : (
+                <>
+                  <CountUp value={displayPoints} />
+                  <span className="lp-of"> pts</span>
+                </>
+              )}
+            </div>
+            {clear != null && clear > 0 && (
+              <span style={{ display: 'inline-block', marginTop: 6, fontSize: 9.5, fontWeight: 800, letterSpacing: '0.05em', color: 'var(--pos)', background: 'var(--pos-soft)', padding: '3px 8px', borderRadius: 999 }}>
+                +{clear} PTS CLEAR · TOP
+              </span>
+            )}
+          </div>
+          <Ring pct={winRate} size={64} sw={7} tint="var(--pos)">
+            <div style={{ textAlign: 'center' }}>
+              <div className="fmx-exp fmx-num" style={{ fontSize: 15, fontWeight: 800, lineHeight: 1, color: 'var(--ink)' }}>
+                <CountUp value={winRate} suffix="%" />
+              </div>
+              <div style={{ fontSize: 8, color: 'var(--ink-3)', fontWeight: 700, letterSpacing: '0.05em' }}>WINS</div>
+            </div>
+          </Ring>
+        </div>
+        {ladder.length > 0 && (
+          <div className="lp-ladder">
+            {ladder.slice(0, 3).map((r, i) => (
+              <div key={i} className={'lp-rung' + (r.is_user_team ? ' me' : '')}>
+                <span className="rk">{r.position}</span>
+                <span>{r.team_name}</span>
+                <b>{r.points}</b>
+              </div>
+            ))}
+          </div>
+        )}
+        {totalMd ? (
+          <>
+            <div className="lp-prog">
+              <div className="lp-prog-f" style={{ width: Math.min(100, (played / totalMd) * 100) + '%' }} />
+            </div>
+            <div className="lp-meta">
+              <span>Matchday {played} / {totalMd}</span>
+              <span>{ppg} PPG</span>
+            </div>
+          </>
+        ) : played > 0 ? (
+          <div className="lp-meta" style={{ marginTop: 12 }}>
+            <span>Played {played}</span>
+            <span>{ppg} PPG</span>
+          </div>
+        ) : null}
+      </div>
+    </section>
+  );
+}
+
+/* ─── Stat Board (KPIs + W/D/L) ───────────────────────────────────────── */
+
+type Agg = { played: number; won: number; drawn: number; lost: number; gf: number; ga: number; gd: number; points: number };
+
+function StatBoard({ agg, displayPoints }: { agg: Agg; displayPoints: number }) {
+  const ppg = agg.played > 0 ? (displayPoints / agg.played).toFixed(2) : '0.00';
+  return (
+    <section className="mt-3" style={{ fontFamily: 'var(--font-sans)' }}>
+      <div className="sb rounded-2xl border" style={{ background: 'var(--surface)', borderColor: 'var(--line-soft)' }}>
+        <div className="sb-grid">
+          <div className="sb-cell"><div className="sb-v"><CountUp value={agg.played} /></div><div className="sb-l">Played</div></div>
+          <div className="sb-cell"><div className="sb-v accent"><CountUp value={displayPoints} /></div><div className="sb-l">Points</div></div>
+          <div className="sb-cell"><div className="sb-v gold"><CountUp value={agg.gf} /></div><div className="sb-l">Scored</div></div>
+          <div className="sb-cell"><div className="sb-v sky"><CountUp value={agg.ga} /></div><div className="sb-l">Conceded</div></div>
+          <div className="sb-cell"><div className="sb-v pos">{agg.gd >= 0 ? '+' : ''}<CountUp value={agg.gd} /></div><div className="sb-l">Goal diff</div></div>
+          <div className="sb-cell"><div className="sb-v">{ppg}</div><div className="sb-l">PPG</div></div>
+        </div>
+        {agg.played > 0 && (
+          <div className="sb-results">
+            <div className="sb-rbar">
+              <span className="w" style={{ width: (agg.won / agg.played * 100) + '%' }}>{agg.won} W</span>
+              <span className="d" style={{ width: (agg.drawn / agg.played * 100) + '%' }}>{agg.drawn}</span>
+              <span className="l" style={{ width: (agg.lost / agg.played * 100) + '%' }}>{agg.lost}</span>
+            </div>
+            <div className="sb-rcap"><span>Won {agg.won}</span><span>Drawn {agg.drawn}</span><span>Lost {agg.lost}</span></div>
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}
+
+// The save / season pickers and the back-to-saves arrow now live in
+// SaveScope's NavShell header. Dashboard is rendered headless inside it.
+
+/* ─── Last match hero ─────────────────────────────────────────────────── */
+
 
 /* ─── Trophies strip ──────────────────────────────────────────────────── */
 
@@ -531,158 +664,7 @@ function prettyResult(result: string): string {
 
 /* ─── KPI grid ────────────────────────────────────────────────────────── */
 
-function KpiGridSection({
-  teamStats,
-  matches,
-  standing,
-}: {
-  teamStats: TeamStats | null;
-  matches: Match[];
-  standing: Standing;
-}) {
-  // W-D-L counts span every competition (so "Matches" stays the season
-  // total). Points + position are league-only — counting cup ties as
-  // league points was the bug reported on the live site.
-  const overall = React.useMemo(() => {
-    let w = 0;
-    let d = 0;
-    let l = 0;
-    for (const m of matches) {
-      if (m.goals_for > m.goals_against) w++;
-      else if (m.goals_for === m.goals_against) d++;
-      else l++;
-    }
-    return { w, d, l };
-  }, [matches]);
 
-  const league = React.useMemo(() => detectLeagueCompetition(matches), [matches]);
-  const leaguePoints = React.useMemo(() => {
-    if (!league) return 0;
-    let w = 0;
-    let d = 0;
-    for (const m of matches) {
-      if (m.competition !== league) continue;
-      if (m.goals_for > m.goals_against) w++;
-      else if (m.goals_for === m.goals_against) d++;
-    }
-    return w * 3 + d;
-  }, [matches, league]);
-
-  // Standing.points trumps our derived figure when the user has uploaded
-  // a snapshot — the table is the source of truth (handles deductions,
-  // adjustments, league-played-but-not-uploaded gaps).
-  const displayPoints = standing?.points ?? leaguePoints;
-  const total = overall.w + overall.d + overall.l;
-  const winRate = total > 0 ? Math.round((overall.w / total) * 100) : 0;
-
-  return (
-    <section className="mt-6" style={{ fontFamily: 'var(--font-sans)' }}>
-      <span className="block mb-2 text-[11px] font-bold uppercase tracking-[0.13em]" style={{ color: 'var(--ink-3)' }}>
-        Season summary
-      </span>
-
-      {/* Headline card: position/points + win-rate ring + W-D-L */}
-      <div
-        className="relative overflow-hidden rounded-2xl border"
-        style={{ background: 'var(--surface)', borderColor: 'var(--line-soft)', padding: 16 }}
-      >
-        <div
-          className="absolute"
-          style={{ right: -30, top: -30, width: 120, height: 120, borderRadius: '50%', background: 'var(--accent-soft)' }}
-        />
-        <div className="relative flex items-start justify-between gap-3">
-          <div>
-            <div className="text-[11px] font-bold uppercase tracking-[0.1em]" style={{ color: 'var(--accent)' }}>
-              {standing ? 'Position' : 'Points'}
-            </div>
-            <div className="flex items-baseline gap-2 mt-1">
-              <span className="fmx-exp fmx-num" style={{ fontSize: 44, fontWeight: 800, lineHeight: 0.9, letterSpacing: '-0.03em', color: 'var(--ink)' }}>
-                {standing ? (
-                  <>
-                    <CountUp value={standing.position} dur={700} />
-                    <span style={{ fontSize: 17, color: 'var(--ink-3)' }}>{ordinalSuffix(standing.position)}</span>
-                  </>
-                ) : (
-                  <CountUp value={displayPoints} dur={700} />
-                )}
-              </span>
-              <span className="fmx-num text-[12px] font-semibold" style={{ color: 'var(--ink-3)' }}>
-                {standing ? `of ${standing.totalTeams}` : 'pts'}
-              </span>
-            </div>
-            <div className="fmx-num mt-2 text-[12px] font-semibold" style={{ color: 'var(--ink-3)' }}>
-              {standing ? `${displayPoints} pts` : league ? `${league} only` : 'League points'}
-            </div>
-          </div>
-
-          <Ring pct={winRate} size={72} sw={7} tint="var(--accent)">
-            <div className="text-center">
-              <div className="fmx-exp fmx-num" style={{ fontSize: 16, fontWeight: 800, lineHeight: 1, color: 'var(--ink)' }}>
-                <CountUp value={winRate} suffix="%" />
-              </div>
-              <div className="text-[8px] font-bold tracking-[0.06em]" style={{ color: 'var(--ink-3)' }}>WINS</div>
-            </div>
-          </Ring>
-        </div>
-
-        <div className="relative mt-3 flex gap-2">
-          {([['W', overall.w, 'var(--pos)', 'var(--pos-soft)'], ['D', overall.d, 'var(--ink-2)', 'var(--surface-3)'], ['L', overall.l, 'var(--neg)', 'var(--neg-soft)']] as const).map(
-            ([k, v, fg, bg]) => (
-              <div key={k} className="flex-1 rounded-xl px-3 py-2 text-center" style={{ background: bg }}>
-                <div className="fmx-exp fmx-num" style={{ fontSize: 18, fontWeight: 800, color: fg }}>
-                  <CountUp value={v} dur={600} />
-                </div>
-                <div className="text-[9px] font-bold uppercase tracking-[0.1em]" style={{ color: 'var(--ink-3)' }}>
-                  {k === 'W' ? 'Won' : k === 'D' ? 'Drawn' : 'Lost'}
-                </div>
-              </div>
-            ),
-          )}
-        </div>
-      </div>
-
-      {/* KPI grid */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-2 mt-3">
-        <KpiCard label="Matches" value={total} countUp />
-        <KpiCard label="Goals" value={`${teamStats?.goals_for ?? 0}–${teamStats?.goals_against ?? 0}`} />
-        <KpiCard label="Possession" value={`${teamStats?.average_possession ?? '0.0'}%`} />
-        <KpiCard label="xG / match" value={teamStats?.xg ?? '0.00'} />
-        <KpiCard
-          label="Shot conversion"
-          value={teamStats?.shot_conversion ? `${teamStats.shot_conversion}%` : '0%'}
-          tooltip="Goals as a % of total shots."
-        />
-        {standing && <KpiCard label="League points" value={displayPoints} countUp />}
-      </div>
-    </section>
-  );
-}
-
-function KpiCard({
-  label,
-  value,
-  tooltip,
-  countUp = false,
-}: {
-  label: string;
-  value: React.ReactNode;
-  tooltip?: string;
-  countUp?: boolean;
-}) {
-  return (
-    <div
-      className="rounded-2xl border"
-      style={{ background: 'var(--surface)', borderColor: 'var(--line-soft)', padding: 14 }}
-    >
-      <div className="text-[10.5px] font-bold uppercase tracking-[0.08em]" style={{ color: 'var(--ink-3)' }} title={tooltip}>
-        {label}
-      </div>
-      <div className="fmx-exp fmx-num mt-1.5" style={{ fontSize: 22, fontWeight: 800, color: 'var(--ink)' }}>
-        {countUp && typeof value === 'number' ? <CountUp value={value} dur={800} /> : value}
-      </div>
-    </div>
-  );
-}
 
 /** Bare ordinal suffix ("st" / "nd" / "rd" / "th") for a position number. */
 function ordinalSuffix(n: number): string {
@@ -799,93 +781,7 @@ function TopScorersSection({
 
 /* ─── Recent matches ──────────────────────────────────────────────────── */
 
-function RecentMatchesSection({
-  matches,
-  onSelect,
-  onSeeAll,
-}: {
-  matches: Match[];
-  onSelect?: (matchId: number) => void;
-  onSeeAll?: () => void;
-}) {
-  if (matches.length === 0) return null;
 
-  return (
-    <section className="mt-6">
-      <div className="flex items-center justify-between mb-2">
-        <LabelTiny>Recent matches</LabelTiny>
-        {onSeeAll && (
-          <button
-            type="button"
-            onClick={onSeeAll}
-            className="text-[11px] team-text font-semibold hover:opacity-80"
-          >
-            See all →
-          </button>
-        )}
-      </div>
-      <div className="space-y-2">
-        {matches.map((m) => {
-          const result =
-            m.goals_for > m.goals_against ? 'W' : m.goals_for === m.goals_against ? 'D' : 'L';
-          const handleClick = onSelect ? () => onSelect(m.id) : undefined;
-          const a = clubAccent(m.opponent);
-          return (
-            <KpiTile
-              key={m.id}
-              role={handleClick ? 'button' : undefined}
-              tabIndex={handleClick ? 0 : undefined}
-              onClick={handleClick}
-              onKeyDown={
-                handleClick ? (e) => (e.key === 'Enter' ? handleClick() : undefined) : undefined
-              }
-              className={
-                'flex items-center gap-3 !py-3 transition-colors ' +
-                (handleClick ? 'cursor-pointer hover:border-[color:var(--accent)]' : '')
-              }
-            >
-              <ResultPill result={result} />
-              <div className="flex-1 min-w-0">
-                <p className="text-sm text-[color:var(--ink)] truncate">
-                  <span className="tabular-nums">
-                    {m.goals_for}–{m.goals_against}
-                  </span>{' '}
-                  {m.venue === 'home' ? 'vs' : '@'}{' '}
-                  <span className="fmx-club-name font-semibold" style={{ ['--club-h' as never]: a.h, ['--club-s' as never]: a.s }}>
-                    {m.opponent}
-                  </span>
-                </p>
-                <p className="text-[10px] text-[color:var(--ink-3)] truncate">
-                  {m.competition}
-                  {m.match_date && ` · ${formatDate(m.match_date)}`}
-                </p>
-              </div>
-              {handleClick && <span className="text-[color:var(--ink-4)] text-xs">→</span>}
-            </KpiTile>
-          );
-        })}
-      </div>
-    </section>
-  );
-}
-
-function ResultPill({ result }: { result: 'W' | 'D' | 'L' }) {
-  const styles = {
-    W: 'bg-emerald-500/15 text-[color:var(--pos)] border-emerald-500/40',
-    D: 'bg-gray-500/15 text-[color:var(--ink-2)] border-gray-500/40',
-    L: 'bg-rose-500/15 text-[color:var(--neg)] border-rose-500/40',
-  } as const;
-  return (
-    <span
-      className={
-        'shrink-0 w-7 h-7 rounded-md border text-xs font-bold flex items-center justify-center ' +
-        styles[result]
-      }
-    >
-      {result}
-    </span>
-  );
-}
 
 function formatDate(iso: string): string {
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso);

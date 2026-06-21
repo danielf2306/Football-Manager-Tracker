@@ -633,3 +633,57 @@ html[data-density='comfy'] {
   }
   .fmx-stack > * + * { margin-top: var(--fmx-stack-md); }
 }
+
+/* ──────────────────────────────────────────────────────────────────────────
+   HOME redesign — Broadcast scoreboard · League Pulse · Stat Board.
+   Ported from the design handoff (home.css); uses app tokens, both themes.
+   ────────────────────────────────────────────────────────────────────── */
+
+/* Broadcast scoreboard (Last Match) */
+.bc { padding: 0 !important; overflow: hidden; }
+.bc-top { display: flex; justify-content: space-between; align-items: center; padding: 11px 15px; border-bottom: 1px solid var(--line-soft); }
+.bc-top .comp { color: var(--accent); text-transform: uppercase; letter-spacing: .12em; font-size: 10px; font-weight: 800; }
+.bc-top .vn { font-size: 11px; font-weight: 600; color: var(--ink-3); }
+.bc-main { display: flex; align-items: center; justify-content: center; gap: 16px; padding: 20px 16px 16px; }
+.bc-team { display: flex; flex-direction: column; align-items: center; gap: 9px; flex: 1; min-width: 0; }
+.bc-tn { font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.bc-score { display: flex; align-items: center; gap: 9px; flex: none; font-family: var(--font-exp); font-weight: 800; font-size: 48px; letter-spacing: -.02em; line-height: 1; color: var(--ink); }
+.bc-dash { color: var(--ink-4); font-size: 30px; }
+.bc-result { text-align: center; font-family: var(--font-exp); font-weight: 700; font-size: 11px; letter-spacing: .2em; padding: 9px; }
+.bc-result.bc-win { color: var(--pos); background: var(--pos-soft); }
+.bc-result.bc-loss { color: var(--neg); background: var(--neg-soft); }
+.bc-result.bc-draw { color: var(--ink-2); background: var(--surface-3); }
+.bc-scorers { display: flex; flex-wrap: wrap; gap: 6px; padding: 12px 14px 14px; justify-content: center; }
+.bc-chip { font-size: 11px; font-weight: 600; color: var(--ink-2); background: var(--surface-2); border: 1px solid var(--line-soft); border-radius: 999px; padding: 5px 10px; display: inline-flex; gap: 5px; align-items: center; }
+.bc-chip b { color: var(--ink); font-weight: 700; }
+
+/* League Pulse (Season Summary) */
+.lp { padding: 16px !important; }
+.lp-top { display: flex; justify-content: space-between; align-items: flex-start; }
+.lp-lab { font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--accent); }
+.lp-pos { font-family: var(--font-exp); font-weight: 800; font-size: 44px; line-height: .9; letter-spacing: -.03em; margin: 4px 0 9px; color: var(--ink); }
+.lp-pos span { font-size: 17px; color: var(--ink-3); }
+.lp-pos .lp-of { font-size: 13px; }
+.lp-ladder { margin-top: 15px; border-top: 1px solid var(--line-soft); padding-top: 11px; display: flex; flex-direction: column; gap: 7px; }
+.lp-rung { display: flex; align-items: center; gap: 9px; font-size: 12.5px; color: var(--ink-2); font-weight: 600; }
+.lp-rung span:not(.rk) { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lp-rung b { margin-left: auto; font-family: var(--font-exp); font-weight: 800; color: var(--ink-2); }
+.lp-rung.me { color: var(--accent); } .lp-rung.me b { color: var(--accent); }
+.lp-rung .rk { width: 16px; flex: none; color: var(--ink-4); font-weight: 800; }
+.lp-rung.me .rk { color: var(--accent); }
+.lp-prog { height: 6px; border-radius: 999px; background: var(--surface-3); overflow: hidden; margin: 14px 0 9px; }
+.lp-prog-f { height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--accent), var(--pos)); }
+.lp-meta { display: flex; justify-content: space-between; font-size: 11px; color: var(--ink-3); font-weight: 600; }
+
+/* Stat Board (KPIs + W/D/L) */
+.sb { padding: 14px !important; }
+.sb-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; }
+.sb-cell { padding: 11px 10px; }
+.sb-v { font-family: var(--font-exp); font-weight: 800; font-size: 24px; line-height: 1; color: var(--ink); }
+.sb-v.accent { color: var(--accent); } .sb-v.gold { color: var(--gold); } .sb-v.sky { color: var(--sky); } .sb-v.pos { color: var(--pos); }
+.sb-l { font-size: 10px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); margin-top: 6px; }
+.sb-results { margin-top: 6px; border-top: 1px solid var(--line-soft); padding-top: 12px; }
+.sb-rbar { display: flex; height: 30px; border-radius: 9px; overflow: hidden; font-size: 11.5px; font-weight: 800; }
+.sb-rbar span { display: grid; place-items: center; color: #fff; min-width: 0; }
+.sb-rbar .w { background: var(--pos); } .sb-rbar .d { background: var(--ink-4); } .sb-rbar .l { background: var(--neg); }
+.sb-rcap { display: flex; justify-content: space-between; font-size: 10.5px; color: var(--ink-3); font-weight: 600; margin-top: 7px; }
