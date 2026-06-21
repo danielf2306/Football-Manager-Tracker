@@ -51,6 +51,27 @@ body::before {
     radial-gradient(900px circle at 0% 0%, var(--team-soft, rgba(37, 99, 235, 0.18)) 0%, transparent 55%),
     radial-gradient(1100px circle at 100% 100%, var(--team-soft, rgba(37, 99, 235, 0.12)) 0%, transparent 60%);
   opacity: 0.7;
+  /* Slow drift so the whole-app backdrop feels alive on every screen (both
+     themes). Transform-only keyframe — the per-theme opacity rules below stay
+     in charge of intensity. */
+  animation: fm-drift-a 34s ease-in-out infinite;
+  will-change: transform;
+}
+/* Second, independently drifting team-tinted glow layer — gives the ambient
+   background two blobs moving against each other instead of one static wash.
+   Global (every screen) and present in both themes via the opacity rules. */
+body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background:
+    radial-gradient(760px circle at 86% 16%, var(--team-soft, rgba(37, 99, 235, 0.16)) 0%, transparent 55%),
+    radial-gradient(680px circle at 12% 80%, var(--team-soft, rgba(37, 99, 235, 0.12)) 0%, transparent 58%);
+  opacity: 0.6;
+  animation: fm-drift-b 30s ease-in-out infinite;
+  will-change: transform;
 }
 /* Make sure all positioned children sit above the gradient. Without this
    the body::before swallows clicks on transparent regions of header etc. */
@@ -154,6 +175,7 @@ body::before {
 /* The body::before ambient gradient stays — it just needs to ride a lot
    lighter so it doesn't muddy the white surfaces. */
 [data-theme="light"] body::before { opacity: 0.25; }
+[data-theme="light"] body::after { opacity: 0.22; }
 
 /* And the body itself flips to the page surface so the area outside any
    container (e.g. behind the sticky header / bottom nav, or below the
@@ -426,6 +448,8 @@ html, body, #root {
   .fmx-bar > i,
   .fmx-ripple,
   .fmx-glow-blob,
+  body::before,
+  body::after,
   [data-dir] > .fmx-screen { animation: none !important; }
   .fmx-press:active { transform: none; }
 }
