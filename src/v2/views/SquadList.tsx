@@ -20,6 +20,12 @@ export type SquadPlayer = {
    *  Hall-of-Fame-derived shirtByName map so a number the user just saved
    *  shows immediately. */
   shirt_number?: number | null;
+  /** Secondary positions, comma-separated FM roles (e.g. "RB,LB,CDM"), straight
+   *  off the players row. Drives the Best XI auto-pick and the swap picker;
+   *  parse with `parseSecondary`. */
+  secondary_positions?: string | null;
+  /** 1 when the player is an academy/youth product → "U21" badge. */
+  is_youth?: number;
   goals: number;
   assists: number;
   matches_played: number;
