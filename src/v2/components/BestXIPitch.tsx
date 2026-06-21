@@ -28,8 +28,11 @@ function PitchToken({
     <button
       type="button"
       onClick={() => onPick?.(slot)}
-      className="fmx-press absolute text-center"
+      className="absolute text-center"
       style={{
+        // position:absolute set inline so it can't be overridden by the
+        // .fmx-press base rule (which forces position:relative).
+        position: 'absolute',
         left: slot.x + '%',
         top: slot.y + '%',
         transform: 'translate(-50%,-50%)',
