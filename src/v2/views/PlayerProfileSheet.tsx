@@ -9,8 +9,32 @@ import { KpiTile } from '@/src/components/ui/KpiTile';
 import { LabelTiny } from '@/src/components/ui/LabelTiny';
 import { ShirtNumber } from '@/src/components/ui/ShirtNumber';
 import { useFetch } from '../hooks/useFetch';
-import { CountUp, ratingColor } from '../components/motion';
+import { CountUp } from '../components/motion';
 import { EditPlayerSheet, type EditablePlayer } from './EditPlayerSheet';
+import {
+  ageFromBirth,
+  mostRecentSeason,
+  formArray,
+  lastRatings,
+  monthBuckets,
+  recentMatches,
+  meanTo2,
+  type PlayerMatch,
+} from '../lib/profileData';
+import {
+  ProfileShirtBadge,
+  Card,
+  StatHeroRow,
+  RecentList,
+  SeasonTable,
+  ProfileTransfers,
+  ProfileMilestones,
+  PC,
+  ratingCol,
+  type MilestoneItem,
+} from '../components/ProfileBits';
+import { FormChart, Donut, MonthBars, FormDots } from '../components/ProfileCharts';
+import { Target, Sparkles, Shield } from 'lucide-react';
 
 /* ──────────────────────────────────────────────────────────────────────────
    PlayerProfileSheet — career profile for one player across every season
@@ -112,6 +136,12 @@ export function PlayerProfileSheet({
     ? `/api/players/${encodeURIComponent(player.name)}/seasons?saveId=${saveId}`
     : null;
   const { data, loading, refetch } = useFetch<PlayerSeasonsResponse>(url);
+  // Per-match list — drives the season-form chart, last-10, month bars and
+  // recent-matches modules. Cached the same way; absent for manual-only players.
+  const matchesUrl = player
+    ? `/api/players/${encodeURIComponent(player.name)}/matches?saveId=${saveId}`
+    : null;
+  const { data: matchesData } = useFetch<{ matches: PlayerMatch[] }>(matchesUrl);
   const [editOpen, setEditOpen] = React.useState(false);
   const [legendBusy, setLegendBusy] = React.useState(false);
 
@@ -170,7 +200,7 @@ export function PlayerProfileSheet({
       <Sheet
         open={open}
         onClose={onClose}
-        desktopWidth={480}
+        desktopWidth={900}
         ariaLabel="Player profile"
         header={
           player && (
@@ -245,6 +275,7 @@ export function PlayerProfileSheet({
           <Body
             player={player}
             data={data}
+            matches={matchesData?.matches ?? []}
             seasons={data?.seasons ?? null}
             retired={data?.retired === 1}
             loading={loading && !data}
@@ -276,12 +307,14 @@ export function PlayerProfileSheet({
 function Body({
   player,
   data,
+  matches,
   seasons,
   retired,
   loading,
 }: {
   player: PlayerSummary;
   data: PlayerSeasonsResponse | null;
+  matches: PlayerMatch[];
   seasons: SeasonRow[] | null;
   retired: boolean;
   loading: boolean;
@@ -340,17 +373,59 @@ function Body({
     )[0];
   }, [seasons]);
 
-  return (
-    <div className="p-4 space-y-4">
-      {/* Meta chips — youth, secondary positions, age, real-world totals */}
-      {(() => {
-        const secondaries = (data?.secondary_positions || '')
-          .split(',')
-          .map((x) => x.trim())
-          .filter(Boolean);
+  // Per-match-derived dashboard series (most-recent season for the chart /
+  // months / recent; last-10 ratings span season boundaries).
+  const recentSeason = React.useMemo(() => mostRecentSeason(matches), [matches]);
+  const form = React.useMemo(() => formArray(matches, recentSeason), [matches, recentSeason]);
+  const formAvg = React.useMemo(() => meanTo2(form), [form]);
+  const last10 = React.useMemo(() => lastRatings(matches, 10), [matches]);
+  const months = React.useMemo(() => monthBuckets(matches, recentSeason), [matches, recentSeason]);
+  const recent = React.useMemo(() => recentMatches(matches, 5), [matches]);
+
+  // Identity bits for the hero.
+  const secondaries = (data?.secondary_positions || '').split(',').map((x) => x.trim()).filter(Boolean);
+  const position = data?.position ?? player.position ?? null;
+  const shirt = player.shirtNumber ?? data?.shirt_number ?? null;
+  const age = ageFromBirth(data?.birth_date) ?? data?.lastMatch?.ageYears ?? null;
+
+  // Milestones → dashboard rows (icon by type).
+  const milestoneItems: MilestoneItem[] = (data?.milestones ?? []).map((ms) => ({
+    title: ms.label,
+    sub: [ms.date, ms.opponent ? `vs ${ms.opponent}` : null].filter(Boolean).join(' · ') || null,
+    icon:
+      ms.type === 'goals' ? <Target size={16} /> : ms.type === 'assists' ? <Sparkles size={16} /> : <Shield size={16} />,
+  }));
+
+  // Career stat-grid items (Apps / Goals / Assists / Rating). Minutes is omitted
+  // — the schema has no per-player minutes (see handoff decision).
+  const statItems = totals
+    ? [
+        { label: 'Apps', value: totals.matches, color: 'var(--ink)' },
+        { label: 'Goals', value: totals.goals, color: PC.gold },
+        { label: 'Assists', value: totals.assists, color: PC.acc },
+        {
+          label: 'Rating',
+          value: totals.avg_rating != null ? totals.avg_rating.toFixed(2) : '–',
+          color: totals.avg_rating != null ? ratingCol(totals.avg_rating) : 'var(--ink-4)',
+        },
+      ]
+    : [];
+
+  const seasonRows = React.useMemo(
+    () =>
+      seasons
+        ? [...seasons]
+            .sort((a, b) => a.season_name.localeCompare(b.season_name))
+            .map((s) => ({ name: s.season_name, apps: s.matches, goals: s.goals, assists: s.assists, rating: s.avg_rating }))
+        : [],
+    [seasons]
+  );
+
+  /* Each module is built once as a node, then placed into the mobile stack and
+     the desktop two-column rail without duplicating its JSX. */
+  const chipsNode = (() => {
         const rw = data?.realWorld;
         const hasRw = rw && (rw.goals > 0 || rw.assists > 0 || rw.apps > 0);
-        const age = data?.lastMatch?.ageYears ?? null;
         if (!retired && !data?.is_youth && !data?.is_legend && secondaries.length === 0 && !hasRw && age == null)
           return null;
         return (
@@ -379,11 +454,49 @@ function Body({
             )}
           </div>
         );
-      })()}
+  })();
 
-      {/* Real-world record — the central manually-added totals. Shown for
-          legends / manual entries who may have no tracked-save seasons. */}
-      {(() => {
+  /* Hero — gradient shirt badge, identity, rating. Never a photo. */
+  const heroNode = (
+      <Card pad={14} style={{ display: 'flex', alignItems: 'center', gap: 13 }}>
+        <ProfileShirtBadge shirt={shirt} size={54} />
+        <div className="flex-1 min-w-0">
+          <div className="fmx-exp truncate" style={{ fontSize: 18, fontWeight: 800, lineHeight: 1.05 }}>{player.name}</div>
+          <div className="fmx-num" style={{ fontSize: 11.5, color: 'var(--ink-3)', fontWeight: 600, marginTop: 3 }}>
+            {[shirt != null ? `#${shirt}` : null, position, secondaries.join('/') || null, age != null ? `Age ${age}` : null]
+              .filter(Boolean)
+              .join(' · ')}
+          </div>
+        </div>
+        {totals?.avg_rating != null && (
+          <div className="text-center shrink-0">
+            <div className="fmx-exp fmx-num" style={{ fontSize: 22, fontWeight: 800, color: PC.pos, lineHeight: 1 }}>{totals.avg_rating.toFixed(2)}</div>
+            <div style={{ fontSize: 8.5, fontWeight: 800, letterSpacing: '0.08em', color: 'var(--ink-3)', marginTop: 3 }}>RATING</div>
+          </div>
+        )}
+      </Card>
+  );
+
+  /* Career stat grid — Apps / Goals / Assists / Rating */
+  const statGridNode = statItems.length > 0 ? (
+        <section>
+          <Label>Career · {totals!.seasons} {totals!.seasons === 1 ? 'season' : 'seasons'}</Label>
+          <Card pad={0} style={{ padding: '15px 6px' }}>
+            <StatHeroRow items={statItems} />
+          </Card>
+          {totals && (totals.yellow_cards > 0 || totals.red_cards > 0) && (
+            <p className="text-[10px] text-[color:var(--ink-3)] mt-2">
+              Discipline:
+              {totals.yellow_cards > 0 && <span className="text-[color:var(--gold)] ml-1">{totals.yellow_cards}🟨</span>}
+              {totals.red_cards > 0 && <span className="text-[color:var(--neg)] ml-1">{totals.red_cards}🟥</span>}
+            </p>
+          )}
+        </section>
+  ) : null;
+
+  /* Real-world record — the central manually-added totals. Shown for
+      legends / manual entries who may have no tracked-save seasons. */
+  const realWorldNode = (() => {
         const rw = data?.realWorld;
         if (!rw || (rw.goals === 0 && rw.assists === 0 && rw.apps === 0)) return null;
         return (
@@ -399,42 +512,66 @@ function Body({
             </p>
           </section>
         );
-      })()}
+  })();
 
-      {/* Career hero strip */}
-      {totals && (
+  /* Season form — per-match rating area chart (most-recent season). */
+  const formNode = form.length >= 2 ? (
         <section>
-          <LabelTiny className="mb-2">
-            Career · {totals.seasons} {totals.seasons === 1 ? 'season' : 'seasons'}
-          </LabelTiny>
-          <div className="grid grid-cols-4 gap-2">
-            <CareerTile label="Apps" value={totals.matches} />
-            <CareerTile label="Goals" value={totals.goals} tone="team" />
-            <CareerTile label="Assists" value={totals.assists} tone="team" />
-            <CareerTile
-              label="Avg rating"
-              value={totals.avg_rating != null ? totals.avg_rating.toFixed(2) : '–'}
-              valueColor={ratingColor(totals.avg_rating)}
-            />
-          </div>
-          {(totals.yellow_cards > 0 || totals.red_cards > 0) && (
-            <p className="text-[10px] text-[color:var(--ink-3)] mt-2">
-              Discipline:
-              {totals.yellow_cards > 0 && (
-                <span className="text-[color:var(--gold)] ml-1">
-                  {totals.yellow_cards}🟨
-                </span>
-              )}
-              {totals.red_cards > 0 && (
-                <span className="text-[color:var(--neg)] ml-1">{totals.red_cards}🟥</span>
-              )}
-            </p>
-          )}
+          <Label right={formAvg != null ? <span className="fmx-num" style={{ fontSize: 11, color: 'var(--ink-4)', fontWeight: 700 }}>avg {formAvg.toFixed(2)}</span> : undefined}>
+            Season form
+          </Label>
+          <Card><FormChart values={form} height={84} /></Card>
         </section>
-      )}
+  ) : null;
 
-      {/* Best season callout */}
-      {bestSeason && (bestSeason.goals + bestSeason.assists > 0) && (
+  /* Last 10 ratings */
+  const last10Node = last10.length > 0 ? (
+        <section>
+          <Label>Last {last10.length} ratings</Label>
+          <Card><FormDots values={last10} /></Card>
+        </section>
+  ) : null;
+
+  /* Goal involvement donut */
+  const donutNode = totals && totals.goals + totals.assists > 0 ? (
+        <section>
+          <Label>Goal involvement</Label>
+          <Card style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
+            <Donut goals={totals.goals} assists={totals.assists} />
+            <div className="flex-1">
+              {([['Goals', totals.goals, PC.gold], ['Assists', totals.assists, PC.acc]] as const).map(([l, v, c]) => (
+                <div key={l} className="flex items-center" style={{ gap: 8, padding: '4px 0' }}>
+                  <i style={{ width: 10, height: 10, borderRadius: 3, background: c }} />
+                  <span className="flex-1" style={{ fontSize: 12.5, fontWeight: 700 }}>{l}</span>
+                  <span className="fmx-exp fmx-num" style={{ fontWeight: 800, fontSize: 15 }}>{v}</span>
+                </div>
+              ))}
+              <div className="fmx-num" style={{ fontSize: 10.5, color: 'var(--ink-4)', fontWeight: 600, marginTop: 4 }}>
+                {totals.goals + totals.assists} G+A in {totals.matches} apps
+              </div>
+            </div>
+          </Card>
+        </section>
+  ) : null;
+
+  /* Goals & assists by month (most-recent season) */
+  const monthsNode = months.length > 0 ? (
+        <section>
+          <Label>Goals &amp; assists by month</Label>
+          <Card><MonthBars months={months} /></Card>
+        </section>
+  ) : null;
+
+  /* Recent matches */
+  const recentNode = recent.length > 0 ? (
+        <section>
+          <Label>Recent matches</Label>
+          <RecentList matches={recent} />
+        </section>
+  ) : null;
+
+  /* Best season callout */
+  const bestSeasonNode = bestSeason && (bestSeason.goals + bestSeason.assists > 0) ? (
         <section>
           <LabelTiny className="mb-2">Best season</LabelTiny>
           <KpiTile className="team-bg-soft team-border">
@@ -455,10 +592,10 @@ function Body({
             </div>
           </KpiTile>
         </section>
-      )}
+  ) : null;
 
-      {/* Debut & last match */}
-      {(data?.debut || data?.lastMatch) && (
+  /* Debut & last match */
+  const debutNode = (data?.debut || data?.lastMatch) ? (
         <section>
           <LabelTiny className="mb-2">Debut & last match</LabelTiny>
           <div className="grid grid-cols-2 gap-2">
@@ -484,13 +621,14 @@ function Body({
             )}
           </div>
         </section>
-      )}
+  ) : null;
 
-      {/* Clutch */}
-      {data?.clutch &&
+  /* Clutch */
+  const clutchNode =
+        data?.clutch &&
         (data.clutch.lateGoals > 0 ||
           data.clutch.penalties > 0 ||
-          data.clutch.goalsInWins > 0) && (
+          data.clutch.goalsInWins > 0) ? (
           <section>
             <LabelTiny className="mb-2">Clutch</LabelTiny>
             <div className="grid grid-cols-3 gap-2">
@@ -499,12 +637,13 @@ function Body({
               <CareerTile label="Penalties" value={data.clutch.penalties} />
             </div>
           </section>
-        )}
+  ) : null;
 
-      {/* Partnerships */}
-      {data?.partnerships &&
+  /* Partnerships */
+  const partnershipsNode =
+        data?.partnerships &&
         (data.partnerships.assistedBy.length > 0 ||
-          data.partnerships.scoredFor.length > 0) && (
+          data.partnerships.scoredFor.length > 0) ? (
           <section>
             <LabelTiny className="mb-2">Partnerships</LabelTiny>
             <div className="grid grid-cols-2 gap-2">
@@ -537,112 +676,108 @@ function Body({
               )}
             </div>
           </section>
-        )}
+  ) : null;
 
-      {/* Career milestones */}
-      {data?.milestones && data.milestones.length > 0 && (
+  /* Career milestones */
+  const milestonesNode = milestoneItems.length > 0 ? (
         <section>
-          <LabelTiny className="mb-2">Career milestones</LabelTiny>
-          <div className="flex flex-wrap gap-1.5">
-            {data.milestones.map((ms, i) => (
-              <div
-                key={i}
-                className="px-2.5 py-1.5 rounded-md border border-[#1f2030] bg-[#12121c]"
-              >
-                <span className="text-xs font-bold team-text">{ms.label}</span>
-                {(ms.date || ms.opponent) && (
-                  <span className="text-[9px] text-[color:var(--ink-3)] ml-1.5">
-                    {ms.date || ''}
-                    {ms.opponent ? ` vs ${ms.opponent}` : ''}
-                  </span>
-                )}
-              </div>
-            ))}
-          </div>
+          <Label>Career milestones</Label>
+          <ProfileMilestones items={milestoneItems} />
         </section>
-      )}
+  ) : null;
 
-      {/* Season-by-season — hidden entirely for manual-only players (no
-          tracked manager-save matches). */}
-      {(loading || (seasons && seasons.length > 0) || player.fallback) && (
-      <section>
-        <LabelTiny className="mb-2">Season by season</LabelTiny>
-        {loading ? (
-          <KpiTile noPadding className="overflow-hidden">
-            <ul className="divide-y divide-[#1f2030]">
-              {[0, 1, 2].map((i) => (
-                <li
-                  key={i}
-                  className="flex items-center justify-between px-3 py-2.5 animate-pulse"
-                >
-                  <div className="h-3 w-28 rounded bg-[#1f2030]" />
-                  <div className="h-3 w-16 rounded bg-[#1f2030]" />
-                </li>
-              ))}
-            </ul>
-          </KpiTile>
-        ) : !seasons || seasons.length === 0 ? (
-          <KpiTile>
-            <p className="text-xs text-[color:var(--ink-3)] text-center py-3">
-              Active season only — no historic stats yet.
-            </p>
-          </KpiTile>
-        ) : (
-          <KpiTile noPadding className="overflow-hidden">
-            {/* Desktop header */}
-            <div className="hidden md:grid grid-cols-[1fr_50px_50px_50px_60px] gap-2 px-3 py-2 text-[10px] uppercase tracking-wider text-[color:var(--ink-3)] border-b border-[#1f2030]">
-              <span>Season</span>
-              <span className="text-right">Apps</span>
-              <span className="text-right">G</span>
-              <span className="text-right">A</span>
-              <span className="text-right">Rating</span>
-            </div>
-            <ul className="divide-y divide-[#1f2030]">
-              {[...seasons]
-                .sort((a, b) => a.season_name.localeCompare(b.season_name))
-                .map((s) => (
-                  <SeasonRowItem key={s.season_id} row={s} />
-                ))}
-            </ul>
-          </KpiTile>
-        )}
-      </section>
-      )}
-
-      {/* Transfer ledger */}
-      {data?.transfers && data.transfers.length > 0 && (
+  /* Season-by-season — hidden entirely for manual-only players (no
+      tracked manager-save matches). */
+  const seasonTableNode = (loading || (seasons && seasons.length > 0) || player.fallback) ? (
         <section>
-          <LabelTiny className="mb-2">Transfers</LabelTiny>
-          <KpiTile noPadding className="overflow-hidden">
-            <ul className="divide-y divide-[#1f2030]">
-              {data.transfers.map((t, i) => {
-                const arrival = ['Bought', 'Free', 'Loan', 'Youth', 'Returned'].includes(t.type);
-                return (
-                  <li key={i} className="flex items-center justify-between px-3 py-2 gap-2">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <span
-                        className={
-                          'text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded shrink-0 ' +
-                          (arrival
-                            ? 'bg-emerald-500/15 text-[color:var(--pos)]'
-                            : 'bg-rose-500/15 text-[color:var(--neg)]')
-                        }
-                      >
-                        {t.type}
-                      </span>
-                      <span className="text-xs text-[color:var(--ink-2)] truncate">{t.club || '—'}</span>
-                    </div>
-                    <div className="flex items-center gap-2 shrink-0">
-                      {t.fee && <span className="text-[11px] text-[color:var(--ink-2)]">{t.fee}</span>}
-                      {t.season && <span className="text-[10px] text-[color:var(--ink-4)]">{t.season}</span>}
-                    </div>
+          <Label>Season by season</Label>
+          {loading ? (
+            <KpiTile noPadding className="overflow-hidden">
+              <ul className="divide-y divide-[#1f2030]">
+                {[0, 1, 2].map((i) => (
+                  <li key={i} className="flex items-center justify-between px-3 py-2.5 animate-pulse">
+                    <div className="h-3 w-28 rounded bg-[#1f2030]" />
+                    <div className="h-3 w-16 rounded bg-[#1f2030]" />
                   </li>
-                );
-              })}
-            </ul>
-          </KpiTile>
+                ))}
+              </ul>
+            </KpiTile>
+          ) : seasonRows.length === 0 ? (
+            <KpiTile>
+              <p className="text-xs text-[color:var(--ink-3)] text-center py-3">
+                Active season only — no historic stats yet.
+              </p>
+            </KpiTile>
+          ) : (
+            <SeasonTable seasons={seasonRows} />
+          )}
         </section>
-      )}
+  ) : null;
+
+  /* Transfers */
+  const transfersNode = data?.transfers && data.transfers.length > 0 ? (
+        <section>
+          <Label>Transfers</Label>
+          <ProfileTransfers transfers={data.transfers} />
+        </section>
+  ) : null;
+
+  return (
+    <div className="p-4">
+      {/* Mobile — single column in reading order. */}
+      <div className="md:hidden space-y-4">
+        {chipsNode}
+        {heroNode}
+        {statGridNode}
+        {realWorldNode}
+        {formNode}
+        {last10Node}
+        {donutNode}
+        {monthsNode}
+        {recentNode}
+        {bestSeasonNode}
+        {debutNode}
+        {clutchNode}
+        {partnershipsNode}
+        {milestonesNode}
+        {seasonTableNode}
+        {transfersNode}
+      </div>
+
+      {/* Desktop — sticky identity rail (left) + performance dashboard (right). */}
+      <div className="hidden md:grid md:grid-cols-[340px_minmax(0,1fr)] md:gap-5 md:items-start">
+        <div className="space-y-4 md:sticky md:top-2">
+          {chipsNode}
+          {heroNode}
+          {realWorldNode}
+          {bestSeasonNode}
+          {debutNode}
+          {clutchNode}
+          {partnershipsNode}
+          {transfersNode}
+          {milestonesNode}
+        </div>
+        <div className="space-y-4 min-w-0">
+          {statGridNode}
+          {formNode}
+          {last10Node}
+          {donutNode}
+          {monthsNode}
+          {recentNode}
+          {seasonTableNode}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Label({ children, right }: { children: React.ReactNode; right?: React.ReactNode }) {
+  return (
+    <div className="flex items-center justify-between mb-2.5">
+      <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--ink-3)' }}>
+        {children}
+      </span>
+      {right}
     </div>
   );
 }
@@ -685,56 +820,3 @@ function CareerTile({
   );
 }
 
-function SeasonRowItem({ row }: { row: SeasonRow; key?: React.Key }) {
-  // ≥7 green, 6–6.99 grey, ≤5.99 red (mirrors ratingColor() in motion.tsx).
-  const ratingClass =
-    row.avg_rating == null
-      ? 'text-[color:var(--ink-4)]'
-      : row.avg_rating >= 7
-        ? 'text-[color:var(--pos)]'
-        : row.avg_rating >= 6
-          ? 'text-[color:var(--ink-2)]'
-          : 'text-[color:var(--neg)]';
-
-  return (
-    <li className="grid grid-cols-[1fr_auto] md:grid-cols-[1fr_50px_50px_50px_60px] gap-2 px-3 py-2.5 items-center">
-      <div className="min-w-0">
-        <p className="text-sm text-[color:var(--ink)] truncate">{row.season_name}</p>
-        <p className="text-[10px] text-[color:var(--ink-3)] truncate md:hidden">
-          {row.matches} apps · {row.goals}G · {row.assists}A
-        </p>
-      </div>
-      <span
-        className={`md:hidden text-sm font-bold tabular-nums ${ratingClass}`}
-      >
-        {row.avg_rating != null ? row.avg_rating.toFixed(2) : '–'}
-      </span>
-
-      {/* Desktop columns */}
-      <span className="hidden md:block text-right text-sm tabular-nums text-[color:var(--ink)]">
-        {row.matches}
-      </span>
-      <span
-        className={
-          'hidden md:block text-right text-sm tabular-nums ' +
-          (row.goals > 0 ? 'team-text font-semibold' : 'text-[color:var(--ink-3)]')
-        }
-      >
-        {row.goals}
-      </span>
-      <span
-        className={
-          'hidden md:block text-right text-sm tabular-nums ' +
-          (row.assists > 0 ? 'text-[color:var(--ink)] font-semibold' : 'text-[color:var(--ink-3)]')
-        }
-      >
-        {row.assists}
-      </span>
-      <span
-        className={`hidden md:block text-right text-sm font-bold tabular-nums ${ratingClass}`}
-      >
-        {row.avg_rating != null ? row.avg_rating.toFixed(2) : '–'}
-      </span>
-    </li>
-  );
-}
