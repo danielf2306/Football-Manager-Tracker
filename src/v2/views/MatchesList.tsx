@@ -106,7 +106,7 @@ export function MatchesList({
       <FabStack onUpload={onUpload} onAddManually={onAddManually} />
       <div className="flex items-center justify-between gap-3 pb-3">
         {competitions.length > 2 ? (
-          <div className="flex-1 flex items-center gap-2 overflow-x-auto -mx-4 px-4 md:mx-0 md:px-0" style={{ scrollbarWidth: 'none' }}>
+          <div className="flex-1 flex items-center gap-2 overflow-x-auto -ml-4 pl-4 pr-1 md:ml-0 md:pl-0 md:pr-0" style={{ scrollbarWidth: 'none' }}>
             {competitions.map((c) => (
               <CompChip key={c} active={c === filter} onClick={() => setFilter(c)}>
                 {c}
