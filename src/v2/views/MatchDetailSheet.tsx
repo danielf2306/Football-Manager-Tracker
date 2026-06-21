@@ -69,6 +69,8 @@ export type FullMatch = {
 export type MatchDetailSheetProps = {
   match: FullMatch | null;
   clubName: string | null;
+  /** Player name → shirt number, for the squad chips. */
+  shirtByName?: Record<string, number>;
   onClose: () => void;
   /**
    * Invoked after a successful edit so the parent can invalidate the
@@ -83,6 +85,7 @@ export type MatchDetailSheetProps = {
 export function MatchDetailSheet({
   match,
   clubName,
+  shirtByName,
   onClose,
   onMatchUpdated,
   onMatchDeleted,
@@ -161,7 +164,7 @@ export function MatchDetailSheet({
         )
       }
     >
-      {match && !editing && <MatchDetailBody match={match} clubName={clubName} />}
+      {match && !editing && <MatchDetailBody match={match} clubName={clubName} shirtByName={shirtByName} />}
       {match && editing && (
         <EditMatchForm
           match={match}
@@ -192,9 +195,11 @@ export function MatchDetailSheet({
 function MatchDetailBody({
   match,
   clubName,
+  shirtByName,
 }: {
   match: FullMatch;
   clubName: string | null;
+  shirtByName?: Record<string, number>;
 }) {
   const us = clubName ?? 'You';
   const oppAccent = clubAccent(match.opponent);
@@ -293,7 +298,7 @@ function MatchDetailBody({
             {squad.map((p, i) => (
               <React.Fragment key={p.player_id}>
                 {i > 0 && <div style={{ height: 1, background: 'var(--line-soft)', marginLeft: 52 }} />}
-                <PlayerRow player={p} isMotm={motmId === p.player_id} />
+                <PlayerRow player={p} isMotm={motmId === p.player_id} shirt={shirtByName?.[p.name]} />
               </React.Fragment>
             ))}
           </div>
@@ -409,7 +414,7 @@ function StatTile({ label, value }: { label: string; value: string; key?: React.
   );
 }
 
-function PlayerRow({ player, isMotm }: { player: MatchPlayerStat; isMotm?: boolean; key?: React.Key }) {
+function PlayerRow({ player, isMotm, shirt }: { player: MatchPlayerStat; isMotm?: boolean; shirt?: number; key?: React.Key }) {
   const r = player.rating ?? 0;
   const rated = r > 0;
   const col = r >= 8 ? 'var(--pos)' : r >= 7.3 ? 'var(--accent)' : 'var(--warn)';
@@ -418,12 +423,13 @@ function PlayerRow({ player, isMotm }: { player: MatchPlayerStat; isMotm?: boole
     .join(' · ');
   return (
     <div className="flex items-center gap-[11px]" style={{ padding: '9px 14px' }}>
+      {/* Shirt number when known, else the player's initials. */}
       <span
         aria-hidden
-        className="fmx-exp grid place-items-center shrink-0"
-        style={{ width: 30, height: 30, borderRadius: 8, background: 'var(--surface-3)', fontSize: 10, fontWeight: 800, color: 'var(--ink-3)' }}
+        className="fmx-exp fmx-num grid place-items-center shrink-0"
+        style={{ width: 30, height: 30, borderRadius: 8, background: 'var(--surface-3)', fontSize: shirt != null ? 12 : 10, fontWeight: 800, color: 'var(--ink-3)' }}
       >
-        {nameInitials(player.name)}
+        {shirt != null ? shirt : nameInitials(player.name)}
       </span>
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-1.5" style={{ fontWeight: 700, fontSize: 13.5, color: 'var(--ink)' }}>
