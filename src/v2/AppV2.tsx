@@ -8,6 +8,7 @@ import { SaveScope } from './views/SaveScope';
 import { SettingsSheet, applyStoredTheme } from './views/SettingsSheet';
 import { ToastProvider } from './hooks/ToastProvider';
 import { PreferencesProvider, BallController, applyStoredPreferences } from './hooks/PreferencesProvider';
+import { AmbientBackground } from './components/motion';
 
 // Apply the saved theme as early as possible so the first paint matches the
 // user's preference instead of flashing dark → light.
@@ -159,6 +160,7 @@ export default function AppV2() {
       <ToastProvider>
         <BallController leagueName={landingSave?.league_name ?? null} />
         <div className="fmx-app min-h-screen bg-[#07070d] text-gray-100">
+        <AmbientBackground />
         {level === 'savesHome' && (
           <SavesHome
             saves={allSaves}
