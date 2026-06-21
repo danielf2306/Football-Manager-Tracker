@@ -137,6 +137,18 @@ function TrHead({ title, meta }: { title: string; meta?: React.ReactNode }) {
   );
 }
 
+/* Gold twinkles over a luxe hero — CSS animates them under .scr-enter. */
+function Sparkles() {
+  const pts: Array<[number, number]> = [[11, 24], [27, 66], [49, 16], [67, 50], [85, 28], [38, 42], [92, 70]];
+  return (
+    <>
+      {pts.map(([l, t], i) => (
+        <span key={i} className="spk" style={{ left: `${l}%`, top: `${t}%`, animationDelay: `${i * 0.22}s` }} />
+      ))}
+    </>
+  );
+}
+
 function LuxeHero({
   teamName,
   era,
@@ -158,6 +170,7 @@ function LuxeHero({
 }) {
   return (
     <div className="luxe luxe-shine hof-hero scr-enter">
+      <Sparkles />
       <div style={{ display: 'flex', alignItems: 'center', gap: 13, position: 'relative' }}>
         <div className="hof-crest">{rclubInitials(teamName)}</div>
         <div style={{ flex: 1, minWidth: 0 }}>
@@ -1033,6 +1046,7 @@ function LegendsShowcase({
     <div>
       {/* Band hero */}
       <div className="luxe hof-band scr-enter" style={{ marginBottom: 12 }}>
+        <Sparkles />
         <div className="hof-eyebrow">The immortals</div>
         <div className="hof-title">HALL OF FAME</div>
         <div className="sub">
