@@ -584,12 +584,6 @@ html[data-pitch='off'] .fmx-app::after { display: none; }
   100% { top: 4%;  left: 4%; }
 }
 
-/* Roll the ball only on mobile widths — the size the app is actually used on.
-   Hidden from the md breakpoint (768px) up, so it never appears on tablet/desktop. */
-@media (min-width: 768px) {
-  .fmx-app::after { display: none; }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .fmx-app::after { animation: none; }
 }
