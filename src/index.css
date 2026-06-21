@@ -687,3 +687,262 @@ html[data-density='comfy'] {
 .sb-rbar span { display: grid; place-items: center; color: #fff; min-width: 0; }
 .sb-rbar .w { background: var(--pos); } .sb-rbar .d { background: var(--ink-4); } .sb-rbar .l { background: var(--neg); }
 .sb-rcap { display: flex; justify-content: space-between; font-size: 10.5px; color: var(--ink-3); font-weight: 600; margin-top: 7px; }
+
+/* ──────────────────────────────────────────────────────────────────────────
+   RECORDS + HALL OF FAME — luxe 'trophy room' (ported from records.css).
+   Dark-luxe green-black in dark theme; ivory champagne in light theme.
+   ────────────────────────────────────────────────────────────────────── */
+/* ═══════════════════════════════════════════════════════════════
+   FM TRACKER — Records + Hall of Fame "trophy room"
+   A self-contained luxury layer: deep green-black panels, gold leaf,
+   dramatic light. Loaded after styles.css + motion.css. Dark-luxe in
+   BOTH app themes by design (a trophy room is always dim & lit).
+   ═══════════════════════════════════════════════════════════════ */
+
+/* ── medal tones ── */
+.tone-gold   { --tc:#f5c451; --tg:rgba(245,196,81,.42); --ts:rgba(245,196,81,.15); }
+.tone-silver { --tc:#cfd8e6; --tg:rgba(207,216,230,.34); --ts:rgba(207,216,230,.12); }
+.tone-bronze { --tc:#d99a5e; --tg:rgba(217,154,94,.36); --ts:rgba(217,154,94,.13); }
+
+/* ── shared luxe surface ── */
+.luxe {
+  position: relative; overflow: hidden; border-radius: 20px; color: #f3f6fc;
+  background:
+    radial-gradient(130% 95% at 16% -8%, rgba(255,255,255,.07), transparent 58%),
+    linear-gradient(162deg, #14241b 0%, #0c1712 58%, #0a120d 100%);
+  border: 1px solid rgba(245,196,81,.18);
+  box-shadow: 0 22px 48px -26px rgba(0,0,0,.85), inset 0 1px 0 rgba(255,255,255,.05);
+}
+/* diagonal light sweep that fires once on screen enter */
+.luxe-shine::after {
+  content: ''; position: absolute; top: 0; left: -130%; width: 52%; height: 100%; pointer-events: none;
+  background: linear-gradient(105deg, transparent, rgba(255,255,255,.16), transparent);
+  transform: skewX(-18deg);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .scr-enter .luxe-shine::after { animation: luxeSweep 1.15s cubic-bezier(.3,.7,.3,1) .25s 1; }
+}
+@keyframes luxeSweep { from { left: -130%; } to { left: 170%; } }
+
+/* ═══ HERO ═══ */
+.hof-hero { padding: 22px 20px 20px; }
+.hof-eyebrow { font-family: 'Archivo Expanded', sans-serif; font-weight: 700; font-size: 10.5px;
+  letter-spacing: .2em; text-transform: uppercase; color: #f5c451; }
+.hof-crest {
+  width: 50px; height: 50px; border-radius: 15px; flex: none; display: grid; place-items: center;
+  font-family: 'Archivo Expanded', sans-serif; font-weight: 800; font-size: 17px; color: #fff;
+  background: linear-gradient(150deg, #0c9c41, #06642a);
+  box-shadow: 0 0 0 2px rgba(245,196,81,.55), 0 8px 18px -6px rgba(0,0,0,.6);
+}
+.hof-big {
+  font-family: 'Archivo Expanded', sans-serif; font-weight: 800; font-size: 60px; line-height: .88;
+  color: #f5c451; letter-spacing: -.02em; text-shadow: 0 0 32px rgba(245,196,81,.4);
+}
+.hof-substat { text-align: center; }
+.hof-substat .v { font-family: 'Archivo Expanded', sans-serif; font-weight: 800; font-size: 19px; color: #f3f6fc; }
+.hof-substat .l { font-size: 9.5px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: rgba(243,246,252,.5); margin-top: 3px; }
+.hof-divider { height: 1px; background: linear-gradient(90deg, transparent, rgba(245,196,81,.3), transparent); margin: 16px 0 0; }
+
+/* gold sparkles (hero) */
+.spk { position: absolute; width: 5px; height: 5px; border-radius: 50%; background: #ffe9a8;
+  box-shadow: 0 0 8px 2px rgba(245,196,81,.75); opacity: 0; pointer-events: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .scr-enter .spk { animation: spk 1.8s ease-in-out infinite; }
+}
+@keyframes spk { 0%, 100% { opacity: 0; transform: scale(.3); } 50% { opacity: 1; transform: scale(1); } }
+
+/* ═══ TROPHY CABINET CARD ═══ */
+.tro {
+  position: relative; overflow: hidden; border-radius: 16px; padding: 15px 15px 14px;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--tc) 13%, #0d1712), #0a130e);
+  border: 1px solid color-mix(in srgb, var(--tc) 30%, transparent);
+  box-shadow: 0 14px 30px -20px rgba(0,0,0,.85);
+}
+.tro-ic {
+  width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center; color: var(--tc);
+  background: var(--ts); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tc) 32%, transparent);
+}
+.tro-x { font-family: 'Archivo Expanded', sans-serif; font-weight: 800; font-size: 28px; color: var(--tc);
+  text-shadow: 0 0 18px var(--tg); line-height: 1; }
+.tro-name { font-weight: 700; font-size: 14px; color: #f3f6fc; }
+.tro-sub { font-size: 11px; color: rgba(243,246,252,.5); font-weight: 500; margin-top: 1px; }
+.tro-years { font-size: 10.5px; color: var(--tc); font-weight: 600; margin-top: 8px; letter-spacing: .02em; opacity: .9; }
+/* periodic shine on the gold trophy only */
+.tro.tone-gold::after {
+  content: ''; position: absolute; top: 0; left: -130%; width: 45%; height: 100%; pointer-events: none;
+  background: linear-gradient(105deg, transparent, rgba(255,255,255,.22), transparent); transform: skewX(-18deg);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .tro.tone-gold::after { animation: luxeSweep 6.5s ease-in-out 1.5s infinite; }
+}
+
+/* ═══ RECORD HOLDER TILE ═══ */
+.rec {
+  position: relative; border-radius: 15px; padding: 14px;
+  background: linear-gradient(160deg, #121f18, #0b130e);
+  border: 1px solid color-mix(in srgb, var(--tc) 24%, rgba(255,255,255,.05));
+}
+.rec-ic { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center;
+  color: var(--tc); background: var(--ts); }
+.rec-v { font-family: 'Archivo Expanded', sans-serif; font-weight: 800; font-size: 26px; color: var(--tc);
+  letter-spacing: -.01em; line-height: 1; text-shadow: 0 0 16px var(--tg); }
+.rec-t { font-size: 10px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: rgba(243,246,252,.5); margin-top: 9px; }
+.rec-name { font-weight: 700; font-size: 12.5px; color: #f3f6fc; margin-top: 2px; }
+
+/* ═══ HONOURS TIMELINE ═══ */
+.tl { position: relative; padding-left: 24px; }
+.tl::before { content: ''; position: absolute; left: 7px; top: 8px; bottom: 8px; width: 2px;
+  background: linear-gradient(rgba(245,196,81,.5), rgba(245,196,81,.08)); }
+.tl-row { position: relative; padding: 9px 0; }
+.tl-dot { position: absolute; left: -22px; top: 13px; width: 12px; height: 12px; border-radius: 50%;
+  background: #0b130e; border: 2px solid #f5c451; box-shadow: 0 0 10px rgba(245,196,81,.55); }
+.tl-season { font-family: 'Archivo Expanded', sans-serif; font-weight: 800; font-size: 14px; color: #f3f6fc; }
+.tl-rec { font-size: 11px; color: rgba(243,246,252,.5); font-weight: 600; }
+.hchip { display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 9px; border-radius: 999px;
+  font-size: 11px; font-weight: 700; background: var(--ts); color: var(--tc);
+  border: 1px solid color-mix(in srgb, var(--tc) 28%, transparent); }
+.hchip svg { width: 12px; height: 12px; }
+
+/* ═══ PEAK MOMENT ═══ */
+.mom { position: relative; overflow: hidden; border-radius: 15px; padding: 15px;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--tc) 11%, #101b15), #0a130e);
+  border: 1px solid color-mix(in srgb, var(--tc) 22%, transparent); }
+.mom-v { font-family: 'Archivo Expanded', sans-serif; font-weight: 800; font-size: 30px; color: var(--tc);
+  text-shadow: 0 0 18px var(--tg); line-height: 1; }
+.mom-t { font-weight: 700; font-size: 12.5px; color: #f3f6fc; margin-top: 8px; }
+.mom-sub { font-size: 10.5px; color: rgba(243,246,252,.5); font-weight: 500; margin-top: 1px; }
+
+/* ═══ CTA to Hall of Fame ═══ */
+.hof-cta {
+  position: relative; overflow: hidden; width: 100%; border: none; cursor: pointer;
+  border-radius: 15px; padding: 16px 18px; display: flex; align-items: center; gap: 12px;
+  font-family: inherit; color: #0b130e; font-weight: 800; font-size: 15px;
+  background: linear-gradient(120deg, #ffe7a3, #f5c451 55%, #e0a82e);
+  box-shadow: 0 14px 30px -12px rgba(245,196,81,.5);
+}
+.hof-cta .arr { margin-left: auto; transition: transform .2s; }
+.fm.desktop .hof-cta:hover .arr { transform: translateX(4px); }
+.hof-cta::after {
+  content: ''; position: absolute; top: 0; left: -130%; width: 40%; height: 100%; pointer-events: none;
+  background: linear-gradient(105deg, transparent, rgba(255,255,255,.5), transparent); transform: skewX(-18deg);
+}
+@media (prefers-reduced-motion: no-preference) { .hof-cta::after { animation: luxeSweep 4.5s ease-in-out 1s infinite; } }
+
+/* ═══ HALL OF FAME — museum header ═══ */
+.hof-band { padding: 26px 20px 22px; text-align: center; }
+.hof-title { font-family: 'Archivo Expanded', sans-serif; font-weight: 800; font-size: 30px; letter-spacing: .02em;
+  color: #f5c451; text-shadow: 0 0 34px rgba(245,196,81,.45); }
+.hof-band .sub { color: rgba(243,246,252,.6); font-size: 12.5px; font-weight: 600; margin-top: 6px; }
+
+/* ═══ LEGEND CARD ═══ */
+.leg {
+  position: relative; overflow: hidden; border-radius: 20px; padding: 17px;
+  background:
+    radial-gradient(120% 85% at 82% -10%, color-mix(in srgb, var(--tc) 16%, transparent), transparent 55%),
+    linear-gradient(160deg, #16261d, #0a130e);
+  border: 1px solid color-mix(in srgb, var(--tc) 28%, transparent);
+  box-shadow: 0 18px 40px -24px rgba(0,0,0,.88);
+}
+.leg-medal {
+  width: 60px; height: 60px; border-radius: 50%; flex: none; display: grid; place-items: center; position: relative;
+  font-family: 'Archivo Expanded', sans-serif; font-weight: 800; font-size: 21px; color: #0b130e;
+  background: radial-gradient(circle at 38% 30%, #fff1cf, var(--tc));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--tc) 50%, transparent), 0 8px 18px -6px rgba(0,0,0,.6);
+}
+.leg-shirt { position: absolute; right: -5px; bottom: -5px; width: 24px; height: 24px; border-radius: 8px;
+  display: grid; place-items: center; font-family: 'Archivo Expanded', sans-serif; font-weight: 800; font-size: 11px;
+  color: #fff; background: #0c9c41; box-shadow: 0 0 0 2px #0a130e; }
+.leg-name { font-family: 'Archivo Expanded', sans-serif; font-weight: 800; font-size: 19px; color: #f3f6fc; letter-spacing: -.01em; }
+.leg-meta { font-size: 11.5px; color: rgba(243,246,252,.55); font-weight: 600; margin-top: 2px; }
+.leg-ribbon { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 10px; border-radius: 999px;
+  font-size: 11px; font-weight: 700; margin-top: 10px; background: var(--ts); color: var(--tc);
+  border: 1px solid color-mix(in srgb, var(--tc) 30%, transparent); }
+.leg-ribbon svg { width: 12px; height: 12px; }
+.leg-stat { text-align: center; flex: 1; }
+.leg-stat .v { font-family: 'Archivo Expanded', sans-serif; font-weight: 800; font-size: 21px; color: #f3f6fc; }
+.leg-stat .v.gold { color: var(--tc); }
+.leg-stat .l { font-size: 9px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: rgba(243,246,252,.45); margin-top: 3px; }
+.leg-stats { display: flex; gap: 4px; margin-top: 14px; padding-top: 13px; border-top: 1px solid rgba(255,255,255,.07); }
+.leg-rating { font-family: 'Archivo Expanded', sans-serif; font-weight: 800; font-size: 15px; color: #0b130e;
+  height: 30px; padding: 0 11px; border-radius: 9px; display: inline-flex; align-items: center; gap: 4px;
+  background: linear-gradient(120deg, #ffe7a3, var(--tc)); }
+.leg-quote { font-size: 12px; font-style: italic; color: rgba(243,246,252,.58); margin-top: 12px; line-height: 1.45; }
+.leg-shine::after {
+  content: ''; position: absolute; top: 0; left: -130%; width: 48%; height: 100%; pointer-events: none;
+  background: linear-gradient(105deg, transparent, color-mix(in srgb, var(--tc) 40%, rgba(255,255,255,.2)), transparent);
+  transform: skewX(-18deg);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .scr-enter .leg-shine::after { animation: luxeSweep 1.25s cubic-bezier(.3,.7,.3,1) 1; }
+}
+
+/* ── gold confetti burst (spawned by screens-hof.jsx on mount) ── */
+.gold-burst { position: absolute; inset: 0; z-index: 55; pointer-events: none; overflow: hidden; }
+.gold-burst i { position: absolute; top: -14px; width: 8px; height: 12px; border-radius: 2px; will-change: transform, opacity;
+  animation: confettiFall var(--dur,1600ms) cubic-bezier(.25,.6,.4,1) forwards; }
+@media (prefers-reduced-motion: reduce) { .gold-burst { display: none !important; } }
+
+/* section label used inside the trophy room (gold) */
+.tr-head { display: flex; align-items: baseline; justify-content: space-between; margin: 22px 2px 12px; }
+.tr-head h2 { font-family: 'Archivo Expanded', sans-serif; font-weight: 800; font-size: 13px; letter-spacing: .12em;
+  text-transform: uppercase; color: #f5c451; }
+.tr-head .meta { font-size: 11px; font-weight: 700; color: rgba(243,246,252,.4); }
+
+/* default muted-text var for luxe panels (dark) */
+.luxe { --lx-2: rgba(243,246,252,.55); }
+
+/* ═══════════════════════════════════════════════════════════════
+   LIGHT-LUXE — the trophy room adapts to the LIGHT theme: ivory &
+   champagne panels with deep gold leaf, instead of green-black.
+   Dark theme keeps the dim, dramatic room above.
+   ═══════════════════════════════════════════════════════════════ */
+[data-theme='light'] .luxe {
+  --lx-2: rgba(60,50,25,.62); color: #2a2310;
+  background:
+    radial-gradient(130% 95% at 16% -8%, rgba(255,255,255,.85), transparent 58%),
+    linear-gradient(162deg, #fcf4e1 0%, #f4e8cd 60%, #ecdebd 100%);
+  border-color: rgba(190,140,40,.4);
+  box-shadow: 0 20px 42px -26px rgba(120,90,20,.45), inset 0 1px 0 rgba(255,255,255,.7);
+}
+[data-theme='light'] .luxe-shine::after { background: linear-gradient(105deg, transparent, rgba(255,255,255,.8), transparent); }
+[data-theme='light'] .hof-eyebrow,
+[data-theme='light'] .tr-head h2 { color: #a9791a; }
+[data-theme='light'] .hof-big,
+[data-theme='light'] .hof-title { color: #b07d12; text-shadow: 0 1px 0 rgba(255,255,255,.5); }
+[data-theme='light'] .hof-substat .v { color: #2a2310; }
+[data-theme='light'] .hof-substat .l,
+[data-theme='light'] .hof-band .sub { color: rgba(60,50,25,.6); }
+[data-theme='light'] .hof-divider { background: linear-gradient(90deg, transparent, rgba(176,125,18,.35), transparent); }
+[data-theme='light'] .tr-head .meta { color: rgba(60,50,25,.42); }
+
+/* light tones — darker so text reads on ivory */
+[data-theme='light'] .tone-gold   { --tc:#a9791a; --tg:rgba(176,125,18,.28); --ts:rgba(245,196,81,.20); }
+[data-theme='light'] .tone-silver { --tc:#5d6b80; --tg:rgba(93,107,128,.22); --ts:rgba(120,140,170,.16); }
+[data-theme='light'] .tone-bronze { --tc:#9a6a30; --tg:rgba(154,106,48,.26); --ts:rgba(200,150,90,.18); }
+
+[data-theme='light'] .tro { background: linear-gradient(160deg, color-mix(in srgb, var(--tc) 12%, #fffaf0), #faf1de); border-color: color-mix(in srgb, var(--tc) 36%, transparent); box-shadow: 0 12px 26px -20px rgba(120,90,20,.4); }
+[data-theme='light'] .rec { background: linear-gradient(160deg, #fffaf0, #f7edd9); border-color: color-mix(in srgb, var(--tc) 30%, rgba(160,120,40,.18)); }
+[data-theme='light'] .mom { background: linear-gradient(160deg, color-mix(in srgb, var(--tc) 10%, #fffaf0), #f7edd9); border-color: color-mix(in srgb, var(--tc) 26%, transparent); }
+[data-theme='light'] .leg {
+  background:
+    radial-gradient(120% 85% at 82% -10%, color-mix(in srgb, var(--tc) 16%, transparent), transparent 55%),
+    linear-gradient(160deg, #fffaf0, #f5ebd5);
+  border-color: color-mix(in srgb, var(--tc) 30%, transparent);
+  box-shadow: 0 18px 40px -24px rgba(120,90,20,.4);
+}
+[data-theme='light'] .tro-name,
+[data-theme='light'] .rec-name,
+[data-theme='light'] .mom-t,
+[data-theme='light'] .leg-name,
+[data-theme='light'] .tl-season { color: #2a2310; }
+[data-theme='light'] .tro-sub,
+[data-theme='light'] .rec-t,
+[data-theme='light'] .mom-sub,
+[data-theme='light'] .leg-meta,
+[data-theme='light'] .tl-rec { color: rgba(60,50,25,.58); }
+[data-theme='light'] .leg-stats { border-top-color: rgba(120,90,20,.14); }
+[data-theme='light'] .leg-stat .v { color: #2a2310; }
+[data-theme='light'] .leg-stat .l { color: rgba(60,50,25,.5); }
+[data-theme='light'] .leg-quote { color: rgba(60,50,25,.6); }
+[data-theme='light'] .tl::before { background: linear-gradient(rgba(176,125,18,.5), rgba(176,125,18,.08)); }
+[data-theme='light'] .tl-dot { background: #fffaf0; border-color: #b07d12; box-shadow: 0 0 8px rgba(176,125,18,.4); }

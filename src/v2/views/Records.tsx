@@ -2,6 +2,7 @@ import * as React from 'react';
 import { KpiTile } from '@/src/components/ui/KpiTile';
 import { EmptyState } from '@/src/components/ui/EmptyState';
 import { useFetch } from '../hooks/useFetch';
+import { CountUp, Ring } from '../components/motion';
 import { CollapseControls } from '../components/CollapsibleSection';
 import { useCollapseGroup } from '../hooks/useCollapseGroup';
 import { usePreferences } from '../hooks/PreferencesProvider';
@@ -117,6 +118,200 @@ function buildTotals(hof: HofResponse | null | undefined): Map<string, StatTotal
     const r = get(s.name); r.apps = Number(s.apps) || 0; if (s.shirtNumber != null) r.shirt = Number(s.shirtNumber); map.set(s.name, r);
   }
   return map;
+}
+
+/* ─── Luxe trophy-room sections (records.css) ─────────────────────────── */
+
+function rclubInitials(name: string | null): string {
+  return (name ?? '').trim().split(/\s+/).map((w) => w[0]).slice(0, 3).join('').toUpperCase() || '—';
+}
+const TONES = ['gold', 'silver', 'bronze'] as const;
+const toneFor = (i: number) => TONES[i % 3];
+
+function TrHead({ title, meta }: { title: string; meta?: React.ReactNode }) {
+  return (
+    <div className="tr-head">
+      <h2>{title}</h2>
+      {meta != null && meta !== '' && <span className="meta">{meta}</span>}
+    </div>
+  );
+}
+
+function LuxeHero({
+  teamName,
+  era,
+  winRate,
+  titles,
+  seasons,
+  matches,
+  wins,
+  goals,
+}: {
+  teamName: string | null;
+  era: string;
+  winRate: number;
+  titles: number;
+  seasons: number;
+  matches: number;
+  wins: number;
+  goals: number;
+}) {
+  return (
+    <div className="luxe luxe-shine hof-hero scr-enter">
+      <div style={{ display: 'flex', alignItems: 'center', gap: 13, position: 'relative' }}>
+        <div className="hof-crest">{rclubInitials(teamName)}</div>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div className="hof-eyebrow">All-time honours</div>
+          <div style={{ fontFamily: 'var(--font-exp)', fontWeight: 800, fontSize: 17, marginTop: 2 }}>{teamName ?? 'Your club'}</div>
+          <div style={{ fontSize: 11.5, color: 'var(--lx-2)', fontWeight: 600 }}>{era}</div>
+        </div>
+        <Ring pct={winRate} size={64} sw={7} tint="#f5c451" track="rgba(255,255,255,.12)">
+          <div style={{ textAlign: 'center' }}>
+            <div style={{ fontFamily: 'var(--font-exp)', fontWeight: 800, fontSize: 14, color: '#f5c451', lineHeight: 1 }}>
+              <CountUp value={winRate} />
+            </div>
+            <div style={{ fontSize: 7, color: 'var(--lx-2)', fontWeight: 700, letterSpacing: '.1em', marginTop: 2 }}>WIN %</div>
+          </div>
+        </Ring>
+      </div>
+      <div style={{ display: 'flex', alignItems: 'flex-end', gap: 15, marginTop: 16, position: 'relative' }}>
+        <div className="hof-big"><CountUp value={titles} /></div>
+        <div style={{ paddingBottom: 7 }}>
+          <div style={{ fontFamily: 'var(--font-exp)', fontWeight: 800, fontSize: 16 }}>Major titles</div>
+          <div style={{ fontSize: 11.5, color: 'var(--lx-2)', fontWeight: 600 }}>across {seasons} {seasons === 1 ? 'season' : 'seasons'}</div>
+        </div>
+      </div>
+      <div className="hof-divider" />
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4,1fr)', gap: 8, marginTop: 14, position: 'relative' }}>
+        {([['Seasons', seasons], ['Matches', matches], ['Wins', wins], ['Goals', goals]] as Array<[string, number]>).map(([l, v]) => (
+          <div key={l} className="hof-substat">
+            <div className="v"><CountUp value={v} /></div>
+            <div className="l">{l}</div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function LuxeTrophyCabinet({ trophies, total }: { trophies: Trophy[]; total: number }) {
+  if (trophies.length === 0) return null;
+  return (
+    <section>
+      <TrHead title="Trophy Cabinet" meta={`${total} ${total === 1 ? 'honour' : 'honours'}`} />
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+        {trophies.map((c, i) => (
+          <div key={i} className="tro tone-gold">
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <div className="tro-ic" style={{ fontSize: 20 }}>🏆</div>
+              <div className="tro-x">×{c.count}</div>
+            </div>
+            <div className="tro-name" style={{ marginTop: 11 }}>{c.competition}</div>
+            {c.kind && <div className="tro-sub">{c.kind}</div>}
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+type LuxeRec = { t: string; v: React.ReactNode; name: string; tone: (typeof TONES)[number]; icon: string };
+
+function LuxeRecordHolders({ records }: { records: LuxeRec[] }) {
+  if (records.length === 0) return null;
+  return (
+    <section>
+      <TrHead title="Record Holders" />
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+        {records.map((r, i) => (
+          <div key={i} className={'rec tone-' + r.tone}>
+            <div className="rec-ic" style={{ fontSize: 15 }}>{r.icon}</div>
+            <div className="rec-v" style={{ marginTop: 10 }}>{r.v}</div>
+            <div className="rec-t">{r.t}</div>
+            <div className="rec-name">{r.name}</div>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+type LuxeMoment = { v: React.ReactNode; t: string; sub: string; tone: (typeof TONES)[number]; icon: string };
+
+function LuxePeakMoments({ moments }: { moments: LuxeMoment[] }) {
+  if (moments.length === 0) return null;
+  return (
+    <section>
+      <TrHead title="Peak Moments" />
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+        {moments.map((m, i) => (
+          <div key={i} className={'mom tone-' + m.tone}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+              <div className="mom-v">{m.v}</div>
+              <div style={{ color: 'var(--tc)', fontSize: 17 }}>{m.icon}</div>
+            </div>
+            <div className="mom-t">{m.t}</div>
+            <div className="mom-sub">{m.sub}</div>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function LuxeHofCta({ count, onClick }: { count: number; onClick: () => void }) {
+  return (
+    <button className="hof-cta fmx-press" onClick={onClick} type="button" style={{ marginTop: 6 }}>
+      <span style={{ fontSize: 22 }}>👑</span>
+      <div style={{ textAlign: 'left' }}>
+        <div>Enter the Hall of Fame</div>
+        <div style={{ fontSize: 11.5, fontWeight: 700, opacity: 0.72 }}>
+          {count} {count === 1 ? 'immortal' : 'immortals'} of the dynasty
+        </div>
+      </div>
+      <span className="arr" style={{ marginLeft: 'auto', fontSize: 20 }}>›</span>
+    </button>
+  );
+}
+
+function ordinalShort(n: number): string {
+  const s = n % 100;
+  const suf = s >= 11 && s <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th';
+  return `${n}${suf}`;
+}
+
+/* Build the luxe Record Holders + Peak Moments from the available data. */
+function buildLuxeRecords(
+  comparison: CompareSummary,
+  clubRecords: ClubRecord[],
+  ageRecords: AgeRecord[] | null,
+): LuxeRec[] {
+  const out: LuxeRec[] = [];
+  const p = comparison.players;
+  if (p.top_scorer) out.push({ t: 'Top scorer', v: <CountUp value={p.top_scorer.goals} />, name: p.top_scorer.name, tone: 'gold', icon: '⚽' });
+  if (p.most_apps) out.push({ t: 'Most appearances', v: <CountUp value={p.most_apps.apps} />, name: p.most_apps.name, tone: 'silver', icon: '🎽' });
+  if (comparison.league_perf.longest_win_streak > 0)
+    out.push({ t: 'Longest win streak', v: <CountUp value={comparison.league_perf.longest_win_streak} />, name: 'Consecutive wins', tone: 'bronze', icon: '🔥' });
+  if (p.most_expensive) out.push({ t: 'Record signing', v: p.most_expensive.fee, name: p.most_expensive.name, tone: 'gold', icon: '💸' });
+  for (const r of clubRecords) {
+    if (r.value == null) continue;
+    out.push({ t: r.label, v: <CountUp value={r.value} />, name: r.player ?? r.detail ?? '—', tone: toneFor(out.length), icon: '📜' });
+  }
+  for (const a of ageRecords ?? []) {
+    out.push({ t: a.label, v: <CountUp value={a.value} />, name: a.player ?? a.detail ?? '—', tone: toneFor(out.length), icon: '🎂' });
+  }
+  return out.slice(0, 8);
+}
+
+function buildLuxeMoments(comparison: CompareSummary): LuxeMoment[] {
+  const out: LuxeMoment[] = [];
+  const a = comparison.achievements;
+  if (a.best_finish) out.push({ v: ordinalShort(a.best_finish.position), t: 'Best finish', sub: a.best_finish.competition, tone: 'gold', icon: '🥇' });
+  if (comparison.league_perf.longest_win_streak > 0) out.push({ v: <CountUp value={comparison.league_perf.longest_win_streak} />, t: 'Win streak', sub: 'games in a row', tone: 'silver', icon: '🔥' });
+  if (a.seasons_to_first_title != null) out.push({ v: <CountUp value={a.seasons_to_first_title} />, t: 'First title', sub: a.seasons_to_first_title === 1 ? 'in season 1' : `after ${a.seasons_to_first_title} seasons`, tone: 'bronze', icon: '🏆' });
+  if (comparison.league_perf.overall_ppm > 0) out.push({ v: <CountUp value={comparison.league_perf.overall_ppm} decimals={2} />, t: 'Points / match', sub: 'career average', tone: 'gold', icon: '📈' });
+  if (a.best_european_run) out.push({ v: '★', t: 'Best in Europe', sub: a.best_european_run, tone: 'silver', icon: '🌍' });
+  return out;
 }
 
 export type RecordsProps = {
@@ -304,23 +499,27 @@ function RecordsBody({
 
       {/* Career hero stays uncollapsed — it's the summary every other
           section drills into. */}
-      <CareerHero
+      <LuxeHero
         teamName={teamName}
+        era={comparison.summary.main_league ? `${comparison.summary.main_league} · ${career?.season_count ?? comparison.summary.seasons} seasons` : `${career?.season_count ?? comparison.summary.seasons} seasons`}
+        winRate={winRate}
+        titles={career?.trophies ?? comparison.achievements.trophies.reduce((s, t) => s + t.count, 0)}
         seasons={career?.season_count ?? comparison.summary.seasons}
         matches={totalMatches}
-        winRate={winRate}
+        wins={career?.wins ?? 0}
         goals={career?.goals_for ?? 0}
-        trophies={career?.trophies ?? comparison.achievements.trophies.reduce((s, t) => s + t.count, 0)}
       />
 
-      <RecordsCategory
-        emoji="🏆" title="Trophy cabinet"
-        meta={`${comparison.achievements.trophies.reduce((s, t) => s + t.count, 0)} wins`}
-        open={group.isOpen('trophies')}
-        onToggle={() => group.toggle('trophies')}
-      >
-        <TrophyCabinet trophies={comparison.achievements.trophies} />
-      </RecordsCategory>
+      <LuxeTrophyCabinet
+        trophies={comparison.achievements.trophies}
+        total={comparison.achievements.trophies.reduce((s, t) => s + t.count, 0)}
+      />
+
+      <LuxeRecordHolders records={buildLuxeRecords(comparison, clubRecords, ageRecords)} />
+
+      <LuxePeakMoments moments={buildLuxeMoments(comparison)} />
+
+      {teamName && <LuxeHofCta count={legends.length} onClick={() => setHofOpen(true)} />}
 
       <RecordsCategory
         emoji="⭐" title="Signature players"
