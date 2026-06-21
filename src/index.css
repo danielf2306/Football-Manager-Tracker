@@ -405,6 +405,14 @@ html, body, #root {
 }
 @keyframes fmx-sweep { to { transform: scaleX(1); } }
 
+/* club-identity colouring on match rows — --club-h / --club-s are set per row
+   from the opponent's brand colour (clubColor.ts). The rail uses a fixed mid
+   lightness so it's always visible; the name's lightness flips per theme so the
+   brand hue stays readable on both surfaces (dark → lighter, light → darker). */
+.fmx-club-rail { background: hsl(var(--club-h, 220) var(--club-s, 58%) 50%); }
+.fmx-club-name { color: hsl(var(--club-h, 220) var(--club-s, 58%) var(--club-l, 66%)); }
+[data-theme='light'] .fmx-club-name { --club-l: 38%; }
+
 /* press: scale + ripple */
 .fmx-press { position: relative; overflow: hidden; }
 .fmx-press:active { transform: scale(0.98); transition: transform 0.1s; }

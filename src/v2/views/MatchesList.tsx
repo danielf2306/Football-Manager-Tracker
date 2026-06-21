@@ -195,17 +195,19 @@ function MatchRowCard({
       type="button"
       onClick={onSelect}
       className="fmx-press relative w-full text-left rounded-2xl border flex items-center gap-3 pl-4 pr-4 py-3 overflow-hidden"
-      style={{ background: 'var(--surface)', borderColor: 'var(--line-soft)' }}
+      style={{
+        background: 'var(--surface)',
+        borderColor: 'var(--line-soft)',
+        // Drive the club rail + name colour from the opponent's brand hue.
+        ['--club-h' as never]: accent.h,
+        ['--club-s' as never]: accent.s,
+      }}
     >
       {/* Per-opponent club rail — stable colour identity down the list. */}
-      <span
-        aria-hidden
-        className="absolute left-0 top-0 bottom-0 w-[3px]"
-        style={{ background: accent.solid }}
-      />
+      <span aria-hidden className="fmx-club-rail absolute left-0 top-0 bottom-0 w-[3px]" />
       <FormDot result={result} sweepDelay={sweepDelay} />
       <div className="flex-1 min-w-0">
-        <p className="text-[14.5px] font-bold truncate" style={{ color: 'var(--ink)' }}>
+        <p className="fmx-club-name text-[14.5px] font-bold truncate">
           {match.venue === 'home' ? 'vs ' : '@ '}
           {match.opponent}
         </p>

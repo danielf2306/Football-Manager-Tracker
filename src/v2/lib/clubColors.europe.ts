@@ -1,0 +1,163 @@
+// European-competition regulars (UCL / UEL / UECL, league phase + qualifiers)
+// from nations not covered by the domestic-league files. Key = normalized club
+// name (see clubColor.ts normalize rules), value = primary brand hex.
+export const EUROPE: Record<string, string> = {
+  // Portugal
+  'porto': '#00428C',
+  'benfica': '#E00000',
+  'sporting cp': '#008057',
+  'sporting': '#008057',
+  'braga': '#A50021',
+  'vitoria guimaraes': '#FFFFFF',
+  'guimaraes': '#FFFFFF',
+  'famalicao': '#005DAA',
+  'boavista': '#0A0A0A',
+  'vitoria sc': '#FFFFFF',
+
+  // Netherlands
+  'ajax': '#D2122E',
+  'psv': '#ED1C24',
+  'psv eindhoven': '#ED1C24',
+  'feyenoord': '#E30613',
+  'az alkmaar': '#E2001A',
+  'az': '#E2001A',
+  'twente': '#E2001A',
+  'utrecht': '#E2001A',
+  'vitesse': '#FFD200',
+  'heerenveen': '#003DA5',
+
+  // Belgium
+  'club brugge': '#0050A0',
+  'brugge': '#0050A0',
+  'anderlecht': '#5C2D91',
+  'genk': '#005CA9',
+  'gent': '#0066B3',
+  'antwerp': '#D4002A',
+  'union sg': '#FCD500',
+  'union saint gilloise': '#FCD500',
+  'standard liege': '#E30613',
+  'standard': '#E30613',
+  'cercle brugge': '#007A3D',
+
+  // Scotland
+  'celtic': '#018749',
+  'rangers': '#1B458F',
+  'aberdeen': '#E03A3E',
+  'hearts': '#7F1734',
+  'hibernian': '#00853E',
+  'hibs': '#00853E',
+
+  // Austria
+  'red bull salzburg': '#E2001A',
+  'salzburg': '#E2001A',
+  'sturm graz': '#000000',
+  'rapid vienna': '#006F3C',
+  'rapid wien': '#006F3C',
+  'austria vienna': '#5A1F8C',
+  'austria wien': '#5A1F8C',
+  'lask': '#000000',
+
+  // Switzerland
+  'young boys': '#FFE000',
+  'basel': '#E2001A',
+  'servette': '#7C0019',
+  'lugano': '#000000',
+  'zurich': '#0E4C92',
+  'fc zurich': '#0E4C92',
+  'st gallen': '#009639',
+
+  // Greece
+  'olympiacos': '#E30613',
+  'panathinaikos': '#0B6E3B',
+  'paok': '#000000',
+  'aek athens': '#FFD200',
+  'aris': '#FFD200',
+
+  // Turkey
+  'galatasaray': '#A90432',
+  'fenerbahce': '#1A2C5B',
+  'besiktas': '#000000',
+  'trabzonspor': '#7B1B2B',
+  'istanbul basaksehir': '#0F2B5B',
+  'basaksehir': '#0F2B5B',
+
+  // Czechia
+  'slavia prague': '#E2001A',
+  'slavia praha': '#E2001A',
+  'sparta prague': '#9E1B32',
+  'sparta praha': '#9E1B32',
+  'viktoria plzen': '#005AA7',
+  'plzen': '#005AA7',
+
+  // Ukraine
+  'shakhtar donetsk': '#F47920',
+  'shakhtar': '#F47920',
+  'dynamo kyiv': '#005BAC',
+  'dynamo kiev': '#005BAC',
+
+  // Croatia
+  'dinamo zagreb': '#0067B1',
+  'hajduk split': '#0072CE',
+  'hajduk': '#0072CE',
+  'rijeka': '#FFFFFF',
+
+  // Serbia
+  'red star belgrade': '#E2001A',
+  'red star': '#E2001A',
+  'partizan': '#000000',
+
+  // Denmark
+  'copenhagen': '#000000',
+  'fc copenhagen': '#000000',
+  'kobenhavn': '#000000',
+  'midtjylland': '#000000',
+  'brondby': '#FFD200',
+
+  // Norway
+  'bodo glimt': '#FFD200',
+  'molde': '#0067B1',
+  'rosenborg': '#000000',
+
+  // Sweden
+  'malmo': '#005AA7',
+  'malmo ff': '#005AA7',
+  'aik': '#0B0B0B',
+  'djurgarden': '#005BAC',
+  'hammarby': '#009639',
+
+  // Poland
+  'legia warsaw': '#0B6E3B',
+  'legia': '#0B6E3B',
+  'lech poznan': '#005BAC',
+  'lech': '#005BAC',
+  'rakow': '#A50021',
+
+  // Cyprus
+  'apoel': '#F8A800',
+  'omonia': '#009639',
+  'pafos': '#0E4C92',
+  'aek larnaca': '#FFD200',
+
+  // Romania
+  'fcsb': '#E2001A',
+  'cfr cluj': '#7B0019',
+
+  // Hungary
+  'ferencvaros': '#009639',
+
+  // Bulgaria
+  'ludogorets': '#005AA7',
+
+  // Slovakia
+  'slovan bratislava': '#005BAC',
+
+  // Slovenia
+  'olimpija ljubljana': '#009639',
+  'maribor': '#5A1F8C',
+
+  // Azerbaijan
+  'qarabag': '#000000',
+
+  // Kazakhstan
+  'astana': '#FFD200',
+};
