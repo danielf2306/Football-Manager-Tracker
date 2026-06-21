@@ -1,0 +1,253 @@
+import * as React from 'react';
+import '../styles/stats.css';
+
+/* ──────────────────────────────────────────────────────────────────────────
+   StatsKit — the shared visual primitives for the redesigned Statistics screen,
+   ported from the design handoff's stats-ui.jsx. Every piece renders generic
+   class names that are scoped under `.fmstats` (see styles/stats.css), so the
+   Statistics root must carry that class. Pure presentational components.
+   ────────────────────────────────────────────────────────────────────── */
+
+export type Tone = 'pos' | 'neg' | 'accent' | 'gold' | 'sky' | 'ink' | 'w' | 'd' | 'l';
+
+export const TONE: Record<string, string> = {
+  pos: 'var(--pos)',
+  neg: 'var(--neg)',
+  accent: 'var(--accent)',
+  gold: 'var(--gold)',
+  sky: 'var(--sky)',
+  ink: 'var(--ink-2)',
+};
+
+/** The card shell every section uses. */
+export function SectionCard({
+  title,
+  meta,
+  accent,
+  span,
+  children,
+}: {
+  title: React.ReactNode;
+  meta?: React.ReactNode;
+  accent?: boolean;
+  span?: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <section className={'sc card rounded-2xl border' + (span ? ' span2' : '')} style={{ background: 'var(--surface)', borderColor: 'var(--line-soft)' }}>
+      <div className="sc-head">
+        <div className="sc-title" style={accent ? { color: 'var(--accent)' } : undefined}>{title}</div>
+        {meta != null && <span className="sc-meta">{meta}</span>}
+      </div>
+      <div className="sc-body">{children}</div>
+    </section>
+  );
+}
+
+export function Ring({
+  pct,
+  color = 'var(--accent)',
+  size = 72,
+  big,
+  sub,
+}: {
+  pct: number;
+  color?: string;
+  size?: number;
+  big?: React.ReactNode;
+  sub?: React.ReactNode;
+}) {
+  return (
+    <div className="ring" style={{ ['--p' as any]: Math.max(0, Math.min(100, pct)), ['--rc' as any]: color, width: size, height: size }}>
+      <div className="ring-lbl">
+        <b style={{ fontSize: size * 0.26 }}>{big}</b>
+        {sub && <small>{sub}</small>}
+      </div>
+    </div>
+  );
+}
+
+export type HBarRow = { label: React.ReactNode; pct: number; value: React.ReactNode; color?: string };
+
+/** Horizontal labelled bars. */
+export function HBars({ rows, lw = 46 }: { rows: HBarRow[]; lw?: number }) {
+  return (
+    <div className="hbars">
+      {rows.map((r, i) => (
+        <div className="hbar" key={i} style={{ gridTemplateColumns: lw + 'px 1fr auto' }}>
+          <span className="hbar-l">{r.label}</span>
+          <span className="hbar-t">
+            <i style={{ width: Math.max(2, r.pct) + '%', background: r.color || 'var(--accent)', ['--bi' as any]: i }} />
+          </span>
+          <span className="hbar-v">{r.value}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export type RankRow = { name: React.ReactNode; value: number; sub?: React.ReactNode };
+
+/** Ranked list with bar fills. */
+export function RankBars({ rows, unit = '', color = 'var(--accent)', max }: { rows: RankRow[]; unit?: string; color?: string; max?: number }) {
+  const mx = max || Math.max(...rows.map((r) => r.value), 1);
+  return (
+    <div className="rank">
+      {rows.map((r, i) => (
+        <div className="rank-row" key={i}>
+          <span className="rank-rk">{i + 1}</span>
+          <div className="rank-mid">
+            <div className="rank-top">
+              <span className="rank-name">{r.name}</span>
+              <b className="fmx-num">{r.value}{unit}</b>
+            </div>
+            <div className="rank-bar">
+              <i style={{ width: (r.value / mx) * 100 + '%', background: color, ['--bi' as any]: i }} />
+            </div>
+            {r.sub && <div className="rank-sub">{r.sub}</div>}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** Win-Draw-Loss proportional bar. */
+export function WDLBar({ w, d, l, height = 22 }: { w: number; d: number; l: number; height?: number }) {
+  return (
+    <div className={'wdlbar' + (height <= 8 ? ' tiny' : '')} style={{ height }}>
+      {w > 0 && <span style={{ flex: w, background: 'var(--pos)' }}>{w}</span>}
+      {d > 0 && <span style={{ flex: d, background: 'var(--surface-3)', color: 'var(--ink-2)' }}>{d}</span>}
+      {l > 0 && <span style={{ flex: l, background: 'var(--neg)' }}>{l}</span>}
+    </div>
+  );
+}
+
+export type Rec = { w: number; d: number; l: number; winPct: number; ppg: number };
+
+/** Venue/record split columns. */
+export function RecordSplit({ cols }: { cols: { label: React.ReactNode; rec: Rec }[] }) {
+  return (
+    <div className="rsplit">
+      {cols.map((c, i) => (
+        <div className="rsplit-c" key={i}>
+          <div className="rsplit-l">{c.label}</div>
+          <div className="exp rsplit-v fmx-num">{c.rec.w}–{c.rec.d}–{c.rec.l}</div>
+          <div className="rsplit-meta">
+            <span style={{ color: c.rec.winPct >= 60 ? 'var(--pos)' : 'var(--ink-3)' }}>{c.rec.winPct}% win</span>
+            <span className="fmx-num">{c.rec.ppg.toFixed(2)} ppg</span>
+          </div>
+          <WDLBar w={c.rec.w} d={c.rec.d} l={c.rec.l} height={6} />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** Histogram with optional highlighted bar. */
+export function Histogram({
+  values,
+  labels,
+  highlight = -1,
+  height = 92,
+}: {
+  values: number[];
+  labels?: React.ReactNode[];
+  highlight?: number;
+  height?: number;
+}) {
+  const mx = Math.max(...values, 1);
+  return (
+    <div>
+      <div className="histo" style={{ height }}>
+        {values.map((v, i) => (
+          <div className="histo-col" key={i}>
+            {i === highlight && <span className="histo-tag">{v}</span>}
+            <i
+              style={{
+                height: (v / mx) * 100 + '%',
+                background: i === highlight ? 'linear-gradient(var(--pos),#1f9d6f)' : 'linear-gradient(var(--accent),var(--accent-deep))',
+                ['--bi' as any]: i,
+              }}
+            />
+          </div>
+        ))}
+      </div>
+      {labels && <div className="histo-x">{labels.map((l, i) => <span key={i}>{l}</span>)}</div>}
+    </div>
+  );
+}
+
+export type TileItem = { value: React.ReactNode; label: React.ReactNode; tone?: keyof typeof TONE };
+
+export function Tiles({ tiles, cols = 3 }: { tiles: TileItem[]; cols?: number }) {
+  return (
+    <div className="tiles" style={{ gridTemplateColumns: `repeat(${cols},1fr)` }}>
+      {tiles.map((t, i) => (
+        <div className="tile" key={i}>
+          <div className="fmx-num tile-v" style={t.tone ? { color: TONE[t.tone] } : undefined}>{t.value}</div>
+          <div className="tile-l">{t.label}</div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export function Spark({ data, color = 'var(--accent)', height = 32 }: { data: number[]; color?: string; height?: number }) {
+  const mx = Math.max(...data, 1);
+  return (
+    <div className="spark" style={{ height }}>
+      {data.map((d, i) => (
+        <i key={i} style={{ height: Math.max(6, (d / mx) * 100) + '%', background: color }} />
+      ))}
+    </div>
+  );
+}
+
+export function FormDots({ form, size = 20 }: { form: Array<'W' | 'D' | 'L'>; size?: number }) {
+  return (
+    <div className="form-row">
+      {form.map((f, i) => (
+        <span key={i} className={'form-dot fd-' + f} style={{ width: size, height: size, fontSize: size * 0.5 }}>{f}</span>
+      ))}
+    </div>
+  );
+}
+
+export function Pill({ children, tone = 'accent' }: { children: React.ReactNode; tone?: string }) {
+  return <span className={'pill pill-' + tone}>{children}</span>;
+}
+
+export function Crest({ name, size = 34, color = 'var(--ink-2)' }: { name: string; size?: number; color?: string }) {
+  const init = name.split(' ').map((w) => w[0]).join('').slice(0, 3).toUpperCase();
+  return (
+    <div className="crest2" style={{ width: size, height: size, fontSize: size * 0.32, color, borderColor: `color-mix(in srgb, ${color} 40%, var(--line))` }}>
+      {init}
+    </div>
+  );
+}
+
+export type CompareRow = { label: React.ReactNode; value: React.ReactNode; sub?: React.ReactNode };
+
+export function CompareRows({ rows }: { rows: CompareRow[] }) {
+  return (
+    <div className="cmp">
+      {rows.map((r, i) => (
+        <div className="cmp-row" key={i}>
+          <span className="cmp-l">{r.label}</span>
+          <span className="exp cmp-v">{r.value}</span>
+          {r.sub && <span className="cmp-s">{r.sub}</span>}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export function BigStat({ value, caption, tone }: { value: React.ReactNode; caption: React.ReactNode; tone?: keyof typeof TONE }) {
+  return (
+    <div>
+      <div className="exp bigstat" style={tone ? { color: TONE[tone] } : undefined}>{value}</div>
+      <div className="bigstat-cap">{caption}</div>
+    </div>
+  );
+}
