@@ -3005,7 +3005,7 @@ export default function App() {
         throw new Error(responseData.error || `Server error: ${res.status}`);
       }
       
-      setSeasons([responseData, ...seasons]);
+      setSeasons(prev => [responseData, ...prev]);
 
       // Save competitions BEFORE setting selectedSeason, because the useEffect
       // triggered by setSelectedSeason calls fetchSeasonStats which reads competitions
@@ -4250,10 +4250,10 @@ export default function App() {
           yellow_cards: 0,
           red_cards: 0,
         };
-        setEditingMatch({
-          ...editingMatch,
-          player_stats: [...(editingMatch.player_stats || []), newStat],
-        });
+        setEditingMatch(prev => prev ? {
+          ...prev,
+          player_stats: [...(prev.player_stats || []), newStat],
+        } : prev);
         setIsAddingPlayer(false);
         setPlayerSearchQuery('');
         setNewPlayerName('');
@@ -5250,6 +5250,7 @@ export default function App() {
                 setNotificationModal({
                   title: 'Cloud Sync',
                   message: 'Push local data to cloud or pull from cloud?',
+                  type: 'info',
                   showCancel: true,
                   confirmLabel: 'Push to Cloud',
                   onConfirm: () => { setNotificationModal(null); pushToCloud(); },
@@ -5393,6 +5394,7 @@ export default function App() {
                 setNotificationModal({
                   title: 'Backup',
                   message: 'Would you like to export (download) or import (upload) a backup file?',
+                  type: 'info',
                   showCancel: true,
                   confirmLabel: 'Export',
                   onConfirm: () => { setNotificationModal(null); handleExport(); },
@@ -5455,6 +5457,7 @@ export default function App() {
                       setNotificationModal({
                         title: 'Cloud Sync',
                         message: 'Push local data to cloud or pull from cloud?',
+                        type: 'info',
                         showCancel: true,
                         confirmLabel: 'Push to Cloud',
                         onConfirm: () => { setNotificationModal(null); pushToCloud(); },
@@ -7636,7 +7639,7 @@ export default function App() {
                             const resultColor = isWin ? 'text-emerald-400' : isDraw ? 'text-gray-400' : 'text-rose-400';
                             const isSelected = hofSplitSelected.has(m.id);
                             return (
-                              <div key={i}
+                              <div key={m.id}
                                 className={cn("px-3 py-2 bg-[#0a0a15] transition-colors", hofSplitMode ? "cursor-pointer" : "hover:bg-gray-800/30", isSelected && "bg-blue-500/15 border-l-2 border-l-blue-400")}
                                 onClick={hofSplitMode ? () => {
                                   const next = new Set(hofSplitSelected);
@@ -13325,6 +13328,7 @@ export default function App() {
                             setNotificationModal({
                               title: 'Reset Goals',
                               message: `Reset all goals for ${selectedPlayerCard.name} in this season (${selectedSeason.name})? This cannot be undone.`,
+                              type: 'warning',
                               showCancel: true,
                               confirmLabel: 'Reset',
                               onConfirm: async () => {
@@ -13351,6 +13355,7 @@ export default function App() {
                             setNotificationModal({
                               title: 'Reset Assists',
                               message: `Reset all assists for ${selectedPlayerCard.name} in this season (${selectedSeason.name})? This cannot be undone.`,
+                              type: 'warning',
                               showCancel: true,
                               confirmLabel: 'Reset',
                               onConfirm: async () => {
