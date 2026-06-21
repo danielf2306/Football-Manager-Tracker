@@ -3151,6 +3151,7 @@ app.get('/api/players/:name/matches', async (req, res) => {
     const params = saveId ? [saveId, player.id] : [player.id];
     const rows = await db.all(`
       SELECT m.id as match_id, m.match_date, m.opponent, m.competition, s.name as season_name,
+        m.venue, m.goals_for, m.goals_against,
         mps.goals, mps.assists, mps.rating
       FROM match_player_stats mps
       JOIN matches m ON mps.match_id = m.id
@@ -3165,6 +3166,9 @@ app.get('/api/players/:name/matches', async (req, res) => {
         opponent: r.opponent,
         competition: r.competition,
         season_name: r.season_name,
+        venue: r.venue ?? null,
+        goals_for: r.goals_for != null ? Number(r.goals_for) : null,
+        goals_against: r.goals_against != null ? Number(r.goals_against) : null,
         goals: Number(r.goals) || 0,
         assists: Number(r.assists) || 0,
         rating: r.rating != null && Number(r.rating) > 0 ? Number(r.rating) : null,
