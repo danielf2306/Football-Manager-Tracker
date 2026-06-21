@@ -2,10 +2,19 @@ import * as React from 'react';
 import { KpiTile } from '@/src/components/ui/KpiTile';
 import { LabelTiny } from '@/src/components/ui/LabelTiny';
 import { EmptyState } from '@/src/components/ui/EmptyState';
-import { CollapseControls } from '../components/CollapsibleSection';
-import { useCollapseGroup } from '../hooks/useCollapseGroup';
 import { usePreferences } from '../hooks/PreferencesProvider';
 import { PlayingStyleCard } from '../components/PlayingStyleCard';
+import { persistLocal } from '../lib/persist';
+import { Ring, Pill, FormDots, Spark } from '../components/StatsKit';
+import {
+  seasonVerdict,
+  headlineMetrics,
+  summaryStandouts,
+  recordOf,
+  formOf,
+  longestWinStreak,
+  topScorer,
+} from '../lib/statsSections';
 import {
   GoalPartnershipsSection,
   type PartnershipMatch,
@@ -307,6 +316,17 @@ const SECTION_TO_CATEGORY: Record<StatSectionId, StatCategoryId> = {
   stadiums: 'stadiumsCat',
 };
 
+const STATS_VIEW_KEY = 'fm-v10-stats-view';
+function readStatsView(): string | null {
+  try {
+    return typeof localStorage !== 'undefined' ? localStorage.getItem(STATS_VIEW_KEY) : null;
+  } catch {
+    return null;
+  }
+}
+
+type CatMeta = { id: StatCategoryId; label: string; emoji: string; count: number };
+
 export function Statistics({
   teamStats,
   goalTiming,
@@ -321,8 +341,18 @@ export function Statistics({
   leagueSnapshots,
   teamName,
 }: StatisticsProps) {
-  const categoryGroup = useCollapseGroup('stats-categories', STAT_CATEGORY_IDS);
   const { advanced } = usePreferences();
+  const [view, setViewRaw] = React.useState<'summary' | StatCategoryId>(() => {
+    const saved = readStatsView();
+    return saved && (saved === 'summary' || STAT_CATEGORY_IDS.includes(saved as StatCategoryId))
+      ? (saved as 'summary' | StatCategoryId)
+      : 'summary';
+  });
+  const setView = React.useCallback((v: 'summary' | StatCategoryId) => {
+    setViewRaw(v);
+    persistLocal(STATS_VIEW_KEY, v);
+    if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'auto' });
+  }, []);
 
   if (!teamStats || teamStats.matches_played === 0) {
     return (
@@ -711,68 +741,363 @@ export function Statistics({
       ) : null,
   };
 
-  return (
-    <div className="max-w-6xl mx-auto fmx-gutter py-4 md:py-6 fmx-stack">
-      {/* Headline metrics: always visible — never collapsible. They're
-          the summary every other section drills into. */}
-      <section>
-        <LabelTiny className="mb-2">Headline metrics</LabelTiny>
-        <HeadlineRow teamStats={teamStats} advanced={advanced} />
-      </section>
-
-      <section>
-        <LabelTiny className="mb-2">Playing style</LabelTiny>
-        <PlayingStyleCard
-          poss={toNum(teamStats.average_possession)}
-          xgm={toNum(teamStats.xg)}
-          conv={toNum(teamStats.shot_conversion)}
-          oppda={toNum(teamStats.oppda)}
-          advanced={advanced}
-        />
-      </section>
-
-      <CollapseControls
-        onExpandAll={categoryGroup.expandAll}
-        onCollapseAll={categoryGroup.collapseAll}
+  // Build the node list for every category once. PlayingStyleCard isn't one of
+  // the 53 sections — it's the playing-style identity card, so it now leads its
+  // category instead of sitting on the always-visible top strip it used to.
+  const playingStyleLead: React.ReactNode = (
+    <section key="__playingStyleLead">
+      <LabelTiny className="mb-2">Playing style</LabelTiny>
+      <PlayingStyleCard
+        poss={toNum(teamStats.average_possession)}
+        xgm={toNum(teamStats.xg)}
+        conv={toNum(teamStats.shot_conversion)}
+        oppda={toNum(teamStats.oppda)}
+        advanced={advanced}
       />
+    </section>
+  );
 
-      {STAT_CATEGORIES.map((cat) => {
-        const sectionIds = STATS_SECTION_IDS.filter(
-          (s) => SECTION_TO_CATEGORY[s] === cat.id,
-        );
-        const nodes = sectionIds
-          .map((id) => ({ id, node: sectionRenderers[id]() }))
-          .filter((entry): entry is { id: StatSectionId; node: React.ReactNode } =>
-            Boolean(entry.node),
-          );
-        if (nodes.length === 0) return null;
-        const open = categoryGroup.isOpen(cat.id);
-        return (
-          <section key={cat.id}>
-            <CategoryHeader
-              emoji={cat.emoji}
-              label={cat.label}
-              count={nodes.length}
-              open={open}
-              onToggle={() => categoryGroup.toggle(cat.id)}
+  const categoryNodes = {} as Record<StatCategoryId, Array<{ id: string; node: React.ReactNode }>>;
+  for (const cat of STAT_CATEGORIES) {
+    const ids = STATS_SECTION_IDS.filter((s) => SECTION_TO_CATEGORY[s] === cat.id);
+    const nodes = ids
+      .map((id) => ({ id: id as string, node: sectionRenderers[id]() }))
+      .filter((e): e is { id: string; node: React.ReactNode } => Boolean(e.node));
+    if (cat.id === 'playingStyleCat') nodes.unshift({ id: '__playingStyleLead', node: playingStyleLead });
+    categoryNodes[cat.id] = nodes;
+  }
+
+  const cats: CatMeta[] = STAT_CATEGORIES.map((c) => ({
+    id: c.id,
+    label: c.label,
+    emoji: c.emoji,
+    count: categoryNodes[c.id].length,
+  })).filter((c) => c.count > 0);
+  const totalCount = cats.reduce((s, c) => s + c.count, 0);
+
+  // A persisted category that no longer has data falls back to the summary.
+  const activeCat = view !== 'summary' ? cats.find((c) => c.id === view) : undefined;
+  const effectiveView: 'summary' | StatCategoryId = view === 'summary' || activeCat ? view : 'summary';
+
+  return (
+    <div className="fmstats max-w-6xl mx-auto fmx-gutter py-4 md:py-6">
+      <div className="md:grid md:grid-cols-[210px_1fr] md:gap-6">
+        <StatsSidebar cats={cats} view={effectiveView} onView={setView} totalCount={totalCount} />
+        <div className="min-w-0">
+          {effectiveView === 'summary' ? (
+            <SummaryView
+              teamStats={teamStats}
+              matches={matches ?? []}
+              players={players ?? []}
+              cats={cats}
+              totalCount={totalCount}
+              onView={setView}
             />
-            {open && (
-              <div className="mt-3 fmx-stack">
-                {nodes.map(({ id, node }) => (
-                  <React.Fragment key={id}>{node}</React.Fragment>
-                ))}
-                <button
-                  type="button"
-                  onClick={() => categoryGroup.toggle(cat.id)}
-                  className="w-full px-3 py-2 rounded-xl border border-[#1f2030] bg-[#12121c] text-[10px] uppercase tracking-widest font-semibold text-[color:var(--ink-3)] hover:text-[color:var(--ink)] hover:border-[#2a2a3a] transition-colors"
-                >
-                  Collapse {cat.label} ▴
-                </button>
-              </div>
-            )}
-          </section>
+          ) : (
+            <CategoryView
+              cat={activeCat as CatMeta}
+              cats={cats}
+              nodes={categoryNodes[effectiveView as StatCategoryId]}
+              onView={setView}
+            />
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ═══════════ Redesigned shell: Summary · category grid · sidebar ═══════════
+   The 53 section components are unchanged — this layer reorganises navigation
+   around them (a Summary screen + tappable category cards + a desktop sidebar),
+   per the design handoff. Category interiors stay single-column for now; their
+   cards get re-skinned into the StatsKit grid category-by-category. */
+
+const TINY = 18;
+
+/* ── desktop sidebar (hidden on mobile) ── */
+function StatsSidebar({
+  cats,
+  view,
+  onView,
+  totalCount,
+}: {
+  cats: CatMeta[];
+  view: 'summary' | StatCategoryId;
+  onView: (v: 'summary' | StatCategoryId) => void;
+  totalCount: number;
+}) {
+  return (
+    <aside className="hidden md:block">
+      <div className="st-side rounded-2xl">
+        <div className="px-1.5 pb-4">
+          <div className="font-bold text-sm text-[color:var(--ink)]">Statistics</div>
+          <div className="text-[11px] text-[color:var(--ink-3)]">{totalCount} stats</div>
+        </div>
+        <div className="st-sidenav">
+          <button className={view === 'summary' ? 'on' : ''} onClick={() => onView('summary')}>
+            <span aria-hidden>✦</span>Summary
+          </button>
+          <div style={{ height: 1, background: 'var(--line-soft)', margin: '8px 4px' }} />
+          {cats.map((c) => (
+            <button key={c.id} className={c.id === view ? 'on' : ''} onClick={() => onView(c.id)}>
+              <span aria-hidden>{c.emoji}</span>
+              {c.label}
+              <span className="ct">{c.count}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+    </aside>
+  );
+}
+
+/* ── summary screen ── */
+function SummaryView({
+  teamStats,
+  matches,
+  players,
+  cats,
+  totalCount,
+  onView,
+}: {
+  teamStats: StatisticsTeam;
+  matches: MatchForRivals[];
+  players: PlayerForPosition[];
+  cats: CatMeta[];
+  totalCount: number;
+  onView: (v: 'summary' | StatCategoryId) => void;
+}) {
+  const verdict = seasonVerdict(matches);
+  const headline = headlineMetrics({
+    average_possession: teamStats.average_possession,
+    xg: teamStats.xg,
+    shot_conversion: teamStats.shot_conversion,
+    oppda: teamStats.oppda,
+  });
+  const standouts = summaryStandouts(matches, players);
+
+  return (
+    <div className="fmx-stack">
+      <VerdictHero verdict={verdict} />
+
+      <section>
+        <div className="st-lab mb-2">Headline metrics</div>
+        <div className="hl4">
+          {headline.map((m) => (
+            <div className="card hc rounded-xl border border-[color:var(--line-soft)]" key={m.key}>
+              <div className="l">{m.label}</div>
+              <div className="v" style={m.accent ? { color: 'var(--accent)' } : undefined}>{m.value}</div>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {standouts.length > 0 && (
+        <section>
+          <div className="flex items-baseline justify-between mb-2">
+            <div className="st-lab">Standouts this season</div>
+            <span className="text-[10.5px] font-bold text-[color:var(--accent)]">from {totalCount} stats →</span>
+          </div>
+          <div className="stand-grid">
+            {standouts.map((s, i) => (
+              <button
+                type="button"
+                className="card stand fmx-press rounded-2xl border border-[color:var(--line-soft)]"
+                key={i}
+                onClick={() => onView(s.to as StatCategoryId)}
+              >
+                <div className="pin" style={{ color: s.tint }}>{s.cat}</div>
+                <div className="big">{s.big}</div>
+                <div className="sub">{s.sub}</div>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+
+      <section>
+        <div className="st-lab mb-2.5 mt-1">Browse all {totalCount} stats</div>
+        <CatGrid cats={cats} matches={matches} players={players} teamStats={teamStats} onView={onView} />
+      </section>
+    </div>
+  );
+}
+
+function VerdictHero({ verdict }: { verdict: ReturnType<typeof seasonVerdict> }) {
+  const winColor = verdict.winPct >= 55 ? 'var(--pos)' : verdict.winPct >= 35 ? 'var(--accent)' : 'var(--neg)';
+  return (
+    <section className="sc verdict card rounded-2xl border border-[color:var(--line-soft)]" style={{ background: 'var(--surface)' }}>
+      <Ring pct={verdict.winPct} big={`${verdict.winPct}%`} sub="WIN RATE" color={winColor} size={84} />
+      <div className="verdict-r">
+        <div className="st-lab">Season so far</div>
+        <div className="exp verdict-rec fmx-num">{verdict.w}–{verdict.d}–{verdict.l}</div>
+        <div className="verdict-pills">
+          <Pill tone="w">{verdict.pts} PTS</Pill>
+          <Pill tone={verdict.gd >= 0 ? 'gold' : 'l'}>{verdict.gd >= 0 ? '+' : ''}{verdict.gd} GD</Pill>
+          <Pill tone="accent">{verdict.ppg.toFixed(2)} PPG</Pill>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/* ── category cards (live preview + dynamic count) ── */
+function CatGrid({
+  cats,
+  matches,
+  players,
+  teamStats,
+  onView,
+}: {
+  cats: CatMeta[];
+  matches: MatchForRivals[];
+  players: PlayerForPosition[];
+  teamStats: StatisticsTeam;
+  onView: (v: 'summary' | StatCategoryId) => void;
+}) {
+  return (
+    <div className="catgrid">
+      {cats.map((c) => {
+        const preview = previewFor(c.id, matches, players, teamStats);
+        return (
+          <button
+            type="button"
+            className="card catcard fmx-press rounded-2xl border border-[color:var(--line-soft)]"
+            key={c.id}
+            onClick={() => onView(c.id)}
+          >
+            <div className="catcard-top">
+              <span className="catcard-emoji" aria-hidden>{c.emoji}</span>
+              <span className="catcard-n">{c.count}</span>
+            </div>
+            <div className="catcard-label">{c.label}</div>
+            <div className="catcard-prev">{preview.el}</div>
+            <div className="catcard-note">{preview.note}</div>
+          </button>
         );
       })}
+    </div>
+  );
+}
+
+function previewFor(
+  id: StatCategoryId,
+  matches: MatchForRivals[],
+  players: PlayerForPosition[],
+  teamStats: StatisticsTeam,
+): { el: React.ReactNode; note: string } {
+  const statEl = (value: React.ReactNode) => (
+    <div className="exp fmx-num" style={{ fontSize: 22, fontWeight: 800, letterSpacing: '-.01em' }}>{value}</div>
+  );
+  switch (id) {
+    case 'analysisCat': {
+      const home = recordOf(matches.filter((m) => m.venue === 'home'));
+      return { el: statEl(`${home.winPct}%`), note: 'home win rate' };
+    }
+    case 'playingStyleCat': {
+      const poss = Math.round(toNum(teamStats.average_possession));
+      return {
+        el: <div className="catcard-minibar"><i style={{ width: `${Math.max(2, poss)}%` }} /></div>,
+        note: `${poss}% avg possession`,
+      };
+    }
+    case 'playersCat': {
+      const sc = topScorer(players);
+      const total = players.reduce((s, p) => s + (p.goals ?? 0), 0);
+      return {
+        el: sc ? <Pill tone="gold">⚽ {sc.name} {sc.goals}</Pill> : statEl(total),
+        note: `${total} scored total`,
+      };
+    }
+    case 'playersFormCat': {
+      const form = formOf(matches, 5);
+      return { el: <FormDots form={form} size={TINY} />, note: 'recent form' };
+    }
+    case 'leagueAnalysisCat': {
+      // Cumulative points trend across the season — always derivable.
+      let acc = 0;
+      const data = [...matches]
+        .sort((a, b) => Date.parse(a.match_date ?? '') - Date.parse(b.match_date ?? ''))
+        .map((m) => (acc += m.goals_for > m.goals_against ? 3 : m.goals_for === m.goals_against ? 1 : 0));
+      return { el: <Spark data={data.length ? data : [0]} height={30} />, note: 'points trend' };
+    }
+    case 'streaksCat': {
+      const run = longestWinStreak(matches);
+      return { el: <Pill tone="w">{run} win run</Pill>, note: 'longest win streak' };
+    }
+    case 'projectionsCat': {
+      const rec = recordOf(matches);
+      return { el: statEl(rec.pts), note: `${rec.ppg.toFixed(2)} ppg pace` };
+    }
+    case 'lineupCat': {
+      const top = [...players].sort((a, b) => (b.matches_played ?? 0) - (a.matches_played ?? 0))[0];
+      return {
+        el: top && (top.matches_played ?? 0) > 0 ? <Pill tone="accent">{top.name} {top.matches_played}</Pill> : statEl(players.length),
+        note: 'most appearances',
+      };
+    }
+    case 'rivalsCat': {
+      const opps = new Set(matches.map((m) => m.opponent)).size;
+      return { el: statEl(opps), note: 'opponents faced' };
+    }
+    case 'stadiumsCat': {
+      const grounds = new Set(matches.map((m) => m.opponent + (m.venue === 'home' ? '·H' : '·A'))).size;
+      return { el: statEl(grounds), note: 'grounds visited' };
+    }
+    default:
+      return { el: null, note: '' };
+  }
+}
+
+/* ── category view (sticky chip index + the section nodes) ── */
+function CategoryView({
+  cat,
+  cats,
+  nodes,
+  onView,
+}: {
+  cat: CatMeta;
+  cats: CatMeta[];
+  nodes: Array<{ id: string; node: React.ReactNode }>;
+  onView: (v: 'summary' | StatCategoryId) => void;
+}) {
+  return (
+    <div>
+      <div className="flex items-center gap-3 mb-3">
+        <button
+          type="button"
+          onClick={() => onView('summary')}
+          className="st-back fmx-press"
+          aria-label="Back to summary"
+        >
+          ‹
+        </button>
+        <h3 className="exp text-xl font-extrabold flex items-center gap-2">
+          <span aria-hidden>{cat.emoji}</span>
+          {cat.label}
+        </h3>
+        <span className="catcard-n ml-auto">{cat.count} stats</span>
+      </div>
+
+      <div className="st-index">
+        {cats.map((c) => (
+          <button
+            type="button"
+            key={c.id}
+            className={'chip' + (c.id === cat.id ? ' on' : '')}
+            onClick={() => onView(c.id)}
+          >
+            <span aria-hidden>{c.emoji}</span> {c.label.split(' ·')[0].split(' &')[0]}
+          </button>
+        ))}
+      </div>
+
+      <div className="fmx-stack">
+        {nodes.map(({ id, node }) => (
+          <React.Fragment key={id}>{node}</React.Fragment>
+        ))}
+      </div>
     </div>
   );
 }
@@ -1156,48 +1481,6 @@ function SectionBlock({
   );
 }
 
-/* ─── Category header (mirrors V9's category row) ─────────────────────── */
-
-function CategoryHeader({
-  emoji,
-  label,
-  count,
-  open,
-  onToggle,
-}: {
-  emoji: string;
-  label: string;
-  count: number;
-  open: boolean;
-  onToggle: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onToggle}
-      aria-expanded={open}
-      className="flex items-center justify-between w-full px-4 py-3 rounded-2xl border border-[#1f2030] bg-[#12121c] hover:border-[#2a2a3a] transition-colors select-none"
-    >
-      <span className="flex items-center gap-2 text-sm font-semibold text-[color:var(--ink)]">
-        <span aria-hidden="true">{emoji}</span>
-        {label}
-        <span className="text-[10px] text-[color:var(--ink-3)] bg-[#0a0a15] px-2 py-0.5 rounded-full tabular-nums">
-          {count}
-        </span>
-      </span>
-      <span
-        aria-hidden="true"
-        className={
-          'text-[color:var(--ink-2)] text-xs transition-transform duration-150 ' +
-          (open ? 'rotate-180' : '')
-        }
-      >
-        ▾
-      </span>
-    </button>
-  );
-}
-
 function countOpponents(matches: MatchForRivals[]): number {
   const seen = new Set<string>();
   for (const m of matches) seen.add(m.opponent);
@@ -1212,74 +1495,6 @@ function toNum(v: string | number | null | undefined): number {
   if (typeof v === 'number') return v;
   const n = parseFloat(String(v ?? ''));
   return Number.isFinite(n) ? n : 0;
-}
-
-function HeadlineRow({
-  teamStats,
-  advanced,
-}: {
-  teamStats: StatisticsTeam;
-  advanced: boolean;
-}) {
-  // With advanced off, xG/match and OPPDA drop out — Possession and Shot
-  // conversion stay. Narrow the desktop grid so two tiles don't sit in a
-  // sparse 4-column row.
-  return (
-    <div className={'grid grid-cols-2 gap-2 ' + (advanced ? 'md:grid-cols-4' : 'md:grid-cols-2')}>
-      <HeadlineTile
-        label="Possession"
-        value={`${teamStats.average_possession}%`}
-        tone="team"
-        hint="Average ball share per match"
-      />
-      {advanced && (
-        <HeadlineTile
-          label="xG / match"
-          value={teamStats.xg}
-          tone="team"
-          hint="Expected goals — quality of shooting chances"
-        />
-      )}
-      <HeadlineTile
-        label="Shot conversion"
-        value={`${teamStats.shot_conversion}%`}
-        hint="Goals scored as a % of total shots"
-      />
-      {advanced && (
-        <HeadlineTile
-          label="OPPDA"
-          value={teamStats.oppda}
-          hint="Opponent passes per defensive action — lower = higher press"
-        />
-      )}
-    </div>
-  );
-}
-
-function HeadlineTile({
-  label,
-  value,
-  tone = 'default',
-  hint,
-}: {
-  label: string;
-  value: React.ReactNode;
-  tone?: 'default' | 'team';
-  hint?: string;
-}) {
-  return (
-    <KpiTile className="text-center" title={hint}>
-      <p className="text-[10px] uppercase tracking-wider text-[color:var(--ink-3)]">{label}</p>
-      <p
-        className={
-          'text-2xl font-bold tabular-nums mt-1 ' +
-          (tone === 'team' ? 'team-text' : 'text-[color:var(--ink)]')
-        }
-      >
-        {value}
-      </p>
-    </KpiTile>
-  );
 }
 
 /* ─── Goal timing histogram ───────────────────────────────────────────── */
