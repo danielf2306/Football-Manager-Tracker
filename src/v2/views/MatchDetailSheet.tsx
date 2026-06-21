@@ -4,7 +4,7 @@ import { LabelTiny } from '@/src/components/ui/LabelTiny';
 import { ConfirmDialog } from '@/src/components/ui/ConfirmDialog';
 import { ALL_KNOWN_COMPETITIONS } from '@/src/leagues';
 import { useToast } from '../hooks/ToastProvider';
-import { CountUp, GlowField, resultTint, ratingColor } from '../components/motion';
+import { Ring } from '../components/motion';
 import { clubAccent } from '../lib/clubColor';
 
 /* ──────────────────────────────────────────────────────────────────────────
@@ -196,306 +196,265 @@ function MatchDetailBody({
   match: FullMatch;
   clubName: string | null;
 }) {
-  const result =
-    match.goals_for > match.goals_against
-      ? 'W'
-      : match.goals_for === match.goals_against
-        ? 'D'
-        : 'L';
+  const us = clubName ?? 'You';
+  const oppAccent = clubAccent(match.opponent);
 
-  const home = match.venue === 'home' ? clubName ?? 'You' : match.opponent;
-  const away = match.venue === 'home' ? match.opponent : clubName ?? 'You';
-  const homeScore = match.venue === 'home' ? match.goals_for : match.goals_against;
-  const awayScore = match.venue === 'home' ? match.goals_against : match.goals_for;
+  // Full squad, best-rated first; MOTM = the top-rated player with a real rating.
+  const squad = React.useMemo(
+    () => (match.player_stats ?? []).slice().sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0)),
+    [match.player_stats],
+  );
+  const motmId = squad.length > 0 && squad[0].rating > 0 ? squad[0].player_id : null;
 
-  const events = (match.goal_events ?? []).slice().sort((a, b) => a.minute - b.minute);
+  const goals = React.useMemo(
+    () => (match.goal_events ?? []).slice().sort((a, b) => a.minute - b.minute),
+    [match.goal_events],
+  );
 
-  // Every player who featured, best-rated first — the full squad, not a top-5
-  // slice (the old cap hid most of the lineup on the match page).
-  const squad = React.useMemo(() => {
-    return (match.player_stats ?? [])
-      .slice()
-      .sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0));
-  }, [match.player_stats]);
-
-  // Man of the Match = the top-rated player who actually carries a rating.
-  const motm = squad.length > 0 && squad[0].rating > 0 ? squad[0] : null;
-
-  const perf: Array<{ label: string; value: string; bar: number }> = [];
-  if (match.possession != null)
-    perf.push({ label: 'Possession', value: `${match.possession}%`, bar: match.possession });
-  if (match.xg != null)
-    perf.push({ label: 'Expected goals', value: match.xg.toFixed(2), bar: Math.min(100, (match.xg / 3) * 100) });
-  if (match.total_shots != null)
-    perf.push({
-      label: 'Shots (on target)',
-      value: `${match.total_shots} (${match.shots_on_target ?? 0})`,
-      bar: Math.min(100, (match.total_shots / 35) * 100),
-    });
-  if (match.pass_accuracy != null)
-    perf.push({ label: 'Pass accuracy', value: `${match.pass_accuracy}%`, bar: match.pass_accuracy });
-  if (match.oppda != null)
-    perf.push({ label: 'OPPDA', value: match.oppda.toFixed(1), bar: 100 - Math.min(100, (match.oppda / 20) * 100) });
-  if (match.corners != null)
-    perf.push({ label: 'Corners', value: String(match.corners), bar: Math.min(100, (match.corners / 25) * 100) });
+  // Performance metrics — rings + tiles only render when we actually have data.
+  const poss = num(match.possession);
+  const pass = num(match.pass_accuracy);
+  const xg = num(match.xg);
+  const shots = num(match.total_shots);
+  const sot = num(match.shots_on_target);
+  const oppda = num(match.oppda);
+  const corners = num(match.corners);
+  const fouls = num(match.fouls);
+  const hasPerf = poss + pass + xg + shots + sot + oppda + corners + fouls > 0;
 
   return (
-    <div className="p-4 space-y-5" style={{ fontFamily: 'var(--font-sans)' }}>
-      <ScoreCard home={home} away={away} homeScore={homeScore} awayScore={awayScore} result={result} match={match} />
+    <div className="p-4 flex flex-col gap-4" style={{ fontFamily: 'var(--font-sans)' }}>
+      {/* Editorial header — your club in accent, opponent in its club colour. */}
+      <div>
+        <div className="text-[10.5px] font-extrabold uppercase" style={{ letterSpacing: '0.14em', color: 'var(--accent)' }}>
+          {match.competition}
+        </div>
+        <div
+          className="fmx-exp"
+          style={{ fontSize: 23, fontWeight: 800, lineHeight: 1.15, marginTop: 8, letterSpacing: '-0.01em', color: 'var(--ink)' }}
+        >
+          <span style={{ color: 'var(--accent)' }}>{us}</span>{' '}
+          <span className="fmx-num">
+            {match.goals_for}–{match.goals_against}
+          </span>{' '}
+          <span className="fmx-club-name" style={{ ['--club-h' as never]: oppAccent.h, ['--club-s' as never]: oppAccent.s }}>
+            {match.opponent}
+          </span>
+        </div>
+        <div className="text-[12.5px] font-semibold" style={{ color: 'var(--ink-3)', marginTop: 6 }}>
+          {buildSubline(match, squad)}
+        </div>
+      </div>
 
-      {motm && <MotmCard player={motm} />}
-
-      <Meta match={match} />
-
-      {events.length > 0 && (
+      {/* Key moments — goal timeline. */}
+      {goals.length > 0 && (
         <section>
-          <SecLabel>Goals</SecLabel>
-          <ul className="space-y-2">
-            {events.map((e) => (
-              <GoalEventRow key={e.id} event={e} />
-            ))}
-          </ul>
-        </section>
-      )}
-
-      {perf.length > 0 && (
-        <section>
-          <SecLabel>Team performance</SecLabel>
-          <div className="rounded-2xl border p-4 space-y-3.5" style={{ background: 'var(--surface)', borderColor: 'var(--line-soft)' }}>
-            {perf.map((p, i) => (
-              <PerfRow key={p.label} label={p.label} value={p.value} bar={p.bar} index={i} />
+          <SecLabel>Key moments</SecLabel>
+          <div className="relative">
+            {goals.map((g, i) => (
+              <GoalMoment key={g.id} event={g} first={i === 0} last={i === goals.length - 1} />
             ))}
           </div>
         </section>
       )}
 
+      {/* Performance rings. */}
+      {hasPerf && (
+        <section>
+          <SecLabel>Performance</SecLabel>
+          <div className="grid grid-cols-3 gap-2">
+            <RingStat pct={poss} label="Poss" value={`${trimNum(poss)}%`} />
+            <RingStat pct={pass} label="Pass" value={`${trimNum(pass)}%`} />
+            <RingStat pct={Math.min(100, (xg / 3) * 100)} label="xG" value={trimNum(xg)} />
+          </div>
+        </section>
+      )}
+
+      {/* Advanced stat tiles. */}
+      {hasPerf && (
+        <section>
+          <SecLabel>Advanced stats</SecLabel>
+          <div className="grid grid-cols-3 gap-2">
+            <StatTile label="Shots" value={trimNum(shots)} />
+            <StatTile label="On target" value={trimNum(sot)} />
+            <StatTile label="OPPDA" value={trimNum(oppda)} />
+            <StatTile label="Corners" value={trimNum(corners)} />
+            <StatTile label="Fouls" value={trimNum(fouls)} />
+            <StatTile label="Pass %" value={trimNum(pass)} />
+          </div>
+        </section>
+      )}
+
+      {/* Full matchday squad. */}
       {squad.length > 0 && (
         <section>
-          <SecLabel>Squad ({squad.length})</SecLabel>
-          <ul className="space-y-2">
-            {squad.map((p) => (
-              <PlayerRow key={p.player_id} player={p} isMotm={motm?.player_id === p.player_id} />
+          <SecLabel>Players · {squad.length}</SecLabel>
+          <div className="rounded-2xl border overflow-hidden" style={{ background: 'var(--surface)', borderColor: 'var(--line-soft)' }}>
+            {squad.map((p, i) => (
+              <React.Fragment key={p.player_id}>
+                {i > 0 && <div style={{ height: 1, background: 'var(--line-soft)', marginLeft: 52 }} />}
+                <PlayerRow player={p} isMotm={motmId === p.player_id} />
+              </React.Fragment>
             ))}
-          </ul>
+          </div>
         </section>
       )}
     </div>
   );
 }
 
-function MotmCard({ player }: { player: MatchPlayerStat }) {
-  const tint = ratingColor(player.rating);
-  const contribs: string[] = [];
-  if (player.goals > 0) contribs.push(`${player.goals} goal${player.goals > 1 ? 's' : ''}`);
-  if (player.assists > 0) contribs.push(`${player.assists} assist${player.assists > 1 ? 's' : ''}`);
-  if (player.yellow_cards > 0) contribs.push(`${player.yellow_cards} yellow`);
-  if (player.red_cards > 0) contribs.push('sent off');
-  return (
-    <div
-      className="relative overflow-hidden rounded-2xl border flex items-center gap-3.5 px-4 py-3.5"
-      style={{
-        background: `linear-gradient(150deg, color-mix(in srgb, ${tint} 14%, var(--surface-2)), var(--surface))`,
-        borderColor: `color-mix(in srgb, ${tint} 30%, var(--line-soft))`,
-      }}
-    >
-      <GlowField tint={tint} />
-      <div
-        className="relative shrink-0 grid place-items-center rounded-2xl"
-        style={{
-          width: 52,
-          height: 52,
-          background: `color-mix(in srgb, ${tint} 18%, transparent)`,
-          border: `1.5px solid color-mix(in srgb, ${tint} 45%, transparent)`,
-        }}
-      >
-        <span className="fmx-exp fmx-num text-[19px] font-extrabold" style={{ color: tint }}>
-          {player.rating.toFixed(1)}
-        </span>
-      </div>
-      <div className="relative min-w-0 flex-1">
-        <div className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-[0.13em]" style={{ color: tint }}>
-          <span aria-hidden>★</span> Man of the Match
-        </div>
-        <p className="text-[15.5px] font-bold truncate mt-0.5" style={{ color: 'var(--ink)' }}>
-          {player.name}
-        </p>
-        {contribs.length > 0 && (
-          <p className="text-[11.5px] font-medium truncate" style={{ color: 'var(--ink-3)' }}>
-            {contribs.join(' · ')}
-          </p>
-        )}
-      </div>
-    </div>
-  );
+function num(v: number | undefined | null): number {
+  const n = Number(v);
+  return Number.isFinite(n) ? n : 0;
+}
+
+/** Trim trailing .0 ("55.0" → "55") while keeping real decimals ("1.25"). */
+function trimNum(n: number): string {
+  return Number.isInteger(n) ? String(n) : String(Math.round(n * 100) / 100);
+}
+
+/** First letters of the first two words, e.g. "El Khannouss" → "EK". */
+function nameInitials(name: string): string {
+  return name
+    .trim()
+    .split(/\s+/)
+    .map((w) => w[0])
+    .slice(0, 2)
+    .join('')
+    .toUpperCase();
+}
+
+/** Auto subline: result descriptor · standout feat · venue. */
+function buildSubline(match: FullMatch, squad: MatchPlayerStat[]): string {
+  const gf = match.goals_for;
+  const ga = match.goals_against;
+  const margin = Math.abs(gf - ga);
+  let result: string;
+  if (gf > ga) result = margin >= 3 ? 'Comfortable win' : margin === 1 ? 'Narrow win' : 'Win';
+  else if (gf === ga) result = 'Draw';
+  else result = margin >= 3 ? 'Heavy defeat' : 'Defeat';
+
+  const parts = [result];
+  const topScorer = squad.slice().sort((a, b) => (b.goals ?? 0) - (a.goals ?? 0))[0];
+  if (topScorer && (topScorer.goals ?? 0) >= 2) {
+    const g = topScorer.goals;
+    parts.push(`${topScorer.name} ${g === 2 ? 'brace' : g === 3 ? 'hat-trick' : `${g} goals`}`);
+  }
+  parts.push(match.stadium?.trim() || (match.venue === 'home' ? 'Home' : 'Away'));
+  return parts.join(' · ');
 }
 
 function SecLabel({ children }: { children: React.ReactNode }) {
   return (
-    <h3 className="mb-2.5 text-[12px] font-bold uppercase tracking-[0.13em]" style={{ color: 'var(--ink-3)' }}>
+    <h3 className="mb-2.5 text-[11px] font-bold uppercase tracking-[0.12em]" style={{ color: 'var(--ink-3)' }}>
       {children}
     </h3>
   );
 }
 
-function PerfRow({ label, value, bar, index }: { label: string; value: string; bar: number; index: number; key?: React.Key }) {
+function GoalMoment({ event, first, last }: { event: GoalEvent; first: boolean; last: boolean; key?: React.Key }) {
   return (
-    <div>
-      <div className="flex items-center justify-between mb-1.5">
-        <span className="text-[12.5px] font-semibold" style={{ color: 'var(--ink-2)' }}>{label}</span>
-        <span className="fmx-num text-[12.5px] font-bold" style={{ color: 'var(--ink)' }}>{value}</span>
+    <div className="flex gap-3">
+      <div className="relative flex-none" style={{ width: 16 }}>
+        <div style={{ position: 'absolute', left: 7, top: first ? '50%' : 0, bottom: last ? '50%' : 0, width: 2, background: 'var(--line-soft)' }} />
+        <div
+          style={{ position: 'absolute', left: 2, top: '50%', transform: 'translateY(-50%)', width: 12, height: 12, borderRadius: '50%', background: 'var(--accent)', boxShadow: '0 0 0 3px var(--surface)' }}
+        />
       </div>
-      <div className="fmx-bar">
-        <i style={{ width: `${Math.max(2, Math.min(100, bar))}%`, ['--bi' as string]: index }} />
+      <div className="flex-1 flex items-center gap-2" style={{ padding: '11px 0', borderBottom: last ? 'none' : '1px solid var(--line-soft)' }}>
+        <span className="fmx-num" style={{ fontWeight: 800, fontSize: 12.5, color: 'var(--accent)', width: 30 }}>
+          {event.minute}&apos;
+        </span>
+        <span aria-hidden style={{ fontSize: 13 }}>⚽</span>
+        <div className="flex-1 min-w-0">
+          <div className="truncate" style={{ fontWeight: 700, fontSize: 13.5, color: 'var(--ink)' }}>
+            {event.player_name}
+            {event.is_penalty && <span style={{ color: 'var(--warn)', marginLeft: 4, fontSize: 11, fontWeight: 600 }}>(pen)</span>}
+            {event.is_own_goal && <span style={{ color: 'var(--neg)', marginLeft: 4, fontSize: 11, fontWeight: 600 }}>(OG)</span>}
+          </div>
+          {event.assist_player_name && (
+            <div className="truncate" style={{ fontSize: 11, color: 'var(--ink-3)' }}>
+              assist · {event.assist_player_name}
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );
 }
 
-function ScoreCard({
-  home,
-  away,
-  homeScore,
-  awayScore,
-  result,
-  match,
-}: {
-  home: string;
-  away: string;
-  homeScore: number;
-  awayScore: number;
-  result: 'W' | 'D' | 'L';
-  match: FullMatch;
-}) {
-  const tint = resultTint(result);
-  const label = { W: 'WIN', D: 'DRAW', L: 'LOSS' }[result];
-  // Opponent's brand colour drives their name tint, continuing the identity
-  // colouring from the matches list. The opponent is whichever side isn't us.
-  const accent = clubAccent(match.opponent);
-  const opponentSide: 'home' | 'away' = match.venue === 'home' ? 'away' : 'home';
+function RingStat({ pct, label, value }: { pct: number; label: string; value: string; key?: React.Key }) {
   return (
-    <div
-      className="relative overflow-hidden rounded-2xl border text-center"
-      style={{
-        background: `linear-gradient(160deg, color-mix(in srgb, ${tint} 13%, var(--surface-2)), var(--surface))`,
-        borderColor: `color-mix(in srgb, ${tint} 28%, var(--line-soft))`,
-        padding: '20px 18px',
-        ['--club-h' as never]: accent.h,
-        ['--club-s' as never]: accent.s,
-      }}
-    >
-      <GlowField tint={tint} />
-      <span
-        className="relative inline-flex items-center h-[22px] px-2.5 rounded-full text-[11px] font-bold tracking-wide"
-        style={{ background: `color-mix(in srgb, ${tint} 16%, transparent)`, color: tint }}
-      >
+    <div className="rounded-2xl border" style={{ background: 'var(--surface)', borderColor: 'var(--line-soft)', padding: '14px 10px', textAlign: 'center' }}>
+      <div className="inline-grid place-items-center">
+        <Ring pct={Math.max(0, Math.min(100, pct))} size={60} sw={7} tint="var(--accent)">
+          <span className="fmx-exp fmx-num" style={{ fontSize: 14, fontWeight: 800, color: 'var(--ink)' }}>
+            {value}
+          </span>
+        </Ring>
+      </div>
+      <div style={{ fontSize: 9.5, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--ink-3)', marginTop: 2 }}>
         {label}
-      </span>
-      <div className="relative flex items-center justify-center gap-4 mt-3.5">
-        <div className="flex-1 text-right min-w-0">
-          <p
-            className={'text-[13px] font-bold truncate' + (opponentSide === 'home' ? ' fmx-club-name' : '')}
-            style={opponentSide === 'home' ? undefined : { color: 'var(--ink)' }}
-          >
-            {home}
-          </p>
-          <p className="text-[10.5px] font-semibold" style={{ color: 'var(--ink-3)' }}>Home</p>
-        </div>
-        <div className="fmx-exp fmx-num shrink-0" style={{ fontSize: 44, fontWeight: 800, letterSpacing: '-0.02em', lineHeight: 1, color: 'var(--ink)' }}>
-          <CountUp value={homeScore} dur={650} />
-          <span style={{ color: 'var(--ink-4)', margin: '0 6px' }}>–</span>
-          <CountUp value={awayScore} dur={650} />
-        </div>
-        <div className="flex-1 text-left min-w-0">
-          <p
-            className={'text-[13px] font-bold truncate' + (opponentSide === 'away' ? ' fmx-club-name' : '')}
-            style={opponentSide === 'away' ? undefined : { color: 'var(--ink)' }}
-          >
-            {away}
-          </p>
-          <p className="text-[10.5px] font-semibold" style={{ color: 'var(--ink-3)' }}>Away</p>
-        </div>
       </div>
-      {match.match_date && (
-        <p className="relative mt-3 text-[11px] font-semibold" style={{ color: 'var(--ink-3)' }}>
-          {match.competition} · {formatDate(match.match_date)}
-        </p>
-      )}
     </div>
   );
 }
 
-function Meta({ match }: { match: FullMatch }) {
-  const items: Array<[string, string]> = (
-    [
-      ['Venue', match.stadium ?? null],
-      ['Opp. manager', match.opponent_manager ?? null],
-      ['Opp. formation', match.opponent_formation ?? null],
-    ] as Array<[string, string | null]>
-  ).filter(([, v]) => !!v) as Array<[string, string]>;
-
-  if (items.length === 0) return null;
+function StatTile({ label, value }: { label: string; value: string; key?: React.Key }) {
   return (
-    <div className="grid grid-cols-3 gap-2">
-      {items.map(([label, value]) => (
-        <div key={label} className="rounded-xl border px-3 py-2 text-center" style={{ background: 'var(--surface)', borderColor: 'var(--line-soft)' }}>
-          <div className="text-[9.5px] font-bold uppercase tracking-[0.06em]" style={{ color: 'var(--ink-4)' }}>{label}</div>
-          <div className="fmx-num text-[12.5px] font-bold truncate mt-0.5" style={{ color: 'var(--ink)' }}>{value}</div>
-        </div>
-      ))}
+    <div className="rounded-2xl border" style={{ background: 'var(--surface)', borderColor: 'var(--line-soft)', padding: '12px 12px' }}>
+      <div style={{ fontSize: 9.5, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--ink-3)' }}>{label}</div>
+      <div className="fmx-exp fmx-num" style={{ fontSize: 19, fontWeight: 800, marginTop: 4, color: 'var(--accent)' }}>{value}</div>
     </div>
-  );
-}
-
-function GoalEventRow({ event }: { event: GoalEvent; key?: React.Key }) {
-  const minuteStyle = event.is_own_goal
-    ? { background: 'var(--neg-soft)', color: 'var(--neg)' }
-    : { background: 'var(--accent-soft)', color: 'var(--accent)' };
-  return (
-    <li className="flex items-center gap-3 rounded-xl border px-3 py-2" style={{ background: 'var(--surface)', borderColor: 'var(--line-soft)' }}>
-      <span className="fmx-num shrink-0 text-[11px] font-bold w-9 text-center px-1 py-0.5 rounded" style={minuteStyle}>
-        {event.minute}&apos;
-      </span>
-      <div className="flex-1 min-w-0">
-        <p className="text-[13px] font-semibold truncate" style={{ color: 'var(--ink)' }}>
-          {event.player_name}
-          {event.is_penalty && <span className="ml-1" style={{ color: 'var(--warn)' }}>(pen)</span>}
-          {event.is_own_goal && <span className="ml-1" style={{ color: 'var(--neg)' }}>(OG)</span>}
-        </p>
-        {event.assist_player_name && (
-          <p className="text-[11px] truncate" style={{ color: 'var(--ink-3)' }}>assist: {event.assist_player_name}</p>
-        )}
-      </div>
-    </li>
   );
 }
 
 function PlayerRow({ player, isMotm }: { player: MatchPlayerStat; isMotm?: boolean; key?: React.Key }) {
-  const rated = player.rating > 0;
-  const tint = ratingColor(player.rating);
+  const r = player.rating ?? 0;
+  const rated = r > 0;
+  const col = r >= 8 ? 'var(--pos)' : r >= 7.3 ? 'var(--accent)' : 'var(--warn)';
+  const contribs = [player.goals > 0 && `${player.goals}G`, player.assists > 0 && `${player.assists}A`]
+    .filter(Boolean)
+    .join(' · ');
   return (
-    <li
-      className="flex items-center gap-3 rounded-xl border px-3 py-2.5"
-      style={{
-        background: 'var(--surface)',
-        borderColor: isMotm ? `color-mix(in srgb, ${tint} 38%, var(--line-soft))` : 'var(--line-soft)',
-      }}
-    >
-      <div className="flex-1 min-w-0">
-        <p className="text-[13.5px] font-semibold truncate" style={{ color: 'var(--ink)' }}>
-          {isMotm && <span aria-hidden style={{ color: tint, marginRight: 4 }}>★</span>}
-          {player.name}
-        </p>
-        <p className="text-[11px]" style={{ color: 'var(--ink-3)' }}>
-          {player.goals > 0 && <span style={{ color: 'var(--pos)', fontWeight: 700 }}>{player.goals}G </span>}
-          {player.assists > 0 && `${player.assists}A `}
-          {player.yellow_cards > 0 && <span style={{ color: 'var(--warn)' }}>{'🟨'.repeat(player.yellow_cards)} </span>}
-          {player.red_cards > 0 && <span style={{ color: 'var(--neg)' }}>{'🟥'.repeat(player.red_cards)} </span>}
-        </p>
-      </div>
-      <span className="fmx-exp fmx-num text-[15px] font-extrabold" style={{ color: tint }}>
-        {rated ? player.rating.toFixed(1) : '–'}
+    <div className="flex items-center gap-[11px]" style={{ padding: '9px 14px' }}>
+      <span
+        aria-hidden
+        className="fmx-exp grid place-items-center shrink-0"
+        style={{ width: 30, height: 30, borderRadius: 8, background: 'var(--surface-3)', fontSize: 10, fontWeight: 800, color: 'var(--ink-3)' }}
+      >
+        {nameInitials(player.name)}
       </span>
-    </li>
+      <div className="flex-1 min-w-0">
+        <div className="flex items-center gap-1.5" style={{ fontWeight: 700, fontSize: 13.5, color: 'var(--ink)' }}>
+          <span className="truncate">{player.name}</span>
+          {isMotm && (
+            <span
+              className="shrink-0"
+              style={{ fontSize: 8.5, fontWeight: 800, color: 'var(--gold)', background: 'var(--gold-soft)', padding: '2px 5px', borderRadius: 5, letterSpacing: '0.04em' }}
+            >
+              MOTM
+            </span>
+          )}
+        </div>
+        {contribs && <div style={{ fontSize: 10.5, color: 'var(--ink-3)', marginTop: 1 }}>{contribs}</div>}
+      </div>
+      <span
+        className="fmx-exp fmx-num shrink-0"
+        style={{
+          minWidth: 44,
+          textAlign: 'center',
+          padding: '4px 0',
+          borderRadius: 8,
+          fontWeight: 800,
+          fontSize: 13.5,
+          background: rated ? `color-mix(in srgb, ${col} 14%, transparent)` : 'var(--surface-3)',
+          color: rated ? col : 'var(--ink-4)',
+        }}
+      >
+        {rated ? r.toFixed(1) : '–'}
+      </span>
+    </div>
   );
 }
 
