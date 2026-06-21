@@ -392,24 +392,26 @@ html, body, #root {
 }
 @keyframes fmx-bar-grow { from { width: 0 !important; } }
 
-/* match-row form-meter sweep — the result pip's colour wipes in left→right on
-   mount; --sweep-delay staggers it down the list so a loading season reads
-   like a form bar charging. The letter sits above the swept fill (z-index:1). */
-.fmx-formdot { position: relative; overflow: hidden; }
-.fmx-formdot::before {
-  content: ''; position: absolute; inset: 0;
-  background: var(--fill, var(--surface-3));
-  transform: scaleX(0); transform-origin: left;
-  animation: fmx-sweep 0.45s cubic-bezier(0.2, 0.8, 0.3, 1) both;
-  animation-delay: var(--sweep-delay, 0s);
+/* Matches "Form-meter sweep" entrance — month summary card lands → form-meter
+   dots pop in left→right → result rows cascade up. Stagger via --j (dot index
+   within its month) and --i (running row index across the list). Animate FROM
+   hidden so reduced-motion / no-JS always shows the base end-state. */
+@keyframes fmx-cascade { from { opacity: 0; transform: translateY(15px); } }
+@keyframes fmx-pop { from { opacity: 0; transform: scale(0.3); } }
+.fmx-msum { animation: fmx-cascade 0.42s cubic-bezier(0.2, 0.8, 0.3, 1) backwards; }
+.fmx-fdot {
+  animation: fmx-pop 0.4s cubic-bezier(0.2, 1.5, 0.4, 1) backwards;
+  animation-delay: calc(0.22s + var(--j, 0) * 75ms);
 }
-@keyframes fmx-sweep { to { transform: scaleX(1); } }
+.fmx-arow {
+  animation: fmx-cascade 0.5s cubic-bezier(0.2, 0.8, 0.3, 1) backwards;
+  animation-delay: calc(0.62s + var(--i, 0) * 55ms);
+}
 
-/* club-identity colouring on match rows — --club-h / --club-s are set per row
-   from the opponent's brand colour (clubColor.ts). The rail uses a fixed mid
-   lightness so it's always visible; the name's lightness flips per theme so the
-   brand hue stays readable on both surfaces (dark → lighter, light → darker). */
-.fmx-club-rail { background: hsl(var(--club-h, 220) var(--club-s, 58%) 50%); }
+/* club-identity name colouring — --club-h / --club-s set per row from the
+   opponent's brand colour (clubColor.ts); the name's lightness flips per theme
+   so the brand hue stays readable on both surfaces (dark → lighter, light →
+   darker). Shared by Matches, Match detail, Home and All Stats. */
 .fmx-club-name { color: hsl(var(--club-h, 220) var(--club-s, 58%) var(--club-l, 66%)); }
 [data-theme='light'] .fmx-club-name { --club-l: 38%; }
 
@@ -482,8 +484,8 @@ html, body, #root {
   .fmx-glow-blob,
   .fmx-ambient-blob,
   [data-dir] > .fmx-screen { animation: none !important; }
-  /* Skip the sweep but keep the pip filled (not stuck at scaleX(0)). */
-  .fmx-formdot::before { animation: none !important; transform: scaleX(1) !important; }
+  /* Matches entrance — skip the sweep entirely; base styles are the end-state. */
+  .fmx-msum, .fmx-fdot, .fmx-arow { animation: none !important; }
   .fmx-press:active { transform: none; }
 }
 

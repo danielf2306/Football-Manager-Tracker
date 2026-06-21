@@ -4,8 +4,15 @@ import { EmptyState } from '@/src/components/ui/EmptyState';
 import { clubAccent } from '@/src/v2/lib/clubColor';
 
 /* ──────────────────────────────────────────────────────────────────────────
-   MatchesList — every match of the active season, filterable by
-   competition. Tapping a match opens MatchDetailSheet via onSelect.
+   MatchesList — every match of the active season, grouped by month and
+   filterable by competition. Each month is a summary card (record + form-meter
+   dots) stacked over broadcast-style result rows (result colour strip,
+   opponent initials, H/A tag, club-tinted name, big result-coloured score).
+
+   Entrance: the "Form-meter sweep" — summary card lands → form dots pop in
+   left-to-right → result rows cascade up (CSS in index.css, fmx-msum / fmx-fdot
+   / fmx-arow). Re-runs on competition-filter change via the `key`, and degrades
+   to the static end-state under prefers-reduced-motion.
    ────────────────────────────────────────────────────────────────────── */
 
 export type MatchRow = {
@@ -28,6 +35,15 @@ export type MatchesListProps = {
   seasonId?: number | null;
 };
 
+type Result = 'W' | 'D' | 'L';
+
+function resultOf(m: MatchRow): Result {
+  return m.goals_for > m.goals_against ? 'W' : m.goals_for < m.goals_against ? 'L' : 'D';
+}
+function resultColor(r: Result): string {
+  return r === 'W' ? 'var(--pos)' : r === 'L' ? 'var(--neg)' : 'var(--ink-2)';
+}
+
 export function MatchesList({
   matches,
   onSelect,
@@ -49,13 +65,10 @@ export function MatchesList({
     [sorted, filter],
   );
   // Group by month for easier scanning of long lists. Must stay above the
-  // early-return — React #300 if the hook count differs between renders
-  // (matches → no-matches transitions hit this when stats refetches reset
-  // the payload to null on a season switch).
+  // early-return — React #300 if the hook count differs between renders.
   const groups = React.useMemo(() => groupByMonth(shown), [shown]);
-  // Global position of each match in the flat (cross-month) order. Drives the
-  // staggered form-meter sweep so a loading season reads top-to-bottom like a
-  // form bar charging, independent of how rows split across month sections.
+  // Running position of each match in the flat (cross-month) order — drives the
+  // result rows' staggered cascade.
   const orderIndex = React.useMemo(() => {
     const map = new Map<number, number>();
     shown.forEach((m, i) => map.set(m.id, i));
@@ -115,20 +128,14 @@ export function MatchesList({
         )}
       </div>
 
-      <div className="space-y-5">
-        {groups.map(([monthLabel, items]) => (
-          <section key={monthLabel}>
-            <div className="flex items-center justify-between mb-2.5">
-              <h2 className="text-[12px] font-bold uppercase tracking-[0.13em]" style={{ color: 'var(--ink-3)' }}>
-                {monthLabel}
-              </h2>
-              <span className="text-[11px] font-semibold" style={{ color: 'var(--ink-4)' }}>
-                {items.length} {items.length === 1 ? 'match' : 'matches'}
-              </span>
-            </div>
-            <div className="space-y-2.5">
+      {/* key={filter} remounts the list so the sweep replays on filter change. */}
+      <div key={filter} className="space-y-5">
+        {groups.map(([month, items]) => (
+          <section key={month}>
+            <MonthSummaryCard month={month} items={items} />
+            <div className="space-y-2 mt-2.5">
               {items.map((m) => (
-                <MatchRowCard
+                <ResultRow
                   key={m.id}
                   match={m}
                   index={orderIndex.get(m.id) ?? 0}
@@ -169,7 +176,69 @@ function CompChip({
   );
 }
 
-function MatchRowCard({
+/* ─── Month summary card (record + form-meter) ────────────────────────── */
+
+function MonthSummaryCard({ month, items }: { month: string; items: MatchRow[]; key?: React.Key }) {
+  const rec = React.useMemo(() => monthRecord(items), [items]);
+  // Form meter reads chronologically left→right (oldest → newest); the group
+  // arrives newest-first, so reverse it for the dots.
+  const chrono = React.useMemo(() => [...items].reverse(), [items]);
+
+  return (
+    <div
+      className="fmx-msum rounded-2xl border"
+      style={{ background: 'var(--surface)', borderColor: 'var(--line-soft)', padding: '13px 15px' }}
+    >
+      <div className="flex items-center justify-between">
+        <span style={{ fontWeight: 800, fontSize: 14.5, color: 'var(--ink)' }}>{month}</span>
+        <span className="fmx-num" style={{ fontSize: 12, fontWeight: 700, color: 'var(--ink-3)' }}>
+          <b style={{ color: 'var(--pos)' }}>{rec.w}W</b> {rec.d}D <b style={{ color: 'var(--neg)' }}>{rec.l}L</b>
+          <span style={{ color: 'var(--ink-4)' }}> · </span>
+          <span style={{ color: rec.gd >= 0 ? 'var(--pos)' : 'var(--neg)' }}>
+            {rec.gd >= 0 ? '+' : ''}
+            {rec.gd}
+          </span>
+        </span>
+      </div>
+      <div className="flex flex-wrap gap-1.5" style={{ marginTop: 10 }}>
+        {chrono.map((m, j) => {
+          const r = resultOf(m);
+          const c = dotColors(r);
+          return (
+            <span
+              key={m.id}
+              className="fmx-fdot fmx-exp grid place-items-center"
+              style={{
+                ['--j' as never]: j,
+                width: 22,
+                height: 22,
+                borderRadius: 7,
+                fontSize: 10.5,
+                fontWeight: 800,
+                background: c.bg,
+                color: c.fg,
+              }}
+            >
+              {r}
+            </span>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function dotColors(r: Result): { bg: string; fg: string } {
+  return r === 'W'
+    ? { bg: 'var(--pos-soft)', fg: 'var(--pos)' }
+    : r === 'L'
+      ? { bg: 'var(--neg-soft)', fg: 'var(--neg)' }
+      : { bg: 'var(--surface-3)', fg: 'var(--ink-2)' };
+}
+
+/* ─── Broadcast result row ────────────────────────────────────────────── */
+
+function ResultRow({
   match,
   index,
   onSelect,
@@ -179,74 +248,101 @@ function MatchRowCard({
   onSelect: () => void;
   key?: React.Key;
 }) {
-  const result =
-    match.goals_for > match.goals_against
-      ? 'W'
-      : match.goals_for === match.goals_against
-        ? 'D'
-        : 'L';
-  const tint = result === 'W' ? 'var(--pos)' : result === 'L' ? 'var(--neg)' : 'var(--ink-2)';
+  const r = resultOf(match);
+  const rc = resultColor(r);
   const accent = clubAccent(match.opponent);
-  // Cap the cascade so long seasons still finish sweeping promptly.
-  const sweepDelay = `${Math.min(index * 0.03, 0.5)}s`;
 
   return (
     <button
       type="button"
       onClick={onSelect}
-      className="fmx-press relative w-full text-left rounded-2xl border flex items-center gap-3 pl-4 pr-4 py-3 overflow-hidden"
+      className="fmx-arow fmx-press relative w-full text-left rounded-2xl border flex items-center gap-3 overflow-hidden"
       style={{
         background: 'var(--surface)',
         borderColor: 'var(--line-soft)',
-        // Drive the club rail + name colour from the opponent's brand hue.
+        padding: '12px 14px',
+        // Cap the cascade so long seasons still settle promptly.
+        ['--i' as never]: Math.min(index, 16),
         ['--club-h' as never]: accent.h,
         ['--club-s' as never]: accent.s,
       }}
     >
-      {/* Per-opponent club rail — stable colour identity down the list. */}
-      <span aria-hidden className="fmx-club-rail absolute left-0 top-0 bottom-0 w-[3px]" />
-      <FormDot result={result} sweepDelay={sweepDelay} />
+      {/* Result-colour strip down the left edge. */}
+      <span aria-hidden className="absolute left-0 top-0 bottom-0" style={{ width: 3, background: rc }} />
+      {/* Opponent initials badge (margin clears the strip). */}
+      <span
+        aria-hidden
+        className="fmx-exp shrink-0 grid place-items-center"
+        style={{
+          width: 34,
+          height: 34,
+          borderRadius: 10,
+          marginLeft: 4,
+          background: 'var(--surface-3)',
+          color: 'var(--ink-2)',
+          fontWeight: 800,
+          fontSize: 12,
+        }}
+      >
+        {initials(match.opponent)}
+      </span>
       <div className="flex-1 min-w-0">
-        <p className="fmx-club-name text-[14.5px] font-bold truncate">
-          {match.venue === 'home' ? 'vs ' : '@ '}
-          {match.opponent}
-        </p>
-        <p className="text-[11.5px] font-medium truncate mt-px" style={{ color: 'var(--ink-3)' }}>
-          {match.competition}
+        <div className="flex items-center gap-1.5 min-w-0">
+          <span className="fmx-exp shrink-0" style={{ fontSize: 9.5, fontWeight: 800, color: rc, letterSpacing: '0.04em' }}>
+            {match.venue === 'home' ? 'H' : 'A'}
+          </span>
+          <span className="fmx-club-name truncate" style={{ fontWeight: 700, fontSize: 14.5 }}>
+            {match.opponent}
+          </span>
+        </div>
+        <div className="truncate" style={{ fontSize: 11.5, color: 'var(--ink-3)', marginTop: 1 }}>
+          {compShort(match.competition)}
           {match.match_date && ` · ${formatDate(match.match_date)}`}
-        </p>
+        </div>
       </div>
-      <span className="fmx-exp fmx-num text-[14px] font-extrabold shrink-0" style={{ color: tint }}>
+      <span
+        className="fmx-exp fmx-num shrink-0"
+        style={{ fontSize: 21, fontWeight: 800, color: rc, letterSpacing: '-0.01em', whiteSpace: 'nowrap' }}
+      >
         {match.goals_for}
-        <span style={{ opacity: 0.4, margin: '0 2px' }}>–</span>
+        <span style={{ color: 'var(--ink-4)', margin: '0 3px' }}>–</span>
         {match.goals_against}
       </span>
-      <span className="shrink-0" style={{ color: 'var(--ink-4)' }}>›</span>
     </button>
   );
 }
 
-function FormDot({ result, sweepDelay }: { result: 'W' | 'D' | 'L'; sweepDelay: string }) {
-  const map = {
-    W: { bg: 'var(--pos-soft)', fg: 'var(--pos)' },
-    D: { bg: 'var(--surface-3)', fg: 'var(--ink-2)' },
-    L: { bg: 'var(--neg-soft)', fg: 'var(--neg)' },
-  }[result];
-  return (
-    <span
-      className="fmx-formdot fmx-exp shrink-0 grid place-items-center text-[12px] font-extrabold"
-      style={{
-        width: 26,
-        height: 26,
-        borderRadius: 8,
-        color: map.fg,
-        ['--fill' as never]: map.bg,
-        ['--sweep-delay' as never]: sweepDelay,
-      }}
-    >
-      <span className="relative z-[1]">{result}</span>
-    </span>
-  );
+/* ─── Helpers ─────────────────────────────────────────────────────────── */
+
+function monthRecord(items: MatchRow[]): { w: number; d: number; l: number; gd: number } {
+  let w = 0;
+  let d = 0;
+  let l = 0;
+  let gd = 0;
+  for (const m of items) {
+    const r = resultOf(m);
+    if (r === 'W') w++;
+    else if (r === 'L') l++;
+    else d++;
+    gd += m.goals_for - m.goals_against;
+  }
+  return { w, d, l, gd };
+}
+
+/** First letters of the first two words, e.g. "Charlton Athletic" → "CA". */
+function initials(name: string): string {
+  return name
+    .trim()
+    .split(/\s+/)
+    .map((wd) => wd[0])
+    .slice(0, 2)
+    .join('')
+    .toUpperCase();
+}
+
+/** Shorten the English second tier; everything else shows in full. */
+function compShort(c: string): string {
+  return c === 'EFL Championship' ? 'Championship' : c;
 }
 
 function sortByDateDesc(matches: MatchRow[]): MatchRow[] {
