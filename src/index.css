@@ -946,3 +946,8 @@ html[data-density='comfy'] {
 [data-theme='light'] .leg-quote { color: rgba(60,50,25,.6); }
 [data-theme='light'] .tl::before { background: linear-gradient(rgba(176,125,18,.5), rgba(176,125,18,.08)); }
 [data-theme='light'] .tl-dot { background: #fffaf0; border-color: #b07d12; box-shadow: 0 0 8px rgba(176,125,18,.4); }
+
+/* The trophy-room crest and the legend shirt badge use the active club colour
+   (was a hard-coded green in the prototype). The gold ring / shadows stay. */
+.hof-crest { background: linear-gradient(150deg, var(--team), color-mix(in srgb, var(--team) 58%, #000)); }
+.leg-shirt { background: var(--team); }
