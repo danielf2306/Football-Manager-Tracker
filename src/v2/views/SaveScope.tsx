@@ -428,7 +428,7 @@ export function SaveScope({
           <>
             {saves.length > 1 && (
               <PickerSelect
-                label="Save"
+                label="FM Stats"
                 value={activeSave.id}
                 onChange={(v) => onActiveSaveChange(Number(v))}
                 options={saves.map((s) => ({
