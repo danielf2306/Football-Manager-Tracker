@@ -544,6 +544,7 @@ export function SaveScope({
       <MatchDetailSheet
         match={selectedMatch}
         clubName={activeSave.team_name}
+        shirtByName={shirtByName}
         onClose={() => setSelectedMatchId(null)}
         onMatchUpdated={() => {
           refetchStats();
