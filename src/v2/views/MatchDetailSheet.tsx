@@ -5,6 +5,7 @@ import { ConfirmDialog } from '@/src/components/ui/ConfirmDialog';
 import { ALL_KNOWN_COMPETITIONS } from '@/src/leagues';
 import { useToast } from '../hooks/ToastProvider';
 import { CountUp, GlowField, resultTint, ratingColor } from '../components/motion';
+import { clubAccent } from '../lib/clubColor';
 
 /* ──────────────────────────────────────────────────────────────────────────
    MatchDetailSheet — slides up (mobile) / in (desktop) when a match is
@@ -217,6 +218,9 @@ function MatchDetailBody({
       .sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0));
   }, [match.player_stats]);
 
+  // Man of the Match = the top-rated player who actually carries a rating.
+  const motm = squad.length > 0 && squad[0].rating > 0 ? squad[0] : null;
+
   const perf: Array<{ label: string; value: string; bar: number }> = [];
   if (match.possession != null)
     perf.push({ label: 'Possession', value: `${match.possession}%`, bar: match.possession });
@@ -238,6 +242,8 @@ function MatchDetailBody({
   return (
     <div className="p-4 space-y-5" style={{ fontFamily: 'var(--font-sans)' }}>
       <ScoreCard home={home} away={away} homeScore={homeScore} awayScore={awayScore} result={result} match={match} />
+
+      {motm && <MotmCard player={motm} />}
 
       <Meta match={match} />
 
@@ -268,11 +274,57 @@ function MatchDetailBody({
           <SecLabel>Squad ({squad.length})</SecLabel>
           <ul className="space-y-2">
             {squad.map((p) => (
-              <PlayerRow key={p.player_id} player={p} />
+              <PlayerRow key={p.player_id} player={p} isMotm={motm?.player_id === p.player_id} />
             ))}
           </ul>
         </section>
       )}
+    </div>
+  );
+}
+
+function MotmCard({ player }: { player: MatchPlayerStat }) {
+  const tint = ratingColor(player.rating);
+  const contribs: string[] = [];
+  if (player.goals > 0) contribs.push(`${player.goals} goal${player.goals > 1 ? 's' : ''}`);
+  if (player.assists > 0) contribs.push(`${player.assists} assist${player.assists > 1 ? 's' : ''}`);
+  if (player.yellow_cards > 0) contribs.push(`${player.yellow_cards} yellow`);
+  if (player.red_cards > 0) contribs.push('sent off');
+  return (
+    <div
+      className="relative overflow-hidden rounded-2xl border flex items-center gap-3.5 px-4 py-3.5"
+      style={{
+        background: `linear-gradient(150deg, color-mix(in srgb, ${tint} 14%, var(--surface-2)), var(--surface))`,
+        borderColor: `color-mix(in srgb, ${tint} 30%, var(--line-soft))`,
+      }}
+    >
+      <GlowField tint={tint} />
+      <div
+        className="relative shrink-0 grid place-items-center rounded-2xl"
+        style={{
+          width: 52,
+          height: 52,
+          background: `color-mix(in srgb, ${tint} 18%, transparent)`,
+          border: `1.5px solid color-mix(in srgb, ${tint} 45%, transparent)`,
+        }}
+      >
+        <span className="fmx-exp fmx-num text-[19px] font-extrabold" style={{ color: tint }}>
+          {player.rating.toFixed(1)}
+        </span>
+      </div>
+      <div className="relative min-w-0 flex-1">
+        <div className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-[0.13em]" style={{ color: tint }}>
+          <span aria-hidden>★</span> Man of the Match
+        </div>
+        <p className="text-[15.5px] font-bold truncate mt-0.5" style={{ color: 'var(--ink)' }}>
+          {player.name}
+        </p>
+        {contribs.length > 0 && (
+          <p className="text-[11.5px] font-medium truncate" style={{ color: 'var(--ink-3)' }}>
+            {contribs.join(' · ')}
+          </p>
+        )}
+      </div>
     </div>
   );
 }
@@ -316,6 +368,10 @@ function ScoreCard({
 }) {
   const tint = resultTint(result);
   const label = { W: 'WIN', D: 'DRAW', L: 'LOSS' }[result];
+  // Opponent's brand colour drives their name tint, continuing the identity
+  // colouring from the matches list. The opponent is whichever side isn't us.
+  const accent = clubAccent(match.opponent);
+  const opponentSide: 'home' | 'away' = match.venue === 'home' ? 'away' : 'home';
   return (
     <div
       className="relative overflow-hidden rounded-2xl border text-center"
@@ -323,6 +379,8 @@ function ScoreCard({
         background: `linear-gradient(160deg, color-mix(in srgb, ${tint} 13%, var(--surface-2)), var(--surface))`,
         borderColor: `color-mix(in srgb, ${tint} 28%, var(--line-soft))`,
         padding: '20px 18px',
+        ['--club-h' as never]: accent.h,
+        ['--club-s' as never]: accent.s,
       }}
     >
       <GlowField tint={tint} />
@@ -334,7 +392,12 @@ function ScoreCard({
       </span>
       <div className="relative flex items-center justify-center gap-4 mt-3.5">
         <div className="flex-1 text-right min-w-0">
-          <p className="text-[13px] font-bold truncate" style={{ color: 'var(--ink)' }}>{home}</p>
+          <p
+            className={'text-[13px] font-bold truncate' + (opponentSide === 'home' ? ' fmx-club-name' : '')}
+            style={opponentSide === 'home' ? undefined : { color: 'var(--ink)' }}
+          >
+            {home}
+          </p>
           <p className="text-[10.5px] font-semibold" style={{ color: 'var(--ink-3)' }}>Home</p>
         </div>
         <div className="fmx-exp fmx-num shrink-0" style={{ fontSize: 44, fontWeight: 800, letterSpacing: '-0.02em', lineHeight: 1, color: 'var(--ink)' }}>
@@ -343,7 +406,12 @@ function ScoreCard({
           <CountUp value={awayScore} dur={650} />
         </div>
         <div className="flex-1 text-left min-w-0">
-          <p className="text-[13px] font-bold truncate" style={{ color: 'var(--ink)' }}>{away}</p>
+          <p
+            className={'text-[13px] font-bold truncate' + (opponentSide === 'away' ? ' fmx-club-name' : '')}
+            style={opponentSide === 'away' ? undefined : { color: 'var(--ink)' }}
+          >
+            {away}
+          </p>
           <p className="text-[10.5px] font-semibold" style={{ color: 'var(--ink-3)' }}>Away</p>
         </div>
       </div>
@@ -401,13 +469,22 @@ function GoalEventRow({ event }: { event: GoalEvent; key?: React.Key }) {
   );
 }
 
-function PlayerRow({ player }: { player: MatchPlayerStat; key?: React.Key }) {
+function PlayerRow({ player, isMotm }: { player: MatchPlayerStat; isMotm?: boolean; key?: React.Key }) {
   const rated = player.rating > 0;
   const tint = ratingColor(player.rating);
   return (
-    <li className="flex items-center gap-3 rounded-xl border px-3 py-2.5" style={{ background: 'var(--surface)', borderColor: 'var(--line-soft)' }}>
+    <li
+      className="flex items-center gap-3 rounded-xl border px-3 py-2.5"
+      style={{
+        background: 'var(--surface)',
+        borderColor: isMotm ? `color-mix(in srgb, ${tint} 38%, var(--line-soft))` : 'var(--line-soft)',
+      }}
+    >
       <div className="flex-1 min-w-0">
-        <p className="text-[13.5px] font-semibold truncate" style={{ color: 'var(--ink)' }}>{player.name}</p>
+        <p className="text-[13.5px] font-semibold truncate" style={{ color: 'var(--ink)' }}>
+          {isMotm && <span aria-hidden style={{ color: tint, marginRight: 4 }}>★</span>}
+          {player.name}
+        </p>
         <p className="text-[11px]" style={{ color: 'var(--ink-3)' }}>
           {player.goals > 0 && <span style={{ color: 'var(--pos)', fontWeight: 700 }}>{player.goals}G </span>}
           {player.assists > 0 && `${player.assists}A `}
