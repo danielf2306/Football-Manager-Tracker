@@ -168,61 +168,74 @@ export const SquadList = React.memo(function SquadList({
     );
   }
 
+  const sortSeg = (
+    <div className="flex gap-0.5 p-[3px] rounded-[11px] w-full md:w-[260px]" style={{ background: 'var(--surface-2)', border: '1px solid var(--line-soft)' }}>
+      {(
+        [
+          ['apps', 'Apps'],
+          ['goals', 'Goals'],
+          ['assists', 'Assists'],
+          ['rating', 'Rating'],
+        ] as ReadonlyArray<readonly [SortKey, string]>
+      ).map(([k, l]) => (
+        <SegBtn key={k} active={sort === k} onClick={() => setSort(k)}>
+          {l}
+        </SegBtn>
+      ))}
+    </div>
+  );
+
   return (
-    <div className="max-w-6xl mx-auto fmx-gutter py-4 md:py-6 space-y-3.5" style={{ fontFamily: 'var(--font-sans)' }}>
-      {/* Best XI hero — auto-picked eleven on a pitch with a formation picker. */}
-      <BestXICard {...xi} avg={xiAvg} />
+    <div className="max-w-6xl mx-auto fmx-gutter py-4 md:py-6" style={{ fontFamily: 'var(--font-sans)' }}>
+      {/* Two-column on desktop: Best XI (sticky) left · roster right. Stacks
+          vertically on mobile, preserving the original reading order. */}
+      <div className="md:grid md:grid-cols-[404px_minmax(0,1fr)] md:gap-[22px] md:items-start">
+        {/* Left — Best XI hero + the Change-Player sheet for the selected slot. */}
+        <div className="space-y-3.5 md:sticky md:top-2">
+          <BestXICard {...xi} avg={xiAvg} />
+          {activeSlot && (
+            <SwapCard
+              slot={activeSlot}
+              squad={xi.squad}
+              lineup={xi.lineup}
+              onChoose={xi.choose}
+              onClose={() => xi.setPicking(null)}
+            />
+          )}
+        </div>
 
-      {/* Change-Player sheet for the selected slot. */}
-      {activeSlot && (
-        <SwapCard
-          slot={activeSlot}
-          squad={xi.squad}
-          lineup={xi.lineup}
-          onChoose={xi.choose}
-          onClose={() => xi.setPicking(null)}
-        />
-      )}
+        {/* Right — line filter + sort, then the grouped roster. */}
+        <div className="min-w-0 mt-3.5 md:mt-0">
+          <div className="flex flex-col md:flex-row md:items-center gap-2.5">
+            <div className="flex items-center gap-2 overflow-x-auto -mx-4 px-4 md:mx-0 md:px-0 md:flex-1" style={{ scrollbarWidth: 'none' }}>
+              {LINE_FILTERS.map((r) => (
+                <RoleChip key={r} active={r === role} color={r === 'All' ? 'var(--accent)' : LINE[r].c} onClick={() => setRole(r)}>
+                  {r}
+                </RoleChip>
+              ))}
+            </div>
+            {sortSeg}
+          </div>
 
-      {/* Line filter — All · GK · DEF · MID · ATT (active chip in the line colour). */}
-      <div className="flex items-center gap-2 overflow-x-auto -mx-4 px-4 md:mx-0 md:px-0" style={{ scrollbarWidth: 'none' }}>
-        {LINE_FILTERS.map((r) => (
-          <RoleChip key={r} active={r === role} color={r === 'All' ? 'var(--accent)' : LINE[r].c} onClick={() => setRole(r)}>
-            {r}
-          </RoleChip>
-        ))}
+          <span className="block text-[12px] font-bold uppercase tracking-[0.13em] mt-3.5" style={{ color: 'var(--ink-3)' }}>
+            {visibleCount} {visibleCount === 1 ? 'player' : 'players'}
+          </span>
+
+          {/* Position-line roster — rich cards grouped under line headers. */}
+          <RosterGroups
+            players={sorted}
+            lineFilter={role}
+            shirtByName={shirtByName}
+            onSelectPlayer={onSelectPlayer}
+            onPrefetchPlayer={prefetchPlayer}
+          />
+        </div>
       </div>
 
-      {/* Sort segmented */}
-      <div className="flex gap-0.5 p-[3px] rounded-[11px]" style={{ background: 'var(--surface-2)', border: '1px solid var(--line-soft)' }}>
-        {(
-          [
-            ['apps', 'Apps'],
-            ['goals', 'Goals'],
-            ['assists', 'Assists'],
-            ['rating', 'Rating'],
-          ] as ReadonlyArray<readonly [SortKey, string]>
-        ).map(([k, l]) => (
-          <SegBtn key={k} active={sort === k} onClick={() => setSort(k)}>
-            {l}
-          </SegBtn>
-        ))}
+      {/* Transfer Window — full width beneath the grid. */}
+      <div className="mt-4 md:mt-6">
+        <TransfersSection seasonId={seasonId} shirtByName={shirtByName} />
       </div>
-
-      <span className="block text-[12px] font-bold uppercase tracking-[0.13em]" style={{ color: 'var(--ink-3)' }}>
-        {visibleCount} {visibleCount === 1 ? 'player' : 'players'}
-      </span>
-
-      {/* Position-line roster — rich cards grouped under line headers. */}
-      <RosterGroups
-        players={sorted}
-        lineFilter={role}
-        shirtByName={shirtByName}
-        onSelectPlayer={onSelectPlayer}
-        onPrefetchPlayer={prefetchPlayer}
-      />
-
-      <TransfersSection seasonId={seasonId} shirtByName={shirtByName} />
     </div>
   );
 });
