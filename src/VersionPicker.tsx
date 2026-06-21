@@ -172,13 +172,16 @@ export function VersionSwitcher({ current }: { current: Version }) {
   const other: Version = current === '9' ? '10' : '9';
   const fullLabel = current === '9' ? 'Try V10 Beta' : 'Back to V9';
   const shortLabel = current === '9' ? 'V10β' : 'V9';
+  // Mobile: bottom-left, above the tab bar — the top-right corner is the
+  // Settings cog (at the viewport edge on mobile), which this used to cover.
+  // Desktop (md+): top-right, where the cog is inset in the centred header.
   return (
     <button
       type="button"
       onClick={() => pickVersion(other)}
       title={fullLabel}
       aria-label={fullLabel}
-      className="fixed top-1.5 right-1.5 z-50 text-[9px] uppercase tracking-widest font-semibold px-2 py-0.5 rounded-full bg-[#0c0c14]/80 backdrop-blur border border-[#1f2030] text-gray-500 hover:text-white hover:border-[#2a2a3a]"
+      className="fixed z-40 left-2 bottom-[84px] md:left-auto md:bottom-auto md:right-1.5 md:top-1.5 text-[9px] uppercase tracking-widest font-semibold px-2 py-0.5 rounded-full bg-[#0c0c14]/80 backdrop-blur border border-[#1f2030] text-gray-500 hover:text-white hover:border-[#2a2a3a]"
     >
       {shortLabel}
     </button>

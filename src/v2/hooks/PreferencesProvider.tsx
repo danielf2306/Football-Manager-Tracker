@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { persistLocal } from '../lib/persist';
 
 /* ──────────────────────────────────────────────────────────────────────────
    PreferencesProvider — app-wide appearance/data preferences for V10.
@@ -174,7 +175,7 @@ export function PreferencesProvider({ children }: { children: React.ReactNode })
                 : key === 'ball'
                   ? BALL_KEY
                   : ADVANCED_KEY;
-          localStorage.setItem(storageKey, String(value));
+          persistLocal(storageKey, String(value));
         } catch {
           /* private mode */
         }

@@ -7,6 +7,7 @@ import {
 } from '@/src/components/ui/Sheet';
 import { LabelTiny } from '@/src/components/ui/LabelTiny';
 import { usePreferences, type Density, type Pitch, type Ball } from '../hooks/PreferencesProvider';
+import { persistLocal } from '../lib/persist';
 
 /* ──────────────────────────────────────────────────────────────────────────
    SettingsSheet — app-wide preferences and maintenance actions for V10.
@@ -65,11 +66,7 @@ export function SettingsSheet({
   const handleThemeChange = (next: Theme) => {
     setTheme(next);
     document.documentElement.setAttribute('data-theme', next);
-    try {
-      localStorage.setItem(THEME_KEY, next);
-    } catch {
-      /* ignore */
-    }
+    persistLocal(THEME_KEY, next);
   };
 
   const handleClearCache = () => {
