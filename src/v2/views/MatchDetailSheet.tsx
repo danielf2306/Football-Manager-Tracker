@@ -141,7 +141,7 @@ export function MatchDetailSheet({
                 <button
                   type="button"
                   onClick={() => setEditing(true)}
-                  className="text-[11px] uppercase tracking-widest font-semibold text-[color:var(--ink-2)] hover:text-[color:var(--ink)] px-2 py-1 rounded-md border border-[#1f2030] hover:border-[#2a2a3a]"
+                  className="text-[11px] uppercase tracking-widest font-semibold text-[color:var(--ink-2)] hover:text-[color:var(--ink)] px-2 py-1 rounded-md border border-[color:var(--line)] hover:border-[color:var(--accent)]"
                   aria-label="Edit match"
                 >
                   Edit
@@ -724,7 +724,7 @@ function EditMatchForm({
           type="text"
           value={opponent}
           onChange={(e) => setOpponent(e.target.value)}
-          className="w-full bg-[#0a0a15] border border-[#1f2030] rounded-md px-3 py-2 text-sm text-[color:var(--ink)] focus:outline-none focus:border-[#2a2a3a]"
+          className="w-full bg-[color:var(--surface-2)] border border-[color:var(--line)] rounded-md px-3 py-2 text-sm text-[color:var(--ink)] focus:outline-none focus:border-[color:var(--accent)]"
           autoFocus
         />
       </Field>
@@ -733,10 +733,10 @@ function EditMatchForm({
         <select
           value={competition}
           onChange={(e) => setCompetition(e.target.value)}
-          className="w-full bg-[#0a0a15] border border-[#1f2030] rounded-md px-3 py-2 text-sm text-[color:var(--ink)] focus:outline-none focus:border-[#2a2a3a]"
+          className="w-full bg-[color:var(--surface-2)] border border-[color:var(--line)] rounded-md px-3 py-2 text-sm text-[color:var(--ink)] focus:outline-none focus:border-[color:var(--accent)]"
         >
           {competitionOptions.map((c) => (
-            <option key={c} value={c} className="bg-[#0a0a15]">
+            <option key={c} value={c} className="bg-[color:var(--surface-2)]">
               {c}
             </option>
           ))}
@@ -748,7 +748,7 @@ function EditMatchForm({
           type="date"
           value={matchDate ?? ''}
           onChange={(e) => setMatchDate(e.target.value)}
-          className="w-full bg-[#0a0a15] border border-[#1f2030] rounded-md px-3 py-2 text-sm text-[color:var(--ink)] focus:outline-none focus:border-[#2a2a3a]"
+          className="w-full bg-[color:var(--surface-2)] border border-[color:var(--line)] rounded-md px-3 py-2 text-sm text-[color:var(--ink)] focus:outline-none focus:border-[color:var(--accent)]"
         />
       </Field>
 
@@ -791,7 +791,7 @@ function EditMatchForm({
             value={stadium}
             onChange={(e) => setStadium(e.target.value)}
             placeholder="e.g. Old Trafford"
-            className="w-full bg-[#0a0a15] border border-[#1f2030] rounded-md px-3 py-2 text-sm text-[color:var(--ink)] focus:outline-none focus:border-[#2a2a3a]"
+            className="w-full bg-[color:var(--surface-2)] border border-[color:var(--line)] rounded-md px-3 py-2 text-sm text-[color:var(--ink)] focus:outline-none focus:border-[color:var(--accent)]"
           />
           <datalist id="match-stadium-suggestions">
             {stadiumOptions.map((s) => (
@@ -807,7 +807,7 @@ function EditMatchForm({
               value={opponentManager}
               onChange={(e) => setOpponentManager(e.target.value)}
               placeholder="e.g. Pep Guardiola"
-              className="w-full bg-[#0a0a15] border border-[#1f2030] rounded-md px-3 py-2 text-sm text-[color:var(--ink)] focus:outline-none focus:border-[#2a2a3a]"
+              className="w-full bg-[color:var(--surface-2)] border border-[color:var(--line)] rounded-md px-3 py-2 text-sm text-[color:var(--ink)] focus:outline-none focus:border-[color:var(--accent)]"
             />
           </Field>
 
@@ -817,7 +817,7 @@ function EditMatchForm({
               value={opponentFormation}
               onChange={(e) => setOpponentFormation(e.target.value)}
               placeholder="e.g. 4-3-3"
-              className="w-full bg-[#0a0a15] border border-[#1f2030] rounded-md px-3 py-2 text-sm text-[color:var(--ink)] focus:outline-none focus:border-[#2a2a3a]"
+              className="w-full bg-[color:var(--surface-2)] border border-[color:var(--line)] rounded-md px-3 py-2 text-sm text-[color:var(--ink)] focus:outline-none focus:border-[color:var(--accent)]"
             />
           </Field>
         </div>
@@ -846,7 +846,7 @@ function EditMatchForm({
         </button>
 
         {showAdvanced && (
-          <div className="rounded-md border border-[#1f2030] bg-[#0a0a15] p-3 grid grid-cols-2 gap-2">
+          <div className="rounded-md border border-[color:var(--line)] bg-[color:var(--surface-2)] p-3 grid grid-cols-2 gap-2">
             <AdvancedInput label="Possession %" value={possession} onChange={setPossession} step={0.1} />
             <AdvancedInput label="xG" value={xg} onChange={setXg} step={0.01} />
             <AdvancedInput label="OPPDA" value={oppda} onChange={setOppda} step={0.01} />
@@ -932,7 +932,7 @@ function EditMatchForm({
         {playerStats.length === 0 ? (
           <p className="text-[11px] text-[color:var(--ink-3)]">No players in this match.</p>
         ) : (
-          <div className="rounded-md border border-[#1f2030] overflow-hidden divide-y divide-[#1f2030]">
+          <div className="rounded-md border border-[color:var(--line)] overflow-hidden divide-y divide-[color:var(--line)]">
             {playerStats.map((p, idx) => (
               <PlayerStatRowEditor
                 key={p.uid}
@@ -959,11 +959,17 @@ function EditMatchForm({
         </p>
       )}
 
-      <div className="flex gap-2 pt-1">
+      {/* Sticky action bar — always reachable on the long form without
+          scrolling to the very bottom. -mx-4/px-4 lets the surface span the
+          full sheet width; the top border + surface fill mask scrolled content. */}
+      <div
+        className="sticky bottom-0 -mx-4 px-4 pt-3 pb-1 flex gap-2"
+        style={{ background: 'var(--surface)', borderTop: '1px solid var(--line-soft)' }}
+      >
         <button
           type="button"
           onClick={onCancel}
-          className="flex-1 px-3 py-2.5 rounded-md bg-[#0a0a15] border border-[#1f2030] text-sm text-[color:var(--ink-2)] hover:text-[color:var(--ink)] hover:border-[#2a2a3a]"
+          className="flex-1 px-3 py-2.5 rounded-md bg-[color:var(--surface-2)] border border-[color:var(--line)] text-sm text-[color:var(--ink-2)] hover:text-[color:var(--ink)] hover:border-[color:var(--accent)]"
         >
           Cancel
         </button>
@@ -993,7 +999,7 @@ function GoalEventRowEditor({
 }) {
   const listId = React.useId();
   return (
-    <li className="rounded-md border border-[#1f2030] bg-[#0a0a15] p-2.5 space-y-2">
+    <li className="rounded-md border border-[color:var(--line)] bg-[color:var(--surface-2)] p-2.5 space-y-2">
       <div className="grid grid-cols-[56px_1fr_auto] gap-2 items-end">
         <label className="block">
           <span className="text-[9px] uppercase tracking-widest text-[color:var(--ink-3)] font-semibold">
@@ -1008,7 +1014,7 @@ function GoalEventRowEditor({
             onChange={(e) =>
               onChange({ ...event, minute: Number(e.target.value) || 0 })
             }
-            className="mt-0.5 w-full bg-[#0c0c14] border border-[#1f2030] rounded px-2 py-1.5 text-sm text-[color:var(--ink)] tabular-nums focus:outline-none focus:border-[#2a2a3a]"
+            className="mt-0.5 w-full bg-[color:var(--surface-2)] border border-[color:var(--line)] rounded px-2 py-1.5 text-sm text-[color:var(--ink)] tabular-nums focus:outline-none focus:border-[color:var(--accent)]"
           />
         </label>
         <label className="block">
@@ -1021,7 +1027,7 @@ function GoalEventRowEditor({
             value={event.player_name}
             onChange={(e) => onChange({ ...event, player_name: e.target.value })}
             placeholder={event.is_own_goal ? 'Opponent player' : 'Player name'}
-            className="mt-0.5 w-full bg-[#0c0c14] border border-[#1f2030] rounded px-2 py-1.5 text-sm text-[color:var(--ink)] focus:outline-none focus:border-[#2a2a3a]"
+            className="mt-0.5 w-full bg-[color:var(--surface-2)] border border-[color:var(--line)] rounded px-2 py-1.5 text-sm text-[color:var(--ink)] focus:outline-none focus:border-[color:var(--accent)]"
           />
           <datalist id={listId}>
             {playerSuggestions.map((s) => (
@@ -1051,7 +1057,7 @@ function GoalEventRowEditor({
               onChange({ ...event, assist_player_name: e.target.value })
             }
             placeholder="Player name"
-            className="mt-0.5 w-full bg-[#0c0c14] border border-[#1f2030] rounded px-2 py-1.5 text-sm text-[color:var(--ink)] focus:outline-none focus:border-[#2a2a3a]"
+            className="mt-0.5 w-full bg-[color:var(--surface-2)] border border-[color:var(--line)] rounded px-2 py-1.5 text-sm text-[color:var(--ink)] focus:outline-none focus:border-[color:var(--accent)]"
           />
         </label>
       )}
@@ -1157,7 +1163,7 @@ function StatNumberInput({
         inputMode="decimal"
         value={value || ''}
         onChange={(e) => onChange(Number(e.target.value) || 0)}
-        className="mt-0.5 w-full bg-[#0c0c14] border border-[#1f2030] rounded px-1.5 py-1 text-sm text-[color:var(--ink)] text-center tabular-nums focus:outline-none focus:border-[#2a2a3a]"
+        className="mt-0.5 w-full bg-[color:var(--surface-2)] border border-[color:var(--line)] rounded px-1.5 py-1 text-sm text-[color:var(--ink)] text-center tabular-nums focus:outline-none focus:border-[color:var(--accent)]"
       />
     </label>
   );
@@ -1191,7 +1197,7 @@ function VenueButton({
         'px-3 py-2.5 rounded-md text-sm font-semibold border ' +
         (active
           ? 'team-bg team-border text-white'
-          : 'bg-[#0a0a15] border-[#1f2030] text-[color:var(--ink-2)] hover:text-[color:var(--ink)]')
+          : 'bg-[color:var(--surface-2)] border-[color:var(--line)] text-[color:var(--ink-2)] hover:text-[color:var(--ink)]')
       }
     >
       {label}
@@ -1209,7 +1215,7 @@ function ScoreInput({
   onChange: (v: string) => void;
 }) {
   return (
-    <div className="bg-[#0a0a15] border border-[#1f2030] rounded-md px-3 py-2">
+    <div className="bg-[color:var(--surface-2)] border border-[color:var(--line)] rounded-md px-3 py-2">
       <span className="block text-[9px] uppercase tracking-widest text-[color:var(--ink-3)]">
         {sublabel}
       </span>
@@ -1250,7 +1256,7 @@ function AdvancedInput({
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder="0"
-        className="mt-0.5 w-full bg-[#0c0c14] border border-[#1f2030] rounded px-2 py-1.5 text-sm text-[color:var(--ink)] tabular-nums focus:outline-none focus:border-[#2a2a3a]"
+        className="mt-0.5 w-full bg-[color:var(--surface-2)] border border-[color:var(--line)] rounded px-2 py-1.5 text-sm text-[color:var(--ink)] tabular-nums focus:outline-none focus:border-[color:var(--accent)]"
       />
     </label>
   );
