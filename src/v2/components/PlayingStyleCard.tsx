@@ -47,7 +47,7 @@ export function PlayingStyleCard({
       t: poss > 55 ? 'Possession-Dominant' : poss >= 45 ? 'Balanced Build-Up' : 'Counter-Attacking',
       adv: false,
     },
-    { t: oppda <= 9 ? 'High Press' : oppda <= 14 ? 'Mid Block' : 'Low Block', adv: true },
+    { t: oppda <= 16 ? 'High Press' : oppda <= 24 ? 'Mid Block' : 'Low Block', adv: true },
     { t: conv >= 14 ? 'Clinical' : conv >= 10 ? 'Efficient' : 'Wasteful', adv: false },
   ].filter((tag) => advanced || !tag.adv);
 
@@ -75,9 +75,9 @@ export function PlayingStyleCard({
     },
     {
       label: 'Pressing',
-      val: Math.max(0.05, 1 - oppda / 30),
+      val: Math.max(0.05, 1 - oppda / 40),
       raw: `${oppda} PPDA`,
-      note: 'Lower = presses higher',
+      note: 'Lower PPDA = presses higher',
       adv: true,
     },
   ].filter((m) => advanced || !m.adv);
