@@ -1,139 +1,65 @@
 /* ──────────────────────────────────────────────────────────────────────────
    clubColor — per-opponent accent colour.
 
-   Real clubs get their real brand colour (Charlton → red, Chelsea → blue …)
-   from a curated registry. Anything not in the registry falls back to a stable
-   hue hashed from the name, so every opponent still gets a consistent colour.
+   Real clubs get their real brand colour (Charlton → red, Chelsea → blue,
+   Dortmund → yellow …) from curated per-region registries. Anything not in a
+   registry falls back to a stable hue hashed from the name, so every opponent
+   still gets a consistent colour.
 
-   Used by the matches list to paint a thin club-tinted rail on each row.
+   The matches list uses this to paint a club-tinted rail AND colour the
+   opponent's name. To stay readable on both themes we expose the brand colour
+   as hue + saturation only; the consumer picks lightness per theme in CSS
+   (dark → lighter, light → darker), so e.g. Dortmund yellow brightens on dark
+   and darkens on light instead of vanishing.
    ────────────────────────────────────────────────────────────────────── */
 
-/* ── Curated club → primary brand colour ──────────────────────────────────
-   Keys are normalised (see `normalize`) distinctive names. Full FM display
-   names ("Charlton Athletic", "Brighton & Hove Albion") resolve to these via
-   word-subsequence matching, so a short key covers the long official name. */
-const CLUB_COLORS: Record<string, string> = {
-  // England — Premier League / EFL (well-known)
-  arsenal: '#EF0107',
-  'aston villa': '#670E36',
-  barnsley: '#D80000',
-  'birmingham city': '#1F4FA0',
-  blackburn: '#009BDD',
-  blackpool: '#F58220',
-  bolton: '#1A2A6C',
-  bournemouth: '#DA291C',
-  brentford: '#E30613',
-  brighton: '#0057B8',
-  'bristol city': '#C8102E',
-  burnley: '#6C1D45',
-  cardiff: '#0070B5',
+import { ENGLAND_ISRAEL } from './clubColors.englandIsrael';
+import { SPAIN_ITALY } from './clubColors.spainItaly';
+import { GERMANY_FRANCE } from './clubColors.germanyFrance';
+import { EUROPE } from './clubColors.europe';
+
+/* Well-known clubs outside the requested top-two-division scope that a user may
+   still face (English League One/Two regulars, historic names). Charlton — the
+   headline example — lives here since it's a third-tier side. */
+const EXTRAS: Record<string, string> = {
   charlton: '#D4021D',
-  chelsea: '#034694',
-  coventry: '#1D7FC3',
-  'crystal palace': '#1B458F',
-  everton: '#003399',
-  fulham: '#1D1D1B',
-  'huddersfield': '#0E63AD',
-  'hull city': '#F5A12D',
-  'ipswich': '#3A64A3',
-  'leeds': '#1D428A',
-  'leicester': '#003090',
-  liverpool: '#C8102E',
-  'luton': '#FB5004',
-  'manchester city': '#6CABDD',
-  'manchester united': '#DA291C',
-  middlesbrough: '#E21C38',
-  millwall: '#002D62',
-  'newcastle': '#454D55',
-  'norwich': '#00A651',
-  'nottingham forest': '#DD0000',
-  'oxford united': '#002F6C',
-  'plymouth': '#007B5F',
-  portsmouth: '#001489',
-  'preston': '#00214E',
-  'queens park rangers': '#1D5BA4',
-  qpr: '#1D5BA4',
-  reading: '#004494',
-  'rotherham': '#DD0000',
-  'sheffield united': '#EE2737',
-  'sheffield wednesday': '#0066B3',
-  southampton: '#D71920',
-  'stoke': '#E03A3E',
-  sunderland: '#EB172B',
-  swansea: '#5B6770',
-  tottenham: '#132257',
-  spurs: '#132257',
-  watford: '#E6B800',
-  'west bromwich': '#122F67',
-  'west ham': '#7A263A',
-  'wigan': '#1D59A8',
-  wolves: '#FDB913',
-  wolverhampton: '#FDB913',
+  'charlton athletic': '#D4021D',
   wrexham: '#D40000',
-
-  // Spain
-  'real madrid': '#C8A24B',
-  barcelona: '#A50044',
-  'atletico madrid': '#CB3524',
-  sevilla: '#D81E05',
-  valencia: '#FF6600',
-  villarreal: '#F2C500',
-  'real sociedad': '#0067B1',
-  'athletic bilbao': '#EE2523',
-  'real betis': '#00954C',
-
-  // Italy
-  juventus: '#1D1D1B',
-  inter: '#0B1560',
-  'ac milan': '#FB090B',
-  milan: '#FB090B',
-  napoli: '#12A0D7',
-  roma: '#8E1F2F',
-  lazio: '#6CB4E4',
-  fiorentina: '#592C82',
-
-  // Germany
-  'bayern': '#DC052D',
-  'borussia dortmund': '#F2C200',
-  dortmund: '#F2C200',
-  'rb leipzig': '#DD0741',
-  'bayer leverkusen': '#E32219',
-  leverkusen: '#E32219',
-  schalke: '#004D9D',
-
-  // France
-  psg: '#004170',
-  'paris saint germain': '#004170',
-  marseille: '#2FAEE0',
-  lyon: '#134CB5',
-  monaco: '#E51B22',
-
-  // Netherlands / Portugal / Scotland
-  ajax: '#D2122E',
-  psv: '#ED1C24',
-  feyenoord: '#D81E05',
-  porto: '#00428C',
-  benfica: '#E00000',
-  sporting: '#008057',
-  celtic: '#018749',
-  rangers: '#1B458F',
+  bolton: '#1A2A6C',
+  'bolton wanderers': '#1A2A6C',
+  wigan: '#1D59A8',
+  'wigan athletic': '#1D59A8',
+  reading: '#004494',
+  barnsley: '#D80000',
+  'peterborough united': '#0033A0',
+  'bradford city': '#7A0026',
+  'notts county': '#1D1D1B',
+  'stockport county': '#003DA5',
 };
 
-/* ── Aliases for abbreviations FM may show that don't word-match a key ───── */
+/* Merge order: domestic registries first, then European regulars, then the
+   lower-league extras (none overlap meaningfully; later keys win on collision). */
+const CLUB_COLORS: Record<string, string> = {
+  ...ENGLAND_ISRAEL,
+  ...SPAIN_ITALY,
+  ...GERMANY_FRANCE,
+  ...EUROPE,
+  ...EXTRAS,
+};
+
+/* Aliases for abbreviations that don't word-match a registry key. */
 const ALIASES: Record<string, string> = {
   'man utd': 'manchester united',
   'man united': 'manchester united',
   'man city': 'manchester city',
-  'atletico': 'atletico madrid',
   'inter milan': 'inter',
-  'bayern munich': 'bayern',
-  'sporting cp': 'sporting',
-  'sporting lisbon': 'sporting',
+  'sporting lisbon': 'sporting cp',
 };
 
 const KEYS = Object.keys(CLUB_COLORS);
 
-/** Lowercase, strip accents/punctuation, drop generic club-type tokens. */
+/** Lowercase, strip accents/punctuation, drop only the generic fc/afc tokens.
+    MUST mirror the normalisation the registry keys were generated with. */
 function normalize(s: string): string {
   return s
     .normalize('NFD')
@@ -141,7 +67,7 @@ function normalize(s: string): string {
     .toLowerCase()
     .replace(/&/g, ' and ')
     .replace(/[._/'’\-]/g, ' ')
-    .replace(/\b(fc|afc|cf|sc|ac|ssc|cd|rcd|ud|sd|de)\b/g, ' ')
+    .replace(/\b(fc|afc)\b/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
 }
@@ -166,8 +92,8 @@ function lookupClubHex(name: string): string | null {
   const aliased = ALIASES[norm];
   if (aliased && CLUB_COLORS[aliased]) return CLUB_COLORS[aliased];
   // Unique word-subsequence match: "charlton athletic" → key "charlton".
-  // Only accept when exactly one key matches, so "real" never picks between
-  // real madrid / sociedad / betis.
+  // Only accept when exactly one key matches, so a generic word never picks
+  // arbitrarily between several clubs.
   let hit: string | null = null;
   for (const key of KEYS) {
     if (isWordSubsequence(key, norm)) {
@@ -178,7 +104,7 @@ function lookupClubHex(name: string): string | null {
   return hit ? CLUB_COLORS[hit] : null;
 }
 
-/* ── Hash fallback for clubs not in the registry ──────────────────────────
+/* ── Hash fallback for clubs not in any registry ──────────────────────────
    FNV-1a → unsigned 32-bit → hue. Stable across renders. */
 function hash32(input: string): number {
   let h = 0x811c9dc5;
@@ -190,26 +116,57 @@ function hash32(input: string): number {
   return h >>> 0;
 }
 
+/* ── hex → HSL ────────────────────────────────────────────────────────────
+   Returns hue (0–360) and saturation/lightness as 0–1. */
+function hexToHsl(hex: string): { h: number; s: number; l: number } {
+  let v = hex.replace('#', '');
+  if (v.length === 3) v = v.split('').map((c) => c + c).join('');
+  const r = parseInt(v.slice(0, 2), 16) / 255;
+  const g = parseInt(v.slice(2, 4), 16) / 255;
+  const b = parseInt(v.slice(4, 6), 16) / 255;
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const l = (max + min) / 2;
+  let h = 0;
+  let s = 0;
+  const d = max - min;
+  if (d !== 0) {
+    s = d / (1 - Math.abs(2 * l - 1));
+    switch (max) {
+      case r: h = ((g - b) / d) % 6; break;
+      case g: h = (b - r) / d + 2; break;
+      default: h = (r - g) / d + 4; break;
+    }
+    h *= 60;
+    if (h < 0) h += 360;
+  }
+  return { h, s, l };
+}
+
 export type ClubAccent = {
-  /** Saturated solid — the left rail. */
-  solid: string;
-  /** Translucent wash for soft backgrounds. */
-  wash: string;
+  /** Brand hue in degrees (0–360). */
+  h: number;
+  /** Saturation as a CSS percentage string (e.g. "62%"). */
+  s: string;
 };
 
 /**
- * Resolve a stable accent for a club name. Known clubs get their real brand
- * colour; unknown clubs get a hashed hue. Either way the same name always maps
- * to the same colour.
+ * Resolve a stable hue + saturation for a club name. Known clubs use their real
+ * brand colour; unknown clubs use a hashed hue. Near-monochrome brand colours
+ * (black/white clubs) come back desaturated so they render grey rather than
+ * inventing a hue. The same name always maps to the same values.
  */
 export function clubAccent(name: string | null | undefined): ClubAccent {
-  const known = name ? lookupClubHex(name) : null;
-  if (known) {
-    return { solid: known, wash: `${known}24` /* ≈14% alpha */ };
+  const hex = name ? lookupClubHex(name) : null;
+  if (hex) {
+    const { h, s } = hexToHsl(hex);
+    if (s < 0.12) {
+      // Achromatic brand (black/white/grey) — keep it neutral, don't fake a hue.
+      return { h: 220, s: '10%' };
+    }
+    // Boost muddy colours so the rail/name read with conviction.
+    const pct = Math.round(Math.min(0.9, Math.max(0.5, s)) * 100);
+    return { h: Math.round(h), s: `${pct}%` };
   }
-  const hue = hash32(name || 'Unknown') % 360;
-  return {
-    solid: `hsl(${hue} 56% 52%)`,
-    wash: `hsl(${hue} 56% 52% / 0.14)`,
-  };
+  return { h: hash32(name || 'Unknown') % 360, s: '58%' };
 }
