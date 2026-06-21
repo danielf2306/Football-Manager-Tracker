@@ -182,6 +182,19 @@ export function GlowField({ tint = 'var(--accent)' }: { tint?: string }) {
   );
 }
 
+/* ─── AmbientBackground — global living backdrop ──────────────────────────
+   Rendered once at the app root (inside .fmx-app). Two drifting team-tinted
+   blobs that show on every screen, in both themes. All the styling/animation
+   (and reduced-motion handling) lives in .fmx-ambient* in index.css. */
+export function AmbientBackground() {
+  return (
+    <div aria-hidden="true" className="fmx-ambient">
+      <div className="fmx-ambient-blob fmx-ambient-a" />
+      <div className="fmx-ambient-blob fmx-ambient-b" />
+    </div>
+  );
+}
+
 /** Tint helper: pick the result-tinted glow colour for a W/D/L. */
 export function resultTint(result: 'W' | 'D' | 'L'): string {
   return result === 'W' ? 'var(--pos)' : result === 'L' ? 'var(--neg)' : 'var(--accent)';
