@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { KpiTile } from '@/src/components/ui/KpiTile';
 import { EmptyState } from '@/src/components/ui/EmptyState';
+import { clubAccent } from '@/src/v2/lib/clubColor';
 
 /* ──────────────────────────────────────────────────────────────────────────
    MatchesList — every match of the active season, filterable by
@@ -52,6 +53,14 @@ export function MatchesList({
   // (matches → no-matches transitions hit this when stats refetches reset
   // the payload to null on a season switch).
   const groups = React.useMemo(() => groupByMonth(shown), [shown]);
+  // Global position of each match in the flat (cross-month) order. Drives the
+  // staggered form-meter sweep so a loading season reads top-to-bottom like a
+  // form bar charging, independent of how rows split across month sections.
+  const orderIndex = React.useMemo(() => {
+    const map = new Map<number, number>();
+    shown.forEach((m, i) => map.set(m.id, i));
+    return map;
+  }, [shown]);
 
   if (matches.length === 0) {
     return (
@@ -119,7 +128,12 @@ export function MatchesList({
             </div>
             <div className="space-y-2.5">
               {items.map((m) => (
-                <MatchRowCard key={m.id} match={m} onSelect={() => onSelect(m.id)} />
+                <MatchRowCard
+                  key={m.id}
+                  match={m}
+                  index={orderIndex.get(m.id) ?? 0}
+                  onSelect={() => onSelect(m.id)}
+                />
               ))}
             </div>
           </section>
@@ -155,7 +169,16 @@ function CompChip({
   );
 }
 
-function MatchRowCard({ match, onSelect }: { match: MatchRow; onSelect: () => void; key?: React.Key }) {
+function MatchRowCard({
+  match,
+  index,
+  onSelect,
+}: {
+  match: MatchRow;
+  index: number;
+  onSelect: () => void;
+  key?: React.Key;
+}) {
   const result =
     match.goals_for > match.goals_against
       ? 'W'
@@ -163,15 +186,24 @@ function MatchRowCard({ match, onSelect }: { match: MatchRow; onSelect: () => vo
         ? 'D'
         : 'L';
   const tint = result === 'W' ? 'var(--pos)' : result === 'L' ? 'var(--neg)' : 'var(--ink-2)';
+  const accent = clubAccent(match.opponent);
+  // Cap the cascade so long seasons still finish sweeping promptly.
+  const sweepDelay = `${Math.min(index * 0.03, 0.5)}s`;
 
   return (
     <button
       type="button"
       onClick={onSelect}
-      className="fmx-press w-full text-left rounded-2xl border flex items-center gap-3 px-4 py-3"
+      className="fmx-press relative w-full text-left rounded-2xl border flex items-center gap-3 pl-4 pr-4 py-3 overflow-hidden"
       style={{ background: 'var(--surface)', borderColor: 'var(--line-soft)' }}
     >
-      <FormDot result={result} />
+      {/* Per-opponent club rail — stable colour identity down the list. */}
+      <span
+        aria-hidden
+        className="absolute left-0 top-0 bottom-0 w-[3px]"
+        style={{ background: accent.solid }}
+      />
+      <FormDot result={result} sweepDelay={sweepDelay} />
       <div className="flex-1 min-w-0">
         <p className="text-[14.5px] font-bold truncate" style={{ color: 'var(--ink)' }}>
           {match.venue === 'home' ? 'vs ' : '@ '}
@@ -192,7 +224,7 @@ function MatchRowCard({ match, onSelect }: { match: MatchRow; onSelect: () => vo
   );
 }
 
-function FormDot({ result }: { result: 'W' | 'D' | 'L' }) {
+function FormDot({ result, sweepDelay }: { result: 'W' | 'D' | 'L'; sweepDelay: string }) {
   const map = {
     W: { bg: 'var(--pos-soft)', fg: 'var(--pos)' },
     D: { bg: 'var(--surface-3)', fg: 'var(--ink-2)' },
@@ -200,10 +232,17 @@ function FormDot({ result }: { result: 'W' | 'D' | 'L' }) {
   }[result];
   return (
     <span
-      className="fmx-exp shrink-0 grid place-items-center text-[12px] font-extrabold"
-      style={{ width: 26, height: 26, borderRadius: 8, background: map.bg, color: map.fg }}
+      className="fmx-formdot fmx-exp shrink-0 grid place-items-center text-[12px] font-extrabold"
+      style={{
+        width: 26,
+        height: 26,
+        borderRadius: 8,
+        color: map.fg,
+        ['--fill' as never]: map.bg,
+        ['--sweep-delay' as never]: sweepDelay,
+      }}
     >
-      {result}
+      <span className="relative z-[1]">{result}</span>
     </span>
   );
 }
