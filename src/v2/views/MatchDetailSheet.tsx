@@ -547,7 +547,6 @@ function EditMatchForm({
   const [offsides, setOffsides] = React.useState(numericInitial(match.offsides));
   const [ownGoals, setOwnGoals] = React.useState(numericInitial(match.own_goals));
 
-  const [showAdvanced, setShowAdvanced] = React.useState(false);
   const [stadiumOptions, setStadiumOptions] = React.useState<string[]>([]);
   React.useEffect(() => {
     let cancelled = false;
@@ -743,212 +742,163 @@ function EditMatchForm({
 
   return (
     <form
-      className="p-4 space-y-5"
+      className="p-4 flex flex-col gap-3.5"
       onSubmit={(e) => {
         e.preventDefault();
         handleSave();
       }}
     >
-      {/* ─── Basics ──────────────────────────────────────────────── */}
-      <Field label="Opponent">
-        <input
-          type="text"
-          value={opponent}
-          onChange={(e) => setOpponent(e.target.value)}
-          className="w-full bg-[color:var(--surface-2)] border border-[color:var(--line)] rounded-md px-3 py-2 text-sm text-[color:var(--ink)] focus:outline-none focus:border-[color:var(--accent)]"
-          autoFocus
-        />
-      </Field>
-
-      <Field label="Competition">
-        <select
-          value={competition}
-          onChange={(e) => setCompetition(e.target.value)}
-          className="w-full bg-[color:var(--surface-2)] border border-[color:var(--line)] rounded-md px-3 py-2 text-sm text-[color:var(--ink)] focus:outline-none focus:border-[color:var(--accent)]"
-        >
-          {competitionOptions.map((c) => (
-            <option key={c} value={c} className="bg-[color:var(--surface-2)]">
-              {c}
-            </option>
-          ))}
-        </select>
-      </Field>
-
-      <Field label="Date">
-        <input
-          type="date"
-          value={matchDate ?? ''}
-          onChange={(e) => setMatchDate(e.target.value)}
-          className="w-full bg-[color:var(--surface-2)] border border-[color:var(--line)] rounded-md px-3 py-2 text-sm text-[color:var(--ink)] focus:outline-none focus:border-[color:var(--accent)]"
-        />
-      </Field>
-
-      <Field label="Venue">
-        <div className="grid grid-cols-2 gap-2">
-          <VenueButton
-            label="Home"
-            active={venue === 'home'}
-            onClick={() => setVenue('home')}
-          />
-          <VenueButton
-            label="Away"
-            active={venue === 'away'}
-            onClick={() => setVenue('away')}
-          />
+      {/* ─── Result ──────────────────────────────────────────────── */}
+      <SecCard title="Result">
+        <VenueSegmented venue={venue} onChange={setVenue} />
+        <div className="grid grid-cols-2 gap-3 mt-3">
+          <ScoreStepper label="YOU" value={goalsFor} onChange={setGoalsFor} />
+          <ScoreStepper label="OPPONENT" value={goalsAgainst} onChange={setGoalsAgainst} />
         </div>
-      </Field>
+      </SecCard>
 
-      <Field label="Final score">
-        <div className="grid grid-cols-2 gap-2">
-          <ScoreInput
-            sublabel={venue === 'home' ? 'You (H)' : 'You (A)'}
-            value={goalsFor}
-            onChange={setGoalsFor}
-          />
-          <ScoreInput
-            sublabel="Opponent"
-            value={goalsAgainst}
-            onChange={setGoalsAgainst}
-          />
-        </div>
-      </Field>
-
-      {/* ─── Match context ───────────────────────────────────────── */}
-      <section className="space-y-3">
-        <Field label="Stadium">
-          <input
-            type="text"
-            list="match-stadium-suggestions"
-            value={stadium}
-            onChange={(e) => setStadium(e.target.value)}
-            placeholder="e.g. Old Trafford"
-            className="w-full bg-[color:var(--surface-2)] border border-[color:var(--line)] rounded-md px-3 py-2 text-sm text-[color:var(--ink)] focus:outline-none focus:border-[color:var(--accent)]"
-          />
-          <datalist id="match-stadium-suggestions">
-            {stadiumOptions.map((s) => (
-              <option key={s} value={s} />
-            ))}
-          </datalist>
-        </Field>
-
-        <div className="grid grid-cols-2 gap-2">
-          <Field label="Opponent manager">
+      {/* ─── Match details ───────────────────────────────────────── */}
+      <SecCard title="Match details">
+        <div className="space-y-3">
+          <Field label="Opponent">
             <input
               type="text"
-              value={opponentManager}
-              onChange={(e) => setOpponentManager(e.target.value)}
-              placeholder="e.g. Pep Guardiola"
+              value={opponent}
+              onChange={(e) => setOpponent(e.target.value)}
               className="w-full bg-[color:var(--surface-2)] border border-[color:var(--line)] rounded-md px-3 py-2 text-sm text-[color:var(--ink)] focus:outline-none focus:border-[color:var(--accent)]"
+              autoFocus
             />
           </Field>
 
-          <Field label="Opponent formation">
-            <input
-              type="text"
-              value={opponentFormation}
-              onChange={(e) => setOpponentFormation(e.target.value)}
-              placeholder="e.g. 4-3-3"
-              className="w-full bg-[color:var(--surface-2)] border border-[color:var(--line)] rounded-md px-3 py-2 text-sm text-[color:var(--ink)] focus:outline-none focus:border-[color:var(--accent)]"
-            />
-          </Field>
-        </div>
-
-        {/* Tap-to-pick formation presets (free-text above still works). */}
-        <div className="flex flex-wrap gap-1.5">
-          {FORMATION_PRESETS.map((f) => {
-            const active = opponentFormation.trim() === f;
-            return (
-              <button
-                key={f}
-                type="button"
-                onClick={() => setOpponentFormation(active ? '' : f)}
-                aria-pressed={active}
-                className={
-                  'fmx-press px-2.5 py-1 rounded-md text-[11px] font-bold border transition-colors ' +
-                  (active ? 'team-bg team-border text-white' : '')
-                }
-                style={active ? undefined : { background: 'var(--surface-2)', borderColor: 'var(--line)', color: 'var(--ink-3)' }}
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Competition">
+              <select
+                value={competition}
+                onChange={(e) => setCompetition(e.target.value)}
+                className="w-full bg-[color:var(--surface-2)] border border-[color:var(--line)] rounded-md px-3 py-2 text-sm text-[color:var(--ink)] focus:outline-none focus:border-[color:var(--accent)]"
               >
-                {f}
-              </button>
-            );
-          })}
-        </div>
-      </section>
+                {competitionOptions.map((c) => (
+                  <option key={c} value={c} className="bg-[color:var(--surface-2)]">
+                    {c}
+                  </option>
+                ))}
+              </select>
+            </Field>
 
-      {/* ─── Advanced metrics (collapsible) ──────────────────────── */}
-      <section>
-        <button
-          type="button"
-          onClick={() => setShowAdvanced((v) => !v)}
-          aria-expanded={showAdvanced}
-          className="flex items-center gap-2 mb-2 w-full text-left group select-none"
-        >
-          <span className="text-[10px] uppercase tracking-widest text-[color:var(--ink-3)] font-semibold group-hover:text-[color:var(--ink-2)] transition-colors">
-            Advanced metrics
-          </span>
-          <span
-            aria-hidden="true"
-            className={
-              'ml-auto text-[color:var(--ink-3)] text-[10px] transition-transform duration-150 ' +
-              (showAdvanced ? 'rotate-180' : '')
-            }
-          >
-            ▾
-          </span>
-        </button>
-
-        {showAdvanced && (
-          <div className="rounded-md border border-[color:var(--line)] bg-[color:var(--surface-2)] p-3 grid grid-cols-2 gap-2">
-            <AdvancedInput label="Possession %" value={possession} onChange={setPossession} step={0.1} />
-            <AdvancedInput label="xG" value={xg} onChange={setXg} step={0.01} />
-            <AdvancedInput label="OPPDA" value={oppda} onChange={setOppda} step={0.01} />
-            <AdvancedInput label="Shot conv %" value={shotConversion} onChange={setShotConversion} step={0.1} />
-            <AdvancedInput label="Total shots" value={totalShots} onChange={setTotalShots} />
-            <AdvancedInput label="Shots on target" value={shotsOnTarget} onChange={setShotsOnTarget} />
-            <AdvancedInput label="Pens scored" value={penaltiesScored} onChange={setPenaltiesScored} />
-            <AdvancedInput label="Pens won" value={penaltiesWon} onChange={setPenaltiesWon} />
-            <AdvancedInput label="Corners" value={corners} onChange={setCorners} />
-            <AdvancedInput label="Fouls" value={fouls} onChange={setFouls} />
-            <AdvancedInput label="Crosses ✓" value={crossesCompleted} onChange={setCrossesCompleted} />
-            <AdvancedInput label="Crosses total" value={crossesTotal} onChange={setCrossesTotal} />
-            <AdvancedInput label="Clear-cut chances" value={clearCutChances} onChange={setClearCutChances} />
-            <AdvancedInput label="Pass accuracy %" value={passAccuracy} onChange={setPassAccuracy} step={0.1} />
-            <AdvancedInput label="Woodwork" value={woodwork} onChange={setWoodwork} />
-            <AdvancedInput label="Final-third passes" value={finalThirdPasses} onChange={setFinalThirdPasses} />
-            <AdvancedInput label="Offsides" value={offsides} onChange={setOffsides} />
-            <AdvancedInput label="Own goals" value={ownGoals} onChange={setOwnGoals} />
+            <Field label="Date">
+              <input
+                type="date"
+                value={matchDate ?? ''}
+                onChange={(e) => setMatchDate(e.target.value)}
+                className="w-full bg-[color:var(--surface-2)] border border-[color:var(--line)] rounded-md px-3 py-2 text-sm text-[color:var(--ink)] focus:outline-none focus:border-[color:var(--accent)]"
+              />
+            </Field>
           </div>
-        )}
-      </section>
+
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Manager">
+              <input
+                type="text"
+                value={opponentManager}
+                onChange={(e) => setOpponentManager(e.target.value)}
+                placeholder="e.g. Pep Guardiola"
+                className="w-full bg-[color:var(--surface-2)] border border-[color:var(--line)] rounded-md px-3 py-2 text-sm text-[color:var(--ink)] focus:outline-none focus:border-[color:var(--accent)]"
+              />
+            </Field>
+
+            <Field label="Formation">
+              <input
+                type="text"
+                value={opponentFormation}
+                onChange={(e) => setOpponentFormation(e.target.value)}
+                placeholder="e.g. 4-3-3"
+                className="w-full bg-[color:var(--surface-2)] border border-[color:var(--line)] rounded-md px-3 py-2 text-sm text-[color:var(--ink)] focus:outline-none focus:border-[color:var(--accent)]"
+              />
+            </Field>
+          </div>
+
+          {/* Tap-to-pick formation presets (free-text above still works). */}
+          <div className="flex flex-wrap gap-1.5">
+            {FORMATION_PRESETS.map((f) => {
+              const active = opponentFormation.trim() === f;
+              return (
+                <button
+                  key={f}
+                  type="button"
+                  onClick={() => setOpponentFormation(active ? '' : f)}
+                  aria-pressed={active}
+                  className={
+                    'fmx-press px-2.5 py-1 rounded-md text-[11px] font-bold border transition-colors ' +
+                    (active ? 'team-bg team-border text-white' : '')
+                  }
+                  style={active ? undefined : { background: 'var(--surface-2)', borderColor: 'var(--line)', color: 'var(--ink-3)' }}
+                >
+                  {f}
+                </button>
+              );
+            })}
+          </div>
+
+          <Field label="Stadium">
+            <input
+              type="text"
+              list="match-stadium-suggestions"
+              value={stadium}
+              onChange={(e) => setStadium(e.target.value)}
+              placeholder="e.g. Old Trafford"
+              className="w-full bg-[color:var(--surface-2)] border border-[color:var(--line)] rounded-md px-3 py-2 text-sm text-[color:var(--ink)] focus:outline-none focus:border-[color:var(--accent)]"
+            />
+            <datalist id="match-stadium-suggestions">
+              {stadiumOptions.map((s) => (
+                <option key={s} value={s} />
+              ))}
+            </datalist>
+          </Field>
+        </div>
+      </SecCard>
+
+      {/* ─── Advanced stats ──────────────────────────────────────── */}
+      <SecCard title="Advanced stats">
+        <div className="grid grid-cols-2 gap-2.5">
+          <AdvancedInput label="Possession %" value={possession} onChange={setPossession} step={0.1} />
+          <AdvancedInput label="xG" value={xg} onChange={setXg} step={0.01} />
+          <AdvancedInput label="OPPDA" value={oppda} onChange={setOppda} step={0.01} />
+          <AdvancedInput label="Shot conv %" value={shotConversion} onChange={setShotConversion} step={0.1} />
+          <AdvancedInput label="Total shots" value={totalShots} onChange={setTotalShots} />
+          <AdvancedInput label="Shots on target" value={shotsOnTarget} onChange={setShotsOnTarget} />
+          <AdvancedInput label="Pens scored" value={penaltiesScored} onChange={setPenaltiesScored} />
+          <AdvancedInput label="Pens won" value={penaltiesWon} onChange={setPenaltiesWon} />
+          <AdvancedInput label="Corners" value={corners} onChange={setCorners} />
+          <AdvancedInput label="Fouls" value={fouls} onChange={setFouls} />
+          <AdvancedInput label="Crosses ✓" value={crossesCompleted} onChange={setCrossesCompleted} />
+          <AdvancedInput label="Crosses total" value={crossesTotal} onChange={setCrossesTotal} />
+          <AdvancedInput label="Clear-cut chances" value={clearCutChances} onChange={setClearCutChances} />
+          <AdvancedInput label="Pass accuracy %" value={passAccuracy} onChange={setPassAccuracy} step={0.1} />
+          <AdvancedInput label="Woodwork" value={woodwork} onChange={setWoodwork} />
+          <AdvancedInput label="Final-third passes" value={finalThirdPasses} onChange={setFinalThirdPasses} />
+          <AdvancedInput label="Offsides" value={offsides} onChange={setOffsides} />
+          <AdvancedInput label="Own goals" value={ownGoals} onChange={setOwnGoals} />
+        </div>
+      </SecCard>
 
       {/* ─── Goal events ─────────────────────────────────────────── */}
-      <section>
-        <div className="flex items-baseline justify-between mb-2">
-          <span className="text-[10px] uppercase tracking-widest text-[color:var(--ink-3)] font-semibold">
-            Goal events ({goalEvents.length})
-          </span>
+      <SecCard
+        title={`Goal events (${goalEvents.length})`}
+        action={
           <button
             type="button"
             onClick={() =>
               setGoalEvents((prev) => [
                 ...prev,
-                {
-                  uid: nextEditUid(),
-                  player_name: '',
-                  assist_player_name: '',
-                  minute: 0,
-                  is_penalty: false,
-                  is_own_goal: false,
-                },
+                { uid: nextEditUid(), player_name: '', assist_player_name: '', minute: 0, is_penalty: false, is_own_goal: false },
               ])
             }
             className="text-[11px] uppercase tracking-widest font-semibold team-text hover:underline"
           >
             + Add
           </button>
-        </div>
-
+        }
+      >
         {goalEvents.length === 0 ? (
           <p className="text-[11px] text-[color:var(--ink-3)]">No goals recorded.</p>
         ) : (
@@ -965,21 +915,17 @@ function EditMatchForm({
                     return out;
                   })
                 }
-                onRemove={() =>
-                  setGoalEvents((prev) => prev.filter((_, i) => i !== idx))
-                }
+                onRemove={() => setGoalEvents((prev) => prev.filter((_, i) => i !== idx))}
               />
             ))}
           </ul>
         )}
-      </section>
+      </SecCard>
 
       {/* ─── Player stats ────────────────────────────────────────── */}
-      <section>
-        <div className="flex items-baseline justify-between mb-2">
-          <span className="text-[10px] uppercase tracking-widest text-[color:var(--ink-3)] font-semibold">
-            Player stats ({playerStats.length})
-          </span>
+      <SecCard
+        title={`Player stats (${playerStats.length})`}
+        action={
           <button
             type="button"
             onClick={openAddPlayer}
@@ -987,8 +933,8 @@ function EditMatchForm({
           >
             + Add
           </button>
-        </div>
-
+        }
+      >
         {playerStats.length === 0 ? (
           <p className="text-[11px] text-[color:var(--ink-3)]">No players yet — use “+ Add” to record one.</p>
         ) : (
@@ -1004,9 +950,7 @@ function EditMatchForm({
                     return out;
                   })
                 }
-                onRemove={() =>
-                  setPlayerStats((prev) => prev.filter((_, i) => i !== idx))
-                }
+                onRemove={() => setPlayerStats((prev) => prev.filter((_, i) => i !== idx))}
               />
             ))}
           </div>
@@ -1028,7 +972,7 @@ function EditMatchForm({
             onClose={() => setShowAddPlayer(false)}
           />
         )}
-      </section>
+      </SecCard>
 
       {error && (
         <p className="text-xs text-[color:var(--neg)] bg-rose-500/10 border border-rose-500/30 rounded-md px-3 py-2">
@@ -1036,11 +980,9 @@ function EditMatchForm({
         </p>
       )}
 
-      {/* Sticky action bar — always reachable on the long form without
-          scrolling to the very bottom. -mx-4/px-4 lets the surface span the
-          full sheet width; the top border + surface fill mask scrolled content. */}
+      {/* Sticky action bar — Cancel (1) / Save changes (2), always reachable. */}
       <div
-        className="sticky bottom-0 -mx-4 px-4 pt-3 pb-1 flex gap-2"
+        className="sticky bottom-0 -mx-4 px-4 pt-3 pb-1 flex gap-2.5"
         style={{ background: 'var(--surface)', borderTop: '1px solid var(--line-soft)' }}
       >
         <button
@@ -1053,9 +995,9 @@ function EditMatchForm({
         <button
           type="submit"
           disabled={!canSave}
-          className="flex-1 px-3 py-2.5 rounded-md team-bg text-sm text-white font-semibold disabled:opacity-50 disabled:cursor-not-allowed"
+          className="flex-[2] px-3 py-2.5 rounded-md team-bg text-sm text-white font-semibold disabled:opacity-50 disabled:cursor-not-allowed"
         >
-          {saving ? 'Saving…' : 'Save'}
+          {saving ? 'Saving…' : 'Save changes'}
         </button>
       </div>
     </form>
@@ -1362,62 +1304,88 @@ function StatNumberInput({
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <label className="block">
-      <span className="text-[10px] uppercase tracking-widest text-[color:var(--ink-3)] font-semibold">
+      <span className="block text-[11.5px] font-bold" style={{ color: 'var(--ink-2)' }}>
         {label}
       </span>
-      <div className="mt-1">{children}</div>
+      <div className="mt-1.5">{children}</div>
     </label>
   );
 }
 
-function VenueButton({
-  label,
-  active,
-  onClick,
+/* Sectioned card wrapper for the edit form (Result / Match details / …). */
+function SecCard({
+  title,
+  action,
+  children,
 }: {
-  label: string;
-  active: boolean;
-  onClick: () => void;
+  title: React.ReactNode;
+  action?: React.ReactNode;
+  children: React.ReactNode;
 }) {
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={
-        'px-3 py-2.5 rounded-md text-sm font-semibold border ' +
-        (active
-          ? 'team-bg team-border text-white'
-          : 'bg-[color:var(--surface-2)] border-[color:var(--line)] text-[color:var(--ink-2)] hover:text-[color:var(--ink)]')
-      }
-    >
-      {label}
-    </button>
+    <section className="rounded-2xl border" style={{ background: 'var(--surface)', borderColor: 'var(--line-soft)', padding: 15 }}>
+      <div className="flex items-center justify-between mb-3">
+        <span className="text-[10.5px] font-extrabold uppercase" style={{ letterSpacing: '0.1em', color: 'var(--ink-3)' }}>
+          {title}
+        </span>
+        {action}
+      </div>
+      {children}
+    </section>
   );
 }
 
-function ScoreInput({
-  sublabel,
-  value,
-  onChange,
-}: {
-  sublabel: string;
-  value: string;
-  onChange: (v: string) => void;
-}) {
+/* Home / Away segmented control. */
+function VenueSegmented({ venue, onChange }: { venue: 'home' | 'away'; onChange: (v: 'home' | 'away') => void }) {
   return (
-    <div className="bg-[color:var(--surface-2)] border border-[color:var(--line)] rounded-md px-3 py-2">
-      <span className="block text-[9px] uppercase tracking-widest text-[color:var(--ink-3)]">
-        {sublabel}
-      </span>
-      <input
-        type="number"
-        min={0}
-        max={20}
-        inputMode="numeric"
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        className="w-full bg-transparent text-2xl font-bold text-[color:var(--ink)] tabular-nums focus:outline-none mt-0.5"
-      />
+    <div className="grid grid-cols-2 gap-1 rounded-xl p-1" style={{ background: 'var(--surface-2)', border: '1px solid var(--line-soft)', height: 42 }}>
+      {(['home', 'away'] as const).map((v) => {
+        const active = venue === v;
+        return (
+          <button
+            key={v}
+            type="button"
+            onClick={() => onChange(v)}
+            aria-pressed={active}
+            className="fmx-press rounded-lg text-sm font-bold transition-colors"
+            style={active ? { background: 'var(--accent)', color: 'var(--on-accent)' } : { background: 'transparent', color: 'var(--ink-3)' }}
+          >
+            {v === 'home' ? 'Home' : 'Away'}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/* Score stepper — − / value / + (value kept as a string, clamped 0–99). */
+function ScoreStepper({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
+  const n = Number(value) || 0;
+  const set = (next: number) => onChange(String(Math.max(0, Math.min(99, next))));
+  return (
+    <div>
+      <div className="mb-1.5 text-[10.5px] font-bold" style={{ color: 'var(--ink-4)' }}>{label}</div>
+      <div className="flex items-center justify-between rounded-xl" style={{ background: 'var(--surface-2)', border: '1px solid var(--line-soft)', padding: '5px 6px', height: 48 }}>
+        <button
+          type="button"
+          aria-label={`Decrease ${label}`}
+          onClick={() => set(n - 1)}
+          className="fmx-press grid place-items-center"
+          style={{ width: 36, height: 36, borderRadius: 9, border: 'none', background: 'var(--surface-3)', color: 'var(--ink-2)', fontSize: 20, fontWeight: 700 }}
+        >
+          −
+        </button>
+        <span className="fmx-exp fmx-num" style={{ fontSize: 22, fontWeight: 800, color: 'var(--ink)' }}>{n}</span>
+        <button
+          type="button"
+          aria-label={`Increase ${label}`}
+          onClick={() => set(n + 1)}
+          className="fmx-press grid place-items-center"
+          style={{ width: 36, height: 36, borderRadius: 9, border: 'none', background: 'var(--accent-soft)', color: 'var(--accent)', fontSize: 20, fontWeight: 700 }}
+        >
+          +
+        </button>
+      </div>
     </div>
   );
 }
