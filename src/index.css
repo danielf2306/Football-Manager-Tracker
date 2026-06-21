@@ -537,12 +537,13 @@ html[data-pitch='off'] { --pitch-op: 0; }
   width: 30px;
   height: 30px;
   border-radius: 999px;
-  /* Sits BEHIND the content cards (below categories) so it never covers
-     anything — it peeks through the page background / gutters. Above the
-     .fmx-app background thanks to the root's isolation. */
-  z-index: -1;
+  /* Floats ABOVE the content (z-index 6, below the z-30 header / tab bar /
+     FABs and below z-50 sheets), kept translucent and pointer-events:none so it
+     drifts over the UI like a TV bug without ever blocking text. Previously it
+     sat behind content (z-index:-1), which dense screens fully covered. */
+  z-index: 6;
   pointer-events: none;
-  opacity: calc(var(--pitch-op, 1) * 0.85);
+  opacity: calc(var(--pitch-op, 1) * 0.5);
   /* Top layer = the league ball photo (set per data-ball below); bottom layer
      = a generic ball as a fallback when the image is missing/unknown league.
      The photo is zoomed slightly + circle-clipped so the product-shot frame
