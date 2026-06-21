@@ -24,7 +24,6 @@ import {
 import {
   ProfileShirtBadge,
   Card,
-  SecHead,
   StatHeroRow,
   RecentList,
   SeasonTable,
@@ -35,7 +34,7 @@ import {
   type MilestoneItem,
 } from '../components/ProfileBits';
 import { FormChart, Donut, MonthBars, FormDots } from '../components/ProfileCharts';
-import { Target, Sparkles, Shield, Award } from 'lucide-react';
+import { Target, Sparkles, Shield } from 'lucide-react';
 
 /* ──────────────────────────────────────────────────────────────────────────
    PlayerProfileSheet — career profile for one player across every season
@@ -201,7 +200,7 @@ export function PlayerProfileSheet({
       <Sheet
         open={open}
         onClose={onClose}
-        desktopWidth={480}
+        desktopWidth={900}
         ariaLabel="Player profile"
         header={
           player && (
@@ -422,17 +421,11 @@ function Body({
     [seasons]
   );
 
-  return (
-    <div className="p-4 space-y-4">
-      {/* Meta chips — youth, secondary positions, age, real-world totals */}
-      {(() => {
-        const secondaries = (data?.secondary_positions || '')
-          .split(',')
-          .map((x) => x.trim())
-          .filter(Boolean);
+  /* Each module is built once as a node, then placed into the mobile stack and
+     the desktop two-column rail without duplicating its JSX. */
+  const chipsNode = (() => {
         const rw = data?.realWorld;
         const hasRw = rw && (rw.goals > 0 || rw.assists > 0 || rw.apps > 0);
-        const age = data?.lastMatch?.ageYears ?? null;
         if (!retired && !data?.is_youth && !data?.is_legend && secondaries.length === 0 && !hasRw && age == null)
           return null;
         return (
@@ -461,9 +454,10 @@ function Body({
             )}
           </div>
         );
-      })()}
+  })();
 
-      {/* Hero — gradient shirt badge, identity, rating. Never a photo. */}
+  /* Hero — gradient shirt badge, identity, rating. Never a photo. */
+  const heroNode = (
       <Card pad={14} style={{ display: 'flex', alignItems: 'center', gap: 13 }}>
         <ProfileShirtBadge shirt={shirt} size={54} />
         <div className="flex-1 min-w-0">
@@ -481,9 +475,10 @@ function Body({
           </div>
         )}
       </Card>
+  );
 
-      {/* Career stat grid — Apps / Goals / Assists / Rating */}
-      {statItems.length > 0 && (
+  /* Career stat grid — Apps / Goals / Assists / Rating */
+  const statGridNode = statItems.length > 0 ? (
         <section>
           <Label>Career · {totals!.seasons} {totals!.seasons === 1 ? 'season' : 'seasons'}</Label>
           <Card pad={0} style={{ padding: '15px 6px' }}>
@@ -497,11 +492,11 @@ function Body({
             </p>
           )}
         </section>
-      )}
+  ) : null;
 
-      {/* Real-world record — the central manually-added totals. Shown for
-          legends / manual entries who may have no tracked-save seasons. */}
-      {(() => {
+  /* Real-world record — the central manually-added totals. Shown for
+      legends / manual entries who may have no tracked-save seasons. */
+  const realWorldNode = (() => {
         const rw = data?.realWorld;
         if (!rw || (rw.goals === 0 && rw.assists === 0 && rw.apps === 0)) return null;
         return (
@@ -517,28 +512,28 @@ function Body({
             </p>
           </section>
         );
-      })()}
+  })();
 
-      {/* Season form — per-match rating area chart (most-recent season). */}
-      {form.length >= 2 && (
+  /* Season form — per-match rating area chart (most-recent season). */
+  const formNode = form.length >= 2 ? (
         <section>
           <Label right={formAvg != null ? <span className="fmx-num" style={{ fontSize: 11, color: 'var(--ink-4)', fontWeight: 700 }}>avg {formAvg.toFixed(2)}</span> : undefined}>
             Season form
           </Label>
           <Card><FormChart values={form} height={84} /></Card>
         </section>
-      )}
+  ) : null;
 
-      {/* Last 10 ratings */}
-      {last10.length > 0 && (
+  /* Last 10 ratings */
+  const last10Node = last10.length > 0 ? (
         <section>
           <Label>Last {last10.length} ratings</Label>
           <Card><FormDots values={last10} /></Card>
         </section>
-      )}
+  ) : null;
 
-      {/* Goal involvement donut */}
-      {totals && totals.goals + totals.assists > 0 && (
+  /* Goal involvement donut */
+  const donutNode = totals && totals.goals + totals.assists > 0 ? (
         <section>
           <Label>Goal involvement</Label>
           <Card style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
@@ -557,26 +552,26 @@ function Body({
             </div>
           </Card>
         </section>
-      )}
+  ) : null;
 
-      {/* Goals & assists by month (most-recent season) */}
-      {months.length > 0 && (
+  /* Goals & assists by month (most-recent season) */
+  const monthsNode = months.length > 0 ? (
         <section>
           <Label>Goals &amp; assists by month</Label>
           <Card><MonthBars months={months} /></Card>
         </section>
-      )}
+  ) : null;
 
-      {/* Recent matches */}
-      {recent.length > 0 && (
+  /* Recent matches */
+  const recentNode = recent.length > 0 ? (
         <section>
           <Label>Recent matches</Label>
           <RecentList matches={recent} />
         </section>
-      )}
+  ) : null;
 
-      {/* Best season callout */}
-      {bestSeason && (bestSeason.goals + bestSeason.assists > 0) && (
+  /* Best season callout */
+  const bestSeasonNode = bestSeason && (bestSeason.goals + bestSeason.assists > 0) ? (
         <section>
           <LabelTiny className="mb-2">Best season</LabelTiny>
           <KpiTile className="team-bg-soft team-border">
@@ -597,10 +592,10 @@ function Body({
             </div>
           </KpiTile>
         </section>
-      )}
+  ) : null;
 
-      {/* Debut & last match */}
-      {(data?.debut || data?.lastMatch) && (
+  /* Debut & last match */
+  const debutNode = (data?.debut || data?.lastMatch) ? (
         <section>
           <LabelTiny className="mb-2">Debut & last match</LabelTiny>
           <div className="grid grid-cols-2 gap-2">
@@ -626,13 +621,14 @@ function Body({
             )}
           </div>
         </section>
-      )}
+  ) : null;
 
-      {/* Clutch */}
-      {data?.clutch &&
+  /* Clutch */
+  const clutchNode =
+        data?.clutch &&
         (data.clutch.lateGoals > 0 ||
           data.clutch.penalties > 0 ||
-          data.clutch.goalsInWins > 0) && (
+          data.clutch.goalsInWins > 0) ? (
           <section>
             <LabelTiny className="mb-2">Clutch</LabelTiny>
             <div className="grid grid-cols-3 gap-2">
@@ -641,12 +637,13 @@ function Body({
               <CareerTile label="Penalties" value={data.clutch.penalties} />
             </div>
           </section>
-        )}
+  ) : null;
 
-      {/* Partnerships */}
-      {data?.partnerships &&
+  /* Partnerships */
+  const partnershipsNode =
+        data?.partnerships &&
         (data.partnerships.assistedBy.length > 0 ||
-          data.partnerships.scoredFor.length > 0) && (
+          data.partnerships.scoredFor.length > 0) ? (
           <section>
             <LabelTiny className="mb-2">Partnerships</LabelTiny>
             <div className="grid grid-cols-2 gap-2">
@@ -679,19 +676,19 @@ function Body({
               )}
             </div>
           </section>
-        )}
+  ) : null;
 
-      {/* Career milestones */}
-      {milestoneItems.length > 0 && (
+  /* Career milestones */
+  const milestonesNode = milestoneItems.length > 0 ? (
         <section>
           <Label>Career milestones</Label>
           <ProfileMilestones items={milestoneItems} />
         </section>
-      )}
+  ) : null;
 
-      {/* Season-by-season — hidden entirely for manual-only players (no
-          tracked manager-save matches). */}
-      {(loading || (seasons && seasons.length > 0) || player.fallback) && (
+  /* Season-by-season — hidden entirely for manual-only players (no
+      tracked manager-save matches). */
+  const seasonTableNode = (loading || (seasons && seasons.length > 0) || player.fallback) ? (
         <section>
           <Label>Season by season</Label>
           {loading ? (
@@ -715,15 +712,61 @@ function Body({
             <SeasonTable seasons={seasonRows} />
           )}
         </section>
-      )}
+  ) : null;
 
-      {/* Transfers */}
-      {data?.transfers && data.transfers.length > 0 && (
+  /* Transfers */
+  const transfersNode = data?.transfers && data.transfers.length > 0 ? (
         <section>
           <Label>Transfers</Label>
           <ProfileTransfers transfers={data.transfers} />
         </section>
-      )}
+  ) : null;
+
+  return (
+    <div className="p-4">
+      {/* Mobile — single column in reading order. */}
+      <div className="md:hidden space-y-4">
+        {chipsNode}
+        {heroNode}
+        {statGridNode}
+        {realWorldNode}
+        {formNode}
+        {last10Node}
+        {donutNode}
+        {monthsNode}
+        {recentNode}
+        {bestSeasonNode}
+        {debutNode}
+        {clutchNode}
+        {partnershipsNode}
+        {milestonesNode}
+        {seasonTableNode}
+        {transfersNode}
+      </div>
+
+      {/* Desktop — sticky identity rail (left) + performance dashboard (right). */}
+      <div className="hidden md:grid md:grid-cols-[340px_minmax(0,1fr)] md:gap-5 md:items-start">
+        <div className="space-y-4 md:sticky md:top-2">
+          {chipsNode}
+          {heroNode}
+          {realWorldNode}
+          {bestSeasonNode}
+          {debutNode}
+          {clutchNode}
+          {partnershipsNode}
+          {transfersNode}
+          {milestonesNode}
+        </div>
+        <div className="space-y-4 min-w-0">
+          {statGridNode}
+          {formNode}
+          {last10Node}
+          {donutNode}
+          {monthsNode}
+          {recentNode}
+          {seasonTableNode}
+        </div>
+      </div>
     </div>
   );
 }
