@@ -392,6 +392,19 @@ html, body, #root {
 }
 @keyframes fmx-bar-grow { from { width: 0 !important; } }
 
+/* match-row form-meter sweep — the result pip's colour wipes in left→right on
+   mount; --sweep-delay staggers it down the list so a loading season reads
+   like a form bar charging. The letter sits above the swept fill (z-index:1). */
+.fmx-formdot { position: relative; overflow: hidden; }
+.fmx-formdot::before {
+  content: ''; position: absolute; inset: 0;
+  background: var(--fill, var(--surface-3));
+  transform: scaleX(0); transform-origin: left;
+  animation: fmx-sweep 0.45s cubic-bezier(0.2, 0.8, 0.3, 1) both;
+  animation-delay: var(--sweep-delay, 0s);
+}
+@keyframes fmx-sweep { to { transform: scaleX(1); } }
+
 /* press: scale + ripple */
 .fmx-press { position: relative; overflow: hidden; }
 .fmx-press:active { transform: scale(0.98); transition: transform 0.1s; }
@@ -461,6 +474,8 @@ html, body, #root {
   .fmx-glow-blob,
   .fmx-ambient-blob,
   [data-dir] > .fmx-screen { animation: none !important; }
+  /* Skip the sweep but keep the pip filled (not stuck at scaleX(0)). */
+  .fmx-formdot::before { animation: none !important; transform: scaleX(1) !important; }
   .fmx-press:active { transform: none; }
 }
 
