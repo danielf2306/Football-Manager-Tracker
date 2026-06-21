@@ -494,7 +494,7 @@ html[data-pitch='off'] { --pitch-op: 0; }
   background-position: center, center;
   background-repeat: no-repeat, no-repeat;
   box-shadow: 0 2px 12px rgba(0, 0, 0, 0.45);
-  animation: fmx-pitch-roll 26s linear infinite;
+  animation: fmx-pitch-roll 20s linear infinite;
 }
 /* League ball artwork — files live in public/balls/. data-ball is set on
    <html> by BallController (auto-derived from the save's league, or forced
@@ -511,6 +511,12 @@ html[data-pitch='off'] .fmx-app::after { display: none; }
 @keyframes fmx-pitch-roll {
   from { transform: translateX(0) rotate(0deg); }
   to { transform: translateX(calc(100vw + 88px)) rotate(1440deg); }
+}
+
+/* Roll the ball only on mobile widths — the size the app is actually used on.
+   Hidden from the md breakpoint (768px) up, so it never appears on tablet/desktop. */
+@media (min-width: 768px) {
+  .fmx-app::after { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
