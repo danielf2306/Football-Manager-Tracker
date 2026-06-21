@@ -1,5 +1,4 @@
 import * as React from 'react';
-import { AmbientBackground } from './motion';
 
 /* ──────────────────────────────────────────────────────────────────────────
    NavShell — the chrome that wraps every in-save screen.
@@ -56,13 +55,14 @@ export function NavShell({
   headerActions,
   children,
 }: NavShellProps) {
+  // Transparent shell — no opaque background of its own, so the root .fmx-app
+  // backdrop (themed base colour + ambient blobs + pitch lines + rolling ball)
+  // shows through the gutters on every in-save tab, exactly like the
+  // transparent SavesHome screen. Content sits on opaque cards, so readability
+  // is unaffected; the sticky header / bottom nav (z-30) and their own
+  // translucent surfaces stay above the backdrop.
   return (
-    <div className="min-h-screen flex flex-col isolate" style={{ background: 'var(--bg)', color: 'var(--ink)', fontFamily: 'var(--font-sans)' }}>
-      {/* Living backdrop, scoped to this shell's own stacking context (the
-          `isolate` above) so its z-index:-2 paints over the opaque var(--bg)
-          surface but beneath the transparent screen content — same trick the
-          landing splash uses. Header/nav (z-30) stay above it. */}
-      <AmbientBackground />
+    <div className="min-h-screen flex flex-col" style={{ color: 'var(--ink)', fontFamily: 'var(--font-sans)' }}>
       {/* Top header — sticky so it's always reachable */}
       <header
         className="sticky top-0 z-30 backdrop-blur"
