@@ -536,7 +536,7 @@ function RecordsBody({
           open={group.isOpen('legends')}
           onToggle={() => group.toggle('legends')}
         >
-          <LegendsShowcase legends={legends} onSelect={openProfile} />
+          <LegendsShowcase legends={legends} clubName={teamName} onSelect={openProfile} />
         </RecordsCategory>
       )}
 
@@ -1021,36 +1021,71 @@ function ClubRecordsList({
 
 function LegendsShowcase({
   legends,
+  clubName,
   onSelect,
 }: {
   legends: LegendItem[];
+  clubName?: string | null;
   onSelect: (name: string | null) => void;
 }) {
   const sorted = [...legends].sort((a, b) => b.goals + b.assists - (a.goals + a.assists));
   return (
-    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-      {sorted.map((l) => (
-        <button
-          key={l.name}
-          type="button"
-          onClick={() => onSelect(l.name)}
-          className="text-left rounded-xl border border-amber-500/25 bg-amber-500/[0.06] p-3 hover:border-amber-500/50 transition-colors"
-        >
-          <div className="flex items-center gap-2">
-            <span className="shrink-0 w-7 h-7 rounded-md bg-amber-500/15 text-amber-300 text-xs font-bold flex items-center justify-center tabular-nums">
-              {l.shirtNumber != null ? l.shirtNumber : '★'}
-            </span>
-            <p className="text-sm font-semibold text-[color:var(--ink)] truncate">{l.name}</p>
-          </div>
-          <p className="text-[11px] text-[color:var(--ink-2)] mt-2 tabular-nums">
-            {l.goals > 0 && <span className="team-text font-bold">{l.goals}G </span>}
-            {l.assists > 0 && <span>{l.assists}A </span>}
-            {l.apps > 0 && <span className="text-[color:var(--ink-3)]">{l.apps} apps</span>}
-          </p>
-          {l.detail && <p className="text-[10px] text-[color:var(--ink-3)] mt-1 line-clamp-2">{l.detail}</p>}
-        </button>
-      ))}
+    <div>
+      {/* Band hero */}
+      <div className="luxe hof-band scr-enter" style={{ marginBottom: 12 }}>
+        <div className="hof-eyebrow">The immortals</div>
+        <div className="hof-title">HALL OF FAME</div>
+        <div className="sub">
+          {sorted.length} {sorted.length === 1 ? 'legend' : 'legends'}
+          {clubName ? ` · ${clubName} dynasty` : ''}
+        </div>
+      </div>
+      {/* Legend medal cards */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+        {sorted.map((l, i) => (
+          <LuxeLegendCard key={l.name} p={l} tone={i === 0 ? 'gold' : (['silver', 'bronze'] as const)[(i - 1) % 2]} featured={i === 0} onSelect={onSelect} />
+        ))}
+      </div>
     </div>
+  );
+}
+
+function LuxeLegendCard({
+  p,
+  tone,
+  featured,
+  onSelect,
+}: {
+  p: LegendItem;
+  tone: 'gold' | 'silver' | 'bronze';
+  featured: boolean;
+  onSelect: (name: string | null) => void;
+  key?: React.Key;
+}) {
+  const initials = p.name.split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase();
+  return (
+    <button type="button" onClick={() => onSelect(p.name)} className={'leg leg-shine fmx-press scr-enter tone-' + tone} style={{ display: 'block', width: '100%', textAlign: 'left', marginTop: 0 }}>
+      {featured && (
+        <div style={{ position: 'absolute', top: 13, right: 14, display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 10, fontWeight: 800, letterSpacing: '.1em', textTransform: 'uppercase', color: '#f5c451' }}>
+          👑 Club icon
+        </div>
+      )}
+      <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+        <div className="leg-medal">
+          {initials}
+          <div className="leg-shirt">{p.shirtNumber != null ? p.shirtNumber : '★'}</div>
+        </div>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div className="leg-name" style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.name}</div>
+          {p.detail && <div className="leg-meta" style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.detail}</div>}
+        </div>
+      </div>
+      <div className="leg-stats">
+        <div className="leg-stat"><div className="v"><CountUp value={p.apps} /></div><div className="l">Apps</div></div>
+        <div className="leg-stat"><div className="v gold"><CountUp value={p.goals} /></div><div className="l">Goals</div></div>
+        <div className="leg-stat"><div className="v"><CountUp value={p.assists} /></div><div className="l">Assists</div></div>
+      </div>
+    </button>
   );
 }
 
