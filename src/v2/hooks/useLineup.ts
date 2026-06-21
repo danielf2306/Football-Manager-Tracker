@@ -24,15 +24,17 @@ function loadForm(): string {
   return DEFAULT_FORM;
 }
 
-/** Map a roster player onto the minimal shape the engine needs. */
-export function toXIPlayer(p: SquadPlayer): XIPlayer {
+/** Map a roster player onto the minimal shape the engine needs. The shirt
+ *  number falls back to the Hall-of-Fame-derived map (as the roster cards do)
+ *  so tokens show a number even when the players row has none. */
+export function toXIPlayer(p: SquadPlayer, shirtByName: Record<string, number> = {}): XIPlayer {
   return {
     name: p.name,
     pos: p.position,
     pos2: parseSecondary(p.secondary_positions),
     apps: p.matches_played,
     rating: p.avg_rating ?? 0,
-    shirt: p.shirt_number ?? null,
+    shirt: p.shirt_number ?? shirtByName[p.name] ?? null,
     goals: p.goals,
     assists: p.assists,
     youth: !!p.is_youth,
@@ -51,8 +53,8 @@ export type UseLineup = {
   squad: XIPlayer[];
 };
 
-export function useLineup(players: SquadPlayer[]): UseLineup {
-  const squad = React.useMemo(() => players.map(toXIPlayer), [players]);
+export function useLineup(players: SquadPlayer[], shirtByName: Record<string, number> = {}): UseLineup {
+  const squad = React.useMemo(() => players.map((p) => toXIPlayer(p, shirtByName)), [players, shirtByName]);
   const [form, setForm] = React.useState<string>(loadForm);
   const [lineup, setLineup] = React.useState<Slot[]>(() => pickXI(form, squad));
   const [picking, setPicking] = React.useState<number | null>(null);
