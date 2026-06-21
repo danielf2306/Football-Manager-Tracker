@@ -2430,7 +2430,7 @@ app.get('/api/saves/:saveId/compare-summary', async (req, res) => {
         //      seasons (the more complete source — the user can log every
         //      individual signing here).
         let total = 0;
-        let any = false;
+        let hasAny = false;
         const matchIds = allMatches.map(m => m.id);
         if (matchIds.length > 0) {
           const mph = matchIds.map(() => '?').join(',');
@@ -2442,7 +2442,7 @@ app.get('/api/saves/:saveId/compare-summary', async (req, res) => {
           `, ...matchIds) as any[];
           for (const p of playerFees) {
             const v = parseTransferFee(p.transfer_fee);
-            if (v !== null && v > 0) { total += v; any = true; }
+            if (v !== null && v > 0) { total += v; hasAny = true; }
           }
         }
         try {
@@ -2484,12 +2484,12 @@ app.get('/api/saves/:saveId/compare-summary', async (req, res) => {
           for (const t of allFees) {
             if (!isIncomingPaidTransfer(t.transfer_type)) continue;
             const v = parseTransferFee(t.fee);
-            if (v !== null && v > 0) { total += v; any = true; }
+            if (v !== null && v > 0) { total += v; hasAny = true; }
           }
         } catch (e: any) {
           console.error('[compare-summary] player_transfers total scan error:', e.message);
         }
-        management.total_spend_eur = any ? total : null;
+        management.total_spend_eur = hasAny ? total : null;
 
         // Rival managers beaten (distinct opponent_manager in won matches)
         const managers = new Set<string>();
@@ -3054,7 +3054,7 @@ app.get('/api/hall-of-fame/:teamName', async (req, res) => {
             r.nextC++;
           }
         }
-        milestones.sort((a, b) => b.value - a.value || a.date.localeCompare(b.date));
+        milestones.sort((a, b) => b.value - a.value || (a.date || '').localeCompare(b.date || ''));
         return milestones;
       })(),
     });
