@@ -47,7 +47,11 @@ export function PlayingStyleCard({
       t: poss > 55 ? 'Possession-Dominant' : poss >= 45 ? 'Balanced Build-Up' : 'Counter-Attacking',
       adv: false,
     },
-    { t: oppda <= 16 ? 'High Press' : oppda <= 24 ? 'Mid Block' : 'Low Block', adv: true },
+    // OPPDA in Football Manager runs much higher than real-world PPDA: even
+    // the most aggressive pressing sides (e.g. Liverpool) bottom out around 16
+    // in-game, vs ~6-9 in real life. Calibrate the bands to FM's scale so a
+    // value like 15 reads as the elite high press it actually is.
+    { t: oppda <= 18 ? 'High Press' : oppda <= 26 ? 'Mid Block' : 'Low Block', adv: true },
     { t: conv >= 14 ? 'Clinical' : conv >= 10 ? 'Efficient' : 'Wasteful', adv: false },
   ].filter((tag) => advanced || !tag.adv);
 
@@ -75,7 +79,8 @@ export function PlayingStyleCard({
     },
     {
       label: 'Pressing',
-      val: Math.max(0.05, 1 - oppda / 40),
+      // Normalised across FM's OPPDA range (~10 elite press → ~40 deep block).
+      val: Math.max(0.05, Math.min(1, (40 - oppda) / 30)),
       raw: `${oppda} PPDA`,
       note: 'Lower PPDA = presses higher',
       adv: true,
