@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { AmbientBackground } from './motion';
 
 /* ──────────────────────────────────────────────────────────────────────────
    NavShell — the chrome that wraps every in-save screen.
@@ -56,7 +57,12 @@ export function NavShell({
   children,
 }: NavShellProps) {
   return (
-    <div className="min-h-screen flex flex-col" style={{ background: 'var(--bg)', color: 'var(--ink)', fontFamily: 'var(--font-sans)' }}>
+    <div className="min-h-screen flex flex-col isolate" style={{ background: 'var(--bg)', color: 'var(--ink)', fontFamily: 'var(--font-sans)' }}>
+      {/* Living backdrop, scoped to this shell's own stacking context (the
+          `isolate` above) so its z-index:-2 paints over the opaque var(--bg)
+          surface but beneath the transparent screen content — same trick the
+          landing splash uses. Header/nav (z-30) stay above it. */}
+      <AmbientBackground />
       {/* Top header — sticky so it's always reachable */}
       <header
         className="sticky top-0 z-30 backdrop-blur"
