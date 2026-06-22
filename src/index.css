@@ -367,6 +367,17 @@ html, body, #root {
       color-mix(in srgb, var(--surface) calc(var(--card-op) * 1%), transparent) 0%,
       color-mix(in srgb, var(--surface) calc(var(--card-op) * 0.84%), transparent) 100%);
   --card-blur: blur(calc((100 - var(--card-op)) * 0.18px + 3px)) saturate(1.08);
+
+  /* Grass pitch backdrop tokens (consumed by .fmx-app::before). Theme-aware so
+     dark gets a deep green field and light gets the pale mint stripes from the
+     design. --pitch-grass is the field fill, --pitch-stripe the mowing band
+     colour, --pitch-line the centre-circle/halfway-line paint, --pitch-stripe-w
+     the stripe width. */
+  --pitch-grass:
+    radial-gradient(ellipse 130% 90% at 50% 40%, #155232 0%, #103f25 58%, #0a2f1a 100%);
+  --pitch-stripe: rgba(255, 255, 255, 0.045);
+  --pitch-line: rgba(255, 255, 255, 0.16);
+  --pitch-stripe-w: 56px;
 }
 
 /* The shared glass card surface, scaled live by --card-op. */
@@ -388,6 +399,14 @@ html, body, #root {
   --ink-3: #7c889c;
   --ink-4: #aab2c2;
   --fmx-shadow: 0 12px 28px -16px rgba(20, 30, 50, 0.28);
+
+  /* Light theme grass: pale mint mowing stripes on a near-white field with a
+     brighter centre, matching the design. Markings are soft grey. */
+  --pitch-grass:
+    radial-gradient(ellipse 130% 90% at 50% 40%, #f8fbf9 0%, #eaf3ee 58%, #e2ede7 100%);
+  --pitch-stripe: rgba(70, 150, 100, 0.10);
+  --pitch-line: rgba(45, 70, 80, 0.16);
+  --pitch-stripe-w: 52px;
 }
 
 /* Type helpers */
@@ -539,31 +558,25 @@ html[data-pitch='off'] { --pitch-op: 0; }
   pointer-events: none;
   opacity: var(--pitch-op, 1);
   background:
-    /* Pitch markings — centre circle + halfway line, painted in white like
-       real line paint so they read on the green below. */
+    /* Pitch markings — centre circle + halfway line. */
     radial-gradient(circle at 50% 50%,
       transparent 78px,
-      rgba(255, 255, 255, 0.14) 79px,
-      rgba(255, 255, 255, 0.14) 81px,
+      var(--pitch-line) 79px,
+      var(--pitch-line) 81px,
       transparent 82px),
     linear-gradient(to bottom,
       transparent calc(50% - 1px),
-      rgba(255, 255, 255, 0.14) calc(50% - 1px),
-      rgba(255, 255, 255, 0.14) calc(50% + 1px),
+      var(--pitch-line) calc(50% - 1px),
+      var(--pitch-line) calc(50% + 1px),
       transparent calc(50% + 1px)),
-    /* Mowing stripes — alternating vertical bands of slightly lighter grass. */
+    /* Mowing stripes — alternating vertical bands. */
     repeating-linear-gradient(to right,
-      rgba(255, 255, 255, 0) 0,
-      rgba(255, 255, 255, 0) 64px,
-      rgba(255, 255, 255, 0.028) 64px,
-      rgba(255, 255, 255, 0.028) 128px),
-    /* Grass field — a green pitch, richer in the middle, darker at top/bottom
-       so it still reads as a moody backdrop. THIS is what the glass cards let
-       show through. */
-    linear-gradient(to bottom,
-      #082c17 0%,
-      #0e4123 48%,
-      #0c3a1f 100%);
+      transparent 0,
+      transparent var(--pitch-stripe-w),
+      var(--pitch-stripe) var(--pitch-stripe-w),
+      var(--pitch-stripe) calc(var(--pitch-stripe-w) * 2)),
+    /* Grass field — the pitch fill the glass cards reveal. */
+    var(--pitch-grass);
   background-repeat: no-repeat;
   background-position: center;
   transition: opacity 0.3s ease;
