@@ -2835,15 +2835,7 @@ function SeasonTimelineSection({ matches }: { matches: MatchForRivals[] }) {
       .filter((m) => m.match_date)
       .sort((a, b) => (a.match_date ?? '').localeCompare(b.match_date ?? ''));
   }, [matches]);
-  if (ordered.length < 2) {
-    return (
-      <KpiTile className="text-center">
-        <p className="text-xs text-[color:var(--ink-3)]">
-          Add at least two dated matches to draw the timeline.
-        </p>
-      </KpiTile>
-    );
-  }
+  if (ordered.length < 2) return null;
   type Point = { x: number; pts: number; gd: number };
   let pts = 0;
   let gd = 0;
@@ -3167,15 +3159,7 @@ function HalfSeasonComparisonSection({ matches }: { matches: MatchForRivals[] })
         .sort((a, b) => (a.match_date ?? '').localeCompare(b.match_date ?? '')),
     [matches],
   );
-  if (ordered.length < 4) {
-    return (
-      <KpiTile className="text-center">
-        <p className="text-xs text-[color:var(--ink-3)]">
-          At least 4 dated matches required for the split.
-        </p>
-      </KpiTile>
-    );
-  }
+  if (ordered.length < 4) return null;
   const mid = Math.floor(ordered.length / 2);
   const aRows = ordered.slice(0, mid);
   const bRows = ordered.slice(mid);
