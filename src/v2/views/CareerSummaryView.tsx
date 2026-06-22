@@ -22,7 +22,7 @@ import {
 } from './TransferLedgerSheet';
 import { usePreferences } from '../hooks/PreferencesProvider';
 import { PlayingStyleCard } from '../components/PlayingStyleCard';
-import { Spark, Pill, SectionCard, MiniLine, Tiles, RankBars, WDLBar } from '../components/StatsKit';
+import { Spark, Pill, SectionCard, MiniLine, Tiles, RankBars, WDLBar, Crest } from '../components/StatsKit';
 import {
   StatsShell,
   VerdictHero,
@@ -279,7 +279,13 @@ const CAREER_CATEGORIES: ReadonlyArray<{ id: CareerCatId; label: string; emoji: 
 // Categories whose cards have been re-skinned into the StatsKit grid. Re-skinned
 // categories render in the multi-column sec-grid; the rest keep the single-column
 // stack until their turn. Grows category-by-category.
-const CAREER_RESKINNED = new Set<string>(['trajectoryCat', 'styleCat', 'legendsCat', 'honoursCat', 'streaksCat']);
+const CAREER_RESKINNED = new Set<string>(['trajectoryCat', 'styleCat', 'legendsCat', 'honoursCat', 'streaksCat', 'rivalsCat']);
+
+/** A club's brand-ish colour for crests, from the shared clubAccent map. */
+function oppColor(name: string): string {
+  const { h, s } = clubAccent(name);
+  return `hsl(${h} ${s} 55%)`;
+}
 
 /** Compact money formatter for transfer figures (e.g. 12_500_000 → "£12.5M"). */
 function fmtMoney(n: number): string {
@@ -1159,42 +1165,25 @@ function CareerBogeyTeamsSection({
   rows: RivalRow[];
   onSelectTeam?: (name: string) => void;
 }) {
-  const sorted = [...rows].sort((a, b) => a.win_rate - b.win_rate || b.played - a.played).slice(0, 8);
+  const sorted = [...rows].sort((a, b) => a.win_rate - b.win_rate || b.played - a.played).slice(0, 4);
   if (sorted.length === 0) return null;
   return (
-    <section>
-      <div className="flex items-baseline justify-between mb-2">
-        <LabelTiny>Bogey teams</LabelTiny>
-        <p className="text-[10px] text-[color:var(--ink-3)]">lowest win rate</p>
+    <SectionCard title="Bogey teams" meta="lowest win rate">
+      <div className="rank">
+        {sorted.map((r) => (
+          <div className="rank-row" key={r.opponent} style={{ alignItems: 'center' }}>
+            <Crest name={r.opponent} size={28} color={oppColor(r.opponent)} />
+            <div className="rank-mid">
+              <div className="rank-top">
+                <button type="button" className="rank-name text-left hover:underline" disabled={!onSelectTeam} onClick={() => onSelectTeam?.(r.opponent)}>{r.opponent}</button>
+                <b className="fmx-num" style={{ color: 'var(--neg)' }}>{r.win_rate.toFixed(0)}%</b>
+              </div>
+              <div className="rank-sub">{r.wins}-{r.draws}-{r.losses} in {r.played}</div>
+            </div>
+          </div>
+        ))}
       </div>
-      <KpiTile noPadding className="overflow-hidden">
-        <ul className="divide-y divide-[color:var(--line-soft)]">
-          {sorted.map((r) => (
-            <li key={r.opponent}>
-              <button
-                type="button"
-                disabled={!onSelectTeam}
-                onClick={() => onSelectTeam?.(r.opponent)}
-                className="w-full flex items-center justify-between gap-3 px-3 py-2.5 text-left hover:bg-white/[0.02] transition-colors disabled:cursor-default"
-              >
-                <div className="min-w-0">
-                  <p
-                    className="fmx-club-name text-sm font-semibold truncate"
-                    style={{ ['--club-h' as never]: clubAccent(r.opponent).h, ['--club-s' as never]: clubAccent(r.opponent).s }}
-                  >
-                    {r.opponent}
-                  </p>
-                  <p className="text-[10px] text-[color:var(--ink-3)] tabular-nums">
-                    {r.wins}-{r.draws}-{r.losses} in {r.played}
-                  </p>
-                </div>
-                <span className="text-sm font-bold tabular-nums text-[color:var(--neg)] shrink-0">{r.win_rate.toFixed(0)}%</span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      </KpiTile>
-    </section>
+    </SectionCard>
   );
 }
 
@@ -1888,92 +1877,44 @@ function RivalsSection({
   onSelectTeam?: (teamName: string) => void;
 }) {
   const [showAll, setShowAll] = React.useState(false);
-  const visible = showAll ? rows : rows.slice(0, 5);
+  const visible = showAll ? rows : rows.slice(0, 6);
+  if (rows.length === 0) return null;
   return (
-    <section>
-      <div className="flex items-baseline justify-between mb-2">
-        <LabelTiny>Rival teams</LabelTiny>
-        <p className="text-[10px] text-[color:var(--ink-3)]">min 3 matches</p>
+    <SectionCard title="Rival teams" meta="this save" span>
+      <div style={{ display: 'flex', flexDirection: 'column' }}>
+        {visible.map((r, i) => {
+          const inner = (
+            <>
+              <Crest name={r.opponent} size={30} color={oppColor(r.opponent)} />
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div className="truncate" style={{ fontWeight: 700, fontSize: 12.5 }}>{r.opponent}</div>
+                <div style={{ marginTop: 5 }}><WDLBar w={r.wins} d={r.draws} l={r.losses} height={5} /></div>
+              </div>
+              <span className="exp fmx-num" style={{ fontWeight: 800, fontSize: 13.5, color: 'var(--accent)' }}>{r.win_rate}%</span>
+            </>
+          );
+          const style: React.CSSProperties = {
+            display: 'flex', alignItems: 'center', gap: 11, padding: '9px 0', width: '100%', textAlign: 'left',
+            borderBottom: i < visible.length - 1 ? '1px solid var(--line-soft)' : 'none',
+          };
+          return onSelectTeam ? (
+            <button key={r.opponent} type="button" onClick={() => onSelectTeam(r.opponent)} className="fmx-press" style={style} title={`Open ${r.opponent}`}>{inner}</button>
+          ) : (
+            <div key={r.opponent} style={style}>{inner}</div>
+          );
+        })}
       </div>
-      <KpiTile noPadding className="overflow-hidden">
-        <ul className="divide-y divide-[color:var(--line)]">
-          {visible.map((r, i) => (
-            <RivalItem
-              key={r.opponent}
-              rank={i + 1}
-              row={r}
-              onSelect={onSelectTeam}
-            />
-          ))}
-        </ul>
-        {total > 5 && (
-          <button
-            type="button"
-            onClick={() => setShowAll((v) => !v)}
-            className="w-full px-3 py-2.5 border-t border-[color:var(--line)] text-[10px] uppercase tracking-widest font-semibold text-[color:var(--ink-3)] hover:text-[color:var(--ink)]"
-          >
-            {showAll ? 'Show top 5 only' : `View all ${total} rivals ▾`}
-          </button>
-        )}
-      </KpiTile>
-    </section>
-  );
-}
-
-function RivalItem({
-  rank,
-  row,
-  onSelect,
-}: {
-  rank: number;
-  row: RivalRow;
-  onSelect?: (teamName: string) => void;
-  key?: React.Key;
-}) {
-  const accent = clubAccent(row.opponent);
-  const inner = (
-    <>
-      <div className="flex items-baseline gap-2">
-        <span className="text-[11px] font-bold tabular-nums text-[color:var(--ink-3)] w-5 text-right">
-          {rank}.
-        </span>
-        <p
-          className="fmx-club-name flex-1 text-sm font-bold truncate"
-          style={{ ['--club-h' as never]: accent.h, ['--club-s' as never]: accent.s }}
-        >
-          {row.opponent}
-        </p>
-        <span className="text-sm font-bold tabular-nums team-text">
-          {row.win_rate}%
-        </span>
-      </div>
-      <p className="text-[10px] text-[color:var(--ink-3)] mt-0.5 ml-7 tabular-nums">
-        {row.points}P · {row.seasons} {row.seasons === 1 ? 'season' : 'seasons'} ·{' '}
-        <span className="team-text">{row.wins}W</span> {row.draws}D{' '}
-        <span className="text-[color:var(--neg)]">{row.losses}L</span>
-      </p>
-      {row.current_win_streak >= 2 && (
-        <span className="ml-7 mt-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/30 text-[10px] text-emerald-300 font-bold">
-          ▲ {row.current_win_streak} in a row
-        </span>
-      )}
-    </>
-  );
-  if (onSelect) {
-    return (
-      <li>
+      {total > 6 && (
         <button
           type="button"
-          onClick={() => onSelect(row.opponent)}
-          className="w-full text-left px-3 py-2.5 hover:bg-white/[0.02] transition-colors"
-          title={`Open ${row.opponent}`}
+          onClick={() => setShowAll((v) => !v)}
+          className="mt-2 text-[10px] uppercase tracking-widest font-semibold text-[color:var(--ink-3)] hover:text-[color:var(--ink)]"
         >
-          {inner}
+          {showAll ? 'Show top 6 only' : `View all ${total} rivals ▾`}
         </button>
-      </li>
-    );
-  }
-  return <li className="px-3 py-2.5">{inner}</li>;
+      )}
+    </SectionCard>
+  );
 }
 
 /* ─── Clutch players (Wave 5) ────────────────────────────────────────── */
@@ -2062,85 +2003,48 @@ function StadiumsSection({
   const visible = showAll ? sorted : sorted.slice(0, 5);
 
   return (
-    <section>
-      <div className="flex items-baseline justify-between mb-2">
-        <LabelTiny>Stadium records</LabelTiny>
-        <p className="text-[10px] text-[color:var(--ink-3)]">
-          {data.all.length} {data.all.length === 1 ? 'stadium' : 'stadiums'}
-        </p>
-      </div>
-      {data.featured && (
-        <StadiumFeatured row={data.featured} onSelect={onSelectStadium} />
-      )}
+    <SectionCard title="Stadium records" meta={`${data.all.length} ${data.all.length === 1 ? 'ground' : 'grounds'}`} span>
+      {data.featured && <StadiumFeatured row={data.featured} onSelect={onSelectStadium} />}
       <div className="flex gap-1.5 mt-2 mb-2 overflow-x-auto">
         {(['played', 'win_rate', 'wins', 'losses'] as const).map((s) => (
           <StadiumSortChip
             key={s}
-            label={
-              s === 'played'
-                ? 'Played'
-                : s === 'win_rate'
-                  ? 'Win %'
-                  : s === 'wins'
-                    ? 'Wins'
-                    : 'Losses'
-            }
+            label={s === 'played' ? 'Played' : s === 'win_rate' ? 'Win %' : s === 'wins' ? 'Wins' : 'Losses'}
             active={sort === s}
             onClick={() => setSort(s)}
           />
         ))}
       </div>
-      <KpiTile noPadding className="overflow-hidden">
-        <ul className="divide-y divide-[color:var(--line)]">
-          {visible.map((row) => {
-            const inner = (
-              <>
-                <div className="flex items-baseline gap-2">
-                  <p className="flex-1 text-sm font-bold text-[color:var(--ink)] truncate">
-                    {row.stadium}
-                  </p>
-                  <span className="text-sm font-bold tabular-nums team-text">
-                    {row.win_rate.toFixed(1)}%
-                  </span>
-                </div>
-                <p className="text-[10px] text-[color:var(--ink-3)] mt-0.5 tabular-nums">
-                  <span className="text-[color:var(--ink-2)]">{row.played}P</span> ·{' '}
-                  <span className="team-text">{row.wins}W</span> {row.draws}D{' '}
-                  <span className="text-[color:var(--neg)]">{row.losses}L</span> ·{' '}
-                  {row.goals_for}–{row.goals_against}
-                </p>
-              </>
-            );
-            return onSelectStadium ? (
-              <li key={row.stadium}>
-                <button
-                  type="button"
-                  onClick={() => onSelectStadium(row.stadium)}
-                  className="w-full text-left px-3 py-2.5 hover:bg-white/[0.02] transition-colors"
-                >
-                  {inner}
-                </button>
-              </li>
-            ) : (
-              <li key={row.stadium} className="px-3 py-2.5">
-                {inner}
-              </li>
-            );
-          })}
-        </ul>
-        {sorted.length > 5 && (
-          <button
-            type="button"
-            onClick={() => setShowAll((v) => !v)}
-            className="w-full px-3 py-2.5 border-t border-[color:var(--line)] text-[10px] uppercase tracking-widest font-semibold text-[color:var(--ink-3)] hover:text-[color:var(--ink)]"
-          >
-            {showAll
-              ? 'Show top 5 only'
-              : `View all ${sorted.length} stadiums ▾`}
-          </button>
-        )}
-      </KpiTile>
-    </section>
+      <div style={{ display: 'flex', flexDirection: 'column' }}>
+        {visible.map((row, i) => {
+          const inner = (
+            <>
+              <span className="truncate" style={{ fontSize: 12, fontWeight: 600, flex: 1 }}>{row.stadium}</span>
+              <span className="fmx-num" style={{ fontSize: 11, color: 'var(--ink-3)', marginLeft: 10 }}>{row.played}P</span>
+              <span className="fmx-num" style={{ fontSize: 12, fontWeight: 800, marginLeft: 12, color: row.win_rate >= 60 ? 'var(--pos)' : 'var(--ink-2)', minWidth: 44, textAlign: 'right' }}>{row.win_rate.toFixed(0)}%</span>
+            </>
+          );
+          const style: React.CSSProperties = {
+            display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '8px 0', width: '100%', textAlign: 'left',
+            borderBottom: i < visible.length - 1 ? '1px solid var(--line-soft)' : 'none',
+          };
+          return onSelectStadium ? (
+            <button key={row.stadium} type="button" onClick={() => onSelectStadium(row.stadium)} className="fmx-press" style={style}>{inner}</button>
+          ) : (
+            <div key={row.stadium} style={style}>{inner}</div>
+          );
+        })}
+      </div>
+      {sorted.length > 5 && (
+        <button
+          type="button"
+          onClick={() => setShowAll((v) => !v)}
+          className="mt-2 text-[10px] uppercase tracking-widest font-semibold text-[color:var(--ink-3)] hover:text-[color:var(--ink)]"
+        >
+          {showAll ? 'Show top 5 only' : `View all ${sorted.length} stadiums ▾`}
+        </button>
+      )}
+    </SectionCard>
   );
 }
 
