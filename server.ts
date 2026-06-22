@@ -838,9 +838,9 @@ app.post('/api/saves/import', async (req, res) => {
           const nSnapId = snapshotIdMap[entry.snapshot_id];
           if (!nSnapId) return null;
           return [nSnapId, entry.position, entry.team_name, entry.matches_played||0, entry.wins||0, entry.draws||0, entry.losses||0,
-            entry.goals_for||0, entry.goals_against||0, entry.goal_difference||0, entry.points||0, entry.info_marker||null, entry.is_user_team||0];
+            entry.goals_for||0, entry.goals_against||0, entry.goal_difference||0, entry.points||0, entry.info_marker||null];
         }).filter(Boolean) as any[][];
-      await batchInsert(lteRows, 'INSERT INTO league_table_entries (snapshot_id, position, team_name, matches_played, wins, draws, losses, goals_for, goals_against, goal_difference, points, info_marker, is_user_team)', 13);
+      await batchInsert(lteRows, 'INSERT INTO league_table_entries (snapshot_id, position, team_name, matches_played, wins, draws, losses, goals_for, goals_against, goal_difference, points, info_marker)', 12);
 
       // team_historical_placements — batched
       const thpRows = (data.team_historical_placements || [])
@@ -2303,8 +2303,8 @@ app.get('/api/saves/:saveId/compare-summary', async (req, res) => {
 
         // Longest win streak (league only, sorted by date)
         const sorted = [...leagueMatches].sort((a, b) => {
-          const da = a.match_date || ''; const db = b.match_date || '';
-          if (da !== db) return da.localeCompare(db);
+          const da = a.match_date || ''; const db2 = b.match_date || '';
+          if (da !== db2) return da.localeCompare(db2);
           return a.id - b.id;
         });
         let cur = 0, best = 0;
@@ -4499,6 +4499,25 @@ app.get('/api/seasons/:id/stats', async (req, res) => {
     goalTimingDetails[period].push(detail);
   });
 
+  // Determine this season's league competition for league-specific streaks.
+  // Prefer the explicit league_name on the season; fall back to the most-played
+  // league competition in the match data.
+  let seasonLeagueComp: string | null = null;
+  try {
+    const seasonRow = await db.get('SELECT league_name FROM seasons WHERE id = ?', seasonId) as any;
+    if (seasonRow?.league_name && (LEAGUE_FORMATS as any)[seasonRow.league_name]) {
+      seasonLeagueComp = seasonRow.league_name;
+    }
+  } catch (_) {}
+  if (!seasonLeagueComp) {
+    const compCounts: Record<string, number> = {};
+    allMatches.forEach((m: any) => {
+      if ((LEAGUE_FORMATS as any)[m.competition]) compCounts[m.competition] = (compCounts[m.competition] || 0) + 1;
+    });
+    const top = Object.entries(compCounts).sort((a, b) => b[1] - a[1])[0];
+    if (top) seasonLeagueComp = top[0];
+  }
+
   // Calculate per-season streaks (within this season only).
   // Cross-season streaks are computed separately on the all-seasons home page.
   let overallWinStreak = 0, currentOverallWinStreak = 0;
@@ -4522,7 +4541,7 @@ app.get('/api/seasons/:id/stats', async (req, res) => {
       currentOverallWinStreak = 0;
       currentOverallWinStreakMatches = [];
     }
-    if (m.competition === "Ligat Ha'Al") {
+    if (seasonLeagueComp && m.competition === seasonLeagueComp) {
       if (m.goals_for > m.goals_against) {
         currentLeagueWinStreak++;
         currentLeagueWinStreakMatches.push(matchInfo);
@@ -4782,7 +4801,7 @@ app.get('/api/seasons/:id/stats', async (req, res) => {
       bestOverallWinStreak: overallWinStreak,
       bestOverallWinStreakMatches: (() => { let best: any[] = [], curr: any[] = []; allMatches.forEach((m: any) => { if (m.goals_for > m.goals_against) { curr.push({ id: m.id, opponent: m.opponent, match_date: m.match_date, competition: m.competition, goals_for: m.goals_for, goals_against: m.goals_against }); if (curr.length > best.length) best = [...curr]; } else curr = []; }); return best; })(),
       bestLeagueWinStreak: leagueWinStreak,
-      bestLeagueWinStreakMatches: (() => { let best: any[] = [], curr: any[] = []; allMatches.filter((m: any) => m.competition === "Ligat Ha'Al").forEach((m: any) => { if (m.goals_for > m.goals_against) { curr.push({ id: m.id, opponent: m.opponent, match_date: m.match_date, competition: m.competition, goals_for: m.goals_for, goals_against: m.goals_against }); if (curr.length > best.length) best = [...curr]; } else curr = []; }); return best; })(),
+      bestLeagueWinStreakMatches: (() => { if (!seasonLeagueComp) return []; let best: any[] = [], curr: any[] = []; allMatches.filter((m: any) => m.competition === seasonLeagueComp).forEach((m: any) => { if (m.goals_for > m.goals_against) { curr.push({ id: m.id, opponent: m.opponent, match_date: m.match_date, competition: m.competition, goals_for: m.goals_for, goals_against: m.goals_against }); if (curr.length > best.length) best = [...curr]; } else curr = []; }); return best; })(),
       bestCleanSheetStreak: cleanSheetStreak,
       bestCleanSheetStreakMatches: (() => { let best: any[] = [], curr: any[] = []; allMatches.forEach((m: any) => { if (m.goals_against === 0) { curr.push({ id: m.id, opponent: m.opponent, match_date: m.match_date, competition: m.competition, goals_for: m.goals_for, goals_against: m.goals_against }); if (curr.length > best.length) best = [...curr]; } else curr = []; }); return best; })(),
       // Current unbeaten & scoring streaks
