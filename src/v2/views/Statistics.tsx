@@ -349,7 +349,11 @@ type CatMeta = { id: StatCategoryId; label: string; emoji: string; count: number
 // Categories whose section cards have been re-skinned into the StatsKit grid.
 // Re-skinned categories render in the responsive `sec-grid`; the rest keep the
 // single-column stack until their turn. Grows category-by-category.
-const RESKINNED_CATEGORIES = new Set<StatCategoryId>(['analysisCat', 'playingStyleCat', 'playersCat', 'playersFormCat', 'leagueAnalysisCat', 'streaksCat', 'projectionsCat', 'lineupCat', 'rivalsCat']);
+// All ten categories now render in the redesigned StatsKit grid.
+const RESKINNED_CATEGORIES = new Set<StatCategoryId>([
+  'analysisCat', 'playingStyleCat', 'playersCat', 'playersFormCat', 'leagueAnalysisCat',
+  'streaksCat', 'projectionsCat', 'lineupCat', 'rivalsCat', 'stadiumsCat',
+]);
 
 export function Statistics({
   teamStats,
@@ -604,14 +608,15 @@ export function Statistics({
       matches && aggregateRivals(matches).some((r) => r.matches >= 2) ? <BogeyTeamsSection matches={matches} /> : null,
     stadiums: () =>
       stadiumStats && stadiumStats.length > 0 ? (
-        <SectionBlock title="Stadiums" meta={`${stadiumStats.length} visited`}>
+        // Kept as the full interactive stadiums table, framed in a SectionCard.
+        <SectionCard title="Stadiums" meta={`${stadiumStats.length} visited`} span>
           <StadiumsSection
             stadiums={stadiumStats}
             fortress={fortress ?? null}
             mostGoalsStadium={mostGoalsStadium ?? null}
             mostCSStadium={mostCSStadium ?? null}
           />
-        </SectionBlock>
+        </SectionCard>
       ) : null,
   };
 
@@ -1219,26 +1224,6 @@ function TacticalDnaSection({ teamStats }: { teamStats: StatisticsTeam }) {
       )}
       <HBars rows={bars} />
     </SectionCard>
-  );
-}
-
-function SectionBlock({
-  title,
-  meta,
-  children,
-}: {
-  title: React.ReactNode;
-  meta?: React.ReactNode;
-  children: React.ReactNode;
-}) {
-  return (
-    <section>
-      <div className="flex items-center gap-2 mb-2">
-        <LabelTiny>{title}</LabelTiny>
-        {meta && <span className="text-[10px] text-[color:var(--ink-3)]">{meta}</span>}
-      </div>
-      {children}
-    </section>
   );
 }
 
