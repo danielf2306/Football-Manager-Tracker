@@ -597,7 +597,7 @@ const MACCABI_HAIFA_LEGEND_PROFILES: { name: string; position: string; shirt: nu
 ];
 
 // Top 10 leagues clubs seed data
-const KNOWN_CLUBS_SEED: { name: string; league: string; country: string }[] = [
+export const KNOWN_CLUBS_SEED: { name: string; league: string; country: string }[] = [
   // Premier League (England)
   ...['Arsenal', 'Aston Villa', 'Bournemouth', 'Brentford', 'Brighton', 'Chelsea', 'Crystal Palace', 'Everton', 'Fulham', 'Ipswich Town', 'Leicester City', 'Liverpool', 'Manchester City', 'Manchester United', 'Newcastle United', 'Nottingham Forest', 'Southampton', 'Tottenham', 'West Ham', 'Wolverhampton'].map(n => ({ name: n, league: 'Premier League', country: 'England' })),
   // Championship (England — 2025/26)
