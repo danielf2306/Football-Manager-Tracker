@@ -21,7 +21,37 @@ import compression from 'compression';
 import { fileURLToPath } from 'url';
 import path from 'path';
 import fs from 'fs';
-import { initDb, initPgDb, normalizeClubName, type Db } from './src/db.ts';
+import { initDb, initPgDb, normalizeClubName, KNOWN_CLUBS_SEED, type Db } from './src/db.ts';
+import { canonicalClubName, setCanonicalClubs } from './src/clubNames.ts';
+
+/** Canonical opponent name: existing curated/Hebrew map first, then the
+ *  normalised OCR-variant canonicaliser. Used at ingest, in rivals aggregation
+ *  and by the startup canonicalisation pass. */
+function canonOpp(name: string | null | undefined): string {
+  return canonicalClubName(normalizeClubName(name));
+}
+
+/** One-time-per-boot pass: snap existing match opponent names to their canonical
+ *  form so OCR variants of the same club stop splitting across rivals / H2H.
+ *  Idempotent (canonOpp(canonical) === canonical), so it's safe every startup. */
+async function migrateOpponentNames(database: Db): Promise<void> {
+  try {
+    const rows = (await database.all(
+      'SELECT DISTINCT opponent FROM matches WHERE opponent IS NOT NULL',
+    )) as { opponent: string }[];
+    let changed = 0;
+    for (const { opponent } of rows) {
+      const canon = canonOpp(opponent);
+      if (canon && canon !== opponent) {
+        await database.run('UPDATE matches SET opponent = ? WHERE opponent = ?', canon, opponent);
+        changed += 1;
+      }
+    }
+    if (changed > 0) startupLog(`[startup] Canonicalised ${changed} opponent name variant(s)`);
+  } catch (err: any) {
+    console.error('[startup] opponent canonicalisation failed:', err?.message);
+  }
+}
 import { ALL_KNOWN_COMPETITIONS, LEAGUE_FORMATS, EUROPEAN_COMPETITIONS } from './src/leagues.ts';
 
 // Startup logger: writes critical startup events to a file Electron can read
@@ -1652,9 +1682,14 @@ app.get('/api/saves/:saveId/career-records', async (req, res) => {
     const matchesByOpponent = new Map<string, any[]>();
     for (const m of matches) {
       if (!m.opponent) continue;
-      const list = matchesByOpponent.get(m.opponent) ?? [];
+      // Group by canonical name so OCR variants of the same club merge into one
+      // rival (defensive — ingest + the startup pass already canonicalise stored
+      // names, but this protects any row written before the canonicaliser ran).
+      const key = canonOpp(m.opponent);
+      if (!key) continue;
+      const list = matchesByOpponent.get(key) ?? [];
       list.push(m);
-      matchesByOpponent.set(m.opponent, list);
+      matchesByOpponent.set(key, list);
     }
     for (const [opponent, list] of matchesByOpponent.entries()) {
       const row: RivalRow = {
@@ -4888,7 +4923,7 @@ app.put('/api/matches/:id', async (req, res) => {
             crosses_total = ?, clear_cut_chances = ?, pass_accuracy = ?, woodwork = ?, final_third_passes = ?, offsides = ?,
             own_goals = ?, venue = ?, opponent_manager = ?, opponent_formation = ?, stadium = ?
         WHERE id = ?
-      `, opponent, competition, match_date, Number(goals_for) || 0, Number(goals_against) || 0,
+      `, canonOpp(opponent) || 'Unknown', competition, match_date, Number(goals_for) || 0, Number(goals_against) || 0,
         Number(possession) || 0, Number(xg) || 0, Number(oppda) || 0, Number(shot_conversion) || 0,
         Number(shots_on_target) || 0, Number(total_shots) || 0,
         Math.max(Number(penalties_won) || 0, Number(penalties_scored) || 0), Number(penalties_scored) || 0, Number(corners) || 0, Number(fouls) || 0,
@@ -6193,6 +6228,7 @@ app.post('/api/upload-stats', async (req, res) => {
         }
 
         data.stadium = normalizeStadium(data.stadium);
+        data.opponent = canonOpp(data.opponent) || 'Unknown';
 
         // Count own goals from goal_events
         const ownGoalsCount = (data.goal_events && Array.isArray(data.goal_events))
@@ -10080,6 +10116,12 @@ async function startServer() {
   startupLog('[startup] Initializing database...');
   db = await initDb();
   startupLog('[startup] Database initialized successfully');
+
+  // Seed the club-name canonicaliser from the known-clubs list, then snap any
+  // existing opponent-name variants to their canonical form (fixes rivals/H2H
+  // splitting the same club across OCR spellings).
+  setCanonicalClubs(KNOWN_CLUBS_SEED.map((c) => c.name));
+  await migrateOpponentNames(db);
 
   // Keep-alive: ping the DB every 3 minutes so Neon never scales to zero
   if (process.env.DATABASE_URL) {
