@@ -348,7 +348,7 @@ type CatMeta = { id: StatCategoryId; label: string; emoji: string; count: number
 // Categories whose section cards have been re-skinned into the StatsKit grid.
 // Re-skinned categories render in the responsive `sec-grid`; the rest keep the
 // single-column stack until their turn. Grows category-by-category.
-const RESKINNED_CATEGORIES = new Set<StatCategoryId>(['analysisCat', 'playingStyleCat', 'playersCat', 'playersFormCat', 'leagueAnalysisCat', 'streaksCat', 'projectionsCat']);
+const RESKINNED_CATEGORIES = new Set<StatCategoryId>(['analysisCat', 'playingStyleCat', 'playersCat', 'playersFormCat', 'leagueAnalysisCat', 'streaksCat', 'projectionsCat', 'lineupCat']);
 
 export function Statistics({
   teamStats,
@@ -420,14 +420,7 @@ export function Statistics({
       ) : null;
     },
     goalsByPosition: () =>
-      players && players.some((p) => p.goals > 0) ? (
-        <SectionBlock
-          title="Goals by position"
-          meta={`${players.reduce((s, p) => s + p.goals, 0)} scored`}
-        >
-          <GoalsByPositionSection players={players} />
-        </SectionBlock>
-      ) : null,
+      players && players.some((p) => p.goals > 0) ? <GoalsByPositionSection players={players} /> : null,
     timing: () =>
       goalTiming && goalsTotal > 0 ? <GoalTimingChart timing={goalTiming} /> : null,
     attack: () => <AttackPanel teamStats={teamStats} />,
@@ -587,32 +580,18 @@ export function Statistics({
         </SectionBlock>
       ) : null,
     partnerships: () =>
-      matchesWithGoals && matchesWithGoals.length > 0 ? (
-        <SectionBlock title="Goal partnerships">
-          <GoalPartnershipsSection
-            matches={matchesWithGoals}
-            shirtByName={shirtByName}
-          />
-        </SectionBlock>
+      matchesWithGoals && matchesWithGoals.some((m) => (m.goal_events ?? []).some((g) => g.assist_player_name)) ? (
+        // Kept as the full partnerships component, framed in a SectionCard.
+        <SectionCard title="Goal partnerships" meta="assist → goal" span>
+          <GoalPartnershipsSection matches={matchesWithGoals} shirtByName={shirtByName} />
+        </SectionCard>
       ) : null,
     squadUsage: () =>
-      players && players.length > 0 ? (
-        <SectionBlock title="Squad usage" meta="appearances by zone">
-          <SquadUsageSection players={players} />
-        </SectionBlock>
-      ) : null,
+      players && players.some((p) => (p.matches_played ?? 0) > 0) ? <SquadUsageSection players={players} /> : null,
     lineupCore: () =>
-      players && players.some((p) => (p.matches_played ?? 0) > 0) ? (
-        <SectionBlock title="Lineup core" meta="the regulars">
-          <LineupCoreSection players={players} />
-        </SectionBlock>
-      ) : null,
+      players && players.some((p) => (p.matches_played ?? 0) > 0) ? <LineupCoreSection players={players} /> : null,
     topCreators: () =>
-      players && players.some((p) => (p.assists ?? 0) > 0) ? (
-        <SectionBlock title="Top creators" meta="assist leaders">
-          <TopCreatorsSection players={players} />
-        </SectionBlock>
-      ) : null,
+      players && players.some((p) => (p.assists ?? 0) > 0) ? <TopCreatorsSection players={players} /> : null,
     rivals: () =>
       matches && matches.length > 0 ? (
         <SectionBlock title="Rivals" meta={`${countOpponents(matches)} faced`}>
@@ -2701,51 +2680,39 @@ function SquadUsageSection({ players }: { players: PlayerForPosition[] }) {
     const e = agg.get(z);
     if (e) { e.apps += p.matches_played ?? 0; e.count += 1; }
   }
-  const rows = zones.map((z) => ({ z, ...agg.get(z)! })).filter((r) => r.count > 0);
+  const zoneColor: Record<string, string> = { Defence: 'var(--sky)', Midfield: 'var(--accent)', Attack: 'var(--gold)', Goalkeeper: 'var(--ink-3)' };
+  const order = ['Defence', 'Midfield', 'Attack', 'Goalkeeper'];
+  const rows = order.map((z) => ({ z, ...agg.get(z)! })).filter((r) => r.count > 0);
   if (rows.length === 0) return null;
-  const max = Math.max(1, ...rows.map((r) => r.apps));
+  const total = rows.reduce((s, r) => s + r.apps, 0) || 1;
   return (
-    <KpiTile>
-      <ul className="space-y-2.5">
-        {rows.map((r) => (
-          <li key={r.z}>
-            <div className="flex items-center justify-between mb-1 text-[11px]">
-              <span className="text-[color:var(--ink-2)]">{r.z}</span>
-              <span className="text-[color:var(--ink-3)] tabular-nums">{r.count} players · {r.apps} apps</span>
-            </div>
-            <div className="h-1.5 bg-white/[0.04] rounded-full overflow-hidden">
-              <div className="h-full team-bg rounded-full" style={{ width: `${(r.apps / max) * 100}%` }} />
-            </div>
-          </li>
-        ))}
-      </ul>
-    </KpiTile>
+    <SectionCard title="Squad usage" meta="apps by zone">
+      <HBars
+        lw={64}
+        rows={rows.map((r) => ({ label: r.z, pct: (r.apps / total) * 100, value: r.apps, color: zoneColor[r.z] }))}
+      />
+    </SectionCard>
   );
 }
 
 function LineupCoreSection({ players }: { players: PlayerForPosition[] }) {
   const rows = [...players]
-    .map((p) => ({ name: p.name, pos: p.position, apps: p.matches_played ?? 0 }))
+    .map((p) => ({ name: p.name, pos: p.position, apps: p.matches_played ?? 0, rating: p.avg_rating ?? null }))
     .filter((p) => p.apps > 0)
     .sort((a, b) => b.apps - a.apps)
     .slice(0, 11);
   if (rows.length === 0) return null;
-  const max = rows[0].apps;
   return (
-    <KpiTile noPadding className="overflow-hidden">
-      <ul className="divide-y divide-[#1f2030]">
-        {rows.map((p) => (
-          <li key={p.name} className="grid grid-cols-[1fr_auto] items-center gap-3 px-3 py-2">
-            <div className="min-w-0">
-              <p className="text-sm text-[color:var(--ink)] font-semibold truncate">{p.name} <span className="text-[10px] text-[color:var(--ink-3)]">{p.pos ?? ''}</span></p>
-              <div className="mt-1 h-1 bg-white/[0.04] rounded-full overflow-hidden"><div className="h-full team-bg rounded-full" style={{ width: `${(p.apps / max) * 100}%` }} /></div>
-            </div>
-            <span className="text-sm font-bold tabular-nums text-[color:var(--ink)]">{p.apps}</span>
-          </li>
-        ))}
-      </ul>
-      <p className="px-3 py-2 text-[10px] text-[color:var(--ink-3)] border-t border-[#1f2030]">The regulars — most appearances this season.</p>
-    </KpiTile>
+    <SectionCard title="Lineup core" meta="the regulars" span>
+      <RankBars
+        unit=" apps"
+        rows={rows.map((p) => ({
+          name: p.name,
+          value: p.apps,
+          sub: `${p.pos ?? ''}${p.rating != null ? `${p.pos ? ' · ' : ''}${p.rating.toFixed(2)} avg` : ''}`,
+        }))}
+      />
+    </SectionCard>
   );
 }
 
@@ -2754,27 +2721,15 @@ function TopCreatorsSection({ players }: { players: PlayerForPosition[] }) {
     .map((p) => ({ name: p.name, assists: p.assists ?? 0, apps: p.matches_played ?? 0 }))
     .filter((p) => p.assists > 0)
     .sort((a, b) => b.assists - a.assists)
-    .slice(0, 10);
+    .slice(0, 6);
   if (rows.length === 0) return null;
-  const max = rows[0].assists;
   return (
-    <KpiTile noPadding className="overflow-hidden">
-      <ul className="divide-y divide-[#1f2030]">
-        {rows.map((p, i) => (
-          <li key={p.name} className="grid grid-cols-[18px_1fr_auto] items-center gap-3 px-3 py-2.5">
-            <span className="text-[11px] font-bold tabular-nums text-[color:var(--ink-3)] text-right">{i + 1}</span>
-            <div className="min-w-0">
-              <p className="text-sm text-[color:var(--ink)] font-semibold truncate">{p.name}</p>
-              <div className="mt-1 h-1.5 bg-white/[0.04] rounded-full overflow-hidden"><div className="h-full team-bg rounded-full" style={{ width: `${(p.assists / max) * 100}%` }} /></div>
-            </div>
-            <span className="text-right tabular-nums shrink-0">
-              <span className="text-sm font-bold team-text">{p.assists}</span>
-              <span className="block text-[10px] text-[color:var(--ink-3)]">{p.apps > 0 ? (p.assists / p.apps).toFixed(2) : '0'}/app</span>
-            </span>
-          </li>
-        ))}
-      </ul>
-    </KpiTile>
+    <SectionCard title="Top creators" meta="assist leaders">
+      <RankBars
+        color="var(--accent)"
+        rows={rows.map((p) => ({ name: p.name, value: p.assists, sub: p.apps > 0 ? `${(p.assists / p.apps).toFixed(2)}/app` : undefined }))}
+      />
+    </SectionCard>
   );
 }
 
@@ -2869,60 +2824,19 @@ function GoalsByPositionSection({ players }: { players: PlayerForPosition[] }) {
     }
     buckets.set(group.key, (buckets.get(group.key) ?? 0) + g);
   }
-  if (total === 0) {
-    return (
-      <KpiTile className="text-center">
-        <p className="text-xs text-[color:var(--ink-3)]">No goals attributed to positions yet.</p>
-      </KpiTile>
-    );
-  }
+  if (total === 0) return null;
   const rows = POSITION_GROUPS
-    .map((g) => ({ ...g, goals: buckets.get(g.key) ?? 0 }))
+    .map((g) => ({ key: g.key, label: g.label, color: g.color, goals: buckets.get(g.key) ?? 0 }))
     .filter((g) => g.goals > 0);
-  if (unknown > 0) {
-    rows.push({
-      key: 'unknown', label: 'Unknown', test: /.*/, color: '#6b7280', goals: unknown,
-    } as any);
-  }
+  if (unknown > 0) rows.push({ key: 'unknown', label: 'Unknown', color: '#6b7280', goals: unknown });
+  rows.sort((a, b) => b.goals - a.goals);
   return (
-    <KpiTile>
-      {/* Stacked horizontal bar — proportions instead of a real donut so it
-          stays sharp on every viewport without a chart library. */}
-      <div className="flex h-3 rounded-full overflow-hidden mb-3">
-        {rows.map((r) => (
-          <div
-            key={r.key}
-            style={{
-              background: r.color,
-              width: `${(r.goals / total) * 100}%`,
-            }}
-            title={`${r.label}: ${r.goals}`}
-          />
-        ))}
-      </div>
-      <ul className="space-y-1.5">
-        {rows.map((r) => {
-          const pct = (r.goals / total) * 100;
-          return (
-            <li key={r.key} className="flex items-center gap-2">
-              <span
-                className="inline-block w-2.5 h-2.5 rounded-full shrink-0"
-                style={{ background: r.color }}
-              />
-              <span className="flex-1 text-xs text-[color:var(--ink)] font-semibold truncate">
-                {r.label}
-              </span>
-              <span className="text-xs font-bold tabular-nums team-text">
-                {r.goals}
-              </span>
-              <span className="text-[10px] text-[color:var(--ink-3)] tabular-nums w-10 text-right">
-                {pct.toFixed(0)}%
-              </span>
-            </li>
-          );
-        })}
-      </ul>
-    </KpiTile>
+    <SectionCard title="Goals by position" meta={`${total} scored`}>
+      <HBars
+        lw={64}
+        rows={rows.map((r) => ({ label: r.label, pct: (r.goals / total) * 100, value: r.goals, color: r.color }))}
+      />
+    </SectionCard>
   );
 }
 
