@@ -191,7 +191,7 @@ export function SettingsSheet({
 
         <section>
           <LabelTiny className="mb-2">Data</LabelTiny>
-          <div className="rounded-lg bg-[#0a0a15] border border-[#1f2030] p-3 flex items-center justify-between gap-3">
+          <div className="rounded-lg fmx-glass border border-[color:var(--line-soft)] p-3 flex items-center justify-between gap-3">
             <div className="min-w-0">
               <p className="text-sm text-[color:var(--ink)] font-semibold">Advanced metrics</p>
               <p className="text-[11px] text-[color:var(--ink-3)] mt-0.5">
@@ -214,7 +214,7 @@ export function SettingsSheet({
         {activeSaveId != null && (
           <section>
             <LabelTiny className="mb-2">Export</LabelTiny>
-            <div className="rounded-lg bg-[#0a0a15] border border-[#1f2030] p-3 space-y-3">
+            <div className="rounded-lg fmx-glass border border-[color:var(--line-soft)] p-3 space-y-3">
               <div>
                 <p className="text-sm text-[color:var(--ink)] font-semibold">
                   Save backup (JSON)
@@ -240,7 +240,7 @@ export function SettingsSheet({
 
         <section>
           <LabelTiny className="mb-2">Maintenance</LabelTiny>
-          <div className="rounded-lg bg-[#0a0a15] border border-[#1f2030] p-3 space-y-3">
+          <div className="rounded-lg fmx-glass border border-[color:var(--line-soft)] p-3 space-y-3">
             <div>
               <p className="text-sm text-[color:var(--ink)] font-semibold">Clear local cache</p>
               <p className="text-[11px] text-[color:var(--ink-3)] mt-0.5">
@@ -261,7 +261,7 @@ export function SettingsSheet({
 
         <section>
           <LabelTiny className="mb-2">About</LabelTiny>
-          <div className="rounded-lg bg-[#0a0a15] border border-[#1f2030] p-3">
+          <div className="rounded-lg fmx-glass border border-[color:var(--line-soft)] p-3">
             <p className="text-sm text-[color:var(--ink)] font-semibold">FM Stats Tracker</p>
             <p className="text-[11px] text-[color:var(--ink-3)] mt-0.5">
               V10 Beta — track Football Manager seasons, players, and matches.
