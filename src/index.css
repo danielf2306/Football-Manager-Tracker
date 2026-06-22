@@ -356,13 +356,17 @@ html, body, #root {
      it recomputes per theme automatically. Every card surface uses .fmx-glass
      (or var(--card-bg) directly), so the slider scales them all live. */
   --card-op: 65;
+  /* The card surface blends from its full colour (--surface) toward the page
+     (--bg) as --card-op drops, so cards visibly fade into the background in
+     EVERY theme/screen — real alpha-transparency over a near-black page is
+     imperceptible. A diagonal white sheen (stronger as it gets glassier) keeps
+     the frosted look; the blur softens whatever shows behind. */
   --card-bg:
-    linear-gradient(125deg, rgba(255, 255, 255, calc(var(--card-op) * 0.0028)) 0%, rgba(255, 255, 255, calc(var(--card-op) * 0.0008)) 22%, rgba(255, 255, 255, 0) 40%),
+    linear-gradient(125deg, rgba(255, 255, 255, calc((100 - var(--card-op)) * 0.0016)) 0%, rgba(255, 255, 255, 0) 46%),
     linear-gradient(125deg,
-      color-mix(in srgb, var(--surface) calc(var(--card-op) * 1.2%), transparent) 0%,
-      color-mix(in srgb, var(--surface) calc(var(--card-op) * 0.86%), transparent) 50%,
-      color-mix(in srgb, var(--surface) calc(var(--card-op) * 0.62%), transparent) 100%);
-  --card-blur: blur(calc((100 - var(--card-op)) * 0.18px + 4px)) saturate(1.08);
+      color-mix(in srgb, var(--surface) calc(var(--card-op) * 1%), var(--bg)) 0%,
+      color-mix(in srgb, var(--surface) calc(var(--card-op) * 0.82%), var(--bg)) 100%);
+  --card-blur: blur(calc((100 - var(--card-op)) * 0.12px + 2px)) saturate(1.06);
 }
 
 /* The shared glass card surface, scaled live by --card-op. */
@@ -370,10 +374,6 @@ html, body, #root {
   background: var(--card-bg);
   -webkit-backdrop-filter: var(--card-blur);
   backdrop-filter: var(--card-blur);
-}
-@media (prefers-reduced-transparency: reduce) {
-  /* Honour OS "reduce transparency": fall back to the solid surface. */
-  .fmx-glass { background: var(--surface); -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
 
 [data-theme='light'] {
