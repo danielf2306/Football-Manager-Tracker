@@ -7,7 +7,7 @@
 
 /* ── section card ── */
 .fmstats .sc { padding: 15px; }
-.fmstats .sc-head { display: flex; align-items: baseline; gap: 9px; margin-bottom: 12px; }
+.fmstats .sc-head { display: flex; align-items: baseline; gap: 9px; margin-bottom: 12px; flex-wrap: wrap; }
 .fmstats .sc-title { font-size: 11px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--ink-2); }
 .fmstats .sc-meta { font-size: 10.5px; color: var(--ink-3); font-weight: 600; white-space: nowrap; }
 .fmstats .exp { font-family: var(--font-exp); letter-spacing: -.01em; }
@@ -160,9 +160,13 @@
 .fmstats .cat-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
 .fmstats .cat-head .ttl { font-family: var(--font-exp); font-weight: 800; font-size: 19px; letter-spacing: -.01em; }
 .fmstats .cat-head .ttl .em { margin-right: 8px; }
-.fmstats .sec-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 11px; }
+.fmstats .sec-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 11px; }
+.fmstats .sec-grid > * { min-width: 0; }
 .fmstats .sec-grid > .span2 { grid-column: 1 / -1; }
-@media (max-width: 380px) { .fmstats .sec-grid { grid-template-columns: 1fr; } .fmstats .sec-grid > .span2 { grid-column: auto; } }
+/* Let every stat grid's children shrink below their content's intrinsic width
+   so nowrap labels / fixed sub-columns can never push the page wider than the
+   viewport (was clipping the right column on phones). */
+.fmstats .catgrid > *, .fmstats .stand-grid > *, .fmstats .hl4 > * { min-width: 0; }
 
 /* ════════ DESKTOP ════════ */
 .fmstats .st-desktop { display: grid; grid-template-columns: 210px 1fr; gap: 0; align-items: start; }
