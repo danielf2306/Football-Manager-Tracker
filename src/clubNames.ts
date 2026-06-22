@@ -13,6 +13,8 @@
    never risk merging two genuinely different clubs.
    ────────────────────────────────────────────────────────────────────── */
 
+import { CLUB_ALIASES } from './clubAliases';
+
 /** Lower-case, strip accents, fold punctuation/`&` to spaces, collapse runs. */
 export function normalizeClubKey(s: string | null | undefined): string {
   return (s ?? '')
@@ -26,84 +28,10 @@ export function normalizeClubKey(s: string | null | undefined): string {
     .trim();
 }
 
-/* Explicit aliases for abbreviations / nicknames that normalisation alone can't
-   bridge. Keys are matched after normalizeClubKey(); values are canonical names
-   that must exist in the seed (targets that aren't canonical are ignored, so a
-   stale alias can never invent a new split). Extend freely as new OCR forms
-   show up — the user sees their own data. */
-const RAW_ALIASES: Record<string, string> = {
-  // ── England ──
-  'man city': 'Manchester City',
-  'man utd': 'Manchester United',
-  'man united': 'Manchester United',
-  'manchester utd': 'Manchester United',
-  'spurs': 'Tottenham',
-  'tottenham hotspur': 'Tottenham',
-  'wolves': 'Wolverhampton',
-  'wolverhampton wanderers': 'Wolverhampton',
-  'newcastle': 'Newcastle United',
-  'forest': 'Nottingham Forest',
-  'nottm forest': 'Nottingham Forest',
-  'west ham united': 'West Ham',
-  'brighton and hove albion': 'Brighton',
-  'afc bournemouth': 'Bournemouth',
-  'leicester': 'Leicester City',
-  'qpr': 'Queens Park Rangers',
-  'west brom': 'West Bromwich Albion',
-  'wba': 'West Bromwich Albion',
-  'sheff utd': 'Sheffield United',
-  'sheff united': 'Sheffield United',
-  'sheff wed': 'Sheffield Wednesday',
-  'sheffield weds': 'Sheffield Wednesday',
-  // ── Israel (Maccabi → "M.", Hapoel → "H.", Beitar → "B.") ──
-  'm haifa': 'Maccabi Haifa',
-  'm tel aviv': 'Maccabi Tel Aviv',
-  'm netanya': 'Maccabi Netanya',
-  'm petah tikva': 'Maccabi Petah Tikva',
-  'm petah tikvah': 'Maccabi Petah Tikva',
-  'h beer sheva': 'Hapoel Beer Sheva',
-  'h tel aviv': 'Hapoel Tel Aviv',
-  'h haifa': 'Hapoel Haifa',
-  'h jerusalem': 'Hapoel Jerusalem',
-  'h hadera': 'Hapoel Hadera',
-  'h petah tikva': 'Hapoel Petah Tikva',
-  'b jerusalem': 'Beitar Jerusalem',
-  'beitar jlm': 'Beitar Jerusalem',
-  'b sakhnin': 'Bnei Sakhnin',
-  'b yehuda': 'Bnei Yehuda',
-  'bnei yehuda tel aviv': 'Bnei Yehuda',
-  'kiryat shmona': 'Ironi Kiryat Shmona',
-  'ironi k shmona': 'Ironi Kiryat Shmona',
-  'ashdod': 'FC Ashdod',
-  // ── Spain ──
-  'atletico': 'Atletico Madrid',
-  'atletico de madrid': 'Atletico Madrid',
-  'atleti': 'Atletico Madrid',
-  'athletic': 'Athletic Bilbao',
-  'athletic club': 'Athletic Bilbao',
-  'barca': 'Barcelona',
-  'fc barcelona': 'Barcelona',
-  'betis': 'Real Betis',
-  'sociedad': 'Real Sociedad',
-  'alaves': 'Deportivo Alaves',
-  // ── Famous Europe (targets validated against the seed at runtime) ──
-  'bayern': 'Bayern Munich',
-  'bayern munchen': 'Bayern Munich',
-  'fc bayern': 'Bayern Munich',
-  'dortmund': 'Borussia Dortmund',
-  'bvb': 'Borussia Dortmund',
-  'leverkusen': 'Bayer Leverkusen',
-  'inter': 'Inter Milan',
-  'internazionale': 'Inter Milan',
-  'milan': 'AC Milan',
-  'juve': 'Juventus',
-  'psg': 'Paris Saint-Germain',
-  'paris sg': 'Paris Saint-Germain',
-};
-
-// Pre-normalise alias keys so callers don't have to.
+// Pre-normalise the alias keys (from clubAliases.ts) so lookups are case- /
+// punctuation- / accent-insensitive without callers having to care.
 const ALIASES = new Map<string, string>();
-for (const [k, v] of Object.entries(RAW_ALIASES)) ALIASES.set(normalizeClubKey(k), v);
+for (const [k, v] of Object.entries(CLUB_ALIASES)) ALIASES.set(normalizeClubKey(k), v);
 
 let CANON_BY_KEY = new Map<string, string>(); // normalised canonical key → canonical name
 let CANON_SET = new Set<string>(); // the canonical names themselves
