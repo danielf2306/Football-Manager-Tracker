@@ -348,7 +348,7 @@ type CatMeta = { id: StatCategoryId; label: string; emoji: string; count: number
 // Categories whose section cards have been re-skinned into the StatsKit grid.
 // Re-skinned categories render in the responsive `sec-grid`; the rest keep the
 // single-column stack until their turn. Grows category-by-category.
-const RESKINNED_CATEGORIES = new Set<StatCategoryId>(['analysisCat', 'playingStyleCat', 'playersCat', 'playersFormCat', 'leagueAnalysisCat']);
+const RESKINNED_CATEGORIES = new Set<StatCategoryId>(['analysisCat', 'playingStyleCat', 'playersCat', 'playersFormCat', 'leagueAnalysisCat', 'streaksCat']);
 
 export function Statistics({
   teamStats,
@@ -443,25 +443,16 @@ export function Statistics({
       ) : null;
     },
     timeline: () =>
-      matches && matches.length > 0 ? (
-        <SectionBlock
-          title="Season timeline"
-          meta={`${matches.filter((m) => m.match_date).length} dated`}
-        >
-          <SeasonTimelineSection matches={matches} />
-        </SectionBlock>
+      matches && matches.filter((m) => m.match_date).length >= 2 ? (
+        <SeasonTimelineSection matches={matches} />
       ) : null,
     milestones: () =>
       matches && matches.length > 0 ? (
-        <SectionBlock title="Season milestones">
-          <SeasonMilestonesSection matches={matches} players={players ?? []} />
-        </SectionBlock>
+        <SeasonMilestonesSection matches={matches} players={players ?? []} />
       ) : null,
     halfSeason: () =>
-      matches && matches.length >= 4 ? (
-        <SectionBlock title="Half-season comparison">
-          <HalfSeasonComparisonSection matches={matches} />
-        </SectionBlock>
+      matches && matches.filter((m) => m.match_date).length >= 4 ? (
+        <HalfSeasonComparisonSection matches={matches} />
       ) : null,
     leagueProjection: () =>
       matches && matches.length > 0 ? (
@@ -592,23 +583,13 @@ export function Statistics({
         <TacticalDnaSection teamStats={teamStats} />
       ) : null,
     dominance: () =>
-      matches && matches.length > 0 ? (
-        <SectionBlock title="Dominance index">
-          <DominanceIndexSection matches={matches} />
-        </SectionBlock>
+      matches && matches.some((m) => (m.possession ?? 0) > 0 || (m.xg ?? 0) > 0) ? (
+        <DominanceIndexSection matches={matches} />
       ) : null,
     seasonStreaks: () =>
-      matches && matches.length > 0 ? (
-        <SectionBlock title="Season streaks" meta="longest runs">
-          <SeasonStreaksSection matches={matches} />
-        </SectionBlock>
-      ) : null,
+      matches && matches.length > 0 ? <SeasonStreaksSection matches={matches} /> : null,
     seasonHighs: () =>
-      matches && matches.length > 0 ? (
-        <SectionBlock title="Season highs" meta="biggest results">
-          <SeasonHighsSection matches={matches} />
-        </SectionBlock>
-      ) : null,
+      matches && matches.length > 0 ? <SeasonHighsSection matches={matches} /> : null,
     impact: () =>
       players && players.some((p) => (p.matches_played ?? 0) >= 5) && matches && matches.length > 0 ? (
         <ImpactScoreSection players={players} matches={matches} />
@@ -2564,25 +2545,18 @@ function SeasonStreaksSection({ matches }: { matches: MatchForRivals[] }) {
     return best;
   };
   const isWin = (m: MatchForRivals) => m.goals_for > m.goals_against;
-  const rows: Array<{ label: string; value: number; tone: 'team' | 'neg' | 'default' }> = [
-    { label: 'Win streak', value: longest(isWin), tone: 'team' },
-    { label: 'Unbeaten', value: longest((m) => m.goals_for >= m.goals_against), tone: 'team' },
-    { label: 'Clean sheets', value: longest((m) => m.goals_against === 0), tone: 'team' },
-    { label: 'Scoring', value: longest((m) => m.goals_for > 0), tone: 'default' },
-    { label: 'Winless', value: longest((m) => !isWin(m)), tone: 'neg' },
-  ];
   return (
-    <KpiTile>
-      <ul className="space-y-1.5">
-        {rows.map((r) => (
-          <li key={r.label} className="flex items-center justify-between">
-            <span className="text-xs text-[color:var(--ink-2)]">{r.label}</span>
-            <span className={`text-sm font-bold tabular-nums ${r.tone === 'team' ? 'team-text' : r.tone === 'neg' ? 'text-[color:var(--neg)]' : 'text-[color:var(--ink)]'}`}>{r.value}</span>
-          </li>
-        ))}
-      </ul>
-      <p className="text-[10px] text-[color:var(--ink-3)] mt-2">Longest consecutive runs this season.</p>
-    </KpiTile>
+    <SectionCard title="Season streaks" meta="longest runs">
+      <Tiles
+        cols={4}
+        tiles={[
+          { value: longest(isWin), label: 'Win', tone: 'pos' },
+          { value: longest((m) => m.goals_for >= m.goals_against), label: 'Unbeaten', tone: 'accent' },
+          { value: longest((m) => m.goals_for > 0), label: 'Scoring', tone: 'gold' },
+          { value: longest((m) => m.goals_against === 0), label: 'CS', tone: 'sky' },
+        ]}
+      />
+    </SectionCard>
   );
 }
 
@@ -2607,24 +2581,25 @@ function SeasonHighsSection({ matches }: { matches: MatchForRivals[] }) {
     if (!highest || tot > highest.goals_for + highest.goals_against) highest = m;
   }
   const items = [
-    biggestWin && { label: 'Biggest win', m: biggestWin, tone: 'team' as const },
-    heaviestLoss && { label: 'Heaviest defeat', m: heaviestLoss, tone: 'neg' as const },
-    highest && { label: 'Highest scoring', m: highest, tone: 'default' as const },
-  ].filter(Boolean) as Array<{ label: string; m: MatchForRivals; tone: 'team' | 'neg' | 'default' }>;
+    biggestWin && { label: 'Biggest win', m: biggestWin, tone: 'var(--pos)' },
+    highest && { label: 'Highest scoring', m: highest, tone: 'var(--ink)' },
+    heaviestLoss && { label: 'Worst loss', m: heaviestLoss, tone: 'var(--neg)' },
+  ].filter(Boolean) as Array<{ label: string; m: MatchForRivals; tone: string }>;
   return (
-    <KpiTile noPadding className="overflow-hidden">
-      <ul className="divide-y divide-[#1f2030]">
-        {items.map((it) => (
-          <li key={it.label} className="flex items-center justify-between px-3 py-2.5">
-            <div className="min-w-0">
-              <p className="text-[10px] uppercase tracking-wider text-[color:var(--ink-3)] font-semibold">{it.label}</p>
-              <p className="text-sm text-[color:var(--ink)] truncate">{it.m.venue === 'home' ? 'vs' : '@'} {it.m.opponent}</p>
-            </div>
-            <span className={`text-base font-bold tabular-nums shrink-0 ${it.tone === 'team' ? 'team-text' : it.tone === 'neg' ? 'text-[color:var(--neg)]' : 'text-[color:var(--ink)]'}`}>{it.m.goals_for}–{it.m.goals_against}</span>
-          </li>
-        ))}
-      </ul>
-    </KpiTile>
+    <SectionCard title="Season highs" meta="biggest results" span>
+      {items.map((it, i) => (
+        <div
+          key={it.label}
+          style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '9px 0', borderBottom: i < items.length - 1 ? '1px solid var(--line-soft)' : 'none' }}
+        >
+          <div>
+            <div style={{ fontSize: 10, color: 'var(--ink-3)', textTransform: 'uppercase', letterSpacing: '.06em', fontWeight: 700 }}>{it.label}</div>
+            <div style={{ fontSize: 12.5, fontWeight: 600, marginTop: 2 }}>{it.m.venue === 'home' ? 'vs ' : '@ '}{it.m.opponent}</div>
+          </div>
+          <span className="exp fmx-num" style={{ fontWeight: 800, fontSize: 18, color: it.tone }}>{it.m.goals_for}–{it.m.goals_against}</span>
+        </div>
+      ))}
+    </SectionCard>
   );
 }
 
@@ -2992,76 +2967,15 @@ function SeasonTimelineSection({ matches }: { matches: MatchForRivals[] }) {
     gd += m.goals_for - m.goals_against;
     return { x: i, pts, gd };
   });
-  const maxPts = points[points.length - 1].pts;
-  const minGd = Math.min(0, ...points.map((p) => p.gd));
-  const maxGd = Math.max(0, ...points.map((p) => p.gd));
-  const W = 320;
-  const H = 120;
-  const xFor = (i: number) =>
-    points.length > 1 ? (i / (points.length - 1)) * W : W / 2;
-  const yForPts = (v: number) => H - (maxPts > 0 ? (v / maxPts) * H : 0);
-  const gdRange = Math.max(1, maxGd - minGd);
-  const yForGd = (v: number) => H - ((v - minGd) / gdRange) * H;
-  const ptsPath = points
-    .map((p, i) => `${i === 0 ? 'M' : 'L'} ${xFor(p.x)} ${yForPts(p.pts)}`)
-    .join(' ');
-  const gdPath = points
-    .map((p, i) => `${i === 0 ? 'M' : 'L'} ${xFor(p.x)} ${yForGd(p.gd)}`)
-    .join(' ');
+  const series = points.map((p) => p.pts);
+  const maxPts = series[series.length - 1];
   return (
-    <KpiTile>
-      <div className="flex items-baseline justify-between mb-2">
-        <p className="text-[10px] text-[color:var(--ink-3)] uppercase tracking-widest font-semibold">
-          Cumulative points & goal difference
-        </p>
-        <p className="text-[10px] text-[color:var(--ink-3)] tabular-nums">
-          {points.length} matches
-        </p>
+    <SectionCard title="Season timeline" meta="cumulative points" span>
+      <MiniLine points={series} color="var(--accent)" height={60} />
+      <div style={{ fontSize: 10.5, color: 'var(--ink-3)', marginTop: 4, fontWeight: 600 }}>
+        {maxPts} points from {series.length} games · {gd >= 0 ? '+' : ''}{gd} GD
       </div>
-      <svg
-        viewBox={`0 0 ${W} ${H}`}
-        className="w-full h-32"
-        preserveAspectRatio="none"
-      >
-        <line
-          x1={0}
-          y1={H}
-          x2={W}
-          y2={H}
-          stroke="#1f2030"
-          strokeWidth={1}
-        />
-        <path
-          d={gdPath}
-          fill="none"
-          stroke="rgba(96,165,250,0.65)"
-          strokeWidth={1.5}
-        />
-        <path
-          d={ptsPath}
-          fill="none"
-          stroke="var(--team)"
-          strokeWidth={2}
-        />
-      </svg>
-      <div className="flex items-center gap-3 mt-2 text-[10px]">
-        <span className="inline-flex items-center gap-1">
-          <span
-            className="inline-block w-3 h-0.5 rounded"
-            style={{ background: 'var(--team)' }}
-          />
-          <span className="text-[color:var(--ink-2)]">Points</span>{' '}
-          <span className="team-text font-bold tabular-nums">{maxPts}</span>
-        </span>
-        <span className="inline-flex items-center gap-1">
-          <span className="inline-block w-3 h-0.5 rounded bg-blue-400/60" />
-          <span className="text-[color:var(--ink-2)]">GD</span>{' '}
-          <span className="text-[color:var(--sky)] font-bold tabular-nums">
-            {gd >= 0 ? `+${gd}` : gd}
-          </span>
-        </span>
-      </div>
-    </KpiTile>
+    </SectionCard>
   );
 }
 
@@ -3142,31 +3056,19 @@ function SeasonMilestonesSection({
   }
 
   return (
-    <KpiTile noPadding className="overflow-hidden">
-      <ul className="divide-y divide-[#1f2030]">
-        {items.map((m) => (
-          <li
+    <SectionCard title="Season milestones">
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
+        {items.map((m, i) => (
+          <div
             key={m.key}
-            className="flex items-center justify-between gap-3 px-3 py-2.5"
+            style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, padding: '8px 0', borderBottom: i < items.length - 1 ? '1px solid var(--line-soft)' : 'none' }}
           >
-            <div className="min-w-0">
-              <p className="text-sm text-[color:var(--ink)] font-semibold truncate">
-                {m.label}
-              </p>
-              <p className="text-[10px] text-[color:var(--ink-3)] truncate">{m.detail}</p>
-            </div>
-            <span
-              className={
-                'text-xs font-bold uppercase tracking-widest shrink-0 ' +
-                (m.achieved ? 'team-text' : 'text-[color:var(--ink-4)]')
-              }
-            >
-              {m.achieved ? '✓' : '—'}
-            </span>
-          </li>
+            <span style={{ fontWeight: 700, fontSize: 13, opacity: m.achieved ? 1 : 0.5 }}>{m.label}</span>
+            <span style={{ fontSize: 11, color: 'var(--ink-3)', textAlign: 'right' }}>{m.detail}</span>
+          </div>
         ))}
-      </ul>
-    </KpiTile>
+      </div>
+    </SectionCard>
   );
 }
 
@@ -3222,15 +3124,7 @@ function DominanceIndexSection({ matches }: { matches: MatchForRivals[] }) {
   const withData = matches.filter(
     (m) => (m.possession ?? 0) > 0 || (m.xg ?? 0) > 0,
   );
-  if (withData.length === 0) {
-    return (
-      <KpiTile className="text-center">
-        <p className="text-xs text-[color:var(--ink-3)]">
-          Add advanced metrics to compute the Dominance Index.
-        </p>
-      </KpiTile>
-    );
-  }
+  if (withData.length === 0) return null;
   const totals = new Map<string, { sum: number; count: number }>();
   let scoreSum = 0;
   for (const m of withData) {
@@ -3244,43 +3138,24 @@ function DominanceIndexSection({ matches }: { matches: MatchForRivals[] }) {
     }
   }
   const avg = scoreSum / withData.length;
+  // Every bar is one of OUR measured metrics normalised to 0–100 — no faked
+  // opponent shares (decision: only show measured signals).
   const breakdown = Array.from(totals.entries()).map(([label, slot]) => ({
     label,
     avgPct: slot.count > 0 ? slot.sum / slot.count : 0,
   }));
   return (
-    <KpiTile>
-      <div className="flex items-baseline justify-between mb-3">
-        <p className="text-[10px] text-[color:var(--ink-3)] uppercase tracking-widest font-semibold">
-          Dominance index
-        </p>
-        <p className="text-3xl font-extrabold tabular-nums team-text">
-          {avg.toFixed(0)}
-        </p>
+    <SectionCard title="Dominance index">
+      <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+        <Ring pct={avg} big={avg.toFixed(0)} sub="INDEX" color="var(--gold)" size={66} />
+        <div style={{ flex: 1 }}>
+          <HBars
+            lw={64}
+            rows={breakdown.map((b) => ({ label: b.label, pct: b.avgPct, value: `${b.avgPct.toFixed(0)}%`, color: 'var(--accent)' }))}
+          />
+        </div>
       </div>
-      <p className="text-[11px] text-[color:var(--ink-3)] mb-3">
-        Weighted composite of possession, xG, pass accuracy, shot volume and
-        clear-cut chances — averaged across {withData.length} matches.
-      </p>
-      <ul className="space-y-1.5">
-        {breakdown.map((b) => (
-          <li key={b.label} className="flex items-center gap-2">
-            <span className="w-24 text-[10px] text-[color:var(--ink-2)] truncate">
-              {b.label}
-            </span>
-            <div className="flex-1 h-1.5 bg-white/[0.04] rounded-full overflow-hidden">
-              <div
-                className="h-full team-bg rounded-full"
-                style={{ width: `${b.avgPct}%` }}
-              />
-            </div>
-            <span className="w-10 text-[10px] font-bold tabular-nums team-text text-right">
-              {b.avgPct.toFixed(0)}%
-            </span>
-          </li>
-        ))}
-      </ul>
-    </KpiTile>
+    </SectionCard>
   );
 }
 
@@ -3459,53 +3334,15 @@ function HalfSeasonComparisonSection({ matches }: { matches: MatchForRivals[] })
   };
   const a = summary(aRows);
   const b = summary(bRows);
-  const rows: Array<{ label: string; a: string; b: string; delta: number; invert?: boolean }> = [
-    { label: 'Win rate', a: `${a.winRate.toFixed(1)}%`, b: `${b.winRate.toFixed(1)}%`, delta: b.winRate - a.winRate },
-    { label: 'PPM', a: a.ppm.toFixed(2), b: b.ppm.toFixed(2), delta: b.ppm - a.ppm },
-    { label: 'Goals for', a: String(a.gf), b: String(b.gf), delta: b.gf - a.gf },
-    { label: 'Goals against', a: String(a.ga), b: String(b.ga), delta: b.ga - a.ga, invert: true },
-  ];
   return (
-    <KpiTile noPadding className="overflow-hidden">
-      <div className="grid grid-cols-3 gap-2 px-3 py-2 border-b border-[#1f2030] text-[10px] uppercase tracking-widest text-[color:var(--ink-3)] font-semibold">
-        <span>Metric</span>
-        <span className="text-center">1st half ({a.played})</span>
-        <span className="text-center">2nd half ({b.played})</span>
-      </div>
-      <ul className="divide-y divide-[#1f2030]">
-        {rows.map((r) => {
-          const trend = r.delta === 0 ? 'flat' : r.delta > 0 ? 'up' : 'down';
-          const positive = r.invert ? r.delta < 0 : r.delta > 0;
-          const negative = r.invert ? r.delta > 0 : r.delta < 0;
-          return (
-            <li
-              key={r.label}
-              className="grid grid-cols-3 items-center gap-2 px-3 py-2.5"
-            >
-              <span className="text-xs text-[color:var(--ink-2)] font-semibold">{r.label}</span>
-              <span className="text-sm font-bold tabular-nums text-[color:var(--ink)] text-center">{r.a}</span>
-              <span
-                className={
-                  'text-sm font-bold tabular-nums text-center ' +
-                  (positive
-                    ? 'team-text'
-                    : negative
-                      ? 'text-[color:var(--neg)]'
-                      : 'text-[color:var(--ink)]')
-                }
-              >
-                {r.b}
-                {trend !== 'flat' && (
-                  <span className="text-[10px] ml-1">
-                    {trend === 'up' ? '▲' : '▼'}
-                  </span>
-                )}
-              </span>
-            </li>
-          );
-        })}
-      </ul>
-    </KpiTile>
+    <SectionCard title="Half-season split">
+      <CompareRows
+        rows={[
+          { label: `First half (${a.played})`, value: a.ppm.toFixed(2), sub: `${a.wins}W · ${a.winRate.toFixed(0)}%` },
+          { label: `Second half (${b.played})`, value: b.ppm.toFixed(2), sub: `${b.wins}W · ${b.winRate.toFixed(0)}%` },
+        ]}
+      />
+    </SectionCard>
   );
 }
 
