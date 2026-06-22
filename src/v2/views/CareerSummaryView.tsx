@@ -279,7 +279,7 @@ const CAREER_CATEGORIES: ReadonlyArray<{ id: CareerCatId; label: string; emoji: 
 // Categories whose cards have been re-skinned into the StatsKit grid. Re-skinned
 // categories render in the multi-column sec-grid; the rest keep the single-column
 // stack until their turn. Grows category-by-category.
-const CAREER_RESKINNED = new Set<string>(['trajectoryCat', 'styleCat', 'legendsCat', 'honoursCat']);
+const CAREER_RESKINNED = new Set<string>(['trajectoryCat', 'styleCat', 'legendsCat', 'honoursCat', 'streaksCat']);
 
 /** Compact money formatter for transfer figures (e.g. 12_500_000 → "£12.5M"). */
 function fmtMoney(n: number): string {
@@ -1042,38 +1042,33 @@ function BestWorstSeasonsSection({
     });
   }
   return (
-    <section>
-      <div className="flex items-baseline justify-between mb-2">
-        <LabelTiny>Best &amp; worst seasons</LabelTiny>
-      </div>
-      <KpiTile noPadding className="overflow-hidden">
-        <ul className="divide-y divide-[color:var(--line-soft)]">
-          {items.map((it) => (
-            <li key={it.label}>
-              <button
-                type="button"
-                disabled={!onSelectSeason}
-                onClick={() => onSelectSeason?.(it.s.season_id)}
-                className="w-full flex items-center justify-between gap-3 px-3 py-2.5 text-left hover:bg-white/[0.02] transition-colors disabled:cursor-default"
+    <SectionCard title="Best & worst seasons" meta="career">
+      <ul className="divide-y divide-[color:var(--line-soft)]">
+        {items.map((it) => (
+          <li key={it.label}>
+            <button
+              type="button"
+              disabled={!onSelectSeason}
+              onClick={() => onSelectSeason?.(it.s.season_id)}
+              className="w-full flex items-center justify-between gap-3 py-2.5 text-left fmx-press disabled:cursor-default"
+            >
+              <div className="min-w-0">
+                <p className="text-[10px] uppercase tracking-wider text-[color:var(--ink-3)] font-semibold">{it.label}</p>
+                <p className="text-sm text-[color:var(--ink)] truncate">{it.s.season_name}</p>
+              </div>
+              <span
+                className={
+                  'exp fmx-num text-xs font-bold shrink-0 text-right ' +
+                  (it.tone === 'team' ? 'text-[color:var(--pos)]' : it.tone === 'neg' ? 'text-[color:var(--neg)]' : 'text-[color:var(--ink)]')
+                }
               >
-                <div className="min-w-0">
-                  <p className="text-[10px] uppercase tracking-wider text-[color:var(--ink-3)] font-semibold">{it.label}</p>
-                  <p className="text-sm text-[color:var(--ink)] truncate">{it.s.season_name}</p>
-                </div>
-                <span
-                  className={
-                    'text-xs font-bold tabular-nums shrink-0 text-right ' +
-                    (it.tone === 'team' ? 'team-text' : it.tone === 'neg' ? 'text-[color:var(--neg)]' : 'text-[color:var(--ink)]')
-                  }
-                >
-                  {it.detail}
-                </span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      </KpiTile>
-    </section>
+                {it.detail}
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </SectionCard>
   );
 }
 
@@ -1517,85 +1512,54 @@ function StreaksSection({
   const hiddenCount = rows.length - rows.filter((r) => !r.hidden).length;
 
   return (
-    <section>
-      <div className="flex items-baseline justify-between mb-2">
-        <LabelTiny>Streaks</LabelTiny>
-        <p className="text-[10px] text-[color:var(--ink-3)]">current · best</p>
+    <SectionCard title="Streaks" meta="current · best" span>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+        {visible.map((row) => {
+          // Player-scoring streak doesn't ship with a per-match list yet (it's a
+          // player aggregate), so that row is read-only; the rest open the
+          // matches that compose them.
+          const targetKey: StreakKey | null =
+            row.key === 'player_scoring'
+              ? null
+              : row.current > 0
+                ? (`current_${row.key}` as StreakKey)
+                : (`best_${row.key}` as StreakKey);
+          const handleTap = targetKey && onSelect ? () => onSelect(targetKey) : undefined;
+          const inner = (
+            <>
+              <div className="min-w-0">
+                <div style={{ fontWeight: 700, fontSize: 13.5 }} className="truncate">{row.label}</div>
+                <div style={{ fontSize: 10.5, color: 'var(--ink-3)', marginTop: 1 }} className="truncate">
+                  {row.sub ?? (row.current > 0 ? 'Running' : 'No active streak')}
+                </div>
+              </div>
+              <div className="exp fmx-num shrink-0" style={{ fontSize: 18, fontWeight: 800, color: row.current > 0 ? 'var(--accent)' : 'var(--ink)' }}>
+                {row.current}
+                <span style={{ fontSize: 10.5, color: 'var(--ink-3)', fontWeight: 500, marginLeft: 4 }}>/ {row.best} best</span>
+              </div>
+            </>
+          );
+          const style: React.CSSProperties = {
+            display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10,
+            padding: '11px 13px', background: 'var(--surface-2)', borderRadius: 11, width: '100%', textAlign: 'left',
+          };
+          return handleTap ? (
+            <button key={row.key} type="button" onClick={handleTap} className="fmx-press" style={style}>{inner}</button>
+          ) : (
+            <div key={row.key} style={style}>{inner}</div>
+          );
+        })}
       </div>
-      <KpiTile noPadding className="overflow-hidden">
-        <ul className="divide-y divide-[color:var(--line)]">
-          {visible.map((row) => {
-            // Player-scoring streak doesn't ship with a per-match list yet
-            // (it's a player aggregate, not a team streak), so the row is
-            // read-only. Everything else opens the matches that compose it.
-            const targetKey: StreakKey | null =
-              row.key === 'player_scoring'
-                ? null
-                : row.current > 0
-                  ? (`current_${row.key}` as StreakKey)
-                  : (`best_${row.key}` as StreakKey);
-            const handleTap =
-              targetKey && onSelect ? () => onSelect(targetKey) : undefined;
-            const inner = (
-              <>
-                <div className="min-w-0">
-                  <p className="text-sm text-[color:var(--ink)] font-semibold truncate">
-                    {row.label}
-                  </p>
-                  <p className="text-[10px] text-[color:var(--ink-3)] truncate">
-                    {row.sub ??
-                      (row.current > 0 ? 'Running' : 'No active streak')}
-                  </p>
-                </div>
-                <div className="shrink-0 text-right">
-                  <p
-                    className={
-                      'text-lg font-bold tabular-nums ' +
-                      (row.current > 0 ? 'team-text' : 'text-[color:var(--ink)]')
-                    }
-                  >
-                    {row.current}
-                    <span className="text-[10px] text-[color:var(--ink-3)] font-normal ml-1">
-                      / {row.best} best
-                    </span>
-                  </p>
-                </div>
-              </>
-            );
-            if (handleTap) {
-              return (
-                <li key={row.key}>
-                  <button
-                    type="button"
-                    onClick={handleTap}
-                    className="w-full flex items-center justify-between gap-3 px-3 py-3 text-left hover:bg-white/[0.02] transition-colors"
-                  >
-                    {inner}
-                  </button>
-                </li>
-              );
-            }
-            return (
-              <li
-                key={row.key}
-                className="flex items-center justify-between gap-3 px-3 py-3"
-              >
-                {inner}
-              </li>
-            );
-          })}
-        </ul>
-        {hiddenCount > 0 && (
-          <button
-            type="button"
-            onClick={() => setExpanded((v) => !v)}
-            className="w-full px-3 py-2.5 border-t border-[color:var(--line)] text-[10px] uppercase tracking-widest font-semibold text-[color:var(--ink-3)] hover:text-[color:var(--ink)]"
-          >
-            {expanded ? 'Show less' : `Show ${hiddenCount} more ▾`}
-          </button>
-        )}
-      </KpiTile>
-    </section>
+      {hiddenCount > 0 && (
+        <button
+          type="button"
+          onClick={() => setExpanded((v) => !v)}
+          className="mt-2 text-[10px] uppercase tracking-widest font-semibold text-[color:var(--ink-3)] hover:text-[color:var(--ink)]"
+        >
+          {expanded ? 'Show less' : `Show ${hiddenCount} more ▾`}
+        </button>
+      )}
+    </SectionCard>
   );
 }
 
