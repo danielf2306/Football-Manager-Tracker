@@ -348,6 +348,32 @@ html, body, #root {
   --fmx-shadow: 0 10px 30px -12px rgba(0, 0, 0, 0.7);
   --font-exp: 'Archivo Expanded', 'Archivo', system-ui, sans-serif;
   --font-sans: 'Archivo', system-ui, -apple-system, Segoe UI, sans-serif;
+
+  /* Card transparency — the Settings "Card transparency" slider drives --card-op
+     (0..100; 65 ≈ the original solid surface). --card-bg turns it into an angled
+     glass: a diagonal sheen over a diagonal translucency ramp (more opaque
+     top-left, more see-through bottom-right). --card-bg references --surface, so
+     it recomputes per theme automatically. Every card surface uses .fmx-glass
+     (or var(--card-bg) directly), so the slider scales them all live. */
+  --card-op: 65;
+  --card-bg:
+    linear-gradient(125deg, rgba(255, 255, 255, calc(var(--card-op) * 0.0028)) 0%, rgba(255, 255, 255, calc(var(--card-op) * 0.0008)) 22%, rgba(255, 255, 255, 0) 40%),
+    linear-gradient(125deg,
+      color-mix(in srgb, var(--surface) calc(var(--card-op) * 1.2%), transparent) 0%,
+      color-mix(in srgb, var(--surface) calc(var(--card-op) * 0.86%), transparent) 50%,
+      color-mix(in srgb, var(--surface) calc(var(--card-op) * 0.62%), transparent) 100%);
+  --card-blur: blur(calc((100 - var(--card-op)) * 0.18px + 4px)) saturate(1.08);
+}
+
+/* The shared glass card surface, scaled live by --card-op. */
+.fmx-glass {
+  background: var(--card-bg);
+  -webkit-backdrop-filter: var(--card-blur);
+  backdrop-filter: var(--card-blur);
+}
+@media (prefers-reduced-transparency: reduce) {
+  /* Honour OS "reduce transparency": fall back to the solid surface. */
+  .fmx-glass { background: var(--surface); -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
 
 [data-theme='light'] {

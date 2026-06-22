@@ -39,18 +39,22 @@ export type Preferences = {
   pitch: Pitch;
   advanced: boolean;
   ball: Ball;
+  /** Card opacity 0..100 (drives the --card-op glass token). 65 ≈ solid. */
+  cardOp: number;
 };
 
 const DENSITY_KEY = 'fm-v10-density';
 const PITCH_KEY = 'fm-v10-pitch';
 const ADVANCED_KEY = 'fm-v10-advanced';
 const BALL_KEY = 'fm-v10-ball';
+const CARDOP_KEY = 'fm-v10-cardop';
 
 export const PREFERENCE_DEFAULTS: Preferences = {
   density: 'regular',
   pitch: 'bold',
   advanced: true,
   ball: 'auto',
+  cardOp: 65,
 };
 
 const BALL_VALUES: readonly Ball[] = [
@@ -122,23 +126,37 @@ function readBall(): Ball {
   return PREFERENCE_DEFAULTS.ball;
 }
 
+/** Card opacity, clamped to a sensible floor so cards never vanish entirely. */
+function readCardOp(): number {
+  try {
+    const n = Number(localStorage.getItem(CARDOP_KEY));
+    if (Number.isFinite(n)) return Math.min(100, Math.max(15, Math.round(n)));
+  } catch {
+    /* ignore */
+  }
+  return PREFERENCE_DEFAULTS.cardOp;
+}
+
 // data-ball is intentionally NOT written here — it's resolved separately by
 // BallController (auto needs the active save's league, unknown at boot).
-function writeAttributes(prefs: Pick<Preferences, 'density' | 'pitch' | 'advanced'>): void {
+function writeAttributes(prefs: Pick<Preferences, 'density' | 'pitch' | 'advanced' | 'cardOp'>): void {
   if (typeof document === 'undefined') return;
   const root = document.documentElement;
   root.setAttribute('data-density', prefs.density);
   root.setAttribute('data-pitch', prefs.pitch);
   root.setAttribute('data-adv', prefs.advanced ? 'on' : 'off');
+  // The glass card token: scales every .fmx-glass / var(--card-bg) surface live.
+  root.style.setProperty('--card-op', String(prefs.cardOp));
 }
 
 /** Applied once at boot (next to applyStoredTheme) so the first paint already
- *  reflects the saved density/pitch/advanced instead of flashing defaults. */
+ *  reflects the saved density/pitch/advanced/cardOp instead of flashing defaults. */
 export function applyStoredPreferences(): void {
   writeAttributes({
     density: readDensity(),
     pitch: readPitch(),
     advanced: readAdvanced(),
+    cardOp: readCardOp(),
   });
 }
 
@@ -154,6 +172,7 @@ export function PreferencesProvider({ children }: { children: React.ReactNode })
     pitch: readPitch(),
     advanced: readAdvanced(),
     ball: readBall(),
+    cardOp: readCardOp(),
   }));
 
   // Keep <html> data-* attributes in sync with state on every change.
@@ -174,7 +193,9 @@ export function PreferencesProvider({ children }: { children: React.ReactNode })
                 ? PITCH_KEY
                 : key === 'ball'
                   ? BALL_KEY
-                  : ADVANCED_KEY;
+                  : key === 'cardOp'
+                    ? CARDOP_KEY
+                    : ADVANCED_KEY;
           persistLocal(storageKey, String(value));
         } catch {
           /* private mode */

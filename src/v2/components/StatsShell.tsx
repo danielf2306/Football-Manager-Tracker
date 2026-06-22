@@ -235,7 +235,7 @@ export function VerdictHero({
 }) {
   const ringColor = color ?? (winPct >= 55 ? 'var(--pos)' : winPct >= 35 ? 'var(--accent)' : 'var(--neg)');
   return (
-    <section className="sc verdict card rounded-2xl border border-[color:var(--line-soft)]" style={{ background: 'var(--surface)' }}>
+    <section className="sc verdict card fmx-glass rounded-2xl border border-[color:var(--line-soft)]">
       <Ring pct={winPct} big={`${winPct}%`} sub="WIN RATE" color={ringColor} size={84} />
       <div className="verdict-r">
         <div className="st-lab">{label}</div>

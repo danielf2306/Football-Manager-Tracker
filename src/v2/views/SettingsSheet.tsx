@@ -58,7 +58,7 @@ export function SettingsSheet({
 }: SettingsSheetProps) {
   const [theme, setTheme] = React.useState<Theme>(() => readTheme());
   const [cleared, setCleared] = React.useState(false);
-  const { density, pitch, advanced, ball, setPref } = usePreferences();
+  const { density, pitch, advanced, ball, cardOp, setPref } = usePreferences();
 
   React.useEffect(() => {
     if (!open) setCleared(false);
@@ -133,6 +133,28 @@ export function SettingsSheet({
             value={density}
             onChange={(v) => setPref('density', v as Density)}
           />
+        </section>
+
+        <section>
+          <div className="flex items-baseline justify-between mb-2">
+            <LabelTiny>Card transparency</LabelTiny>
+            <span className="text-[11px] font-bold tabular-nums text-[color:var(--ink-2)]">{100 - cardOp}%</span>
+          </div>
+          <input
+            type="range"
+            min={0}
+            max={85}
+            step={1}
+            value={100 - cardOp}
+            onChange={(e) => setPref('cardOp', 100 - Number(e.target.value))}
+            aria-label="Card transparency"
+            className="w-full"
+            style={{ accentColor: 'var(--accent)' }}
+          />
+          <p className="text-[10px] text-[color:var(--ink-3)] mt-1.5">
+            How see-through every card is — glass blurs whatever's behind it.
+            Drag right for more transparency.
+          </p>
         </section>
 
         <section>
