@@ -126,6 +126,17 @@ export type MatchForRivals = {
   pass_accuracy?: number;
   total_shots?: number;
   clear_cut_chances?: number;
+  /** Further per-match build-up columns (SELECT * from matches passes them all,
+   *  so they're present at runtime even on the thinner sections). */
+  shots_on_target?: number;
+  corners?: number;
+  crosses_completed?: number;
+  crosses_total?: number;
+  woodwork?: number;
+  final_third_passes?: number;
+  offsides?: number;
+  fouls?: number;
+  has_advanced_stats?: number;
   player_stats?: Array<{ name: string }>;
 };
 
@@ -1124,34 +1135,54 @@ function AttackPanel({ teamStats, matches }: { teamStats: StatisticsTeam; matche
   const drill = useMatchDrill(matches);
 
   // Which match-level series have recorded data (only those become tappable).
+  // Advanced build-up figures only count on matches flagged has_advanced_stats.
+  const adv = (m: MatchForRivals) => m.has_advanced_stats !== 0;
   const hasMatches = matches.length > 0;
   const hasXg = matches.some((m) => m.xg != null);
   const hasShots = matches.some((m) => m.total_shots != null);
   const hasConv = matches.some((m) => (m.total_shots ?? 0) > 0);
-  const hasPass = matches.some((m) => m.pass_accuracy != null);
-  const hasCcc = matches.some((m) => m.clear_cut_chances != null);
+  const hasPass = matches.some((m) => adv(m) && (m.pass_accuracy ?? 0) > 0);
+  const hasCcc = matches.some((m) => adv(m) && m.clear_cut_chances != null);
+  const hasOnTarget = matches.some((m) => (m.total_shots ?? 0) > 0 && m.shots_on_target != null);
+  const hasCross = matches.some((m) => adv(m) && (m.crosses_total ?? 0) > 0);
+  const hasFinalThird = matches.some((m) => adv(m) && (m.final_third_passes ?? 0) > 0);
+  const hasCorners = matches.some((m) => adv(m) && (m.corners ?? 0) > 0);
+  const hasWoodwork = matches.some((m) => adv(m) && (m.woodwork ?? 0) > 0);
+  const hasOffside = matches.some((m) => adv(m) && (m.offsides ?? 0) > 0);
 
   // Extra build-up metrics, only the ones that were actually recorded. Per-game
   // averages carry a "/m" suffix so they read distinctly from the season totals
-  // (Scored, Pens) and the accuracy percentages. A few have per-match data and
-  // become tappable.
+  // (Scored, Pens) and the accuracy percentages. Each opens its per-match
+  // breakdown — the data lives on every match row.
   const extras: TileItem[] = [];
   const push = (v: string | number | null | undefined, label: string, suffix = '', onClick?: () => void) => {
     if (v == null || v === '' || toNum(v) === 0) return;
     extras.push({ value: `${v}${suffix}`, label, onClick });
   };
-  push(teamStats.shots_on_target_pct, 'On-target', '%');
+  push(teamStats.shots_on_target_pct, 'On-target', '%', hasOnTarget
+    ? () => drill({ title: 'Shots on target', get: (m) => ((m.total_shots ?? 0) > 0 && m.shots_on_target != null ? (m.shots_on_target / (m.total_shots as number)) * 100 : null), display: (v) => `${v.toFixed(0)}%` })
+    : undefined);
   push(teamStats.avg_pass_accuracy, 'Pass', '%', hasPass
-    ? () => drill({ title: 'Pass accuracy', get: (m) => m.pass_accuracy, display: (v) => `${v.toFixed(1)}%` })
+    ? () => drill({ title: 'Pass accuracy', get: (m) => (adv(m) && (m.pass_accuracy ?? 0) > 0 ? m.pass_accuracy : null), display: (v) => `${v.toFixed(1)}%` })
     : undefined);
   push(teamStats.avg_clear_cut_chances, 'CCC/m', '', hasCcc
-    ? () => drill({ title: 'Clear-cut chances', get: (m) => m.clear_cut_chances, display: (v) => `${v}` })
+    ? () => drill({ title: 'Clear-cut chances', get: (m) => (adv(m) ? m.clear_cut_chances : null), display: (v) => `${v}` })
     : undefined);
-  push(teamStats.avg_final_third_passes, 'Final ⅓/m');
-  push(teamStats.crossing_accuracy, 'Cross', '%');
-  push(teamStats.avg_corners, 'Corners/m');
-  push(teamStats.avg_woodwork, 'Woodwork/m');
-  push(teamStats.avg_offsides, 'Offside/m');
+  push(teamStats.avg_final_third_passes, 'Final ⅓/m', '', hasFinalThird
+    ? () => drill({ title: 'Final-third passes', get: (m) => (adv(m) ? (m.final_third_passes ?? 0) : null), display: (v) => `${v}` })
+    : undefined);
+  push(teamStats.crossing_accuracy, 'Cross', '%', hasCross
+    ? () => drill({ title: 'Crossing accuracy', get: (m) => (adv(m) && (m.crosses_total ?? 0) > 0 ? ((m.crosses_completed ?? 0) / (m.crosses_total as number)) * 100 : null), display: (v) => `${v.toFixed(0)}%` })
+    : undefined);
+  push(teamStats.avg_corners, 'Corners/m', '', hasCorners
+    ? () => drill({ title: 'Corners', get: (m) => (adv(m) ? (m.corners ?? 0) : null), display: (v) => `${v}` })
+    : undefined);
+  push(teamStats.avg_woodwork, 'Woodwork/m', '', hasWoodwork
+    ? () => drill({ title: 'Woodwork hit', get: (m) => (adv(m) ? (m.woodwork ?? 0) : null), display: (v) => `${v}` })
+    : undefined);
+  push(teamStats.avg_offsides, 'Offside/m', '', hasOffside
+    ? () => drill({ title: 'Offsides', get: (m) => (adv(m) ? (m.offsides ?? 0) : null), display: (v) => `${v}` })
+    : undefined);
   if (teamStats.penalties_scored > 0) extras.push({ value: teamStats.penalties_scored, label: 'Pens' });
   return (
     <SectionCard title="Attack & build-up" span>
