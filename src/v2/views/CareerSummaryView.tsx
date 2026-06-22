@@ -279,7 +279,7 @@ const CAREER_CATEGORIES: ReadonlyArray<{ id: CareerCatId; label: string; emoji: 
 // Categories whose cards have been re-skinned into the StatsKit grid. Re-skinned
 // categories render in the multi-column sec-grid; the rest keep the single-column
 // stack until their turn. Grows category-by-category.
-const CAREER_RESKINNED = new Set<string>(['trajectoryCat']);
+const CAREER_RESKINNED = new Set<string>(['trajectoryCat', 'styleCat']);
 
 /** Compact money formatter for transfer figures (e.g. 12_500_000 → "£12.5M"). */
 function fmtMoney(n: number): string {
@@ -431,13 +431,15 @@ export function CareerSummaryView({
   // followed by the themed advanced-metric groups.
   if (adv) {
     catNodes.styleCat.push(
-      <PlayingStyleCard
-        poss={Math.round(adv.avg_possession ?? 0)}
-        xgm={adv.avg_xg ?? 0}
-        conv={Math.round(adv.avg_shot_conversion ?? 0)}
-        oppda={Math.round((adv.avg_oppda ?? 0) * 10) / 10}
-        advanced={advanced}
-      />,
+      <div className="span2">
+        <PlayingStyleCard
+          poss={Math.round(adv.avg_possession ?? 0)}
+          xgm={adv.avg_xg ?? 0}
+          conv={Math.round(adv.avg_shot_conversion ?? 0)}
+          oppda={Math.round((adv.avg_oppda ?? 0) * 10) / 10}
+          advanced={advanced}
+        />
+      </div>,
     );
     for (const g of STYLE_GROUPS) {
       if (!g.keys.some((k) => adv[k] != null)) continue;
@@ -953,38 +955,27 @@ function AdvancedGroup({
   const rows = keys.map((k) => ({ key: k, ...METRIC_META[k] }));
   if (!rows.some((r) => advanced[r.key] != null)) return null;
   return (
-    <section>
-      <div className="flex items-baseline justify-between mb-2">
-        <LabelTiny>{title}</LabelTiny>
-        <p className="text-[10px] text-[color:var(--ink-3)]">tap a row · per-season</p>
-      </div>
-      <KpiTile noPadding className="overflow-hidden">
-        <ul className="divide-y divide-[color:var(--line-soft)]">
-          {rows.map((row) => (
-            <li key={row.key}>
-              <button
-                type="button"
-                onClick={() => onTap(row.key)}
-                className="w-full flex items-center justify-between px-3 py-2.5 text-left hover:bg-white/[0.02] transition-colors"
-              >
-                <span className="text-xs text-[color:var(--ink-2)] uppercase tracking-wider font-semibold">
-                  {row.label}
-                </span>
-                <span
-                  className={
-                    'text-sm font-bold tabular-nums ' +
-                    (row.team ? 'team-text' : 'text-[color:var(--ink)]')
-                  }
-                >
-                  {formatAdvanced(row, advanced[row.key])}
-                  <span className="text-[color:var(--ink-4)] ml-1.5 text-xs">→</span>
-                </span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      </KpiTile>
-    </section>
+    <SectionCard title={title} meta="tap · per season">
+      <ul className="divide-y divide-[color:var(--line-soft)]">
+        {rows.map((row) => (
+          <li key={row.key}>
+            <button
+              type="button"
+              onClick={() => onTap(row.key)}
+              className="w-full flex items-center justify-between py-2.5 text-left fmx-press"
+            >
+              <span className="text-xs text-[color:var(--ink-2)] uppercase tracking-wider font-semibold">
+                {row.label}
+              </span>
+              <span className="exp fmx-num text-sm font-bold" style={row.team ? { color: 'var(--accent)' } : undefined}>
+                {formatAdvanced(row, advanced[row.key])}
+                <span className="text-[color:var(--ink-4)] ml-1.5 text-xs">→</span>
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </SectionCard>
   );
 }
 
