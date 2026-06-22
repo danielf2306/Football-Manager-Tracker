@@ -998,16 +998,19 @@ function TacticalDnaSection({ teamStats }: { teamStats: StatisticsTeam }) {
   const poss = toNum(teamStats.average_possession);
   const oppda = toNum(teamStats.oppda);
   const conv = toNum(teamStats.shot_conversion);
-  // Lower OPPDA = more aggressive press. Map ~6→100% … ~14→0%.
-  const press = oppda > 0 ? Math.max(5, Math.min(100, Math.round(((14 - oppda) / 8) * 100))) : 0;
+  // Lower OPPDA = more aggressive press. Calibrated to FM's OPPDA scale
+  // (~10 elite press … ~40 deep block), matching the Playing Style card so the
+  // two screens never disagree (OPPDA ~15 is an elite high press in FM, not a
+  // low block).
+  const press = oppda > 0 ? Math.round(Math.max(5, Math.min(100, ((40 - oppda) / 30) * 100))) : 0;
   const tags: string[] = [];
   if (poss > 0) tags.push(poss > 55 ? 'Dominant' : poss >= 45 ? 'Balanced' : 'Counter-attack');
-  if (press >= 60) tags.push('High press');
-  else if (press > 0 && press <= 35) tags.push('Low block');
+  if (oppda > 0 && oppda <= 18) tags.push('High press');
+  else if (oppda > 26) tags.push('Low block');
   if (conv >= 15) tags.push('Clinical');
   const bars: Array<{ label: string; pct: number; value: React.ReactNode; color?: string }> = [];
   if (poss > 0) bars.push({ label: 'Poss', pct: poss, value: `${poss}%`, color: 'var(--accent)' });
-  if (press > 0) bars.push({ label: 'Press', pct: press, value: `${press}`, color: 'var(--accent)' });
+  if (press > 0) bars.push({ label: 'Press', pct: press, value: `${press}%`, color: 'var(--accent)' });
   if (conv > 0) bars.push({ label: 'Finish', pct: Math.min(100, conv * 5), value: `${conv}%`, color: 'var(--gold)' });
   if (bars.length === 0) return null;
   return (
@@ -1085,14 +1088,16 @@ function AttackPanel({ teamStats }: { teamStats: StatisticsTeam }) {
     if (v == null || v === '' || toNum(v) === 0) return;
     extras.push({ value: `${v}${suffix}`, label });
   };
+  // Per-game averages carry a "/m" suffix so they read distinctly from the
+  // season totals (Scored, Pens) and the accuracy percentages.
   push(teamStats.shots_on_target_pct, 'On-target', '%');
   push(teamStats.avg_pass_accuracy, 'Pass', '%');
   push(teamStats.avg_clear_cut_chances, 'CCC/m');
-  push(teamStats.avg_final_third_passes, 'Final ⅓');
+  push(teamStats.avg_final_third_passes, 'Final ⅓/m');
   push(teamStats.crossing_accuracy, 'Cross', '%');
-  push(teamStats.avg_corners, 'Corners');
-  push(teamStats.avg_woodwork, 'Woodwork');
-  push(teamStats.avg_offsides, 'Offside');
+  push(teamStats.avg_corners, 'Corners/m');
+  push(teamStats.avg_woodwork, 'Woodwork/m');
+  push(teamStats.avg_offsides, 'Offside/m');
   if (teamStats.penalties_scored > 0) extras.push({ value: teamStats.penalties_scored, label: 'Pens' });
   return (
     <SectionCard title="Attack & build-up" span>
