@@ -11,6 +11,7 @@ import {
   Hl4,
   Standouts,
 } from '../components/StatsShell';
+import { StatDrillProvider, useStatDrill, buildDrillRows, type DrillRow } from '../components/StatDrill';
 import {
   Ring,
   Pill,
@@ -23,6 +24,7 @@ import {
   Histogram,
   CompareRows,
   Tiles,
+  type TileItem,
   BigStat,
   RankBars,
   Crest,
@@ -413,7 +415,7 @@ export function Statistics({
       players && players.some((p) => p.goals > 0) ? <GoalsByPositionSection players={players} /> : null,
     timing: () =>
       goalTiming && goalsTotal > 0 ? <GoalTimingChart timing={goalTiming} /> : null,
-    attack: () => <AttackPanel teamStats={teamStats} />,
+    attack: () => <AttackPanel teamStats={teamStats} matches={matches ?? []} />,
     defence: () => <DefencePanel teamStats={teamStats} matches={matches ?? []} />,
     fixtureCongestion: () =>
       matches && matches.filter((m) => m.match_date).length >= 3 ? (
@@ -640,18 +642,55 @@ export function Statistics({
   const totalCount = cats.reduce((s, c) => s + c.count, 0);
 
   return (
-    <StatsShell
-      title="Statistics"
-      storageKey={STATS_VIEW_KEY}
-      cats={cats}
-      categoryNodes={categoryNodes}
-      reskinned={RESKINNED_CATEGORIES as Set<string>}
-      browseLabel={`Browse all ${totalCount} stats`}
-      previewFor={(id) => previewFor(id as StatCategoryId, matches ?? [], players ?? [], teamStats)}
-      renderSummary={(open) => (
-        <SeasonSummaryTop teamStats={teamStats} matches={matches ?? []} players={players ?? []} totalCount={totalCount} onOpen={open} />
-      )}
-    />
+    <StatDrillProvider>
+      <StatsShell
+        title="Statistics"
+        storageKey={STATS_VIEW_KEY}
+        cats={cats}
+        categoryNodes={categoryNodes}
+        reskinned={RESKINNED_CATEGORIES as Set<string>}
+        browseLabel={`Browse all ${totalCount} stats`}
+        previewFor={(id) => previewFor(id as StatCategoryId, matches ?? [], players ?? [], teamStats)}
+        renderSummary={(open) => (
+          <SeasonSummaryTop teamStats={teamStats} matches={matches ?? []} players={players ?? []} totalCount={totalCount} onOpen={open} />
+        )}
+      />
+    </StatDrillProvider>
+  );
+}
+
+/* ── per-match drill helpers (Statistics) ───────────────────────────────────
+   Build the modal rows for a single match-level metric: every match that
+   recorded it, sorted, with opponent + competition/date as the label. */
+function matchLabel(m: MatchForRivals): React.ReactNode {
+  return `${m.venue === 'home' ? 'vs' : '@'} ${m.opponent}`;
+}
+function matchSub(m: MatchForRivals): React.ReactNode {
+  const date = m.match_date ? new Date(m.match_date).toLocaleDateString(undefined, { day: '2-digit', month: 'short' }) : null;
+  return [m.competition, date].filter(Boolean).join(' · ') || '—';
+}
+function useMatchDrill(matches: MatchForRivals[]) {
+  const { open } = useStatDrill();
+  return React.useCallback(
+    (cfg: {
+      title: React.ReactNode;
+      get: (m: MatchForRivals) => number | null | undefined;
+      display: (v: number, m: MatchForRivals) => React.ReactNode;
+      tone?: string | ((v: number, m: MatchForRivals) => string | undefined);
+      higherIsBetter?: boolean;
+    }) => {
+      const rows: DrillRow[] = buildDrillRows(matches, {
+        get: cfg.get,
+        label: matchLabel,
+        sub: matchSub,
+        key: (m, i) => `${m.opponent}-${m.match_date ?? i}-${i}`,
+        display: cfg.display,
+        tone: cfg.tone,
+        higherIsBetter: cfg.higherIsBetter,
+      });
+      open({ title: cfg.title, note: `per match · ${rows.length} games`, rows });
+    },
+    [matches, open],
   );
 }
 
@@ -1074,7 +1113,7 @@ function GoalTimingChart({ timing }: { timing: GoalTimingBuckets }) {
 
 /* ─── Attack panel ────────────────────────────────────────────────────── */
 
-function AttackPanel({ teamStats }: { teamStats: StatisticsTeam }) {
+function AttackPanel({ teamStats, matches }: { teamStats: StatisticsTeam; matches: MatchForRivals[] }) {
   const mp = teamStats.matches_played || 1;
   const poss = toNum(teamStats.average_possession);
   const xg = toNum(teamStats.xg);
@@ -1082,17 +1121,32 @@ function AttackPanel({ teamStats }: { teamStats: StatisticsTeam }) {
   const shotsPg = teamStats.total_shots / mp;
   const perGame = teamStats.goals_for / mp;
   const vsXg = teamStats.goals_for - xg * mp; // finishing vs expected
-  // Extra build-up metrics, only the ones that were actually recorded.
-  const extras: Array<{ value: React.ReactNode; label: string }> = [];
-  const push = (v: string | number | null | undefined, label: string, suffix = '') => {
+  const drill = useMatchDrill(matches);
+
+  // Which match-level series have recorded data (only those become tappable).
+  const hasMatches = matches.length > 0;
+  const hasXg = matches.some((m) => m.xg != null);
+  const hasShots = matches.some((m) => m.total_shots != null);
+  const hasConv = matches.some((m) => (m.total_shots ?? 0) > 0);
+  const hasPass = matches.some((m) => m.pass_accuracy != null);
+  const hasCcc = matches.some((m) => m.clear_cut_chances != null);
+
+  // Extra build-up metrics, only the ones that were actually recorded. Per-game
+  // averages carry a "/m" suffix so they read distinctly from the season totals
+  // (Scored, Pens) and the accuracy percentages. A few have per-match data and
+  // become tappable.
+  const extras: TileItem[] = [];
+  const push = (v: string | number | null | undefined, label: string, suffix = '', onClick?: () => void) => {
     if (v == null || v === '' || toNum(v) === 0) return;
-    extras.push({ value: `${v}${suffix}`, label });
+    extras.push({ value: `${v}${suffix}`, label, onClick });
   };
-  // Per-game averages carry a "/m" suffix so they read distinctly from the
-  // season totals (Scored, Pens) and the accuracy percentages.
   push(teamStats.shots_on_target_pct, 'On-target', '%');
-  push(teamStats.avg_pass_accuracy, 'Pass', '%');
-  push(teamStats.avg_clear_cut_chances, 'CCC/m');
+  push(teamStats.avg_pass_accuracy, 'Pass', '%', hasPass
+    ? () => drill({ title: 'Pass accuracy', get: (m) => m.pass_accuracy, display: (v) => `${v.toFixed(1)}%` })
+    : undefined);
+  push(teamStats.avg_clear_cut_chances, 'CCC/m', '', hasCcc
+    ? () => drill({ title: 'Clear-cut chances', get: (m) => m.clear_cut_chances, display: (v) => `${v}` })
+    : undefined);
   push(teamStats.avg_final_third_passes, 'Final ⅓/m');
   push(teamStats.crossing_accuracy, 'Cross', '%');
   push(teamStats.avg_corners, 'Corners/m');
@@ -1106,9 +1160,20 @@ function AttackPanel({ teamStats }: { teamStats: StatisticsTeam }) {
         <div style={{ flex: 1 }}>
           <HBars
             rows={[
-              { label: 'xG/m', pct: Math.min(100, (xg / 3) * 100), value: xg.toFixed(2), color: 'var(--accent)' },
-              { label: 'Shots', pct: Math.min(100, (shotsPg / 20) * 100), value: shotsPg.toFixed(1), color: 'var(--accent)' },
-              { label: 'Conv', pct: Math.min(100, conv), value: `${conv}%`, color: 'var(--gold)' },
+              {
+                label: 'xG/m', pct: Math.min(100, (xg / 3) * 100), value: xg.toFixed(2), color: 'var(--accent)',
+                onClick: hasXg ? () => drill({ title: 'xG', get: (m) => m.xg, display: (v) => v.toFixed(2) }) : undefined,
+              },
+              {
+                label: 'Shots', pct: Math.min(100, (shotsPg / 20) * 100), value: shotsPg.toFixed(1), color: 'var(--accent)',
+                onClick: hasShots ? () => drill({ title: 'Shots', get: (m) => m.total_shots, display: (v) => `${v}` }) : undefined,
+              },
+              {
+                label: 'Conv', pct: Math.min(100, conv), value: `${conv}%`, color: 'var(--gold)',
+                onClick: hasConv
+                  ? () => drill({ title: 'Shot conversion', get: (m) => ((m.total_shots ?? 0) > 0 ? (m.goals_for / (m.total_shots as number)) * 100 : null), display: (v) => `${v.toFixed(0)}%` })
+                  : undefined,
+              },
             ]}
           />
         </div>
@@ -1116,9 +1181,25 @@ function AttackPanel({ teamStats }: { teamStats: StatisticsTeam }) {
       <Tiles
         cols={3}
         tiles={[
-          { value: teamStats.goals_for, label: 'Scored' },
-          { value: perGame.toFixed(2), label: 'Per game', tone: 'pos' },
-          { value: `${vsXg >= 0 ? '+' : ''}${vsXg.toFixed(1)}`, label: 'vs xG', tone: vsXg >= 0 ? 'pos' : 'neg' },
+          {
+            value: teamStats.goals_for, label: 'Scored',
+            onClick: hasMatches ? () => drill({ title: 'Goals scored', get: (m) => m.goals_for, display: (v) => `${v}` }) : undefined,
+          },
+          {
+            value: perGame.toFixed(2), label: 'Per game', tone: 'pos',
+            onClick: hasMatches ? () => drill({ title: 'Goals scored', get: (m) => m.goals_for, display: (v) => `${v}` }) : undefined,
+          },
+          {
+            value: `${vsXg >= 0 ? '+' : ''}${vsXg.toFixed(1)}`, label: 'vs xG', tone: vsXg >= 0 ? 'pos' : 'neg',
+            onClick: hasXg
+              ? () => drill({
+                  title: 'Goals vs xG',
+                  get: (m) => (m.xg != null ? m.goals_for - (m.xg as number) : null),
+                  display: (v) => `${v >= 0 ? '+' : ''}${v.toFixed(1)}`,
+                  tone: (v) => (v >= 0 ? 'var(--pos)' : 'var(--neg)'),
+                })
+              : undefined,
+          },
         ]}
       />
       {extras.length > 0 && (
@@ -1137,8 +1218,24 @@ function DefencePanel({ teamStats, matches }: { teamStats: StatisticsTeam; match
   const cs = matches.filter((m) => m.goals_against === 0).length;
   const gaPg = teamStats.goals_against / mp;
   const goalDiff = teamStats.goals_for - teamStats.goals_against;
-  const extras: Array<{ value: React.ReactNode; label: string; tone?: 'pos' | 'neg' }> = [
-    { value: `${goalDiff >= 0 ? '+' : ''}${goalDiff}`, label: 'GD', tone: goalDiff >= 0 ? 'pos' : 'neg' },
+  const drill = useMatchDrill(matches);
+  const hasMatches = matches.length > 0;
+  const concededDrill = hasMatches
+    ? () => drill({ title: 'Goals conceded', get: (m) => m.goals_against, display: (v) => `${v}`, higherIsBetter: false, tone: (v) => (v === 0 ? 'var(--pos)' : undefined) })
+    : undefined;
+
+  const extras: TileItem[] = [
+    {
+      value: `${goalDiff >= 0 ? '+' : ''}${goalDiff}`, label: 'GD', tone: goalDiff >= 0 ? 'pos' : 'neg',
+      onClick: hasMatches
+        ? () => drill({
+            title: 'Goal difference',
+            get: (m) => m.goals_for - m.goals_against,
+            display: (v) => `${v >= 0 ? '+' : ''}${v}`,
+            tone: (v) => (v > 0 ? 'var(--pos)' : v < 0 ? 'var(--neg)' : undefined),
+          })
+        : undefined,
+    },
   ];
   if (toNum(teamStats.avg_fouls) > 0) extras.push({ value: teamStats.avg_fouls, label: 'Fouls/m' });
   extras.push({ value: teamStats.total_yellow_cards, label: 'Yellow' });
@@ -1151,8 +1248,8 @@ function DefencePanel({ teamStats, matches }: { teamStats: StatisticsTeam; match
           <Tiles
             cols={3}
             tiles={[
-              { value: teamStats.goals_against, label: 'Conceded' },
-              { value: gaPg.toFixed(2), label: 'GA/game' },
+              { value: teamStats.goals_against, label: 'Conceded', onClick: concededDrill },
+              { value: gaPg.toFixed(2), label: 'GA/game', onClick: concededDrill },
               { value: teamStats.oppda, label: 'OPPDA' },
             ]}
           />
