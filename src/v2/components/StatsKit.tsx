@@ -251,3 +251,44 @@ export function BigStat({ value, caption, tone }: { value: React.ReactNode; capt
     </div>
   );
 }
+
+/** A compact line/area sparkline. `invert: false` (default) puts higher values
+ *  at the top; `invert: true` keeps the raw scale (smaller value = top), which
+ *  the league-position chart uses so 1st sits highest. */
+export function MiniLine({
+  points,
+  color = 'var(--accent)',
+  height = 56,
+  invert = false,
+  fill = true,
+  dots = false,
+}: {
+  points: number[];
+  color?: string;
+  height?: number;
+  invert?: boolean;
+  fill?: boolean;
+  dots?: boolean;
+}) {
+  const w = 100;
+  const n = points.length;
+  if (n === 0) return null;
+  const mx = Math.max(...points);
+  const mn = Math.min(...points);
+  const rng = mx - mn || 1;
+  const xy = points.map((p, i) => {
+    const x = n === 1 ? 0 : (i / (n - 1)) * w;
+    let y = ((p - mn) / rng) * (height - 12) + 6;
+    if (!invert) y = height - y;
+    return [x, y] as const;
+  });
+  const d = xy.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' ');
+  const area = d + ` L100 ${height} L0 ${height} Z`;
+  return (
+    <svg viewBox={`0 0 ${w} ${height}`} preserveAspectRatio="none" style={{ width: '100%', height }}>
+      {fill && <path d={area} fill={color} opacity="0.12" />}
+      <path d={d} fill="none" stroke={color} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+      {dots && xy.map((p, i) => <circle key={i} cx={p[0]} cy={p[1]} r="1.6" fill={color} vectorEffect="non-scaling-stroke" />)}
+    </svg>
+  );
+}

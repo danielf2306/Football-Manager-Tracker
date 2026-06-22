@@ -20,6 +20,7 @@ import {
   BigStat,
   RankBars,
   Crest,
+  MiniLine,
 } from '../components/StatsKit';
 import {
   seasonVerdict,
@@ -347,7 +348,7 @@ type CatMeta = { id: StatCategoryId; label: string; emoji: string; count: number
 // Categories whose section cards have been re-skinned into the StatsKit grid.
 // Re-skinned categories render in the responsive `sec-grid`; the rest keep the
 // single-column stack until their turn. Grows category-by-category.
-const RESKINNED_CATEGORIES = new Set<StatCategoryId>(['analysisCat', 'playingStyleCat', 'playersCat', 'playersFormCat']);
+const RESKINNED_CATEGORIES = new Set<StatCategoryId>(['analysisCat', 'playingStyleCat', 'playersCat', 'playersFormCat', 'leagueAnalysisCat']);
 
 export function Statistics({
   teamStats,
@@ -494,37 +495,31 @@ export function Statistics({
       ) : null,
     leagueAnalysis: () =>
       matches && matches.length > 0 && leagueSnapshots && leagueSnapshots.length > 0 ? (
-        <SectionBlock title="League analysis" meta="by table zone">
+        // Kept as the full interactive zone breakdown; the SectionCard frame
+        // gives it the redesigned outer chrome and full grid width.
+        <SectionCard title="League analysis" meta="by table zone" span>
           <LeagueAnalysisSection
             matches={matches}
             snapshots={leagueSnapshots}
             teamName={teamName ?? null}
           />
-        </SectionBlock>
+        </SectionCard>
       ) : null,
     positionTimeline: () =>
       matches && leagueSnapshots && leagueSnapshots.length >= 2 ? (
-        <SectionBlock title="League position" meta="matchday by matchday">
-          <PositionTimelineSection snapshots={leagueSnapshots} teamName={teamName ?? null} />
-        </SectionBlock>
+        <PositionTimelineSection snapshots={leagueSnapshots} teamName={teamName ?? null} />
       ) : null,
     strengthOfSchedule: () =>
       matches && matches.length > 0 && leagueSnapshots && leagueSnapshots.length > 0 ? (
-        <SectionBlock title="Strength of schedule" meta="form by opponent tier">
-          <StrengthOfScheduleSection matches={matches} snapshots={leagueSnapshots} teamName={teamName ?? null} />
-        </SectionBlock>
+        <StrengthOfScheduleSection matches={matches} snapshots={leagueSnapshots} teamName={teamName ?? null} />
       ) : null,
     rollingForm: () =>
       matches && matches.filter((m) => m.match_date).length >= 5 ? (
-        <SectionBlock title="Rolling form" meta="5-match PPG">
-          <RollingFormSection matches={matches} />
-        </SectionBlock>
+        <RollingFormSection matches={matches} />
       ) : null,
     xgAnalysis: () =>
-      matches && matches.length > 0 ? (
-        <SectionBlock title="xG analysis" meta="xG vs actual">
-          <XgAnalysisSection matches={matches} />
-        </SectionBlock>
+      matches && matches.some((m) => (m.xg ?? 0) > 0) ? (
+        <XgAnalysisSection matches={matches} />
       ) : null,
     momentum: () =>
       matches && matches.length > 0 ? <MomentumSection matches={matches} /> : null,
@@ -2425,26 +2420,22 @@ function PositionTimelineSection({ snapshots, teamName }: { snapshots: LeagueSna
     })
     .filter((x): x is { md: number; pos: number; total: number } => x != null);
   if (pts.length < 2) return null;
-  const totalTeams = Math.max(...pts.map((p) => p.total));
-  const best = Math.min(...pts.map((p) => p.pos));
-  const worst = Math.max(...pts.map((p) => p.pos));
+  const start = pts[0];
   const cur = pts[pts.length - 1];
-  const W = 300, H = 88, pad = 8;
-  const xs = (i: number) => pad + (pts.length === 1 ? 0 : (i / (pts.length - 1)) * (W - 2 * pad));
-  const ys = (pos: number) => pad + ((pos - 1) / Math.max(1, totalTeams - 1)) * (H - 2 * pad);
-  const d = pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${xs(i).toFixed(1)},${ys(p.pos).toFixed(1)}`).join(' ');
+  const ord = (n: number) => {
+    const s = ['th', 'st', 'nd', 'rd'], v = n % 100;
+    return n + (s[(v - 20) % 10] || s[v] || s[0]);
+  };
   return (
-    <KpiTile>
-      <div className="flex items-center justify-between mb-2">
-        <p className="text-[11px] text-[color:var(--ink-3)]">Current <span className="team-text font-bold">#{cur.pos}</span> of {cur.total}</p>
-        <p className="text-[11px] text-[color:var(--ink-3)] tabular-nums">Best #{best} · Worst #{worst}</p>
+    <SectionCard title="League position" meta="matchday by matchday" span>
+      <div style={{ position: 'relative' }}>
+        <MiniLine points={pts.map((p) => p.pos)} invert color="var(--accent)" height={64} dots />
+        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10, color: 'var(--ink-3)', marginTop: 4, fontWeight: 700 }}>
+          <span>Started {ord(start.pos)}</span>
+          <span style={{ color: cur.pos <= start.pos ? 'var(--pos)' : 'var(--ink-3)' }}>Now {ord(cur.pos)}</span>
+        </div>
       </div>
-      <svg viewBox={`0 0 ${W} ${H}`} className="w-full" style={{ height: 88 }} preserveAspectRatio="none">
-        <path d={d} fill="none" stroke="var(--accent)" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
-        {pts.map((p, i) => <circle key={i} cx={xs(i)} cy={ys(p.pos)} r={2.2} fill="var(--accent)" />)}
-      </svg>
-      <p className="text-[10px] text-[color:var(--ink-3)] mt-1">Higher on the chart = better league position, across matchdays.</p>
-    </KpiTile>
+    </SectionCard>
   );
 }
 
@@ -2458,38 +2449,24 @@ function StrengthOfScheduleSection({ matches, snapshots, teamName }: { matches: 
     if (teamName != null && e.team_name === teamName) continue;
     posByTeam.set(e.team_name, e.position);
   }
-  const median = latest.entries.length / 2;
-  type Agg = { p: number; w: number; d: number; l: number; pts: number };
-  const blank = (): Agg => ({ p: 0, w: 0, d: 0, l: 0, pts: 0 });
-  const top = blank(), bottom = blank();
+  // "Top tier" = top 6 on a full-size league, scaling down for small ones.
+  const cut = latest.entries.length >= 14 ? 6 : Math.max(2, Math.floor(latest.entries.length / 4));
+  const top = emptyRecord(), rest = emptyRecord();
   for (const m of matches) {
     const pos = posByTeam.get(m.opponent);
     if (pos == null) continue; // not a current league opponent (cup ties etc.)
-    const b = pos <= median ? top : bottom;
-    b.p += 1;
-    if (m.goals_for > m.goals_against) { b.w += 1; b.pts += 3; }
-    else if (m.goals_for === m.goals_against) { b.d += 1; b.pts += 1; }
-    else b.l += 1;
+    addResult(pos <= cut ? top : rest, m.goals_for, m.goals_against);
   }
-  if (top.p + bottom.p === 0) return null;
-  const Card = ({ label, a, tone }: { label: string; a: Agg; tone: 'team' | 'default' }) => (
-    <KpiTile>
-      <p className="text-[10px] uppercase tracking-wider text-[color:var(--ink-3)] font-semibold">{label}</p>
-      {a.p > 0 ? (
-        <>
-          <p className={`text-2xl font-bold tabular-nums mt-1 ${tone === 'team' ? 'team-text' : 'text-[color:var(--ink)]'}`}>{(a.pts / a.p).toFixed(2)}</p>
-          <p className="text-[10px] text-[color:var(--ink-3)] mt-0.5 tabular-nums">PPG · {a.w}-{a.d}-{a.l} in {a.p}</p>
-        </>
-      ) : (
-        <p className="text-sm text-[color:var(--ink-3)] mt-2">No matches</p>
-      )}
-    </KpiTile>
-  );
+  if (top.p + rest.p === 0) return null;
+  const ppg = (b: RecordAgg) => (b.p > 0 ? (b.pts / b.p).toFixed(2) : '0.00');
+  const rows = [
+    { label: `vs top ${cut}`, agg: top },
+    { label: 'vs the rest', agg: rest },
+  ].filter((r) => r.agg.p > 0);
   return (
-    <div className="grid grid-cols-2 gap-2">
-      <Card label="vs Top half" a={top} tone="default" />
-      <Card label="vs Bottom half" a={bottom} tone="team" />
-    </div>
+    <SectionCard title="Strength of schedule" meta="by opponent tier">
+      <CompareRows rows={rows.map((r) => ({ label: r.label, value: ppg(r.agg), sub: `${r.agg.p} games` }))} />
+    </SectionCard>
   );
 }
 
@@ -2507,24 +2484,13 @@ function RollingFormSection({ matches }: { matches: MatchForRivals[] }) {
   }
   const cur = series[series.length - 1];
   const peak = Math.max(...series);
-  const trough = Math.min(...series);
-  const W = 300, H = 80, pad = 8;
-  const xs = (i: number) => pad + (series.length === 1 ? 0 : (i / (series.length - 1)) * (W - 2 * pad));
-  const ys = (v: number) => pad + (1 - v / 3) * (H - 2 * pad); // 0..3 PPG, 3 at top
-  const d = series.map((v, i) => `${i === 0 ? 'M' : 'L'}${xs(i).toFixed(1)},${ys(v).toFixed(1)}`).join(' ');
-  const tone = cur >= 2 ? 'team-text' : cur >= 1 ? 'text-[color:var(--ink)]' : 'text-[color:var(--neg)]';
   return (
-    <KpiTile>
-      <div className="flex items-center justify-between mb-2">
-        <p className="text-[11px] text-[color:var(--ink-3)]">Now <span className={`font-bold ${tone}`}>{cur.toFixed(2)} PPG</span></p>
-        <p className="text-[11px] text-[color:var(--ink-3)] tabular-nums">Peak {peak.toFixed(2)} · Low {trough.toFixed(2)}</p>
+    <SectionCard title="Rolling form" meta="5-match PPG" span>
+      <MiniLine points={series} color="var(--pos)" height={56} />
+      <div style={{ fontSize: 10.5, color: 'var(--ink-3)', marginTop: 4, fontWeight: 600 }}>
+        Peak {peak.toFixed(2)} ppg · now {cur.toFixed(2)}
       </div>
-      <svg viewBox={`0 0 ${W} ${H}`} className="w-full" style={{ height: 80 }} preserveAspectRatio="none">
-        <line x1={pad} y1={ys(2)} x2={W - pad} y2={ys(2)} stroke="var(--line-soft)" strokeWidth={1} strokeDasharray="3 3" />
-        <path d={d} fill="none" stroke="var(--accent)" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
-      </svg>
-      <p className="text-[10px] text-[color:var(--ink-3)] mt-1">Rolling 5-match points-per-game (dashed = 2.0 PPG).</p>
-    </KpiTile>
+    </SectionCard>
   );
 }
 
@@ -3997,49 +3963,23 @@ function ZoneCard({
 
 function XgAnalysisSection({ matches }: { matches: MatchForRivals[] }) {
   const withXg = matches.filter((m) => (m.xg ?? 0) > 0);
-  if (withXg.length === 0) {
-    return (
-      <KpiTile className="text-center">
-        <p className="text-xs text-[color:var(--ink-3)]">
-          Add xG values to compare against actual goals.
-        </p>
-      </KpiTile>
-    );
-  }
-  const totalXg = withXg.reduce((s, m) => s + (m.xg ?? 0), 0);
-  const totalGoals = withXg.reduce((s, m) => s + m.goals_for, 0);
-  const diff = totalGoals - totalXg;
-  const perMatch = diff / withXg.length;
-  const tone = diff > 0 ? 'team' : 'loss';
+  if (withXg.length === 0) return null;
+  const xgFor = withXg.reduce((s, m) => s + (m.xg ?? 0), 0) / withXg.length;
+  const actualFor = withXg.reduce((s, m) => s + m.goals_for, 0) / withXg.length;
+  const diff = actualFor - xgFor;
+  const max = Math.max(xgFor, actualFor, 0.01);
   return (
-    <KpiTile>
-      <div className="grid grid-cols-3 gap-2 mb-3">
-        <Mini label="Total xG" value={totalXg.toFixed(2)} />
-        <Mini label="Goals" value={totalGoals} tone="team" />
-        <Mini
-          label="Δ vs xG"
-          value={`${diff >= 0 ? '+' : ''}${diff.toFixed(2)}`}
-          tone={tone}
-        />
+    <SectionCard title="xG analysis" meta="xG vs actual">
+      <HBars
+        rows={[
+          { label: 'xG/m', pct: (xgFor / max) * 100, value: xgFor.toFixed(2), color: 'var(--ink-3)' },
+          { label: 'Actual', pct: (actualFor / max) * 100, value: actualFor.toFixed(2), color: diff >= 0 ? 'var(--pos)' : 'var(--neg)' },
+        ]}
+      />
+      <div style={{ fontSize: 11, color: 'var(--ink-3)', marginTop: 9, fontWeight: 600 }}>
+        {diff >= 0 ? 'Overperforming' : 'Underperforming'} xG by {Math.abs(diff).toFixed(2)} per game
       </div>
-      <p className="text-[11px] text-[color:var(--ink-3)]">
-        {diff > 0 ? (
-          <>
-            Outperforming xG by{' '}
-            <span className="team-text font-bold">{perMatch.toFixed(2)}</span>{' '}
-            per match across {withXg.length} matches.
-          </>
-        ) : diff < 0 ? (
-          <>
-            Underperforming xG by{' '}
-            <span className="text-[color:var(--neg)] font-bold">{(-perMatch).toFixed(2)}</span>{' '}
-            per match across {withXg.length} matches.
-          </>
-        ) : (
-          <>Goals matching expected output exactly across {withXg.length} matches.</>
-        )}
-      </p>
-    </KpiTile>
+    </SectionCard>
   );
 }
 
