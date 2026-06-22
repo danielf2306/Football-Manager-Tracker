@@ -22,7 +22,7 @@ import {
 } from './TransferLedgerSheet';
 import { usePreferences } from '../hooks/PreferencesProvider';
 import { PlayingStyleCard } from '../components/PlayingStyleCard';
-import { Spark, Pill, SectionCard, MiniLine, Tiles } from '../components/StatsKit';
+import { Spark, Pill, SectionCard, MiniLine, Tiles, RankBars } from '../components/StatsKit';
 import {
   StatsShell,
   VerdictHero,
@@ -279,7 +279,7 @@ const CAREER_CATEGORIES: ReadonlyArray<{ id: CareerCatId; label: string; emoji: 
 // Categories whose cards have been re-skinned into the StatsKit grid. Re-skinned
 // categories render in the multi-column sec-grid; the rest keep the single-column
 // stack until their turn. Grows category-by-category.
-const CAREER_RESKINNED = new Set<string>(['trajectoryCat', 'styleCat']);
+const CAREER_RESKINNED = new Set<string>(['trajectoryCat', 'styleCat', 'legendsCat']);
 
 /** Compact money formatter for transfer figures (e.g. 12_500_000 → "£12.5M"). */
 function fmtMoney(n: number): string {
@@ -1096,40 +1096,19 @@ function GoalInvolvementSection({
     .sort((a, b) => b.ga - a.ga)
     .slice(0, 10);
   if (rows.length === 0) return null;
-  const max = rows[0].ga;
   return (
-    <section>
-      <div className="flex items-baseline justify-between mb-2">
-        <LabelTiny>Goal involvement</LabelTiny>
-        <p className="text-[10px] text-[color:var(--ink-3)]">goals + assists</p>
-      </div>
-      <KpiTile noPadding className="overflow-hidden">
-        <ul className="divide-y divide-[color:var(--line-soft)]">
-          {rows.map((p, i) => (
-            <li key={p.id}>
-              <button
-                type="button"
-                disabled={!onSelectPlayer}
-                onClick={() => onSelectPlayer?.(p.name)}
-                className="w-full grid grid-cols-[18px_1fr_auto] items-center gap-3 px-3 py-2.5 text-left hover:bg-white/[0.02] transition-colors disabled:cursor-default"
-              >
-                <span className="text-[11px] font-bold tabular-nums text-[color:var(--ink-3)] text-right">{i + 1}</span>
-                <div className="min-w-0">
-                  <p className="text-sm text-[color:var(--ink)] font-semibold truncate">{p.name}</p>
-                  <div className="mt-1 h-1.5 bg-white/[0.05] rounded-full overflow-hidden">
-                    <div className="h-full team-bg rounded-full" style={{ width: `${(p.ga / max) * 100}%` }} />
-                  </div>
-                </div>
-                <span className="text-right tabular-nums shrink-0">
-                  <span className="text-sm font-bold team-text">{p.ga}</span>
-                  <span className="block text-[10px] text-[color:var(--ink-3)]">{p.goals}G {p.assists}A</span>
-                </span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      </KpiTile>
-    </section>
+    <SectionCard title="Goal involvement" meta="G + A" span>
+      <RankBars
+        color="var(--gold)"
+        rows={rows.slice(0, 6).map((p) => ({
+          name: onSelectPlayer ? (
+            <button type="button" className="text-left hover:underline" onClick={() => onSelectPlayer(p.name)}>{p.name}</button>
+          ) : p.name,
+          value: p.ga,
+          sub: `${p.goals}G · ${p.assists}A`,
+        }))}
+      />
+    </SectionCard>
   );
 }
 
@@ -1672,55 +1651,43 @@ function LeaderboardsSection({
   const [key, setKey] = React.useState<LeaderboardKey>('goals');
   const rows = data[key];
   const valueKey: keyof LeaderboardPlayer = key === 'apps' ? 'apps' : key === 'rating' ? 'avg_rating' : key;
-  const valueSuffix =
-    key === 'goals' ? 'goals' : key === 'assists' ? 'assists' : key === 'apps' ? 'apps' : '';
-
+  const num = (p: LeaderboardPlayer) => Number(p[valueKey] ?? 0);
+  const mx = Math.max(...rows.map(num), 1);
   return (
-    <section>
-      <div className="flex items-baseline justify-between mb-2">
-        <LabelTiny>All-time leaderboards</LabelTiny>
-        <p className="text-[10px] text-[color:var(--ink-3)]">
-          {data.total_players} {data.total_players === 1 ? 'player' : 'players'}
-        </p>
-      </div>
-      <div className="flex gap-1.5 mb-2 overflow-x-auto">
+    <SectionCard title="All-time leaderboards" meta={`${data.total_players} ${data.total_players === 1 ? 'player' : 'players'}`} span>
+      <div style={{ display: 'flex', gap: 6, marginBottom: 11, overflowX: 'auto' }}>
         {(['goals', 'assists', 'apps', 'rating'] as const).map((k) => (
-          <LeaderboardTab
+          <button
             key={k}
-            label={k === 'apps' ? 'Apps' : k === 'rating' ? 'Rating' : k === 'goals' ? 'Goals' : 'Assists'}
-            active={key === k}
+            type="button"
+            className={'chip' + (key === k ? ' on' : '')}
             onClick={() => setKey(k)}
-          />
+            style={{ height: 30, flex: 'none', textTransform: 'capitalize' }}
+          >
+            {k}
+          </button>
         ))}
       </div>
       {rows.length === 0 ? (
-        <KpiTile>
-          <p className="text-xs text-[color:var(--ink-3)] text-center py-3">
-            No players ranked yet for this category.
-          </p>
-        </KpiTile>
+        <p className="text-xs text-[color:var(--ink-3)] text-center py-3">No players ranked yet for this category.</p>
       ) : (
-        <KpiTile noPadding className="overflow-hidden">
-          <ul className="divide-y divide-[color:var(--line)]">
-            {rows.slice(0, 10).map((p, i) => (
-              <LeaderboardItem
-                key={p.id}
-                rank={i + 1}
-                player={p}
-                value={formatLeaderboardValue(p, valueKey)}
-                valueSuffix={valueSuffix}
-                onSelect={onSelectPlayer}
-              />
-            ))}
-          </ul>
-          {rows.length > 10 && (
-            <p className="px-3 py-2.5 border-t border-[color:var(--line)] text-[10px] uppercase tracking-widest font-semibold text-[color:var(--ink-3)] text-center">
-              + {rows.length - 10} more
-            </p>
-          )}
-        </KpiTile>
+        <div className="rank">
+          {rows.slice(0, 6).map((p, i) => (
+            <div className="rank-row" key={p.id} style={{ alignItems: 'center' }}>
+              <span className="rank-rk" style={i === 0 ? { color: 'var(--gold)' } : undefined}>{i + 1}</span>
+              <div className="rank-mid">
+                <div className="rank-top">
+                  <button type="button" className="rank-name text-left hover:underline" onClick={() => onSelectPlayer?.(p.name)}>{p.name}</button>
+                  <b className="fmx-num" style={{ color: 'var(--accent)' }}>{formatLeaderboardValue(p, valueKey)}</b>
+                </div>
+                <div className="rank-bar"><i style={{ width: `${(num(p) / mx) * 100}%`, background: i === 0 ? 'var(--gold)' : 'var(--accent)', ['--bi' as never]: i }} /></div>
+                <div className="rank-sub">{p.apps} apps · {p.goals}G · {p.assists}A</div>
+              </div>
+            </div>
+          ))}
+        </div>
       )}
-    </section>
+    </SectionCard>
   );
 }
 
@@ -1731,83 +1698,6 @@ function formatLeaderboardValue(p: LeaderboardPlayer, key: keyof LeaderboardPlay
   return raw;
 }
 
-function LeaderboardTab({
-  label,
-  active,
-  onClick,
-}: {
-  label: string;
-  active: boolean;
-  onClick: () => void;
-  key?: React.Key;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={
-        'shrink-0 px-3 py-1.5 rounded-md text-xs font-bold uppercase tracking-wider border transition-colors ' +
-        (active
-          ? 'team-bg-soft team-text team-border'
-          : 'bg-[color:var(--surface-2)] border-[color:var(--line)] text-[color:var(--ink-2)] hover:text-[color:var(--ink)] hover:border-[color:var(--accent)]')
-      }
-    >
-      {label}
-    </button>
-  );
-}
-
-function LeaderboardItem({
-  rank,
-  player,
-  value,
-  valueSuffix,
-  onSelect,
-}: {
-  rank: number;
-  player: LeaderboardPlayer;
-  value: React.ReactNode;
-  valueSuffix: string;
-  onSelect?: (name: string) => void;
-  key?: React.Key;
-}) {
-  const medalCls =
-    rank === 1
-      ? 'bg-amber-500/10 border-amber-500/30 text-amber-300'
-      : rank === 2
-        ? 'bg-slate-300/10 border-slate-300/30 text-slate-300'
-        : rank === 3
-          ? 'bg-orange-500/10 border-orange-500/30 text-orange-300'
-          : 'bg-[color:var(--surface-3)] border-[color:var(--line)] text-[color:var(--ink-3)]';
-  return (
-    <li>
-      <button
-        type="button"
-        onClick={() => onSelect?.(player.name)}
-        className="w-full flex items-center gap-3 px-3 py-2.5 text-left hover:bg-white/[0.02] transition-colors"
-      >
-        <span
-          className={
-            'shrink-0 w-6 h-6 rounded-md flex items-center justify-center text-[11px] font-bold tabular-nums border ' +
-            medalCls
-          }
-        >
-          {rank}
-        </span>
-        <div className="flex-1 min-w-0">
-          <p className="text-sm text-[color:var(--ink)] truncate">{player.name}</p>
-          <p className="text-[10px] text-[color:var(--ink-3)] truncate">
-            {player.apps} apps · {player.goals}G · {player.assists}A
-          </p>
-        </div>
-        <p className="text-base font-bold team-text tabular-nums shrink-0">
-          {value}
-          {valueSuffix && <span className="text-[10px] text-[color:var(--ink-3)] font-normal ml-1">{valueSuffix}</span>}
-        </p>
-      </button>
-    </li>
-  );
-}
 
 /* ─── Transfers (Wave 4) ──────────────────────────────────────────────── */
 
@@ -2169,56 +2059,26 @@ function ClutchSection({
   rows: ClutchRow[];
   onSelectPlayer?: (name: string) => void;
 }) {
-  const [showAll, setShowAll] = React.useState(false);
-  const visible = showAll ? rows : rows.slice(0, 5);
+  if (rows.length === 0) return null;
   return (
-    <section>
-      <div className="flex items-baseline justify-between mb-2">
-        <LabelTiny>Clutch players</LabelTiny>
-        <p className="text-[10px] text-[color:var(--ink-3)]">all time</p>
+    <SectionCard title="Clutch players" meta="all time">
+      <div className="rank">
+        {rows.slice(0, 6).map((r, i) => (
+          <div className="rank-row" key={r.player_id} style={{ alignItems: 'center' }}>
+            <span className="rank-rk">{i + 1}</span>
+            <div className="rank-mid">
+              <div className="rank-top">
+                <button type="button" className="rank-name text-left hover:underline" onClick={() => onSelectPlayer?.(r.name)}>{r.name}</button>
+                <b className="exp fmx-num" style={{ fontSize: 15 }}>{r.score}</b>
+              </div>
+              <div className="rank-sub">
+                <span style={{ color: 'var(--gold)' }}>{r.late} late</span> · <span style={{ color: 'var(--pos)' }}>{r.winners} winners</span> · <span style={{ color: 'var(--sky)' }}>{r.big_games} big</span>
+              </div>
+            </div>
+          </div>
+        ))}
       </div>
-      <KpiTile noPadding className="overflow-hidden">
-        <ul className="divide-y divide-[color:var(--line)]">
-          {visible.map((r, i) => (
-            <li key={r.player_id}>
-              <button
-                type="button"
-                onClick={() => onSelectPlayer?.(r.name)}
-                className="w-full px-3 py-2.5 text-left hover:bg-white/[0.02] transition-colors"
-              >
-                <div className="flex items-baseline gap-2">
-                  <span className="text-[11px] font-bold tabular-nums text-[color:var(--ink-3)] w-5 text-right">
-                    {i + 1}.
-                  </span>
-                  <p className="flex-1 text-sm font-bold text-[color:var(--ink)] truncate">
-                    {r.name}
-                  </p>
-                  <span className="text-base font-bold tabular-nums text-[color:var(--ink)]">
-                    {r.score}
-                  </span>
-                </div>
-                <p className="text-[10px] text-[color:var(--ink-3)] mt-0.5 ml-7 tabular-nums">
-                  <span className="text-amber-300">{r.late} late</span>
-                  {' · '}
-                  <span className="team-text">{r.winners} winners</span>
-                  {' · '}
-                  <span className="text-[color:var(--sky)]">{r.big_games} big games</span>
-                </p>
-              </button>
-            </li>
-          ))}
-        </ul>
-        {rows.length > 5 && (
-          <button
-            type="button"
-            onClick={() => setShowAll((v) => !v)}
-            className="w-full px-3 py-2.5 border-t border-[color:var(--line)] text-[10px] uppercase tracking-widest font-semibold text-[color:var(--ink-3)] hover:text-[color:var(--ink)]"
-          >
-            {showAll ? 'Show top 5 only' : `View all ${rows.length} ▾`}
-          </button>
-        )}
-      </KpiTile>
-    </section>
+    </SectionCard>
   );
 }
 
@@ -2231,48 +2091,23 @@ function PartnershipsSection({
   rows: PartnershipRow[];
   onSelectPlayer?: (name: string) => void;
 }) {
+  if (rows.length === 0) return null;
   return (
-    <section>
-      <div className="flex items-baseline justify-between mb-2">
-        <LabelTiny>Goal partnerships</LabelTiny>
-        <p className="text-[10px] text-[color:var(--ink-3)]">min 4 goals</p>
+    <SectionCard title="Goal partnerships" meta="assist → goal">
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+        {rows.slice(0, 6).map((r) => (
+          <div
+            key={`${r.assister}-${r.scorer}`}
+            style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '9px 11px', background: 'var(--surface-2)', borderRadius: 11 }}
+          >
+            <button type="button" onClick={() => onSelectPlayer?.(r.assister)} className="hover:underline" style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--sky)' }}>{r.assister}</button>
+            <span style={{ color: 'var(--ink-4)', fontSize: 14 }}>→</span>
+            <button type="button" onClick={() => onSelectPlayer?.(r.scorer)} className="hover:underline" style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--accent)' }}>{r.scorer}</button>
+            <span style={{ marginLeft: 'auto' }}><Pill tone="gold">{r.goals} goals</Pill></span>
+          </div>
+        ))}
       </div>
-      <KpiTile noPadding className="overflow-hidden">
-        <ul className="divide-y divide-[color:var(--line)]">
-          {rows.slice(0, 8).map((r, i) => (
-            <li
-              key={`${r.assister}-${r.scorer}`}
-              className="grid grid-cols-[20px_1fr_auto] items-center gap-3 px-3 py-2.5"
-            >
-              <span className="text-[11px] font-bold tabular-nums text-[color:var(--ink-3)] text-right">
-                {i + 1}.
-              </span>
-              <div className="text-sm font-semibold truncate">
-                <button
-                  type="button"
-                  onClick={() => onSelectPlayer?.(r.assister)}
-                  className="text-[color:var(--sky)] hover:underline"
-                >
-                  {r.assister}
-                </button>
-                <span className="text-[color:var(--ink-3)] mx-1.5">→</span>
-                <button
-                  type="button"
-                  onClick={() => onSelectPlayer?.(r.scorer)}
-                  className="team-text hover:underline"
-                >
-                  {r.scorer}
-                </button>
-              </div>
-              <span className="text-base font-bold team-text tabular-nums">
-                {r.goals}
-                <span className="text-[10px] text-[color:var(--ink-3)] font-normal ml-1">goals</span>
-              </span>
-            </li>
-          ))}
-        </ul>
-      </KpiTile>
-    </section>
+    </SectionCard>
   );
 }
 
