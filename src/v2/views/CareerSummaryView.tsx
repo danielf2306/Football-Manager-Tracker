@@ -279,7 +279,10 @@ const CAREER_CATEGORIES: ReadonlyArray<{ id: CareerCatId; label: string; emoji: 
 // Categories whose cards have been re-skinned into the StatsKit grid. Re-skinned
 // categories render in the multi-column sec-grid; the rest keep the single-column
 // stack until their turn. Grows category-by-category.
-const CAREER_RESKINNED = new Set<string>(['trajectoryCat', 'styleCat', 'legendsCat', 'honoursCat', 'streaksCat', 'rivalsCat']);
+// All seven career categories now render in the redesigned StatsKit grid.
+const CAREER_RESKINNED = new Set<string>([
+  'trajectoryCat', 'styleCat', 'legendsCat', 'honoursCat', 'streaksCat', 'rivalsCat', 'recruitmentCat',
+]);
 
 /** A club's brand-ish colour for crests, from the shared clubAccent map. */
 function oppColor(name: string): string {
@@ -1639,71 +1642,45 @@ function TransfersSection({
           ].sort((a, b) => b.it.fee - a.it.fee);
   const shown = tagged.slice(0, 6);
   return (
-    <section>
-      <div className="flex items-baseline justify-between mb-2">
-        <LabelTiny>Transfer ledger</LabelTiny>
-        <p className="text-[10px] text-[color:var(--ink-3)]">tap a tile to filter</p>
-      </div>
+    <SectionCard title="Transfer ledger" meta={`${incoming.length + outgoing.length} deals`} span>
       <div className="grid grid-cols-3 gap-2">
-        <TransferTile
-          label="Spent"
-          value={formatMoney(data.spent)}
-          tone="loss"
-          active={view === 'incoming'}
-          onClick={() => setView('incoming')}
-        />
-        <TransferTile
-          label="Received"
-          value={formatMoney(data.received)}
-          tone="team"
-          active={view === 'outgoing'}
-          onClick={() => setView('outgoing')}
-        />
-        <TransferTile
-          label="Net"
-          value={`${data.net >= 0 ? '+' : '−'}${formatMoney(Math.abs(data.net))}`}
-          tone={data.net >= 0 ? 'team' : 'loss'}
-          active={view === 'all'}
-          onClick={() => setView('all')}
-        />
+        <TransferTile label="Spent" value={formatMoney(data.spent)} tone="loss" active={view === 'incoming'} onClick={() => setView('incoming')} />
+        <TransferTile label="Received" value={formatMoney(data.received)} tone="team" active={view === 'outgoing'} onClick={() => setView('outgoing')} />
+        <TransferTile label="Net" value={`${data.net >= 0 ? '+' : '−'}${formatMoney(Math.abs(data.net))}`} tone={data.net >= 0 ? 'team' : 'loss'} active={view === 'all'} onClick={() => setView('all')} />
       </div>
       {shown.length > 0 && (
-        <KpiTile noPadding className="overflow-hidden mt-2">
-          <ul className="divide-y divide-[color:var(--line-soft)]">
-            {shown.map(({ it, dir }, i) => (
-              <li key={`${it.player_id ?? 'np'}-${i}`} className="flex items-center px-3 py-2.5">
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm text-[color:var(--ink)] font-semibold truncate">{it.player_name}</p>
-                  <p className="text-[10px] text-[color:var(--ink-3)] truncate">
-                    {it.club && <span>{it.club}</span>}
-                    {it.club && it.season_name && ' · '}
-                    {it.season_name}
-                  </p>
+        <div style={{ display: 'flex', flexDirection: 'column', marginTop: 11 }}>
+          {shown.map(({ it, dir }, i) => (
+            <div
+              key={`${it.player_id ?? 'np'}-${i}`}
+              style={{ display: 'flex', alignItems: 'center', gap: 11, padding: '10px 0', borderBottom: i < shown.length - 1 ? '1px solid var(--line-soft)' : 'none' }}
+            >
+              <span style={{ fontSize: 9.5, fontWeight: 800, padding: '2px 7px', borderRadius: 5, background: dir === 'out' ? 'var(--pos-soft)' : 'var(--surface-3)', color: dir === 'out' ? 'var(--pos)' : 'var(--ink-3)' }}>
+                {dir === 'out' ? 'OUT' : 'IN'}
+              </span>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div className="truncate" style={{ fontWeight: 700, fontSize: 13 }}>{it.player_name}</div>
+                <div className="fmx-num truncate" style={{ fontSize: 10.5, color: 'var(--ink-3)' }}>
+                  {it.club}{it.club && it.season_name ? ' · ' : ''}{it.season_name}
                 </div>
-                <span
-                  className={
-                    'shrink-0 ml-3 text-sm font-bold tabular-nums ' +
-                    (dir === 'out' ? 'team-text' : 'text-[color:var(--neg)]')
-                  }
-                >
-                  {dir === 'out' ? '+' : '−'}
-                  {it.fee_str ?? formatMoney(it.fee)}
-                </span>
-              </li>
-            ))}
-          </ul>
+              </div>
+              <span className="exp fmx-num" style={{ fontSize: 13, fontWeight: 800, whiteSpace: 'nowrap', color: dir === 'out' ? 'var(--pos)' : 'var(--neg)' }}>
+                {dir === 'out' ? '+' : '−'}{it.fee_str ?? formatMoney(it.fee)}
+              </span>
+            </div>
+          ))}
           {onSelect && tagged.length > shown.length && (
             <button
               type="button"
               onClick={() => onSelect(view)}
-              className="w-full px-3 py-2.5 border-t border-[color:var(--line-soft)] text-[10px] uppercase tracking-widest font-semibold text-[color:var(--ink-3)] hover:text-[color:var(--ink)] transition-colors"
+              className="mt-2 text-[10px] uppercase tracking-widest font-semibold text-[color:var(--ink-3)] hover:text-[color:var(--ink)]"
             >
               View all {tagged.length} deals →
             </button>
           )}
-        </KpiTile>
+        </div>
       )}
-    </section>
+    </SectionCard>
   );
 }
 
