@@ -111,6 +111,10 @@
 /* ════════ SHELL ════════ */
 .fmstats .st-lab { font-size: 10px; font-weight: 800; letter-spacing: .13em; text-transform: uppercase; color: var(--ink-3); }
 
+/* simple progress bar */
+.fmstats .bar { height: 8px; border-radius: 999px; background: var(--surface-3); overflow: hidden; }
+.fmstats .bar > i { display: block; height: 100%; border-radius: 999px; background: var(--accent); animation: fmstatBarGrow .9s cubic-bezier(.2,.8,.3,1) backwards; }
+
 /* verdict hero */
 .fmstats .verdict { display: flex; gap: 15px; align-items: center; }
 .fmstats .verdict-r { flex: 1; min-width: 0; }

@@ -348,7 +348,7 @@ type CatMeta = { id: StatCategoryId; label: string; emoji: string; count: number
 // Categories whose section cards have been re-skinned into the StatsKit grid.
 // Re-skinned categories render in the responsive `sec-grid`; the rest keep the
 // single-column stack until their turn. Grows category-by-category.
-const RESKINNED_CATEGORIES = new Set<StatCategoryId>(['analysisCat', 'playingStyleCat', 'playersCat', 'playersFormCat', 'leagueAnalysisCat', 'streaksCat']);
+const RESKINNED_CATEGORIES = new Set<StatCategoryId>(['analysisCat', 'playingStyleCat', 'playersCat', 'playersFormCat', 'leagueAnalysisCat', 'streaksCat', 'projectionsCat']);
 
 export function Statistics({
   teamStats,
@@ -455,35 +455,21 @@ export function Statistics({
         <HalfSeasonComparisonSection matches={matches} />
       ) : null,
     leagueProjection: () =>
-      matches && matches.length > 0 ? (
-        <SectionBlock title="League projection">
-          <LeagueProjectionSection matches={matches} />
-        </SectionBlock>
-      ) : null,
+      matches && detectLeagueName(matches) ? <LeagueProjectionSection matches={matches} /> : null,
     goalsProjection: () =>
-      matches && matches.length > 0 ? (
-        <SectionBlock title="Goals projection" meta="full-season pace">
-          <GoalsProjectionSection matches={matches} />
-        </SectionBlock>
-      ) : null,
+      matches && detectLeagueName(matches) ? <GoalsProjectionSection matches={matches} /> : null,
     outcomeProjection: () =>
-      matches && matches.length > 0 ? (
-        <SectionBlock title="Outcome projection" meta="projected W-D-L">
-          <OutcomeProjectionSection matches={matches} />
-        </SectionBlock>
-      ) : null,
+      matches && detectLeagueName(matches) ? <OutcomeProjectionSection matches={matches} /> : null,
     topScorerPace: () =>
-      players && players.length > 0 && matches && matches.length > 0 ? (
-        <SectionBlock title="Top-scorer pace" meta="goals on pace">
-          <TopScorerPaceSection players={players} matches={matches} />
-        </SectionBlock>
+      players && players.some((p) => (p.goals ?? 0) > 0) && matches && detectLeagueName(matches) ? (
+        <TopScorerPaceSection players={players} matches={matches} />
       ) : null,
-    xgProjection: () =>
-      matches && matches.some((m) => (m.xg ?? 0) > 0) ? (
-        <SectionBlock title="xG projection" meta="finishing sustainability">
-          <XgProjectionSection matches={matches} />
-        </SectionBlock>
-      ) : null,
+    xgProjection: () => {
+      const league = matches ? detectLeagueName(matches) : null;
+      return league && matches!.some((m) => m.competition === league && (m.xg ?? 0) > 0) ? (
+        <XgProjectionSection matches={matches!} />
+      ) : null;
+    },
     leagueAnalysis: () =>
       matches && matches.length > 0 && leagueSnapshots && leagueSnapshots.length > 0 ? (
         // Kept as the full interactive zone breakdown; the SectionCard frame
@@ -2619,17 +2605,16 @@ function GoalsProjectionSection({ matches }: { matches: MatchForRivals[] }) {
   const gf = lm.reduce((s, m) => s + m.goals_for, 0);
   const ga = lm.reduce((s, m) => s + m.goals_against, 0);
   const projGF = Math.round((gf / lm.length) * total);
-  const projGA = Math.round((ga / lm.length) * total);
+  const perGame = (gf / lm.length).toFixed(2);
   return (
-    <KpiTile>
-      <div className="grid grid-cols-2 gap-2">
-        <Mini label="Proj. scored" value={projGF} tone="team" />
-        <Mini label="Proj. conceded" value={projGA} tone="loss" />
+    <SectionCard title="Goals projection" meta="full-season pace">
+      <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+        <BigStat value={projGF} caption="projected goals" tone="gold" />
+        <div style={{ fontSize: 12, color: 'var(--ink-2)' }}>
+          {gf} so far at <b style={{ color: 'var(--ink)' }}>{perGame}</b>/game
+        </div>
       </div>
-      <p className="text-[11px] text-[color:var(--ink-3)] mt-2 tabular-nums">
-        {lm.length}/{total} league games · {gf}–{ga} so far · GD {projGF - projGA >= 0 ? '+' : ''}{projGF - projGA} projected.
-      </p>
-    </KpiTile>
+    </SectionCard>
   );
 }
 
@@ -2640,15 +2625,14 @@ function OutcomeProjectionSection({ matches }: { matches: MatchForRivals[] }) {
   const d = lm.filter((m) => m.goals_for === m.goals_against).length;
   const l = lm.length - w - d;
   const scale = total / lm.length;
+  const pw = Math.round(w * scale), pd = Math.round(d * scale), pl = Math.round(l * scale);
   return (
-    <KpiTile>
-      <div className="grid grid-cols-3 gap-2">
-        <Mini label="Wins" value={Math.round(w * scale)} tone="team" />
-        <Mini label="Draws" value={Math.round(d * scale)} />
-        <Mini label="Losses" value={Math.round(l * scale)} tone="loss" />
+    <SectionCard title="Outcome projection" meta="projected W-D-L">
+      <WDLBar w={pw} d={pd} l={pl} height={26} />
+      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10.5, color: 'var(--ink-3)', marginTop: 7, fontWeight: 700 }}>
+        <span>{pw} W</span><span>{pd} D</span><span>{pl} L</span>
       </div>
-      <p className="text-[11px] text-[color:var(--ink-3)] mt-2 tabular-nums">Projected W-D-L over {total} league games at current rate.</p>
-    </KpiTile>
+    </SectionCard>
   );
 }
 
@@ -2657,18 +2641,21 @@ function TopScorerPaceSection({ players, matches }: { players: PlayerForPosition
   const top = [...players].sort((a, b) => (b.goals ?? 0) - (a.goals ?? 0))[0];
   if (!leagueName || lm.length === 0 || !top || (top.goals ?? 0) === 0) return null;
   const proj = Math.round(((top.goals ?? 0) / lm.length) * total);
-  const topA = [...players].sort((a, b) => (b.assists ?? 0) - (a.assists ?? 0))[0];
-  const projA = topA && (topA.assists ?? 0) > 0 ? Math.round(((topA.assists ?? 0) / lm.length) * total) : 0;
+  const apps = top.matches_played ?? lm.length;
   return (
-    <KpiTile>
-      <p className="text-[10px] uppercase tracking-widest text-[color:var(--ink-3)] font-semibold">Top scorer pace</p>
-      <p className="text-sm text-[color:var(--ink)] font-bold mt-1">{top.name}</p>
-      <p className="text-2xl font-bold team-text tabular-nums mt-0.5">{proj} <span className="text-sm text-[color:var(--ink-3)] font-semibold">goals projected</span></p>
-      <p className="text-[11px] text-[color:var(--ink-3)] mt-1 tabular-nums">{top.goals} in {lm.length} league games — on pace over {total}.</p>
-      {topA && projA > 0 && (
-        <p className="text-[11px] text-[color:var(--ink-3)] mt-1 tabular-nums">Top assists: {topA.name} — {projA} projected ({topA.assists} so far).</p>
-      )}
-    </KpiTile>
+    <SectionCard title="Top-scorer pace" meta="on current rate">
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+        <Crest name={top.name} size={38} />
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div style={{ fontWeight: 700, fontSize: 14 }}>{top.name}</div>
+          <div style={{ fontSize: 11, color: 'var(--ink-3)' }}>{top.goals}G in {apps} apps</div>
+        </div>
+        <div style={{ textAlign: 'right' }}>
+          <div className="exp fmx-num" style={{ fontWeight: 800, fontSize: 22, color: 'var(--gold)' }}>{proj}</div>
+          <div style={{ fontSize: 9, color: 'var(--ink-3)' }}>PROJ</div>
+        </div>
+      </div>
+    </SectionCard>
   );
 }
 
@@ -2681,17 +2668,17 @@ function XgProjectionSection({ matches }: { matches: MatchForRivals[] }) {
   const projXg = Math.round((xgSum / xgGames.length) * total);
   const projActual = Math.round((gfSum / xgGames.length) * total);
   const diff = projActual - projXg;
+  const note =
+    diff > 0 ? `Projecting ${projActual} goals vs ${projXg} expected — finishing above xG, some regression likely.`
+    : diff < 0 ? `Projecting ${projActual} goals vs ${projXg} expected — under xG, more goals may come.`
+    : `Projecting ${projActual} goals, in line with xG — looks sustainable.`;
   return (
-    <KpiTile>
-      <div className="grid grid-cols-2 gap-2">
-        <Mini label="Proj. goals (xG)" value={projXg} />
-        <Mini label="Proj. goals (actual)" value={projActual} tone="team" />
+    <SectionCard title="xG projection" meta="sustainability">
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+        <Pill tone={diff > 0 ? 'gold' : 'pos'}>{diff >= 0 ? '+' : ''}{diff} vs xG</Pill>
       </div>
-      <p className="text-[11px] text-[color:var(--ink-3)] mt-2">
-        {diff > 0 ? `Out-performing xG by ~${diff} goals — finishing may regress.` : diff < 0 ? `Under-performing xG by ~${Math.abs(diff)} — more goals may come.` : 'Scoring in line with xG.'}
-      </p>
-      <p className="text-[10px] text-[color:var(--ink-3)] mt-1 tabular-nums">{xgGames.length} games with xG · {xgSum.toFixed(1)} xG vs {gfSum} scored.</p>
-    </KpiTile>
+      <div style={{ fontSize: 12, color: 'var(--ink-2)', marginTop: 10, lineHeight: 1.45 }}>{note}</div>
+    </SectionCard>
   );
 }
 
@@ -3980,51 +3967,27 @@ function LeagueProjectionSection({ matches }: { matches: MatchForRivals[] }) {
   const leagueMatches = leagueName
     ? matches.filter((m) => m.competition === leagueName)
     : [];
-  if (!leagueName || leagueMatches.length === 0) {
-    return (
-      <KpiTile className="text-center">
-        <p className="text-xs text-[color:var(--ink-3)]">
-          Need a recognised league with at least one match to project.
-        </p>
-      </KpiTile>
-    );
-  }
+  if (!leagueName || leagueMatches.length === 0) return null;
   const wins = leagueMatches.filter((m) => m.goals_for > m.goals_against).length;
   const draws = leagueMatches.filter((m) => m.goals_for === m.goals_against).length;
-  const losses = leagueMatches.length - wins - draws;
   const pts = wins * 3 + draws;
   const ppm = pts / leagueMatches.length;
   const totalMatches = fmt?.totalMatches ?? leagueMatches.length;
   const remaining = Math.max(0, totalMatches - leagueMatches.length);
   const projectedPts = Math.round(pts + ppm * remaining);
   return (
-    <KpiTile>
-      <p className="text-[10px] text-[color:var(--ink-3)] uppercase tracking-widest font-semibold mb-2">
-        {leagueName}
-        {fmt && ` · ${fmt.totalMatches} matches`}
-      </p>
-      <div className="grid grid-cols-3 gap-2 mb-3">
-        <Mini label="So far" value={`${pts} pts`} tone="team" />
-        <Mini label="PPM" value={ppm.toFixed(2)} tone="team" />
-        <Mini label="Projected" value={`${projectedPts} pts`} />
+    <SectionCard title="League projection" meta="full season" span>
+      <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', marginBottom: 10 }}>
+        <BigStat value={projectedPts} caption={`projected pts · now ${pts}`} tone="accent" />
+        <div style={{ textAlign: 'right' }}>
+          <div className="fmx-num" style={{ fontWeight: 800, fontSize: 15 }}>{ppm.toFixed(2)}</div>
+          <div style={{ fontSize: 10, color: 'var(--ink-3)' }}>ppg pace</div>
+        </div>
       </div>
-      <p className="text-[11px] text-[color:var(--ink-3)] tabular-nums">
-        {leagueMatches.length} played · {remaining} remaining ·{' '}
-        <span className="team-text font-bold">{wins}W</span> {draws}D{' '}
-        <span className="text-[color:var(--neg)]">{losses}L</span>
-      </p>
-      {remaining > 0 ? (
-        <p className="text-[11px] text-[color:var(--ink-3)] mt-2">
-          Holding {ppm.toFixed(2)} pts/match across the remaining{' '}
-          {remaining} matches finishes the season on{' '}
-          <span className="team-text font-bold">{projectedPts}</span> points.
-        </p>
-      ) : (
-        <p className="text-[11px] text-[color:var(--ink-3)] mt-2">
-          Season complete — final tally{' '}
-          <span className="team-text font-bold">{pts}</span> points.
-        </p>
-      )}
-    </KpiTile>
+      <div className="bar"><i style={{ width: `${(leagueMatches.length / totalMatches) * 100}%` }} /></div>
+      <div style={{ fontSize: 10.5, color: 'var(--ink-3)', marginTop: 6, fontWeight: 600 }}>
+        {leagueMatches.length} of {totalMatches} {leagueName} games played
+      </div>
+    </SectionCard>
   );
 }
