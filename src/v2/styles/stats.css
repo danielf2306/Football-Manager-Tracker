@@ -27,6 +27,8 @@
 .fmstats .hbar-t { height: 8px; border-radius: 999px; background: var(--surface-3); overflow: hidden; }
 .fmstats .hbar-t > i { display: block; height: 100%; border-radius: 999px; animation: fmstatBarGrow .8s cubic-bezier(.2,.8,.3,1) backwards; animation-delay: calc(var(--bi,0)*60ms); }
 .fmstats .hbar-v { font-weight: 800; font-variant-numeric: tabular-nums; text-align: right; min-width: 34px; }
+.fmstats button.hbar { border: 0; background: transparent; font: inherit; color: inherit; width: 100%; text-align: left; cursor: pointer; padding: 2px 0; border-radius: 8px; }
+.fmstats button.hbar:hover { background: var(--surface-2); }
 
 /* ── ranked list ── */
 .fmstats .rank { display: flex; flex-direction: column; gap: 11px; }
@@ -63,8 +65,43 @@
 /* ── tiles ── */
 .fmstats .tiles { display: grid; gap: 8px; }
 .fmstats .tile { background: var(--surface-2); border-radius: 11px; padding: 11px 8px; text-align: center; }
+.fmstats button.tile { border: 0; font: inherit; color: inherit; width: 100%; cursor: pointer; position: relative; }
+.fmstats .tile.tap { cursor: pointer; }
+.fmstats .tile.tap:hover { background: var(--surface-3); }
+.fmstats .tile.tap::after { content: '›'; position: absolute; top: 5px; right: 8px; font-size: 12px; line-height: 1; color: var(--ink-4); }
 .fmstats .tile-v { font-weight: 800; font-size: 18px; letter-spacing: -.01em; }
 .fmstats .tile-l { font-size: 8.5px; color: var(--ink-3); text-transform: uppercase; letter-spacing: .06em; margin-top: 3px; font-weight: 700; }
+
+/* ── stat drill-down modal ── */
+.fmstats.stdrill-backdrop { position: fixed; inset: 0; z-index: 90; background: rgba(0,0,0,.55);
+  -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px);
+  display: flex; align-items: flex-end; justify-content: center; }
+@media (min-width: 640px) { .fmstats.stdrill-backdrop { align-items: center; padding: 24px; } }
+.fmstats .stdrill { width: 100%; max-width: 520px; max-height: 86vh; display: flex; flex-direction: column;
+  background: var(--surface); border: 1px solid var(--line-soft); border-radius: 18px 18px 0 0; overflow: hidden;
+  box-shadow: 0 -12px 40px -12px rgba(0,0,0,.55); }
+@media (min-width: 640px) { .fmstats .stdrill { border-radius: 18px; box-shadow: var(--fmx-shadow); } }
+.fmstats .stdrill-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;
+  padding: 15px 16px; border-bottom: 1px solid var(--line-soft); }
+.fmstats .stdrill-title { font-size: 16px; font-weight: 800; letter-spacing: -.01em; }
+.fmstats .stdrill-note { font-size: 10px; color: var(--ink-3); margin-top: 3px; text-transform: uppercase; letter-spacing: .1em; font-weight: 800; }
+.fmstats .stdrill-x { width: 30px; height: 30px; flex: none; border-radius: 9px; border: 1px solid var(--line-soft);
+  background: var(--surface-2); color: var(--ink-2); font-size: 12px; cursor: pointer; }
+.fmstats .stdrill-body { overflow-y: auto; padding: 6px 8px; }
+.fmstats .stdrill-empty { padding: 26px 12px; text-align: center; color: var(--ink-3); font-size: 12.5px; }
+.fmstats .stdrill-row { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left;
+  padding: 9px 8px; border: 0; background: transparent; color: var(--ink); border-radius: 10px; }
+.fmstats .stdrill-row + .stdrill-row { border-top: 1px solid var(--line-soft); }
+.fmstats .stdrill-row.tap { cursor: pointer; }
+.fmstats .stdrill-row.tap:hover { background: var(--surface-2); }
+.fmstats .stdrill-row.best { background: var(--gold-soft); }
+.fmstats .stdrill-row-main { flex: 1; min-width: 0; }
+.fmstats .stdrill-row-label { font-weight: 700; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fmstats .stdrill-row-sub { font-size: 10.5px; color: var(--ink-3); margin-top: 1px; }
+.fmstats .stdrill-row-bar { height: 5px; border-radius: 999px; background: var(--surface-3); overflow: hidden; margin-top: 6px; }
+.fmstats .stdrill-row-bar > i { display: block; height: 100%; border-radius: 999px; }
+.fmstats .stdrill-row-val { font-weight: 800; font-size: 15px; flex: none; font-variant-numeric: tabular-nums; }
+.fmstats .stdrill-foot { padding: 10px 16px; border-top: 1px solid var(--line-soft); font-size: 11px; color: var(--ink-3); font-weight: 600; }
 
 /* ── spark ── */
 .fmstats .spark { display: flex; align-items: flex-end; gap: 3px; }

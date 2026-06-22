@@ -67,21 +67,30 @@ export function Ring({
   );
 }
 
-export type HBarRow = { label: React.ReactNode; pct: number; value: React.ReactNode; color?: string };
+export type HBarRow = { label: React.ReactNode; pct: number; value: React.ReactNode; color?: string; onClick?: () => void };
 
-/** Horizontal labelled bars. */
+/** Horizontal labelled bars. A row with `onClick` becomes a tappable button. */
 export function HBars({ rows, lw = 46 }: { rows: HBarRow[]; lw?: number }) {
   return (
     <div className="hbars">
-      {rows.map((r, i) => (
-        <div className="hbar" key={i} style={{ gridTemplateColumns: lw + 'px 1fr auto' }}>
-          <span className="hbar-l">{r.label}</span>
-          <span className="hbar-t">
-            <i style={{ width: Math.max(2, r.pct) + '%', background: r.color || 'var(--accent)', ['--bi' as any]: i }} />
-          </span>
-          <span className="hbar-v">{r.value}</span>
-        </div>
-      ))}
+      {rows.map((r, i) => {
+        const Tag: any = r.onClick ? 'button' : 'div';
+        return (
+          <Tag
+            className={'hbar' + (r.onClick ? ' hbar-tap fmx-press' : '')}
+            key={i}
+            type={r.onClick ? 'button' : undefined}
+            onClick={r.onClick}
+            style={{ gridTemplateColumns: lw + 'px 1fr auto' }}
+          >
+            <span className="hbar-l">{r.label}</span>
+            <span className="hbar-t">
+              <i style={{ width: Math.max(2, r.pct) + '%', background: r.color || 'var(--accent)', ['--bi' as any]: i }} />
+            </span>
+            <span className="hbar-v">{r.value}</span>
+          </Tag>
+        );
+      })}
     </div>
   );
 }
@@ -178,17 +187,20 @@ export function Histogram({
   );
 }
 
-export type TileItem = { value: React.ReactNode; label: React.ReactNode; tone?: keyof typeof TONE };
+export type TileItem = { value: React.ReactNode; label: React.ReactNode; tone?: keyof typeof TONE; onClick?: () => void };
 
 export function Tiles({ tiles, cols = 3 }: { tiles: TileItem[]; cols?: number }) {
   return (
     <div className="tiles" style={{ gridTemplateColumns: `repeat(${cols},1fr)` }}>
-      {tiles.map((t, i) => (
-        <div className="tile" key={i}>
-          <div className="fmx-num tile-v" style={t.tone ? { color: TONE[t.tone] } : undefined}>{t.value}</div>
-          <div className="tile-l">{t.label}</div>
-        </div>
-      ))}
+      {tiles.map((t, i) => {
+        const Tag: any = t.onClick ? 'button' : 'div';
+        return (
+          <Tag className={'tile' + (t.onClick ? ' tap fmx-press' : '')} key={i} type={t.onClick ? 'button' : undefined} onClick={t.onClick}>
+            <div className="fmx-num tile-v" style={t.tone ? { color: TONE[t.tone] } : undefined}>{t.value}</div>
+            <div className="tile-l">{t.label}</div>
+          </Tag>
+        );
+      })}
     </div>
   );
 }
