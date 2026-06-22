@@ -5,6 +5,7 @@ import { EmptyState } from '@/src/components/ui/EmptyState';
 import { usePreferences } from '../hooks/PreferencesProvider';
 import { PlayingStyleCard } from '../components/PlayingStyleCard';
 import { persistLocal } from '../lib/persist';
+import { clubAccent } from '../lib/clubColor';
 import {
   Ring,
   Pill,
@@ -348,7 +349,7 @@ type CatMeta = { id: StatCategoryId; label: string; emoji: string; count: number
 // Categories whose section cards have been re-skinned into the StatsKit grid.
 // Re-skinned categories render in the responsive `sec-grid`; the rest keep the
 // single-column stack until their turn. Grows category-by-category.
-const RESKINNED_CATEGORIES = new Set<StatCategoryId>(['analysisCat', 'playingStyleCat', 'playersCat', 'playersFormCat', 'leagueAnalysisCat', 'streaksCat', 'projectionsCat', 'lineupCat']);
+const RESKINNED_CATEGORIES = new Set<StatCategoryId>(['analysisCat', 'playingStyleCat', 'playersCat', 'playersFormCat', 'leagueAnalysisCat', 'streaksCat', 'projectionsCat', 'lineupCat', 'rivalsCat']);
 
 export function Statistics({
   teamStats,
@@ -574,11 +575,7 @@ export function Statistics({
         <ImpactScoreSection players={players} matches={matches} />
       ) : null,
     rivalManager: () =>
-      matches && matches.some((m) => m.opponent_manager) ? (
-        <SectionBlock title="Rival managers">
-          <RivalManagerSection matches={matches} />
-        </SectionBlock>
-      ) : null,
+      matches && matches.some((m) => m.opponent_manager) ? <RivalManagerSection matches={matches} /> : null,
     partnerships: () =>
       matchesWithGoals && matchesWithGoals.some((m) => (m.goal_events ?? []).some((g) => g.assist_player_name)) ? (
         // Kept as the full partnerships component, framed in a SectionCard.
@@ -594,24 +591,17 @@ export function Statistics({
       players && players.some((p) => (p.assists ?? 0) > 0) ? <TopCreatorsSection players={players} /> : null,
     rivals: () =>
       matches && matches.length > 0 ? (
-        <SectionBlock title="Rivals" meta={`${countOpponents(matches)} faced`}>
+        // Kept as the full interactive rivals table, framed in a SectionCard.
+        <SectionCard title="Rivals" meta={`${countOpponents(matches)} faced`} span>
           <RivalsSection matches={matches} />
-        </SectionBlock>
+        </SectionCard>
       ) : null,
     formationsFaced: () => {
       const rich = (matchesWithGoals ?? matches) as unknown as RichMatch[] | undefined;
-      return rich && rich.some((m) => m.opponent_formation) ? (
-        <SectionBlock title="Formations faced" meta="record vs shape">
-          <FormationsFacedSection matches={rich} />
-        </SectionBlock>
-      ) : null;
+      return rich && rich.some((m) => m.opponent_formation) ? <FormationsFacedSection matches={rich} /> : null;
     },
     bogeyTeams: () =>
-      matches && matches.length > 0 ? (
-        <SectionBlock title="Bogey teams" meta="toughest opponents">
-          <BogeyTeamsSection matches={matches} />
-        </SectionBlock>
-      ) : null,
+      matches && aggregateRivals(matches).some((r) => r.matches >= 2) ? <BogeyTeamsSection matches={matches} /> : null,
     stadiums: () =>
       stadiumStats && stadiumStats.length > 0 ? (
         <SectionBlock title="Stadiums" meta={`${stadiumStats.length} visited`}>
@@ -2735,6 +2725,12 @@ function TopCreatorsSection({ players }: { players: PlayerForPosition[] }) {
 
 /* ─── Rivals (new): formations faced / bogey teams ────────────────────── */
 
+/** A club's brand-ish colour for crests, from the shared clubAccent map. */
+function oppColor(name: string): string {
+  const { h, s } = clubAccent(name);
+  return `hsl(${h} ${s} 55%)`;
+}
+
 function FormationsFacedSection({ matches }: { matches: RichMatch[] }) {
   const map = new Map<string, { f: string; p: number; w: number; d: number; l: number }>();
   for (const m of matches) {
@@ -2750,22 +2746,24 @@ function FormationsFacedSection({ matches }: { matches: RichMatch[] }) {
   const rows = [...map.values()].map((r) => ({ ...r, wr: r.p > 0 ? (r.w / r.p) * 100 : 0 })).sort((a, b) => b.p - a.p || b.wr - a.wr);
   if (rows.length === 0) return null;
   return (
-    <KpiTile noPadding className="overflow-hidden">
-      <ul className="divide-y divide-[#1f2030]">
-        {rows.map((r) => {
-          const c = r.wr >= 60 ? 'team-text' : r.wr >= 40 ? 'text-[color:var(--ink)]' : 'text-[color:var(--neg)]';
-          return (
-            <li key={r.f} className="flex items-center justify-between px-3 py-2.5">
-              <span className="text-sm text-[color:var(--ink)] font-medium">{r.f}</span>
-              <span className="text-[11px] tabular-nums">
-                <span className="team-text font-bold">{r.w}W</span> <span className="text-[color:var(--ink-2)]">{r.d}D</span> <span className="text-[color:var(--neg)] font-bold">{r.l}L</span>
-                <span className={`font-bold ml-1 ${c}`}>{r.wr.toFixed(0)}%</span>
-              </span>
-            </li>
-          );
-        })}
-      </ul>
-    </KpiTile>
+    <SectionCard title="Formations faced" meta="record vs shape" span>
+      <div className="rank">
+        {rows.map((r) => (
+          <div className="rank-row" key={r.f} style={{ alignItems: 'center' }}>
+            <div className="rank-mid">
+              <div className="rank-top">
+                <span className="rank-name">{r.f}</span>
+                <b className="fmx-num">
+                  <span style={{ color: 'var(--pos)' }}>{r.w}</span>-{r.d}-<span style={{ color: 'var(--neg)' }}>{r.l}</span>
+                  <span style={{ color: 'var(--ink-3)', fontWeight: 600 }}> · {r.wr.toFixed(0)}%</span>
+                </b>
+              </div>
+              <div className="rank-sub">{r.p} games</div>
+            </div>
+          </div>
+        ))}
+      </div>
+    </SectionCard>
   );
 }
 
@@ -2773,23 +2771,25 @@ function BogeyTeamsSection({ matches }: { matches: MatchForRivals[] }) {
   const rows = aggregateRivals(matches)
     .filter((r) => r.matches >= 2)
     .sort((a, b) => a.winRate - b.winRate || b.matches - a.matches)
-    .slice(0, 8);
+    .slice(0, 4);
   if (rows.length === 0) return null;
   return (
-    <KpiTile noPadding className="overflow-hidden">
-      <ul className="divide-y divide-[#1f2030]">
+    <SectionCard title="Bogey teams" meta="toughest">
+      <div className="rank">
         {rows.map((r) => (
-          <li key={r.opponent} className="flex items-center justify-between px-3 py-2.5">
-            <div className="min-w-0">
-              <p className="text-sm text-[color:var(--ink)] truncate">{r.opponent}</p>
-              <p className="text-[10px] text-[color:var(--ink-3)] tabular-nums">{r.wins}-{r.draws}-{r.losses} in {r.matches}</p>
+          <div className="rank-row" key={r.opponent} style={{ alignItems: 'center' }}>
+            <Crest name={r.opponent} size={28} color={oppColor(r.opponent)} />
+            <div className="rank-mid">
+              <div className="rank-top">
+                <span className="rank-name">{r.opponent}</span>
+                <b className="fmx-num" style={{ color: r.losses >= r.wins ? 'var(--neg)' : 'var(--ink-2)' }}>{r.wins}-{r.draws}-{r.losses}</b>
+              </div>
+              <div className="rank-sub">{r.winRate.toFixed(0)}% · {r.matches} games</div>
             </div>
-            <span className="text-sm font-bold tabular-nums text-[color:var(--neg)] shrink-0">{r.winRate.toFixed(0)}%</span>
-          </li>
+          </div>
         ))}
-      </ul>
-      <p className="px-3 py-2 text-[10px] text-[color:var(--ink-3)] border-t border-[#1f2030]">Lowest win rate vs opponents faced 2+ times.</p>
-    </KpiTile>
+      </div>
+    </SectionCard>
   );
 }
 
@@ -3136,64 +3136,39 @@ function ImpactScoreSection({
 function RivalManagerSection({ matches }: { matches: MatchForRivals[] }) {
   const map = new Map<
     string,
-    { manager: string; played: number; wins: number; draws: number; losses: number; gf: number; ga: number }
+    { manager: string; club: string; played: number; wins: number; draws: number; losses: number }
   >();
   for (const m of matches) {
     const name = (m.opponent_manager ?? '').trim();
     if (!name) continue;
-    const slot = map.get(name) ?? {
-      manager: name,
-      played: 0,
-      wins: 0,
-      draws: 0,
-      losses: 0,
-      gf: 0,
-      ga: 0,
-    };
+    const slot = map.get(name) ?? { manager: name, club: m.opponent, played: 0, wins: 0, draws: 0, losses: 0 };
     slot.played += 1;
     if (m.goals_for > m.goals_against) slot.wins += 1;
     else if (m.goals_for === m.goals_against) slot.draws += 1;
     else slot.losses += 1;
-    slot.gf += m.goals_for;
-    slot.ga += m.goals_against;
     map.set(name, slot);
   }
-  const rows = Array.from(map.values()).sort((a, b) => b.played - a.played);
-  if (rows.length === 0) {
-    return (
-      <KpiTile className="text-center">
-        <p className="text-xs text-[color:var(--ink-3)]">
-          No opponent managers recorded yet.
-        </p>
-      </KpiTile>
-    );
-  }
+  const rows = Array.from(map.values()).sort((a, b) => b.played - a.played).slice(0, 8);
+  if (rows.length === 0) return null;
   return (
-    <KpiTile noPadding className="overflow-hidden">
-      <ul className="divide-y divide-[#1f2030]">
-        {rows.slice(0, 10).map((r) => {
-          const winRate = r.played > 0 ? (r.wins / r.played) * 100 : 0;
-          return (
-            <li
-              key={r.manager}
-              className="flex items-baseline justify-between gap-3 px-3 py-2.5"
-            >
-              <div className="min-w-0">
-                <p className="text-sm text-[color:var(--ink)] font-semibold truncate">
-                  {r.manager}
-                </p>
-                <p className="text-[10px] text-[color:var(--ink-3)] tabular-nums">
-                  {r.played}P · <span className="team-text">{r.wins}W</span> {r.draws}D <span className="text-[color:var(--neg)]">{r.losses}L</span> · {r.gf}–{r.ga}
-                </p>
+    <SectionCard title="Rival managers">
+      <div className="rank">
+        {rows.map((r) => (
+          <div className="rank-row" key={r.manager} style={{ alignItems: 'center' }}>
+            <div className="rank-mid">
+              <div className="rank-top">
+                <span className="rank-name">
+                  {r.manager} <span style={{ color: 'var(--ink-3)', fontWeight: 500 }}>· {r.club}</span>
+                </span>
+                <b className="fmx-num">
+                  <span style={{ color: 'var(--pos)' }}>{r.wins}</span>-{r.draws}-<span style={{ color: 'var(--neg)' }}>{r.losses}</span>
+                </b>
               </div>
-              <span className="text-sm font-bold tabular-nums team-text shrink-0">
-                {winRate.toFixed(0)}%
-              </span>
-            </li>
-          );
-        })}
-      </ul>
-    </KpiTile>
+            </div>
+          </div>
+        ))}
+      </div>
+    </SectionCard>
   );
 }
 
