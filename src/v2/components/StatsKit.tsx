@@ -34,7 +34,7 @@ export function SectionCard({
   children: React.ReactNode;
 }) {
   return (
-    <section className={'sc card rounded-2xl border' + (span ? ' span2' : '')} style={{ background: 'var(--surface)', borderColor: 'var(--line-soft)' }}>
+    <section className={'sc card fmx-glass rounded-2xl border' + (span ? ' span2' : '')} style={{ borderColor: 'var(--line-soft)' }}>
       <div className="sc-head">
         <div className="sc-title" style={accent ? { color: 'var(--accent)' } : undefined}>{title}</div>
         {meta != null && <span className="sc-meta">{meta}</span>}

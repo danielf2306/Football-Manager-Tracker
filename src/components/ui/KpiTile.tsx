@@ -22,7 +22,7 @@ export const KpiTile = React.forwardRef<HTMLDivElement, KpiTileProps>(
     const toneClasses =
       tone === 'team'
         ? 'bg-[var(--accent-soft)] border-[color:var(--accent)]'
-        : 'bg-[var(--surface)] border-[color:var(--line-soft)]';
+        : 'fmx-glass border-[color:var(--line-soft)]';
 
     return (
       <div
