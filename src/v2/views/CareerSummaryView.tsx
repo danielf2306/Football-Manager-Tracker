@@ -22,7 +22,7 @@ import {
 } from './TransferLedgerSheet';
 import { usePreferences } from '../hooks/PreferencesProvider';
 import { PlayingStyleCard } from '../components/PlayingStyleCard';
-import { Spark, Pill, SectionCard, MiniLine, Tiles, RankBars } from '../components/StatsKit';
+import { Spark, Pill, SectionCard, MiniLine, Tiles, RankBars, WDLBar } from '../components/StatsKit';
 import {
   StatsShell,
   VerdictHero,
@@ -279,7 +279,7 @@ const CAREER_CATEGORIES: ReadonlyArray<{ id: CareerCatId; label: string; emoji: 
 // Categories whose cards have been re-skinned into the StatsKit grid. Re-skinned
 // categories render in the multi-column sec-grid; the rest keep the single-column
 // stack until their turn. Grows category-by-category.
-const CAREER_RESKINNED = new Set<string>(['trajectoryCat', 'styleCat', 'legendsCat']);
+const CAREER_RESKINNED = new Set<string>(['trajectoryCat', 'styleCat', 'legendsCat', 'honoursCat']);
 
 /** Compact money formatter for transfer figures (e.g. 12_500_000 → "£12.5M"). */
 function fmtMoney(n: number): string {
@@ -1126,43 +1126,32 @@ function TrophyTimelineSection({
     .filter((s) => s.trophies.length > 0);
   if (rows.length === 0) return null;
   return (
-    <section>
-      <div className="flex items-baseline justify-between mb-2">
-        <LabelTiny>Trophy timeline</LabelTiny>
-        <p className="text-[10px] text-[color:var(--ink-3)]">
-          {rows.length} winning {rows.length === 1 ? 'season' : 'seasons'}
-        </p>
-      </div>
-      <KpiTile noPadding className="overflow-hidden">
-        <ul className="divide-y divide-[color:var(--line-soft)]">
-          {rows.map((s) => (
-            <li key={s.season_id}>
-              <button
-                type="button"
-                disabled={!onSelectSeason}
-                onClick={() => onSelectSeason?.(s.season_id)}
-                className="w-full px-3 py-2.5 text-left hover:bg-white/[0.02] transition-colors disabled:cursor-default"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-sm text-[color:var(--ink)] font-semibold">{s.season_name}</span>
-                  <span className="text-[10px] text-[color:var(--ink-3)] tabular-nums shrink-0">{s.trophies.length}×</span>
-                </div>
-                <div className="flex flex-wrap gap-1 mt-1.5">
-                  {s.trophies.map((t, i) => (
-                    <span
-                      key={i}
-                      className="text-[10px] px-2 py-0.5 rounded-full bg-[var(--surface-3)] text-[color:var(--ink-2)]"
-                    >
-                      🏆 {t.competition}
-                    </span>
-                  ))}
-                </div>
-              </button>
-            </li>
-          ))}
-        </ul>
-      </KpiTile>
-    </section>
+    <SectionCard title="Trophy timeline" meta={`${rows.length} winning ${rows.length === 1 ? 'season' : 'seasons'}`} span>
+      <ul className="divide-y divide-[color:var(--line-soft)]">
+        {rows.map((s) => (
+          <li key={s.season_id}>
+            <button
+              type="button"
+              disabled={!onSelectSeason}
+              onClick={() => onSelectSeason?.(s.season_id)}
+              className="w-full py-2.5 text-left fmx-press disabled:cursor-default"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-sm text-[color:var(--ink)] font-semibold">{s.season_name}</span>
+                <span className="text-[10px] text-[color:var(--ink-3)] tabular-nums shrink-0">{s.trophies.length}×</span>
+              </div>
+              <div className="flex flex-wrap gap-1 mt-1.5">
+                {s.trophies.map((t, i) => (
+                  <span key={i} className="text-[10px] px-2 py-0.5 rounded-full bg-[var(--surface-3)] text-[color:var(--ink-2)]">
+                    🏆 {t.competition}
+                  </span>
+                ))}
+              </div>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </SectionCard>
   );
 }
 
@@ -1248,15 +1237,8 @@ function TrophyCabinet({
   if (rows.length === 0) return null;
 
   return (
-    <section>
-      <div className="flex items-baseline justify-between mb-2">
-        <LabelTiny>Trophy cabinet</LabelTiny>
-        <p className="text-[10px] text-[color:var(--ink-3)]">
-          {totalTrophies ?? rows.reduce((acc, r) => acc + r.total, 0)} titles
-        </p>
-      </div>
-      <KpiTile noPadding className="overflow-hidden">
-        <ul className="divide-y divide-[color:var(--line)]">
+    <SectionCard title="Trophy cabinet" meta={`${totalTrophies ?? rows.reduce((acc, r) => acc + r.total, 0)} titles`} span>
+      <ul className="divide-y divide-[color:var(--line-soft)]">
           {rows.map((row) => {
             const inner = (
               <>
@@ -1291,15 +1273,14 @@ function TrophyCabinet({
             ) : (
               <li
                 key={row.key}
-                className="flex items-center gap-3 px-3 py-2.5"
+                className="flex items-center gap-3 py-2.5"
               >
                 {inner}
               </li>
             );
           })}
         </ul>
-      </KpiTile>
-    </section>
+    </SectionCard>
   );
 }
 
@@ -1432,56 +1413,37 @@ function ByCompetitionSection({
   rows: ByCompetitionRow[];
   onTap?: () => void;
 }) {
-  const renderInner = (row: ByCompetitionRow) => (
-    <>
-      <p className="text-sm font-semibold text-[color:var(--ink)] truncate">
-        {row.competition}
-      </p>
-      <div className="flex items-baseline gap-2 text-[11px] tabular-nums">
-        <span className="text-[color:var(--ink-2)]">{row.points}P</span>
-        <span className="team-text">{row.wins}W</span>
-        <span className="text-[color:var(--ink-3)]">{row.draws}D</span>
-        <span className="text-[color:var(--neg)]">{row.losses}L</span>
-        <span className="text-[color:var(--ink-2)] ml-1">
-          {row.goals_for}–{row.goals_against}
-        </span>
-      </div>
-    </>
-  );
+  if (rows.length === 0) return null;
   return (
-    <section>
-      <div className="flex items-baseline justify-between mb-2">
-        <LabelTiny>By competition</LabelTiny>
-        <p className="text-[10px] text-[color:var(--ink-3)]">
-          {rows.length} {rows.length === 1 ? 'comp' : 'comps'}
-        </p>
+    <SectionCard title="By competition" meta={`${rows.length} ${rows.length === 1 ? 'comp' : 'comps'}`} span>
+      <div style={{ display: 'flex', flexDirection: 'column' }}>
+        {rows.map((c, i) => {
+          const inner = (
+            <>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div className="truncate" style={{ fontWeight: 700, fontSize: 13.5 }}>{c.competition}</div>
+                <div style={{ marginTop: 6 }}><WDLBar w={c.wins} d={c.draws} l={c.losses} height={6} /></div>
+              </div>
+              <div style={{ textAlign: 'right' }}>
+                <div className="fmx-num" style={{ fontWeight: 800, fontSize: 13 }}>{c.wins}-{c.draws}-{c.losses}</div>
+                <div className="fmx-num" style={{ fontSize: 10.5, color: 'var(--ink-3)' }}>{c.goals_for}–{c.goals_against}</div>
+              </div>
+            </>
+          );
+          const style: React.CSSProperties = {
+            display: 'flex', alignItems: 'center', gap: 11, padding: '11px 0',
+            borderBottom: i < rows.length - 1 ? '1px solid var(--line-soft)' : 'none',
+          };
+          return onTap ? (
+            <button key={c.competition} type="button" onClick={onTap} className="text-left fmx-press w-full" style={style} title="Open Matches tab">
+              {inner}
+            </button>
+          ) : (
+            <div key={c.competition} style={style}>{inner}</div>
+          );
+        })}
       </div>
-      <KpiTile noPadding className="overflow-hidden">
-        <ul className="divide-y divide-[color:var(--line)]">
-          {rows.map((row) =>
-            onTap ? (
-              <li key={row.competition}>
-                <button
-                  type="button"
-                  onClick={onTap}
-                  className="w-full grid grid-cols-[1fr_auto] gap-2 px-3 py-2.5 items-center text-left hover:bg-white/[0.02] transition-colors"
-                  title="Open Matches tab"
-                >
-                  {renderInner(row)}
-                </button>
-              </li>
-            ) : (
-              <li
-                key={row.competition}
-                className="grid grid-cols-[1fr_auto] gap-2 px-3 py-2.5 items-center"
-              >
-                {renderInner(row)}
-              </li>
-            ),
-          )}
-        </ul>
-      </KpiTile>
-    </section>
+    </SectionCard>
   );
 }
 
