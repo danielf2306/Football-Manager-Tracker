@@ -356,17 +356,17 @@ html, body, #root {
      it recomputes per theme automatically. Every card surface uses .fmx-glass
      (or var(--card-bg) directly), so the slider scales them all live. */
   --card-op: 65;
-  /* The card surface blends from its full colour (--surface) toward the page
-     (--bg) as --card-op drops, so cards visibly fade into the background in
-     EVERY theme/screen — real alpha-transparency over a near-black page is
-     imperceptible. A diagonal white sheen (stronger as it gets glassier) keeps
-     the frosted look; the blur softens whatever shows behind. */
+  /* The card surface is a real translucent glass: --surface mixed toward
+     transparent by --card-op, so dropping the slider literally lets the
+     blurred backdrop (pitch, gradients, cards beneath) show through — not just
+     a darker tint. A diagonal white sheen (stronger as it gets glassier) keeps
+     the frosted look; the backdrop blur softens whatever shows behind. */
   --card-bg:
-    linear-gradient(125deg, rgba(255, 255, 255, calc((100 - var(--card-op)) * 0.0016)) 0%, rgba(255, 255, 255, 0) 46%),
+    linear-gradient(125deg, rgba(255, 255, 255, calc((100 - var(--card-op)) * 0.0018)) 0%, rgba(255, 255, 255, 0) 46%),
     linear-gradient(125deg,
-      color-mix(in srgb, var(--surface) calc(var(--card-op) * 1%), var(--bg)) 0%,
-      color-mix(in srgb, var(--surface) calc(var(--card-op) * 0.82%), var(--bg)) 100%);
-  --card-blur: blur(calc((100 - var(--card-op)) * 0.12px + 2px)) saturate(1.06);
+      color-mix(in srgb, var(--surface) calc(var(--card-op) * 1%), transparent) 0%,
+      color-mix(in srgb, var(--surface) calc(var(--card-op) * 0.84%), transparent) 100%);
+  --card-blur: blur(calc((100 - var(--card-op)) * 0.18px + 3px)) saturate(1.08);
 }
 
 /* The shared glass card surface, scaled live by --card-op. */
