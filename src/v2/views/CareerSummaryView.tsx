@@ -20,10 +20,19 @@ import {
   type TransferLedgerItem,
   type TransferLedgerView,
 } from './TransferLedgerSheet';
-import { useCollapseGroup } from '../hooks/useCollapseGroup';
 import { usePreferences } from '../hooks/PreferencesProvider';
-import { CollapseControls } from '../components/CollapsibleSection';
 import { PlayingStyleCard } from '../components/PlayingStyleCard';
+import { Spark, Pill } from '../components/StatsKit';
+import {
+  StatsShell,
+  VerdictHero,
+  Hl4,
+  Standouts,
+  type ShellCat,
+  type ShellNode,
+  type ShellStandout,
+  type ShellPreview,
+} from '../components/StatsShell';
 import { LEAGUE_FORMATS } from '@/src/leagues';
 
 /* ──────────────────────────────────────────────────────────────────────────
@@ -267,7 +276,19 @@ const CAREER_CATEGORIES: ReadonlyArray<{ id: CareerCatId; label: string; emoji: 
   { id: 'rivalsCat', label: 'Rivals & Venues', emoji: '⚔️' },
   { id: 'recruitmentCat', label: 'Recruitment', emoji: '💰' },
 ];
-const CAREER_CAT_IDS = CAREER_CATEGORIES.map((c) => c.id);
+// Categories whose cards have been re-skinned into the StatsKit grid. Re-skinned
+// categories render in the multi-column sec-grid; the rest keep the single-column
+// stack until their turn. Grows category-by-category.
+const CAREER_RESKINNED = new Set<string>();
+
+/** Compact money formatter for transfer figures (e.g. 12_500_000 → "£12.5M"). */
+function fmtMoney(n: number): string {
+  const sign = n < 0 ? '-' : '';
+  const v = Math.abs(n);
+  if (v >= 1_000_000) return `${sign}£${(v / 1_000_000).toFixed(v >= 10_000_000 ? 0 : 1)}M`;
+  if (v >= 1_000) return `${sign}£${Math.round(v / 1_000)}K`;
+  return `${sign}£${v}`;
+}
 
 export function CareerSummaryView({
   saveId,
@@ -288,7 +309,6 @@ export function CareerSummaryView({
   const [ppmSheetOpen, setPpmSheetOpen] = React.useState(false);
   const [advKey, setAdvKey] = React.useState<AdvancedMetricKey | null>(null);
   const { advanced } = usePreferences();
-  const cats = useCollapseGroup('career-categories', CAREER_CAT_IDS);
   const hofUrl = teamName
     ? `/api/hall-of-fame/${encodeURIComponent(teamName)}?saveId=${saveId}`
     : null;
@@ -498,45 +518,37 @@ export function CareerSummaryView({
     );
   }
 
+  const categoryNodes: Record<string, ShellNode[]> = {};
+  for (const cat of CAREER_CATEGORIES) {
+    categoryNodes[cat.id] = catNodes[cat.id].map((node, i) => ({ id: `${cat.id}-${i}`, node }));
+  }
+  const shellCats: ShellCat[] = CAREER_CATEGORIES
+    .map((c) => ({ id: c.id, label: c.label, emoji: c.emoji, count: catNodes[c.id].length }))
+    .filter((c) => c.count > 0);
+  const dataBundle = { records, hof, career, lb, seasons };
+
   return (
-    <div className="space-y-4 md:space-y-5">
-      <HeadlineGrid
-        career={career}
-        winRate={winRate}
-        onSelect={setHeadlineKey}
+    <>
+      <StatsShell
+        title="All Stats"
+        storageKey="fm-v10-career-view"
+        cats={shellCats}
+        categoryNodes={categoryNodes}
+        reskinned={CAREER_RESKINNED}
+        previewFor={(id) => careerPreview(id, dataBundle)}
+        renderSummary={(open) => (
+          <CareerSummaryTop
+            career={career}
+            teamName={teamName}
+            winRate={Math.round(Number(winRate))}
+            saveId={saveId}
+            onSelectPlayer={onSelectPlayer}
+            onHeadline={setHeadlineKey}
+            standouts={careerStandouts(dataBundle)}
+            onOpen={open}
+          />
+        )}
       />
-      <PlayerSearch saveId={saveId} onSelect={onSelectPlayer} />
-      <CollapseControls onExpandAll={cats.expandAll} onCollapseAll={cats.collapseAll} />
-      {CAREER_CATEGORIES.map((cat) => {
-        const list = catNodes[cat.id];
-        if (list.length === 0) return null;
-        const open = cats.isOpen(cat.id);
-        return (
-          <section key={cat.id}>
-            <CareerCategoryHeader
-              emoji={cat.emoji}
-              label={cat.label}
-              count={list.length}
-              open={open}
-              onToggle={() => cats.toggle(cat.id)}
-            />
-            {open && (
-              <div className="mt-3 space-y-4 md:space-y-5">
-                {list.map((node, i) => (
-                  <React.Fragment key={i}>{node}</React.Fragment>
-                ))}
-                <button
-                  type="button"
-                  onClick={() => cats.toggle(cat.id)}
-                  className="w-full px-3 py-2 rounded-xl border border-[color:var(--line)] bg-[var(--surface-2)] text-[10px] uppercase tracking-widest font-semibold text-[color:var(--ink-3)] hover:text-[color:var(--ink)] transition-colors"
-                >
-                  Collapse {cat.label} ▴
-                </button>
-              </div>
-            )}
-          </section>
-        );
-      })}
 
       <HeadlineDetailSheet
         statKey={headlineKey}
@@ -615,8 +627,141 @@ export function CareerSummaryView({
         unit={advKey ? METRIC_META[advKey].unit : undefined}
         onClose={() => setAdvKey(null)}
       />
-    </div>
+    </>
   );
+}
+
+/* ── career Summary header: verdict + headline + player search + standouts ── */
+function CareerSummaryTop({
+  career,
+  teamName,
+  winRate,
+  saveId,
+  onSelectPlayer,
+  onHeadline,
+  standouts,
+  onOpen,
+}: {
+  career: CareerStats;
+  teamName: string | null;
+  winRate: number;
+  saveId: number;
+  onSelectPlayer?: (name: string) => void;
+  onHeadline: (k: HeadlineKey) => void;
+  standouts: ShellStandout[];
+  onOpen: (id: string) => void;
+}) {
+  const gp = career.total_matches ?? 0;
+  const w = career.wins ?? 0;
+  const d = career.draws ?? 0;
+  const l = career.losses ?? 0;
+  const gf = career.goals_for ?? 0;
+  const ga = career.goals_against ?? 0;
+  const cs = career.clean_sheets ?? 0;
+  const gd = gf - ga;
+  const ppm = gp > 0 ? (w * 3 + d) / gp : 0;
+  return (
+    <>
+      <VerdictHero
+        winPct={winRate}
+        record={`${w}–${d}–${l}`}
+        label={`Career · ${teamName ?? 'All time'}`}
+        pills={
+          <>
+            <Pill tone="w">{gp} GP</Pill>
+            <Pill tone="accent">{ppm.toFixed(2)} PPM</Pill>
+            <Pill tone={gd >= 0 ? 'gold' : 'l'}>{gd >= 0 ? '+' : ''}{gd} GD</Pill>
+          </>
+        }
+      />
+      <Hl4
+        items={[
+          { key: 'matches', label: 'Matches', value: gp, onClick: () => onHeadline('matches') },
+          { key: 'wins', label: 'Wins', value: w, accent: true, onClick: () => onHeadline('wins') },
+          { key: 'cs', label: 'CS', value: cs, accent: true, onClick: () => onHeadline('clean_sheets') },
+          { key: 'gf', label: 'GF', value: gf, onClick: () => onHeadline('goals_for') },
+        ]}
+      />
+      <PlayerSearch saveId={saveId} onSelect={onSelectPlayer} />
+      <Standouts title="Career standouts" note="all time →" items={standouts} onOpen={onOpen} />
+    </>
+  );
+}
+
+type CareerData = {
+  records: CareerRecordsResponse | null;
+  hof: HofResponse | null;
+  career: CareerStats;
+  lb: CareerRecordsResponse['leaderboards'] | null;
+  seasons: SeasonCardRow[];
+};
+
+/** One notable all-time number per category for the standouts strip. */
+function careerStandouts(d: CareerData): ShellStandout[] {
+  const out: ShellStandout[] = [];
+  const topScorer = d.lb?.goals?.[0];
+  if (topScorer) {
+    out.push({ cat: 'Legends', to: 'legendsCat', tint: 'var(--gold)', big: String(topScorer.goals), sub: `${topScorer.name} — top scorer` });
+  }
+  const trophies = d.career.trophies ?? d.hof?.totalTrophies ?? 0;
+  if (trophies > 0) {
+    out.push({ cat: 'Honours', to: 'honoursCat', tint: 'var(--accent)', big: String(trophies), sub: 'trophies won' });
+  }
+  const bestWin = d.records?.streaks?.best?.win ?? 0;
+  if (bestWin > 0) {
+    out.push({ cat: 'Streaks', to: 'streaksCat', tint: 'var(--pos)', big: String(bestWin), sub: 'best win streak' });
+  }
+  const rivals = d.records?.total_rivals ?? d.records?.rivals?.length ?? 0;
+  if (rivals > 0) {
+    out.push({ cat: 'Rivals', to: 'rivalsCat', tint: 'var(--sky)', big: String(rivals), sub: 'opponents faced' });
+  }
+  return out;
+}
+
+/** Live preview for each career category card. */
+function careerPreview(id: string, d: CareerData): ShellPreview {
+  const statEl = (value: React.ReactNode) => (
+    <div className="exp fmx-num" style={{ fontSize: 22, fontWeight: 800, letterSpacing: '-.01em' }}>{value}</div>
+  );
+  switch (id) {
+    case 'trajectoryCat': {
+      const pts = d.seasons.map((s) => s.league_points);
+      return pts.length >= 2
+        ? { el: <Spark data={pts} height={30} />, note: `${d.seasons.length} seasons` }
+        : { el: statEl(d.career.season_count ?? d.seasons.length), note: 'seasons played' };
+    }
+    case 'styleCat': {
+      const poss = Math.round(d.career.advanced?.avg_possession ?? 0);
+      return poss > 0
+        ? { el: <div className="catcard-minibar"><i style={{ width: `${Math.max(2, poss)}%` }} /></div>, note: `${poss}% avg possession` }
+        : { el: statEl(d.career.total_matches ?? 0), note: 'matches played' };
+    }
+    case 'legendsCat': {
+      const sc = d.lb?.goals?.[0];
+      return {
+        el: sc ? <Pill tone="gold">⚽ {sc.name} {sc.goals}</Pill> : statEl(d.lb?.total_players ?? 0),
+        note: `${d.lb?.total_players ?? 0} players`,
+      };
+    }
+    case 'honoursCat': {
+      const trophies = d.career.trophies ?? d.hof?.totalTrophies ?? 0;
+      return { el: statEl(trophies), note: 'trophies won' };
+    }
+    case 'streaksCat': {
+      const run = d.records?.streaks?.best?.win ?? 0;
+      return { el: <Pill tone="w">{run} win run</Pill>, note: 'best win streak' };
+    }
+    case 'rivalsCat': {
+      const rivals = d.records?.total_rivals ?? d.records?.rivals?.length ?? 0;
+      return { el: statEl(rivals), note: 'opponents faced' };
+    }
+    case 'recruitmentCat': {
+      const net = d.records?.transfers?.net ?? 0;
+      return { el: statEl(fmtMoney(net)), note: 'net spend' };
+    }
+    default:
+      return { el: null, note: '' };
+  }
 }
 
 /* ─── Headline drill-down ─────────────────────────────────────────────── */
@@ -730,163 +875,6 @@ function StreakDetailSheet({
   );
 }
 
-/* ─── Headline ─────────────────────────────────────────────────────────── */
-
-function HeadlineGrid({
-  career,
-  winRate,
-  onSelect,
-}: {
-  career: CareerStats;
-  winRate: string;
-  onSelect?: (key: HeadlineKey) => void;
-}) {
-  return (
-    <section>
-      <LabelTiny className="mb-2">Headline</LabelTiny>
-      <div className="grid grid-cols-2 gap-2 mb-2">
-        <BigTile
-          label="Matches"
-          value={career.total_matches ?? 0}
-          onClick={onSelect ? () => onSelect('matches') : undefined}
-        />
-        <BigTile
-          label="Wins"
-          value={career.wins ?? 0}
-          tone="team"
-          onClick={onSelect ? () => onSelect('wins') : undefined}
-        />
-      </div>
-      <div className="grid grid-cols-4 gap-2 mb-2">
-        <SmallTile
-          label="Drawn"
-          value={career.draws ?? 0}
-          onClick={onSelect ? () => onSelect('draws') : undefined}
-        />
-        <SmallTile
-          label="Lost"
-          value={career.losses ?? 0}
-          tone="loss"
-          onClick={onSelect ? () => onSelect('losses') : undefined}
-        />
-        <SmallTile
-          label="CS"
-          value={career.clean_sheets ?? 0}
-          tone="team"
-          onClick={onSelect ? () => onSelect('clean_sheets') : undefined}
-        />
-        <SmallTile
-          label="Win %"
-          value={winRate}
-          tone="team"
-          onClick={onSelect ? () => onSelect('win_rate') : undefined}
-        />
-      </div>
-      <div className="grid grid-cols-2 gap-2">
-        <BigTile
-          label="Goals for"
-          value={career.goals_for ?? 0}
-          onClick={onSelect ? () => onSelect('goals_for') : undefined}
-        />
-        <BigTile
-          label="Goals against"
-          value={career.goals_against ?? 0}
-          tone="loss"
-          onClick={onSelect ? () => onSelect('goals_against') : undefined}
-        />
-      </div>
-    </section>
-  );
-}
-
-function BigTile({
-  label,
-  value,
-  tone = 'default',
-  onClick,
-}: {
-  label: string;
-  value: React.ReactNode;
-  tone?: 'default' | 'team' | 'loss';
-  onClick?: () => void;
-}) {
-  const inner = (
-    <>
-      <p className="text-[10px] text-[color:var(--ink-3)] uppercase tracking-widest">
-        {label}
-      </p>
-      <p
-        className={
-          'text-2xl font-bold tabular-nums mt-1 ' +
-          (tone === 'team'
-            ? 'team-text'
-            : tone === 'loss'
-              ? 'text-[color:var(--neg)]'
-              : 'text-[color:var(--ink)]')
-        }
-      >
-        {value}
-      </p>
-    </>
-  );
-  return (
-    <KpiTile
-      role={onClick ? 'button' : undefined}
-      tabIndex={onClick ? 0 : undefined}
-      onClick={onClick}
-      onKeyDown={onClick ? (e) => (e.key === 'Enter' ? onClick() : undefined) : undefined}
-      className={onClick ? 'cursor-pointer hover:border-[color:var(--accent)] transition-colors' : ''}
-    >
-      {inner}
-    </KpiTile>
-  );
-}
-
-function SmallTile({
-  label,
-  value,
-  tone = 'default',
-  onClick,
-}: {
-  label: string;
-  value: React.ReactNode;
-  tone?: 'default' | 'team' | 'loss';
-  onClick?: () => void;
-}) {
-  const inner = (
-    <>
-      <p className="text-[9px] text-[color:var(--ink-3)] uppercase tracking-widest">
-        {label}
-      </p>
-      <p
-        className={
-          'text-base md:text-lg font-bold tabular-nums mt-0.5 ' +
-          (tone === 'team'
-            ? 'team-text'
-            : tone === 'loss'
-              ? 'text-[color:var(--neg)]'
-              : 'text-[color:var(--ink)]')
-        }
-      >
-        {value}
-      </p>
-    </>
-  );
-  return (
-    <KpiTile
-      role={onClick ? 'button' : undefined}
-      tabIndex={onClick ? 0 : undefined}
-      onClick={onClick}
-      onKeyDown={onClick ? (e) => (e.key === 'Enter' ? onClick() : undefined) : undefined}
-      className={
-        'text-center !p-2 ' +
-        (onClick ? 'cursor-pointer hover:border-[color:var(--accent)] transition-colors' : '')
-      }
-    >
-      {inner}
-    </KpiTile>
-  );
-}
 
 /* ─── Advanced stats ──────────────────────────────────────────────────── */
 
@@ -993,48 +981,6 @@ function AdvancedGroup({
         </ul>
       </KpiTile>
     </section>
-  );
-}
-
-/* ─── Category header (theme-aware, mirrors the single-season Stats view) ─ */
-
-function CareerCategoryHeader({
-  emoji,
-  label,
-  count,
-  open,
-  onToggle,
-}: {
-  emoji: string;
-  label: string;
-  count: number;
-  open: boolean;
-  onToggle: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onToggle}
-      aria-expanded={open}
-      className="flex items-center justify-between w-full px-4 py-3 rounded-2xl border border-[color:var(--line)] bg-[var(--surface-2)] hover:border-[color:var(--ink-4)] transition-colors select-none"
-    >
-      <span className="flex items-center gap-2 text-sm font-semibold text-[color:var(--ink)]">
-        <span aria-hidden="true">{emoji}</span>
-        {label}
-        <span className="text-[10px] text-[color:var(--ink-3)] bg-[var(--surface-3)] px-2 py-0.5 rounded-full tabular-nums">
-          {count}
-        </span>
-      </span>
-      <span
-        aria-hidden="true"
-        className={
-          'text-[color:var(--ink-2)] text-xs transition-transform duration-150 ' +
-          (open ? 'rotate-180' : '')
-        }
-      >
-        ▾
-      </span>
-    </button>
   );
 }
 

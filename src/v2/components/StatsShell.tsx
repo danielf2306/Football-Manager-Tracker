@@ -246,20 +246,34 @@ export function VerdictHero({
   );
 }
 
-export type HeadlineItem = { key: string; label: React.ReactNode; value: React.ReactNode; accent?: boolean };
+export type HeadlineItem = {
+  key: string;
+  label: React.ReactNode;
+  value: React.ReactNode;
+  accent?: boolean;
+  onClick?: () => void;
+};
 
-/** The headline 4-up tiles. */
-export function Hl4({ items }: { items: HeadlineItem[] }) {
+/** The headline 4-up tiles. A tile with `onClick` renders as a button so the
+ *  career headline can keep its season drill-down. */
+export function Hl4({ items, label = 'Headline' }: { items: HeadlineItem[]; label?: React.ReactNode }) {
   return (
     <section>
-      <div className="st-lab mb-2">Headline</div>
+      <div className="st-lab mb-2">{label}</div>
       <div className="hl4">
-        {items.map((m) => (
-          <div className="card hc rounded-xl border border-[color:var(--line-soft)]" key={m.key}>
-            <div className="l">{m.label}</div>
-            <div className="v" style={m.accent ? { color: 'var(--accent)' } : undefined}>{m.value}</div>
-          </div>
-        ))}
+        {items.map((m) =>
+          m.onClick ? (
+            <button type="button" className="card hc fmx-press rounded-xl border border-[color:var(--line-soft)]" key={m.key} onClick={m.onClick}>
+              <div className="l">{m.label}</div>
+              <div className="v" style={m.accent ? { color: 'var(--accent)' } : undefined}>{m.value}</div>
+            </button>
+          ) : (
+            <div className="card hc rounded-xl border border-[color:var(--line-soft)]" key={m.key}>
+              <div className="l">{m.label}</div>
+              <div className="v" style={m.accent ? { color: 'var(--accent)' } : undefined}>{m.value}</div>
+            </div>
+          ),
+        )}
       </div>
     </section>
   );
