@@ -4,8 +4,13 @@ import { LabelTiny } from '@/src/components/ui/LabelTiny';
 import { EmptyState } from '@/src/components/ui/EmptyState';
 import { usePreferences } from '../hooks/PreferencesProvider';
 import { PlayingStyleCard } from '../components/PlayingStyleCard';
-import { persistLocal } from '../lib/persist';
 import { clubAccent } from '../lib/clubColor';
+import {
+  StatsShell,
+  VerdictHero,
+  Hl4,
+  Standouts,
+} from '../components/StatsShell';
 import {
   Ring,
   Pill,
@@ -267,8 +272,6 @@ const STAT_CATEGORIES: ReadonlyArray<{
   { id: 'stadiumsCat', label: 'Stadiums', emoji: '🏟️' },
 ];
 
-const STAT_CATEGORY_IDS = STAT_CATEGORIES.map((c) => c.id);
-
 const SECTION_TO_CATEGORY: Record<StatSectionId, StatCategoryId> = {
   // 📊 Match Analysis — results & context
   homeAway: 'analysisCat',
@@ -336,13 +339,6 @@ const SECTION_TO_CATEGORY: Record<StatSectionId, StatCategoryId> = {
 };
 
 const STATS_VIEW_KEY = 'fm-v10-stats-view';
-function readStatsView(): string | null {
-  try {
-    return typeof localStorage !== 'undefined' ? localStorage.getItem(STATS_VIEW_KEY) : null;
-  } catch {
-    return null;
-  }
-}
 
 type CatMeta = { id: StatCategoryId; label: string; emoji: string; count: number };
 
@@ -370,17 +366,6 @@ export function Statistics({
   teamName,
 }: StatisticsProps) {
   const { advanced } = usePreferences();
-  const [view, setViewRaw] = React.useState<'summary' | StatCategoryId>(() => {
-    const saved = readStatsView();
-    return saved && (saved === 'summary' || STAT_CATEGORY_IDS.includes(saved as StatCategoryId))
-      ? (saved as 'summary' | StatCategoryId)
-      : 'summary';
-  });
-  const setView = React.useCallback((v: 'summary' | StatCategoryId) => {
-    setViewRaw(v);
-    persistLocal(STATS_VIEW_KEY, v);
-    if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'auto' });
-  }, []);
 
   if (!teamStats || teamStats.matches_played === 0) {
     return (
@@ -654,35 +639,66 @@ export function Statistics({
   })).filter((c) => c.count > 0);
   const totalCount = cats.reduce((s, c) => s + c.count, 0);
 
-  // A persisted category that no longer has data falls back to the summary.
-  const activeCat = view !== 'summary' ? cats.find((c) => c.id === view) : undefined;
-  const effectiveView: 'summary' | StatCategoryId = view === 'summary' || activeCat ? view : 'summary';
-
   return (
-    <div className="fmstats max-w-6xl mx-auto fmx-gutter py-4 md:py-6">
-      <div className="md:grid md:grid-cols-[210px_1fr] md:gap-6">
-        <StatsSidebar cats={cats} view={effectiveView} onView={setView} totalCount={totalCount} />
-        <div className="min-w-0">
-          {effectiveView === 'summary' ? (
-            <SummaryView
-              teamStats={teamStats}
-              matches={matches ?? []}
-              players={players ?? []}
-              cats={cats}
-              totalCount={totalCount}
-              onView={setView}
-            />
-          ) : (
-            <CategoryView
-              cat={activeCat as CatMeta}
-              cats={cats}
-              nodes={categoryNodes[effectiveView as StatCategoryId]}
-              onView={setView}
-            />
-          )}
-        </div>
-      </div>
-    </div>
+    <StatsShell
+      title="Statistics"
+      storageKey={STATS_VIEW_KEY}
+      cats={cats}
+      categoryNodes={categoryNodes}
+      reskinned={RESKINNED_CATEGORIES as Set<string>}
+      browseLabel={`Browse all ${totalCount} stats`}
+      previewFor={(id) => previewFor(id as StatCategoryId, matches ?? [], players ?? [], teamStats)}
+      renderSummary={(open) => (
+        <SeasonSummaryTop teamStats={teamStats} matches={matches ?? []} players={players ?? []} totalCount={totalCount} onOpen={open} />
+      )}
+    />
+  );
+}
+
+/* ── season Summary header: verdict + headline + standouts ── */
+function SeasonSummaryTop({
+  teamStats,
+  matches,
+  players,
+  totalCount,
+  onOpen,
+}: {
+  teamStats: StatisticsTeam;
+  matches: MatchForRivals[];
+  players: PlayerForPosition[];
+  totalCount: number;
+  onOpen: (id: string) => void;
+}) {
+  const verdict = seasonVerdict(matches);
+  const headline = headlineMetrics({
+    average_possession: teamStats.average_possession,
+    xg: teamStats.xg,
+    shot_conversion: teamStats.shot_conversion,
+    oppda: teamStats.oppda,
+  });
+  const standouts = summaryStandouts(matches, players);
+  return (
+    <>
+      <VerdictHero
+        winPct={verdict.winPct}
+        record={`${verdict.w}–${verdict.d}–${verdict.l}`}
+        label="Season so far"
+        pills={
+          <>
+            <Pill tone="w">{verdict.pts} PTS</Pill>
+            <Pill tone={verdict.gd >= 0 ? 'gold' : 'l'}>{verdict.gd >= 0 ? '+' : ''}{verdict.gd} GD</Pill>
+            <Pill tone="accent">{verdict.ppg.toFixed(2)} PPG</Pill>
+          </>
+        }
+      />
+      <Hl4 items={headline.map((m) => ({ key: m.key, label: m.label, value: m.value, accent: m.accent }))} />
+      <Standouts
+        title="Standouts this season"
+        note={`from ${totalCount} stats →`}
+        items={standouts}
+        onOpen={onOpen}
+      />
+    </>
   );
 }
 
@@ -694,171 +710,6 @@ export function Statistics({
 
 const TINY = 18;
 
-/* ── desktop sidebar (hidden on mobile) ── */
-function StatsSidebar({
-  cats,
-  view,
-  onView,
-  totalCount,
-}: {
-  cats: CatMeta[];
-  view: 'summary' | StatCategoryId;
-  onView: (v: 'summary' | StatCategoryId) => void;
-  totalCount: number;
-}) {
-  return (
-    <aside className="hidden md:block">
-      <div className="st-side rounded-2xl">
-        <div className="px-1.5 pb-4">
-          <div className="font-bold text-sm text-[color:var(--ink)]">Statistics</div>
-          <div className="text-[11px] text-[color:var(--ink-3)]">{totalCount} stats</div>
-        </div>
-        <div className="st-sidenav">
-          <button className={view === 'summary' ? 'on' : ''} onClick={() => onView('summary')}>
-            <span aria-hidden>✦</span>Summary
-          </button>
-          <div style={{ height: 1, background: 'var(--line-soft)', margin: '8px 4px' }} />
-          {cats.map((c) => (
-            <button key={c.id} className={c.id === view ? 'on' : ''} onClick={() => onView(c.id)}>
-              <span aria-hidden>{c.emoji}</span>
-              {c.label}
-              <span className="ct">{c.count}</span>
-            </button>
-          ))}
-        </div>
-      </div>
-    </aside>
-  );
-}
-
-/* ── summary screen ── */
-function SummaryView({
-  teamStats,
-  matches,
-  players,
-  cats,
-  totalCount,
-  onView,
-}: {
-  teamStats: StatisticsTeam;
-  matches: MatchForRivals[];
-  players: PlayerForPosition[];
-  cats: CatMeta[];
-  totalCount: number;
-  onView: (v: 'summary' | StatCategoryId) => void;
-}) {
-  const verdict = seasonVerdict(matches);
-  const headline = headlineMetrics({
-    average_possession: teamStats.average_possession,
-    xg: teamStats.xg,
-    shot_conversion: teamStats.shot_conversion,
-    oppda: teamStats.oppda,
-  });
-  const standouts = summaryStandouts(matches, players);
-
-  return (
-    <div className="fmx-stack">
-      <VerdictHero verdict={verdict} />
-
-      <section>
-        <div className="st-lab mb-2">Headline metrics</div>
-        <div className="hl4">
-          {headline.map((m) => (
-            <div className="card hc rounded-xl border border-[color:var(--line-soft)]" key={m.key}>
-              <div className="l">{m.label}</div>
-              <div className="v" style={m.accent ? { color: 'var(--accent)' } : undefined}>{m.value}</div>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      {standouts.length > 0 && (
-        <section>
-          <div className="flex items-baseline justify-between mb-2">
-            <div className="st-lab">Standouts this season</div>
-            <span className="text-[10.5px] font-bold text-[color:var(--accent)]">from {totalCount} stats →</span>
-          </div>
-          <div className="stand-grid">
-            {standouts.map((s, i) => (
-              <button
-                type="button"
-                className="card stand fmx-press rounded-2xl border border-[color:var(--line-soft)]"
-                key={i}
-                onClick={() => onView(s.to as StatCategoryId)}
-              >
-                <div className="pin" style={{ color: s.tint }}>{s.cat}</div>
-                <div className="big">{s.big}</div>
-                <div className="sub">{s.sub}</div>
-              </button>
-            ))}
-          </div>
-        </section>
-      )}
-
-      <section>
-        <div className="st-lab mb-2.5 mt-1">Browse all {totalCount} stats</div>
-        <CatGrid cats={cats} matches={matches} players={players} teamStats={teamStats} onView={onView} />
-      </section>
-    </div>
-  );
-}
-
-function VerdictHero({ verdict }: { verdict: ReturnType<typeof seasonVerdict> }) {
-  const winColor = verdict.winPct >= 55 ? 'var(--pos)' : verdict.winPct >= 35 ? 'var(--accent)' : 'var(--neg)';
-  return (
-    <section className="sc verdict card rounded-2xl border border-[color:var(--line-soft)]" style={{ background: 'var(--surface)' }}>
-      <Ring pct={verdict.winPct} big={`${verdict.winPct}%`} sub="WIN RATE" color={winColor} size={84} />
-      <div className="verdict-r">
-        <div className="st-lab">Season so far</div>
-        <div className="exp verdict-rec fmx-num">{verdict.w}–{verdict.d}–{verdict.l}</div>
-        <div className="verdict-pills">
-          <Pill tone="w">{verdict.pts} PTS</Pill>
-          <Pill tone={verdict.gd >= 0 ? 'gold' : 'l'}>{verdict.gd >= 0 ? '+' : ''}{verdict.gd} GD</Pill>
-          <Pill tone="accent">{verdict.ppg.toFixed(2)} PPG</Pill>
-        </div>
-      </div>
-    </section>
-  );
-}
-
-/* ── category cards (live preview + dynamic count) ── */
-function CatGrid({
-  cats,
-  matches,
-  players,
-  teamStats,
-  onView,
-}: {
-  cats: CatMeta[];
-  matches: MatchForRivals[];
-  players: PlayerForPosition[];
-  teamStats: StatisticsTeam;
-  onView: (v: 'summary' | StatCategoryId) => void;
-}) {
-  return (
-    <div className="catgrid">
-      {cats.map((c) => {
-        const preview = previewFor(c.id, matches, players, teamStats);
-        return (
-          <button
-            type="button"
-            className="card catcard fmx-press rounded-2xl border border-[color:var(--line-soft)]"
-            key={c.id}
-            onClick={() => onView(c.id)}
-          >
-            <div className="catcard-top">
-              <span className="catcard-emoji" aria-hidden>{c.emoji}</span>
-              <span className="catcard-n">{c.count}</span>
-            </div>
-            <div className="catcard-label">{c.label}</div>
-            <div className="catcard-prev">{preview.el}</div>
-            <div className="catcard-note">{preview.note}</div>
-          </button>
-        );
-      })}
-    </div>
-  );
-}
 
 function previewFor(
   id: StatCategoryId,
@@ -927,58 +778,6 @@ function previewFor(
     default:
       return { el: null, note: '' };
   }
-}
-
-/* ── category view (sticky chip index + the section nodes) ── */
-function CategoryView({
-  cat,
-  cats,
-  nodes,
-  onView,
-}: {
-  cat: CatMeta;
-  cats: CatMeta[];
-  nodes: Array<{ id: string; node: React.ReactNode }>;
-  onView: (v: 'summary' | StatCategoryId) => void;
-}) {
-  return (
-    <div>
-      <div className="flex items-center gap-3 mb-3">
-        <button
-          type="button"
-          onClick={() => onView('summary')}
-          className="st-back fmx-press"
-          aria-label="Back to summary"
-        >
-          ‹
-        </button>
-        <h3 className="exp text-xl font-extrabold flex items-center gap-2">
-          <span aria-hidden>{cat.emoji}</span>
-          {cat.label}
-        </h3>
-        <span className="catcard-n ml-auto">{cat.count} stats</span>
-      </div>
-
-      <div className="st-index">
-        {cats.map((c) => (
-          <button
-            type="button"
-            key={c.id}
-            className={'chip' + (c.id === cat.id ? ' on' : '')}
-            onClick={() => onView(c.id)}
-          >
-            <span aria-hidden>{c.emoji}</span> {c.label.split(' ·')[0].split(' &')[0]}
-          </button>
-        ))}
-      </div>
-
-      <div className={RESKINNED_CATEGORIES.has(cat.id) ? 'sec-grid' : 'fmx-stack'}>
-        {nodes.map(({ id, node }) => (
-          <React.Fragment key={id}>{node}</React.Fragment>
-        ))}
-      </div>
-    </div>
-  );
 }
 
 /* ─── Section block — title + meta + body, always open ────────────────── */
