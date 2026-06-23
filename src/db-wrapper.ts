@@ -145,15 +145,16 @@ function createPgClient(queryFn: (sql: string, params?: any[]) => Promise<any>):
       let pgSql = convertSqlForPg(sql);
       const isInsert = /^\s*INSERT/i.test(pgSql);
 
-      // For INSERT statements, add RETURNING id to get lastInsertRowid
+      // For INSERT statements, add RETURNING * to get lastInsertRowid
+      // (using * instead of id because some tables like preferences have no id column)
       if (isInsert && !/RETURNING/i.test(pgSql)) {
-        pgSql += ' RETURNING id';
+        pgSql += ' RETURNING *';
       }
 
       const result = await queryFn(pgSql, params);
 
       let lastInsertRowid: number | bigint = 0;
-      if (isInsert && result.rows && result.rows.length > 0 && result.rows[0].id != null) {
+      if (isInsert && result.rows && result.rows.length > 0 && result.rows[0]?.id != null) {
         lastInsertRowid = result.rows[0].id;
       }
 

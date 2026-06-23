@@ -2486,7 +2486,7 @@ export default function App() {
     } else {
       setTransfersData(null);
     }
-  }, [selectedSeason, selectedCompetition]);
+  }, [selectedSeason?.id, selectedCompetition]);
 
   useEffect(() => {
     if (selectedSeason) {
@@ -3789,7 +3789,7 @@ export default function App() {
   };
 
   const compressImageFile = (file: File): Promise<string> => {
-    return new Promise<string>((resolve) => {
+    return new Promise<string>((resolve, reject) => {
       const reader = new FileReader();
       reader.onloadend = () => {
         const img = new window.Image();
@@ -3822,8 +3822,10 @@ export default function App() {
             resolve(reader.result as string);
           }
         };
+        img.onerror = () => reject(new Error(`Failed to load image: ${file.name}`));
         img.src = reader.result as string;
       };
+      reader.onerror = () => reject(new Error(`Failed to read file: ${file.name}`));
       reader.readAsDataURL(file);
     });
   };
@@ -4811,6 +4813,7 @@ export default function App() {
 
   const navigateToHome = () => {
     setSelectedSeason(null);
+    setSelectedCompetition('All');
     setMatches([]);
     setPlayerStats([]);
     setStreaks(null);
@@ -4952,7 +4955,7 @@ export default function App() {
                   {seasons.map(s => {
                     const isActive = selectedSeason?.id === s.id;
                     return (
-                      <button key={s.id} onClick={() => setSelectedSeason(s)}
+                      <button key={s.id} onClick={() => { setSelectedCompetition('All'); setSelectedSeason(s); }}
                         className="w-full flex items-center gap-2.5 px-2 py-2 rounded-xl transition-all text-left hover:bg-white/5"
                         style={{ background: isActive ? theme.primary + '0d' : 'transparent' }}>
                         <div className="w-1.5 h-1.5 rounded-full flex-shrink-0" style={{ background: isActive ? theme.primary : '#1f2937' }} />
@@ -5345,7 +5348,7 @@ export default function App() {
                   navigateToHome();
                 } else {
                   const season = seasons.find(s => s.id === Number(e.target.value));
-                  if (season) setSelectedSeason(season);
+                  if (season) { setSelectedCompetition('All'); setSelectedSeason(season); }
                 }
               }}
             >
