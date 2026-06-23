@@ -509,6 +509,7 @@ export function SaveScope({
             onUpload={() => setUploadOpen(true)}
             onAddManually={() => setAddMatchOpen(true)}
             seasonId={activeSeasonId}
+            onMatchesChanged={refetchStats}
           />
         )}
         {tab === 'squad' && (
