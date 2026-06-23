@@ -302,3 +302,29 @@
 .bcast .cmp .rl { font-size: 8.5px; color: var(--ink-3); text-transform: uppercase; letter-spacing: .08em; align-self: center; font-weight: 700; }
 .bcast .cmp .cc { border-radius: 7px; padding: 7px 4px; text-align: center; font-size: 12.5px; font-weight: 700; font-variant-numeric: tabular-nums; background: var(--field); border: 1px solid var(--line-soft); color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .bcast .cmp .cc.best { background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 45%, transparent); color: var(--sky); }
+
+/* ── Season review: trophies chips, awards, delta rows, kpi col variants ── */
+.bcast .lab.gold { color: var(--gold); }
+.bcast .kpis.c2 { grid-template-columns: repeat(2, 1fr); }
+.bcast .kpis.c3 { grid-template-columns: repeat(3, 1fr); }
+.bcast .kpis.c4 { grid-template-columns: repeat(4, 1fr); }
+.bcast .tchips { display: flex; flex-wrap: wrap; gap: 7px; }
+.bcast .tchip { display: flex; align-items: center; gap: 7px; padding: 7px 11px; border-radius: 9px; border: 1px solid var(--line-soft); background: var(--surface-2); }
+.bcast .tchip.win { background: var(--gold-soft); border-color: color-mix(in srgb, var(--gold) 30%, transparent); }
+.bcast .tchip .ti { font-size: 15px; }
+.bcast .tchip .tn { font-size: 11px; font-weight: 700; }
+.bcast .tchip.win .tn { color: var(--gold); }
+.bcast .tchip .tr { font-size: 9px; color: var(--ink-3); }
+.bcast .awards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 9px; }
+.bcast .award { background: var(--surface-2); border: 1px solid var(--line-soft); border-radius: 11px; padding: 11px; text-align: center; }
+.bcast button.award { cursor: pointer; } .bcast button.award:hover { border-color: color-mix(in srgb, var(--accent) 35%, var(--line)); }
+.bcast .award .role { font-size: 8px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
+.bcast .award .role.gold { color: var(--gold); } .bcast .award .role.blue { color: var(--sky); } .bcast .award .role.purple { color: var(--purple); }
+.bcast .award .nm { font-size: 11.5px; font-weight: 700; margin-top: 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bcast .award .val { font-family: var(--font-exp); font-size: 16px; font-weight: 800; margin-top: 2px; }
+.bcast .award .val.gold { color: var(--gold); } .bcast .award .val.blue { color: var(--sky); } .bcast .award .val.purple { color: var(--purple); }
+.bcast .award .val small { font-size: 8.5px; color: var(--ink-3); font-weight: 400; margin-left: 3px; font-family: var(--font-sans); }
+.bcast .drow .dl { font-size: 9px; color: var(--ink-3); text-transform: uppercase; letter-spacing: .1em; font-weight: 700; }
+.bcast .drow .dp { font-size: 9.5px; color: var(--ink-4); font-variant-numeric: tabular-nums; margin-top: 1px; }
+.bcast .delta { font-family: var(--font-exp); font-size: 12px; font-weight: 800; font-variant-numeric: tabular-nums; flex: none; }
+.bcast .delta.up { color: var(--pos); } .bcast .delta.down { color: var(--neg); } .bcast .delta.flat { color: var(--ink-3); }
