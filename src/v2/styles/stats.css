@@ -41,6 +41,8 @@
 .fmstats .rank-bar { height: 7px; border-radius: 999px; background: var(--surface-3); overflow: hidden; margin-top: 5px; }
 .fmstats .rank-bar > i { display: block; height: 100%; border-radius: 999px; animation: fmstatBarGrow .8s cubic-bezier(.2,.8,.3,1) backwards; animation-delay: calc(var(--bi,0)*55ms); }
 .fmstats .rank-sub { font-size: 10.5px; color: var(--ink-3); margin-top: 3px; }
+.fmstats button.rank-row { border: 0; background: transparent; font: inherit; color: inherit; width: 100%; text-align: left; cursor: pointer; padding: 4px 6px; margin: -4px -6px; border-radius: 10px; }
+.fmstats button.rank-row:hover { background: var(--surface-2); }
 
 /* ── W-D-L bar ── */
 .fmstats .wdlbar { display: flex; gap: 2px; border-radius: 6px; overflow: hidden; }
