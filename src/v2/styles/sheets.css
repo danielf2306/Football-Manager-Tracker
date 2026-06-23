@@ -1,0 +1,158 @@
+/* ══════════════════════════════════════════════════════════════════════════
+   Broadcast sheet kit — the redesigned internals for the three "legacy" sheets
+   (Upload Match, Upload League Table, Edit Player). Ported verbatim from the
+   design handoff ("Sheets Redesign · Broadcast"). Every selector is scoped
+   under `.bcast` so the generic class names (.panel, .field, .chip, .btn…)
+   can't leak into the rest of the app. Tokens only — no hard-coded colours.
+   The outer Sheet frame (src/components/ui/Sheet.tsx) is untouched; this only
+   styles the content inside <Sheet>.
+   ══════════════════════════════════════════════════════════════════════════ */
+
+.bcast { display: flex; flex-direction: column; gap: 14px; padding: 16px; }
+.bcast .exp { font-family: var(--font-exp); letter-spacing: -.01em; }
+.bcast .num { font-variant-numeric: tabular-nums; font-feature-settings: 'tnum'; }
+
+/* header accent bar — used inside the Sheet `header` slot */
+.bc-head { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; border-left: 3px solid var(--accent); padding-left: 11px; }
+.bc-title { font-family: var(--font-exp); font-size: 17px; font-weight: 800; letter-spacing: -.01em; color: var(--ink); }
+.bc-desc { font-size: 10px; color: var(--accent); text-transform: uppercase; letter-spacing: .12em; font-weight: 700; margin-top: 3px; }
+.bc-x { width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; color: var(--ink-3); background: var(--surface-2); font-size: 13px; flex: none; border: none; cursor: pointer; }
+
+/* panel */
+.bcast .panel { background: var(--surface-2); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.bcast .panel > .ph { display: flex; align-items: center; gap: 9px; padding: 10px 13px; border-bottom: 1px solid var(--line); border-top: 2px solid var(--accent); }
+.bcast .panel.gold > .ph { border-top-color: var(--gold); }
+.bcast .panel.danger > .ph { border-top-color: var(--neg); }
+.bcast .pn { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 5px; background: var(--accent-soft); color: var(--accent); font-family: var(--font-exp); font-size: 11px; font-weight: 800; flex: none; }
+.bcast .panel.gold .pn { background: var(--gold-soft); color: var(--gold); }
+.bcast .panel.danger .pn { background: var(--neg-soft); color: var(--neg); }
+.bcast .pt { font-family: var(--font-exp); font-size: 11px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: var(--ink-2); }
+.bcast .pt .ct { color: var(--ink-4); margin-left: 5px; }
+.bcast .pc { padding: 13px; display: flex; flex-direction: column; gap: 11px; }
+.bcast .hint { font-size: 10px; color: var(--ink-3); line-height: 1.45; }
+
+/* fields */
+.bcast .uin { display: flex; flex-direction: column; gap: 5px; }
+.bcast .ul { font-size: 9px; font-weight: 800; letter-spacing: .13em; text-transform: uppercase; color: var(--ink-3); }
+.bcast .field {
+  width: 100%; background: var(--field); border: 1px solid var(--line); border-bottom: 2px solid var(--line); border-radius: 6px;
+  padding: 10px 12px; font-family: inherit; font-size: 13.5px; color: var(--ink); outline: none;
+}
+.bcast textarea.field { min-height: 56px; resize: vertical; }
+.bcast .field::placeholder { color: var(--ink-4); }
+.bcast .field:focus, .bcast .field.focus { border-bottom-color: var(--accent); }
+.bcast select.field { appearance: none; -webkit-appearance: none; background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'><path d='M1 1l4 4 4-4' fill='none' stroke='%236b7993' stroke-width='1.5'/></svg>"); background-repeat: no-repeat; background-position: right 11px center; padding-right: 28px; cursor: pointer; }
+
+/* dropzone */
+.bcast .dz { position: relative; background: var(--field); border: 1px solid var(--line); border-radius: 8px; padding: 26px 18px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 8px; cursor: pointer; }
+.bcast .dz.vid { aspect-ratio: 16/10; justify-content: center; }
+.bcast .dz::before, .bcast .dz::after { content: ''; position: absolute; width: 14px; height: 14px; border: 2px solid var(--accent); opacity: .6; }
+.bcast .dz::before { top: 8px; left: 8px; border-right: none; border-bottom: none; }
+.bcast .dz::after { bottom: 8px; right: 8px; border-left: none; border-top: none; }
+.bcast .dz.drag { border-color: var(--accent); }
+.bcast .dz .ic { font-family: var(--font-exp); font-size: 24px; color: var(--accent); }
+.bcast .dz .dz-t { font-family: var(--font-exp); font-size: 12px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
+.bcast .dz .dz-s { font-size: 10px; color: var(--ink-3); }
+
+/* thumbnails */
+.bcast .thumbs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 9px; }
+@media (min-width: 768px) { .bcast .thumbs { grid-template-columns: repeat(4, 1fr); } }
+.bcast .thumb { position: relative; aspect-ratio: 1; border-radius: 6px; overflow: hidden; border: 1px solid var(--line); }
+.bcast .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.bcast .thumb .rm { position: absolute; top: 5px; right: 5px; width: 22px; height: 22px; border-radius: 6px; background: rgba(7, 11, 17, .8); color: #fff; display: grid; place-items: center; font-size: 11px; border: 1px solid rgba(255, 255, 255, .14); cursor: pointer; }
+.bcast .thumb .badge { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(7, 11, 17, .55); color: var(--pos); font-size: 18px; }
+.bcast .thumb .badge.wait { color: var(--ink-3); }
+.bcast .thumb.add { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; border: 1.5px dashed var(--line); color: var(--ink-3); background: var(--field); cursor: pointer; }
+.bcast .thumb.add .pl { font-size: 26px; line-height: 1; font-weight: 300; }
+.bcast .thumb.add .pt2 { font-size: 10px; font-weight: 700; }
+.bcast .preview { position: relative; border-radius: 6px; overflow: hidden; border: 1px solid var(--line); }
+.bcast .preview img { width: 100%; display: block; aspect-ratio: 16/10; object-fit: cover; }
+.bcast .preview .rm { position: absolute; top: 8px; right: 8px; width: 26px; height: 26px; border-radius: 6px; background: rgba(7, 11, 17, .8); color: #fff; display: grid; place-items: center; font-size: 12px; border: 1px solid rgba(255, 255, 255, .14); cursor: pointer; }
+
+/* buttons */
+.bcast .btn { height: 46px; border-radius: 6px; border: none; font-family: var(--font-exp); font-weight: 800; letter-spacing: .04em; font-size: 14px; display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; cursor: pointer; }
+.bcast .btn:disabled { opacity: .55; cursor: not-allowed; }
+.bcast .btn-pri { background: var(--accent); color: #fff; }
+.bcast .btn-ghost { background: var(--field); border: 1px solid var(--line); color: var(--ink-2); }
+.bcast .btn-sm { height: 38px; font-size: 12px; }
+.bcast .btn-danger { background: var(--neg-soft); border: 1px solid color-mix(in srgb, var(--neg) 42%, transparent); color: #ffb3c2; }
+
+/* layout helpers */
+.bcast .g2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.bcast .g3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 9px; }
+.bcast .row { display: flex; gap: 10px; }
+
+/* progress + stages */
+.bcast .stage-tags { display: flex; gap: 6px; }
+.bcast .stg { flex: 1; text-align: center; font-family: var(--font-exp); font-size: 8.5px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; padding: 6px 4px; border-radius: 5px; background: var(--field); border: 1px solid var(--line); color: var(--ink-4); }
+.bcast .stg.done { color: var(--pos); border-color: color-mix(in srgb, var(--pos) 30%, transparent); background: var(--pos-soft); }
+.bcast .stg.now { color: #fff; background: var(--accent); border-color: var(--accent); }
+.bcast .prog-wrap { display: flex; flex-direction: column; gap: 8px; }
+.bcast .prog { height: 10px; border-radius: 999px; background: var(--field); border: 1px solid var(--line); overflow: hidden; }
+.bcast .prog > i { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--accent), var(--sky)); transition: width .2s; }
+.bcast .prog.shim > i { width: 100% !important; background: linear-gradient(90deg, var(--accent-deep), var(--accent) 40%, var(--sky) 60%, var(--accent-deep)); background-size: 200% 100%; animation: bc-shim 1.3s linear infinite; }
+@keyframes bc-shim { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+.bcast .prog-cap { display: flex; justify-content: space-between; font-size: 10.5px; color: var(--ink-3); font-weight: 600; }
+.bcast .prog-cap .num { color: var(--ink-2); }
+@media (prefers-reduced-motion: reduce) { .bcast .prog.shim > i { animation: none; } }
+
+/* reading block */
+.bcast .reading { display: flex; align-items: center; gap: 9px; padding: 11px 13px; border-radius: 6px; background: var(--accent-soft); border: 1px solid color-mix(in srgb, var(--accent) 28%, transparent); }
+.bcast .reading .pulse { width: 9px; height: 9px; border-radius: 50%; background: var(--accent); animation: bc-pulse 1.4s ease-out infinite; flex: none; }
+@keyframes bc-pulse { 0% { box-shadow: 0 0 0 0 rgba(59, 111, 245, .5); } 70% { box-shadow: 0 0 0 9px rgba(59, 111, 245, 0); } 100% { box-shadow: 0 0 0 0 rgba(59, 111, 245, 0); } }
+@media (prefers-reduced-motion: reduce) { .bcast .reading .pulse { animation: none; } }
+.bcast .reading .rt { font-family: var(--font-exp); font-size: 12px; font-weight: 800; }
+.bcast .reading .rs { font-size: 10.5px; color: var(--ink-2); }
+
+/* success + notes */
+.bcast .success { display: flex; flex-direction: column; align-items: center; gap: 3px; text-align: center; padding: 24px 18px; border-radius: 8px; background: var(--field); border: 1px solid var(--line); border-top: 2px solid var(--pos); }
+.bcast .success .big { font-family: var(--font-exp); font-weight: 800; font-size: 56px; line-height: 1; color: var(--pos); }
+.bcast .success .cap { font-family: var(--font-exp); font-size: 10px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: var(--ink-2); }
+.bcast .note { font-size: 11px; border-radius: 6px; padding: 10px 12px; line-height: 1.45; display: flex; gap: 8px; align-items: flex-start; }
+.bcast .note .i { flex: none; font-size: 12px; line-height: 1.2; }
+.bcast .note.amber { color: var(--gold); background: var(--gold-soft); border: 1px solid color-mix(in srgb, var(--gold) 30%, transparent); }
+.bcast .note.info { color: var(--ink-2); background: var(--field); border: 1px solid var(--line); }
+.bcast .note.err { color: #ffb3c2; background: var(--neg-soft); border: 1px solid color-mix(in srgb, var(--neg) 35%, transparent); }
+
+/* chips (positions) */
+.bcast .chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.bcast .chip { padding: 6px 10px; border-radius: 5px; font-family: var(--font-exp); font-size: 10.5px; font-weight: 800; letter-spacing: .04em; background: var(--field); border: 1px solid var(--line); color: var(--ink-3); cursor: pointer; }
+.bcast .chip.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.bcast .chip.gold.on { background: var(--gold); border-color: var(--gold); color: #0a0e14; }
+
+/* toggle rows (the Toggle primitive sits on the right) */
+.bcast .tgl-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 11px 0; border-top: 1px solid var(--line); }
+.bcast .tgl-row:first-child { border-top: none; }
+.bcast .tt { font-size: 13px; font-weight: 700; }
+.bcast .ts { font-size: 10.5px; color: var(--ink-3); margin-top: 2px; line-height: 1.4; max-width: 230px; }
+
+/* transfer ledger */
+.bcast .tr-list { border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+.bcast .tr-item { display: flex; align-items: center; gap: 9px; padding: 9px 12px; background: var(--field); border-top: 1px solid var(--line); }
+.bcast .tr-item:first-child { border-top: none; }
+.bcast .tag { font-family: var(--font-exp); font-size: 8.5px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; padding: 3px 7px; border-radius: 5px; flex: none; }
+.bcast .tag.in { background: var(--pos-soft); color: var(--pos); }
+.bcast .tag.out { background: var(--neg-soft); color: var(--neg); }
+.bcast .tr-club { font-size: 12px; color: var(--ink-2); flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bcast .tr-fee { font-size: 11px; color: var(--ink); font-weight: 700; font-variant-numeric: tabular-nums; }
+.bcast .tr-szn { font-size: 10px; color: var(--ink-4); font-variant-numeric: tabular-nums; }
+.bcast .tr-x { color: var(--ink-4); font-size: 13px; padding-left: 2px; background: none; border: none; cursor: pointer; }
+.bcast .fee-grp { display: flex; gap: 6px; }
+
+/* split player */
+.bcast .splitlist { border: 1px solid var(--line); border-radius: 6px; overflow: hidden; max-height: 200px; overflow-y: auto; }
+.bcast .split-it { display: flex; align-items: center; gap: 9px; padding: 9px 12px; background: var(--field); border-top: 1px solid var(--line); cursor: pointer; width: 100%; text-align: left; border-left: none; border-right: none; border-bottom: none; }
+.bcast .split-it:first-child { border-top: none; }
+.bcast .split-it.on { background: var(--accent-soft); }
+.bcast .split-box { width: 17px; height: 17px; border-radius: 4px; border: 1px solid var(--line); display: grid; place-items: center; font-size: 10px; color: transparent; flex: none; }
+.bcast .split-it.on .split-box { background: var(--accent); border-color: var(--accent); color: #fff; }
+.bcast .split-op { font-size: 11.5px; color: var(--ink); }
+.bcast .split-meta { font-size: 9.5px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+
+/* player identity row */
+.bcast .pid { display: flex; align-items: center; gap: 12px; }
+.bcast .pid .pn2 { font-family: var(--font-exp); font-size: 18px; font-weight: 800; }
+.bcast .pid .pm { font-size: 10px; color: var(--accent); text-transform: uppercase; letter-spacing: .1em; font-weight: 700; margin-top: 3px; }
+
+/* sticky footer actions inside the Sheet footer slot */
+.bc-foot { display: flex; gap: 10px; }

@@ -321,6 +321,7 @@ html, body, #root {
   --surface-3: #202a3a;
   --line: #29354a;
   --line-soft: #1d2737;
+  --field: #0c1019;
   /* text ramp */
   --ink: #f3f6fc;
   --ink-2: #aab6c9;
@@ -394,6 +395,7 @@ html, body, #root {
   --surface-3: #e9edf5;
   --line: #dbe1ec;
   --line-soft: #e7ebf2;
+  --field: #eef1f7;
   --ink: #0f1622;
   --ink-2: #44506a;
   --ink-3: #7c889c;

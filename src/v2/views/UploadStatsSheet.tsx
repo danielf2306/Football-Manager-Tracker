@@ -5,9 +5,8 @@ import {
   SheetDescription,
   SheetCloseButton,
 } from '@/src/components/ui/Sheet';
-import { KpiTile } from '@/src/components/ui/KpiTile';
-import { LabelTiny } from '@/src/components/ui/LabelTiny';
 import { DriveImagePickerSheet } from './DriveImagePickerSheet';
+import '../styles/sheets.css';
 
 /* ──────────────────────────────────────────────────────────────────────────
    UploadStatsSheet — V10 entry point for adding matches via OCR.
@@ -17,7 +16,7 @@ import { DriveImagePickerSheet } from './DriveImagePickerSheet';
    POST'd to /api/upload-stats which calls Claude to extract structured
    match data and inserts into the DB. The sheet shows live progress and
    surfaces inserted counts / duplicates / ambiguous-name fallbacks on
-   completion.
+   completion. Broadcast design — same props, logic and data flow.
    ────────────────────────────────────────────────────────────────────── */
 
 // Matches V9's limit. Anthropic's vision endpoint accepts ~100 images per
@@ -176,101 +175,118 @@ export function UploadStatsSheet({
     }
   };
 
+  const busy = stage === 'compressing' || stage === 'uploading';
+  const compressPct = images.length ? Math.round((compressDone / images.length) * 100) : 100;
+  // The Claude OCR step after a finished byte-upload has no measurable
+  // progress, so the bar goes indeterminate (shimmer) there.
+  const reading = stage === 'uploading' && uploadPct >= 100;
+  const pct = stage === 'compressing' ? compressPct : uploadPct;
+
   return (
     <>
-    <Sheet
-      open={open}
-      onClose={onClose}
-      desktopWidth={520}
-      ariaLabel="Upload match stats"
-      header={
-        <>
-          <div className="min-w-0">
-            <SheetTitle>Upload match</SheetTitle>
-            <SheetDescription>
-              Drop FM screenshots — Claude reads them.
-            </SheetDescription>
-          </div>
-          <SheetCloseButton>✕</SheetCloseButton>
-        </>
-      }
-    >
-      <div className="p-4 space-y-4">
-        {stage === 'done' && success && (
-          <SuccessPanel summary={success} onClose={onClose} />
-        )}
-
-        {stage === 'done' && ambiguous && seasonId !== null && (
-          <AmbiguousPanel
-            summary={ambiguous}
-            seasonId={seasonId}
-            onCancel={() => {
-              setAmbiguous(null);
-              setStage('idle');
-            }}
-            onResolved={(result) => {
-              setAmbiguous(null);
-              setSuccess(result);
-              if (result.matchesInserted > 0) onUploaded();
-            }}
-          />
-        )}
-
-        {stage !== 'done' && (
+      <Sheet
+        open={open}
+        onClose={onClose}
+        desktopWidth={520}
+        ariaLabel="Upload match stats"
+        header={
           <>
-            <ImagePicker
-              images={images}
-              onPick={handlePick}
-              onRemove={removeImage}
-              disabled={stage === 'compressing' || stage === 'uploading'}
-              onPickFromDrive={() => setDriveOpen(true)}
-            />
-
-            <div>
-              <LabelTiny className="mb-1.5">Notes (optional)</LabelTiny>
-              <textarea
-                value={text}
-                onChange={(e) => setText(e.target.value)}
-                rows={3}
-                placeholder="e.g. opponent name, formation, anything Claude should know."
-                className="w-full bg-[#0a0a15] border border-[#1f2030] rounded-md px-3 py-2 text-sm text-[color:var(--ink)] focus:outline-none focus:border-[#2a2a3a]"
-                disabled={stage === 'compressing' || stage === 'uploading'}
-              />
+            <div className="bc-head">
+              <div className="min-w-0">
+                <SheetTitle className="bc-title">Upload Match</SheetTitle>
+                <SheetDescription className="bc-desc">Claude OCR</SheetDescription>
+              </div>
             </div>
+            <SheetCloseButton><span className="bc-x" aria-hidden>✕</span></SheetCloseButton>
+          </>
+        }
+      >
+        <div className="bcast">
+          {stage === 'done' && success && (
+            <SuccessPanel summary={success} onClose={onClose} />
+          )}
 
-            {error && (
-              <p className="text-xs text-[color:var(--neg)] bg-rose-500/10 border border-rose-500/30 rounded-md px-3 py-2">
-                {error}
-              </p>
-            )}
+          {stage === 'done' && ambiguous && seasonId !== null && (
+            <AmbiguousPanel
+              summary={ambiguous}
+              seasonId={seasonId}
+              onCancel={() => {
+                setAmbiguous(null);
+                setStage('idle');
+              }}
+              onResolved={(result) => {
+                setAmbiguous(null);
+                setSuccess(result);
+                if (result.matchesInserted > 0) onUploaded();
+              }}
+            />
+          )}
 
-            <button
-              type="button"
-              onClick={handleSubmit}
-              disabled={!canSubmit}
-              className="w-full px-3 py-3 rounded-md team-bg text-sm text-white font-semibold disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              {stage === 'compressing' &&
-                `Compressing… ${compressDone}/${images.length || 1}`}
-              {stage === 'uploading' &&
-                (uploadPct < 100 ? `Uploading… ${uploadPct}%` : 'Reading with Claude…')}
-              {stage === 'idle' && 'Upload'}
-              {stage === 'error' && 'Try again'}
-            </button>
+          {stage !== 'done' && (
+            <>
+              {/* 01 · Screenshots */}
+              <div className="panel">
+                <div className="ph">
+                  <span className="pn">01</span>
+                  <span className="pt">Screenshots<span className="ct">{images.length}/{MAX_IMAGES}</span></span>
+                </div>
+                <div className="pc">
+                  <ImagePicker
+                    images={images}
+                    onPick={handlePick}
+                    onRemove={removeImage}
+                    disabled={busy}
+                    compressing={stage === 'compressing'}
+                    compressDone={compressDone}
+                    onPickFromDrive={() => setDriveOpen(true)}
+                  />
+                </div>
+              </div>
 
-            {(stage === 'compressing' || stage === 'uploading') &&
-              (() => {
-                const compressPct = images.length
-                  ? Math.round((compressDone / images.length) * 100)
-                  : 100;
-                const pct = stage === 'compressing' ? compressPct : uploadPct;
-                // The Claude OCR step that follows a finished byte-upload has
-                // no measurable progress, so the bar goes indeterminate there.
-                const reading = stage === 'uploading' && uploadPct >= 100;
-                return (
-                  <div className="space-y-1.5">
-                    <ProgressBar value={pct} indeterminate={reading} />
-                    <div className="flex items-center justify-between text-[10px] text-[color:var(--ink-3)]">
+              {/* 02 · Notes */}
+              <div className="panel">
+                <div className="ph">
+                  <span className="pn">02</span>
+                  <span className="pt">Notes<span className="ct">optional</span></span>
+                </div>
+                <div className="pc">
+                  <textarea
+                    value={text}
+                    onChange={(e) => setText(e.target.value)}
+                    rows={3}
+                    placeholder="opponent, formation, hints…"
+                    className="field"
+                    disabled={busy}
+                  />
+                </div>
+              </div>
+
+              {error && (
+                <div className="note err"><span className="i">✕</span><span>{error}</span></div>
+              )}
+
+              <button type="button" className="btn btn-pri" onClick={handleSubmit} disabled={!canSubmit}>
+                {stage === 'compressing'
+                  ? `Compressing… ${compressDone}/${images.length || 1}`
+                  : stage === 'uploading'
+                    ? (uploadPct < 100 ? `Uploading… ${uploadPct}%` : 'Reading with Claude…')
+                    : stage === 'error'
+                      ? 'Try again'
+                      : 'Upload →'}
+              </button>
+
+              {busy && (
+                <>
+                  <div className="stage-tags">
+                    <span className={'stg ' + (stage === 'compressing' ? 'now' : 'done')}>Compress</span>
+                    <span className={'stg ' + (stage === 'uploading' && !reading ? 'now' : reading ? 'done' : '')}>Upload</span>
+                    <span className={'stg ' + (reading ? 'now' : '')}>Read</span>
+                  </div>
+                  <div className="prog-wrap">
+                    <div className={'prog' + (reading ? ' shim' : '')}>
+                      <i style={reading ? undefined : { width: `${pct}%` }} />
+                    </div>
+                    <div className="prog-cap">
                       <span>
                         {stage === 'compressing'
                           ? `Compressing ${compressDone} / ${images.length || 1} images`
@@ -278,24 +294,33 @@ export function UploadStatsSheet({
                             ? "Reading with Claude… don't close the sheet"
                             : 'Uploading screenshots'}
                       </span>
-                      <span className="tabular-nums">{reading ? '' : `${pct}%`}</span>
+                      <span className="num">{reading ? '' : `${pct}%`}</span>
                     </div>
                   </div>
-                );
-              })()}
-          </>
-        )}
-      </div>
-    </Sheet>
+                  {reading && (
+                    <div className="reading">
+                      <span className="pulse" />
+                      <div>
+                        <div className="rt">Extracting match data</div>
+                        <div className="rs">{images.length} screenshots · don't close the sheet</div>
+                      </div>
+                    </div>
+                  )}
+                </>
+              )}
+            </>
+          )}
+        </div>
+      </Sheet>
 
-    <DriveImagePickerSheet
-      open={driveOpen}
-      maxPick={MAX_IMAGES - images.length}
-      onClose={() => setDriveOpen(false)}
-      onPicked={(picked) => {
-        void handleDrivePicked(picked);
-      }}
-    />
+      <DriveImagePickerSheet
+        open={driveOpen}
+        maxPick={MAX_IMAGES - images.length}
+        onClose={() => setDriveOpen(false)}
+        onPicked={(picked) => {
+          void handleDrivePicked(picked);
+        }}
+      />
     </>
   );
 }
@@ -305,12 +330,16 @@ function ImagePicker({
   onPick,
   onRemove,
   disabled,
+  compressing,
+  compressDone,
   onPickFromDrive,
 }: {
   images: File[];
   onPick: (files: FileList | null) => void;
   onRemove: (idx: number) => void;
   disabled: boolean;
+  compressing: boolean;
+  compressDone: number;
   onPickFromDrive?: () => void;
 }) {
   const inputRef = React.useRef<HTMLInputElement>(null);
@@ -322,55 +351,28 @@ function ImagePicker({
   }, [previews]);
 
   return (
-    <div>
-      <div className="flex items-baseline justify-between mb-1.5">
-        <LabelTiny>Screenshots</LabelTiny>
-        <span className="text-[10px] text-[color:var(--ink-3)]">
-          {images.length} / {MAX_IMAGES}
-        </span>
-      </div>
-      <div className="grid grid-cols-2 gap-2">
+    <>
+      <div className="thumbs">
         {previews.map((src, i) => (
-          <div
-            key={src}
-            className="relative aspect-square rounded-md overflow-hidden border border-[#1f2030]"
-          >
-            <img
-              src={src}
-              alt={`Screenshot ${i + 1}`}
-              className="w-full h-full object-cover"
-            />
-            <button
-              type="button"
-              onClick={() => onRemove(i)}
-              disabled={disabled}
-              aria-label="Remove screenshot"
-              className="absolute top-1 right-1 w-6 h-6 rounded-full bg-black/70 text-[color:var(--ink)] text-xs flex items-center justify-center hover:bg-black/90 disabled:opacity-50"
-            >
-              ✕
-            </button>
+          <div className="thumb" key={src}>
+            <img src={src} alt={`Screenshot ${i + 1}`} />
+            {compressing ? (
+              <span className={'badge' + (i < compressDone ? '' : ' wait')}>{i < compressDone ? '✓' : '⋯'}</span>
+            ) : (
+              <button type="button" className="rm" onClick={() => onRemove(i)} disabled={disabled} aria-label="Remove screenshot">✕</button>
+            )}
           </div>
         ))}
-        {images.length < MAX_IMAGES && (
-          <button
-            type="button"
-            onClick={() => inputRef.current?.click()}
-            disabled={disabled}
-            className="aspect-square rounded-md border-2 border-dashed border-[#1f2030] text-[color:var(--ink-3)] hover:text-[color:var(--ink)] hover:border-[#2a2a3a] flex flex-col items-center justify-center gap-1 text-xs disabled:opacity-50"
-          >
-            <span className="text-2xl leading-none">+</span>
-            <span>Add</span>
+        {!compressing && images.length < MAX_IMAGES && (
+          <button type="button" className="thumb add" onClick={() => inputRef.current?.click()} disabled={disabled}>
+            <span className="pl">+</span>
+            <span className="pt2">Add</span>
           </button>
         )}
       </div>
       {onPickFromDrive && images.length < MAX_IMAGES && (
-        <button
-          type="button"
-          onClick={onPickFromDrive}
-          disabled={disabled}
-          className="w-full mt-2 px-3 py-2 rounded-md bg-[#0a0a15] border border-[#1f2030] text-[color:var(--ink-2)] hover:text-[color:var(--ink)] hover:border-[#2a2a3a] text-xs font-semibold disabled:opacity-50 flex items-center justify-center gap-2"
-        >
-          <span aria-hidden="true">📁</span> Pick from Google Drive
+        <button type="button" className="btn btn-ghost btn-sm" onClick={onPickFromDrive} disabled={disabled}>
+          <span aria-hidden>📁</span> Google Drive
         </button>
       )}
       <input
@@ -384,7 +386,7 @@ function ImagePicker({
         }}
         className="hidden"
       />
-    </div>
+    </>
   );
 }
 
@@ -396,39 +398,33 @@ function SuccessPanel({
   onClose: () => void;
 }) {
   return (
-    <div className="space-y-3">
-      <KpiTile className="text-center">
-        <p className="text-2xl font-bold team-text tabular-nums">
-          {summary.matchesInserted}
-        </p>
-        <p className="text-[10px] uppercase tracking-widest text-[color:var(--ink-3)] mt-1">
-          {summary.matchesInserted === 1 ? 'Match added' : 'Matches added'}
-        </p>
-      </KpiTile>
+    <>
+      <div className="success">
+        <div className="big num">{summary.matchesInserted}</div>
+        <div className="cap">{summary.matchesInserted === 1 ? 'Match Added' : 'Matches Added'}</div>
+      </div>
 
       {summary.duplicates > 0 && (
-        <p className="text-[11px] text-[color:var(--gold)] bg-amber-500/10 border border-amber-500/30 rounded-md px-3 py-2">
-          Skipped {summary.duplicates} duplicate{' '}
-          {summary.duplicates === 1 ? 'match' : 'matches'} already in this season.
-        </p>
+        <div className="note amber">
+          <span className="i">⚠</span>
+          <span>
+            Skipped {summary.duplicates} duplicate {summary.duplicates === 1 ? 'match' : 'matches'} already in this season.
+          </span>
+        </div>
       )}
 
       {summary.playersWithoutPosition.length > 0 && (
-        <p className="text-[11px] text-[color:var(--ink-2)]">
-          {summary.playersWithoutPosition.length}{' '}
-          {summary.playersWithoutPosition.length === 1 ? 'player has' : 'players have'} no
-          position set — set them later from the squad list.
-        </p>
+        <div className="note info">
+          <span className="i">ℹ</span>
+          <span>
+            {summary.playersWithoutPosition.length}{' '}
+            {summary.playersWithoutPosition.length === 1 ? 'player has' : 'players have'} no position set — set them later from the squad list.
+          </span>
+        </div>
       )}
 
-      <button
-        type="button"
-        onClick={onClose}
-        className="w-full px-3 py-2.5 rounded-md team-bg text-sm text-white font-semibold"
-      >
-        Done
-      </button>
-    </div>
+      <button type="button" className="btn btn-pri" onClick={onClose}>Done</button>
+    </>
   );
 }
 
@@ -491,88 +487,46 @@ function AmbiguousPanel({
   };
 
   return (
-    <div className="space-y-3">
-      <KpiTile>
-        <p className="text-xs text-[color:var(--gold)] font-semibold">
-          {names.length} {names.length === 1 ? 'name needs' : 'names need'} confirmation
-        </p>
-        <p className="text-[11px] text-[color:var(--ink-3)] mt-1">
-          For each OCR name, pick the existing player it matches — or create a
-          new player record.
-        </p>
-      </KpiTile>
-
-      <div className="rounded-md border border-[#1f2030] divide-y divide-[#1f2030]">
-        {names.map((ocrName) => {
-          const options = summary.ambiguousNames[ocrName] ?? [];
-          return (
-            <div key={ocrName} className="p-3 space-y-2 bg-[#0a0a15]">
-              <p className="text-xs text-[color:var(--ink-2)]">
-                OCR read:{' '}
-                <span className="text-[color:var(--ink)] font-semibold">{ocrName}</span>
-              </p>
-              <select
-                value={choices[ocrName] ?? ''}
-                onChange={(e) =>
-                  setChoices((prev) => ({ ...prev, [ocrName]: e.target.value }))
-                }
-                className="w-full bg-[#0c0c14] border border-[#1f2030] rounded px-2 py-1.5 text-sm text-[color:var(--ink)] focus:outline-none focus:border-[#2a2a3a]"
-              >
-                {options.map((o) => (
-                  <option key={o} value={o} className="bg-[#0a0a15]">
-                    {o}
-                  </option>
-                ))}
-              </select>
-            </div>
-          );
-        })}
+    <>
+      <div className="panel gold">
+        <div className="ph">
+          <span className="pn">!</span>
+          <span className="pt">Confirm {names.length} {names.length === 1 ? 'name' : 'names'}</span>
+        </div>
+        <div className="pc">
+          {names.map((ocrName) => {
+            const options = summary.ambiguousNames[ocrName] ?? [];
+            return (
+              <label className="uin" key={ocrName}>
+                <span className="ul">OCR read · {ocrName}</span>
+                <select
+                  className="field"
+                  value={choices[ocrName] ?? ''}
+                  onChange={(e) => setChoices((prev) => ({ ...prev, [ocrName]: e.target.value }))}
+                >
+                  {options.map((o) => (
+                    <option key={o} value={o}>{o}</option>
+                  ))}
+                </select>
+              </label>
+            );
+          })}
+        </div>
       </div>
 
       {error && (
-        <p className="text-xs text-[color:var(--neg)] bg-rose-500/10 border border-rose-500/30 rounded-md px-3 py-2">
-          {error}
-        </p>
+        <div className="note err"><span className="i">✕</span><span>{error}</span></div>
       )}
 
-      <div className="flex gap-2">
-        <button
-          type="button"
-          onClick={onCancel}
-          className="flex-1 px-3 py-2.5 rounded-md bg-[#0a0a15] border border-[#1f2030] text-sm text-[color:var(--ink-2)] hover:text-[color:var(--ink)]"
-        >
+      <div className="row">
+        <button type="button" className="btn btn-ghost btn-sm" style={{ flex: 1 }} onClick={onCancel}>
           Start over
         </button>
-        <button
-          type="button"
-          onClick={handleSubmit}
-          disabled={!allChosen || submitting}
-          className="flex-1 px-3 py-2.5 rounded-md team-bg text-sm text-white font-semibold disabled:opacity-50 disabled:cursor-not-allowed"
-        >
+        <button type="button" className="btn btn-pri btn-sm" style={{ flex: 1 }} onClick={handleSubmit} disabled={!allChosen || submitting}>
           {submitting ? 'Saving…' : 'Confirm & save'}
         </button>
       </div>
-    </div>
-  );
-}
-
-function ProgressBar({
-  value,
-  indeterminate,
-}: {
-  value: number;
-  indeterminate?: boolean;
-}) {
-  const pct = Math.max(0, Math.min(100, value));
-  return (
-    <div className="h-2 w-full rounded-full bg-[#0a0a15] border border-[#1f2030] overflow-hidden">
-      <div
-        className={`h-full rounded-full team-bg transition-[width] duration-200 ease-out ${
-          indeterminate ? 'animate-pulse' : ''
-        }`}
-        style={{ width: indeterminate ? '100%' : `${pct}%` }}
-      />
-    </div>
+    </>
   );
 }
 

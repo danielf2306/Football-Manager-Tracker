@@ -5,8 +5,8 @@ import {
   SheetDescription,
   SheetCloseButton,
 } from '@/src/components/ui/Sheet';
-import { LabelTiny } from '@/src/components/ui/LabelTiny';
 import { useToast } from '../hooks/ToastProvider';
+import '../styles/sheets.css';
 
 /* ──────────────────────────────────────────────────────────────────────────
    UploadLeagueTableSheet — V10 path for adding a league-standings snapshot.
@@ -115,6 +115,8 @@ export function UploadLeagueTableSheet({
     }
   };
 
+  const busy = stage === 'compressing' || stage === 'uploading';
+
   return (
     <Sheet
       open={open}
@@ -123,114 +125,125 @@ export function UploadLeagueTableSheet({
       ariaLabel="Upload league table"
       header={
         <>
-          <div className="min-w-0">
-            <SheetTitle>Upload league table</SheetTitle>
-            <SheetDescription>
-              One FM standings screenshot — Claude reads it.
-            </SheetDescription>
+          <div className="bc-head">
+            <div className="min-w-0">
+              <SheetTitle className="bc-title">League Table</SheetTitle>
+              <SheetDescription className="bc-desc">Standings OCR</SheetDescription>
+            </div>
           </div>
-          <SheetCloseButton>✕</SheetCloseButton>
+          <SheetCloseButton><span className="bc-x" aria-hidden>✕</span></SheetCloseButton>
         </>
       }
     >
-      <div className="p-4 space-y-4">
-        {/* Image picker */}
-        <div>
-          <LabelTiny className="mb-1.5">Screenshot</LabelTiny>
-          {preview ? (
-            <div className="relative rounded-md overflow-hidden border border-[#1f2030]">
-              <img src={preview} alt="League table preview" className="w-full h-auto" />
-              <button
-                type="button"
-                onClick={() => setImage(null)}
-                aria-label="Remove screenshot"
-                disabled={stage === 'compressing' || stage === 'uploading'}
-                className="absolute top-1.5 right-1.5 w-7 h-7 rounded-full bg-black/70 text-[color:var(--ink)] text-xs flex items-center justify-center hover:bg-black/90 disabled:opacity-50"
-              >
-                ✕
+      <div className="bcast">
+        {/* 01 · Screenshot */}
+        <div className="panel">
+          <div className="ph"><span className="pn">01</span><span className="pt">Screenshot</span></div>
+          <div className="pc">
+            {preview ? (
+              <div className="preview">
+                <img src={preview} alt="League table preview" />
+                <button
+                  type="button"
+                  className="rm"
+                  onClick={() => setImage(null)}
+                  aria-label="Remove screenshot"
+                  disabled={busy}
+                >
+                  ✕
+                </button>
+              </div>
+            ) : (
+              <button type="button" className="dz vid" onClick={() => inputRef.current?.click()} disabled={busy}>
+                <span className="ic">＋</span>
+                <span className="dz-t">Add Table</span>
+                <span className="dz-s">single full screenshot</span>
               </button>
-            </div>
-          ) : (
-            <button
-              type="button"
-              onClick={() => inputRef.current?.click()}
-              disabled={stage === 'compressing' || stage === 'uploading'}
-              className="w-full aspect-video rounded-md border-2 border-dashed border-[#1f2030] text-[color:var(--ink-3)] hover:text-[color:var(--ink)] hover:border-[#2a2a3a] flex flex-col items-center justify-center gap-1 text-xs disabled:opacity-50"
-            >
-              <span className="text-2xl leading-none">+</span>
-              <span>Add table screenshot</span>
-            </button>
-          )}
-          <input
-            ref={inputRef}
-            type="file"
-            accept="image/*"
-            onChange={(e) => {
-              const f = e.target.files?.[0];
-              if (f && f.type.startsWith('image/')) setImage(f);
-              e.target.value = '';
-            }}
-            className="hidden"
-          />
+            )}
+            <input
+              ref={inputRef}
+              type="file"
+              accept="image/*"
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (f && f.type.startsWith('image/')) setImage(f);
+                e.target.value = '';
+              }}
+              className="hidden"
+            />
+          </div>
         </div>
 
-        {/* Matches played */}
-        <label className="block">
-          <span className="text-[10px] uppercase tracking-widest text-[color:var(--ink-3)] font-semibold">
-            Matches played at upload
-          </span>
-          <input
-            type="number"
-            min={0}
-            max={60}
-            inputMode="numeric"
-            value={matchesPlayed}
-            onChange={(e) => setMatchesPlayed(e.target.value)}
-            placeholder="e.g. 10"
-            className="mt-1 w-full bg-[#0a0a15] border border-[#1f2030] rounded-md px-3 py-2 text-sm text-[color:var(--ink)] focus:outline-none focus:border-[#2a2a3a]"
-          />
-          <span className="block text-[10px] text-[color:var(--ink-3)] mt-1">
-            Used by the snapshot history picker to keep uploads in order.
-          </span>
-        </label>
+        {/* 02 · Snapshot marker */}
+        <div className="panel">
+          <div className="ph"><span className="pn">02</span><span className="pt">Snapshot marker</span></div>
+          <div className="pc">
+            <div className="g2">
+              <label className="uin">
+                <span className="ul">Matches played</span>
+                <input
+                  type="number"
+                  min={0}
+                  max={60}
+                  inputMode="numeric"
+                  value={matchesPlayed}
+                  onChange={(e) => setMatchesPlayed(e.target.value)}
+                  placeholder="e.g. 10"
+                  className="field num"
+                />
+              </label>
+              <label className="uin">
+                <span className="ul">Label · optional</span>
+                <input
+                  type="text"
+                  value={label}
+                  onChange={(e) => setLabel(e.target.value)}
+                  placeholder="Regular phase"
+                  className="field"
+                />
+              </label>
+            </div>
+            <div className="hint">Keeps snapshots in chronological order.</div>
+          </div>
+        </div>
 
-        {/* Optional label */}
-        <label className="block">
-          <span className="text-[10px] uppercase tracking-widest text-[color:var(--ink-3)] font-semibold">
-            Label (optional)
-          </span>
-          <input
-            type="text"
-            value={label}
-            onChange={(e) => setLabel(e.target.value)}
-            placeholder="e.g. End of regular phase"
-            className="mt-1 w-full bg-[#0a0a15] border border-[#1f2030] rounded-md px-3 py-2 text-sm text-[color:var(--ink)] focus:outline-none focus:border-[#2a2a3a]"
-          />
-        </label>
+        {/* flow: compress → read */}
+        {busy && (
+          <>
+            <div className="stage-tags">
+              <span className={'stg ' + (stage === 'compressing' ? 'now' : 'done')}>Compress</span>
+              <span className={'stg ' + (stage === 'uploading' ? 'now' : '')}>Read</span>
+            </div>
+            <div className="prog-wrap">
+              <div className="prog shim"><i /></div>
+              <div className="prog-cap">
+                <span>{stage === 'compressing' ? 'Compressing image…' : 'Reading with Claude… 10–30s'}</span>
+                <span />
+              </div>
+            </div>
+            <div className="reading">
+              <span className="pulse" />
+              <div>
+                <div className="rt">{stage === 'compressing' ? 'Preparing image' : 'Reading standings'}</div>
+                <div className="rs">don't close the sheet</div>
+              </div>
+            </div>
+          </>
+        )}
 
         {error && (
-          <p className="text-xs text-[color:var(--neg)] bg-rose-500/10 border border-rose-500/30 rounded-md px-3 py-2">
-            {error}
-          </p>
+          <div className="note err"><span className="i">✕</span><span>{error}</span></div>
         )}
 
-        <button
-          type="button"
-          onClick={handleSubmit}
-          disabled={!canSubmit}
-          className="w-full px-3 py-3 rounded-md team-bg text-sm text-white font-semibold disabled:opacity-50 disabled:cursor-not-allowed"
-        >
-          {stage === 'compressing' && 'Compressing image…'}
-          {stage === 'uploading' && 'Reading with Claude…'}
-          {stage === 'idle' && 'Upload'}
-          {stage === 'error' && 'Try again'}
+        <button type="button" className="btn btn-pri" onClick={handleSubmit} disabled={!canSubmit}>
+          {stage === 'compressing'
+            ? 'Compressing…'
+            : stage === 'uploading'
+              ? 'Reading with Claude…'
+              : stage === 'error'
+                ? 'Try again'
+                : 'Upload →'}
         </button>
-
-        {stage === 'uploading' && (
-          <p className="text-[10px] text-[color:var(--ink-3)] text-center">
-            This can take 10–30 seconds. Don't close the sheet.
-          </p>
-        )}
       </div>
     </Sheet>
   );
