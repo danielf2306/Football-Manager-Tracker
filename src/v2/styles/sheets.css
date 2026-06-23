@@ -292,3 +292,13 @@
 .bcast .empty .ed { font-size: 12px; color: var(--ink-3); max-width: 280px; line-height: 1.5; }
 .bcast .tx-cols { display: grid; grid-template-columns: 1fr; gap: 12px; }
 @media (min-width: 768px) { .bcast .tx-cols { grid-template-columns: 1fr 1fr; } }
+
+/* ── Compare seasons grid ── */
+.bcast .chip-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.bcast .cmp { display: grid; gap: 5px; }
+.bcast .cmp .ch { border-radius: 8px; padding: 8px 6px; text-align: center; border: 1px solid var(--line); background: rgba(255,255,255,.04); }
+.bcast .cmp .ch .cn { font-size: 11px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bcast .cmp .ch .ct { font-size: 8.5px; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bcast .cmp .rl { font-size: 8.5px; color: var(--ink-3); text-transform: uppercase; letter-spacing: .08em; align-self: center; font-weight: 700; }
+.bcast .cmp .cc { border-radius: 7px; padding: 7px 4px; text-align: center; font-size: 12.5px; font-weight: 700; font-variant-numeric: tabular-nums; background: var(--field); border: 1px solid var(--line-soft); color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bcast .cmp .cc.best { background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 45%, transparent); color: var(--sky); }
