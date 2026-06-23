@@ -5,16 +5,14 @@ import {
   SheetDescription,
   SheetCloseButton,
 } from '@/src/components/ui/Sheet';
-import { KpiTile } from '@/src/components/ui/KpiTile';
 import { useFetch } from '../hooks/useFetch';
 import { useToast } from '../hooks/ToastProvider';
+import '../styles/sheets.css';
 
 /* ──────────────────────────────────────────────────────────────────────────
-   DriveImagePickerSheet — opens from UploadStatsSheet's "Pick from Drive"
-   button. Lists the user's recent Drive images (drive.readonly scope),
-   lets them tap to pick one or more, then hands the chosen data URLs
-   back to the caller so they slot into the same OCR pipeline that local
-   images go through.
+   DriveImagePickerSheet — pick FM screenshots from Google Drive (read scope),
+   in the Broadcast layout: a thumbnail grid with selection checks + the
+   connect / not-configured / empty states. Same props + the same Drive API.
    ────────────────────────────────────────────────────────────────────── */
 
 type DriveStatus = {
@@ -56,16 +54,14 @@ export function DriveImagePickerSheet({
   const { data: status, refetch: refetchStatus } = useFetch<DriveStatus>(
     open ? '/api/drive/status' : null,
   );
-  const { data: images, refetch: refetchImages } = useFetch<{
-    files: DriveImage[];
-  }>(open && status?.connected ? '/api/drive/images?pageSize=40' : null);
+  const { data: images, refetch: refetchImages } = useFetch<{ files: DriveImage[] }>(
+    open && status?.connected ? '/api/drive/images?pageSize=40' : null,
+  );
 
   const [selected, setSelected] = React.useState<Set<string>>(new Set());
   const [confirming, setConfirming] = React.useState(false);
   const { showToast } = useToast();
 
-  // Reset the selection whenever the picker re-opens so each upload starts
-  // from a clean slate.
   React.useEffect(() => {
     if (!open) {
       setSelected(new Set());
@@ -117,8 +113,6 @@ export function DriveImagePickerSheet({
     if (confirming || selected.size === 0) return;
     setConfirming(true);
     try {
-      // Download the picked files in parallel — server returns dataUrls so
-      // the caller can drop them straight into the upload payload.
       const picked = await Promise.all(
         Array.from(selected).map(async (id) => {
           const res = await fetch(`/api/drive/image/${encodeURIComponent(id as string)}`);
@@ -137,6 +131,8 @@ export function DriveImagePickerSheet({
     }
   };
 
+  const origin = typeof window !== 'undefined' ? window.location.origin : '';
+
   return (
     <Sheet
       open={open}
@@ -145,128 +141,81 @@ export function DriveImagePickerSheet({
       ariaLabel="Pick screenshots from Drive"
       header={
         <>
-          <div className="min-w-0">
-            <SheetTitle>Drive screenshots</SheetTitle>
-            <SheetDescription>
-              {status?.connected
-                ? `${selected.size} selected · ${images?.files?.length ?? 0} on Drive`
-                : 'Connect Drive to pick FM screenshots'}
-            </SheetDescription>
+          <div className="bc-head">
+            <div className="min-w-0">
+              <SheetTitle className="bc-title">Drive screenshots</SheetTitle>
+              <SheetDescription className="bc-desc">
+                {status?.connected
+                  ? `${selected.size} selected · ${images?.files?.length ?? 0} on Drive`
+                  : 'Connect Drive'}
+              </SheetDescription>
+            </div>
           </div>
-          <SheetCloseButton>✕</SheetCloseButton>
+          <SheetCloseButton><span className="bc-x" aria-hidden>✕</span></SheetCloseButton>
         </>
       }
       footer={
         status?.connected ? (
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={onClose}
-              disabled={confirming}
-              className="flex-1 px-3 py-2.5 rounded-md bg-[#0a0a15] border border-[#1f2030] text-sm text-[color:var(--ink-2)] hover:text-[color:var(--ink)] disabled:opacity-50"
-            >
-              Cancel
-            </button>
-            <button
-              type="button"
-              onClick={handleConfirm}
-              disabled={selected.size === 0 || confirming}
-              className="flex-1 px-3 py-2.5 rounded-md team-bg text-sm text-white font-semibold disabled:opacity-50"
-            >
-              {confirming
-                ? 'Downloading…'
-                : `Use ${selected.size || ''} ${selected.size === 1 ? 'image' : 'images'}`}
+          <div className="bcast" style={{ padding: 0, flexDirection: 'row', gap: 10 }}>
+            <button type="button" className="btn btn-ghost" onClick={onClose} disabled={confirming} style={{ flex: 1 }}>Cancel</button>
+            <button type="button" className="btn btn-pri" onClick={handleConfirm} disabled={selected.size === 0 || confirming} style={{ flex: 1.4 }}>
+              {confirming ? 'Downloading…' : `Use ${selected.size || ''} ${selected.size === 1 ? 'image' : 'images'}`}
             </button>
           </div>
         ) : undefined
       }
     >
-      <div className="p-4 space-y-4">
+      <div className="bcast">
         {!status ? (
-          <p className="text-center text-[11px] text-[color:var(--ink-3)] py-6">
-            Checking…
-          </p>
+          <div className="hint" style={{ textAlign: 'center', padding: 18 }}>Checking…</div>
         ) : !status.configured ? (
-          <KpiTile>
-            <p className="text-sm text-rose-300 font-bold">
-              Drive picker isn't configured
-            </p>
-            <p className="text-[11px] text-[color:var(--ink-2)] mt-1">
-              Set <code className="text-amber-300">GOOGLE_CLIENT_ID</code> and{' '}
-              <code className="text-amber-300">GOOGLE_CLIENT_SECRET</code> on
-              the server, then add{' '}
-              <code className="text-amber-300 break-all">
-                {`${typeof window !== 'undefined' ? window.location.origin : ''}/api/drive/auth/callback`}
-              </code>{' '}
-              as an Authorized redirect URI in the Google Cloud OAuth consent
-              screen.
-            </p>
-          </KpiTile>
+          <div className="panel danger">
+            <div className="ph"><span className="pn">!</span><span className="pt">Not configured</span></div>
+            <div className="pc">
+              <div className="hint" style={{ fontSize: 11, color: 'var(--ink-2)' }}>
+                Set <code style={{ color: 'var(--gold)' }}>GOOGLE_CLIENT_ID</code> and{' '}
+                <code style={{ color: 'var(--gold)' }}>GOOGLE_CLIENT_SECRET</code> on the server, then add{' '}
+                <code style={{ color: 'var(--gold)', wordBreak: 'break-all' }}>{origin}/api/drive/auth/callback</code>{' '}
+                as an Authorized redirect URI in the Google Cloud OAuth consent screen.
+              </div>
+            </div>
+          </div>
         ) : !status.connected ? (
-          <KpiTile>
-            <p className="text-sm text-[color:var(--ink)] font-bold">Connect Google Drive</p>
-            <p className="text-[11px] text-[color:var(--ink-3)] mt-1">
-              V10 only requests <strong>read access</strong> to pull the FM
-              screenshots you tap on.
-            </p>
-            <button
-              type="button"
-              onClick={handleConnect}
-              className="mt-3 w-full px-3 py-2.5 rounded-md team-bg text-sm text-white font-semibold"
-            >
-              Connect Drive →
-            </button>
-          </KpiTile>
+          <div className="panel">
+            <div className="ph"><span className="pn">1</span><span className="pt">Connect Google Drive</span></div>
+            <div className="pc">
+              <div className="hint">V10 only requests <strong>read access</strong> to pull the FM screenshots you tap on.</div>
+              <button type="button" className="btn btn-pri" onClick={handleConnect}>Connect Drive →</button>
+            </div>
+          </div>
         ) : !images ? (
-          <p className="text-center text-[11px] text-[color:var(--ink-3)] py-6">
-            Loading images…
-          </p>
+          <div className="hint" style={{ textAlign: 'center', padding: 18 }}>Loading images…</div>
         ) : images.files.length === 0 ? (
-          <KpiTile className="text-center">
-            <p className="text-xs text-[color:var(--ink-3)]">
-              No image files found on this Drive account.
-            </p>
-            <button
-              type="button"
-              onClick={() => refetchImages()}
-              className="mt-3 text-[11px] uppercase tracking-widest font-semibold text-[color:var(--ink-2)] hover:text-[color:var(--ink)]"
-            >
-              Refresh ↻
-            </button>
-          </KpiTile>
+          <div className="panel">
+            <div className="pc" style={{ alignItems: 'center', textAlign: 'center' }}>
+              <div className="hint">No image files found on this Drive account.</div>
+              <button type="button" className="btn btn-ghost btn-sm" onClick={() => refetchImages()} style={{ width: 'auto', padding: '0 16px' }}>Refresh ↻</button>
+            </div>
+          </div>
         ) : (
-          <div className="grid grid-cols-3 gap-2">
+          <div className="thumbs">
             {images.files.map((file) => {
               const isSel = selected.has(file.id);
               return (
                 <button
                   key={file.id}
                   type="button"
+                  className="thumb"
                   onClick={() => toggle(file.id)}
-                  className={
-                    'relative aspect-square rounded-md overflow-hidden border-2 transition-colors ' +
-                    (isSel
-                      ? 'team-border'
-                      : 'border-[#1f2030] hover:border-[#2a2a3a]')
-                  }
+                  style={isSel ? { borderColor: 'var(--accent)', boxShadow: 'inset 0 0 0 2px var(--accent)' } : undefined}
                 >
                   {file.thumbnailLink ? (
-                    <img
-                      src={file.thumbnailLink}
-                      alt={file.name}
-                      className="w-full h-full object-cover"
-                      loading="lazy"
-                      referrerPolicy="no-referrer"
-                    />
+                    <img src={file.thumbnailLink} alt={file.name} loading="lazy" referrerPolicy="no-referrer" />
                   ) : (
-                    <div className="w-full h-full flex items-center justify-center bg-[#0a0a15] text-[10px] text-[color:var(--ink-3)] p-1 text-center">
-                      {file.name}
-                    </div>
+                    <div style={{ width: '100%', height: '100%', display: 'grid', placeItems: 'center', background: 'var(--field)', fontSize: 10, color: 'var(--ink-3)', padding: 4, textAlign: 'center' }}>{file.name}</div>
                   )}
                   {isSel && (
-                    <span className="absolute top-1 right-1 w-5 h-5 rounded-full team-bg text-white text-[10px] font-bold flex items-center justify-center">
-                      ✓
-                    </span>
+                    <span style={{ position: 'absolute', top: 5, right: 5, width: 20, height: 20, borderRadius: '50%', background: 'var(--accent)', color: '#fff', display: 'grid', placeItems: 'center', fontSize: 10, fontWeight: 800 }}>✓</span>
                   )}
                 </button>
               );
