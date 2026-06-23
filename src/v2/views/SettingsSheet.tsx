@@ -6,7 +6,10 @@ import {
   SheetCloseButton,
 } from '@/src/components/ui/Sheet';
 import { LabelTiny } from '@/src/components/ui/LabelTiny';
+import { ConfirmDialog } from '@/src/components/ui/ConfirmDialog';
 import { usePreferences, type Density, type Pitch, type Ball } from '../hooks/PreferencesProvider';
+import { useFetch } from '../hooks/useFetch';
+import { useToast } from '../hooks/ToastProvider';
 import { persistLocal } from '../lib/persist';
 import { pickVersion } from '@/src/VersionPicker';
 
@@ -293,6 +296,8 @@ export function SettingsSheet({
           </section>
         )}
 
+        <DataToolsSection />
+
         <section>
           <LabelTiny className="mb-2">Maintenance</LabelTiny>
           <div className="rounded-lg fmx-glass border border-[color:var(--line-soft)] p-3 space-y-3">
@@ -332,6 +337,189 @@ export function SettingsSheet({
         </section>
       </div>
     </Sheet>
+  );
+}
+
+/* ──────────────────────────────────────────────────────────────────────────
+   DataToolsSection — V9 → V10 parity maintenance tools:
+   - Clean up unused players: removes orphaned players (no matches, goals,
+     assists, or Hall-of-Fame entries) via DELETE /api/players/cleanup.
+   - Merge duplicate stadiums: folds a source stadium's matches into a target
+     and drops the duplicate, via POST /api/stadium-merge. The picker is fed
+     by GET /api/stadiums/used (only fetched once the panel is expanded).
+   Both are global (not save-scoped), mirroring V9.
+   ────────────────────────────────────────────────────────────────────── */
+type UsedStadium = { stadium: string; matches: number };
+
+function DataToolsSection() {
+  const { showToast } = useToast();
+
+  // ── Clean up unused players ──
+  const [cleanupOpen, setCleanupOpen] = React.useState(false);
+  const [cleaning, setCleaning] = React.useState(false);
+  const runCleanup = async () => {
+    setCleaning(true);
+    try {
+      const res = await fetch('/api/players/cleanup', { method: 'DELETE' });
+      const j = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(j.error || `HTTP ${res.status}`);
+      const n = j.removed ?? 0;
+      showToast({
+        tone: 'success',
+        message: n > 0 ? `Removed ${n} unused player${n === 1 ? '' : 's'}` : 'No unused players found',
+      });
+    } catch (e: any) {
+      showToast({ tone: 'error', message: e.message || 'Cleanup failed' });
+    } finally {
+      setCleaning(false);
+      setCleanupOpen(false);
+    }
+  };
+
+  // ── Merge duplicate stadiums ──
+  const [stadOpen, setStadOpen] = React.useState(false);
+  const { data: stadData, refetch: refetchStadiums } = useFetch<{ stadiums: UsedStadium[] }>(
+    stadOpen ? '/api/stadiums/used' : null,
+  );
+  const stadiums = stadData?.stadiums ?? [];
+  const [src, setSrc] = React.useState('');
+  const [tgt, setTgt] = React.useState('');
+  const [mergeOpen, setMergeOpen] = React.useState(false);
+  const [merging, setMerging] = React.useState(false);
+  const canMerge = src !== '' && tgt !== '' && src !== tgt;
+
+  const runMerge = async () => {
+    setMerging(true);
+    try {
+      const res = await fetch('/api/stadium-merge', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sourceStadiumName: src, targetStadiumName: tgt }),
+      });
+      const j = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(j.error || `HTTP ${res.status}`);
+      const moved = j.matchesUpdated ?? 0;
+      showToast({ tone: 'success', message: `Merged — ${moved} match${moved === 1 ? '' : 'es'} moved` });
+      setSrc('');
+      setTgt('');
+      refetchStadiums();
+    } catch (e: any) {
+      showToast({ tone: 'error', message: e.message || 'Merge failed' });
+    } finally {
+      setMerging(false);
+      setMergeOpen(false);
+    }
+  };
+
+  const selectCls =
+    'w-full text-sm rounded-md bg-[#0a0a15] border border-[#1f2030] text-[color:var(--ink)] px-2.5 py-2 ' +
+    'focus:border-[#2a2a3a] outline-none';
+
+  return (
+    <section>
+      <LabelTiny className="mb-2">Data tools</LabelTiny>
+      <div className="rounded-lg fmx-glass border border-[color:var(--line-soft)] p-3 space-y-3">
+        {/* Clean up unused players */}
+        <div>
+          <p className="text-sm text-[color:var(--ink)] font-semibold">Clean up unused players</p>
+          <p className="text-[11px] text-[color:var(--ink-3)] mt-0.5">
+            Permanently removes players with no matches, goals, assists, or Hall-of-Fame entries.
+          </p>
+          <button
+            type="button"
+            onClick={() => setCleanupOpen(true)}
+            disabled={cleaning}
+            className="mt-2 w-full px-3 py-2 rounded-md border border-[#1f2030] text-sm font-semibold text-[color:var(--ink-2)] hover:text-[color:var(--ink)] hover:border-[#2a2a3a] disabled:opacity-50"
+          >
+            {cleaning ? 'Cleaning…' : 'Clean up players'}
+          </button>
+        </div>
+
+        <div className="border-t border-[#1f2030]" />
+
+        {/* Merge duplicate stadiums */}
+        <div>
+          <button
+            type="button"
+            onClick={() => setStadOpen((v) => !v)}
+            aria-expanded={stadOpen}
+            className="w-full flex items-center justify-between text-left"
+          >
+            <span className="min-w-0">
+              <span className="block text-sm text-[color:var(--ink)] font-semibold">Merge duplicate stadiums</span>
+              <span className="block text-[11px] text-[color:var(--ink-3)] mt-0.5">
+                Fold a mistyped or duplicate venue into the right one.
+              </span>
+            </span>
+            <span className={'text-[color:var(--ink-3)] transition-transform shrink-0 ml-2 ' + (stadOpen ? 'rotate-180' : '')} aria-hidden>▾</span>
+          </button>
+
+          {stadOpen && (
+            <div className="mt-3 space-y-2.5">
+              {stadiums.length < 2 ? (
+                <p className="text-[11px] text-[color:var(--ink-3)]">
+                  {stadData ? 'Need at least two used stadiums to merge.' : 'Loading stadiums…'}
+                </p>
+              ) : (
+                <>
+                  <div>
+                    <LabelTiny className="mb-1">Merge this (duplicate)</LabelTiny>
+                    <select className={selectCls} value={src} onChange={(e) => setSrc(e.target.value)}>
+                      <option value="">Select a stadium…</option>
+                      {stadiums.map((s) => (
+                        <option key={s.stadium} value={s.stadium}>
+                          {s.stadium} ({s.matches})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <LabelTiny className="mb-1">Into this (keep)</LabelTiny>
+                    <select className={selectCls} value={tgt} onChange={(e) => setTgt(e.target.value)}>
+                      <option value="">Select a stadium…</option>
+                      {stadiums.map((s) => (
+                        <option key={s.stadium} value={s.stadium} disabled={s.stadium === src}>
+                          {s.stadium} ({s.matches})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setMergeOpen(true)}
+                    disabled={!canMerge || merging}
+                    className="w-full px-3 py-2 rounded-md team-bg text-sm text-white font-semibold disabled:opacity-50"
+                  >
+                    {merging ? 'Merging…' : 'Merge stadiums'}
+                  </button>
+                </>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+
+      <ConfirmDialog
+        open={cleanupOpen}
+        onClose={() => setCleanupOpen(false)}
+        onConfirm={runCleanup}
+        tone="destructive"
+        icon="🧹"
+        title="Clean up unused players?"
+        description="Removes every player with no matches, goals, assists, or Hall-of-Fame entry. This cannot be undone."
+        confirmLabel="Clean up"
+      />
+      <ConfirmDialog
+        open={mergeOpen}
+        onClose={() => setMergeOpen(false)}
+        onConfirm={runMerge}
+        tone="warning"
+        icon="🏟"
+        title="Merge stadiums?"
+        description={`All matches at "${src}" will move to "${tgt}", and "${src}" will be removed. This cannot be undone.`}
+        confirmLabel="Merge"
+      />
+    </section>
   );
 }
 
