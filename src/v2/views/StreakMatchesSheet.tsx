@@ -1,16 +1,11 @@
 import * as React from 'react';
-import {
-  Sheet,
-  SheetTitle,
-  SheetDescription,
-  SheetCloseButton,
-} from '@/src/components/ui/Sheet';
-import { KpiTile } from '@/src/components/ui/KpiTile';
+import { Sheet } from '@/src/components/ui/Sheet';
+import '../styles/sheets.css';
 
 /* ──────────────────────────────────────────────────────────────────────────
-   StreakMatchesSheet — lists the matches that compose a streak (current
-   or best, for any streak type). The server's career-records endpoint
-   ships these arrays inline, so the sheet is purely presentational.
+   StreakMatchesSheet — the matches that compose a streak (current or best,
+   any streak type), in the Broadcast record-hero layout. The server ships
+   these arrays inline, so the sheet stays purely presentational.
    ────────────────────────────────────────────────────────────────────── */
 
 export type StreakMatch = {
@@ -42,97 +37,65 @@ export function StreakMatchesSheet({
   onClose,
   onSelectMatch,
 }: StreakMatchesSheetProps) {
+  const wins = matches.filter((m) => m.goals_for > m.goals_against).length;
+  const gf = matches.reduce((s, m) => s + m.goals_for, 0);
+  const ga = matches.reduce((s, m) => s + m.goals_against, 0);
+  const clean = matches.filter((m) => m.goals_against === 0).length;
+
   return (
-    <Sheet
-      open={open}
-      onClose={onClose}
-      desktopWidth={460}
-      ariaLabel={`${title} matches`}
-      header={
-        <>
-          <div className="min-w-0">
-            <SheetTitle>{title}</SheetTitle>
-            <SheetDescription>
+    <Sheet open={open} onClose={onClose} desktopWidth={460} ariaLabel={`${title} matches`}>
+      <div className="bcast">
+        <div className="rhero pos">
+          <button type="button" className="bc-x" style={{ position: 'absolute', top: 12, right: 12 }} onClick={onClose} aria-label="Close">✕</button>
+          <div className="emblem" aria-hidden>🔥</div>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div className="rt">{title}</div>
+            <div className="rs" style={{ color: 'var(--pos)' }}>
               {description ?? `${matches.length} ${matches.length === 1 ? 'match' : 'matches'}`}
-            </SheetDescription>
+            </div>
           </div>
-          <SheetCloseButton>✕</SheetCloseButton>
-        </>
-      }
-    >
-      <div className="p-4 space-y-3">
-        {matches.length === 0 ? (
-          <p className="text-center text-[11px] text-[color:var(--ink-3)] py-6">
-            No matches in this streak yet.
-          </p>
-        ) : (
-          <KpiTile noPadding className="overflow-hidden">
-            <ul className="divide-y divide-[#1f2030]">
-              {matches.map((m) => {
-                const result =
-                  m.goals_for > m.goals_against
-                    ? 'W'
-                    : m.goals_for === m.goals_against
-                      ? 'D'
-                      : 'L';
-                const onClick = onSelectMatch ? () => onSelectMatch(m.id) : undefined;
-                const inner = (
-                  <>
-                    <ResultPill result={result} />
-                    <div className="flex-1 min-w-0">
-                      <p className="text-sm text-[color:var(--ink)] truncate">
-                        <span className="tabular-nums">
-                          {m.goals_for}–{m.goals_against}
-                        </span>{' '}
-                        {m.venue === 'home' ? 'vs' : '@'} {m.opponent}
-                      </p>
-                      <p className="text-[10px] text-[color:var(--ink-3)] truncate">
-                        {m.competition}
-                        {m.match_date && ` · ${formatDate(m.match_date)}`}
-                        {` · ${m.season_name}`}
-                      </p>
-                    </div>
-                  </>
-                );
-                return onClick ? (
-                  <li key={m.id}>
-                    <button
-                      type="button"
-                      onClick={onClick}
-                      className="w-full flex items-center gap-3 px-3 py-2.5 text-left hover:bg-white/[0.02] transition-colors"
-                    >
-                      {inner}
-                    </button>
-                  </li>
-                ) : (
-                  <li key={m.id} className="flex items-center gap-3 px-3 py-2.5">
-                    {inner}
-                  </li>
-                );
-              })}
-            </ul>
-          </KpiTile>
+        </div>
+
+        {matches.length > 0 && (
+          <div className="kpis">
+            <div className="kpi"><div className="v pos">{wins}</div><div className="l">Wins</div></div>
+            <div className="kpi"><div className="v">{gf}–{ga}</div><div className="l">GF–GA</div></div>
+            <div className="kpi"><div className="v">{clean}</div><div className="l">Clean</div></div>
+          </div>
         )}
+
+        <div className="panel">
+          <div className="ph"><span className="pt">The run<span className="ct">{matches.length}</span></span></div>
+          {matches.length === 0 ? (
+            <div className="hint" style={{ padding: 14, textAlign: 'center' }}>No matches in this streak yet.</div>
+          ) : (
+            matches.map((m, i) => {
+              const result = m.goals_for > m.goals_against ? 'w' : m.goals_for === m.goals_against ? 'd' : 'l';
+              const Tag: any = onSelectMatch ? 'button' : 'div';
+              return (
+                <Tag
+                  key={m.id}
+                  type={onSelectMatch ? 'button' : undefined}
+                  className="rrow"
+                  onClick={onSelectMatch ? () => onSelectMatch(m.id) : undefined}
+                >
+                  <span className="rk">{i + 1}</span>
+                  <div className="rmain">
+                    <div className="a">{m.venue === 'home' ? 'vs' : '@'} {m.opponent}</div>
+                    <div className="b">
+                      {m.competition}
+                      {m.match_date && ` · ${formatDate(m.match_date)}`}
+                      {` · ${m.season_name}`}
+                    </div>
+                  </div>
+                  <span className={`score-pill ${result}`}>{m.goals_for}–{m.goals_against}</span>
+                </Tag>
+              );
+            })
+          )}
+        </div>
       </div>
     </Sheet>
-  );
-}
-
-function ResultPill({ result }: { result: 'W' | 'D' | 'L' }) {
-  const styles = {
-    W: 'bg-emerald-500/15 text-[color:var(--pos)] border-emerald-500/40',
-    D: 'bg-gray-500/15 text-[color:var(--ink-2)] border-gray-500/40',
-    L: 'bg-rose-500/15 text-[color:var(--neg)] border-rose-500/40',
-  } as const;
-  return (
-    <span
-      className={
-        'shrink-0 w-6 h-6 rounded-md border text-[11px] font-bold flex items-center justify-center ' +
-        styles[result]
-      }
-    >
-      {result}
-    </span>
   );
 }
 

@@ -1,18 +1,11 @@
 import * as React from 'react';
-import {
-  Sheet,
-  SheetTitle,
-  SheetDescription,
-  SheetCloseButton,
-} from '@/src/components/ui/Sheet';
-import { KpiTile } from '@/src/components/ui/KpiTile';
+import { Sheet } from '@/src/components/ui/Sheet';
+import '../styles/sheets.css';
 
 /* ──────────────────────────────────────────────────────────────────────────
-   TrophyDetailSheet — opens when the user taps a row on the Career
-   Summary's Trophy cabinet. Shows the season-by-season list of titles
-   for that competition. Historical (seed-data) years render as plain
-   chips; FM seasons resolve to the matching record on `seasons` so the
-   user can drill straight into that season's Dashboard.
+   TrophyDetailSheet — one competition's title history, in the Broadcast gold
+   record-hero layout. FM seasons resolve to a season id so the row drills into
+   that Dashboard; historical (seed) years render as plain rows. Same props.
    ────────────────────────────────────────────────────────────────────── */
 
 export type TrophyDetailSheetProps = {
@@ -29,6 +22,8 @@ export type TrophyDetailSheetProps = {
   onSelectSeason?: (seasonId: number) => void;
 };
 
+const shortSeason = (s: string) => s.replace(/\s*Season$/i, '');
+
 export function TrophyDetailSheet({
   open,
   title,
@@ -39,125 +34,53 @@ export function TrophyDetailSheet({
   onSelectSeason,
 }: TrophyDetailSheetProps) {
   const total = historicalYears.length + fmYears.length;
-  return (
-    <Sheet
-      open={open}
-      onClose={onClose}
-      desktopWidth={440}
-      ariaLabel={`${title} trophy years`}
-      header={
-        <>
-          <div className="min-w-0">
-            <SheetTitle>{title}</SheetTitle>
-            <SheetDescription>
-              {total} {total === 1 ? 'title' : 'titles'}
-              {fmYears.length > 0 && ` · ${fmYears.length} from FM`}
-            </SheetDescription>
-          </div>
-          <SheetCloseButton>✕</SheetCloseButton>
-        </>
-      }
-    >
-      <div className="p-4 space-y-3">
-        {total === 0 ? (
-          <p className="text-center text-[11px] text-[color:var(--ink-3)] py-6">
-            No titles recorded yet.
-          </p>
-        ) : (
-          <>
-            {fmYears.length > 0 && (
-              <section>
-                <p className="text-[10px] uppercase tracking-widest text-[color:var(--ink-3)] mb-1.5 font-semibold">
-                  FM seasons
-                </p>
-                <KpiTile noPadding className="overflow-hidden">
-                  <ul className="divide-y divide-[#1f2030]">
-                    {fmYears.map((name) => {
-                      const sid = fmSeasonByName[name];
-                      const handleTap =
-                        sid != null && onSelectSeason
-                          ? () => onSelectSeason(sid)
-                          : undefined;
-                      const inner = (
-                        <>
-                          <span
-                            className="shrink-0 w-7 h-7 rounded-md flex items-center justify-center text-xs"
-                            style={{
-                              background: 'rgba(251,191,36,0.10)',
-                              border: '1px solid rgba(251,191,36,0.30)',
-                              color: '#fbbf24',
-                            }}
-                          >
-                            🏆
-                          </span>
-                          <p className="flex-1 text-sm text-[color:var(--ink)] font-semibold truncate">
-                            {name}
-                          </p>
-                          {handleTap && (
-                            <span className="text-[color:var(--ink-3)] text-xs">→</span>
-                          )}
-                        </>
-                      );
-                      return handleTap ? (
-                        <li key={name}>
-                          <button
-                            type="button"
-                            onClick={handleTap}
-                            className="w-full flex items-center gap-3 px-3 py-2.5 text-left hover:bg-white/[0.02] transition-colors"
-                          >
-                            {inner}
-                          </button>
-                        </li>
-                      ) : (
-                        <li
-                          key={name}
-                          className="flex items-center gap-3 px-3 py-2.5"
-                        >
-                          {inner}
-                        </li>
-                      );
-                    })}
-                  </ul>
-                </KpiTile>
-              </section>
-            )}
+  const rows = [
+    ...fmYears.map((year) => ({ year, kind: 'fm' as const, sid: fmSeasonByName[year] })),
+    ...historicalYears.map((year) => ({ year, kind: 'seed' as const, sid: undefined as number | undefined })),
+  ];
+  const latest = fmYears.length > 0 ? fmYears[fmYears.length - 1] : historicalYears[historicalYears.length - 1];
 
-            {historicalYears.length > 0 && (
-              <section>
-                <p className="text-[10px] uppercase tracking-widest text-[color:var(--ink-3)] mb-1.5 font-semibold">
-                  Historical
-                </p>
-                <KpiTile noPadding className="overflow-hidden">
-                  <ul className="divide-y divide-[#1f2030]">
-                    {historicalYears.map((year) => (
-                      <li
-                        key={year}
-                        className="flex items-center gap-3 px-3 py-2.5"
-                      >
-                        <span
-                          className="shrink-0 w-7 h-7 rounded-md flex items-center justify-center text-xs"
-                          style={{
-                            background: 'rgba(203,213,225,0.08)',
-                            border: '1px solid rgba(203,213,225,0.25)',
-                            color: '#cbd5e1',
-                          }}
-                        >
-                          🏆
-                        </span>
-                        <p className="flex-1 text-sm text-[color:var(--ink)] font-semibold truncate">
-                          {year}
-                        </p>
-                        <span className="text-[10px] text-[color:var(--ink-3)] uppercase tracking-widest">
-                          Seed
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                </KpiTile>
-              </section>
-            )}
-          </>
+  return (
+    <Sheet open={open} onClose={onClose} desktopWidth={440} ariaLabel={`${title} trophy years`}>
+      <div className="bcast">
+        <div className="rhero gold">
+          <button type="button" className="bc-x" style={{ position: 'absolute', top: 12, right: 12 }} onClick={onClose} aria-label="Close">✕</button>
+          <div className="emblem" aria-hidden>🏆</div>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div className="rt">{title}</div>
+            <div className="rs">Won {total} {total === 1 ? 'time' : 'times'}</div>
+          </div>
+        </div>
+
+        {total > 0 && (
+          <div className="kpis">
+            <div className="kpi"><div className="v gold">{total}</div><div className="l">Titles</div></div>
+            <div className="kpi"><div className="v">{fmYears.length}</div><div className="l">From FM</div></div>
+            <div className="kpi"><div className="v">{latest ? shortSeason(latest) : '—'}</div><div className="l">Latest</div></div>
+          </div>
         )}
+
+        <div className="panel gold">
+          <div className="ph"><span className="pt">Won in<span className="ct">{total} {total === 1 ? 'season' : 'seasons'}</span></span></div>
+          {total === 0 ? (
+            <div className="hint" style={{ padding: 14, textAlign: 'center' }}>No titles recorded yet.</div>
+          ) : (
+            rows.map((r, i) => {
+              const tap = r.kind === 'fm' && r.sid != null && onSelectSeason ? () => onSelectSeason(r.sid as number) : undefined;
+              const Tag: any = tap ? 'button' : 'div';
+              return (
+                <Tag key={`${r.kind}-${r.year}`} type={tap ? 'button' : undefined} className="rrow" onClick={tap}>
+                  <span className="rk medal">{['①', '②', '③'][i] ?? i + 1}</span>
+                  <div className="rmain">
+                    <div className="a">{shortSeason(r.year)}</div>
+                    <div className="b">{r.kind === 'fm' ? 'FM season' : 'Seed'}</div>
+                  </div>
+                  <span className="rval gold">Champions</span>
+                </Tag>
+              );
+            })
+          )}
+        </div>
       </div>
     </Sheet>
   );

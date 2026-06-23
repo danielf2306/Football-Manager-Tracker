@@ -1,20 +1,13 @@
 import * as React from 'react';
-import {
-  Sheet,
-  SheetTitle,
-  SheetDescription,
-  SheetCloseButton,
-} from '@/src/components/ui/Sheet';
-import { KpiTile } from '@/src/components/ui/KpiTile';
-import { LabelTiny } from '@/src/components/ui/LabelTiny';
+import { Sheet } from '@/src/components/ui/Sheet';
 import { useFetch } from '../hooks/useFetch';
+import '../styles/sheets.css';
 
 /* ──────────────────────────────────────────────────────────────────────────
-   StadiumDetailSheet — opens when the user taps a row in the Career
-   Summary's Stadium records (featured home card or any row in the list).
-   Mirrors V9's stadium card: FM aggregate, real-world aggregate (when
-   seeded), combined, plus the full match list. Each match row drills
-   into the existing MatchDetailSheet via the onSelectMatch handler.
+   StadiumDetailSheet — a venue's full record in the Broadcast layout: a blue
+   record hero, the FM / home / away / real-world / combined aggregates as KPI
+   blocks, then the match list (each row drills into MatchDetailSheet). Same
+   props + the same /api/stadiums/by-name/:name/details fetch.
    ────────────────────────────────────────────────────────────────────── */
 
 type Aggregate = {
@@ -75,114 +68,64 @@ export function StadiumDetailSheet({
     open && stadiumName
       ? `/api/stadiums/by-name/${encodeURIComponent(stadiumName)}/details${teamName ? `?team=${encodeURIComponent(teamName)}` : ''}`
       : null;
-  const { data, loading } = useFetch<Response>(url, {
-    persistKey: url ?? undefined,
-  });
+  const { data, loading } = useFetch<Response>(url, { persistKey: url ?? undefined });
+
+  const location = data?.stadium.city
+    ? `${data.stadium.city}${data.stadium.country ? `, ${data.stadium.country}` : ''}`
+    : null;
+  const cap = data?.stadium.capacity ? `${data.stadium.capacity.toLocaleString()} cap` : null;
+  const sub = [location, cap].filter(Boolean).join(' · ') || (data ? `${data.matches.length} matches` : '');
 
   return (
-    <Sheet
-      open={open}
-      onClose={onClose}
-      desktopWidth={480}
-      ariaLabel="Stadium details"
-      header={
-        <>
-          <div className="min-w-0">
-            <SheetTitle>{stadiumName ?? 'Stadium'}</SheetTitle>
-            <SheetDescription>
-              {data?.stadium.city
-                ? `${data.stadium.city}${data.stadium.country ? `, ${data.stadium.country}` : ''}`
-                : `${data?.matches.length ?? 0} matches recorded`}
-            </SheetDescription>
+    <Sheet open={open} onClose={onClose} desktopWidth={480} ariaLabel="Stadium details">
+      <div className="bcast">
+        <div className="rhero blue">
+          <button type="button" className="bc-x" style={{ position: 'absolute', top: 12, right: 12 }} onClick={onClose} aria-label="Close">✕</button>
+          <div className="emblem" aria-hidden>🏟️</div>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div className="rt">{stadiumName ?? 'Stadium'}</div>
+            <div className="rs">{sub}</div>
           </div>
-          <SheetCloseButton>✕</SheetCloseButton>
-        </>
-      }
-    >
-      <div className="p-4 space-y-4">
+        </div>
+
         {loading && !data ? (
-          <p className="text-center text-[11px] text-[color:var(--ink-3)] py-6">Loading…</p>
+          <div className="hint" style={{ textAlign: 'center', padding: 18 }}>Loading…</div>
         ) : !data ? (
-          <p className="text-center text-[11px] text-[color:var(--ink-3)] py-6">
-            Couldn't load this stadium's records.
-          </p>
+          <div className="hint" style={{ textAlign: 'center', padding: 18 }}>Couldn't load this stadium's records.</div>
         ) : (
           <>
-            <AggregateGrid label="FM record" data={data.fm.all} />
-            {data.fm.home.matches > 0 && (
-              <AggregateGrid label="Home venue" data={data.fm.home} compact />
-            )}
-            {data.fm.away.matches > 0 && (
-              <AggregateGrid label="Away venue" data={data.fm.away} compact />
-            )}
-            {data.realWorld.matches > 0 && (
-              <AggregateGrid label="Real world" data={data.realWorld} compact />
-            )}
-            {data.realWorld.matches > 0 && data.fm.all.matches > 0 && (
-              <AggregateGrid label="Combined" data={data.combined} compact />
-            )}
+            <AggBlock label="FM record" agg={data.fm.all} />
+            {data.fm.home.matches > 0 && <AggBlock label="Home venue" agg={data.fm.home} />}
+            {data.fm.away.matches > 0 && <AggBlock label="Away venue" agg={data.fm.away} />}
+            {data.realWorld.matches > 0 && <AggBlock label="Real world" agg={data.realWorld} />}
+            {data.realWorld.matches > 0 && data.fm.all.matches > 0 && <AggBlock label="Combined" agg={data.combined} />}
 
-            <section>
-              <LabelTiny className="mb-2">
-                Matches · {data.matches.length}
-              </LabelTiny>
-              <KpiTile noPadding className="overflow-hidden">
-                <ul className="divide-y divide-[#1f2030]">
-                  {data.matches.slice(0, 50).map((m) => {
-                    const result =
-                      m.goals_for > m.goals_against
-                        ? 'W'
-                        : m.goals_for === m.goals_against
-                          ? 'D'
-                          : 'L';
-                    const handleTap = onSelectMatch
-                      ? () => onSelectMatch(m.id)
-                      : undefined;
-                    const inner = (
-                      <>
-                        <ResultPill result={result} />
-                        <div className="flex-1 min-w-0">
-                          <p className="text-sm text-[color:var(--ink)] truncate">
-                            <span className="tabular-nums">
-                              {m.goals_for}–{m.goals_against}
-                            </span>{' '}
-                            {m.venue === 'home' ? 'vs' : '@'} {m.opponent}
-                          </p>
-                          <p className="text-[10px] text-[color:var(--ink-3)] truncate">
-                            {m.competition}
-                            {m.match_date && ` · ${formatDate(m.match_date)}`}
-                            {m.season_name && ` · ${m.season_name}`}
-                          </p>
-                        </div>
-                      </>
-                    );
-                    return handleTap ? (
-                      <li key={m.id}>
-                        <button
-                          type="button"
-                          onClick={handleTap}
-                          className="w-full flex items-center gap-3 px-3 py-2.5 text-left hover:bg-white/[0.02] transition-colors"
-                        >
-                          {inner}
-                        </button>
-                      </li>
-                    ) : (
-                      <li
-                        key={m.id}
-                        className="flex items-center gap-3 px-3 py-2.5"
-                      >
-                        {inner}
-                      </li>
-                    );
-                  })}
-                </ul>
-                {data.matches.length > 50 && (
-                  <p className="px-3 py-2.5 border-t border-[#1f2030] text-[10px] uppercase tracking-widest text-[color:var(--ink-3)] text-center font-semibold">
-                    + {data.matches.length - 50} earlier matches
-                  </p>
-                )}
-              </KpiTile>
-            </section>
+            <div className="panel">
+              <div className="ph"><span className="pt">Matches<span className="ct">{data.matches.length}</span></span></div>
+              {data.matches.slice(0, 50).map((m) => {
+                const result = m.goals_for > m.goals_against ? 'w' : m.goals_for === m.goals_against ? 'd' : 'l';
+                const tap = onSelectMatch ? () => onSelectMatch(m.id) : undefined;
+                const Tag: any = tap ? 'button' : 'div';
+                return (
+                  <Tag key={m.id} type={tap ? 'button' : undefined} className="rrow" onClick={tap}>
+                    <div className="rmain">
+                      <div className="a">{m.venue === 'home' ? 'vs' : '@'} {m.opponent}</div>
+                      <div className="b">
+                        {m.competition}
+                        {m.match_date && ` · ${formatDate(m.match_date)}`}
+                        {m.season_name && ` · ${m.season_name}`}
+                      </div>
+                    </div>
+                    <span className={`score-pill ${result}`}>{m.goals_for}–{m.goals_against}</span>
+                  </Tag>
+                );
+              })}
+              {data.matches.length > 50 && (
+                <div className="hint" style={{ padding: '10px 13px', borderTop: '1px solid var(--line-soft)', textAlign: 'center' }}>
+                  + {data.matches.length - 50} earlier matches
+                </div>
+              )}
+            </div>
           </>
         )}
       </div>
@@ -190,91 +133,17 @@ export function StadiumDetailSheet({
   );
 }
 
-function AggregateGrid({
-  label,
-  data,
-  compact = false,
-}: {
-  label: string;
-  data: Aggregate;
-  compact?: boolean;
-}) {
+function AggBlock({ label, agg }: { label: string; agg: Aggregate }) {
   return (
-    <section>
-      <LabelTiny className="mb-2">{label}</LabelTiny>
-      <div
-        className={
-          compact
-            ? 'grid grid-cols-4 gap-1.5'
-            : 'grid grid-cols-4 gap-2'
-        }
-      >
-        <Tile label="Played" value={data.matches} small={compact} />
-        <Tile
-          label="W–D–L"
-          value={`${data.wins}–${data.draws}–${data.losses}`}
-          small={compact}
-        />
-        <Tile
-          label="Goals"
-          value={`${data.goalsFor}–${data.goalsAgainst}`}
-          small={compact}
-        />
-        <Tile
-          label="Win %"
-          value={`${data.winRate}%`}
-          tone="team"
-          small={compact}
-        />
+    <div className="grp">
+      <span className="gl">{label}</span>
+      <div className="kpis four">
+        <div className="kpi"><div className="v">{agg.matches}</div><div className="l">Played</div></div>
+        <div className="kpi"><div className="v">{agg.wins}–{agg.draws}–{agg.losses}</div><div className="l">W–D–L</div></div>
+        <div className="kpi"><div className="v">{agg.goalsFor}–{agg.goalsAgainst}</div><div className="l">Goals</div></div>
+        <div className="kpi"><div className="v blue">{agg.winRate}%</div><div className="l">Win</div></div>
       </div>
-    </section>
-  );
-}
-
-function Tile({
-  label,
-  value,
-  tone = 'default',
-  small = false,
-}: {
-  label: string;
-  value: React.ReactNode;
-  tone?: 'default' | 'team';
-  small?: boolean;
-}) {
-  return (
-    <KpiTile className={'text-center ' + (small ? '!p-2' : '!p-2.5')}>
-      <p className="text-[9px] text-[color:var(--ink-3)] uppercase tracking-widest">
-        {label}
-      </p>
-      <p
-        className={
-          (small ? 'text-sm' : 'text-base') +
-          ' font-bold tabular-nums mt-0.5 ' +
-          (tone === 'team' ? 'team-text' : 'text-[color:var(--ink)]')
-        }
-      >
-        {value}
-      </p>
-    </KpiTile>
-  );
-}
-
-function ResultPill({ result }: { result: 'W' | 'D' | 'L' }) {
-  const styles = {
-    W: 'bg-emerald-500/15 text-[color:var(--pos)] border-emerald-500/40',
-    D: 'bg-gray-500/15 text-[color:var(--ink-2)] border-gray-500/40',
-    L: 'bg-rose-500/15 text-[color:var(--neg)] border-rose-500/40',
-  } as const;
-  return (
-    <span
-      className={
-        'shrink-0 w-6 h-6 rounded-md border text-[11px] font-bold flex items-center justify-center ' +
-        styles[result]
-      }
-    >
-      {result}
-    </span>
+    </div>
   );
 }
 
