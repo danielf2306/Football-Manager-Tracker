@@ -41,6 +41,10 @@ export type Preferences = {
   ball: Ball;
   /** Card opacity 0..100 (drives the --card-op glass token). 65 ≈ solid. */
   cardOp: number;
+  /** Custom app background colour (hex). null = derive from the active theme
+   *  (the default dark/light page surface). When set it overrides the flat
+   *  base behind every screen via the --app-bg token + data-bg attribute. */
+  bgTint: string | null;
 };
 
 const DENSITY_KEY = 'fm-v10-density';
@@ -48,6 +52,7 @@ const PITCH_KEY = 'fm-v10-pitch';
 const ADVANCED_KEY = 'fm-v10-advanced';
 const BALL_KEY = 'fm-v10-ball';
 const CARDOP_KEY = 'fm-v10-cardop';
+const BGTINT_KEY = 'fm-v10-bgtint';
 
 export const PREFERENCE_DEFAULTS: Preferences = {
   density: 'regular',
@@ -55,6 +60,7 @@ export const PREFERENCE_DEFAULTS: Preferences = {
   advanced: true,
   ball: 'auto',
   cardOp: 65,
+  bgTint: null,
 };
 
 const BALL_VALUES: readonly Ball[] = [
@@ -137,9 +143,21 @@ function readCardOp(): number {
   return PREFERENCE_DEFAULTS.cardOp;
 }
 
+/** Custom background colour, or null when unset. Only accepts a #rgb/#rrggbb
+ *  hex so a stray "null"/empty string falls back to the theme default. */
+function readBgTint(): string | null {
+  try {
+    const v = localStorage.getItem(BGTINT_KEY);
+    if (v && /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(v)) return v;
+  } catch {
+    /* ignore */
+  }
+  return PREFERENCE_DEFAULTS.bgTint;
+}
+
 // data-ball is intentionally NOT written here — it's resolved separately by
 // BallController (auto needs the active save's league, unknown at boot).
-function writeAttributes(prefs: Pick<Preferences, 'density' | 'pitch' | 'advanced' | 'cardOp'>): void {
+function writeAttributes(prefs: Pick<Preferences, 'density' | 'pitch' | 'advanced' | 'cardOp' | 'bgTint'>): void {
   if (typeof document === 'undefined') return;
   const root = document.documentElement;
   root.setAttribute('data-density', prefs.density);
@@ -147,16 +165,26 @@ function writeAttributes(prefs: Pick<Preferences, 'density' | 'pitch' | 'advance
   root.setAttribute('data-adv', prefs.advanced ? 'on' : 'off');
   // The glass card token: scales every .fmx-glass / var(--card-bg) surface live.
   root.style.setProperty('--card-op', String(prefs.cardOp));
+  // Custom background tint: the --app-bg token + data-bg='custom' switch the
+  // flat page base. Cleared back to the theme default when unset.
+  if (prefs.bgTint) {
+    root.style.setProperty('--app-bg', prefs.bgTint);
+    root.setAttribute('data-bg', 'custom');
+  } else {
+    root.style.removeProperty('--app-bg');
+    root.removeAttribute('data-bg');
+  }
 }
 
 /** Applied once at boot (next to applyStoredTheme) so the first paint already
- *  reflects the saved density/pitch/advanced/cardOp instead of flashing defaults. */
+ *  reflects the saved density/pitch/advanced/cardOp/bgTint instead of flashing defaults. */
 export function applyStoredPreferences(): void {
   writeAttributes({
     density: readDensity(),
     pitch: readPitch(),
     advanced: readAdvanced(),
     cardOp: readCardOp(),
+    bgTint: readBgTint(),
   });
 }
 
@@ -173,6 +201,7 @@ export function PreferencesProvider({ children }: { children: React.ReactNode })
     advanced: readAdvanced(),
     ball: readBall(),
     cardOp: readCardOp(),
+    bgTint: readBgTint(),
   }));
 
   // Keep <html> data-* attributes in sync with state on every change.
@@ -195,8 +224,15 @@ export function PreferencesProvider({ children }: { children: React.ReactNode })
                   ? BALL_KEY
                   : key === 'cardOp'
                     ? CARDOP_KEY
-                    : ADVANCED_KEY;
-          persistLocal(storageKey, String(value));
+                    : key === 'bgTint'
+                      ? BGTINT_KEY
+                      : ADVANCED_KEY;
+          // bgTint is nullable: clear the key on reset instead of storing "null".
+          if (key === 'bgTint' && !value) {
+            try { localStorage.removeItem(BGTINT_KEY); } catch { /* private mode */ }
+          } else {
+            persistLocal(storageKey, String(value));
+          }
         } catch {
           /* private mode */
         }

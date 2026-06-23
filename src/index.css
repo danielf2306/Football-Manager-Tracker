@@ -266,6 +266,16 @@ html, body, #root {
   -webkit-text-size-adjust: 100%;
 }
 
+/* Custom background tint (Settings → Background). When the user picks a
+   colour, PreferencesProvider sets data-bg='custom' + the --app-bg token on
+   <html>; the flat page base flips to it, and the body fills the gap behind
+   the sticky header / bottom nav. The team-tinted ambient glow (body::before)
+   rides on top, so the chosen colour just retints the base. */
+html[data-bg='custom'] .fmx-app,
+html[data-bg='custom'] body {
+  background-color: var(--app-bg) !important;
+}
+
 /* Mobile landscape: maximize content area */
 @media (orientation: landscape) and (max-height: 600px) {
   main,

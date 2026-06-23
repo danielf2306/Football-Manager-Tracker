@@ -1,5 +1,6 @@
 import * as React from 'react';
 import { EmptyState } from '@/src/components/ui/EmptyState';
+import { ConfirmDialog } from '@/src/components/ui/ConfirmDialog';
 import { clubColorVars } from '@/src/lib/theme';
 import { useFetch } from '../hooks/useFetch';
 import type { Save, SaveLandingSummary } from '../types/api';
@@ -21,24 +22,80 @@ export type SavesHomeProps = {
   onOpenSave: (id: number) => void;
   onBack?: () => void;
   onOpenSettings?: () => void;
+  /** Called after a save is archived, restored, or deleted so the parent can
+   *  refetch its active-saves list (the grid + landing). */
+  onSavesChanged?: () => void;
 };
 
 type SortKey = 'recent' | 'name' | 'position';
 const SORT_LABELS: Record<SortKey, string> = { recent: 'Recent', name: 'Name', position: 'Position' };
 const SORT_ORDER: SortKey[] = ['recent', 'name', 'position'];
 
-export function SavesHome({ saves, onOpenSave, onBack, onOpenSettings }: SavesHomeProps) {
+export function SavesHome({ saves, onOpenSave, onBack, onOpenSettings, onSavesChanged }: SavesHomeProps) {
   const [creating, setCreating] = React.useState(false);
   const [importing, setImporting] = React.useState(false);
   const [dragging, setDragging] = React.useState(false);
   const [query, setQuery] = React.useState('');
   const [sort, setSort] = React.useState<SortKey>('recent');
+  const [showArchived, setShowArchived] = React.useState(false);
+  const [busyId, setBusyId] = React.useState<number | null>(null);
+  const [deleteTarget, setDeleteTarget] = React.useState<Save | null>(null);
   const fileRef = React.useRef<HTMLInputElement>(null);
   const { showToast } = useToast();
   const { data: summaries } = useFetch<Record<string, SaveLandingSummary | null>>(
     '/api/saves/summaries',
     { persistKey: 'saves:summaries' },
   );
+  // Archived saves live behind the bottom "Archived" toggle. The active grid
+  // (the `saves` prop) already excludes them server-side.
+  const { data: allWithArchived, refetch: refetchArchived } = useFetch<Save[]>(
+    '/api/saves?includeArchived=true',
+    { persistKey: 'saves:all' },
+  );
+  const archived = React.useMemo(
+    () => (allWithArchived ?? []).filter((s) => s.is_archived === 1),
+    [allWithArchived],
+  );
+
+  const refreshAll = React.useCallback(() => {
+    refetchArchived();
+    onSavesChanged?.();
+  }, [refetchArchived, onSavesChanged]);
+
+  const setArchived = async (save: Save, value: boolean) => {
+    if (busyId != null) return;
+    setBusyId(save.id);
+    try {
+      const res = await fetch(`/api/saves/${save.id}/archive`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ archived: value }),
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      refreshAll();
+      showToast({ tone: 'success', message: value ? 'Save archived' : 'Save restored' });
+    } catch (e: any) {
+      showToast({ tone: 'error', message: e.message || 'Could not update save' });
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const deleteArchived = async (save: Save) => {
+    if (busyId != null) return;
+    setBusyId(save.id);
+    try {
+      const res = await fetch(`/api/saves/${save.id}`, { method: 'DELETE' });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      refreshAll();
+      showToast({ tone: 'success', message: 'Save deleted' });
+    } catch (e: any) {
+      showToast({ tone: 'error', message: e.message || 'Could not delete save' });
+    } finally {
+      setBusyId(null);
+      setDeleteTarget(null);
+    }
+  };
 
   const handleImportFile = async (file: File) => {
     if (importing) return;
@@ -148,7 +205,14 @@ export function SavesHome({ saves, onOpenSave, onBack, onOpenSettings }: SavesHo
         ) : (
           <div className="list rise">
             {visible.map((s) => (
-              <SaveCard key={s.id} save={s} summary={summaries?.[String(s.id)] ?? null} onOpen={() => onOpenSave(s.id)} />
+              <SaveCard
+                key={s.id}
+                save={s}
+                summary={summaries?.[String(s.id)] ?? null}
+                onOpen={() => onOpenSave(s.id)}
+                onArchive={() => setArchived(s, true)}
+                busy={busyId === s.id}
+              />
             ))}
             <div
               className={'dropzone' + (dragging ? ' drag' : '')}
@@ -167,6 +231,42 @@ export function SavesHome({ saves, onOpenSave, onBack, onOpenSettings }: SavesHo
                 <div className="s">Start tracking another club</div>
               </div>
             </div>
+          </div>
+        )}
+
+        {archived.length > 0 && (
+          <div className="archzone">
+            <button
+              type="button"
+              className="archtoggle"
+              onClick={() => setShowArchived((v) => !v)}
+              aria-expanded={showArchived}
+            >
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <rect x="3" y="4" width="18" height="4" rx="1" /><path d="M5 8v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8M10 12h4" />
+              </svg>
+              Archived ({archived.length})
+              <span className={'chev' + (showArchived ? ' open' : '')} aria-hidden>▾</span>
+            </button>
+            {showArchived && (
+              <div className="archlist">
+                {archived.map((s) => (
+                  <div className="archrow" key={s.id}>
+                    <div className="crest" style={{ ...clubColorVars(s.team_color, s.team_color_2), width: 36, height: 36, borderRadius: 10, fontSize: 12 }}>
+                      {clubInitials(s.team_name ?? s.name)}
+                    </div>
+                    <div className="min-w-0">
+                      <div className="an">{s.team_name ?? s.name}</div>
+                      <div className="as">{s.league_name ?? s.name} · {s.season_count} {s.season_count === 1 ? 'season' : 'seasons'}</div>
+                    </div>
+                    <div className="archact">
+                      <button type="button" disabled={busyId === s.id} onClick={() => setArchived(s, false)}>Restore</button>
+                      <button type="button" className="del" disabled={busyId === s.id} onClick={() => setDeleteTarget(s)} aria-label="Delete save">✕</button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         )}
 
@@ -192,11 +292,22 @@ export function SavesHome({ saves, onOpenSave, onBack, onOpenSettings }: SavesHo
           showToast({ tone: 'success', message: 'Save created' });
         }}
       />
+
+      <ConfirmDialog
+        open={deleteTarget != null}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={() => deleteTarget && deleteArchived(deleteTarget)}
+        tone="destructive"
+        icon="🗑"
+        title={`Delete ${deleteTarget?.team_name ?? deleteTarget?.name ?? 'save'}?`}
+        description="This permanently removes the save and all its seasons, matches, and players. This cannot be undone."
+        confirmLabel="Delete forever"
+      />
     </div>
   );
 }
 
-function SaveCard({ save, summary, onOpen }: { save: Save; summary: SaveLandingSummary | null; onOpen: () => void; key?: React.Key }) {
+function SaveCard({ save, summary, onOpen, onArchive, busy }: { save: Save; summary: SaveLandingSummary | null; onOpen: () => void; onArchive: () => void; busy: boolean; key?: React.Key }) {
   const initials = clubInitials(save.team_name ?? save.name);
   const leagueLine = [save.league_name ?? summary?.league_name, summary?.season_name].filter(Boolean).join(' · ') || save.name;
   const pos = summary?.position != null ? ordinal(summary.position) : '—';
@@ -208,7 +319,20 @@ function SaveCard({ save, summary, onOpen }: { save: Save; summary: SaveLandingS
   const pct = total && total > 0 ? Math.min(100, Math.round((played / total) * 100)) : null;
 
   return (
-    <button type="button" className="bigsave" style={clubColorVars(save.team_color, save.team_color_2)} onClick={onOpen}>
+    <div className="savecard" style={clubColorVars(save.team_color, save.team_color_2)}>
+      <button
+        type="button"
+        className="archbtn"
+        disabled={busy}
+        onClick={(e) => { e.stopPropagation(); onArchive(); }}
+        aria-label="Archive save"
+        title="Archive save"
+      >
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+          <rect x="3" y="4" width="18" height="4" rx="1" /><path d="M5 8v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8M10 12h4" />
+        </svg>
+      </button>
+      <button type="button" className="bigsave" onClick={onOpen}>
       <div className="crow">
         <div className="crest" style={{ width: 54, height: 54 }}>{initials}</div>
         <div className="min-w-0">
@@ -242,7 +366,8 @@ function SaveCard({ save, summary, onOpen }: { save: Save; summary: SaveLandingS
           {save.last_match_at && <span>Last match {formatRelative(save.last_match_at)}</span>}
         </div>
       )}
-    </button>
+      </button>
+    </div>
   );
 }
 

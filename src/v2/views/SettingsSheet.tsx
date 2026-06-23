@@ -58,7 +58,7 @@ export function SettingsSheet({
 }: SettingsSheetProps) {
   const [theme, setTheme] = React.useState<Theme>(() => readTheme());
   const [cleared, setCleared] = React.useState(false);
-  const { density, pitch, advanced, ball, cardOp, setPref } = usePreferences();
+  const { density, pitch, advanced, ball, cardOp, bgTint, setPref } = usePreferences();
 
   React.useEffect(() => {
     if (!open) setCleared(false);
@@ -154,6 +154,61 @@ export function SettingsSheet({
           <p className="text-[10px] text-[color:var(--ink-3)] mt-1.5">
             How see-through every card is — glass blurs whatever's behind it.
             Drag right for more transparency.
+          </p>
+        </section>
+
+        <section>
+          <LabelTiny className="mb-2">Background</LabelTiny>
+          <div className="grid grid-cols-5 gap-2">
+            {BG_PRESETS.map(({ color, label }) => {
+              const active = (bgTint ?? null) === color;
+              return (
+                <button
+                  key={color ?? 'default'}
+                  type="button"
+                  aria-pressed={active}
+                  title={label}
+                  onClick={() => setPref('bgTint', color)}
+                  className={
+                    'h-9 rounded-lg border-2 transition-transform hover:scale-[1.06] ' +
+                    (active
+                      ? 'border-[color:var(--ink)] ring-1 ring-[color:var(--accent)]/40'
+                      : 'border-[color:var(--line)] hover:border-[color:var(--line)]')
+                  }
+                  style={
+                    color
+                      ? { backgroundColor: color }
+                      : {
+                          backgroundImage:
+                            'linear-gradient(135deg, var(--team, #2563eb) 0%, var(--surface-page, #0a0a0f) 100%)',
+                        }
+                  }
+                />
+              );
+            })}
+          </div>
+          <label className="flex items-center gap-2 mt-2.5 cursor-pointer">
+            <span className="text-[11px] text-[color:var(--ink-3)]">Custom</span>
+            <input
+              type="color"
+              value={bgTint ?? '#0a0a0f'}
+              onChange={(e) => setPref('bgTint', e.target.value)}
+              aria-label="Custom background colour"
+              className="w-7 h-7 rounded cursor-pointer border-0 bg-transparent p-0"
+            />
+            {bgTint && (
+              <button
+                type="button"
+                onClick={() => setPref('bgTint', null)}
+                className="ml-auto text-[11px] text-[color:var(--ink-3)] hover:text-[color:var(--ink)]"
+              >
+                Reset
+              </button>
+            )}
+          </label>
+          <p className="text-[10px] text-[color:var(--ink-3)] mt-1.5">
+            Overrides the flat base behind every screen. Default follows your theme;
+            the team-coloured glow still rides on top.
           </p>
         </section>
 
@@ -279,6 +334,21 @@ export function SettingsSheet({
     </Sheet>
   );
 }
+
+// Background presets — `null` follows the active theme; the rest mirror V9's
+// dark palette so saves carried over keep a familiar look.
+const BG_PRESETS: { color: string | null; label: string }[] = [
+  { color: null, label: 'Default (theme)' },
+  { color: '#1a1a2e', label: 'Purple Night' },
+  { color: '#0f172a', label: 'Navy' },
+  { color: '#0d1117', label: 'GitHub Dark' },
+  { color: '#1e3a5f', label: 'Steel Blue' },
+  { color: '#2d1b4e', label: 'Deep Purple' },
+  { color: '#1a3c34', label: 'Dark Teal' },
+  { color: '#3b1c1c', label: 'Dark Maroon' },
+  { color: '#1c1c1c', label: 'Charcoal' },
+  { color: '#0a2540', label: 'Midnight' },
+];
 
 const BALL_OPTIONS: [Ball, string][] = [
   ['auto', 'Auto (by league)'],
