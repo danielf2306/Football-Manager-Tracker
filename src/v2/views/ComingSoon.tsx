@@ -1,10 +1,10 @@
 import * as React from 'react';
-import { KpiTile } from '@/src/components/ui/KpiTile';
-import { EmptyState } from '@/src/components/ui/EmptyState';
+import '../styles/sheets.css';
 
 /* ──────────────────────────────────────────────────────────────────────────
-   ComingSoon — generic placeholder used by tabs that don't have their
-   real view built yet. Each screen will replace this in its own PR.
+   ComingSoon — generic placeholder used by tabs that don't have their real
+   view built yet, in the Broadcast empty-state layout (64px icon tile +
+   title + description).
    ────────────────────────────────────────────────────────────────────── */
 
 export function ComingSoon({
@@ -17,10 +17,12 @@ export function ComingSoon({
   icon?: React.ReactNode;
 }) {
   return (
-    <div className="max-w-6xl mx-auto fmx-gutter py-8 md:py-10">
-      <KpiTile>
-        <EmptyState icon={icon ?? <span>🚧</span>} title={title} description={description} />
-      </KpiTile>
+    <div className="bcast max-w-md mx-auto" style={{ padding: '28px 20px' }}>
+      <div className="empty">
+        <div className="ei" aria-hidden>{icon ?? '🚧'}</div>
+        <div className="et">{title}</div>
+        <div className="ed">{description}</div>
+      </div>
     </div>
   );
 }

@@ -266,3 +266,27 @@
 .bcast .acard .aprog { height: 5px; border-radius: 999px; background: var(--surface-3); overflow: hidden; margin-top: 2px; }
 .bcast .acard .aprog > i { display: block; height: 100%; background: var(--gold); }
 .bcast .acard .abadge { position: absolute; top: 10px; right: 10px; font-size: 13px; color: var(--gold); }
+
+/* ══════════════════════════════════════════════════════════════════════════
+   Package 4 — transfer finances tri-tile, per-season drill rows, list labels,
+   and the centred empty state.
+   ══════════════════════════════════════════════════════════════════════════ */
+.bcast .lab { font-size: 9.5px; font-weight: 800; letter-spacing: .13em; text-transform: uppercase; color: var(--ink-3); display: flex; justify-content: space-between; align-items: baseline; }
+.bcast .lab .r { color: var(--ink-4); letter-spacing: .04em; font-size: 9px; }
+.bcast .fin { display: grid; grid-template-columns: repeat(3, 1fr); gap: 9px; }
+.bcast .fintile { background: var(--surface-2); border: 1px solid var(--line-soft); border-radius: 11px; padding: 12px 8px; text-align: center; cursor: pointer; }
+.bcast .fintile.on { border-color: color-mix(in srgb, var(--accent) 45%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 30%, transparent); }
+.bcast .fintile .fl { font-size: 8.5px; color: var(--ink-3); text-transform: uppercase; letter-spacing: .08em; font-weight: 800; display: flex; align-items: center; justify-content: center; gap: 3px; }
+.bcast .fintile .fv { font-family: var(--font-exp); font-size: 18px; font-weight: 800; margin-top: 4px; font-variant-numeric: tabular-nums; }
+.bcast .fintile .fv.neg { color: var(--neg); } .bcast .fintile .fv.pos { color: var(--pos); }
+.bcast .drow { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 11px 13px; background: var(--surface-2); border-top: 1px solid var(--line-soft); width: 100%; text-align: left; border-left: 0; border-right: 0; border-bottom: 0; color: var(--ink); }
+.bcast .drow:first-child { border-top: none; }
+.bcast button.drow { cursor: pointer; } .bcast button.drow:hover { background: var(--surface-3); }
+.bcast .drow .dn { font-size: 13px; font-weight: 600; }
+.bcast .drow .ds { font-size: 9.5px; color: var(--ink-3); margin-top: 1px; }
+.bcast .drow .dv { font-family: var(--font-exp); font-size: 15px; font-weight: 800; font-variant-numeric: tabular-nums; flex: none; }
+.bcast .drow .dv.team { color: var(--accent); } .bcast .drow .dv.pos { color: var(--pos); } .bcast .drow .dv.neg { color: var(--neg); }
+.bcast .empty { display: flex; flex-direction: column; align-items: center; gap: 11px; text-align: center; padding: 40px 24px; }
+.bcast .empty .ei { width: 64px; height: 64px; border-radius: 18px; display: grid; place-items: center; font-size: 30px; background: var(--surface-2); border: 1px solid var(--line); }
+.bcast .empty .et { font-family: var(--font-exp); font-size: 17px; font-weight: 800; }
+.bcast .empty .ed { font-size: 12px; color: var(--ink-3); max-width: 280px; line-height: 1.5; }

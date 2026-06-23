@@ -5,16 +5,13 @@ import {
   SheetDescription,
   SheetCloseButton,
 } from '@/src/components/ui/Sheet';
-import { KpiTile } from '@/src/components/ui/KpiTile';
 import { useFetch } from '../hooks/useFetch';
+import '../styles/sheets.css';
 
 /* ──────────────────────────────────────────────────────────────────────────
-   AdvancedStatPerSeasonSheet — opens when the user taps a row in the
-   Career Summary Advanced stats list. Shows the per-season values for
-   that single metric across every season of the active save.
-
-   The /api/saves/:id/seasons-advanced response is small enough that we
-   fetch it once on open and let the metric prop drive the projection.
+   AdvancedStatPerSeasonSheet — per-season values for a single advanced metric
+   across the active save, in the Broadcast drill layout. Same props + the same
+   /api/saves/:id/seasons-advanced fetch.
    ────────────────────────────────────────────────────────────────────── */
 
 export type AdvancedMetricKey =
@@ -64,9 +61,7 @@ export function AdvancedStatPerSeasonSheet({
   onClose,
 }: AdvancedStatPerSeasonSheetProps) {
   const url = open ? `/api/saves/${saveId}/seasons-advanced` : null;
-  const { data, loading } = useFetch<Response>(url, {
-    persistKey: `seasons-advanced:${saveId}`,
-  });
+  const { data, loading } = useFetch<Response>(url, { persistKey: `seasons-advanced:${saveId}` });
 
   const rows = data?.seasons ?? [];
 
@@ -78,59 +73,39 @@ export function AdvancedStatPerSeasonSheet({
       ariaLabel="Per-season values"
       header={
         <>
-          <div className="min-w-0">
-            <SheetTitle>{metricLabel}</SheetTitle>
-            <SheetDescription>
-              Per-season values · {rows.length} {rows.length === 1 ? 'season' : 'seasons'}
-            </SheetDescription>
+          <div className="bc-head">
+            <div className="min-w-0">
+              <SheetTitle className="bc-title">{metricLabel}</SheetTitle>
+              <SheetDescription className="bc-desc">
+                Per season · {rows.length} {rows.length === 1 ? 'season' : 'seasons'}
+              </SheetDescription>
+            </div>
           </div>
-          <SheetCloseButton>✕</SheetCloseButton>
+          <SheetCloseButton><span className="bc-x" aria-hidden>✕</span></SheetCloseButton>
         </>
       }
     >
-      <div className="p-4 space-y-3">
+      <div className="bcast">
         {loading && !data ? (
-          <p className="text-center text-[11px] text-[color:var(--ink-3)] py-6">Loading…</p>
+          <div className="hint" style={{ textAlign: 'center', padding: 18 }}>Loading…</div>
         ) : rows.length === 0 ? (
-          <p className="text-center text-[11px] text-[color:var(--ink-3)] py-6">
-            No matches yet.
-          </p>
+          <div className="hint" style={{ textAlign: 'center', padding: 18 }}>No matches yet.</div>
         ) : (
-          <KpiTile noPadding className="overflow-hidden">
-            <ul className="divide-y divide-[#1f2030]">
-              {rows.map((s) => {
-                const raw = metricKey ? s[metricKey] : null;
-                const value =
-                  raw == null
-                    ? '–'
-                    : `${formatValue(metricKey, raw)}${unit ?? ''}`;
-                return (
-                  <li
-                    key={s.id}
-                    className="flex items-center justify-between px-3 py-2.5"
-                  >
-                    <div className="min-w-0">
-                      <p className="text-sm text-[color:var(--ink)] font-semibold truncate">
-                        {s.name}
-                      </p>
-                      <p className="text-[10px] text-[color:var(--ink-3)]">
-                        {s.matches_played}{' '}
-                        {s.matches_played === 1 ? 'match' : 'matches'}
-                      </p>
-                    </div>
-                    <span
-                      className={
-                        'text-sm font-bold tabular-nums shrink-0 ml-3 ' +
-                        (raw == null ? 'text-[color:var(--ink-3)]' : 'team-text')
-                      }
-                    >
-                      {value}
-                    </span>
-                  </li>
-                );
-              })}
-            </ul>
-          </KpiTile>
+          <div className="panel">
+            {rows.map((s) => {
+              const raw = metricKey ? s[metricKey] : null;
+              const value = raw == null ? '–' : `${formatValue(metricKey, raw)}${unit ?? ''}`;
+              return (
+                <div className="drow" key={s.id}>
+                  <div>
+                    <div className="dn">{s.name}</div>
+                    <div className="ds">{s.matches_played} {s.matches_played === 1 ? 'match' : 'matches'}</div>
+                  </div>
+                  <span className={'dv' + (raw == null ? '' : ' team')} style={raw == null ? { color: 'var(--ink-3)' } : undefined}>{value}</span>
+                </div>
+              );
+            })}
+          </div>
         )}
       </div>
     </Sheet>
@@ -142,11 +117,7 @@ function formatValue(key: AdvancedMetricKey | null, raw: number): string {
   if (key === 'avg_xg' || key === 'avg_oppda' || key === 'avg_woodwork') {
     return raw.toFixed(2);
   }
-  if (
-    key === 'penalties_scored' ||
-    key === 'penalties_won' ||
-    key === 'own_goals'
-  ) {
+  if (key === 'penalties_scored' || key === 'penalties_won' || key === 'own_goals') {
     return String(Math.round(raw));
   }
   return raw.toFixed(1);
