@@ -275,7 +275,7 @@ app.get('/api/saves', async (req, res) => {
     const saves = await db.all(`
       SELECT s.id, s.name, s.created_at, s.current_tenure_id,
         COALESCE(s.is_archived, 0) as is_archived,
-        t.id as tenure_id, t.team_name, t.team_color,
+        t.id as tenure_id, t.team_name, t.team_color, t.team_color_2,
         CAST((
           SELECT COUNT(DISTINCT se2.id) FROM seasons se2
           JOIN tenures tt ON se2.tenure_id = tt.id
@@ -420,19 +420,19 @@ app.post('/api/saves', async (req, res) => {
 
 app.post('/api/saves/:saveId/switch-club', async (req, res) => {
   const saveId = Number(req.params.saveId);
-  const { teamName, teamColor } = req.body;
+  const { teamName, teamColor, teamColor2 } = req.body;
   if (!teamName?.trim()) return res.status(400).json({ error: 'teamName is required' });
   try {
     let tenureId: number | bigint = 0;
     await db.transaction(async (tx) => {
       const tenureResult = await tx.run(
-        'INSERT INTO tenures (save_id, team_name, team_color) VALUES (?, ?, ?)',
-        saveId, teamName.trim(), teamColor || null
+        'INSERT INTO tenures (save_id, team_name, team_color, team_color_2) VALUES (?, ?, ?, ?)',
+        saveId, teamName.trim(), teamColor || null, teamColor2 || null
       );
       tenureId = tenureResult.lastInsertRowid;
       await tx.run('UPDATE saves SET current_tenure_id = ? WHERE id = ?', tenureId, saveId);
     });
-    res.json({ success: true, tenureId, teamName: teamName.trim(), teamColor: teamColor || null });
+    res.json({ success: true, tenureId, teamName: teamName.trim(), teamColor: teamColor || null, teamColor2: teamColor2 || null });
   } catch (err: any) {
     console.error('[saves] switch-club error:', err.message);
     res.status(500).json({ error: err.message });
@@ -888,6 +888,133 @@ app.post('/api/saves/import', async (req, res) => {
   }
 });
 
+/* ──────────────────────────────────────────────────────────────────────────
+   computeSaveLanding — the "broadcast" summary for a save's latest season,
+   powering the Save Landing splash and the Saves Home cinematic cards:
+   league position + points, recent form (last 5 W/D/L), the LAST result, season
+   goals / win-rate, the top scorer, and season progress (played / total).
+   Everything degrades gracefully: a save with no league table just omits the
+   position/total, a brand-new save returns nulls.
+   ────────────────────────────────────────────────────────────────────── */
+async function computeSaveLanding(saveId: number): Promise<any> {
+  // The "current" season = the one in this save with the most recent match.
+  const season = await db.get(`
+    SELECT se.id, se.name, se.league_name, se.league_position, t.team_name
+    FROM tenures t JOIN seasons se ON se.tenure_id = t.id
+    WHERE t.save_id = ?
+    ORDER BY COALESCE((SELECT MAX(m.match_date) FROM matches m WHERE m.season_id = se.id), '0') DESC, se.id DESC
+    LIMIT 1
+  `, saveId) as any;
+  if (!season) return null;
+
+  const teamName: string = season.team_name || '';
+  const leagueName: string | null = season.league_name || null;
+  const matches = await db.all(
+    `SELECT opponent, competition, goals_for, goals_against, venue, match_date, stadium
+     FROM matches WHERE season_id = ?
+     ORDER BY COALESCE(match_date, '0') ASC, id ASC`,
+    season.id,
+  ) as any[];
+
+  const wdl = (m: any) => (m.goals_for > m.goals_against ? 'W' : m.goals_for === m.goals_against ? 'D' : 'L');
+  const played = matches.length;
+  const wins = matches.filter((m) => m.goals_for > m.goals_against).length;
+  const goalsFor = matches.reduce((s, m) => s + (m.goals_for || 0), 0);
+  const winRate = played > 0 ? Math.round((wins / played) * 1000) / 10 : 0;
+  const form = matches.slice(-5).map(wdl);
+  const lastM = matches.length > 0 ? matches[matches.length - 1] : null;
+  const lastResult = lastM
+    ? {
+        opponent: lastM.opponent,
+        goals_for: lastM.goals_for,
+        goals_against: lastM.goals_against,
+        result: wdl(lastM),
+        venue: lastM.venue || 'home',
+        stadium: lastM.stadium || null,
+        competition: lastM.competition || null,
+        match_date: lastM.match_date || null,
+      }
+    : null;
+
+  // League position / points / progress — prefer the latest uploaded league
+  // table; fall back to the manual season position + computed league points.
+  let position: number | null = season.league_position != null ? Number(season.league_position) : null;
+  let points: number | null = null;
+  let total: number | null = null;
+  const leagueMatches = leagueName ? matches.filter((m) => m.competition === leagueName) : matches;
+  const computedPoints = leagueMatches.reduce((s, m) => s + (m.goals_for > m.goals_against ? 3 : m.goals_for === m.goals_against ? 1 : 0), 0);
+  try {
+    const snap = await db.get(
+      `SELECT id FROM league_table_snapshots WHERE season_id = ? ORDER BY matches_played_at_upload DESC, uploaded_at DESC, id DESC LIMIT 1`,
+      season.id,
+    ) as any;
+    if (snap) {
+      const entry = await db.get(
+        `SELECT position, points, matches_played FROM league_table_entries WHERE snapshot_id = ? AND team_name = ? LIMIT 1`,
+        snap.id, teamName,
+      ) as any;
+      const teamsRow = await db.get(`SELECT COUNT(*) as n FROM league_table_entries WHERE snapshot_id = ?`, snap.id) as any;
+      const teams = teamsRow ? Number(teamsRow.n) : 0;
+      if (entry) {
+        position = entry.position != null ? Number(entry.position) : position;
+        points = entry.points != null ? Number(entry.points) : null;
+      }
+      if (teams > 1) total = (teams - 1) * 2;
+    }
+  } catch (_) { /* no league table — leave position from season, points computed */ }
+  if (points == null) points = computedPoints;
+
+  // Top scorer of the season + shirt number.
+  let topScorer: any = null;
+  try {
+    const ts = await db.get(`
+      SELECT p.name, p.shirt_number, CAST(SUM(mps.goals) AS INTEGER) as goals
+      FROM match_player_stats mps
+      JOIN players p ON p.id = mps.player_id
+      JOIN matches m ON m.id = mps.match_id
+      WHERE m.season_id = ?
+      GROUP BY p.id, p.name, p.shirt_number
+      HAVING SUM(mps.goals) > 0
+      ORDER BY goals DESC LIMIT 1
+    `, season.id) as any;
+    if (ts) topScorer = { name: ts.name, goals: Number(ts.goals) || 0, shirt: ts.shirt_number != null ? Number(ts.shirt_number) : null };
+  } catch (_) { /* ignore */ }
+
+  return {
+    season_name: season.name,
+    league_name: leagueName,
+    position,
+    points,
+    goals_for: goalsFor,
+    win_rate: winRate,
+    played,
+    total,
+    form,
+    last_result: lastResult,
+    top_scorer: topScorer,
+  };
+}
+
+// Per-save broadcast summaries for the Saves Home cinematic cards.
+app.get('/api/saves/summaries', async (_req, res) => {
+  try {
+    const saves = await db.all(`SELECT id FROM saves WHERE COALESCE(is_archived, 0) = 0`) as any[];
+    const out: Record<string, any> = {};
+    for (const s of saves) {
+      try {
+        out[String(s.id)] = await computeSaveLanding(Number(s.id));
+      } catch (e: any) {
+        console.warn('[saves] summary failed for', s.id, e.message);
+        out[String(s.id)] = null;
+      }
+    }
+    res.json(out);
+  } catch (err: any) {
+    console.error('[saves] summaries error:', err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
 app.get('/api/saves/:saveId/stats', async (req, res) => {
   const saveId = Number(req.params.saveId);
   try {
@@ -993,7 +1120,9 @@ app.get('/api/saves/:saveId/stats', async (req, res) => {
       `, saveId, saveId) as any;
       trophies = Number(t?.cnt) || 0;
     } catch (_) { /* fall through */ }
-    res.json({ ...(stats || {}), trophies, advanced });
+    let landing: any = null;
+    try { landing = await computeSaveLanding(saveId); } catch (_) { /* optional */ }
+    res.json({ ...(stats || {}), trophies, advanced, landing });
   } catch (err: any) {
     res.status(500).json({ error: err.message });
   }

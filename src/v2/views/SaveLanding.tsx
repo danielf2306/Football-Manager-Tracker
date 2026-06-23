@@ -1,37 +1,34 @@
 import * as React from 'react';
-import { LabelTiny } from '@/src/components/ui/LabelTiny';
 import { useFetch } from '../hooks/useFetch';
-import { getTeamTheme, withAlpha } from '@/src/lib/theme';
-import type { Save } from '../types/api';
+import { clubColorVars } from '@/src/lib/theme';
+import type { Save, SaveLandingSummary } from '../types/api';
 import { ClubFormSheet } from './ClubFormSheet';
 import { ConfirmDialog } from '@/src/components/ui/ConfirmDialog';
 import { useToast } from '../hooks/ToastProvider';
+import '../styles/saves.css';
 
 /* ──────────────────────────────────────────────────────────────────────────
-   SaveLanding — the cinematic splash for a save.
+   SaveLanding — the cinematic "broadcast" splash for a save.
 
-   Redesigned to feel alive instead of flat:
-   - Ambient orbs in the background that breathe slowly in the team colour
-   - A rotating conic-gradient halo around the badge
-   - A glowing pulse pinned to the badge
-   - Glassmorphism (backdrop-blur + translucent fill) on every surface
-   - Gradient CTAs with a soft shine on hover
+   A night-stadium stage backdrop, a TV lower-third strip (Position / Points /
+   Form) over the club identity, the LAST result, and an adaptive top-scorer
+   medallion (the club's secondary colour on dark, primary on light). Wired to
+   the server's per-save landing summary.
    ────────────────────────────────────────────────────────────────────── */
 
-type SaveCareerStats = {
+type SaveStats = {
   total_matches?: number;
   wins?: number;
   goals_for?: number;
   trophies?: number;
+  landing?: SaveLandingSummary | null;
 };
 
 export type SaveLandingProps = {
   save: Save;
   onEnter: () => void;
   onBackToSaves: () => void;
-  /** Called after a successful "Switch club" so the parent can refetch /api/saves. */
   onClubSwitched?: () => void;
-  /** Called after the save is deleted so the parent can refetch + route. */
   onSaveDeleted?: () => void;
   onOpenSettings?: () => void;
 };
@@ -44,19 +41,22 @@ export function SaveLanding({
   onSaveDeleted,
   onOpenSettings,
 }: SaveLandingProps) {
-  const {
-    data: stats,
-    refetch: refetchStats,
-  } = useFetch<SaveCareerStats>(`/api/saves/${save.id}/stats`, {
-    persistKey: `landing:${save.id}`,
-  });
-  const theme = getTeamTheme(save.team_color);
+  const { data: stats, refetch: refetchStats } = useFetch<SaveStats>(
+    `/api/saves/${save.id}/stats`,
+    { persistKey: `landing:${save.id}` },
+  );
+  const L = stats?.landing ?? null;
   const initials = clubInitials(save.team_name ?? save.name);
   const [switching, setSwitching] = React.useState(false);
   const [confirmingDelete, setConfirmingDelete] = React.useState(false);
   const [deleting, setDeleting] = React.useState(false);
   const [exporting, setExporting] = React.useState(false);
   const { showToast } = useToast();
+
+  const rootStyle = {
+    ...clubColorVars(save.team_color, save.team_color_2),
+    ['--stage-accent' as any]: 'var(--c)',
+  } as React.CSSProperties;
 
   const handleExport = async () => {
     if (exporting) return;
@@ -68,14 +68,10 @@ export function SaveLanding({
         throw new Error(j.error || `HTTP ${res.status}`);
       }
       const data = await res.json();
-      const blob = new Blob([JSON.stringify(data, null, 2)], {
-        type: 'application/json',
-      });
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
-      const slug = (save.team_name ?? save.name)
-        .replace(/[^a-z0-9]+/gi, '_')
-        .toLowerCase();
+      const slug = (save.team_name ?? save.name).replace(/[^a-z0-9]+/gi, '_').toLowerCase();
       link.download = `${slug}_save.json`;
       link.href = url;
       link.click();
@@ -108,118 +104,108 @@ export function SaveLanding({
     }
   };
 
+  const leagueLine = [L?.league_name ?? save.league_name, L?.season_name].filter(Boolean).join(' · ') || save.name;
+  const last = L?.last_result ?? null;
+  const resultWord = last ? (last.result === 'W' ? 'Won' : last.result === 'L' ? 'Lost' : 'Drew') : '';
+
   return (
-    <main className="relative min-h-screen flex flex-col items-center justify-between px-5 py-6 text-center overflow-hidden">
-      {/* Ambient backdrop — slowly drifting team-colour orbs. */}
-      <AmbientBackdrop primary={theme.primary} />
-
-      {onOpenSettings && (
-        <button
-          type="button"
-          onClick={onOpenSettings}
-          aria-label="Settings"
-          title="Settings"
-          className="absolute top-4 right-4 z-20 w-9 h-9 rounded-md bg-white/[0.04] backdrop-blur-md border border-white/10 text-[color:var(--ink-2)] hover:text-[color:var(--ink)] hover:bg-white/[0.08] flex items-center justify-center text-base"
-        >
-          ⚙
-        </button>
-      )}
-
-      {/* Top: save banner */}
-      <div className="relative z-10 w-full max-w-sm">
-        <div
-          className="mx-auto inline-flex items-center px-4 py-1.5 rounded-full text-[10px] uppercase tracking-widest font-semibold border backdrop-blur-md"
-          style={{
-            background: 'rgba(255,255,255,0.06)',
-            borderColor: withAlpha(theme.primary, 0.35),
-            color: 'var(--ink-2)',
-          }}
-        >
-          <span
-            aria-hidden="true"
-            className="inline-block w-1.5 h-1.5 rounded-full mr-2 animate-pulse"
-            style={{ background: theme.primary, boxShadow: `0 0 8px ${theme.primary}` }}
-          />
-          {save.name}
-        </div>
-      </div>
-
-      {/* Centre: badge + branding + KPIs */}
-      <div className="relative z-10 w-full max-w-sm flex flex-col items-center gap-6">
-        <BadgeMedallion primary={theme.primary} initials={initials} />
-
-        <div>
-          <LabelTiny tone="team">Football Manager</LabelTiny>
-          <h1 className="text-3xl font-bold leading-tight">
-            <span className="text-[color:var(--ink)]">Stats </span>
-            <span className="team-text">Tracker</span>
-          </h1>
-          <p className="text-base text-[color:var(--ink)] font-semibold mt-2 tracking-wide">
-            {save.team_name ?? save.name}
-          </p>
+    <div className="fmsaves" style={rootStyle}>
+      <div className="stage" aria-hidden />
+      <div className="scr">
+        <div className="ld-top">
+          <span className="eyebrow">Save loaded</span>
+          <div style={{ display: 'flex', gap: 8 }}>
+            {onOpenSettings && (
+              <button type="button" className="iconbtn" onClick={onOpenSettings} aria-label="Settings" title="Settings">⚙</button>
+            )}
+            <button type="button" className="iconbtn" onClick={onBackToSaves} aria-label="Switch save" title="My Saves">⊞</button>
+          </div>
         </div>
 
-        <div className="grid grid-cols-4 gap-2 w-full">
-          <HeroStat icon="⚽" value={stats?.total_matches ?? 0} label="Matches" />
-          <HeroStat icon="✅" value={stats?.wins ?? 0} label="Wins" tone="team" />
-          <HeroStat icon="🏆" value={stats?.trophies ?? 0} label="Trophies" />
-          <HeroStat icon="🎯" value={stats?.goals_for ?? 0} label="Goals" tone="team" />
-        </div>
-      </div>
+        <div className="ld-wrap rise">
+          <div className="ident">
+            <div className="crest" style={{ width: 74, height: 74 }}>{initials}</div>
+            <div className="min-w-0">
+              <div className="nm">{save.team_name ?? save.name}</div>
+              <div className="sb">{leagueLine}</div>
+            </div>
+          </div>
 
-      {/* Bottom: CTAs */}
-      <div className="relative z-10 w-full max-w-sm space-y-2">
-        <button
-          type="button"
-          onClick={onEnter}
-          className="group relative w-full overflow-hidden text-[color:var(--ink)] text-sm font-bold py-3.5 rounded-2xl shadow-lg transition-transform active:scale-[0.98]"
-          style={{
-            background: `linear-gradient(135deg, ${theme.primary} 0%, ${withAlpha(theme.primary, 0.7)} 100%)`,
-            boxShadow: `0 12px 32px ${withAlpha(theme.primary, 0.4)}`,
-          }}
-        >
-          <span
-            aria-hidden="true"
-            className="absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/20 to-transparent group-hover:translate-x-full transition-transform duration-700 ease-out"
-          />
-          <span className="relative">Open dashboard →</span>
-        </button>
-        <button
-          type="button"
-          onClick={onBackToSaves}
-          className="w-full bg-white/[0.03] backdrop-blur-sm border border-white/10 text-[color:var(--ink-2)] hover:text-[color:var(--ink)] hover:bg-white/[0.06] text-sm font-semibold py-3 rounded-2xl transition-colors"
-        >
-          My Saves
-        </button>
-        <div className="flex items-center justify-center gap-3 pt-1 flex-wrap">
-          <button
-            type="button"
-            onClick={() => setSwitching(true)}
-            className="text-[11px] text-[color:var(--ink-3)] hover:text-[color:var(--ink)] transition-colors"
-          >
-            Switch club →
+          <div className="lower">
+            <div className="accentbar" />
+            <div className="bar">
+              <div className="seg">
+                <div className="k">Position</div>
+                <div className="big">{L?.position != null ? ordinalParts(L.position) : '—'}</div>
+              </div>
+              <div className="seg">
+                <div className="k">Points</div>
+                <div className="big num" style={{ color: 'var(--c)' }}>{L?.points ?? '—'}</div>
+              </div>
+              <div className="seg formseg">
+                <div>
+                  <div className="k" style={{ marginBottom: 6 }}>Form</div>
+                  <div className="form-row">
+                    {(L?.form ?? []).length > 0
+                      ? L!.form.map((r, i) => <span key={i} className={`fdot ${r}`}>{r}</span>)
+                      : <span className="sb">No matches yet</span>}
+                  </div>
+                </div>
+              </div>
+            </div>
+            {(L && (L.goals_for > 0 || (L.played ?? 0) > 0)) && (
+              <div className="lower-sub">
+                <span><b className="num">{L.goals_for}</b> goals</span>
+                <span><b className="num">{L.win_rate}</b>% win rate</span>
+                {L.played > 0 && <span><b className="num">{L.played}</b> played</span>}
+              </div>
+            )}
+          </div>
+
+          {last && (
+            <div className="fixture glass">
+              <span className={`tag ${last.result}`}>Last</span>
+              <div className="mid">
+                <div className="opp">{last.venue === 'home' ? 'vs' : '@'} {last.opponent}</div>
+                <div className="meta">{[last.stadium, resultWord].filter(Boolean).join(' · ')}</div>
+              </div>
+              <div className="day">
+                <div className="d exp">{last.goals_for}<span className="sep">–</span>{last.goals_against}</div>
+                <div className="t">{formatDate(last.match_date)}</div>
+              </div>
+            </div>
+          )}
+
+          {L?.top_scorer && (
+            <div className="star">
+              <div className="sh">{L.top_scorer.shirt != null ? L.top_scorer.shirt : '★'}</div>
+              <div className="info">
+                <div className="r">Top scorer</div>
+                <div className="n">{L.top_scorer.name}</div>
+              </div>
+              <div className="num2">
+                <div className="g num">{L.top_scorer.goals}</div>
+                <div className="gl">Goals</div>
+              </div>
+            </div>
+          )}
+        </div>
+
+        <div className="ld-cta">
+          <button type="button" className="btn-primary" onClick={onEnter}>
+            Enter save
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
           </button>
-          <span aria-hidden="true" className="text-[color:var(--ink-4)] text-[10px]">·</span>
-          <button
-            type="button"
-            onClick={handleExport}
-            disabled={exporting}
-            className="text-[11px] text-[color:var(--ink-3)] hover:text-[color:var(--ink)] transition-colors disabled:opacity-50"
-          >
-            {exporting ? 'Exporting…' : 'Export save'}
-          </button>
-          <span aria-hidden="true" className="text-[color:var(--ink-4)] text-[10px]">·</span>
-          <button
-            type="button"
-            onClick={() => setConfirmingDelete(true)}
-            className="text-[11px] text-[color:var(--neg)] hover:text-rose-300 transition-colors"
-          >
-            Delete save
-          </button>
+          <button type="button" className="btn-ghost" onClick={onBackToSaves}>Saves</button>
         </div>
-        <p className="text-[10px] uppercase tracking-widest text-[color:var(--ink-4)] pt-1">
-          FM Stats Tracker · V10 Beta
-        </p>
+
+        <div className="ld-foot">
+          <button type="button" onClick={() => setSwitching(true)}>Switch club →</button>
+          <span aria-hidden>·</span>
+          <button type="button" onClick={handleExport} disabled={exporting}>{exporting ? 'Exporting…' : 'Export save'}</button>
+          <span aria-hidden>·</span>
+          <button type="button" className="danger" onClick={() => setConfirmingDelete(true)}>Delete save</button>
+        </div>
       </div>
 
       <ClubFormSheet
@@ -228,6 +214,7 @@ export function SaveLanding({
         saveId={save.id}
         currentTeamName={save.team_name}
         currentTeamColor={save.team_color}
+        currentTeamColor2={save.team_color_2}
         onClose={() => setSwitching(false)}
         onUpdated={() => {
           setSwitching(false);
@@ -247,137 +234,33 @@ export function SaveLanding({
         description="This deletes every season, match, player stat, transfer, and trophy attached to the save. There is no undo."
         confirmLabel={deleting ? 'Deleting…' : 'Delete save'}
       />
-    </main>
-  );
-}
-
-/* ─── Background ──────────────────────────────────────────────────────── */
-
-function AmbientBackdrop({ primary }: { primary: string }) {
-  return (
-    <div aria-hidden="true" className="absolute inset-0 overflow-hidden pointer-events-none">
-      {/* Far-corner glows. Two complementary blobs so the eye never sits on a
-          flat black field. */}
-      <div
-        className="absolute -top-32 -left-32 w-[420px] h-[420px] rounded-full opacity-60 blur-3xl will-change-transform"
-        style={{
-          background: `radial-gradient(circle, ${withAlpha(primary, 0.5)} 0%, transparent 70%)`,
-          animation: 'fm-drift-a 18s ease-in-out infinite',
-        }}
-      />
-      <div
-        className="absolute -bottom-40 -right-24 w-[480px] h-[480px] rounded-full opacity-50 blur-3xl will-change-transform"
-        style={{
-          background: `radial-gradient(circle, ${withAlpha(primary, 0.35)} 0%, transparent 70%)`,
-          animation: 'fm-drift-b 24s ease-in-out infinite',
-        }}
-      />
-      {/* Faint grid so the dark area still feels textured. */}
-      <div
-        className="absolute inset-0 opacity-[0.04]"
-        style={{
-          backgroundImage:
-            'linear-gradient(rgba(255,255,255,0.4) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.4) 1px, transparent 1px)',
-          backgroundSize: '32px 32px',
-        }}
-      />
     </div>
   );
 }
 
-/* ─── Badge ───────────────────────────────────────────────────────────── */
-
-function BadgeMedallion({
-  primary,
-  initials,
-}: {
-  primary: string;
-  initials: string;
-}) {
+/** "1st" / "2nd" with the ordinal suffix dimmed, matching the broadcast mock. */
+function ordinalParts(n: number): React.ReactNode {
+  const s = ['th', 'st', 'nd', 'rd'];
+  const v = n % 100;
+  const suffix = s[(v - 20) % 10] || s[v] || s[0];
   return (
-    <div className="relative w-44 h-44 sm:w-48 sm:h-48 flex items-center justify-center">
-      {/* Outer rotating conic ring — only the conic gradient spins; the inner
-          disc stays still. */}
-      <div
-        aria-hidden="true"
-        className="absolute inset-0 rounded-full will-change-transform"
-        style={{
-          background: `conic-gradient(from 0deg, ${primary}, transparent 35%, ${withAlpha(primary, 0.6)} 70%, ${primary})`,
-          animation: 'fm-spin-slow 14s linear infinite',
-          mask: 'radial-gradient(circle, transparent 58%, black 60%)',
-          WebkitMask: 'radial-gradient(circle, transparent 58%, black 60%)',
-        }}
-      />
-      {/* Soft outer halo. */}
-      <div
-        aria-hidden="true"
-        className="absolute inset-0 rounded-full blur-2xl"
-        style={{ background: withAlpha(primary, 0.35) }}
-      />
-      {/* Inner disc — the part with the initials. */}
-      <div
-        className="relative w-[78%] h-[78%] rounded-full flex items-center justify-center"
-        style={{
-          background: `radial-gradient(circle at 30% 30%, ${withAlpha(primary, 0.9)} 0%, ${withAlpha(
-            primary,
-            0.55,
-          )} 70%)`,
-          boxShadow: `inset 0 0 24px ${withAlpha(primary, 0.6)}, 0 12px 36px ${withAlpha(
-            primary,
-            0.45,
-          )}`,
-        }}
-      >
-        <span className="text-4xl font-extrabold text-[color:var(--ink)] tracking-wide drop-shadow-lg">
-          {initials}
-        </span>
-      </div>
-    </div>
+    <>
+      {n}
+      <span style={{ fontSize: 13, color: 'var(--ink-3)' }}>{suffix.toUpperCase()}</span>
+    </>
   );
 }
 
-/* ─── KPI tile ────────────────────────────────────────────────────────── */
-
-function HeroStat({
-  icon,
-  value,
-  label,
-  tone = 'default',
-}: {
-  icon: string;
-  value: number;
-  label: string;
-  tone?: 'default' | 'team';
-}) {
-  return (
-    <div
-      className="rounded-xl border px-2 py-3 backdrop-blur-md transition-colors"
-      style={{
-        background:
-          tone === 'team'
-            ? 'linear-gradient(180deg, rgba(255,255,255,0.06) 0%, rgba(255,255,255,0.02) 100%)'
-            : 'linear-gradient(180deg, rgba(255,255,255,0.04) 0%, rgba(255,255,255,0.01) 100%)',
-        borderColor: tone === 'team' ? 'var(--team-border)' : '#1f2030',
-      }}
-    >
-      <span className="text-base block leading-none mb-1">{icon}</span>
-      <p
-        className={
-          'text-xl font-bold tabular-nums ' +
-          (tone === 'team' ? 'team-text' : 'text-[color:var(--ink)]')
-        }
-      >
-        {value}
-      </p>
-      <p className="text-[9px] uppercase tracking-widest text-[color:var(--ink-3)] mt-0.5">{label}</p>
-    </div>
-  );
+function formatDate(iso: string | null): string {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toLocaleDateString(undefined, { weekday: 'short', day: '2-digit', month: 'short' });
 }
 
 function clubInitials(name: string): string {
   if (!name) return '?';
   const words = name.split(/\s+/).filter(Boolean);
   if (words.length === 1) return words[0].slice(0, 4).toUpperCase();
-  // Keep it tight: pull initials and cap at 4 chars total.
   return words.map((w) => w[0]).join('').slice(0, 4).toUpperCase();
 }

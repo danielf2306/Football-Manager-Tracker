@@ -426,6 +426,8 @@ const SQLITE_MIGRATIONS = [
   { sql: 'ALTER TABLE stadiums ADD COLUMN rw_goals_for INTEGER DEFAULT 0', label: 'rw_goals_for' },
   { sql: 'ALTER TABLE stadiums ADD COLUMN rw_goals_against INTEGER DEFAULT 0', label: 'rw_goals_against' },
   { sql: 'ALTER TABLE stadiums ADD COLUMN rw_notes TEXT', label: 'rw_notes' },
+  { sql: 'ALTER TABLE tenures ADD COLUMN team_color_2 TEXT', label: 'tenure_team_color_2' },
+  { sql: 'ALTER TABLE seasons ADD COLUMN team_color_2 TEXT', label: 'season_team_color_2' },
 ];
 
 // Hall of Fame table creation (separate because it's a full CREATE TABLE, not ALTER)
@@ -1750,6 +1752,8 @@ export async function initPgDb(): Promise<Db> {
     'ALTER TABLE players ADD COLUMN IF NOT EXISTS shirt_number INTEGER',
     'ALTER TABLE players ADD COLUMN IF NOT EXISTS is_youth INTEGER DEFAULT 0',
     'ALTER TABLE players ADD COLUMN IF NOT EXISTS alerts_muted INTEGER DEFAULT 0',
+    'ALTER TABLE tenures ADD COLUMN IF NOT EXISTS team_color_2 TEXT',
+    'ALTER TABLE seasons ADD COLUMN IF NOT EXISTS team_color_2 TEXT',
   ]) {
     try { await db.run(stmt); } catch (e: any) {
       if (!e.message?.includes('already exists')) console.warn('[db] PG migration warning:', e.message);

@@ -111,3 +111,26 @@ export function readableForeground(primary: string | null | undefined): string {
   const rgb = parseHex(primary ?? DEFAULT_PRIMARY) ?? parseHex(DEFAULT_PRIMARY)!;
   return relativeLuminance(rgb) > 0.5 ? '#0a0a15' : '#ffffff';
 }
+
+/** Design default secondary colour (gold) when a club has none set. */
+export const DEFAULT_SECONDARY = '#f5c451';
+
+/**
+ * Inline CSS variables for a club's primary + secondary colour, used by the
+ * Saves Home / Save Landing surfaces. Sets `--c`/`--c2` (the tints) and their
+ * readable foregrounds `--on-c`/`--on-c2`. The medallion's `--scorer` flip
+ * (dark bg → secondary, light bg → primary) lives in saves.css.
+ */
+export function clubColorVars(
+  primary: string | null | undefined,
+  secondary: string | null | undefined,
+): Record<string, string> {
+  const p = primary && parseHex(primary) ? primary : DEFAULT_PRIMARY;
+  const s = secondary && parseHex(secondary) ? secondary : DEFAULT_SECONDARY;
+  return {
+    '--c': p,
+    '--c2': s,
+    '--on-c': readableForeground(p),
+    '--on-c2': readableForeground(s),
+  };
+}

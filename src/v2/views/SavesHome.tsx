@@ -1,37 +1,44 @@
 import * as React from 'react';
-import { LabelTiny } from '@/src/components/ui/LabelTiny';
 import { EmptyState } from '@/src/components/ui/EmptyState';
-import { getTeamTheme, withAlpha } from '@/src/lib/theme';
-import type { Save } from '../types/api';
+import { clubColorVars } from '@/src/lib/theme';
+import { useFetch } from '../hooks/useFetch';
+import type { Save, SaveLandingSummary } from '../types/api';
 import { ClubFormSheet } from './ClubFormSheet';
 import { useToast } from '../hooks/ToastProvider';
+import '../styles/saves.css';
 
 /* ──────────────────────────────────────────────────────────────────────────
-   SavesHome — the opening screen of V10.
+   SavesHome — the cinematic save picker (Direction B).
 
-   A grid of save cards, each themed with its club's primary color.
-   Tapping a card enters that save's Dashboard. This mirrors the V9
-   entry flow (saves list first) in the new design language.
+   A night-stadium stage behind a search/sort header and a grid of cinematic
+   per-club cards: crest, league position + points, recent form pips, the last
+   result, and a season-progress bar. A drag-and-drop dropzone imports a save
+   file. Card data comes from /api/saves/summaries.
    ────────────────────────────────────────────────────────────────────── */
 
 export type SavesHomeProps = {
   saves: Save[];
   onOpenSave: (id: number) => void;
-  /**
-   * Optional close-back handler. Rendered as a small "← Back" link when the
-   * user reached SavesHome from a landing screen (so they can dismiss the
-   * grid without choosing a different save). Omitted on the empty/first-run
-   * state where there's nothing to go back to.
-   */
   onBack?: () => void;
   onOpenSettings?: () => void;
 };
 
+type SortKey = 'recent' | 'name' | 'position';
+const SORT_LABELS: Record<SortKey, string> = { recent: 'Recent', name: 'Name', position: 'Position' };
+const SORT_ORDER: SortKey[] = ['recent', 'name', 'position'];
+
 export function SavesHome({ saves, onOpenSave, onBack, onOpenSettings }: SavesHomeProps) {
   const [creating, setCreating] = React.useState(false);
   const [importing, setImporting] = React.useState(false);
+  const [dragging, setDragging] = React.useState(false);
+  const [query, setQuery] = React.useState('');
+  const [sort, setSort] = React.useState<SortKey>('recent');
   const fileRef = React.useRef<HTMLInputElement>(null);
   const { showToast } = useToast();
+  const { data: summaries } = useFetch<Record<string, SaveLandingSummary | null>>(
+    '/api/saves/summaries',
+    { persistKey: 'saves:summaries' },
+  );
 
   const handleImportFile = async (file: File) => {
     if (importing) return;
@@ -52,63 +59,117 @@ export function SavesHome({ saves, onOpenSave, onBack, onOpenSettings }: SavesHo
       showToast({ tone: 'success', message: 'Save imported' });
       if (json.saveId != null) onOpenSave(Number(json.saveId));
     } catch (e: any) {
-      showToast({
-        tone: 'error',
-        message: e.message || 'Invalid save file',
-      });
+      showToast({ tone: 'error', message: e.message || 'Invalid save file' });
     } finally {
       setImporting(false);
       if (fileRef.current) fileRef.current.value = '';
     }
   };
 
+  const onDrop = (e: React.DragEvent) => {
+    e.preventDefault();
+    setDragging(false);
+    const f = e.dataTransfer.files?.[0];
+    if (f) handleImportFile(f);
+  };
+
+  const visible = React.useMemo(() => {
+    const q = query.trim().toLowerCase();
+    const filtered = q
+      ? saves.filter((s) => `${s.team_name ?? ''} ${s.name} ${s.league_name ?? ''}`.toLowerCase().includes(q))
+      : saves.slice();
+    const sumOf = (s: Save) => summaries?.[String(s.id)] ?? null;
+    filtered.sort((a, b) => {
+      if (sort === 'name') return (a.team_name ?? a.name).localeCompare(b.team_name ?? b.name);
+      if (sort === 'position') {
+        const pa = sumOf(a)?.position ?? 999;
+        const pb = sumOf(b)?.position ?? 999;
+        return pa - pb;
+      }
+      // recent: latest match first, then newest save
+      const ta = a.last_match_at ? Date.parse(a.last_match_at) : 0;
+      const tb = b.last_match_at ? Date.parse(b.last_match_at) : 0;
+      return tb - ta || Date.parse(b.created_at) - Date.parse(a.created_at);
+    });
+    return filtered;
+  }, [saves, query, sort, summaries]);
+
   return (
-    <main className="max-w-6xl mx-auto fmx-gutter py-6 md:py-8 pb-24">
-      <header className="mb-5 md:mb-6 flex items-end justify-between gap-3">
-        <div className="min-w-0">
-          {onBack && (
+    <div className="fmsaves">
+      <div className="stage" aria-hidden />
+      <div className="scr">
+        <div className="sv-top">
+          <div className="min-w-0">
+            {onBack && (
+              <button type="button" onClick={onBack} className="eyebrow" style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0, marginBottom: 6 }}>
+                ← Back
+              </button>
+            )}
+            <div className="ttl">My Saves</div>
+            <div className="sub">{saves.length} {saves.length === 1 ? 'save' : 'saves'} tracked</div>
+          </div>
+          <div style={{ display: 'flex', gap: 8 }}>
+            {onOpenSettings && (
+              <button type="button" className="iconbtn" onClick={onOpenSettings} aria-label="Settings" title="Settings">⚙</button>
+            )}
+            <button type="button" className="iconbtn" onClick={() => setCreating(true)} aria-label="New save" title="New save" style={{ fontSize: 20, lineHeight: 1 }}>+</button>
+          </div>
+        </div>
+
+        {saves.length > 0 && (
+          <div className="search">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="var(--ink-4)" strokeWidth="2"><circle cx="11" cy="11" r="7" /><path d="m21 21-4.3-4.3" /></svg>
+            <input placeholder="Search saves…" value={query} onChange={(e) => setQuery(e.target.value)} />
             <button
               type="button"
-              onClick={onBack}
-              className="text-xs text-[color:var(--ink-2)] hover:text-[color:var(--ink)] mb-3 inline-flex items-center gap-1"
+              className="sortbtn"
+              onClick={() => setSort((s) => SORT_ORDER[(SORT_ORDER.indexOf(s) + 1) % SORT_ORDER.length])}
+              title="Change sort"
             >
-              ← Back
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 6h18M6 12h12M10 18h4" /></svg>
+              {SORT_LABELS[sort]}
             </button>
-          )}
-          <LabelTiny>FM Tracker</LabelTiny>
-          <h1 className="text-xl md:text-2xl font-bold text-[color:var(--ink)]">Your saves</h1>
-          <p className="text-xs md:text-sm text-[color:var(--ink-3)] mt-1">
-            Pick a career to open it.
-          </p>
-        </div>
-        <div className="flex items-center gap-2 shrink-0">
-          {onOpenSettings && (
-            <button
-              type="button"
-              onClick={onOpenSettings}
-              aria-label="Settings"
-              title="Settings"
-              className="w-9 h-9 rounded-md bg-[#0a0a15] border border-[#1f2030] text-[color:var(--ink-2)] hover:text-[color:var(--ink)] hover:border-[#2a2a3a] flex items-center justify-center text-base"
+          </div>
+        )}
+
+        {saves.length === 0 ? (
+          <div className="empty">
+            <EmptyState
+              icon={<span>📁</span>}
+              title="No saves yet"
+              description="Create your first save, or drop a save file to import."
+              cta={
+                <button type="button" onClick={() => setCreating(true)} className="px-4 py-2 rounded-md text-sm text-white font-semibold" style={{ background: 'var(--accent)' }}>
+                  + New save
+                </button>
+              }
+            />
+          </div>
+        ) : (
+          <div className="list rise">
+            {visible.map((s) => (
+              <SaveCard key={s.id} save={s} summary={summaries?.[String(s.id)] ?? null} onOpen={() => onOpenSave(s.id)} />
+            ))}
+            <div
+              className={'dropzone' + (dragging ? ' drag' : '')}
+              onClick={() => fileRef.current?.click()}
+              onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
+              onDragLeave={() => setDragging(false)}
+              onDrop={onDrop}
+              role="button"
+              tabIndex={0}
             >
-              ⚙
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={() => fileRef.current?.click()}
-            disabled={importing}
-            className="px-3 py-2 rounded-md bg-[#0a0a15] border border-[#1f2030] text-sm text-[color:var(--ink-2)] hover:text-[color:var(--ink)] hover:border-[#2a2a3a] font-semibold disabled:opacity-50"
-          >
-            {importing ? 'Importing…' : 'Import'}
-          </button>
-          <button
-            type="button"
-            onClick={() => setCreating(true)}
-            className="px-3 py-2 rounded-md team-bg text-sm text-white font-semibold hover:opacity-90"
-          >
-            + New save
-          </button>
-        </div>
+              <div className="ic">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"><path d="M12 5v14M5 12h14" /></svg>
+              </div>
+              <div>
+                <div className="t">{importing ? 'Importing…' : 'New save · drop a file to import'}</div>
+                <div className="s">Start tracking another club</div>
+              </div>
+            </div>
+          </div>
+        )}
+
         <input
           ref={fileRef}
           type="file"
@@ -119,31 +180,7 @@ export function SavesHome({ saves, onOpenSave, onBack, onOpenSettings }: SavesHo
             if (f) handleImportFile(f);
           }}
         />
-      </header>
-
-      {saves.length === 0 ? (
-        <EmptyState
-          icon={<span>📁</span>}
-          title="No saves yet"
-          description="Create your first save to start tracking matches and players."
-          cta={
-            <button
-              type="button"
-              onClick={() => setCreating(true)}
-              className="px-4 py-2 rounded-md team-bg text-sm text-white font-semibold"
-            >
-              + New save
-            </button>
-          }
-        />
-      ) : (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {saves.map((s) => (
-            <SaveCard key={s.id} save={s} onOpen={() => onOpenSave(s.id)} />
-          ))}
-          <NewSaveTile onClick={() => setCreating(true)} />
-        </div>
-      )}
+      </div>
 
       <ClubFormSheet
         mode="new-save"
@@ -155,80 +192,71 @@ export function SavesHome({ saves, onOpenSave, onBack, onOpenSettings }: SavesHo
           showToast({ tone: 'success', message: 'Save created' });
         }}
       />
-
-    </main>
+    </div>
   );
 }
 
-function NewSaveTile({ onClick }: { onClick: () => void }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="text-left rounded-2xl border-2 border-dashed border-[#1f2030] p-4 hover:border-[#2a2a3a] hover:bg-white/[0.02] transition-colors flex flex-col items-center justify-center gap-2 min-h-[140px] group"
-    >
-      <span className="w-10 h-10 rounded-xl bg-[#0a0a15] border border-[#1f2030] text-[color:var(--ink-2)] group-hover:text-[color:var(--ink)] text-2xl flex items-center justify-center leading-none">
-        +
-      </span>
-      <span className="text-sm font-semibold text-[color:var(--ink-2)] group-hover:text-[color:var(--ink)]">
-        New save
-      </span>
-      <span className="text-[11px] text-[color:var(--ink-3)] text-center">
-        Start a new career
-      </span>
-    </button>
-  );
-}
-
-// `key` appears in the prop type because this project has no @types/react —
-// the compiler's fallback JSX typing doesn't strip React's reserved props.
-function SaveCard({ save, onOpen }: { save: Save; onOpen: () => void; key?: React.Key }) {
-  const theme = getTeamTheme(save.team_color);
+function SaveCard({ save, summary, onOpen }: { save: Save; summary: SaveLandingSummary | null; onOpen: () => void; key?: React.Key }) {
+  const initials = clubInitials(save.team_name ?? save.name);
+  const leagueLine = [save.league_name ?? summary?.league_name, summary?.season_name].filter(Boolean).join(' · ') || save.name;
+  const pos = summary?.position != null ? ordinal(summary.position) : '—';
+  const points = summary?.points != null ? summary.points : '—';
+  const form = summary?.form ?? [];
+  const last = summary?.last_result ?? null;
+  const played = summary?.played ?? 0;
+  const total = summary?.total ?? null;
+  const pct = total && total > 0 ? Math.min(100, Math.round((played / total) * 100)) : null;
 
   return (
-    <button
-      type="button"
-      onClick={onOpen}
-      className="text-left rounded-2xl border p-4 transition-transform hover:scale-[1.01] focus:outline-none"
-      style={{
-        background: `linear-gradient(135deg, ${withAlpha(theme.primary, 0.12)}, rgba(18,18,28,0.9) 65%)`,
-        borderColor: theme.border,
-      }}
-    >
-      <div className="flex items-center gap-3 mb-4">
-        <div
-          className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 border"
-          style={{ background: theme.soft, borderColor: theme.border }}
-        >
-          <div className="w-4 h-4 rounded-full" style={{ background: theme.primary }} />
-        </div>
+    <button type="button" className="bigsave" style={clubColorVars(save.team_color, save.team_color_2)} onClick={onOpen}>
+      <div className="crow">
+        <div className="crest" style={{ width: 54, height: 54 }}>{initials}</div>
         <div className="min-w-0">
-          <p className="text-base font-bold text-[color:var(--ink)] truncate">
-            {save.team_name ?? save.name}
-          </p>
-          <p className="text-[11px] text-[color:var(--ink-3)] truncate">{save.name}</p>
+          <div className="nm">{save.team_name ?? save.name}</div>
+          <div className="lg">{leagueLine}</div>
         </div>
       </div>
-
-      <div className="flex items-center justify-between text-[11px] text-[color:var(--ink-2)]">
-        <span>
-          {save.season_count} {save.season_count === 1 ? 'season' : 'seasons'}
-        </span>
-        {save.last_match_at && (
-          <span className="text-[color:var(--ink-3)]">
-            Last match {formatRelative(save.last_match_at)}
-          </span>
-        )}
+      <div className="statrow">
+        <div className="st"><div className="v">{pos}</div><div className="l">Position</div></div>
+        <div className="st"><div className="v num">{points}</div><div className="l">Points</div></div>
+        <div className="formmini">
+          {form.length > 0
+            ? form.map((r, i) => <i key={i} className={`fm-${r}`}>{r}</i>)
+            : <span className="lg">No matches</span>}
+        </div>
       </div>
-
-      <div
-        className="mt-3 pt-3 border-t flex items-center justify-end gap-1 text-xs font-semibold"
-        style={{ borderColor: withAlpha(theme.primary, 0.15), color: theme.primary }}
-      >
-        Open dashboard →
-      </div>
+      {last && (
+        <div className="lastline">
+          Last <span className="sc">{last.goals_for}–{last.goals_against}</span>
+          {last.result === 'W' ? ' Won' : last.result === 'L' ? ' Lost' : ' Drew'} {last.venue === 'home' ? 'vs' : '@'} {last.opponent}
+        </div>
+      )}
+      {pct != null ? (
+        <>
+          <div className="prog"><b style={{ width: `${pct}%` }} /></div>
+          <div className="progl"><span>{played} of {total} played</span><span>{Math.max(0, (total as number) - played)} to go</span></div>
+        </>
+      ) : (
+        <div className="progl" style={{ marginTop: 13 }}>
+          <span>{save.season_count} {save.season_count === 1 ? 'season' : 'seasons'}</span>
+          {save.last_match_at && <span>Last match {formatRelative(save.last_match_at)}</span>}
+        </div>
+      )}
     </button>
   );
+}
+
+function ordinal(n: number): string {
+  const s = ['th', 'st', 'nd', 'rd'];
+  const v = n % 100;
+  return n + (s[(v - 20) % 10] || s[v] || s[0]);
+}
+
+function clubInitials(name: string): string {
+  if (!name) return '?';
+  const words = name.split(/\s+/).filter(Boolean);
+  if (words.length === 1) return words[0].slice(0, 4).toUpperCase();
+  return words.map((w) => w[0]).join('').slice(0, 4).toUpperCase();
 }
 
 function formatRelative(iso: string): string {
