@@ -5,22 +5,13 @@ import {
   SheetDescription,
   SheetCloseButton,
 } from '@/src/components/ui/Sheet';
-import { KpiTile } from '@/src/components/ui/KpiTile';
-import { LabelTiny } from '@/src/components/ui/LabelTiny';
-import { Chip } from '@/src/components/ui/Chip';
 import { useFetch } from '../hooks/useFetch';
+import '../styles/sheets.css';
 
 /* ──────────────────────────────────────────────────────────────────────────
-   CompareSeasonsSheet — pick 2+ seasons, see them side-by-side.
-
-   Step 1: chip-style multi-select over the save's seasons. The currently
-   selected list is rendered with the season's team color when known.
-   Step 2: render a per-season column with record / stats / top players /
-   trophies, with the best value in each row highlighted so the user
-   reads the comparison at a glance.
-
-   Sources from /api/seasons/compare?ids=… which already exists and
-   returns everything we need pre-aggregated.
+   CompareSeasonsSheet — pick 2+ seasons, compare side-by-side, in the
+   Broadcast grid: a chip multi-select over a per-metric grid with the best
+   value in each row highlighted. Same /api/seasons/compare fetch + props.
    ────────────────────────────────────────────────────────────────────── */
 
 type SeasonOption = {
@@ -74,25 +65,15 @@ export function CompareSeasonsSheet({
 }: CompareSeasonsSheetProps) {
   const [selectedIds, setSelectedIds] = React.useState<number[]>([]);
 
-  // Pre-select the active season the first time the sheet opens so the user
-  // only has to pick one more chip to land in the comparison view.
   React.useEffect(() => {
-    if (open) {
-      setSelectedIds(defaultSelectedId ? [defaultSelectedId] : []);
-    }
+    if (open) setSelectedIds(defaultSelectedId ? [defaultSelectedId] : []);
   }, [open, defaultSelectedId]);
 
-  const url =
-    selectedIds.length >= 2
-      ? `/api/seasons/compare?ids=${selectedIds.join(',')}`
-      : null;
+  const url = selectedIds.length >= 2 ? `/api/seasons/compare?ids=${selectedIds.join(',')}` : null;
   const { data, loading } = useFetch<CompareResponse>(url);
 
-  const toggle = (id: number) => {
-    setSelectedIds((prev) =>
-      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
-    );
-  };
+  const toggle = (id: number) =>
+    setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
 
   return (
     <Sheet
@@ -102,97 +83,45 @@ export function CompareSeasonsSheet({
       ariaLabel="Compare seasons"
       header={
         <>
-          <div className="min-w-0">
-            <SheetTitle>Compare seasons</SheetTitle>
-            <SheetDescription>
-              {selectedIds.length < 2
-                ? 'Pick at least two seasons to see them side-by-side.'
-                : `${selectedIds.length} seasons selected`}
-            </SheetDescription>
+          <div className="bc-head">
+            <div className="min-w-0">
+              <SheetTitle className="bc-title">Compare seasons</SheetTitle>
+              <SheetDescription className="bc-desc">
+                {selectedIds.length < 2 ? 'Pick 2+ seasons' : `${selectedIds.length} selected`}
+              </SheetDescription>
+            </div>
           </div>
-          <SheetCloseButton>✕</SheetCloseButton>
+          <SheetCloseButton><span className="bc-x" aria-hidden>✕</span></SheetCloseButton>
         </>
       }
     >
-      <div className="p-4 space-y-4">
-        <SeasonPicker
-          seasons={seasons}
-          selectedIds={selectedIds}
-          onToggle={toggle}
-          onClear={() => setSelectedIds([])}
-        />
+      <div className="bcast">
+        <div className="grp">
+          <div className="lab">Seasons{selectedIds.length > 0 && (
+            <button type="button" className="r" style={{ background: 'none', border: 'none', cursor: 'pointer' }} onClick={() => setSelectedIds([])}>Clear</button>
+          )}</div>
+          <div className="chip-row">
+            {seasons.map((s) => (
+              <button key={s.id} type="button" className={'chip' + (selectedIds.includes(s.id) ? ' on' : '')} onClick={() => toggle(s.id)}>
+                {s.name}
+              </button>
+            ))}
+          </div>
+        </div>
 
-        {selectedIds.length < 2 && (
-          <KpiTile>
-            <p className="text-xs text-[color:var(--ink-3)] text-center py-3">
-              Tap two or more seasons above to compare them.
-            </p>
-          </KpiTile>
-        )}
-
-        {selectedIds.length >= 2 && loading && !data && (
-          <KpiTile>
-            <p className="text-xs text-[color:var(--ink-3)] text-center py-3 animate-pulse">
-              Crunching the numbers…
-            </p>
-          </KpiTile>
-        )}
-
-        {data && data.seasons.length >= 2 && (
+        {selectedIds.length < 2 ? (
+          <div className="hint" style={{ textAlign: 'center', padding: 16 }}>Tap two or more seasons above to compare them.</div>
+        ) : loading && !data ? (
+          <div className="hint" style={{ textAlign: 'center', padding: 16 }}>Crunching the numbers…</div>
+        ) : data && data.seasons.length >= 2 ? (
           <ComparisonGrid seasons={data.seasons} />
-        )}
+        ) : null}
       </div>
     </Sheet>
   );
 }
 
-/* ─── Season picker ───────────────────────────────────────────────────── */
-
-function SeasonPicker({
-  seasons,
-  selectedIds,
-  onToggle,
-  onClear,
-}: {
-  seasons: SeasonOption[];
-  selectedIds: number[];
-  onToggle: (id: number) => void;
-  onClear: () => void;
-}) {
-  return (
-    <div>
-      <div className="flex items-baseline justify-between mb-2">
-        <LabelTiny>Seasons</LabelTiny>
-        {selectedIds.length > 0 && (
-          <button
-            type="button"
-            onClick={onClear}
-            className="text-[10px] uppercase tracking-widest font-semibold text-[color:var(--ink-2)] hover:text-[color:var(--ink)]"
-          >
-            Clear
-          </button>
-        )}
-      </div>
-      <div className="flex flex-wrap gap-1.5">
-        {seasons.map((s) => (
-          <Chip
-            key={s.id}
-            active={selectedIds.includes(s.id)}
-            onClick={() => onToggle(s.id)}
-          >
-            {s.name}
-          </Chip>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-/* ─── Comparison grid ─────────────────────────────────────────────────── */
-
 function ComparisonGrid({ seasons }: { seasons: ComparedSeason[] }) {
-  // Bests across the selected seasons — used to highlight the winner in each
-  // row. We collect on a single pass to keep the render below readable.
   const bests = React.useMemo(() => collectBests(seasons), [seasons]);
 
   const rows: ComparisonRow[] = [
@@ -207,167 +136,51 @@ function ComparisonGrid({ seasons }: { seasons: ComparedSeason[] }) {
     { label: 'Shot accuracy', accessor: (s) => s.stats.shotAccuracy, format: fmtPct, prefer: 'high' },
     { label: 'Avg pass %', accessor: (s) => s.stats.avgPassAccuracy, format: fmtPct, prefer: 'high' },
   ];
+  const hasTrophies = seasons.some((s) => s.trophies && s.trophies.some((t) => t.result === 'winner' || t.result === 'position-1'));
 
   return (
-    <div className="space-y-3">
-      <div
-        className="grid gap-2"
-        style={{
-          gridTemplateColumns: `120px repeat(${seasons.length}, minmax(0, 1fr))`,
-        }}
-      >
-        {/* Header row */}
-        <div />
-        {seasons.map((s) => (
-          <SeasonHeader key={s.id} season={s} />
-        ))}
-
-        {/* Data rows */}
-        {rows.map((row) => (
-          <React.Fragment key={row.label}>
-            <div className="text-[10px] uppercase tracking-widest text-[color:var(--ink-3)] self-center">
-              {row.label}
-            </div>
-            {seasons.map((s) => {
-              const value = row.accessor(s);
-              const isBest =
-                row.prefer !== 'none' &&
-                typeof value === 'number' &&
-                bests[row.label] === value &&
-                seasons.length > 1;
-              return (
-                <Cell key={s.id} value={row.format(value)} highlight={isBest} />
-              );
-            })}
-          </React.Fragment>
-        ))}
-      </div>
-
-      {/* Top performers row */}
-      <div
-        className="grid gap-2"
-        style={{
-          gridTemplateColumns: `120px repeat(${seasons.length}, minmax(0, 1fr))`,
-        }}
-      >
-        <div className="text-[10px] uppercase tracking-widest text-[color:var(--ink-3)] self-center">
-          Top scorer
+    <div className="cmp" style={{ gridTemplateColumns: `96px repeat(${seasons.length}, minmax(0, 1fr))` }}>
+      <div />
+      {seasons.map((s) => (
+        <div className="ch" key={s.id} style={s.teamColor ? { background: `${s.teamColor}1f`, borderColor: `${s.teamColor}66` } : undefined}>
+          <div className="cn">{s.name}</div>
+          {s.teamName && <div className="ct">{s.teamName}</div>}
         </div>
-        {seasons.map((s) => (
-          <TopPlayerCell
-            key={s.id}
-            name={s.topScorer?.name ?? null}
-            value={s.topScorer ? `${s.topScorer.goals}G` : '—'}
-          />
-        ))}
+      ))}
 
-        <div className="text-[10px] uppercase tracking-widest text-[color:var(--ink-3)] self-center">
-          Top assister
-        </div>
-        {seasons.map((s) => (
-          <TopPlayerCell
-            key={s.id}
-            name={s.topAssister?.name ?? null}
-            value={s.topAssister ? `${s.topAssister.assists}A` : '—'}
-          />
-        ))}
-      </div>
+      {rows.map((row) => (
+        <React.Fragment key={row.label}>
+          <div className="rl">{row.label}</div>
+          {seasons.map((s) => {
+            const value = row.accessor(s);
+            const isBest = row.prefer !== 'none' && typeof value === 'number' && bests[row.label] === value && seasons.length > 1;
+            return <div key={s.id} className={'cc' + (isBest ? ' best' : '')}>{row.format(value)}</div>;
+          })}
+        </React.Fragment>
+      ))}
 
-      {/* Trophies row */}
-      {seasons.some((s) => s.trophies && s.trophies.length > 0) && (
-        <div
-          className="grid gap-2"
-          style={{
-            gridTemplateColumns: `120px repeat(${seasons.length}, minmax(0, 1fr))`,
-          }}
-        >
-          <div className="text-[10px] uppercase tracking-widest text-[color:var(--ink-3)] self-center">
-            Trophies
-          </div>
-          {seasons.map((s) => (
-            <TrophiesCell key={s.id} trophies={s.trophies ?? []} />
-          ))}
-        </div>
+      <div className="rl">Top scorer</div>
+      {seasons.map((s) => (
+        <div className="cc" key={s.id}>{s.topScorer ? `${s.topScorer.name} ${s.topScorer.goals}G` : '—'}</div>
+      ))}
+
+      <div className="rl">Top assister</div>
+      {seasons.map((s) => (
+        <div className="cc" key={s.id}>{s.topAssister ? `${s.topAssister.name} ${s.topAssister.assists}A` : '—'}</div>
+      ))}
+
+      {hasTrophies && (
+        <>
+          <div className="rl">Trophies</div>
+          {seasons.map((s) => {
+            const wins = (s.trophies ?? []).filter((t) => t.result === 'winner' || t.result === 'position-1');
+            return <div key={s.id} className="cc">{wins.length ? `🏆 ${wins.length}` : '—'}</div>;
+          })}
+        </>
       )}
     </div>
   );
 }
-
-function SeasonHeader({ season }: { season: ComparedSeason; key?: React.Key }) {
-  return (
-    <div
-      className="rounded-md px-2 py-2 text-center border"
-      style={{
-        background: season.teamColor ? `${season.teamColor}1a` : 'rgba(255,255,255,0.04)',
-        borderColor: season.teamColor ? `${season.teamColor}55` : '#1f2030',
-      }}
-    >
-      <p className="text-[11px] font-bold text-[color:var(--ink)] truncate">{season.name}</p>
-      {season.teamName && (
-        <p className="text-[9px] text-[color:var(--ink-2)] truncate">{season.teamName}</p>
-      )}
-    </div>
-  );
-}
-
-function Cell({ value, highlight }: { value: string; highlight: boolean; key?: React.Key }) {
-  return (
-    <div
-      className={
-        'rounded-md px-2 py-1.5 text-center text-sm font-semibold tabular-nums ' +
-        (highlight
-          ? 'team-bg-soft team-text border team-border'
-          : 'bg-[#0a0a15] text-[color:var(--ink)] border border-[#1f2030]')
-      }
-    >
-      {value}
-    </div>
-  );
-}
-
-function TopPlayerCell({
-  name,
-  value,
-}: {
-  name: string | null;
-  value: string;
-  key?: React.Key;
-}) {
-  return (
-    <div className="rounded-md px-2 py-1.5 bg-[#0a0a15] border border-[#1f2030] text-center min-w-0">
-      <p className="text-xs text-[color:var(--ink)] truncate font-semibold">{name ?? '—'}</p>
-      <p className="text-[10px] team-text tabular-nums">{value}</p>
-    </div>
-  );
-}
-
-function TrophiesCell({
-  trophies,
-}: {
-  trophies: Array<{ competition: string; result: string }>;
-  key?: React.Key;
-}) {
-  const wins = trophies.filter(
-    (t) => t.result === 'winner' || t.result === 'position-1',
-  );
-  if (wins.length === 0) {
-    return (
-      <div className="rounded-md px-2 py-1.5 bg-[#0a0a15] border border-[#1f2030] text-center text-[11px] text-[color:var(--ink-3)]">
-        —
-      </div>
-    );
-  }
-  return (
-    <div className="rounded-md px-2 py-1.5 bg-[#0a0a15] border border-[#1f2030] text-center">
-      <p className="text-xs team-text font-semibold leading-tight">🏆 {wins.length}</p>
-      <p className="text-[9px] text-[color:var(--ink-2)] truncate leading-tight">
-        {wins.map((w) => w.competition).join(' · ')}
-      </p>
-    </div>
-  );
-}
-
-/* ─── Helpers ─────────────────────────────────────────────────────────── */
 
 type ComparisonRow = {
   label: string;
@@ -396,12 +209,6 @@ function collectBests(seasons: ComparedSeason[]): Record<string, number> {
   return out;
 }
 
-function fmtInt(v: string | number): string {
-  return String(v);
-}
-function fmtStr(v: string | number): string {
-  return String(v);
-}
-function fmtPct(v: string | number): string {
-  return typeof v === 'number' ? `${v.toFixed(1)}%` : `${v}%`;
-}
+function fmtInt(v: string | number): string { return String(v); }
+function fmtStr(v: string | number): string { return String(v); }
+function fmtPct(v: string | number): string { return typeof v === 'number' ? `${v.toFixed(1)}%` : `${v}%`; }
