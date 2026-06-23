@@ -2,6 +2,7 @@ import * as React from 'react';
 import { KpiTile } from '@/src/components/ui/KpiTile';
 import { EmptyState } from '@/src/components/ui/EmptyState';
 import { clubAccent } from '@/src/v2/lib/clubColor';
+import { useToast } from '../hooks/ToastProvider';
 
 /* ──────────────────────────────────────────────────────────────────────────
    MatchesList — every match of the active season, grouped by month and
@@ -33,6 +34,9 @@ export type MatchesListProps = {
   onAddManually?: () => void;
   /** Active season id — drives the "Download CSV" link. Hidden when null. */
   seasonId?: number | null;
+  /** Called after matches are bulk-deleted (or a delete is undone) so the
+   *  parent can refetch the season payload. */
+  onMatchesChanged?: () => void;
 };
 
 type Result = 'W' | 'D' | 'L';
@@ -44,14 +48,84 @@ function resultColor(r: Result): string {
   return r === 'W' ? 'var(--pos)' : r === 'L' ? 'var(--neg)' : 'var(--ink-2)';
 }
 
+type Snapshot = { match: unknown; playerStats: unknown; goalEvents: unknown };
+
 export function MatchesList({
   matches,
   onSelect,
   onUpload,
   onAddManually,
   seasonId,
+  onMatchesChanged,
 }: MatchesListProps) {
   const [filter, setFilter] = React.useState<string>('All');
+  const { showToast } = useToast();
+  // Selection / bulk-delete state.
+  const [selecting, setSelecting] = React.useState(false);
+  const [selected, setSelected] = React.useState<Set<number>>(() => new Set());
+  const [deleting, setDeleting] = React.useState(false);
+
+  const exitSelect = React.useCallback(() => {
+    setSelecting(false);
+    setSelected(new Set());
+  }, []);
+
+  const toggleSelect = React.useCallback((id: number) => {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }, []);
+
+  const restoreSnapshots = React.useCallback(
+    async (snapshots: Snapshot[]) => {
+      for (const s of snapshots) {
+        try {
+          await fetch('/api/matches/restore', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(s),
+          });
+        } catch {
+          /* best-effort restore */
+        }
+      }
+      onMatchesChanged?.();
+      showToast({ tone: 'success', message: 'Matches restored' });
+    },
+    [onMatchesChanged, showToast],
+  );
+
+  const runDelete = React.useCallback(async () => {
+    const ids = Array.from(selected);
+    if (ids.length === 0) return;
+    setDeleting(true);
+    const snapshots: Snapshot[] = [];
+    try {
+      for (const id of ids) {
+        const res = await fetch(`/api/matches/${id}`, { method: 'DELETE' });
+        const j = await res.json().catch(() => ({}));
+        if (res.ok && j.deletedMatch) {
+          snapshots.push({ match: j.deletedMatch, playerStats: j.deletedPlayerStats, goalEvents: j.deletedGoalEvents });
+        }
+      }
+      onMatchesChanged?.();
+      const n = snapshots.length;
+      showToast({
+        tone: 'success',
+        message: `Deleted ${n} match${n === 1 ? '' : 'es'}`,
+        durationMs: 8000,
+        action: snapshots.length > 0 ? { label: 'Undo', onClick: () => restoreSnapshots(snapshots) } : undefined,
+      });
+    } catch (e: any) {
+      showToast({ tone: 'error', message: e.message || 'Delete failed' });
+    } finally {
+      setDeleting(false);
+      exitSelect();
+    }
+  }, [selected, onMatchesChanged, showToast, restoreSnapshots, exitSelect]);
 
   const competitions = React.useMemo(() => {
     const seen = new Set<string>();
@@ -103,7 +177,37 @@ export function MatchesList({
 
   return (
     <div className="max-w-6xl mx-auto fmx-gutter py-4 md:py-6 relative" style={{ fontFamily: 'var(--font-sans)' }}>
-      <FabStack onUpload={onUpload} onAddManually={onAddManually} />
+      {!selecting && <FabStack onUpload={onUpload} onAddManually={onAddManually} />}
+      {selecting && (
+        <div className="fixed bottom-24 md:bottom-6 left-1/2 -translate-x-1/2 z-40 w-[calc(100%-2rem)] max-w-md">
+          <div
+            className="flex items-center gap-3 px-4 py-3 rounded-2xl border shadow-lg shadow-black/40 backdrop-blur"
+            style={{ background: 'color-mix(in srgb, var(--surface) 92%, transparent)', borderColor: 'var(--line)' }}
+          >
+            <span className="text-sm font-semibold" style={{ color: 'var(--ink)' }}>
+              {selected.size} selected
+            </span>
+            <div className="flex-1" />
+            <button
+              type="button"
+              onClick={exitSelect}
+              className="text-[13px] font-semibold px-3 py-1.5 rounded-lg border"
+              style={{ color: 'var(--ink-2)', borderColor: 'var(--line)' }}
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={runDelete}
+              disabled={selected.size === 0 || deleting}
+              className="text-[13px] font-bold px-3.5 py-1.5 rounded-lg text-white disabled:opacity-50"
+              style={{ background: 'var(--neg)' }}
+            >
+              {deleting ? 'Deleting…' : `Delete ${selected.size || ''}`.trim()}
+            </button>
+          </div>
+        </div>
+      )}
       <div className="flex items-center justify-between gap-3 pb-3">
         {competitions.length > 2 ? (
           <div className="flex-1 flex items-center gap-2 overflow-x-auto -ml-4 pl-4 pr-1 md:ml-0 md:pl-0 md:pr-0" style={{ scrollbarWidth: 'none' }}>
@@ -116,16 +220,30 @@ export function MatchesList({
         ) : (
           <div className="flex-1" />
         )}
-        {seasonId != null && (
-          <a
-            href={`/api/seasons/${seasonId}/export.csv`}
-            title="Download every match in this season as CSV"
-            className="shrink-0 text-[10px] uppercase tracking-widest font-semibold rounded px-2 py-1 border"
-            style={{ color: 'var(--ink-3)', borderColor: 'var(--line)' }}
+        <div className="shrink-0 flex items-center gap-2">
+          {seasonId != null && !selecting && (
+            <a
+              href={`/api/seasons/${seasonId}/export.csv`}
+              title="Download every match in this season as CSV"
+              className="text-[10px] uppercase tracking-widest font-semibold rounded px-2 py-1 border"
+              style={{ color: 'var(--ink-3)', borderColor: 'var(--line)' }}
+            >
+              ⬇ CSV
+            </a>
+          )}
+          <button
+            type="button"
+            onClick={selecting ? exitSelect : () => setSelecting(true)}
+            className="text-[10px] uppercase tracking-widest font-semibold rounded px-2 py-1 border"
+            style={
+              selecting
+                ? { color: 'var(--ink)', borderColor: 'var(--line)', background: 'var(--surface-2)' }
+                : { color: 'var(--ink-3)', borderColor: 'var(--line)' }
+            }
           >
-            ⬇ CSV
-          </a>
-        )}
+            {selecting ? 'Cancel' : 'Select'}
+          </button>
+        </div>
       </div>
 
       {/* key={filter} remounts the list so the sweep replays on filter change. */}
@@ -139,7 +257,9 @@ export function MatchesList({
                   key={m.id}
                   match={m}
                   index={orderIndex.get(m.id) ?? 0}
-                  onSelect={() => onSelect(m.id)}
+                  selecting={selecting}
+                  checked={selected.has(m.id)}
+                  onSelect={() => (selecting ? toggleSelect(m.id) : onSelect(m.id))}
                 />
               ))}
             </div>
@@ -241,10 +361,14 @@ function dotColors(r: Result): { bg: string; fg: string } {
 function ResultRow({
   match,
   index,
+  selecting,
+  checked,
   onSelect,
 }: {
   match: MatchRow;
   index: number;
+  selecting: boolean;
+  checked: boolean;
   onSelect: () => void;
   key?: React.Key;
 }) {
@@ -256,10 +380,11 @@ function ResultRow({
     <button
       type="button"
       onClick={onSelect}
+      aria-pressed={selecting ? checked : undefined}
       className="fmx-arow fmx-press relative w-full text-left rounded-2xl border flex items-center gap-3 overflow-hidden"
       style={{
-        background: 'var(--surface)',
-        borderColor: 'var(--line-soft)',
+        background: checked ? 'var(--surface-2)' : 'var(--surface)',
+        borderColor: checked ? 'var(--neg)' : 'var(--line-soft)',
         padding: '12px 14px',
         // Cap the cascade so long seasons still settle promptly.
         ['--i' as never]: Math.min(index, 16),
@@ -269,6 +394,26 @@ function ResultRow({
     >
       {/* Result-colour strip down the left edge. */}
       <span aria-hidden className="absolute left-0 top-0 bottom-0" style={{ width: 3, background: rc }} />
+      {/* Selection checkbox — only in select mode. */}
+      {selecting && (
+        <span
+          aria-hidden
+          className="shrink-0 grid place-items-center"
+          style={{
+            width: 20,
+            height: 20,
+            borderRadius: 6,
+            marginLeft: 4,
+            border: `2px solid ${checked ? 'var(--neg)' : 'var(--line)'}`,
+            background: checked ? 'var(--neg)' : 'transparent',
+            color: '#fff',
+            fontSize: 12,
+            fontWeight: 800,
+          }}
+        >
+          {checked ? '✓' : ''}
+        </span>
+      )}
       {/* Opponent initials badge (margin clears the strip). */}
       <span
         aria-hidden
