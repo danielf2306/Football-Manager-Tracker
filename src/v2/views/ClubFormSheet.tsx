@@ -1,25 +1,15 @@
 import * as React from 'react';
-import {
-  Sheet,
-  SheetTitle,
-  SheetDescription,
-  SheetCloseButton,
-} from '@/src/components/ui/Sheet';
-import { LabelTiny } from '@/src/components/ui/LabelTiny';
+import { Sheet } from '@/src/components/ui/Sheet';
+import { readableForeground } from '@/src/lib/theme';
+import '../styles/sheets.css';
 
 /* ──────────────────────────────────────────────────────────────────────────
-   ClubFormSheet — the form behind both "New save" (#7) and
-   "Switch club" inside a save. One small sheet, parametrised by mode:
+   ClubFormSheet — "New save" and "Switch club", in the HERO direction.
 
-   - mode="new-save": collects save name + team name + colour, calls
-     POST /api/saves (to create the save row) then POST /api/saves/:id/
-     switch-club (to set the active tenure on the new save).
-   - mode="switch-club": collects only team name + colour and calls
-     POST /api/saves/:id/switch-club on the supplied save.
-
-   On success we surface the new save id (for the create flow) or fire
-   onUpdated (for the switch flow); SaveScope / SavesHome handle the
-   navigation + cache invalidation.
+   The live club identity leads: a large crest + top-scorer medallion that
+   render from the two colour rails, with clean underline fields. Same
+   discriminated-union props and the same two POSTs (/api/saves →
+   /api/saves/:id/switch-club). Logic, state and callbacks are unchanged.
    ────────────────────────────────────────────────────────────────────── */
 
 export type ClubFormSheetProps =
@@ -64,6 +54,9 @@ const PRESET_COLORS = [
   '#ec4899', // pink
   '#0f172a', // slate
 ];
+
+const eqColor = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+const isLight = (c: string) => readableForeground(c) === '#0a0a15';
 
 export function ClubFormSheet(props: ClubFormSheetProps) {
   const { mode, open, onClose } = props;
@@ -154,15 +147,13 @@ export function ClubFormSheet(props: ClubFormSheetProps) {
   };
 
   const heading = mode === 'new-save' ? 'New save' : 'Switch club';
-  const sub =
-    mode === 'new-save'
-      ? 'Give it a name and pick the club you are managing.'
-      : 'Move on to a new club — the previous tenure is kept for records.';
   const submitLabel = saving
     ? 'Saving…'
     : mode === 'new-save'
       ? 'Create save'
       : 'Switch club';
+
+  const initials = clubInitials(teamName);
 
   return (
     <Sheet
@@ -170,164 +161,107 @@ export function ClubFormSheet(props: ClubFormSheetProps) {
       onClose={onClose}
       desktopWidth={460}
       ariaLabel={heading}
-      header={
-        <>
-          <div className="min-w-0">
-            <SheetTitle>{heading}</SheetTitle>
-            <SheetDescription>{sub}</SheetDescription>
-          </div>
-          <SheetCloseButton>✕</SheetCloseButton>
-        </>
-      }
-    >
-      <form
-        className="p-4 space-y-4"
-        onSubmit={(e) => {
-          e.preventDefault();
-          handleSubmit();
-        }}
-      >
-        {mode === 'new-save' && (
-          <Field label="Save name">
-            <input
-              type="text"
-              value={saveName}
-              onChange={(e) => setSaveName(e.target.value)}
-              placeholder="e.g. Career 3, Leicester revival"
-              className="w-full bg-[#0a0a15] border border-[#1f2030] rounded-md px-3 py-2 text-sm text-[color:var(--ink)] focus:outline-none focus:border-[#2a2a3a]"
-              autoFocus
-            />
-          </Field>
-        )}
-
-        <Field label="Club name">
-          <input
-            type="text"
-            value={teamName}
-            onChange={(e) => setTeamName(e.target.value)}
-            placeholder="e.g. Leicester City"
-            className="w-full bg-[#0a0a15] border border-[#1f2030] rounded-md px-3 py-2 text-sm text-[color:var(--ink)] focus:outline-none focus:border-[#2a2a3a]"
-            autoFocus={mode === 'switch-club'}
-          />
-        </Field>
-
-        <Field label="Club colour">
-          <div className="flex items-center gap-2 flex-wrap">
-            {PRESET_COLORS.map((c) => (
-              <ColorSwatch
-                key={c}
-                color={c}
-                active={c.toLowerCase() === teamColor.toLowerCase()}
-                onClick={() => setTeamColor(c)}
-              />
-            ))}
-            <label className="ml-1 flex items-center gap-1.5 text-[11px] text-[color:var(--ink-2)] cursor-pointer">
-              <input
-                type="color"
-                value={teamColor.startsWith('#') ? teamColor : `#${teamColor}`}
-                onChange={(e) => setTeamColor(e.target.value)}
-                className="w-7 h-7 rounded-md border border-[#1f2030] bg-transparent cursor-pointer"
-              />
-              custom
-            </label>
-          </div>
-        </Field>
-
-        <Field label="Secondary colour · top-scorer medallion">
-          <div className="flex items-center gap-3">
-            <div className="flex items-center gap-2 flex-wrap flex-1">
-              {SECONDARY_PRESETS.map((c) => (
-                <ColorSwatch
-                  key={c}
-                  color={c}
-                  active={c.toLowerCase() === teamColor2.toLowerCase()}
-                  onClick={() => setTeamColor2(c)}
-                />
-              ))}
-              <label className="ml-1 flex items-center gap-1.5 text-[11px] text-[color:var(--ink-2)] cursor-pointer">
-                <input
-                  type="color"
-                  value={teamColor2.startsWith('#') ? teamColor2 : `#${teamColor2}`}
-                  onChange={(e) => setTeamColor2(e.target.value)}
-                  className="w-7 h-7 rounded-md border border-[#1f2030] bg-transparent cursor-pointer"
-                />
-                custom
-              </label>
-            </div>
-            {/* Live medallion preview (dark bg → secondary colour) */}
-            <div
-              aria-hidden
-              className="w-10 h-10 rounded-xl grid place-items-center font-extrabold text-[15px] shrink-0"
-              style={{
-                background: `linear-gradient(150deg, ${teamColor2}, color-mix(in srgb, ${teamColor2} 70%, #000))`,
-                color: '#0a0e14',
-              }}
-            >
-              ★
-            </div>
-          </div>
-        </Field>
-
-        {error && (
-          <p className="text-xs text-[color:var(--neg)] bg-rose-500/10 border border-rose-500/30 rounded-md px-3 py-2">
-            {error}
-          </p>
-        )}
-
-        <div className="flex gap-2 pt-1">
-          <button
-            type="button"
-            onClick={onClose}
-            className="flex-1 px-3 py-2.5 rounded-md bg-[#0a0a15] border border-[#1f2030] text-sm text-[color:var(--ink-2)] hover:text-[color:var(--ink)] hover:border-[#2a2a3a]"
-          >
+      footer={
+        <div className="bcast" style={{ padding: 0, flexDirection: 'row', gap: 10, ['--club' as any]: teamColor }}>
+          <button type="button" className="btn btn-ghost" onClick={onClose} disabled={saving} style={{ flex: 1 }}>
             Cancel
           </button>
-          <button
-            type="submit"
-            disabled={!canSubmit}
-            className="flex-1 px-3 py-2.5 rounded-md text-sm text-[color:var(--ink)] font-semibold disabled:opacity-50 disabled:cursor-not-allowed"
-            style={{ background: teamColor }}
-          >
+          <button type="button" className="btn btn-club" onClick={handleSubmit} disabled={!canSubmit} style={{ flex: 1.5 }}>
             {submitLabel}
           </button>
         </div>
+      }
+    >
+      <form
+        className="bcast"
+        style={{ position: 'relative', ['--club' as any]: teamColor, ['--club2' as any]: teamColor2 }}
+        onSubmit={(e) => { e.preventDefault(); handleSubmit(); }}
+      >
+        <div className="club-glow" aria-hidden />
+        <div style={{ display: 'flex', justifyContent: 'flex-end', position: 'relative', zIndex: 1 }}>
+          <button type="button" className="bc-x" onClick={onClose} aria-label="Close">✕</button>
+        </div>
+
+        <div className="hero">
+          <div className="crest-lg">{initials}<span className="medal" aria-hidden>★</span></div>
+          <div className="htitle">{teamName.trim() || 'New club'}</div>
+          <div className={'hsub' + (mode === 'new-save' ? ' neutral' : '')}>
+            {mode === 'new-save' ? 'New Save' : 'Switch Club'}
+          </div>
+        </div>
+
+        {mode === 'new-save' && (
+          <label className="uline">
+            <span className="ul">Save name</span>
+            <input className="lf" value={saveName} onChange={(e) => setSaveName(e.target.value)} placeholder="e.g. Leicester revival" autoFocus />
+          </label>
+        )}
+
+        <label className="uline">
+          <span className="ul">Club name</span>
+          <input className="lf" value={teamName} onChange={(e) => setTeamName(e.target.value)} placeholder="e.g. Leicester City" autoFocus={mode === 'switch-club'} />
+        </label>
+
+        <div className="uline">
+          <span className="ul">Club colour</span>
+          <div className="rail">
+            {PRESET_COLORS.map((c) => (
+              <Swatch key={c} color={c} active={eqColor(c, teamColor)} onClick={() => setTeamColor(c)} />
+            ))}
+            <CustomSwatch value={teamColor} onChange={setTeamColor} />
+          </div>
+        </div>
+
+        <div className="uline">
+          <span className="ul">Top-scorer medallion</span>
+          <div className="rail">
+            {SECONDARY_PRESETS.map((c) => (
+              <Swatch key={c} color={c} active={eqColor(c, teamColor2)} onClick={() => setTeamColor2(c)} />
+            ))}
+            <CustomSwatch value={teamColor2} onChange={setTeamColor2} />
+          </div>
+        </div>
+
+        {mode === 'switch-club' && (
+          <div className="hint" style={{ textAlign: 'center', padding: '0 8px' }}>
+            Your time at the previous club stays in the records.
+          </div>
+        )}
+
+        {error && (
+          <div className="note err"><span className="i">✕</span><span>{error}</span></div>
+        )}
       </form>
     </Sheet>
   );
 }
 
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <label className="block">
-      <span className="text-[10px] uppercase tracking-widest text-[color:var(--ink-3)] font-semibold">
-        {label}
-      </span>
-      <div className="mt-1">{children}</div>
-    </label>
-  );
-}
-
-function ColorSwatch({
-  color,
-  active,
-  onClick,
-}: {
-  color: string;
-  active: boolean;
-  onClick: () => void;
-  key?: React.Key;
-}) {
+function Swatch({ color, active, onClick }: { color: string; active: boolean; onClick: () => void; key?: React.Key }) {
   return (
     <button
       type="button"
       onClick={onClick}
-      aria-label={`Use ${color} as the club colour`}
+      aria-label={`Use ${color}`}
       aria-pressed={active}
-      className={
-        'w-7 h-7 rounded-md border-2 transition-transform ' +
-        (active ? 'scale-110 border-white' : 'border-transparent hover:scale-105')
-      }
+      className={'sw' + (active ? ' on' : '') + (isLight(color) ? ' light' : '')}
       style={{ background: color }}
     />
   );
+}
+
+function CustomSwatch({ value, onChange }: { value: string; onChange: (c: string) => void }) {
+  return (
+    <label className="sw custom" aria-label="Custom colour">
+      +
+      <input type="color" value={value.startsWith('#') ? value : `#${value}`} onChange={(e) => onChange(e.target.value)} />
+    </label>
+  );
+}
+
+function clubInitials(name: string): string {
+  const n = name.trim();
+  if (!n) return '?';
+  const words = n.split(/\s+/).filter(Boolean);
+  if (words.length === 1) return words[0].slice(0, 3).toUpperCase();
+  return words.map((w) => w[0]).join('').slice(0, 3).toUpperCase();
 }
