@@ -434,7 +434,7 @@ function ActionRow({
     <button
       type="button"
       onClick={onClick}
-      className="w-full text-left flex items-center gap-3 px-3 py-3 rounded-lg bg-[#0a0a15] border border-[#1f2030] hover:border-[#2a2a3a] hover:bg-white/[0.02] transition-colors"
+      className="w-full text-left flex items-center gap-3 px-3 py-3 rounded-lg bg-[color:var(--surface-2)] border border-[color:var(--line-soft)] hover:border-[color:var(--line)] hover:bg-white/[0.02] transition-colors"
     >
       <span
         aria-hidden="true"
@@ -517,7 +517,7 @@ function CreateForm({
           value={name}
           onChange={(e) => setName(e.target.value)}
           placeholder="e.g. 26/27 Season"
-          className="mt-1 w-full bg-[#0a0a15] border border-[#1f2030] rounded-md px-3 py-2 text-sm text-[color:var(--ink)] focus:outline-none focus:border-[#2a2a3a]"
+          className="mt-1 w-full bg-[color:var(--surface-2)] border border-[color:var(--line-soft)] rounded-md px-3 py-2 text-sm text-[color:var(--ink)] focus:outline-none focus:border-[color:var(--line)]"
           autoFocus
         />
       </label>
@@ -532,7 +532,7 @@ function CreateForm({
         <button
           type="button"
           onClick={onCancel}
-          className="flex-1 px-3 py-2.5 rounded-md bg-[#0a0a15] border border-[#1f2030] text-sm text-[color:var(--ink-2)] hover:text-[color:var(--ink)] hover:border-[#2a2a3a]"
+          className="flex-1 px-3 py-2.5 rounded-md bg-[color:var(--surface-2)] border border-[color:var(--line-soft)] text-sm text-[color:var(--ink-2)] hover:text-[color:var(--ink)] hover:border-[color:var(--line)]"
         >
           Back
         </button>
@@ -609,7 +609,7 @@ function EndForm({
           value={position}
           onChange={(e) => setPosition(e.target.value)}
           placeholder="e.g. 4"
-          className="mt-1 w-full bg-[#0a0a15] border border-[#1f2030] rounded-md px-3 py-2 text-sm text-[color:var(--ink)] focus:outline-none focus:border-[#2a2a3a]"
+          className="mt-1 w-full bg-[color:var(--surface-2)] border border-[color:var(--line-soft)] rounded-md px-3 py-2 text-sm text-[color:var(--ink)] focus:outline-none focus:border-[color:var(--line)]"
           inputMode="numeric"
         />
       </label>
@@ -624,7 +624,7 @@ function EndForm({
         <button
           type="button"
           onClick={onCancel}
-          className="flex-1 px-3 py-2.5 rounded-md bg-[#0a0a15] border border-[#1f2030] text-sm text-[color:var(--ink-2)] hover:text-[color:var(--ink)] hover:border-[#2a2a3a]"
+          className="flex-1 px-3 py-2.5 rounded-md bg-[color:var(--surface-2)] border border-[color:var(--line-soft)] text-sm text-[color:var(--ink-2)] hover:text-[color:var(--ink)] hover:border-[color:var(--line)]"
         >
           Back
         </button>
@@ -687,7 +687,7 @@ function ReopenForm({
         <button
           type="button"
           onClick={onCancel}
-          className="flex-1 px-3 py-2.5 rounded-md bg-[#0a0a15] border border-[#1f2030] text-sm text-[color:var(--ink-2)] hover:text-[color:var(--ink)] hover:border-[#2a2a3a]"
+          className="flex-1 px-3 py-2.5 rounded-md bg-[color:var(--surface-2)] border border-[color:var(--line-soft)] text-sm text-[color:var(--ink-2)] hover:text-[color:var(--ink)] hover:border-[color:var(--line)]"
         >
           Back
         </button>
@@ -828,7 +828,7 @@ function CompetitionsForm({
       {loading ? (
         <p className="text-xs text-[color:var(--ink-3)]">Loading…</p>
       ) : (
-        <div className="rounded-md border border-[#1f2030] bg-[#0a0a15] max-h-72 overflow-y-auto divide-y divide-[#1f2030]">
+        <div className="rounded-md border border-[color:var(--line-soft)] bg-[color:var(--surface-2)] max-h-72 overflow-y-auto divide-y divide-[color:var(--line-soft)]">
           {allOptions.map((c) => (
             <label
               key={c}
@@ -852,12 +852,12 @@ function CompetitionsForm({
           value={extra}
           onChange={(e) => setExtra(e.target.value)}
           placeholder="Add custom competition"
-          className="bg-[#0a0a15] border border-[#1f2030] rounded-md px-3 py-2 text-sm text-[color:var(--ink)] focus:outline-none focus:border-[#2a2a3a]"
+          className="bg-[color:var(--surface-2)] border border-[color:var(--line-soft)] rounded-md px-3 py-2 text-sm text-[color:var(--ink)] focus:outline-none focus:border-[color:var(--line)]"
         />
         <button
           type="button"
           onClick={addExtra}
-          className="px-3 py-2 rounded-md bg-[#0a0a15] border border-[#1f2030] text-sm text-[color:var(--ink-2)] hover:text-[color:var(--ink)] hover:border-[#2a2a3a]"
+          className="px-3 py-2 rounded-md bg-[color:var(--surface-2)] border border-[color:var(--line-soft)] text-sm text-[color:var(--ink-2)] hover:text-[color:var(--ink)] hover:border-[color:var(--line)]"
         >
           Add
         </button>
@@ -873,7 +873,7 @@ function CompetitionsForm({
         <button
           type="button"
           onClick={onCancel}
-          className="flex-1 px-3 py-2.5 rounded-md bg-[#0a0a15] border border-[#1f2030] text-sm text-[color:var(--ink-2)] hover:text-[color:var(--ink)] hover:border-[#2a2a3a]"
+          className="flex-1 px-3 py-2.5 rounded-md bg-[color:var(--surface-2)] border border-[color:var(--line-soft)] text-sm text-[color:var(--ink-2)] hover:text-[color:var(--ink)] hover:border-[color:var(--line)]"
         >
           Back
         </button>
@@ -1011,7 +1011,7 @@ function TrophiesForm({
       ) : trophies.length === 0 ? (
         <p className="text-xs text-[color:var(--ink-3)] italic">No trophies recorded yet.</p>
       ) : (
-        <ul className="divide-y divide-[#1f2030] rounded-md border border-[#1f2030] bg-[#0a0a15]">
+        <ul className="divide-y divide-[color:var(--line-soft)] rounded-md border border-[color:var(--line-soft)] bg-[color:var(--surface-2)]">
           {trophies.map((t) => (
             <li
               key={t.id}
@@ -1039,17 +1039,17 @@ function TrophiesForm({
         </ul>
       )}
 
-      <div className="space-y-2 rounded-md border border-dashed border-[#2a2a3a] p-3">
+      <div className="space-y-2 rounded-md border border-dashed border-[color:var(--line)] p-3">
         <p className="text-[10px] uppercase tracking-widest text-[color:var(--ink-3)] font-semibold">
           Add trophy
         </p>
         <select
           value={newCompetition}
           onChange={(e) => setNewCompetition(e.target.value)}
-          className="w-full bg-[#0a0a15] border border-[#1f2030] rounded-md px-3 py-2 text-sm text-[color:var(--ink)] focus:outline-none focus:border-[#2a2a3a]"
+          className="w-full bg-[color:var(--surface-2)] border border-[color:var(--line-soft)] rounded-md px-3 py-2 text-sm text-[color:var(--ink)] focus:outline-none focus:border-[color:var(--line)]"
         >
           {competitions.map((c) => (
-            <option key={c} value={c} className="bg-[#0a0a15]">
+            <option key={c} value={c} className="bg-[color:var(--surface-2)]">
               {c}
             </option>
           ))}
@@ -1057,10 +1057,10 @@ function TrophiesForm({
         <select
           value={newResult}
           onChange={(e) => setNewResult(e.target.value)}
-          className="w-full bg-[#0a0a15] border border-[#1f2030] rounded-md px-3 py-2 text-sm text-[color:var(--ink)] focus:outline-none focus:border-[#2a2a3a]"
+          className="w-full bg-[color:var(--surface-2)] border border-[color:var(--line-soft)] rounded-md px-3 py-2 text-sm text-[color:var(--ink)] focus:outline-none focus:border-[color:var(--line)]"
         >
           {TROPHY_RESULTS.map((r) => (
-            <option key={r.value} value={r.value} className="bg-[#0a0a15]">
+            <option key={r.value} value={r.value} className="bg-[color:var(--surface-2)]">
               {r.label}
             </option>
           ))}
@@ -1070,7 +1070,7 @@ function TrophiesForm({
           value={newDetails}
           onChange={(e) => setNewDetails(e.target.value)}
           placeholder="Details (optional, e.g. final vs X)"
-          className="w-full bg-[#0a0a15] border border-[#1f2030] rounded-md px-3 py-2 text-sm text-[color:var(--ink)] focus:outline-none focus:border-[#2a2a3a]"
+          className="w-full bg-[color:var(--surface-2)] border border-[color:var(--line-soft)] rounded-md px-3 py-2 text-sm text-[color:var(--ink)] focus:outline-none focus:border-[color:var(--line)]"
         />
         <button
           type="button"
@@ -1092,7 +1092,7 @@ function TrophiesForm({
         <button
           type="button"
           onClick={onCancel}
-          className="flex-1 px-3 py-2.5 rounded-md bg-[#0a0a15] border border-[#1f2030] text-sm text-[color:var(--ink-2)] hover:text-[color:var(--ink)] hover:border-[#2a2a3a]"
+          className="flex-1 px-3 py-2.5 rounded-md bg-[color:var(--surface-2)] border border-[color:var(--line-soft)] text-sm text-[color:var(--ink-2)] hover:text-[color:var(--ink)] hover:border-[color:var(--line)]"
         >
           Back
         </button>
@@ -1216,14 +1216,14 @@ function QualificationsForm({
       {loading ? (
         <p className="text-xs text-[color:var(--ink-3)]">Loading…</p>
       ) : (
-        <div className="max-h-80 overflow-y-auto rounded-md border border-[#1f2030] divide-y divide-[#1f2030]">
+        <div className="max-h-80 overflow-y-auto rounded-md border border-[color:var(--line-soft)] divide-y divide-[color:var(--line-soft)]">
           {positions.map((p) => {
             const def = defaults[p];
             const value = overrides[p] ?? '';
             return (
               <div
                 key={p}
-                className="grid grid-cols-[44px_1fr] gap-2 px-3 py-2 items-center bg-[#0a0a15]"
+                className="grid grid-cols-[44px_1fr] gap-2 px-3 py-2 items-center bg-[color:var(--surface-2)]"
               >
                 <span className="text-xs text-[color:var(--ink-2)] tabular-nums font-semibold">
                   #{p}
@@ -1233,10 +1233,10 @@ function QualificationsForm({
                   onChange={(e) =>
                     setOverrides((prev) => ({ ...prev, [p]: e.target.value }))
                   }
-                  className="bg-[#0c0c14] border border-[#1f2030] rounded px-2 py-1.5 text-xs text-[color:var(--ink)] focus:outline-none focus:border-[#2a2a3a]"
+                  className="bg-[color:var(--field)] border border-[color:var(--line-soft)] rounded px-2 py-1.5 text-xs text-[color:var(--ink)] focus:outline-none focus:border-[color:var(--line)]"
                 >
                   {QUAL_OPTIONS.map((opt) => (
-                    <option key={opt.value} value={opt.value} className="bg-[#0a0a15]">
+                    <option key={opt.value} value={opt.value} className="bg-[color:var(--surface-2)]">
                       {opt.value === '' && def
                         ? `— Default: ${def} —`
                         : opt.label}
@@ -1259,7 +1259,7 @@ function QualificationsForm({
         <button
           type="button"
           onClick={onCancel}
-          className="flex-1 px-3 py-2.5 rounded-md bg-[#0a0a15] border border-[#1f2030] text-sm text-[color:var(--ink-2)] hover:text-[color:var(--ink)] hover:border-[#2a2a3a]"
+          className="flex-1 px-3 py-2.5 rounded-md bg-[color:var(--surface-2)] border border-[color:var(--line-soft)] text-sm text-[color:var(--ink-2)] hover:text-[color:var(--ink)] hover:border-[color:var(--line)]"
         >
           Back
         </button>
