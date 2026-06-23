@@ -195,7 +195,7 @@ export function LeagueTableSection({
                     'shrink-0 inline-flex items-stretch rounded-md text-[10px] font-semibold uppercase tracking-wider border ' +
                     (isActive
                       ? 'team-bg-soft team-text team-border'
-                      : 'bg-[#0a0a15] text-[color:var(--ink-2)] border-[#1f2030] hover:text-[color:var(--ink)] hover:border-[#2a2a3a]')
+                      : 'bg-[color:var(--surface-2)] text-[color:var(--ink-2)] border-[color:var(--line-soft)] hover:text-[color:var(--ink)] hover:border-[color:var(--line)]')
                   }
                   title={s.label ?? `Matchday ${s.matches_played_at_upload}`}
                 >
@@ -223,7 +223,7 @@ export function LeagueTableSection({
             <button
               type="button"
               onClick={onUploadSnapshot}
-              className="shrink-0 px-2 py-1 rounded-md text-[10px] font-semibold uppercase tracking-wider border border-dashed border-[#2a2a3a] text-[color:var(--ink-2)] hover:text-[color:var(--ink)] hover:border-[#3a3a4a]"
+              className="shrink-0 px-2 py-1 rounded-md text-[10px] font-semibold uppercase tracking-wider border border-dashed border-[color:var(--line)] text-[color:var(--ink-2)] hover:text-[color:var(--ink)] hover:border-[color:var(--line)]"
               title="Upload a new league table screenshot"
             >
               + Upload
@@ -234,7 +234,7 @@ export function LeagueTableSection({
 
       <KpiTile noPadding className="overflow-hidden">
         {/* Desktop header */}
-        <div className="hidden md:grid grid-cols-[28px_1fr_36px_30px_30px_30px_44px_44px_42px_44px] gap-2 px-3 py-2 text-[10px] uppercase tracking-wider text-[color:var(--ink-3)] border-b border-[#1f2030]">
+        <div className="hidden md:grid grid-cols-[28px_1fr_36px_30px_30px_30px_44px_44px_42px_44px] gap-2 px-3 py-2 text-[10px] uppercase tracking-wider text-[color:var(--ink-3)] border-b border-[color:var(--line-soft)]">
           <span className="text-right">#</span>
           <span>Team</span>
           <span className="text-right">MP</span>
@@ -247,7 +247,7 @@ export function LeagueTableSection({
           <span className="text-right">Pts</span>
         </div>
 
-        <ul className="divide-y divide-[#1f2030]">
+        <ul className="divide-y divide-[color:var(--line-soft)]">
           {visible.map((item, i) =>
             item.kind === 'gap' ? (
               <li
@@ -286,7 +286,7 @@ export function LeagueTableSection({
           <button
             type="button"
             onClick={() => setShowAll(false)}
-            className="text-[10px] uppercase tracking-widest font-semibold text-[color:var(--ink-2)] hover:text-[color:var(--ink)] px-3 py-1.5 rounded-md bg-[#0a0a15] border border-[#1f2030]"
+            className="text-[10px] uppercase tracking-widest font-semibold text-[color:var(--ink-2)] hover:text-[color:var(--ink)] px-3 py-1.5 rounded-md bg-[color:var(--surface-2)] border border-[color:var(--line-soft)]"
           >
             Show less
           </button>
