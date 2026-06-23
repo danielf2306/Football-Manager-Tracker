@@ -223,7 +223,7 @@ export function PlayerProfileSheet({
                       {resolvedShirt != null ? (
                         <ShirtNumber number={resolvedShirt} size="md" tone="team" />
                       ) : (
-                        <span className="shrink-0 w-[26px] h-[26px] rounded-md bg-[#1f2030] text-[10px] text-[color:var(--ink-2)] font-bold flex items-center justify-center">
+                        <span className="shrink-0 w-[26px] h-[26px] rounded-md bg-[color:var(--surface-3)] text-[10px] text-[color:var(--ink-2)] font-bold flex items-center justify-center">
                           {resolvedPosition ?? '–'}
                         </span>
                       )}
@@ -247,7 +247,7 @@ export function PlayerProfileSheet({
                       'text-[11px] uppercase tracking-widest font-semibold px-2 py-1 rounded-md border disabled:opacity-50 ' +
                       (data.is_legend
                         ? 'team-text team-border team-bg-soft'
-                        : 'text-[color:var(--ink-2)] hover:text-[color:var(--ink)] border-[#1f2030] hover:border-[#2a2a3a]')
+                        : 'text-[color:var(--ink-2)] hover:text-[color:var(--ink)] border-[color:var(--line-soft)] hover:border-[color:var(--line)]')
                     }
                     aria-label={data.is_legend ? 'Unmark club legend' : 'Mark as club legend'}
                     title={data.is_legend ? 'Marked as club legend — tap to remove' : 'Mark as club legend'}
@@ -259,7 +259,7 @@ export function PlayerProfileSheet({
                   <button
                     type="button"
                     onClick={() => setEditOpen(true)}
-                    className="text-[11px] uppercase tracking-widest font-semibold text-[color:var(--ink-2)] hover:text-[color:var(--ink)] px-2 py-1 rounded-md border border-[#1f2030] hover:border-[#2a2a3a]"
+                    className="text-[11px] uppercase tracking-widest font-semibold text-[color:var(--ink-2)] hover:text-[color:var(--ink)] px-2 py-1 rounded-md border border-[color:var(--line-soft)] hover:border-[color:var(--line)]"
                     aria-label="Edit player"
                   >
                     Edit
@@ -441,11 +441,11 @@ function Body({
             ) : null}
             {secondaries.map((sp) => (
               <React.Fragment key={sp}>
-                <Chip className="bg-[#12121c] border-[#1f2030] text-[color:var(--ink-2)]">{sp}</Chip>
+                <Chip className="bg-[color:var(--surface-2)] border-[color:var(--line-soft)] text-[color:var(--ink-2)]">{sp}</Chip>
               </React.Fragment>
             ))}
             {age != null && (
-              <Chip className="bg-[#12121c] border-[#1f2030] text-[color:var(--ink-2)]">Age {age}</Chip>
+              <Chip className="bg-[color:var(--surface-2)] border-[color:var(--line-soft)] text-[color:var(--ink-2)]">Age {age}</Chip>
             )}
             {hasRw && (
               <Chip className="bg-emerald-500/10 border-emerald-500/30 text-emerald-300">
@@ -656,7 +656,7 @@ function Body({
                     <p className="text-[9px] uppercase tracking-widest text-[color:var(--ink-3)] px-2.5 pt-2">
                       {label}
                     </p>
-                    <ul className="divide-y divide-[#1f2030] mt-1">
+                    <ul className="divide-y divide-[color:var(--line-soft)] mt-1">
                       {list.map((p) => (
                         <li
                           key={p.name}
@@ -693,11 +693,11 @@ function Body({
           <Label>Season by season</Label>
           {loading ? (
             <KpiTile noPadding className="overflow-hidden">
-              <ul className="divide-y divide-[#1f2030]">
+              <ul className="divide-y divide-[color:var(--line-soft)]">
                 {[0, 1, 2].map((i) => (
                   <li key={i} className="flex items-center justify-between px-3 py-2.5 animate-pulse">
-                    <div className="h-3 w-28 rounded bg-[#1f2030]" />
-                    <div className="h-3 w-16 rounded bg-[#1f2030]" />
+                    <div className="h-3 w-28 rounded bg-[color:var(--surface-3)]" />
+                    <div className="h-3 w-16 rounded bg-[color:var(--surface-3)]" />
                   </li>
                 ))}
               </ul>
