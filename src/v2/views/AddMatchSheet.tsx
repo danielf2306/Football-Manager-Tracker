@@ -1,22 +1,17 @@
 import * as React from 'react';
 import {
   Sheet,
-  SheetTitle,
-  SheetDescription,
   SheetCloseButton,
 } from '@/src/components/ui/Sheet';
-import { KpiTile } from '@/src/components/ui/KpiTile';
-import { LabelTiny } from '@/src/components/ui/LabelTiny';
 import { useToast } from '../hooks/ToastProvider';
+import '../styles/sheets.css';
 
 /* ──────────────────────────────────────────────────────────────────────────
-   AddMatchSheet — manual match entry without OCR.
+   AddMatchSheet — manual match entry without OCR, in the COMPACT direction.
 
-   Lets the user record a match by typing the fields directly, for cases
-   where they don't have a screenshot (e.g. retroactively adding a missed
-   fixture, fixing a botched OCR pass). POSTs to
-   /api/seasons/:seasonId/matches; the new match flows back through the
-   regular season-stats refetch.
+   Fast, dense entry: grouped rows with inline segmented / stepper / GF–GA
+   controls, and the result echoed as a live pill in the header. Same fields,
+   state, validation and POST (/api/seasons/:seasonId/matches) as before.
    ────────────────────────────────────────────────────────────────────── */
 
 const COMMON_COMPS = [
@@ -144,236 +139,132 @@ export function AddMatchSheet({
     }
   };
 
+  // Live result pill from the score.
+  const bothScores = gf.trim() !== '' && ga.trim() !== '';
+  const gfn = Number(gf) || 0;
+  const gan = Number(ga) || 0;
+  const pill = !bothScores
+    ? { cls: 'draft', text: 'Draft' }
+    : gfn > gan
+      ? { cls: 'win', text: `WIN ${gfn}–${gan}` }
+      : gfn < gan
+        ? { cls: 'loss', text: `LOSS ${gfn}–${gan}` }
+        : { cls: 'draft', text: `DRAW ${gfn}–${gan}` };
+
+  const stepPossession = (delta: number) =>
+    setPossession(String(Math.max(0, Math.min(100, (Number(possession) || 0) + delta))));
+
   return (
     <Sheet
       open={open}
       onClose={onClose}
-      desktopWidth={520}
+      desktopWidth={440}
       ariaLabel="Add match manually"
       header={
-        <>
-          <div className="min-w-0">
-            <SheetTitle>Add match</SheetTitle>
-            <SheetDescription>
-              Skip OCR — enter the fields by hand.
-            </SheetDescription>
+        <div className="bcast" style={{ padding: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, flex: 1 }}>
+          <span className="bc-title">Add match</span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
+            <span className={`resultpill ${pill.cls}`}>{pill.text}</span>
+            <SheetCloseButton><span className="bc-x" aria-hidden>✕</span></SheetCloseButton>
           </div>
-          <SheetCloseButton>✕</SheetCloseButton>
-        </>
+        </div>
       }
       footer={
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={onClose}
-            disabled={saving}
-            className="flex-1 px-3 py-2.5 rounded-md bg-[#0a0a15] border border-[#1f2030] text-sm text-[color:var(--ink-2)] hover:text-[color:var(--ink)] disabled:opacity-50"
-          >
+        <div className="bcast" style={{ padding: 0, flexDirection: 'row', gap: 10 }}>
+          <button type="button" className="btn btn-ghost" onClick={onClose} disabled={saving} style={{ flex: 1 }}>
             Cancel
           </button>
-          <button
-            type="button"
-            onClick={handleSubmit}
-            disabled={!canSubmit}
-            className="flex-1 px-3 py-2.5 rounded-md team-bg text-sm text-white font-semibold disabled:opacity-50 disabled:cursor-not-allowed"
-          >
+          <button type="button" className="btn btn-pri" onClick={handleSubmit} disabled={!canSubmit} style={{ flex: 1.5 }}>
             {saving ? 'Adding…' : 'Add match'}
           </button>
         </div>
       }
     >
-      <div className="p-4 space-y-4">
-        <KpiTile>
-          <p className="text-[10px] text-[color:var(--ink-3)] uppercase tracking-widest mb-2">
-            Required
-          </p>
-          <div className="grid grid-cols-2 gap-3">
-            <Field label="Opponent" full>
-              <input
-                type="text"
-                value={opponent}
-                onChange={(e) => setOpponent(e.target.value)}
-                placeholder="e.g. Norwich City"
-                className={INPUT}
-              />
-            </Field>
-            <Field label="Match date">
-              <input
-                type="date"
-                value={matchDate}
-                onChange={(e) => setMatchDate(e.target.value)}
-                className={INPUT}
-              />
-            </Field>
-            <Field label="Competition">
-              <select
-                value={competition}
-                onChange={(e) => setCompetition(e.target.value)}
-                className={INPUT}
-              >
-                <option value="">Select…</option>
-                {compOptions.map((c) => (
-                  <option key={c} value={c}>
-                    {c}
-                  </option>
-                ))}
-              </select>
-            </Field>
-            <Field label="Venue">
-              <div className="flex gap-2">
-                <VenueChip
-                  label="Home"
-                  active={venue === 'home'}
-                  onClick={() => setVenue('home')}
-                />
-                <VenueChip
-                  label="Away"
-                  active={venue === 'away'}
-                  onClick={() => setVenue('away')}
-                />
+      <div className="bcast">
+        {/* Required */}
+        <div className="grp">
+          <span className="gl">Required</span>
+          <div className="list">
+            <div className="li">
+              <span className="k">Opponent</span>
+              <span className="v grow">
+                <input type="text" value={opponent} onChange={(e) => setOpponent(e.target.value)} placeholder="e.g. Norwich City" />
+              </span>
+            </div>
+            <div className="li">
+              <span className="k">Competition</span>
+              <span className="v sel grow">
+                <select value={competition} onChange={(e) => setCompetition(e.target.value)} aria-label="Competition">
+                  <option value="">Select…</option>
+                  {compOptions.map((c) => (
+                    <option key={c} value={c}>{c}</option>
+                  ))}
+                </select>
+              </span>
+            </div>
+            <div className="li">
+              <span className="k">Date</span>
+              <span className="v num grow">
+                <input type="date" value={matchDate} onChange={(e) => setMatchDate(e.target.value)} aria-label="Match date" />
+              </span>
+            </div>
+            <div className="li">
+              <span className="k">Venue</span>
+              <div className="seg2">
+                <button type="button" className={venue === 'home' ? 'on' : ''} aria-pressed={venue === 'home'} onClick={() => setVenue('home')}>Home</button>
+                <button type="button" className={venue === 'away' ? 'on' : ''} aria-pressed={venue === 'away'} onClick={() => setVenue('away')}>Away</button>
               </div>
-            </Field>
-            <Field label="Goals for">
-              <input
-                type="number"
-                min={0}
-                value={gf}
-                onChange={(e) => setGf(e.target.value)}
-                className={`${INPUT} tabular-nums`}
-              />
-            </Field>
-            <Field label="Goals against">
-              <input
-                type="number"
-                min={0}
-                value={ga}
-                onChange={(e) => setGa(e.target.value)}
-                className={`${INPUT} tabular-nums`}
-              />
-            </Field>
+            </div>
+            <div className="li scorerow">
+              <span className="k">Score</span>
+              <span className="v">
+                <span className="scorebox"><input type="number" min={0} inputMode="numeric" value={gf} onChange={(e) => setGf(e.target.value)} placeholder="0" aria-label="Goals for" /></span>
+                <span className="d">–</span>
+                <span className="scorebox"><input type="number" min={0} inputMode="numeric" value={ga} onChange={(e) => setGa(e.target.value)} placeholder="0" aria-label="Goals against" /></span>
+              </span>
+            </div>
           </div>
-        </KpiTile>
+        </div>
 
-        <KpiTile>
-          <p className="text-[10px] text-[color:var(--ink-3)] uppercase tracking-widest mb-2">
-            Optional — advanced stats
-          </p>
-          <div className="grid grid-cols-2 gap-3">
-            <Field label="Possession %">
-              <input
-                type="number"
-                step="0.1"
-                min={0}
-                max={100}
-                value={possession}
-                onChange={(e) => setPossession(e.target.value)}
-                className={`${INPUT} tabular-nums`}
-              />
-            </Field>
-            <Field label="xG">
-              <input
-                type="number"
-                step="0.01"
-                min={0}
-                value={xg}
-                onChange={(e) => setXg(e.target.value)}
-                className={`${INPUT} tabular-nums`}
-              />
-            </Field>
-            <Field label="OPPDA">
-              <input
-                type="number"
-                step="0.1"
-                min={0}
-                value={oppda}
-                onChange={(e) => setOppda(e.target.value)}
-                className={`${INPUT} tabular-nums`}
-              />
-            </Field>
-            <Field label="Shot conv. %">
-              <input
-                type="number"
-                step="0.1"
-                min={0}
-                max={100}
-                value={shotConversion}
-                onChange={(e) => setShotConversion(e.target.value)}
-                className={`${INPUT} tabular-nums`}
-              />
-            </Field>
-            <Field label="Stadium" full>
-              <input
-                type="text"
-                value={stadium}
-                onChange={(e) => setStadium(e.target.value)}
-                placeholder="e.g. Carrow Road"
-                className={INPUT}
-              />
-            </Field>
-            <Field label="Opponent manager" full>
-              <input
-                type="text"
-                value={opponentManager}
-                onChange={(e) => setOpponentManager(e.target.value)}
-                placeholder="e.g. Pep Guardiola"
-                className={INPUT}
-              />
-            </Field>
+        {/* Advanced */}
+        <div className="grp">
+          <span className="gl">Advanced <span className="opt">· optional</span></span>
+          <div className="list">
+            <div className="li">
+              <span className="k">Possession %</span>
+              <div className="stepper">
+                <button type="button" onClick={() => stepPossession(-1)} aria-label="Decrease possession">−</button>
+                <input type="number" min={0} max={100} inputMode="numeric" value={possession} onChange={(e) => setPossession(e.target.value)} placeholder="0" aria-label="Possession" />
+                <button type="button" onClick={() => stepPossession(1)} aria-label="Increase possession">+</button>
+              </div>
+            </div>
+            <div className="li">
+              <span className="k">xG</span>
+              <span className="v num grow"><input type="number" step="0.01" min={0} value={xg} onChange={(e) => setXg(e.target.value)} placeholder="—" /></span>
+            </div>
+            <div className="li">
+              <span className="k">OPPDA</span>
+              <span className="v num grow"><input type="number" step="0.1" min={0} value={oppda} onChange={(e) => setOppda(e.target.value)} placeholder="—" /></span>
+            </div>
+            <div className="li">
+              <span className="k">Shot conv. %</span>
+              <span className="v num grow"><input type="number" step="0.1" min={0} max={100} value={shotConversion} onChange={(e) => setShotConversion(e.target.value)} placeholder="—" /></span>
+            </div>
+            <div className="li">
+              <span className="k">Stadium</span>
+              <span className="v grow"><input type="text" value={stadium} onChange={(e) => setStadium(e.target.value)} placeholder="Optional" /></span>
+            </div>
+            <div className="li">
+              <span className="k">Opp. manager</span>
+              <span className="v grow"><input type="text" value={opponentManager} onChange={(e) => setOpponentManager(e.target.value)} placeholder="Optional" /></span>
+            </div>
           </div>
-        </KpiTile>
+        </div>
 
         {error && (
-          <p className="text-xs text-[color:var(--neg)] bg-rose-500/10 border border-rose-500/30 rounded-md px-3 py-2">
-            {error}
-          </p>
+          <div className="note err"><span className="i">✕</span><span>{error}</span></div>
         )}
       </div>
     </Sheet>
-  );
-}
-
-const INPUT =
-  'w-full bg-[#0c0c14] border border-[#1f2030] rounded-md px-3 py-2 text-sm text-[color:var(--ink)] focus:outline-none focus:border-[#2a2a3a]';
-
-function Field({
-  label,
-  children,
-  full = false,
-}: {
-  label: string;
-  children: React.ReactNode;
-  full?: boolean;
-}) {
-  return (
-    <div className={`space-y-1 ${full ? 'col-span-2' : ''}`}>
-      <LabelTiny>{label}</LabelTiny>
-      {children}
-    </div>
-  );
-}
-
-function VenueChip({
-  label,
-  active,
-  onClick,
-}: {
-  label: string;
-  active: boolean;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-pressed={active}
-      className={
-        'flex-1 px-3 py-2 rounded-md text-xs font-bold uppercase tracking-wider border transition-colors ' +
-        (active
-          ? 'team-bg-soft team-text team-border'
-          : 'bg-[#0a0a15] border-[#1f2030] text-[color:var(--ink-2)] hover:text-[color:var(--ink)] hover:border-[#2a2a3a]')
-      }
-    >
-      {label}
-    </button>
   );
 }

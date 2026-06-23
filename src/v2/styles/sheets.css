@@ -156,3 +156,69 @@
 
 /* sticky footer actions inside the Sheet footer slot */
 .bc-foot { display: flex; gap: 10px; }
+
+/* ══════════════════════════════════════════════════════════════════════════
+   Club Form · HERO direction (ClubFormSheet) — live club identity + colour
+   rails. Set --club / --club2 inline on the .bcast container; the crest,
+   medallion, glow and submit button inherit them.
+   ══════════════════════════════════════════════════════════════════════════ */
+.bcast .club-glow { position: absolute; top: 0; left: 0; right: 0; height: 170px; pointer-events: none; z-index: 0;
+  background: radial-gradient(130% 90% at 50% -25%, color-mix(in srgb, var(--club, var(--accent)) 26%, transparent), transparent 60%); }
+.bcast .hero { display: flex; flex-direction: column; align-items: center; gap: 11px; padding: 10px 0 2px; position: relative; z-index: 1; }
+.bcast .crest-lg { width: 92px; height: 92px; border-radius: 24px; display: grid; place-items: center; position: relative;
+  font-family: var(--font-exp); font-weight: 800; font-size: 31px; color: #fff;
+  background: linear-gradient(150deg, var(--club, var(--accent)), color-mix(in srgb, var(--club, var(--accent)) 52%, #000));
+  box-shadow: 0 20px 44px -14px color-mix(in srgb, var(--club, var(--accent)) 78%, transparent), inset 0 1px 0 rgba(255, 255, 255, .18); }
+.bcast .medal { position: absolute; right: -10px; bottom: -10px; width: 36px; height: 36px; border-radius: 12px; display: grid; place-items: center; font-size: 18px; color: #0a0e14;
+  background: linear-gradient(150deg, var(--club2, var(--gold)), color-mix(in srgb, var(--club2, var(--gold)) 68%, #000));
+  box-shadow: 0 0 0 3px var(--surface), 0 6px 14px -4px rgba(0, 0, 0, .5); }
+.bcast .htitle { font-family: var(--font-exp); font-size: 23px; font-weight: 800; text-align: center; letter-spacing: -.01em; }
+.bcast .hsub { font-size: 10px; color: var(--club2, var(--gold)); text-transform: uppercase; letter-spacing: .16em; font-weight: 800; }
+.bcast .hsub.neutral { color: var(--ink-3); }
+.bcast .uline { display: flex; flex-direction: column; gap: 6px; position: relative; z-index: 1; }
+.bcast .lf { background: transparent; border: none; border-bottom: 1.5px solid var(--line); padding: 9px 2px; font-size: 16px; color: var(--ink); outline: none; font-family: inherit; }
+.bcast .lf:focus { border-bottom-color: var(--club, var(--accent)); }
+.bcast .lf::placeholder { color: var(--ink-4); }
+.bcast .rail { display: flex; gap: 9px; align-items: center; flex-wrap: wrap; }
+.bcast .sw { width: 30px; height: 30px; border-radius: 8px; border: 2px solid transparent; position: relative; cursor: pointer; padding: 0; }
+.bcast .sw.on { border-color: #fff; transform: scale(1.08); }
+.bcast .sw.on::after { content: '✓'; position: absolute; inset: 0; display: grid; place-items: center; font-size: 12px; color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, .6); }
+.bcast .sw.light.on::after { color: #0a0e14; text-shadow: none; }
+.bcast .sw.custom { border: 1.5px dashed var(--line); background: conic-gradient(from 0deg, #f4607a, #f5c451, #34d399, #5aa9ff, #7c3aed, #f4607a); display: grid; place-items: center; color: #fff; font-size: 14px; cursor: pointer; }
+.bcast .sw.custom input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.bcast .btn-club { background: var(--club, var(--accent)); color: #fff; box-shadow: 0 12px 28px -12px var(--club, var(--accent)); }
+
+/* ══════════════════════════════════════════════════════════════════════════
+   Add Match · COMPACT direction (AddMatchSheet) — grouped rows + inline
+   segmented / stepper / inline GF–GA score.
+   ══════════════════════════════════════════════════════════════════════════ */
+.bcast .resultpill { font-family: var(--font-exp); font-size: 11px; font-weight: 800; letter-spacing: .08em; padding: 5px 11px; border-radius: 999px; }
+.bcast .resultpill.win { color: var(--pos); background: var(--pos-soft); }
+.bcast .resultpill.loss { color: var(--neg); background: var(--neg-soft); }
+.bcast .resultpill.draft { color: var(--ink-3); background: var(--surface-3); }
+.bcast .grp { display: flex; flex-direction: column; gap: 7px; }
+.bcast .gl { font-size: 10px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-3); padding-left: 2px; }
+.bcast .gl .opt { color: var(--ink-4); font-weight: 700; margin-left: 5px; letter-spacing: .04em; }
+.bcast .list { background: var(--surface); border-radius: 12px; overflow: hidden; border: 1px solid var(--line-soft); }
+.bcast .li { display: flex; align-items: center; gap: 12px; padding: 8px 14px; border-top: 1px solid var(--line-soft); min-height: 48px; }
+.bcast .li:first-child { border-top: none; }
+.bcast .li .k { font-size: 13px; color: var(--ink-2); flex: none; }
+.bcast .li .v { margin-left: auto; font-size: 13.5px; color: var(--ink); font-weight: 600; text-align: right; min-width: 0; }
+.bcast .li .v input, .bcast .li .v select { background: transparent; border: none; outline: none; text-align: right; color: var(--ink); font: inherit; font-weight: 600; width: 100%; }
+.bcast .li .v input::placeholder { color: var(--ink-4); }
+.bcast .li .v.grow { flex: 1; }
+.bcast .li .v.sel { position: relative; padding-right: 16px; }
+.bcast .li .v.sel select { appearance: none; -webkit-appearance: none; }
+.bcast .li .v.sel::after { content: '▾'; position: absolute; right: 0; top: 50%; transform: translateY(-50%); color: var(--ink-4); font-size: 11px; pointer-events: none; }
+.bcast .seg2 { margin-left: auto; display: flex; background: var(--field); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.bcast .seg2 button { padding: 7px 15px; font-family: var(--font-exp); font-size: 10.5px; font-weight: 800; letter-spacing: .04em; color: var(--ink-3); background: none; border: none; cursor: pointer; }
+.bcast .seg2 button.on { background: var(--accent); color: #fff; }
+.bcast .stepper { margin-left: auto; display: flex; align-items: center; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.bcast .stepper b { width: 46px; text-align: center; font-family: var(--font-exp); font-size: 16px; font-weight: 800; color: var(--ink); }
+.bcast .stepper button { width: 32px; height: 34px; display: grid; place-items: center; background: var(--field); color: var(--ink-2); font-size: 16px; border: none; cursor: pointer; }
+.bcast .scorerow .v { display: flex; align-items: center; gap: 9px; }
+.bcast .scorerow .d { color: var(--ink-4); font-size: 15px; font-family: var(--font-exp); font-weight: 800; }
+.bcast .scorebox { display: grid; place-items: center; min-width: 40px; height: 40px; border-radius: 9px; background: var(--field); border: 1px solid var(--line); border-bottom: 2px solid var(--accent); }
+.bcast .scorebox input { width: 38px; text-align: center; background: transparent; border: none; outline: none; color: var(--ink); font-family: var(--font-exp); font-size: 20px; font-weight: 800; }
+.bcast .stepper input { width: 46px; text-align: center; background: transparent; border: none; outline: none; font-family: var(--font-exp); font-size: 16px; font-weight: 800; color: var(--ink); }
+.bcast .stepper input::-webkit-outer-spin-button, .bcast .stepper input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
