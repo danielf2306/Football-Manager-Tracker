@@ -7,22 +7,24 @@ import {
 } from '@/src/components/ui/Sheet';
 import { ConfirmDialog } from '@/src/components/ui/ConfirmDialog';
 import { KpiTile } from '@/src/components/ui/KpiTile';
-import { LabelTiny } from '@/src/components/ui/LabelTiny';
+import { ShirtNumber } from '@/src/components/ui/ShirtNumber';
 import { Toggle } from '../components/Toggle';
 import { useToast } from '../hooks/ToastProvider';
+import '../styles/sheets.css';
 
 /* ──────────────────────────────────────────────────────────────────────────
-   EditPlayerSheet — one sheet, four player-level actions:
+   EditPlayerSheet — one sheet, every player-level action, rebuilt in the
+   Broadcast direction (numbered panels). Same props, state, handlers, API
+   calls and callbacks — only the inner markup + classes change.
 
-     #11 Rename (with merge if the target name already exists)
-     #12 Position + secondary positions
-     #13 Retire / restore
-     #14 Reset this season's goals/assists
-
-   Opened from the PlayerProfileSheet header (✎). On rename conflict the
-   server returns 409 with both players' stats — we surface a follow-up
-   dialog that lets the user pick which side keeps the name, then re-POST
-   with mergeInto: 'current' | 'existing'.
+     01 Identity (name / shirt / birth date) — rename merges on conflict
+     02 Hall of Fame (real-world goals/assists/apps + legend) — club context
+     03 Positions (primary + secondary)
+     04 Status (retired / youth / data alerts)
+     05 Transfers ledger
+     06 Reset this season's goals/assists
+     07 Split player
+     08 Danger zone (delete)
    ────────────────────────────────────────────────────────────────────── */
 
 const POSITIONS = [
@@ -521,6 +523,11 @@ export function EditPlayerSheet({
     }
   };
 
+  const metaParts = [
+    player?.position || null,
+    player?.is_youth === 1 ? 'Youth' : null,
+  ].filter(Boolean);
+
   return (
     <>
       <Sheet
@@ -531,31 +538,23 @@ export function EditPlayerSheet({
         header={
           player && (
             <>
-              <div className="min-w-0">
-                <SheetTitle>Edit player</SheetTitle>
-                <SheetDescription>{player.name}</SheetDescription>
+              <div className="bc-head">
+                <div className="min-w-0">
+                  <SheetTitle className="bc-title">Edit Player</SheetTitle>
+                  <SheetDescription className="bc-desc">{player.name}</SheetDescription>
+                </div>
               </div>
-              <SheetCloseButton>✕</SheetCloseButton>
+              <SheetCloseButton><span className="bc-x" aria-hidden>✕</span></SheetCloseButton>
             </>
           )
         }
         footer={
           player && (
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={onClose}
-                disabled={saving}
-                className="flex-1 px-3 py-2.5 rounded-md bg-[#0a0a15] border border-[#1f2030] text-sm text-[color:var(--ink-2)] hover:text-[color:var(--ink)] disabled:opacity-50"
-              >
+            <div className="bcast" style={{ padding: 0, flexDirection: 'row', gap: 10 }}>
+              <button type="button" className="btn btn-ghost" onClick={onClose} disabled={saving} style={{ flex: 1 }}>
                 Cancel
               </button>
-              <button
-                type="button"
-                onClick={() => submit()}
-                disabled={saving || !name.trim()}
-                className="flex-1 px-3 py-2.5 rounded-md team-bg text-sm text-white font-semibold disabled:opacity-50"
-              >
+              <button type="button" className="btn btn-pri" onClick={() => submit()} disabled={saving || !name.trim()} style={{ flex: 1 }}>
                 {saving ? 'Saving…' : 'Save'}
               </button>
             </div>
@@ -563,297 +562,205 @@ export function EditPlayerSheet({
         }
       >
         {player && (
-          <div className="p-4 space-y-4">
-            <section className="space-y-1.5">
-              <LabelTiny>Name</LabelTiny>
-              <input
-                type="text"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                className="w-full bg-[#0c0c14] border border-[#1f2030] rounded-md px-3 py-2 text-sm text-[color:var(--ink)] focus:outline-none focus:border-[#2a2a3a]"
-              />
-              <p className="text-[10px] text-[color:var(--ink-3)]">
-                Renaming to an existing player name asks you to merge.
-              </p>
-            </section>
+          <div className="bcast">
+            {/* identity strip */}
+            <div className="pid">
+              <ShirtNumber number={shirtNumber || player.shirt_number} size="lg" />
+              <div className="min-w-0">
+                <div className="pn2">{name || player.name}</div>
+                {metaParts.length > 0 && <div className="pm">{metaParts.join(' · ')}</div>}
+              </div>
+            </div>
 
-            {teamName && (
-              <section className="space-y-2 rounded-xl border border-[#1f2030] bg-[#0c0c14] p-3">
-                <LabelTiny>Real-world stats</LabelTiny>
-                <p className="text-[10px] text-[color:var(--ink-3)] -mt-1">
-                  Historical totals for a past player or a squad player — added
-                  on top of this save's FM stats.
-                </p>
-                <div className="grid grid-cols-3 gap-2">
-                  <div className="space-y-1.5">
-                    <p className="text-[10px] uppercase tracking-widest text-[color:var(--ink-3)] font-semibold">Goals</p>
-                    <input
-                      type="number"
-                      min={0}
-                      value={rwGoals}
-                      onChange={(e) => setRwGoals(e.target.value)}
-                      placeholder="0"
-                      className="w-full bg-[#0a0a15] border border-[#1f2030] rounded-md px-3 py-2 text-sm text-[color:var(--ink)] tabular-nums focus:outline-none focus:border-[#2a2a3a]"
-                    />
-                  </div>
-                  <div className="space-y-1.5">
-                    <p className="text-[10px] uppercase tracking-widest text-[color:var(--ink-3)] font-semibold">Assists</p>
-                    <input
-                      type="number"
-                      min={0}
-                      value={rwAssists}
-                      onChange={(e) => setRwAssists(e.target.value)}
-                      placeholder="0"
-                      className="w-full bg-[#0a0a15] border border-[#1f2030] rounded-md px-3 py-2 text-sm text-[color:var(--ink)] tabular-nums focus:outline-none focus:border-[#2a2a3a]"
-                    />
-                  </div>
-                  <div className="space-y-1.5">
-                    <p className="text-[10px] uppercase tracking-widest text-[color:var(--ink-3)] font-semibold">Apps</p>
-                    <input
-                      type="number"
-                      min={0}
-                      value={rwApps}
-                      onChange={(e) => setRwApps(e.target.value)}
-                      placeholder="0"
-                      className="w-full bg-[#0a0a15] border border-[#1f2030] rounded-md px-3 py-2 text-sm text-[color:var(--ink)] tabular-nums focus:outline-none focus:border-[#2a2a3a]"
-                    />
-                  </div>
-                </div>
-                <label className="flex items-center justify-between gap-3 bg-[#0a0a15] border border-[#1f2030] rounded-md px-3 py-2.5 cursor-pointer">
-                  <div>
-                    <p className="text-sm text-[color:var(--ink)] font-semibold">⭐ Club legend</p>
-                    <p className="text-[11px] text-[color:var(--ink-3)]">Show in the club's legends showcase.</p>
-                  </div>
-                  <input
-                    type="checkbox"
-                    checked={isLegend}
-                    onChange={(e) => setIsLegend(e.target.checked)}
-                    className="w-4 h-4 accent-current"
-                  />
+            {/* 01 · Identity */}
+            <div className="panel">
+              <div className="ph"><span className="pn">01</span><span className="pt">Identity</span></div>
+              <div className="pc">
+                <label className="uin">
+                  <span className="ul">Name</span>
+                  <input type="text" className="field" value={name} onChange={(e) => setName(e.target.value)} />
                 </label>
-              </section>
+                <div className="g2">
+                  <label className="uin">
+                    <span className="ul">Shirt #</span>
+                    <input
+                      type="number"
+                      min={0}
+                      max={99}
+                      className="field num"
+                      value={shirtNumber}
+                      onChange={(e) => setShirtNumber(e.target.value)}
+                      placeholder="—"
+                    />
+                  </label>
+                  <label className="uin">
+                    <span className="ul">Birth date</span>
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      placeholder="DD/MM/YYYY"
+                      maxLength={10}
+                      className="field num"
+                      value={birthDate}
+                      onChange={(e) => setBirthDate(maskBirthDate(e.target.value))}
+                    />
+                  </label>
+                </div>
+                <div className="hint">Renaming to an existing player asks you to merge. Shirt # propagates to every Hall-of-Fame row; use 0 for no number.</div>
+              </div>
+            </div>
+
+            {/* 02 · Hall of Fame (club context) */}
+            {teamName && (
+              <div className="panel gold">
+                <div className="ph"><span className="pn">02</span><span className="pt">Hall of Fame</span></div>
+                <div className="pc">
+                  <div className="g3">
+                    <label className="uin">
+                      <span className="ul">Goals</span>
+                      <input type="number" min={0} className="field num" value={rwGoals} onChange={(e) => setRwGoals(e.target.value)} placeholder="0" />
+                    </label>
+                    <label className="uin">
+                      <span className="ul">Assists</span>
+                      <input type="number" min={0} className="field num" value={rwAssists} onChange={(e) => setRwAssists(e.target.value)} placeholder="0" />
+                    </label>
+                    <label className="uin">
+                      <span className="ul">Apps</span>
+                      <input type="number" min={0} className="field num" value={rwApps} onChange={(e) => setRwApps(e.target.value)} placeholder="0" />
+                    </label>
+                  </div>
+                  <div className="tgl-row">
+                    <div>
+                      <div className="tt">⭐ Club legend</div>
+                      <div className="ts">Show in the club's legends showcase.</div>
+                    </div>
+                    <Toggle checked={isLegend} onChange={setIsLegend} ariaLabel="Club legend" />
+                  </div>
+                  <div className="hint">Historical totals for a past or squad player — added on top of this save's FM stats.</div>
+                </div>
+              </div>
             )}
 
-            <section className="space-y-1.5">
-              <LabelTiny>Primary position</LabelTiny>
-              <div className="flex flex-wrap gap-1.5">
-                {POSITIONS.map((p) => (
-                  <PositionChip
-                    key={p}
-                    label={p}
-                    active={position === p}
-                    onClick={() =>
-                      setPosition((curr) => (curr === p ? '' : p))
-                    }
-                  />
-                ))}
-              </div>
-            </section>
-
-            <section className="space-y-1.5">
-              <LabelTiny>Secondary positions</LabelTiny>
-              <div className="flex flex-wrap gap-1.5">
-                {POSITIONS.filter((p) => p !== position).map((p) => (
-                  <PositionChip
-                    key={p}
-                    label={p}
-                    active={secondaries.includes(p)}
-                    onClick={() => toggleSecondary(p)}
-                  />
-                ))}
-              </div>
-              <p className="text-[10px] text-[color:var(--ink-3)]">
-                Pick any roles the player can fill alongside the primary.
-              </p>
-            </section>
-
-            <section className="grid grid-cols-2 gap-3">
-              <div className="space-y-1.5">
-                <LabelTiny>Shirt #</LabelTiny>
-                <input
-                  type="number"
-                  min={0}
-                  max={99}
-                  value={shirtNumber}
-                  onChange={(e) => setShirtNumber(e.target.value)}
-                  placeholder="—"
-                  className="w-full bg-[#0c0c14] border border-[#1f2030] rounded-md px-3 py-2 text-sm text-[color:var(--ink)] tabular-nums focus:outline-none focus:border-[#2a2a3a]"
-                />
-                <p className="text-[10px] text-[color:var(--ink-3)]">
-                  Propagates to every Hall-of-Fame row for this player. Use 0
-                  for a player with no number.
-                </p>
-              </div>
-              <div className="space-y-1.5">
-                <LabelTiny>Birth date</LabelTiny>
-                <input
-                  type="text"
-                  inputMode="numeric"
-                  placeholder="DD/MM/YYYY"
-                  maxLength={10}
-                  value={birthDate}
-                  onChange={(e) => setBirthDate(maskBirthDate(e.target.value))}
-                  className="w-full bg-[#0c0c14] border border-[#1f2030] rounded-md px-3 py-2 text-sm text-[color:var(--ink)] tabular-nums focus:outline-none focus:border-[#2a2a3a]"
-                />
-                <p className="text-[10px] text-[color:var(--ink-3)]">
-                  Format DD/MM/YYYY — powers the Age records on the Records tab.
-                </p>
-              </div>
-            </section>
-
-            <section>
-              <label className="flex items-center justify-between gap-3 bg-[#0c0c14] border border-[#1f2030] rounded-md px-3 py-2.5 cursor-pointer">
-                <div>
-                  <p className="text-sm text-[color:var(--ink)] font-semibold">
-                    Retired
-                  </p>
-                  <p className="text-[11px] text-[color:var(--ink-3)]">
-                    Hides the player from active squad views but keeps every
-                    historical stat intact.
-                  </p>
+            {/* 03 · Positions */}
+            <div className="panel">
+              <div className="ph"><span className="pn">03</span><span className="pt">Positions</span></div>
+              <div className="pc">
+                <span className="ul">Primary</span>
+                <div className="chips">
+                  {POSITIONS.map((p) => (
+                    <PositionChip
+                      key={p}
+                      label={p}
+                      active={position === p}
+                      onClick={() => setPosition((curr) => (curr === p ? '' : p))}
+                    />
+                  ))}
                 </div>
-                <input
-                  type="checkbox"
-                  checked={retired}
-                  onChange={(e) => setRetired(e.target.checked)}
-                  className="w-4 h-4 accent-current"
-                />
-              </label>
-            </section>
-
-            <section>
-              <label className="flex items-center justify-between gap-3 bg-[#0c0c14] border border-[#1f2030] rounded-md px-3 py-2.5 cursor-pointer">
-                <div>
-                  <p className="text-sm text-[color:var(--ink)] font-semibold">Youth product</p>
-                  <p className="text-[11px] text-[color:var(--ink-3)]">
-                    Academy graduate — exempt from the "missing transfer history"
-                    alert.
-                  </p>
+                <span className="ul" style={{ marginTop: 3 }}>Secondary</span>
+                <div className="chips">
+                  {POSITIONS.filter((p) => p !== position).map((p) => (
+                    <PositionChip
+                      key={p}
+                      label={p}
+                      active={secondaries.includes(p)}
+                      onClick={() => toggleSecondary(p)}
+                    />
+                  ))}
                 </div>
-                <input
-                  type="checkbox"
-                  checked={isYouth}
-                  onChange={(e) => setIsYouth(e.target.checked)}
-                  className="w-4 h-4 accent-current"
-                />
-              </label>
-            </section>
-
-            <section>
-              <div className="flex items-center justify-between gap-3 bg-[#0c0c14] border border-[#1f2030] rounded-md px-3 py-2.5">
-                <div>
-                  <p className="text-sm text-[color:var(--ink)] font-semibold">Show in data alerts</p>
-                  <p className="text-[11px] text-[color:var(--ink-3)]">
-                    Turn off for a past / Hall-of-Fame player that can't have a
-                    full profile, so they stop flagging the missing-data badge.
-                  </p>
-                </div>
-                <Toggle
-                  checked={!alertsMuted}
-                  onChange={(next) => setAlertsMuted(!next)}
-                  ariaLabel="Show in data alerts"
-                />
               </div>
-            </section>
+            </div>
 
-            <section className="space-y-2">
-              <LabelTiny>Transfers</LabelTiny>
-              {transfers.length > 0 && (
-                <ul className="rounded-md border border-[#1f2030] overflow-hidden divide-y divide-[#1f2030]">
-                  {transfers.map((t) => {
-                    const arrival = ARRIVAL_TYPES.includes(t.transfer_type);
-                    return (
-                      <li
-                        key={t.id}
-                        className="flex items-center justify-between gap-2 px-3 py-2 bg-[#0a0a15]"
-                      >
-                        <div className="flex items-center gap-2 min-w-0">
-                          <span
-                            className={
-                              'text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded shrink-0 ' +
-                              (arrival
-                                ? 'bg-emerald-500/15 text-[color:var(--pos)]'
-                                : 'bg-rose-500/15 text-[color:var(--neg)]')
-                            }
-                          >
-                            {t.transfer_type}
-                          </span>
-                          <span className="text-xs text-[color:var(--ink-2)] truncate">
-                            {t.club || '—'}
-                          </span>
-                        </div>
-                        <div className="flex items-center gap-2 shrink-0">
-                          {t.fee && (
-                            <span className="text-[11px] text-[color:var(--ink-2)]">{t.fee}</span>
-                          )}
+            {/* 04 · Status */}
+            <div className="panel">
+              <div className="ph"><span className="pn">04</span><span className="pt">Status</span></div>
+              <div className="pc" style={{ paddingTop: 4, paddingBottom: 4 }}>
+                <div className="tgl-row">
+                  <div>
+                    <div className="tt">Retired</div>
+                    <div className="ts">Hides from active squad views; keeps every stat.</div>
+                  </div>
+                  <Toggle checked={retired} onChange={setRetired} ariaLabel="Retired" />
+                </div>
+                <div className="tgl-row">
+                  <div>
+                    <div className="tt">Youth product</div>
+                    <div className="ts">Academy graduate — exempt from the "missing transfer" alert.</div>
+                  </div>
+                  <Toggle checked={isYouth} onChange={setIsYouth} ariaLabel="Youth product" />
+                </div>
+                <div className="tgl-row">
+                  <div>
+                    <div className="tt">Show in data alerts</div>
+                    <div className="ts">Off for a past / Hall-of-Fame player that can't have a full profile.</div>
+                  </div>
+                  <Toggle checked={!alertsMuted} onChange={(next) => setAlertsMuted(!next)} ariaLabel="Show in data alerts" />
+                </div>
+              </div>
+            </div>
+
+            {/* 05 · Transfers */}
+            <div className="panel">
+              <div className="ph"><span className="pn">05</span><span className="pt">Transfers</span></div>
+              <div className="pc">
+                {transfers.length > 0 && (
+                  <div className="tr-list">
+                    {transfers.map((t) => {
+                      const arrival = ARRIVAL_TYPES.includes(t.transfer_type);
+                      return (
+                        <div className="tr-item" key={t.id}>
+                          <span className={'tag ' + (arrival ? 'in' : 'out')}>{t.transfer_type}</span>
+                          <span className="tr-club">{t.club || '—'}</span>
+                          {t.fee && <span className="tr-fee">{t.fee}</span>}
                           {(t.season_display || t.season_label) && (
-                            <span className="text-[10px] text-[color:var(--ink-4)]">
-                              {t.season_display || t.season_label}
-                            </span>
+                            <span className="tr-szn">{t.season_display || t.season_label}</span>
                           )}
-                          <button
-                            type="button"
-                            onClick={() => removeTransfer(t.id)}
-                            aria-label="Remove transfer"
-                            className="text-[color:var(--ink-4)] hover:text-[color:var(--neg)] text-sm leading-none px-1"
-                          >
-                            ✕
-                          </button>
+                          <button type="button" className="tr-x" onClick={() => removeTransfer(t.id)} aria-label="Remove transfer">✕</button>
                         </div>
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
+                      );
+                    })}
+                  </div>
+                )}
 
-              {/* Add transfer */}
-              <div className="rounded-md border border-[#1f2030] bg-[#0c0c14] p-2.5 space-y-2">
-                <div className="grid grid-cols-2 gap-2">
-                  <select
-                    value={newType}
-                    onChange={(e) => setNewType(e.target.value)}
-                    className="bg-[#0a0a15] border border-[#1f2030] rounded-md px-2 py-2 text-xs text-[color:var(--ink)] focus:outline-none focus:border-[#2a2a3a]"
-                  >
+                <div className="g2">
+                  <select className="field" value={newType} onChange={(e) => setNewType(e.target.value)} aria-label="Transfer type">
                     {TRANSFER_TYPES.map((t) => (
-                      <option key={t} value={t}>
-                        {t}
-                      </option>
+                      <option key={t} value={t}>{t}</option>
                     ))}
                   </select>
                   <input
                     type="text"
+                    className="field"
                     value={newSeason}
                     onChange={(e) => setNewSeason(e.target.value)}
-                    placeholder="Season (e.g. 2024/25)"
-                    className="bg-[#0a0a15] border border-[#1f2030] rounded-md px-2 py-2 text-xs text-[color:var(--ink)] focus:outline-none focus:border-[#2a2a3a]"
+                    placeholder="Season 25/26"
                   />
                 </div>
-                <div className="grid grid-cols-2 gap-2">
+                <div className="g2">
                   <input
                     type="text"
                     list="known-clubs"
+                    className="field"
                     value={newClub}
                     onChange={(e) => setNewClub(e.target.value)}
                     placeholder="Club"
-                    className="bg-[#0a0a15] border border-[#1f2030] rounded-md px-2 py-2 text-xs text-[color:var(--ink)] focus:outline-none focus:border-[#2a2a3a]"
                   />
                   {!NO_FEE_TYPES.includes(newType) ? (
-                    <div className="flex gap-1">
-                      <span className="flex items-center px-1 text-xs text-[color:var(--ink-2)]">
-                        €
-                      </span>
+                    <div className="fee-grp">
+                      <span className="field" style={{ flex: 'none', width: 34, justifyContent: 'center', display: 'flex', alignItems: 'center' }}>€</span>
                       <input
                         type="number"
                         inputMode="decimal"
+                        className="field num"
+                        style={{ flex: 1 }}
                         value={newFeeAmt}
                         onChange={(e) => setNewFeeAmt(e.target.value)}
                         placeholder="0"
-                        className="min-w-0 flex-1 bg-[#0a0a15] border border-[#1f2030] rounded-md px-2 py-2 text-xs text-[color:var(--ink)] focus:outline-none focus:border-[#2a2a3a] [&::-webkit-inner-spin-button]:appearance-none"
                       />
                       <select
+                        className="field"
+                        style={{ flex: 'none', width: 60 }}
                         value={newFeeUnit}
                         onChange={(e) => setNewFeeUnit(e.target.value as 'K' | 'M')}
-                        className="bg-[#0a0a15] border border-[#1f2030] rounded-md px-2 py-2 text-xs text-[color:var(--ink)] focus:outline-none focus:border-[#2a2a3a]"
                         aria-label="Fee unit"
                       >
                         <option value="K">K</option>
@@ -869,164 +776,127 @@ export function EditPlayerSheet({
                     ))}
                   </datalist>
                 </div>
-                <button
-                  type="button"
-                  onClick={addTransfer}
-                  disabled={savingTransfer || !newType}
-                  className="w-full px-3 py-2 rounded-md bg-[#0a0a15] border border-[#1f2030] text-xs font-semibold text-[color:var(--ink-2)] hover:text-[color:var(--ink)] hover:border-[#2a2a3a] disabled:opacity-50"
-                >
+                <button type="button" className="btn btn-ghost btn-sm" onClick={addTransfer} disabled={savingTransfer || !newType}>
                   {savingTransfer ? 'Adding…' : '+ Add transfer'}
                 </button>
+                <div className="hint">Arrivals &amp; departures feed the ledger and clear the "missing transfer" alert.</div>
               </div>
-              <p className="text-[10px] text-[color:var(--ink-3)]">
-                Arrivals (Bought / Free / Loan / Youth / Returned) and departures
-                (Sold / Released / Loan Out / Retired) feed the transfer ledger
-                and clear the "missing transfer" alert.
-              </p>
-            </section>
+            </div>
 
+            {/* 06 · Reset this season */}
             {activeSeasonId != null && (
-              <section className="space-y-2">
-                <LabelTiny>Reset {activeSeasonName ?? 'season'} stats</LabelTiny>
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setResetGoalsOpen(true)}
-                    disabled={resetting}
-                    className="px-3 py-2 rounded-md bg-rose-500/10 border border-rose-500/30 text-xs text-rose-300 hover:bg-rose-500/15 disabled:opacity-50"
-                  >
-                    Reset goals
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setResetAssistsOpen(true)}
-                    disabled={resetting}
-                    className="px-3 py-2 rounded-md bg-rose-500/10 border border-rose-500/30 text-xs text-rose-300 hover:bg-rose-500/15 disabled:opacity-50"
-                  >
-                    Reset assists
-                  </button>
+              <div className="panel">
+                <div className="ph"><span className="pn">06</span><span className="pt">Reset {activeSeasonName ?? 'season'} stats</span></div>
+                <div className="pc">
+                  <div className="g2">
+                    <button type="button" className="btn btn-danger btn-sm" onClick={() => setResetGoalsOpen(true)} disabled={resetting}>
+                      Reset goals
+                    </button>
+                    <button type="button" className="btn btn-danger btn-sm" onClick={() => setResetAssistsOpen(true)} disabled={resetting}>
+                      Reset assists
+                    </button>
+                  </div>
+                  <div className="hint">Wipes this season only. Career totals from other seasons stay intact.</div>
                 </div>
-                <p className="text-[10px] text-[color:var(--ink-3)]">
-                  Wipes the player's contribution to this season only. Career
-                  totals from other seasons stay intact.
-                </p>
-              </section>
+              </div>
             )}
 
-            <section className="space-y-2">
-              <LabelTiny>Split player</LabelTiny>
-              {!splitOpen ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSplitOpen(true);
-                    loadMatches();
-                  }}
-                  className="w-full px-3 py-2 rounded-md bg-[#0a0a15] border border-[#1f2030] text-xs text-[color:var(--ink-2)] hover:text-[color:var(--ink)] hover:border-[#2a2a3a]"
-                >
-                  Move some matches to a different player…
-                </button>
-              ) : (
-                <div className="space-y-2">
-                  <input
-                    type="text"
-                    value={splitName}
-                    onChange={(e) => setSplitName(e.target.value)}
-                    placeholder="New player name"
-                    className="w-full bg-[#0a0a15] border border-[#1f2030] rounded-md px-3 py-2 text-sm text-[color:var(--ink)] focus:outline-none focus:border-[#2a2a3a]"
-                  />
-                  <div className="max-h-56 overflow-y-auto rounded-md border border-[#1f2030] divide-y divide-[#1f2030]">
-                    {matchesLoading ? (
-                      <p className="text-center text-[11px] text-[color:var(--ink-3)] py-4">Loading…</p>
-                    ) : splitMatches.length === 0 ? (
-                      <p className="text-center text-[11px] text-[color:var(--ink-3)] py-4">No matches found.</p>
-                    ) : (
-                      splitMatches.map((m) => {
-                        const on = selectedMatches.has(m.match_id);
-                        return (
-                          <button
-                            key={m.match_id}
-                            type="button"
-                            onClick={() => toggleMatch(m.match_id)}
-                            className={
-                              'w-full flex items-center gap-2 px-3 py-2 text-left transition-colors ' +
-                              (on ? 'team-bg-soft' : 'hover:bg-white/[0.02]')
-                            }
-                          >
-                            <span
-                              className={
-                                'shrink-0 w-4 h-4 rounded border flex items-center justify-center text-[10px] ' +
-                                (on ? 'team-bg team-border text-white' : 'border-[#2a2a3a] text-transparent')
-                              }
+            {/* 07 · Split player */}
+            <div className="panel">
+              <div className="ph"><span className="pn">07</span><span className="pt">Split player</span></div>
+              <div className="pc">
+                {!splitOpen ? (
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    onClick={() => {
+                      setSplitOpen(true);
+                      loadMatches();
+                    }}
+                  >
+                    Move some matches to a different player…
+                  </button>
+                ) : (
+                  <>
+                    <input
+                      type="text"
+                      className="field"
+                      value={splitName}
+                      onChange={(e) => setSplitName(e.target.value)}
+                      placeholder="New player name"
+                    />
+                    <div className="splitlist">
+                      {matchesLoading ? (
+                        <div className="split-meta" style={{ textAlign: 'center', padding: '14px' }}>Loading…</div>
+                      ) : splitMatches.length === 0 ? (
+                        <div className="split-meta" style={{ textAlign: 'center', padding: '14px' }}>No matches found.</div>
+                      ) : (
+                        splitMatches.map((m) => {
+                          const on = selectedMatches.has(m.match_id);
+                          return (
+                            <button
+                              type="button"
+                              key={m.match_id}
+                              className={'split-it' + (on ? ' on' : '')}
+                              onClick={() => toggleMatch(m.match_id)}
                             >
-                              ✓
-                            </span>
-                            <div className="flex-1 min-w-0">
-                              <p className="text-xs text-[color:var(--ink)] truncate">
-                                {m.opponent}{' '}
-                                <span className="text-[color:var(--ink-3)]">{m.competition}</span>
-                              </p>
-                              <p className="text-[10px] text-[color:var(--ink-3)] truncate tabular-nums">
-                                {m.season_name} · {m.match_date ?? '—'} · {m.goals}G {m.assists}A
-                                {m.rating != null ? ` · ${m.rating}` : ''}
-                              </p>
-                            </div>
-                          </button>
-                        );
-                      })
-                    )}
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSplitOpen(false);
-                        setSelectedMatches(new Set());
-                        setSplitName('');
-                      }}
-                      className="flex-1 px-3 py-2 rounded-md bg-[#0a0a15] border border-[#1f2030] text-xs text-[color:var(--ink-2)] hover:text-[color:var(--ink)]"
-                    >
-                      Cancel
-                    </button>
-                    <button
-                      type="button"
-                      onClick={handleSplit}
-                      disabled={splitting || selectedMatches.size === 0 || !splitName.trim()}
-                      className="flex-1 px-3 py-2 rounded-md team-bg text-xs text-white font-semibold disabled:opacity-50"
-                    >
-                      {splitting
-                        ? 'Moving…'
-                        : `Move ${selectedMatches.size} ${selectedMatches.size === 1 ? 'match' : 'matches'}`}
-                    </button>
-                  </div>
-                  <p className="text-[10px] text-[color:var(--ink-3)]">
-                    Creates the new player if needed and moves the selected matches'
-                    goals / assists / ratings to them.
-                  </p>
-                </div>
-              )}
-            </section>
+                              <span className="split-box">✓</span>
+                              <div style={{ flex: 1, minWidth: 0 }}>
+                                <div className="split-op">
+                                  {m.opponent} <span style={{ color: 'var(--ink-3)' }}>{m.competition}</span>
+                                </div>
+                                <div className="split-meta">
+                                  {m.season_name} · {m.match_date ?? '—'} · {m.goals}G {m.assists}A
+                                  {m.rating != null ? ` · ${m.rating}` : ''}
+                                </div>
+                              </div>
+                            </button>
+                          );
+                        })
+                      )}
+                    </div>
+                    <div className="g2">
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm"
+                        onClick={() => {
+                          setSplitOpen(false);
+                          setSelectedMatches(new Set());
+                          setSplitName('');
+                        }}
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-pri btn-sm"
+                        onClick={handleSplit}
+                        disabled={splitting || selectedMatches.size === 0 || !splitName.trim()}
+                      >
+                        {splitting
+                          ? 'Moving…'
+                          : `Move ${selectedMatches.size} ${selectedMatches.size === 1 ? 'match' : 'matches'}`}
+                      </button>
+                    </div>
+                    <div className="hint">Creates the new player if needed and moves the selected matches' goals / assists / ratings to them.</div>
+                  </>
+                )}
+              </div>
+            </div>
 
-            <section className="space-y-2 pt-2 border-t border-[#1f2030]">
-              <LabelTiny>Danger zone</LabelTiny>
-              <button
-                type="button"
-                onClick={() => setDeleteOpen(true)}
-                disabled={deleting}
-                className="w-full px-3 py-2.5 rounded-md bg-rose-500/10 border border-rose-500/40 text-sm font-semibold text-rose-300 hover:bg-rose-500/20 disabled:opacity-50"
-              >
-                Delete player
-              </button>
-              <p className="text-[10px] text-[color:var(--ink-3)]">
-                Permanently removes this player and all their stats, transfers and
-                Hall-of-Fame entries. Match scores are unaffected. Cannot be undone.
-              </p>
-            </section>
+            {/* 08 · Danger zone */}
+            <div className="panel danger">
+              <div className="ph"><span className="pn">!</span><span className="pt">Danger zone</span></div>
+              <div className="pc">
+                <button type="button" className="btn btn-danger" onClick={() => setDeleteOpen(true)} disabled={deleting}>
+                  Delete player
+                </button>
+                <div className="hint">Permanently removes the player and all stats, transfers and Hall-of-Fame entries. Match scores unaffected. Cannot be undone.</div>
+              </div>
+            </div>
 
             {error && (
-              <p className="text-xs text-[color:var(--neg)] bg-rose-500/10 border border-rose-500/30 rounded-md px-3 py-2">
-                {error}
-              </p>
+              <div className="note err"><span className="i">✕</span><span>{error}</span></div>
             )}
           </div>
         )}
@@ -1091,16 +961,7 @@ function PositionChip({
   key?: React.Key;
 }) {
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={
-        'px-2.5 py-1 rounded-md text-[11px] font-bold uppercase tracking-wider border transition-colors ' +
-        (active
-          ? 'team-bg-soft team-text team-border'
-          : 'bg-[#0a0a15] border-[#1f2030] text-[color:var(--ink-2)] hover:text-[color:var(--ink)] hover:border-[#2a2a3a]')
-      }
-    >
+    <button type="button" className={'chip' + (active ? ' on' : '')} onClick={onClick}>
       {label}
     </button>
   );
@@ -1125,9 +986,12 @@ function MergeConflictDialog({
       aria-label="Merge players"
       className="fixed inset-0 z-[70] flex items-end md:items-center md:justify-center bg-black/70 backdrop-blur-sm"
     >
-      <div className="w-full md:max-w-md bg-[#0c0c14] border-t md:border md:rounded-2xl border-[#1f2030] p-4 md:p-5 md:m-4 space-y-3">
+      <div
+        className="w-full md:max-w-md p-4 md:p-5 md:m-4 space-y-3 border-t md:border md:rounded-2xl"
+        style={{ background: 'var(--surface)', borderColor: 'var(--line)' }}
+      >
         <div>
-          <p className="text-base font-bold text-[color:var(--ink)]">Merge players?</p>
+          <p className="text-base font-bold text-[color:var(--ink)]" style={{ fontFamily: 'var(--font-exp)' }}>Merge players?</p>
           <p className="text-[11px] text-[color:var(--ink-3)] mt-1">{conflict.message}</p>
         </div>
 
@@ -1152,7 +1016,8 @@ function MergeConflictDialog({
           type="button"
           onClick={onCancel}
           disabled={saving}
-          className="w-full px-3 py-2.5 rounded-md bg-[#0a0a15] border border-[#1f2030] text-sm text-[color:var(--ink-2)] hover:text-[color:var(--ink)] disabled:opacity-50"
+          className="w-full px-3 py-2.5 rounded-md text-sm text-[color:var(--ink-2)] hover:text-[color:var(--ink)] disabled:opacity-50"
+          style={{ background: 'var(--field)', border: '1px solid var(--line)' }}
         >
           Cancel
         </button>
@@ -1180,7 +1045,8 @@ function ConflictOption({
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className="text-left bg-[#0a0a15] border border-[#1f2030] hover:border-[#2a2a3a] rounded-md p-3 disabled:opacity-50"
+      className="text-left rounded-md p-3 disabled:opacity-50"
+      style={{ background: 'var(--field)', border: '1px solid var(--line)' }}
     >
       <p className="text-sm font-semibold text-[color:var(--ink)]">{label}</p>
       <p className="text-[11px] text-[color:var(--ink-3)] mt-0.5">{sub}</p>
