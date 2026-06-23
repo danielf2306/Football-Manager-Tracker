@@ -123,7 +123,30 @@ export function LeagueTableSection({
     [qualByPosition],
   );
 
-  if (!active || active.entries.length === 0) return null;
+  // No standings uploaded yet → show an upload prompt instead of hiding the
+  // whole section (otherwise there's no entry point to add the first table).
+  if (!active || active.entries.length === 0) {
+    if (!onUploadSnapshot) return null;
+    return (
+      <section className="mt-3 md:mt-4">
+        <LabelTiny>Standings</LabelTiny>
+        <KpiTile className="mt-2 flex flex-col items-center text-center gap-2 py-6">
+          <span className="text-2xl" aria-hidden="true">📊</span>
+          <p className="text-sm font-semibold text-[color:var(--ink)]">No league table yet</p>
+          <p className="text-[11px] text-[color:var(--ink-3)] max-w-[260px]">
+            Upload a screenshot of the standings and we’ll read the whole table automatically.
+          </p>
+          <button
+            type="button"
+            onClick={onUploadSnapshot}
+            className="mt-1 px-3.5 py-2 rounded-md team-bg text-white text-sm font-semibold hover:opacity-90"
+          >
+            ⬆ Upload league table
+          </button>
+        </KpiTile>
+      </section>
+    );
+  }
 
   const isViewingLatest = latest != null && active.id === latest.id;
 
