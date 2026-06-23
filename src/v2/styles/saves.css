@@ -210,6 +210,39 @@
 .fmsaves .bigsave .prog b { display: block; height: 100%; border-radius: 5px; background: var(--c, var(--accent)); width: var(--p, 0%); }
 .fmsaves .bigsave .progl { display: flex; justify-content: space-between; margin-top: 7px; font-size: 10.5px; font-weight: 600; color: var(--ink-3); }
 
+/* ── card wrapper + archive affordance ── */
+.fmsaves .savecard { position: relative; }
+.fmsaves .archbtn { position: absolute; top: 11px; right: 11px; z-index: 2; width: 30px; height: 30px;
+  border-radius: 9px; display: grid; place-items: center; cursor: pointer;
+  background: color-mix(in srgb, var(--surface) 60%, transparent); backdrop-filter: blur(8px);
+  border: 1px solid var(--line-soft); color: var(--ink-3); opacity: 0; transition: opacity .14s, color .14s, border-color .14s; }
+.fmsaves .savecard:hover .archbtn, .fmsaves .archbtn:focus-visible { opacity: 1; }
+.fmsaves .archbtn:hover { color: var(--ink); border-color: var(--line); }
+.fmsaves .archbtn:disabled { opacity: .4; cursor: default; }
+@media (hover: none) { .fmsaves .archbtn { opacity: 1; } }
+
+/* ── archived saves zone (bottom of the page) ── */
+.fmsaves .archzone { padding: 0 20px 30px; max-width: 1180px; width: 100%; margin: 0 auto; }
+.fmsaves .archtoggle { display: flex; align-items: center; gap: 8px; width: 100%; padding: 12px 14px;
+  border-radius: 13px; cursor: pointer; font-family: inherit; font-size: 13px; font-weight: 700; color: var(--ink-2);
+  background: color-mix(in srgb, var(--surface) 45%, transparent); backdrop-filter: blur(8px); border: 1px solid var(--line-soft); }
+.fmsaves .archtoggle:hover { color: var(--ink); }
+.fmsaves .archtoggle .chev { margin-left: auto; transition: transform .15s; }
+.fmsaves .archtoggle .chev.open { transform: rotate(180deg); }
+.fmsaves .archlist { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+.fmsaves .archrow { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 13px;
+  background: color-mix(in srgb, var(--surface) 40%, transparent); border: 1px solid var(--line-soft); }
+.fmsaves .archrow .an { font-size: 14px; font-weight: 700; color: var(--ink); }
+.fmsaves .archrow .as { font-size: 11px; font-weight: 600; color: var(--ink-3); margin-top: 2px; }
+.fmsaves .archrow .archact { margin-left: auto; display: flex; align-items: center; gap: 7px; }
+.fmsaves .archrow .archact button { font-family: inherit; font-size: 12px; font-weight: 700; cursor: pointer;
+  padding: 6px 11px; border-radius: 9px; background: color-mix(in srgb, var(--accent) 16%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent); color: var(--accent); }
+.fmsaves .archrow .archact button:hover { background: color-mix(in srgb, var(--accent) 26%, transparent); }
+.fmsaves .archrow .archact button.del { background: var(--neg-soft); border-color: color-mix(in srgb, var(--neg) 40%, transparent);
+  color: var(--neg); padding: 6px 9px; }
+.fmsaves .archrow .archact button:disabled { opacity: .5; cursor: default; }
+
 .fmsaves .dropzone { border: 1.5px dashed var(--line); border-radius: 16px; padding: 18px 16px; text-align: center;
   background: color-mix(in srgb, var(--surface) 40%, transparent); color: var(--ink-3); display: flex; align-items: center; justify-content: center; gap: 11px; cursor: pointer; transition: border-color .15s, background .15s; }
 .fmsaves .dropzone.drag { border-color: var(--accent); background: var(--accent-soft); }

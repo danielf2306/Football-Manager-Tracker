@@ -170,6 +170,7 @@ export default function AppV2() {
             }}
             onBack={landingSave ? () => setShowingSavesGrid(false) : undefined}
             onOpenSettings={openSettings}
+            onSavesChanged={refetchSaves}
           />
         )}
         {level === 'landing' && landingSave && (
