@@ -97,26 +97,34 @@ export function HBars({ rows, lw = 46 }: { rows: HBarRow[]; lw?: number }) {
 
 export type RankRow = { name: React.ReactNode; value: number; sub?: React.ReactNode };
 
-/** Ranked list with bar fills. */
-export function RankBars({ rows, unit = '', color = 'var(--accent)', max }: { rows: RankRow[]; unit?: string; color?: string; max?: number }) {
+/** Ranked list with bar fills. A row becomes tappable when `onRowClick` is set. */
+export function RankBars({ rows, unit = '', color = 'var(--accent)', max, onRowClick }: { rows: RankRow[]; unit?: string; color?: string; max?: number; onRowClick?: (index: number) => void }) {
   const mx = max || Math.max(...rows.map((r) => r.value), 1);
   return (
     <div className="rank">
-      {rows.map((r, i) => (
-        <div className="rank-row" key={i}>
-          <span className="rank-rk">{i + 1}</span>
-          <div className="rank-mid">
-            <div className="rank-top">
-              <span className="rank-name">{r.name}</span>
-              <b className="fmx-num">{r.value}{unit}</b>
+      {rows.map((r, i) => {
+        const Tag: any = onRowClick ? 'button' : 'div';
+        return (
+          <Tag
+            className={'rank-row' + (onRowClick ? ' rank-tap fmx-press' : '')}
+            key={i}
+            type={onRowClick ? 'button' : undefined}
+            onClick={onRowClick ? () => onRowClick(i) : undefined}
+          >
+            <span className="rank-rk">{i + 1}</span>
+            <div className="rank-mid">
+              <div className="rank-top">
+                <span className="rank-name">{r.name}</span>
+                <b className="fmx-num">{r.value}{unit}</b>
+              </div>
+              <div className="rank-bar">
+                <i style={{ width: (r.value / mx) * 100 + '%', background: color, ['--bi' as any]: i }} />
+              </div>
+              {r.sub && <div className="rank-sub">{r.sub}</div>}
             </div>
-            <div className="rank-bar">
-              <i style={{ width: (r.value / mx) * 100 + '%', background: color, ['--bi' as any]: i }} />
-            </div>
-            {r.sub && <div className="rank-sub">{r.sub}</div>}
-          </div>
-        </div>
-      ))}
+          </Tag>
+        );
+      })}
     </div>
   );
 }

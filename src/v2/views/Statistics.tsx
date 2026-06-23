@@ -123,6 +123,7 @@ export type MatchForRivals = {
   opponent_manager?: string | null;
   possession?: number;
   xg?: number;
+  oppda?: number;
   pass_accuracy?: number;
   total_shots?: number;
   clear_cut_chances?: number;
@@ -498,7 +499,7 @@ export function Statistics({
       matches && matches.length > 0 ? <MomentumSection matches={matches} /> : null,
     goalContributions: () =>
       players && players.some((p) => p.goals + (p.assists ?? 0) > 0) ? (
-        <GoalContributionsSection players={players} />
+        <GoalContributionsSection players={players} matches={(matchesWithGoals ?? matches) as unknown as RichMatch[] | undefined} />
       ) : null,
     decisiveness: () =>
       players && players.some((p) => (p.matches_played ?? 0) >= 3 && p.goals + (p.assists ?? 0) > 0) ? (
@@ -562,7 +563,7 @@ export function Statistics({
       players && players.length >= 2 ? <ComparePlayersSection players={players} /> : null,
     tacticalDna: () =>
       toNum(teamStats.average_possession) > 0 || toNum(teamStats.oppda) > 0 || toNum(teamStats.shot_conversion) > 0 ? (
-        <TacticalDnaSection teamStats={teamStats} />
+        <TacticalDnaSection teamStats={teamStats} matches={matches ?? []} />
       ) : null,
     dominance: () =>
       matches && matches.some((m) => (m.possession ?? 0) > 0 || (m.xg ?? 0) > 0) ? (
@@ -845,6 +846,7 @@ type RichPlayerStat = {
 type RichMatch = {
   match_date: string | null;
   venue: 'home' | 'away';
+  opponent?: string;
   goals_for: number;
   goals_against: number;
   competition: string;
@@ -1044,24 +1046,38 @@ function ComparePlayersSection({ players }: { players: PlayerForPosition[] }) {
 // Possession + press (from OPPDA) + finishing (shot conversion). Untracked
 // dimensions like width / directness are deliberately omitted rather than
 // faked, so every bar reflects data the user actually recorded.
-function TacticalDnaSection({ teamStats }: { teamStats: StatisticsTeam }) {
+// Press intensity from FM's OPPDA scale (~10 elite … ~40 deep block), shared by
+// the bar and its per-match drill so they always agree.
+function pressFromOppda(oppda: number): number | null {
+  return oppda > 0 ? Math.round(Math.max(5, Math.min(100, ((40 - oppda) / 30) * 100))) : null;
+}
+function TacticalDnaSection({ teamStats, matches }: { teamStats: StatisticsTeam; matches: MatchForRivals[] }) {
   const poss = toNum(teamStats.average_possession);
   const oppda = toNum(teamStats.oppda);
   const conv = toNum(teamStats.shot_conversion);
-  // Lower OPPDA = more aggressive press. Calibrated to FM's OPPDA scale
-  // (~10 elite press … ~40 deep block), matching the Playing Style card so the
-  // two screens never disagree (OPPDA ~15 is an elite high press in FM, not a
-  // low block).
-  const press = oppda > 0 ? Math.round(Math.max(5, Math.min(100, ((40 - oppda) / 30) * 100))) : 0;
+  const press = pressFromOppda(oppda) ?? 0;
+  const drill = useMatchDrill(matches);
+  const hasPoss = matches.some((m) => (m.possession ?? 0) > 0);
+  const hasOppda = matches.some((m) => (m.oppda ?? 0) > 0);
+  const hasConv = matches.some((m) => (m.total_shots ?? 0) > 0);
   const tags: string[] = [];
   if (poss > 0) tags.push(poss > 55 ? 'Dominant' : poss >= 45 ? 'Balanced' : 'Counter-attack');
   if (oppda > 0 && oppda <= 18) tags.push('High press');
   else if (oppda > 26) tags.push('Low block');
   if (conv >= 15) tags.push('Clinical');
-  const bars: Array<{ label: string; pct: number; value: React.ReactNode; color?: string }> = [];
-  if (poss > 0) bars.push({ label: 'Poss', pct: poss, value: `${poss}%`, color: 'var(--accent)' });
-  if (press > 0) bars.push({ label: 'Press', pct: press, value: `${press}%`, color: 'var(--accent)' });
-  if (conv > 0) bars.push({ label: 'Finish', pct: Math.min(100, conv * 5), value: `${conv}%`, color: 'var(--gold)' });
+  const bars: Array<{ label: string; pct: number; value: React.ReactNode; color?: string; onClick?: () => void }> = [];
+  if (poss > 0) bars.push({
+    label: 'Poss', pct: poss, value: `${poss}%`, color: 'var(--accent)',
+    onClick: hasPoss ? () => drill({ title: 'Possession', get: (m) => m.possession, display: (v) => `${v}%` }) : undefined,
+  });
+  if (press > 0) bars.push({
+    label: 'Press', pct: press, value: `${press}%`, color: 'var(--accent)',
+    onClick: hasOppda ? () => drill({ title: 'Press intensity', get: (m) => pressFromOppda(m.oppda ?? 0), display: (v) => `${v}%` }) : undefined,
+  });
+  if (conv > 0) bars.push({
+    label: 'Finish', pct: Math.min(100, conv * 5), value: `${conv}%`, color: 'var(--gold)',
+    onClick: hasConv ? () => drill({ title: 'Shot conversion', get: (m) => ((m.total_shots ?? 0) > 0 ? (m.goals_for / (m.total_shots as number)) * 100 : null), display: (v) => `${v.toFixed(0)}%` }) : undefined,
+  });
   if (bars.length === 0) return null;
   return (
     <SectionCard title="Tactical DNA" meta="playing identity">
@@ -1539,6 +1555,23 @@ function RivalsSection({ matches }: { matches: MatchForRivals[] }) {
   const [sort, setSort] = React.useState<RivalsFilter>('matches');
   const [showAll, setShowAll] = React.useState(false);
   const rows = React.useMemo(() => aggregateRivals(matches), [matches]);
+  const { open } = useStatDrill();
+  const openRival = React.useCallback(
+    (opponent: string) => {
+      const vs = matches.filter((m) => m.opponent === opponent);
+      const drillRows = buildDrillRows(vs, {
+        get: (m) => m.goals_for - m.goals_against,
+        label: (m) => m.competition || '—',
+        sub: (m) => (m.match_date ? new Date(m.match_date).toLocaleDateString(undefined, { day: '2-digit', month: 'short', year: '2-digit' }) : (m.venue === 'home' ? 'Home' : 'Away')),
+        key: (m, i) => `${m.match_date ?? i}-${i}`,
+        display: (_v, m) => `${m.goals_for}–${m.goals_against}`,
+        tone: (v) => (v > 0 ? 'var(--pos)' : v < 0 ? 'var(--neg)' : 'var(--ink-2)'),
+        higherIsBetter: true,
+      });
+      open({ title: `vs ${opponent}`, note: `${vs.length} ${vs.length === 1 ? 'meeting' : 'meetings'}`, rows: drillRows });
+    },
+    [matches, open],
+  );
 
   // Default: only opponents faced ≥ 2 times. The "Show all" toggle brings
   // one-off opponents back. Skipped automatically when filtering would
@@ -1665,7 +1698,7 @@ function RivalsSection({ matches }: { matches: MatchForRivals[] }) {
         </div>
         <ul className="divide-y divide-[#1f2030]">
           {sorted.map((r) => (
-            <RivalRowItem key={r.opponent} row={r} />
+            <RivalRowItem key={r.opponent} row={r} onClick={() => openRival(r.opponent)} />
           ))}
         </ul>
       </KpiTile>
@@ -1778,7 +1811,7 @@ function RivalSortTab({
   );
 }
 
-function RivalRowItem({ row }: { row: RivalRow; key?: React.Key }) {
+function RivalRowItem({ row, onClick }: { row: RivalRow; onClick?: () => void; key?: React.Key }) {
   const wdl = `${row.wins}-${row.draws}-${row.losses}`;
   const goals = `${row.goalsFor}–${row.goalsAgainst}`;
   const winColor =
@@ -1789,7 +1822,13 @@ function RivalRowItem({ row }: { row: RivalRow; key?: React.Key }) {
         : 'text-[color:var(--neg)]';
 
   return (
-    <li className="grid grid-cols-[1fr_auto] md:grid-cols-[1fr_60px_80px_80px_60px] gap-2 px-4 py-2.5 items-center hover:bg-white/[0.02]">
+    <li
+      className="grid grid-cols-[1fr_auto] md:grid-cols-[1fr_60px_80px_80px_60px] gap-2 px-4 py-2.5 items-center hover:bg-white/[0.02] cursor-pointer"
+      role="button"
+      tabIndex={0}
+      onClick={onClick}
+      onKeyDown={(e) => { if (onClick && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); onClick(); } }}
+    >
       <div className="min-w-0">
         <p className="text-sm text-[color:var(--ink)] truncate">{row.opponent}</p>
         <p className="text-[10px] text-[color:var(--ink-3)] truncate md:hidden">
@@ -3646,18 +3685,45 @@ function MomentumSection({ matches }: { matches: MatchForRivals[] }) {
 
 /* ─── Goal contributions (#38) ────────────────────────────────────────── */
 
-function GoalContributionsSection({ players }: { players: PlayerForPosition[] }) {
+function GoalContributionsSection({ players, matches }: { players: PlayerForPosition[]; matches?: RichMatch[] }) {
+  const { open } = useStatDrill();
   const rows = players
     .map((p) => ({ name: p.name, g: p.goals, a: p.assists ?? 0, v: p.goals + (p.assists ?? 0) }))
     .filter((p) => p.v > 0)
     .sort((a, b) => b.v - a.v || b.g - a.g)
     .slice(0, 6);
   if (rows.length === 0) return null;
+  const hasPerMatch = !!matches && matches.some((m) => (m.player_stats ?? []).length > 0);
+  const openPlayer = (name: string) => {
+    const stat = (m: RichMatch) => (m.player_stats ?? []).find((p) => p.name === name);
+    const drillRows = buildDrillRows(matches ?? [], {
+      get: (m) => {
+        const ps = stat(m);
+        const ga = (ps?.goals ?? 0) + (ps?.assists ?? 0);
+        return ga > 0 ? ga : null;
+      },
+      label: (m) => `${m.venue === 'home' ? 'vs' : '@'} ${m.opponent ?? '—'}`,
+      sub: (m) => {
+        const ps = stat(m);
+        const parts: string[] = [];
+        if ((ps?.goals ?? 0) > 0) parts.push(`${ps!.goals}G`);
+        if ((ps?.assists ?? 0) > 0) parts.push(`${ps!.assists}A`);
+        const date = m.match_date ? new Date(m.match_date).toLocaleDateString(undefined, { day: '2-digit', month: 'short' }) : null;
+        return [m.competition, parts.join(' · '), date].filter(Boolean).join(' · ');
+      },
+      key: (m, i) => `${m.match_date ?? i}-${i}`,
+      display: (v) => `${v}`,
+      tone: 'var(--gold)',
+      higherIsBetter: true,
+    });
+    open({ title: name, note: 'goal involvements · per match', rows: drillRows });
+  };
   return (
     <SectionCard title="Goal contributions" meta="G + A" span>
       <RankBars
         color="var(--gold)"
         rows={rows.map((p) => ({ name: p.name, value: p.v, sub: `${p.g}G · ${p.a}A` }))}
+        onRowClick={hasPerMatch ? (i) => openPlayer(rows[i].name) : undefined}
       />
     </SectionCard>
   );
