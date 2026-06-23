@@ -375,7 +375,7 @@ export function HofManagerSheet({
             <button
               type="button"
               onClick={() => setEditing('new')}
-              className="w-full px-3 py-2 rounded-md border border-dashed border-[#2a2a3a] text-xs uppercase tracking-widest font-semibold text-[color:var(--ink-2)] hover:text-[color:var(--ink)] hover:border-[#3a3a4a]"
+              className="w-full px-3 py-2 rounded-md border border-dashed border-[color:var(--line)] text-xs uppercase tracking-widest font-semibold text-[color:var(--ink-2)] hover:text-[color:var(--ink)] hover:border-[color:var(--line)]"
             >
               + Add{' '}
               {isStatCategory(activeCategory)
@@ -402,7 +402,7 @@ export function HofManagerSheet({
                   );
                 }
                 return (
-                  <ul className="divide-y divide-[#1f2030] rounded-md border border-[#1f2030] overflow-hidden">
+                  <ul className="divide-y divide-[color:var(--line-soft)] rounded-md border border-[color:var(--line-soft)] overflow-hidden">
                     {list.slice(0, 10).map((item, i) => {
                       const manual = playersByName.get(item.name);
                       const manualId = manual?.ids[statCat];
@@ -417,7 +417,7 @@ export function HofManagerSheet({
                       return (
                         <li
                           key={`${item.name}-${i}`}
-                          className="flex items-center gap-3 px-3 py-2.5 bg-[#0a0a15]"
+                          className="flex items-center gap-3 px-3 py-2.5 bg-[color:var(--surface-2)]"
                         >
                           <span className="text-[11px] font-bold tabular-nums text-[color:var(--ink-3)] w-5 text-right">
                             {i + 1}
@@ -513,9 +513,9 @@ export function HofManagerSheet({
                   );
                 }
                 return (
-                  <ul className="divide-y divide-[#1f2030] rounded-md border border-[#1f2030] overflow-hidden">
+                  <ul className="divide-y divide-[color:var(--line-soft)] rounded-md border border-[color:var(--line-soft)] overflow-hidden">
                     {list.map((e) => (
-                      <li key={e.id} className="flex items-start gap-3 px-3 py-2.5 bg-[#0a0a15]">
+                      <li key={e.id} className="flex items-start gap-3 px-3 py-2.5 bg-[color:var(--surface-2)]">
                         {activeCategory === 'legend' && e.player_name ? (
                           <button
                             type="button"
@@ -676,7 +676,7 @@ function CategoryChip({
         'px-2.5 py-1 rounded-md text-[10px] uppercase tracking-widest font-semibold border ' +
         (active
           ? 'team-bg-soft team-text team-border'
-          : 'bg-[#0a0a15] border-[#1f2030] text-[color:var(--ink-2)] hover:text-[color:var(--ink)] hover:border-[#2a2a3a]')
+          : 'bg-[color:var(--surface-2)] border-[color:var(--line-soft)] text-[color:var(--ink-2)] hover:text-[color:var(--ink)] hover:border-[color:var(--line)]')
       }
     >
       {label}
@@ -687,7 +687,7 @@ function CategoryChip({
 /* ─── Player form — one player, all three stat records at once ─────────── */
 
 const HOF_INPUT_CLASS =
-  'w-full bg-[#0c0c14] border border-[#1f2030] rounded-md px-3 py-2 text-sm text-[color:var(--ink)] focus:outline-none focus:border-[#2a2a3a]';
+  'w-full bg-[color:var(--field)] border border-[color:var(--line-soft)] rounded-md px-3 py-2 text-sm text-[color:var(--ink)] focus:outline-none focus:border-[color:var(--line)]';
 
 function PlayerForm({
   initial,
@@ -876,7 +876,7 @@ function PlayerForm({
         />
       </section>
 
-      <label className="flex items-center justify-between gap-3 bg-[#0c0c14] border border-[#1f2030] rounded-md px-3 py-2.5 cursor-pointer">
+      <label className="flex items-center justify-between gap-3 bg-[color:var(--field)] border border-[color:var(--line-soft)] rounded-md px-3 py-2.5 cursor-pointer">
         <div>
           <p className="text-sm text-[color:var(--ink)] font-semibold">⭐ Club legend</p>
           <p className="text-[11px] text-[color:var(--ink-3)]">Show in the club's legends showcase.</p>
@@ -900,7 +900,7 @@ function PlayerForm({
           type="button"
           onClick={onCancel}
           disabled={saving}
-          className="flex-1 px-3 py-2.5 rounded-md bg-[#0a0a15] border border-[#1f2030] text-sm text-[color:var(--ink-2)] hover:text-[color:var(--ink)] disabled:opacity-50"
+          className="flex-1 px-3 py-2.5 rounded-md bg-[color:var(--surface-2)] border border-[color:var(--line-soft)] text-sm text-[color:var(--ink-2)] hover:text-[color:var(--ink)] disabled:opacity-50"
         >
           Cancel
         </button>
@@ -1041,7 +1041,7 @@ function EntryForm({
             type="text"
             value={playerName}
             onChange={(e) => setPlayerName(e.target.value)}
-            className="w-full bg-[#0c0c14] border border-[#1f2030] rounded-md px-3 py-2 text-sm text-[color:var(--ink)] focus:outline-none focus:border-[#2a2a3a]"
+            className="w-full bg-[color:var(--field)] border border-[color:var(--line-soft)] rounded-md px-3 py-2 text-sm text-[color:var(--ink)] focus:outline-none focus:border-[color:var(--line)]"
           />
         </section>
       ) : useTrophyDropdown ? (
@@ -1055,7 +1055,7 @@ function EntryForm({
               const opt = trophyOptions.find((o) => o.slug === slug);
               if (opt) setValueText(opt.label);
             }}
-            className="w-full bg-[#0c0c14] border border-[#1f2030] rounded-md px-3 py-2 text-sm text-[color:var(--ink)] focus:outline-none focus:border-[#2a2a3a]"
+            className="w-full bg-[color:var(--field)] border border-[color:var(--line-soft)] rounded-md px-3 py-2 text-sm text-[color:var(--ink)] focus:outline-none focus:border-[color:var(--line)]"
           >
             {trophyOptions.map((o) => (
               <option key={o.slug} value={o.slug}>
@@ -1072,7 +1072,7 @@ function EntryForm({
             value={valueText}
             onChange={(e) => setValueText(e.target.value)}
             placeholder={isTrophy ? 'State Cup' : 'Most wins in a season'}
-            className="w-full bg-[#0c0c14] border border-[#1f2030] rounded-md px-3 py-2 text-sm text-[color:var(--ink)] focus:outline-none focus:border-[#2a2a3a]"
+            className="w-full bg-[color:var(--field)] border border-[color:var(--line-soft)] rounded-md px-3 py-2 text-sm text-[color:var(--ink)] focus:outline-none focus:border-[color:var(--line)]"
           />
           {isTrophy && (
             <p className="text-[10px] text-[color:var(--ink-3)]">
@@ -1091,7 +1091,7 @@ function EntryForm({
             value={numericValue}
             onChange={(e) => setNumericValue(e.target.value)}
             placeholder={isRecord ? 'e.g. 28' : '0'}
-            className="w-full bg-[#0c0c14] border border-[#1f2030] rounded-md px-3 py-2 text-sm text-[color:var(--ink)] tabular-nums focus:outline-none focus:border-[#2a2a3a]"
+            className="w-full bg-[color:var(--field)] border border-[color:var(--line-soft)] rounded-md px-3 py-2 text-sm text-[color:var(--ink)] tabular-nums focus:outline-none focus:border-[color:var(--line)]"
           />
           <p className="text-[10px] text-[color:var(--ink-3)]">
             {isRecord
@@ -1114,7 +1114,7 @@ function EntryForm({
           value={detail}
           onChange={(e) => setDetail(e.target.value)}
           placeholder={isTrophy ? '1995/96, 1996/97, 2001/02' : isRecord ? '1993/94' : ''}
-          className="w-full bg-[#0c0c14] border border-[#1f2030] rounded-md px-3 py-2 text-sm text-[color:var(--ink)] focus:outline-none focus:border-[#2a2a3a]"
+          className="w-full bg-[color:var(--field)] border border-[color:var(--line-soft)] rounded-md px-3 py-2 text-sm text-[color:var(--ink)] focus:outline-none focus:border-[color:var(--line)]"
         />
       </section>
 
@@ -1127,7 +1127,7 @@ function EntryForm({
             max={99}
             value={shirtNumber}
             onChange={(e) => setShirtNumber(e.target.value)}
-            className="w-full bg-[#0c0c14] border border-[#1f2030] rounded-md px-3 py-2 text-sm text-[color:var(--ink)] tabular-nums focus:outline-none focus:border-[#2a2a3a]"
+            className="w-full bg-[color:var(--field)] border border-[color:var(--line-soft)] rounded-md px-3 py-2 text-sm text-[color:var(--ink)] tabular-nums focus:outline-none focus:border-[color:var(--line)]"
           />
           <p className="text-[10px] text-[color:var(--ink-3)]">
             Propagates to every category for this player, so the ShirtNumber
@@ -1147,7 +1147,7 @@ function EntryForm({
           type="button"
           onClick={onCancel}
           disabled={saving}
-          className="flex-1 px-3 py-2.5 rounded-md bg-[#0a0a15] border border-[#1f2030] text-sm text-[color:var(--ink-2)] hover:text-[color:var(--ink)] disabled:opacity-50"
+          className="flex-1 px-3 py-2.5 rounded-md bg-[color:var(--surface-2)] border border-[color:var(--line-soft)] text-sm text-[color:var(--ink-2)] hover:text-[color:var(--ink)] disabled:opacity-50"
         >
           Cancel
         </button>
