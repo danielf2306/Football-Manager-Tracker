@@ -5,6 +5,7 @@ import { clubColorVars } from '@/src/lib/theme';
 import { useFetch } from '../hooks/useFetch';
 import type { Save, SaveLandingSummary } from '../types/api';
 import { ClubFormSheet } from './ClubFormSheet';
+import { CompareSavesSheet } from './CompareSavesSheet';
 import { useToast } from '../hooks/ToastProvider';
 import '../styles/saves.css';
 
@@ -33,6 +34,7 @@ const SORT_ORDER: SortKey[] = ['recent', 'name', 'position'];
 
 export function SavesHome({ saves, onOpenSave, onBack, onOpenSettings, onSavesChanged }: SavesHomeProps) {
   const [creating, setCreating] = React.useState(false);
+  const [comparing, setComparing] = React.useState(false);
   const [importing, setImporting] = React.useState(false);
   const [dragging, setDragging] = React.useState(false);
   const [query, setQuery] = React.useState('');
@@ -166,6 +168,9 @@ export function SavesHome({ saves, onOpenSave, onBack, onOpenSettings, onSavesCh
             <div className="sub">{saves.length} {saves.length === 1 ? 'save' : 'saves'} tracked</div>
           </div>
           <div style={{ display: 'flex', gap: 8 }}>
+            {saves.length >= 2 && (
+              <button type="button" className="iconbtn" onClick={() => setComparing(true)} aria-label="Compare saves" title="Compare saves">⚖</button>
+            )}
             {onOpenSettings && (
               <button type="button" className="iconbtn" onClick={onOpenSettings} aria-label="Settings" title="Settings">⚙</button>
             )}
@@ -303,6 +308,8 @@ export function SavesHome({ saves, onOpenSave, onBack, onOpenSettings, onSavesCh
         description="This permanently removes the save and all its seasons, matches, and players. This cannot be undone."
         confirmLabel="Delete forever"
       />
+
+      <CompareSavesSheet open={comparing} saves={saves} onClose={() => setComparing(false)} />
     </div>
   );
 }
