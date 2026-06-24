@@ -62,6 +62,8 @@ export type SeasonManagerSheetProps = {
   onAchievements?: () => void;
   /** Open the V9 "What If — league only" points simulator. */
   onWhatIf?: () => void;
+  /** Generate + download the season share-card PNG. */
+  onShareCard?: () => void;
 };
 
 type Mode =
@@ -86,6 +88,7 @@ export function SeasonManagerSheet({
   onReview,
   onAchievements,
   onWhatIf,
+  onShareCard,
 }: SeasonManagerSheetProps) {
   const [mode, setMode] = React.useState<Mode>('menu');
   const [confirmingDelete, setConfirmingDelete] = React.useState(false);
@@ -201,6 +204,7 @@ export function SeasonManagerSheet({
                   }
                 : undefined
             }
+            onShareCard={onShareCard}
           />
         )}
         {mode === 'create' && (
@@ -304,6 +308,7 @@ function Menu({
   onReview,
   onAchievements,
   onWhatIf,
+  onShareCard,
 }: {
   activeSeason: ActiveSeason | null;
   isEnded: boolean;
@@ -320,6 +325,7 @@ function Menu({
   onReview?: () => void;
   onAchievements?: () => void;
   onWhatIf?: () => void;
+  onShareCard?: () => void;
 }) {
   return (
     <div className="space-y-3">
@@ -423,6 +429,15 @@ function Menu({
           description="Flip any league result to W/D/L and watch your points total move."
           icon="✨"
           onClick={onWhatIf}
+        />
+      )}
+
+      {activeSeason && onShareCard && (
+        <ActionRow
+          title="Share card (PNG)"
+          description="Download a 1080×1080 image of this season's headline stats."
+          icon="📸"
+          onClick={onShareCard}
         />
       )}
 
