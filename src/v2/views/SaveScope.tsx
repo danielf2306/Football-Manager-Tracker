@@ -189,6 +189,7 @@ export function SaveScope({
   const [reviewOpen, setReviewOpen] = React.useState(false);
   const [achievementsOpen, setAchievementsOpen] = React.useState(false);
   const [whatIfOpen, setWhatIfOpen] = React.useState(false);
+  const csvInputRef = React.useRef<HTMLInputElement>(null);
   const [activeSeasonId, setActiveSeasonId] = React.useState<number | null>(() =>
     readStoredSeason(activeSave.id)
   );
@@ -690,6 +691,7 @@ export function SaveScope({
               : { tone: 'error', message: 'Could not generate image' },
           );
         }}
+        onImportCsv={activeSeasonId != null ? () => csvInputRef.current?.click() : undefined}
       />
 
       <CompareSeasonsSheet
@@ -718,6 +720,36 @@ export function SaveScope({
         open={whatIfOpen}
         matches={stats?.matches ?? []}
         onClose={() => setWhatIfOpen(false)}
+      />
+
+      <input
+        ref={csvInputRef}
+        type="file"
+        accept=".csv,text/csv"
+        className="hidden"
+        onChange={async (e) => {
+          const file = e.target.files?.[0];
+          e.target.value = '';
+          if (!file || activeSeasonId == null) return;
+          try {
+            const csv = await file.text();
+            const res = await fetch(`/api/seasons/${activeSeasonId}/import-csv`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ csv }),
+            });
+            const j = await res.json().catch(() => ({}));
+            if (!res.ok) throw new Error(j.error || `HTTP ${res.status}`);
+            refetchStats();
+            const n = j.inserted ?? 0;
+            showToast({
+              tone: 'success',
+              message: `Imported ${n} match${n === 1 ? '' : 'es'}${j.skipped ? ` · ${j.skipped} skipped` : ''}`,
+            });
+          } catch (err: any) {
+            showToast({ tone: 'error', message: err.message || 'CSV import failed' });
+          }
+        }}
       />
     </>
   );

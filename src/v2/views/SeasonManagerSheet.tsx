@@ -64,6 +64,8 @@ export type SeasonManagerSheetProps = {
   onWhatIf?: () => void;
   /** Generate + download the season share-card PNG. */
   onShareCard?: () => void;
+  /** Import matches into this season from a CSV file. */
+  onImportCsv?: () => void;
 };
 
 type Mode =
@@ -89,6 +91,7 @@ export function SeasonManagerSheet({
   onAchievements,
   onWhatIf,
   onShareCard,
+  onImportCsv,
 }: SeasonManagerSheetProps) {
   const [mode, setMode] = React.useState<Mode>('menu');
   const [confirmingDelete, setConfirmingDelete] = React.useState(false);
@@ -205,6 +208,7 @@ export function SeasonManagerSheet({
                 : undefined
             }
             onShareCard={onShareCard}
+            onImportCsv={onImportCsv}
           />
         )}
         {mode === 'create' && (
@@ -309,6 +313,7 @@ function Menu({
   onAchievements,
   onWhatIf,
   onShareCard,
+  onImportCsv,
 }: {
   activeSeason: ActiveSeason | null;
   isEnded: boolean;
@@ -326,6 +331,7 @@ function Menu({
   onAchievements?: () => void;
   onWhatIf?: () => void;
   onShareCard?: () => void;
+  onImportCsv?: () => void;
 }) {
   return (
     <div className="space-y-3">
@@ -438,6 +444,15 @@ function Menu({
           description="Download a 1080×1080 image of this season's headline stats."
           icon="📸"
           onClick={onShareCard}
+        />
+      )}
+
+      {activeSeason && onImportCsv && (
+        <ActionRow
+          title="Import matches (CSV)"
+          description="Add matches from a CSV in the same shape as the Matches-tab export."
+          icon="⬆"
+          onClick={onImportCsv}
         />
       )}
 

@@ -5424,6 +5424,102 @@ app.get('/api/seasons/:seasonId/export.csv', async (req, res) => {
   }
 });
 
+// Import matches into a season from a CSV in the same shape as export.csv.
+// Additive: every row becomes a NEW match (the CSV `id` column is ignored to
+// avoid colliding with existing rows). Match-level only — player stats and
+// goal events aren't in the CSV, mirroring the export.
+app.post('/api/seasons/:seasonId/import-csv', async (req, res) => {
+  const seasonId = Number(req.params.seasonId);
+  if (!Number.isInteger(seasonId)) return res.status(400).json({ error: 'Invalid seasonId' });
+  const csv = req.body?.csv;
+  if (typeof csv !== 'string' || !csv.trim()) return res.status(400).json({ error: 'csv text is required' });
+
+  try {
+    const season = await db.get('SELECT id FROM seasons WHERE id = ?', seasonId) as any;
+    if (!season) return res.status(404).json({ error: 'Season not found' });
+
+    const rows = parseCsv(csv);
+    if (rows.length < 2) return res.status(400).json({ error: 'CSV has no data rows' });
+    const header = rows[0].map((h) => h.trim());
+    const idxOf = (name: string) => header.indexOf(name);
+    if (idxOf('opponent') === -1 || idxOf('goals_for') === -1 || idxOf('goals_against') === -1) {
+      return res.status(400).json({ error: 'CSV must include opponent, goals_for and goals_against columns' });
+    }
+
+    const num = (v: string | undefined) => {
+      if (v == null || v === '') return 0;
+      const n = Number(v);
+      return Number.isFinite(n) ? n : 0;
+    };
+    const str = (v: string | undefined) => (v == null || v === '' ? null : v);
+
+    let inserted = 0;
+    let skipped = 0;
+    const nowIso = new Date().toISOString();
+    await db.transaction(async (tx) => {
+      for (let r = 1; r < rows.length; r++) {
+        const row = rows[r];
+        if (row.length === 1 && row[0].trim() === '') continue; // trailing blank line
+        const get = (name: string) => row[idxOf(name)];
+        const opponent = (get('opponent') ?? '').trim();
+        if (!opponent) { skipped++; continue; }
+        const competition = normalizeCompetition(str(get('competition')) ?? '');
+        const venueRaw = (get('venue') ?? '').trim().toLowerCase();
+        const venue = venueRaw === 'away' ? 'away' : 'home';
+        await tx.run(
+          `INSERT INTO matches (season_id, created_at, opponent, competition, venue, stadium,
+            goals_for, goals_against, possession, xg, oppda, shot_conversion,
+            total_shots, shots_on_target, corners, fouls, offsides, pass_accuracy,
+            clear_cut_chances, woodwork, final_third_passes, penalties_won, penalties_scored,
+            own_goals, match_date, opponent_manager, opponent_formation)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          seasonId, nowIso, opponent, competition || null, venue, str(get('stadium')),
+          num(get('goals_for')), num(get('goals_against')), num(get('possession')), num(get('xg')),
+          num(get('oppda')), num(get('shot_conversion')), num(get('total_shots')), num(get('shots_on_target')),
+          num(get('corners')), num(get('fouls')), num(get('offsides')), num(get('pass_accuracy')),
+          num(get('clear_cut_chances')), num(get('woodwork')), num(get('final_third_passes')),
+          num(get('penalties_won')), num(get('penalties_scored')), num(get('own_goals')),
+          str(get('match_date')), str(get('opponent_manager')), str(get('opponent_formation')),
+        );
+        inserted++;
+      }
+    });
+    res.json({ success: true, inserted, skipped });
+  } catch (error: any) {
+    console.error('Error importing CSV:', error.message);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Minimal RFC-4180-ish CSV parser: handles quoted fields, escaped quotes
+// ("") and embedded commas / newlines inside quotes. Returns rows of cells.
+function parseCsv(text: string): string[][] {
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let field = '';
+  let inQuotes = false;
+  const src = text.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+  for (let i = 0; i < src.length; i++) {
+    const c = src[i];
+    if (inQuotes) {
+      if (c === '"') {
+        if (src[i + 1] === '"') { field += '"'; i++; }
+        else inQuotes = false;
+      } else field += c;
+    } else if (c === '"') {
+      inQuotes = true;
+    } else if (c === ',') {
+      row.push(field); field = '';
+    } else if (c === '\n') {
+      row.push(field); field = '';
+      rows.push(row); row = [];
+    } else field += c;
+  }
+  // Flush the last field/row if the file didn't end with a newline.
+  if (field !== '' || row.length > 0) { row.push(field); rows.push(row); }
+  return rows;
+}
+
 // Update season properties (team_name, team_color)
 app.put('/api/seasons/:id', async (req, res) => {
   const { name, team_name, team_color, league_name } = req.body;
