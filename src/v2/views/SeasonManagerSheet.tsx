@@ -66,6 +66,10 @@ export type SeasonManagerSheetProps = {
   onShareCard?: () => void;
   /** Import matches into this season from a CSV file. */
   onImportCsv?: () => void;
+  /** Open the V9 monthly-summary recap for this season. */
+  onMonthlySummary?: () => void;
+  /** Open the V9 season-level clutch-players breakdown. */
+  onClutch?: () => void;
 };
 
 type Mode =
@@ -92,6 +96,8 @@ export function SeasonManagerSheet({
   onWhatIf,
   onShareCard,
   onImportCsv,
+  onMonthlySummary,
+  onClutch,
 }: SeasonManagerSheetProps) {
   const [mode, setMode] = React.useState<Mode>('menu');
   const [confirmingDelete, setConfirmingDelete] = React.useState(false);
@@ -209,6 +215,8 @@ export function SeasonManagerSheet({
             }
             onShareCard={onShareCard}
             onImportCsv={onImportCsv}
+            onMonthlySummary={onMonthlySummary ? () => { onClose(); onMonthlySummary(); } : undefined}
+            onClutch={onClutch ? () => { onClose(); onClutch(); } : undefined}
           />
         )}
         {mode === 'create' && (
@@ -314,6 +322,8 @@ function Menu({
   onWhatIf,
   onShareCard,
   onImportCsv,
+  onMonthlySummary,
+  onClutch,
 }: {
   activeSeason: ActiveSeason | null;
   isEnded: boolean;
@@ -332,6 +342,8 @@ function Menu({
   onWhatIf?: () => void;
   onShareCard?: () => void;
   onImportCsv?: () => void;
+  onMonthlySummary?: () => void;
+  onClutch?: () => void;
 }) {
   return (
     <div className="space-y-3">
@@ -417,6 +429,24 @@ function Menu({
           description="Unlocked badges, in-progress targets, and the locked ones still to chase."
           icon="🏅"
           onClick={onAchievements}
+        />
+      )}
+
+      {activeSeason && onMonthlySummary && (
+        <ActionRow
+          title="Monthly summary"
+          description="Month-by-month recap — record, averages, Player of the Month, best & worst result."
+          icon="🗓"
+          onClick={onMonthlySummary}
+        />
+      )}
+
+      {activeSeason && onClutch && (
+        <ActionRow
+          title="Clutch players"
+          description="Who delivers late, scores winners, and shows up in the big games."
+          icon="⚡"
+          onClick={onClutch}
         />
       )}
 

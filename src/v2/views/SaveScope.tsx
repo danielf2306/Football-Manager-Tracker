@@ -24,6 +24,8 @@ import { SeasonReviewSheet } from './SeasonReviewSheet';
 import { AchievementsSheet } from './AchievementsSheet';
 import { CompareSeasonsSheet } from './CompareSeasonsSheet';
 import { WhatIfSheet } from './WhatIfSheet';
+import { MonthlySummarySheet } from './MonthlySummarySheet';
+import { ClutchSheet } from './ClutchSheet';
 import { downloadSeasonCard } from '../lib/seasonCard';
 import { useToast } from '../hooks/ToastProvider';
 
@@ -189,6 +191,8 @@ export function SaveScope({
   const [reviewOpen, setReviewOpen] = React.useState(false);
   const [achievementsOpen, setAchievementsOpen] = React.useState(false);
   const [whatIfOpen, setWhatIfOpen] = React.useState(false);
+  const [monthlyOpen, setMonthlyOpen] = React.useState(false);
+  const [clutchOpen, setClutchOpen] = React.useState(false);
   const csvInputRef = React.useRef<HTMLInputElement>(null);
   const [activeSeasonId, setActiveSeasonId] = React.useState<number | null>(() =>
     readStoredSeason(activeSave.id)
@@ -692,6 +696,8 @@ export function SaveScope({
           );
         }}
         onImportCsv={activeSeasonId != null ? () => csvInputRef.current?.click() : undefined}
+        onMonthlySummary={() => setMonthlyOpen(true)}
+        onClutch={() => setClutchOpen(true)}
       />
 
       <CompareSeasonsSheet
@@ -720,6 +726,23 @@ export function SaveScope({
         open={whatIfOpen}
         matches={stats?.matches ?? []}
         onClose={() => setWhatIfOpen(false)}
+      />
+
+      <MonthlySummarySheet
+        open={monthlyOpen}
+        matches={stats?.matches ?? []}
+        seasonName={activeSeason?.name ?? null}
+        onClose={() => setMonthlyOpen(false)}
+        onSelectPlayer={handleSelectPlayerByName}
+      />
+
+      <ClutchSheet
+        open={clutchOpen}
+        teamName={activeSave.team_name ?? null}
+        seasonId={activeSeasonId}
+        seasonName={activeSeason?.name ?? null}
+        onClose={() => setClutchOpen(false)}
+        onSelectPlayer={handleSelectPlayerByName}
       />
 
       <input
