@@ -4,7 +4,7 @@ This file provides guidance for AI assistants working in this repository.
 
 ## Project Overview
 
-**FM Stats Tracker** is a full-stack Football Manager statistics tracking application. It uses Claude AI (Anthropic) to extract match and player stats from Football Manager screenshots via OCR, and stores them in a local SQLite database. The app provides season-level aggregations, player leaderboards, streaks, and visual analytics.
+**FM Stats Tracker** is a full-stack Football Manager statistics tracking application. It uses Claude AI (Anthropic) to extract match and player stats from Football Manager screenshots via OCR, and stores them in SQLite (or PostgreSQL). The app provides season-level aggregations, player leaderboards, streaks, and visual analytics. It ships as a web app (Render) and an optional Electron desktop app.
 
 ## Tech Stack
 
@@ -18,6 +18,8 @@ This file provides guidance for AI assistants working in this repository.
 | Animations | Motion (Framer Motion successor) |
 | Icons | Lucide React |
 | CSS Utilities | clsx, tailwind-merge |
+| Cloud sync | Google Drive (`googleapis`) — optional image picker |
+| Desktop | Electron — optional packaging |
 
 ## Repository Structure
 
@@ -32,7 +34,8 @@ Football-Manager-Tracker/
 ├── .env.example            # Required environment variable template
 ├── src/
 │   ├── main.tsx            # React app mount point (mounts AppV2)
-│   ├── db.ts               # SQLite schema init + migrations (better-sqlite3)
+│   ├── db.ts               # Schema init + migrations + seed (SQLite/Postgres)
+│   ├── db-wrapper.ts       # Async DB abstraction over better-sqlite3 / pg
 │   ├── index.css           # Tailwind directives + the V10 design tokens (--surface/--ink/--accent/…)
 │   ├── leagues.ts          # League formats + competition registry (shared data)
 │   ├── components/ui/      # Shared primitives (Sheet, ConfirmDialog, KpiTile, LabelTiny, button, card, …)
@@ -76,34 +79,43 @@ Football-Manager-Tracker/
 | Script | Command | Purpose |
 |---|---|---|
 | `dev` | `tsx server.ts` | Start full-stack dev server (port 3000) |
-| `start` | `tsx server.ts` | Alias for `dev` (used in production-like environments) |
-| `build` | `vite build` | Production bundle to `/dist` |
+| `start` | `node start.mjs` | Production launcher (rebuilds native deps, then serves) |
+| `build` | `npm rebuild better-sqlite3 && vite build` | Rebuild native deps + production bundle to `/dist` |
 | `preview` | `vite preview` | Preview production build |
-| `lint` | `tsc --noEmit` | TypeScript type check (no test runner yet) |
+| `lint` | `tsc --noEmit` | TypeScript type check |
+| `test` | `vitest run` | Run the unit test suite once |
+| `test:watch` | `vitest` | Run tests in watch mode |
 | `clean` | `rm -rf dist` | Remove build artifacts |
+| `electron:dev` / `electron:build` / `electron:pack` | — | Run / build / package the optional Electron desktop app |
 
-### No Test Suite
+### Tests
 
-There are currently **no automated tests**. `npm run lint` runs TypeScript type checking only. When adding tests, Vitest is the recommended choice (already aligns with the Vite ecosystem).
+Unit tests run on **Vitest** (`npm test`). Current coverage is focused on pure
+logic helpers — e.g. `src/clubNames.test.ts`, `src/v2/lib/bestXI.test.ts`,
+`src/v2/lib/profileData.test.ts`, `src/v2/lib/statsSections.test.ts`. Prefer
+adding tests for new pure functions in `src/v2/lib/`; `npm run lint` still
+covers type-checking.
 
 ## Architecture
 
 ### Backend (`server.ts`)
 
-Single Express server file handling:
-- **Database initialization**: Imports from `src/db.ts`, runs on startup
-- **REST API routes** (all prefixed `/api/`):
-  - `GET /api/seasons` - List seasons
-  - `POST /api/seasons` - Create season
-  - `GET /api/seasons/:id/stats` - Full season stats (accepts `?competition=` filter)
-  - `DELETE /api/seasons/:id/stats` - Delete all matches for a season/competition
-  - `PUT /api/matches/:id` - Update match fields
-  - `DELETE /api/matches/:id` - Delete a match
-  - `POST /api/upload-stats` - OCR image(s) and/or text via Claude and persist stats
-  - `PUT /api/players/:id` - Rename a player
-- **Claude OCR pipeline**: Processes base64-encoded images using tool use for structured JSON output
-- **Stat calculations**: Win/loss streaks, clean sheet streaks, player scoring/assist streaks
-- **Vite dev middleware**: Injected in development for HMR passthrough
+A single large Express file (`server.ts`) with **~150 REST routes**, all prefixed `/api/`. It's too many to list — they group by area (grep `server.ts` for the exact route):
+
+- **Saves**: `/api/saves*` — list, create, archive, rename, delete, import, export, switch-club, summaries, per-save stats/records/compare-summary/tenures.
+- **Seasons**: `/api/seasons*` — CRUD, `:id/stats` (the big season payload, accepts `?competition=`), summary, compare, transfers, achievements, competitions, trophies, qualifications, league-tables, power-rankings, goal-partnerships, `export.csv`, `import-csv`.
+- **Matches**: `/api/matches*` + `/api/upload-stats` (Claude OCR) — create, edit, delete, bulk-delete, restore.
+- **Players**: `/api/players*`, `/api/player-*` — CRUD, rename/merge/split, cleanup, transfers, per-player matches/seasons.
+- **Teams / opponents**: `/api/teams/:team/*` — overview, rivals, opponents (H2H), clutch-players, goal-partnerships.
+- **League tables, stadiums, hall-of-fame, known-clubs, managers, preferences**.
+- **Google Drive**: `/api/drive/*` (OAuth + image picker) and `/api/sync/status`.
+- **Admin/debug**: `/api/admin/*`, `/api/debug-*`, `/api/version`, `/api/keepalive`.
+
+Plus:
+- **Database initialization**: imports from `src/db.ts`, runs on startup (schema + migrations + seed).
+- **Claude OCR pipeline**: base64 images via tool use — two tools, `extract_match_stats` and `extract_league_table` — for structured JSON output.
+- **Stat calculations**: streaks, clutch, power rankings, partnerships, etc.
+- **Vite dev middleware**: injected in development for HMR passthrough.
 
 ### Frontend (`src/v2/`)
 
@@ -177,13 +189,13 @@ Notes:
 ### API / Backend
 
 - All API handlers use `try/catch` and return `{ error: string }` with an appropriate HTTP status on failure.
-- Use `better-sqlite3` **prepared statements** for any parameterised queries to prevent SQL injection.
+- Always use **parameterised queries** (`?` placeholders passed through the async `db` wrapper) — never string-concatenate user input into SQL.
 - The Claude model to use is currently `claude-sonnet-4-6`. Update only after confirming backward compatibility with the tool input schema.
-- Claude calls use tool use (`tool_choice: { type: 'tool', name: 'extract_match_stats' }`) for reliable structured JSON output — keep the `input_schema` in sync with how `server.ts` parses the response.
+- Claude calls use tool use (`tool_choice: { type: 'tool', name: … }`) for reliable structured JSON. There are **two tools**: `extract_match_stats` (match upload) and `extract_league_table` (standings upload) — keep each `input_schema` in sync with how `server.ts` parses the response.
 
 ### Competition Names
 
-The app recognises Hebrew competition names. When working with competition filtering or display logic, handle these values:
+Competitions are defined in **`src/leagues.ts`** (the single source of truth — `LEAGUE_FORMATS`, `LEAGUE_COMPETITIONS`, country registry), covering many countries (England, Spain, Germany, Italy, France, Israel, Scotland, …). Per-competition accent colours live in `src/v2/lib/competitionColor.ts`. The app still recognises the Israeli Hebrew names, e.g.:
 
 - `ליגת העל` (top league)
 - `גביע המדינה` (state cup)
@@ -195,9 +207,9 @@ The app recognises Hebrew competition names. When working with competition filte
 ### Image Upload / Stat Entry
 
 - The `POST /api/upload-stats` body accepts `{ seasonId, text?, images? }`. At least one of `text` or `images` is required.
-- Frontend compresses images to **≤1600×1600px** at **80% JPEG quality** before sending.
-- Up to **4 images** can be submitted per request.
-- Images are base64-encoded (data URL format) and included in the `images` array.
+- Frontend (`UploadStatsSheet`) compresses images to **≤1600×1600px** as JPEG before sending.
+- Up to **21 images** (`MAX_IMAGES`) can be submitted per request.
+- Images are base64-encoded (data URL format) and included in the `images` array. Images can also be picked from Google Drive (`/api/drive/*`).
 - `text` can be used for manual stat input or as additional context alongside images.
 - The OCR prompt includes strict instructions against "autocorrecting" fictional player names — Claude must transcribe exactly what it reads.
 
@@ -212,12 +224,17 @@ This is critical for correctly attributing goals and assists from Football Manag
 
 ## Environment Variables
 
-| Variable | Required | In `.env.example` | Description |
-|---|---|---|---|
-| `ANTHROPIC_API_KEY` | Yes | Yes | Anthropic API key for Claude AI OCR |
-| `APP_URL` | No | Yes | Public URL of the app (injected automatically in AI Studio / Cloud Run) |
-| `DB_PATH` | No | No | Custom path to SQLite file (default: `fm_stats.db` in cwd). Creates parent dirs if needed. |
-| `DISABLE_HMR` | No | No | Set to `true` to disable Vite HMR (e.g. in cloud environments where file-watching causes flicker) |
+| Variable | Required | Description |
+|---|---|---|
+| `ANTHROPIC_API_KEY` | Yes | Anthropic API key for Claude AI OCR. |
+| `DATABASE_URL` | No | PostgreSQL connection string (e.g. Neon). **When set, the app uses Postgres instead of local SQLite** — shares data across Electron + Render. |
+| `DB_PATH` | No | Custom SQLite file path (default `fm_stats.db` in cwd; creates parent dirs). Ignored when `DATABASE_URL` is set. |
+| `PORT` | No | HTTP port (default `3000`). |
+| `APP_URL` | No | Public URL of the app (OAuth callbacks / self-links; auto-injected on AI Studio / Cloud Run). In `.env.example`. |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` / `GOOGLE_OAUTH_REDIRECT_URI` | No | Google Drive OAuth for the image picker. Drive features are disabled if unset. |
+| `DISABLE_HMR` | No | Set to `true` to disable Vite HMR (cloud environments where file-watching causes flicker). |
+| `NODE_ENV` | No | `production` skips the Vite dev middleware. |
+| `APP_ROOT` / `ELECTRON_STARTUP_LOG` | No | Electron packaging internals (desktop build only). |
 
 ## Deployment Workflow
 
