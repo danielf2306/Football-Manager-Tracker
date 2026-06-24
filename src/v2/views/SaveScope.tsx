@@ -24,6 +24,7 @@ import { SeasonReviewSheet } from './SeasonReviewSheet';
 import { AchievementsSheet } from './AchievementsSheet';
 import { CompareSeasonsSheet } from './CompareSeasonsSheet';
 import { WhatIfSheet } from './WhatIfSheet';
+import { downloadSeasonCard } from '../lib/seasonCard';
 import { useToast } from '../hooks/ToastProvider';
 
 /* ──────────────────────────────────────────────────────────────────────────
@@ -668,6 +669,27 @@ export function SaveScope({
         onReview={() => setReviewOpen(true)}
         onAchievements={() => setAchievementsOpen(true)}
         onWhatIf={() => setWhatIfOpen(true)}
+        onShareCard={() => {
+          const topScorer = (stats?.playerStats ?? [])
+            .slice()
+            .sort((a, b) => b.goals - a.goals)[0] ?? null;
+          const ts = stats?.teamStats ?? null;
+          const ok = downloadSeasonCard({
+            teamName: activeSave.team_name ?? activeSave.name,
+            seasonName: activeSeason?.name ?? 'Season',
+            accent: activeSave.team_color,
+            matches: stats?.matches ?? [],
+            teamStats: ts
+              ? { average_possession: ts.average_possession, xg: ts.xg, avg_pass_accuracy: ts.avg_pass_accuracy }
+              : null,
+            topScorer: topScorer ? { name: topScorer.name, goals: topScorer.goals } : null,
+          });
+          showToast(
+            ok
+              ? { tone: 'success', message: 'Share card downloaded' }
+              : { tone: 'error', message: 'Could not generate image' },
+          );
+        }}
       />
 
       <CompareSeasonsSheet
