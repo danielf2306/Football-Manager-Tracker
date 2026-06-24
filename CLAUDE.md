@@ -31,16 +31,24 @@ Football-Manager-Tracker/
 ├── metadata.json           # Google AI Studio app metadata
 ├── .env.example            # Required environment variable template
 ├── src/
-│   ├── main.tsx            # React app mount point
-│   ├── App.tsx             # Entire frontend application (single large component)
-│   ├── db.ts               # SQLite schema init (better-sqlite3)
-│   ├── index.css           # Tailwind CSS directives
-│   ├── components/ui/
-│   │   ├── button.tsx      # Reusable Button component (shadcn-style)
-│   │   └── card.tsx        # Reusable Card components (shadcn-style)
-│   └── lib/
-│       └── utils.ts        # `cn()` helper for merging Tailwind classes
+│   ├── main.tsx            # React app mount point (mounts AppV2)
+│   ├── db.ts               # SQLite schema init + migrations (better-sqlite3)
+│   ├── index.css           # Tailwind directives + the V10 design tokens (--surface/--ink/--accent/…)
+│   ├── leagues.ts          # League formats + competition registry (shared data)
+│   ├── components/ui/      # Shared primitives (Sheet, ConfirmDialog, KpiTile, LabelTiny, button, card, …)
+│   ├── lib/                # Shared helpers (theme, utils, …)
+│   └── v2/                 # THE APP — the V10 "Broadcast" UI
+│       ├── AppV2.tsx       # Root shell: SavesHome → SaveLanding → SaveScope
+│       ├── views/          # Screens + sheets (SaveScope, Statistics, MatchesList, *Sheet, …)
+│       ├── components/     # NavShell, StatsShell, StatsKit, motion, data-quality badges, …
+│       ├── hooks/          # useFetch, PreferencesProvider, ToastProvider, …
+│       ├── lib/            # competitionColor, clubColor, seasonCard, …
+│       └── styles/         # Scoped CSS kits: sheets.css (.bcast), saves.css, stats.css
 ```
+
+> **V9 retired.** The former single-file frontend (`src/App.tsx`, ~21k lines) and
+> its version picker were removed once V10 reached feature + style parity. That
+> code is preserved on the **`archive/v9`** branch for restore if ever needed.
 
 ## Development Workflow
 
@@ -97,14 +105,27 @@ Single Express server file handling:
 - **Stat calculations**: Win/loss streaks, clean sheet streaks, player scoring/assist streaks
 - **Vite dev middleware**: Injected in development for HMR passthrough
 
-### Frontend (`src/App.tsx`)
+### Frontend (`src/v2/`)
 
-A single large React component (~1,205 lines) with all UI logic:
-- React hooks (`useState`, `useEffect`) for all state — no external state management library
-- `fetch()` for all API calls
-- Views: season list → season stats (matches, players, charts, streaks)
-- Modals: season creation, match editing, monthly summary, date-range filter
-- Client-side image compression before upload (max 1600×1600, JPEG 80%)
+The app is the V10 "Broadcast" UI. `src/main.tsx` mounts `AppV2`, which routes
+across three levels: **SavesHome** (pick a save) → **SaveLanding** (club splash)
+→ **SaveScope** (the in-save tabs: Home / Matches / Squad / Stats / Records).
+
+- State via React hooks: `useFetch` for data (stale-while-revalidate, localStorage-backed),
+  `PreferencesProvider` for appearance prefs, `ToastProvider` for toasts — no external state library.
+- Screens live in `src/v2/views/`; shared chrome/primitives in `src/v2/components/`
+  and `src/components/ui/`.
+- Most in-save tools are **sheets** opened from `SaveScope` or the season ⋯ menu
+  (`SeasonManagerSheet`): What If, Monthly Summary, Clutch, Compare Seasons/Saves,
+  Season Review, Achievements, Share-card PNG, CSV import, etc.
+- Design tokens (`--surface`/`--ink`/`--accent`/`--team`/…) live in `src/index.css`;
+  scoped CSS kits live in `src/v2/styles/` (`sheets.css` = the `.bcast` sheet kit,
+  `saves.css`, `stats.css`). **Never hard-code hex — always reference tokens.**
+- The active club's colour flows through `--team` / `--accent` and the
+  `team-bg` / `team-text` / `team-border` utilities.
+- Modals are bottom-sheets (mobile) / right side-panels (desktop) via the shared
+  `Sheet` primitive — don't restyle the frame, only its contents.
+- Client-side image compression before upload (max 1600×1600, JPEG 80%).
 
 ### Database (`src/db.ts`)
 
@@ -134,10 +155,11 @@ match_player_stats (id, match_id, player_id, goals, assists)
 
 ### Styling
 
-- Tailwind CSS 4 utility classes everywhere — no separate CSS files except `src/index.css` (contains only `@import "tailwindcss"`).
+- Tailwind CSS 4 utility classes, **plus** the V10 design-token system in `src/index.css` and the scoped CSS kits in `src/v2/styles/` (`sheets.css` → the `.bcast` sheet vocabulary, `saves.css`, `stats.css`).
+- **Reference design tokens** (`var(--surface)`, `var(--ink)`, `var(--accent)`, `var(--team)`, `--pos`/`--neg`/`--gold`/…) instead of hard-coded hex.
 - Use the `cn()` helper from `@/src/lib/utils` when conditionally combining classes.
-- Dark mode is implemented inline using Tailwind classes (e.g., `dark:bg-gray-900`).
-- The shadcn-style `Button` and `Card` components in `src/components/ui/` are the only reusable component abstractions; prefer extending these before adding new component files.
+- Light/dark themes are driven by `data-theme` on `<html>` (set from Settings), which the CSS in `src/index.css` keys off — every screen flips together.
+- Prefer the existing primitives in `src/components/ui/` (`Sheet`, `ConfirmDialog`, `KpiTile`, `LabelTiny`, …) and the `.bcast` kit before adding new component files.
 
 ### API / Backend
 
@@ -202,5 +224,5 @@ When pushing code changes, follow this **fully automated** pipeline:
 2. **Path alias `@/` is root-relative**, not `src/`-relative. An import like `@/src/db` resolves to `<root>/src/db.ts`.
 3. **No ORM** — all queries are raw SQL strings. Be careful with column names and escaping.
 4. **`match_date` migration guard** — `src/db.ts` dynamically adds the column on startup; do not add it to the `CREATE TABLE` statement without removing the guard.
-5. **Single-file frontend** — `src/App.tsx` is intentionally a monolithic component. Extract sub-components only when they are clearly reusable (e.g., into `src/components/ui/`).
+5. **V10 is the only app** — the UI lives in `src/v2/` (`AppV2` + `views/` + `components/`). The old single-file `src/App.tsx` monolith (V9) was retired and archived on the `archive/v9` branch; don't re-add a single-file frontend.
 6. **`ANTHROPIC_API_KEY` is server-side only** — The key is used only in `server.ts` and is never exposed to the browser bundle via `vite.config.ts`.
