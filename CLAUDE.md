@@ -12,7 +12,7 @@ This file provides guidance for AI assistants working in this repository.
 |---|---|
 | Frontend | React 19, TypeScript (ES2022 target), Vite 6, Tailwind CSS 4 |
 | Backend | Express 4, Node.js, TypeScript (via tsx) |
-| Database | SQLite (better-sqlite3) |
+| Database | SQLite (`better-sqlite3`) **or** PostgreSQL, via an async `db-wrapper` |
 | AI/OCR | Anthropic Claude (`claude-sonnet-4-6`) via `@anthropic-ai/sdk` |
 | Charts | Recharts |
 | Animations | Motion (Framer Motion successor) |
@@ -127,22 +127,35 @@ across three levels: **SavesHome** (pick a save) → **SaveLanding** (club splas
   `Sheet` primitive — don't restyle the frame, only its contents.
 - Client-side image compression before upload (max 1600×1600, JPEG 80%).
 
-### Database (`src/db.ts`)
+### Database (`src/db.ts` + `src/db-wrapper.ts`)
 
-SQLite schema with four tables:
+The app runs on **either SQLite (default, `better-sqlite3`) or PostgreSQL**, behind a thin **async** wrapper (`db-wrapper.ts`). All DB calls are `await`ed — `db.get` / `db.all` / `db.run` / `db.transaction` — and `db.isPg` distinguishes the backend where a query must differ.
+
+Schema is applied on startup:
+- **Postgres** (`PG_SCHEMA`) creates every table with all columns up front.
+- **SQLite** creates base tables, then a `SQLITE_MIGRATIONS` array `ALTER`s in later columns idempotently (safe to re-run). Some reference data (e.g. Maccabi Haifa Hall-of-Fame seed) is inserted on startup too.
+
+Tables (the save hierarchy in bold):
 
 ```
-seasons           (id, name, created_at)
-players           (id, name UNIQUE)
-matches           (id, season_id, opponent, competition, match_date,
-                  goals_for, goals_against, possession, xg, oppda,
-                  shot_conversion, created_at)
-match_player_stats (id, match_id, player_id, goals, assists)
+saves → tenures → seasons → matches → match_player_stats / match_goals
 ```
 
-- `better-sqlite3` is **synchronous** — no `await` needed for DB calls
-- `match_date` column is added dynamically if absent (migration guard in `db.ts`)
-- Foreign keys are not enforced by default in SQLite (keep this in mind when deleting)
+- **saves** (id, name, current_tenure_id, is_archived) — a save file
+- **tenures** (id, save_id, team_name, team_color[, team_color_2]) — a club spell within a save
+- **seasons** (id, name, tenure_id, team_name, league_name, is_ended, league_position, …)
+- **matches** (id, season_id, opponent, competition, goals_for/against, match_date, venue, stadium, + ~20 advanced-stat columns: possession, xg, oppda, shots, pass_accuracy, corners, …)
+- **match_player_stats** (id, match_id, player_id, goals, assists, rating, yellow/red_cards, position)
+- **match_goals** (id, match_id, player_id, minute, is_own_goal, is_penalty, assist_player_id, …)
+- **players** (id, name **UNIQUE**, position, shirt_number, birth_date, is_youth, retired, + transfer columns)
+- Season config: **season_competitions**, **season_trophies**, **season_league_qualifications**, **team_season_qualifications**, **team_historical_placements**
+- League tables: **league_table_snapshots** → **league_table_entries** (uploaded standings)
+- Career/meta: **hall_of_fame**, **player_transfers**, **stadiums**, **known_clubs**, **preferences**, **app_config**
+
+Notes:
+- `players` is **global** (shared across saves), keyed by unique name.
+- Seasons link to a save via `tenure_id` (there is **no** direct `season.save_id`).
+- Foreign keys are not enforced by SQLite by default — clean up dependent rows explicitly when deleting.
 
 ## Key Conventions
 
@@ -220,9 +233,9 @@ When pushing code changes, follow this **fully automated** pipeline:
 
 ## Common Gotchas
 
-1. **`better-sqlite3` is synchronous** — never wrap its calls in `async/await`. Mixing it with async Express handlers is fine since the sync call blocks only that request.
+1. **DB calls are async** — the `db-wrapper.ts` layer wraps both SQLite and PostgreSQL behind a promise API, so always `await db.get/all/run/transaction`. (It is *not* raw synchronous `better-sqlite3` — server code `await`s every query.)
 2. **Path alias `@/` is root-relative**, not `src/`-relative. An import like `@/src/db` resolves to `<root>/src/db.ts`.
 3. **No ORM** — all queries are raw SQL strings. Be careful with column names and escaping.
-4. **`match_date` migration guard** — `src/db.ts` dynamically adds the column on startup; do not add it to the `CREATE TABLE` statement without removing the guard.
+4. **Schema changes go through migrations** — SQLite adds columns via the idempotent `SQLITE_MIGRATIONS` array in `src/db.ts`; Postgres carries every column in `PG_SCHEMA`. Add a migration entry — don't edit a base `CREATE TABLE`.
 5. **V10 is the only app** — the UI lives in `src/v2/` (`AppV2` + `views/` + `components/`). The old single-file `src/App.tsx` monolith (V9) was retired and archived on the `archive/v9` branch; don't re-add a single-file frontend.
 6. **`ANTHROPIC_API_KEY` is server-side only** — The key is used only in `server.ts` and is never exposed to the browser bundle via `vite.config.ts`.
