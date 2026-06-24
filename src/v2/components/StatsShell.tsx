@@ -25,6 +25,25 @@ function readView(key: string): string | null {
   }
 }
 
+/* Per-screen layout: the user's category order + the set they've hidden.
+   Persisted under `${storageKey}:layout`. Both are stored by category id so
+   they survive data changes; unknown ids are dropped and new categories fall
+   in at their natural position. */
+type Layout = { order: string[]; hidden: string[] };
+
+function readLayout(key: string): Layout {
+  try {
+    const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(key) : null;
+    if (raw) {
+      const p = JSON.parse(raw);
+      return { order: Array.isArray(p.order) ? p.order : [], hidden: Array.isArray(p.hidden) ? p.hidden : [] };
+    }
+  } catch {
+    /* ignore */
+  }
+  return { order: [], hidden: [] };
+}
+
 export function StatsShell({
   title,
   storageKey,
@@ -61,27 +80,103 @@ export function StatsShell({
     [storageKey],
   );
 
-  // A persisted category that no longer has data falls back to the summary.
-  const activeCat = view !== 'summary' ? cats.find((c) => c.id === view) : undefined;
+  // ── Customisable layout (reorder + hide categories) ──
+  const layoutKey = storageKey + ':layout';
+  const [layout, setLayout] = React.useState<Layout>(() => readLayout(layoutKey));
+  const [customizing, setCustomizing] = React.useState(false);
+
+  const persistLayout = React.useCallback(
+    (next: Layout) => {
+      setLayout(next);
+      persistLocal(layoutKey, JSON.stringify(next));
+    },
+    [layoutKey],
+  );
+
+  // Apply the saved order to the live category list: known ids first (in saved
+  // order), then any new categories in their natural order.
+  const orderedCats = React.useMemo(() => {
+    const byId = new Map(cats.map((c) => [c.id, c]));
+    const seen = new Set<string>();
+    const out: ShellCat[] = [];
+    for (const id of layout.order) {
+      const c = byId.get(id);
+      if (c && !seen.has(id)) { out.push(c); seen.add(id); }
+    }
+    for (const c of cats) if (!seen.has(c.id)) out.push(c);
+    return out;
+  }, [cats, layout.order]);
+
+  const hiddenSet = React.useMemo(() => new Set(layout.hidden), [layout.hidden]);
+  const visibleCats = React.useMemo(
+    () => orderedCats.filter((c) => !hiddenSet.has(c.id)),
+    [orderedCats, hiddenSet],
+  );
+
+  const moveCat = React.useCallback(
+    (id: string, dir: -1 | 1) => {
+      const ids = orderedCats.map((c) => c.id);
+      const i = ids.indexOf(id);
+      const j = i + dir;
+      if (i < 0 || j < 0 || j >= ids.length) return;
+      [ids[i], ids[j]] = [ids[j], ids[i]];
+      persistLayout({ order: ids, hidden: layout.hidden });
+    },
+    [orderedCats, layout.hidden, persistLayout],
+  );
+
+  const toggleHidden = React.useCallback(
+    (id: string) => {
+      const hidden = hiddenSet.has(id) ? layout.hidden.filter((h) => h !== id) : [...layout.hidden, id];
+      persistLayout({ order: orderedCats.map((c) => c.id), hidden });
+    },
+    [hiddenSet, layout.hidden, orderedCats, persistLayout],
+  );
+
+  const resetLayout = React.useCallback(() => persistLayout({ order: [], hidden: [] }), [persistLayout]);
+
+  // A persisted category that no longer has data — or one the user has hidden —
+  // falls back to the summary.
+  const activeCat = view !== 'summary' ? visibleCats.find((c) => c.id === view) : undefined;
   const effective = view === 'summary' || activeCat ? view : 'summary';
 
   return (
     <div className="fmstats max-w-6xl mx-auto fmx-gutter py-4 md:py-6">
       <div className="md:grid md:grid-cols-[210px_1fr] md:gap-6">
-        <Sidebar title={title} cats={cats} view={effective} onView={setView} total={total} />
+        <Sidebar title={title} cats={visibleCats} view={effective} onView={setView} total={total} />
         <div className="min-w-0">
           {effective === 'summary' ? (
             <div className="fmx-stack">
               {renderSummary(setView)}
               <section>
-                <div className="st-lab mb-2.5 mt-1">{browseLabel ?? `Browse all ${total} stats`}</div>
-                <CatGrid cats={cats} previewFor={previewFor} onView={setView} />
+                <div className="flex items-baseline justify-between mb-2.5 mt-1 gap-3">
+                  <div className="st-lab">{browseLabel ?? `Browse all ${total} stats`}</div>
+                  <button
+                    type="button"
+                    className="text-[11px] font-bold uppercase tracking-widest text-[color:var(--ink-3)] hover:text-[color:var(--ink)] shrink-0"
+                    onClick={() => setCustomizing((v) => !v)}
+                  >
+                    {customizing ? 'Done' : 'Customize'}
+                  </button>
+                </div>
+                {customizing ? (
+                  <CustomizePanel
+                    cats={orderedCats}
+                    hiddenSet={hiddenSet}
+                    onMove={moveCat}
+                    onToggleHidden={toggleHidden}
+                    onReset={resetLayout}
+                    canReset={layout.order.length > 0 || layout.hidden.length > 0}
+                  />
+                ) : (
+                  <CatGrid cats={visibleCats} previewFor={previewFor} onView={setView} />
+                )}
               </section>
             </div>
           ) : (
             <CategoryView
               cat={activeCat as ShellCat}
-              cats={cats}
+              cats={visibleCats}
               nodes={categoryNodes[effective] ?? []}
               onView={setView}
               reskinned={reskinned}
@@ -90,6 +185,82 @@ export function StatsShell({
         </div>
       </div>
     </div>
+  );
+}
+
+/* ── customise layout: reorder + show/hide categories ── */
+function CustomizePanel({
+  cats,
+  hiddenSet,
+  onMove,
+  onToggleHidden,
+  onReset,
+  canReset,
+}: {
+  cats: ShellCat[];
+  hiddenSet: Set<string>;
+  onMove: (id: string, dir: -1 | 1) => void;
+  onToggleHidden: (id: string) => void;
+  onReset: () => void;
+  canReset: boolean;
+}) {
+  return (
+    <div className="rounded-2xl border border-[color:var(--line-soft)] overflow-hidden">
+      <div className="flex items-center justify-between px-3 py-2 border-b border-[color:var(--line-soft)]">
+        <span className="text-[11px] text-[color:var(--ink-3)]">Reorder with ▲▼ · tap the eye to hide</span>
+        {canReset && (
+          <button type="button" className="text-[11px] font-semibold text-[color:var(--ink-3)] hover:text-[color:var(--ink)]" onClick={onReset}>
+            Reset
+          </button>
+        )}
+      </div>
+      <div>
+        {cats.map((c, i) => {
+          const hidden = hiddenSet.has(c.id);
+          return (
+            <div
+              key={c.id}
+              className="flex items-center gap-2.5 px-3 py-2.5 border-b border-[color:var(--line-soft)] last:border-b-0"
+              style={hidden ? { opacity: 0.5 } : undefined}
+            >
+              <span aria-hidden className="text-base shrink-0">{c.emoji}</span>
+              <span className="text-sm font-semibold text-[color:var(--ink)] min-w-0 truncate flex-1">{c.label}</span>
+              <span className="text-[11px] tabular-nums text-[color:var(--ink-3)] shrink-0">{c.count}</span>
+              <div className="flex items-center gap-1 shrink-0">
+                <LayoutBtn label="Move up" disabled={i === 0} onClick={() => onMove(c.id, -1)}>▲</LayoutBtn>
+                <LayoutBtn label="Move down" disabled={i === cats.length - 1} onClick={() => onMove(c.id, 1)}>▼</LayoutBtn>
+                <LayoutBtn label={hidden ? 'Show' : 'Hide'} onClick={() => onToggleHidden(c.id)}>{hidden ? '🙈' : '👁'}</LayoutBtn>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function LayoutBtn({
+  children,
+  label,
+  disabled,
+  onClick,
+}: {
+  children: React.ReactNode;
+  label: string;
+  disabled?: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      disabled={disabled}
+      onClick={onClick}
+      className="w-7 h-7 grid place-items-center rounded-md border border-[color:var(--line)] text-[color:var(--ink-2)] hover:text-[color:var(--ink)] hover:border-[color:var(--line)] disabled:opacity-30 text-xs"
+    >
+      {children}
+    </button>
   );
 }
 
