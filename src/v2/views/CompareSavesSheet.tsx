@@ -124,7 +124,7 @@ export function CompareSavesSheet({
           )}</div>
           <div className="chip-row">
             {saves.map((s) => (
-              <button key={s.id} type="button" className={'chip' + (selectedIds.includes(s.id) ? ' on' : '')} onClick={() => toggle(s.id)}>
+              <button key={s.id} type="button" className={'cmchip' + (selectedIds.includes(s.id) ? '' : ' off')} onClick={() => toggle(s.id)}>
                 {s.team_name ?? s.name}
               </button>
             ))}
@@ -161,10 +161,10 @@ function ComparisonGrid({ columns }: { columns: Column[] }) {
   ];
 
   return (
-    <div className="cmp" style={{ gridTemplateColumns: `120px repeat(${columns.length}, minmax(0, 1fr))` }}>
+    <div className="cmgrid" style={{ gridTemplateColumns: `96px repeat(${columns.length}, minmax(0, 1fr))` }}>
       <div />
       {columns.map(({ save }) => (
-        <div className="ch" key={save.id} style={save.team_color ? { background: `${save.team_color}1f`, borderColor: `${save.team_color}66` } : undefined}>
+        <div className="cmh" key={save.id} style={save.team_color ? { background: `${save.team_color}1f`, border: `1px solid ${save.team_color}66` } : undefined}>
           <div className="cn">{save.team_name ?? save.name}</div>
           {save.league_name && <div className="ct">{save.league_name}</div>}
         </div>
@@ -175,11 +175,11 @@ function ComparisonGrid({ columns }: { columns: Column[] }) {
         const best = row.prefer === 'none' ? null : bestOf(values, row.prefer);
         return (
           <React.Fragment key={row.label}>
-            <div className="rl">{row.label}</div>
+            <div className="cmrl">{row.label}</div>
             {columns.map((c, i) => {
               const v = values[i];
               const isBest = best != null && typeof v === 'number' && v === best && columns.length > 1;
-              return <div key={c.save.id} className={'cc' + (isBest ? ' best' : '')}>{v == null ? '—' : row.format(v)}</div>;
+              return <div key={c.save.id} className={'cmcell' + (isBest ? ' best' : '')}>{v == null ? '—' : row.format(v)}</div>;
             })}
           </React.Fragment>
         );

@@ -289,7 +289,7 @@ export function SettingsSheet({
               >
                 Download JSON
               </a>
-              <p className="text-[10px] text-[color:var(--ink-3)] border-t border-[#1f2030] pt-2">
+              <p className="text-[10px] text-[color:var(--ink-3)] border-t border-[color:var(--line-soft)] pt-2">
                 For per-season CSV matches, use the ⬇ link on the Matches tab.
               </p>
             </div>
@@ -329,7 +329,7 @@ export function SettingsSheet({
             <button
               type="button"
               onClick={() => pickVersion('9')}
-              className="mt-3 w-full text-[12px] font-semibold uppercase tracking-widest px-3 py-2 rounded-md border border-[#1f2030] text-[color:var(--ink-2)] hover:text-[color:var(--ink)] hover:border-[#2a2a3a]"
+              className="mt-3 w-full text-[12px] font-semibold uppercase tracking-widest px-3 py-2 rounded-md border border-[color:var(--line-soft)] text-[color:var(--ink-2)] hover:text-[color:var(--ink)] hover:border-[color:var(--line)]"
             >
               ← Back to V9
             </button>
@@ -412,50 +412,41 @@ function DataToolsSection() {
   };
 
   const selectCls =
-    'w-full text-sm rounded-md bg-[#0a0a15] border border-[#1f2030] text-[color:var(--ink)] px-2.5 py-2 ' +
-    'focus:border-[#2a2a3a] outline-none';
+    'w-full text-sm rounded-md bg-[color:var(--surface-2)] border border-[color:var(--line-soft)] text-[color:var(--ink)] px-2.5 py-2 ' +
+    'focus:border-[color:var(--line)] outline-none';
+
+  const insetIcon =
+    'w-8 h-8 rounded-[9px] grid place-items-center text-[15px] bg-[color:var(--field)] border border-[color:var(--line-soft)] shrink-0';
+  const insetRow =
+    'w-full flex items-center gap-3 p-3 text-left transition-colors hover:bg-white/[0.02] disabled:opacity-50';
 
   return (
     <section>
       <LabelTiny className="mb-2">Data tools</LabelTiny>
-      <div className="rounded-lg fmx-glass border border-[color:var(--line-soft)] p-3 space-y-3">
+      <div className="rounded-xl border border-[color:var(--line-soft)] overflow-hidden">
         {/* Clean up unused players */}
-        <div>
-          <p className="text-sm text-[color:var(--ink)] font-semibold">Clean up unused players</p>
-          <p className="text-[11px] text-[color:var(--ink-3)] mt-0.5">
-            Permanently removes players with no matches, goals, assists, or Hall-of-Fame entries.
-          </p>
-          <button
-            type="button"
-            onClick={() => setCleanupOpen(true)}
-            disabled={cleaning}
-            className="mt-2 w-full px-3 py-2 rounded-md border border-[#1f2030] text-sm font-semibold text-[color:var(--ink-2)] hover:text-[color:var(--ink)] hover:border-[#2a2a3a] disabled:opacity-50"
-          >
-            {cleaning ? 'Cleaning…' : 'Clean up players'}
-          </button>
-        </div>
-
-        <div className="border-t border-[#1f2030]" />
+        <button type="button" onClick={() => setCleanupOpen(true)} disabled={cleaning} className={insetRow}>
+          <span className={insetIcon} aria-hidden>🧹</span>
+          <span className="flex-1 min-w-0">
+            <span className="block text-[12.5px] font-semibold text-[color:var(--ink)]">Clean up unused players</span>
+            <span className="block text-[10px] text-[color:var(--ink-3)] mt-0.5">Remove players with no stats or Hall-of-Fame entry.</span>
+          </span>
+          <span className="text-[color:var(--ink-4)] text-[13px] shrink-0">{cleaning ? '…' : '›'}</span>
+        </button>
 
         {/* Merge duplicate stadiums */}
-        <div>
-          <button
-            type="button"
-            onClick={() => setStadOpen((v) => !v)}
-            aria-expanded={stadOpen}
-            className="w-full flex items-center justify-between text-left"
-          >
-            <span className="min-w-0">
-              <span className="block text-sm text-[color:var(--ink)] font-semibold">Merge duplicate stadiums</span>
-              <span className="block text-[11px] text-[color:var(--ink-3)] mt-0.5">
-                Fold a mistyped or duplicate venue into the right one.
-              </span>
+        <div className="border-t border-[color:var(--line-soft)]">
+          <button type="button" onClick={() => setStadOpen((v) => !v)} aria-expanded={stadOpen} className={insetRow}>
+            <span className={insetIcon} aria-hidden>🏟️</span>
+            <span className="flex-1 min-w-0">
+              <span className="block text-[12.5px] font-semibold text-[color:var(--ink)]">Merge duplicate stadiums</span>
+              <span className="block text-[10px] text-[color:var(--ink-3)] mt-0.5">Fold a mistyped or duplicate venue into the right one.</span>
             </span>
-            <span className={'text-[color:var(--ink-3)] transition-transform shrink-0 ml-2 ' + (stadOpen ? 'rotate-180' : '')} aria-hidden>▾</span>
+            <span className={'text-[color:var(--ink-4)] text-[13px] shrink-0 transition-transform ' + (stadOpen ? 'rotate-180' : '')} aria-hidden>▾</span>
           </button>
 
           {stadOpen && (
-            <div className="mt-3 space-y-2.5">
+            <div className="px-3 pb-3 space-y-2.5">
               {stadiums.length < 2 ? (
                 <p className="text-[11px] text-[color:var(--ink-3)]">
                   {stadData ? 'Need at least two used stadiums to merge.' : 'Loading stadiums…'}
@@ -582,12 +573,12 @@ function BallOption({
         'flex items-center gap-2 px-2.5 py-2 rounded-lg border text-left transition-colors ' +
         (active
           ? 'team-bg-soft team-text team-border'
-          : 'bg-[#0a0a15] border-[#1f2030] text-[color:var(--ink-2)] hover:text-[color:var(--ink)] hover:border-[#2a2a3a]')
+          : 'bg-[color:var(--surface-2)] border-[color:var(--line-soft)] text-[color:var(--ink-2)] hover:text-[color:var(--ink)] hover:border-[color:var(--line)]')
       }
     >
       <span
         aria-hidden="true"
-        className="shrink-0 w-6 h-6 rounded-full border border-[#1f2030] bg-center bg-no-repeat"
+        className="shrink-0 w-6 h-6 rounded-full border border-[color:var(--line-soft)] bg-center bg-no-repeat"
         style={
           preview
             ? { backgroundImage: `url('${preview}')`, backgroundSize: '132%' }
@@ -614,7 +605,7 @@ function Segmented({
   return (
     <div
       role="group"
-      className="grid gap-1 p-1 rounded-lg bg-[#0a0a15] border border-[#1f2030]"
+      className="grid gap-1 p-1 rounded-lg bg-[color:var(--surface-2)] border border-[color:var(--line-soft)]"
       style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}
     >
       {options.map(([v, label]) => {
@@ -660,7 +651,7 @@ function ThemeButton({
         'flex items-center justify-center gap-2 px-3 py-3 rounded-lg border text-sm font-semibold transition-colors ' +
         (active
           ? 'team-bg-soft team-text team-border'
-          : 'bg-[#0a0a15] border-[#1f2030] text-[color:var(--ink-2)] hover:text-[color:var(--ink)] hover:border-[#2a2a3a]')
+          : 'bg-[color:var(--surface-2)] border-[color:var(--line-soft)] text-[color:var(--ink-2)] hover:text-[color:var(--ink)] hover:border-[color:var(--line)]')
       }
     >
       <span aria-hidden="true">{icon}</span>
