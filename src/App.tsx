@@ -3557,7 +3557,8 @@ export default function App() {
       m.match_date || '', m.opponent, m.competition, m.goals_for, m.goals_against,
       m.venue || 'home', m.possession, m.xg, m.total_shots || 0, m.shots_on_target || 0, m.pass_accuracy || 0,
     ]);
-    const csv = [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
+    const escapeCsv = (v: any) => { const s = String(v ?? ''); return s.includes(',') || s.includes('"') || s.includes('\n') ? `"${s.replace(/"/g, '""')}"` : s; };
+    const csv = [headers.join(','), ...rows.map(r => r.map(escapeCsv).join(','))].join('\n');
     const blob = new Blob([csv], { type: 'text/csv' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
@@ -5253,6 +5254,7 @@ export default function App() {
                 setNotificationModal({
                   title: 'Cloud Sync',
                   message: 'Push local data to cloud or pull from cloud?',
+                  type: 'info',
                   showCancel: true,
                   confirmLabel: 'Push to Cloud',
                   onConfirm: () => { setNotificationModal(null); pushToCloud(); },
@@ -5396,6 +5398,7 @@ export default function App() {
                 setNotificationModal({
                   title: 'Backup',
                   message: 'Would you like to export (download) or import (upload) a backup file?',
+                  type: 'info',
                   showCancel: true,
                   confirmLabel: 'Export',
                   onConfirm: () => { setNotificationModal(null); handleExport(); },
@@ -5458,6 +5461,7 @@ export default function App() {
                       setNotificationModal({
                         title: 'Cloud Sync',
                         message: 'Push local data to cloud or pull from cloud?',
+                        type: 'info',
                         showCancel: true,
                         confirmLabel: 'Push to Cloud',
                         onConfirm: () => { setNotificationModal(null); pushToCloud(); },

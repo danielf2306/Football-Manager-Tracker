@@ -7475,8 +7475,10 @@ app.get('/api/seasons/:id/summary', async (req, res) => {
       const goalsFor = matches.reduce((acc: number, m: any) => acc + m.goals_for, 0);
       const goalsAgainst = matches.reduce((acc: number, m: any) => acc + m.goals_against, 0);
       const cleanSheets = matches.filter((m: any) => m.goals_against === 0).length;
-      const avgPossession = totalMatches > 0 ? matches.reduce((acc: number, m: any) => acc + m.possession, 0) / totalMatches : 0;
-      const avgXg = totalMatches > 0 ? matches.reduce((acc: number, m: any) => acc + m.xg, 0) / totalMatches : 0;
+      let totalPossession = 0, countPossession = 0, totalXg = 0, countXg = 0;
+      matches.forEach((m: any) => { if (m.possession) { totalPossession += m.possession; countPossession++; } if (m.xg) { totalXg += m.xg; countXg++; } });
+      const avgPossession = countPossession > 0 ? totalPossession / countPossession : 0;
+      const avgXg = countXg > 0 ? totalXg / countXg : 0;
       const winRate = totalMatches > 0 ? (wins / totalMatches) * 100 : 0;
 
       // Player aggregations
@@ -9691,9 +9693,11 @@ app.get('/api/seasons/compare', async (req, res) => {
       const goalsFor = matches.reduce((a: number, m: any) => a + m.goals_for, 0);
       const goalsAgainst = matches.reduce((a: number, m: any) => a + m.goals_against, 0);
       const cleanSheets = matches.filter((m: any) => m.goals_against === 0).length;
-      const avgPossession = totalMatches > 0 ? matches.reduce((a: number, m: any) => a + m.possession, 0) / totalMatches : 0;
-      const avgXg = totalMatches > 0 ? matches.reduce((a: number, m: any) => a + m.xg, 0) / totalMatches : 0;
-      const avgPassAccuracy = totalMatches > 0 ? matches.reduce((a: number, m: any) => a + (m.pass_accuracy || 0), 0) / totalMatches : 0;
+      let sPoss = 0, cPoss = 0, sXg = 0, cXg = 0, sPA = 0, cPA = 0;
+      matches.forEach((m: any) => { if (m.possession) { sPoss += m.possession; cPoss++; } if (m.xg) { sXg += m.xg; cXg++; } if (m.pass_accuracy) { sPA += m.pass_accuracy; cPA++; } });
+      const avgPossession = cPoss > 0 ? sPoss / cPoss : 0;
+      const avgXg = cXg > 0 ? sXg / cXg : 0;
+      const avgPassAccuracy = cPA > 0 ? sPA / cPA : 0;
       const totalShots = matches.reduce((a: number, m: any) => a + (m.total_shots || 0), 0);
       const totalShotsOnTarget = matches.reduce((a: number, m: any) => a + (m.shots_on_target || 0), 0);
 
