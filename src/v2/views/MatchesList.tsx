@@ -3,6 +3,7 @@ import { KpiTile } from '@/src/components/ui/KpiTile';
 import { EmptyState } from '@/src/components/ui/EmptyState';
 import { ConfirmDialog } from '@/src/components/ui/ConfirmDialog';
 import { clubAccent } from '@/src/v2/lib/clubColor';
+import { competitionAccent } from '@/src/v2/lib/competitionColor';
 import { useToast } from '../hooks/ToastProvider';
 
 /* ──────────────────────────────────────────────────────────────────────────
@@ -199,7 +200,7 @@ export function MatchesList({
         {competitions.length > 2 ? (
           <div className="flex-1 flex items-center gap-2 overflow-x-auto -ml-4 pl-4 pr-1 md:ml-0 md:pl-0 md:pr-0" style={{ scrollbarWidth: 'none' }}>
             {competitions.map((c) => (
-              <CompChip key={c} active={c === filter} onClick={() => setFilter(c)}>
+              <CompChip key={c} comp={c} active={c === filter} onClick={() => setFilter(c)}>
                 {c}
               </CompChip>
             ))}
@@ -259,14 +260,19 @@ export function MatchesList({
 
 function CompChip({
   active,
+  comp,
   onClick,
   children,
 }: {
   active: boolean;
+  comp: string;
   onClick: () => void;
   children: React.ReactNode;
   key?: React.Key;
 }) {
+  // Active chip carries the competition's own colour (V9 parity); "All" keeps
+  // the club accent.
+  const activeBg = comp === 'All' ? 'var(--accent)' : competitionAccent(comp);
   return (
     <button
       type="button"
@@ -274,7 +280,7 @@ function CompChip({
       className="fmx-press shrink-0 h-8 px-3.5 rounded-full text-[12.5px] font-semibold whitespace-nowrap transition-colors"
       style={
         active
-          ? { background: 'var(--accent)', color: 'var(--on-accent)', border: '1px solid transparent' }
+          ? { background: activeBg, color: 'var(--on-accent)', border: '1px solid transparent' }
           : { background: 'var(--surface-2)', color: 'var(--ink-2)', border: '1px solid var(--line)' }
       }
     >
@@ -427,9 +433,10 @@ function ResultRow({
             {match.opponent}
           </span>
         </div>
-        <div className="truncate" style={{ fontSize: 11.5, color: 'var(--ink-3)', marginTop: 1 }}>
-          {compShort(match.competition)}
-          {match.match_date && ` · ${formatDate(match.match_date)}`}
+        <div className="truncate flex items-center gap-1.5" style={{ fontSize: 11.5, color: 'var(--ink-3)', marginTop: 1 }}>
+          <span aria-hidden className="shrink-0" style={{ width: 6, height: 6, borderRadius: '50%', background: competitionAccent(match.competition) }} />
+          <span className="truncate" style={{ color: competitionAccent(match.competition), fontWeight: 600 }}>{compShort(match.competition)}</span>
+          {match.match_date && <span className="shrink-0">· {formatDate(match.match_date)}</span>}
         </div>
       </div>
       <span
