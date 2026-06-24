@@ -6,6 +6,7 @@ import { ALL_KNOWN_COMPETITIONS } from '@/src/leagues';
 import { useToast } from '../hooks/ToastProvider';
 import { Ring } from '../components/motion';
 import { clubAccent } from '../lib/clubColor';
+import { competitionAccent } from '../lib/competitionColor';
 
 /* ──────────────────────────────────────────────────────────────────────────
    MatchDetailSheet — slides up (mobile) / in (desktop) when a match is
@@ -135,7 +136,7 @@ export function MatchDetailSheet({
             <div className="min-w-0">
               <SheetTitle>{editing ? 'Edit match' : 'Match details'}</SheetTitle>
               <SheetDescription>
-                {match.competition}
+                <span style={{ color: competitionAccent(match.competition), fontWeight: 600 }}>{match.competition}</span>
                 {match.match_date && ` · ${formatDate(match.match_date)}`}
               </SheetDescription>
             </div>
@@ -231,7 +232,7 @@ function MatchDetailBody({
     <div className="p-4 flex flex-col gap-4" style={{ fontFamily: 'var(--font-sans)' }}>
       {/* Editorial header — your club in accent, opponent in its club colour. */}
       <div>
-        <div className="text-[10.5px] font-extrabold uppercase" style={{ letterSpacing: '0.14em', color: 'var(--accent)' }}>
+        <div className="text-[10.5px] font-extrabold uppercase" style={{ letterSpacing: '0.14em', color: competitionAccent(match.competition) }}>
           {match.competition}
         </div>
         <div
