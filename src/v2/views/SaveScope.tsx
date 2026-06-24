@@ -23,6 +23,7 @@ import { SeasonManagerSheet } from './SeasonManagerSheet';
 import { SeasonReviewSheet } from './SeasonReviewSheet';
 import { AchievementsSheet } from './AchievementsSheet';
 import { CompareSeasonsSheet } from './CompareSeasonsSheet';
+import { WhatIfSheet } from './WhatIfSheet';
 import { useToast } from '../hooks/ToastProvider';
 
 /* ──────────────────────────────────────────────────────────────────────────
@@ -186,6 +187,7 @@ export function SaveScope({
   // V9's Season Review recap — opened from the season picker ⋯ menu.
   const [reviewOpen, setReviewOpen] = React.useState(false);
   const [achievementsOpen, setAchievementsOpen] = React.useState(false);
+  const [whatIfOpen, setWhatIfOpen] = React.useState(false);
   const [activeSeasonId, setActiveSeasonId] = React.useState<number | null>(() =>
     readStoredSeason(activeSave.id)
   );
@@ -665,6 +667,7 @@ export function SaveScope({
         onCompare={() => setCompareOpen(true)}
         onReview={() => setReviewOpen(true)}
         onAchievements={() => setAchievementsOpen(true)}
+        onWhatIf={() => setWhatIfOpen(true)}
       />
 
       <CompareSeasonsSheet
@@ -687,6 +690,12 @@ export function SaveScope({
         seasonId={activeSeasonId}
         seasonName={activeSeason?.name ?? null}
         onClose={() => setAchievementsOpen(false)}
+      />
+
+      <WhatIfSheet
+        open={whatIfOpen}
+        matches={stats?.matches ?? []}
+        onClose={() => setWhatIfOpen(false)}
       />
     </>
   );

@@ -60,6 +60,8 @@ export type SeasonManagerSheetProps = {
   /** Open the V9-style Season Review modal for the active season. */
   onReview?: () => void;
   onAchievements?: () => void;
+  /** Open the V9 "What If — league only" points simulator. */
+  onWhatIf?: () => void;
 };
 
 type Mode =
@@ -83,6 +85,7 @@ export function SeasonManagerSheet({
   onCompare,
   onReview,
   onAchievements,
+  onWhatIf,
 }: SeasonManagerSheetProps) {
   const [mode, setMode] = React.useState<Mode>('menu');
   const [confirmingDelete, setConfirmingDelete] = React.useState(false);
@@ -190,6 +193,14 @@ export function SeasonManagerSheet({
                   }
                 : undefined
             }
+            onWhatIf={
+              onWhatIf
+                ? () => {
+                    onClose();
+                    onWhatIf();
+                  }
+                : undefined
+            }
           />
         )}
         {mode === 'create' && (
@@ -292,6 +303,7 @@ function Menu({
   onCompare,
   onReview,
   onAchievements,
+  onWhatIf,
 }: {
   activeSeason: ActiveSeason | null;
   isEnded: boolean;
@@ -307,6 +319,7 @@ function Menu({
   onCompare?: () => void;
   onReview?: () => void;
   onAchievements?: () => void;
+  onWhatIf?: () => void;
 }) {
   return (
     <div className="space-y-3">
@@ -401,6 +414,15 @@ function Menu({
           description="Side-by-side stats for any two or more seasons of this save."
           icon="⇄"
           onClick={onCompare}
+        />
+      )}
+
+      {activeSeason && onWhatIf && (
+        <ActionRow
+          title="What if — league only"
+          description="Flip any league result to W/D/L and watch your points total move."
+          icon="✨"
+          onClick={onWhatIf}
         />
       )}
 
