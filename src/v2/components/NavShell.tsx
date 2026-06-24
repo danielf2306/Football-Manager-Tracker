@@ -1,14 +1,18 @@
 import * as React from 'react';
 
 /* ──────────────────────────────────────────────────────────────────────────
-   NavShell — the chrome that wraps every in-save screen.
+   NavShell — the chrome that wraps every in-save screen, in the "Broadcast
+   ribbon" design (Toolbar B).
 
-   - Mobile: sticky top header (back + title + settings) and a fixed bottom nav.
-   - Desktop: a 236px left sidebar (club head → nav → Switch save / Settings),
-     with the content beside it and no bottom nav — matching the design handoff.
+   - A gradient ribbon (team → team·gold) caps a glass header.
+   - Mobile: sticky header = back · club lockup (crest + name + live/season) ·
+     alerts + cog, with a scrolling picker row beneath; fixed bottom nav.
+   - Desktop: a 236px left sidebar (ribbon edge → club head → nav → Switch save
+     / Settings); the header shows a short ribbon, the screen title, then the
+     pickers + alerts + cog.
 
-   Tabs are state, not URLs — we don't want to drag in a router yet, and
-   in-save navigation never needs deep links beyond "open this save".
+   Same slots/handlers as before — the ribbon + crest lockup are presentation;
+   `pickers`, `headerActions` and the cog keep their existing behaviour.
    ────────────────────────────────────────────────────────────────────── */
 
 export type NavTab = 'home' | 'matches' | 'squad' | 'stats' | 'records';
@@ -47,6 +51,50 @@ function clubInitials(name: string): string {
   return name.trim().split(/\s+/).map((w) => w[0]).slice(0, 3).join('').toUpperCase();
 }
 
+/* The gradient ribbon — horizontal (header) or vertical (sidebar edge). */
+const RIBBON = 'linear-gradient(90deg, var(--team), color-mix(in srgb, var(--team) 40%, var(--gold)))';
+const RIBBON_V = 'linear-gradient(180deg, var(--team), color-mix(in srgb, var(--team) 40%, var(--gold)))';
+const CREST_BG = 'linear-gradient(150deg, var(--team), color-mix(in srgb, var(--team) 52%, #000))';
+
+/* Club crest with a gold "medal" corner notch. `ring` is the colour the medal
+   halo sits on (page bg in the header, surface in the sidebar). */
+function Crest({ initials, size, ring }: { initials: string; size: number; ring: string }) {
+  const r = Math.round(size * 0.26);
+  return (
+    <div
+      className="relative grid place-items-center shrink-0 text-white exp"
+      style={{
+        width: size,
+        height: size,
+        borderRadius: r,
+        fontWeight: 800,
+        fontSize: size * 0.34,
+        background: CREST_BG,
+        boxShadow: '0 8px 18px -8px var(--team)',
+      }}
+    >
+      {initials}
+      <span
+        aria-hidden
+        className="absolute grid place-items-center"
+        style={{
+          right: -5,
+          bottom: -5,
+          width: Math.round(size * 0.42),
+          height: Math.round(size * 0.42),
+          borderRadius: Math.round(size * 0.14),
+          fontSize: size * 0.21,
+          color: 'var(--bg)',
+          background: 'var(--gold)',
+          boxShadow: `0 0 0 2px ${ring}`,
+        }}
+      >
+        ★
+      </span>
+    </div>
+  );
+}
+
 export function NavShell({
   saveTitle,
   seasonName,
@@ -58,21 +106,21 @@ export function NavShell({
   headerActions,
   children,
 }: NavShellProps) {
-  // Transparent shell — no opaque background of its own, so the root .fmx-app
-  // backdrop (themed base + ambient blobs + pitch lines + rolling ball) shows
-  // through. Content sits on opaque cards; chrome (z-30) and its translucent
-  // surfaces stay above the backdrop.
+  const initials = clubInitials(saveTitle);
+  const screenTitle = NAV_TABS.find((t) => t.value === active)?.label ?? saveTitle;
+
   return (
     <div className="min-h-screen flex flex-col md:flex-row" style={{ color: 'var(--ink)', fontFamily: 'var(--font-sans)' }}>
       {/* ─── Desktop sidebar ─────────────────────────────────────────── */}
       <aside
-        className="hidden md:flex md:flex-col md:w-[236px] md:shrink-0 md:gap-1 md:p-4 md:sticky md:top-0 md:h-screen md:overflow-y-auto"
+        className="hidden md:flex md:flex-col md:w-[236px] md:shrink-0 md:gap-1 md:p-4 md:sticky md:top-0 md:h-screen md:overflow-y-auto relative"
         style={{ borderRight: '1px solid var(--line-soft)', background: 'color-mix(in srgb, var(--surface) 55%, transparent)' }}
       >
+        {/* Vertical ribbon at the sidebar's left edge. */}
+        <span aria-hidden className="absolute left-0 top-0 bottom-0" style={{ width: 3, background: RIBBON_V }} />
+
         <div className="flex items-center gap-3 px-2 pt-1 pb-5">
-          <div className="shrink-0 w-9 h-9 rounded-xl grid place-items-center text-[12px] font-extrabold" style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}>
-            {clubInitials(saveTitle)}
-          </div>
+          <Crest initials={initials} size={36} ring="var(--surface)" />
           <div className="min-w-0">
             <div className="text-[14px] font-bold truncate leading-tight" style={{ color: 'var(--ink)' }}>{saveTitle}</div>
             {seasonName && (
@@ -93,53 +141,90 @@ export function NavShell({
 
       {/* ─── Main column ─────────────────────────────────────────────── */}
       <div className="flex-1 min-w-0 flex flex-col">
-        {/* Top header — sticky. Mobile shows the back arrow + cog; desktop keeps
-            the title + pickers (nav lives in the sidebar). */}
         <header
           className="sticky top-0 z-30 backdrop-blur"
-          style={{ background: 'color-mix(in srgb, var(--bg) 84%, transparent)', borderBottom: '1px solid var(--line-soft)' }}
+          style={{
+            background: 'linear-gradient(180deg, color-mix(in srgb, var(--bg) 86%, transparent), color-mix(in srgb, var(--bg) 72%, transparent))',
+            borderBottom: '1px solid var(--line)',
+          }}
         >
-          <div className="max-w-6xl mx-auto px-3 md:px-8 py-2 md:py-4 flex items-center gap-2 md:gap-3">
+          {/* Gradient ribbon cap. */}
+          <span aria-hidden className="block" style={{ height: 3, background: RIBBON }} />
+
+          {/* Mobile bar — back · lockup · trail. */}
+          <div className="md:hidden flex items-stretch">
             <button
               type="button"
               onClick={onBackToHome}
               aria-label="Back to saves"
-              className="md:hidden fmx-press shrink-0 w-8 h-8 rounded-[11px] grid place-items-center"
-              style={{ background: 'var(--surface-2)', border: '1px solid var(--line)', color: 'var(--ink-2)' }}
+              className="grid place-items-center shrink-0"
+              style={{ width: 46, color: 'var(--ink-3)', fontSize: 16, borderRight: '1px solid var(--line-soft)' }}
             >
               ←
             </button>
-            <div className="min-w-0 flex-1">
-              <h1 className="text-[15px] md:text-lg font-bold truncate leading-tight" style={{ color: 'var(--ink)' }}>
-                {saveTitle}
-              </h1>
-              {seasonName && (
-                <p className="text-[10.5px] md:text-[11.5px] font-medium truncate leading-tight" style={{ color: 'var(--ink-3)' }}>
-                  {seasonName}
-                </p>
+            <div className="flex items-center gap-3 flex-1 min-w-0" style={{ padding: '11px 14px' }}>
+              <Crest initials={initials} size={42} ring="var(--bg)" />
+              <div className="min-w-0 flex-1">
+                <div className="exp truncate" style={{ fontSize: 17, fontWeight: 800, lineHeight: 1 }}>{saveTitle}</div>
+                <div className="flex items-center gap-1.5" style={{ fontSize: 10, color: 'var(--ink-3)', fontWeight: 700, marginTop: 4 }}>
+                  <span className="flex items-center gap-1" style={{ color: 'var(--pos)', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '.08em' }}>
+                    <i className="block" style={{ width: 6, height: 6, borderRadius: '50%', background: 'var(--pos)' }} />
+                    Live
+                  </span>
+                  {seasonName && <span className="truncate">· {seasonName}</span>}
+                </div>
+              </div>
+            </div>
+            <div className="flex items-center gap-2 shrink-0" style={{ padding: '0 13px', borderLeft: '1px solid var(--line-soft)' }}>
+              {headerActions}
+              {onOpenSettings && (
+                <button
+                  type="button"
+                  onClick={onOpenSettings}
+                  aria-label="Settings"
+                  title="Settings"
+                  className="grid place-items-center"
+                  style={{ width: 34, height: 34, borderRadius: 10, background: 'var(--surface-2)', border: '1px solid var(--line)', color: 'var(--ink-2)', fontSize: 15 }}
+                >
+                  ⚙
+                </button>
               )}
             </div>
-            {pickers && <div className="hidden md:flex items-center gap-2">{pickers}</div>}
-            {headerActions}
-            {onOpenSettings && (
-              <button
-                type="button"
-                onClick={onOpenSettings}
-                aria-label="Settings"
-                title="Settings"
-                className="fmx-press shrink-0 w-8 h-8 md:w-9 md:h-9 rounded-[11px] grid place-items-center text-base"
-                style={{ background: 'var(--surface-2)', border: '1px solid var(--line)', color: 'var(--ink-2)' }}
-              >
-                ⚙
-              </button>
-            )}
           </div>
 
+          {/* Mobile picker row. */}
           {pickers && (
-            <div className="md:hidden px-3 pb-2 overflow-x-auto">
-              <div className="flex items-center gap-1.5 min-w-min">{pickers}</div>
+            <div
+              className="md:hidden flex items-center gap-2 overflow-x-auto"
+              style={{ padding: '9px 13px', borderTop: '1px solid var(--line-soft)', background: 'color-mix(in srgb, var(--surface) 30%, transparent)', scrollbarWidth: 'none' }}
+            >
+              {pickers}
             </div>
           )}
+
+          {/* Desktop bar — short ribbon · screen title · tools. */}
+          <div className="hidden md:flex items-center">
+            <span aria-hidden className="self-stretch" style={{ width: 3, background: RIBBON_V }} />
+            <h1 className="exp flex-1 truncate" style={{ fontSize: 19, fontWeight: 800, padding: '15px 4px 15px 16px', color: 'var(--ink)' }}>
+              {screenTitle}
+            </h1>
+            <div className="flex items-center gap-2" style={{ padding: '0 16px' }}>
+              {pickers}
+              {headerActions}
+              {onOpenSettings && (
+                <button
+                  type="button"
+                  onClick={onOpenSettings}
+                  aria-label="Settings"
+                  title="Settings"
+                  className="grid place-items-center"
+                  style={{ width: 34, height: 34, borderRadius: 10, background: 'var(--surface-2)', border: '1px solid var(--line)', color: 'var(--ink-2)', fontSize: 15 }}
+                >
+                  ⚙
+                </button>
+              )}
+            </div>
+          </div>
         </header>
 
         <main className="flex-1 pb-24 md:pb-8">{children}</main>
@@ -181,7 +266,7 @@ function SideNavItem({
         'fmx-press flex items-center gap-3 w-full text-left px-3 py-2.5 rounded-xl text-[14.5px] font-semibold transition-colors ' +
         (active ? '' : 'hover:bg-[color:var(--surface-2)]')
       }
-      style={active ? { background: 'var(--accent-soft)', color: 'var(--accent)' } : { color: 'var(--ink-2)' }}
+      style={active ? { background: 'var(--accent-soft)', color: 'var(--team)' } : { color: 'var(--ink-2)' }}
     >
       <span className="w-5 text-center text-base leading-none">{icon}</span>
       <span className="truncate">{label}</span>

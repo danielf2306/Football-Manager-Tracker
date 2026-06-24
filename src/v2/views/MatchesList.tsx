@@ -234,14 +234,14 @@ export function MatchesList({
           <button
             type="button"
             onClick={selecting ? exitSelect : () => setSelecting(true)}
-            className="text-[10px] uppercase tracking-widest font-semibold rounded px-2 py-1 border"
+            className="text-[9.5px] uppercase tracking-[0.12em] font-extrabold rounded-full px-3 py-1.5 border"
             style={
               selecting
                 ? { color: 'var(--ink)', borderColor: 'var(--line)', background: 'var(--surface-2)' }
-                : { color: 'var(--ink-3)', borderColor: 'var(--line)' }
+                : { color: 'var(--ink-3)', borderColor: 'var(--line)', background: 'var(--surface-2)' }
             }
           >
-            {selecting ? 'Cancel' : 'Select'}
+            {selecting ? `Done · ${selected.size}` : 'Select'}
           </button>
         </div>
       </div>
@@ -383,8 +383,8 @@ function ResultRow({
       aria-pressed={selecting ? checked : undefined}
       className="fmx-arow fmx-press relative w-full text-left rounded-2xl border flex items-center gap-3 overflow-hidden"
       style={{
-        background: checked ? 'var(--surface-2)' : 'var(--surface)',
-        borderColor: checked ? 'var(--neg)' : 'var(--line-soft)',
+        background: checked ? 'var(--accent-soft)' : 'var(--surface)',
+        borderColor: checked ? 'var(--accent)' : 'var(--line-soft)',
         padding: '12px 14px',
         // Cap the cascade so long seasons still settle promptly.
         ['--i' as never]: Math.min(index, 16),
@@ -394,24 +394,24 @@ function ResultRow({
     >
       {/* Result-colour strip down the left edge. */}
       <span aria-hidden className="absolute left-0 top-0 bottom-0" style={{ width: 3, background: rc }} />
-      {/* Selection checkbox — only in select mode. */}
-      {selecting && (
+      {/* Selection corner-check disc — only on a selected row in select mode. */}
+      {selecting && checked && (
         <span
           aria-hidden
-          className="shrink-0 grid place-items-center"
+          className="absolute grid place-items-center"
           style={{
+            top: 8,
+            right: 8,
             width: 20,
             height: 20,
-            borderRadius: 6,
-            marginLeft: 4,
-            border: `2px solid ${checked ? 'var(--neg)' : 'var(--line)'}`,
-            background: checked ? 'var(--neg)' : 'transparent',
-            color: '#fff',
-            fontSize: 12,
+            borderRadius: '50%',
+            background: 'var(--accent)',
+            color: 'var(--on-accent)',
+            fontSize: 11,
             fontWeight: 800,
           }}
         >
-          {checked ? '✓' : ''}
+          ✓
         </span>
       )}
       {/* Opponent initials badge (margin clears the strip). */}

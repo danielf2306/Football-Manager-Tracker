@@ -117,12 +117,15 @@ export function StatsShell({
     (id: string, dir: -1 | 1) => {
       const ids = orderedCats.map((c) => c.id);
       const i = ids.indexOf(id);
-      const j = i + dir;
-      if (i < 0 || j < 0 || j >= ids.length) return;
+      if (i < 0) return;
+      // Step over hidden neighbours so ▲▼ moves relative to the visible order.
+      let j = i + dir;
+      while (j >= 0 && j < ids.length && hiddenSet.has(ids[j])) j += dir;
+      if (j < 0 || j >= ids.length) return;
       [ids[i], ids[j]] = [ids[j], ids[i]];
       persistLayout({ order: ids, hidden: layout.hidden });
     },
-    [orderedCats, layout.hidden, persistLayout],
+    [orderedCats, hiddenSet, layout.hidden, persistLayout],
   );
 
   const toggleHidden = React.useCallback(
@@ -204,37 +207,72 @@ function CustomizePanel({
   onReset: () => void;
   canReset: boolean;
 }) {
+  const visible = cats.filter((c) => !hiddenSet.has(c.id));
   return (
-    <div className="rounded-2xl border border-[color:var(--line-soft)] overflow-hidden">
-      <div className="flex items-center justify-between px-3 py-2 border-b border-[color:var(--line-soft)]">
-        <span className="text-[11px] text-[color:var(--ink-3)]">Reorder with ▲▼ · tap the eye to hide</span>
-        {canReset && (
-          <button type="button" className="text-[11px] font-semibold text-[color:var(--ink-3)] hover:text-[color:var(--ink)]" onClick={onReset}>
-            Reset
-          </button>
-        )}
-      </div>
+    <div className="fmx-stack" style={{ gap: 14 }}>
+      {/* Show on summary — tap a chip to toggle a category's visibility. */}
       <div>
-        {cats.map((c, i) => {
-          const hidden = hiddenSet.has(c.id);
-          return (
-            <div
-              key={c.id}
-              className="flex items-center gap-2.5 px-3 py-2.5 border-b border-[color:var(--line-soft)] last:border-b-0"
-              style={hidden ? { opacity: 0.5 } : undefined}
-            >
-              <span aria-hidden className="text-base shrink-0">{c.emoji}</span>
-              <span className="text-sm font-semibold text-[color:var(--ink)] min-w-0 truncate flex-1">{c.label}</span>
-              <span className="text-[11px] tabular-nums text-[color:var(--ink-3)] shrink-0">{c.count}</span>
-              <div className="flex items-center gap-1 shrink-0">
-                <LayoutBtn label="Move up" disabled={i === 0} onClick={() => onMove(c.id, -1)}>▲</LayoutBtn>
-                <LayoutBtn label="Move down" disabled={i === cats.length - 1} onClick={() => onMove(c.id, 1)}>▼</LayoutBtn>
-                <LayoutBtn label={hidden ? 'Show' : 'Hide'} onClick={() => onToggleHidden(c.id)}>{hidden ? '🙈' : '👁'}</LayoutBtn>
-              </div>
-            </div>
-          );
-        })}
+        <div className="flex items-baseline justify-between mb-2">
+          <div className="st-lab">Show on summary</div>
+          {canReset && (
+            <button type="button" className="text-[11px] font-semibold text-[color:var(--ink-3)] hover:text-[color:var(--ink)]" onClick={onReset}>
+              Reset
+            </button>
+          )}
+        </div>
+        <div className="flex flex-wrap gap-1.5">
+          {cats.map((c) => {
+            const on = !hiddenSet.has(c.id);
+            return (
+              <button
+                key={c.id}
+                type="button"
+                aria-pressed={on}
+                onClick={() => onToggleHidden(c.id)}
+                className="flex items-center gap-1.5 rounded-[10px] border px-3 py-2 text-[12px] font-semibold"
+                style={
+                  on
+                    ? { background: 'var(--accent-soft)', borderColor: 'var(--team-border)', color: 'var(--ink)' }
+                    : { background: 'var(--field)', borderColor: 'var(--line)', color: 'var(--ink-3)' }
+                }
+              >
+                <span aria-hidden className="text-sm">{c.emoji}</span>
+                <span className="truncate max-w-[140px]">{c.label}</span>
+                {on && <span aria-hidden className="text-[color:var(--accent)]">✓</span>}
+              </button>
+            );
+          })}
+        </div>
       </div>
+
+      {/* Order — reorder the visible categories. */}
+      {visible.length > 1 && (
+        <div>
+          <div className="st-lab mb-2">Order</div>
+          <div>
+            {visible.map((c, i) => (
+              <div
+                key={c.id}
+                className="flex items-center gap-2.5 rounded-[10px] border px-3 py-2.5 mb-1.5 text-[12.5px]"
+                style={{ background: 'var(--surface-2)', borderColor: 'var(--line-soft)' }}
+              >
+                <span aria-hidden className="flex flex-col gap-[2px] shrink-0 text-[color:var(--ink-4)]">
+                  <i className="block w-[13px] h-[2px] rounded-sm bg-current" />
+                  <i className="block w-[13px] h-[2px] rounded-sm bg-current" />
+                  <i className="block w-[13px] h-[2px] rounded-sm bg-current" />
+                </span>
+                <span aria-hidden className="text-base shrink-0">{c.emoji}</span>
+                <span className="flex-1 min-w-0 truncate font-semibold text-[color:var(--ink)]">{c.label}</span>
+                <span className="text-[11px] tabular-nums text-[color:var(--ink-3)] shrink-0">{c.count}</span>
+                <div className="flex items-center gap-1 shrink-0">
+                  <LayoutBtn label="Move up" disabled={i === 0} onClick={() => onMove(c.id, -1)}>▲</LayoutBtn>
+                  <LayoutBtn label="Move down" disabled={i === visible.length - 1} onClick={() => onMove(c.id, 1)}>▼</LayoutBtn>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
