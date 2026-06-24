@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { KpiTile } from '@/src/components/ui/KpiTile';
 import { EmptyState } from '@/src/components/ui/EmptyState';
+import { ConfirmDialog } from '@/src/components/ui/ConfirmDialog';
 import { clubAccent } from '@/src/v2/lib/clubColor';
 import { useToast } from '../hooks/ToastProvider';
 
@@ -48,8 +49,6 @@ function resultColor(r: Result): string {
   return r === 'W' ? 'var(--pos)' : r === 'L' ? 'var(--neg)' : 'var(--ink-2)';
 }
 
-type Snapshot = { match: unknown; playerStats: unknown; goalEvents: unknown };
-
 export function MatchesList({
   matches,
   onSelect,
@@ -64,6 +63,7 @@ export function MatchesList({
   const [selecting, setSelecting] = React.useState(false);
   const [selected, setSelected] = React.useState<Set<number>>(() => new Set());
   const [deleting, setDeleting] = React.useState(false);
+  const [confirmOpen, setConfirmOpen] = React.useState(false);
 
   const exitSelect = React.useCallback(() => {
     setSelecting(false);
@@ -79,53 +79,29 @@ export function MatchesList({
     });
   }, []);
 
-  const restoreSnapshots = React.useCallback(
-    async (snapshots: Snapshot[]) => {
-      for (const s of snapshots) {
-        try {
-          await fetch('/api/matches/restore', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(s),
-          });
-        } catch {
-          /* best-effort restore */
-        }
-      }
-      onMatchesChanged?.();
-      showToast({ tone: 'success', message: 'Matches restored' });
-    },
-    [onMatchesChanged, showToast],
-  );
-
+  // Matches V9: confirm → one bulk-delete call → success toast. No undo
+  // ("This cannot be undone"), matching the legacy app's flow exactly.
   const runDelete = React.useCallback(async () => {
     const ids = Array.from(selected);
     if (ids.length === 0) return;
     setDeleting(true);
-    const snapshots: Snapshot[] = [];
     try {
-      for (const id of ids) {
-        const res = await fetch(`/api/matches/${id}`, { method: 'DELETE' });
-        const j = await res.json().catch(() => ({}));
-        if (res.ok && j.deletedMatch) {
-          snapshots.push({ match: j.deletedMatch, playerStats: j.deletedPlayerStats, goalEvents: j.deletedGoalEvents });
-        }
-      }
-      onMatchesChanged?.();
-      const n = snapshots.length;
-      showToast({
-        tone: 'success',
-        message: `Deleted ${n} match${n === 1 ? '' : 'es'}`,
-        durationMs: 8000,
-        action: snapshots.length > 0 ? { label: 'Undo', onClick: () => restoreSnapshots(snapshots) } : undefined,
+      const res = await fetch('/api/matches/bulk-delete', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ matchIds: ids }),
       });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      onMatchesChanged?.();
+      showToast({ tone: 'success', message: `Deleted ${ids.length} match${ids.length === 1 ? '' : 'es'}` });
     } catch (e: any) {
       showToast({ tone: 'error', message: e.message || 'Delete failed' });
     } finally {
       setDeleting(false);
+      setConfirmOpen(false);
       exitSelect();
     }
-  }, [selected, onMatchesChanged, showToast, restoreSnapshots, exitSelect]);
+  }, [selected, onMatchesChanged, showToast, exitSelect]);
 
   const competitions = React.useMemo(() => {
     const seen = new Set<string>();
@@ -198,7 +174,7 @@ export function MatchesList({
             </button>
             <button
               type="button"
-              onClick={runDelete}
+              onClick={() => setConfirmOpen(true)}
               disabled={selected.size === 0 || deleting}
               className="text-[13px] font-bold px-3.5 py-1.5 rounded-lg text-white disabled:opacity-50"
               style={{ background: 'var(--neg)' }}
@@ -208,6 +184,17 @@ export function MatchesList({
           </div>
         </div>
       )}
+
+      <ConfirmDialog
+        open={confirmOpen}
+        onClose={() => setConfirmOpen(false)}
+        onConfirm={runDelete}
+        tone="destructive"
+        icon="🗑"
+        title={`Delete ${selected.size} match${selected.size === 1 ? '' : 'es'}?`}
+        description="The selected matches and their player stats are permanently removed. This cannot be undone."
+        confirmLabel={deleting ? 'Deleting…' : 'Delete'}
+      />
       <div className="flex items-center justify-between gap-3 pb-3">
         {competitions.length > 2 ? (
           <div className="flex-1 flex items-center gap-2 overflow-x-auto -ml-4 pl-4 pr-1 md:ml-0 md:pl-0 md:pr-0" style={{ scrollbarWidth: 'none' }}>
