@@ -11,7 +11,6 @@ import { usePreferences, type Density, type Pitch, type Ball } from '../hooks/Pr
 import { useFetch } from '../hooks/useFetch';
 import { useToast } from '../hooks/ToastProvider';
 import { persistLocal } from '../lib/persist';
-import { pickVersion } from '@/src/VersionPicker';
 
 /* ──────────────────────────────────────────────────────────────────────────
    SettingsSheet — app-wide preferences and maintenance actions for V10.
@@ -324,15 +323,8 @@ export function SettingsSheet({
           <div className="rounded-lg fmx-glass border border-[color:var(--line-soft)] p-3">
             <p className="text-sm text-[color:var(--ink)] font-semibold">FM Stats Tracker</p>
             <p className="text-[11px] text-[color:var(--ink-3)] mt-0.5">
-              V10 Beta — track Football Manager seasons, players, and matches.
+              Track Football Manager seasons, players, and matches.
             </p>
-            <button
-              type="button"
-              onClick={() => pickVersion('9')}
-              className="mt-3 w-full text-[12px] font-semibold uppercase tracking-widest px-3 py-2 rounded-md border border-[color:var(--line-soft)] text-[color:var(--ink-2)] hover:text-[color:var(--ink)] hover:border-[color:var(--line)]"
-            >
-              ← Back to V9
-            </button>
           </div>
         </section>
       </div>

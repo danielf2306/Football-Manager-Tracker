@@ -1,12 +1,10 @@
 import React, {StrictMode, Suspense, lazy} from 'react';
 import {createRoot} from 'react-dom/client';
-import { VersionPicker, VersionSwitcher, resolveVersion } from './VersionPicker';
 import './index.css';
 
-// V9 (legacy App.tsx, ~1.2 MB) and V10 (the src/v2 redesign) are two complete,
-// independent apps. Loading them lazily means a visitor only downloads the one
-// they actually pick — not both — which roughly halves the initial JS.
-const App = lazy(() => import('./App.tsx'));
+// V10 (src/v2 redesign) is now the only app. V9 was retired once V10 reached
+// feature parity; its code is preserved on the `archive/v9` branch if it ever
+// needs to be restored. Lazy-loaded so index.tsx stays tiny.
 const AppV2 = lazy(() => import('./v2/AppV2'));
 
 function VersionLoading() {
@@ -16,11 +14,6 @@ function VersionLoading() {
     </div>
   );
 }
-
-// Users pick between Version 9 (legacy) and Version 10 (redesign beta) on
-// first visit; the choice is persisted in localStorage. `?v=9` / `?v=10`
-// query overrides let users bookmark a specific version.
-const version = resolveVersion();
 
 interface ErrorBoundaryState {
   hasError: boolean;
@@ -133,18 +126,9 @@ class ErrorBoundary extends React.Component<{ children: React.ReactNode }, Error
 }
 
 function Root() {
-  if (version === null) return <VersionPicker />;
   return (
     <Suspense fallback={<VersionLoading />}>
-      {version === '10' ? (
-        // V10 surfaces "Back to V9" inside Settings → About (no floating pill).
-        <AppV2 />
-      ) : (
-        <>
-          <App />
-          <VersionSwitcher current="9" />
-        </>
-      )}
+      <AppV2 />
     </Suspense>
   );
 }
