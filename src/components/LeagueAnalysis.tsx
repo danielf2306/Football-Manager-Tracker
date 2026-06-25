@@ -1217,7 +1217,7 @@ export default function LeagueAnalysis({
                               padding: '1px 6px',
                               borderRadius: 4,
                               background: rgba(palette.primary, 0.25),
-                              color: palette.text_main_dark,
+                              color: textMain,
                               letterSpacing: 0.5,
                             }}
                           >
