@@ -10445,6 +10445,18 @@ async function startServer() {
     });
   }
 
+  // Fallback error handler. Per-route handlers already catch and respond
+  // with their own messages; this only fires for errors that escape (sync
+  // throws in middlewares, malformed JSON from express.json, etc.). Logs
+  // the real error but never returns it to the client — so payload-parse
+  // failures don't leak Node internals to unauthenticated requests.
+  app.use((err: any, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
+    if (res.headersSent) return _next(err);
+    const status = typeof err?.status === 'number' ? err.status : 500;
+    console.error('[error]', err?.stack ?? err);
+    res.status(status).json({ error: status === 400 ? 'Bad request' : 'Server error' });
+  });
+
   const server = app.listen(PORT, '0.0.0.0', () => {
     startupLog(`[startup] Server running on http://localhost:${PORT}`);
   });
