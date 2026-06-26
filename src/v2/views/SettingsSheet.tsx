@@ -60,11 +60,37 @@ export function SettingsSheet({
 }: SettingsSheetProps) {
   const [theme, setTheme] = React.useState<Theme>(() => readTheme());
   const [cleared, setCleared] = React.useState(false);
+  const [authGated, setAuthGated] = React.useState(false);
+  const [signingOut, setSigningOut] = React.useState(false);
   const { density, pitch, advanced, ball, cardOp, bgTint, setPref } = usePreferences();
 
   React.useEffect(() => {
     if (!open) setCleared(false);
   }, [open]);
+
+  React.useEffect(() => {
+    // Detect whether a password gate is active so the Sign out card only
+    // appears when there's actually a session to end (Electron / local dev
+    // run without APP_PASSWORD and shouldn't see the button).
+    if (!open) return;
+    fetch('/api/auth/status', { credentials: 'same-origin' })
+      .then((r) => r.json())
+      .then((s: { required?: boolean }) => setAuthGated(Boolean(s?.required)))
+      .catch(() => setAuthGated(false));
+  }, [open]);
+
+  const handleSignOut = async () => {
+    if (signingOut) return;
+    setSigningOut(true);
+    try {
+      await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' });
+    } catch {
+      /* even if the request fails, force a reload — AuthGate will re-check
+         status against the (now likely expired) cookie and route us back to
+         the login screen. */
+    }
+    window.location.reload();
+  };
 
   const handleThemeChange = (next: Theme) => {
     setTheme(next);
@@ -317,6 +343,28 @@ export function SettingsSheet({
             </button>
           </div>
         </section>
+
+        {authGated && (
+          <section>
+            <LabelTiny className="mb-2">Session</LabelTiny>
+            <div className="rounded-lg fmx-glass border border-[color:var(--line-soft)] p-3 space-y-3">
+              <div>
+                <p className="text-sm text-[color:var(--ink)] font-semibold">Sign out</p>
+                <p className="text-[11px] text-[color:var(--ink-3)] mt-0.5">
+                  Clears the session cookie. You'll be asked for the password again on the next visit.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={handleSignOut}
+                disabled={signingOut}
+                className="w-full px-3 py-2 rounded-md bg-rose-500/10 border border-rose-500/40 text-rose-300 hover:text-[color:var(--ink)] hover:bg-rose-500/20 text-sm font-semibold disabled:opacity-50"
+              >
+                {signingOut ? 'Signing out…' : 'Sign out'}
+              </button>
+            </div>
+          </section>
+        )}
 
         <section>
           <LabelTiny className="mb-2">About</LabelTiny>

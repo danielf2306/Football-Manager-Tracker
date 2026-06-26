@@ -2,7 +2,11 @@ import crypto from 'crypto';
 import express, { type Request, type Response, type RequestHandler, type Router } from 'express';
 
 const COOKIE_NAME = 'fm_session';
-const SESSION_TTL_SEC = 60 * 60 * 24 * 30;
+// "Remember me" = persistent cookie, 30 days. Default (unchecked) = browser
+// session only — the cookie is dropped when the tab/window closes, and the
+// signed token caps that to 12 h so an open tab can't carry indefinitely.
+const REMEMBER_TTL_SEC = 60 * 60 * 24 * 30;
+const SESSION_TTL_SEC = 60 * 60 * 12;
 const LOGIN_DELAY_MS = 250;
 
 function getPassword(): string | null {
@@ -68,23 +72,22 @@ function parseCookies(req: Request): Record<string, string> {
   return out;
 }
 
-function cookieAttrs(maxAgeSec: number): string {
-  const parts = [
-    'Path=/',
-    `Max-Age=${maxAgeSec}`,
-    'HttpOnly',
-    'SameSite=Lax',
-  ];
+function cookieAttrs(opts: { maxAgeSec?: number }): string {
+  const parts = ['Path=/', 'HttpOnly', 'SameSite=Lax'];
+  // Omit Max-Age entirely to make the cookie session-scoped (cleared when
+  // the browser closes). Passing 0 explicitly is reserved for "clear now".
+  if (typeof opts.maxAgeSec === 'number') parts.push(`Max-Age=${opts.maxAgeSec}`);
   if (process.env.NODE_ENV === 'production') parts.push('Secure');
   return parts.join('; ');
 }
 
-function setSessionCookie(res: Response, token: string, maxAgeSec: number): void {
-  res.setHeader('Set-Cookie', `${COOKIE_NAME}=${token}; ${cookieAttrs(maxAgeSec)}`);
+function setSessionCookie(res: Response, token: string, remember: boolean): void {
+  const attrs = cookieAttrs(remember ? { maxAgeSec: REMEMBER_TTL_SEC } : {});
+  res.setHeader('Set-Cookie', `${COOKIE_NAME}=${token}; ${attrs}`);
 }
 
 function clearSessionCookie(res: Response): void {
-  res.setHeader('Set-Cookie', `${COOKIE_NAME}=; ${cookieAttrs(0)}`);
+  res.setHeader('Set-Cookie', `${COOKIE_NAME}=; ${cookieAttrs({ maxAgeSec: 0 })}`);
 }
 
 export function isAuthEnabled(): boolean {
@@ -119,7 +122,9 @@ export function createAuthRouter(): Router {
       res.status(400).json({ error: 'Auth not configured' });
       return;
     }
-    const provided = String((req.body as { password?: unknown } | undefined)?.password ?? '');
+    const body = (req.body as { password?: unknown; remember?: unknown } | undefined) ?? {};
+    const provided = String(body.password ?? '');
+    const remember = body.remember === true;
     // Compare SHA-256 digests so timingSafeEqual always gets equal-length
     // buffers. Comparing the raw strings directly throws RangeError when
     // the two UTF-8 byte lengths differ (e.g. ASCII vs Hebrew), even when
@@ -131,8 +136,9 @@ export function createAuthRouter(): Router {
       setTimeout(() => res.status(401).json({ error: 'Wrong password' }), LOGIN_DELAY_MS);
       return;
     }
-    const exp = Math.floor(Date.now() / 1000) + SESSION_TTL_SEC;
-    setSessionCookie(res, signToken({ exp }), SESSION_TTL_SEC);
+    const ttl = remember ? REMEMBER_TTL_SEC : SESSION_TTL_SEC;
+    const exp = Math.floor(Date.now() / 1000) + ttl;
+    setSessionCookie(res, signToken({ exp }), remember);
     res.json({ ok: true });
   });
 
