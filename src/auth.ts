@@ -120,9 +120,13 @@ export function createAuthRouter(): Router {
       return;
     }
     const provided = String((req.body as { password?: unknown } | undefined)?.password ?? '');
-    const ok =
-      provided.length === pw.length &&
-      crypto.timingSafeEqual(Buffer.from(provided), Buffer.from(pw));
+    // Compare SHA-256 digests so timingSafeEqual always gets equal-length
+    // buffers. Comparing the raw strings directly throws RangeError when
+    // the two UTF-8 byte lengths differ (e.g. ASCII vs Hebrew), even when
+    // the character counts happen to match.
+    const provHash = crypto.createHash('sha256').update(provided).digest();
+    const pwHash = crypto.createHash('sha256').update(pw).digest();
+    const ok = crypto.timingSafeEqual(provHash, pwHash);
     if (!ok) {
       setTimeout(() => res.status(401).json({ error: 'Wrong password' }), LOGIN_DELAY_MS);
       return;
