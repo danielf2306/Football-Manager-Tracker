@@ -2596,7 +2596,7 @@ app.get('/api/saves/:saveId/compare-summary', async (req, res) => {
         //      seasons (the more complete source — the user can log every
         //      individual signing here).
         let total = 0;
-        let any = false;
+        let hasSpend = false;
         const matchIds = allMatches.map(m => m.id);
         if (matchIds.length > 0) {
           const mph = matchIds.map(() => '?').join(',');
@@ -2608,7 +2608,7 @@ app.get('/api/saves/:saveId/compare-summary', async (req, res) => {
           `, ...matchIds) as any[];
           for (const p of playerFees) {
             const v = parseTransferFee(p.transfer_fee);
-            if (v !== null && v > 0) { total += v; any = true; }
+            if (v !== null && v > 0) { total += v; hasSpend = true; }
           }
         }
         try {
@@ -2650,12 +2650,12 @@ app.get('/api/saves/:saveId/compare-summary', async (req, res) => {
           for (const t of allFees) {
             if (!isIncomingPaidTransfer(t.transfer_type)) continue;
             const v = parseTransferFee(t.fee);
-            if (v !== null && v > 0) { total += v; any = true; }
+            if (v !== null && v > 0) { total += v; hasSpend = true; }
           }
         } catch (e: any) {
           console.error('[compare-summary] player_transfers total scan error:', e.message);
         }
-        management.total_spend_eur = any ? total : null;
+        management.total_spend_eur = hasSpend ? total : null;
 
         // Rival managers beaten (distinct opponent_manager in won matches)
         const managers = new Set<string>();
@@ -6151,7 +6151,6 @@ app.post('/api/upload-stats', async (req, res) => {
       // been missed in the players list (e.g. Claude listed them only in the timeline)
       if (data.goal_events && Array.isArray(data.goal_events)) {
         for (const ge of data.goal_events) {
-          if (ge.scorer && !ge.is_own_goal) allPlayerNames.add(ge.scorer);
           if (ge.player_name && !ge.is_own_goal) allPlayerNames.add(ge.player_name);
           if (ge.assist_player_name) allPlayerNames.add(ge.assist_player_name);
         }
@@ -6225,9 +6224,7 @@ app.post('/api/upload-stats', async (req, res) => {
           if (m.goal_events) {
             for (const ge of m.goal_events) {
               if (ge.player_name === oldName) ge.player_name = newName;
-              if (ge.scorer === oldName) ge.scorer = newName;
               if (ge.assist_player_name === oldName) ge.assist_player_name = newName;
-              if (ge.assister === oldName) ge.assister = newName;
             }
           }
         }
@@ -6272,7 +6269,7 @@ app.post('/api/upload-stats', async (req, res) => {
         }
         for (const m of matchesArray) {
           if (m.players) { for (const p of m.players) { if (p.name === oldName) p.name = newName; } }
-          if (m.goal_events) { for (const ge of m.goal_events) { if (ge.player_name === oldName) ge.player_name = newName; if (ge.scorer === oldName) ge.scorer = newName; if (ge.assist_player_name === oldName) ge.assist_player_name = newName; } }
+          if (m.goal_events) { for (const ge of m.goal_events) { if (ge.player_name === oldName) ge.player_name = newName; if (ge.assist_player_name === oldName) ge.assist_player_name = newName; } }
         }
       }
     }
@@ -6298,7 +6295,7 @@ app.post('/api/upload-stats', async (req, res) => {
           }
           for (const m of matchesArray) {
             if (m.players) { for (const p of m.players) { if (p.name === name) p.name = resolvedName; } }
-            if (m.goal_events) { for (const ge of m.goal_events) { if (ge.player_name === name) ge.player_name = resolvedName; if (ge.scorer === name) ge.scorer = resolvedName; if (ge.assist_player_name === name) ge.assist_player_name = resolvedName; } }
+            if (m.goal_events) { for (const ge of m.goal_events) { if (ge.player_name === name) ge.player_name = resolvedName; if (ge.assist_player_name === name) ge.assist_player_name = resolvedName; } }
           }
         }
       }
@@ -6322,7 +6319,7 @@ app.post('/api/upload-stats', async (req, res) => {
           m.players = m.players.filter((p: any) => !skipSet.has(p.name));
         }
         if (m.goal_events && Array.isArray(m.goal_events)) {
-          m.goal_events = m.goal_events.filter((ge: any) => !skipSet.has(ge.scorer) && !skipSet.has(ge.assister) && !skipSet.has(ge.player_name) && !skipSet.has(ge.assist_player_name));
+          m.goal_events = m.goal_events.filter((ge: any) => !skipSet.has(ge.player_name) && !skipSet.has(ge.assist_player_name));
         }
       }
     }
@@ -6396,9 +6393,7 @@ app.post('/api/upload-stats', async (req, res) => {
         if (m.goal_events) {
           for (const ge of m.goal_events) {
             if (ge.player_name === ocrName) ge.player_name = resolvedName;
-            if (ge.scorer === ocrName) ge.scorer = resolvedName;
             if (ge.assist_player_name === ocrName) ge.assist_player_name = resolvedName;
-            if (ge.assister === ocrName) ge.assister = resolvedName;
           }
         }
       }
