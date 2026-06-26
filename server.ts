@@ -25,6 +25,7 @@ import { initDb, initPgDb, normalizeClubName, KNOWN_CLUBS_SEED, type Db } from '
 import { canonicalClubName, setCanonicalClubs } from './src/clubNames.ts';
 import { authRequired, createAuthRouter, isAuthEnabled } from './src/auth.ts';
 import { createRateLimiter } from './src/rateLimit.ts';
+import { securityHeaders } from './src/securityHeaders.ts';
 
 /** Canonical opponent name: existing curated/Hebrew map first, then the
  *  normalised OCR-variant canonicaliser. Used at ingest, in rivals aggregation
@@ -187,6 +188,12 @@ function formatFeeShort(amount: number): string {
   if (amount > 0) return `€${amount}`;
   return '€0';
 }
+
+// Defensive headers (CSP / HSTS / frame deny / nosniff / COOP / CORP /
+// Permissions-Policy). CSP is strict in prod, relaxed in dev so Vite HMR
+// keeps working. Mounted before everything else so even error responses
+// carry the headers.
+app.use(securityHeaders());
 
 // 4 compressed screenshots (≤1600×1600 JPEG 80%) plus their base64 overhead
 // land around 6 MB. 25 MB gives a 4× safety margin without leaving the
