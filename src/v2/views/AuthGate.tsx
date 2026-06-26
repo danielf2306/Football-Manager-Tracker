@@ -57,6 +57,7 @@ const NON_ASCII_RE = /[^\x20-\x7E]/;
 
 function LoginScreen({ onSuccess }: { onSuccess: () => void }) {
   const [password, setPassword] = React.useState('');
+  const [remember, setRemember] = React.useState(false);
   const [submitting, setSubmitting] = React.useState(false);
   const [serverError, setServerError] = React.useState<string | null>(null);
   const hasNonAscii = NON_ASCII_RE.test(password);
@@ -72,7 +73,7 @@ function LoginScreen({ onSuccess }: { onSuccess: () => void }) {
         method: 'POST',
         credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ password }),
+        body: JSON.stringify({ password, remember }),
       });
       if (r.ok) {
         setPassword('');
@@ -172,6 +173,21 @@ function LoginScreen({ onSuccess }: { onSuccess: () => void }) {
             {shownError}
           </div>
         )}
+
+        <label
+          className="mt-4 flex items-center gap-2 text-xs cursor-pointer select-none"
+          style={{ color: 'var(--ink-2)' }}
+        >
+          <input
+            type="checkbox"
+            checked={remember}
+            onChange={(e) => setRemember(e.target.checked)}
+            disabled={submitting}
+            className="w-4 h-4 rounded cursor-pointer"
+            style={{ accentColor: 'var(--accent)' }}
+          />
+          <span>Remember me for 30 days</span>
+        </label>
 
         <button
           type="submit"
