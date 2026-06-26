@@ -6,6 +6,7 @@ import './index.css';
 // feature parity; its code is preserved on the `archive/v9` branch if it ever
 // needs to be restored. Lazy-loaded so index.tsx stays tiny.
 const AppV2 = lazy(() => import('./v2/AppV2'));
+const AuthGate = lazy(() => import('./v2/views/AuthGate').then((m) => ({ default: m.AuthGate })));
 
 function VersionLoading() {
   return (
@@ -128,7 +129,9 @@ class ErrorBoundary extends React.Component<{ children: React.ReactNode }, Error
 function Root() {
   return (
     <Suspense fallback={<VersionLoading />}>
-      <AppV2 />
+      <AuthGate>
+        <AppV2 />
+      </AuthGate>
     </Suspense>
   );
 }

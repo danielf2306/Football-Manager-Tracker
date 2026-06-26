@@ -1,0 +1,141 @@
+import crypto from 'crypto';
+import express, { type Request, type Response, type RequestHandler, type Router } from 'express';
+
+const COOKIE_NAME = 'fm_session';
+const SESSION_TTL_SEC = 60 * 60 * 24 * 30;
+const LOGIN_DELAY_MS = 250;
+
+function getPassword(): string | null {
+  const p = process.env.APP_PASSWORD;
+  return p && p.length > 0 ? p : null;
+}
+
+function getSecret(): string {
+  const s = process.env.SESSION_SECRET;
+  if (s && s.length >= 16) return s;
+  const pw = getPassword();
+  if (!pw) return 'no-auth';
+  // Derive a deterministic secret from the password so sessions survive
+  // restarts without forcing the user to manage a separate SESSION_SECRET.
+  // Rotating the password invalidates every existing session.
+  return crypto.createHash('sha256').update('fm-session::' + pw).digest('hex');
+}
+
+function b64url(buf: Buffer): string {
+  return buf.toString('base64').replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_');
+}
+
+function b64urlDecode(s: string): Buffer {
+  let t = s.replace(/-/g, '+').replace(/_/g, '/');
+  while (t.length % 4) t += '=';
+  return Buffer.from(t, 'base64');
+}
+
+function signToken(payload: { exp: number }): string {
+  const body = b64url(Buffer.from(JSON.stringify(payload)));
+  const sig = b64url(crypto.createHmac('sha256', getSecret()).update(body).digest());
+  return body + '.' + sig;
+}
+
+function verifyToken(token: string): { exp: number } | null {
+  const idx = token.lastIndexOf('.');
+  if (idx <= 0) return null;
+  const body = token.slice(0, idx);
+  const sig = token.slice(idx + 1);
+  const expected = b64url(crypto.createHmac('sha256', getSecret()).update(body).digest());
+  if (sig.length !== expected.length) return null;
+  if (!crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expected))) return null;
+  try {
+    const payload = JSON.parse(b64urlDecode(body).toString('utf-8'));
+    if (typeof payload?.exp !== 'number') return null;
+    if (payload.exp < Math.floor(Date.now() / 1000)) return null;
+    return payload;
+  } catch {
+    return null;
+  }
+}
+
+function parseCookies(req: Request): Record<string, string> {
+  const raw = req.headers.cookie || '';
+  const out: Record<string, string> = {};
+  for (const part of raw.split(';')) {
+    const i = part.indexOf('=');
+    if (i < 0) continue;
+    const k = part.slice(0, i).trim();
+    const v = part.slice(i + 1).trim();
+    if (k) out[k] = decodeURIComponent(v);
+  }
+  return out;
+}
+
+function cookieAttrs(maxAgeSec: number): string {
+  const parts = [
+    'Path=/',
+    `Max-Age=${maxAgeSec}`,
+    'HttpOnly',
+    'SameSite=Lax',
+  ];
+  if (process.env.NODE_ENV === 'production') parts.push('Secure');
+  return parts.join('; ');
+}
+
+function setSessionCookie(res: Response, token: string, maxAgeSec: number): void {
+  res.setHeader('Set-Cookie', `${COOKIE_NAME}=${token}; ${cookieAttrs(maxAgeSec)}`);
+}
+
+function clearSessionCookie(res: Response): void {
+  res.setHeader('Set-Cookie', `${COOKIE_NAME}=; ${cookieAttrs(0)}`);
+}
+
+export function isAuthEnabled(): boolean {
+  return getPassword() !== null;
+}
+
+export function isAuthenticated(req: Request): boolean {
+  if (!isAuthEnabled()) return true;
+  const token = parseCookies(req)[COOKIE_NAME];
+  if (!token) return false;
+  return verifyToken(token) !== null;
+}
+
+export const authRequired: RequestHandler = (req, res, next) => {
+  if (isAuthenticated(req)) return next();
+  res.status(401).json({ error: 'Unauthorised' });
+};
+
+export function createAuthRouter(): Router {
+  const router = express.Router();
+
+  router.get('/status', (req, res) => {
+    res.json({
+      required: isAuthEnabled(),
+      authenticated: isAuthenticated(req),
+    });
+  });
+
+  router.post('/login', (req, res) => {
+    const pw = getPassword();
+    if (!pw) {
+      res.status(400).json({ error: 'Auth not configured' });
+      return;
+    }
+    const provided = String((req.body as { password?: unknown } | undefined)?.password ?? '');
+    const ok =
+      provided.length === pw.length &&
+      crypto.timingSafeEqual(Buffer.from(provided), Buffer.from(pw));
+    if (!ok) {
+      setTimeout(() => res.status(401).json({ error: 'Wrong password' }), LOGIN_DELAY_MS);
+      return;
+    }
+    const exp = Math.floor(Date.now() / 1000) + SESSION_TTL_SEC;
+    setSessionCookie(res, signToken({ exp }), SESSION_TTL_SEC);
+    res.json({ ok: true });
+  });
+
+  router.post('/logout', (_req, res) => {
+    clearSessionCookie(res);
+    res.json({ ok: true });
+  });
+
+  return router;
+}

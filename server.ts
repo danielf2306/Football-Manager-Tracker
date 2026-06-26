@@ -23,6 +23,7 @@ import path from 'path';
 import fs from 'fs';
 import { initDb, initPgDb, normalizeClubName, KNOWN_CLUBS_SEED, type Db } from './src/db.ts';
 import { canonicalClubName, setCanonicalClubs } from './src/clubNames.ts';
+import { authRequired, createAuthRouter, isAuthEnabled } from './src/auth.ts';
 
 /** Canonical opponent name: existing curated/Hebrew map first, then the
  *  normalised OCR-variant canonicaliser. Used at ingest, in rivals aggregation
@@ -187,6 +188,13 @@ app.use(express.json({ limit: '50mb' }));
 // every match + player_stats + goal_events) shrink ~5–10× over the wire,
 // which is the dominant cost on mobile networks.
 app.use(compression());
+
+// Single-password gate. APP_PASSWORD is read from the environment; when
+// unset (Electron, local dev) auth is disabled. /api/auth/* is mounted
+// before the gate so login/logout/status remain reachable when locked out.
+app.use('/api/auth', createAuthRouter());
+app.use('/api', authRequired);
+startupLog(`[auth] gate ${isAuthEnabled() ? 'ENABLED (APP_PASSWORD set)' : 'disabled (no APP_PASSWORD)'}`);
 
 const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY || '' });
 
