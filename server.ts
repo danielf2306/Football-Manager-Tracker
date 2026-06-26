@@ -24,6 +24,7 @@ import fs from 'fs';
 import { initDb, initPgDb, normalizeClubName, KNOWN_CLUBS_SEED, type Db } from './src/db.ts';
 import { canonicalClubName, setCanonicalClubs } from './src/clubNames.ts';
 import { authRequired, createAuthRouter, isAuthEnabled } from './src/auth.ts';
+import { createRateLimiter } from './src/rateLimit.ts';
 
 /** Canonical opponent name: existing curated/Hebrew map first, then the
  *  normalised OCR-variant canonicaliser. Used at ingest, in rivals aggregation
@@ -69,6 +70,10 @@ import Anthropic from '@anthropic-ai/sdk';
 import { google, type drive_v3 } from 'googleapis';
 
 const app = express();
+// Render (and most platforms) sits behind a reverse proxy. Without this,
+// `req.ip` resolves to the proxy and every real user shares one bucket,
+// neutering per-IP rate limits.
+app.set('trust proxy', 1);
 const PORT = parseInt(process.env.PORT || '3000', 10);
 
 // Map FM role/position abbreviations to standard positions
@@ -183,11 +188,33 @@ function formatFeeShort(amount: number): string {
   return '€0';
 }
 
-app.use(express.json({ limit: '50mb' }));
+// 4 compressed screenshots (≤1600×1600 JPEG 80%) plus their base64 overhead
+// land around 6 MB. 25 MB gives a 4× safety margin without leaving the
+// server open to a single request eating arbitrary RAM.
+app.use(express.json({ limit: '25mb' }));
 // Gzip / deflate every response. The big JSON payloads (season stats with
 // every match + player_stats + goal_events) shrink ~5–10× over the wire,
 // which is the dominant cost on mobile networks.
 app.use(compression());
+
+// Per-IP rate limiters. Order matters — Express runs middlewares in the
+// order they're registered. Mount narrow routes' limiters before the
+// broader /api one so a hot endpoint hits its tight bucket first.
+const globalApiLimit = createRateLimiter({ windowMs: 60_000, max: 240 });
+const loginLimit = createRateLimiter({
+  windowMs: 5 * 60_000,
+  max: 8,
+  message: 'Too many login attempts — try again in a few minutes.',
+});
+const uploadLimit = createRateLimiter({
+  windowMs: 60_000,
+  max: 12,
+  message: 'Upload throttle — wait a moment before sending more screenshots.',
+});
+
+app.use('/api', globalApiLimit);
+app.use('/api/auth/login', loginLimit);
+app.use('/api/upload-stats', uploadLimit);
 
 // Single-password gate. APP_PASSWORD is read from the environment; when
 // unset (Electron, local dev) auth is disabled. /api/auth/* is mounted
@@ -5636,6 +5663,24 @@ app.post('/api/upload-stats', async (req, res) => {
 
   if (!seasonId) return res.status(400).json({ error: 'seasonId is required' });
   if (!cachedMatchesData && !text && (!images || images.length === 0)) return res.status(400).json({ error: 'text or images are required' });
+
+  // Bound the Claude payload: cap the array size, the per-image string
+  // length, and the text length so a single request can't fan out into a
+  // huge model call. Limits sit just above what the legit frontend sends.
+  const MAX_IMAGES = 5;
+  const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+  const MAX_TEXT_LEN = 50_000;
+  if (images != null) {
+    if (!Array.isArray(images)) return res.status(400).json({ error: 'images must be an array' });
+    if (images.length > MAX_IMAGES) return res.status(413).json({ error: `Too many images (max ${MAX_IMAGES})` });
+    for (const img of images) {
+      if (typeof img !== 'string') return res.status(400).json({ error: 'images entries must be strings' });
+      if (img.length > MAX_IMAGE_BYTES) return res.status(413).json({ error: 'One of the images is too large' });
+    }
+  }
+  if (text != null && (typeof text !== 'string' || text.length > MAX_TEXT_LEN)) {
+    return res.status(413).json({ error: 'Text input is too long' });
+  }
 
   // Get the season's team name for better Claude prompting
   const season = await db.get('SELECT * FROM seasons WHERE id = ?', seasonId) as any;
