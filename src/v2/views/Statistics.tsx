@@ -664,7 +664,7 @@ export function Statistics({
         browseLabel={`Browse all ${totalCount} stats`}
         previewFor={(id) => previewFor(id as StatCategoryId, matches ?? [], players ?? [], teamStats)}
         renderSummary={(open) => (
-          <SeasonSummaryTop teamStats={teamStats} matches={matches ?? []} players={players ?? []} totalCount={totalCount} onOpen={open} />
+          <SeasonSummaryTop teamStats={teamStats} matches={matches ?? []} players={players ?? []} totalCount={totalCount} onOpen={open} leagueSnapshots={leagueSnapshots ?? null} teamName={teamName ?? null} />
         )}
       />
     </StatDrillProvider>
@@ -713,15 +713,42 @@ function SeasonSummaryTop({
   players,
   totalCount,
   onOpen,
+  leagueSnapshots,
+  teamName,
 }: {
   teamStats: StatisticsTeam;
   matches: MatchForRivals[];
   players: PlayerForPosition[];
   totalCount: number;
   onOpen: (id: string) => void;
+  leagueSnapshots?: LeagueSnapshot[] | null;
+  teamName?: string | null;
 }) {
   const { leagueName, lm } = leagueSlice(matches);
-  const verdict = seasonVerdict(leagueName ? lm : matches);
+  const fromMatches = seasonVerdict(leagueName ? lm : matches);
+  // Prefer the freshest league-table row when we have one — it already
+  // accounts for any point deduction (e.g. financial penalty).
+  const tableRow = pickUserLeagueRow(leagueSnapshots ?? null, teamName ?? null);
+  const verdict = tableRow
+    ? {
+        ...fromMatches,
+        w: tableRow.wins,
+        d: tableRow.draws,
+        l: tableRow.losses,
+        gf: tableRow.goals_for,
+        ga: tableRow.goals_against,
+        gd: tableRow.goal_difference,
+        pts: tableRow.points,
+        ppg: tableRow.matches_played > 0 ? +(tableRow.points / tableRow.matches_played).toFixed(2) : 0,
+        winPct: tableRow.matches_played > 0 ? Math.round((tableRow.wins / tableRow.matches_played) * 100) : 0,
+      }
+    : fromMatches;
+  const deduction = Number(tableRow?.points_deduction ?? 0);
+  const reason = tableRow?.deduction_reason ?? null;
+  const deductionTitle =
+    deduction !== 0
+      ? `−${Math.abs(deduction)} pts deducted${reason ? ` · ${reason}` : ''}`
+      : undefined;
   const headline = headlineMetrics({
     average_possession: teamStats.average_possession,
     xg: teamStats.xg,
@@ -737,7 +764,7 @@ function SeasonSummaryTop({
         label="Season so far"
         pills={
           <>
-            <Pill tone="w">{verdict.pts} PTS</Pill>
+            <Pill tone="w" title={deductionTitle}>{verdict.pts} PTS{deduction !== 0 ? '*' : ''}</Pill>
             <Pill tone={verdict.gd >= 0 ? 'gold' : 'l'}>{verdict.gd >= 0 ? '+' : ''}{verdict.gd} GD</Pill>
             <Pill tone="accent">{verdict.ppg.toFixed(2)} PPG</Pill>
           </>
@@ -2518,6 +2545,26 @@ function leagueSlice(matches: MatchForRivals[]) {
   const lm = leagueName ? matches.filter((m) => m.competition === leagueName) : [];
   const total = fmt?.totalMatches ?? lm.length;
   return { leagueName, lm, total };
+}
+
+/** Locate the user's row in the freshest league-table snapshot.
+ *  Returns null when there are no snapshots or the team isn't on the table. */
+function pickUserLeagueRow(
+  snapshots: LeagueSnapshot[] | null,
+  teamName: string | null,
+): LeagueSnapshot['entries'][number] | null {
+  if (!snapshots || snapshots.length === 0) return null;
+  const sorted = [...snapshots].sort((a, b) => {
+    if (b.matches_played_at_upload !== a.matches_played_at_upload) {
+      return b.matches_played_at_upload - a.matches_played_at_upload;
+    }
+    return b.uploaded_at.localeCompare(a.uploaded_at);
+  });
+  const latest = sorted[0];
+  return (
+    latest.entries.find((e) => e.is_user_team === 1) ??
+    (teamName ? latest.entries.find((e) => e.team_name === teamName) ?? null : null)
+  );
 }
 
 function GoalsProjectionSection({ matches }: { matches: MatchForRivals[] }) {
