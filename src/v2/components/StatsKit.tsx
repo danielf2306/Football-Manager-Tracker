@@ -234,8 +234,8 @@ export function FormDots({ form, size = 20 }: { form: Array<'W' | 'D' | 'L'>; si
   );
 }
 
-export function Pill({ children, tone = 'accent' }: { children: React.ReactNode; tone?: string }) {
-  return <span className={'pill pill-' + tone}>{children}</span>;
+export function Pill({ children, tone = 'accent', title }: { children: React.ReactNode; tone?: string; title?: string }) {
+  return <span className={'pill pill-' + tone} title={title}>{children}</span>;
 }
 
 export function Crest({ name, size = 34, color = 'var(--ink-2)' }: { name: string; size?: number; color?: string }) {
