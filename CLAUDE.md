@@ -235,6 +235,8 @@ This is critical for correctly attributing goals and assists from Football Manag
 | `DISABLE_HMR` | No | Set to `true` to disable Vite HMR (cloud environments where file-watching causes flicker). |
 | `NODE_ENV` | No | `production` skips the Vite dev middleware. |
 | `APP_ROOT` / `ELECTRON_STARTUP_LOG` | No | Electron packaging internals (desktop build only). |
+| `APP_PASSWORD` | No | When set, every `/api/*` call requires a signed session cookie from `POST /api/auth/login`. Leave unset for Electron / local dev. **Set this on Render to lock public traffic out.** |
+| `SESSION_SECRET` | No | Optional override for the cookie-signing secret. Without it the server derives a deterministic secret from `APP_PASSWORD` (sessions survive restarts; rotating the password invalidates them). |
 
 ## Deployment Workflow
 
