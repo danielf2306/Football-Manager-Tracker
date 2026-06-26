@@ -720,7 +720,8 @@ function SeasonSummaryTop({
   totalCount: number;
   onOpen: (id: string) => void;
 }) {
-  const verdict = seasonVerdict(matches);
+  const { leagueName, lm } = leagueSlice(matches);
+  const verdict = seasonVerdict(leagueName ? lm : matches);
   const headline = headlineMetrics({
     average_possession: teamStats.average_possession,
     xg: teamStats.xg,
