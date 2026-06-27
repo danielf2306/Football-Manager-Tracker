@@ -415,6 +415,35 @@ function StatTile({ label, value }: { label: string; value: string; key?: React.
   );
 }
 
+/** Yellow / red card chip — a thin coloured rectangle matching the football
+ *  shorthand. Count is only rendered for the rare multi-card case (defaults
+ *  to 1 — the visual itself already says "one card"). */
+function CardChip({ kind, count }: { kind: 'yellow' | 'red'; count: number }) {
+  const isYellow = kind === 'yellow';
+  return (
+    <span
+      aria-label={`${count} ${kind} card${count === 1 ? '' : 's'}`}
+      title={`${count} ${kind} card${count === 1 ? '' : 's'}`}
+      className="shrink-0 inline-flex items-center gap-1"
+    >
+      <span
+        aria-hidden
+        style={{
+          display: 'inline-block',
+          width: 9,
+          height: 12,
+          borderRadius: 1.5,
+          background: isYellow ? '#facc15' : '#ef4444',
+          boxShadow: isYellow ? '0 0 0 1px #b88806 inset' : '0 0 0 1px #991b1b inset',
+        }}
+      />
+      {count > 1 && (
+        <span style={{ fontSize: 9, fontWeight: 800, color: 'var(--ink-3)' }}>×{count}</span>
+      )}
+    </span>
+  );
+}
+
 function PlayerRow({ player, isMotm, shirt }: { player: MatchPlayerStat; isMotm?: boolean; shirt?: number; key?: React.Key }) {
   const r = player.rating ?? 0;
   const rated = r > 0;
@@ -443,6 +472,8 @@ function PlayerRow({ player, isMotm, shirt }: { player: MatchPlayerStat; isMotm?
               MOTM
             </span>
           )}
+          {player.yellow_cards > 0 && <CardChip kind="yellow" count={player.yellow_cards} />}
+          {player.red_cards > 0 && <CardChip kind="red" count={player.red_cards} />}
         </div>
         {contribs && <div style={{ fontSize: 10.5, color: 'var(--ink-3)', marginTop: 1 }}>{contribs}</div>}
       </div>
