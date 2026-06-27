@@ -2,7 +2,7 @@ import * as React from 'react';
 import { KpiTile } from '@/src/components/ui/KpiTile';
 import { LabelTiny } from '@/src/components/ui/LabelTiny';
 import { LEAGUE_FORMATS } from '@/src/leagues';
-import { QUAL, qualKeyFromLabel, type QualKey } from '@/src/leagueThemes';
+import { QUAL, qualKeyFromLabel, qualKeyFromMarker, type QualKey } from '@/src/leagueThemes';
 
 /* ──────────────────────────────────────────────────────────────────────────
    LeagueTableSection — the freshest league snapshot for the active season.
@@ -114,13 +114,29 @@ export function LeagueTableSection({
     [leagueName, qualOverrides],
   );
 
+  // Per-row override map — a team can have its own info_marker set via the
+  // Edit row sheet (e.g. flagging a club as champion before the position-
+  // default reflects it, or moving Europa qualification down to a club that
+  // won the cup). Falls back to the position default when unset.
+  const qualByEntryId = React.useMemo(() => {
+    const out: Record<number, QualKey> = {};
+    if (!active) return out;
+    for (const e of active.entries) {
+      const k = qualKeyFromMarker(e.info_marker);
+      if (k && e.id != null) out[e.id] = k;
+    }
+    return out;
+  }, [active]);
+
   // Qualifications actually in use among the league's rules (for the legend).
   // Must stay above the early return — React requires the same hook order on
   // every render, otherwise the component throws error #310 the first time
   // the snapshot arrives.
   const legendKeys = React.useMemo(
-    () => Array.from(new Set(Object.values(qualByPosition))) as QualKey[],
-    [qualByPosition],
+    () => Array.from(
+      new Set<QualKey>([...Object.values(qualByPosition), ...Object.values(qualByEntryId)]),
+    ),
+    [qualByPosition, qualByEntryId],
   );
 
   // No standings uploaded yet → show an upload prompt instead of hiding the
@@ -261,7 +277,11 @@ export function LeagueTableSection({
                 key={item.entry.position}
                 entry={item.entry}
                 isUser={item.idx === userIndex}
-                qualKey={qualByPosition[item.entry.position] ?? null}
+                qualKey={
+                  (item.entry.id != null ? qualByEntryId[item.entry.id] : null)
+                  ?? qualByPosition[item.entry.position]
+                  ?? null
+                }
                 trend={trendFor(
                   previousPositions[item.entry.team_name],
                   item.entry.position,
