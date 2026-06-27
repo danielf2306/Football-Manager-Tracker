@@ -264,9 +264,19 @@ export function SaveScope({
     () => detectLeagueCompetition(stats?.matches ?? []),
     [stats?.matches],
   );
-  // Defaulted-matches-played for the league-table upload sheet. Memoised so
-  // its identity doesn't change on every render of SaveScope.
-  const teamMatchesPlayed = stats?.teamStats?.matches_played;
+  // Defaulted-matches-played for the league-table upload sheet — must be
+  // the number of LEAGUE matches the team has played, not the all-comps
+  // total. Otherwise uploading a snapshot after the next league fixture
+  // would jump by however many cup ties also happened in between. Counts
+  // matches whose competition is the detected league name; falls back to
+  // the all-comps total when no league has been detected yet.
+  const teamMatchesPlayed = React.useMemo(() => {
+    const all = (stats?.matches as Array<{ competition?: string }> | undefined) ?? [];
+    if (activeLeagueName) {
+      return all.filter((m) => m.competition === activeLeagueName).length;
+    }
+    return stats?.teamStats?.matches_played;
+  }, [stats?.matches, stats?.teamStats?.matches_played, activeLeagueName]);
 
   // Shirt numbers live on hall_of_fame — fetched per club name.
   const hofUrl = activeSave.team_name
