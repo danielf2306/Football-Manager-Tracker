@@ -452,14 +452,14 @@ export function Statistics({
         <HalfSeasonComparisonSection matches={matches} />
       ) : null,
     leagueProjection: () =>
-      matches && detectLeagueName(matches) ? <LeagueProjectionSection matches={matches} /> : null,
+      matches && detectLeagueName(matches) ? <LeagueProjectionSection matches={matches} leagueSnapshots={leagueSnapshots ?? null} teamName={teamName ?? null} /> : null,
     goalsProjection: () =>
-      matches && detectLeagueName(matches) ? <GoalsProjectionSection matches={matches} /> : null,
+      matches && detectLeagueName(matches) ? <GoalsProjectionSection matches={matches} leagueSnapshots={leagueSnapshots ?? null} teamName={teamName ?? null} /> : null,
     outcomeProjection: () =>
-      matches && detectLeagueName(matches) ? <OutcomeProjectionSection matches={matches} /> : null,
+      matches && detectLeagueName(matches) ? <OutcomeProjectionSection matches={matches} leagueSnapshots={leagueSnapshots ?? null} teamName={teamName ?? null} /> : null,
     topScorerPace: () =>
       players && players.some((p) => (p.goals ?? 0) > 0) && matches && detectLeagueName(matches) ? (
-        <TopScorerPaceSection players={players} matches={matches} />
+        <TopScorerPaceSection players={players} matches={matches} leagueSnapshots={leagueSnapshots ?? null} teamName={teamName ?? null} />
       ) : null,
     xgProjection: () => {
       const league = matches ? detectLeagueName(matches) : null;
@@ -2567,13 +2567,24 @@ function pickUserLeagueRow(
   );
 }
 
-function GoalsProjectionSection({ matches }: { matches: MatchForRivals[] }) {
+function GoalsProjectionSection({
+  matches,
+  leagueSnapshots,
+  teamName,
+}: {
+  matches: MatchForRivals[];
+  leagueSnapshots?: LeagueSnapshot[] | null;
+  teamName?: string | null;
+}) {
   const { leagueName, lm, total } = leagueSlice(matches);
   if (!leagueName || lm.length === 0) return null;
-  const gf = lm.reduce((s, m) => s + m.goals_for, 0);
-  const ga = lm.reduce((s, m) => s + m.goals_against, 0);
-  const projGF = Math.round((gf / lm.length) * total);
-  const perGame = (gf / lm.length).toFixed(2);
+  // Prefer the league table when we have one — it already excludes cup
+  // matches and respects any in-season point/match deductions.
+  const row = pickUserLeagueRow(leagueSnapshots ?? null, teamName ?? null);
+  const played = row?.matches_played ?? lm.length;
+  const gf = row?.goals_for ?? lm.reduce((s, m) => s + m.goals_for, 0);
+  const projGF = Math.round((gf / played) * total);
+  const perGame = (gf / played).toFixed(2);
   return (
     <SectionCard title="Goals projection" meta="full-season pace">
       <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
@@ -2586,13 +2597,23 @@ function GoalsProjectionSection({ matches }: { matches: MatchForRivals[] }) {
   );
 }
 
-function OutcomeProjectionSection({ matches }: { matches: MatchForRivals[] }) {
+function OutcomeProjectionSection({
+  matches,
+  leagueSnapshots,
+  teamName,
+}: {
+  matches: MatchForRivals[];
+  leagueSnapshots?: LeagueSnapshot[] | null;
+  teamName?: string | null;
+}) {
   const { leagueName, lm, total } = leagueSlice(matches);
   if (!leagueName || lm.length === 0) return null;
-  const w = lm.filter((m) => m.goals_for > m.goals_against).length;
-  const d = lm.filter((m) => m.goals_for === m.goals_against).length;
-  const l = lm.length - w - d;
-  const scale = total / lm.length;
+  const row = pickUserLeagueRow(leagueSnapshots ?? null, teamName ?? null);
+  const w = row?.wins ?? lm.filter((m) => m.goals_for > m.goals_against).length;
+  const d = row?.draws ?? lm.filter((m) => m.goals_for === m.goals_against).length;
+  const l = row?.losses ?? (lm.length - (lm.filter((m) => m.goals_for > m.goals_against).length + lm.filter((m) => m.goals_for === m.goals_against).length));
+  const played = row?.matches_played ?? lm.length;
+  const scale = played > 0 ? total / played : 1;
   const pw = Math.round(w * scale), pd = Math.round(d * scale), pl = Math.round(l * scale);
   return (
     <SectionCard title="Outcome projection" meta="projected W-D-L">
@@ -2604,12 +2625,26 @@ function OutcomeProjectionSection({ matches }: { matches: MatchForRivals[] }) {
   );
 }
 
-function TopScorerPaceSection({ players, matches }: { players: PlayerForPosition[]; matches: MatchForRivals[] }) {
+function TopScorerPaceSection({
+  players,
+  matches,
+  leagueSnapshots,
+  teamName,
+}: {
+  players: PlayerForPosition[];
+  matches: MatchForRivals[];
+  leagueSnapshots?: LeagueSnapshot[] | null;
+  teamName?: string | null;
+}) {
   const { leagueName, lm, total } = leagueSlice(matches);
   const top = [...players].sort((a, b) => (b.goals ?? 0) - (a.goals ?? 0))[0];
   if (!leagueName || lm.length === 0 || !top || (top.goals ?? 0) === 0) return null;
-  const proj = Math.round(((top.goals ?? 0) / lm.length) * total);
-  const apps = top.matches_played ?? lm.length;
+  // Scale by the actual league-game count from the table when we have one;
+  // falling back to lm.length when no snapshot has been uploaded yet.
+  const row = pickUserLeagueRow(leagueSnapshots ?? null, teamName ?? null);
+  const played = row?.matches_played ?? lm.length;
+  const proj = Math.round(((top.goals ?? 0) / played) * total);
+  const apps = top.matches_played ?? played;
   return (
     <SectionCard title="Top-scorer pace" meta="on current rate">
       <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
@@ -3860,19 +3895,32 @@ function detectLeagueName(matches: MatchForRivals[]): string | null {
   return best;
 }
 
-function LeagueProjectionSection({ matches }: { matches: MatchForRivals[] }) {
+function LeagueProjectionSection({
+  matches,
+  leagueSnapshots,
+  teamName,
+}: {
+  matches: MatchForRivals[];
+  leagueSnapshots?: LeagueSnapshot[] | null;
+  teamName?: string | null;
+}) {
   const leagueName = detectLeagueName(matches);
   const fmt = leagueName ? LEAGUE_FORMATS[leagueName] : null;
   const leagueMatches = leagueName
     ? matches.filter((m) => m.competition === leagueName)
     : [];
   if (!leagueName || leagueMatches.length === 0) return null;
-  const wins = leagueMatches.filter((m) => m.goals_for > m.goals_against).length;
-  const draws = leagueMatches.filter((m) => m.goals_for === m.goals_against).length;
-  const pts = wins * 3 + draws;
-  const ppm = pts / leagueMatches.length;
-  const totalMatches = fmt?.totalMatches ?? leagueMatches.length;
-  const remaining = Math.max(0, totalMatches - leagueMatches.length);
+  // Source of truth for the current standing: the freshest league-table
+  // row, when one has been uploaded. The matches array can drift from the
+  // table if competition tags are off or a deduction has been applied —
+  // the table is what FM itself ranks teams by.
+  const row = pickUserLeagueRow(leagueSnapshots ?? null, teamName ?? null);
+  const played = row?.matches_played ?? leagueMatches.length;
+  const pts = row?.points ?? (leagueMatches.filter((m) => m.goals_for > m.goals_against).length * 3
+    + leagueMatches.filter((m) => m.goals_for === m.goals_against).length);
+  const ppm = played > 0 ? pts / played : 0;
+  const totalMatches = fmt?.totalMatches ?? played;
+  const remaining = Math.max(0, totalMatches - played);
   const projectedPts = Math.round(pts + ppm * remaining);
   return (
     <SectionCard title="League projection" meta="full season" span>
@@ -3883,9 +3931,9 @@ function LeagueProjectionSection({ matches }: { matches: MatchForRivals[] }) {
           <div style={{ fontSize: 10, color: 'var(--ink-3)' }}>ppg pace</div>
         </div>
       </div>
-      <div className="bar"><i style={{ width: `${(leagueMatches.length / totalMatches) * 100}%` }} /></div>
+      <div className="bar"><i style={{ width: `${(played / totalMatches) * 100}%` }} /></div>
       <div style={{ fontSize: 10.5, color: 'var(--ink-3)', marginTop: 6, fontWeight: 600 }}>
-        {leagueMatches.length} of {totalMatches} {leagueName} games played
+        {played} of {totalMatches} {leagueName} games played
       </div>
     </SectionCard>
   );
