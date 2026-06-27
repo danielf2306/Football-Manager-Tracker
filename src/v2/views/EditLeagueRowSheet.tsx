@@ -8,20 +8,23 @@ import '../styles/sheets.css';
 // Drop-down options for the per-row qualification override. The empty
 // string maps back to info_marker = null (use the league default for this
 // position); "none" explicitly suppresses any qualification colour.
+// Labels are phrased as the team's status — "Promoted" / "Relegated"
+// rather than the QUAL registry's zone names ("Promotion" / "Relegation")
+// — so the dropdown reads like "what happened to this club".
 const QUAL_OPTIONS: Array<{ value: string; label: string }> = [
   { value: '', label: 'Auto (league default for this position)' },
   { value: 'none', label: 'None — no qualification' },
-  { value: 'champion', label: QUAL.champion.label },
-  { value: 'cl_group', label: QUAL.cl_group.label },
-  { value: 'cl_qualifier', label: QUAL.cl_qualifier.label },
-  { value: 'el_group', label: QUAL.el_group.label },
-  { value: 'el_qualifier', label: QUAL.el_qualifier.label },
-  { value: 'ecl_group', label: QUAL.ecl_group.label },
-  { value: 'ecl_qualifier', label: QUAL.ecl_qualifier.label },
-  { value: 'promotion', label: QUAL.promotion.label },
-  { value: 'promotion_playoff', label: QUAL.promotion_playoff.label },
-  { value: 'relegation_playoff', label: QUAL.relegation_playoff.label },
-  { value: 'relegation', label: QUAL.relegation.label },
+  { value: 'champion', label: 'Champions (won the league)' },
+  { value: 'promotion', label: 'Promoted (moves up a division)' },
+  { value: 'promotion_playoff', label: 'Promotion playoff place' },
+  { value: 'cl_group', label: 'Qualified for Champions League — group stage' },
+  { value: 'cl_qualifier', label: 'Qualified for Champions League — qualifiers' },
+  { value: 'el_group', label: 'Qualified for Europa League — group stage' },
+  { value: 'el_qualifier', label: 'Qualified for Europa League — qualifiers' },
+  { value: 'ecl_group', label: 'Qualified for Conference League — group stage' },
+  { value: 'ecl_qualifier', label: 'Qualified for Conference League — qualifiers' },
+  { value: 'relegation_playoff', label: 'Relegation playoff place' },
+  { value: 'relegation', label: 'Relegated (drops down a division)' },
 ];
 
 /** Normalise the stored info_marker back into a select-friendly value. */
