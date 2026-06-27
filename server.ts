@@ -5980,15 +5980,40 @@ app.post('/api/upload-stats', async (req, res) => {
             (a) You see the EXPLICIT text "o.g." or "o.g" next to a player's name in the timeline; OR
             (b) The goal icon is on YOUR team's side (so it counts toward goals_for) but the only player name on that event is an OPPONENT player — i.e. a name that is NOT in your KNOWN PLAYERS list and not one of your players. A goal icon on your side credited to an opponent name is almost always an own goal in your favour, even when the "o.g." text is faint or missing.
             In BOTH cases this is a goal credited to YOUR team because an OPPONENT player put the ball into their own net (it counts toward goals_for). Set player_name to that OPPONENT player's name and leave assist_player_name empty. Do NOT drop the event just because the scorer is not one of your players — that would undercount goals_for. IMPORTANT: Regular goals scored by opponent players (icon on the OPPONENT's side) are NOT own goals — do NOT extract those at all. Only extract goals scored by YOUR team's players, plus own goals (icon on YOUR side with an opponent name or "o.g.").
-          - ASSISTS IN GOAL EVENTS: In the match events timeline, each goal event shows a goal/ball icon plus up to TWO player names — the SCORER and the ASSISTER.
-            * *** THE GOAL ICON IS YOUR ANCHOR — USE THIS FIRST. *** The goal/ball icon sits on the side of the team that scored, immediately NEXT TO THE SCORER. So the SCORER is the player name CLOSEST to the goal icon, and the ASSISTER is the OTHER name (farther from the icon). This ONE rule is identical for home and away — do NOT mentally mirror anything: just find the icon and take the name adjacent to it as the scorer.
-            * Left/right cross-check (it must AGREE with the icon rule above): HOME (your team on the LEFT, icon on the left) → scorer = LEFT name, assister = RIGHT name. AWAY (your team on the RIGHT, icon on the right) → scorer = RIGHT name, assister = LEFT name.
-            * MANDATORY VERIFY against the ratings panel: the name you picked as SCORER MUST have Gls ≥ 1. If your chosen scorer shows 0 goals while the OTHER name in the row has the goal, you assigned it backwards — SWAP scorer and assister for that event.
-            * The goal event timeline shows BOTH teams' goals. ONLY extract goals scored by YOUR team ("${teamName}"). Skip all goals scored by the opponent.
-            * If you can identify the assister for a goal, set assist_player_name to that player's SURNAME ONLY (no first-name initial).
-            * The assist_player_name MUST be one of YOUR team's players (not an opponent).
-            * If no assister is visible for a goal, omit assist_player_name or set it to null.
-            * FIRST-NAME INITIALS: The goal event timeline may show initials like "J. Gonstad" or "A. Borgersen". Always extract ONLY the surname (e.g., "Gonstad", "Borgersen"). The only exception is when the initial is needed to disambiguate between two players with the same surname both playing in the SAME match.
+          - ASSISTS IN GOAL EVENTS: In the match events timeline, each goal event shows a goal/ball icon plus up to TWO player names — the SCORER and the ASSISTER. Most OCR mistakes here are scorer/assister SWAPS — follow this procedure in order and do NOT skip steps.
+
+            STEP 1 (PRIMARY SOURCE OF TRUTH — RATINGS PANEL):
+              The player ratings panel for "${teamName}" lists Gls and Ast columns.
+              * A player with Gls ≥ 1 SCORED that many goals for "${teamName}".
+              * A player with Ast ≥ 1 ASSISTED that many goals for "${teamName}".
+              * For every goal event you build, the player_name MUST match a name with Gls ≥ 1 in the ratings panel (unless it's an opponent own goal — see OWN GOALS rule above).
+              * The assist_player_name (if set) MUST match a name with Ast ≥ 1 in the ratings panel.
+              * If your initial reading would assign the goal to a player whose Gls is 0/empty in the panel, you read the row backwards. Swap scorer and assister before writing the event.
+
+            STEP 2 (TIE-BREAKER — GOAL ICON ANCHOR):
+              Use this only when the ratings panel can't decide (e.g. two players both have Gls ≥ 1 in the same row, or the panel is not visible).
+              * The goal/ball icon sits on the side of the team that scored, IMMEDIATELY NEXT TO THE SCORER.
+              * The SCORER is the player name CLOSEST to the icon. The ASSISTER is the OTHER name (farther from the icon).
+              * This is identical for home and away — DO NOT mentally mirror the row. Don't think "we're away so it's the right one"; just find the icon and read the name next to it.
+
+            STEP 3 (SCOPE):
+              * The timeline shows BOTH teams' goals. ONLY extract goals scored by "${teamName}". Skip all goals scored by the opponent.
+              * Detect "our" goals by which side the goal icon sits on: icon on YOUR side = our goal (extract); icon on the OPPONENT side = their goal (skip, except for own goals — see OWN GOALS rule above).
+
+            ASSIST_PLAYER_NAME RULES:
+              * Use the player's SURNAME ONLY (no first-name initial).
+              * The assister MUST be one of YOUR team's players (not an opponent).
+              * If no assister is visible for a goal, omit assist_player_name or set it to null.
+
+            FIRST-NAME INITIALS:
+              * The timeline may show initials like "J. Gonstad" or "A. Borgersen". Always extract ONLY the surname (e.g. "Gonstad", "Borgersen"). The only exception is when the initial is needed to disambiguate between two players with the same surname both playing in the SAME match.
+
+            WORKED EXAMPLE (away match — "${teamName}" is the away team):
+              Row in timeline: "B. El Khannouss   L. Abada   22'   ⚽"
+              * The ⚽ icon is on the RIGHT — "${teamName}" scored this one (we're the away team).
+              * Ratings panel for "${teamName}" shows: Abada Gls=1, El Khannouss Ast=1.
+              * Therefore: player_name = "Abada", assist_player_name = "El Khannouss". The name closest to the icon (Abada) is the scorer, the other (El Khannouss) is the assister.
+              * The same goal in a home match would have the icon on the LEFT and the names in the same order — and Abada is still the scorer because the ratings panel still credits him with Gls=1.
           - Do NOT skip any goal events. ALL goals in the timeline must be extracted — regular goals, penalties, AND own goals.
           - is_penalty is ONLY true when you see the specific goal/net icon with a mark inside.
             If you are unsure whether it's a penalty, default to is_penalty=false (regular goal).
