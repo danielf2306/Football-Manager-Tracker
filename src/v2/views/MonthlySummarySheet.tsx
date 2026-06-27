@@ -22,7 +22,7 @@ export type MonthlyMatch = {
   goals_for: number;
   goals_against: number;
   match_date: string | null;
-  venue?: 'home' | 'away';
+  venue?: 'home' | 'away' | 'neutral';
   possession?: number;
   xg?: number;
   pass_accuracy?: number;

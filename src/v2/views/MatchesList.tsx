@@ -25,7 +25,7 @@ export type MatchRow = {
   goals_for: number;
   goals_against: number;
   match_date: string | null;
-  venue: 'home' | 'away';
+  venue: 'home' | 'away' | 'neutral';
 };
 
 export type MatchesListProps = {
@@ -427,7 +427,7 @@ function ResultRow({
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-1.5 min-w-0">
           <span className="fmx-exp shrink-0" style={{ fontSize: 9.5, fontWeight: 800, color: rc, letterSpacing: '0.04em' }}>
-            {match.venue === 'home' ? 'H' : 'A'}
+            {match.venue === 'home' ? 'H' : match.venue === 'neutral' ? 'N' : 'A'}
           </span>
           <span className="fmx-club-name truncate" style={{ fontWeight: 700, fontSize: 14.5 }}>
             {match.opponent}

@@ -41,7 +41,7 @@ export type FullMatch = {
   goals_for: number;
   goals_against: number;
   match_date: string | null;
-  venue: 'home' | 'away';
+  venue: 'home' | 'away' | 'neutral';
   possession?: number;
   xg?: number;
   oppda?: number;
@@ -346,7 +346,7 @@ function buildSubline(match: FullMatch, squad: MatchPlayerStat[]): string {
     const g = topScorer.goals;
     parts.push(`${topScorer.name} ${g === 2 ? 'brace' : g === 3 ? 'hat-trick' : `${g} goals`}`);
   }
-  parts.push(match.stadium?.trim() || (match.venue === 'home' ? 'Home' : 'Away'));
+  parts.push(match.stadium?.trim() || (match.venue === 'home' ? 'Home' : match.venue === 'neutral' ? 'Neutral' : 'Away'));
   return parts.join(' · ');
 }
 
@@ -568,7 +568,7 @@ function EditMatchForm({
   // API. Native <input type="date"> can't be forced to DD/MM/YYYY, so we use a
   // text field and convert.
   const [dateText, setDateText] = React.useState(isoToDisplay(match.match_date ?? ''));
-  const [venue, setVenue] = React.useState<'home' | 'away'>(match.venue);
+  const [venue, setVenue] = React.useState<'home' | 'away' | 'neutral'>(match.venue);
   const [goalsFor, setGoalsFor] = React.useState<string>(String(match.goals_for));
   const [goalsAgainst, setGoalsAgainst] = React.useState<string>(String(match.goals_against));
 
@@ -1395,11 +1395,13 @@ function SecCard({
   );
 }
 
-/* Home / Away segmented control. */
-function VenueSegmented({ venue, onChange }: { venue: 'home' | 'away'; onChange: (v: 'home' | 'away') => void }) {
+/* Home / Away / Neutral segmented control. */
+type Venue = 'home' | 'away' | 'neutral';
+const VENUE_LABEL: Record<Venue, string> = { home: 'Home', away: 'Away', neutral: 'Neutral' };
+function VenueSegmented({ venue, onChange }: { venue: Venue; onChange: (v: Venue) => void }) {
   return (
-    <div className="grid grid-cols-2 gap-1 rounded-xl p-1" style={{ background: 'var(--surface-2)', border: '1px solid var(--line-soft)', height: 42 }}>
-      {(['home', 'away'] as const).map((v) => {
+    <div className="grid grid-cols-3 gap-1 rounded-xl p-1" style={{ background: 'var(--surface-2)', border: '1px solid var(--line-soft)', height: 42 }}>
+      {(['home', 'away', 'neutral'] as const).map((v) => {
         const active = venue === v;
         return (
           <button
@@ -1410,7 +1412,7 @@ function VenueSegmented({ venue, onChange }: { venue: 'home' | 'away'; onChange:
             className="fmx-press rounded-lg text-sm font-bold transition-colors"
             style={active ? { background: 'var(--accent)', color: 'var(--on-accent)' } : { background: 'transparent', color: 'var(--ink-3)' }}
           >
-            {v === 'home' ? 'Home' : 'Away'}
+            {VENUE_LABEL[v]}
           </button>
         );
       })}

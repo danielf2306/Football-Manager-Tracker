@@ -17,7 +17,7 @@ type H2HMatch = {
   goals_for: number;
   goals_against: number;
   match_date: string | null;
-  venue: 'home' | 'away';
+  venue: 'home' | 'away' | 'neutral';
   season_id: number;
   season_name?: string | null;
   opponent_manager?: string | null;
@@ -187,7 +187,7 @@ function Body({
                 return (
                   <Tag key={m.id ?? `${m.match_date}-${m.competition}-${m.goals_for}`} type={tap ? 'button' : undefined} className="rrow" onClick={tap}>
                     <div className="rmain">
-                      <div className="a">{m.venue === 'home' ? 'Home' : 'Away'} · {m.competition}</div>
+                      <div className="a">{m.venue === 'home' ? 'Home' : m.venue === 'neutral' ? 'Neutral' : 'Away'} · {m.competition}</div>
                       <div className="b">{[(m as any).season_name, m.match_date ? formatDate(m.match_date) : null].filter(Boolean).join(' · ')}</div>
                     </div>
                     <span className={`score-pill ${result}`}>{m.goals_for}–{m.goals_against}</span>

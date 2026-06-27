@@ -109,7 +109,7 @@ export function StadiumDetailSheet({
                 return (
                   <Tag key={m.id} type={tap ? 'button' : undefined} className="rrow" onClick={tap}>
                     <div className="rmain">
-                      <div className="a">{m.venue === 'home' ? 'vs' : '@'} {m.opponent}</div>
+                      <div className="a">{m.venue === 'home' ? 'vs' : m.venue === 'neutral' ? 'v' : '@'} {m.opponent}</div>
                       <div className="b">
                         {m.competition}
                         {m.match_date && ` · ${formatDate(m.match_date)}`}

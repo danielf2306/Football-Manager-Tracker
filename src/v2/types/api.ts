@@ -41,7 +41,7 @@ export type SaveLandingSummary = {
     goals_for: number;
     goals_against: number;
     result: 'W' | 'D' | 'L';
-    venue: 'home' | 'away';
+    venue: 'home' | 'away' | 'neutral';
     stadium: string | null;
     competition: string | null;
     match_date: string | null;
@@ -73,6 +73,6 @@ export type Match = {
   oppda: number;
   shot_conversion: number;
   match_date: string | null;
-  venue: 'home' | 'away';
+  venue: 'home' | 'away' | 'neutral';
   created_at: string;
 };
