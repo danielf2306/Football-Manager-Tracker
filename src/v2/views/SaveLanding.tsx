@@ -166,7 +166,7 @@ export function SaveLanding({
             <div className="fixture glass">
               <span className={`tag ${last.result}`}>Last</span>
               <div className="mid">
-                <div className="opp">{last.venue === 'home' ? 'vs' : '@'} {last.opponent}</div>
+                <div className="opp">{last.venue === 'home' ? 'vs' : last.venue === 'neutral' ? 'v' : '@'} {last.opponent}</div>
                 <div className="meta">{[last.stadium, resultWord].filter(Boolean).join(' · ')}</div>
               </div>
               <div className="day">

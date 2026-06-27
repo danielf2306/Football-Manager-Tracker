@@ -32,7 +32,7 @@ type Match = {
   goals_for: number;
   goals_against: number;
   match_date: string | null;
-  venue: 'home' | 'away';
+  venue: 'home' | 'away' | 'neutral';
   created_at?: string;
   /** Present on the cached season payload — used for the broadcast scorers. */
   goal_events?: Array<{ player_name: string; minute: number; is_own_goal?: boolean }>;
@@ -428,7 +428,7 @@ function LastMatchBroadcast({
       >
         <div className="bc-top">
           <span className="comp">{match.competition}</span>
-          <span className="vn">{match.venue === 'home' ? 'Home' : 'Away'}</span>
+          <span className="vn">{match.venue === 'home' ? 'Home' : match.venue === 'neutral' ? 'Neutral' : 'Away'}</span>
         </div>
         <div className="bc-main">
           <div className="bc-team">

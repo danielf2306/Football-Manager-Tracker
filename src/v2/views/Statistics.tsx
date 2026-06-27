@@ -115,7 +115,7 @@ export type MatchForRivals = {
   competition: string;
   goals_for: number;
   goals_against: number;
-  venue: 'home' | 'away';
+  venue: 'home' | 'away' | 'neutral';
   match_date: string | null;
   /** Optional fields the new analytic sections need. SaveScope already
    *  passes the full match objects, the types stay optional so anything
@@ -675,7 +675,7 @@ export function Statistics({
    Build the modal rows for a single match-level metric: every match that
    recorded it, sorted, with opponent + competition/date as the label. */
 function matchLabel(m: MatchForRivals): React.ReactNode {
-  return `${m.venue === 'home' ? 'vs' : '@'} ${m.opponent}`;
+  return `${m.venue === 'home' ? 'vs' : m.venue === 'neutral' ? 'v' : '@'} ${m.opponent}`;
 }
 function matchSub(m: MatchForRivals): React.ReactNode {
   const date = m.match_date ? new Date(m.match_date).toLocaleDateString(undefined, { day: '2-digit', month: 'short' }) : null;
@@ -873,7 +873,7 @@ type RichPlayerStat = {
 };
 type RichMatch = {
   match_date: string | null;
-  venue: 'home' | 'away';
+  venue: 'home' | 'away' | 'neutral';
   opponent?: string;
   goals_for: number;
   goals_against: number;
@@ -1590,7 +1590,7 @@ function RivalsSection({ matches }: { matches: MatchForRivals[] }) {
       const drillRows = buildDrillRows(vs, {
         get: (m) => m.goals_for - m.goals_against,
         label: (m) => m.competition || '—',
-        sub: (m) => (m.match_date ? new Date(m.match_date).toLocaleDateString(undefined, { day: '2-digit', month: 'short', year: '2-digit' }) : (m.venue === 'home' ? 'Home' : 'Away')),
+        sub: (m) => (m.match_date ? new Date(m.match_date).toLocaleDateString(undefined, { day: '2-digit', month: 'short', year: '2-digit' }) : (m.venue === 'home' ? 'Home' : m.venue === 'neutral' ? 'Neutral' : 'Away')),
         key: (m, i) => `${m.match_date ?? i}-${i}`,
         display: (_v, m) => `${m.goals_for}–${m.goals_against}`,
         tone: (v) => (v > 0 ? 'var(--pos)' : v < 0 ? 'var(--neg)' : 'var(--ink-2)'),
@@ -3785,7 +3785,7 @@ function GoalContributionsSection({ players, matches }: { players: PlayerForPosi
         const ga = (ps?.goals ?? 0) + (ps?.assists ?? 0);
         return ga > 0 ? ga : null;
       },
-      label: (m) => `${m.venue === 'home' ? 'vs' : '@'} ${m.opponent ?? '—'}`,
+      label: (m) => `${m.venue === 'home' ? 'vs' : m.venue === 'neutral' ? 'v' : '@'} ${m.opponent ?? '—'}`,
       sub: (m) => {
         const ps = stat(m);
         const parts: string[] = [];

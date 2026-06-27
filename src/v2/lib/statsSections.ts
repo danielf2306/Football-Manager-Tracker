@@ -28,7 +28,7 @@ export type SMatch = {
   competition?: string;
   goals_for: number;
   goals_against: number;
-  venue?: 'home' | 'away';
+  venue?: 'home' | 'away' | 'neutral';
   match_date?: string | null;
   possession?: number;
   xg?: number;

@@ -15,7 +15,7 @@ export type StreakMatch = {
   match_date: string | null;
   competition: string;
   opponent: string;
-  venue: 'home' | 'away';
+  venue: 'home' | 'away' | 'neutral';
   goals_for: number;
   goals_against: number;
 };
@@ -81,7 +81,7 @@ export function StreakMatchesSheet({
                 >
                   <span className="rk">{i + 1}</span>
                   <div className="rmain">
-                    <div className="a">{m.venue === 'home' ? 'vs' : '@'} {m.opponent}</div>
+                    <div className="a">{m.venue === 'home' ? 'vs' : m.venue === 'neutral' ? 'v' : '@'} {m.opponent}</div>
                     <div className="b">
                       {m.competition}
                       {m.match_date && ` · ${formatDate(m.match_date)}`}

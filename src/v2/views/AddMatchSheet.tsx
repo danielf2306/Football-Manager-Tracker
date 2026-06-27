@@ -45,7 +45,7 @@ export function AddMatchSheet({
   const [opponent, setOpponent] = React.useState('');
   const [competition, setCompetition] = React.useState('');
   const [matchDate, setMatchDate] = React.useState('');
-  const [venue, setVenue] = React.useState<'home' | 'away'>('home');
+  const [venue, setVenue] = React.useState<'home' | 'away' | 'neutral'>('home');
   const [gf, setGf] = React.useState('');
   const [ga, setGa] = React.useState('');
   const [possession, setPossession] = React.useState('');
@@ -213,6 +213,7 @@ export function AddMatchSheet({
               <div className="seg2">
                 <button type="button" className={venue === 'home' ? 'on' : ''} aria-pressed={venue === 'home'} onClick={() => setVenue('home')}>Home</button>
                 <button type="button" className={venue === 'away' ? 'on' : ''} aria-pressed={venue === 'away'} onClick={() => setVenue('away')}>Away</button>
+                <button type="button" className={venue === 'neutral' ? 'on' : ''} aria-pressed={venue === 'neutral'} onClick={() => setVenue('neutral')}>Neutral</button>
               </div>
             </div>
             <div className="li scorerow">

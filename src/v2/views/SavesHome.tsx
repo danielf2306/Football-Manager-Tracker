@@ -359,7 +359,7 @@ function SaveCard({ save, summary, onOpen, onArchive, busy }: { save: Save; summ
       {last && (
         <div className="lastline">
           Last <span className="sc">{last.goals_for}–{last.goals_against}</span>
-          {last.result === 'W' ? ' Won' : last.result === 'L' ? ' Lost' : ' Drew'} {last.venue === 'home' ? 'vs' : '@'} {last.opponent}
+          {last.result === 'W' ? ' Won' : last.result === 'L' ? ' Lost' : ' Drew'} {last.venue === 'home' ? 'vs' : last.venue === 'neutral' ? 'v' : '@'} {last.opponent}
         </div>
       )}
       {pct != null ? (
