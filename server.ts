@@ -195,10 +195,12 @@ function formatFeeShort(amount: number): string {
 // carry the headers.
 app.use(securityHeaders());
 
-// 4 compressed screenshots (≤1600×1600 JPEG 80%) plus their base64 overhead
-// land around 6 MB. 25 MB gives a 4× safety margin without leaving the
-// server open to a single request eating arbitrary RAM.
-app.use(express.json({ limit: '25mb' }));
+// 21 compressed screenshots (≤1600×1600 JPEG 80%) with base64 overhead
+// land around 20-25 MB worst-case. 40 MB gives a small safety margin
+// without leaving the server open to a single request eating arbitrary
+// RAM. The per-image / per-array caps in /api/upload-stats below
+// enforce the realistic upper bound.
+app.use(express.json({ limit: '40mb' }));
 // Gzip / deflate every response. The big JSON payloads (season stats with
 // every match + player_stats + goal_events) shrink ~5–10× over the wire,
 // which is the dominant cost on mobile networks.
@@ -5674,7 +5676,8 @@ app.post('/api/upload-stats', async (req, res) => {
   // Bound the Claude payload: cap the array size, the per-image string
   // length, and the text length so a single request can't fan out into a
   // huge model call. Limits sit just above what the legit frontend sends.
-  const MAX_IMAGES = 5;
+  // MAX_IMAGES matches the UploadStatsSheet UI cap (21).
+  const MAX_IMAGES = 21;
   const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
   const MAX_TEXT_LEN = 50_000;
   if (images != null) {
