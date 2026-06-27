@@ -6300,7 +6300,13 @@ app.post('/api/upload-stats', async (req, res) => {
     // Auto-fix: if a stripped name (e.g., "Stoinov") doesn't exist in DB but exactly one "X. Stoinov" does, auto-map
     let autoFixAmbiguous: Record<string, string[]> = {};
     {
-      const allDbPlayers = await db.all('SELECT id, name FROM players') as { id: number; name: string }[];
+      // Restrict to players who have actually appeared so a Hall-of-Fame-only
+      // manual entry can't be auto-picked as the "obvious" rename target.
+      const allDbPlayers = await db.all(`
+        SELECT DISTINCT p.id, p.name
+        FROM players p
+        INNER JOIN match_player_stats mps ON mps.player_id = p.id
+      `) as { id: number; name: string }[];
       const allDbNameSet = new Set(allDbPlayers.map(p => p.name));
       const autoFixRenames: Array<[string, string]> = [];
       autoFixAmbiguous = {};
@@ -6320,7 +6326,9 @@ app.post('/api/upload-stats', async (req, res) => {
             autoFixRenames.push([ocrName, nonRetired[0].name]);
             console.log(`[initial-autofix] "${ocrName}" → "${nonRetired[0].name}" (only non-retired match)`);
           } else if (nonRetired.length > 1) {
-            autoFixAmbiguous[ocrName] = [...nonRetired.map(p => p.name), `Create new "${ocrName}"`];
+            // "Create new" goes first so the frontend's default-first-option
+            // behaviour lands on the safer "don't merge" choice.
+            autoFixAmbiguous[ocrName] = [`Create new "${ocrName}"`, ...nonRetired.map(p => p.name)];
             console.log(`[initial-autofix] "${ocrName}" ambiguous: ${nonRetired.map(p => p.name).join(', ')}`);
           }
         }
@@ -6341,8 +6349,18 @@ app.post('/api/upload-stats', async (req, res) => {
     }
 
     // Check for ambiguous player names — names that partially match multiple existing DB players
-    // Exclude retired players from candidates (they can't receive new data)
-    const dbPlayersForAmbiguity = await db.all('SELECT id, name, retired FROM players WHERE retired IS NULL OR retired = 0') as { id: number; name: string; retired: number }[];
+    // Exclude retired players (they can't receive new data) AND players who
+    // have never appeared in a match. The "appeared" filter keeps Hall-of-
+    // Fame-only entries (e.g. a club legend the user added by hand) from
+    // hijacking the suggestion when the OCR returns a common first/last
+    // name — "James" wouldn't auto-pair with a manually-added "James Madison"
+    // until Madison actually plays a match.
+    const dbPlayersForAmbiguity = await db.all(`
+      SELECT DISTINCT p.id, p.name, p.retired
+      FROM players p
+      INNER JOIN match_player_stats mps ON mps.player_id = p.id
+      WHERE p.retired IS NULL OR p.retired = 0
+    `) as { id: number; name: string; retired: number }[];
     const retiredPlayerNames = new Set(((await db.all('SELECT name FROM players WHERE retired = 1')) as any[]).map(p => p.name));
     const playerNameResolutions = (req.body.playerNameResolutions || {}) as Record<string, string>;
 
@@ -6411,9 +6429,11 @@ app.post('/api/upload-stats', async (req, res) => {
         const validAfter = !charAfter || charAfter === ' ' || charAfter === '.';
         return validAfter;
       });
-      // Prompt for ALL partial matches (even 1) — let the user confirm or create new
+      // Prompt for ALL partial matches (even 1) — let the user confirm or create new.
+      // "Create new" goes first so the frontend's default-first-option behaviour
+      // lands on the safer choice (don't merge with an unrelated existing player).
       if (matches.length >= 1) {
-        ambiguousNames[ocrName] = [...matches.map(m => m.name), `Create new "${ocrName}"`];
+        ambiguousNames[ocrName] = [`Create new "${ocrName}"`, ...matches.map(m => m.name)];
       }
     }
 
@@ -6431,7 +6451,8 @@ app.post('/api/upload-stats', async (req, res) => {
           aLower.includes(bFirst) || bLower.includes(aFirst)
         );
         if (similar) {
-          ambiguousNames[b] = [a, `Create new "${b}"`];
+          // "Create new" first so the default keeps the two OCR names distinct.
+          ambiguousNames[b] = [`Create new "${b}"`, a];
         }
       }
     }
