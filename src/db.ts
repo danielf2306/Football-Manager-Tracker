@@ -1870,6 +1870,35 @@ export async function initPgDb(): Promise<Db> {
     console.warn('[db] PG stadiums seed error:', e.message);
   }
 
+  // Re-sync each SERIAL primary key's sequence with the table's current
+  // MAX(id). After bulk-importing rows (Postgres restore, Save-export
+  // re-import, the SQLite → PG migration endpoint), the sequence stays at
+  // its old value and the next plain INSERT collides with an existing id
+  // — surfacing in the UI as "duplicate key value violates unique
+  // constraint <table>_pkey". Resetting on boot is idempotent and cheap:
+  // setval() just writes a single counter. We GREATEST(…, 1) so the call
+  // works on empty tables (MAX returns NULL).
+  const SERIAL_TABLES = [
+    'saves', 'tenures', 'seasons', 'players', 'matches',
+    'match_player_stats', 'match_goals', 'season_competitions',
+    'season_trophies', 'league_table_snapshots', 'league_table_entries',
+    'season_league_qualifications', 'team_season_qualifications',
+    'team_historical_placements', 'hall_of_fame', 'player_transfers',
+    'known_clubs', 'stadiums',
+  ];
+  for (const table of SERIAL_TABLES) {
+    try {
+      await db.run(
+        `SELECT setval(
+           pg_get_serial_sequence('${table}', 'id'),
+           GREATEST((SELECT COALESCE(MAX(id), 0) FROM ${table}), 1)
+         )`
+      );
+    } catch (e: any) {
+      console.warn(`[db] PG sequence resync warning for ${table}:`, e.message);
+    }
+  }
+
   // Run data migrations (safe to run on empty DB)
   await runDataMigrations(db);
 
