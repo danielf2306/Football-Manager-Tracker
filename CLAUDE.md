@@ -242,7 +242,7 @@ This is critical for correctly attributing goals and assists from Football Manag
 
 - **Auth** — `APP_PASSWORD` gates every `/api/*` (signed `fm_session` cookie). See `src/auth.ts`. Disabled when the env var is unset.
 - **Rate limits** — `src/rateLimit.ts` exposes a tiny in-memory per-IP limiter. `server.ts` mounts: 240 req/min on `/api`, 8 attempts per 5 min on `/api/auth/login`, 12 req/min on `/api/upload-stats`. `app.set('trust proxy', 1)` is required so `req.ip` is real behind Render's proxy.
-- **Payload caps** — `express.json` is capped at 25 MB. `/api/upload-stats` further caps images at 5×5 MB and text at 50 k chars.
+- **Payload caps** — `express.json` is capped at 40 MB. `/api/upload-stats` further caps images at 21×5 MB and text at 50 k chars.
 - **SQL** — every query uses `?` placeholders. Audited 2026-06: the only `${…}` interpolations into SQL build `?` lists for `IN (…)` clauses or splice hardcoded SQL fragments — no user values are concatenated into SQL strings. Maintain this discipline when adding queries.
 - **Error responses** — a fallback Express error handler (bottom of `server.ts`) returns a generic `Server error` body for escaped exceptions; per-route catches still return their own messages.
 
