@@ -7361,7 +7361,13 @@ app.post('/api/seasons/:id/league-tables', async (req, res) => {
           'SELECT position, info_marker FROM league_table_entries WHERE snapshot_id = ? AND team_name = ?',
           snapshotId, season.team_name
         ) as any;
-        if (ourEntry?.info_marker === 'C') {
+        // Match both the OCR letter code ("C") and the long QualKey
+        // ("champion") the EditLeagueRowSheet writes when the user picks
+        // "Champions (won the league)" manually.
+        const isChampion =
+          ourEntry?.info_marker === 'C'
+          || String(ourEntry?.info_marker ?? '').toLowerCase() === 'champion';
+        if (isChampion) {
           const existingTrophy = await db.get(
             'SELECT id FROM season_trophies WHERE season_id = ? AND competition = ?',
             seasonId, leagueComp
