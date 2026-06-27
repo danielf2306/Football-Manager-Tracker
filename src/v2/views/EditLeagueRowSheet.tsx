@@ -2,7 +2,47 @@ import * as React from 'react';
 import { Sheet } from '@/src/components/ui/Sheet';
 import { useToast } from '../hooks/ToastProvider';
 import type { LeagueEntry } from './LeagueTableSection';
+import { QUAL, qualKeyFromMarker, type QualKey } from '@/src/leagueThemes';
 import '../styles/sheets.css';
+
+// Drop-down options for the per-row qualification override. The empty
+// string maps back to info_marker = null (use the league default for this
+// position); "none" explicitly suppresses any qualification colour.
+const QUAL_OPTIONS: Array<{ value: string; label: string }> = [
+  { value: '', label: 'Auto (league default for this position)' },
+  { value: 'none', label: 'None — no qualification' },
+  { value: 'champion', label: QUAL.champion.label },
+  { value: 'cl_group', label: QUAL.cl_group.label },
+  { value: 'cl_qualifier', label: QUAL.cl_qualifier.label },
+  { value: 'el_group', label: QUAL.el_group.label },
+  { value: 'el_qualifier', label: QUAL.el_qualifier.label },
+  { value: 'ecl_group', label: QUAL.ecl_group.label },
+  { value: 'ecl_qualifier', label: QUAL.ecl_qualifier.label },
+  { value: 'promotion', label: QUAL.promotion.label },
+  { value: 'promotion_playoff', label: QUAL.promotion_playoff.label },
+  { value: 'relegation_playoff', label: QUAL.relegation_playoff.label },
+  { value: 'relegation', label: QUAL.relegation.label },
+];
+
+/** Normalise the stored info_marker back into a select-friendly value. */
+function markerToSelectValue(marker: string | null | undefined): string {
+  if (marker == null) return '';
+  const trimmed = String(marker).trim();
+  if (!trimmed) return '';
+  if (trimmed.toLowerCase() === 'none') return 'none';
+  const key = qualKeyFromMarker(trimmed);
+  return key ?? '';
+}
+
+/** Inverse: turn the select value into the info_marker we send to the API.
+ *  Empty string clears the override (server's v() helper treats null as
+ *  "don't touch this column", but `""` writes through and resets us to the
+ *  league's default for this position). */
+function selectValueToMarker(value: string): string {
+  if (!value) return '';
+  if (value === 'none') return 'none';
+  return value as QualKey;
+}
 
 /* ──────────────────────────────────────────────────────────────────────────
    EditLeagueRowSheet — patch a single league_table_entries row, in the
@@ -23,6 +63,7 @@ export function EditLeagueRowSheet({ entry, onClose, onUpdated }: EditLeagueRowS
   const [points, setPoints] = React.useState('');
   const [pointsDeduction, setPointsDeduction] = React.useState('');
   const [deductionReason, setDeductionReason] = React.useState('');
+  const [qualValue, setQualValue] = React.useState('');
   const [saving, setSaving] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const { showToast } = useToast();
@@ -33,6 +74,7 @@ export function EditLeagueRowSheet({ entry, onClose, onUpdated }: EditLeagueRowS
       setPoints(String(entry.points));
       setPointsDeduction(String((entry as any).points_deduction ?? 0));
       setDeductionReason((entry as any).deduction_reason ?? '');
+      setQualValue(markerToSelectValue((entry as any).info_marker));
       setSaving(false);
       setError(null);
     }
@@ -56,6 +98,7 @@ export function EditLeagueRowSheet({ entry, onClose, onUpdated }: EditLeagueRowS
           points: Number(points) || entry.points,
           points_deduction: Number(pointsDeduction) || 0,
           deduction_reason: deductionReason.trim() || null,
+          info_marker: selectValueToMarker(qualValue),
         }),
       });
       if (!res.ok) {
@@ -113,6 +156,26 @@ export function EditLeagueRowSheet({ entry, onClose, onUpdated }: EditLeagueRowS
                   <input type="number" min={0} max={150} inputMode="numeric" className="field num" value={points} onChange={(e) => setPoints(e.target.value)} />
                 </label>
               </div>
+            </div>
+          </div>
+
+          <div className="panel">
+            <div className="ph"><span className="pt">Qualification<span className="ct">colours this row</span></span></div>
+            <div className="pc">
+              <label className="uin">
+                <span className="ul">Status</span>
+                <select
+                  className="field"
+                  value={qualValue}
+                  onChange={(e) => setQualValue(e.target.value)}
+                  aria-label="Row qualification"
+                >
+                  {QUAL_OPTIONS.map((o) => (
+                    <option key={o.value || 'auto'} value={o.value}>{o.label}</option>
+                  ))}
+                </select>
+              </label>
+              <div className="hint">Overrides what colour band this team gets on the standings — handy for promotion, European qualification, or relegation that the league default for this position doesn't cover.</div>
             </div>
           </div>
 

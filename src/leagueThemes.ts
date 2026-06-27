@@ -217,3 +217,49 @@ export function qualKeyFromLabel(label: string | null | undefined): QualKey | nu
   if (!key || key === 'none') return null;
   return LABEL_TO_KEY[key] ?? null;
 }
+
+/**
+ * Resolve an `info_marker` (the per-row qualification flag) to a `QualKey`.
+ * Accepts three input shapes:
+ *  1. A QualKey itself (`"champion"`, `"cl_group"`, …) — used when the user
+ *     sets the marker manually via the Edit row sheet.
+ *  2. A full label (`"Champions League Group Stage"`, …) — fed through
+ *     `qualKeyFromLabel` for compatibility with hand-typed values.
+ *  3. The single-letter OCR codes Football Manager prints in its "Inf"
+ *     column (`C`, `R`, `Q`, `P`).
+ *
+ *  Returns null when the marker is empty, the literal "none", or anything
+ *  the registry doesn't recognise.
+ */
+const OCR_LETTER_TO_KEY: Record<string, QualKey> = {
+  C: 'champion',
+  R: 'relegation',
+  Q: 'cl_qualifier',
+  P: 'promotion',
+};
+const QUAL_KEYS: QualKey[] = [
+  'champion',
+  'cl_group',
+  'cl_qualifier',
+  'el_group',
+  'el_qualifier',
+  'ecl_group',
+  'ecl_qualifier',
+  'promotion',
+  'promotion_playoff',
+  'relegation_playoff',
+  'relegation',
+];
+export function qualKeyFromMarker(marker: string | null | undefined): QualKey | null {
+  if (!marker) return null;
+  const trimmed = String(marker).trim();
+  if (!trimmed || trimmed.toLowerCase() === 'none') return null;
+  // Direct QualKey hit
+  if ((QUAL_KEYS as readonly string[]).includes(trimmed)) return trimmed as QualKey;
+  // Long label (e.g. "Champions League Group Stage")
+  const fromLabel = qualKeyFromLabel(trimmed);
+  if (fromLabel) return fromLabel;
+  // OCR letter code
+  const upper = trimmed.toUpperCase();
+  return OCR_LETTER_TO_KEY[upper] ?? null;
+}
