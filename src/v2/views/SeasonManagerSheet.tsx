@@ -1024,8 +1024,19 @@ function TrophiesForm({
       .then(([t, c]) => {
         if (cancelled) return;
         setTrophies(t as SeasonTrophy[]);
-        const comps = (c as Array<{ competition: string }>).map((x) => x.competition);
-        const merged = comps.length > 0 ? comps : ALL_KNOWN_COMPETITIONS;
+        // Show season-configured competitions FIRST (they're the most
+        // relevant for THIS season's trophies) and then every other known
+        // competition below — so the user can still add a Cup / European
+        // / Super Cup trophy they hadn't pre-configured for the season.
+        const seasonComps = (c as Array<{ competition: string }>).map((x) => x.competition);
+        const seen = new Set<string>();
+        const merged: string[] = [];
+        for (const x of [...seasonComps, ...ALL_KNOWN_COMPETITIONS]) {
+          if (!seen.has(x)) {
+            seen.add(x);
+            merged.push(x);
+          }
+        }
         setCompetitions(merged);
         setNewCompetition(merged[0] ?? '');
         setLoading(false);
