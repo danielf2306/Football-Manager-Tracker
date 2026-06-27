@@ -840,6 +840,7 @@ function CompetitionsForm({
   const [saving, setSaving] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [extra, setExtra] = React.useState('');
+  const [search, setSearch] = React.useState('');
 
   React.useEffect(() => {
     let cancelled = false;
@@ -862,6 +863,20 @@ function CompetitionsForm({
     for (const c of selected) set.add(c); // include any non-canonical comps
     return [...set].sort();
   }, [selected]);
+
+  // Filter for the search box: case-insensitive substring match. Selected
+  // items that don't match the query stay above the list as compact chips
+  // so the user can still un-tick them without clearing the search.
+  const visibleOptions = React.useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return allOptions;
+    return allOptions.filter((c) => c.toLowerCase().includes(q));
+  }, [allOptions, search]);
+  const hiddenSelected = React.useMemo(() => {
+    if (!search.trim()) return [] as string[];
+    const visibleSet = new Set(visibleOptions);
+    return [...selected].filter((c) => !visibleSet.has(c)).sort();
+  }, [search, visibleOptions, selected]);
 
   const toggle = (c: string) => {
     setSelected((prev) => {
@@ -910,22 +925,69 @@ function CompetitionsForm({
       {loading ? (
         <p className="text-xs text-[color:var(--ink-3)]">Loading…</p>
       ) : (
-        <div className="rounded-md border border-[color:var(--line-soft)] bg-[color:var(--surface-2)] max-h-72 overflow-y-auto divide-y divide-[color:var(--line-soft)]">
-          {allOptions.map((c) => (
-            <label
-              key={c}
-              className="flex items-center gap-2 px-3 py-2 cursor-pointer hover:bg-white/[0.03]"
-            >
-              <input
-                type="checkbox"
-                checked={selected.has(c)}
-                onChange={() => toggle(c)}
-                className="accent-[color:var(--team)]"
-              />
-              <span className="text-sm text-[color:var(--ink)]">{c}</span>
-            </label>
-          ))}
-        </div>
+        <>
+          <div className="relative">
+            <input
+              type="search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder={`Search ${allOptions.length} competitions…`}
+              aria-label="Search competitions"
+              className="w-full bg-[color:var(--surface-2)] border border-[color:var(--line-soft)] rounded-md pl-3 pr-9 py-2 text-sm text-[color:var(--ink)] focus:outline-none focus:border-[color:var(--line)]"
+            />
+            {search && (
+              <button
+                type="button"
+                onClick={() => setSearch('')}
+                aria-label="Clear search"
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-[color:var(--ink-3)] hover:text-[color:var(--ink)] text-base leading-none px-1"
+              >
+                ✕
+              </button>
+            )}
+          </div>
+
+          {hiddenSelected.length > 0 && (
+            <div className="text-[11px] text-[color:var(--ink-3)] -mt-1">
+              <span className="mr-1">Selected outside this search:</span>
+              {hiddenSelected.map((c) => (
+                <button
+                  key={c}
+                  type="button"
+                  onClick={() => toggle(c)}
+                  className="inline-flex items-center gap-1 mr-1.5 mb-1 px-2 py-0.5 rounded-full bg-[color:var(--surface-2)] border border-[color:var(--line-soft)] text-[color:var(--ink-2)] hover:text-[color:var(--ink)]"
+                  title="Click to remove from this season"
+                >
+                  <span>{c}</span>
+                  <span className="opacity-60">✕</span>
+                </button>
+              ))}
+            </div>
+          )}
+
+          {visibleOptions.length === 0 ? (
+            <p className="text-xs text-[color:var(--ink-3)] italic px-1 py-2">
+              No competitions match "{search}". Add it as a custom competition below.
+            </p>
+          ) : (
+            <div className="rounded-md border border-[color:var(--line-soft)] bg-[color:var(--surface-2)] max-h-72 overflow-y-auto divide-y divide-[color:var(--line-soft)]">
+              {visibleOptions.map((c) => (
+                <label
+                  key={c}
+                  className="flex items-center gap-2 px-3 py-2 cursor-pointer hover:bg-white/[0.03]"
+                >
+                  <input
+                    type="checkbox"
+                    checked={selected.has(c)}
+                    onChange={() => toggle(c)}
+                    className="accent-[color:var(--team)]"
+                  />
+                  <span className="text-sm text-[color:var(--ink)]">{c}</span>
+                </label>
+              ))}
+            </div>
+          )}
+        </>
       )}
 
       <div className="grid grid-cols-[1fr_auto] gap-2">
