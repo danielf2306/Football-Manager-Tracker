@@ -11957,6 +11957,7 @@ export default function App() {
                     <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                       {(() => {
                         const curr = seasonSummaryData.current;
+                        if (!curr) return null;
                         const prev = seasonSummaryData.previous.data;
                         const comparisons = [
                           { label: 'Win Rate', curr: `${curr.winRate.toFixed(1)}%`, prev: `${prev.winRate.toFixed(1)}%`, diff: curr.winRate - prev.winRate, suffix: '%' },
