@@ -4655,6 +4655,30 @@ app.get('/api/seasons/:id/stats', async (req, res) => {
   const allMatches = isAllComps
     ? matches
     : await db.all("SELECT * FROM matches WHERE season_id = ? ORDER BY COALESCE(match_date, '9999-12-31') ASC, id ASC", seasonId);
+
+  // Resolve which competition is "the league" for this season. Prefer the
+  // seasons.league_name column when set; otherwise pick the most-played
+  // competition across the season's matches. Used to filter "league" win
+  // streaks and the like — the legacy hard-coded "Ligat Ha'Al" left every
+  // non-Israeli save with empty league-streak buckets.
+  const seasonRow = await db.get(
+    'SELECT league_name FROM seasons WHERE id = ?',
+    seasonId,
+  ) as { league_name?: string | null } | undefined;
+  let seasonLeagueComp: string | null = seasonRow?.league_name ?? null;
+  if (!seasonLeagueComp) {
+    const counts = new Map<string, number>();
+    for (const m of allMatches as Array<{ competition: string }>) {
+      counts.set(m.competition, (counts.get(m.competition) ?? 0) + 1);
+    }
+    let bestCount = 0;
+    for (const [c, n] of counts) {
+      if (n > bestCount) {
+        bestCount = n;
+        seasonLeagueComp = c;
+      }
+    }
+  }
   const allMatchPlayerStats = isAllComps
     ? matchPlayerStats
     : await db.all(`
@@ -4732,7 +4756,7 @@ app.get('/api/seasons/:id/stats', async (req, res) => {
       currentOverallWinStreak = 0;
       currentOverallWinStreakMatches = [];
     }
-    if (m.competition === "Ligat Ha'Al") {
+    if (seasonLeagueComp && m.competition === seasonLeagueComp) {
       if (m.goals_for > m.goals_against) {
         currentLeagueWinStreak++;
         currentLeagueWinStreakMatches.push(matchInfo);
@@ -4992,7 +5016,7 @@ app.get('/api/seasons/:id/stats', async (req, res) => {
       bestOverallWinStreak: overallWinStreak,
       bestOverallWinStreakMatches: (() => { let best: any[] = [], curr: any[] = []; allMatches.forEach((m: any) => { if (m.goals_for > m.goals_against) { curr.push({ id: m.id, opponent: m.opponent, match_date: m.match_date, competition: m.competition, goals_for: m.goals_for, goals_against: m.goals_against }); if (curr.length > best.length) best = [...curr]; } else curr = []; }); return best; })(),
       bestLeagueWinStreak: leagueWinStreak,
-      bestLeagueWinStreakMatches: (() => { let best: any[] = [], curr: any[] = []; allMatches.filter((m: any) => m.competition === "Ligat Ha'Al").forEach((m: any) => { if (m.goals_for > m.goals_against) { curr.push({ id: m.id, opponent: m.opponent, match_date: m.match_date, competition: m.competition, goals_for: m.goals_for, goals_against: m.goals_against }); if (curr.length > best.length) best = [...curr]; } else curr = []; }); return best; })(),
+      bestLeagueWinStreakMatches: (() => { if (!seasonLeagueComp) return []; let best: any[] = [], curr: any[] = []; allMatches.filter((m: any) => m.competition === seasonLeagueComp).forEach((m: any) => { if (m.goals_for > m.goals_against) { curr.push({ id: m.id, opponent: m.opponent, match_date: m.match_date, competition: m.competition, goals_for: m.goals_for, goals_against: m.goals_against }); if (curr.length > best.length) best = [...curr]; } else curr = []; }); return best; })(),
       bestCleanSheetStreak: cleanSheetStreak,
       bestCleanSheetStreakMatches: (() => { let best: any[] = [], curr: any[] = []; allMatches.forEach((m: any) => { if (m.goals_against === 0) { curr.push({ id: m.id, opponent: m.opponent, match_date: m.match_date, competition: m.competition, goals_for: m.goals_for, goals_against: m.goals_against }); if (curr.length > best.length) best = [...curr]; } else curr = []; }); return best; })(),
       // Current unbeaten & scoring streaks
@@ -5695,6 +5719,11 @@ app.post('/api/upload-stats', async (req, res) => {
   // Get the season's team name for better Claude prompting
   const season = await db.get('SELECT * FROM seasons WHERE id = ?', seasonId) as any;
   const teamName = season?.team_name || 'the managed team';
+  // Default for matches Claude couldn't tag with a competition — use the
+  // season's stored league_name instead of the legacy hard-coded
+  // "Ligat Ha'Al" so a save in EFL Championship (or anywhere else) lands
+  // matches in the right bucket.
+  const seasonLeagueComp: string = season?.league_name || 'Unknown';
 
   try {
     const contentParts: Anthropic.MessageParam['content'] = [];
@@ -6651,7 +6680,7 @@ app.post('/api/upload-stats', async (req, res) => {
         `,
           seasonId,
           data.opponent || 'Unknown',
-          data.competition || "Ligat Ha'Al",
+          data.competition || seasonLeagueComp,
           data.match_date || new Date().toISOString().split('T')[0],
           data.goals_for || 0,
           data.goals_against || 0,
@@ -6684,7 +6713,7 @@ app.post('/api/upload-stats', async (req, res) => {
 
         insertedMatches.push({
           opponent: data.opponent || 'Unknown',
-          competition: data.competition || "Ligat Ha'Al",
+          competition: data.competition || seasonLeagueComp,
           score: `${data.goals_for || 0}-${data.goals_against || 0}`,
         });
         insertedMatchData.push({ matchId: matchId as number, data });
@@ -7307,23 +7336,40 @@ app.post('/api/seasons/:id/league-tables', async (req, res) => {
     });
 
     // If this is an end-of-season snapshot and the user's team is marked "C" (Champion),
-    // auto-create a Ligat Ha'Al trophy for the season if one doesn't already exist.
+    // auto-create a champion trophy for the season's actual league. We used to hard-
+    // code "Ligat Ha'Al" here back when the app was Israel-only — that's why a
+    // Championship side could end up with a Ligat Ha'Al trophy attached.
     try {
-      const season = await db.get('SELECT team_name FROM seasons WHERE id = ?', seasonId) as any;
-      if (season?.team_name) {
+      const season = await db.get(
+        'SELECT team_name, league_name FROM seasons WHERE id = ?',
+        seasonId
+      ) as any;
+      // Pick the season's stored league_name first; fall back to the most-played
+      // competition across the season's matches when it isn't set. Without a
+      // resolvable league we skip the auto-create entirely instead of guessing.
+      let leagueComp: string | null = season?.league_name ?? null;
+      if (!leagueComp) {
+        const rows = await db.all(
+          `SELECT competition, COUNT(*) AS c FROM matches WHERE season_id = ?
+           GROUP BY competition ORDER BY c DESC LIMIT 1`,
+          seasonId
+        ) as Array<{ competition: string }>;
+        leagueComp = rows[0]?.competition ?? null;
+      }
+      if (season?.team_name && leagueComp) {
         const ourEntry = await db.get(
           'SELECT position, info_marker FROM league_table_entries WHERE snapshot_id = ? AND team_name = ?',
           snapshotId, season.team_name
         ) as any;
         if (ourEntry?.info_marker === 'C') {
           const existingTrophy = await db.get(
-            "SELECT id FROM season_trophies WHERE season_id = ? AND competition = ?",
-            seasonId, "Ligat Ha'Al"
+            'SELECT id FROM season_trophies WHERE season_id = ? AND competition = ?',
+            seasonId, leagueComp
           ) as any;
           if (!existingTrophy) {
             await db.run(
-              "INSERT INTO season_trophies (season_id, competition, result) VALUES (?, 'Ligat Ha''Al', 'winner')",
-              seasonId
+              "INSERT INTO season_trophies (season_id, competition, result) VALUES (?, ?, 'winner')",
+              seasonId, leagueComp
             );
           }
         }
