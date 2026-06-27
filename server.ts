@@ -6186,7 +6186,77 @@ app.post('/api/upload-stats', async (req, res) => {
       }
     }
 
-    // Log summary of what Claude extracted
+    // Reconcile goal_events against the per-player Gls/Ast totals from the
+    // ratings panel. The OCR sometimes flips the scorer and the assister on
+    // a goal (most often in away matches where the icon sits on the right
+    // edge of the row). The ratings panel is the ground truth: if an event
+    // names X as scorer but X has Gls=0 in player_stats while the assister
+    // Y has Gls≥1, we swap them. Same idea for assists.
+    //
+    // We track per-player "remaining" goal/assist budgets as we walk events
+    // in order so a player who legitimately scored twice doesn't get a
+    // single legitimate goal stolen from them by a later mis-aligned event.
+    for (const m of matchesArray) {
+      const events: any[] = Array.isArray(m.goal_events) ? m.goal_events : [];
+      const players: any[] = Array.isArray(m.players) ? m.players : [];
+      if (events.length === 0 || players.length === 0) continue;
+      const goalsByName = new Map<string, number>();
+      const assistsByName = new Map<string, number>();
+      for (const p of players) {
+        if (!p?.name) continue;
+        goalsByName.set(p.name, Number(p.goals) || 0);
+        assistsByName.set(p.name, Number(p.assists) || 0);
+      }
+      const usedGoals = new Map<string, number>();
+      const usedAssists = new Map<string, number>();
+      const remaining = (map: Map<string, number>, used: Map<string, number>, name: string | null | undefined) => {
+        if (!name) return 0;
+        const total = map.get(name) ?? 0;
+        const taken = used.get(name) ?? 0;
+        return total - taken;
+      };
+      const consume = (used: Map<string, number>, name: string | null | undefined) => {
+        if (!name) return;
+        used.set(name, (used.get(name) ?? 0) + 1);
+      };
+      for (const ge of events) {
+        if (ge?.is_own_goal) continue; // own goals don't use our roster
+        const scorer = ge?.player_name ?? ge?.scorer ?? null;
+        const assister = ge?.assist_player_name ?? ge?.assister ?? null;
+        if (!scorer) continue;
+        const scorerRem = remaining(goalsByName, usedGoals, scorer);
+        const assisterRem = assister ? remaining(assistsByName, usedAssists, assister) : 1;
+        if (scorerRem >= 1 && assisterRem >= 1) {
+          consume(usedGoals, scorer);
+          if (assister) consume(usedAssists, assister);
+          continue;
+        }
+        // Current assignment doesn't fit the panel totals. Try swapping
+        // scorer ↔ assister and see whether the swap respects both budgets.
+        if (assister) {
+          const swapScorerRem = remaining(goalsByName, usedGoals, assister);
+          const swapAssisterRem = remaining(assistsByName, usedAssists, scorer);
+          if (swapScorerRem >= 1 && swapAssisterRem >= 1) {
+            console.log(`[upload-stats] reconcile: swapped scorer/assister at ${ge.minute ?? '?'}' — was "${scorer}"/"${assister}", now "${assister}"/"${scorer}"`);
+            const newScorer = assister;
+            const newAssister = scorer;
+            if ('player_name' in ge) ge.player_name = newScorer;
+            if ('scorer' in ge) ge.scorer = newScorer;
+            if ('assist_player_name' in ge) ge.assist_player_name = newAssister;
+            if ('assister' in ge) ge.assister = newAssister;
+            consume(usedGoals, newScorer);
+            consume(usedAssists, newAssister);
+            continue;
+          }
+        }
+        // Neither order fits the panel cleanly — keep Claude's reading and
+        // still consume so a later event can't double-use the same budget.
+        consume(usedGoals, scorer);
+        if (assister) consume(usedAssists, assister);
+      }
+    }
+
+    // Log summary of what Claude extracted (post-reconciliation).
     for (const m of matchesArray) {
       console.log(`[upload-stats] Match: ${m.opponent || 'Unknown'} ${m.goals_for || 0}-${m.goals_against || 0}, possession=${m.possession}, xg=${m.xg}, players=${(m.players || []).length}, goals_events=${(m.goal_events || []).length}, manager=${m.opponent_manager || 'none'}`);
     }
