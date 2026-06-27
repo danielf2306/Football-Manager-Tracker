@@ -331,6 +331,23 @@ export function LeagueTableSection({
   );
 }
 
+/** Short letter codes matching the "Inf" column FM prints next to each
+ *  team — C for champion, P for promoted, R for relegated, plus a couple
+ *  of two-letter codes when the qualification is finer-grained. */
+const QUAL_LETTER: Record<QualKey, string> = {
+  champion: 'C',
+  promotion: 'P',
+  promotion_playoff: 'PO',
+  cl_group: 'CL',
+  cl_qualifier: 'CLQ',
+  el_group: 'EL',
+  el_qualifier: 'ELQ',
+  ecl_group: 'CO',
+  ecl_qualifier: 'COQ',
+  relegation_playoff: 'RO',
+  relegation: 'R',
+};
+
 function TableRow({
   entry,
   isUser,
@@ -354,6 +371,7 @@ function TableRow({
     gd > 0 ? 'text-[color:var(--pos)]' : gd < 0 ? 'text-[color:var(--neg)]' : 'text-[color:var(--ink-3)]';
   const qualColor = qualKey ? QUAL[qualKey].color : null;
   const qualLabel = qualKey ? QUAL[qualKey].label : null;
+  const qualLetter = qualKey ? QUAL_LETTER[qualKey] : null;
 
   return (
     <li
@@ -399,6 +417,23 @@ function TableRow({
             >
               {entry.team_name}
             </p>
+          )}
+          {qualLetter && qualColor && (
+            <span
+              title={qualLabel ?? undefined}
+              aria-label={qualLabel ?? undefined}
+              className="fmx-num shrink-0 inline-flex items-center justify-center text-[9.5px] font-extrabold leading-none"
+              style={{
+                color: qualColor,
+                background: `color-mix(in srgb, ${qualColor} 18%, transparent)`,
+                border: `1px solid color-mix(in srgb, ${qualColor} 45%, transparent)`,
+                padding: '2px 5px',
+                borderRadius: 4,
+                letterSpacing: '0.04em',
+              }}
+            >
+              {qualLetter}
+            </span>
           )}
           {form && form.length > 0 && <FormPips form={form} />}
           {onEdit && entry.id != null && (
