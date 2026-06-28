@@ -1111,26 +1111,65 @@ function ClubCombobox({
 }) {
   const [open, setOpen] = React.useState(false);
   const [highlight, setHighlight] = React.useState(0);
+  const [direction, setDirection] = React.useState<'down' | 'up'>('down');
+  const inputRef = React.useRef<HTMLInputElement>(null);
   const closeTimer = React.useRef<number | null>(null);
 
+  // Smaller cap on the visible list so the popover always fits between
+  // the input and the mobile keyboard (the prior 20-row dropdown could
+  // overflow the entire form once the soft keyboard came up).
+  const MAX_VISIBLE = 6;
   const filtered = React.useMemo(() => {
     const q = value.trim().toLowerCase();
     const matches = q ? options.filter((o) => o.toLowerCase().includes(q)) : options;
-    return matches.slice(0, 20);
+    return matches.slice(0, 50);
   }, [value, options]);
 
   React.useEffect(() => {
     setHighlight(0);
   }, [value, open]);
 
+  // Pick which side of the input has more room. With the soft keyboard
+  // open, the input is usually pinned near the bottom of the viewport,
+  // so we generally end up opening above. We re-measure whenever the
+  // popover opens or the filter shrinks.
+  React.useLayoutEffect(() => {
+    if (!open || !inputRef.current) return;
+    const POPOVER_PX = Math.min(220, MAX_VISIBLE * 36 + 8);
+    const rect = inputRef.current.getBoundingClientRect();
+    const below = window.innerHeight - rect.bottom;
+    const above = rect.top;
+    setDirection(below >= POPOVER_PX || below >= above ? 'down' : 'up');
+  }, [open, filtered.length]);
+
   const commit = (v: string) => {
     onChange(v);
     setOpen(false);
   };
 
+  const popStyle: React.CSSProperties = {
+    position: 'absolute',
+    zIndex: 30,
+    left: 0,
+    right: 0,
+    maxHeight: Math.min(220, MAX_VISIBLE * 36 + 8),
+    overflowY: 'auto',
+    background: 'var(--surface-2)',
+    border: '1px solid var(--line-soft)',
+    borderRadius: 8,
+    boxShadow: '0 8px 24px -8px rgba(0, 0, 0, 0.45)',
+    margin: 0,
+    padding: 4,
+    listStyle: 'none',
+    WebkitOverflowScrolling: 'touch',
+  };
+  if (direction === 'down') popStyle.top = 'calc(100% + 4px)';
+  else popStyle.bottom = 'calc(100% + 4px)';
+
   return (
     <div style={{ position: 'relative' }}>
       <input
+        ref={inputRef}
         type="text"
         className="field"
         value={value}
@@ -1167,25 +1206,7 @@ function ClubCombobox({
         role="combobox"
       />
       {open && filtered.length > 0 && (
-        <ul
-          role="listbox"
-          style={{
-            position: 'absolute',
-            zIndex: 30,
-            top: 'calc(100% + 4px)',
-            left: 0,
-            right: 0,
-            maxHeight: 220,
-            overflowY: 'auto',
-            background: 'var(--surface-2)',
-            border: '1px solid var(--line-soft)',
-            borderRadius: 8,
-            boxShadow: '0 8px 24px -8px rgba(0, 0, 0, 0.45)',
-            margin: 0,
-            padding: 4,
-            listStyle: 'none',
-          }}
-        >
+        <ul role="listbox" style={popStyle}>
           {filtered.map((club, i) => (
             <li
               key={club}
@@ -1201,9 +1222,10 @@ function ClubCombobox({
               }}
               onMouseEnter={() => setHighlight(i)}
               style={{
-                padding: '7px 10px',
+                padding: '6px 10px',
                 borderRadius: 6,
                 fontSize: 13,
+                lineHeight: 1.35,
                 color: 'var(--ink)',
                 cursor: 'pointer',
                 background: highlight === i ? 'var(--surface-3)' : 'transparent',
