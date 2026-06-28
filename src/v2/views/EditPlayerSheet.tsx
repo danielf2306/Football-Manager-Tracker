@@ -1116,13 +1116,14 @@ function ClubCombobox({
   const closeTimer = React.useRef<number | null>(null);
 
   // Smaller cap on the visible list so the popover always fits between
-  // the input and the mobile keyboard (the prior 20-row dropdown could
-  // overflow the entire form once the soft keyboard came up).
+  // the input and the mobile keyboard.
   const MAX_VISIBLE = 6;
+  // Suggestions only show once the user has started typing — focusing
+  // the empty field shouldn't dump the full registry on top of the form.
   const filtered = React.useMemo(() => {
     const q = value.trim().toLowerCase();
-    const matches = q ? options.filter((o) => o.toLowerCase().includes(q)) : options;
-    return matches.slice(0, 50);
+    if (!q) return [];
+    return options.filter((o) => o.toLowerCase().includes(q)).slice(0, 50);
   }, [value, options]);
 
   React.useEffect(() => {
@@ -1177,7 +1178,11 @@ function ClubCombobox({
           onChange(e.target.value);
           setOpen(true);
         }}
-        onFocus={() => setOpen(true)}
+        onFocus={() => {
+          // Don't open until the user actually types — focusing the empty
+          // field used to dump six clubs on top of the form.
+          if (value.trim()) setOpen(true);
+        }}
         onBlur={() => {
           closeTimer.current = window.setTimeout(() => setOpen(false), 120);
         }}
