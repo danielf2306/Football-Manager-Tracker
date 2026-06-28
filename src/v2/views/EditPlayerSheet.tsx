@@ -292,7 +292,9 @@ export function EditPlayerSheet({
             !NO_FEE_TYPES.includes(newType) && newFeeAmt.trim()
               ? `€${newFeeAmt.trim()}${newFeeUnit}`
               : null,
-          season_label: newSeason.trim() || null,
+          // Empty input = fall back to the active season name (the most
+          // common case). The user can override by typing anything else.
+          season_label: newSeason.trim() || activeSeasonName || null,
           save_id: saveId,
         }),
       });
@@ -350,7 +352,12 @@ export function EditPlayerSheet({
       setNewClub('');
       setNewFeeAmt('');
       setNewFeeUnit('M');
-      setNewSeason(activeSeasonName ?? '');
+      // Keep the field EMPTY by default and surface the active season as a
+      // placeholder hint — pre-filling it made users think the value was
+      // locked to the current season. When the user submits an empty input
+      // we fall back to the active season name below, so the common case
+      // ("transfer happened this season") still works without typing.
+      setNewSeason('');
       // Split player
       setSplitOpen(false);
       setSplitName('');
@@ -732,7 +739,8 @@ export function EditPlayerSheet({
                     className="field"
                     value={newSeason}
                     onChange={(e) => setNewSeason(e.target.value)}
-                    placeholder="Season 25/26"
+                    placeholder={activeSeasonName ?? 'Season 25/26'}
+                    aria-label="Season"
                   />
                 </div>
                 <div className="g2">
