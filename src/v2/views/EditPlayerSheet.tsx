@@ -197,6 +197,7 @@ export function EditPlayerSheet({
   const [newFeeAmt, setNewFeeAmt] = React.useState('');
   const [newFeeUnit, setNewFeeUnit] = React.useState<'K' | 'M'>('M');
   const [newSeason, setNewSeason] = React.useState('');
+  const [saveSeasons, setSaveSeasons] = React.useState<Array<{ id: number; name: string }>>([]);
   const [savingTransfer, setSavingTransfer] = React.useState(false);
   // Split player
   const [splitOpen, setSplitOpen] = React.useState(false);
@@ -304,7 +305,7 @@ export function EditPlayerSheet({
       }
       setNewClub('');
       setNewFeeAmt('');
-      setNewSeason('');
+      setNewSeason(activeSeasonName ?? '');
       await loadTransfers();
       showToast({ tone: 'success', message: 'Transfer added' });
     } catch (e: any) {
@@ -352,12 +353,21 @@ export function EditPlayerSheet({
       setNewClub('');
       setNewFeeAmt('');
       setNewFeeUnit('M');
-      // Keep the field EMPTY by default and surface the active season as a
-      // placeholder hint — pre-filling it made users think the value was
-      // locked to the current season. When the user submits an empty input
-      // we fall back to the active season name below, so the common case
-      // ("transfer happened this season") still works without typing.
-      setNewSeason('');
+      // Default the season picker to the active season — the most common
+      // case for adding a transfer. The dropdown below is populated from
+      // every season in this save so the user can pick a past one
+      // (e.g. "I bought this player in 26/27") without typing.
+      setNewSeason(activeSeasonName ?? '');
+      fetch(`/api/seasons?saveId=${saveId}`)
+        .then((r) => r.json())
+        .then((rows) => {
+          if (!Array.isArray(rows)) return;
+          const list = rows
+            .map((s: any) => ({ id: Number(s.id), name: String(s.name ?? '') }))
+            .filter((s) => s.name);
+          setSaveSeasons(list);
+        })
+        .catch(() => setSaveSeasons([]));
       // Split player
       setSplitOpen(false);
       setSplitName('');
@@ -734,14 +744,23 @@ export function EditPlayerSheet({
                       <option key={t} value={t}>{t}</option>
                     ))}
                   </select>
-                  <input
-                    type="text"
+                  <select
                     className="field"
                     value={newSeason}
                     onChange={(e) => setNewSeason(e.target.value)}
-                    placeholder={activeSeasonName ?? 'Season 25/26'}
                     aria-label="Season"
-                  />
+                  >
+                    {/* Make sure the current value is always renderable —
+                       covers the moment before /api/seasons returns and
+                       any odd label (e.g. activeSeasonName for a season
+                       that hasn't been persisted yet). */}
+                    {newSeason && !saveSeasons.some((s) => s.name === newSeason) && (
+                      <option value={newSeason}>{newSeason}</option>
+                    )}
+                    {saveSeasons.map((s) => (
+                      <option key={s.id} value={s.name}>{s.name}</option>
+                    ))}
+                  </select>
                 </div>
                 <div className="g2">
                   <input
