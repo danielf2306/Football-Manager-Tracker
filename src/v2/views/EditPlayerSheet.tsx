@@ -763,13 +763,10 @@ export function EditPlayerSheet({
                   </select>
                 </div>
                 <div className="g2">
-                  <input
-                    type="text"
-                    list="known-clubs"
-                    className="field"
+                  <ClubCombobox
                     value={newClub}
-                    onChange={(e) => setNewClub(e.target.value)}
-                    placeholder="Club"
+                    onChange={setNewClub}
+                    options={knownClubs}
                   />
                   {!NO_FEE_TYPES.includes(newType) ? (
                     <div className="fee-grp">
@@ -797,11 +794,6 @@ export function EditPlayerSheet({
                   ) : (
                     <div />
                   )}
-                  <datalist id="known-clubs">
-                    {knownClubs.map((c) => (
-                      <option key={c} value={c} />
-                    ))}
-                  </datalist>
                 </div>
                 <button type="button" className="btn btn-ghost btn-sm" onClick={addTransfer} disabled={savingTransfer || !newType}>
                   {savingTransfer ? 'Adding…' : '+ Add transfer'}
@@ -1096,5 +1088,132 @@ function Stat({ label, value }: { label: string; value: React.ReactNode }) {
       <p className="text-[9px] uppercase tracking-widest text-[color:var(--ink-3)]">{label}</p>
       <p className="text-sm font-bold text-[color:var(--ink)] tabular-nums mt-0.5">{value}</p>
     </KpiTile>
+  );
+}
+
+/* ──────────────────────────────────────────────────────────────────────────
+   ClubCombobox — type-to-filter dropdown over the known-clubs registry.
+
+   The previous implementation used an HTML <datalist>, which works on
+   desktop but is unreliable on mobile (some browsers don't surface the
+   suggestion list, others limit the visible count). This rolls its own
+   popover so the same UX shows up everywhere — focusing the field opens
+   the first 20 known clubs; typing filters case-insensitively.
+   ────────────────────────────────────────────────────────────────────── */
+function ClubCombobox({
+  value,
+  onChange,
+  options,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  options: string[];
+}) {
+  const [open, setOpen] = React.useState(false);
+  const [highlight, setHighlight] = React.useState(0);
+  const closeTimer = React.useRef<number | null>(null);
+
+  const filtered = React.useMemo(() => {
+    const q = value.trim().toLowerCase();
+    const matches = q ? options.filter((o) => o.toLowerCase().includes(q)) : options;
+    return matches.slice(0, 20);
+  }, [value, options]);
+
+  React.useEffect(() => {
+    setHighlight(0);
+  }, [value, open]);
+
+  const commit = (v: string) => {
+    onChange(v);
+    setOpen(false);
+  };
+
+  return (
+    <div style={{ position: 'relative' }}>
+      <input
+        type="text"
+        className="field"
+        value={value}
+        onChange={(e) => {
+          onChange(e.target.value);
+          setOpen(true);
+        }}
+        onFocus={() => setOpen(true)}
+        onBlur={() => {
+          closeTimer.current = window.setTimeout(() => setOpen(false), 120);
+        }}
+        onKeyDown={(e) => {
+          if (!open || filtered.length === 0) return;
+          if (e.key === 'ArrowDown') {
+            e.preventDefault();
+            setHighlight((h) => Math.min(filtered.length - 1, h + 1));
+          } else if (e.key === 'ArrowUp') {
+            e.preventDefault();
+            setHighlight((h) => Math.max(0, h - 1));
+          } else if (e.key === 'Enter') {
+            const pick = filtered[highlight];
+            if (pick) {
+              e.preventDefault();
+              commit(pick);
+            }
+          } else if (e.key === 'Escape') {
+            setOpen(false);
+          }
+        }}
+        placeholder="Club"
+        autoComplete="off"
+        aria-autocomplete="list"
+        aria-expanded={open}
+        role="combobox"
+      />
+      {open && filtered.length > 0 && (
+        <ul
+          role="listbox"
+          style={{
+            position: 'absolute',
+            zIndex: 30,
+            top: 'calc(100% + 4px)',
+            left: 0,
+            right: 0,
+            maxHeight: 220,
+            overflowY: 'auto',
+            background: 'var(--surface-2)',
+            border: '1px solid var(--line-soft)',
+            borderRadius: 8,
+            boxShadow: '0 8px 24px -8px rgba(0, 0, 0, 0.45)',
+            margin: 0,
+            padding: 4,
+            listStyle: 'none',
+          }}
+        >
+          {filtered.map((club, i) => (
+            <li
+              key={club}
+              role="option"
+              aria-selected={highlight === i}
+              onMouseDown={(e) => {
+                e.preventDefault();
+                if (closeTimer.current) {
+                  window.clearTimeout(closeTimer.current);
+                  closeTimer.current = null;
+                }
+                commit(club);
+              }}
+              onMouseEnter={() => setHighlight(i)}
+              style={{
+                padding: '7px 10px',
+                borderRadius: 6,
+                fontSize: 13,
+                color: 'var(--ink)',
+                cursor: 'pointer',
+                background: highlight === i ? 'var(--surface-3)' : 'transparent',
+              }}
+            >
+              {club}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }
