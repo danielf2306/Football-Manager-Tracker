@@ -1105,8 +1105,8 @@ app.get('/api/saves/:saveId/stats', async (req, res) => {
           CAST(COALESCE(SUM(m.own_goals), 0) AS INTEGER) as own_goals,
           CAST(COALESCE(SUM(m.total_shots), 0) AS INTEGER) as total_shots,
           CAST(COALESCE(SUM(m.shots_on_target), 0) AS INTEGER) as total_shots_on_target,
-          CAST(COALESCE(SUM(m.total_crosses_completed), 0) AS INTEGER) as total_crosses_completed,
-          CAST(COALESCE(SUM(m.total_crosses_total), 0) AS INTEGER) as total_crosses_total
+          CAST(COALESCE(SUM(m.crosses_completed), 0) AS INTEGER) as total_crosses_completed,
+          CAST(COALESCE(SUM(m.crosses_total), 0) AS INTEGER) as total_crosses_total
         FROM tenures t
         JOIN seasons se ON se.tenure_id = t.id
         JOIN matches m ON m.season_id = se.id
@@ -1235,8 +1235,8 @@ app.get('/api/saves/:saveId/seasons-advanced', async (req, res) => {
         CAST(COALESCE(SUM(m.own_goals), 0) AS INTEGER) as own_goals,
         CAST(COALESCE(SUM(m.total_shots), 0) AS INTEGER) as total_shots,
         CAST(COALESCE(SUM(m.shots_on_target), 0) AS INTEGER) as total_shots_on_target,
-        CAST(COALESCE(SUM(m.total_crosses_completed), 0) AS INTEGER) as total_crosses_completed,
-        CAST(COALESCE(SUM(m.total_crosses_total), 0) AS INTEGER) as total_crosses_total,
+        CAST(COALESCE(SUM(m.crosses_completed), 0) AS INTEGER) as total_crosses_completed,
+        CAST(COALESCE(SUM(m.crosses_total), 0) AS INTEGER) as total_crosses_total,
         CAST(COUNT(m.id) AS INTEGER) as matches_played
       FROM seasons se
       JOIN tenures t ON t.id = se.tenure_id
@@ -1406,17 +1406,43 @@ app.get('/api/saves/:saveId/career-records', async (req, res) => {
     const scoring = (m: any) => m.goals_for > 0;
     const cleanSheet = (m: any) => m.goals_against === 0;
 
+    // For league-only streaks, pre-filter to league matches so that cup /
+    // European matches are skipped rather than breaking the streak.
+    const leagueMatchesDesc = orderedDesc.filter(isLeague);
+    const leagueMatchesAsc = matches.filter(isLeague);
+    const currentLeagueWalkBack = (predicate: (m: any) => boolean): { count: number; matches: any[] } => {
+      const out: any[] = [];
+      for (const m of leagueMatchesDesc) {
+        if (predicate(m)) out.push(projectMatch(m));
+        else break;
+      }
+      return { count: out.length, matches: out.reverse() };
+    };
+    const bestLeagueWalkForward = (predicate: (m: any) => boolean): { count: number; matches: any[] } => {
+      let bestRun: any[] = [];
+      let curr: any[] = [];
+      for (const m of leagueMatchesAsc) {
+        if (predicate(m)) {
+          curr.push(projectMatch(m));
+          if (curr.length > bestRun.length) bestRun = [...curr];
+        } else {
+          curr = [];
+        }
+      }
+      return { count: bestRun.length, matches: bestRun };
+    };
+
     const streaks = {
       current: {
         win: currentWalkBack(win),
-        league_win: currentWalkBack((m) => isLeague(m) && win(m)),
+        league_win: currentLeagueWalkBack(win),
         unbeaten: currentWalkBack(unbeaten),
         scoring: currentWalkBack(scoring),
         clean_sheet: currentWalkBack(cleanSheet),
       },
       best: {
         win: bestWalkForward(win),
-        league_win: bestWalkForward((m) => isLeague(m) && win(m)),
+        league_win: bestLeagueWalkForward(win),
         unbeaten: bestWalkForward(unbeaten),
         scoring: bestWalkForward(scoring),
         clean_sheet: bestWalkForward(cleanSheet),
