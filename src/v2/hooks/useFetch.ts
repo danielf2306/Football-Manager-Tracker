@@ -72,12 +72,10 @@ export function prefetchFetch(url: string): void {
       cache.set(url, json);
       return json;
     })
-    .catch(() => {
-      /* swallow — the real useFetch call will surface the error */
-    })
     .finally(() => {
       inflight.delete(url);
     });
+  p.catch(() => { /* suppress unhandled rejection — useFetch surfaces the error */ });
   inflight.set(url, p);
 }
 

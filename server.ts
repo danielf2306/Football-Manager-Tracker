@@ -405,6 +405,7 @@ app.delete('/api/saves/:saveId', async (req, res) => {
           if (snapIds.length) {
             await tx.run(`DELETE FROM league_table_entries WHERE snapshot_id IN (${snapIds.map(() => '?').join(',')})`, ...snapIds);
           }
+          await tx.run(`DELETE FROM player_transfers WHERE season_id IN (${ph})`, ...seasonIds);
           await tx.run(`DELETE FROM league_table_snapshots WHERE season_id IN (${ph})`, ...seasonIds);
           await tx.run(`DELETE FROM seasons WHERE id IN (${ph})`, ...seasonIds);
         }
@@ -5123,6 +5124,16 @@ app.delete('/api/seasons/:id', async (req, res) => {
       }
       await tx.run('DELETE FROM season_competitions WHERE season_id = ?', seasonId);
       await tx.run('DELETE FROM season_trophies WHERE season_id = ?', seasonId);
+      await tx.run('DELETE FROM season_league_qualifications WHERE season_id = ?', seasonId);
+      await tx.run('DELETE FROM team_season_qualifications WHERE season_id = ?', seasonId);
+      await tx.run('DELETE FROM team_historical_placements WHERE season_id = ?', seasonId);
+      await tx.run('DELETE FROM player_transfers WHERE season_id = ?', seasonId);
+      const snapshots = (await tx.all('SELECT id FROM league_table_snapshots WHERE season_id = ?', seasonId) as { id: number }[]).map(s => s.id);
+      if (snapshots.length > 0) {
+        const sph = snapshots.map(() => '?').join(',');
+        await tx.run(`DELETE FROM league_table_entries WHERE snapshot_id IN (${sph})`, ...snapshots);
+      }
+      await tx.run('DELETE FROM league_table_snapshots WHERE season_id = ?', seasonId);
       await tx.run('DELETE FROM seasons WHERE id = ?', seasonId);
     });
     res.json({ success: true });

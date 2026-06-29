@@ -132,7 +132,7 @@ export function seasonVerdict(matches: SMatch[], pos?: number | null): Verdict {
 export type HeadlineMetric = { key: string; label: string; value: string; accent: boolean };
 
 function num(v: string | number | null | undefined): number {
-  if (typeof v === 'number') return v;
+  if (typeof v === 'number') return Number.isFinite(v) ? v : 0;
   const n = parseFloat(String(v ?? ''));
   return Number.isFinite(n) ? n : 0;
 }

@@ -2388,7 +2388,7 @@ function StrengthOfScheduleSection({ matches, snapshots, teamName }: { matches: 
 /* ─── Rolling form (new) ──────────────────────────────────────────────── */
 
 function RollingFormSection({ matches }: { matches: MatchForRivals[] }) {
-  const dated = matches.filter((m) => m.match_date);
+  const dated = [...matches].filter((m) => m.match_date).sort((a, b) => a.match_date!.localeCompare(b.match_date!));
   if (dated.length < 5) return null;
   const win = 5;
   const series: number[] = [];
@@ -2471,7 +2471,7 @@ function RedCardImpactSection({ matches }: { matches: RichMatch[] }) {
 /* ─── Season streaks (new) ────────────────────────────────────────────── */
 
 function SeasonStreaksSection({ matches }: { matches: MatchForRivals[] }) {
-  const seq = matches;
+  const seq = [...matches].sort((a, b) => (a.match_date ?? '').localeCompare(b.match_date ?? ''));
   if (seq.length === 0) return null;
   const longest = (pred: (m: MatchForRivals) => boolean) => {
     let best = 0, cur = 0;
@@ -3825,7 +3825,7 @@ function PlayerMilestonesSection({ players }: { players: PlayerForPosition[] }) 
   const items: PlayerMilestone[] = [];
   for (const p of players) {
     // Goals milestones
-    for (const target of [5, 10, 20, 30, 50]) {
+    for (const target of [50, 30, 20, 10, 5]) {
       if (p.goals >= target) {
         items.push({
           player: p.name,
@@ -3837,7 +3837,7 @@ function PlayerMilestonesSection({ players }: { players: PlayerForPosition[] }) 
       }
     }
     // Assists milestones
-    for (const target of [5, 10, 20]) {
+    for (const target of [20, 10, 5]) {
       if ((p.assists ?? 0) >= target) {
         items.push({
           player: p.name,
