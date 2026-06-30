@@ -106,18 +106,37 @@ function mapFmPosition(raw: string | null | undefined): string | null {
   return null;
 }
 
-// Hebrew → English translation maps (used in import and as safety net).
-// We DO NOT include `'Premier League': "Ligat Ha'Al"` here — that was a
-// legacy alias from when the app was Israel-only. With non-Israeli saves
-// supported, "Premier League" must mean the English Premier League and
-// be left as-is.
+// Competition name aliases — Hebrew → English (Israeli FM screenshots),
+// English sponsor names → canonical (e.g. "Carabao Cup" → "EFL Cup"),
+// and a few stylistic variants. Acts as the post-OCR safety net so the
+// DB always stores a canonical competition name regardless of how the
+// model phrased it. We DO NOT include `'Premier League': "Ligat Ha'Al"`
+// here — that was a legacy alias from when the app was Israel-only.
 const COMPETITION_NAME_MAP: Record<string, string> = {
+  // Hebrew (Israeli FM)
   'ליגת העל': "Ligat Ha'Al",
   'גביע המדינה': 'State Cup',
   'גביע הטוטו': 'Toto Cup',
   'ליגת האלופות': 'Champions League',
   'מוקדמות ליגת האלופות': 'CL Qualifiers',
   'אלוף האלופים': 'Super Cup',
+  // English cup sponsor aliases — every label below has historically been
+  // the EFL League Cup (the second-tier English knockout). The cup
+  // changes sponsor every few seasons and FM saves carry the era's name.
+  'League Cup': 'EFL Cup',
+  'Carabao Cup': 'EFL Cup',
+  'Carling Cup': 'EFL Cup',
+  'Capital One Cup': 'EFL Cup',
+  'Worthington Cup': 'EFL Cup',
+  // FA Cup naming variants
+  'The FA Cup': 'FA Cup',
+  'Emirates FA Cup': 'FA Cup',
+  // Community Shield naming variants
+  'FA Community Shield': 'Community Shield',
+  'Charity Shield': 'Community Shield',
+  // Other minor variants
+  'DFB Pokal': 'DFB-Pokal',
+  'German Super Cup': 'DFL-Supercup',
 };
 const VENUE_NAME_MAP: Record<string, string> = {
   'בית': 'home',
@@ -5779,6 +5798,16 @@ app.post('/api/upload-stats', async (req, res) => {
         3. 'אלוף האלופים' (Super Cup) contains 'אלוף' which is similar to 'אלופות' (Champions League). They are DIFFERENT — 'אלוף האלופים' with 'האלופים' (plural with ה) is the Israeli Super Cup, 'ליגת האלופות' with 'האלופות' is European Champions League.
         4. When in doubt, check the tournament format visible in the screenshot: leagues show a table/standings, cups show a bracket or single knockout match.
         5. ENGLISH LEAGUES — the English SECOND-TIER LEAGUE is shown in FM as "EFL Championship" (or sometimes just "Championship") and maps to the competition value 'EFL Championship'. It is a DIFFERENT competition from 'Champions League' (the European tournament) and from 'Premier League' (the English top tier). The word "Championship" (English domestic league) must NEVER be mapped to 'Champions League'. If the screenshot text reads "EFL Championship" or "Championship", always output 'EFL Championship'.
+        6. ENGLISH CUPS — recognise these aliases and always normalise:
+           • "FA Cup" / "The FA Cup" / "Emirates FA Cup" → 'FA Cup' (English domestic cup, knockout)
+           • "EFL Cup" / "League Cup" / "Carabao Cup" / "Carling Cup" / "Capital One Cup" → 'EFL Cup' (English League Cup, knockout; sponsor name varies but it's always the same trophy)
+           • "Community Shield" / "FA Community Shield" / "Charity Shield" → 'Community Shield' (one-match curtain-raiser between PL champion and FA Cup winner)
+           These are CUPS — they show single knockout fixtures, not a league table. Do NOT map them to 'Premier League', 'EFL Championship', 'Champions League', or any other league.
+        7. OTHER DOMESTIC CUPS — apply the same alias-normalisation discipline:
+           • Spain: "Copa del Rey" → 'Copa del Rey'; "Supercopa de España" → 'Supercopa de España'
+           • Germany: "DFB-Pokal" / "DFB Pokal" → 'DFB-Pokal'; "DFL-Supercup" / "German Super Cup" → 'DFL-Supercup'
+           • Italy: "Coppa Italia" → 'Coppa Italia'; "Supercoppa Italiana" → 'Supercoppa Italiana'
+           • France: "Coupe de France" → 'Coupe de France'; "Trophée des Champions" → 'Trophée des Champions'
 
       ============================================================
       CRITICAL TEAM IDENTIFICATION RULES:
@@ -6721,7 +6750,7 @@ app.post('/api/upload-stats', async (req, res) => {
         `,
           seasonId,
           data.opponent || 'Unknown',
-          data.competition || seasonLeagueComp,
+          normalizeCompetition(data.competition || seasonLeagueComp),
           data.match_date || new Date().toISOString().split('T')[0],
           data.goals_for || 0,
           data.goals_against || 0,
