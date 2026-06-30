@@ -5097,6 +5097,15 @@ app.delete('/api/seasons/:id', async (req, res) => {
       }
       await tx.run('DELETE FROM season_competitions WHERE season_id = ?', seasonId);
       await tx.run('DELETE FROM season_trophies WHERE season_id = ?', seasonId);
+      await tx.run('DELETE FROM season_league_qualifications WHERE season_id = ?', seasonId);
+      await tx.run('DELETE FROM team_season_qualifications WHERE season_id = ?', seasonId);
+      await tx.run('DELETE FROM team_historical_placements WHERE season_id = ?', seasonId);
+      const snapshots = (await tx.all('SELECT id FROM league_table_snapshots WHERE season_id = ?', seasonId) as { id: number }[]).map(s => s.id);
+      if (snapshots.length > 0) {
+        const sph = snapshots.map(() => '?').join(',');
+        await tx.run(`DELETE FROM league_table_entries WHERE snapshot_id IN (${sph})`, ...snapshots);
+      }
+      await tx.run('DELETE FROM league_table_snapshots WHERE season_id = ?', seasonId);
       await tx.run('DELETE FROM seasons WHERE id = ?', seasonId);
     });
     res.json({ success: true });
@@ -5653,7 +5662,7 @@ app.delete('/api/matches/:id', async (req, res) => {
 });
 
 const ALLOWED_MATCH_COLS = new Set(['id','season_id','created_at','opponent','competition','goals_for','goals_against','possession','xg','oppda','shot_conversion','match_date','shots_on_target','total_shots','penalties_won','penalties_scored','corners','fouls','crosses_completed','crosses_total','clear_cut_chances','pass_accuracy','woodwork','final_third_passes','offsides','own_goals','venue','opponent_manager','opponent_formation','has_advanced_stats','stadium']);
-const ALLOWED_PS_COLS = new Set(['id','match_id','player_id','goals','assists','rating','yellow_cards','red_cards']);
+const ALLOWED_PS_COLS = new Set(['id','match_id','player_id','goals','assists','rating','yellow_cards','red_cards','position']);
 const ALLOWED_GE_COLS = new Set(['id','match_id','player_id','minute','is_own_goal','is_penalty','og_player_name','assist_player_id']);
 
 // Restore a deleted match (for undo)
