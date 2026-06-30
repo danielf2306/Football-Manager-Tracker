@@ -6466,6 +6466,35 @@ app.post('/api/upload-stats', async (req, res) => {
           }
         }
       }
+      // Symmetric pass: OCR may also return "X. Surname" while the DB has
+      // the full first name ("Y. Diomande" → "Yan Diomande"). When exactly
+      // one non-retired player has a first name starting with that letter
+      // and the same surname, auto-rename. Multiple matches → ambiguous
+      // prompt with Create-new first as before.
+      for (const ocrName of [...allPlayerNames]) {
+        if (allDbNameSet.has(ocrName)) continue;
+        const im = ocrName.match(/^([A-Za-z])\.\s*(.+)$/);
+        if (!im) continue;
+        const [, initial, surname] = im;
+        const dbMatches = allDbPlayers.filter(p => {
+          // Skip names that are themselves in initial form — those are
+          // already covered by the surname-only auto-fix above.
+          if (/^[A-Za-z]\.\s*/.test(p.name)) return false;
+          const parts = p.name.trim().split(/\s+/);
+          if (parts.length < 2) return false;
+          const firstName = parts[0];
+          const lastName = parts.slice(1).join(' ');
+          return firstName.toLowerCase().startsWith(initial.toLowerCase())
+            && lastName.toLowerCase() === surname.toLowerCase();
+        });
+        if (dbMatches.length === 1) {
+          autoFixRenames.push([ocrName, dbMatches[0].name]);
+          console.log(`[initial-autofix] "${ocrName}" → "${dbMatches[0].name}" (DB has full first name)`);
+        } else if (dbMatches.length > 1) {
+          autoFixAmbiguous[ocrName] = [`Create new "${ocrName}"`, ...dbMatches.map(p => p.name)];
+          console.log(`[initial-autofix] "${ocrName}" ambiguous (full first names): ${dbMatches.map(p => p.name).join(', ')}`);
+        }
+      }
       for (const [oldName, newName] of autoFixRenames) {
         allPlayerNames.delete(oldName);
         allPlayerNames.add(newName);
