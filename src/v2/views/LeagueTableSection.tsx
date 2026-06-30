@@ -134,7 +134,10 @@ export function LeagueTableSection({
   // the snapshot arrives.
   const legendKeys = React.useMemo(
     () => Array.from(
-      new Set<QualKey>([...Object.values(qualByPosition), ...Object.values(qualByEntryId)]),
+      new Set<QualKey>([
+        ...(Object.values(qualByPosition) as QualKey[]),
+        ...(Object.values(qualByEntryId) as QualKey[]),
+      ]),
     ),
     [qualByPosition, qualByEntryId],
   );

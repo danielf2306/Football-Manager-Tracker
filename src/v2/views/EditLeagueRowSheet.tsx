@@ -81,7 +81,7 @@ export function EditLeagueRowSheet({ entry, onClose, onUpdated }: EditLeagueRowS
       setSaving(false);
       setError(null);
     }
-  }, [entry?.id]);
+  }, [entry]);
 
   const handleSave = async () => {
     if (!entry || saving) return;
