@@ -106,10 +106,13 @@ function mapFmPosition(raw: string | null | undefined): string | null {
   return null;
 }
 
-// Hebrew → English translation maps (used in import and as safety net)
+// Hebrew → English translation maps (used in import and as safety net).
+// We DO NOT include `'Premier League': "Ligat Ha'Al"` here — that was a
+// legacy alias from when the app was Israel-only. With non-Israeli saves
+// supported, "Premier League" must mean the English Premier League and
+// be left as-is.
 const COMPETITION_NAME_MAP: Record<string, string> = {
   'ליגת העל': "Ligat Ha'Al",
-  'Premier League': "Ligat Ha'Al",
   'גביע המדינה': 'State Cup',
   'גביע הטוטו': 'Toto Cup',
   'ליגת האלופות': 'Champions League',
