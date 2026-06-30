@@ -136,22 +136,24 @@ export function MissingDataBadge({
                       });
                       setOpen(false);
                     }}
-                    className="min-w-0 flex-1 flex items-center justify-between gap-2 text-left rounded-md -mx-1 px-1 py-0.5 hover:bg-[#1a1a26]"
+                    className="min-w-0 flex-1 flex flex-col gap-1 text-left rounded-md -mx-1 px-1 py-0.5 hover:bg-[#1a1a26]"
                   >
-                    <div className="min-w-0 flex-1">
-                      <p
-                        className={
-                          'text-sm text-[color:var(--ink)] truncate ' +
-                          (p.muted ? 'line-through decoration-[color:var(--ink-4)]' : '')
-                        }
-                      >
-                        {p.name}
-                      </p>
-                      <p className="text-[10px] text-[color:var(--ink-3)] tabular-nums">
-                        {p.apps} apps · {p.goals}G {p.assists}A
-                      </p>
-                    </div>
-                    <div className="flex flex-wrap gap-1 justify-end shrink-0">
+                    {/* Name + stats on their own row so the full surname is
+                       always visible — previous layout put the missing-data
+                       chips in the same flex row, which squeezed long names
+                       down to a single letter once 4 chips were present. */}
+                    <p
+                      className={
+                        'text-sm text-[color:var(--ink)] truncate ' +
+                        (p.muted ? 'line-through decoration-[color:var(--ink-4)]' : '')
+                      }
+                    >
+                      {p.name}
+                    </p>
+                    <p className="text-[10px] text-[color:var(--ink-3)] tabular-nums">
+                      {p.apps} apps · {p.goals}G {p.assists}A
+                    </p>
+                    <div className="flex flex-wrap gap-1 mt-0.5">
                       {p.missing.map((m) => (
                         <span
                           key={m}
