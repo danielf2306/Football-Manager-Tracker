@@ -4343,7 +4343,7 @@ app.post('/api/admin/backup-hall-of-fame-to-neon', async (_req, res) => {
 
       // Capture pre-backup row count for the report
       const beforeResult = await client.query('SELECT COUNT(*)::int AS count FROM hall_of_fame');
-      neonBeforeCount = beforeResult.rows[0].count;
+      neonBeforeCount = beforeResult.rows[0]?.count ?? 0;
 
       // SQLite has loose typing — coerce all integer columns to proper JS numbers
       // before passing to Postgres, which is strict about INTEGER columns.
@@ -4404,7 +4404,7 @@ app.post('/api/admin/backup-hall-of-fame-to-neon', async (_req, res) => {
       await client.query('COMMIT');
 
       const afterResult = await client.query('SELECT COUNT(*)::int AS count FROM hall_of_fame');
-      neonAfterCount = afterResult.rows[0].count;
+      neonAfterCount = afterResult.rows[0]?.count ?? 0;
     } catch (txErr) {
       await client.query('ROLLBACK');
       throw txErr;
@@ -5015,8 +5015,8 @@ app.get('/api/seasons/:id/stats', async (req, res) => {
     const hw = hm.filter(m => m.goals_for > m.goals_against).length;
     return { ...s, homeWinRate: hm.length > 0 ? Number(((hw / hm.length) * 100).toFixed(1)) : 0, homeMatches: hm.length };
   }).sort((a, b) => b.homeWinRate - a.homeWinRate || b.homeMatches - a.homeMatches)[0] || null;
-  const mostGoalsStadium = stadiumStats.length > 0 ? stadiumStats.reduce((best, s) => s.goalsFor > best.goalsFor ? s : best) : null;
-  const mostCSStadium = stadiumStats.length > 0 ? stadiumStats.reduce((best, s) => s.cleanSheets > best.cleanSheets ? s : best) : null;
+  const mostGoalsStadium = stadiumStats.length > 0 ? stadiumStats.reduce((best, s) => s.goalsFor > best.goalsFor ? s : best, stadiumStats[0]) : null;
+  const mostCSStadium = stadiumStats.length > 0 ? stadiumStats.reduce((best, s) => s.cleanSheets > best.cleanSheets ? s : best, stadiumStats[0]) : null;
 
   console.log(`[stats] Returning: ${matches.length} matches, ${playerStats.length} players, goalEvents=${goalEvents.length}, streaks OK`);
   res.json({
@@ -5153,7 +5153,7 @@ app.put('/api/matches/:id', async (req, res) => {
             crosses_total = ?, clear_cut_chances = ?, pass_accuracy = ?, woodwork = ?, final_third_passes = ?, offsides = ?,
             own_goals = ?, venue = ?, opponent_manager = ?, opponent_formation = ?, stadium = ?
         WHERE id = ?
-      `, canonOpp(opponent) || 'Unknown', competition, match_date, Number(goals_for) || 0, Number(goals_against) || 0,
+      `, canonOpp(opponent) || 'Unknown', normalizeCompetition(competition || ''), match_date, Number(goals_for) || 0, Number(goals_against) || 0,
         Number(possession) || 0, Number(xg) || 0, Number(oppda) || 0, Number(shot_conversion) || 0,
         Number(shots_on_target) || 0, Number(total_shots) || 0,
         Math.max(Number(penalties_won) || 0, Number(penalties_scored) || 0), Number(penalties_scored) || 0, Number(corners) || 0, Number(fouls) || 0,
@@ -5469,7 +5469,7 @@ app.post('/api/seasons/:seasonId/matches', async (req, res) => {
         opponent_manager, opponent_formation, stadium
       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `,
-      seasonId, opponent, competition, match_date || null,
+      seasonId, canonOpp(opponent), normalizeCompetition(competition), match_date || null,
       Number(goals_for) || 0, Number(goals_against) || 0, venue || 'home',
       Number(possession) || 0, Number(xg) || 0, Number(oppda) || 0, Number(shot_conversion) || 0,
       Number(total_shots) || 0, Number(shots_on_target) || 0,
@@ -7892,12 +7892,13 @@ app.get('/api/seasons/:id/summary', async (req, res) => {
       const players = Object.values(playerMap);
       const topScorer = players.length > 0 ? players.reduce((best, p) => p.goals > best.goals ? p : best, players[0]) : null;
       const topAssister = players.length > 0 ? players.reduce((best, p) => p.assists > best.assists ? p : best, players[0]) : null;
-      const topRated = players.filter(p => p.ratedMatches >= 3).length > 0
-        ? players.filter(p => p.ratedMatches >= 3).reduce((best, p) => {
+      const ratedPlayers = players.filter(p => p.ratedMatches >= 3);
+      const topRated = ratedPlayers.length > 0
+        ? ratedPlayers.reduce((best, p) => {
             const avgR = p.totalRating / p.ratedMatches;
             const bestR = best.totalRating / best.ratedMatches;
             return avgR > bestR ? p : best;
-          })
+          }, ratedPlayers[0])
         : null;
 
       return {
@@ -7947,12 +7948,13 @@ app.get('/api/seasons/:id/summary', async (req, res) => {
       const topS = pArr.length > 0 ? pArr.reduce((best, p) => p.goals > best.goals ? p : best, pArr[0]) : null;
       const topA = pArr.length > 0 ? pArr.reduce((best, p) => p.assists > best.assists ? p : best, pArr[0]) : null;
       const minRatedMatches = compMatchIds.length <= 3 ? 1 : Math.min(3, Math.ceil(compMatchIds.length * 0.3));
-      const topR = pArr.filter(p => p.ratedMatches >= minRatedMatches).length > 0
-        ? pArr.filter(p => p.ratedMatches >= minRatedMatches).reduce((best, p) => {
+      const ratedArr = pArr.filter(p => p.ratedMatches >= minRatedMatches);
+      const topR = ratedArr.length > 0
+        ? ratedArr.reduce((best, p) => {
             const avgR = p.totalRating / p.ratedMatches;
             const bestR = best.totalRating / best.ratedMatches;
             return avgR > bestR ? p : best;
-          })
+          }, ratedArr[0])
         : null;
 
       competitionLeaders[comp] = {
@@ -10104,8 +10106,8 @@ app.get('/api/seasons/compare', async (req, res) => {
         if (s.rating > 0) { pMap[s.name].totalRating += s.rating; pMap[s.name].ratedMatches += 1; }
       });
       const players = Object.entries(pMap).map(([name, p]) => ({ name, ...p, avgRating: p.ratedMatches > 0 ? Number((p.totalRating / p.ratedMatches).toFixed(2)) : 0 }));
-      const topScorer = players.length > 0 ? players.reduce((best, p) => p.goals > best.goals ? p : best) : null;
-      const topAssister = players.length > 0 ? players.reduce((best, p) => p.assists > best.assists ? p : best) : null;
+      const topScorer = players.length > 0 ? players.reduce((best, p) => p.goals > best.goals ? p : best, players[0]) : null;
+      const topAssister = players.length > 0 ? players.reduce((best, p) => p.assists > best.assists ? p : best, players[0]) : null;
 
       // Points progression (cumulative W=3, D=1, L=0) - league matches only
       let cumPoints = 0;
@@ -10469,6 +10471,7 @@ app.post('/api/migrate-to-pg', async (req, res) => {
         'INSERT INTO seasons (name, created_at, team_name, team_color) VALUES ($1, $2, $3, $4) RETURNING id',
         [s.name, s.created_at, s.team_name || null, s.team_color || null]
       );
+      if (!result.rows[0]) throw new Error(`Failed to insert season ${s.name}`);
       idMap.seasons[s.id] = result.rows[0].id;
     }
 
@@ -10482,6 +10485,7 @@ app.post('/api/migrate-to-pg', async (req, res) => {
           'INSERT INTO players (name, position) VALUES ($1, $2) RETURNING id',
           [p.name, p.position || null]
         );
+        if (!result.rows[0]) throw new Error(`Failed to insert player ${p.name}`);
         const newId = result.rows[0].id;
         idMap.players[p.id] = newId;
         seenPlayerNames.set(p.name, newId);

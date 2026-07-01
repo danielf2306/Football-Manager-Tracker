@@ -69,14 +69,13 @@ export function SettingsSheet({
   }, [open]);
 
   React.useEffect(() => {
-    // Detect whether a password gate is active so the Sign out card only
-    // appears when there's actually a session to end (Electron / local dev
-    // run without APP_PASSWORD and shouldn't see the button).
     if (!open) return;
-    fetch('/api/auth/status', { credentials: 'same-origin' })
+    const ac = new AbortController();
+    fetch('/api/auth/status', { credentials: 'same-origin', signal: ac.signal })
       .then((r) => r.json())
       .then((s: { required?: boolean }) => setAuthGated(Boolean(s?.required)))
-      .catch(() => setAuthGated(false));
+      .catch((e) => { if (e.name !== 'AbortError') setAuthGated(false); });
+    return () => ac.abort();
   }, [open]);
 
   const handleSignOut = async () => {
