@@ -883,9 +883,9 @@ app.post('/api/saves/import', async (req, res) => {
         .map((mps: any) => {
           const nMatchId = matchIdMap[mps.match_id]; const nPlayerId = playerIdMap[mps.player_id];
           if (!nMatchId || !nPlayerId) return null;
-          return [nMatchId, nPlayerId, mps.goals||0, mps.assists||0, mps.rating||0, mps.yellow_cards||0, mps.red_cards||0];
+          return [nMatchId, nPlayerId, mps.goals||0, mps.assists||0, mps.rating||0, mps.yellow_cards||0, mps.red_cards||0, mps.position||null];
         }).filter(Boolean) as any[][];
-      await batchInsert(mpsRows, 'INSERT INTO match_player_stats (match_id, player_id, goals, assists, rating, yellow_cards, red_cards)', 7);
+      await batchInsert(mpsRows, 'INSERT INTO match_player_stats (match_id, player_id, goals, assists, rating, yellow_cards, red_cards, position)', 8);
 
       // match_goals — batched
       const mgRows = (data.match_goals || [])
@@ -1127,8 +1127,8 @@ app.get('/api/saves/:saveId/stats', async (req, res) => {
           CAST(COALESCE(SUM(m.own_goals), 0) AS INTEGER) as own_goals,
           CAST(COALESCE(SUM(m.total_shots), 0) AS INTEGER) as total_shots,
           CAST(COALESCE(SUM(m.shots_on_target), 0) AS INTEGER) as total_shots_on_target,
-          CAST(COALESCE(SUM(m.total_crosses_completed), 0) AS INTEGER) as total_crosses_completed,
-          CAST(COALESCE(SUM(m.total_crosses_total), 0) AS INTEGER) as total_crosses_total
+          CAST(COALESCE(SUM(m.crosses_completed), 0) AS INTEGER) as total_crosses_completed,
+          CAST(COALESCE(SUM(m.crosses_total), 0) AS INTEGER) as total_crosses_total
         FROM tenures t
         JOIN seasons se ON se.tenure_id = t.id
         JOIN matches m ON m.season_id = se.id
@@ -1257,8 +1257,8 @@ app.get('/api/saves/:saveId/seasons-advanced', async (req, res) => {
         CAST(COALESCE(SUM(m.own_goals), 0) AS INTEGER) as own_goals,
         CAST(COALESCE(SUM(m.total_shots), 0) AS INTEGER) as total_shots,
         CAST(COALESCE(SUM(m.shots_on_target), 0) AS INTEGER) as total_shots_on_target,
-        CAST(COALESCE(SUM(m.total_crosses_completed), 0) AS INTEGER) as total_crosses_completed,
-        CAST(COALESCE(SUM(m.total_crosses_total), 0) AS INTEGER) as total_crosses_total,
+        CAST(COALESCE(SUM(m.crosses_completed), 0) AS INTEGER) as total_crosses_completed,
+        CAST(COALESCE(SUM(m.crosses_total), 0) AS INTEGER) as total_crosses_total,
         CAST(COUNT(m.id) AS INTEGER) as matches_played
       FROM seasons se
       JOIN tenures t ON t.id = se.tenure_id
@@ -3286,7 +3286,7 @@ app.get('/api/hall-of-fame/:teamName', async (req, res) => {
             r.nextC++;
           }
         }
-        milestones.sort((a, b) => b.value - a.value || a.date.localeCompare(b.date));
+        milestones.sort((a, b) => b.value - a.value || (a.date ?? '').localeCompare(b.date ?? ''));
         return milestones;
       })(),
     });
@@ -3337,30 +3337,29 @@ app.post('/api/player-split', async (req, res) => {
       newPlayer = await db.get('SELECT id FROM players WHERE name = ?', newPlayerName) as any;
     }
 
-    // Move match_player_stats for selected matches
-    // Use individual updates to ensure each one works
+    // Move match_player_stats + match_goals for selected matches atomically
     let movedCount = 0;
-    for (const matchId of matchIdsToMove) {
-      const result = await db.run(
-        'UPDATE match_player_stats SET player_id = ? WHERE player_id = ? AND match_id = ?',
-        newPlayer.id, origPlayer.id, matchId
-      );
-      movedCount += (result as any).changes || 0;
-    }
-
-    // Also move match_goals entries for those matches
-    try {
+    await db.transaction(async (tx) => {
       for (const matchId of matchIdsToMove) {
-        await db.run(
-          'UPDATE match_goals SET player_id = ? WHERE player_id = ? AND match_id = ?',
+        const result = await tx.run(
+          'UPDATE match_player_stats SET player_id = ? WHERE player_id = ? AND match_id = ?',
           newPlayer.id, origPlayer.id, matchId
         );
-        await db.run(
-          'UPDATE match_goals SET assist_player_id = ? WHERE assist_player_id = ? AND match_id = ?',
-          newPlayer.id, origPlayer.id, matchId
-        );
+        movedCount += (result as any).changes || 0;
       }
-    } catch (_) { /* match_goals might not exist */ }
+      try {
+        for (const matchId of matchIdsToMove) {
+          await tx.run(
+            'UPDATE match_goals SET player_id = ? WHERE player_id = ? AND match_id = ?',
+            newPlayer.id, origPlayer.id, matchId
+          );
+          await tx.run(
+            'UPDATE match_goals SET assist_player_id = ? WHERE assist_player_id = ? AND match_id = ?',
+            newPlayer.id, origPlayer.id, matchId
+          );
+        }
+      } catch (_) { /* match_goals might not exist */ }
+    });
 
     console.log(`[player-split] Split "${originalPlayerName}" -> "${newPlayerName}", moved ${movedCount} match stats for ${matchIdsToMove.length} matches (IDs: ${matchIdsToMove.join(', ')})`);
     res.json({ success: true, movedCount, newPlayerId: newPlayer.id });
@@ -4147,7 +4146,7 @@ app.get('/api/saves/:saveId/players-missing-data', async (req, res) => {
     // tenure rows — include it so past players are matched the same way the
     // Records / Hall-of-Fame display reads them.
     try {
-      const saveRow = (await db.get('SELECT team_name FROM saves WHERE id = ?', saveId)) as any;
+      const saveRow = (await db.get('SELECT t.team_name FROM saves s LEFT JOIN tenures t ON t.id = s.current_tenure_id WHERE s.id = ?', saveId)) as any;
       if (saveRow?.team_name && !teamNames.includes(saveRow.team_name)) teamNames.push(saveRow.team_name);
     } catch { /* best-effort */ }
 
@@ -4551,7 +4550,7 @@ app.get('/api/seasons/:id/stats', async (req, res) => {
   let totalCrossesCompleted = 0, totalCrossesTotal = 0;
   let totalClearCutChances = 0, totalPassAccuracy = 0;
   let totalWoodwork = 0, totalFinalThirdPasses = 0, totalOffsides = 0, totalOwnGoals = 0;
-  let advancedMatchCount = 0;
+  let advancedMatchCount = 0, advancedGoalsFor = 0;
   // Per-stat counters: only count matches where the stat is non-zero (except fouls & offsides which always count)
   let countPossession = 0, countXg = 0, countOppda = 0, countShotConv = 0;
   let countCorners = 0, countClearCutChances = 0, countPassAccuracy = 0;
@@ -4563,8 +4562,9 @@ app.get('/api/seasons/:id/stats', async (req, res) => {
     totalOwnGoals += (m.own_goals || 0);
 
     // Only include matches with advanced stats in average calculations
-    if (m.has_advanced_stats !== 0) {
+    if (m.has_advanced_stats) {
       advancedMatchCount++;
+      advancedGoalsFor += m.goals_for;
 
       // For fouls and offsides: always count (even when 0)
       totalFouls += (m.fouls || 0);
@@ -4599,7 +4599,7 @@ app.get('/api/seasons/:id/stats', async (req, res) => {
     average_possession: countPossession > 0 ? (totalPossession / countPossession).toFixed(1) : '0.0',
     xg: countXg > 0 ? (totalXg / countXg).toFixed(2) : '0.00',
     oppda: countOppda > 0 ? (totalOppda / countOppda).toFixed(2) : '0.00',
-    shot_conversion: totalShots > 0 ? ((goalsFor / totalShots) * 100).toFixed(1) : '0.0',
+    shot_conversion: totalShots > 0 ? ((advancedGoalsFor / totalShots) * 100).toFixed(1) : '0.0',
     goals_for: goalsFor,
     goals_against: goalsAgainst,
     matches_played: matchCount,
@@ -6597,7 +6597,11 @@ app.post('/api/upload-stats', async (req, res) => {
           m.players = m.players.filter((p: any) => !skipSet.has(p.name));
         }
         if (m.goal_events && Array.isArray(m.goal_events)) {
-          m.goal_events = m.goal_events.filter((ge: any) => !skipSet.has(ge.scorer) && !skipSet.has(ge.assister) && !skipSet.has(ge.player_name) && !skipSet.has(ge.assist_player_name));
+          m.goal_events = m.goal_events.filter((ge: any) => !skipSet.has(ge.scorer) && !skipSet.has(ge.player_name));
+          for (const ge of m.goal_events) {
+            if (skipSet.has(ge.assister)) ge.assister = null;
+            if (skipSet.has(ge.assist_player_name)) ge.assist_player_name = null;
+          }
         }
       }
     }
@@ -7429,7 +7433,7 @@ app.post('/api/seasons/:id/league-tables', async (req, res) => {
       if (season?.team_name && leagueComp) {
         const ourEntry = await db.get(
           'SELECT position, info_marker FROM league_table_entries WHERE snapshot_id = ? AND team_name = ?',
-          snapshotId, season.team_name
+          snapshotId, normalizeClubName(season.team_name)
         ) as any;
         // Match both the OCR letter code ("C") and the long QualKey
         // ("champion") the EditLeagueRowSheet writes when the user picks
@@ -7872,8 +7876,10 @@ app.get('/api/seasons/:id/summary', async (req, res) => {
       const goalsFor = matches.reduce((acc: number, m: any) => acc + m.goals_for, 0);
       const goalsAgainst = matches.reduce((acc: number, m: any) => acc + m.goals_against, 0);
       const cleanSheets = matches.filter((m: any) => m.goals_against === 0).length;
-      const avgPossession = totalMatches > 0 ? matches.reduce((acc: number, m: any) => acc + m.possession, 0) / totalMatches : 0;
-      const avgXg = totalMatches > 0 ? matches.reduce((acc: number, m: any) => acc + m.xg, 0) / totalMatches : 0;
+      const possMatches = matches.filter((m: any) => m.possession != null);
+      const avgPossession = possMatches.length > 0 ? possMatches.reduce((acc: number, m: any) => acc + m.possession, 0) / possMatches.length : 0;
+      const xgMatches = matches.filter((m: any) => m.xg != null);
+      const avgXg = xgMatches.length > 0 ? xgMatches.reduce((acc: number, m: any) => acc + m.xg, 0) / xgMatches.length : 0;
       const winRate = totalMatches > 0 ? (wins / totalMatches) * 100 : 0;
 
       // Player aggregations
@@ -8119,11 +8125,12 @@ app.get('/api/teams/:teamName/overview', async (req, res) => {
     let totalWoodwork = 0, countWoodwork = 0;
     let totalFinalThirdPasses = 0, countFinalThirdPasses = 0;
     let totalCrossesCompleted = 0, totalCrossesTotal = 0;
-    let advancedMatchCount = 0;
+    let advancedMatchCount = 0, advancedGoalsFor = 0;
 
     allMatches.forEach((m: any) => {
-      if (m.has_advanced_stats !== 0) {
+      if (m.has_advanced_stats) {
         advancedMatchCount++;
+        advancedGoalsFor += m.goals_for;
         totalFouls += (m.fouls || 0);
         totalOffsides += (m.offsides || 0);
         if (m.total_shots) { totalShots += m.total_shots; }
@@ -8146,7 +8153,7 @@ app.get('/api/teams/:teamName/overview', async (req, res) => {
     const avgXg = countXg > 0 ? totalXg / countXg : 0;
     const avgOppda = countOppda > 0 ? totalOppda / countOppda : 0;
     const avgPassAccuracy = countPassAccuracy > 0 ? totalPassAccuracy / countPassAccuracy : 0;
-    const shotConversion = totalShots > 0 ? (goalsFor / totalShots) * 100 : 0;
+    const shotConversion = totalShots > 0 ? (advancedGoalsFor / totalShots) * 100 : 0;
     const shotsOnTargetPct = totalShots > 0 ? (totalShotsOnTarget / totalShots) * 100 : 0;
     const crossingAccuracy = totalCrossesTotal > 0 ? (totalCrossesCompleted / totalCrossesTotal) * 100 : 0;
 
@@ -8229,7 +8236,7 @@ app.get('/api/teams/:teamName/overview', async (req, res) => {
       const sLeaguePoints = sLeagueWins * 3 + sLeagueDraws;
       const sLeaguePPM = sLeagueMatches.length > 0 ? sLeaguePoints / sLeagueMatches.length : 0;
       // Per-season advanced stats
-      const sAdv = sMatches.filter(m => m.has_advanced_stats !== 0);
+      const sAdv = sMatches.filter(m => m.has_advanced_stats);
       const sAdvCount = sAdv.length;
       let sTotPos = 0, sCntPos = 0, sTotXg = 0, sCntXg = 0, sTotOppda = 0, sCntOppda = 0;
       let sTotPass = 0, sCntPass = 0, sTotShots = 0, sTotSOT = 0;
@@ -8993,7 +9000,7 @@ app.get('/api/players/:name/seasons', async (req, res) => {
       // off saves.team_name, which can differ from the tenure rows, so without
       // this a legend's real-world totals wouldn't match here.
       try {
-        const saveRow = (await db.get('SELECT team_name FROM saves WHERE id = ?', saveId)) as any;
+        const saveRow = (await db.get('SELECT t.team_name FROM saves s LEFT JOIN tenures t ON t.id = s.current_tenure_id WHERE s.id = ?', saveId)) as any;
         saveOwnTeam = saveRow?.team_name ?? null;
         if (saveOwnTeam && !saveTeamNames.includes(saveOwnTeam)) saveTeamNames.push(saveOwnTeam);
       } catch { /* best-effort */ }

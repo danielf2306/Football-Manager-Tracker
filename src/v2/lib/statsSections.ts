@@ -104,8 +104,10 @@ export function recordOf(rows: SMatch[]): Record {
  *  relative order at the end, matching how the season list is presented. */
 export function chronological<T extends { match_date?: string | null }>(matches: T[]): T[] {
   return [...matches].sort((a, b) => {
-    const ta = a.match_date ? Date.parse(a.match_date) : Infinity;
-    const tb = b.match_date ? Date.parse(b.match_date) : Infinity;
+    const rawA = a.match_date ? Date.parse(a.match_date) : Infinity;
+    const rawB = b.match_date ? Date.parse(b.match_date) : Infinity;
+    const ta = Number.isFinite(rawA) ? rawA : Infinity;
+    const tb = Number.isFinite(rawB) ? rawB : Infinity;
     if (ta !== tb) return ta - tb;
     return 0;
   });
