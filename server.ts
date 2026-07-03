@@ -1127,8 +1127,8 @@ app.get('/api/saves/:saveId/stats', async (req, res) => {
           CAST(COALESCE(SUM(m.own_goals), 0) AS INTEGER) as own_goals,
           CAST(COALESCE(SUM(m.total_shots), 0) AS INTEGER) as total_shots,
           CAST(COALESCE(SUM(m.shots_on_target), 0) AS INTEGER) as total_shots_on_target,
-          CAST(COALESCE(SUM(m.total_crosses_completed), 0) AS INTEGER) as total_crosses_completed,
-          CAST(COALESCE(SUM(m.total_crosses_total), 0) AS INTEGER) as total_crosses_total
+          CAST(COALESCE(SUM(m.crosses_completed), 0) AS INTEGER) as total_crosses_completed,
+          CAST(COALESCE(SUM(m.crosses_total), 0) AS INTEGER) as total_crosses_total
         FROM tenures t
         JOIN seasons se ON se.tenure_id = t.id
         JOIN matches m ON m.season_id = se.id
@@ -1257,8 +1257,8 @@ app.get('/api/saves/:saveId/seasons-advanced', async (req, res) => {
         CAST(COALESCE(SUM(m.own_goals), 0) AS INTEGER) as own_goals,
         CAST(COALESCE(SUM(m.total_shots), 0) AS INTEGER) as total_shots,
         CAST(COALESCE(SUM(m.shots_on_target), 0) AS INTEGER) as total_shots_on_target,
-        CAST(COALESCE(SUM(m.total_crosses_completed), 0) AS INTEGER) as total_crosses_completed,
-        CAST(COALESCE(SUM(m.total_crosses_total), 0) AS INTEGER) as total_crosses_total,
+        CAST(COALESCE(SUM(m.crosses_completed), 0) AS INTEGER) as total_crosses_completed,
+        CAST(COALESCE(SUM(m.crosses_total), 0) AS INTEGER) as total_crosses_total,
         CAST(COUNT(m.id) AS INTEGER) as matches_played
       FROM seasons se
       JOIN tenures t ON t.id = se.tenure_id
@@ -1428,17 +1428,41 @@ app.get('/api/saves/:saveId/career-records', async (req, res) => {
     const scoring = (m: any) => m.goals_for > 0;
     const cleanSheet = (m: any) => m.goals_against === 0;
 
+    const leagueOnly = matches.filter(isLeague);
+    const leagueOnlyDesc = [...leagueOnly].reverse();
+    const currentLeagueWalkBack = (predicate: (m: any) => boolean): { count: number; matches: any[] } => {
+      const out: any[] = [];
+      for (const m of leagueOnlyDesc) {
+        if (predicate(m)) out.push(projectMatch(m));
+        else break;
+      }
+      return { count: out.length, matches: out.reverse() };
+    };
+    const bestLeagueWalkForward = (predicate: (m: any) => boolean): { count: number; matches: any[] } => {
+      let bestRun: any[] = [];
+      let curr: any[] = [];
+      for (const m of leagueOnly) {
+        if (predicate(m)) {
+          curr.push(projectMatch(m));
+          if (curr.length > bestRun.length) bestRun = [...curr];
+        } else {
+          curr = [];
+        }
+      }
+      return { count: bestRun.length, matches: bestRun };
+    };
+
     const streaks = {
       current: {
         win: currentWalkBack(win),
-        league_win: currentWalkBack((m) => isLeague(m) && win(m)),
+        league_win: currentLeagueWalkBack(win),
         unbeaten: currentWalkBack(unbeaten),
         scoring: currentWalkBack(scoring),
         clean_sheet: currentWalkBack(cleanSheet),
       },
       best: {
         win: bestWalkForward(win),
-        league_win: bestWalkForward((m) => isLeague(m) && win(m)),
+        league_win: bestLeagueWalkForward(win),
         unbeaten: bestWalkForward(unbeaten),
         scoring: bestWalkForward(scoring),
         clean_sheet: bestWalkForward(cleanSheet),
@@ -3564,7 +3588,7 @@ app.post('/api/hall-of-fame/:teamName', async (req, res) => {
         );
         // Propagate shirt_number across all categories for same player
         if (shirtNumber != null) {
-          await db.run('UPDATE hall_of_fame SET shirt_number = ? WHERE team_name = ? AND player_name = ? AND shirt_number IS DISTINCT FROM ?',
+          await db.run('UPDATE hall_of_fame SET shirt_number = ? WHERE team_name = ? AND player_name = ? AND (shirt_number IS NULL OR shirt_number != ?)',
             shirtNumber, teamName, playerName, shirtNumber);
         }
         res.json({ success: true, merged: true });
@@ -3578,7 +3602,7 @@ app.post('/api/hall-of-fame/:teamName', async (req, res) => {
     );
     // Propagate shirt_number across categories for same player
     if (playerName && shirtNumber != null) {
-      await db.run('UPDATE hall_of_fame SET shirt_number = ? WHERE team_name = ? AND player_name = ? AND shirt_number IS DISTINCT FROM ?',
+      await db.run('UPDATE hall_of_fame SET shirt_number = ? WHERE team_name = ? AND player_name = ? AND (shirt_number IS NULL OR shirt_number != ?)',
         shirtNumber, teamName, playerName, shirtNumber);
     }
     res.json({ success: true });
@@ -5494,7 +5518,7 @@ app.get('/api/seasons/:seasonId/export.csv', async (req, res) => {
     const season = await db.get('SELECT * FROM seasons WHERE id = ?', seasonId) as any;
     if (!season) return res.status(404).send('Season not found');
     const matches = await db.all(`
-      SELECT * FROM matches WHERE season_id = ? ORDER BY match_date NULLS LAST, id
+      SELECT * FROM matches WHERE season_id = ? ORDER BY COALESCE(match_date, '9999-12-31'), id
     `, seasonId) as any[];
     const cols = [
       'id', 'match_date', 'opponent', 'competition', 'venue', 'stadium',
@@ -8219,8 +8243,7 @@ app.get('/api/teams/:teamName/overview', async (req, res) => {
       const sCleanSheets = sMatches.filter(m => m.goals_against === 0).length;
       const sWinRate = sMatches.length > 0 ? (sWins / sMatches.length) * 100 : 0;
       const sTrophies = allTrophies.filter(t => t.season_id === s.id);
-      // League-only summary (Ligat Ha'Al)
-      const sLeagueMatches = sMatches.filter(m => m.competition === "Ligat Ha'Al");
+      const sLeagueMatches = sMatches.filter(m => m.competition === s.league_name);
       const sLeagueWins = sLeagueMatches.filter(m => m.goals_for > m.goals_against).length;
       const sLeagueDraws = sLeagueMatches.filter(m => m.goals_for === m.goals_against).length;
       const sLeagueLosses = sLeagueMatches.filter(m => m.goals_for < m.goals_against).length;
@@ -8336,6 +8359,13 @@ app.get('/api/teams/:teamName/overview', async (req, res) => {
     });
     const opponents = Object.values(oppMap).sort((a, b) => b.matches - a.matches);
 
+    // Build season_id → league_name lookup for dynamic league filtering
+    const seasonLeagueMap = new Map<number, string>();
+    for (const s of seasons) {
+      if (s.league_name) seasonLeagueMap.set(s.id, s.league_name);
+    }
+    const isLeagueMatch = (m: any) => seasonLeagueMap.get(m.season_id) === m.competition;
+
     // Calculate all-time best streaks across all seasons
     // Sort matches by date for correct streak calculation
     const sortedMatches = [...allMatches].sort((a: any, b: any) => {
@@ -8368,8 +8398,8 @@ app.get('/api/teams/:teamName/overview', async (req, res) => {
         if (currWinStreak > bestWinStreak) { bestWinStreak = currWinStreak; bestWinStreakMatches = [...currWinStreakMatches]; }
       } else { currWinStreak = 0; currWinStreakMatches = []; }
 
-      // League win streak (Ligat Ha'Al only)
-      if (m.competition === "Ligat Ha'Al") {
+      // League win streak
+      if (isLeagueMatch(m)) {
         if (m.goals_for > m.goals_against) {
           currLeagueWinStreak++; currLeagueWinStreakMatches.push(info);
           if (currLeagueWinStreak > bestLeagueWinStreak) { bestLeagueWinStreak = currLeagueWinStreak; bestLeagueWinStreakMatches = [...currLeagueWinStreakMatches]; }

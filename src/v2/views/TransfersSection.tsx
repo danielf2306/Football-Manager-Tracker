@@ -58,7 +58,7 @@ export function TransfersSection({ seasonId, shirtByName = {} }: TransfersSectio
     setShowDepartures(anyOpen ? false : departuresAvailable);
   };
 
-  const netProfit = finances ? finances.net < 0 : false;
+  const netProfit = finances ? finances.net >= 0 : false;
 
   return (
     <section className="bcast" style={{ padding: 0, gap: 12 }}>

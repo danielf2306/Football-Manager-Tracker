@@ -53,7 +53,9 @@ export type UseLineup = {
   squad: XIPlayer[];
 };
 
-export function useLineup(players: SquadPlayer[], shirtByName: Record<string, number> = {}): UseLineup {
+const EMPTY_SHIRTS: Record<string, number> = {};
+
+export function useLineup(players: SquadPlayer[], shirtByName: Record<string, number> = EMPTY_SHIRTS): UseLineup {
   const squad = React.useMemo(() => players.map((p) => toXIPlayer(p, shirtByName)), [players, shirtByName]);
   const [form, setForm] = React.useState<string>(loadForm);
   const [lineup, setLineup] = React.useState<Slot[]>(() => pickXI(form, squad));
