@@ -97,8 +97,8 @@ export function EditLeagueRowSheet({ entry, onClose, onUpdated }: EditLeagueRowS
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          position: Number(position) || entry.position,
-          points: Number(points) || entry.points,
+          position: position.trim() !== '' ? Number(position) : entry.position,
+          points: points.trim() !== '' ? Number(points) : entry.points,
           points_deduction: Number(pointsDeduction) || 0,
           deduction_reason: deductionReason.trim() || null,
           info_marker: selectValueToMarker(qualValue),

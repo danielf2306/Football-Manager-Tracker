@@ -1333,7 +1333,6 @@ const VENUE_MIGRATIONS: [string, string][] = [
 
 const COMPETITION_MIGRATIONS: [string, string][] = [
   ['ליגת העל', "Ligat Ha'Al"],
-  ['Premier League', "Ligat Ha'Al"],
   ['גביע המדינה', 'State Cup'],
   ['גביע הטוטו', 'Toto Cup'],
   ['ליגת האלופות', 'Champions League'],
