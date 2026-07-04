@@ -40,6 +40,7 @@ export type TeamProfileSheetProps = {
   teamName: string | null;
   matches: FullMatch[];
   clubName: string | null;
+  saveId?: number;
   onClose: () => void;
   onSelectMatch?: (matchId: number) => void;
 };
@@ -48,6 +49,7 @@ export function TeamProfileSheet({
   teamName,
   matches,
   clubName,
+  saveId,
   onClose,
   onSelectMatch,
 }: TeamProfileSheetProps) {
@@ -60,7 +62,7 @@ export function TeamProfileSheet({
 
   const url =
     open && teamName && clubName && !isSelf
-      ? `/api/teams/${encodeURIComponent(clubName)}/opponents/${encodeURIComponent(teamName)}`
+      ? `/api/teams/${encodeURIComponent(clubName)}/opponents/${encodeURIComponent(teamName)}${saveId ? `?saveId=${saveId}` : ''}`
       : null;
   const { data: h2h } = useFetch<H2HResponse>(url, { persistKey: url ?? undefined });
 

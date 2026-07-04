@@ -531,8 +531,8 @@ export const LEAGUE_FORMATS: Record<string, LeagueFormat> = {
     defaultRules: { 1: 'Promotion', 2: 'Promotion', 3: 'Promotion Playoff', 16: 'Relegation Playoff', 17: 'Relegation', 18: 'Relegation' },
   },
   'Championnat National': {
-    league: 'Championnat National', country: 'France', tier: 3, totalTeams: 18, totalMatches: 34,
-    defaultRules: { 1: 'Promotion', 2: 'Promotion', 3: 'Promotion Playoff', 16: 'Relegation', 17: 'Relegation', 18: 'Relegation' },
+    league: 'Championnat National', country: 'France', tier: 3, totalTeams: 16, totalMatches: 30,
+    defaultRules: { 1: 'Promotion', 2: 'Promotion', 3: 'Promotion Playoff', 14: 'Relegation', 15: 'Relegation', 16: 'Relegation' },
   },
 
   /* ──────────────────────────────────────────────────────────────────────

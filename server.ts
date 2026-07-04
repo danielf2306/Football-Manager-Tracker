@@ -463,8 +463,14 @@ app.get('/api/stats/overview', async (_req, res) => {
       WHERE COALESCE(s.is_archived, 0) = 0
     `) as any;
     const trophyCount = await db.get(`
-      SELECT CAST(COUNT(*) AS INTEGER) as cnt FROM season_trophies
-      WHERE (result = 'winner' OR result = 'position-1')
+      SELECT CAST(COUNT(*) AS INTEGER) as cnt FROM season_trophies st
+      WHERE (st.result = 'winner' OR st.result = 'position-1')
+        AND (st.season_id IS NULL OR EXISTS (
+          SELECT 1 FROM seasons se
+          JOIN tenures t ON se.tenure_id = t.id
+          JOIN saves s ON t.save_id = s.id
+          WHERE se.id = st.season_id AND COALESCE(s.is_archived, 0) = 0
+        ))
     `) as any;
     res.json({ ...(stats || {}), trophies: trophyCount?.cnt || 0 });
   } catch (err: any) {
@@ -2801,9 +2807,11 @@ app.post('/api/seasons/:id/players/:playerId/reset', async (req, res) => {
            WHERE player_id = ? AND is_own_goal = 0 AND match_id IN (SELECT id FROM matches WHERE season_id = ?)`,
           playerId, seasonId
         );
-        // Update match goals_for counts
+        // Update goals_for only for matches where this player had stats
         const affectedMatches = await tx.all(
-          `SELECT id FROM matches WHERE season_id = ?`, seasonId
+          `SELECT DISTINCT m.id FROM matches m
+           JOIN match_player_stats mps ON mps.match_id = m.id
+           WHERE m.season_id = ? AND mps.player_id = ?`, seasonId, playerId
         ) as any[];
         for (const m of affectedMatches) {
           const totalGoals = await tx.get(
@@ -3354,40 +3362,43 @@ app.post('/api/player-split', async (req, res) => {
     const origPlayer = await db.get('SELECT id FROM players WHERE name = ?', originalPlayerName) as any;
     if (!origPlayer) return res.status(404).json({ error: 'Original player not found' });
 
-    // Create or get the new player
-    let newPlayer = await db.get('SELECT id FROM players WHERE name = ?', newPlayerName) as any;
-    if (!newPlayer) {
-      await db.run('INSERT INTO players (name) VALUES (?)', newPlayerName);
-      newPlayer = await db.get('SELECT id FROM players WHERE name = ?', newPlayerName) as any;
-    }
-
-    // Move match_player_stats for selected matches
-    // Use individual updates to ensure each one works
-    let movedCount = 0;
-    for (const matchId of matchIdsToMove) {
-      const result = await db.run(
-        'UPDATE match_player_stats SET player_id = ? WHERE player_id = ? AND match_id = ?',
-        newPlayer.id, origPlayer.id, matchId
-      );
-      movedCount += (result as any).changes || 0;
-    }
-
-    // Also move match_goals entries for those matches
-    try {
-      for (const matchId of matchIdsToMove) {
-        await db.run(
-          'UPDATE match_goals SET player_id = ? WHERE player_id = ? AND match_id = ?',
-          newPlayer.id, origPlayer.id, matchId
-        );
-        await db.run(
-          'UPDATE match_goals SET assist_player_id = ? WHERE assist_player_id = ? AND match_id = ?',
-          newPlayer.id, origPlayer.id, matchId
-        );
+    const result = await db.transaction(async (tx) => {
+      // Create or get the new player
+      let newPlayer = await tx.get('SELECT id FROM players WHERE name = ?', newPlayerName) as any;
+      if (!newPlayer) {
+        await tx.run('INSERT INTO players (name) VALUES (?)', newPlayerName);
+        newPlayer = await tx.get('SELECT id FROM players WHERE name = ?', newPlayerName) as any;
       }
-    } catch (_) { /* match_goals might not exist */ }
 
-    console.log(`[player-split] Split "${originalPlayerName}" -> "${newPlayerName}", moved ${movedCount} match stats for ${matchIdsToMove.length} matches (IDs: ${matchIdsToMove.join(', ')})`);
-    res.json({ success: true, movedCount, newPlayerId: newPlayer.id });
+      // Move match_player_stats for selected matches
+      let movedCount = 0;
+      for (const matchId of matchIdsToMove) {
+        const r = await tx.run(
+          'UPDATE match_player_stats SET player_id = ? WHERE player_id = ? AND match_id = ?',
+          newPlayer.id, origPlayer.id, matchId
+        );
+        movedCount += (r as any).changes || 0;
+      }
+
+      // Also move match_goals entries for those matches
+      try {
+        for (const matchId of matchIdsToMove) {
+          await tx.run(
+            'UPDATE match_goals SET player_id = ? WHERE player_id = ? AND match_id = ?',
+            newPlayer.id, origPlayer.id, matchId
+          );
+          await tx.run(
+            'UPDATE match_goals SET assist_player_id = ? WHERE assist_player_id = ? AND match_id = ?',
+            newPlayer.id, origPlayer.id, matchId
+          );
+        }
+      } catch (_) { /* match_goals might not exist */ }
+
+      return { movedCount, newPlayerId: newPlayer.id };
+    });
+
+    console.log(`[player-split] Split "${originalPlayerName}" -> "${newPlayerName}", moved ${(result as any).movedCount} match stats for ${matchIdsToMove.length} matches (IDs: ${matchIdsToMove.join(', ')})`);
+    res.json({ success: true, ...(result as any) });
   } catch (error: any) {
     res.status(500).json({ error: error.message });
   }
@@ -5718,23 +5729,40 @@ app.post('/api/matches/restore', async (req, res) => {
 
   try {
     await db.transaction(async (tx) => {
-      const cols = Object.keys(match).filter(c => ALLOWED_MATCH_COLS.has(c));
-      const placeholders = cols.map(() => '?').join(', ');
-      await tx.run(`INSERT OR REPLACE INTO matches (${cols.join(', ')}) VALUES (${placeholders})`, ...cols.map(c => match[c]));
+      const matchId = match.id;
+      const colsNoId = Object.keys(match).filter(c => ALLOWED_MATCH_COLS.has(c) && c !== 'id');
+      if (matchId != null) {
+        const existing = await tx.get('SELECT id FROM matches WHERE id = ?', matchId) as any;
+        if (existing) {
+          const setClauses = colsNoId.map(c => `${c} = ?`).join(', ');
+          await tx.run(`UPDATE matches SET ${setClauses} WHERE id = ?`, ...colsNoId.map(c => match[c]), matchId);
+        } else {
+          const cols = Object.keys(match).filter(c => ALLOWED_MATCH_COLS.has(c));
+          const placeholders = cols.map(() => '?').join(', ');
+          await tx.run(`INSERT INTO matches (${cols.join(', ')}) VALUES (${placeholders})`, ...cols.map(c => match[c]));
+        }
+      } else {
+        const placeholders = colsNoId.map(() => '?').join(', ');
+        await tx.run(`INSERT INTO matches (${colsNoId.join(', ')}) VALUES (${placeholders})`, ...colsNoId.map(c => match[c]));
+      }
+
+      const restoredId = matchId ?? (await tx.get('SELECT last_insert_rowid() as id') as any)?.id;
 
       if (playerStats && playerStats.length > 0) {
-        const psCols = Object.keys(playerStats[0]).filter(c => ALLOWED_PS_COLS.has(c));
+        await tx.run('DELETE FROM match_player_stats WHERE match_id = ?', restoredId);
+        const psCols = Object.keys(playerStats[0]).filter(c => ALLOWED_PS_COLS.has(c) && c !== 'id');
         const psPlaceholders = psCols.map(() => '?').join(', ');
         for (const ps of playerStats) {
-          await tx.run(`INSERT OR REPLACE INTO match_player_stats (${psCols.join(', ')}) VALUES (${psPlaceholders})`, ...psCols.map(c => ps[c]));
+          await tx.run(`INSERT INTO match_player_stats (${psCols.join(', ')}) VALUES (${psPlaceholders})`, ...psCols.map(c => ps[c]));
         }
       }
 
       if (goalEvents && goalEvents.length > 0) {
-        const geCols = Object.keys(goalEvents[0]).filter(c => ALLOWED_GE_COLS.has(c));
+        await tx.run('DELETE FROM match_goals WHERE match_id = ?', restoredId);
+        const geCols = Object.keys(goalEvents[0]).filter(c => ALLOWED_GE_COLS.has(c) && c !== 'id');
         const gePlaceholders = geCols.map(() => '?').join(', ');
         for (const ge of goalEvents) {
-          await tx.run(`INSERT OR REPLACE INTO match_goals (${geCols.join(', ')}) VALUES (${gePlaceholders})`, ...geCols.map(c => ge[c]));
+          await tx.run(`INSERT INTO match_goals (${geCols.join(', ')}) VALUES (${gePlaceholders})`, ...geCols.map(c => ge[c]));
         }
       }
     });
@@ -8007,9 +8035,12 @@ app.get('/api/seasons/:id/summary', async (req, res) => {
 app.get('/api/teams/:teamName/opponents/:opponent', async (req, res) => {
   const teamName = req.params.teamName;
   const opponent = req.params.opponent;
+  const saveId = req.query.saveId ? Number(req.query.saveId) : null;
 
   try {
-    const seasonIds = await db.all('SELECT id, name FROM seasons WHERE team_name = ?', teamName) as any[];
+    const seasonIds = saveId
+      ? await db.all('SELECT s.id, s.name FROM seasons s JOIN tenures t ON s.tenure_id = t.id WHERE s.team_name = ? AND t.save_id = ?', teamName, saveId) as any[]
+      : await db.all('SELECT id, name FROM seasons WHERE team_name = ?', teamName) as any[];
     if (seasonIds.length === 0) return res.json({ matches: [], record: { wins: 0, draws: 0, losses: 0, goalsFor: 0, goalsAgainst: 0 } });
 
     const placeholders = seasonIds.map(() => '?').join(',');
@@ -10120,9 +10151,12 @@ app.get('/api/seasons/compare', async (req, res) => {
       const goalsFor = matches.reduce((a: number, m: any) => a + m.goals_for, 0);
       const goalsAgainst = matches.reduce((a: number, m: any) => a + m.goals_against, 0);
       const cleanSheets = matches.filter((m: any) => m.goals_against === 0).length;
-      const avgPossession = totalMatches > 0 ? matches.reduce((a: number, m: any) => a + m.possession, 0) / totalMatches : 0;
-      const avgXg = totalMatches > 0 ? matches.reduce((a: number, m: any) => a + m.xg, 0) / totalMatches : 0;
-      const avgPassAccuracy = totalMatches > 0 ? matches.reduce((a: number, m: any) => a + (m.pass_accuracy || 0), 0) / totalMatches : 0;
+      const possMatches = matches.filter((m: any) => m.possession);
+      const avgPossession = possMatches.length > 0 ? possMatches.reduce((a: number, m: any) => a + m.possession, 0) / possMatches.length : 0;
+      const xgMatches = matches.filter((m: any) => m.xg);
+      const avgXg = xgMatches.length > 0 ? xgMatches.reduce((a: number, m: any) => a + m.xg, 0) / xgMatches.length : 0;
+      const paMatches = matches.filter((m: any) => m.pass_accuracy);
+      const avgPassAccuracy = paMatches.length > 0 ? paMatches.reduce((a: number, m: any) => a + m.pass_accuracy, 0) / paMatches.length : 0;
       const totalShots = matches.reduce((a: number, m: any) => a + (m.total_shots || 0), 0);
       const totalShotsOnTarget = matches.reduce((a: number, m: any) => a + (m.shots_on_target || 0), 0);
 
