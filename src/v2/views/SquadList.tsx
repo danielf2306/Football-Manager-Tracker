@@ -139,7 +139,7 @@ export const SquadList = React.memo(function SquadList({
       cancelled = true;
       cancelIdle(handle);
     };
-  }, [players]);
+  }, [players, saveId]);
 
   // Sort the whole squad once; the roster groups it by line and the active
   // line filter decides which groups show.

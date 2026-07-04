@@ -85,7 +85,7 @@ export const ENGLAND_ISRAEL: Record<string, string> = {
   // Israel - Israeli Premier League "Ligat Ha'Al" (14)
   'maccabi tel aviv': '#FFE500',
   'maccabi haifa': '#179244',
-  'hapoel be er sheva': '#E2231A',
+  'hapoel beer sheva': '#E2231A',
   'beitar jerusalem': '#FCD200',
   'beitar': '#FCD200',
   'hapoel tel aviv': '#C8102E',

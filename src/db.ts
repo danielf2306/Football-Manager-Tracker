@@ -25,6 +25,12 @@ const INDEXES = `
   CREATE INDEX IF NOT EXISTS idx_match_goals_match ON match_goals(match_id);
   CREATE INDEX IF NOT EXISTS idx_match_goals_player ON match_goals(player_id);
   CREATE INDEX IF NOT EXISTS idx_match_goals_assist ON match_goals(assist_player_id);
+  CREATE INDEX IF NOT EXISTS idx_tenures_save ON tenures(save_id);
+  CREATE INDEX IF NOT EXISTS idx_seasons_tenure ON seasons(tenure_id);
+  CREATE INDEX IF NOT EXISTS idx_player_transfers_player ON player_transfers(player_id);
+  CREATE INDEX IF NOT EXISTS idx_player_transfers_save ON player_transfers(save_id);
+  CREATE INDEX IF NOT EXISTS idx_season_comps_season ON season_competitions(season_id);
+  CREATE INDEX IF NOT EXISTS idx_league_snapshots_season ON league_table_snapshots(season_id);
 `;
 
 // ─── PostgreSQL Schema (all columns included from the start) ────────────────
@@ -594,7 +600,7 @@ const MACCABI_HAIFA_LEGEND_PROFILES: { name: string; position: string; shirt: nu
   { name: 'Zahi Armeli', position: 'ST', shirt: 9 },
   { name: 'Yaniv Katan', position: 'ST', shirt: 7 },
   { name: 'Reuven Atar', position: 'AM', shirt: 11 },
-  { name: 'Alon Harazi', position: 'DL', shirt: 3 },
+  { name: 'Alon Harazi', position: 'LB', shirt: 3 },
   { name: 'Nir Davidovich', position: 'GK', shirt: 1 },
 ];
 

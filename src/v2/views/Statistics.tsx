@@ -1039,6 +1039,10 @@ function ComparePlayersSection({ players }: { players: PlayerForPosition[] }) {
   const sorted = React.useMemo(() => [...players].sort((a, b) => a.name.localeCompare(b.name)), [players]);
   const [a, setA] = React.useState(sorted[0]?.name ?? '');
   const [b, setB] = React.useState(sorted[1]?.name ?? sorted[0]?.name ?? '');
+  React.useEffect(() => {
+    setA(sorted[0]?.name ?? '');
+    setB(sorted[1]?.name ?? sorted[0]?.name ?? '');
+  }, [sorted]);
   const pa = players.find((p) => p.name === a) ?? sorted[0];
   const pb = players.find((p) => p.name === b) ?? sorted[1] ?? sorted[0];
   const selStyle = 'h-9 text-xs px-2.5 rounded-lg bg-[color:var(--surface-2)] border border-[color:var(--line-soft)] text-[color:var(--ink)] focus:outline-none focus:border-[color:var(--accent)]';
