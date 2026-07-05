@@ -293,32 +293,49 @@ export function SettingsSheet({
           </div>
         </section>
 
-        {activeSaveId != null && (
-          <section>
-            <LabelTiny className="mb-2">Export</LabelTiny>
-            <div className="rounded-lg fmx-glass border border-[color:var(--line-soft)] p-3 space-y-3">
-              <div>
-                <p className="text-sm text-[color:var(--ink)] font-semibold">
-                  Save backup (JSON)
-                </p>
-                <p className="text-[11px] text-[color:var(--ink-3)] mt-0.5">
-                  Full snapshot of{' '}
-                  <span className="text-[color:var(--ink)]">{activeSaveName ?? 'this save'}</span> —
-                  seasons, matches, players, Hall of Fame, league tables.
-                </p>
-              </div>
-              <a
-                href={`/api/saves/${activeSaveId}/export`}
-                className="block w-full text-center px-3 py-2 rounded-md team-bg text-sm text-white font-semibold"
-              >
-                Download JSON
-              </a>
-              <p className="text-[10px] text-[color:var(--ink-3)] border-t border-[color:var(--line-soft)] pt-2">
-                For per-season CSV matches, use the ⬇ link on the Matches tab.
+        <section>
+          <LabelTiny className="mb-2">Export</LabelTiny>
+          <div className="rounded-lg fmx-glass border border-[color:var(--line-soft)] p-3 space-y-3">
+            <div>
+              <p className="text-sm text-[color:var(--ink)] font-semibold">
+                Full backup (JSON)
+              </p>
+              <p className="text-[11px] text-[color:var(--ink-3)] mt-0.5">
+                Every save, tenure, season, match, player, Hall of Fame entry,
+                league table, transfer, and preference in a single file.
               </p>
             </div>
-          </section>
-        )}
+            <a
+              href="/api/saves/export-all"
+              className="block w-full text-center px-3 py-2 rounded-md team-bg text-sm text-white font-semibold"
+            >
+              Download full backup
+            </a>
+            {activeSaveId != null && (
+              <>
+                <div className="border-t border-[color:var(--line-soft)] pt-3">
+                  <p className="text-sm text-[color:var(--ink)] font-semibold">
+                    Just this save (JSON)
+                  </p>
+                  <p className="text-[11px] text-[color:var(--ink-3)] mt-0.5">
+                    Snapshot of{' '}
+                    <span className="text-[color:var(--ink)]">{activeSaveName ?? 'this save'}</span> —
+                    importable as a new save on any device.
+                  </p>
+                </div>
+                <a
+                  href={`/api/saves/${activeSaveId}/export`}
+                  className="block w-full text-center px-3 py-2 rounded-md bg-[color:var(--surface-2)] border border-[color:var(--line-soft)] text-[color:var(--ink)] text-sm font-semibold"
+                >
+                  Download this save
+                </a>
+              </>
+            )}
+            <p className="text-[10px] text-[color:var(--ink-3)] border-t border-[color:var(--line-soft)] pt-2">
+              For per-season CSV matches, use the ⬇ link on the Matches tab.
+            </p>
+          </div>
+        </section>
 
         <DataToolsSection />
 
