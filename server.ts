@@ -801,6 +801,63 @@ app.get('/api/saves/:saveId/export', async (req, res) => {
   }
 });
 
+app.get('/api/saves/export-all', async (_req, res) => {
+  try {
+    const [saves, tenures, seasons, players, matches, matchPlayerStats, matchGoals,
+           seasonComps, seasonTrophies, seasonLeagueQuals, teamSeasonQuals,
+           teamPlacements, hof, playerTransfers, leagueSnapshots, leagueEntries,
+           stadiums, knownClubs, preferences] = await Promise.all([
+      db.all('SELECT * FROM saves'),
+      db.all('SELECT * FROM tenures'),
+      db.all('SELECT * FROM seasons'),
+      db.all('SELECT * FROM players'),
+      db.all('SELECT * FROM matches'),
+      db.all('SELECT * FROM match_player_stats'),
+      db.all('SELECT * FROM match_goals'),
+      db.all('SELECT * FROM season_competitions'),
+      db.all('SELECT * FROM season_trophies'),
+      db.all('SELECT * FROM season_league_qualifications'),
+      db.all('SELECT * FROM team_season_qualifications'),
+      db.all('SELECT * FROM team_historical_placements'),
+      db.all('SELECT * FROM hall_of_fame'),
+      db.all('SELECT * FROM player_transfers'),
+      db.all('SELECT * FROM league_table_snapshots'),
+      db.all('SELECT * FROM league_table_entries'),
+      db.all('SELECT * FROM stadiums'),
+      db.all('SELECT * FROM known_clubs'),
+      db.all('SELECT * FROM preferences'),
+    ]);
+    const data = {
+      version: 1,
+      type: 'full-backup',
+      exported_at: new Date().toISOString(),
+      saves,
+      tenures,
+      seasons,
+      players,
+      matches,
+      match_player_stats: matchPlayerStats,
+      match_goals: matchGoals,
+      season_competitions: seasonComps,
+      season_trophies: seasonTrophies,
+      season_league_qualifications: seasonLeagueQuals,
+      team_season_qualifications: teamSeasonQuals,
+      team_historical_placements: teamPlacements,
+      hall_of_fame: hof,
+      player_transfers: playerTransfers,
+      league_table_snapshots: leagueSnapshots,
+      league_table_entries: leagueEntries,
+      stadiums,
+      known_clubs: knownClubs,
+      preferences,
+    };
+    res.setHeader('Content-Disposition', `attachment; filename=fm_full_backup_${new Date().toISOString().slice(0, 10)}.json`);
+    res.json(data);
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 app.post('/api/saves/import', async (req, res) => {
   const data = req.body;
   if (!data || data.type !== 'save' || !data.save || !Array.isArray(data.tenures)) {
