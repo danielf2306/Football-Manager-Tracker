@@ -5421,9 +5421,10 @@ app.put('/api/matches/:matchId/players/:playerId', async (req, res) => {
           matchId)) as { cnt: number }).cnt;
         const toClaim = Math.min(nullAvailable, needed);
         if (toClaim > 0) {
-          await tx.run(
-            'UPDATE match_goals SET player_id = ? WHERE id IN (SELECT id FROM match_goals WHERE match_id = ? AND player_id IS NULL AND is_own_goal = 0 ORDER BY id ASC LIMIT ?)',
-            playerId, matchId, toClaim);
+          const claimQuery = db.isPg
+            ? 'UPDATE match_goals SET player_id = ? WHERE id = ANY(ARRAY(SELECT id FROM match_goals WHERE match_id = ? AND player_id IS NULL AND is_own_goal = 0 ORDER BY id ASC LIMIT ?))'
+            : 'UPDATE match_goals SET player_id = ? WHERE id IN (SELECT id FROM match_goals WHERE match_id = ? AND player_id IS NULL AND is_own_goal = 0 ORDER BY id ASC LIMIT ?)';
+          await tx.run(claimQuery, playerId, matchId, toClaim);
         }
         for (let i = existing + toClaim; i < newGoalCount; i++) {
           await tx.run(
@@ -5431,9 +5432,10 @@ app.put('/api/matches/:matchId/players/:playerId', async (req, res) => {
             matchId, playerId);
         }
       } else if (newGoalCount < existing) {
-        await tx.run(
-          'DELETE FROM match_goals WHERE id IN (SELECT id FROM match_goals WHERE match_id = ? AND player_id = ? AND is_own_goal = 0 ORDER BY id DESC LIMIT ?)',
-          matchId, playerId, existing - newGoalCount);
+        const deleteQuery = db.isPg
+          ? 'DELETE FROM match_goals WHERE id = ANY(ARRAY(SELECT id FROM match_goals WHERE match_id = ? AND player_id = ? AND is_own_goal = 0 ORDER BY id DESC LIMIT ?))'
+          : 'DELETE FROM match_goals WHERE id IN (SELECT id FROM match_goals WHERE match_id = ? AND player_id = ? AND is_own_goal = 0 ORDER BY id DESC LIMIT ?)';
+        await tx.run(deleteQuery, matchId, playerId, existing - newGoalCount);
       }
     });
     res.json({ success: true });
@@ -7082,7 +7084,7 @@ app.post('/api/upload-stats', async (req, res) => {
 // Get manager stats (across all seasons or for a specific season)
 app.get('/api/managers/:name', async (req, res) => {
   try {
-    const managerName = req.params.name;
+    const managerName = decodeURIComponent(req.params.name);
     const matches = await db.all(`
       SELECT m.*, s.name as season_name, s.team_name
       FROM matches m

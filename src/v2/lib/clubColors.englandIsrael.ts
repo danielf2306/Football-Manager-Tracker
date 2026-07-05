@@ -109,7 +109,7 @@ export const ENGLAND_ISRAEL: Record<string, string> = {
   'kiryat shmona': '#1B458F',
   'ironi tiberias': '#009A44',
   'tiberias': '#009A44',
-  'hapoel ramat gan giv atayim': '#E2231A',
+  'hapoel ramat gan givatayim': '#E2231A',
   'ramat gan': '#E2231A',
   'hapoel nof hagalil': '#E2231A',
   'nof hagalil': '#E2231A',

@@ -129,6 +129,7 @@ export function useFetch<T>(url: string | null, options?: FetchOptions): FetchSt
         if (persistKey) writePersisted(persistKey, json);
         setData(json);
         setLoading(false);
+        setError(null);
       }
     }).catch((e: Error) => {
       if (!cancelled) {
