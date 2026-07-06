@@ -3849,7 +3849,7 @@ app.get('/api/admin/season-league-opponent-breakdown', async (req, res) => {
       });
     });
     const opponents = Object.entries(byOpp).map(([name, ms]) => {
-      const homes = ms.filter((m: any) => (m.venue || 'home') === 'home').length;
+      const homes = ms.filter((m: any) => m.venue === 'home').length;
       const aways = ms.filter((m: any) => m.venue === 'away').length;
       const count = ms.length;
       const expectedTop6 = 4;
@@ -4655,7 +4655,7 @@ app.get('/api/seasons/:id/stats', async (req, res) => {
     totalOwnGoals += (m.own_goals || 0);
 
     // Only include matches with advanced stats in average calculations
-    if (m.has_advanced_stats !== 0) {
+    if (m.has_advanced_stats && m.has_advanced_stats !== 0) {
       advancedMatchCount++;
 
       // For fouls and offsides: always count (even when 0)
@@ -6965,6 +6965,17 @@ app.post('/api/upload-stats', async (req, res) => {
       }
     });
 
+    // Auto-add competitions from inserted matches to season_competitions
+    const newComps = new Set(insertedMatches.map((m: any) => normalizeCompetition(m.competition)).filter(Boolean));
+    for (const comp of newComps) {
+      try {
+        const existing = await db.get('SELECT id FROM season_competitions WHERE season_id = ? AND competition = ?', seasonId, comp);
+        if (!existing) {
+          await db.run('INSERT INTO season_competitions (season_id, competition) VALUES (?, ?)', seasonId, comp);
+        }
+      } catch (e: any) { /* ignore duplicate */ }
+    }
+
     // Detect milestones for players in this upload
     const milestones: { playerName: string; type: string; value: number }[] = [];
     const GOAL_MILESTONES = [1, 10, 15, 20, 25, 50, 75, 100, 150, 200, 250, 300, 400, 500];
@@ -7981,8 +7992,10 @@ app.get('/api/seasons/:id/summary', async (req, res) => {
       const goalsFor = matches.reduce((acc: number, m: any) => acc + m.goals_for, 0);
       const goalsAgainst = matches.reduce((acc: number, m: any) => acc + m.goals_against, 0);
       const cleanSheets = matches.filter((m: any) => m.goals_against === 0).length;
-      const avgPossession = totalMatches > 0 ? matches.reduce((acc: number, m: any) => acc + m.possession, 0) / totalMatches : 0;
-      const avgXg = totalMatches > 0 ? matches.reduce((acc: number, m: any) => acc + m.xg, 0) / totalMatches : 0;
+      const possMatches = matches.filter((m: any) => m.possession > 0);
+      const avgPossession = possMatches.length > 0 ? possMatches.reduce((acc: number, m: any) => acc + m.possession, 0) / possMatches.length : 0;
+      const xgMatches = matches.filter((m: any) => m.xg > 0);
+      const avgXg = xgMatches.length > 0 ? xgMatches.reduce((acc: number, m: any) => acc + m.xg, 0) / xgMatches.length : 0;
       const winRate = totalMatches > 0 ? (wins / totalMatches) * 100 : 0;
 
       // Player aggregations
@@ -8234,7 +8247,7 @@ app.get('/api/teams/:teamName/overview', async (req, res) => {
     let advancedMatchCount = 0;
 
     allMatches.forEach((m: any) => {
-      if (m.has_advanced_stats !== 0) {
+      if (m.has_advanced_stats && m.has_advanced_stats !== 0) {
         advancedMatchCount++;
         totalFouls += (m.fouls || 0);
         totalOffsides += (m.offsides || 0);
@@ -8581,7 +8594,7 @@ app.get('/api/teams/:teamName/overview', async (req, res) => {
     });
     const allTimeStadiumStats = Object.entries(stadiumRecordMap).map(([name, data]) => {
       const total = data.wins + data.draws + data.losses;
-      const homeOnly = data.matchList.filter(m => (m.venue || 'home') === 'home');
+      const homeOnly = data.matchList.filter(m => m.venue === 'home');
       const homeMatches = homeOnly.length;
       const latestHomeDate = homeOnly.reduce((max, m) => (m.match_date && m.match_date > max ? m.match_date : max), '') || null;
       const earliestHomeDate = homeOnly.reduce((min, m) => {
@@ -9714,7 +9727,7 @@ app.get('/api/stadiums/by-name/:name/details', async (req, res) => {
       return { matches: total, wins, draws, losses, goalsFor, goalsAgainst, cleanSheets, winRate: total > 0 ? Number(((wins / total) * 100).toFixed(1)) : 0 };
     };
     const fmAll = aggregate(matchesRows);
-    const fmHome = aggregate(matchesRows.filter(m => (m.venue || 'home') === 'home'));
+    const fmHome = aggregate(matchesRows.filter(m => m.venue === 'home'));
     const fmAway = aggregate(matchesRows.filter(m => m.venue === 'away'));
     const fmNeutral = aggregate(matchesRows.filter(m => m.venue === 'neutral'));
 

@@ -1037,12 +1037,13 @@ function PowerRankingsSection({ matches }: { matches: RichMatch[] }) {
 
 function ComparePlayersSection({ players }: { players: PlayerForPosition[] }) {
   const sorted = React.useMemo(() => [...players].sort((a, b) => a.name.localeCompare(b.name)), [players]);
+  const namesKey = React.useMemo(() => sorted.map(p => p.name).join('\0'), [sorted]);
   const [a, setA] = React.useState(sorted[0]?.name ?? '');
   const [b, setB] = React.useState(sorted[1]?.name ?? sorted[0]?.name ?? '');
   React.useEffect(() => {
-    setA(sorted[0]?.name ?? '');
-    setB(sorted[1]?.name ?? sorted[0]?.name ?? '');
-  }, [sorted]);
+    setA(prev => sorted.some(p => p.name === prev) ? prev : (sorted[0]?.name ?? ''));
+    setB(prev => sorted.some(p => p.name === prev) ? prev : (sorted[1]?.name ?? sorted[0]?.name ?? ''));
+  }, [namesKey]);
   const pa = players.find((p) => p.name === a) ?? sorted[0];
   const pb = players.find((p) => p.name === b) ?? sorted[1] ?? sorted[0];
   const selStyle = 'h-9 text-xs px-2.5 rounded-lg bg-[color:var(--surface-2)] border border-[color:var(--line-soft)] text-[color:var(--ink)] focus:outline-none focus:border-[color:var(--accent)]';
@@ -2586,6 +2587,7 @@ function GoalsProjectionSection({
   // matches and respects any in-season point/match deductions.
   const row = pickUserLeagueRow(leagueSnapshots ?? null, teamName ?? null);
   const played = row?.matches_played ?? lm.length;
+  if (played === 0) return null;
   const gf = row?.goals_for ?? lm.reduce((s, m) => s + m.goals_for, 0);
   const projGF = Math.round((gf / played) * total);
   const perGame = (gf / played).toFixed(2);
@@ -2647,6 +2649,7 @@ function TopScorerPaceSection({
   // falling back to lm.length when no snapshot has been uploaded yet.
   const row = pickUserLeagueRow(leagueSnapshots ?? null, teamName ?? null);
   const played = row?.matches_played ?? lm.length;
+  if (played === 0) return null;
   const proj = Math.round(((top.goals ?? 0) / played) * total);
   const apps = top.matches_played ?? played;
   return (
