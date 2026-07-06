@@ -2023,8 +2023,10 @@ async function runDataMigrations(db: Db): Promise<void> {
       try { await db.run(`UPDATE ${table} SET ${col} = ? WHERE ${col} = ?`, to, from); } catch (_) {}
     }
     for (const table of uniqueTeamTables) {
-      try { await db.run(`UPDATE OR IGNORE ${table} SET team_name = ? WHERE team_name = ?`, to, from); } catch (_) {}
-      try { await db.run(`DELETE FROM ${table} WHERE team_name = ?`, from); } catch (_) {}
+      try {
+        await db.run(`UPDATE OR IGNORE ${table} SET team_name = ? WHERE team_name = ?`, to, from);
+        await db.run(`DELETE FROM ${table} WHERE team_name = ?`, from);
+      } catch (_) {}
     }
     // known_clubs.name is UNIQUE and the canonical club is already seeded, so
     // just drop the legacy/duplicate row.
