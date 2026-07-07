@@ -55,7 +55,7 @@ async function migrateOpponentNames(database: Db): Promise<void> {
     console.error('[startup] opponent canonicalisation failed:', err?.message);
   }
 }
-import { ALL_KNOWN_COMPETITIONS, LEAGUE_FORMATS, EUROPEAN_COMPETITIONS } from './src/leagues.ts';
+import { ALL_KNOWN_COMPETITIONS, LEAGUE_FORMATS, EUROPEAN_COMPETITIONS, LEAGUE_COMPETITIONS } from './src/leagues.ts';
 
 // Startup logger: writes critical startup events to a file Electron can read
 function startupLog(msg: string) {
@@ -145,10 +145,7 @@ const VENUE_NAME_MAP: Record<string, string> = {
   'משחק חוץ': 'away',
   'ניטרלי': 'neutral',
 };
-const LEAGUE_COMPETITIONS = new Set([
-  "Ligat Ha'Al", 'Premier League', 'La Liga', 'Bundesliga', 'Serie A', 'Ligue 1',
-  'Liga Portugal', 'Eredivisie', 'Scottish Premiership', 'Süper Lig', 'Liga Profesional', 'Brasileirão',
-]);
+// LEAGUE_COMPETITIONS imported from src/leagues.ts (single source of truth)
 function normalizeCompetition(name: string): string {
   return COMPETITION_NAME_MAP[name] || name;
 }
@@ -2749,7 +2746,7 @@ app.get('/api/saves/:saveId/compare-summary', async (req, res) => {
         //      seasons (the more complete source — the user can log every
         //      individual signing here).
         let total = 0;
-        let any = false;
+        let hasSpend = false;
         const matchIds = allMatches.map(m => m.id);
         if (matchIds.length > 0) {
           const mph = matchIds.map(() => '?').join(',');
@@ -2761,7 +2758,7 @@ app.get('/api/saves/:saveId/compare-summary', async (req, res) => {
           `, ...matchIds) as any[];
           for (const p of playerFees) {
             const v = parseTransferFee(p.transfer_fee);
-            if (v !== null && v > 0) { total += v; any = true; }
+            if (v !== null && v > 0) { total += v; hasSpend = true; }
           }
         }
         try {
@@ -2803,12 +2800,12 @@ app.get('/api/saves/:saveId/compare-summary', async (req, res) => {
           for (const t of allFees) {
             if (!isIncomingPaidTransfer(t.transfer_type)) continue;
             const v = parseTransferFee(t.fee);
-            if (v !== null && v > 0) { total += v; any = true; }
+            if (v !== null && v > 0) { total += v; hasSpend = true; }
           }
         } catch (e: any) {
           console.error('[compare-summary] player_transfers total scan error:', e.message);
         }
-        management.total_spend_eur = any ? total : null;
+        management.total_spend_eur = hasSpend ? total : null;
 
         // Rival managers beaten (distinct opponent_manager in won matches)
         const managers = new Set<string>();

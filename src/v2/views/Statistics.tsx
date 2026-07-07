@@ -2842,9 +2842,9 @@ const POSITION_GROUPS: Array<{
   test: RegExp;
   color: string;
 }> = [
-  { key: 'forward', label: 'Forward', test: /^(ST|CF|LW|RW|LM|RM|LWB|RWB)$/i, color: '#fb7185' },
-  { key: 'midfield', label: 'Midfield', test: /^(CAM|CM|CDM)$/i, color: '#fbbf24' },
-  { key: 'defence', label: 'Defence', test: /^(CB|LB|RB)$/i, color: '#60a5fa' },
+  { key: 'forward', label: 'Forward', test: /^(ST|CF|LW|RW|SS|AML|AMR)$/i, color: '#fb7185' },
+  { key: 'midfield', label: 'Midfield', test: /^(CAM|CM|CDM|LM|RM|DM|AM)$/i, color: '#fbbf24' },
+  { key: 'defence', label: 'Defence', test: /^(CB|LB|RB|LWB|RWB)$/i, color: '#60a5fa' },
   { key: 'goalkeeper', label: 'Goalkeeper', test: /^GK$/i, color: '#a78bfa' },
 ];
 
@@ -2960,13 +2960,19 @@ function SeasonMilestonesSection({
     achieved: firstCS >= 0,
   });
   // 10 / 25 / 50 goals scored
+  const targets = [10, 25, 50, 100];
+  const targetIdx = new Map<number, number>();
   let cumGf = 0;
-  for (const target of [10, 25, 50, 100]) {
-    const idx = ordered.findIndex((_, i) => {
-      cumGf = 0;
-      for (let j = 0; j <= i; j++) cumGf += ordered[j].goals_for;
-      return cumGf >= target;
-    });
+  let ti = 0;
+  for (let i = 0; i < ordered.length && ti < targets.length; i++) {
+    cumGf += ordered[i].goals_for;
+    while (ti < targets.length && cumGf >= targets[ti]) {
+      targetIdx.set(targets[ti], i);
+      ti++;
+    }
+  }
+  for (const target of targets) {
+    const idx = targetIdx.get(target) ?? -1;
     items.push({
       key: `goals_${target}`,
       label: `${target} goals scored`,

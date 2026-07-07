@@ -58,7 +58,8 @@ export function TransfersSection({ seasonId, shirtByName = {} }: TransfersSectio
     setShowDepartures(anyOpen ? false : departuresAvailable);
   };
 
-  const netProfit = finances ? finances.net >= 0 : false;
+  const netProfit = finances ? finances.net > 0 : false;
+  const netZero = finances ? finances.net === 0 : false;
 
   return (
     <section className="bcast" style={{ padding: 0, gap: 12 }}>
@@ -68,7 +69,7 @@ export function TransfersSection({ seasonId, shirtByName = {} }: TransfersSectio
         <div className="fin">
           <FinTile label="Spent" value={formatMoney(finances.spent)} tone="neg" enabled={arrivalsAvailable} active={showArrivals} onClick={() => setShowArrivals((v) => !v)} />
           <FinTile label="Received" value={formatMoney(finances.received)} tone="pos" enabled={departuresAvailable} active={showDepartures} onClick={() => setShowDepartures((v) => !v)} />
-          <FinTile label="Net" value={`${netProfit ? '+' : '−'}${formatMoney(Math.abs(finances.net))}`} tone={netProfit ? 'pos' : 'neg'} enabled={arrivalsAvailable || departuresAvailable} active={bothActive} onClick={toggleBoth} />
+          <FinTile label="Net" value={netZero ? '€0' : `${netProfit ? '+' : '−'}${formatMoney(Math.abs(finances.net))}`} tone={netZero ? undefined : netProfit ? 'pos' : 'neg'} enabled={arrivalsAvailable || departuresAvailable} active={bothActive} onClick={toggleBoth} />
         </div>
       )}
 
@@ -96,7 +97,7 @@ function FinTile({
 }: {
   label: string;
   value: string;
-  tone: 'pos' | 'neg';
+  tone?: 'pos' | 'neg';
   enabled: boolean;
   active: boolean;
   onClick: () => void;
@@ -105,7 +106,7 @@ function FinTile({
   return (
     <Tag type={enabled ? 'button' : undefined} className={'fintile' + (active ? ' on' : '')} onClick={enabled ? onClick : undefined} aria-pressed={enabled ? active : undefined} style={enabled ? undefined : { cursor: 'default' }}>
       <div className="fl">{label}{enabled && <span style={{ color: 'var(--ink-4)' }}>{active ? '▴' : '▾'}</span>}</div>
-      <div className={`fv ${tone}`}>{value}</div>
+      <div className={`fv${tone ? ` ${tone}` : ''}`}>{value}</div>
     </Tag>
   );
 }
@@ -151,8 +152,9 @@ function TransferColumn({
 }
 
 function formatMoney(amount: number): string {
-  if (!amount || amount <= 0) return '€0';
-  if (amount >= 1_000_000) return `€${(amount / 1_000_000).toFixed(amount >= 10_000_000 ? 0 : 1)}M`;
-  if (amount >= 1_000) return `€${Math.round(amount / 1_000)}K`;
-  return `€${amount}`;
+  const abs = Math.abs(amount);
+  if (!abs) return '€0';
+  if (abs >= 1_000_000) return `€${(abs / 1_000_000).toFixed(abs >= 10_000_000 ? 0 : 1)}M`;
+  if (abs >= 1_000) return `€${Math.round(abs / 1_000)}K`;
+  return `€${abs}`;
 }
