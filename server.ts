@@ -1575,41 +1575,33 @@ app.get('/api/saves/:saveId/career-records', async (req, res) => {
           SELECT mps.match_id, mps.player_id, mps.goals, p.name
           FROM match_player_stats mps
           JOIN players p ON p.id = mps.player_id
-          WHERE mps.match_id IN (${ph}) AND mps.goals > 0
+          WHERE mps.match_id IN (${ph})
         `, ...matchIds) as any[];
-        const scorerByMatch = new Map<number, Map<number, { name: string; goals: number }>>();
+        const playersByMatch = new Map<number, Map<number, { name: string; goals: number }>>();
         for (const r of mps) {
-          const inner = scorerByMatch.get(r.match_id) ?? new Map();
+          const inner = playersByMatch.get(r.match_id) ?? new Map();
           inner.set(r.player_id, { name: r.name, goals: Number(r.goals) || 0 });
-          scorerByMatch.set(r.match_id, inner);
+          playersByMatch.set(r.match_id, inner);
         }
-        // For each player, walk the chronological match list and track the
-        // longest run of matches with at least one goal.
         type Run = { matches: number; goals: number };
         const playerRuns = new Map<number, { name: string; best: Run; curr: Run }>();
         for (const m of matches) {
-          const scorers = scorerByMatch.get(m.id);
-          // Players who scored in this match — extend their current run.
-          // Players who didn't score — reset their current run.
-          const playersThisMatch = new Set<number>();
-          if (scorers) {
-            for (const [pid, info] of scorers.entries()) {
-              playersThisMatch.add(pid);
-              const slot = playerRuns.get(pid) ?? {
-                name: info.name,
-                best: { matches: 0, goals: 0 },
-                curr: { matches: 0, goals: 0 },
-              };
+          const participants = playersByMatch.get(m.id);
+          if (!participants) continue;
+          for (const [pid, info] of participants.entries()) {
+            const slot = playerRuns.get(pid) ?? {
+              name: info.name,
+              best: { matches: 0, goals: 0 },
+              curr: { matches: 0, goals: 0 },
+            };
+            if (info.goals > 0) {
               slot.curr.matches += 1;
               slot.curr.goals += info.goals;
               if (slot.curr.matches > slot.best.matches) slot.best = { ...slot.curr };
-              playerRuns.set(pid, slot);
-            }
-          }
-          for (const [pid, slot] of playerRuns.entries()) {
-            if (!playersThisMatch.has(pid)) {
+            } else {
               slot.curr = { matches: 0, goals: 0 };
             }
+            playerRuns.set(pid, slot);
           }
         }
         for (const [, slot] of playerRuns.entries()) {
@@ -2622,8 +2614,8 @@ app.get('/api/saves/:saveId/compare-summary', async (req, res) => {
 
         // Longest win streak (league only, sorted by date)
         const sorted = [...leagueMatches].sort((a, b) => {
-          const da = a.match_date || ''; const db = b.match_date || '';
-          if (da !== db) return da.localeCompare(db);
+          const da = a.match_date || ''; const dateB = b.match_date || '';
+          if (da !== dateB) return da.localeCompare(dateB);
           return a.id - b.id;
         });
         let cur = 0, best = 0;
@@ -3013,7 +3005,6 @@ app.get('/api/hall-of-fame/:teamName', async (req, res) => {
         if (m.goals_for > m.goals_against) { curr++; if (curr > bestWin) { bestWin = curr; bestSeason = seasons.find((s: any) => s.id === m.season_id)?.name || ''; } }
         else curr = 0;
       });
-      const existingWinRecord = records.find(r => r.label === 'Most wins in a season');
       if (bestWin > 0) records.push({ label: 'Best win streak (FM)', value: bestWin, detail: `${bestWin} consecutive wins, ${bestSeason}`, player: null, isFromFm: true });
 
       // Best unbeaten
@@ -3375,7 +3366,7 @@ app.get('/api/hall-of-fame/:teamName', async (req, res) => {
             r.nextC++;
           }
         }
-        milestones.sort((a, b) => b.value - a.value || a.date.localeCompare(b.date));
+        milestones.sort((a, b) => b.value - a.value || (a.date || '').localeCompare(b.date || ''));
         return milestones;
       })(),
     });
@@ -5786,13 +5777,13 @@ app.post('/api/matches/restore', async (req, res) => {
 
   try {
     await db.transaction(async (tx) => {
-      const matchId = match.id;
+      let restoredId: number | bigint = match.id;
       const colsNoId = Object.keys(match).filter(c => ALLOWED_MATCH_COLS.has(c) && c !== 'id');
-      if (matchId != null) {
-        const existing = await tx.get('SELECT id FROM matches WHERE id = ?', matchId) as any;
+      if (restoredId != null) {
+        const existing = await tx.get('SELECT id FROM matches WHERE id = ?', restoredId) as any;
         if (existing) {
           const setClauses = colsNoId.map(c => `${c} = ?`).join(', ');
-          await tx.run(`UPDATE matches SET ${setClauses} WHERE id = ?`, ...colsNoId.map(c => match[c]), matchId);
+          await tx.run(`UPDATE matches SET ${setClauses} WHERE id = ?`, ...colsNoId.map(c => match[c]), restoredId);
         } else {
           const cols = Object.keys(match).filter(c => ALLOWED_MATCH_COLS.has(c));
           const placeholders = cols.map(() => '?').join(', ');
@@ -5800,10 +5791,9 @@ app.post('/api/matches/restore', async (req, res) => {
         }
       } else {
         const placeholders = colsNoId.map(() => '?').join(', ');
-        await tx.run(`INSERT INTO matches (${colsNoId.join(', ')}) VALUES (${placeholders})`, ...colsNoId.map(c => match[c]));
+        const insertResult = await tx.run(`INSERT INTO matches (${colsNoId.join(', ')}) VALUES (${placeholders})`, ...colsNoId.map(c => match[c]));
+        restoredId = insertResult.lastInsertRowid;
       }
-
-      const restoredId = matchId ?? (await tx.get('SELECT last_insert_rowid() as id') as any)?.id;
 
       if (playerStats && playerStats.length > 0) {
         await tx.run('DELETE FROM match_player_stats WHERE match_id = ?', restoredId);

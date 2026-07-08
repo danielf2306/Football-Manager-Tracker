@@ -189,7 +189,7 @@ export function createPgDb(pool: any): Db {
         await client.query('COMMIT');
         return result;
       } catch (e) {
-        await client.query('ROLLBACK');
+        try { await client.query('ROLLBACK'); } catch (_) { /* already rolled back */ }
         throw e;
       } finally {
         client.release();
