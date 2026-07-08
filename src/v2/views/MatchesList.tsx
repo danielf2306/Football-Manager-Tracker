@@ -110,6 +110,10 @@ export function MatchesList({
     return ['All', ...Array.from(seen).sort()];
   }, [matches]);
 
+  React.useEffect(() => {
+    setFilter((prev) => (competitions.includes(prev) ? prev : 'All'));
+  }, [competitions]);
+
   const sorted = React.useMemo(() => sortByDateDesc(matches), [matches]);
   const shown = React.useMemo(
     () => (filter === 'All' ? sorted : sorted.filter((m) => m.competition === filter)),

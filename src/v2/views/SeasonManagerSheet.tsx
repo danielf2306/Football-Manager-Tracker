@@ -842,17 +842,27 @@ function CompetitionsForm({
   const [extra, setExtra] = React.useState('');
   const [search, setSearch] = React.useState('');
 
+  const [loadFailed, setLoadFailed] = React.useState(false);
+
   React.useEffect(() => {
     let cancelled = false;
     setLoading(true);
+    setLoadFailed(false);
     fetch(`/api/seasons/${seasonId}/competitions`)
-      .then((r) => r.json())
+      .then((r) => {
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        return r.json();
+      })
       .then((rows: Array<{ competition: string }>) => {
         if (cancelled) return;
         setSelected(new Set(rows.map((r) => r.competition)));
         setLoading(false);
       })
-      .catch(() => !cancelled && setLoading(false));
+      .catch(() => {
+        if (cancelled) return;
+        setLoadFailed(true);
+        setLoading(false);
+      });
     return () => {
       cancelled = true;
     };
@@ -1007,9 +1017,9 @@ function CompetitionsForm({
         </button>
       </div>
 
-      {error && (
+      {(error || loadFailed) && (
         <p className="text-xs text-[color:var(--neg)] bg-rose-500/10 border border-rose-500/30 rounded-md px-3 py-2">
-          {error}
+          {loadFailed ? 'Failed to load current competitions. Saving is disabled to prevent data loss.' : error}
         </p>
       )}
 
@@ -1024,7 +1034,7 @@ function CompetitionsForm({
         <button
           type="button"
           onClick={handleSave}
-          disabled={saving}
+          disabled={saving || loadFailed}
           className="flex-1 px-3 py-2.5 rounded-md team-bg text-sm text-white font-semibold disabled:opacity-50"
         >
           {saving ? 'Saving…' : 'Save'}
@@ -1079,9 +1089,13 @@ function TrophiesForm({
 
   React.useEffect(() => {
     let cancelled = false;
+    const okJson = (r: Response) => {
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      return r.json();
+    };
     Promise.all([
-      fetch(`/api/seasons/${seasonId}/trophies`).then((r) => r.json()),
-      fetch(`/api/seasons/${seasonId}/competitions`).then((r) => r.json()),
+      fetch(`/api/seasons/${seasonId}/trophies`).then(okJson),
+      fetch(`/api/seasons/${seasonId}/competitions`).then(okJson),
     ])
       .then(([t, c]) => {
         if (cancelled) return;
@@ -1304,11 +1318,17 @@ function QualificationsForm({
   const [saving, setSaving] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
 
+  const [loadFailed, setLoadFailed] = React.useState(false);
+
   React.useEffect(() => {
     let cancelled = false;
     setLoading(true);
+    setLoadFailed(false);
     fetch(`/api/seasons/${seasonId}/league-qualifications`)
-      .then((r) => r.json())
+      .then((r) => {
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        return r.json();
+      })
       .then((json: { rules: Array<{ position: number; competition: string }> }) => {
         if (cancelled) return;
         const map: Record<number, string> = {};
@@ -1316,7 +1336,11 @@ function QualificationsForm({
         setOverrides(map);
         setLoading(false);
       })
-      .catch(() => !cancelled && setLoading(false));
+      .catch(() => {
+        if (cancelled) return;
+        setLoadFailed(true);
+        setLoading(false);
+      });
     return () => {
       cancelled = true;
     };
@@ -1404,9 +1428,9 @@ function QualificationsForm({
         </div>
       )}
 
-      {error && (
+      {(error || loadFailed) && (
         <p className="text-xs text-[color:var(--neg)] bg-rose-500/10 border border-rose-500/30 rounded-md px-3 py-2">
-          {error}
+          {loadFailed ? 'Failed to load current rules. Saving is disabled to prevent data loss.' : error}
         </p>
       )}
 
@@ -1421,7 +1445,7 @@ function QualificationsForm({
         <button
           type="button"
           onClick={handleSave}
-          disabled={saving}
+          disabled={saving || loadFailed}
           className="flex-1 px-3 py-2.5 rounded-md team-bg text-sm text-white font-semibold disabled:opacity-50"
         >
           {saving ? 'Saving…' : 'Save'}

@@ -110,7 +110,7 @@ export function MonthlySummarySheet({ open, matches, seasonName, onClose, onSele
                     <div className="kpi"><div className="v">{data.goalsFor}</div><div className="l">GF</div></div>
                     <div className="kpi"><div className="v neg">{data.goalsAgainst}</div><div className="l">GA</div></div>
                     <div className="kpi"><div className="v pos">{data.cleanSheets}</div><div className="l">Clean</div></div>
-                    <div className="kpi"><div className="v blue">{data.avgPoss}%</div><div className="l">Poss</div></div>
+                    {data.avgPoss != null && <div className="kpi"><div className="v blue">{data.avgPoss}%</div><div className="l">Poss</div></div>}
                   </div>
                 </div>
 
@@ -231,7 +231,12 @@ function summarise(matches: MonthlyMatch[], ym: string) {
     goalsFor: sum((m) => m.goals_for),
     goalsAgainst: sum((m) => m.goals_against),
     cleanSheets: ms.filter((m) => m.goals_against === 0).length,
-    avgPoss: (sum((m) => m.possession ?? 0) / len).toFixed(1),
+    avgPoss: (() => {
+      const withPoss = ms.filter((m) => m.possession != null);
+      return withPoss.length > 0
+        ? (withPoss.reduce((s, m) => s + m.possession!, 0) / withPoss.length).toFixed(1)
+        : null;
+    })(),
     topScorer: topScorer ? { name: topScorer[0], goals: topScorer[1].goals } : null,
     topAssister: topAssister ? { name: topAssister[0], assists: topAssister[1].assists } : null,
     potm,
