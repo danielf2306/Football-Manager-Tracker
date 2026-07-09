@@ -135,7 +135,9 @@ function readBall(): Ball {
 /** Card opacity, clamped to a sensible floor so cards never vanish entirely. */
 function readCardOp(): number {
   try {
-    const n = Number(localStorage.getItem(CARDOP_KEY));
+    const raw = localStorage.getItem(CARDOP_KEY);
+    if (raw === null) return PREFERENCE_DEFAULTS.cardOp;
+    const n = Number(raw);
     if (Number.isFinite(n)) return Math.min(100, Math.max(15, Math.round(n)));
   } catch {
     /* ignore */

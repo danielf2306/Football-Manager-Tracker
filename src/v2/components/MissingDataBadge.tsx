@@ -102,10 +102,10 @@ export function MissingDataBadge({
           <div
             role="dialog"
             aria-label="Players missing data"
-            className="absolute right-0 mt-2 z-50 w-80 max-w-[92vw] max-h-[70vh] overflow-hidden rounded-2xl bg-[#12121c] border border-rose-500/30 shadow-2xl shadow-black/60"
+            className="absolute right-0 mt-2 z-50 w-80 max-w-[92vw] max-h-[70vh] overflow-hidden rounded-2xl bg-[color:var(--surface)] border border-rose-500/30 shadow-2xl shadow-black/60"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-4 py-3 border-b border-[#1f2030] flex items-center justify-between">
+            <div className="px-4 py-3 border-b border-[color:var(--line-soft)] flex items-center justify-between">
               <p className="text-sm font-bold text-rose-300">
                 Missing data · {active.length}
               </p>
@@ -118,7 +118,7 @@ export function MissingDataBadge({
                 ✕
               </button>
             </div>
-            <ul className="overflow-y-auto max-h-[60vh] divide-y divide-[#1f2030]">
+            <ul className="overflow-y-auto max-h-[60vh] divide-y divide-[color:var(--line-soft)]">
               {ordered.map((p) => (
                 <li
                   key={p.id ?? p.name}
@@ -136,7 +136,7 @@ export function MissingDataBadge({
                       });
                       setOpen(false);
                     }}
-                    className="min-w-0 flex-1 flex flex-col gap-1 text-left rounded-md -mx-1 px-1 py-0.5 hover:bg-[#1a1a26]"
+                    className="min-w-0 flex-1 flex flex-col gap-1 text-left rounded-md -mx-1 px-1 py-0.5 hover:bg-[color:var(--surface-2)]"
                   >
                     {/* Name + stats on their own row so the full surname is
                        always visible — previous layout put the missing-data

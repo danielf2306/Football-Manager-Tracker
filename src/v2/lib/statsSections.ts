@@ -104,8 +104,10 @@ export function recordOf(rows: SMatch[]): Record {
  *  relative order at the end, matching how the season list is presented. */
 export function chronological<T extends { match_date?: string | null }>(matches: T[]): T[] {
   return [...matches].sort((a, b) => {
-    const ta = a.match_date ? Date.parse(a.match_date) : Infinity;
-    const tb = b.match_date ? Date.parse(b.match_date) : Infinity;
+    const rawA = a.match_date ? Date.parse(a.match_date) : NaN;
+    const rawB = b.match_date ? Date.parse(b.match_date) : NaN;
+    const ta = Number.isFinite(rawA) ? rawA : Infinity;
+    const tb = Number.isFinite(rawB) ? rawB : Infinity;
     if (ta !== tb) return ta - tb;
     return 0;
   });
@@ -132,7 +134,7 @@ export function seasonVerdict(matches: SMatch[], pos?: number | null): Verdict {
 export type HeadlineMetric = { key: string; label: string; value: string; accent: boolean };
 
 function num(v: string | number | null | undefined): number {
-  if (typeof v === 'number') return v;
+  if (typeof v === 'number') return Number.isFinite(v) ? v : 0;
   const n = parseFloat(String(v ?? ''));
   return Number.isFinite(n) ? n : 0;
 }

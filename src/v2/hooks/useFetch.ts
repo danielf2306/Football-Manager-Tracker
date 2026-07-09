@@ -163,11 +163,11 @@ function fetchAndCache<T>(url: string): Promise<T> {
     .then(async (r) => {
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
       const json = (await r.json()) as T;
-      cache.set(url, json);
+      if (inflight.get(url) === p) cache.set(url, json);
       return json;
     })
     .finally(() => {
-      inflight.delete(url);
+      if (inflight.get(url) === p) inflight.delete(url);
     });
   inflight.set(url, p);
   return p;

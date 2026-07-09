@@ -99,7 +99,7 @@ export type RankRow = { name: React.ReactNode; value: number; sub?: React.ReactN
 
 /** Ranked list with bar fills. A row becomes tappable when `onRowClick` is set. */
 export function RankBars({ rows, unit = '', color = 'var(--accent)', max, onRowClick }: { rows: RankRow[]; unit?: string; color?: string; max?: number; onRowClick?: (index: number) => void }) {
-  const mx = max || Math.max(...rows.map((r) => r.value), 1);
+  const mx = Math.max(max ?? Math.max(...rows.map((r) => r.value), 1), 1);
   return (
     <div className="rank">
       {rows.map((r, i) => {

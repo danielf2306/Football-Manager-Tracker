@@ -43,7 +43,7 @@ function CardA({
       onClick={onSelect}
       onMouseEnter={onPrefetch}
       onFocus={onPrefetch}
-      onKeyDown={onSelect ? (e) => (e.key === 'Enter' ? onSelect() : undefined) : undefined}
+      onKeyDown={onSelect ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onSelect(); } } : undefined}
       className={'relative overflow-hidden flex items-center rounded-2xl border ' + (onSelect ? 'fmx-press cursor-pointer touch-manipulation' : '')}
       style={{ gap: 10, padding: '11px 12px 11px 13px', background: 'var(--surface)', borderColor: 'var(--line-soft)' }}
     >

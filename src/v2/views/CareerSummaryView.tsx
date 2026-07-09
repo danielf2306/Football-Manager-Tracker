@@ -290,13 +290,13 @@ function oppColor(name: string): string {
   return `hsl(${h} ${s} 55%)`;
 }
 
-/** Compact money formatter for transfer figures (e.g. 12_500_000 → "£12.5M"). */
+/** Compact money formatter for transfer figures (e.g. 12_500_000 → "€12.5M"). */
 function fmtMoney(n: number): string {
   const sign = n < 0 ? '-' : '';
   const v = Math.abs(n);
-  if (v >= 1_000_000) return `${sign}£${(v / 1_000_000).toFixed(v >= 10_000_000 ? 0 : 1)}M`;
-  if (v >= 1_000) return `${sign}£${Math.round(v / 1_000)}K`;
-  return `${sign}£${v}`;
+  if (v >= 1_000_000) return `${sign}€${(v / 1_000_000).toFixed(v >= 10_000_000 ? 0 : 1)}M`;
+  if (v >= 1_000) return `${sign}€${Math.round(v / 1_000)}K`;
+  return `${sign}€${v}`;
 }
 
 export function CareerSummaryView({
@@ -1867,7 +1867,7 @@ function RivalsSection({
                 <div className="truncate" style={{ fontWeight: 700, fontSize: 12.5 }}>{r.opponent}</div>
                 <div style={{ marginTop: 5 }}><WDLBar w={r.wins} d={r.draws} l={r.losses} height={5} /></div>
               </div>
-              <span className="exp fmx-num" style={{ fontWeight: 800, fontSize: 13.5, color: 'var(--accent)' }}>{r.win_rate}%</span>
+              <span className="exp fmx-num" style={{ fontWeight: 800, fontSize: 13.5, color: 'var(--accent)' }}>{r.win_rate.toFixed(0)}%</span>
             </>
           );
           const style: React.CSSProperties = {

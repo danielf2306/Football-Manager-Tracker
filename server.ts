@@ -434,6 +434,7 @@ app.delete('/api/saves/:saveId', async (req, res) => {
         await tx.run('UPDATE saves SET current_tenure_id = NULL WHERE id = ?', saveId);
         await tx.run(`DELETE FROM tenures WHERE id IN (${tenureIds.map(() => '?').join(',')})`, ...tenureIds);
       }
+      await tx.run('DELETE FROM player_transfers WHERE save_id = ?', saveId);
       await tx.run('DELETE FROM saves WHERE id = ?', saveId);
     });
     res.json({ success: true });
@@ -1575,41 +1576,37 @@ app.get('/api/saves/:saveId/career-records', async (req, res) => {
           SELECT mps.match_id, mps.player_id, mps.goals, p.name
           FROM match_player_stats mps
           JOIN players p ON p.id = mps.player_id
-          WHERE mps.match_id IN (${ph}) AND mps.goals > 0
+          WHERE mps.match_id IN (${ph})
         `, ...matchIds) as any[];
-        const scorerByMatch = new Map<number, Map<number, { name: string; goals: number }>>();
+        const statsByMatch = new Map<number, Map<number, { name: string; goals: number }>>();
         for (const r of mps) {
-          const inner = scorerByMatch.get(r.match_id) ?? new Map();
+          const inner = statsByMatch.get(r.match_id) ?? new Map();
           inner.set(r.player_id, { name: r.name, goals: Number(r.goals) || 0 });
-          scorerByMatch.set(r.match_id, inner);
+          statsByMatch.set(r.match_id, inner);
         }
         // For each player, walk the chronological match list and track the
-        // longest run of matches with at least one goal.
+        // longest run of matches with at least one goal. Players who didn't
+        // appear in a match carry their streak forward (skip); players who
+        // played but scored 0 reset it.
         type Run = { matches: number; goals: number };
         const playerRuns = new Map<number, { name: string; best: Run; curr: Run }>();
         for (const m of matches) {
-          const scorers = scorerByMatch.get(m.id);
-          // Players who scored in this match — extend their current run.
-          // Players who didn't score — reset their current run.
-          const playersThisMatch = new Set<number>();
-          if (scorers) {
-            for (const [pid, info] of scorers.entries()) {
-              playersThisMatch.add(pid);
-              const slot = playerRuns.get(pid) ?? {
-                name: info.name,
-                best: { matches: 0, goals: 0 },
-                curr: { matches: 0, goals: 0 },
-              };
+          const appearances = statsByMatch.get(m.id);
+          if (!appearances) continue;
+          for (const [pid, info] of appearances.entries()) {
+            const slot = playerRuns.get(pid) ?? {
+              name: info.name,
+              best: { matches: 0, goals: 0 },
+              curr: { matches: 0, goals: 0 },
+            };
+            if (info.goals > 0) {
               slot.curr.matches += 1;
               slot.curr.goals += info.goals;
               if (slot.curr.matches > slot.best.matches) slot.best = { ...slot.curr };
-              playerRuns.set(pid, slot);
-            }
-          }
-          for (const [pid, slot] of playerRuns.entries()) {
-            if (!playersThisMatch.has(pid)) {
+            } else {
               slot.curr = { matches: 0, goals: 0 };
             }
+            playerRuns.set(pid, slot);
           }
         }
         for (const [, slot] of playerRuns.entries()) {
@@ -5856,6 +5853,7 @@ app.post('/api/upload-stats', async (req, res) => {
     return res.status(413).json({ error: 'Text input is too long' });
   }
 
+  try {
   // Get the season's team name for better Claude prompting
   const season = await db.get('SELECT * FROM seasons WHERE id = ?', seasonId) as any;
   const teamName = season?.team_name || 'the managed team';
@@ -5864,8 +5862,6 @@ app.post('/api/upload-stats', async (req, res) => {
   // "Ligat Ha'Al" so a save in EFL Championship (or anywhere else) lands
   // matches in the right bucket.
   const seasonLeagueComp: string = season?.league_name || 'Unknown';
-
-  try {
     const contentParts: Anthropic.MessageParam['content'] = [];
 
     // Get existing player names from DB for this season to help Claude identify the right team
