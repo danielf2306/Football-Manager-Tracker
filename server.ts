@@ -879,8 +879,8 @@ app.post('/api/saves/import', async (req, res) => {
 
       // Create tenures, preserving current_tenure_id logic
       for (const t of (data.tenures || [])) {
-        const tRes = await tx.run('INSERT INTO tenures (save_id, team_name, team_color, started_at) VALUES (?, ?, ?, ?)',
-          newSaveId, t.team_name, t.team_color || null, t.started_at || new Date().toISOString());
+        const tRes = await tx.run('INSERT INTO tenures (save_id, team_name, team_color, team_color_2, started_at) VALUES (?, ?, ?, ?, ?)',
+          newSaveId, t.team_name, t.team_color || null, t.team_color_2 || null, t.started_at || new Date().toISOString());
         tenureIdMap[t.id] = tRes.lastInsertRowid;
       }
       // Set current_tenure_id to the last (most recent) tenure
@@ -933,11 +933,11 @@ app.post('/api/saves/import', async (req, res) => {
 
       // Batch helper — builds multi-row INSERT for tables that don't need returned IDs
       const BATCH = 50;
-      const batchInsert = async (rows: any[][], sql: string, colCount: number) => {
+      const batchInsert = async (rows: any[][], sql: string, colCount: number, suffix = '') => {
         for (let i = 0; i < rows.length; i += BATCH) {
           const batch = rows.slice(i, i + BATCH);
           const ph = batch.map((_, bi) => `(${Array.from({ length: colCount }, (_, ci) => '?').join(',')})`).join(',');
-          await tx.run(`${sql} VALUES ${ph}`, ...batch.flat());
+          await tx.run(`${sql} VALUES ${ph}${suffix}`, ...batch.flat());
         }
       };
 
@@ -965,7 +965,9 @@ app.post('/api/saves/import', async (req, res) => {
       const scRows = (data.season_competitions || [])
         .map((c: any) => { const nId = seasonIdMap[c.season_id]; return nId ? [nId, c.competition] : null; })
         .filter(Boolean) as any[][];
-      await batchInsert(scRows, 'INSERT OR IGNORE INTO season_competitions (season_id, competition)', 2);
+      await batchInsert(scRows, db.isPg
+        ? 'INSERT INTO season_competitions (season_id, competition)'
+        : 'INSERT OR IGNORE INTO season_competitions (season_id, competition)', 2, db.isPg ? ' ON CONFLICT (season_id, competition) DO NOTHING' : '');
 
       // season_trophies — batched
       const stRows = (data.season_trophies || [])
@@ -4344,7 +4346,9 @@ app.post('/api/players/:name/mute-alerts', async (req, res) => {
   const playerName = decodeURIComponent(req.params.name);
   const muted = req.body && req.body.muted ? 1 : 0;
   try {
-    await db.run('INSERT OR IGNORE INTO players (name) VALUES (?)', playerName);
+    await db.run(db.isPg
+      ? 'INSERT INTO players (name) VALUES (?) ON CONFLICT (name) DO NOTHING'
+      : 'INSERT OR IGNORE INTO players (name) VALUES (?)', playerName);
     await db.run('UPDATE players SET alerts_muted = ? WHERE name = ?', muted, playerName);
     res.json({ success: true, muted: muted === 1 });
   } catch (err: any) {
@@ -4654,8 +4658,8 @@ app.get('/api/seasons/:id/stats', async (req, res) => {
     goalsAgainst += m.goals_against;
     totalOwnGoals += (m.own_goals || 0);
 
-    // Only include matches with advanced stats in average calculations
-    if (m.has_advanced_stats && m.has_advanced_stats !== 0) {
+    const hasAdv = m.has_advanced_stats != null ? m.has_advanced_stats !== 0 : (m.possession > 0 || m.xg > 0 || m.total_shots > 0);
+    if (hasAdv) {
       advancedMatchCount++;
 
       // For fouls and offsides: always count (even when 0)
@@ -5656,7 +5660,7 @@ app.post('/api/seasons/:seasonId/import-csv', async (req, res) => {
         if (!opponent) { skipped++; continue; }
         const competition = normalizeCompetition(str(get('competition')) ?? '');
         const venueRaw = (get('venue') ?? '').trim().toLowerCase();
-        const venue = venueRaw === 'away' ? 'away' : 'home';
+        const venue = venueRaw === 'away' ? 'away' : venueRaw === 'neutral' ? 'neutral' : 'home';
         await tx.run(
           `INSERT INTO matches (season_id, created_at, opponent, competition, venue, stadium,
             goals_for, goals_against, possession, xg, oppda, shot_conversion,
@@ -6805,7 +6809,9 @@ app.post('/api/upload-stats', async (req, res) => {
     if (allPlayerNames.size > 0) {
       await db.transaction(async (tx) => {
         for (const name of allPlayerNames) {
-          await tx.run('INSERT OR IGNORE INTO players (name) VALUES (?)', name);
+          await tx.run(db.isPg
+            ? 'INSERT INTO players (name) VALUES (?) ON CONFLICT (name) DO NOTHING'
+            : 'INSERT OR IGNORE INTO players (name) VALUES (?)', name);
         }
       });
       // Fetch all player IDs in one query
@@ -6953,10 +6959,12 @@ app.post('/api/upload-stats', async (req, res) => {
             // Ensure scorer/assister has a match_player_stats row (in case they had rating=0)
             for (const pid of [playerId, assistPlayerId]) {
               if (pid && !insertedPlayerStatIds.has(pid)) {
-                await tx.run(`
-                  INSERT OR IGNORE INTO match_player_stats (match_id, player_id, goals, assists, rating, yellow_cards, red_cards)
-                  VALUES (?, ?, 0, 0, 0, 0, 0)
-                `, matchId, pid);
+                await tx.run(db.isPg
+                  ? `INSERT INTO match_player_stats (match_id, player_id, goals, assists, rating, yellow_cards, red_cards)
+                     VALUES (?, ?, 0, 0, 0, 0, 0) ON CONFLICT DO NOTHING`
+                  : `INSERT OR IGNORE INTO match_player_stats (match_id, player_id, goals, assists, rating, yellow_cards, red_cards)
+                     VALUES (?, ?, 0, 0, 0, 0, 0)`,
+                  matchId, pid);
                 insertedPlayerStatIds.add(pid);
               }
             }
@@ -7669,7 +7677,9 @@ app.post('/api/team-qualifications', async (req, res) => {
       return res.status(400).json({ error: 'season_id, team_name and competition are required' });
     }
     await db.run(
-      'INSERT OR IGNORE INTO team_season_qualifications (season_id, team_name, competition) VALUES (?, ?, ?)',
+      db.isPg
+        ? 'INSERT INTO team_season_qualifications (season_id, team_name, competition) VALUES (?, ?, ?) ON CONFLICT (season_id, team_name, competition) DO NOTHING'
+        : 'INSERT OR IGNORE INTO team_season_qualifications (season_id, team_name, competition) VALUES (?, ?, ?)',
       Number(season_id), String(team_name), String(competition)
     );
     res.json({ success: true });
@@ -9697,7 +9707,9 @@ app.post('/api/stadiums', async (req, res) => {
   try {
     const { name, city, country, capacity, team_name } = req.body;
     if (!name) return res.status(400).json({ error: 'name is required' });
-    await db.run('INSERT OR IGNORE INTO stadiums (name, city, country, capacity, team_name) VALUES (?, ?, ?, ?, ?)',
+    await db.run(db.isPg
+      ? 'INSERT INTO stadiums (name, city, country, capacity, team_name) VALUES (?, ?, ?, ?, ?) ON CONFLICT (name, city) DO NOTHING'
+      : 'INSERT OR IGNORE INTO stadiums (name, city, country, capacity, team_name) VALUES (?, ?, ?, ?, ?)',
       name, city || null, country || null, capacity || null, team_name || null);
     res.json({ success: true });
   } catch (error: any) { res.status(500).json({ error: error.message }); }
@@ -9933,7 +9945,9 @@ app.post('/api/matches/:id/players', async (req, res) => {
     if (!finalPlayerId && name) {
       // Create new player or get existing
       try {
-        await db.run('INSERT OR IGNORE INTO players (name) VALUES (?)', name.trim());
+        await db.run(db.isPg
+          ? 'INSERT INTO players (name) VALUES (?) ON CONFLICT (name) DO NOTHING'
+          : 'INSERT OR IGNORE INTO players (name) VALUES (?)', name.trim());
       } catch (insertErr: any) {
         console.error('Player INSERT error:', insertErr.message);
       }
@@ -10066,7 +10080,9 @@ app.post('/api/import', async (req, res) => {
       // Insert season_competitions (deduplicate after normalization)
       if (data.season_competitions?.length) {
         for (const c of data.season_competitions) {
-          await tx.run('INSERT OR IGNORE INTO season_competitions (id, season_id, competition) VALUES (?, ?, ?)',
+          await tx.run(db.isPg
+            ? 'INSERT INTO season_competitions (id, season_id, competition) VALUES (?, ?, ?) ON CONFLICT (season_id, competition) DO NOTHING'
+            : 'INSERT OR IGNORE INTO season_competitions (id, season_id, competition) VALUES (?, ?, ?)',
             c.id, c.season_id, normalizeCompetition(c.competition));
         }
       }
@@ -10074,7 +10090,9 @@ app.post('/api/import', async (req, res) => {
       // Insert season_trophies (deduplicate after normalization)
       if (data.season_trophies?.length) {
         for (const t of data.season_trophies) {
-          await tx.run('INSERT OR IGNORE INTO season_trophies (id, season_id, competition, result, details) VALUES (?, ?, ?, ?, ?)',
+          await tx.run(db.isPg
+            ? 'INSERT INTO season_trophies (id, season_id, competition, result, details) VALUES (?, ?, ?, ?, ?) ON CONFLICT (id) DO NOTHING'
+            : 'INSERT OR IGNORE INTO season_trophies (id, season_id, competition, result, details) VALUES (?, ?, ?, ?, ?)',
             t.id, t.season_id, normalizeCompetition(t.competition), t.result, t.details || null);
         }
       }
