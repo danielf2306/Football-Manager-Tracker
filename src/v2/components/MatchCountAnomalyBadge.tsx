@@ -57,10 +57,10 @@ export function MatchCountAnomalyBadge() {
           <div
             role="dialog"
             aria-label="Match-count anomalies"
-            className="absolute right-0 mt-2 z-50 w-80 max-w-[92vw] max-h-[70vh] overflow-hidden rounded-2xl bg-[#12121c] border border-amber-500/30 shadow-2xl shadow-black/60"
+            className="absolute right-0 mt-2 z-50 w-80 max-w-[92vw] max-h-[70vh] overflow-hidden rounded-2xl bg-[var(--surface)] border border-amber-500/30 shadow-2xl shadow-black/60"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-4 py-3 border-b border-[#1f2030] flex items-center justify-between">
+            <div className="px-4 py-3 border-b border-[color:var(--line)] flex items-center justify-between">
               <p className="text-sm font-bold text-amber-300">
                 Match-count anomalies · {anomalies.length}
               </p>
@@ -73,7 +73,7 @@ export function MatchCountAnomalyBadge() {
                 ✕
               </button>
             </div>
-            <ul className="overflow-y-auto max-h-[60vh] divide-y divide-[#1f2030]">
+            <ul className="overflow-y-auto max-h-[60vh] divide-y divide-[color:var(--line)]">
               {anomalies.map((a, i) => (
                 <li
                   key={`${a.season_id}-${a.competition}-${i}`}
@@ -96,7 +96,7 @@ export function MatchCountAnomalyBadge() {
                 </li>
               ))}
             </ul>
-            <div className="px-4 py-2 border-t border-[#1f2030] text-[10px] text-[color:var(--ink-3)]">
+            <div className="px-4 py-2 border-t border-[color:var(--line)] text-[10px] text-[color:var(--ink-3)]">
               Delete the extra match from the Matches tab to clear the alert.
             </div>
           </div>

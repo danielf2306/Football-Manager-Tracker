@@ -123,7 +123,7 @@ export function downloadSeasonCard(data: SeasonCardData): boolean {
     link.download = `${(data.seasonName || 'season').replace(/[^\w-]+/g, '_')}_stats_card.png`;
     link.href = url;
     link.click();
-    URL.revokeObjectURL(url);
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
   }, 'image/png');
   return true;
 }

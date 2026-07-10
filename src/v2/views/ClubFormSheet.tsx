@@ -142,6 +142,7 @@ export function ClubFormSheet(props: ClubFormSheetProps) {
       }
     } catch (e: any) {
       setError(e.message || 'Failed to save');
+    } finally {
       setSaving(false);
     }
   };

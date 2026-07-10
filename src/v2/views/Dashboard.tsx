@@ -293,14 +293,8 @@ export function Dashboard({
   // here would double-pad. The legacy non-chromeless mount still gets the
   // wrapper for backwards compat (no current caller, but the prop is
   // documented as type-safe for future standalone use).
-  const Wrapper: React.FC<{ children: React.ReactNode }> = chromeless
-    ? ({ children }) => <>{children}</>
-    : ({ children }) => (
-        <div className="max-w-6xl mx-auto fmx-gutter py-4 md:py-6">{children}</div>
-      );
-
-  return (
-    <Wrapper>
+  const content = (
+    <>
       {!activeSave ? (
         <KpiTile>
           <EmptyState
@@ -360,7 +354,11 @@ export function Dashboard({
           <TopScorersSection players={stats?.playerStats ?? []} shirtByName={shirtByName} />
         </>
       )}
-    </Wrapper>
+    </>
+  );
+
+  return chromeless ? content : (
+    <div className="max-w-6xl mx-auto fmx-gutter py-4 md:py-6">{content}</div>
   );
 }
 
