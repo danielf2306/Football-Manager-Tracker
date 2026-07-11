@@ -293,14 +293,8 @@ export function Dashboard({
   // here would double-pad. The legacy non-chromeless mount still gets the
   // wrapper for backwards compat (no current caller, but the prop is
   // documented as type-safe for future standalone use).
-  const Wrapper: React.FC<{ children: React.ReactNode }> = chromeless
-    ? ({ children }) => <>{children}</>
-    : ({ children }) => (
-        <div className="max-w-6xl mx-auto fmx-gutter py-4 md:py-6">{children}</div>
-      );
-
-  return (
-    <Wrapper>
+  return chromeless ? (
+    <>
       {!activeSave ? (
         <KpiTile>
           <EmptyState
@@ -360,7 +354,69 @@ export function Dashboard({
           <TopScorersSection players={stats?.playerStats ?? []} shirtByName={shirtByName} />
         </>
       )}
-    </Wrapper>
+    </>
+  ) : (
+    <div className="max-w-6xl mx-auto fmx-gutter py-4 md:py-6">
+      {!activeSave ? (
+        <KpiTile>
+          <EmptyState
+            icon={<span>📁</span>}
+            title="Pick a save"
+            description="Choose one of your FM saves to see its season summary."
+          />
+        </KpiTile>
+      ) : statsLoading && !stats ? (
+        <DashboardSkeleton />
+      ) : sortedMatches.length === 0 ? (
+        <KpiTile>
+          <EmptyState
+            icon={<span>⚽</span>}
+            title="No matches yet"
+            description="Upload a Football Manager screenshot in the legacy app to see this season come to life."
+          />
+        </KpiTile>
+      ) : (
+        <>
+          {lastMatch && (
+            <LastMatchBroadcast
+              match={lastMatch}
+              clubName={activeSave.team_name}
+              onClick={onSelectMatch ? () => onSelectMatch(lastMatch.id) : undefined}
+            />
+          )}
+
+          {stats?.seasonTrophies && stats.seasonTrophies.length > 0 && (
+            <TrophiesStrip trophies={stats.seasonTrophies} />
+          )}
+
+          <LeaguePulse
+            standing={standing}
+            displayPoints={displayPoints}
+            winRate={winRate}
+            played={agg.played}
+            ladder={ladder}
+          />
+
+          <StatBoard agg={agg} displayPoints={displayPoints} />
+
+          <LeagueTableSection
+            snapshots={snapshots}
+            teamName={activeSave?.team_name ?? null}
+            leagueName={leagueName}
+            qualOverrides={leagueQualOverrides}
+            userForm={userForm}
+            onSelectTeam={onSelectTeam}
+            onUploadSnapshot={onUploadLeagueTable}
+            onEditEntry={onEditLeagueEntry}
+            onDeleteSnapshot={onDeleteLeagueSnapshot}
+          />
+
+          <StreaksStrip streaks={stats?.streaks} />
+
+          <TopScorersSection players={stats?.playerStats ?? []} shirtByName={shirtByName} />
+        </>
+      )}
+    </div>
   );
 }
 

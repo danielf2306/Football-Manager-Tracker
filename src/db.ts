@@ -31,6 +31,7 @@ const INDEXES = `
   CREATE INDEX IF NOT EXISTS idx_player_transfers_save ON player_transfers(save_id);
   CREATE INDEX IF NOT EXISTS idx_season_comps_season ON season_competitions(season_id);
   CREATE INDEX IF NOT EXISTS idx_league_snapshots_season ON league_table_snapshots(season_id);
+  CREATE INDEX IF NOT EXISTS idx_league_entries_snapshot ON league_table_entries(snapshot_id);
 `;
 
 // ─── PostgreSQL Schema (all columns included from the start) ────────────────
@@ -186,6 +187,7 @@ const PG_SCHEMA = `
     info_marker TEXT,
     points_deduction INTEGER NOT NULL DEFAULT 0,
     deduction_reason TEXT,
+    is_user_team INTEGER DEFAULT 0,
     FOREIGN KEY (snapshot_id) REFERENCES league_table_snapshots (id) ON DELETE CASCADE
   );
 
@@ -434,6 +436,7 @@ const SQLITE_MIGRATIONS = [
   { sql: 'ALTER TABLE stadiums ADD COLUMN rw_notes TEXT', label: 'rw_notes' },
   { sql: 'ALTER TABLE tenures ADD COLUMN team_color_2 TEXT', label: 'tenure_team_color_2' },
   { sql: 'ALTER TABLE seasons ADD COLUMN team_color_2 TEXT', label: 'season_team_color_2' },
+  { sql: 'ALTER TABLE league_table_entries ADD COLUMN is_user_team INTEGER DEFAULT 0', label: 'lte_is_user_team' },
 ];
 
 // Hall of Fame table creation (separate because it's a full CREATE TABLE, not ALTER)
@@ -480,6 +483,7 @@ const LEAGUE_TABLE_SCHEMA = `
     info_marker TEXT,
     points_deduction INTEGER NOT NULL DEFAULT 0,
     deduction_reason TEXT,
+    is_user_team INTEGER DEFAULT 0,
     FOREIGN KEY (snapshot_id) REFERENCES league_table_snapshots (id) ON DELETE CASCADE
   );
 
@@ -1759,6 +1763,7 @@ export async function initPgDb(): Promise<Db> {
     'ALTER TABLE players ADD COLUMN IF NOT EXISTS alerts_muted INTEGER DEFAULT 0',
     'ALTER TABLE tenures ADD COLUMN IF NOT EXISTS team_color_2 TEXT',
     'ALTER TABLE seasons ADD COLUMN IF NOT EXISTS team_color_2 TEXT',
+    'ALTER TABLE league_table_entries ADD COLUMN IF NOT EXISTS is_user_team INTEGER DEFAULT 0',
   ]) {
     try { await db.run(stmt); } catch (e: any) {
       if (!e.message?.includes('already exists')) console.warn('[db] PG migration warning:', e.message);
