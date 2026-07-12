@@ -2393,7 +2393,7 @@ function StrengthOfScheduleSection({ matches, snapshots, teamName }: { matches: 
 /* ─── Rolling form (new) ──────────────────────────────────────────────── */
 
 function RollingFormSection({ matches }: { matches: MatchForRivals[] }) {
-  const dated = matches.filter((m) => m.match_date);
+  const dated = matches.filter((m) => m.match_date).sort((a, b) => (a.match_date ?? '').localeCompare(b.match_date ?? ''));
   if (dated.length < 5) return null;
   const win = 5;
   const series: number[] = [];
@@ -2476,7 +2476,7 @@ function RedCardImpactSection({ matches }: { matches: RichMatch[] }) {
 /* ─── Season streaks (new) ────────────────────────────────────────────── */
 
 function SeasonStreaksSection({ matches }: { matches: MatchForRivals[] }) {
-  const seq = matches;
+  const seq = [...matches].sort((a, b) => (a.match_date ?? '').localeCompare(b.match_date ?? ''));
   if (seq.length === 0) return null;
   const longest = (pred: (m: MatchForRivals) => boolean) => {
     let best = 0, cur = 0;

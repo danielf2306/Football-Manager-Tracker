@@ -5656,7 +5656,7 @@ app.post('/api/seasons/:seasonId/import-csv', async (req, res) => {
         if (!opponent) { skipped++; continue; }
         const competition = normalizeCompetition(str(get('competition')) ?? '');
         const venueRaw = (get('venue') ?? '').trim().toLowerCase();
-        const venue = venueRaw === 'away' ? 'away' : 'home';
+        const venue = venueRaw === 'away' ? 'away' : venueRaw === 'neutral' ? 'neutral' : 'home';
         await tx.run(
           `INSERT INTO matches (season_id, created_at, opponent, competition, venue, stadium,
             goals_for, goals_against, possession, xg, oppda, shot_conversion,
@@ -6983,7 +6983,10 @@ app.post('/api/upload-stats', async (req, res) => {
     const APP_MILESTONES = [1, 25, 50, 100, 150, 200, 250, 300, 400, 500];
     const CS_MILESTONES = [1, 10, 25, 50, 75, 100, 150, 200];
     try {
-      const seasonIds = await db.all('SELECT id FROM seasons WHERE team_name = ?', season?.team_name) as any[];
+      const seasonIds = await db.all(
+        `SELECT s.id FROM seasons s JOIN tenures t ON s.tenure_id = t.id WHERE t.save_id = (SELECT t2.save_id FROM tenures t2 WHERE t2.id = (SELECT tenure_id FROM seasons WHERE id = ?))`,
+        seasonId
+      ) as any[];
       if (seasonIds.length > 0) {
         const ph = seasonIds.map(() => '?').join(',');
         const sIds = seasonIds.map((s: any) => s.id);

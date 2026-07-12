@@ -1538,7 +1538,8 @@ async function initSqliteDb(): Promise<Db> {
     for (const col of columns) {
       if (!existingNames.has(col)) {
         console.warn(`[db] Missing column "${col}" in table "${table}" — attempting re-migration`);
-        const migration = SQLITE_MIGRATIONS.find(m => m.label === col);
+        const migration = SQLITE_MIGRATIONS.find(m => m.label === col && m.sql.includes(table))
+          || SQLITE_MIGRATIONS.find(m => m.sql.includes(table) && m.sql.includes(`ADD COLUMN ${col} `));
         if (migration) {
           try {
             sqliteDb.prepare(migration.sql).run();
@@ -1969,12 +1970,15 @@ async function runDataMigrations(db: Db): Promise<void> {
       await db.run('UPDATE matches SET competition = ? WHERE competition = ?', to, from);
     } catch (e: any) { /* ignore */ }
     try {
-      // For SQLite: UPDATE OR IGNORE; for PG: wrapper handles conversion
       await db.run('UPDATE OR IGNORE season_competitions SET competition = ? WHERE competition = ?', to, from);
+    } catch (e: any) { /* ignore */ }
+    try {
       await db.run('DELETE FROM season_competitions WHERE competition = ?', from);
     } catch (e: any) { /* ignore */ }
     try {
       await db.run('UPDATE OR IGNORE season_trophies SET competition = ? WHERE competition = ?', to, from);
+    } catch (e: any) { /* ignore */ }
+    try {
       await db.run('DELETE FROM season_trophies WHERE competition = ?', from);
     } catch (e: any) { /* ignore */ }
     try {
@@ -1982,10 +1986,14 @@ async function runDataMigrations(db: Db): Promise<void> {
     } catch (e: any) { /* ignore */ }
     try {
       await db.run('UPDATE OR IGNORE season_league_qualifications SET competition = ? WHERE competition = ?', to, from);
+    } catch (e: any) { /* ignore */ }
+    try {
       await db.run('DELETE FROM season_league_qualifications WHERE competition = ?', from);
     } catch (e: any) { /* ignore */ }
     try {
       await db.run('UPDATE OR IGNORE team_season_qualifications SET competition = ? WHERE competition = ?', to, from);
+    } catch (e: any) { /* ignore */ }
+    try {
       await db.run('DELETE FROM team_season_qualifications WHERE competition = ?', from);
     } catch (e: any) { /* ignore */ }
   }
