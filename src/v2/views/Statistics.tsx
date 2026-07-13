@@ -3832,7 +3832,7 @@ function PlayerMilestonesSection({ players }: { players: PlayerForPosition[] }) 
   const items: PlayerMilestone[] = [];
   for (const p of players) {
     // Goals milestones
-    for (const target of [5, 10, 20, 30, 50]) {
+    for (const target of [50, 30, 20, 10, 5]) {
       if (p.goals >= target) {
         items.push({
           player: p.name,
@@ -3844,7 +3844,7 @@ function PlayerMilestonesSection({ players }: { players: PlayerForPosition[] }) 
       }
     }
     // Assists milestones
-    for (const target of [5, 10, 20]) {
+    for (const target of [20, 10, 5]) {
       if ((p.assists ?? 0) >= target) {
         items.push({
           player: p.name,

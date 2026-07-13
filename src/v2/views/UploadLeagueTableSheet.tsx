@@ -54,6 +54,7 @@ export function UploadLeagueTableSheet({
   const inputRef = React.useRef<HTMLInputElement>(null);
 
   // Reset every time the sheet closes so the next open is clean.
+  const prevOpen = React.useRef(false);
   React.useEffect(() => {
     if (!open) {
       setImage(null);
@@ -61,8 +62,12 @@ export function UploadLeagueTableSheet({
       setLabel('');
       setStage('idle');
       setError(null);
-    } else if (defaultMatchesPlayed != null) {
-      setMatchesPlayed(String(defaultMatchesPlayed));
+      prevOpen.current = false;
+    } else if (!prevOpen.current) {
+      prevOpen.current = true;
+      if (defaultMatchesPlayed != null) {
+        setMatchesPlayed(String(defaultMatchesPlayed));
+      }
     }
   }, [open, defaultMatchesPlayed]);
 
