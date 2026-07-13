@@ -999,9 +999,9 @@ app.post('/api/saves/import', async (req, res) => {
           const nSnapId = snapshotIdMap[entry.snapshot_id];
           if (!nSnapId) return null;
           return [nSnapId, entry.position, entry.team_name, entry.matches_played||0, entry.wins||0, entry.draws||0, entry.losses||0,
-            entry.goals_for||0, entry.goals_against||0, entry.goal_difference||0, entry.points||0, entry.info_marker||null, entry.is_user_team||0];
+            entry.goals_for||0, entry.goals_against||0, entry.goal_difference||0, entry.points||0, entry.info_marker||null, entry.points_deduction||0, entry.deduction_reason||null];
         }).filter(Boolean) as any[][];
-      await batchInsert(lteRows, 'INSERT INTO league_table_entries (snapshot_id, position, team_name, matches_played, wins, draws, losses, goals_for, goals_against, goal_difference, points, info_marker, is_user_team)', 13);
+      await batchInsert(lteRows, 'INSERT INTO league_table_entries (snapshot_id, position, team_name, matches_played, wins, draws, losses, goals_for, goals_against, goal_difference, points, info_marker, points_deduction, deduction_reason)', 14);
 
       // team_historical_placements — batched
       const thpRows = (data.team_historical_placements || [])
@@ -5796,14 +5796,16 @@ app.post('/api/matches/restore', async (req, res) => {
         } else {
           const cols = Object.keys(match).filter(c => ALLOWED_MATCH_COLS.has(c));
           const placeholders = cols.map(() => '?').join(', ');
-          await tx.run(`INSERT INTO matches (${cols.join(', ')}) VALUES (${placeholders})`, ...cols.map(c => match[c]));
+          const insertRes = await tx.run(`INSERT INTO matches (${cols.join(', ')}) VALUES (${placeholders})`, ...cols.map(c => match[c]));
+          if (!matchId) matchId = insertRes.lastInsertRowid as number;
         }
       } else {
         const placeholders = colsNoId.map(() => '?').join(', ');
-        await tx.run(`INSERT INTO matches (${colsNoId.join(', ')}) VALUES (${placeholders})`, ...colsNoId.map(c => match[c]));
+        const insertRes = await tx.run(`INSERT INTO matches (${colsNoId.join(', ')}) VALUES (${placeholders})`, ...colsNoId.map(c => match[c]));
+        matchId = insertRes.lastInsertRowid as number;
       }
 
-      const restoredId = matchId ?? (await tx.get('SELECT last_insert_rowid() as id') as any)?.id;
+      const restoredId = matchId;
 
       if (playerStats && playerStats.length > 0) {
         await tx.run('DELETE FROM match_player_stats WHERE match_id = ?', restoredId);
@@ -5858,7 +5860,10 @@ app.post('/api/upload-stats', async (req, res) => {
 
   // Get the season's team name for better Claude prompting
   const season = await db.get('SELECT * FROM seasons WHERE id = ?', seasonId) as any;
-  const teamName = season?.team_name || 'the managed team';
+  if (!season) {
+    return res.status(404).json({ error: 'Season not found' });
+  }
+  const teamName = season.team_name || 'the managed team';
   // Default for matches Claude couldn't tag with a competition — use the
   // season's stored league_name instead of the legacy hard-coded
   // "Ligat Ha'Al" so a save in EFL Championship (or anywhere else) lands

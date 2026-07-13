@@ -84,6 +84,12 @@ export function DriveImagePickerSheet({
     });
   };
 
+  const pollRef = React.useRef<number | null>(null);
+
+  React.useEffect(() => {
+    return () => { if (pollRef.current != null) window.clearInterval(pollRef.current); };
+  }, []);
+
   const handleConnect = async () => {
     try {
       const res = await fetch('/api/drive/auth/url');
@@ -97,10 +103,12 @@ export function DriveImagePickerSheet({
         showToast({ tone: 'error', message: 'Allow pop-ups to connect Drive' });
         return;
       }
+      if (pollRef.current != null) window.clearInterval(pollRef.current);
       const start = Date.now();
-      const iv = window.setInterval(() => {
+      pollRef.current = window.setInterval(() => {
         if (popup.closed || Date.now() - start > 120_000) {
-          window.clearInterval(iv);
+          window.clearInterval(pollRef.current!);
+          pollRef.current = null;
           void refetchStatus();
         }
       }, 1000);

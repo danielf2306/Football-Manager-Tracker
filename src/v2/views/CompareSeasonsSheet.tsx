@@ -65,8 +65,10 @@ export function CompareSeasonsSheet({
 }: CompareSeasonsSheetProps) {
   const [selectedIds, setSelectedIds] = React.useState<number[]>([]);
 
+  const prevOpen = React.useRef(false);
   React.useEffect(() => {
-    if (open) setSelectedIds(defaultSelectedId ? [defaultSelectedId] : []);
+    if (open && !prevOpen.current) setSelectedIds(defaultSelectedId ? [defaultSelectedId] : []);
+    prevOpen.current = open;
   }, [open, defaultSelectedId]);
 
   const url = selectedIds.length >= 2 ? `/api/seasons/compare?ids=${selectedIds.join(',')}` : null;
