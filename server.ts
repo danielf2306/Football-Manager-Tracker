@@ -5786,7 +5786,7 @@ app.post('/api/matches/restore', async (req, res) => {
 
   try {
     await db.transaction(async (tx) => {
-      const matchId = match.id;
+      let matchId = match.id;
       const colsNoId = Object.keys(match).filter(c => ALLOWED_MATCH_COLS.has(c) && c !== 'id');
       if (matchId != null) {
         const existing = await tx.get('SELECT id FROM matches WHERE id = ?', matchId) as any;
