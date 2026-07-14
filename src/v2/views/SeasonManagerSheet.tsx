@@ -1057,19 +1057,16 @@ const TROPHY_RESULTS: Array<{ value: string; label: string }> = [
   { value: 'other', label: 'Other' },
 ];
 
-// Knockout-only stages that don't apply to a league finish.
-const KNOCKOUT_ONLY_RESULTS = new Set([
-  'semi-final',
-  'quarter-final',
-  'round-of-16',
-  'group-stage',
-  'qualifying-round',
-]);
+// For leagues the only "trophy" outcomes are Winner (champion) and Runner
+// Up (2nd). Every other league finish is just a table position, and the
+// app already reads that from the uploaded league-table snapshot — no
+// need to record it here as a trophy.
+const LEAGUE_TROPHY_RESULTS = TROPHY_RESULTS.filter(
+  (r) => r.value === 'winner' || r.value === 'runner-up',
+);
 
 function resultsForCompetition(competition: string) {
-  if (LEAGUE_COMPETITIONS.has(competition)) {
-    return TROPHY_RESULTS.filter((r) => !KNOCKOUT_ONLY_RESULTS.has(r.value));
-  }
+  if (LEAGUE_COMPETITIONS.has(competition)) return LEAGUE_TROPHY_RESULTS;
   return TROPHY_RESULTS;
 }
 
