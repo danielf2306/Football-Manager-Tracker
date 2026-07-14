@@ -9,7 +9,7 @@ import { KpiTile } from '@/src/components/ui/KpiTile';
 import { LabelTiny } from '@/src/components/ui/LabelTiny';
 import { ConfirmDialog } from '@/src/components/ui/ConfirmDialog';
 import { useToast } from '../hooks/ToastProvider';
-import { ALL_KNOWN_COMPETITIONS, LEAGUE_FORMATS } from '@/src/leagues';
+import { ALL_KNOWN_COMPETITIONS, LEAGUE_COMPETITIONS, LEAGUE_FORMATS } from '@/src/leagues';
 import { QUAL, type QualKey } from '@/src/leagueThemes';
 
 /* ──────────────────────────────────────────────────────────────────────────
@@ -1057,6 +1057,19 @@ const TROPHY_RESULTS: Array<{ value: string; label: string }> = [
   { value: 'other', label: 'Other' },
 ];
 
+// For leagues the only "trophy" outcomes are Winner (champion) and Runner
+// Up (2nd). Every other league finish is just a table position, and the
+// app already reads that from the uploaded league-table snapshot — no
+// need to record it here as a trophy.
+const LEAGUE_TROPHY_RESULTS = TROPHY_RESULTS.filter(
+  (r) => r.value === 'winner' || r.value === 'runner-up',
+);
+
+function resultsForCompetition(competition: string) {
+  if (LEAGUE_COMPETITIONS.has(competition)) return LEAGUE_TROPHY_RESULTS;
+  return TROPHY_RESULTS;
+}
+
 function TrophiesForm({
   seasonId,
   onCancel,
@@ -1086,21 +1099,14 @@ function TrophiesForm({
       .then(([t, c]) => {
         if (cancelled) return;
         setTrophies(t as SeasonTrophy[]);
-        // Show season-configured competitions FIRST (they're the most
-        // relevant for THIS season's trophies) and then every other known
-        // competition below — so the user can still add a Cup / European
-        // / Super Cup trophy they hadn't pre-configured for the season.
-        const seasonComps = (c as Array<{ competition: string }>).map((x) => x.competition);
-        const seen = new Set<string>();
-        const merged: string[] = [];
-        for (const x of [...seasonComps, ...ALL_KNOWN_COMPETITIONS]) {
-          if (!seen.has(x)) {
-            seen.add(x);
-            merged.push(x);
-          }
-        }
-        setCompetitions(merged);
-        setNewCompetition(merged[0] ?? '');
+        // Only offer competitions that are actually configured for THIS
+        // season. If the user wants a trophy for a competition they haven't
+        // added yet, they add it via "Edit competitions" first.
+        const seasonComps = Array.from(
+          new Set((c as Array<{ competition: string }>).map((x) => x.competition)),
+        );
+        setCompetitions(seasonComps);
+        setNewCompetition(seasonComps[0] ?? '');
         setLoading(false);
       })
       .catch(() => !cancelled && setLoading(false));
@@ -1198,43 +1204,58 @@ function TrophiesForm({
         <p className="text-[10px] uppercase tracking-widest text-[color:var(--ink-3)] font-semibold">
           Add trophy
         </p>
-        <select
-          value={newCompetition}
-          onChange={(e) => setNewCompetition(e.target.value)}
-          className="w-full bg-[color:var(--surface-2)] border border-[color:var(--line-soft)] rounded-md px-3 py-2 text-sm text-[color:var(--ink)] focus:outline-none focus:border-[color:var(--line)]"
-        >
-          {competitions.map((c) => (
-            <option key={c} value={c} className="bg-[color:var(--surface-2)]">
-              {c}
-            </option>
-          ))}
-        </select>
-        <select
-          value={newResult}
-          onChange={(e) => setNewResult(e.target.value)}
-          className="w-full bg-[color:var(--surface-2)] border border-[color:var(--line-soft)] rounded-md px-3 py-2 text-sm text-[color:var(--ink)] focus:outline-none focus:border-[color:var(--line)]"
-        >
-          {TROPHY_RESULTS.map((r) => (
-            <option key={r.value} value={r.value} className="bg-[color:var(--surface-2)]">
-              {r.label}
-            </option>
-          ))}
-        </select>
-        <input
-          type="text"
-          value={newDetails}
-          onChange={(e) => setNewDetails(e.target.value)}
-          placeholder="Details (optional, e.g. final vs X)"
-          className="w-full bg-[color:var(--surface-2)] border border-[color:var(--line-soft)] rounded-md px-3 py-2 text-sm text-[color:var(--ink)] focus:outline-none focus:border-[color:var(--line)]"
-        />
-        <button
-          type="button"
-          onClick={handleAdd}
-          disabled={busy || !newCompetition}
-          className="w-full px-3 py-2 rounded-md team-bg text-sm text-white font-semibold disabled:opacity-50"
-        >
-          {busy ? 'Working…' : '+ Add trophy'}
-        </button>
+        {competitions.length === 0 ? (
+          <p className="text-xs text-[color:var(--ink-3)] italic">
+            No competitions configured for this season yet — add one from
+            "Edit competitions" first.
+          </p>
+        ) : (
+          <>
+            <select
+              value={newCompetition}
+              onChange={(e) => {
+                const next = e.target.value;
+                setNewCompetition(next);
+                if (!resultsForCompetition(next).some((r) => r.value === newResult)) {
+                  setNewResult('winner');
+                }
+              }}
+              className="w-full bg-[color:var(--surface-2)] border border-[color:var(--line-soft)] rounded-md px-3 py-2 text-sm text-[color:var(--ink)] focus:outline-none focus:border-[color:var(--line)]"
+            >
+              {competitions.map((c) => (
+                <option key={c} value={c} className="bg-[color:var(--surface-2)]">
+                  {c}
+                </option>
+              ))}
+            </select>
+            <select
+              value={newResult}
+              onChange={(e) => setNewResult(e.target.value)}
+              className="w-full bg-[color:var(--surface-2)] border border-[color:var(--line-soft)] rounded-md px-3 py-2 text-sm text-[color:var(--ink)] focus:outline-none focus:border-[color:var(--line)]"
+            >
+              {resultsForCompetition(newCompetition).map((r) => (
+                <option key={r.value} value={r.value} className="bg-[color:var(--surface-2)]">
+                  {r.label}
+                </option>
+              ))}
+            </select>
+            <input
+              type="text"
+              value={newDetails}
+              onChange={(e) => setNewDetails(e.target.value)}
+              placeholder="Details (optional, e.g. final vs X)"
+              className="w-full bg-[color:var(--surface-2)] border border-[color:var(--line-soft)] rounded-md px-3 py-2 text-sm text-[color:var(--ink)] focus:outline-none focus:border-[color:var(--line)]"
+            />
+            <button
+              type="button"
+              onClick={handleAdd}
+              disabled={busy || !newCompetition}
+              className="w-full px-3 py-2 rounded-md team-bg text-sm text-white font-semibold disabled:opacity-50"
+            >
+              {busy ? 'Working…' : '+ Add trophy'}
+            </button>
+          </>
+        )}
       </div>
 
       {error && (
