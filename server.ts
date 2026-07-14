@@ -4078,7 +4078,9 @@ app.get('/api/admin/resync-season-competitions', async (_req, res) => {
 
 // Helper: keep season_competitions in sync when a match is reclassified.
 // Adds the destination competition if it isn't already listed for the season,
-// and removes the source competition if no matches remain in it for that season.
+// and removes the source competition if it's now orphaned (no matches AND no
+// trophies remain for it in this season — a trophy without matches is a
+// legitimate user record we must preserve).
 async function syncSeasonCompetitionsAfterReclassify(seasonId: number, oldComp: string, newComp: string) {
   if (!seasonId || oldComp === newComp) return;
   try {
@@ -4087,13 +4089,27 @@ async function syncSeasonCompetitionsAfterReclassify(seasonId: number, oldComp: 
     if (!existingNew) {
       await db.run('INSERT INTO season_competitions (season_id, competition) VALUES (?, ?)', seasonId, newComp);
     }
-    // Remove the old competition if no matches remain in it for this season
-    const remaining = await db.get('SELECT COUNT(*) AS c FROM matches WHERE season_id = ? AND competition = ?', seasonId, oldComp) as any;
-    if (remaining && Number(remaining.c) === 0) {
-      await db.run('DELETE FROM season_competitions WHERE season_id = ? AND competition = ?', seasonId, oldComp);
-    }
+    await removeCompetitionIfOrphan(seasonId, oldComp);
   } catch (e) {
     console.error('[syncSeasonCompetitionsAfterReclassify] failed:', e);
+  }
+}
+
+// Helper: drop a season_competitions row if it has zero backing matches AND
+// zero trophies. Used after match delete / reclassify so an OCR-misclassified
+// match that gets fixed or removed doesn't leave a stray competition on the
+// season (e.g. Ligat Ha'Al lingering on a Leicester season). A trophy alone
+// keeps the entry — the user explicitly recorded a result.
+async function removeCompetitionIfOrphan(seasonId: number, competition: string) {
+  if (!seasonId || !competition) return;
+  try {
+    const matchCount = await db.get('SELECT COUNT(*) AS c FROM matches WHERE season_id = ? AND competition = ?', seasonId, competition) as any;
+    if (matchCount && Number(matchCount.c) > 0) return;
+    const trophyCount = await db.get('SELECT COUNT(*) AS c FROM season_trophies WHERE season_id = ? AND competition = ?', seasonId, competition) as any;
+    if (trophyCount && Number(trophyCount.c) > 0) return;
+    await db.run('DELETE FROM season_competitions WHERE season_id = ? AND competition = ?', seasonId, competition);
+  } catch (e) {
+    console.error('[removeCompetitionIfOrphan] failed:', e);
   }
 }
 
@@ -5233,6 +5249,7 @@ app.put('/api/matches/:id', async (req, res) => {
   const matchId = req.params.id;
   const { opponent, competition, match_date, goals_for, goals_against, possession, xg, oppda, shot_conversion, shots_on_target, total_shots, penalties_won, penalties_scored, corners, fouls, crosses_completed, crosses_total, clear_cut_chances, pass_accuracy, woodwork, final_third_passes, offsides, own_goals, venue, opponent_manager, opponent_formation, player_stats, goal_events } = req.body;
   const stadium = normalizeStadium(req.body.stadium);
+  const priorMatch = await db.get('SELECT season_id, competition FROM matches WHERE id = ?', matchId) as any;
 
   try {
     await db.transaction(async (tx) => {
@@ -5437,6 +5454,12 @@ app.put('/api/matches/:id', async (req, res) => {
       } catch (e: any) { console.error('[stadium-propagation] Error:', e.message); }
     }
 
+    if (priorMatch?.season_id) {
+      const nextComp = normalizeCompetition(competition || '');
+      if (priorMatch.competition !== nextComp) {
+        await syncSeasonCompetitionsAfterReclassify(priorMatch.season_id, priorMatch.competition, nextComp);
+      }
+    }
     res.json({ success: true, propagated: propagatedMatches });
   } catch (error) {
     console.error('Error updating match:', error);
@@ -5767,6 +5790,9 @@ app.delete('/api/matches/:id', async (req, res) => {
       await tx.run('DELETE FROM match_player_stats WHERE match_id = ?', matchId);
       await tx.run('DELETE FROM matches WHERE id = ?', matchId);
     });
+    if (match?.season_id && match?.competition) {
+      await removeCompetitionIfOrphan(match.season_id, match.competition);
+    }
     res.json({ success: true, deletedMatch: match, deletedPlayerStats: playerStats, deletedGoalEvents: goalEvents });
   } catch (error) {
     console.error('Error deleting match:', error);
