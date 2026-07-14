@@ -2622,8 +2622,8 @@ app.get('/api/saves/:saveId/compare-summary', async (req, res) => {
 
         // Longest win streak (league only, sorted by date)
         const sorted = [...leagueMatches].sort((a, b) => {
-          const da = a.match_date || ''; const db = b.match_date || '';
-          if (da !== db) return da.localeCompare(db);
+          const da = a.match_date || ''; const db2 = b.match_date || '';
+          if (da !== db2) return da.localeCompare(db2);
           return a.id - b.id;
         });
         let cur = 0, best = 0;
@@ -2749,7 +2749,7 @@ app.get('/api/saves/:saveId/compare-summary', async (req, res) => {
         //      seasons (the more complete source — the user can log every
         //      individual signing here).
         let total = 0;
-        let any = false;
+        let hasFees = false;
         const matchIds = allMatches.map(m => m.id);
         if (matchIds.length > 0) {
           const mph = matchIds.map(() => '?').join(',');
@@ -2761,7 +2761,7 @@ app.get('/api/saves/:saveId/compare-summary', async (req, res) => {
           `, ...matchIds) as any[];
           for (const p of playerFees) {
             const v = parseTransferFee(p.transfer_fee);
-            if (v !== null && v > 0) { total += v; any = true; }
+            if (v !== null && v > 0) { total += v; hasFees = true; }
           }
         }
         try {
@@ -2803,12 +2803,12 @@ app.get('/api/saves/:saveId/compare-summary', async (req, res) => {
           for (const t of allFees) {
             if (!isIncomingPaidTransfer(t.transfer_type)) continue;
             const v = parseTransferFee(t.fee);
-            if (v !== null && v > 0) { total += v; any = true; }
+            if (v !== null && v > 0) { total += v; hasFees = true; }
           }
         } catch (e: any) {
           console.error('[compare-summary] player_transfers total scan error:', e.message);
         }
-        management.total_spend_eur = any ? total : null;
+        management.total_spend_eur = hasFees ? total : null;
 
         // Rival managers beaten (distinct opponent_manager in won matches)
         const managers = new Set<string>();
@@ -3013,7 +3013,6 @@ app.get('/api/hall-of-fame/:teamName', async (req, res) => {
         if (m.goals_for > m.goals_against) { curr++; if (curr > bestWin) { bestWin = curr; bestSeason = seasons.find((s: any) => s.id === m.season_id)?.name || ''; } }
         else curr = 0;
       });
-      const existingWinRecord = records.find(r => r.label === 'Most wins in a season');
       if (bestWin > 0) records.push({ label: 'Best win streak (FM)', value: bestWin, detail: `${bestWin} consecutive wins, ${bestSeason}`, player: null, isFromFm: true });
 
       // Best unbeaten
@@ -5856,6 +5855,7 @@ app.post('/api/upload-stats', async (req, res) => {
     return res.status(413).json({ error: 'Text input is too long' });
   }
 
+  try {
   // Get the season's team name for better Claude prompting
   const season = await db.get('SELECT * FROM seasons WHERE id = ?', seasonId) as any;
   const teamName = season?.team_name || 'the managed team';
@@ -5864,8 +5864,6 @@ app.post('/api/upload-stats', async (req, res) => {
   // "Ligat Ha'Al" so a save in EFL Championship (or anywhere else) lands
   // matches in the right bucket.
   const seasonLeagueComp: string = season?.league_name || 'Unknown';
-
-  try {
     const contentParts: Anthropic.MessageParam['content'] = [];
 
     // Get existing player names from DB for this season to help Claude identify the right team
