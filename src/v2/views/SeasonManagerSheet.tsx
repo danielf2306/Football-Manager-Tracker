@@ -1057,17 +1057,26 @@ const TROPHY_RESULTS: Array<{ value: string; label: string }> = [
   { value: 'other', label: 'Other' },
 ];
 
-// For leagues the only "trophy" outcomes are Winner (champion) and Runner
-// Up (2nd). Every other league finish is just a table position, and the
-// app already reads that from the uploaded league-table snapshot — no
-// need to record it here as a trophy.
-const LEAGUE_TROPHY_RESULTS = TROPHY_RESULTS.filter(
-  (r) => r.value === 'winner' || r.value === 'runner-up',
-);
+function ordinalLabel(n: number): string {
+  const s = ['th', 'st', 'nd', 'rd'];
+  const v = n % 100;
+  return `${n}${s[(v - 20) % 10] || s[v] || s[0]}`;
+}
 
 function resultsForCompetition(competition: string) {
-  if (LEAGUE_COMPETITIONS.has(competition)) return LEAGUE_TROPHY_RESULTS;
-  return TROPHY_RESULTS;
+  if (!LEAGUE_COMPETITIONS.has(competition)) return TROPHY_RESULTS;
+  // For leagues: Winner (1st), Runner Up (2nd), then every finishing
+  // position 3..N based on the league size registered in LEAGUE_FORMATS
+  // (falls back to 20 for unknown formats).
+  const totalTeams = LEAGUE_FORMATS[competition]?.totalTeams ?? 20;
+  const results: Array<{ value: string; label: string }> = [
+    { value: 'winner', label: 'Winner (Champion)' },
+    { value: 'runner-up', label: 'Runner Up (2nd)' },
+  ];
+  for (let pos = 3; pos <= totalTeams; pos++) {
+    results.push({ value: `position-${pos}`, label: `${ordinalLabel(pos)} place` });
+  }
+  return results;
 }
 
 function TrophiesForm({
@@ -1287,9 +1296,14 @@ function TrophiesForm({
 function labelForResult(value: string): string {
   const known = TROPHY_RESULTS.find((r) => r.value === value);
   if (known) return known.label;
-  // Server also stores legacy "position-1" / "position-2" tokens.
-  if (value === 'position-1') return 'Winner';
-  if (value === 'position-2') return 'Runner Up';
+  // Position-N tokens: 1 = Winner, 2 = Runner Up, 3+ = "3rd place" etc.
+  const m = /^position-(\d+)$/.exec(value);
+  if (m) {
+    const n = Number(m[1]);
+    if (n === 1) return 'Winner';
+    if (n === 2) return 'Runner Up';
+    return `${ordinalLabel(n)} place`;
+  }
   return value;
 }
 
