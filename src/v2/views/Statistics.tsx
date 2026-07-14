@@ -1043,7 +1043,7 @@ function ComparePlayersSection({ players }: { players: PlayerForPosition[] }) {
   React.useEffect(() => {
     setA(prev => sorted.some(p => p.name === prev) ? prev : (sorted[0]?.name ?? ''));
     setB(prev => sorted.some(p => p.name === prev) ? prev : (sorted[1]?.name ?? sorted[0]?.name ?? ''));
-  }, [namesKey]);
+  }, [namesKey, sorted]);
   const pa = players.find((p) => p.name === a) ?? sorted[0];
   const pb = players.find((p) => p.name === b) ?? sorted[1] ?? sorted[0];
   const selStyle = 'h-9 text-xs px-2.5 rounded-lg bg-[color:var(--surface-2)] border border-[color:var(--line-soft)] text-[color:var(--ink)] focus:outline-none focus:border-[color:var(--accent)]';
@@ -2548,7 +2548,7 @@ function leagueSlice(matches: MatchForRivals[]) {
   const leagueName = detectLeagueName(matches);
   const fmt = leagueName ? LEAGUE_FORMATS[leagueName] : null;
   const lm = leagueName ? matches.filter((m) => m.competition === leagueName) : [];
-  const total = fmt?.totalMatches ?? lm.length;
+  const total = fmt?.totalMatches ?? null;
   return { leagueName, lm, total };
 }
 
@@ -2582,7 +2582,7 @@ function GoalsProjectionSection({
   teamName?: string | null;
 }) {
   const { leagueName, lm, total } = leagueSlice(matches);
-  if (!leagueName || lm.length === 0) return null;
+  if (!leagueName || lm.length === 0 || total === null) return null;
   // Prefer the league table when we have one — it already excludes cup
   // matches and respects any in-season point/match deductions.
   const row = pickUserLeagueRow(leagueSnapshots ?? null, teamName ?? null);
@@ -2613,7 +2613,7 @@ function OutcomeProjectionSection({
   teamName?: string | null;
 }) {
   const { leagueName, lm, total } = leagueSlice(matches);
-  if (!leagueName || lm.length === 0) return null;
+  if (!leagueName || lm.length === 0 || total === null) return null;
   const row = pickUserLeagueRow(leagueSnapshots ?? null, teamName ?? null);
   const w = row?.wins ?? lm.filter((m) => m.goals_for > m.goals_against).length;
   const d = row?.draws ?? lm.filter((m) => m.goals_for === m.goals_against).length;
@@ -2644,7 +2644,7 @@ function TopScorerPaceSection({
 }) {
   const { leagueName, lm, total } = leagueSlice(matches);
   const top = [...players].sort((a, b) => (b.goals ?? 0) - (a.goals ?? 0))[0];
-  if (!leagueName || lm.length === 0 || !top || (top.goals ?? 0) === 0) return null;
+  if (!leagueName || lm.length === 0 || total === null || !top || (top.goals ?? 0) === 0) return null;
   // Scale by the actual league-game count from the table when we have one;
   // falling back to lm.length when no snapshot has been uploaded yet.
   const row = pickUserLeagueRow(leagueSnapshots ?? null, teamName ?? null);
@@ -2672,7 +2672,7 @@ function TopScorerPaceSection({
 function XgProjectionSection({ matches }: { matches: MatchForRivals[] }) {
   const { leagueName, lm, total } = leagueSlice(matches);
   const xgGames = lm.filter((m) => (m.xg ?? 0) > 0);
-  if (!leagueName || xgGames.length === 0) return null;
+  if (!leagueName || total === null || xgGames.length === 0) return null;
   const xgSum = xgGames.reduce((s, m) => s + (m.xg ?? 0), 0);
   const gfSum = xgGames.reduce((s, m) => s + m.goals_for, 0);
   const projXg = Math.round((xgSum / xgGames.length) * total);
@@ -3175,6 +3175,7 @@ function RivalManagerSection({ matches }: { matches: MatchForRivals[] }) {
     const name = (m.opponent_manager ?? '').trim();
     if (!name) continue;
     const slot = map.get(name) ?? { manager: name, club: m.opponent, played: 0, wins: 0, draws: 0, losses: 0 };
+    slot.club = m.opponent;
     slot.played += 1;
     if (m.goals_for > m.goals_against) slot.wins += 1;
     else if (m.goals_for === m.goals_against) slot.draws += 1;
