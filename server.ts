@@ -933,11 +933,11 @@ app.post('/api/saves/import', async (req, res) => {
 
       // Batch helper — builds multi-row INSERT for tables that don't need returned IDs
       const BATCH = 50;
-      const batchInsert = async (rows: any[][], sql: string, colCount: number) => {
+      const batchInsert = async (rows: any[][], sql: string, colCount: number, suffix?: string) => {
         for (let i = 0; i < rows.length; i += BATCH) {
           const batch = rows.slice(i, i + BATCH);
           const ph = batch.map((_, bi) => `(${Array.from({ length: colCount }, (_, ci) => '?').join(',')})`).join(',');
-          await tx.run(`${sql} VALUES ${ph}`, ...batch.flat());
+          await tx.run(`${sql} VALUES ${ph}${suffix ? ' ' + suffix : ''}`, ...batch.flat());
         }
       };
 
@@ -965,7 +965,9 @@ app.post('/api/saves/import', async (req, res) => {
       const scRows = (data.season_competitions || [])
         .map((c: any) => { const nId = seasonIdMap[c.season_id]; return nId ? [nId, c.competition] : null; })
         .filter(Boolean) as any[][];
-      await batchInsert(scRows, 'INSERT OR IGNORE INTO season_competitions (season_id, competition)', 2);
+      await batchInsert(scRows,
+        db.isPg ? 'INSERT INTO season_competitions (season_id, competition)' : 'INSERT OR IGNORE INTO season_competitions (season_id, competition)',
+        2, db.isPg ? 'ON CONFLICT DO NOTHING' : undefined);
 
       // season_trophies — batched
       const stRows = (data.season_trophies || [])
@@ -4343,7 +4345,9 @@ app.post('/api/players/:name/mute-alerts', async (req, res) => {
   const playerName = decodeURIComponent(req.params.name);
   const muted = req.body && req.body.muted ? 1 : 0;
   try {
-    await db.run('INSERT OR IGNORE INTO players (name) VALUES (?)', playerName);
+    await db.run(
+      db.isPg ? 'INSERT INTO players (name) VALUES (?) ON CONFLICT (name) DO NOTHING' : 'INSERT OR IGNORE INTO players (name) VALUES (?)',
+      playerName);
     await db.run('UPDATE players SET alerts_muted = ? WHERE name = ?', muted, playerName);
     res.json({ success: true, muted: muted === 1 });
   } catch (err: any) {
@@ -5799,7 +5803,12 @@ app.post('/api/matches/restore', async (req, res) => {
         }
       } else {
         const placeholders = colsNoId.map(() => '?').join(', ');
-        await tx.run(`INSERT INTO matches (${colsNoId.join(', ')}) VALUES (${placeholders})`, ...colsNoId.map(c => match[c]));
+        if (db.isPg) {
+          const insertResult = await tx.get(`INSERT INTO matches (${colsNoId.join(', ')}) VALUES (${placeholders}) RETURNING id`, ...colsNoId.map(c => match[c])) as any;
+          if (!matchId) matchId = insertResult?.id;
+        } else {
+          await tx.run(`INSERT INTO matches (${colsNoId.join(', ')}) VALUES (${placeholders})`, ...colsNoId.map(c => match[c]));
+        }
       }
 
       const restoredId = matchId ?? (await tx.get('SELECT last_insert_rowid() as id') as any)?.id;
@@ -6803,7 +6812,9 @@ app.post('/api/upload-stats', async (req, res) => {
     if (allPlayerNames.size > 0) {
       await db.transaction(async (tx) => {
         for (const name of allPlayerNames) {
-          await tx.run('INSERT OR IGNORE INTO players (name) VALUES (?)', name);
+          await tx.run(
+            db.isPg ? 'INSERT INTO players (name) VALUES (?) ON CONFLICT (name) DO NOTHING' : 'INSERT OR IGNORE INTO players (name) VALUES (?)',
+            name);
         }
       });
       // Fetch all player IDs in one query
@@ -6951,10 +6962,11 @@ app.post('/api/upload-stats', async (req, res) => {
             // Ensure scorer/assister has a match_player_stats row (in case they had rating=0)
             for (const pid of [playerId, assistPlayerId]) {
               if (pid && !insertedPlayerStatIds.has(pid)) {
-                await tx.run(`
-                  INSERT OR IGNORE INTO match_player_stats (match_id, player_id, goals, assists, rating, yellow_cards, red_cards)
-                  VALUES (?, ?, 0, 0, 0, 0, 0)
-                `, matchId, pid);
+                await tx.run(
+                  db.isPg
+                    ? 'INSERT INTO match_player_stats (match_id, player_id, goals, assists, rating, yellow_cards, red_cards) VALUES (?, ?, 0, 0, 0, 0, 0) ON CONFLICT DO NOTHING'
+                    : 'INSERT OR IGNORE INTO match_player_stats (match_id, player_id, goals, assists, rating, yellow_cards, red_cards) VALUES (?, ?, 0, 0, 0, 0, 0)',
+                  matchId, pid);
                 insertedPlayerStatIds.add(pid);
               }
             }
@@ -7670,7 +7682,9 @@ app.post('/api/team-qualifications', async (req, res) => {
       return res.status(400).json({ error: 'season_id, team_name and competition are required' });
     }
     await db.run(
-      'INSERT OR IGNORE INTO team_season_qualifications (season_id, team_name, competition) VALUES (?, ?, ?)',
+      db.isPg
+        ? 'INSERT INTO team_season_qualifications (season_id, team_name, competition) VALUES (?, ?, ?) ON CONFLICT DO NOTHING'
+        : 'INSERT OR IGNORE INTO team_season_qualifications (season_id, team_name, competition) VALUES (?, ?, ?)',
       Number(season_id), String(team_name), String(competition)
     );
     res.json({ success: true });
@@ -7920,7 +7934,9 @@ app.post('/api/trophies/restore', async (req, res) => {
 
   try {
     await db.run(
-      'INSERT OR REPLACE INTO season_trophies (id, season_id, competition, result, details, season_label) VALUES (?, ?, ?, ?, ?, ?)',
+      db.isPg
+        ? 'INSERT INTO season_trophies (id, season_id, competition, result, details, season_label) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (id) DO UPDATE SET season_id = EXCLUDED.season_id, competition = EXCLUDED.competition, result = EXCLUDED.result, details = EXCLUDED.details, season_label = EXCLUDED.season_label'
+        : 'INSERT OR REPLACE INTO season_trophies (id, season_id, competition, result, details, season_label) VALUES (?, ?, ?, ?, ?, ?)',
       trophy.id, trophy.season_id || null, trophy.competition, trophy.result, trophy.details || null, trophy.season_label || null);
     res.json({ success: true });
   } catch (error: any) {
@@ -9698,7 +9714,10 @@ app.post('/api/stadiums', async (req, res) => {
   try {
     const { name, city, country, capacity, team_name } = req.body;
     if (!name) return res.status(400).json({ error: 'name is required' });
-    await db.run('INSERT OR IGNORE INTO stadiums (name, city, country, capacity, team_name) VALUES (?, ?, ?, ?, ?)',
+    await db.run(
+      db.isPg
+        ? 'INSERT INTO stadiums (name, city, country, capacity, team_name) VALUES (?, ?, ?, ?, ?) ON CONFLICT (name, city) DO NOTHING'
+        : 'INSERT OR IGNORE INTO stadiums (name, city, country, capacity, team_name) VALUES (?, ?, ?, ?, ?)',
       name, city || null, country || null, capacity || null, team_name || null);
     res.json({ success: true });
   } catch (error: any) { res.status(500).json({ error: error.message }); }
@@ -9911,12 +9930,14 @@ app.delete('/api/players/:id', async (req, res) => {
   try {
     const player = await db.get('SELECT id, name FROM players WHERE id = ?', id) as any;
     if (!player) return res.status(404).json({ error: 'Player not found' });
-    await db.run('DELETE FROM match_player_stats WHERE player_id = ?', id);
-    try { await db.run('DELETE FROM match_goals WHERE player_id = ?', id); } catch { /* table may not exist */ }
-    try { await db.run('UPDATE match_goals SET assist_player_id = NULL WHERE assist_player_id = ?', id); } catch { /* best-effort */ }
-    await db.run('DELETE FROM player_transfers WHERE player_id = ?', id);
-    await db.run('DELETE FROM hall_of_fame WHERE player_name = ?', player.name);
-    await db.run('DELETE FROM players WHERE id = ?', id);
+    await db.transaction(async (tx) => {
+      await tx.run('DELETE FROM match_player_stats WHERE player_id = ?', id);
+      try { await tx.run('DELETE FROM match_goals WHERE player_id = ?', id); } catch { /* table may not exist */ }
+      try { await tx.run('UPDATE match_goals SET assist_player_id = NULL WHERE assist_player_id = ?', id); } catch { /* best-effort */ }
+      await tx.run('DELETE FROM player_transfers WHERE player_id = ?', id);
+      await tx.run('DELETE FROM hall_of_fame WHERE player_name = ?', player.name);
+      await tx.run('DELETE FROM players WHERE id = ?', id);
+    });
     res.json({ success: true, deleted: player.name });
   } catch (error: any) {
     res.status(500).json({ error: error.message });
@@ -9934,7 +9955,9 @@ app.post('/api/matches/:id/players', async (req, res) => {
     if (!finalPlayerId && name) {
       // Create new player or get existing
       try {
-        await db.run('INSERT OR IGNORE INTO players (name) VALUES (?)', name.trim());
+        await db.run(
+          db.isPg ? 'INSERT INTO players (name) VALUES (?) ON CONFLICT (name) DO NOTHING' : 'INSERT OR IGNORE INTO players (name) VALUES (?)',
+          name.trim());
       } catch (insertErr: any) {
         console.error('Player INSERT error:', insertErr.message);
       }
@@ -10067,7 +10090,10 @@ app.post('/api/import', async (req, res) => {
       // Insert season_competitions (deduplicate after normalization)
       if (data.season_competitions?.length) {
         for (const c of data.season_competitions) {
-          await tx.run('INSERT OR IGNORE INTO season_competitions (id, season_id, competition) VALUES (?, ?, ?)',
+          await tx.run(
+            db.isPg
+              ? 'INSERT INTO season_competitions (id, season_id, competition) VALUES (?, ?, ?) ON CONFLICT DO NOTHING'
+              : 'INSERT OR IGNORE INTO season_competitions (id, season_id, competition) VALUES (?, ?, ?)',
             c.id, c.season_id, normalizeCompetition(c.competition));
         }
       }
@@ -10075,7 +10101,10 @@ app.post('/api/import', async (req, res) => {
       // Insert season_trophies (deduplicate after normalization)
       if (data.season_trophies?.length) {
         for (const t of data.season_trophies) {
-          await tx.run('INSERT OR IGNORE INTO season_trophies (id, season_id, competition, result, details) VALUES (?, ?, ?, ?, ?)',
+          await tx.run(
+            db.isPg
+              ? 'INSERT INTO season_trophies (id, season_id, competition, result, details) VALUES (?, ?, ?, ?, ?) ON CONFLICT DO NOTHING'
+              : 'INSERT OR IGNORE INTO season_trophies (id, season_id, competition, result, details) VALUES (?, ?, ?, ?, ?)',
             t.id, t.season_id, normalizeCompetition(t.competition), t.result, t.details || null);
         }
       }

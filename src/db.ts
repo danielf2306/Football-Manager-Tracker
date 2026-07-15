@@ -50,6 +50,7 @@ const PG_SCHEMA = `
     team_name TEXT NOT NULL,
     team_color TEXT,
     started_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    team_color_2 TEXT,
     FOREIGN KEY (save_id) REFERENCES saves (id)
   );
 
@@ -61,6 +62,9 @@ const PG_SCHEMA = `
     team_color TEXT,
     tenure_id INTEGER,
     league_name TEXT,
+    is_ended INTEGER DEFAULT 0,
+    league_position INTEGER,
+    team_color_2 TEXT,
     FOREIGN KEY (tenure_id) REFERENCES tenures (id)
   );
 
@@ -72,7 +76,15 @@ const PG_SCHEMA = `
     birth_date TEXT,
     secondary_positions TEXT,
     shirt_number INTEGER,
-    is_youth INTEGER DEFAULT 0
+    is_youth INTEGER DEFAULT 0,
+    signed_from TEXT,
+    transfer_type TEXT,
+    transfer_fee TEXT,
+    signed_season_id INTEGER,
+    left_to TEXT,
+    departure_type TEXT,
+    departure_fee TEXT,
+    alerts_muted INTEGER DEFAULT 0
   );
 
   CREATE TABLE IF NOT EXISTS matches (
