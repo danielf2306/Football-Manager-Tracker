@@ -6669,6 +6669,30 @@ app.post('/api/upload-stats', async (req, res) => {
           console.log(`[initial-autofix] "${ocrName}" ambiguous (full first names): ${dbMatches.map(p => p.name).join(', ')}`);
         }
       }
+      // Third pass: OCR returns "X. Surname" while the DB has just "Surname"
+      // (no first name / no initial). Common for Italian squads where the FM
+      // roster records "Esposito" but the timeline prints "P.Esposito" or
+      // "F.Esposito". Auto-map every initial variant to the bare surname —
+      // multiple initials (P.Esposito + F.Esposito) all resolve to one
+      // "Esposito" record, matching the DB's single-player representation.
+      // Skip if the second pass already resolved this name to a full-first
+      // player so we don't clobber a more specific match.
+      const alreadyResolved = new Set(autoFixRenames.map(([o]) => o));
+      for (const ocrName of [...allPlayerNames]) {
+        if (allDbNameSet.has(ocrName)) continue;
+        if (alreadyResolved.has(ocrName)) continue;
+        if (autoFixAmbiguous[ocrName]) continue;
+        const im = ocrName.match(/^[A-Za-z]\.\s*(.+)$/);
+        if (!im) continue;
+        const surname = im[1];
+        const bareMatch = allDbPlayers.find(
+          (p) => p.name.trim().toLowerCase() === surname.trim().toLowerCase(),
+        );
+        if (bareMatch) {
+          autoFixRenames.push([ocrName, bareMatch.name]);
+          console.log(`[initial-autofix] "${ocrName}" → "${bareMatch.name}" (DB has bare surname)`);
+        }
+      }
       for (const [oldName, newName] of autoFixRenames) {
         allPlayerNames.delete(oldName);
         allPlayerNames.add(newName);
