@@ -6038,6 +6038,11 @@ app.post('/api/upload-stats', async (req, res) => {
          - 'ž' is NOT 'z' — look for the háček (ˇ) above the letter
          - 'ć' is NOT 'c' — look for the acute accent (´) above the letter
          - 'ñ' is NOT 'n', 'ö' is NOT 'o', 'ü' is NOT 'u', 'é' is NOT 'e'
+         - *** ACUTE ACCENTS ON VOWELS (Spanish / Portuguese — COMMON): ***
+           * 'á' is NOT 'a', 'é' is NOT 'e', 'í' is NOT 'i', 'ó' is NOT 'o', 'ú' is NOT 'u'
+           * 'Martín' (with acute on i) is NOT 'Martin'. Look for the small mark ABOVE the second 'i' — if present, transcribe as 'í'.
+           * The dot above a plain 'i' is a single tittle; the acute 'í' has a slanted stroke instead of (or on top of) the dot.
+           * Same rule for 'á' in 'Álvarez', 'ó' in 'Ródríguez', 'ú' in 'Núñez', 'é' in 'Rodríguez'. Never strip the accent silently.
          - If a player's name was previously recorded with a diacritic, ALWAYS use that exact spelling
       4. LETTER CONFUSION — pay EXTREME attention to these (this is the #1 source of errors):
          - *** 'i' vs 'l' (MOST CRITICAL): These look nearly identical in many fonts. ***
@@ -6691,6 +6696,31 @@ app.post('/api/upload-stats', async (req, res) => {
         if (bareMatch) {
           autoFixRenames.push([ocrName, bareMatch.name]);
           console.log(`[initial-autofix] "${ocrName}" → "${bareMatch.name}" (DB has bare surname)`);
+        }
+      }
+      // Fourth pass: diacritic drift. OCR may strip accents ("Martín" →
+      // "Martin", "Núñez" → "Nunez") even though the prompt says not to.
+      // If a diacritic-stripped comparison points to exactly one DB player,
+      // remap to that player so the stats don't fork into a new record.
+      const stripDiacritics = (s: string) =>
+        s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+      const resolvedAgain = new Set(autoFixRenames.map(([o]) => o));
+      for (const ocrName of [...allPlayerNames]) {
+        if (allDbNameSet.has(ocrName)) continue;
+        if (resolvedAgain.has(ocrName)) continue;
+        if (autoFixAmbiguous[ocrName]) continue;
+        const norm = stripDiacritics(ocrName);
+        // Only trigger when the OCR name itself has no diacritics — that's
+        // the drift case. If the OCR already produced diacritics, letting
+        // it through unchanged is the right call.
+        if (norm !== ocrName.toLowerCase()) continue;
+        const dbMatches = allDbPlayers.filter((p) => stripDiacritics(p.name) === norm);
+        if (dbMatches.length === 1 && dbMatches[0].name !== ocrName) {
+          autoFixRenames.push([ocrName, dbMatches[0].name]);
+          console.log(`[initial-autofix] "${ocrName}" → "${dbMatches[0].name}" (diacritic drift)`);
+        } else if (dbMatches.length > 1) {
+          autoFixAmbiguous[ocrName] = [`Create new "${ocrName}"`, ...dbMatches.map((p) => p.name)];
+          console.log(`[initial-autofix] "${ocrName}" ambiguous (diacritic drift): ${dbMatches.map((p) => p.name).join(', ')}`);
         }
       }
       for (const [oldName, newName] of autoFixRenames) {
