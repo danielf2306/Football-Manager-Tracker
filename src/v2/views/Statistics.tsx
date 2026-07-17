@@ -827,7 +827,11 @@ function previewFor(
       // Cumulative points trend across the season — always derivable.
       let acc = 0;
       const data = [...matches]
-        .sort((a, b) => Date.parse(a.match_date ?? '') - Date.parse(b.match_date ?? ''))
+        .sort((a, b) => {
+          const ta = a.match_date ? Date.parse(a.match_date) : Infinity;
+          const tb = b.match_date ? Date.parse(b.match_date) : Infinity;
+          return (Number.isFinite(ta) ? ta : Infinity) - (Number.isFinite(tb) ? tb : Infinity);
+        })
         .map((m) => (acc += m.goals_for > m.goals_against ? 3 : m.goals_for === m.goals_against ? 1 : 0));
       return { el: <Spark data={data.length ? data : [0]} height={30} />, note: 'points trend' };
     }
@@ -931,7 +935,11 @@ function RatingsHistogramSection({ matches }: { matches: RichMatch[] }) {
 
 function HotPlayersSection({ matches }: { matches: RichMatch[] }) {
   const last5 = [...matches]
-    .sort((a, b) => new Date(b.match_date ?? 0).getTime() - new Date(a.match_date ?? 0).getTime())
+    .sort((a, b) => {
+      const ta = a.match_date ? new Date(a.match_date).getTime() : -Infinity;
+      const tb = b.match_date ? new Date(b.match_date).getTime() : -Infinity;
+      return tb - ta;
+    })
     .slice(0, 5);
   const map: Record<string, { name: string; ratings: number[]; goals: number; assists: number; contrib: number }> = {};
   last5.forEach((m) =>
@@ -978,9 +986,11 @@ function HotPlayersSection({ matches }: { matches: RichMatch[] }) {
 }
 
 function PowerRankingsSection({ matches }: { matches: RichMatch[] }) {
-  const ordered = [...matches].sort(
-    (a, b) => new Date(a.match_date ?? 0).getTime() - new Date(b.match_date ?? 0).getTime()
-  );
+  const ordered = [...matches].sort((a, b) => {
+    const ta = a.match_date ? new Date(a.match_date).getTime() : Infinity;
+    const tb = b.match_date ? new Date(b.match_date).getTime() : Infinity;
+    return ta - tb;
+  });
   const map: Record<string, { name: string; stats: { g: number; a: number; r: number }[] }> = {};
   ordered.forEach((m) =>
     (m.player_stats ?? []).forEach((p) => {

@@ -9,11 +9,9 @@ import { PC, ratingCol } from './ProfileBits';
    data-driven; callers hide a chart when its series is empty.
    ────────────────────────────────────────────────────────────────────── */
 
-let gradSeq = 0;
-
 /** Season-form rating area chart. Expects ≥2 chronological rated values. */
 export function FormChart({ values, height = 96, accent = PC.acc, dots = true }: { values: number[]; height?: number; accent?: string; dots?: boolean }) {
-  const gid = React.useMemo(() => `fc${++gradSeq}`, []);
+  const gid = React.useId();
   if (values.length < 2) return null;
   const n = values.length;
   const W = 320;

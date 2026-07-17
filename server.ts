@@ -274,8 +274,10 @@ app.put('/api/preferences/section-order', async (req, res) => {
     if (!Array.isArray(order)) {
       return res.status(400).json({ error: 'order must be an array' });
     }
-    await db.run("DELETE FROM preferences WHERE key = 'section-order'");
-    await db.run("INSERT INTO preferences (key, value, updated_at) VALUES ('section-order', ?, CURRENT_TIMESTAMP)", JSON.stringify(order));
+    await db.transaction(async (tx) => {
+      await tx.run("DELETE FROM preferences WHERE key = 'section-order'");
+      await tx.run("INSERT INTO preferences (key, value, updated_at) VALUES ('section-order', ?, CURRENT_TIMESTAMP)", JSON.stringify(order));
+    });
     res.json({ success: true });
   } catch (err: any) {
     console.error('[preferences] Error saving section-order:', err.message);
@@ -428,8 +430,10 @@ app.delete('/api/saves/:saveId', async (req, res) => {
             await tx.run(`DELETE FROM league_table_entries WHERE snapshot_id IN (${snapIds.map(() => '?').join(',')})`, ...snapIds);
           }
           await tx.run(`DELETE FROM league_table_snapshots WHERE season_id IN (${ph})`, ...seasonIds);
+          await tx.run(`DELETE FROM player_transfers WHERE season_id IN (${ph})`, ...seasonIds);
           await tx.run(`DELETE FROM seasons WHERE id IN (${ph})`, ...seasonIds);
         }
+        await tx.run('DELETE FROM player_transfers WHERE save_id = ?', saveId);
         // Null out current_tenure_id before deleting tenures (circular FK in PostgreSQL)
         await tx.run('UPDATE saves SET current_tenure_id = NULL WHERE id = ?', saveId);
         await tx.run(`DELETE FROM tenures WHERE id IN (${tenureIds.map(() => '?').join(',')})`, ...tenureIds);
@@ -607,13 +611,18 @@ async function getAuthedDrive(redirectUri: string): Promise<drive_v3.Drive | nul
 }
 
 app.get('/api/drive/status', async (req, res) => {
-  const configured = !!(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
-  const tokens = await readDriveTokens();
-  res.json({
-    configured,
-    connected: !!tokens,
-    redirectUri: configured ? deriveRedirectUri(req) : null,
-  });
+  try {
+    const configured = !!(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
+    const tokens = await readDriveTokens();
+    res.json({
+      configured,
+      connected: !!tokens,
+      redirectUri: configured ? deriveRedirectUri(req) : null,
+    });
+  } catch (err: any) {
+    console.error('[drive/status] error:', err.message);
+    res.status(500).json({ error: err.message });
+  }
 });
 
 app.get('/api/drive/auth/url', (req, res) => {
@@ -663,8 +672,13 @@ app.get('/api/drive/auth/callback', async (req, res) => {
 });
 
 app.post('/api/drive/disconnect', async (_req, res) => {
-  await writeDriveTokens(null);
-  res.json({ success: true });
+  try {
+    await writeDriveTokens(null);
+    res.json({ success: true });
+  } catch (err: any) {
+    console.error('[drive/disconnect] error:', err.message);
+    res.status(500).json({ error: err.message });
+  }
 });
 
 // List image files from the user's Drive. Optional `?folder=Name` filter
@@ -3716,17 +3730,18 @@ app.delete('/api/hall-of-fame/:id', async (req, res) => {
 app.post('/api/seasons/:id/reset-assists', async (req, res) => {
   const seasonId = req.params.id;
   try {
-    const result = await db.run(
-      `UPDATE match_player_stats SET assists = 0
-       WHERE match_id IN (SELECT id FROM matches WHERE season_id = ?)`,
-      seasonId
-    );
-    // Also clear assist_player_id from match_goals for this season
-    await db.run(
-      `UPDATE match_goals SET assist_player_id = NULL
-       WHERE match_id IN (SELECT id FROM matches WHERE season_id = ?)`,
-      seasonId
-    );
+    await db.transaction(async (tx) => {
+      await tx.run(
+        `UPDATE match_player_stats SET assists = 0
+         WHERE match_id IN (SELECT id FROM matches WHERE season_id = ?)`,
+        seasonId
+      );
+      await tx.run(
+        `UPDATE match_goals SET assist_player_id = NULL
+         WHERE match_id IN (SELECT id FROM matches WHERE season_id = ?)`,
+        seasonId
+      );
+    });
     console.log(`[reset-assists] Reset all assists for season ${seasonId}`);
     res.json({ success: true, message: `All assists reset for season ${seasonId}` });
   } catch (error: any) {
@@ -4856,11 +4871,11 @@ app.get('/api/seasons/:id/stats', async (req, res) => {
     let period: string;
     if (min <= 15) period = '0-15';
     else if (min <= 30) period = '15-30';
-    else if (min < 45) period = '30-45';
+    else if (min <= 44) period = '30-45';
     else if (min <= 48) period = '45+';
     else if (min <= 60) period = '45-60';
     else if (min <= 75) period = '60-75';
-    else if (min < 90) period = '75-90';
+    else if (min <= 89) period = '75-90';
     else period = '90+';
     goalTiming[period]++;
     goalTimingDetails[period].push(detail);
@@ -5239,6 +5254,7 @@ app.delete('/api/seasons/:id', async (req, res) => {
         await tx.run(`DELETE FROM league_table_entries WHERE snapshot_id IN (${sph})`, ...snapshots);
       }
       await tx.run('DELETE FROM league_table_snapshots WHERE season_id = ?', seasonId);
+      await tx.run('DELETE FROM player_transfers WHERE season_id = ?', seasonId);
       await tx.run('DELETE FROM seasons WHERE id = ?', seasonId);
     });
     res.json({ success: true });
@@ -5253,9 +5269,9 @@ app.put('/api/matches/:id', async (req, res) => {
   const matchId = req.params.id;
   const { opponent, competition, match_date, goals_for, goals_against, possession, xg, oppda, shot_conversion, shots_on_target, total_shots, penalties_won, penalties_scored, corners, fouls, crosses_completed, crosses_total, clear_cut_chances, pass_accuracy, woodwork, final_third_passes, offsides, own_goals, venue, opponent_manager, opponent_formation, player_stats, goal_events } = req.body;
   const stadium = normalizeStadium(req.body.stadium);
-  const priorMatch = await db.get('SELECT season_id, competition FROM matches WHERE id = ?', matchId) as any;
 
   try {
+  const priorMatch = await db.get('SELECT season_id, competition FROM matches WHERE id = ?', matchId) as any;
     await db.transaction(async (tx) => {
       await tx.run(`
         UPDATE matches
@@ -5815,7 +5831,7 @@ app.post('/api/matches/restore', async (req, res) => {
 
   try {
     await db.transaction(async (tx) => {
-      const matchId = match.id;
+      let matchId = match.id;
       const colsNoId = Object.keys(match).filter(c => ALLOWED_MATCH_COLS.has(c) && c !== 'id');
       if (matchId != null) {
         const existing = await tx.get('SELECT id FROM matches WHERE id = ?', matchId) as any;
@@ -5831,7 +5847,7 @@ app.post('/api/matches/restore', async (req, res) => {
         const placeholders = colsNoId.map(() => '?').join(', ');
         if (db.isPg) {
           const insertResult = await tx.get(`INSERT INTO matches (${colsNoId.join(', ')}) VALUES (${placeholders}) RETURNING id`, ...colsNoId.map(c => match[c])) as any;
-          if (!matchId) matchId = insertResult?.id;
+          matchId = insertResult?.id;
         } else {
           await tx.run(`INSERT INTO matches (${colsNoId.join(', ')}) VALUES (${placeholders})`, ...colsNoId.map(c => match[c]));
         }
@@ -9928,7 +9944,7 @@ app.get('/api/seasons/:id/transfers', async (req, res) => {
 
     res.json({
       arrivals, departures, seasonName: season.name,
-      finances: (spent > 0 || received > 0) ? { spent, received, net: spent - received } : null,
+      finances: (spent > 0 || received > 0) ? { spent, received, net: received - spent } : null,
       playerFinances,
     });
   } catch (error: any) {
@@ -9958,9 +9974,13 @@ app.delete('/api/players/cleanup', async (req, res) => {
         AND NOT EXISTS (SELECT 1 FROM match_goals mg WHERE mg.player_id = p.id)
         AND NOT EXISTS (SELECT 1 FROM match_goals mg2 WHERE mg2.assist_player_id = p.id)
     `) as any[];
-    for (const p of orphans) {
-      await db.run('DELETE FROM player_transfers WHERE player_id = ?', p.id);
-      await db.run('DELETE FROM players WHERE id = ?', p.id);
+    if (orphans.length > 0) {
+      await db.transaction(async (tx) => {
+        for (const p of orphans) {
+          await tx.run('DELETE FROM player_transfers WHERE player_id = ?', p.id);
+          await tx.run('DELETE FROM players WHERE id = ?', p.id);
+        }
+      });
     }
     res.json({ success: true, removed: orphans.length, names: orphans.map((p: any) => p.name) });
   } catch (error: any) {

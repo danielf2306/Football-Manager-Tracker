@@ -514,7 +514,7 @@ export function Standouts({
           <button
             type="button"
             className="card stand fmx-press rounded-2xl border border-[color:var(--line-soft)]"
-            key={i}
+            key={s.cat}
             onClick={() => onOpen(s.to)}
           >
             <div className="pin" style={{ color: s.tint }}>{s.cat}</div>
