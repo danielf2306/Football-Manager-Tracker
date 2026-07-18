@@ -682,7 +682,7 @@ app.get('/api/drive/images', async (req, res) => {
     let parentClause = '';
     if (folderName) {
       const search = await drive.files.list({
-        q: `name = '${folderName.replace(/'/g, "\\'")}' and mimeType = 'application/vnd.google-apps.folder' and trashed = false`,
+        q: `name = '${folderName.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}' and mimeType = 'application/vnd.google-apps.folder' and trashed = false`,
         fields: 'files(id, name)',
         pageSize: 5,
       });
@@ -1001,9 +1001,9 @@ app.post('/api/saves/import', async (req, res) => {
           const nSnapId = snapshotIdMap[entry.snapshot_id];
           if (!nSnapId) return null;
           return [nSnapId, entry.position, entry.team_name, entry.matches_played||0, entry.wins||0, entry.draws||0, entry.losses||0,
-            entry.goals_for||0, entry.goals_against||0, entry.goal_difference||0, entry.points||0, entry.info_marker||null, entry.is_user_team||0];
+            entry.goals_for||0, entry.goals_against||0, entry.goal_difference||0, entry.points||0, entry.info_marker||null, entry.points_deduction||0, entry.deduction_reason||null];
         }).filter(Boolean) as any[][];
-      await batchInsert(lteRows, 'INSERT INTO league_table_entries (snapshot_id, position, team_name, matches_played, wins, draws, losses, goals_for, goals_against, goal_difference, points, info_marker, is_user_team)', 13);
+      await batchInsert(lteRows, 'INSERT INTO league_table_entries (snapshot_id, position, team_name, matches_played, wins, draws, losses, goals_for, goals_against, goal_difference, points, info_marker, points_deduction, deduction_reason)', 14);
 
       // team_historical_placements — batched
       const thpRows = (data.team_historical_placements || [])
@@ -1577,41 +1577,37 @@ app.get('/api/saves/:saveId/career-records', async (req, res) => {
           SELECT mps.match_id, mps.player_id, mps.goals, p.name
           FROM match_player_stats mps
           JOIN players p ON p.id = mps.player_id
-          WHERE mps.match_id IN (${ph}) AND mps.goals > 0
+          WHERE mps.match_id IN (${ph})
         `, ...matchIds) as any[];
-        const scorerByMatch = new Map<number, Map<number, { name: string; goals: number }>>();
+        const playersByMatch = new Map<number, Map<number, { name: string; goals: number }>>();
         for (const r of mps) {
-          const inner = scorerByMatch.get(r.match_id) ?? new Map();
+          const inner = playersByMatch.get(r.match_id) ?? new Map();
           inner.set(r.player_id, { name: r.name, goals: Number(r.goals) || 0 });
-          scorerByMatch.set(r.match_id, inner);
+          playersByMatch.set(r.match_id, inner);
         }
         // For each player, walk the chronological match list and track the
         // longest run of matches with at least one goal.
+        // If a player didn't appear in a match, the streak carries forward
+        // (only reset when the player played but didn't score).
         type Run = { matches: number; goals: number };
         const playerRuns = new Map<number, { name: string; best: Run; curr: Run }>();
         for (const m of matches) {
-          const scorers = scorerByMatch.get(m.id);
-          // Players who scored in this match — extend their current run.
-          // Players who didn't score — reset their current run.
-          const playersThisMatch = new Set<number>();
-          if (scorers) {
-            for (const [pid, info] of scorers.entries()) {
-              playersThisMatch.add(pid);
-              const slot = playerRuns.get(pid) ?? {
-                name: info.name,
-                best: { matches: 0, goals: 0 },
-                curr: { matches: 0, goals: 0 },
-              };
+          const players = playersByMatch.get(m.id);
+          if (!players) continue;
+          for (const [pid, info] of players.entries()) {
+            const slot = playerRuns.get(pid) ?? {
+              name: info.name,
+              best: { matches: 0, goals: 0 },
+              curr: { matches: 0, goals: 0 },
+            };
+            if (info.goals > 0) {
               slot.curr.matches += 1;
               slot.curr.goals += info.goals;
               if (slot.curr.matches > slot.best.matches) slot.best = { ...slot.curr };
-              playerRuns.set(pid, slot);
-            }
-          }
-          for (const [pid, slot] of playerRuns.entries()) {
-            if (!playersThisMatch.has(pid)) {
+            } else {
               slot.curr = { matches: 0, goals: 0 };
             }
+            playerRuns.set(pid, slot);
           }
         }
         for (const [, slot] of playerRuns.entries()) {
@@ -5815,7 +5811,7 @@ app.post('/api/matches/restore', async (req, res) => {
 
   try {
     await db.transaction(async (tx) => {
-      const matchId = match.id;
+      let matchId = match.id;
       const colsNoId = Object.keys(match).filter(c => ALLOWED_MATCH_COLS.has(c) && c !== 'id');
       if (matchId != null) {
         const existing = await tx.get('SELECT id FROM matches WHERE id = ?', matchId) as any;
@@ -5831,13 +5827,13 @@ app.post('/api/matches/restore', async (req, res) => {
         const placeholders = colsNoId.map(() => '?').join(', ');
         if (db.isPg) {
           const insertResult = await tx.get(`INSERT INTO matches (${colsNoId.join(', ')}) VALUES (${placeholders}) RETURNING id`, ...colsNoId.map(c => match[c])) as any;
-          if (!matchId) matchId = insertResult?.id;
+          matchId = insertResult?.id;
         } else {
           await tx.run(`INSERT INTO matches (${colsNoId.join(', ')}) VALUES (${placeholders})`, ...colsNoId.map(c => match[c]));
         }
       }
 
-      const restoredId = matchId ?? (await tx.get('SELECT last_insert_rowid() as id') as any)?.id;
+      const restoredId = matchId ?? (db.isPg ? null : (await tx.get('SELECT last_insert_rowid() as id') as any)?.id);
 
       if (playerStats && playerStats.length > 0) {
         await tx.run('DELETE FROM match_player_stats WHERE match_id = ?', restoredId);
