@@ -378,7 +378,7 @@ function sortMatchesByDateDesc(matches: Match[]): Match[] {
 /* ─── Last match — broadcast scoreboard ───────────────────────────────── */
 
 function clubInitials(name: string): string {
-  return name.trim().split(/\s+/).map((w) => w[0]).slice(0, 3).join('').toUpperCase();
+  return name.trim().split(/\s+/).filter(Boolean).map((w) => w[0]).slice(0, 3).join('').toUpperCase();
 }
 function firstWord(name: string): string {
   return name.trim().split(/\s+/)[0] ?? name;
