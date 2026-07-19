@@ -1982,31 +1982,23 @@ async function runDataMigrations(db: Db): Promise<void> {
       await db.run('UPDATE matches SET competition = ? WHERE competition = ?', to, from);
     } catch (e: any) { /* ignore */ }
     try {
-      await db.run('UPDATE OR IGNORE season_competitions SET competition = ? WHERE competition = ?', to, from);
+      await db.run('DELETE FROM season_competitions WHERE competition = ? AND season_id IN (SELECT season_id FROM season_competitions WHERE competition = ?)', from, to);
+      await db.run('UPDATE season_competitions SET competition = ? WHERE competition = ?', to, from);
     } catch (e: any) { /* ignore */ }
     try {
-      await db.run('DELETE FROM season_competitions WHERE competition = ?', from);
-    } catch (e: any) { /* ignore */ }
-    try {
-      await db.run('UPDATE OR IGNORE season_trophies SET competition = ? WHERE competition = ?', to, from);
-    } catch (e: any) { /* ignore */ }
-    try {
-      await db.run('DELETE FROM season_trophies WHERE competition = ?', from);
+      await db.run('DELETE FROM season_trophies WHERE competition = ? AND season_id IN (SELECT season_id FROM season_trophies WHERE competition = ?)', from, to);
+      await db.run('UPDATE season_trophies SET competition = ? WHERE competition = ?', to, from);
     } catch (e: any) { /* ignore */ }
     try {
       await db.run('UPDATE seasons SET league_name = ? WHERE league_name = ?', to, from);
     } catch (e: any) { /* ignore */ }
     try {
-      await db.run('UPDATE OR IGNORE season_league_qualifications SET competition = ? WHERE competition = ?', to, from);
+      await db.run('DELETE FROM season_league_qualifications WHERE competition = ? AND season_id IN (SELECT season_id FROM season_league_qualifications WHERE competition = ?)', from, to);
+      await db.run('UPDATE season_league_qualifications SET competition = ? WHERE competition = ?', to, from);
     } catch (e: any) { /* ignore */ }
     try {
-      await db.run('DELETE FROM season_league_qualifications WHERE competition = ?', from);
-    } catch (e: any) { /* ignore */ }
-    try {
-      await db.run('UPDATE OR IGNORE team_season_qualifications SET competition = ? WHERE competition = ?', to, from);
-    } catch (e: any) { /* ignore */ }
-    try {
-      await db.run('DELETE FROM team_season_qualifications WHERE competition = ?', from);
+      await db.run('DELETE FROM team_season_qualifications WHERE competition = ? AND season_id IN (SELECT season_id FROM team_season_qualifications WHERE competition = ?)', from, to);
+      await db.run('UPDATE team_season_qualifications SET competition = ? WHERE competition = ?', to, from);
     } catch (e: any) { /* ignore */ }
   }
 
@@ -2044,8 +2036,8 @@ async function runDataMigrations(db: Db): Promise<void> {
     }
     for (const table of uniqueTeamTables) {
       try {
-        await db.run(`UPDATE OR IGNORE ${table} SET team_name = ? WHERE team_name = ?`, to, from);
-        await db.run(`DELETE FROM ${table} WHERE team_name = ?`, from);
+        await db.run(`DELETE FROM ${table} WHERE team_name = ? AND season_id IN (SELECT season_id FROM ${table} WHERE team_name = ?)`, from, to);
+        await db.run(`UPDATE ${table} SET team_name = ? WHERE team_name = ?`, to, from);
       } catch (_) {}
     }
     // known_clubs.name is UNIQUE and the canonical club is already seeded, so

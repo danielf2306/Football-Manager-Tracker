@@ -931,7 +931,7 @@ function RatingsHistogramSection({ matches }: { matches: RichMatch[] }) {
 
 function HotPlayersSection({ matches }: { matches: RichMatch[] }) {
   const last5 = [...matches]
-    .sort((a, b) => new Date(b.match_date ?? 0).getTime() - new Date(a.match_date ?? 0).getTime())
+    .sort((a, b) => new Date(b.match_date ?? '0000-01-01').getTime() - new Date(a.match_date ?? '0000-01-01').getTime())
     .slice(0, 5);
   const map: Record<string, { name: string; ratings: number[]; goals: number; assists: number; contrib: number }> = {};
   last5.forEach((m) =>
@@ -979,7 +979,7 @@ function HotPlayersSection({ matches }: { matches: RichMatch[] }) {
 
 function PowerRankingsSection({ matches }: { matches: RichMatch[] }) {
   const ordered = [...matches].sort(
-    (a, b) => new Date(a.match_date ?? 0).getTime() - new Date(b.match_date ?? 0).getTime()
+    (a, b) => new Date(a.match_date ?? '9999-12-31').getTime() - new Date(b.match_date ?? '9999-12-31').getTime()
   );
   const map: Record<string, { name: string; stats: { g: number; a: number; r: number }[] }> = {};
   ordered.forEach((m) =>
