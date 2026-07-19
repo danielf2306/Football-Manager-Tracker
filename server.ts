@@ -3611,8 +3611,8 @@ app.post('/api/player-rename', async (req, res) => {
     // Update transfer info if provided
     if (signed_from !== undefined) await db.run('UPDATE players SET signed_from = ? WHERE id = ?', signed_from || null, player.id);
     if (transfer_type !== undefined) await db.run('UPDATE players SET transfer_type = ? WHERE id = ?', transfer_type || null, player.id);
-    if (transfer_fee !== undefined) await db.run('UPDATE players SET transfer_fee = ? WHERE id = ?', transfer_fee || null, player.id);
-    if (signed_season_id !== undefined) await db.run('UPDATE players SET signed_season_id = ? WHERE id = ?', signed_season_id || null, player.id);
+    if (transfer_fee !== undefined) await db.run('UPDATE players SET transfer_fee = ? WHERE id = ?', transfer_fee ?? null, player.id);
+    if (signed_season_id !== undefined) await db.run('UPDATE players SET signed_season_id = ? WHERE id = ?', signed_season_id ?? null, player.id);
     if (left_to !== undefined) await db.run('UPDATE players SET left_to = ? WHERE id = ?', left_to || null, player.id);
     if (departure_type !== undefined) await db.run('UPDATE players SET departure_type = ? WHERE id = ?', departure_type || null, player.id);
     if (departure_fee !== undefined) await db.run('UPDATE players SET departure_fee = ? WHERE id = ?', departure_fee || null, player.id);
@@ -5253,13 +5253,14 @@ app.put('/api/matches/:id', async (req, res) => {
 
   try {
     await db.transaction(async (tx) => {
+      const hasAdv = (possession || xg || oppda || shot_conversion || total_shots || shots_on_target || corners || fouls || pass_accuracy) ? 1 : 0;
       await tx.run(`
         UPDATE matches
         SET opponent = ?, competition = ?, match_date = ?, goals_for = ?, goals_against = ?,
             possession = ?, xg = ?, oppda = ?, shot_conversion = ?, shots_on_target = ?, total_shots = ?,
             penalties_won = ?, penalties_scored = ?, corners = ?, fouls = ?, crosses_completed = ?,
             crosses_total = ?, clear_cut_chances = ?, pass_accuracy = ?, woodwork = ?, final_third_passes = ?, offsides = ?,
-            own_goals = ?, venue = ?, opponent_manager = ?, opponent_formation = ?, stadium = ?
+            own_goals = ?, venue = ?, opponent_manager = ?, opponent_formation = ?, stadium = ?, has_advanced_stats = ?
         WHERE id = ?
       `, canonOpp(opponent) || 'Unknown', normalizeCompetition(competition || ''), match_date, Number(goals_for) || 0, Number(goals_against) || 0,
         Number(possession) || 0, Number(xg) || 0, Number(oppda) || 0, Number(shot_conversion) || 0,
@@ -5267,7 +5268,7 @@ app.put('/api/matches/:id', async (req, res) => {
         Math.max(Number(penalties_won) || 0, Number(penalties_scored) || 0), Number(penalties_scored) || 0, Number(corners) || 0, Number(fouls) || 0,
         Number(crosses_completed) || 0, Number(crosses_total) || 0, Number(clear_cut_chances) || 0,
         Number(pass_accuracy) || 0, Number(woodwork) || 0, Number(final_third_passes) || 0, Number(offsides) || 0,
-        Number(own_goals) || 0, venue || 'home', opponent_manager || null, opponent_formation || null, stadium || null,
+        Number(own_goals) || 0, venue || 'home', opponent_manager || null, opponent_formation || null, stadium || null, hasAdv,
         matchId);
 
       if (player_stats && Array.isArray(player_stats)) {
@@ -5569,6 +5570,7 @@ app.post('/api/seasons/:seasonId/matches', async (req, res) => {
   if (goals_for == null || goals_against == null) {
     return res.status(400).json({ error: 'goals_for and goals_against are required' });
   }
+  const hasAdvanced = (possession || xg || oppda || shot_conversion || total_shots || shots_on_target || corners || fouls || pass_accuracy) ? 1 : 0;
   try {
     const result = await db.run(`
       INSERT INTO matches (
@@ -5580,8 +5582,8 @@ app.post('/api/seasons/:seasonId/matches', async (req, res) => {
         pass_accuracy, clear_cut_chances, woodwork, final_third_passes,
         crosses_completed, crosses_total,
         penalties_won, penalties_scored, own_goals,
-        opponent_manager, opponent_formation, stadium
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        opponent_manager, opponent_formation, stadium, has_advanced_stats
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `,
       seasonId, canonOpp(opponent), normalizeCompetition(competition), match_date || null,
       Number(goals_for) || 0, Number(goals_against) || 0, venue || 'home',
@@ -5591,7 +5593,7 @@ app.post('/api/seasons/:seasonId/matches', async (req, res) => {
       Number(pass_accuracy) || 0, Number(clear_cut_chances) || 0, Number(woodwork) || 0, Number(final_third_passes) || 0,
       Number(crosses_completed) || 0, Number(crosses_total) || 0,
       Number(penalties_won) || 0, Number(penalties_scored) || 0, Number(own_goals) || 0,
-      opponent_manager || null, opponent_formation || null, stadium || null,
+      opponent_manager || null, opponent_formation || null, stadium || null, hasAdvanced,
     );
     res.json({ matchId: result.lastInsertRowid, ok: true });
   } catch (err: any) {
@@ -6352,7 +6354,10 @@ app.post('/api/upload-stats', async (req, res) => {
     });
 
     const toolUse = response.content.find((c): c is Anthropic.ToolUseBlock => c.type === 'tool_use');
-    rawData = toolUse ? toolUse.input as any : {};
+    if (!toolUse) {
+      return res.status(422).json({ error: 'Claude did not return structured match data. Please try again with clearer screenshots.' });
+    }
+    rawData = toolUse.input as any;
 
     // Log Claude's raw response for debugging
     console.log('[upload-stats] Claude raw response:', JSON.stringify(rawData, null, 2));
