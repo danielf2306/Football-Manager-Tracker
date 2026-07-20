@@ -67,13 +67,13 @@ export function GoalPartnershipsSection({
     <div className="space-y-2">
       <KpiTile noPadding className="overflow-hidden">
         {/* Desktop header */}
-        <div className="hidden md:grid grid-cols-[1fr_auto_1fr_60px] gap-3 px-3 py-2 text-[10px] uppercase tracking-wider text-[color:var(--ink-3)] border-b border-[#1f2030]">
+        <div className="hidden md:grid grid-cols-[1fr_auto_1fr_60px] gap-3 px-3 py-2 text-[10px] uppercase tracking-wider text-[color:var(--ink-3)] border-b border-[color:var(--line-soft)]">
           <span>Assist</span>
           <span aria-hidden="true" />
           <span>Goal</span>
           <span className="text-right">Together</span>
         </div>
-        <ul className="divide-y divide-[#1f2030]">
+        <ul className="divide-y divide-[color:var(--line-soft)]">
           {visible.map((p) => (
             <PartnershipRow
               key={`${p.assister}|${p.scorer}`}
@@ -107,7 +107,7 @@ export function GoalPartnershipsSection({
           <button
             type="button"
             onClick={() => setShowAll(false)}
-            className="text-[10px] uppercase tracking-widest font-semibold text-[color:var(--ink-2)] hover:text-[color:var(--ink)] px-3 py-1.5 rounded-md bg-[#0a0a15] border border-[#1f2030]"
+            className="text-[10px] uppercase tracking-widest font-semibold text-[color:var(--ink-2)] hover:text-[color:var(--ink)] px-3 py-1.5 rounded-md bg-[color:var(--surface)] border border-[color:var(--line-soft)]"
           >
             Show less
           </button>

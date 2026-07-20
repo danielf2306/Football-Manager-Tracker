@@ -3372,7 +3372,7 @@ app.get('/api/hall-of-fame/:teamName', async (req, res) => {
             r.nextC++;
           }
         }
-        milestones.sort((a, b) => b.value - a.value || a.date.localeCompare(b.date));
+        milestones.sort((a, b) => b.value - a.value || (a.date || '').localeCompare(b.date || ''));
         return milestones;
       })(),
     });
@@ -4651,6 +4651,7 @@ app.get('/api/seasons/:id/stats', async (req, res) => {
   // Calculate overall team stats
   let totalPossession = 0, totalXg = 0, totalOppda = 0, totalShotConv = 0;
   let goalsFor = 0, goalsAgainst = 0;
+  let advancedGoalsFor = 0;
   let totalYellowCards = 0, totalRedCards = 0;
   let totalShotsOnTarget = 0, totalShots = 0;
   let totalPenaltiesWon = 0, totalPenaltiesScored = 0;
@@ -4672,6 +4673,7 @@ app.get('/api/seasons/:id/stats', async (req, res) => {
     // Only include matches with advanced stats in average calculations
     if (m.has_advanced_stats && m.has_advanced_stats !== 0) {
       advancedMatchCount++;
+      advancedGoalsFor += m.goals_for;
 
       // For fouls and offsides: always count (even when 0)
       totalFouls += (m.fouls || 0);
@@ -4706,7 +4708,7 @@ app.get('/api/seasons/:id/stats', async (req, res) => {
     average_possession: countPossession > 0 ? (totalPossession / countPossession).toFixed(1) : '0.0',
     xg: countXg > 0 ? (totalXg / countXg).toFixed(2) : '0.00',
     oppda: countOppda > 0 ? (totalOppda / countOppda).toFixed(2) : '0.00',
-    shot_conversion: totalShots > 0 ? ((goalsFor / totalShots) * 100).toFixed(1) : '0.0',
+    shot_conversion: totalShots > 0 ? ((advancedGoalsFor / totalShots) * 100).toFixed(1) : '0.0',
     goals_for: goalsFor,
     goals_against: goalsAgainst,
     matches_played: matchCount,
@@ -5530,6 +5532,8 @@ app.post('/api/matches/bulk-delete', async (req, res) => {
     return res.status(400).json({ error: 'matchIds must be a non-empty array' });
   }
   try {
+    const ph = matchIds.map(() => '?').join(',');
+    const deletedMatches = await db.all(`SELECT id, season_id, competition FROM matches WHERE id IN (${ph})`, ...matchIds) as any[];
     await db.transaction(async (tx) => {
       for (const id of matchIds) {
         await tx.run('DELETE FROM match_goals WHERE match_id = ?', id);
@@ -5537,6 +5541,11 @@ app.post('/api/matches/bulk-delete', async (req, res) => {
         await tx.run('DELETE FROM matches WHERE id = ?', id);
       }
     });
+    const orphanPairs = new Set(deletedMatches.map((m: any) => `${m.season_id}|${m.competition}`));
+    for (const pair of orphanPairs) {
+      const [sid, comp] = pair.split('|');
+      await removeCompetitionIfOrphan(Number(sid), comp);
+    }
     res.json({ success: true, deleted: matchIds.length });
   } catch (error: any) {
     console.error('Error bulk deleting matches:', error);
@@ -6734,7 +6743,7 @@ app.post('/api/upload-stats', async (req, res) => {
         }
         for (const m of matchesArray) {
           if (m.players) { for (const p of m.players) { if (p.name === oldName) p.name = newName; } }
-          if (m.goal_events) { for (const ge of m.goal_events) { if (ge.player_name === oldName) ge.player_name = newName; if (ge.scorer === oldName) ge.scorer = newName; if (ge.assist_player_name === oldName) ge.assist_player_name = newName; } }
+          if (m.goal_events) { for (const ge of m.goal_events) { if (ge.player_name === oldName) ge.player_name = newName; if (ge.scorer === oldName) ge.scorer = newName; if (ge.assist_player_name === oldName) ge.assist_player_name = newName; if (ge.assister === oldName) ge.assister = newName; } }
         }
       }
     }
@@ -6770,7 +6779,7 @@ app.post('/api/upload-stats', async (req, res) => {
           }
           for (const m of matchesArray) {
             if (m.players) { for (const p of m.players) { if (p.name === name) p.name = resolvedName; } }
-            if (m.goal_events) { for (const ge of m.goal_events) { if (ge.player_name === name) ge.player_name = resolvedName; if (ge.scorer === name) ge.scorer = resolvedName; if (ge.assist_player_name === name) ge.assist_player_name = resolvedName; } }
+            if (m.goal_events) { for (const ge of m.goal_events) { if (ge.player_name === name) ge.player_name = resolvedName; if (ge.scorer === name) ge.scorer = resolvedName; if (ge.assist_player_name === name) ge.assist_player_name = resolvedName; if (ge.assister === name) ge.assister = resolvedName; } }
           }
         }
       }
@@ -6794,7 +6803,11 @@ app.post('/api/upload-stats', async (req, res) => {
           m.players = m.players.filter((p: any) => !skipSet.has(p.name));
         }
         if (m.goal_events && Array.isArray(m.goal_events)) {
-          m.goal_events = m.goal_events.filter((ge: any) => !skipSet.has(ge.scorer) && !skipSet.has(ge.assister) && !skipSet.has(ge.player_name) && !skipSet.has(ge.assist_player_name));
+          m.goal_events = m.goal_events.filter((ge: any) => !skipSet.has(ge.scorer) && !skipSet.has(ge.player_name));
+          for (const ge of m.goal_events) {
+            if (skipSet.has(ge.assister)) { ge.assister = null; }
+            if (skipSet.has(ge.assist_player_name)) { ge.assist_player_name = null; }
+          }
         }
       }
     }
@@ -8717,7 +8730,7 @@ app.get('/api/teams/:teamName/overview', async (req, res) => {
       competitionFilter: competitionFilter || 'All',
       seasons: seasonSummaries,
       totalSeasons: seasons.length,
-      latestMatchDate: allMatches.length > 0 ? allMatches[allMatches.length - 1]?.match_date || null : null,
+      latestMatchDate: allMatches.reduce((max: string | null, m: any) => m.match_date && m.match_date > (max || '') ? m.match_date : max, null),
       record: { totalMatches, wins, draws, losses, goalsFor, goalsAgainst, cleanSheets, winRate: totalMatches > 0 ? (wins / totalMatches * 100) : 0 },
       stats: {
         avgPossession, avgXg, avgOppda, shotConversion, shotsOnTargetPct, avgPassAccuracy, crossingAccuracy,
@@ -9959,7 +9972,7 @@ app.get('/api/seasons/:id/transfers', async (req, res) => {
 
     res.json({
       arrivals, departures, seasonName: season.name,
-      finances: (spent > 0 || received > 0) ? { spent, received, net: spent - received } : null,
+      finances: (spent > 0 || received > 0) ? { spent, received, net: received - spent } : null,
       playerFinances,
     });
   } catch (error: any) {

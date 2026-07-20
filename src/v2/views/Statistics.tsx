@@ -827,7 +827,13 @@ function previewFor(
       // Cumulative points trend across the season — always derivable.
       let acc = 0;
       const data = [...matches]
-        .sort((a, b) => Date.parse(a.match_date ?? '') - Date.parse(b.match_date ?? ''))
+        .sort((a, b) => {
+          const da = a.match_date ?? '', db = b.match_date ?? '';
+          if (!da && !db) return 0;
+          if (!da) return 1;
+          if (!db) return -1;
+          return da.localeCompare(db);
+        })
         .map((m) => (acc += m.goals_for > m.goals_against ? 3 : m.goals_for === m.goals_against ? 1 : 0));
       return { el: <Spark data={data.length ? data : [0]} height={30} />, note: 'points trend' };
     }
@@ -2842,10 +2848,10 @@ const POSITION_GROUPS: Array<{
   test: RegExp;
   color: string;
 }> = [
-  { key: 'forward', label: 'Forward', test: /^(ST|CF|LW|RW|LM|RM|LWB|RWB)$/i, color: '#fb7185' },
-  { key: 'midfield', label: 'Midfield', test: /^(CAM|CM|CDM)$/i, color: '#fbbf24' },
-  { key: 'defence', label: 'Defence', test: /^(CB|LB|RB)$/i, color: '#60a5fa' },
-  { key: 'goalkeeper', label: 'Goalkeeper', test: /^GK$/i, color: '#a78bfa' },
+  { key: 'forward', label: 'Forward', test: /^(ST|CF|LW|RW)$/i, color: 'var(--neg)' },
+  { key: 'midfield', label: 'Midfield', test: /^(CAM|CM|CDM|LM|RM)$/i, color: 'var(--gold)' },
+  { key: 'defence', label: 'Defence', test: /^(CB|LB|RB|LWB|RWB)$/i, color: 'var(--sky)' },
+  { key: 'goalkeeper', label: 'Goalkeeper', test: /^GK$/i, color: 'var(--ink-3)' },
 ];
 
 function GoalsByPositionSection({ players }: { players: PlayerForPosition[] }) {
@@ -2869,7 +2875,7 @@ function GoalsByPositionSection({ players }: { players: PlayerForPosition[] }) {
   const rows = POSITION_GROUPS
     .map((g) => ({ key: g.key, label: g.label, color: g.color, goals: buckets.get(g.key) ?? 0 }))
     .filter((g) => g.goals > 0);
-  if (unknown > 0) rows.push({ key: 'unknown', label: 'Unknown', color: '#6b7280', goals: unknown });
+  if (unknown > 0) rows.push({ key: 'unknown', label: 'Unknown', color: 'var(--ink-4)', goals: unknown });
   rows.sort((a, b) => b.goals - a.goals);
   return (
     <SectionCard title="Goals by position" meta={`${total} scored`}>
@@ -3833,7 +3839,7 @@ function PlayerMilestonesSection({ players }: { players: PlayerForPosition[] }) 
   const items: PlayerMilestone[] = [];
   for (const p of players) {
     // Goals milestones
-    for (const target of [5, 10, 20, 30, 50]) {
+    for (const target of [50, 30, 20, 10, 5]) {
       if (p.goals >= target) {
         items.push({
           player: p.name,
@@ -3845,7 +3851,7 @@ function PlayerMilestonesSection({ players }: { players: PlayerForPosition[] }) 
       }
     }
     // Assists milestones
-    for (const target of [5, 10, 20]) {
+    for (const target of [20, 10, 5]) {
       if ((p.assists ?? 0) >= target) {
         items.push({
           player: p.name,
@@ -3924,6 +3930,7 @@ function LeagueProjectionSection({
   // the table is what FM itself ranks teams by.
   const row = pickUserLeagueRow(leagueSnapshots ?? null, teamName ?? null);
   const played = row?.matches_played ?? leagueMatches.length;
+  if (played === 0) return null;
   const pts = row?.points ?? (leagueMatches.filter((m) => m.goals_for > m.goals_against).length * 3
     + leagueMatches.filter((m) => m.goals_for === m.goals_against).length);
   const ppm = played > 0 ? pts / played : 0;
