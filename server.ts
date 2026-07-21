@@ -5206,6 +5206,9 @@ app.delete('/api/seasons/:id/stats', async (req, res) => {
         await tx.run(`DELETE FROM matches WHERE id IN (${placeholders})`, ...matchIds);
       }
     });
+    if (competition && competition !== 'All') {
+      await removeCompetitionIfOrphan(Number(seasonId), competition);
+    }
     res.json({ success: true });
   } catch (error) {
     console.error('Error deleting matches:', error);
@@ -8356,10 +8359,12 @@ app.get('/api/teams/:teamName/overview', async (req, res) => {
     let totalFinalThirdPasses = 0, countFinalThirdPasses = 0;
     let totalCrossesCompleted = 0, totalCrossesTotal = 0;
     let advancedMatchCount = 0;
+    let advancedGoalsFor = 0;
 
     allMatches.forEach((m: any) => {
       if (m.has_advanced_stats && m.has_advanced_stats !== 0) {
         advancedMatchCount++;
+        advancedGoalsFor += m.goals_for;
         totalFouls += (m.fouls || 0);
         totalOffsides += (m.offsides || 0);
         if (m.total_shots) { totalShots += m.total_shots; }
@@ -8382,7 +8387,7 @@ app.get('/api/teams/:teamName/overview', async (req, res) => {
     const avgXg = countXg > 0 ? totalXg / countXg : 0;
     const avgOppda = countOppda > 0 ? totalOppda / countOppda : 0;
     const avgPassAccuracy = countPassAccuracy > 0 ? totalPassAccuracy / countPassAccuracy : 0;
-    const shotConversion = totalShots > 0 ? (goalsFor / totalShots) * 100 : 0;
+    const shotConversion = totalShots > 0 ? (advancedGoalsFor / totalShots) * 100 : 0;
     const shotsOnTargetPct = totalShots > 0 ? (totalShotsOnTarget / totalShots) * 100 : 0;
     const crossingAccuracy = totalCrossesTotal > 0 ? (totalCrossesCompleted / totalCrossesTotal) * 100 : 0;
 
