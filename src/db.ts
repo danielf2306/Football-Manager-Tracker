@@ -1619,6 +1619,48 @@ async function initSqliteDb(): Promise<Db> {
     }
   }
 
+  // One-time migration: create a default Save + Tenure and assign all existing
+  // unlinked seasons (same as the Postgres path in initPgDb).
+  try {
+    const saveCount = sqliteDb.prepare('SELECT COUNT(*) as count FROM saves').get() as any;
+    if ((saveCount?.count ?? 0) == 0) {
+      const seasonCount = sqliteDb.prepare('SELECT COUNT(*) as count FROM seasons').get() as any;
+      if ((seasonCount?.count ?? 0) > 0) {
+        const teamRow = sqliteDb.prepare(`
+          SELECT team_name, team_color FROM seasons
+          WHERE team_name IS NOT NULL
+          GROUP BY team_name, team_color
+          ORDER BY COUNT(*) DESC
+          LIMIT 1
+        `).get() as any;
+        sqliteDb.transaction(() => {
+          const saveResult = sqliteDb.prepare("INSERT INTO saves (name) VALUES ('Save 1')").run();
+          const saveId = saveResult.lastInsertRowid;
+          const tenureResult = sqliteDb.prepare(
+            'INSERT INTO tenures (save_id, team_name, team_color) VALUES (?, ?, ?)'
+          ).run(saveId, teamRow?.team_name || 'Unknown', teamRow?.team_color || null);
+          const tenureId = tenureResult.lastInsertRowid;
+          sqliteDb.prepare('UPDATE seasons SET tenure_id = ? WHERE tenure_id IS NULL').run(tenureId);
+          sqliteDb.prepare('UPDATE saves SET current_tenure_id = ? WHERE id = ?').run(tenureId, saveId);
+          console.log(`[db] Migration: created default Save #${saveId} + Tenure #${tenureId}, linked all existing seasons`);
+        })();
+      }
+    }
+  } catch (e: any) {
+    console.warn('[db] Default save migration error:', e.message);
+  }
+
+  // Backfill current_tenure_id for any saves that are missing it
+  try {
+    sqliteDb.prepare(`
+      UPDATE saves SET current_tenure_id = (
+        SELECT id FROM tenures WHERE save_id = saves.id ORDER BY started_at DESC LIMIT 1
+      ) WHERE current_tenure_id IS NULL
+    `).run();
+  } catch (e: any) {
+    console.warn('[db] current_tenure_id backfill error:', e.message);
+  }
+
   // Run data migrations
   await runDataMigrations(db);
 
