@@ -5254,9 +5254,9 @@ app.put('/api/matches/:id', async (req, res) => {
   const matchId = req.params.id;
   const { opponent, competition, match_date, goals_for, goals_against, possession, xg, oppda, shot_conversion, shots_on_target, total_shots, penalties_won, penalties_scored, corners, fouls, crosses_completed, crosses_total, clear_cut_chances, pass_accuracy, woodwork, final_third_passes, offsides, own_goals, venue, opponent_manager, opponent_formation, player_stats, goal_events } = req.body;
   const stadium = normalizeStadium(req.body.stadium);
-  const priorMatch = await db.get('SELECT season_id, competition FROM matches WHERE id = ?', matchId) as any;
 
   try {
+    const priorMatch = await db.get('SELECT season_id, competition FROM matches WHERE id = ?', matchId) as any;
     await db.transaction(async (tx) => {
       const hasAdv = (possession || xg || oppda || shot_conversion || total_shots || shots_on_target || corners || fouls || pass_accuracy) ? 1 : 0;
       await tx.run(`
@@ -10827,13 +10827,14 @@ app.post('/api/migrate-to-pg', async (req, res) => {
       for (const mg of batch) {
         const newMatchId = idMap.matches[mg.match_id] || mg.match_id;
         const newPlayerId = mg.player_id ? (idMap.players[mg.player_id] || mg.player_id) : null;
-        const params = [newMatchId, newPlayerId, mg.minute || null, mg.is_own_goal || 0, mg.is_penalty || 0, mg.og_player_name || null];
+        const newAssistId = mg.assist_player_id ? (idMap.players[mg.assist_player_id] || mg.assist_player_id) : null;
+        const params = [newMatchId, newPlayerId, mg.minute || null, mg.is_own_goal || 0, mg.is_penalty || 0, mg.og_player_name || null, newAssistId];
         const ph = params.map(() => `$${++paramIdx}`);
         placeholders.push(`(${ph.join(', ')})`);
         values.push(...params);
       }
       await client.query(
-        `INSERT INTO match_goals (match_id, player_id, minute, is_own_goal, is_penalty, og_player_name) VALUES ${placeholders.join(', ')}`,
+        `INSERT INTO match_goals (match_id, player_id, minute, is_own_goal, is_penalty, og_player_name, assist_player_id) VALUES ${placeholders.join(', ')}`,
         values
       );
     }
