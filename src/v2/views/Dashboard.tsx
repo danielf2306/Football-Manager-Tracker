@@ -11,6 +11,7 @@ import {
   type LeagueEntry,
   type LeagueSnapshot,
 } from './LeagueTableSection';
+import { LEAGUE_FORMATS } from '@/src/leagues';
 
 /* ──────────────────────────────────────────────────────────────────────────
    Dashboard — the home screen of a save.
@@ -339,6 +340,7 @@ export function Dashboard({
             winRate={winRate}
             played={agg.played}
             ladder={ladder}
+            leagueName={leagueName}
           />
 
           <StatBoard agg={agg} displayPoints={displayPoints} />
@@ -470,14 +472,18 @@ function LeaguePulse({
   winRate,
   played,
   ladder,
+  leagueName,
 }: {
   standing: Standing;
   displayPoints: number;
   winRate: number;
   played: number;
   ladder: LeagueEntry[];
+  leagueName: string | null;
 }) {
-  const totalMd = standing ? (standing.totalTeams - 1) * 2 : null;
+  const totalMd = standing
+    ? (leagueName && LEAGUE_FORMATS[leagueName]?.totalMatches) || (standing.totalTeams - 1) * 2
+    : null;
   const ppg = played > 0 ? (displayPoints / played).toFixed(2) : '0.00';
   const clear =
     standing && standing.position === 1 && ladder.length >= 2

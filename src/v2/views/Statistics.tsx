@@ -2848,9 +2848,9 @@ const POSITION_GROUPS: Array<{
   test: RegExp;
   color: string;
 }> = [
-  { key: 'forward', label: 'Forward', test: /^(ST|CF|LW|RW)$/i, color: 'var(--neg)' },
-  { key: 'midfield', label: 'Midfield', test: /^(CAM|CM|CDM|LM|RM)$/i, color: 'var(--gold)' },
-  { key: 'defence', label: 'Defence', test: /^(CB|LB|RB|LWB|RWB)$/i, color: 'var(--sky)' },
+  { key: 'forward', label: 'Forward', test: /^(ST|CF|LW|RW|SS|F|AML|AMR)$/i, color: 'var(--neg)' },
+  { key: 'midfield', label: 'Midfield', test: /^(CAM|CM|CDM|LM|RM|DM|AM|M)$/i, color: 'var(--gold)' },
+  { key: 'defence', label: 'Defence', test: /^(C?B|LB|RB|LWB|RWB|D)/i, color: 'var(--sky)' },
   { key: 'goalkeeper', label: 'Goalkeeper', test: /^GK$/i, color: 'var(--ink-3)' },
 ];
 
