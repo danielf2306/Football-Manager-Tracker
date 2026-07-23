@@ -386,7 +386,11 @@ function Body({
   const secondaries = (data?.secondary_positions || '').split(',').map((x) => x.trim()).filter(Boolean);
   const position = data?.position ?? player.position ?? null;
   const shirt = player.shirtNumber ?? data?.shirt_number ?? null;
-  const age = ageFromBirth(data?.birth_date) ?? data?.lastMatch?.ageYears ?? null;
+  // Age is computed as of the last match played, not today. The FM save's
+  // in-game clock rarely tracks real-world time, so "today's age" would drift
+  // with each real day even though nothing about the save changed.
+  const asOfDate = data?.lastMatch?.date ? new Date(data.lastMatch.date) : new Date();
+  const age = ageFromBirth(data?.birth_date, asOfDate) ?? data?.lastMatch?.ageYears ?? null;
 
   // Milestones → dashboard rows (icon by type).
   const milestoneItems: MilestoneItem[] = (data?.milestones ?? []).map((ms) => ({
