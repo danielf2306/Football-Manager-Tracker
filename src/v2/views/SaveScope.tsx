@@ -211,12 +211,13 @@ export function SaveScope({
 
   React.useEffect(() => {
     if (activeSeasonId === null) return;
+    if (!seasons?.some((s) => s.id === activeSeasonId)) return;
     try {
       localStorage.setItem(SEASON_KEY(activeSave.id), String(activeSeasonId));
     } catch {
       /* ignore */
     }
-  }, [activeSeasonId, activeSave.id]);
+  }, [activeSeasonId, activeSave.id, seasons]);
 
   const activeSeason = seasons?.find((s) => s.id === activeSeasonId) ?? null;
   const statsUrl = activeSeasonId ? `/api/seasons/${activeSeasonId}/stats` : null;

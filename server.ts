@@ -879,8 +879,8 @@ app.post('/api/saves/import', async (req, res) => {
 
       // Create tenures, preserving current_tenure_id logic
       for (const t of (data.tenures || [])) {
-        const tRes = await tx.run('INSERT INTO tenures (save_id, team_name, team_color, started_at) VALUES (?, ?, ?, ?)',
-          newSaveId, t.team_name, t.team_color || null, t.started_at || new Date().toISOString());
+        const tRes = await tx.run('INSERT INTO tenures (save_id, team_name, team_color, team_color_2, started_at) VALUES (?, ?, ?, ?, ?)',
+          newSaveId, t.team_name, t.team_color || null, t.team_color_2 || null, t.started_at || new Date().toISOString());
         tenureIdMap[t.id] = tRes.lastInsertRowid;
       }
       // Set current_tenure_id to the last (most recent) tenure
@@ -908,8 +908,8 @@ app.post('/api/saves/import', async (req, res) => {
       for (const s of (data.seasons || [])) {
         const newTenureId = s.tenure_id != null ? tenureIdMap[s.tenure_id] ?? null : null;
         const sRes = await tx.run(
-          'INSERT INTO seasons (name, team_name, team_color, tenure_id, created_at, is_ended, league_position, league_name) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-          s.name, s.team_name || null, s.team_color || null, newTenureId ?? null, s.created_at || new Date().toISOString(), s.is_ended || 0, s.league_position || null, s.league_name || null);
+          'INSERT INTO seasons (name, team_name, team_color, team_color_2, tenure_id, created_at, is_ended, league_position, league_name) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+          s.name, s.team_name || null, s.team_color || null, s.team_color_2 || null, newTenureId ?? null, s.created_at || new Date().toISOString(), s.is_ended || 0, s.league_position || null, s.league_name || null);
         seasonIdMap[s.id] = sRes.lastInsertRowid;
       }
 
@@ -921,13 +921,15 @@ app.post('/api/saves/import', async (req, res) => {
           goals_for, goals_against, possession, xg, oppda, shot_conversion, match_date,
           shots_on_target, total_shots, penalties_won, penalties_scored, corners, fouls,
           crosses_completed, crosses_total, clear_cut_chances, pass_accuracy, woodwork,
-          final_third_passes, offsides, own_goals, venue, opponent_manager, opponent_formation)
-          VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+          final_third_passes, offsides, own_goals, venue, opponent_manager, opponent_formation,
+          has_advanced_stats, stadium)
+          VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
           newSeasonId, m.created_at, m.opponent, m.competition,
           m.goals_for||0, m.goals_against||0, m.possession||0, m.xg||0, m.oppda||0, m.shot_conversion||0, m.match_date||null,
           m.shots_on_target||0, m.total_shots||0, m.penalties_won||0, m.penalties_scored||0, m.corners||0, m.fouls||0,
           m.crosses_completed||0, m.crosses_total||0, m.clear_cut_chances||0, m.pass_accuracy||0, m.woodwork||0,
-          m.final_third_passes||0, m.offsides||0, m.own_goals||0, m.venue||'home', m.opponent_manager||null, m.opponent_formation||null);
+          m.final_third_passes||0, m.offsides||0, m.own_goals||0, m.venue||'home', m.opponent_manager||null, m.opponent_formation||null,
+          m.has_advanced_stats ?? 1, m.stadium||null);
         matchIdMap[m.id] = mRes.lastInsertRowid;
       }
 
@@ -946,9 +948,9 @@ app.post('/api/saves/import', async (req, res) => {
         .map((mps: any) => {
           const nMatchId = matchIdMap[mps.match_id]; const nPlayerId = playerIdMap[mps.player_id];
           if (!nMatchId || !nPlayerId) return null;
-          return [nMatchId, nPlayerId, mps.goals||0, mps.assists||0, mps.rating||0, mps.yellow_cards||0, mps.red_cards||0];
+          return [nMatchId, nPlayerId, mps.goals||0, mps.assists||0, mps.rating||0, mps.yellow_cards||0, mps.red_cards||0, mps.position||null];
         }).filter(Boolean) as any[][];
-      await batchInsert(mpsRows, 'INSERT INTO match_player_stats (match_id, player_id, goals, assists, rating, yellow_cards, red_cards)', 7);
+      await batchInsert(mpsRows, 'INSERT INTO match_player_stats (match_id, player_id, goals, assists, rating, yellow_cards, red_cards, position)', 8);
 
       // match_goals — batched
       const mgRows = (data.match_goals || [])
@@ -8076,12 +8078,14 @@ app.get('/api/seasons/:id/summary', async (req, res) => {
     // Get previous season for the same team — must be a season that has matches (already played)
     // and comes BEFORE the current season by name ordering (e.g. "22/23" < "23/24")
     const allTeamSeasons = await db.all(
-      'SELECT s.* FROM seasons s WHERE s.team_name = ? AND s.id != ? ORDER BY s.name DESC',
+      'SELECT s.* FROM seasons s WHERE s.team_name = ? AND s.id != ?',
       season.team_name, seasonId) as any[];
+    allTeamSeasons.sort(compareSeasonsDesc);
+    const curYear = parseInt((seasonYearToken(season.name || '').match(/^\d+/) || ['0'])[0], 10);
     let prevSeason: any = null;
     for (const s of allTeamSeasons) {
-      // Only consider seasons that come before the current one by name
-      if (s.name >= season.name) continue;
+      const sYear = parseInt((seasonYearToken(s.name || '').match(/^\d+/) || ['0'])[0], 10);
+      if (sYear >= curYear) continue;
       // Must have at least one match
       const matchCount = await db.get('SELECT COUNT(*) as c FROM matches WHERE season_id = ?', s.id) as any;
       if (matchCount?.c > 0) {
