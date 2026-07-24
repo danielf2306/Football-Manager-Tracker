@@ -878,13 +878,13 @@ app.post('/api/saves/import', async (req, res) => {
       newSaveId = saveRes.lastInsertRowid;
 
       // Create tenures, preserving current_tenure_id logic
+      let lastNewTenureId: number | bigint | undefined;
       for (const t of (data.tenures || [])) {
         const tRes = await tx.run('INSERT INTO tenures (save_id, team_name, team_color, team_color_2, started_at) VALUES (?, ?, ?, ?, ?)',
           newSaveId, t.team_name, t.team_color || null, t.team_color_2 || null, t.started_at || new Date().toISOString());
         tenureIdMap[t.id] = tRes.lastInsertRowid;
+        lastNewTenureId = tRes.lastInsertRowid;
       }
-      // Set current_tenure_id to the last (most recent) tenure
-      const lastNewTenureId = Object.values(tenureIdMap).at(-1);
       if (lastNewTenureId) await tx.run('UPDATE saves SET current_tenure_id = ? WHERE id = ?', lastNewTenureId, newSaveId);
 
       // Players — reuse by name to avoid duplicates
@@ -4804,11 +4804,18 @@ app.get('/api/seasons/:id/stats', async (req, res) => {
     for (const m of allMatches as Array<{ competition: string }>) {
       counts.set(m.competition, (counts.get(m.competition) ?? 0) + 1);
     }
+    // Prefer actual league competitions over cups/european comps
     let bestCount = 0;
     for (const [c, n] of counts) {
-      if (n > bestCount) {
+      if (LEAGUE_COMPETITIONS.has(c) && n > bestCount) {
         bestCount = n;
         seasonLeagueComp = c;
+      }
+    }
+    // Fall back to most-played competition if no league match found
+    if (!seasonLeagueComp) {
+      for (const [c, n] of counts) {
+        if (n > bestCount) { bestCount = n; seasonLeagueComp = c; }
       }
     }
   }
@@ -5508,9 +5515,14 @@ app.put('/api/matches/:matchId/players/:playerId', async (req, res) => {
           matchId)) as { cnt: number }).cnt;
         const toClaim = Math.min(nullAvailable, needed);
         if (toClaim > 0) {
-          await tx.run(
-            'UPDATE match_goals SET player_id = ? WHERE id IN (SELECT id FROM match_goals WHERE match_id = ? AND player_id IS NULL AND is_own_goal = 0 ORDER BY id ASC LIMIT ?)',
-            playerId, matchId, toClaim);
+          const claimIds = (await tx.all(
+            'SELECT id FROM match_goals WHERE match_id = ? AND player_id IS NULL AND is_own_goal = 0 ORDER BY id ASC LIMIT ?',
+            matchId, toClaim) as { id: number }[]).map(r => r.id);
+          if (claimIds.length > 0) {
+            await tx.run(
+              `UPDATE match_goals SET player_id = ? WHERE id IN (${claimIds.map(() => '?').join(',')})`,
+              playerId, ...claimIds);
+          }
         }
         for (let i = existing + toClaim; i < newGoalCount; i++) {
           await tx.run(
@@ -5518,9 +5530,14 @@ app.put('/api/matches/:matchId/players/:playerId', async (req, res) => {
             matchId, playerId);
         }
       } else if (newGoalCount < existing) {
-        await tx.run(
-          'DELETE FROM match_goals WHERE id IN (SELECT id FROM match_goals WHERE match_id = ? AND player_id = ? AND is_own_goal = 0 ORDER BY id DESC LIMIT ?)',
-          matchId, playerId, existing - newGoalCount);
+        const removeIds = (await tx.all(
+          'SELECT id FROM match_goals WHERE match_id = ? AND player_id = ? AND is_own_goal = 0 ORDER BY id DESC LIMIT ?',
+          matchId, playerId, existing - newGoalCount) as { id: number }[]).map(r => r.id);
+        if (removeIds.length > 0) {
+          await tx.run(
+            `DELETE FROM match_goals WHERE id IN (${removeIds.map(() => '?').join(',')})`,
+            ...removeIds);
+        }
       }
     });
     res.json({ success: true });
@@ -5850,6 +5867,7 @@ app.post('/api/matches/restore', async (req, res) => {
       }
 
       const restoredId = matchId ?? (db.isPg ? null : (await tx.get('SELECT last_insert_rowid() as id') as any)?.id);
+      if (restoredId == null) throw new Error('Failed to determine restored match ID');
 
       if (playerStats && playerStats.length > 0) {
         await tx.run('DELETE FROM match_player_stats WHERE match_id = ?', restoredId);
@@ -10485,9 +10503,28 @@ app.get('/api/seasons/:id/achievements', async (req, res) => {
     achievements.push({ id: '10_unbeaten', title: 'Unbreakable', description: '10 matches unbeaten streak', icon: 'shield', unlocked: maxUnbeaten >= 10, progress: Math.min(maxUnbeaten, 10), target: 10 });
     achievements.push({ id: '20_unbeaten', title: 'The Invincibles', description: '20 matches unbeaten streak', icon: 'shield', unlocked: maxUnbeaten >= 20, progress: Math.min(maxUnbeaten, 20), target: 20 });
 
-    // Comeback win (was losing at some point but won) - simplified: won by 2+ goals after conceding
-    const comebackWins = matches.filter((m: any) => m.goals_for > m.goals_against && m.goals_against >= 2).length;
-    achievements.push({ id: 'comeback', title: 'Never Give Up', description: 'Win a match after conceding 2+ goals', icon: 'zap', unlocked: comebackWins >= 1, progress: Math.min(comebackWins, 1), target: 1 });
+    // Comeback win — use goal timeline: team was trailing at some point but won
+    let comebackWins = 0;
+    for (const m of matches as any[]) {
+      if (m.goals_for <= m.goals_against) continue;
+      const goals = await db.all(
+        'SELECT player_id, minute, is_own_goal FROM match_goals WHERE match_id = ? AND minute IS NOT NULL ORDER BY minute ASC',
+        m.id
+      ) as { player_id: number | null; minute: number; is_own_goal: number }[];
+      if (goals.length === 0) {
+        if (m.goals_for > m.goals_against && m.goals_against >= 2) comebackWins++;
+        continue;
+      }
+      let forCount = 0, againstCount = 0, wasBehind = false;
+      for (const g of goals) {
+        if (g.is_own_goal) againstCount++;
+        else if (g.player_id != null) forCount++;
+        else againstCount++;
+        if (againstCount > forCount) wasBehind = true;
+      }
+      if (wasBehind) comebackWins++;
+    }
+    achievements.push({ id: 'comeback', title: 'Never Give Up', description: 'Win a match after being behind', icon: 'zap', unlocked: comebackWins >= 1, progress: Math.min(comebackWins, 1), target: 1 });
 
     // Big win (5+ goals)
     const bigWins = matches.filter((m: any) => m.goals_for >= 5).length;
