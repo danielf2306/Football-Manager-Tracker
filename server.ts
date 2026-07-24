@@ -4046,6 +4046,44 @@ app.post('/api/admin/reclassify-match', async (req, res) => {
 
 // Admin: recompute season_competitions from the actual matches table.
 // Useful after a bulk reclassify to sync the list.
+// Admin: list matches that never got an opponent_formation. Useful for
+// spotting screenshots the OCR couldn't parse the shape from and matches
+// that were added manually without the formation field filled in.
+// Optional ?saveId= narrows to a single save.
+app.get('/api/admin/matches-missing-formation', async (req, res) => {
+  try {
+    const saveIdRaw = req.query.saveId;
+    const saveId = saveIdRaw ? Number(saveIdRaw) : null;
+    const params: any[] = [];
+    let where = "(m.opponent_formation IS NULL OR TRIM(m.opponent_formation) = '')";
+    if (saveId) {
+      where += ' AND sv.id = ?';
+      params.push(saveId);
+    }
+    const rows = await db.all(
+      `SELECT m.id, m.match_date, m.venue, m.competition, m.opponent,
+              m.goals_for, m.goals_against,
+              s.id AS season_id, s.name AS season_name,
+              sv.id AS save_id, sv.name AS save_name
+         FROM matches m
+         JOIN seasons s ON s.id = m.season_id
+         JOIN tenures t ON t.id = s.tenure_id
+         JOIN saves sv ON sv.id = t.save_id
+        WHERE ${where}
+        ORDER BY sv.name, s.created_at, COALESCE(m.match_date, '9999-12-31'), m.id`,
+      ...params,
+    ) as any[];
+    res.json({
+      total: rows.length,
+      saveId: saveId ?? null,
+      matches: rows,
+    });
+  } catch (err: any) {
+    console.error('[missing-formation] error:', err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
 app.get('/api/admin/resync-season-competitions', async (_req, res) => {
   try {
     const seasons: any[] = await db.all('SELECT id, name FROM seasons');
