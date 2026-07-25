@@ -428,6 +428,7 @@ app.delete('/api/saves/:saveId', async (req, res) => {
             await tx.run(`DELETE FROM league_table_entries WHERE snapshot_id IN (${snapIds.map(() => '?').join(',')})`, ...snapIds);
           }
           await tx.run(`DELETE FROM league_table_snapshots WHERE season_id IN (${ph})`, ...seasonIds);
+          await tx.run(`DELETE FROM player_transfers WHERE season_id IN (${ph})`, ...seasonIds);
           await tx.run(`DELETE FROM seasons WHERE id IN (${ph})`, ...seasonIds);
         }
         // Null out current_tenure_id before deleting tenures (circular FK in PostgreSQL)
@@ -3203,7 +3204,7 @@ app.get('/api/hall-of-fame/:teamName', async (req, res) => {
 
     res.json({
       teamName,
-      founded: 1913,
+      founded: teamName === 'Maccabi Haifa' ? 1913 : null,
       totalTrophies: Object.values(trophies).reduce((acc, t) => acc + t.years.length + t.fmYears.length, 0),
       trophies,
       // Return top 20 + all above threshold for "Show More"
@@ -5280,6 +5281,7 @@ app.delete('/api/seasons/:id', async (req, res) => {
         await tx.run(`DELETE FROM league_table_entries WHERE snapshot_id IN (${sph})`, ...snapshots);
       }
       await tx.run('DELETE FROM league_table_snapshots WHERE season_id = ?', seasonId);
+      await tx.run('DELETE FROM player_transfers WHERE season_id = ?', seasonId);
       await tx.run('DELETE FROM seasons WHERE id = ?', seasonId);
     });
     res.json({ success: true });
@@ -8598,7 +8600,7 @@ app.get('/api/teams/:teamName/overview', async (req, res) => {
           goalsAgainst: sLeagueGA,
           points: sLeaguePoints,
           pointsPerMatch: sLeaguePPM,
-          projectedPoints: Math.round(sLeaguePPM * 36),
+          projectedPoints: Math.round(sLeaguePPM * ((LEAGUE_FORMATS as any)[s.league_name]?.totalMatches || 36)),
         },
         finances: (sSpent > 0 || sReceived > 0) ? { spent: sSpent, received: sReceived, net: sSpent - sReceived } : null,
         averageSquadAge,

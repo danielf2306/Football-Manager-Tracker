@@ -66,6 +66,12 @@ export function MatchesList({
   const [deleting, setDeleting] = React.useState(false);
   const [confirmOpen, setConfirmOpen] = React.useState(false);
 
+  React.useEffect(() => {
+    setFilter('All');
+    setSelecting(false);
+    setSelected(new Set());
+  }, [seasonId]);
+
   const exitSelect = React.useCallback(() => {
     setSelecting(false);
     setSelected(new Set());
