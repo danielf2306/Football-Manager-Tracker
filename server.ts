@@ -145,10 +145,7 @@ const VENUE_NAME_MAP: Record<string, string> = {
   'משחק חוץ': 'away',
   'ניטרלי': 'neutral',
 };
-const LEAGUE_COMPETITIONS = new Set([
-  "Ligat Ha'Al", 'Premier League', 'La Liga', 'Bundesliga', 'Serie A', 'Ligue 1',
-  'Liga Portugal', 'Eredivisie', 'Scottish Premiership', 'Süper Lig', 'Liga Profesional', 'Brasileirão',
-]);
+const LEAGUE_COMPETITIONS = new Set(Object.keys(LEAGUE_FORMATS));
 function normalizeCompetition(name: string): string {
   return COMPETITION_NAME_MAP[name] || name;
 }
@@ -1750,29 +1747,17 @@ app.get('/api/saves/:saveId/career-records', async (req, res) => {
       const seasonIds = Array.from(seasonCardMap.keys());
       if (seasonIds.length > 0) {
         const ph = seasonIds.map(() => '?').join(',');
-        const playerRows = await db.all(
-          `SELECT signed_season_id, transfer_fee, transfer_type FROM players WHERE signed_season_id IN (${ph})`,
-          ...seasonIds,
-        ) as any[];
-        for (const p of playerRows) {
-          const slot = seasonCardMap.get(p.signed_season_id);
-          if (!slot) continue;
-          const fee = parseTransferFee(p.transfer_fee);
-          if (fee == null) continue;
-          if (isIncomingPaidTransfer(p.transfer_type)) {
-            slot.net_spend = (slot.net_spend ?? 0) - fee;
-          } else {
-            slot.net_spend = (slot.net_spend ?? 0) + fee;
-          }
-        }
-        // player_transfers events on top — pt.season_id is the source of
-        // truth when the row exists.
+        // Collect player_transfers player_ids first so we can skip
+        // players-table entries that are already covered, avoiding
+        // double-counting the same signing fee.
+        const ptPlayerIds = new Set<number>();
         try {
           const ptRows = await db.all(
-            `SELECT season_id, fee, transfer_type FROM player_transfers WHERE season_id IN (${ph})`,
+            `SELECT player_id, season_id, fee, transfer_type FROM player_transfers WHERE season_id IN (${ph})`,
             ...seasonIds,
           ) as any[];
           for (const pt of ptRows) {
+            ptPlayerIds.add(pt.player_id);
             const slot = seasonCardMap.get(pt.season_id);
             if (!slot) continue;
             const fee = parseTransferFee(pt.fee);
@@ -1784,6 +1769,22 @@ app.get('/api/saves/:saveId/career-records', async (req, res) => {
             }
           }
         } catch (_) { /* legacy DBs */ }
+        const playerRows = await db.all(
+          `SELECT id, signed_season_id, transfer_fee, transfer_type FROM players WHERE signed_season_id IN (${ph})`,
+          ...seasonIds,
+        ) as any[];
+        for (const p of playerRows) {
+          if (ptPlayerIds.has(p.id)) continue;
+          const slot = seasonCardMap.get(p.signed_season_id);
+          if (!slot) continue;
+          const fee = parseTransferFee(p.transfer_fee);
+          if (fee == null) continue;
+          if (isIncomingPaidTransfer(p.transfer_type)) {
+            slot.net_spend = (slot.net_spend ?? 0) - fee;
+          } else {
+            slot.net_spend = (slot.net_spend ?? 0) + fee;
+          }
+        }
       }
     } catch (_) { /* net spend optional */ }
     const seasonsList = Array.from(seasonCardMap.values()).sort(
@@ -1853,6 +1854,7 @@ app.get('/api/saves/:saveId/career-records', async (req, res) => {
         }
       } catch (_) { /* missing columns on legacy DBs */ }
       try {
+        const ptPlayerIds = new Set<number>();
         const pt = await db.all(`
           SELECT pt.fee, pt.transfer_type, pt.club, pt.season_id, pt.season_label,
             p.id as player_id, p.name as player_name,
@@ -1863,6 +1865,7 @@ app.get('/api/saves/:saveId/career-records', async (req, res) => {
           WHERE pt.save_id = ?
         `, saveId) as any[];
         for (const r of pt) {
+          ptPlayerIds.add(r.player_id);
           const fee = parseTransferFee(r.fee);
           if (fee == null) continue;
           const item: TxItem = {
@@ -1884,6 +1887,16 @@ app.get('/api/saves/:saveId/career-records', async (req, res) => {
             outgoing.push(item);
           }
         }
+        // Remove players-table entries that are already covered by
+        // player_transfers to avoid double-counting the same signing.
+        const deduped = incoming.filter(i => i.source !== 'players' || !ptPlayerIds.has(i.player_id!));
+        const dedupedOut = outgoing.filter(i => i.source !== 'players' || !ptPlayerIds.has(i.player_id!));
+        const removedIn = incoming.filter(i => i.source === 'players' && ptPlayerIds.has(i.player_id!));
+        const removedOut = outgoing.filter(i => i.source === 'players' && ptPlayerIds.has(i.player_id!));
+        spent -= removedIn.reduce((s, i) => s + i.fee, 0);
+        received -= removedOut.reduce((s, i) => s + i.fee, 0);
+        incoming.length = 0; incoming.push(...deduped);
+        outgoing.length = 0; outgoing.push(...dedupedOut);
       } catch (_) { /* legacy schema */ }
       // Sort biggest-deal-first so the drill-down opens with the most
       // expensive moves at the top.
@@ -4843,12 +4856,13 @@ app.get('/api/seasons/:id/stats', async (req, res) => {
       counts.set(m.competition, (counts.get(m.competition) ?? 0) + 1);
     }
     let bestCount = 0;
+    let bestLeague: string | null = null;
+    let bestLeagueCount = 0;
     for (const [c, n] of counts) {
-      if (n > bestCount) {
-        bestCount = n;
-        seasonLeagueComp = c;
-      }
+      if (n > bestCount) { bestCount = n; seasonLeagueComp = c; }
+      if ((LEAGUE_FORMATS as any)[c] && n > bestLeagueCount) { bestLeagueCount = n; bestLeague = c; }
     }
+    if (bestLeague) seasonLeagueComp = bestLeague;
   }
   const allMatchPlayerStats = isAllComps
     ? matchPlayerStats
@@ -5647,6 +5661,13 @@ app.post('/api/seasons/:seasonId/matches', async (req, res) => {
       Number(penalties_won) || 0, Number(penalties_scored) || 0, Number(own_goals) || 0,
       opponent_manager || null, opponent_formation || null, stadium || null, hasAdvanced,
     );
+    const comp = normalizeCompetition(competition);
+    try {
+      const existing = await db.get('SELECT id FROM season_competitions WHERE season_id = ? AND competition = ?', seasonId, comp);
+      if (!existing) {
+        await db.run('INSERT INTO season_competitions (season_id, competition) VALUES (?, ?)', seasonId, comp);
+      }
+    } catch (_) { /* ignore duplicate */ }
     res.json({ matchId: result.lastInsertRowid, ok: true });
   } catch (err: any) {
     res.status(500).json({ error: err.message });
