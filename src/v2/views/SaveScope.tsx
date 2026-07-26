@@ -205,9 +205,11 @@ export function SaveScope({
     }
     setActiveSeasonId((current) => {
       if (current && seasons.some((s) => s.id === current)) return current;
+      const stored = readStoredSeason(activeSave.id);
+      if (stored && seasons.some((s) => s.id === stored)) return stored;
       return seasons[0].id;
     });
-  }, [seasons]);
+  }, [seasons, activeSave.id]);
 
   React.useEffect(() => {
     if (activeSeasonId === null) return;
