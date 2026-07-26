@@ -1048,10 +1048,15 @@ async function computeSaveLanding(saveId: number): Promise<any> {
   ) as any[];
 
   const wdl = (m: any) => (m.goals_for > m.goals_against ? 'W' : m.goals_for === m.goals_against ? 'D' : 'L');
-  const played = matches.length;
+  // The card compares progress to the league total (e.g. "of 38"), so
+  // "played" must be league-only too — otherwise a cup or European run
+  // pushes the count past the total. Everything else (form, last
+  // result, top scorer) stays on the full match list.
+  const leagueMatches = leagueName ? matches.filter((m) => m.competition === leagueName) : matches;
+  const played = leagueMatches.length;
   const wins = matches.filter((m) => m.goals_for > m.goals_against).length;
   const goalsFor = matches.reduce((s, m) => s + (m.goals_for || 0), 0);
-  const winRate = played > 0 ? Math.round((wins / played) * 1000) / 10 : 0;
+  const winRate = matches.length > 0 ? Math.round((wins / matches.length) * 1000) / 10 : 0;
   const form = matches.slice(-5).map(wdl);
   const lastM = matches.length > 0 ? matches[matches.length - 1] : null;
   const lastResult = lastM
@@ -1072,7 +1077,6 @@ async function computeSaveLanding(saveId: number): Promise<any> {
   let position: number | null = season.league_position != null ? Number(season.league_position) : null;
   let points: number | null = null;
   let total: number | null = null;
-  const leagueMatches = leagueName ? matches.filter((m) => m.competition === leagueName) : matches;
   const computedPoints = leagueMatches.reduce((s, m) => s + (m.goals_for > m.goals_against ? 3 : m.goals_for === m.goals_against ? 1 : 0), 0);
   try {
     const snap = await db.get(
