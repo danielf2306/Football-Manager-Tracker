@@ -386,7 +386,7 @@ export function EditPlayerSheet({
         )
         .catch(() => setKnownClubs([]));
     }
-  }, [open, player, activeSeasonName, loadTransfers]);
+  }, [open, player, activeSeasonName, loadTransfers, saveId]);
 
   const toggleSecondary = (pos: string) => {
     setSecondaries((prev) =>
