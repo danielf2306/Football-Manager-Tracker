@@ -1867,7 +1867,7 @@ function RivalsSection({
                 <div className="truncate" style={{ fontWeight: 700, fontSize: 12.5 }}>{r.opponent}</div>
                 <div style={{ marginTop: 5 }}><WDLBar w={r.wins} d={r.draws} l={r.losses} height={5} /></div>
               </div>
-              <span className="exp fmx-num" style={{ fontWeight: 800, fontSize: 13.5, color: 'var(--accent)' }}>{r.win_rate}%</span>
+              <span className="exp fmx-num" style={{ fontWeight: 800, fontSize: 13.5, color: 'var(--accent)' }}>{r.win_rate.toFixed(0)}%</span>
             </>
           );
           const style: React.CSSProperties = {
