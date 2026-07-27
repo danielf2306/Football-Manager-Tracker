@@ -116,6 +116,7 @@ export function SavesHome({ saves, onOpenSave, onBack, onOpenSettings, onSavesCh
       }
       const json = await res.json();
       showToast({ tone: 'success', message: 'Save imported' });
+      refreshAll();
       if (json.saveId != null) onOpenSave(Number(json.saveId));
     } catch (e: any) {
       showToast({ tone: 'error', message: e.message || 'Invalid save file' });

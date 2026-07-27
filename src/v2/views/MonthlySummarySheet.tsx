@@ -129,7 +129,7 @@ export function MonthlySummarySheet({ open, matches, seasonName, onClose, onSele
                   <div className="grp">
                     <span className="lab">Result of the month</span>
                     {data.best && <ResultLine label="Best" m={data.best} tone="pos" />}
-                    {data.worst && data.worst !== data.best && <ResultLine label="Worst" m={data.worst} tone="neg" />}
+                    {data.worst && data.worst !== data.best && <ResultLine label="Worst" m={data.worst} tone={data.worst.goals_for > data.worst.goals_against ? 'pos' : 'neg'} />}
                   </div>
                 )}
 
@@ -216,7 +216,7 @@ function summarise(matches: MonthlyMatch[], ym: string) {
     const score = v.goals * 3 + v.assists * 2 + (avg > 0 ? avg / 10 : 0);
     if (score > potmScore) { potmScore = score; potmName = name; }
   }
-  const potm = potmName
+  const potm = potmName && potmScore > 0
     ? { name: potmName, goals: pm[potmName].goals, assists: pm[potmName].assists, avgRating: pm[potmName].rc > 0 ? (pm[potmName].rt / pm[potmName].rc).toFixed(2) : null }
     : null;
 

@@ -75,7 +75,7 @@ export function SaveLanding({
       link.download = `${slug}_save.json`;
       link.href = url;
       link.click();
-      URL.revokeObjectURL(url);
+      setTimeout(() => URL.revokeObjectURL(url), 200);
       showToast({ tone: 'success', message: 'Save exported' });
     } catch (e: any) {
       showToast({ tone: 'error', message: e.message || 'Export failed' });

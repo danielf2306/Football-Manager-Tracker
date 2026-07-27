@@ -571,7 +571,7 @@ function StatBoard({ agg, displayPoints }: { agg: Agg; displayPoints: number }) 
           <div className="sb-cell"><div className="sb-v accent"><CountUp value={displayPoints} /></div><div className="sb-l">Points</div></div>
           <div className="sb-cell"><div className="sb-v gold"><CountUp value={agg.gf} /></div><div className="sb-l">Scored</div></div>
           <div className="sb-cell"><div className="sb-v sky"><CountUp value={agg.ga} /></div><div className="sb-l">Conceded</div></div>
-          <div className="sb-cell"><div className="sb-v pos">{agg.gd >= 0 ? '+' : ''}<CountUp value={agg.gd} /></div><div className="sb-l">Goal diff</div></div>
+          <div className="sb-cell"><div className={'sb-v ' + (agg.gd >= 0 ? 'pos' : 'neg')}>{agg.gd >= 0 ? '+' : ''}<CountUp value={agg.gd} /></div><div className="sb-l">Goal diff</div></div>
           <div className="sb-cell"><div className="sb-v">{ppg}</div><div className="sb-l">PPG</div></div>
         </div>
         {agg.played > 0 && (
@@ -609,7 +609,7 @@ function trophyTone(result: string, details: string | null): 'gold' | 'silver' |
   // Champions / winners / position-1 / 1st / "promoted as champions" — all gold.
   if (/champion|winner|promoted|gold/.test(text)) return 'gold';
   if (/\bposition[- ]?0*1\b/.test(text)) return 'gold';
-  if (/\b1(st)?\b/.test(text) && !/\b1(st)?[- ](leg|half|round)\b/.test(text)) return 'gold';
+  if (/\b1st\b/.test(text) && !/\b1st[- ](leg|half|round)\b/.test(text)) return 'gold';
   if (/runner[- ]?up|silver|2nd|second/.test(text)) return 'silver';
   return 'neutral';
 }
