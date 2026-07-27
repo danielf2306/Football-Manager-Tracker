@@ -102,10 +102,10 @@ export function MissingDataBadge({
           <div
             role="dialog"
             aria-label="Players missing data"
-            className="absolute right-0 mt-2 z-50 w-80 max-w-[92vw] max-h-[70vh] overflow-hidden rounded-2xl bg-[#12121c] border border-rose-500/30 shadow-2xl shadow-black/60"
+            className="absolute right-0 mt-2 z-50 w-80 max-w-[92vw] max-h-[70vh] overflow-hidden rounded-2xl bg-[var(--surface)] border border-rose-500/30 shadow-2xl shadow-black/60"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-4 py-3 border-b border-[#1f2030] flex items-center justify-between">
+            <div className="px-4 py-3 border-b border-[color:var(--line)] flex items-center justify-between">
               <p className="text-sm font-bold text-rose-300">
                 Missing data · {active.length}
               </p>
@@ -118,7 +118,7 @@ export function MissingDataBadge({
                 ✕
               </button>
             </div>
-            <ul className="overflow-y-auto max-h-[60vh] divide-y divide-[#1f2030]">
+            <ul className="overflow-y-auto max-h-[60vh] divide-y divide-[color:var(--line)]">
               {ordered.map((p) => (
                 <li
                   key={p.id ?? p.name}

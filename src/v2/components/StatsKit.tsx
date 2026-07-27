@@ -292,7 +292,7 @@ export function MiniLine({
 }) {
   const w = 100;
   const n = points.length;
-  if (n === 0) return null;
+  if (n < 2) return null;
   const mx = Math.max(...points);
   const mn = Math.min(...points);
   const rng = mx - mn || 1;

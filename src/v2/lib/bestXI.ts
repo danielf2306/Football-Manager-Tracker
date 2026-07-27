@@ -103,7 +103,7 @@ const bandRoles = (line: Line, n: number, midIndex: number, midCount: number): s
   // MID — central role depends on how deep this midfield band sits.
   const central = midCount <= 1 ? 'CM' : midIndex === 0 ? 'CDM' : midIndex === midCount - 1 ? 'CAM' : 'CM';
   if (n === 1) return [central];
-  if (n === 2) return central === 'CDM' ? ['CDM', 'CDM'] : ['CM', 'CM'];
+  if (n === 2) return [central, central];
   return ['LM', ...Array(n - 2).fill(central), 'RM'];
 };
 
