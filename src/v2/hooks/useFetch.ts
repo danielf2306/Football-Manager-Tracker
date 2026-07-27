@@ -36,6 +36,7 @@ export type FetchOptions = {
 // data we've already seen this session.
 const cache = new Map<string, unknown>();
 const inflight = new Map<string, Promise<unknown>>();
+let cacheGen = 0;
 
 const PERSIST_PREFIX = 'fm-v10-cache:';
 
@@ -65,11 +66,12 @@ function writePersisted<T>(key: string, value: T): void {
  */
 export function prefetchFetch(url: string): void {
   if (cache.has(url) || inflight.has(url)) return;
+  const gen = ++cacheGen;
   const p = fetch(url)
     .then(async (r) => {
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
       const json = await r.json();
-      cache.set(url, json);
+      if (cacheGen === gen) cache.set(url, json);
       return json;
     })
     .finally(() => {
@@ -93,6 +95,19 @@ export function useFetch<T>(url: string | null, options?: FetchOptions): FetchSt
   const [loading, setLoading] = React.useState<boolean>(url !== null && initial === null);
   const [error, setError] = React.useState<string | null>(null);
   const [nonce, setNonce] = React.useState(0);
+
+  // Synchronously reset state when url changes so we never render stale data
+  // from the previous URL before the effect fires.
+  const [prevUrl, setPrevUrl] = React.useState(url);
+  if (url !== prevUrl) {
+    setPrevUrl(url);
+    const cached: T | null = url !== null
+      ? ((cache.get(url) as T | undefined) ?? (persistKey ? readPersisted<T>(persistKey) : null))
+      : null;
+    setData(cached);
+    setLoading(url !== null && cached === null);
+    setError(null);
+  }
 
   React.useEffect(() => {
     if (url === null) {
@@ -123,7 +138,8 @@ export function useFetch<T>(url: string | null, options?: FetchOptions): FetchSt
     }
     // Reuse an in-flight prefetch if one is already running for this URL.
     const existing = inflight.get(url) as Promise<T> | undefined;
-    const p = existing ?? fetchAndCache<T>(url);
+    const gen = ++cacheGen;
+    const p = existing ?? fetchAndCache<T>(url, gen);
     p.then((json) => {
       if (!cancelled) {
         if (persistKey) writePersisted(persistKey, json);
@@ -145,6 +161,7 @@ export function useFetch<T>(url: string | null, options?: FetchOptions): FetchSt
     if (url !== null) {
       cache.delete(url);
       inflight.delete(url);
+      cacheGen++;
     }
     if (persistKey) {
       try {
@@ -158,12 +175,12 @@ export function useFetch<T>(url: string | null, options?: FetchOptions): FetchSt
   return { data, loading, error, refetch };
 }
 
-function fetchAndCache<T>(url: string): Promise<T> {
+function fetchAndCache<T>(url: string, gen: number): Promise<T> {
   const p = fetch(url)
     .then(async (r) => {
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
       const json = (await r.json()) as T;
-      cache.set(url, json);
+      if (cacheGen === gen) cache.set(url, json);
       return json;
     })
     .finally(() => {

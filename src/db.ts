@@ -1010,11 +1010,11 @@ const STADIUMS_SEED: { name: string; city: string; country: string; capacity: nu
   { name: 'Limanowskiego Stadium', city: 'Czestochowa', country: 'Poland', capacity: 5500, team_name: 'Rakow Czestochowa' },
   { name: 'Stadion Kazimierza Gorskiego', city: 'Plock', country: 'Poland', capacity: 10800, team_name: 'Wisla Plock' },
   // ===== CZECH REPUBLIC =====
-  { name: 'Eden Arena', city: 'Prague', country: 'Czech Republic', capacity: 19370, team_name: 'Slavia Prague' },
-  { name: 'Letna Stadium', city: 'Prague', country: 'Czech Republic', capacity: 18944, team_name: 'Sparta Prague' },
-  { name: 'Doosan Arena', city: 'Plzen', country: 'Czech Republic', capacity: 11700, team_name: 'Viktoria Plzen' },
-  { name: 'Andruv Stadion', city: 'Olomouc', country: 'Czech Republic', capacity: 12484, team_name: 'Sigma Olomouc' },
-  { name: 'Mestsky Stadion Vitkovice', city: 'Ostrava', country: 'Czech Republic', capacity: 15123, team_name: 'Banik Ostrava' },
+  { name: 'Eden Arena', city: 'Prague', country: 'Czechia', capacity: 19370, team_name: 'Slavia Prague' },
+  { name: 'Letna Stadium', city: 'Prague', country: 'Czechia', capacity: 18944, team_name: 'Sparta Prague' },
+  { name: 'Doosan Arena', city: 'Plzen', country: 'Czechia', capacity: 11700, team_name: 'Viktoria Plzen' },
+  { name: 'Andruv Stadion', city: 'Olomouc', country: 'Czechia', capacity: 12484, team_name: 'Sigma Olomouc' },
+  { name: 'Mestsky Stadion Vitkovice', city: 'Ostrava', country: 'Czechia', capacity: 15123, team_name: 'Banik Ostrava' },
   // ===== CROATIA =====
   { name: 'Maksimir Stadium', city: 'Zagreb', country: 'Croatia', capacity: 24851, team_name: 'Dinamo Zagreb' },
   { name: 'Poljud Stadium', city: 'Split', country: 'Croatia', capacity: 34198, team_name: 'Hajduk Split' },
