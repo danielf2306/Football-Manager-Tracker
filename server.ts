@@ -7075,7 +7075,8 @@ app.post('/api/upload-stats', async (req, res) => {
 
         if (data.players && Array.isArray(data.players)) {
           for (const player of data.players) {
-            if (!player.name || !player.rating || player.rating === 0) continue;
+            if (!player.name) continue;
+            if ((!player.rating || player.rating === 0) && !player.goals && !player.assists && !player.yellow_cards && !player.red_cards) continue;
             const playerId = playerIdMap.get(player.name);
             if (!playerId) continue;
 
@@ -8545,6 +8546,7 @@ app.get('/api/teams/:teamName/overview', async (req, res) => {
       let sTotCorners = 0, sCntCorners = 0, sTotClear = 0, sCntClear = 0, sTotFinal = 0;
       let sTotFouls = 0, sTotOffsides = 0, sTotWood = 0, sCntWood = 0;
       let sTotCrossC = 0, sTotCrossT = 0;
+      let sAdvGF = 0;
       // Penalties and own goals come from all matches (not just advanced)
       let sPenScored = 0, sPenWon = 0, sOwnGoals = 0;
       for (const m of sMatches) {
@@ -8553,6 +8555,7 @@ app.get('/api/teams/:teamName/overview', async (req, res) => {
         sOwnGoals += m.own_goals || 0;
       }
       for (const m of sAdv) {
+        sAdvGF += m.goals_for;
         if (m.possession) { sTotPos += m.possession; sCntPos++; }
         if (m.xg) { sTotXg += m.xg; sCntXg++; }
         if (m.oppda) { sTotOppda += m.oppda; sCntOppda++; }
@@ -8579,7 +8582,7 @@ app.get('/api/teams/:teamName/overview', async (req, res) => {
         advStats.xg = sCntXg > 0 ? sTotXg / sCntXg : null;
         advStats.oppda = sCntOppda > 0 ? sTotOppda / sCntOppda : null;
         advStats.passAccuracy = sCntPass > 0 ? sTotPass / sCntPass : null;
-        advStats.shotConversion = sTotShots > 0 ? (sGF / sTotShots) * 100 : null;
+        advStats.shotConversion = sTotShots > 0 ? (sAdvGF / sTotShots) * 100 : null;
         advStats.shotsOnTargetPct = sTotShots > 0 ? (sTotSOT / sTotShots) * 100 : null;
         advStats.crossingAccuracy = sTotCrossT > 0 ? (sTotCrossC / sTotCrossT) * 100 : null;
         advStats.shotsPerMatch = sTotShots / sAdvCount;
@@ -8625,9 +8628,9 @@ app.get('/api/teams/:teamName/overview', async (req, res) => {
           goalsAgainst: sLeagueGA,
           points: sLeaguePoints,
           pointsPerMatch: sLeaguePPM,
-          projectedPoints: Math.round(sLeaguePPM * 36),
+          projectedPoints: Math.round(sLeaguePPM * ((LEAGUE_FORMATS as any)[s.league_name]?.totalMatches || 36)),
         },
-        finances: (sSpent > 0 || sReceived > 0) ? { spent: sSpent, received: sReceived, net: sSpent - sReceived } : null,
+        finances: (sSpent > 0 || sReceived > 0) ? { spent: sSpent, received: sReceived, net: sReceived - sSpent } : null,
         averageSquadAge,
       };
     });
@@ -8822,7 +8825,7 @@ app.get('/api/teams/:teamName/overview', async (req, res) => {
       transferFinances: (() => {
         const totalSpent = allTransfers.filter(t => ['Bought', 'Loan'].includes(t.transfer_type)).reduce((sum: number, t: any) => sum + parseFee(t.fee), 0);
         const totalReceived = allTransfers.filter(t => ['Sold', 'Loan Out'].includes(t.transfer_type)).reduce((sum: number, t: any) => sum + parseFee(t.fee), 0);
-        return (totalSpent > 0 || totalReceived > 0) ? { spent: totalSpent, received: totalReceived, net: totalSpent - totalReceived } : null;
+        return (totalSpent > 0 || totalReceived > 0) ? { spent: totalSpent, received: totalReceived, net: totalReceived - totalSpent } : null;
       })(),
       allTimeStreaks: {
         bestWinStreak, bestWinStreakMatches,
