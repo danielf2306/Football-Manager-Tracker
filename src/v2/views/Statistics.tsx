@@ -3022,40 +3022,45 @@ function calcMatchDominance(m: {
   clear_cut_chances?: number;
 }): { score: number; breakdown: Array<{ label: string; pct: number }> } {
   let score = 0;
-  let count = 0;
+  let weightSum = 0;
   const breakdown: Array<{ label: string; pct: number }> = [];
   if (m.possession && m.possession > 0) {
-    const c = (m.possession / 100) * 25;
+    const w = 25;
+    const c = (m.possession / 100) * w;
     score += c;
-    count += 1;
-    breakdown.push({ label: 'Possession', pct: Math.round((c / 25) * 100) });
+    weightSum += w;
+    breakdown.push({ label: 'Possession', pct: Math.round((c / w) * 100) });
   }
   if (m.xg && m.xg > 0) {
-    const c = Math.min(m.xg / 3, 1) * 25;
+    const w = 25;
+    const c = Math.min(m.xg / 3, 1) * w;
     score += c;
-    count += 1;
-    breakdown.push({ label: 'xG', pct: Math.round((c / 25) * 100) });
+    weightSum += w;
+    breakdown.push({ label: 'xG', pct: Math.round((c / w) * 100) });
   }
   if (m.pass_accuracy && m.pass_accuracy > 0) {
-    const c = (m.pass_accuracy / 100) * 20;
+    const w = 20;
+    const c = (m.pass_accuracy / 100) * w;
     score += c;
-    count += 1;
-    breakdown.push({ label: 'Pass accuracy', pct: Math.round((c / 20) * 100) });
+    weightSum += w;
+    breakdown.push({ label: 'Pass accuracy', pct: Math.round((c / w) * 100) });
   }
   if (m.total_shots && m.total_shots > 0) {
-    const c = Math.min(m.total_shots / 20, 1) * 15;
+    const w = 15;
+    const c = Math.min(m.total_shots / 20, 1) * w;
     score += c;
-    count += 1;
-    breakdown.push({ label: 'Shots', pct: Math.round((c / 15) * 100) });
+    weightSum += w;
+    breakdown.push({ label: 'Shots', pct: Math.round((c / w) * 100) });
   }
   if (m.clear_cut_chances && m.clear_cut_chances > 0) {
-    const c = Math.min(m.clear_cut_chances / 5, 1) * 15;
+    const w = 15;
+    const c = Math.min(m.clear_cut_chances / 5, 1) * w;
     score += c;
-    count += 1;
-    breakdown.push({ label: 'CCC', pct: Math.round((c / 15) * 100) });
+    weightSum += w;
+    breakdown.push({ label: 'CCC', pct: Math.round((c / w) * 100) });
   }
   return {
-    score: count > 0 ? (score / count) * (100 / 25) : 0,
+    score: weightSum > 0 ? (score / weightSum) * 100 : 0,
     breakdown,
   };
 }

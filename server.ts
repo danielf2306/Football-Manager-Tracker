@@ -924,7 +924,7 @@ app.post('/api/saves/import', async (req, res) => {
           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
           newSeasonId, m.created_at, m.opponent, m.competition,
           m.goals_for||0, m.goals_against||0, m.possession||0, m.xg||0, m.oppda||0, m.shot_conversion||0, m.match_date||null,
-          m.shots_on_target||0, m.total_shots||0, m.penalties_won||0, m.penalties_scored||0, m.corners||0, m.fouls||0,
+          m.shots_on_target||0, m.total_shots||0, Math.max(m.penalties_won||0, m.penalties_scored||0), m.penalties_scored||0, m.corners||0, m.fouls||0,
           m.crosses_completed||0, m.crosses_total||0, m.clear_cut_chances||0, m.pass_accuracy||0, m.woodwork||0,
           m.final_third_passes||0, m.offsides||0, m.own_goals||0, m.venue||'home', m.opponent_manager||null, m.opponent_formation||null,
           m.has_advanced_stats ?? 1, m.stadium||null);
@@ -5664,7 +5664,7 @@ app.post('/api/seasons/:seasonId/matches', async (req, res) => {
       Number(corners) || 0, Number(fouls) || 0, Number(offsides) || 0,
       Number(pass_accuracy) || 0, Number(clear_cut_chances) || 0, Number(woodwork) || 0, Number(final_third_passes) || 0,
       Number(crosses_completed) || 0, Number(crosses_total) || 0,
-      Number(penalties_won) || 0, Number(penalties_scored) || 0, Number(own_goals) || 0,
+      Math.max(Number(penalties_won) || 0, Number(penalties_scored) || 0), Number(penalties_scored) || 0, Number(own_goals) || 0,
       opponent_manager || null, opponent_formation || null, stadium || null, hasAdvanced,
     );
     const comp = normalizeCompetition(competition);
@@ -5772,7 +5772,7 @@ app.post('/api/seasons/:seasonId/import-csv', async (req, res) => {
           num(get('oppda')), num(get('shot_conversion')), num(get('total_shots')), num(get('shots_on_target')),
           num(get('corners')), num(get('fouls')), num(get('offsides')), num(get('pass_accuracy')),
           num(get('clear_cut_chances')), num(get('woodwork')), num(get('final_third_passes')),
-          num(get('penalties_won')), num(get('penalties_scored')), num(get('own_goals')),
+          Math.max(num(get('penalties_won')), num(get('penalties_scored'))), num(get('penalties_scored')), num(get('own_goals')),
           str(get('match_date')), str(get('opponent_manager')), str(get('opponent_formation')),
         );
         inserted++;
@@ -10235,7 +10235,7 @@ app.post('/api/import', async (req, res) => {
             offsides, own_goals, venue, opponent_manager, opponent_formation) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
             m.id, m.season_id, m.created_at, m.opponent, normalizeCompetition(m.competition),
             m.goals_for || 0, m.goals_against || 0, m.possession || 0, m.xg || 0, m.oppda || 0, m.shot_conversion || 0,
-            m.match_date || null, m.shots_on_target || 0, m.total_shots || 0, m.penalties_won || 0, m.penalties_scored || 0,
+            m.match_date || null, m.shots_on_target || 0, m.total_shots || 0, Math.max(m.penalties_won || 0, m.penalties_scored || 0), m.penalties_scored || 0,
             m.corners || 0, m.fouls || 0, m.crosses_completed || 0, m.crosses_total || 0, m.clear_cut_chances || 0,
             m.pass_accuracy || 0, m.woodwork || 0, m.final_third_passes || 0, m.offsides || 0, m.own_goals || 0,
             normalizeVenue(m.venue || 'home'), m.opponent_manager || null, m.opponent_formation || null);
@@ -10842,7 +10842,7 @@ app.post('/api/migrate-to-pg', async (req, res) => {
           m.xg || 0, m.oppda || 0, m.shot_conversion || 0,
           m.match_date || null, m.created_at,
           m.shots_on_target || 0, m.total_shots || 0,
-          m.penalties_won || 0, m.penalties_scored || 0,
+          Math.max(m.penalties_won || 0, m.penalties_scored || 0), m.penalties_scored || 0,
           m.corners || 0, m.fouls || 0,
           m.crosses_completed || 0, m.crosses_total || 0,
           m.clear_cut_chances || 0, m.pass_accuracy || 0,
