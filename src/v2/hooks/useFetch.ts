@@ -138,8 +138,7 @@ export function useFetch<T>(url: string | null, options?: FetchOptions): FetchSt
     }
     // Reuse an in-flight prefetch if one is already running for this URL.
     const existing = inflight.get(url) as Promise<T> | undefined;
-    const gen = ++cacheGen;
-    const p = existing ?? fetchAndCache<T>(url, gen);
+    const p = existing ?? fetchAndCache<T>(url, ++cacheGen);
     p.then((json) => {
       if (!cancelled) {
         if (persistKey) writePersisted(persistKey, json);
