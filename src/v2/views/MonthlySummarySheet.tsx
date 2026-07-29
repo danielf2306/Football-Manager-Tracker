@@ -129,7 +129,7 @@ export function MonthlySummarySheet({ open, matches, seasonName, onClose, onSele
                   <div className="grp">
                     <span className="lab">Result of the month</span>
                     {data.best && <ResultLine label="Best" m={data.best} tone="pos" />}
-                    {data.worst && data.worst !== data.best && <ResultLine label="Worst" m={data.worst} tone={data.worst.goals_for > data.worst.goals_against ? 'pos' : 'neg'} />}
+                    {data.worst && data.worst !== data.best && <ResultLine label="Worst" m={data.worst} tone={data.worst.goals_for > data.worst.goals_against ? 'pos' : data.worst.goals_for === data.worst.goals_against ? 'draw' : 'neg'} />}
                   </div>
                 )}
 
@@ -158,7 +158,7 @@ export function MonthlySummarySheet({ open, matches, seasonName, onClose, onSele
   );
 }
 
-function ResultLine({ label, m, tone }: { label: string; m: MonthlyMatch; tone: 'pos' | 'neg' }) {
+function ResultLine({ label, m, tone }: { label: string; m: MonthlyMatch; tone: 'pos' | 'neg' | 'draw' }) {
   return (
     <div className="drow">
       <div>
@@ -166,7 +166,7 @@ function ResultLine({ label, m, tone }: { label: string; m: MonthlyMatch; tone: 
         <div className="dv num">{m.opponent}</div>
         <div className="dp">{shortDate(m.match_date)}</div>
       </div>
-      <span className={'score-pill ' + (tone === 'pos' ? 'w' : 'l')}>
+      <span className={'score-pill ' + (tone === 'pos' ? 'w' : tone === 'draw' ? 'd' : 'l')}>
         {m.goals_for}–{m.goals_against}
       </span>
     </div>

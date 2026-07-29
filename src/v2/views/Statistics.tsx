@@ -2482,7 +2482,7 @@ function RedCardImpactSection({ matches }: { matches: RichMatch[] }) {
 /* ─── Season streaks (new) ────────────────────────────────────────────── */
 
 function SeasonStreaksSection({ matches }: { matches: MatchForRivals[] }) {
-  const seq = [...matches].sort((a, b) => (a.match_date ?? '').localeCompare(b.match_date ?? ''));
+  const seq = [...matches].sort((a, b) => (a.match_date ?? '￿').localeCompare(b.match_date ?? '￿'));
   if (seq.length === 0) return null;
   const longest = (pred: (m: MatchForRivals) => boolean) => {
     let best = 0, cur = 0;

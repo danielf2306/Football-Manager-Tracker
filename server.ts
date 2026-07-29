@@ -2895,7 +2895,7 @@ app.post('/api/seasons/:id/players/:playerId/reset', async (req, res) => {
           const ownGoals = await tx.get(
             `SELECT COUNT(*) as count FROM match_goals WHERE match_id = ? AND is_own_goal = 1`, m.id
           ) as any;
-          await tx.run(`UPDATE matches SET goals_for = ? WHERE id = ?`, (totalGoals?.total || 0) + (ownGoals?.count || 0), m.id);
+          await tx.run(`UPDATE matches SET goals_for = ? WHERE id = ?`, Number(totalGoals?.total || 0) + Number(ownGoals?.count || 0), m.id);
         }
       }
       if (resetAssists) {
@@ -3568,7 +3568,7 @@ app.post('/api/stadium-merge', async (req, res) => {
 
     const matchCount = await db.get('SELECT COUNT(*) as c FROM matches WHERE stadium = ?', sourceStadiumName) as any;
     const stadiumRow = await db.get('SELECT id FROM stadiums WHERE name = ?', sourceStadiumName) as any;
-    if ((matchCount?.c || 0) === 0 && !stadiumRow) {
+    if (Number(matchCount?.c || 0) === 0 && !stadiumRow) {
       return res.status(404).json({ error: `Stadium "${sourceStadiumName}" not found` });
     }
 
@@ -3578,7 +3578,7 @@ app.post('/api/stadium-merge', async (req, res) => {
       await tx.run('DELETE FROM stadiums WHERE name = ?', sourceStadiumName);
     });
 
-    res.json({ success: true, matchesUpdated: matchCount?.c || 0 });
+    res.json({ success: true, matchesUpdated: Number(matchCount?.c) || 0 });
   } catch (error: any) {
     res.status(500).json({ error: error.message });
   }
@@ -8154,7 +8154,7 @@ app.get('/api/seasons/:id/summary', async (req, res) => {
       if (sYear >= curYear) continue;
       // Must have at least one match
       const matchCount = await db.get('SELECT COUNT(*) as c FROM matches WHERE season_id = ?', s.id) as any;
-      if (matchCount?.c > 0) {
+      if (Number(matchCount?.c) > 0) {
         prevSeason = s;
         break;
       }
