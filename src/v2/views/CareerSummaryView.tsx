@@ -1039,9 +1039,11 @@ function BestWorstSeasonsSection({
   const mostTrophies = [...seasons].sort((a, b) => b.trophies.length - a.trophies.length)[0];
   const items: Array<{ label: string; s: SeasonCardRow; detail: string; tone: 'team' | 'neg' | 'default' }> = [
     { label: 'Best season', s: best, detail: `${best.league_points} pts · ${best.wins}-${best.draws}-${best.losses}`, tone: 'team' },
-    { label: 'Toughest season', s: worst, detail: `${worst.league_points} pts · ${worst.wins}-${worst.draws}-${worst.losses}`, tone: 'neg' },
-    { label: 'Most goals', s: mostGoals, detail: `${mostGoals.goals_for} scored`, tone: 'default' },
   ];
+  if (seasons.length > 1) {
+    items.push({ label: 'Toughest season', s: worst, detail: `${worst.league_points} pts · ${worst.wins}-${worst.draws}-${worst.losses}`, tone: 'neg' });
+  }
+  items.push({ label: 'Most goals', s: mostGoals, detail: `${mostGoals.goals_for} scored`, tone: 'default' });
   if (mostTrophies.trophies.length > 0) {
     items.push({
       label: 'Most silverware',
