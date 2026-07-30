@@ -167,7 +167,9 @@ export function WhatIfSheet({ open, matches, onClose }: WhatIfSheetProps) {
                           key={r}
                           className={active === r ? 'on ' + r.toLowerCase() : undefined}
                           onClick={() => setResult(m, r)}
+                          onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setResult(m, r); } }}
                           role="button"
+                          tabIndex={0}
                           aria-pressed={active === r}
                         >
                           {r}

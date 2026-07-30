@@ -57,19 +57,19 @@ export function ClutchSheet({ open, teamName, seasonId, seasonName, onClose, onS
   const rows = React.useMemo(() => {
     if (!data) return [] as Array<{ name: string; main: string; val: React.ReactNode }>;
     if (tab === 'overview') {
-      return data.clutchPlayers.filter((p) => p.clutchScore > 0).map((p) => ({
+      return (data.clutchPlayers ?? []).filter((p) => p.clutchScore > 0).map((p) => ({
         name: p.name,
         main: `${p.lateGoals} late · ${p.winningGoals} winners · ${p.bigGameGoals} big-game`,
         val: <>{p.clutchScore}<small> pts</small></>,
       }));
     }
     if (tab === 'late') {
-      return data.lateGoals.filter((p) => p.goals > 0).map((p) => ({ name: p.name, main: 'Goals at 75′ or later', val: <>{p.goals}<small> G</small></> }));
+      return (data.lateGoals ?? []).filter((p) => p.goals > 0).map((p) => ({ name: p.name, main: 'Goals at 75′ or later', val: <>{p.goals}<small> G</small></> }));
     }
     if (tab === 'winning') {
-      return data.winningGoals.filter((p) => p.goals > 0).map((p) => ({ name: p.name, main: 'Match-winning goals', val: <>{p.goals}<small> G</small></> }));
+      return (data.winningGoals ?? []).filter((p) => p.goals > 0).map((p) => ({ name: p.name, main: 'Match-winning goals', val: <>{p.goals}<small> G</small></> }));
     }
-    return data.bigGamePlayers.filter((p) => p.goals + p.assists > 0).map((p) => ({
+    return (data.bigGamePlayers ?? []).filter((p) => p.goals + p.assists > 0).map((p) => ({
       name: p.name,
       main: `${p.matches} big game${p.matches === 1 ? '' : 's'}`,
       val: <>{p.goals}<small>G</small> {p.assists}<small>A</small></>,
