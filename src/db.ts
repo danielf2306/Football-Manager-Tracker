@@ -1596,6 +1596,7 @@ async function initSqliteDb(): Promise<Db> {
     if (!hasSeasonLabel || seasonIdNotNull) {
       sqliteDb.transaction(() => {
         sqliteDb.exec(`
+          DROP TABLE IF EXISTS season_trophies_new;
           CREATE TABLE IF NOT EXISTS season_trophies_new (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             season_id INTEGER,

@@ -5789,35 +5789,52 @@ app.post('/api/seasons/:seasonId/import-csv', async (req, res) => {
 
     let inserted = 0;
     let skipped = 0;
+    const importedCompetitions = new Set<string>();
     const nowIso = new Date().toISOString();
     await db.transaction(async (tx) => {
       for (let r = 1; r < rows.length; r++) {
         const row = rows[r];
         if (row.length === 1 && row[0].trim() === '') continue; // trailing blank line
         const get = (name: string) => row[idxOf(name)];
-        const opponent = (get('opponent') ?? '').trim();
+        const opponent = canonOpp((get('opponent') ?? '').trim());
         if (!opponent) { skipped++; continue; }
         const competition = normalizeCompetition(str(get('competition')) ?? '');
         const venueRaw = (get('venue') ?? '').trim().toLowerCase();
         const venue = venueRaw === 'away' ? 'away' : venueRaw === 'neutral' ? 'neutral' : 'home';
+        const advCols = ['possession', 'xg', 'oppda', 'shot_conversion', 'total_shots', 'shots_on_target',
+          'corners', 'fouls', 'offsides', 'pass_accuracy', 'clear_cut_chances', 'woodwork',
+          'final_third_passes', 'penalties_won', 'penalties_scored', 'own_goals'];
+        const hasAdvanced = advCols.some(c => { const v = get(c); return v != null && v !== '' && v !== '0'; }) ? 1 : 0;
         await tx.run(
           `INSERT INTO matches (season_id, created_at, opponent, competition, venue, stadium,
             goals_for, goals_against, possession, xg, oppda, shot_conversion,
             total_shots, shots_on_target, corners, fouls, offsides, pass_accuracy,
             clear_cut_chances, woodwork, final_third_passes, penalties_won, penalties_scored,
-            own_goals, match_date, opponent_manager, opponent_formation)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-          seasonId, nowIso, opponent, competition || null, venue, str(get('stadium')),
+            own_goals, match_date, opponent_manager, opponent_formation, has_advanced_stats)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          seasonId, nowIso, opponent, competition || null, venue, normalizeStadium(str(get('stadium'))),
           num(get('goals_for')), num(get('goals_against')), num(get('possession')), num(get('xg')),
           num(get('oppda')), num(get('shot_conversion')), num(get('total_shots')), num(get('shots_on_target')),
           num(get('corners')), num(get('fouls')), num(get('offsides')), num(get('pass_accuracy')),
           num(get('clear_cut_chances')), num(get('woodwork')), num(get('final_third_passes')),
           num(get('penalties_won')), num(get('penalties_scored')), num(get('own_goals')),
           str(get('match_date')), str(get('opponent_manager')), str(get('opponent_formation')),
+          hasAdvanced,
         );
+        if (competition) importedCompetitions.add(competition);
         inserted++;
       }
     });
+    for (const comp of importedCompetitions) {
+      try {
+        const existing = await db.get('SELECT id FROM season_competitions WHERE season_id = ? AND competition = ?', seasonId, comp) as any;
+        if (!existing) {
+          await db.run(db.isPg
+            ? 'INSERT INTO season_competitions (season_id, competition) VALUES (?, ?) ON CONFLICT DO NOTHING'
+            : 'INSERT OR IGNORE INTO season_competitions (season_id, competition) VALUES (?, ?)', seasonId, comp);
+        }
+      } catch (_) { /* best-effort */ }
+    }
     res.json({ success: true, inserted, skipped });
   } catch (error: any) {
     console.error('Error importing CSV:', error.message);
@@ -9747,7 +9764,7 @@ function seasonYearToken(name: string): string {
 function compareSeasonsDesc(a: { name?: string | null }, b: { name?: string | null }): number {
   const ay = parseInt((seasonYearToken(a.name || '').match(/^\d+/) || ['0'])[0], 10);
   const by = parseInt((seasonYearToken(b.name || '').match(/^\d+/) || ['0'])[0], 10);
-  if (ay !== by) return by - ay;
+  if (Number.isFinite(ay) && Number.isFinite(by) && ay !== by) return by - ay;
   return String(b.name || '').localeCompare(String(a.name || ''));
 }
 
