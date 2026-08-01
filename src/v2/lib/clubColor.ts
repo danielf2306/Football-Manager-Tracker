@@ -66,7 +66,7 @@ function normalize(s: string): string {
     .replace(/[̀-ͯ]/g, '')
     .toLowerCase()
     .replace(/&/g, ' and ')
-    .replace(/[._/'’\-]/g, ' ')
+    .replace(/[._/‘’\-]/g, '')
     .replace(/\b(fc|afc)\b/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();

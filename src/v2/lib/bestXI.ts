@@ -141,8 +141,8 @@ export function pickXI(form: string, squad: XIPlayer[]): Slot[] {
   const slots = slotsFor(form);
   const used = new Set<string>();
   const fits: Array<(p: XIPlayer, s: Slot) => boolean> = [
-    (p, s) => p.pos === s.role, // primary role
-    (p, s) => p.pos2.includes(s.role), // secondary role (cross-line ok)
+    (p, s) => (p.pos ?? '').toUpperCase() === s.role, // primary role
+    (p, s) => p.pos2.map(r => r.toUpperCase()).includes(s.role), // secondary role (cross-line ok)
     (p, s) => lineOf(p.pos) === s.line, // same-line cover
   ];
   const byCentre = (a: Slot, b: Slot) => Math.abs(a.x - 50) - Math.abs(b.x - 50);
@@ -186,8 +186,8 @@ export const avgOf = (xi: Slot[]): string => {
 };
 
 /** True when the player can take this exact role (primary or secondary). */
-export const playsRole = (p: XIPlayer, role: string): boolean => p.pos === role || p.pos2.includes(role);
+export const playsRole = (p: XIPlayer, role: string): boolean => (p.pos ?? '').toUpperCase() === role.toUpperCase() || p.pos2.some(r => r.toUpperCase() === role.toUpperCase());
 
 /** Swap-picker rank for a slot: 0 natural · 1 secondary · 2 cover · 3 excluded. */
 export const swapRank = (p: XIPlayer, slot: Pick<Slot, 'role' | 'line'>): number =>
-  p.pos === slot.role ? 0 : p.pos2.includes(slot.role) ? 1 : POS_GROUP[(p.pos ?? '').toUpperCase()] === slot.line ? 2 : 3;
+  (p.pos ?? '').toUpperCase() === slot.role ? 0 : p.pos2.some(r => r.toUpperCase() === slot.role) ? 1 : POS_GROUP[(p.pos ?? '').toUpperCase()] === slot.line ? 2 : 3;

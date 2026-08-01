@@ -81,7 +81,7 @@ export function MonthBars({ months, height = 120 }: { months: MonthBucket[]; hei
         {months.map((m) => (
           <div key={m.month} className="flex-1 flex flex-col items-center" style={{ gap: 6 }}>
             <div className="w-full flex flex-col justify-end" style={{ maxWidth: 30, height: barArea }}>
-              <div style={{ height: `${(m.assists / max) * 100}%`, background: PC.acc, borderRadius: '5px 5px 0 0' }} />
+              <div style={{ height: `${(m.assists / max) * 100}%`, background: PC.acc, borderRadius: m.goals > 0 ? '5px 5px 0 0' : '5px' }} />
               <div style={{ height: `${(m.goals / max) * 100}%`, background: PC.gold, borderRadius: m.assists > 0 ? '0 0 5px 5px' : '5px' }} />
             </div>
             <div className="fmx-num" style={{ fontSize: 10, fontWeight: 700, color: 'var(--ink-3)' }}>{m.month}</div>

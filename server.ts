@@ -5879,7 +5879,7 @@ app.put('/api/seasons/:id/end', async (req, res) => {
   const { league_position } = req.body;
   try {
     await db.run('UPDATE seasons SET is_ended = 1, league_position = ? WHERE id = ?',
-      league_position || null, req.params.id);
+      league_position ?? null, req.params.id);
     const season = await db.get('SELECT * FROM seasons WHERE id = ?', req.params.id);
     res.json(season);
   } catch (error: any) {
@@ -7807,7 +7807,10 @@ app.post('/api/seasons/:id/league-tables', async (req, res) => {
 // Delete a single league table snapshot
 app.delete('/api/seasons/:id/league-tables/:snapshotId', async (req, res) => {
   try {
+    const seasonId = Number(req.params.id);
     const snapshotId = Number(req.params.snapshotId);
+    const snap = await db.get('SELECT id FROM league_table_snapshots WHERE id = ? AND season_id = ?', snapshotId, seasonId);
+    if (!snap) return res.status(404).json({ error: 'Snapshot not found for this season' });
     await db.transaction(async (tx) => {
       await tx.run('DELETE FROM league_table_entries WHERE snapshot_id = ?', snapshotId);
       await tx.run('DELETE FROM league_table_snapshots WHERE id = ?', snapshotId);

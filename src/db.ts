@@ -164,7 +164,8 @@ const PG_SCHEMA = `
     result TEXT NOT NULL,
     details TEXT,
     season_label TEXT,
-    FOREIGN KEY (season_id) REFERENCES seasons (id)
+    FOREIGN KEY (season_id) REFERENCES seasons (id),
+    UNIQUE(season_id, competition)
   );
 
   CREATE TABLE IF NOT EXISTS preferences (
