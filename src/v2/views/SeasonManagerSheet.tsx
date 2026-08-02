@@ -846,7 +846,7 @@ function CompetitionsForm({
     let cancelled = false;
     setLoading(true);
     fetch(`/api/seasons/${seasonId}/competitions`)
-      .then((r) => r.json())
+      .then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); })
       .then((rows: Array<{ competition: string }>) => {
         if (cancelled) return;
         setSelected(new Set(rows.map((r) => r.competition)));
@@ -1102,8 +1102,8 @@ function TrophiesForm({
   React.useEffect(() => {
     let cancelled = false;
     Promise.all([
-      fetch(`/api/seasons/${seasonId}/trophies`).then((r) => r.json()),
-      fetch(`/api/seasons/${seasonId}/competitions`).then((r) => r.json()),
+      fetch(`/api/seasons/${seasonId}/trophies`).then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); }),
+      fetch(`/api/seasons/${seasonId}/competitions`).then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); }),
     ])
       .then(([t, c]) => {
         if (cancelled) return;
@@ -1343,7 +1343,7 @@ function QualificationsForm({
     let cancelled = false;
     setLoading(true);
     fetch(`/api/seasons/${seasonId}/league-qualifications`)
-      .then((r) => r.json())
+      .then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); })
       .then((json: { rules: Array<{ position: number; competition: string }> }) => {
         if (cancelled) return;
         const map: Record<number, string> = {};
