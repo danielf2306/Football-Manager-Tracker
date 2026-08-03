@@ -954,7 +954,11 @@ async function importSingleSave(data: any): Promise<{ saveId: number | bigint; s
       2, db.isPg ? 'ON CONFLICT DO NOTHING' : undefined);
 
     const stRows = (data.season_trophies || [])
-      .map((t: any) => { const nId = seasonIdMap[t.season_id]; return nId ? [nId, t.competition, t.result, t.details||null, t.season_label||null] : null; })
+      .map((t: any) => {
+        const nId = t.season_id != null ? seasonIdMap[t.season_id] : null;
+        if (t.season_id != null && !nId) return null;
+        return [nId ?? null, t.competition, t.result, t.details||null, t.season_label||null];
+      })
       .filter(Boolean) as any[][];
     await batchInsert(stRows, 'INSERT INTO season_trophies (season_id, competition, result, details, season_label)', 5);
 
@@ -989,6 +993,30 @@ async function importSingleSave(data: any): Promise<{ saveId: number | bigint; s
       .map((p: any) => { const nId = seasonIdMap[p.season_id]; return nId ? [nId, p.team_name, p.division||null, p.position||null, p.notes||null] : null; })
       .filter(Boolean) as any[][];
     await batchInsert(thpRows, 'INSERT INTO team_historical_placements (season_id, team_name, division, position, notes)', 5);
+
+    const slqRows = (data.season_league_qualifications || [])
+      .map((r: any) => { const nId = seasonIdMap[r.season_id]; return nId ? [nId, r.position, r.competition] : null; })
+      .filter(Boolean) as any[][];
+    await batchInsert(slqRows,
+      db.isPg ? 'INSERT INTO season_league_qualifications (season_id, position, competition)' : 'INSERT OR IGNORE INTO season_league_qualifications (season_id, position, competition)',
+      3, db.isPg ? 'ON CONFLICT DO NOTHING' : undefined);
+
+    const tsqRows = (data.team_season_qualifications || [])
+      .map((r: any) => { const nId = seasonIdMap[r.season_id]; return nId ? [nId, r.team_name, r.competition] : null; })
+      .filter(Boolean) as any[][];
+    await batchInsert(tsqRows,
+      db.isPg ? 'INSERT INTO team_season_qualifications (season_id, team_name, competition)' : 'INSERT OR IGNORE INTO team_season_qualifications (season_id, team_name, competition)',
+      3, db.isPg ? 'ON CONFLICT DO NOTHING' : undefined);
+
+    const ptRows = (data.player_transfers || [])
+      .map((r: any) => {
+        const nPlayerId = playerIdMap[r.player_id];
+        if (!nPlayerId) return null;
+        const nSeasonId = r.season_id != null ? (seasonIdMap[r.season_id] ?? null) : null;
+        return [nPlayerId, nSeasonId, r.season_label||null, r.transfer_type, r.club||null, r.fee||null, newSaveId, r.created_at || new Date().toISOString()];
+      })
+      .filter(Boolean) as any[][];
+    await batchInsert(ptRows, 'INSERT INTO player_transfers (player_id, season_id, season_label, transfer_type, club, fee, save_id, created_at)', 8);
   });
 
   return { saveId: newSaveId, seasons: Object.keys(seasonIdMap).length, matches: Object.keys(matchIdMap).length };
@@ -1010,6 +1038,9 @@ app.post('/api/saves/import', async (req, res) => {
       const allEntries = data.league_table_entries || [];
       const allPlacements = data.team_historical_placements || [];
       const allPlayers = data.players || [];
+      const allPlayerTransfers = data.player_transfers || [];
+      const allSeasonLeagueQuals = data.season_league_qualifications || [];
+      const allTeamSeasonQuals = data.team_season_qualifications || [];
       let totalSeasons = 0, totalMatches = 0, lastSaveId: number | bigint = 0;
       for (const save of data.saves) {
         const tenures = allTenures.filter((t: any) => t.save_id === save.id);
@@ -1021,7 +1052,7 @@ app.post('/api/saves/import', async (req, res) => {
         const mps = allMps.filter((r: any) => matchIds.has(r.match_id));
         const mg = allMg.filter((r: any) => matchIds.has(r.match_id));
         const sc = allSc.filter((r: any) => seasonIds.has(r.season_id));
-        const st = allSt.filter((r: any) => seasonIds.has(r.season_id));
+        const st = allSt.filter((r: any) => seasonIds.has(r.season_id) || (r.season_id == null));
         const snapshots = allSnapshots.filter((r: any) => seasonIds.has(r.season_id));
         const snapshotIds = new Set(snapshots.map((s: any) => s.id));
         const entries = allEntries.filter((r: any) => snapshotIds.has(r.snapshot_id));
@@ -1030,6 +1061,9 @@ app.post('/api/saves/import', async (req, res) => {
         const hof = allHof.filter((r: any) => teamNames.has(r.team_name));
         const playerIds = new Set(mps.map((r: any) => r.player_id));
         const players = allPlayers.filter((p: any) => playerIds.has(p.id));
+        const slq = allSeasonLeagueQuals.filter((r: any) => seasonIds.has(r.season_id));
+        const tsq = allTeamSeasonQuals.filter((r: any) => seasonIds.has(r.season_id));
+        const pt = allPlayerTransfers.filter((r: any) => playerIds.has(r.player_id));
         const perSave = {
           type: 'save' as const, save: { name: save.name },
           tenures, seasons, players, matches,
@@ -1037,6 +1071,8 @@ app.post('/api/saves/import', async (req, res) => {
           season_competitions: sc, season_trophies: st,
           hall_of_fame: hof, league_table_snapshots: snapshots,
           league_table_entries: entries, team_historical_placements: placements,
+          player_transfers: pt, season_league_qualifications: slq,
+          team_season_qualifications: tsq,
         };
         const inner = await importSingleSave(perSave);
         totalSeasons += inner.seasons; totalMatches += inner.matches; lastSaveId = inner.saveId;

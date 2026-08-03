@@ -1605,8 +1605,19 @@ async function initSqliteDb(): Promise<Db> {
             season_label TEXT,
             FOREIGN KEY (season_id) REFERENCES seasons (id)
           );
-          INSERT OR IGNORE INTO season_trophies_new (id, season_id, competition, result, details)
-            SELECT id, season_id, competition, result, details FROM season_trophies;
+        `);
+        if (hasSeasonLabel) {
+          sqliteDb.exec(`
+            INSERT OR IGNORE INTO season_trophies_new (id, season_id, competition, result, details, season_label)
+              SELECT id, season_id, competition, result, details, season_label FROM season_trophies;
+          `);
+        } else {
+          sqliteDb.exec(`
+            INSERT OR IGNORE INTO season_trophies_new (id, season_id, competition, result, details)
+              SELECT id, season_id, competition, result, details FROM season_trophies;
+          `);
+        }
+        sqliteDb.exec(`
           DROP TABLE season_trophies;
           ALTER TABLE season_trophies_new RENAME TO season_trophies;
         `);
