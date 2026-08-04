@@ -4953,7 +4953,7 @@ app.get('/api/seasons/:id/stats', async (req, res) => {
     let period: string;
     if (min <= 15) period = '0-15';
     else if (min <= 30) period = '15-30';
-    else if (min < 45) period = '30-45';
+    else if (min <= 45) period = '30-45';
     else if (min <= 48) period = '45+';
     else if (min <= 60) period = '45-60';
     else if (min <= 75) period = '60-75';
@@ -5800,20 +5800,26 @@ app.post('/api/seasons/:seasonId/import-csv', async (req, res) => {
         const competition = normalizeCompetition(str(get('competition')) ?? '');
         const venueRaw = (get('venue') ?? '').trim().toLowerCase();
         const venue = venueRaw === 'away' ? 'away' : venueRaw === 'neutral' ? 'neutral' : 'home';
+        const poss = num(get('possession')), xg = num(get('xg')), oppda = num(get('oppda'));
+        const shotConv = num(get('shot_conversion')), totalShots = num(get('total_shots'));
+        const sot = num(get('shots_on_target')), corn = num(get('corners'));
+        const fl = num(get('fouls')), passAcc = num(get('pass_accuracy'));
+        const hasAdvanced = (poss || xg || oppda || shotConv || totalShots || sot || corn || fl || passAcc) ? 1 : 0;
         await tx.run(
           `INSERT INTO matches (season_id, created_at, opponent, competition, venue, stadium,
             goals_for, goals_against, possession, xg, oppda, shot_conversion,
             total_shots, shots_on_target, corners, fouls, offsides, pass_accuracy,
             clear_cut_chances, woodwork, final_third_passes, penalties_won, penalties_scored,
-            own_goals, match_date, opponent_manager, opponent_formation)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-          seasonId, nowIso, opponent, competition || null, venue, str(get('stadium')),
-          num(get('goals_for')), num(get('goals_against')), num(get('possession')), num(get('xg')),
-          num(get('oppda')), num(get('shot_conversion')), num(get('total_shots')), num(get('shots_on_target')),
-          num(get('corners')), num(get('fouls')), num(get('offsides')), num(get('pass_accuracy')),
+            own_goals, match_date, opponent_manager, opponent_formation, has_advanced_stats)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          seasonId, nowIso, canonOpp(opponent) || opponent, competition || null, venue, str(get('stadium')),
+          num(get('goals_for')), num(get('goals_against')), poss, xg,
+          oppda, shotConv, totalShots, sot,
+          corn, fl, num(get('offsides')), passAcc,
           num(get('clear_cut_chances')), num(get('woodwork')), num(get('final_third_passes')),
           num(get('penalties_won')), num(get('penalties_scored')), num(get('own_goals')),
           str(get('match_date')), str(get('opponent_manager')), str(get('opponent_formation')),
+          hasAdvanced,
         );
         inserted++;
       }

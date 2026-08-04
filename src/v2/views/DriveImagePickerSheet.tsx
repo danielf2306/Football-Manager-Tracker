@@ -61,11 +61,13 @@ export function DriveImagePickerSheet({
   const [selected, setSelected] = React.useState<Set<string>>(new Set());
   const [confirming, setConfirming] = React.useState(false);
   const { showToast } = useToast();
+  const pollRef = React.useRef<number>(0);
 
   React.useEffect(() => {
     if (!open) {
       setSelected(new Set());
       setConfirming(false);
+      if (pollRef.current) { clearInterval(pollRef.current); pollRef.current = 0; }
     }
   }, [open]);
 
@@ -98,12 +100,15 @@ export function DriveImagePickerSheet({
         return;
       }
       const start = Date.now();
+      if (pollRef.current) clearInterval(pollRef.current);
       const iv = window.setInterval(() => {
         if (popup.closed || Date.now() - start > 120_000) {
           window.clearInterval(iv);
+          if (pollRef.current === iv) pollRef.current = 0;
           void refetchStatus();
         }
       }, 1000);
+      pollRef.current = iv;
     } catch (e: any) {
       showToast({ tone: 'error', message: e.message || 'Connect failed' });
     }

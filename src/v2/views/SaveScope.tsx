@@ -170,6 +170,9 @@ export function SaveScope({
   React.useEffect(() => {
     setTab('home');
     clearCollapseState();
+    setSelectedPlayer(null);
+    setSelectedTeam(null);
+    setSelectedMatchId(null);
   }, [activeSave.id]);
   const switchTab = React.useCallback((next: NavTab) => {
     setTab(next);
@@ -320,8 +323,14 @@ export function SaveScope({
     return map;
   }, [hof, stats?.playerStats]);
 
-  // Selected match for the detail sheet.
+  // Selected match for the detail sheet — reset when the season changes so we
+  // never show a stale match from a different season.
   const [selectedMatchId, setSelectedMatchId] = React.useState<number | null>(null);
+  const [prevSeasonId, setPrevSeasonId] = React.useState(activeSeasonId);
+  if (activeSeasonId !== prevSeasonId) {
+    setPrevSeasonId(activeSeasonId);
+    setSelectedMatchId(null);
+  }
   const selectedMatch =
     selectedMatchId != null
       ? stats?.matches.find((m) => m.id === selectedMatchId) ?? null
