@@ -21,6 +21,7 @@ function dbStartupLog(msg: string) {
 const INDEXES = `
   CREATE INDEX IF NOT EXISTS idx_mps_player ON match_player_stats(player_id);
   CREATE INDEX IF NOT EXISTS idx_mps_match ON match_player_stats(match_id);
+  CREATE UNIQUE INDEX IF NOT EXISTS idx_mps_match_player ON match_player_stats(match_id, player_id);
   CREATE INDEX IF NOT EXISTS idx_matches_season ON matches(season_id);
   CREATE INDEX IF NOT EXISTS idx_match_goals_match ON match_goals(match_id);
   CREATE INDEX IF NOT EXISTS idx_match_goals_player ON match_goals(player_id);
@@ -133,7 +134,8 @@ const PG_SCHEMA = `
     red_cards INTEGER DEFAULT 0,
     position TEXT,
     FOREIGN KEY (match_id) REFERENCES matches (id),
-    FOREIGN KEY (player_id) REFERENCES players (id)
+    FOREIGN KEY (player_id) REFERENCES players (id),
+    UNIQUE (match_id, player_id)
   );
 
   CREATE TABLE IF NOT EXISTS match_goals (
@@ -1460,6 +1462,7 @@ async function initSqliteDb(): Promise<Db> {
   }
 
   const sqliteDb = new Database(dbPath);
+  sqliteDb.pragma('foreign_keys = ON');
   const db = createSqliteDb(sqliteDb);
 
   // Create base tables

@@ -3521,9 +3521,9 @@ app.post('/api/player-split', async (req, res) => {
 // A player's individual matches (save-scoped) — used by the split UI so the
 // user can pick which matches to move to a different player.
 app.get('/api/players/:name/matches', async (req, res) => {
+  try {
   const playerName = decodeURIComponent(req.params.name);
   const saveId = req.query.saveId ? Number(req.query.saveId) : null;
-  try {
     const player = await db.get('SELECT id FROM players WHERE name = ?', playerName) as any;
     if (!player) return res.status(404).json({ error: 'Player not found' });
     const saveScope = saveId
@@ -4452,9 +4452,9 @@ app.get('/api/saves/:saveId/players-missing-data', async (req, res) => {
 // Mute / un-mute a player in the missing-data alerts. By name so it also works
 // for Hall-of-Fame legends that don't have a players row yet (one is created).
 app.post('/api/players/:name/mute-alerts', async (req, res) => {
+  try {
   const playerName = decodeURIComponent(req.params.name);
   const muted = req.body && req.body.muted ? 1 : 0;
-  try {
     await db.run(
       db.isPg ? 'INSERT INTO players (name) VALUES (?) ON CONFLICT (name) DO NOTHING' : 'INSERT OR IGNORE INTO players (name) VALUES (?)',
       playerName);
@@ -9300,9 +9300,9 @@ app.get('/api/seasons/:id/goal-partnerships/:scorerId/:assisterId', async (req, 
 // provided (recommended — without it the player's seasons from every save
 // they ever appeared in get mixed together).
 app.get('/api/players/:name/seasons', async (req, res) => {
+  try {
   const playerName = decodeURIComponent(req.params.name);
   const saveId = req.query.saveId ? Number(req.query.saveId) : null;
-  try {
     const playerCols = 'SELECT id, position, secondary_positions, retired, birth_date, shirt_number, is_youth, alerts_muted, signed_from, transfer_type, transfer_fee, left_to, departure_type, departure_fee FROM players WHERE name = ?';
     let player = await db.get(playerCols, playerName) as any;
     if (!player) {
@@ -10231,8 +10231,8 @@ app.get('/api/export', async (req, res) => {
 // Import data from JSON backup
 app.post('/api/import', async (req, res) => {
   const data = req.body;
-  if (!data || !data.seasons || !data.players) {
-    return res.status(400).json({ error: 'Invalid backup file' });
+  if (!data || !Array.isArray(data.seasons) || !Array.isArray(data.players) || data.seasons.length === 0) {
+    return res.status(400).json({ error: 'Invalid backup file — must contain seasons and players arrays' });
   }
 
   try {
