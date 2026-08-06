@@ -1833,16 +1833,18 @@ export async function initPgDb(): Promise<Db> {
           ORDER BY COUNT(*) DESC
           LIMIT 1
         `) as any;
-        const saveResult = await db.run("INSERT INTO saves (name) VALUES ('Save 1')");
-        const saveId = saveResult.lastInsertRowid;
-        const tenureResult = await db.run(
-          'INSERT INTO tenures (save_id, team_name, team_color) VALUES (?, ?, ?)',
-          saveId, teamRow?.team_name || 'Unknown', teamRow?.team_color || null
-        );
-        const tenureId = tenureResult.lastInsertRowid;
-        await db.run('UPDATE seasons SET tenure_id = ? WHERE tenure_id IS NULL', tenureId);
-        await db.run('UPDATE saves SET current_tenure_id = ? WHERE id = ?', tenureId, saveId);
-        console.log(`[db] Migration: created default Save #${saveId} + Tenure #${tenureId}, linked all existing seasons`);
+        await db.transaction(async (tx) => {
+          const saveResult = await tx.run("INSERT INTO saves (name) VALUES ('Save 1')");
+          const saveId = saveResult.lastInsertRowid;
+          const tenureResult = await tx.run(
+            'INSERT INTO tenures (save_id, team_name, team_color) VALUES (?, ?, ?)',
+            saveId, teamRow?.team_name || 'Unknown', teamRow?.team_color || null
+          );
+          const tenureId = tenureResult.lastInsertRowid;
+          await tx.run('UPDATE seasons SET tenure_id = ? WHERE tenure_id IS NULL', tenureId);
+          await tx.run('UPDATE saves SET current_tenure_id = ? WHERE id = ?', tenureId, saveId);
+          console.log(`[db] Migration: created default Save #${saveId} + Tenure #${tenureId}, linked all existing seasons`);
+        });
       }
     }
   } catch (e: any) {
