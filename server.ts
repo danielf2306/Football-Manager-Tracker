@@ -3261,7 +3261,7 @@ app.get('/api/hall-of-fame/:teamName', async (req, res) => {
 
     res.json({
       teamName,
-      founded: 1913,
+      founded: teamName === 'Maccabi Haifa' ? 1913 : null,
       totalTrophies: Object.values(trophies).reduce((acc, t) => acc + t.years.length + t.fmYears.length, 0),
       trophies,
       // Return top 20 + all above threshold for "Show More"
@@ -8433,10 +8433,11 @@ app.get('/api/teams/:teamName/overview', async (req, res) => {
        WHERE st.season_id IN (${placeholders})`,
       ...seasonIds) as any[];
 
-    // Also get standalone trophies (no season_id)
-    const standaloneTrophies = await db.all(
+    // Also get standalone trophies (no season_id) that belong to this team's seasons
+    const seasonNames = new Set(seasons.map((s: any) => seasonYearToken(s.name || '')).filter(Boolean));
+    const standaloneTrophies = (await db.all(
       `SELECT *, season_label as season_name FROM season_trophies WHERE season_id IS NULL`
-    ) as any[];
+    ) as any[]).filter((t: any) => t.season_label && seasonNames.has(seasonYearToken(t.season_label)));
     allTrophies = [...allTrophies, ...standaloneTrophies];
 
     // Filter trophies by competition if specified
@@ -9745,8 +9746,13 @@ function seasonYearToken(name: string): string {
 // because PG rejects `CAST('25/2' AS INTEGER)` when the prefix isn't pure
 // digits — e.g. season names like "25/26 Season".
 function compareSeasonsDesc(a: { name?: string | null }, b: { name?: string | null }): number {
-  const ay = parseInt((seasonYearToken(a.name || '').match(/^\d+/) || ['0'])[0], 10);
-  const by = parseInt((seasonYearToken(b.name || '').match(/^\d+/) || ['0'])[0], 10);
+  const toFullYear = (tok: string) => {
+    const n = parseInt((tok.match(/^\d+/) || ['0'])[0], 10);
+    if (n >= 100) return n;
+    return n < 50 ? 2000 + n : 1900 + n;
+  };
+  const ay = toFullYear(seasonYearToken(a.name || ''));
+  const by = toFullYear(seasonYearToken(b.name || ''));
   if (ay !== by) return by - ay;
   return String(b.name || '').localeCompare(String(a.name || ''));
 }

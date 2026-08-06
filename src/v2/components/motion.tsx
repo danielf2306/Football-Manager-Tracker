@@ -26,7 +26,7 @@ export function useReducedMotion(): boolean {
   return reduced;
 }
 
-/* ─── CountUp — animates 0 → value on mount / when value changes ─────────── */
+/* ─── CountUp — animates to value on mount / when value changes ──────────── */
 export function CountUp({
   value,
   dur = 900,
@@ -45,23 +45,26 @@ export function CountUp({
   const reduced = useReducedMotion();
   const [disp, setDisp] = React.useState<number>(reduced ? value : 0);
   const raf = React.useRef(0);
+  const prevRef = React.useRef<number>(reduced ? value : 0);
 
   React.useEffect(() => {
     if (reduced) {
       setDisp(value);
+      prevRef.current = value;
       return;
     }
     const start = performance.now();
+    const from = prevRef.current;
     const to = Number(value) || 0;
     const tick = (now: number) => {
       const p = Math.min(1, (now - start) / dur);
       const e = 1 - Math.pow(1 - p, 3); // easeOutCubic
-      setDisp(to * e);
+      setDisp(from + (to - from) * e);
       if (p < 1) raf.current = requestAnimationFrame(tick);
     };
     raf.current = requestAnimationFrame(tick);
-    // Safety net: guarantee the final value even if rAF is throttled.
     const done = window.setTimeout(() => setDisp(to), dur + 120);
+    prevRef.current = to;
     return () => {
       cancelAnimationFrame(raf.current);
       window.clearTimeout(done);
