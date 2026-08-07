@@ -5408,6 +5408,9 @@ app.put('/api/matches/:id', async (req, res) => {
           const placeholders = submittedPlayerIds.map(() => '?').join(',');
           await tx.run(`DELETE FROM match_goals WHERE match_id = ? AND player_id NOT IN (${placeholders}) AND is_own_goal = 0`, matchId, ...submittedPlayerIds);
           await tx.run(`DELETE FROM match_player_stats WHERE match_id = ? AND player_id NOT IN (${placeholders})`, matchId, ...submittedPlayerIds);
+        } else {
+          await tx.run('DELETE FROM match_goals WHERE match_id = ? AND is_own_goal = 0', matchId);
+          await tx.run('DELETE FROM match_player_stats WHERE match_id = ?', matchId);
         }
       }
 
@@ -5800,13 +5803,14 @@ app.post('/api/seasons/:seasonId/import-csv', async (req, res) => {
         const competition = normalizeCompetition(str(get('competition')) ?? '');
         const venueRaw = (get('venue') ?? '').trim().toLowerCase();
         const venue = venueRaw === 'away' ? 'away' : venueRaw === 'neutral' ? 'neutral' : 'home';
+        const csvHasAdvanced = (num(get('possession')) || num(get('xg')) || num(get('oppda')) || num(get('shot_conversion')) || num(get('total_shots')) || num(get('shots_on_target')) || num(get('corners')) || num(get('fouls')) || num(get('pass_accuracy'))) ? 1 : 0;
         await tx.run(
           `INSERT INTO matches (season_id, created_at, opponent, competition, venue, stadium,
             goals_for, goals_against, possession, xg, oppda, shot_conversion,
             total_shots, shots_on_target, corners, fouls, offsides, pass_accuracy,
             clear_cut_chances, woodwork, final_third_passes, penalties_won, penalties_scored,
-            own_goals, match_date, opponent_manager, opponent_formation)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            own_goals, match_date, opponent_manager, opponent_formation, has_advanced_stats)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           seasonId, nowIso, opponent, competition || null, venue, str(get('stadium')),
           num(get('goals_for')), num(get('goals_against')), num(get('possession')), num(get('xg')),
           num(get('oppda')), num(get('shot_conversion')), num(get('total_shots')), num(get('shots_on_target')),
@@ -5814,6 +5818,7 @@ app.post('/api/seasons/:seasonId/import-csv', async (req, res) => {
           num(get('clear_cut_chances')), num(get('woodwork')), num(get('final_third_passes')),
           num(get('penalties_won')), num(get('penalties_scored')), num(get('own_goals')),
           str(get('match_date')), str(get('opponent_manager')), str(get('opponent_formation')),
+          csvHasAdvanced,
         );
         inserted++;
       }
@@ -6635,7 +6640,8 @@ app.post('/api/upload-stats', async (req, res) => {
       if (duplicateKeys.has(duplicateKey)) continue;
       if (data.players && Array.isArray(data.players)) {
         for (const player of data.players) {
-          if (!player.name || !player.rating || player.rating === 0) continue;
+          if (!player.name) continue;
+          if ((!player.rating || player.rating === 0) && !player.goals && !player.assists && !player.yellow_cards && !player.red_cards) continue;
           allPlayerNames.add(player.name);
           if (player.position) {
             const mapped = mapFmPosition(player.position);
