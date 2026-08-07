@@ -85,6 +85,8 @@ function convertSqlForPg(sql: string): string {
 // ─── SQLite Backend ─────────────────────────────────────────────────────────
 
 export function createSqliteDb(sqliteDb: any): Db {
+  let txQueue: Promise<any> = Promise.resolve();
+
   const db: Db = {
     isPg: false,
 
@@ -106,15 +108,20 @@ export function createSqliteDb(sqliteDb: any): Db {
     },
 
     async transaction<T>(fn: (client: DbClient) => Promise<T>): Promise<T> {
-      sqliteDb.exec('BEGIN');
-      try {
-        const result = await fn(db);
-        sqliteDb.exec('COMMIT');
-        return result;
-      } catch (e) {
-        try { sqliteDb.exec('ROLLBACK'); } catch (_) { /* already rolled back */ }
-        throw e;
-      }
+      const run = async (): Promise<T> => {
+        sqliteDb.exec('BEGIN');
+        try {
+          const result = await fn(db);
+          sqliteDb.exec('COMMIT');
+          return result;
+        } catch (e) {
+          try { sqliteDb.exec('ROLLBACK'); } catch (_) { /* already rolled back */ }
+          throw e;
+        }
+      };
+      const p = txQueue.then(run, run);
+      txQueue = p.catch(() => {});
+      return p;
     },
 
     close(): void {

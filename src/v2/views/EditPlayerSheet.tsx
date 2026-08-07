@@ -147,7 +147,11 @@ function isoToDisplay(iso: string | null | undefined): string {
 }
 function displayToIso(display: string): string {
   const m = display.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
-  return m ? `${m[3]}-${m[2]}-${m[1]}` : '';
+  if (!m) return '';
+  const day = Number(m[1]);
+  const mon = Number(m[2]);
+  if (mon < 1 || mon > 12 || day < 1 || day > 31) return '';
+  return `${m[3]}-${m[2]}-${m[1]}`;
 }
 function maskBirthDate(raw: string): string {
   const d = raw.replace(/\D/g, '').slice(0, 8); // DDMMYYYY
