@@ -678,7 +678,11 @@ function matchLabel(m: MatchForRivals): React.ReactNode {
   return `${m.venue === 'home' ? 'vs' : m.venue === 'neutral' ? 'v' : '@'} ${m.opponent}`;
 }
 function matchSub(m: MatchForRivals): React.ReactNode {
-  const date = m.match_date ? new Date(m.match_date).toLocaleDateString(undefined, { day: '2-digit', month: 'short' }) : null;
+  let date: string | null = null;
+  if (m.match_date) {
+    const p = /^(\d{4})-(\d{2})-(\d{2})/.exec(m.match_date);
+    date = p ? new Date(+p[1], +p[2] - 1, +p[3]).toLocaleDateString(undefined, { day: '2-digit', month: 'short' }) : null;
+  }
   return [m.competition, date].filter(Boolean).join(' · ') || '—';
 }
 function useMatchDrill(matches: MatchForRivals[]) {
@@ -1601,7 +1605,13 @@ function RivalsSection({ matches }: { matches: MatchForRivals[] }) {
       const drillRows = buildDrillRows(vs, {
         get: (m) => m.goals_for - m.goals_against,
         label: (m) => m.competition || '—',
-        sub: (m) => (m.match_date ? new Date(m.match_date).toLocaleDateString(undefined, { day: '2-digit', month: 'short', year: '2-digit' }) : (m.venue === 'home' ? 'Home' : m.venue === 'neutral' ? 'Neutral' : 'Away')),
+        sub: (m) => {
+          if (m.match_date) {
+            const p = /^(\d{4})-(\d{2})-(\d{2})/.exec(m.match_date);
+            if (p) return new Date(+p[1], +p[2] - 1, +p[3]).toLocaleDateString(undefined, { day: '2-digit', month: 'short', year: '2-digit' });
+          }
+          return m.venue === 'home' ? 'Home' : m.venue === 'neutral' ? 'Neutral' : 'Away';
+        },
         key: (m, i) => `${m.match_date ?? i}-${i}`,
         display: (_v, m) => `${m.goals_for}–${m.goals_against}`,
         tone: (v) => (v > 0 ? 'var(--pos)' : v < 0 ? 'var(--neg)' : 'var(--ink-2)'),
@@ -2264,11 +2274,13 @@ function DisciplineTableSection({ matches }: { matches: RichMatch[] }) {
 /* ─── Academy / youth impact (new) ────────────────────────────────────── */
 
 function YouthImpactSection({ players, refDate }: { players: PlayerForPosition[]; refDate: string | null }) {
-  const ref = refDate ? new Date(refDate) : new Date();
+  const refParts = refDate ? /^(\d{4})-(\d{2})-(\d{2})/.exec(refDate) : null;
+  const ref = refParts ? new Date(+refParts[1], +refParts[2] - 1, +refParts[3]) : new Date();
   const ageOf = (bd?: string | null): number | null => {
     if (!bd) return null;
-    const d = new Date(bd);
-    if (isNaN(d.getTime())) return null;
+    const p = /^(\d{4})-(\d{2})-(\d{2})/.exec(bd);
+    if (!p) return null;
+    const d = new Date(+p[1], +p[2] - 1, +p[3]);
     let a = ref.getFullYear() - d.getFullYear();
     const mo = ref.getMonth() - d.getMonth();
     if (mo < 0 || (mo === 0 && ref.getDate() < d.getDate())) a -= 1;
@@ -3805,7 +3817,11 @@ function GoalContributionsSection({ players, matches }: { players: PlayerForPosi
         const parts: string[] = [];
         if ((ps?.goals ?? 0) > 0) parts.push(`${ps!.goals}G`);
         if ((ps?.assists ?? 0) > 0) parts.push(`${ps!.assists}A`);
-        const date = m.match_date ? new Date(m.match_date).toLocaleDateString(undefined, { day: '2-digit', month: 'short' }) : null;
+        let date: string | null = null;
+        if (m.match_date) {
+          const dp = /^(\d{4})-(\d{2})-(\d{2})/.exec(m.match_date);
+          date = dp ? new Date(+dp[1], +dp[2] - 1, +dp[3]).toLocaleDateString(undefined, { day: '2-digit', month: 'short' }) : null;
+        }
         return [m.competition, parts.join(' · '), date].filter(Boolean).join(' · ');
       },
       key: (m, i) => `${m.match_date ?? i}-${i}`,

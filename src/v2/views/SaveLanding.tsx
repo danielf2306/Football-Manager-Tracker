@@ -253,8 +253,9 @@ function ordinalParts(n: number): React.ReactNode {
 
 function formatDate(iso: string | null): string {
   if (!iso) return '';
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return '';
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso);
+  if (!m) return '';
+  const d = new Date(+m[1], +m[2] - 1, +m[3]);
   return d.toLocaleDateString(undefined, { weekday: 'short', day: '2-digit', month: 'short' });
 }
 

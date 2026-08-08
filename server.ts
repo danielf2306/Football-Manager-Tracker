@@ -1889,7 +1889,7 @@ app.get('/api/saves/:saveId/career-records', async (req, res) => {
             season_name: p.season_name ?? null,
             source: 'players',
           };
-          if (isIncomingPaidTransfer(p.transfer_type)) {
+          if (isIncomingTransfer(p.transfer_type)) {
             spent += fee;
             incoming.push(item);
           } else {
@@ -1924,7 +1924,7 @@ app.get('/api/saves/:saveId/career-records', async (req, res) => {
             season_name: r.season_name ?? r.season_label ?? null,
             source: 'player_transfers',
           };
-          if (isIncomingPaidTransfer(r.transfer_type)) {
+          if (isIncomingTransfer(r.transfer_type)) {
             spent += fee;
             incoming.push(item);
           } else {
@@ -2322,6 +2322,13 @@ function isIncomingPaidTransfer(type: string | null | undefined): boolean {
   const t = (type || '').toLowerCase().trim();
   if (!t) return true;
   return !OUTGOING_OR_FREE_TYPE.test(t);
+}
+
+const OUTGOING_TYPE = /sold|sale|loan\s*out|released|out\b/;
+function isIncomingTransfer(type: string | null | undefined): boolean {
+  const t = (type || '').toLowerCase().trim();
+  if (!t) return true;
+  return !OUTGOING_TYPE.test(t);
 }
 
 function rankEuropeanResult(result: string): number {
@@ -3589,6 +3596,8 @@ app.post('/api/player-merge', async (req, res) => {
       await tx.run('UPDATE match_goals SET assist_player_id = ? WHERE assist_player_id = ?', target.id, source.id);
       // Move player_transfers
       await tx.run('UPDATE player_transfers SET player_id = ? WHERE player_id = ?', target.id, source.id);
+      // Update hall_of_fame references
+      await tx.run('UPDATE hall_of_fame SET player_name = ? WHERE player_name = ?', targetPlayerName, sourcePlayerName);
       // Delete source player
       await tx.run('DELETE FROM players WHERE id = ?', source.id);
     });
