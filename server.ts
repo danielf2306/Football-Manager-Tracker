@@ -5373,7 +5373,7 @@ app.put('/api/matches/:id', async (req, res) => {
         Math.max(Number(penalties_won) || 0, Number(penalties_scored) || 0), Number(penalties_scored) || 0, Number(corners) || 0, Number(fouls) || 0,
         Number(crosses_completed) || 0, Number(crosses_total) || 0, Number(clear_cut_chances) || 0,
         Number(pass_accuracy) || 0, Number(woodwork) || 0, Number(final_third_passes) || 0, Number(offsides) || 0,
-        Number(own_goals) || 0, venue || 'home', opponent_manager || null, opponent_formation || null, stadium || null, hasAdv,
+        Number(own_goals) || 0, normalizeVenue(venue || 'home'), opponent_manager || null, opponent_formation || null, stadium || null, hasAdv,
         matchId);
 
       if (player_stats && Array.isArray(player_stats)) {
@@ -5701,7 +5701,7 @@ app.post('/api/seasons/:seasonId/matches', async (req, res) => {
       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `,
       seasonId, canonOpp(opponent), normalizeCompetition(competition), match_date || null,
-      Number(goals_for) || 0, Number(goals_against) || 0, venue || 'home',
+      Number(goals_for) || 0, Number(goals_against) || 0, normalizeVenue(venue || 'home'),
       Number(possession) || 0, Number(xg) || 0, Number(oppda) || 0, Number(shot_conversion) || 0,
       Number(total_shots) || 0, Number(shots_on_target) || 0,
       Number(corners) || 0, Number(fouls) || 0, Number(offsides) || 0,
@@ -5967,6 +5967,7 @@ app.post('/api/matches/restore', async (req, res) => {
         const psCols = Object.keys(playerStats[0]).filter(c => ALLOWED_PS_COLS.has(c) && c !== 'id');
         const psPlaceholders = psCols.map(() => '?').join(', ');
         for (const ps of playerStats) {
+          ps.match_id = restoredId;
           await tx.run(`INSERT INTO match_player_stats (${psCols.join(', ')}) VALUES (${psPlaceholders})`, ...psCols.map(c => ps[c]));
         }
       }
@@ -5976,6 +5977,7 @@ app.post('/api/matches/restore', async (req, res) => {
         const geCols = Object.keys(goalEvents[0]).filter(c => ALLOWED_GE_COLS.has(c) && c !== 'id');
         const gePlaceholders = geCols.map(() => '?').join(', ');
         for (const ge of goalEvents) {
+          ge.match_id = restoredId;
           await tx.run(`INSERT INTO match_goals (${geCols.join(', ')}) VALUES (${gePlaceholders})`, ...geCols.map(c => ge[c]));
         }
       }
@@ -7101,7 +7103,7 @@ app.post('/api/upload-stats', async (req, res) => {
           data.final_third_passes || 0,
           data.offsides || 0,
           ownGoalsCount,
-          data.venue || 'home',
+          normalizeVenue(data.venue || 'home'),
           data.opponent_manager || null,
           data.opponent_formation || null,
           data.has_advanced_stats === false ? 0 : 1,
@@ -9135,7 +9137,8 @@ app.get('/api/teams/:teamName/clutch-players', async (req, res) => {
 
     // 3. Big game players: goals in cup/CL matches
     const bigGameComps = new Set(['Champions League', 'CL Qualifiers', 'State Cup', 'Toto Cup', 'Super Cup',
-      'Europa League', 'Conference League', 'FA Cup', 'League Cup', 'Copa del Rey', 'DFB-Pokal', 'Coppa Italia', 'Coupe de France']);
+      'Europa League', 'EL Qualifiers', 'Conference League', 'ECL Qualifiers', 'FA Cup', 'EFL Cup', 'Community Shield',
+      'Copa del Rey', 'DFB-Pokal', 'Coppa Italia', 'Coupe de France']);
     const bigGameGoalMap: Record<string, { name: string; goals: number; assists: number; matches: Set<number>; details: any[] }> = {};
 
     goalEvents.filter((g: any) => bigGameComps.has(g.competition)).forEach((g: any) => {
