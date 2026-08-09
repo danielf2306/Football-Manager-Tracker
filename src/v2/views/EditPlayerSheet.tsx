@@ -138,6 +138,20 @@ const ARRIVAL_TYPES = ['Bought', 'Free', 'Loan', 'Youth', 'Returned'];
 // amount + K/M unit picker.
 const NO_FEE_TYPES = ['Free', 'Youth', 'Released', 'Retired', 'Returned'];
 
+// Normalise a hand-typed transfer-season label. Accepts "22/23", "22 / 23",
+// "22/23 Season" — returns "22/23 Season" (canonical form used by seasons the
+// tracker owns). Anything else falls through unchanged so an odd label the
+// user really wants (e.g. "Loan spell") still saves.
+function normaliseCustomSeason(input: string): string {
+  const trimmed = input.trim();
+  if (!trimmed) return '';
+  const shorthand = trimmed.match(/^(\d{2})\s*\/\s*(\d{2})(?:\s+season)?$/i);
+  if (shorthand) return `${shorthand[1]}/${shorthand[2]} Season`;
+  const fullYear = trimmed.match(/^(\d{4})\s*\/\s*(\d{2,4})(?:\s+season)?$/i);
+  if (fullYear) return `${fullYear[1]}/${fullYear[2]} Season`;
+  return trimmed;
+}
+
 // Birth date is typed as DD/MM/YYYY (slashes auto-inserted) but stored as ISO
 // YYYY-MM-DD, so convert at the edges.
 function isoToDisplay(iso: string | null | undefined): string {
@@ -202,6 +216,11 @@ export function EditPlayerSheet({
   const [newFeeUnit, setNewFeeUnit] = React.useState<'K' | 'M'>('M');
   const [newSeason, setNewSeason] = React.useState('');
   const [saveSeasons, setSaveSeasons] = React.useState<Array<{ id: number; name: string }>>([]);
+  // Free-text mode for the season picker: lets the user log a historical
+  // transfer that pre-dates any season recorded in the tracker (e.g. "22/23"
+  // when the earliest tracked season is "25/26 Season").
+  const [customSeasonMode, setCustomSeasonMode] = React.useState(false);
+  const [customSeasonInput, setCustomSeasonInput] = React.useState('');
   const [savingTransfer, setSavingTransfer] = React.useState(false);
   // Split player
   const [splitOpen, setSplitOpen] = React.useState(false);
@@ -285,6 +304,11 @@ export function EditPlayerSheet({
 
   const addTransfer = async () => {
     if (!player || savingTransfer || !newType) return;
+    // In custom-season mode, use the typed value normalised — user types
+    // "22/23", we store "22/23 Season" to match the existing naming.
+    const seasonLabel = customSeasonMode
+      ? normaliseCustomSeason(customSeasonInput) || activeSeasonName || null
+      : newSeason.trim() || activeSeasonName || null;
     setSavingTransfer(true);
     try {
       const res = await fetch(`/api/players/${player.id}/transfers`, {
@@ -297,9 +321,7 @@ export function EditPlayerSheet({
             !NO_FEE_TYPES.includes(newType) && newFeeAmt.trim()
               ? `€${newFeeAmt.trim()}${newFeeUnit}`
               : null,
-          // Empty input = fall back to the active season name (the most
-          // common case). The user can override by typing anything else.
-          season_label: newSeason.trim() || activeSeasonName || null,
+          season_label: seasonLabel,
           save_id: saveId,
         }),
       });
@@ -310,6 +332,8 @@ export function EditPlayerSheet({
       setNewClub('');
       setNewFeeAmt('');
       setNewSeason(activeSeasonName ?? '');
+      setCustomSeasonMode(false);
+      setCustomSeasonInput('');
       await loadTransfers();
       showToast({ tone: 'success', message: 'Transfer added' });
     } catch (e: any) {
@@ -748,23 +772,58 @@ export function EditPlayerSheet({
                       <option key={t} value={t}>{t}</option>
                     ))}
                   </select>
-                  <select
-                    className="field"
-                    value={newSeason}
-                    onChange={(e) => setNewSeason(e.target.value)}
-                    aria-label="Season"
-                  >
-                    {/* Make sure the current value is always renderable —
-                       covers the moment before /api/seasons returns and
-                       any odd label (e.g. activeSeasonName for a season
-                       that hasn't been persisted yet). */}
-                    {newSeason && !saveSeasons.some((s) => s.name === newSeason) && (
-                      <option value={newSeason}>{newSeason}</option>
-                    )}
-                    {saveSeasons.map((s) => (
-                      <option key={s.id} value={s.name}>{s.name}</option>
-                    ))}
-                  </select>
+                  {customSeasonMode ? (
+                    <div className="fee-grp" style={{ display: 'flex', gap: 4 }}>
+                      <input
+                        type="text"
+                        className="field"
+                        style={{ flex: 1 }}
+                        value={customSeasonInput}
+                        onChange={(e) => setCustomSeasonInput(e.target.value)}
+                        placeholder="22/23"
+                        aria-label="Historical season"
+                      />
+                      <button
+                        type="button"
+                        className="field"
+                        style={{ flex: 'none', width: 34, padding: 0 }}
+                        onClick={() => {
+                          setCustomSeasonMode(false);
+                          setCustomSeasonInput('');
+                        }}
+                        aria-label="Back to season list"
+                        title="Back to season list"
+                      >
+                        ↺
+                      </button>
+                    </div>
+                  ) : (
+                    <select
+                      className="field"
+                      value={newSeason}
+                      onChange={(e) => {
+                        if (e.target.value === '__custom__') {
+                          setCustomSeasonMode(true);
+                          setCustomSeasonInput('');
+                        } else {
+                          setNewSeason(e.target.value);
+                        }
+                      }}
+                      aria-label="Season"
+                    >
+                      {/* Make sure the current value is always renderable —
+                         covers the moment before /api/seasons returns and
+                         any odd label (e.g. activeSeasonName for a season
+                         that hasn't been persisted yet). */}
+                      {newSeason && !saveSeasons.some((s) => s.name === newSeason) && (
+                        <option value={newSeason}>{newSeason}</option>
+                      )}
+                      {saveSeasons.map((s) => (
+                        <option key={s.id} value={s.name}>{s.name}</option>
+                      ))}
+                      <option value="__custom__">+ Historical season…</option>
+                    </select>
+                  )}
                 </div>
                 <div className="g2">
                   <ClubCombobox
