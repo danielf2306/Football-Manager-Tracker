@@ -5942,8 +5942,10 @@ app.post('/api/matches/restore', async (req, res) => {
       if (matchId != null) {
         const existing = await tx.get('SELECT id FROM matches WHERE id = ?', matchId) as any;
         if (existing) {
-          const setClauses = colsNoId.map(c => `${c} = ?`).join(', ');
-          await tx.run(`UPDATE matches SET ${setClauses} WHERE id = ?`, ...colsNoId.map(c => match[c]), matchId);
+          if (colsNoId.length > 0) {
+            const setClauses = colsNoId.map(c => `${c} = ?`).join(', ');
+            await tx.run(`UPDATE matches SET ${setClauses} WHERE id = ?`, ...colsNoId.map(c => match[c]), matchId);
+          }
         } else {
           const cols = Object.keys(match).filter(c => ALLOWED_MATCH_COLS.has(c));
           const placeholders = cols.map(() => '?').join(', ');
@@ -6016,6 +6018,7 @@ app.post('/api/upload-stats', async (req, res) => {
   try {
   // Get the season's team name for better Claude prompting
   const season = await db.get('SELECT * FROM seasons WHERE id = ?', seasonId) as any;
+  if (!season) return res.status(404).json({ error: 'Season not found' });
   const teamName = season?.team_name || 'the managed team';
   // Default for matches Claude couldn't tag with a competition — use the
   // season's stored league_name instead of the legacy hard-coded

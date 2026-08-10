@@ -36,7 +36,20 @@ export type FetchOptions = {
 // data we've already seen this session.
 const cache = new Map<string, unknown>();
 const inflight = new Map<string, Promise<unknown>>();
-let cacheGen = 0;
+// Per-URL generation counter: tracks freshness of each URL independently so
+// concurrent fetches for different URLs don't invalidate each other's cache.
+const urlGen = new Map<string, number>();
+let genSeq = 0;
+
+function nextGen(url: string): number {
+  const g = ++genSeq;
+  urlGen.set(url, g);
+  return g;
+}
+
+function isCurrentGen(url: string, gen: number): boolean {
+  return urlGen.get(url) === gen;
+}
 
 const PERSIST_PREFIX = 'fm-v10-cache:';
 
@@ -66,12 +79,12 @@ function writePersisted<T>(key: string, value: T): void {
  */
 export function prefetchFetch(url: string): void {
   if (cache.has(url) || inflight.has(url)) return;
-  const gen = ++cacheGen;
+  const gen = nextGen(url);
   const p = fetch(url)
     .then(async (r) => {
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
       const json = await r.json();
-      if (cacheGen === gen) cache.set(url, json);
+      if (isCurrentGen(url, gen)) cache.set(url, json);
       return json;
     })
     .finally(() => {
@@ -138,7 +151,7 @@ export function useFetch<T>(url: string | null, options?: FetchOptions): FetchSt
     }
     // Reuse an in-flight prefetch if one is already running for this URL.
     const existing = inflight.get(url) as Promise<T> | undefined;
-    const gen = ++cacheGen;
+    const gen = nextGen(url);
     const p = existing ?? fetchAndCache<T>(url, gen);
     p.then((json) => {
       if (!cancelled) {
@@ -161,7 +174,7 @@ export function useFetch<T>(url: string | null, options?: FetchOptions): FetchSt
     if (url !== null) {
       cache.delete(url);
       inflight.delete(url);
-      cacheGen++;
+      nextGen(url);
     }
     if (persistKey) {
       try {
@@ -180,7 +193,7 @@ function fetchAndCache<T>(url: string, gen: number): Promise<T> {
     .then(async (r) => {
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
       const json = (await r.json()) as T;
-      if (cacheGen === gen) cache.set(url, json);
+      if (isCurrentGen(url, gen)) cache.set(url, json);
       return json;
     })
     .finally(() => {

@@ -2965,17 +2965,23 @@ function SeasonMilestonesSection({
         : 'Not yet',
     achieved: firstCS >= 0,
   });
-  // 10 / 25 / 50 goals scored
+  // 10 / 25 / 50 / 100 goals scored — single-pass cumulative sum
+  const goalTargets = [10, 25, 50, 100];
+  const goalMilestoneIdx: number[] = new Array(goalTargets.length).fill(-1);
   let cumGf = 0;
-  for (const target of [10, 25, 50, 100]) {
-    const idx = ordered.findIndex((_, i) => {
-      cumGf = 0;
-      for (let j = 0; j <= i; j++) cumGf += ordered[j].goals_for;
-      return cumGf >= target;
-    });
+  let nextTargetIdx = 0;
+  for (let i = 0; i < ordered.length && nextTargetIdx < goalTargets.length; i++) {
+    cumGf += ordered[i].goals_for;
+    while (nextTargetIdx < goalTargets.length && cumGf >= goalTargets[nextTargetIdx]) {
+      goalMilestoneIdx[nextTargetIdx] = i;
+      nextTargetIdx++;
+    }
+  }
+  for (let t = 0; t < goalTargets.length; t++) {
+    const idx = goalMilestoneIdx[t];
     items.push({
-      key: `goals_${target}`,
-      label: `${target} goals scored`,
+      key: `goals_${goalTargets[t]}`,
+      label: `${goalTargets[t]} goals scored`,
       detail: idx >= 0 ? `MD ${idx + 1}` : 'Not yet',
       achieved: idx >= 0,
     });
