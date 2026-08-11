@@ -794,7 +794,7 @@ function ReopenForm({
  * can't parse anything we fall back to a sensible placeholder.
  */
 function suggestNextSeasonName(existing: string[]): string {
-  for (let i = existing.length - 1; i >= 0; i--) {
+  for (let i = 0; i < existing.length; i++) {
     const m = /(\d{2,4})\s*\/\s*(\d{2,4})/.exec(existing[i]);
     if (m) {
       const a = Number(m[1]);
