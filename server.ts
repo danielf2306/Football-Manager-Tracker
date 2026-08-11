@@ -3570,6 +3570,7 @@ app.post('/api/player-merge', async (req, res) => {
     const target = await db.get('SELECT id FROM players WHERE name = ?', targetPlayerName) as any;
     if (!source) return res.status(404).json({ error: 'Source player not found' });
     if (!target) return res.status(404).json({ error: 'Target player not found' });
+    if (source.id === target.id) return res.status(400).json({ error: 'Source and target are the same player' });
 
     await db.transaction(async (tx) => {
       // Handle match_player_stats — merge duplicates for same match
@@ -4142,7 +4143,7 @@ app.get('/api/admin/matches-missing-formation', async (req, res) => {
   }
 });
 
-app.get('/api/admin/resync-season-competitions', async (_req, res) => {
+app.post('/api/admin/resync-season-competitions', async (_req, res) => {
   try {
     const seasons: any[] = await db.all('SELECT id, name FROM seasons');
     const results: any[] = [];
@@ -4211,7 +4212,7 @@ async function removeCompetitionIfOrphan(seasonId: number, competition: string) 
 
 // Admin: one-shot batch reclassify for the 6 OCR mis-categorised Ligat Ha'Al → State Cup matches
 // identified on 2026-04-11. Hit this once and it will update all of them.
-app.get('/api/admin/reclassify-state-cup-batch-2026', async (_req, res) => {
+app.post('/api/admin/reclassify-state-cup-batch-2026', async (_req, res) => {
   try {
     const updates = [
       { match_id: 430, competition: 'State Cup', expected_opponent: 'Bnei Tira' },
