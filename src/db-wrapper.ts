@@ -86,29 +86,42 @@ function convertSqlForPg(sql: string): string {
 
 export function createSqliteDb(sqliteDb: any): Db {
   let txQueue: Promise<any> = Promise.resolve();
+  let inTx = false;
+
+  // Serialize a unit of work: when a transaction is in flight, plain
+  // read/write calls wait for it to finish so they can't interleave with
+  // its BEGIN…COMMIT and accidentally join (or read dirty state from) it.
+  function serialize<T>(fn: () => T | Promise<T>): Promise<T> {
+    if (!inTx) return Promise.resolve().then(fn);
+    const p = txQueue.then(fn, fn);
+    return p;
+  }
 
   const db: Db = {
     isPg: false,
 
     async all(sql: string, ...params: any[]): Promise<any[]> {
-      return sqliteDb.prepare(sql).all(...params);
+      return serialize(() => sqliteDb.prepare(sql).all(...params));
     },
 
     async get(sql: string, ...params: any[]): Promise<any | undefined> {
-      return sqliteDb.prepare(sql).get(...params);
+      return serialize(() => sqliteDb.prepare(sql).get(...params));
     },
 
     async run(sql: string, ...params: any[]): Promise<DbRunResult> {
-      const result = sqliteDb.prepare(sql).run(...params);
-      return { lastInsertRowid: result.lastInsertRowid, changes: result.changes };
+      return serialize(() => {
+        const result = sqliteDb.prepare(sql).run(...params);
+        return { lastInsertRowid: result.lastInsertRowid, changes: result.changes };
+      });
     },
 
     async exec(sql: string): Promise<void> {
-      sqliteDb.exec(sql);
+      return serialize(() => sqliteDb.exec(sql));
     },
 
     async transaction<T>(fn: (client: DbClient) => Promise<T>): Promise<T> {
       const run = async (): Promise<T> => {
+        inTx = true;
         sqliteDb.exec('BEGIN');
         try {
           const result = await fn(db);
@@ -117,6 +130,8 @@ export function createSqliteDb(sqliteDb: any): Db {
         } catch (e) {
           try { sqliteDb.exec('ROLLBACK'); } catch (_) { /* already rolled back */ }
           throw e;
+        } finally {
+          inTx = false;
         }
       };
       const p = txQueue.then(run, run);

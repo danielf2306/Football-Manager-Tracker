@@ -5429,7 +5429,7 @@ app.put('/api/matches/:id', async (req, res) => {
           }
           // Save assist_player_id if provided by the frontend picker
           let assistPlayerId: number | null = null;
-          if (!ge.is_own_goal && !ge.is_penalty) {
+          if (!ge.is_own_goal) {
             if (ge.assist_player_name) {
               const row = await tx.get('SELECT id FROM players WHERE name = ?', ge.assist_player_name) as { id: number } | undefined;
               if (row) assistPlayerId = row.id;
@@ -6616,12 +6616,13 @@ app.post('/api/upload-stats', async (req, res) => {
       const matchDate = data.match_date || new Date().toISOString().split('T')[0];
       const goalsFor = data.goals_for || 0;
       const goalsAgainst = data.goals_against || 0;
+      const opponent = canonOpp(data.opponent) || 'Unknown';
       const existing = await db.get(
         `SELECT id, opponent, competition FROM matches
-         WHERE season_id = ? AND match_date = ? AND goals_for = ? AND goals_against = ?`,
-        seasonId, matchDate, goalsFor, goalsAgainst) as any;
+         WHERE season_id = ? AND match_date = ? AND goals_for = ? AND goals_against = ? AND opponent = ?`,
+        seasonId, matchDate, goalsFor, goalsAgainst, opponent) as any;
       if (existing) {
-        const key = `${matchDate}|${goalsFor}|${goalsAgainst}`;
+        const key = `${matchDate}|${goalsFor}|${goalsAgainst}|${opponent}`;
         duplicateKeys.add(key);
         duplicateMatches.push({
           opponent: data.opponent || existing.opponent,
@@ -6637,7 +6638,7 @@ app.post('/api/upload-stats', async (req, res) => {
     const allPlayerPositions = new Map<string, string>(); // name -> mapped position
     for (const data of matchesArray) {
       const matchDate = data.match_date || new Date().toISOString().split('T')[0];
-      const duplicateKey = `${matchDate}|${data.goals_for || 0}|${data.goals_against || 0}`;
+      const duplicateKey = `${matchDate}|${data.goals_for || 0}|${data.goals_against || 0}|${canonOpp(data.opponent) || 'Unknown'}`;
       if (duplicateKeys.has(duplicateKey)) continue;
       if (data.players && Array.isArray(data.players)) {
         for (const player of data.players) {
@@ -7057,7 +7058,7 @@ app.post('/api/upload-stats', async (req, res) => {
       for (const data of matchesArray) {
         // Skip duplicate matches that already exist in the DB
         const matchDate = data.match_date || new Date().toISOString().split('T')[0];
-        const duplicateKey = `${matchDate}|${data.goals_for || 0}|${data.goals_against || 0}`;
+        const duplicateKey = `${matchDate}|${data.goals_for || 0}|${data.goals_against || 0}|${canonOpp(data.opponent) || 'Unknown'}`;
         if (duplicateKeys.has(duplicateKey)) {
           continue;
         }
@@ -7113,7 +7114,7 @@ app.post('/api/upload-stats', async (req, res) => {
 
         insertedMatches.push({
           opponent: data.opponent || 'Unknown',
-          competition: data.competition || seasonLeagueComp,
+          competition: normalizeCompetition(data.competition || seasonLeagueComp),
           score: `${data.goals_for || 0}-${data.goals_against || 0}`,
         });
         insertedMatchData.push({ matchId: matchId as number, data });
@@ -7232,24 +7233,23 @@ app.post('/api/upload-stats', async (req, res) => {
             const now = { goals: Number(totalStats?.goals) || 0, assists: Number(totalStats?.assists) || 0, apps: Number(totalStats?.apps) || 0 };
             const before = { goals: now.goals - (Number(uploadStats?.goals) || 0), assists: now.assists - (Number(uploadStats?.assists) || 0), apps: now.apps - (Number(uploadStats?.apps) || 0) };
 
+            let topGoalMilestone: number | null = null;
             for (const m of GOAL_MILESTONES) {
-              if (before.goals < m && now.goals >= m) {
-                milestones.push({ playerName, type: m === 1 ? 'first_goal' : 'goals', value: m });
-                break;
-              }
+              if (before.goals < m && now.goals >= m) topGoalMilestone = m;
             }
+            if (topGoalMilestone !== null) milestones.push({ playerName, type: topGoalMilestone === 1 ? 'first_goal' : 'goals', value: topGoalMilestone });
+
+            let topAssistMilestone: number | null = null;
             for (const m of ASSIST_MILESTONES) {
-              if (before.assists < m && now.assists >= m) {
-                milestones.push({ playerName, type: m === 1 ? 'first_assist' : 'assists', value: m });
-                break;
-              }
+              if (before.assists < m && now.assists >= m) topAssistMilestone = m;
             }
+            if (topAssistMilestone !== null) milestones.push({ playerName, type: topAssistMilestone === 1 ? 'first_assist' : 'assists', value: topAssistMilestone });
+
+            let topAppMilestone: number | null = null;
             for (const m of APP_MILESTONES) {
-              if (before.apps < m && now.apps >= m) {
-                milestones.push({ playerName, type: m === 1 ? 'debut' : 'appearances', value: m });
-                break;
-              }
+              if (before.apps < m && now.apps >= m) topAppMilestone = m;
             }
+            if (topAppMilestone !== null) milestones.push({ playerName, type: topAppMilestone === 1 ? 'debut' : 'appearances', value: topAppMilestone });
 
             const playerRow = await db.get('SELECT position FROM players WHERE id = ?', playerId) as any;
             if (playerRow?.position === 'GK') {
@@ -7265,12 +7265,11 @@ app.post('/api/upload-stats', async (req, res) => {
               ) as any;
               const csNow = Number(csTotal?.cs) || 0;
               const csBefore = csNow - (Number(csUpload?.cs) || 0);
+              let topCsMilestone: number | null = null;
               for (const m of CS_MILESTONES) {
-                if (csBefore < m && csNow >= m) {
-                  milestones.push({ playerName, type: m === 1 ? 'first_clean_sheet' : 'clean_sheets', value: m });
-                  break;
-                }
+                if (csBefore < m && csNow >= m) topCsMilestone = m;
               }
+              if (topCsMilestone !== null) milestones.push({ playerName, type: topCsMilestone === 1 ? 'first_clean_sheet' : 'clean_sheets', value: topCsMilestone });
             }
           }
         }

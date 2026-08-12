@@ -167,16 +167,11 @@ export function useFetch<T>(url: string | null, options?: FetchOptions): FetchSt
 
   const refetch = React.useCallback(() => {
     if (url !== null) {
-      cache.delete(url);
+      // Don't delete cache/localStorage — keep stale data visible while the
+      // fresh fetch runs (stale-while-revalidate). The effect will overwrite
+      // the entry once the new response lands.
       inflight.delete(url);
       nextGen(url);
-    }
-    if (persistKey) {
-      try {
-        localStorage.removeItem(PERSIST_PREFIX + persistKey);
-      } catch {
-        /* ignore */
-      }
     }
     setNonce((n) => n + 1);
   }, [url, persistKey]);

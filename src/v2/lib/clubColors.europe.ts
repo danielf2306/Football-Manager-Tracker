@@ -103,7 +103,7 @@ export const EUROPE: Record<string, string> = {
 
   // Serbia
   'red star belgrade': '#E2001A',
-  'red star': '#E2001A',
+  'crvena zvezda': '#E2001A',
   'partizan': '#000000',
 
   // Denmark
