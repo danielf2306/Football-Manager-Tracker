@@ -1321,11 +1321,11 @@ app.get('/api/saves/:saveId/players/search', async (req, res) => {
       JOIN matches m ON m.id = mps.match_id
       JOIN seasons se ON se.id = m.season_id
       JOIN tenures t ON t.id = se.tenure_id
-      WHERE t.save_id = ? AND LOWER(p.name) LIKE LOWER(?)
+      WHERE t.save_id = ? AND LOWER(p.name) LIKE LOWER(?) ESCAPE '\'
       GROUP BY p.id, p.name, p.position
       ORDER BY apps DESC, goals DESC
       LIMIT 20
-    `, saveId, `%${q}%`) as any[];
+    `, saveId, `%${q.replace(/[%_\\]/g, '\\$&')}%`) as any[];
     res.json({
       players: rows.map((r: any) => ({
         id: r.id,
@@ -8059,24 +8059,25 @@ app.put('/api/league-table-entries/:id', async (req, res) => {
     if (!existing) return res.status(404).json({ error: 'entry not found' });
     // Only overwrite fields that were passed in
     const v = (cur: any, next: any) => (next == null ? cur : next);
+    const toNum = (val: any) => { const n = Number(val); return Number.isFinite(n) ? n : 0; };
     await db.run(
       `UPDATE league_table_entries
        SET position = ?, team_name = ?, matches_played = ?, wins = ?, draws = ?, losses = ?,
            goals_for = ?, goals_against = ?, goal_difference = ?, points = ?, info_marker = ?,
            points_deduction = ?, deduction_reason = ?
        WHERE id = ?`,
-      Number(v(existing.position, position)) || existing.position,
+      toNum(v(existing.position, position)),
       String(v(existing.team_name, team_name)),
-      Number(v(existing.matches_played, matches_played)) || 0,
-      Number(v(existing.wins, wins)) || 0,
-      Number(v(existing.draws, draws)) || 0,
-      Number(v(existing.losses, losses)) || 0,
-      Number(v(existing.goals_for, goals_for)) || 0,
-      Number(v(existing.goals_against, goals_against)) || 0,
-      Number(v(existing.goal_difference, goal_difference)) || 0,
-      Number(v(existing.points, points)) || 0,
+      toNum(v(existing.matches_played, matches_played)),
+      toNum(v(existing.wins, wins)),
+      toNum(v(existing.draws, draws)),
+      toNum(v(existing.losses, losses)),
+      toNum(v(existing.goals_for, goals_for)),
+      toNum(v(existing.goals_against, goals_against)),
+      toNum(v(existing.goal_difference, goal_difference)),
+      toNum(v(existing.points, points)),
       v(existing.info_marker, info_marker),
-      Number(v(existing.points_deduction, points_deduction)) || 0,
+      toNum(v(existing.points_deduction, points_deduction)),
       v(existing.deduction_reason, deduction_reason),
       entryId
     );

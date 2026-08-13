@@ -1538,10 +1538,13 @@ async function initSqliteDb(): Promise<Db> {
   // Verify migration columns exist
   const expectedColumns: Record<string, string[]> = {
     matches: ['match_date', 'shots_on_target', 'total_shots', 'penalties_won', 'penalties_scored', 'corners', 'fouls', 'crosses_completed', 'crosses_total', 'clear_cut_chances', 'pass_accuracy', 'woodwork', 'final_third_passes', 'offsides', 'own_goals', 'venue', 'opponent_manager', 'opponent_formation', 'has_advanced_stats', 'stadium'],
-    players: ['position', 'retired', 'birth_date', 'secondary_positions'],
-    seasons: ['team_name', 'team_color'],
+    players: ['position', 'retired', 'birth_date', 'secondary_positions', 'signed_from', 'transfer_type', 'transfer_fee', 'signed_season_id', 'left_to', 'departure_type', 'departure_fee', 'alerts_muted', 'shirt_number', 'is_youth'],
+    seasons: ['team_name', 'team_color', 'tenure_id', 'is_ended', 'league_position', 'league_name', 'team_color_2'],
     match_player_stats: ['rating', 'yellow_cards', 'red_cards', 'position'],
     match_goals: ['is_penalty', 'og_player_name', 'assist_player_id'],
+    saves: ['current_tenure_id', 'is_archived'],
+    tenures: ['team_color_2'],
+    league_table_entries: ['info_marker', 'points_deduction', 'deduction_reason'],
   };
 
   for (const [table, columns] of Object.entries(expectedColumns)) {

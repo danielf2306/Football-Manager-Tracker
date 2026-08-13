@@ -56,19 +56,22 @@ function convertSqlForPg(sql: string): string {
     }
   }
 
-  // INSERT OR REPLACE INTO → INSERT INTO ... ON CONFLICT (id) DO UPDATE SET ...
+  // INSERT OR REPLACE INTO → INSERT INTO ... ON CONFLICT (<pk>) DO UPDATE SET ...
   if (/INSERT\s+OR\s+REPLACE\s+INTO/i.test(s)) {
     s = s.replace(/INSERT\s+OR\s+REPLACE\s+INTO/i, 'INSERT INTO');
-    // Extract column names from INSERT INTO table (col1, col2, ...) VALUES (...)
+    const tableMatch = s.match(/INTO\s+(\w+)\s*\(/i);
+    const tableName = tableMatch ? tableMatch[1].toLowerCase() : '';
+    const pkLookup: Record<string, string> = { preferences: 'key', app_config: 'key' };
+    const pk = pkLookup[tableName] || 'id';
     const colMatch = s.match(/INTO\s+\w+\s*\(([^)]+)\)/i);
     if (colMatch) {
       const cols = colMatch[1].split(',').map(c => c.trim());
       const updateCols = cols
-        .filter(c => c.toLowerCase() !== 'id')
+        .filter(c => c.toLowerCase() !== pk)
         .map(c => `${c} = EXCLUDED.${c}`)
         .join(', ');
       if (updateCols) {
-        s = s.replace(/\s*;?\s*$/, ` ON CONFLICT (id) DO UPDATE SET ${updateCols}`);
+        s = s.replace(/\s*;?\s*$/, ` ON CONFLICT (${pk}) DO UPDATE SET ${updateCols}`);
       }
     }
   }

@@ -3335,20 +3335,8 @@ function LeagueAnalysisSection({
     sortedSnapshots[sortedSnapshots.length - 1] ??
     null;
 
-  if (!active) {
-    return (
-      <KpiTile className="text-center">
-        <p className="text-xs text-[color:var(--ink-3)]">
-          Upload a league table to break the season down by zone.
-        </p>
-      </KpiTile>
-    );
-  }
-
-  // Define zones from the active snapshot. Top 6 / bottom 6 mirrors V9 on
-  // a 24-team league; we shrink to top/bottom 3 when the league is small
-  // so the middle zone isn't empty.
   const { zoneByTeam, zoneSizes, zoneTeams } = React.useMemo(() => {
+    if (!active) return { zoneByTeam: new Map<string, ZoneId>(), zoneSizes: { top: 0, middle: 0, bottom: 0 }, zoneTeams: { top: [] as string[], middle: [] as string[], bottom: [] as string[] } };
     const sorted = [...active.entries].sort((a, b) => a.position - b.position);
     const n = sorted.length;
     const cut = n >= 14 ? 6 : Math.max(2, Math.floor(n / 4));
@@ -3374,7 +3362,6 @@ function LeagueAnalysisSection({
     };
   }, [active, teamName]);
 
-  // Roll up the user's league matches against each zone.
   const zones = React.useMemo(() => {
     const agg: Record<ZoneId, ZoneAgg> = {
       top: EMPTY_AGG(),
@@ -3433,13 +3420,23 @@ function LeagueAnalysisSection({
   }, [leagueMatches]);
 
   const userTeamName = teamName ?? null;
-  // PTS deduction from the active snapshot (e.g. -6 in V9 example).
   const deduction = React.useMemo(() => {
+    if (!active) return 0;
     const me = active.entries.find(
       (e) => e.is_user_team === 1 || e.team_name === userTeamName,
     );
     return me?.points_deduction ?? 0;
   }, [active, userTeamName]);
+
+  if (!active) {
+    return (
+      <KpiTile className="text-center">
+        <p className="text-xs text-[color:var(--ink-3)]">
+          Upload a league table to break the season down by zone.
+        </p>
+      </KpiTile>
+    );
+  }
 
   const totalLeagueTeams = active.entries.length;
   const sectionHeader = `${leagueName ?? 'League'} · zones defined by matchday ${active.matches_played_at_upload}`;
