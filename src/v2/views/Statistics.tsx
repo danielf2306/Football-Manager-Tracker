@@ -2651,13 +2651,9 @@ function TopScorerPaceSection({
   const { leagueName, lm, total } = leagueSlice(matches);
   const top = [...players].sort((a, b) => (b.goals ?? 0) - (a.goals ?? 0))[0];
   if (!leagueName || lm.length === 0 || total === null || !top || (top.goals ?? 0) === 0) return null;
-  // Scale by the actual league-game count from the table when we have one;
-  // falling back to lm.length when no snapshot has been uploaded yet.
-  const row = pickUserLeagueRow(leagueSnapshots ?? null, teamName ?? null);
-  const played = row?.matches_played ?? lm.length;
-  if (played === 0) return null;
-  const proj = Math.round(((top.goals ?? 0) / played) * total);
-  const apps = top.matches_played ?? played;
+  const apps = top.matches_played ?? lm.length;
+  if (apps === 0) return null;
+  const proj = Math.round(((top.goals ?? 0) / apps) * total);
   return (
     <SectionCard title="Top-scorer pace" meta="on current rate">
       <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>

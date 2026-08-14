@@ -5030,14 +5030,18 @@ app.get('/api/seasons/:id/stats', async (req, res) => {
   const playerAssistStreaks = new Map();
   const allPlayerTotalsMap = new Map();
 
+  const streakMpsByMatch = new Map<number, any[]>();
   allMatchPlayerStats.forEach((mps: any) => {
     if (!allPlayerTotalsMap.has(mps.player_id)) {
       allPlayerTotalsMap.set(mps.player_id, { id: mps.player_id, name: mps.name });
     }
+    let list = streakMpsByMatch.get(mps.match_id);
+    if (!list) { list = []; streakMpsByMatch.set(mps.match_id, list); }
+    list.push(mps);
   });
 
   allMatches.forEach((m: any) => {
-    const playersInMatch = allMatchPlayerStats.filter((mps: any) => mps.match_id === m.id);
+    const playersInMatch = streakMpsByMatch.get(m.id) || [];
     const matchInfo = { id: m.id, opponent: m.opponent, match_date: m.match_date, competition: m.competition, goals_for: m.goals_for, goals_against: m.goals_against };
     allPlayerTotalsMap.forEach((_, playerId) => {
       const stat = playersInMatch.find((mps: any) => mps.player_id === playerId);
@@ -5045,7 +5049,6 @@ app.get('/api/seasons/:id/stats', async (req, res) => {
         playerScoringStreaks.set(playerId, { currentMatches: 0, currentGoals: 0, maxMatches: 0, maxGoals: 0, name: allPlayerTotalsMap.get(playerId).name, currentMatchList: [] as any[], maxMatchList: [] as any[] });
       }
       const streak = playerScoringStreaks.get(playerId);
-      // If player didn't appear in this match, don't change streak (carry it forward)
       if (!stat) return;
       if (stat.goals > 0) {
         streak.currentMatches++;
@@ -5057,7 +5060,6 @@ app.get('/api/seasons/:id/stats', async (req, res) => {
           streak.maxMatchList = [...streak.currentMatchList];
         }
       } else {
-        // Player played but didn't score — reset
         streak.currentMatches = 0;
         streak.currentGoals = 0;
         streak.currentMatchList = [];
@@ -5688,6 +5690,8 @@ app.post('/api/seasons/:seasonId/matches', async (req, res) => {
   }
   const hasAdvanced = (possession || xg || oppda || shot_conversion || total_shots || shots_on_target || corners || fouls || pass_accuracy) ? 1 : 0;
   try {
+    const season = await db.get('SELECT id FROM seasons WHERE id = ?', seasonId);
+    if (!season) return res.status(404).json({ error: 'Season not found' });
     const result = await db.run(`
       INSERT INTO matches (
         season_id, opponent, competition, match_date,
@@ -6001,13 +6005,14 @@ app.post('/api/upload-stats', async (req, res) => {
   // MAX_IMAGES matches the UploadStatsSheet UI cap (21).
   const MAX_IMAGES = 21;
   const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+  const MAX_IMAGE_B64_LEN = Math.ceil(MAX_IMAGE_BYTES * 4 / 3) + 64;
   const MAX_TEXT_LEN = 50_000;
   if (images != null) {
     if (!Array.isArray(images)) return res.status(400).json({ error: 'images must be an array' });
     if (images.length > MAX_IMAGES) return res.status(413).json({ error: `Too many images (max ${MAX_IMAGES})` });
     for (const img of images) {
       if (typeof img !== 'string') return res.status(400).json({ error: 'images entries must be strings' });
-      if (img.length > MAX_IMAGE_BYTES) return res.status(413).json({ error: 'One of the images is too large' });
+      if (img.length > MAX_IMAGE_B64_LEN) return res.status(413).json({ error: 'One of the images is too large' });
     }
   }
   if (text != null && (typeof text !== 'string' || text.length > MAX_TEXT_LEN)) {

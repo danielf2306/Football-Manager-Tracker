@@ -124,7 +124,19 @@ export function createSqliteDb(sqliteDb: any): Db {
         inTx = true;
         sqliteDb.exec('BEGIN');
         try {
-          const result = await fn(db);
+          const txClient: DbClient = {
+            async all(sql: string, ...params: any[]): Promise<any[]> {
+              return sqliteDb.prepare(sql).all(...params);
+            },
+            async get(sql: string, ...params: any[]): Promise<any | undefined> {
+              return sqliteDb.prepare(sql).get(...params);
+            },
+            async run(sql: string, ...params: any[]): Promise<DbRunResult> {
+              const result = sqliteDb.prepare(sql).run(...params);
+              return { lastInsertRowid: result.lastInsertRowid, changes: result.changes };
+            },
+          };
+          const result = await fn(txClient);
           sqliteDb.exec('COMMIT');
           return result;
         } catch (e) {

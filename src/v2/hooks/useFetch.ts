@@ -83,7 +83,7 @@ export function prefetchFetch(url: string): void {
       return json;
     })
     .finally(() => {
-      inflight.delete(url);
+      if (inflight.get(url) === p) inflight.delete(url);
     });
   inflight.set(url, p);
   p.catch(() => {});
@@ -174,7 +174,7 @@ export function useFetch<T>(url: string | null, options?: FetchOptions): FetchSt
       nextGen(url);
     }
     setNonce((n) => n + 1);
-  }, [url, persistKey]);
+  }, [url]);
   return { data, loading, error, refetch };
 }
 
@@ -187,7 +187,7 @@ function fetchAndCache<T>(url: string, gen: number): Promise<T> {
       return json;
     })
     .finally(() => {
-      inflight.delete(url);
+      if (inflight.get(url) === p) inflight.delete(url);
     });
   inflight.set(url, p);
   return p;
