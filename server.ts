@@ -4954,11 +4954,11 @@ app.get('/api/seasons/:id/stats', async (req, res) => {
     let period: string;
     if (min <= 15) period = '0-15';
     else if (min <= 30) period = '15-30';
-    else if (min < 45) period = '30-45';
+    else if (min <= 45) period = '30-45';
     else if (min <= 48) period = '45+';
     else if (min <= 60) period = '45-60';
     else if (min <= 75) period = '60-75';
-    else if (min < 90) period = '75-90';
+    else if (min <= 90) period = '75-90';
     else period = '90+';
     goalTiming[period]++;
     goalTimingDetails[period].push(detail);
@@ -5599,15 +5599,15 @@ app.put('/api/matches/:matchId/players/:playerId', async (req, res) => {
       );
 
       const newGoalCount = Number(goals) || 0;
-      const existing = ((await tx.get(
+      const existing = Number(((await tx.get(
         'SELECT COUNT(*) as cnt FROM match_goals WHERE match_id = ? AND player_id = ? AND is_own_goal = 0',
-        matchId, playerId)) as { cnt: number }).cnt;
+        matchId, playerId)) as any)?.cnt) || 0;
 
       if (newGoalCount > existing) {
         const needed = newGoalCount - existing;
-        const nullAvailable = ((await tx.get(
+        const nullAvailable = Number(((await tx.get(
           'SELECT COUNT(*) as cnt FROM match_goals WHERE match_id = ? AND player_id IS NULL AND is_own_goal = 0',
-          matchId)) as { cnt: number }).cnt;
+          matchId)) as any)?.cnt) || 0;
         const toClaim = Math.min(nullAvailable, needed);
         if (toClaim > 0) {
           await tx.run(
@@ -10481,8 +10481,9 @@ app.get('/api/seasons/compare', async (req, res) => {
       const avgXg = xgMatches.length > 0 ? xgMatches.reduce((a: number, m: any) => a + m.xg, 0) / xgMatches.length : 0;
       const paMatches = matches.filter((m: any) => m.pass_accuracy);
       const avgPassAccuracy = paMatches.length > 0 ? paMatches.reduce((a: number, m: any) => a + m.pass_accuracy, 0) / paMatches.length : 0;
-      const totalShots = matches.reduce((a: number, m: any) => a + (m.total_shots || 0), 0);
-      const totalShotsOnTarget = matches.reduce((a: number, m: any) => a + (m.shots_on_target || 0), 0);
+      const advMatches = matches.filter((m: any) => m.has_advanced_stats && m.has_advanced_stats !== 0);
+      const totalShots = advMatches.reduce((a: number, m: any) => a + (m.total_shots || 0), 0);
+      const totalShotsOnTarget = advMatches.reduce((a: number, m: any) => a + (m.shots_on_target || 0), 0);
 
       // Top scorer and assister
       const pMap: Record<string, { goals: number; assists: number; matches: number; totalRating: number; ratedMatches: number }> = {};

@@ -9,6 +9,7 @@ import { KpiTile } from '@/src/components/ui/KpiTile';
 import { LabelTiny } from '@/src/components/ui/LabelTiny';
 import { ShirtNumber } from '@/src/components/ui/ShirtNumber';
 import { useFetch } from '../hooks/useFetch';
+import { useToast } from '../hooks/ToastProvider';
 import { CountUp } from '../components/motion';
 import { EditPlayerSheet, type EditablePlayer } from './EditPlayerSheet';
 import {
@@ -144,6 +145,7 @@ export function PlayerProfileSheet({
   const { data: matchesData } = useFetch<{ matches: PlayerMatch[] }>(matchesUrl);
   const [editOpen, setEditOpen] = React.useState(false);
   const [legendBusy, setLegendBusy] = React.useState(false);
+  const { showToast } = useToast();
 
   // Mark / unmark this player as a club legend — a hall_of_fame 'legend'
   // entry on the save's team. Mirrors V9's "Mark as Legend" toggle.
@@ -151,10 +153,11 @@ export function PlayerProfileSheet({
     if (!data || !data.team_name || legendBusy) return;
     setLegendBusy(true);
     try {
+      let res: Response;
       if (data.is_legend && data.legend_entry_id != null) {
-        await fetch(`/api/hall-of-fame/${data.legend_entry_id}`, { method: 'DELETE' });
+        res = await fetch(`/api/hall-of-fame/${data.legend_entry_id}`, { method: 'DELETE' });
       } else {
-        await fetch(`/api/hall-of-fame/${encodeURIComponent(data.team_name)}`, {
+        res = await fetch(`/api/hall-of-fame/${encodeURIComponent(data.team_name)}`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -168,8 +171,14 @@ export function PlayerProfileSheet({
           }),
         });
       }
+      if (!res.ok) {
+        const j = await res.json().catch(() => ({}));
+        throw new Error(j.error || `HTTP ${res.status}`);
+      }
       await refetch();
       onPlayerUpdated?.();
+    } catch (e: any) {
+      showToast({ tone: 'error', message: e.message || 'Legend toggle failed' });
     } finally {
       setLegendBusy(false);
     }

@@ -5,6 +5,7 @@ import { MatchCountAnomalyBadge } from '../components/MatchCountAnomalyBadge';
 import { useFetch } from '../hooks/useFetch';
 import { clearCollapseState } from '../hooks/useCollapseGroup';
 import type { Save } from '../types/api';
+import { LEAGUE_COMPETITIONS } from '@/src/leagues';
 import { HomeView } from './HomeView';
 import type { LeagueSnapshot, LeagueEntry } from './LeagueTableSection';
 import { MatchesList } from './MatchesList';
@@ -804,13 +805,13 @@ function detectLeagueCompetition(matches: { competition: string }[]): string | n
   }
   let best: string | null = null;
   let max = 0;
+  let bestLeague: string | null = null;
+  let maxLeague = 0;
   for (const [c, n] of counts) {
-    if (n > max) {
-      max = n;
-      best = c;
-    }
+    if (n > max) { max = n; best = c; }
+    if (LEAGUE_COMPETITIONS.has(c) && n > maxLeague) { maxLeague = n; bestLeague = c; }
   }
-  return best;
+  return bestLeague ?? best;
 }
 
 function readStoredSeason(saveId: number): number | null {

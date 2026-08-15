@@ -102,6 +102,7 @@ export function MatchDetailSheet({
   React.useEffect(() => {
     setEditing(false);
     setConfirmingDelete(false);
+    setDeleting(false);
   }, [matchId]);
 
   const handleDelete = async () => {
