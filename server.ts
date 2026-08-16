@@ -2102,11 +2102,11 @@ app.get('/api/saves/:saveId/career-records', async (req, res) => {
             if (first.goals_for <= first.goals_against) return null;
             // Find the goal that broke the tie *into* a lead — the user's
             // (goals_against + 1)-th tally. Mirrors V9's helper.
-            const lead = first.goals_for;
+            // Clamp to array length because own goals (excluded from this
+            // array) inflate goals_for beyond the scored-goals count.
             const allowed = first.goals_against;
-            const winningIndex = allowed; // 0-indexed: after `allowed` goals we're tied; the next is the lead-breaker
-            void lead;
-            return goals[winningIndex] ?? goals[goals.length - 1];
+            const winningIndex = Math.min(allowed, goals.length - 1);
+            return goals[winningIndex];
           })();
           for (const g of goals) {
             if (!g.player_id) continue;
@@ -7741,7 +7741,7 @@ app.post('/api/seasons/:id/league-tables', async (req, res) => {
           Number(e.losses) || 0,
           Number(e.goals_for) || 0,
           Number(e.goals_against) || 0,
-          Number(gd) || 0,
+          Number.isFinite(Number(gd)) ? Number(gd) : 0,
           Number(e.points) || 0,
           marker,
           carriedDeduction,
@@ -8059,6 +8059,7 @@ app.put('/api/league-table-entries/:id', async (req, res) => {
     if (!existing) return res.status(404).json({ error: 'entry not found' });
     // Only overwrite fields that were passed in
     const v = (cur: any, next: any) => (next == null ? cur : next);
+    const numV = (cur: any, next: any) => { const n = Number(v(cur, next)); return Number.isFinite(n) ? n : 0; };
     await db.run(
       `UPDATE league_table_entries
        SET position = ?, team_name = ?, matches_played = ?, wins = ?, draws = ?, losses = ?,
@@ -8067,16 +8068,16 @@ app.put('/api/league-table-entries/:id', async (req, res) => {
        WHERE id = ?`,
       Number(v(existing.position, position)) || existing.position,
       String(v(existing.team_name, team_name)),
-      Number(v(existing.matches_played, matches_played)) || 0,
-      Number(v(existing.wins, wins)) || 0,
-      Number(v(existing.draws, draws)) || 0,
-      Number(v(existing.losses, losses)) || 0,
-      Number(v(existing.goals_for, goals_for)) || 0,
-      Number(v(existing.goals_against, goals_against)) || 0,
-      Number(v(existing.goal_difference, goal_difference)) || 0,
-      Number(v(existing.points, points)) || 0,
+      numV(existing.matches_played, matches_played),
+      numV(existing.wins, wins),
+      numV(existing.draws, draws),
+      numV(existing.losses, losses),
+      numV(existing.goals_for, goals_for),
+      numV(existing.goals_against, goals_against),
+      numV(existing.goal_difference, goal_difference),
+      numV(existing.points, points),
       v(existing.info_marker, info_marker),
-      Number(v(existing.points_deduction, points_deduction)) || 0,
+      numV(existing.points_deduction, points_deduction),
       v(existing.deduction_reason, deduction_reason),
       entryId
     );

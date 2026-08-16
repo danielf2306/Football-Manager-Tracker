@@ -3946,7 +3946,7 @@ function LeagueProjectionSection({
           <div style={{ fontSize: 10, color: 'var(--ink-3)' }}>ppg pace</div>
         </div>
       </div>
-      <div className="bar"><i style={{ width: `${(played / totalMatches) * 100}%` }} /></div>
+      <div className="bar"><i style={{ width: `${Math.min(100, (played / totalMatches) * 100)}%` }} /></div>
       <div style={{ fontSize: 10.5, color: 'var(--ink-3)', marginTop: 6, fontWeight: 600 }}>
         {played} of {totalMatches} {leagueName} games played
       </div>
