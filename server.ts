@@ -3397,7 +3397,7 @@ app.get('/api/hall-of-fame/:teamName', async (req, res) => {
            JOIN matches m ON mps.match_id = m.id
            JOIN seasons s ON m.season_id = s.id
            WHERE m.season_id IN (${ph2})
-           ORDER BY m.match_date ASC, m.id ASC`,
+           ORDER BY COALESCE(m.match_date, '9999-12-31') ASC, m.id ASC`,
           ...seasonIds) as any[];
         const goalThresholds = [25, 50, 75, 100, 150, 200, 250, 300, 400, 500];
         const assistThresholds = [25, 50, 75, 100, 150, 200, 300];
@@ -8911,7 +8911,7 @@ app.get('/api/teams/:teamName/rivals', async (req, res) => {
       `SELECT m.*, s.name as season_name FROM matches m
        JOIN seasons s ON m.season_id = s.id
        WHERE m.season_id IN (${placeholders})
-       ORDER BY m.match_date ASC, m.id ASC`,
+       ORDER BY COALESCE(m.match_date, '9999-12-31') ASC, m.id ASC`,
       ...seasonIds) as any[];
 
     // Aggregate by opponent
@@ -9054,7 +9054,7 @@ app.get('/api/teams/:teamName/clutch-players', async (req, res) => {
       matchQuery = `SELECT m.*, s.name as season_name FROM matches m JOIN seasons s ON m.season_id = s.id WHERE m.season_id IN (${ph})`;
       matchParams = [...ids];
     }
-    matchQuery += ' ORDER BY m.match_date ASC, m.id ASC';
+    matchQuery += " ORDER BY COALESCE(m.match_date, '9999-12-31') ASC, m.id ASC";
     const allMatches = await db.all(matchQuery, ...matchParams) as any[];
     if (allMatches.length === 0) return res.json({ clutchPlayers: [], lateGoals: [], winningGoals: [], bigGamePlayers: [] });
 
@@ -9068,7 +9068,7 @@ app.get('/api/teams/:teamName/clutch-players', async (req, res) => {
        JOIN matches m ON mg.match_id = m.id
        JOIN players p ON mg.player_id = p.id
        WHERE mg.match_id IN (${mPh}) AND mg.is_own_goal = 0
-       ORDER BY m.match_date ASC, mg.minute ASC`,
+       ORDER BY COALESCE(m.match_date, '9999-12-31') ASC, mg.minute ASC`,
       ...matchIds) as any[];
 
     // Get player stats per match
@@ -9319,7 +9319,11 @@ app.get('/api/players/:name/seasons', async (req, res) => {
       // a row so the profile is viewable + editable like any other player.
       const hofRow = await db.get('SELECT id FROM hall_of_fame WHERE player_name = ? LIMIT 1', playerName) as any;
       if (!hofRow) return res.status(404).json({ error: 'Player not found' });
-      await db.run('INSERT INTO players (name) VALUES (?)', playerName);
+      try {
+        await db.run('INSERT INTO players (name) VALUES (?)', playerName);
+      } catch (_) {
+        // Unique constraint — concurrent request already created the row.
+      }
       player = await db.get(playerCols, playerName) as any;
       if (!player) return res.status(404).json({ error: 'Player not found' });
     }
@@ -9956,7 +9960,11 @@ app.get('/api/stadiums/by-name/:name/details', async (req, res) => {
     let stadium = await db.get('SELECT * FROM stadiums WHERE name = ?', stadiumName) as any;
     if (!stadium) {
       // Auto-create a placeholder so real-world data can still be attached.
-      await db.run('INSERT INTO stadiums (name, is_active) VALUES (?, 1)', stadiumName);
+      try {
+        await db.run('INSERT INTO stadiums (name, is_active) VALUES (?, 1)', stadiumName);
+      } catch (_) {
+        // Unique constraint — concurrent request already created the row.
+      }
       stadium = await db.get('SELECT * FROM stadiums WHERE name = ?', stadiumName);
     }
     const matchesRows = await db.all('SELECT m.id, m.opponent, m.competition, m.match_date, m.goals_for, m.goals_against, m.venue, m.season_id, s.name AS season_name FROM matches m LEFT JOIN seasons s ON s.id = m.season_id WHERE m.stadium = ? ORDER BY (m.match_date IS NULL), m.match_date DESC, m.id DESC', stadiumName) as any[];
