@@ -1471,13 +1471,6 @@ async function initSqliteDb(): Promise<Db> {
   // Create league table snapshot tables
   await db.exec(LEAGUE_TABLE_SCHEMA);
 
-  // Apply hot-path indexes (safe on re-run thanks to IF NOT EXISTS).
-  try {
-    await db.exec(INDEXES);
-  } catch (e: any) {
-    console.warn('[db] index migration warning:', e.message);
-  }
-
   // Seed Hall of Fame data if empty
   try {
     const hofCount = sqliteDb.prepare('SELECT COUNT(*) as count FROM hall_of_fame').get() as any;
@@ -1562,6 +1555,14 @@ async function initSqliteDb(): Promise<Db> {
         }
       }
     }
+  }
+
+  // Apply hot-path indexes AFTER migrations so all referenced columns exist
+  // (e.g. match_goals.assist_player_id is added by a migration).
+  try {
+    await db.exec(INDEXES);
+  } catch (e: any) {
+    console.warn('[db] index migration warning:', e.message);
   }
 
   // Backfill players rows for the seeded legends so their position + shirt
