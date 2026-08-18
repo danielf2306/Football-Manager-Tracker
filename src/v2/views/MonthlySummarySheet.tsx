@@ -58,8 +58,10 @@ export function MonthlySummarySheet({ open, matches, seasonName, onClose, onSele
   }, [matches]);
 
   const [month, setMonth] = React.useState<string | null>(null);
+  const prevOpen = React.useRef(false);
   React.useEffect(() => {
-    if (open) setMonth(months[0] ?? null);
+    if (open && !prevOpen.current) setMonth(months[0] ?? null);
+    prevOpen.current = open;
   }, [open, months]);
 
   const data = React.useMemo(() => (month ? summarise(matches, month) : null), [matches, month]);
