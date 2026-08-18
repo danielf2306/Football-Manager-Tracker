@@ -174,7 +174,7 @@ export function useFetch<T>(url: string | null, options?: FetchOptions): FetchSt
       nextGen(url);
     }
     setNonce((n) => n + 1);
-  }, [url, persistKey]);
+  }, [url]);
   return { data, loading, error, refetch };
 }
 

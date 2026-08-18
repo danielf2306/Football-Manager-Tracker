@@ -5358,8 +5358,9 @@ app.put('/api/matches/:id', async (req, res) => {
 
   try {
     const priorMatch = await db.get('SELECT season_id, competition FROM matches WHERE id = ?', matchId) as any;
+    if (!priorMatch) return res.status(404).json({ error: 'Match not found' });
     await db.transaction(async (tx) => {
-      const hasAdv = (possession || xg || oppda || shot_conversion || total_shots || shots_on_target || corners || fouls || pass_accuracy) ? 1 : 0;
+      const hasAdv = [possession, xg, oppda, shot_conversion, total_shots, shots_on_target, corners, fouls, pass_accuracy].some(v => v != null && v !== '') ? 1 : 0;
       await tx.run(`
         UPDATE matches
         SET opponent = ?, competition = ?, match_date = ?, goals_for = ?, goals_against = ?,
@@ -5599,15 +5600,15 @@ app.put('/api/matches/:matchId/players/:playerId', async (req, res) => {
       );
 
       const newGoalCount = Number(goals) || 0;
-      const existing = ((await tx.get(
+      const existing = Number(((await tx.get(
         'SELECT COUNT(*) as cnt FROM match_goals WHERE match_id = ? AND player_id = ? AND is_own_goal = 0',
-        matchId, playerId)) as { cnt: number }).cnt;
+        matchId, playerId)) as any)?.cnt) || 0;
 
       if (newGoalCount > existing) {
         const needed = newGoalCount - existing;
-        const nullAvailable = ((await tx.get(
+        const nullAvailable = Number(((await tx.get(
           'SELECT COUNT(*) as cnt FROM match_goals WHERE match_id = ? AND player_id IS NULL AND is_own_goal = 0',
-          matchId)) as { cnt: number }).cnt;
+          matchId)) as any)?.cnt) || 0;
         const toClaim = Math.min(nullAvailable, needed);
         if (toClaim > 0) {
           await tx.run(
@@ -5686,7 +5687,7 @@ app.post('/api/seasons/:seasonId/matches', async (req, res) => {
   if (goals_for == null || goals_against == null) {
     return res.status(400).json({ error: 'goals_for and goals_against are required' });
   }
-  const hasAdvanced = (possession || xg || oppda || shot_conversion || total_shots || shots_on_target || corners || fouls || pass_accuracy) ? 1 : 0;
+  const hasAdvanced = [possession, xg, oppda, shot_conversion, total_shots, shots_on_target, corners, fouls, pass_accuracy].some(v => v != null && v !== '') ? 1 : 0;
   try {
     const result = await db.run(`
       INSERT INTO matches (

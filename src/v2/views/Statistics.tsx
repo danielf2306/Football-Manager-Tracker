@@ -2966,13 +2966,11 @@ function SeasonMilestonesSection({
     achieved: firstCS >= 0,
   });
   // 10 / 25 / 50 goals scored
-  let cumGf = 0;
+  const cumGoals: number[] = [];
+  let cumSum = 0;
+  for (const m of ordered) { cumSum += m.goals_for; cumGoals.push(cumSum); }
   for (const target of [10, 25, 50, 100]) {
-    const idx = ordered.findIndex((_, i) => {
-      cumGf = 0;
-      for (let j = 0; j <= i; j++) cumGf += ordered[j].goals_for;
-      return cumGf >= target;
-    });
+    const idx = cumGoals.findIndex(c => c >= target);
     items.push({
       key: `goals_${target}`,
       label: `${target} goals scored`,
