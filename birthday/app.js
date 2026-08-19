@@ -293,86 +293,6 @@
     return s;
   }
 
-  /* ---------- מוזיקת רקע ---------- */
-  function buildMusic() {
-    var m = C.music;
-    if (!m || !m.src) return;
-
-    var audio = document.createElement('audio');
-    audio.src = m.src;
-    audio.loop = true;
-    audio.preload = 'auto';
-    audio.volume = 0;
-    document.body.appendChild(audio);
-
-    var btn = el('button', 'music');
-    btn.type = 'button';
-
-    var bars = el('span', 'music__bars');
-    for (var i = 0; i < 3; i++) bars.appendChild(el('i'));
-    btn.appendChild(bars);
-
-    var label = el('span', 'music__label', m.labelOff);
-    btn.appendChild(label);
-    document.body.appendChild(btn);
-
-    /* אין קובץ מוזיקה — הכפתור פשוט לא מופיע */
-    audio.addEventListener('error', function () { btn.remove(); });
-
-    var target = typeof m.volume === 'number' ? m.volume : 0.35;
-    var fader = null;
-
-    function fade(to, done) {
-      clearInterval(fader);
-      fader = setInterval(function () {
-        var step = to > audio.volume ? 0.02 : -0.04;
-        var next = audio.volume + step;
-        if ((step > 0 && next >= to) || (step < 0 && next <= to)) {
-          audio.volume = to;
-          clearInterval(fader);
-          if (done) done();
-          return;
-        }
-        audio.volume = next;
-      }, 40);
-    }
-
-    function start() {
-      return audio.play().then(function () {
-        btn.classList.add('is-playing');
-        label.textContent = m.labelOn;
-        fade(target);
-      });
-    }
-
-    function stop() {
-      fade(0, function () { audio.pause(); });
-      btn.classList.remove('is-playing');
-      label.textContent = m.labelOff;
-    }
-
-    btn.addEventListener('click', function () {
-      if (audio.paused) start().catch(function () {}); else stop();
-    });
-
-    /* דפדפנים חוסמים ניגון אוטומטי — מנסים שוב במגע הראשון בדף */
-    function onFirstGesture() {
-      start().then(cleanup).catch(function () {});
-    }
-
-    function cleanup() {
-      ['pointerdown', 'keydown', 'touchstart'].forEach(function (ev) {
-        window.removeEventListener(ev, onFirstGesture);
-      });
-    }
-
-    start().then(cleanup).catch(function () {
-      ['pointerdown', 'keydown', 'touchstart'].forEach(function (ev) {
-        window.addEventListener(ev, onFirstGesture, { once: true });
-      });
-    });
-  }
-
   /* ---------- גלריה ---------- */
   function buildGallery() {
     var s = section('gallery', C.gallery.title, C.gallery.lead);
@@ -458,7 +378,6 @@
     document.title = C.hero.title + ' · ' + C.her.name;
     sky();
     watchReveals();
-    buildMusic();
   }
 
   build();
