@@ -1,0 +1,432 @@
+/* ==========================================================================
+   Neverland — עיצוב האתר.
+   כל הצבעים והמרווחים מוגדרים כטוקנים ב-:root. לא לכתוב hex בתוך הקוד.
+   ========================================================================== */
+
+:root {
+  /* לילה מעל לונדון */
+  --night:      #05081a;
+  --night-2:    #0b1230;
+  --deep:       #131c46;
+  --veil:       rgba(12, 18, 48, 0.62);
+  --line:       rgba(246, 196, 83, 0.18);
+
+  /* דיו */
+  --ink:        #f4f1e8;
+  --ink-soft:   rgba(244, 241, 232, 0.72);
+  --ink-faint:  rgba(244, 241, 232, 0.42);
+
+  /* אבק פיות */
+  --gold:       #f6c453;
+  --gold-warm:  #e39b3d;
+  --pixie:      #7fe3d4;
+  --rose:       #e88a9c;
+
+  --radius:     18px;
+  --radius-sm:  12px;
+  --shadow:     0 24px 60px -24px rgba(0, 0, 0, 0.85);
+  --maxw:       min(1080px, 92vw);
+
+  --font-display: 'Frank Ruhl Libre', 'David Libre', Georgia, serif;
+  --font-body:    'Heebo', 'Assistant', system-ui, -apple-system, sans-serif;
+}
+
+* { box-sizing: border-box; }
+
+html { scroll-behavior: smooth; }
+
+body {
+  margin: 0;
+  background: var(--night);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: clamp(15px, 1.6vw, 17px);
+  line-height: 1.75;
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* שמי הלילה — קנבס קבוע מאחורי הכול */
+#sky {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 120% 80% at 50% -10%, var(--deep) 0%, transparent 60%),
+    radial-gradient(ellipse 80% 60% at 85% 15%, rgba(127, 227, 212, 0.10) 0%, transparent 70%),
+    linear-gradient(180deg, var(--night) 0%, var(--night-2) 45%, var(--night) 100%);
+}
+
+main { position: relative; z-index: 1; }
+
+/* ---------- טיפוגרפיה ---------- */
+h1, h2, h3 {
+  font-family: var(--font-display);
+  font-weight: 500;
+  line-height: 1.18;
+  margin: 0;
+  letter-spacing: -0.01em;
+}
+
+.eyebrow {
+  font-size: 0.78rem;
+  letter-spacing: 0.22em;
+  text-transform: none;
+  color: var(--gold);
+  opacity: 0.85;
+  margin: 0 0 1.1rem;
+}
+
+.lead { color: var(--ink-soft); margin: 0.7rem 0 0; }
+
+/* ---------- מבנה ---------- */
+.section {
+  width: var(--maxw);
+  margin: 0 auto;
+  padding: clamp(64px, 11vh, 128px) 0;
+}
+
+.section__head { margin-bottom: clamp(28px, 5vh, 52px); }
+
+.section__title {
+  font-size: clamp(1.9rem, 4.6vw, 3rem);
+}
+
+.section__title::after {
+  content: '';
+  display: block;
+  width: 46px;
+  height: 2px;
+  margin-top: 0.85rem;
+  background: linear-gradient(90deg, var(--gold), transparent);
+}
+
+/* ---------- HERO ---------- */
+.hero {
+  min-height: 100svh;
+  display: grid;
+  place-items: center;
+  text-align: center;
+  padding: 0 4vw;
+  position: relative;
+}
+
+.hero__inner { max-width: 760px; }
+
+.hero__title {
+  font-size: clamp(2.6rem, 9vw, 5.6rem);
+  background: linear-gradient(180deg, var(--ink) 20%, var(--gold) 130%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.hero__name {
+  display: block;
+  margin-top: 0.35em;
+  font-size: clamp(1.6rem, 5vw, 2.8rem);
+  color: var(--gold);
+  -webkit-text-fill-color: var(--gold);
+}
+
+.hero__subtitle {
+  margin-top: 1.6rem;
+  font-size: clamp(1rem, 2.2vw, 1.2rem);
+  color: var(--ink-soft);
+}
+
+.hero__hint {
+  position: absolute;
+  bottom: 4vh;
+  inset-inline: 0;
+  font-size: 0.75rem;
+  letter-spacing: 0.18em;
+  color: var(--ink-faint);
+  animation: float 2.6s ease-in-out infinite;
+}
+
+@keyframes float {
+  0%, 100% { transform: translateY(0);    opacity: 0.5; }
+  50%      { transform: translateY(6px);  opacity: 1; }
+}
+
+/* ---------- ספירה לאחור ---------- */
+.countdown {
+  display: flex;
+  flex-wrap: wrap;
+  gap: clamp(10px, 2.5vw, 22px);
+  justify-content: center;
+}
+
+.count {
+  flex: 1 1 128px;
+  max-width: 180px;
+  padding: clamp(16px, 3vw, 26px) 10px;
+  text-align: center;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--veil);
+  backdrop-filter: blur(6px);
+}
+
+.count__num {
+  font-family: var(--font-display);
+  font-size: clamp(2rem, 6vw, 3.2rem);
+  color: var(--gold);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.count__label {
+  margin-top: 0.55rem;
+  font-size: 0.72rem;
+  letter-spacing: 0.16em;
+  color: var(--ink-faint);
+}
+
+.countdown__msg {
+  text-align: center;
+  font-family: var(--font-display);
+  font-size: clamp(1.3rem, 4vw, 2rem);
+  color: var(--gold);
+}
+
+/* ---------- כרטיס ההזמנה ---------- */
+.ticket {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--veil);
+  backdrop-filter: blur(8px);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+
+.ticket__top {
+  padding: clamp(22px, 4vw, 34px);
+  border-bottom: 1px dashed var(--line);
+}
+
+.ticket__rows {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 1px;
+  background: var(--line);
+}
+
+.ticket__row {
+  background: var(--night-2);
+  padding: clamp(16px, 3vw, 24px);
+}
+
+.ticket__label {
+  font-size: 0.7rem;
+  letter-spacing: 0.16em;
+  color: var(--gold);
+  opacity: 0.8;
+}
+
+.ticket__value { margin-top: 0.4rem; }
+
+.ticket__note {
+  padding: clamp(16px, 3vw, 22px);
+  background: var(--night-2);
+  color: var(--ink-faint);
+  font-size: 0.9rem;
+  border-top: 1px solid var(--line);
+}
+
+/* ---------- ציר זמן ---------- */
+.timeline { position: relative; padding-inline-start: 26px; }
+
+.timeline::before {
+  content: '';
+  position: absolute;
+  inset-block: 6px;
+  inset-inline-start: 5px;
+  width: 1px;
+  background: linear-gradient(180deg, var(--gold), transparent);
+}
+
+.tl { position: relative; padding-bottom: clamp(22px, 4vh, 36px); }
+
+.tl::before {
+  content: '';
+  position: absolute;
+  inset-inline-start: -26px;
+  top: 9px;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--gold);
+  box-shadow: 0 0 0 4px rgba(246, 196, 83, 0.14);
+}
+
+.tl__time {
+  font-family: var(--font-display);
+  color: var(--gold);
+  font-size: 1.05rem;
+}
+
+.tl__title { margin-top: 0.15rem; font-size: 1.15rem; }
+.tl__text  { color: var(--ink-soft); margin: 0.25rem 0 0; }
+
+/* ---------- 27 דברים ---------- */
+.reasons {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 12px;
+}
+
+.reason {
+  aspect-ratio: 1;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--veil);
+  color: inherit;
+  font: inherit;
+  padding: 14px;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  text-align: center;
+  transition: transform 0.35s ease, border-color 0.35s ease, background 0.35s ease;
+}
+
+.reason:hover { transform: translateY(-4px); border-color: var(--gold); }
+
+.reason__num {
+  font-family: var(--font-display);
+  font-size: 1.9rem;
+  color: var(--gold);
+  opacity: 0.55;
+}
+
+.reason__text {
+  font-size: 0.92rem;
+  line-height: 1.5;
+  color: var(--ink);
+}
+
+.reason.is-open {
+  background: linear-gradient(160deg, rgba(246, 196, 83, 0.14), transparent);
+  border-color: var(--gold);
+}
+
+.reason.is-empty .reason__text { color: var(--ink-faint); font-style: italic; }
+
+/* ---------- גלריה ---------- */
+.gallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 14px;
+}
+
+.photo {
+  position: relative;
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  border: 1px solid var(--line);
+  aspect-ratio: 4 / 5;
+  background: var(--night-2);
+}
+
+.photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform 0.6s ease;
+}
+
+.photo:hover img { transform: scale(1.05); }
+
+.photo__caption {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  padding: 22px 14px 12px;
+  font-size: 0.85rem;
+  background: linear-gradient(0deg, rgba(5, 8, 26, 0.92), transparent);
+}
+
+.empty {
+  border: 1px dashed var(--line);
+  border-radius: var(--radius);
+  padding: clamp(30px, 6vw, 54px);
+  text-align: center;
+  color: var(--ink-faint);
+}
+
+/* ---------- מכתב ---------- */
+.letter {
+  border-inline-start: 2px solid var(--gold);
+  padding-inline-start: clamp(18px, 4vw, 32px);
+  max-width: 62ch;
+}
+
+.letter p {
+  font-family: var(--font-display);
+  font-size: clamp(1.05rem, 2.3vw, 1.25rem);
+  line-height: 1.9;
+}
+
+.letter__sign {
+  margin-top: 2rem;
+  color: var(--gold);
+  font-family: var(--font-display);
+}
+
+/* ---------- ציטוט ---------- */
+.quote {
+  width: var(--maxw);
+  margin: 0 auto;
+  padding: clamp(48px, 9vh, 96px) 0;
+  text-align: center;
+}
+
+.quote p {
+  font-family: var(--font-display);
+  font-size: clamp(1.2rem, 3.4vw, 2rem);
+  color: var(--ink-soft);
+  max-width: 24ch;
+  margin: 0 auto;
+  line-height: 1.55;
+}
+
+.quote::before {
+  content: '✦';
+  display: block;
+  color: var(--gold);
+  margin-bottom: 1.2rem;
+  opacity: 0.7;
+}
+
+/* ---------- סיום ---------- */
+.outro {
+  min-height: 70svh;
+  display: grid;
+  place-items: center;
+  text-align: center;
+  padding: 0 5vw;
+}
+
+.outro__title {
+  font-size: clamp(2rem, 7vw, 3.6rem);
+  color: var(--gold);
+}
+
+/* ---------- אנימציית כניסה ---------- */
+.reveal {
+  opacity: 0;
+  transform: translateY(22px);
+  transition: opacity 0.9s ease, transform 0.9s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.reveal.is-in { opacity: 1; transform: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .reveal { opacity: 1; transform: none; transition: none; }
+  .hero__hint { animation: none; }
+}
