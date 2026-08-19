@@ -232,32 +232,24 @@
     var s = section('reasons', C.reasons.title, C.reasons.lead);
     var grid = el('div', 'reasons');
 
-    for (var i = 0; i < C.her.age; i++) {
-      (function (index) {
-        var text = C.reasons.items[index];
-        var card = el('button', 'reason');
-        card.type = 'button';
-        card.setAttribute('aria-label', 'פתק ' + (index + 1));
+    C.reasons.items.forEach(function (item, index) {
+      var card = el('button', 'reason');
+      card.type = 'button';
+      card.setAttribute('aria-label', item.q);
 
-        var num = el('span', 'reason__num', String(index + 1));
-        card.appendChild(num);
+      card.appendChild(el('span', 'reason__num', String(index + 1)));
 
-        card.addEventListener('click', function () {
-          if (card.classList.contains('is-open')) {
-            card.classList.remove('is-open', 'is-empty');
-            card.innerHTML = '';
-            card.appendChild(num);
-            return;
-          }
-          card.classList.add('is-open');
-          if (!text) card.classList.add('is-empty');
-          card.innerHTML = '';
-          card.appendChild(el('span', 'reason__text', text || C.reasons.placeholder));
-        });
+      var face = el('span', 'reason__face', item.q);
+      card.appendChild(face);
 
-        grid.appendChild(card);
-      })(i);
-    }
+      card.addEventListener('click', function () {
+        var open = card.classList.toggle('is-open');
+        card.classList.toggle('is-empty', open && !item.a);
+        face.textContent = open ? (item.a || C.reasons.placeholder) : item.q;
+      });
+
+      grid.appendChild(card);
+    });
 
     s.appendChild(grid);
     return s;

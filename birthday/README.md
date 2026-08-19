@@ -24,7 +24,7 @@ npx serve birthday
 | `invite.rows` | השורות בכרטיס ההזמנה |
 | `timeline.items` | לוח הזמנים של היום |
 | `story.items` | ציר הזמן של הזוגיות — `{ date, title, text, photo? }` |
-| `reasons.items` | רשימת ה-27 דברים (אפשר להוסיף בהדרגה) |
+| `reasons.items` | ה-27 כרטיסים — `{ q: 'השאלה', a: 'התשובה' }`. `a` ריק = כרטיס שעוד לא מולא |
 | `gallery.items` | תמונות — `{ src, caption }` |
 | `letter.paragraphs` | המכתב |
 | `quotes` | שלושה ציטוטים שמופיעים בין הסקשנים |

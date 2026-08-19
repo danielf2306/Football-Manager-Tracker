@@ -274,18 +274,19 @@ h1, h2, h3 {
 /* ---------- 27 דברים ---------- */
 .reasons {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(158px, 1fr));
   gap: 12px;
 }
 
 .reason {
+  position: relative;
   aspect-ratio: 1;
   border: 1px solid var(--line);
   border-radius: var(--radius-sm);
   background: var(--veil);
   color: inherit;
   font: inherit;
-  padding: 14px;
+  padding: 30px 15px 16px;
   cursor: pointer;
   display: grid;
   place-items: center;
@@ -296,16 +297,21 @@ h1, h2, h3 {
 .reason:hover { transform: translateY(-4px); border-color: var(--gold); }
 
 .reason__num {
+  position: absolute;
+  top: 10px;
+  inset-inline-start: 13px;
   font-family: var(--font-display);
-  font-size: 1.9rem;
+  font-size: 0.86rem;
   color: var(--gold);
-  opacity: 0.55;
+  opacity: 0.45;
+  line-height: 1;
 }
 
-.reason__text {
+.reason__face {
   font-size: 0.92rem;
   line-height: 1.5;
-  color: var(--ink);
+  color: var(--ink-soft);
+  transition: color 0.35s ease;
 }
 
 .reason.is-open {
@@ -313,108 +319,10 @@ h1, h2, h3 {
   border-color: var(--gold);
 }
 
-.reason.is-empty .reason__text { color: var(--ink-faint); font-style: italic; }
+.reason.is-open .reason__face { color: var(--ink); }
+.reason.is-open .reason__num { opacity: 0.9; }
 
-/* ---------- גלריה ---------- */
-.gallery {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-  gap: 14px;
-}
-
-.photo {
-  position: relative;
-  border-radius: var(--radius-sm);
-  overflow: hidden;
-  border: 1px solid var(--line);
-  aspect-ratio: 4 / 5;
-  background: var(--night-2);
-}
-
-.photo img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
-  transition: transform 0.6s ease;
-}
-
-.photo:hover img { transform: scale(1.05); }
-
-.photo__caption {
-  position: absolute;
-  inset-inline: 0;
-  bottom: 0;
-  padding: 22px 14px 12px;
-  font-size: 0.85rem;
-  background: linear-gradient(0deg, rgba(5, 8, 26, 0.92), transparent);
-}
-
-.empty {
-  border: 1px dashed var(--line);
-  border-radius: var(--radius);
-  padding: clamp(30px, 6vw, 54px);
-  text-align: center;
-  color: var(--ink-faint);
-}
-
-/* ---------- מכתב ---------- */
-.letter {
-  border-inline-start: 2px solid var(--gold);
-  padding-inline-start: clamp(18px, 4vw, 32px);
-  max-width: 62ch;
-}
-
-.letter p {
-  font-family: var(--font-display);
-  font-size: clamp(1.05rem, 2.3vw, 1.25rem);
-  line-height: 1.9;
-}
-
-.letter__sign {
-  margin-top: 2rem;
-  color: var(--gold);
-  font-family: var(--font-display);
-}
-
-/* ---------- ציטוט ---------- */
-.quote {
-  width: var(--maxw);
-  margin: 0 auto;
-  padding: clamp(48px, 9vh, 96px) 0;
-  text-align: center;
-}
-
-.quote p {
-  font-family: var(--font-display);
-  font-size: clamp(1.2rem, 3.4vw, 2rem);
-  color: var(--ink-soft);
-  max-width: 24ch;
-  margin: 0 auto;
-  line-height: 1.55;
-}
-
-.quote::before {
-  content: '✦';
-  display: block;
-  color: var(--gold);
-  margin-bottom: 1.2rem;
-  opacity: 0.7;
-}
-
-/* ---------- סיום ---------- */
-.outro {
-  min-height: 70svh;
-  display: grid;
-  place-items: center;
-  text-align: center;
-  padding: 0 5vw;
-}
-
-.outro__title {
-  font-size: clamp(2rem, 7vw, 3.6rem);
-  color: var(--gold);
-}
+.reason.is-empty .reason__face { color: var(--ink-faint); font-style: italic; }
 
 /* ---------- ציר הזמן של הזוגיות ---------- */
 .story {
