@@ -263,6 +263,116 @@
     return s;
   }
 
+  /* ---------- ציר הזמן של הזוגיות ---------- */
+  function buildStory() {
+    var s = section('story', C.story.title, C.story.lead);
+    var list = el('div', 'story');
+
+    C.story.items.forEach(function (item) {
+      var row = el('article', 'story__item');
+      row.appendChild(el('span', 'story__marker', '✦'));
+
+      var body = el('div', 'story__body');
+      if (item.date) body.appendChild(el('div', 'story__date', item.date));
+      body.appendChild(el('h3', 'story__title', item.title));
+      if (item.text) body.appendChild(el('p', 'story__text', item.text));
+      row.appendChild(body);
+
+      if (item.photo) {
+        var img = el('img', 'story__photo');
+        img.src = item.photo;
+        img.alt = item.title;
+        img.loading = 'lazy';
+        row.appendChild(img);
+      }
+
+      list.appendChild(row);
+    });
+
+    s.appendChild(list);
+    return s;
+  }
+
+  /* ---------- מוזיקת רקע ---------- */
+  function buildMusic() {
+    var m = C.music;
+    if (!m || !m.src) return;
+
+    var audio = document.createElement('audio');
+    audio.src = m.src;
+    audio.loop = true;
+    audio.preload = 'auto';
+    audio.volume = 0;
+    document.body.appendChild(audio);
+
+    var btn = el('button', 'music');
+    btn.type = 'button';
+
+    var bars = el('span', 'music__bars');
+    for (var i = 0; i < 3; i++) bars.appendChild(el('i'));
+    btn.appendChild(bars);
+
+    var label = el('span', 'music__label', m.labelOff);
+    btn.appendChild(label);
+    document.body.appendChild(btn);
+
+    /* אין קובץ מוזיקה — הכפתור פשוט לא מופיע */
+    audio.addEventListener('error', function () { btn.remove(); });
+
+    var target = typeof m.volume === 'number' ? m.volume : 0.35;
+    var fader = null;
+
+    function fade(to, done) {
+      clearInterval(fader);
+      fader = setInterval(function () {
+        var step = to > audio.volume ? 0.02 : -0.04;
+        var next = audio.volume + step;
+        if ((step > 0 && next >= to) || (step < 0 && next <= to)) {
+          audio.volume = to;
+          clearInterval(fader);
+          if (done) done();
+          return;
+        }
+        audio.volume = next;
+      }, 40);
+    }
+
+    function start() {
+      return audio.play().then(function () {
+        btn.classList.add('is-playing');
+        label.textContent = m.labelOn;
+        fade(target);
+      });
+    }
+
+    function stop() {
+      fade(0, function () { audio.pause(); });
+      btn.classList.remove('is-playing');
+      label.textContent = m.labelOff;
+    }
+
+    btn.addEventListener('click', function () {
+      if (audio.paused) start().catch(function () {}); else stop();
+    });
+
+    /* דפדפנים חוסמים ניגון אוטומטי — מנסים שוב במגע הראשון בדף */
+    function onFirstGesture() {
+      start().then(cleanup).catch(function () {});
+    }
+
+    function cleanup() {
+      ['pointerdown', 'keydown', 'touchstart'].forEach(function (ev) {
+        window.removeEventListener(ev, onFirstGesture);
+      });
+    }
+
+    start().then(cleanup).catch(function () {
+      ['pointerdown', 'keydown', 'touchstart'].forEach(function (ev) {
+        window.addEventListener(ev, onFirstGesture, { once: true });
+      });
+    });
+  }
+
   /* ---------- גלריה ---------- */
   function buildGallery() {
     var s = section('gallery', C.gallery.title, C.gallery.lead);
@@ -337,8 +447,9 @@
     app.appendChild(buildInvite());
     if (q[0]) app.appendChild(quote(q[0]));
     app.appendChild(buildTimeline());
-    app.appendChild(buildReasons());
+    app.appendChild(buildStory());
     if (q[1]) app.appendChild(quote(q[1]));
+    app.appendChild(buildReasons());
     app.appendChild(buildGallery());
     app.appendChild(buildLetter());
     if (q[2]) app.appendChild(quote(q[2]));
@@ -347,6 +458,7 @@
     document.title = C.hero.title + ' · ' + C.her.name;
     sky();
     watchReveals();
+    buildMusic();
   }
 
   build();
