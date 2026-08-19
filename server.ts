@@ -5825,6 +5825,25 @@ app.post('/api/seasons/:seasonId/import-csv', async (req, res) => {
         inserted++;
       }
     });
+
+    // Sync season_competitions for all competitions in the imported matches
+    const importedComps = new Set<string>();
+    for (let r = 1; r < rows.length; r++) {
+      const row = rows[r];
+      if (row.length === 1 && row[0].trim() === '') continue;
+      const get = (name: string) => row[idxOf(name)];
+      const comp = normalizeCompetition(str(get('competition')) ?? '');
+      if (comp) importedComps.add(comp);
+    }
+    for (const comp of importedComps) {
+      try {
+        const existing = await db.get('SELECT id FROM season_competitions WHERE season_id = ? AND competition = ?', seasonId, comp);
+        if (!existing) {
+          await db.run('INSERT INTO season_competitions (season_id, competition) VALUES (?, ?)', seasonId, comp);
+        }
+      } catch (_) { /* ignore duplicate */ }
+    }
+
     res.json({ success: true, inserted, skipped });
   } catch (error: any) {
     console.error('Error importing CSV:', error.message);
@@ -5941,6 +5960,7 @@ app.post('/api/matches/restore', async (req, res) => {
     await db.transaction(async (tx) => {
       let matchId = match.id;
       const colsNoId = Object.keys(match).filter(c => ALLOWED_MATCH_COLS.has(c) && c !== 'id');
+      if (colsNoId.length === 0) throw new Error('No valid match columns to restore');
       if (matchId != null) {
         const existing = await tx.get('SELECT id FROM matches WHERE id = ?', matchId) as any;
         if (existing) {
@@ -5967,18 +5987,20 @@ app.post('/api/matches/restore', async (req, res) => {
       if (playerStats && playerStats.length > 0) {
         await tx.run('DELETE FROM match_player_stats WHERE match_id = ?', restoredId);
         const psCols = Object.keys(playerStats[0]).filter(c => ALLOWED_PS_COLS.has(c) && c !== 'id');
+        if (!psCols.includes('match_id')) psCols.push('match_id');
         const psPlaceholders = psCols.map(() => '?').join(', ');
         for (const ps of playerStats) {
-          await tx.run(`INSERT INTO match_player_stats (${psCols.join(', ')}) VALUES (${psPlaceholders})`, ...psCols.map(c => ps[c]));
+          await tx.run(`INSERT INTO match_player_stats (${psCols.join(', ')}) VALUES (${psPlaceholders})`, ...psCols.map(c => c === 'match_id' ? restoredId : ps[c]));
         }
       }
 
       if (goalEvents && goalEvents.length > 0) {
         await tx.run('DELETE FROM match_goals WHERE match_id = ?', restoredId);
         const geCols = Object.keys(goalEvents[0]).filter(c => ALLOWED_GE_COLS.has(c) && c !== 'id');
+        if (!geCols.includes('match_id')) geCols.push('match_id');
         const gePlaceholders = geCols.map(() => '?').join(', ');
         for (const ge of goalEvents) {
-          await tx.run(`INSERT INTO match_goals (${geCols.join(', ')}) VALUES (${gePlaceholders})`, ...geCols.map(c => ge[c]));
+          await tx.run(`INSERT INTO match_goals (${geCols.join(', ')}) VALUES (${gePlaceholders})`, ...geCols.map(c => c === 'match_id' ? restoredId : ge[c]));
         }
       }
     });
@@ -9118,8 +9140,7 @@ app.get('/api/teams/:teamName/clutch-players', async (req, res) => {
         // This goal made it goals_against + 1 (the go-ahead goal that was never equalized)
         if (runningScore === m.goals_against + 1) {
           winningGoal = g;
-          // Don't break - if there's a later goal that also = goals_against + 1 after opponent equalized, we'd need full opponent tracking
-          // Since we don't have opponent goal minutes, use the first time we reach ga+1
+          // Without opponent goal minutes, use the first time we reach ga+1
           break;
         }
       }

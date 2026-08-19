@@ -1041,6 +1041,16 @@ function PowerRankingsSection({ matches }: { matches: RichMatch[] }) {
   );
 }
 
+function CmpRow({ k, va, vb }: { k: string; va: number; vb: number }) {
+  return (
+    <div style={{ display: 'grid', gridTemplateColumns: '1fr auto 1fr', alignItems: 'center', gap: 8, padding: '7px 0' }}>
+      <b className="fmx-num" style={{ textAlign: 'right', fontSize: 15, color: va >= vb ? 'var(--accent)' : 'var(--ink-3)' }}>{va}</b>
+      <span style={{ fontSize: 9, color: 'var(--ink-4)', textTransform: 'uppercase', letterSpacing: '.06em', textAlign: 'center', minWidth: 48 }}>{k}</span>
+      <b className="fmx-num" style={{ fontSize: 15, color: vb >= va ? 'var(--accent)' : 'var(--ink-3)' }}>{vb}</b>
+    </div>
+  );
+}
+
 function ComparePlayersSection({ players }: { players: PlayerForPosition[] }) {
   const sorted = React.useMemo(() => [...players].sort((a, b) => a.name.localeCompare(b.name)), [players]);
   const namesKey = React.useMemo(() => sorted.map(p => p.name).join('\0'), [sorted]);
@@ -1053,13 +1063,6 @@ function ComparePlayersSection({ players }: { players: PlayerForPosition[] }) {
   const pa = players.find((p) => p.name === a) ?? sorted[0];
   const pb = players.find((p) => p.name === b) ?? sorted[1] ?? sorted[0];
   const selStyle = 'h-9 text-xs px-2.5 rounded-lg bg-[color:var(--surface-2)] border border-[color:var(--line-soft)] text-[color:var(--ink)] focus:outline-none focus:border-[color:var(--accent)]';
-  const CmpRow = ({ k, va, vb }: { k: string; va: number; vb: number }) => (
-    <div style={{ display: 'grid', gridTemplateColumns: '1fr auto 1fr', alignItems: 'center', gap: 8, padding: '7px 0' }}>
-      <b className="fmx-num" style={{ textAlign: 'right', fontSize: 15, color: va >= vb ? 'var(--accent)' : 'var(--ink-3)' }}>{va}</b>
-      <span style={{ fontSize: 9, color: 'var(--ink-4)', textTransform: 'uppercase', letterSpacing: '.06em', textAlign: 'center', minWidth: 48 }}>{k}</span>
-      <b className="fmx-num" style={{ fontSize: 15, color: vb >= va ? 'var(--accent)' : 'var(--ink-3)' }}>{vb}</b>
-    </div>
-  );
   return (
     <SectionCard title="Compare players" meta="head to head" span>
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 8 }}>
