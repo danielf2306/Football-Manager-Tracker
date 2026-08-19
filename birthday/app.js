@@ -310,12 +310,12 @@
     return s;
   }
 
-  /* ---------- מכתב ---------- */
-  function buildLetter() {
-    var s = section('letter', C.letter.title);
-    var body = el('div', 'letter');
-    C.letter.paragraphs.forEach(function (p) { body.appendChild(el('p', null, p)); });
-    body.appendChild(el('p', 'letter__sign', C.letter.signature));
+  /* ---------- ברכה ---------- */
+  function buildGreeting() {
+    var s = section('greeting', C.greeting.title);
+    var body = el('div', 'greeting');
+    C.greeting.paragraphs.forEach(function (p) { body.appendChild(el('p', null, p)); });
+    body.appendChild(el('p', 'greeting__sign', C.greeting.signature));
     s.appendChild(body);
     return s;
   }
@@ -363,7 +363,7 @@
     if (q[1]) app.appendChild(quote(q[1]));
     app.appendChild(buildReasons());
     app.appendChild(buildGallery());
-    app.appendChild(buildLetter());
+    app.appendChild(buildGreeting());
     if (q[2]) app.appendChild(quote(q[2]));
     app.appendChild(buildOutro());
 
