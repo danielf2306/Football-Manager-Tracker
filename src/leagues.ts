@@ -82,7 +82,7 @@ export const COUNTRIES: Record<string, CountryEntry> = {
     leagues: {
       'Ligue 1': ['Paris Saint-Germain', 'Marseille', 'Lyon', 'Monaco', 'Lille', 'Lens', 'Nice', 'Strasbourg', 'Brest', 'Nantes', 'Rennes', 'Toulouse', 'Auxerre', 'Angers', 'Le Havre', 'Lorient', 'Paris FC', 'Metz'],
       'Ligue 2': ['Amiens', 'Annecy', 'Bastia', 'Boulogne', 'Clermont', 'Dunkerque', 'Grenoble', 'Guingamp', 'Laval', 'Le Mans', 'Montpellier', 'Nancy', 'Pau', 'Red Star', 'Reims', 'Rodez', 'Saint-Etienne', 'Troyes'],
-      'Championnat National': ['Aubagne', 'Bourg-en-Bresse', 'Concarneau', 'Dijon', 'Marignane Gignac', 'Martigues', 'Nimes', 'Orleans', 'Paris 13 Atletico', 'Quevilly-Rouen', 'Rouen', 'Sochaux', 'Valenciennes', 'Versailles', 'Villefranche'],
+      'Championnat National': ['Aubagne', 'Avranches', 'Bourg-en-Bresse', 'Concarneau', 'Dijon', 'Marignane Gignac', 'Martigues', 'Nimes', 'Orleans', 'Paris 13 Atletico', 'Quevilly-Rouen', 'Rouen', 'Sochaux', 'Valenciennes', 'Versailles', 'Villefranche'],
     },
     cups: ['Coupe de France'],
     superCups: ['Trophée des Champions'],
@@ -90,7 +90,7 @@ export const COUNTRIES: Record<string, CountryEntry> = {
   'Portugal': makeCountry({
     flag: '🇵🇹',
     leagues: {
-      'Liga Portugal': ['Benfica', 'Porto', 'Sporting CP', 'Braga', 'Vitoria Guimaraes', 'Gil Vicente', 'Boavista', 'Famalicao', 'Casa Pia', 'Moreirense', 'Arouca', 'Estoril', 'Rio Ave', 'Estrela Amadora', 'Nacional', 'AVS', 'Santa Clara'],
+      'Liga Portugal': ['Benfica', 'Porto', 'Sporting CP', 'Braga', 'Vitoria Guimaraes', 'Gil Vicente', 'Boavista', 'Famalicao', 'Casa Pia', 'Moreirense', 'Arouca', 'Estoril', 'Rio Ave', 'Estrela Amadora', 'Nacional', 'AVS', 'Santa Clara', 'Farense'],
       'Liga Portugal 2': ['Academico de Viseu', 'Benfica B', 'Chaves', 'Farense', 'Feirense', 'Felgueiras', 'Leixoes', 'Lusitania Lourosa', 'Maritimo', 'Oliveirense', 'Pacos de Ferreira', 'Penafiel', 'Portimonense', 'Porto B', 'Sporting CP B', 'Torreense', 'Uniao de Leiria', 'Vizela'],
     },
     cups: ['Taça de Portugal'],
@@ -666,7 +666,7 @@ export const LEAGUE_FORMATS: Record<string, LeagueFormat> = {
     defaultRules: { 1: 'Champion', 2: 'Champions League Qualifiers', 3: 'Europa League Qualifiers', 4: 'Conference League Qualifiers', 10: 'Relegation' },
   },
   'Veikkausliiga': {
-    league: 'Veikkausliiga', country: 'Finland', tier: 1, totalTeams: 12, totalMatches: 27,
+    league: 'Veikkausliiga', country: 'Finland', tier: 1, totalTeams: 12, totalMatches: 33,
     defaultRules: { 1: 'Champion', 2: 'Champions League Qualifiers', 3: 'Europa League Qualifiers', 4: 'Conference League Qualifiers', 11: 'Relegation Playoff', 12: 'Relegation' },
   },
   'Armenian Premier League': {

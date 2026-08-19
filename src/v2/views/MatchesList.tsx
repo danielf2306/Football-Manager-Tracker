@@ -477,10 +477,11 @@ function initials(name: string): string {
   return name
     .trim()
     .split(/\s+/)
+    .filter(Boolean)
     .map((wd) => wd[0])
     .slice(0, 2)
     .join('')
-    .toUpperCase();
+    .toUpperCase() || '??';
 }
 
 /** Shorten the English second tier; everything else shows in full. */

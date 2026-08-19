@@ -142,7 +142,7 @@ export function MonthlySummarySheet({ open, matches, seasonName, onClose, onSele
                       const r = m.goals_for > m.goals_against ? 'W' : m.goals_for < m.goals_against ? 'L' : 'D';
                       const rc = r === 'W' ? 'var(--pos)' : r === 'L' ? 'var(--neg)' : 'var(--ink-2)';
                       return (
-                        <div className="wrow" key={`${m.match_date}-${m.opponent}`} style={{ marginBottom: 6 }}>
+                        <div className="wrow" key={`${m.match_date}-${m.opponent}-${i}`} style={{ marginBottom: 6 }}>
                           <span className="wd">{shortDate(m.match_date)}</span>
                           <span className="wo" style={{ color: competitionAccent(m.competition) }}>{m.opponent}</span>
                           <span className="wsc" style={{ color: rc }}>{m.goals_for}–{m.goals_against}</span>
