@@ -80,7 +80,7 @@ window.CONTENT = {
       { date: '01.10.2021', title: 'הבית הראשון', text: 'קריית שמונה.', photo: 'photos/03-first-home.jpg' },
       { date: '26.08.2023', title: 'הצעת הנישואים', photo: 'photos/04-proposal.jpg' },
       { date: '04.06.2024', title: 'החתונה', photo: 'photos/05-wedding.jpg' },
-      { date: '21.08.2026', title: 'ארץ לעולם לא', text: 'היום.' },
+      { date: '21.08.2026', title: 'ארץ לעולם לא', text: 'היום.', photo: 'photos/07-neverland.jpg' },
       { date: 'בעוד שישה חודשים', title: 'נהיה שלושה', photo: 'photos/06-three-of-us.jpg' },
     ],
   },
