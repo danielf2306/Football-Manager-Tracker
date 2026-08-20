@@ -271,8 +271,10 @@ app.put('/api/preferences/section-order', async (req, res) => {
     if (!Array.isArray(order)) {
       return res.status(400).json({ error: 'order must be an array' });
     }
-    await db.run("DELETE FROM preferences WHERE key = 'section-order'");
-    await db.run("INSERT INTO preferences (key, value, updated_at) VALUES ('section-order', ?, CURRENT_TIMESTAMP)", JSON.stringify(order));
+    await db.transaction(async (tx) => {
+      await tx.run("DELETE FROM preferences WHERE key = 'section-order'");
+      await tx.run("INSERT INTO preferences (key, value, updated_at) VALUES ('section-order', ?, CURRENT_TIMESTAMP)", JSON.stringify(order));
+    });
     res.json({ success: true });
   } catch (err: any) {
     console.error('[preferences] Error saving section-order:', err.message);
@@ -1325,7 +1327,7 @@ app.get('/api/saves/:saveId/players/search', async (req, res) => {
       GROUP BY p.id, p.name, p.position
       ORDER BY apps DESC, goals DESC
       LIMIT 20
-    `, saveId, `%${q}%`) as any[];
+    `, saveId, `%${q.replace(/[%_\\]/g, '\\$&')}%`) as any[];
     res.json({
       players: rows.map((r: any) => ({
         id: r.id,
@@ -2118,7 +2120,7 @@ app.get('/api/saves/:saveId/career-records', async (req, res) => {
               big_games: new Set<number>(),
             };
             if (Number(g.minute) >= 80) slot.late += 1;
-            if (lastWinGoal && lastWinGoal.player_id === g.player_id && g.minute === lastWinGoal.minute) {
+            if (lastWinGoal && g === lastWinGoal) {
               slot.winners += 1;
             }
             if (bigGameOpponents.has(g.opponent)) slot.big_games.add(g.match_id);
@@ -9133,17 +9135,10 @@ app.get('/api/teams/:teamName/clutch-players', async (req, res) => {
       // The "winning goal" is the one that made goals_for = goals_against + 1
       // Sort by minute, simulate the score progression
       const sorted = [...goals].sort((a, b) => (a.minute || 0) - (b.minute || 0));
-      let runningScore = 0;
-      let winningGoal: any = null;
-      for (const g of sorted) {
-        runningScore++;
-        // This goal made it goals_against + 1 (the go-ahead goal that was never equalized)
-        if (runningScore === m.goals_against + 1) {
-          winningGoal = g;
-          // Without opponent goal minutes, use the first time we reach ga+1
-          break;
-        }
-      }
+      // Clamp to array length because own goals (excluded from this
+      // array) inflate goals_for beyond the scored-goals count.
+      const winIdx = Math.min(m.goals_against, sorted.length - 1);
+      const winningGoal = sorted[winIdx] ?? null;
       if (winningGoal) {
         const name = winningGoal.player_name;
         if (!winningGoalMap[name]) winningGoalMap[name] = { name, goals: 0, details: [] };

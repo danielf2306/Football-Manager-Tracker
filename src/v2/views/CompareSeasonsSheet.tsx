@@ -155,7 +155,7 @@ function ComparisonGrid({ seasons }: { seasons: ComparedSeason[] }) {
           <div className="rl">{row.label}</div>
           {seasons.map((s) => {
             const value = row.accessor(s);
-            const isBest = row.prefer !== 'none' && typeof value === 'number' && bests[row.label] === value && seasons.length > 1;
+            const isBest = row.prefer !== 'none' && typeof value === 'number' && bests[row.label] === value && seasons.length > 1 && !seasons.every((s) => row.accessor(s) === value);
             return <div key={s.id} className={'cc' + (isBest ? ' best' : '')}>{row.format(value)}</div>;
           })}
         </React.Fragment>

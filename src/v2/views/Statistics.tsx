@@ -3055,8 +3055,11 @@ function calcMatchDominance(m: {
     count += 1;
     breakdown.push({ label: 'CCC', pct: Math.round((c / 15) * 100) });
   }
+  if (count === 0) return { score: 0, breakdown };
+  const maxPerComponent = { Possession: 25, xG: 25, 'Pass accuracy': 20, Shots: 15, CCC: 15 };
+  const maxSum = breakdown.reduce((s, b) => s + (maxPerComponent[b.label as keyof typeof maxPerComponent] ?? 25), 0);
   return {
-    score: count > 0 ? (score / count) * (100 / 25) : 0,
+    score: (score / maxSum) * 100,
     breakdown,
   };
 }
