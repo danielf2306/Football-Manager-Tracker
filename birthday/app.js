@@ -343,7 +343,7 @@
     var s = el('footer', 'outro reveal');
     var inner = el('div');
     inner.appendChild(el('h2', 'outro__title', C.outro.title));
-    inner.appendChild(el('p', 'lead', C.outro.text));
+    if (C.outro.text) inner.appendChild(el('p', 'lead', C.outro.text));
     s.appendChild(inner);
     return s;
   }
