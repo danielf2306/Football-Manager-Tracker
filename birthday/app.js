@@ -126,7 +126,9 @@
   function buildHero() {
     var h = el('header', 'hero');
     var inner = el('div', 'hero__inner');
-    inner.appendChild(el('p', 'eyebrow', C.hero.eyebrow));
+    var eyebrow = el('p', 'eyebrow', C.hero.eyebrow);
+    eyebrow.dir = 'auto';   // המשפט יכול להיות בעברית או באנגלית
+    inner.appendChild(eyebrow);
 
     var title = el('h1', 'hero__title', C.hero.title);
     title.appendChild(el('span', 'hero__name', C.her.name));

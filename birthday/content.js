@@ -22,7 +22,7 @@ window.CONTENT = {
 
   /* ---------- מסך פתיחה ---------- */
   hero: {
-    eyebrow: 'הכוכב השני מימין, וישר עד הבוקר',
+    eyebrow: 'Second star to the right, and straight on till morning',
     title: 'יום הולדת 27 שמח',
     subtitle: 'היום אנחנו טסים לארץ לעולם לא',
     scrollHint: 'גללי למטה',
