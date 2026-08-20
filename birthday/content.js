@@ -77,7 +77,7 @@ window.CONTENT = {
     items: [
       { date: '', title: 'הפעם הראשונה שנפגשנו', photo: 'photos/01-first-time.jpg' },
       { date: '26.08.2016', title: 'הדייט הראשון', photo: 'photos/02-first-date.jpg' },
-      { date: '01.10.2021', title: 'הבית הראשון' },
+      { date: '01.10.2021', title: 'הבית הראשון', text: 'קריית שמונה.', photo: 'photos/03-first-home.jpg' },
       { date: '26.08.2023', title: 'הצעת הנישואים' },
       { date: '04.06.2024', title: 'החתונה' },
       { date: '21.08.2026', title: 'ארץ לעולם לא', text: 'היום.' },

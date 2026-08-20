@@ -396,17 +396,28 @@ h1, h2, h3 {
 
 .story__text { color: var(--ink-soft); margin: 0.4rem 0 0; }
 
+/* בלי חיתוך: כל תמונה נכנסת שלמה לתוך התיבה, לפי הפרופורציות שלה.
+   תמונה לרוחב תצא רחבה ונמוכה, תמונה לאורך צרה וגבוהה. */
 .story__photo {
-  width: clamp(96px, 15vw, 148px);
-  height: clamp(124px, 17vw, 168px);   /* גובה קבוע — הכרטיס נמתח אליו */
-  object-fit: cover;
+  max-width: clamp(140px, 22vw, 232px);
+  max-height: clamp(118px, 16vw, 158px);
+  width: auto;
+  height: auto;
+  align-self: center;
   border-radius: var(--radius-sm);
   border: 1px solid var(--line);
 }
 
 @media (max-width: 560px) {
   .story__item:has(.story__photo) { grid-template-columns: 28px 1fr; }
-  .story__photo { grid-column: 2; width: 100%; height: 260px; }
+  .story__photo {
+    grid-column: 2;
+    width: auto;
+    max-width: 100%;
+    height: auto;
+    max-height: 300px;
+    align-self: start;   /* המסגרת צמודה לתמונה, בלי פסים ריקים בצדדים */
+  }
 }
 
 /* ---------- גלריה ---------- */
