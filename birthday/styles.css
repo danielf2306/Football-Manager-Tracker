@@ -399,8 +399,8 @@ h1, h2, h3 {
 /* בלי חיתוך: כל תמונה נכנסת שלמה לתוך התיבה, לפי הפרופורציות שלה.
    תמונה לרוחב תצא רחבה ונמוכה, תמונה לאורך צרה וגבוהה. */
 .story__photo {
-  max-width: clamp(140px, 22vw, 232px);
-  max-height: clamp(118px, 16vw, 158px);
+  max-width: clamp(140px, 22vw, 240px);
+  max-height: clamp(150px, 20vw, 210px);
   width: auto;
   height: auto;
   align-self: center;
