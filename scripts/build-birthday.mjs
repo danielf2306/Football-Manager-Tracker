@@ -52,6 +52,23 @@ mkdirSync(outDir, {recursive: true});
 const out = join(outDir, 'index.html');
 writeFileSync(out, bundled);
 
+/* גרסה שנייה לפרסום כ-Artifact: שם מעטפת ה-HTML נוצרת בצד השרת,
+   ולכן הקובץ מכיל רק את תוכן הדף, והכיוון עובר מ-<html> ל-<main>. */
+const fonts = html.match(/<link rel="preconnect"[\s\S]*?rel="stylesheet" \/>/)[0];
+const styleTag = bundled.match(/<style>[\s\S]*?<\/style>/)[0];
+const bodyInner = bundled
+  .match(/<body>([\s\S]*?)<\/body>/)[1]
+  .trim()
+  .replace('<main id="app"></main>', '<main id="app" dir="rtl" lang="he">></main>'.replace('>>', '>'));
+
+const artifact = `<title>יום הולדת 27 לנוי</title>\n${fonts}\n${styleTag}\n${bodyInner}\n`;
+if (/<!doctype|<html|<head|<body/i.test(artifact)) {
+  console.error('שגיאה: גרסת ה-Artifact לא אמורה להכיל תגיות מעטפת.');
+  process.exit(1);
+}
+writeFileSync(join(outDir, 'artifact.html'), artifact);
+
 const kb = Buffer.byteLength(bundled) / 1024;
 console.log(`נבנה: ${out} (${kb < 1024 ? kb.toFixed(1) + ' KB' : (kb / 1024).toFixed(1) + ' MB'})`);
+console.log(`נבנה: ${join(outDir, 'artifact.html')} — גרסה לפרסום`);
 if (kb > 8192) console.warn('  ! הקובץ כבד מ-8MB — כדאי לדחוס את התמונות.');
