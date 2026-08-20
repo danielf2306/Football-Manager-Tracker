@@ -75,6 +75,7 @@ window.CONTENT = {
     title: 'הסיפור שלנו',
     lead: 'איך הגענו עד לכאן.',
     items: [
+      { date: '', title: 'הפעם הראשונה שנפגשנו', photo: 'photos/01-first-time.jpg' },
       { date: '26.08.2016', title: 'הדייט הראשון' },
       { date: '01.10.2021', title: 'הבית הראשון' },
       { date: '26.08.2023', title: 'הצעת הנישואים' },
