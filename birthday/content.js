@@ -81,7 +81,7 @@ window.CONTENT = {
       { date: '26.08.2023', title: 'הצעת הנישואים', photo: 'photos/04-proposal.jpg' },
       { date: '04.06.2024', title: 'החתונה', photo: 'photos/05-wedding.jpg' },
       { date: '21.08.2026', title: 'ארץ לעולם לא', text: 'היום.' },
-      { date: 'בעוד שישה חודשים', title: 'נהיה שלושה' },
+      { date: 'בעוד שישה חודשים', title: 'נהיה שלושה', photo: 'photos/06-three-of-us.jpg' },
     ],
   },
 
