@@ -1,0 +1,174 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 750" width="1000" height="750">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0"    stop-color="#231636"/>
+      <stop offset="0.55" stop-color="#40243a"/>
+      <stop offset="1"    stop-color="#150f22"/>
+    </linearGradient>
+    <radialGradient id="candleGlow">
+      <stop offset="0"   stop-color="#ffe3a6" stop-opacity="0.80"/>
+      <stop offset="0.45" stop-color="#ffab52" stop-opacity="0.26"/>
+      <stop offset="1"   stop-color="#ff9d4d" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="lampGlow">
+      <stop offset="0" stop-color="#ffd489" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#ffd489" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="cloth" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f6e7cd"/>
+      <stop offset="1" stop-color="#c9a97e"/>
+    </linearGradient>
+    <radialGradient id="vignette">
+      <stop offset="0.55" stop-color="#000" stop-opacity="0"/>
+      <stop offset="1"    stop-color="#000" stop-opacity="0.55"/>
+    </radialGradient>
+
+    <symbol id="heart" viewBox="0 0 100 100">
+      <path d="M50 88 C 8 58, 0 30, 22 16 C 36 7, 48 14, 50 25 C 52 14, 64 7, 78 16 C 100 30, 92 58, 50 88 Z"/>
+    </symbol>
+  </defs>
+
+  <rect width="1000" height="750" fill="url(#bg)"/>
+
+  <!-- אורות רקע מטושטשים -->
+  <g fill="#ffc76a">
+    <circle cx="120" cy="120" r="34" opacity="0.10"/>
+    <circle cx="205" cy="205" r="18" opacity="0.13"/>
+    <circle cx="880" cy="150" r="30" opacity="0.10"/>
+    <circle cx="795" cy="240" r="16" opacity="0.14"/>
+    <circle cx="60"  cy="320" r="22" opacity="0.07"/>
+    <circle cx="950" cy="360" r="20" opacity="0.08"/>
+    <circle cx="440" cy="90"  r="14" opacity="0.12"/>
+    <circle cx="600" cy="60"  r="11" opacity="0.12"/>
+  </g>
+
+  <!-- מנורות תלויות -->
+  <g stroke="#7a5c3f" stroke-width="3">
+    <line x1="330" y1="0" x2="330" y2="96"/>
+    <line x1="670" y1="0" x2="670" y2="70"/>
+  </g>
+  <g fill="#8d6a44">
+    <path d="M296 96 L364 96 L348 140 L312 140 Z"/>
+    <path d="M640 70 L700 70 L686 110 L654 110 Z"/>
+  </g>
+  <g fill="#ffcf82">
+    <ellipse cx="330" cy="140" rx="18" ry="6"/>
+    <ellipse cx="670" cy="110" rx="16" ry="5"/>
+  </g>
+  <circle cx="330" cy="150" r="110" fill="url(#lampGlow)"/>
+  <circle cx="670" cy="120" r="95"  fill="url(#lampGlow)"/>
+
+  <!-- ===== הוא ===== -->
+  <g transform="translate(280 0) rotate(12 0 400)">
+    <path d="M-118 660 L-118 612 Q-112 512 0 494 Q112 512 118 612 L118 660 Z" fill="#2f5d7c"/>
+    <path d="M-40 500 Q0 528 40 500 L44 520 Q0 556 -44 520 Z" fill="#26506b"/>
+    <rect x="-20" y="440" width="40" height="66" rx="16" fill="#e0aa82"/>
+    <circle cx="0" cy="392" r="72" fill="#f0c19c"/>
+    <circle cx="-70" cy="400" r="13" fill="#e8b892"/>
+    <path d="M-70 380 Q-76 292 2 292 Q78 292 72 372 Q64 336 34 326 Q-14 310 -50 340 Q-66 354 -70 380 Z" fill="#3d2b21"/>
+    <g fill="#e88a9c" opacity="0.30">
+      <ellipse cx="-40" cy="418" rx="17" ry="10"/>
+      <ellipse cx="44"  cy="414" rx="17" ry="10"/>
+    </g>
+    <g>
+      <ellipse cx="-10" cy="388" rx="11" ry="9" fill="#fdfaf4"/>
+      <ellipse cx="40"  cy="386" rx="11" ry="9" fill="#fdfaf4"/>
+      <circle cx="-3" cy="389" r="6.5" fill="#2b2118"/>
+      <circle cx="47" cy="387" r="6.5" fill="#2b2118"/>
+      <circle cx="-1" cy="386" r="2.2" fill="#fff"/>
+      <circle cx="49" cy="384" r="2.2" fill="#fff"/>
+    </g>
+    <g stroke="#2b2118" stroke-width="5" fill="none" stroke-linecap="round">
+      <path d="M-22 362 Q-8 354 4 360"/>
+      <path d="M26 360 Q40 353 50 359"/>
+      <path d="M14 396 Q22 412 10 416"/>
+      <path d="M-10 434 Q16 452 44 430"/>
+    </g>
+    <g stroke="#33302c" stroke-width="5" fill="#cfe6f2" fill-opacity="0.14">
+      <circle cx="-10" cy="388" r="25"/>
+      <circle cx="42"  cy="386" r="25"/>
+    </g>
+    <g stroke="#33302c" stroke-width="5" fill="none" stroke-linecap="round">
+      <path d="M15 387 L17 387"/>
+      <path d="M-34 385 L-66 396"/>
+    </g>
+  </g>
+
+  <!-- ===== היא ===== -->
+  <g transform="translate(722 0) rotate(-12 0 400)">
+    <path d="M0 300 Q92 300 98 404 Q106 536 92 664 L-92 664 Q-106 536 -98 404 Q-92 300 0 300 Z" fill="#2c1c18"/>
+    <path d="M-116 664 L-116 616 Q-110 516 0 498 Q110 516 116 616 L116 664 Z" fill="#c8394a"/>
+    <path d="M-38 504 Q0 532 38 504 L42 524 Q0 560 -42 524 Z" fill="#b02f3f"/>
+    <rect x="-19" y="442" width="38" height="66" rx="16" fill="#e2ae88"/>
+    <circle cx="0" cy="394" r="70" fill="#f2c69f"/>
+    <path d="M-70 386 Q-74 296 0 296 Q74 296 70 386 Q56 336 0 330 Q-52 326 -70 386 Z" fill="#2c1c18"/>
+    <path d="M-4 330 Q40 336 66 384 Q54 344 6 332 Z" fill="#241614"/>
+    <g fill="#e88a9c" opacity="0.34">
+      <ellipse cx="-44" cy="418" rx="17" ry="10"/>
+      <ellipse cx="40"  cy="422" rx="17" ry="10"/>
+    </g>
+    <g>
+      <ellipse cx="-40" cy="388" rx="11" ry="9" fill="#fdfaf4"/>
+      <ellipse cx="8"   cy="390" rx="11" ry="9" fill="#fdfaf4"/>
+      <circle cx="-47" cy="389" r="6.5" fill="#2b2118"/>
+      <circle cx="1"   cy="391" r="6.5" fill="#2b2118"/>
+      <circle cx="-45" cy="386" r="2.2" fill="#fff"/>
+      <circle cx="3"   cy="388" r="2.2" fill="#fff"/>
+    </g>
+    <g stroke="#2b2118" stroke-width="5" fill="none" stroke-linecap="round">
+      <path d="M-50 362 Q-38 354 -26 360"/>
+      <path d="M-4 360 Q8 353 22 361"/>
+      <path d="M-14 398 Q-22 414 -10 418"/>
+      <path d="M-44 436 Q-16 454 12 432"/>
+    </g>
+    <circle cx="-68" cy="424" r="6" fill="#f6c453"/>
+  </g>
+
+  <!-- ===== שולחן ===== -->
+  <path d="M-30 780 Q-20 598 500 578 Q1020 598 1030 780 Z" fill="url(#cloth)"/>
+  <ellipse cx="500" cy="586" rx="440" ry="52" fill="#fbf1de"/>
+  <ellipse cx="500" cy="586" rx="440" ry="52" fill="#000" opacity="0.05"/>
+
+  <g fill="#fffaf0">
+    <ellipse cx="300" cy="606" rx="76" ry="20"/>
+    <ellipse cx="700" cy="606" rx="76" ry="20"/>
+  </g>
+  <g fill="#e3d3b6">
+    <ellipse cx="300" cy="606" rx="46" ry="12"/>
+    <ellipse cx="700" cy="606" rx="46" ry="12"/>
+  </g>
+
+  <!-- כוסות יין -->
+  <g>
+    <path d="M392 512 Q392 560 412 566 L412 596 L392 604 L444 604 L424 596 L424 566 Q444 560 444 512 Z" fill="#dfe9ef" opacity="0.35"/>
+    <path d="M394 536 Q418 552 442 536 L442 514 L394 514 Z" fill="#a82f43" opacity="0.75"/>
+    <path d="M556 512 Q556 560 576 566 L576 596 L556 604 L608 604 L588 596 L588 566 Q608 560 608 512 Z" fill="#dfe9ef" opacity="0.35"/>
+    <path d="M558 536 Q582 552 606 536 L606 514 L558 514 Z" fill="#a82f43" opacity="0.75"/>
+  </g>
+
+  <!-- נר -->
+  <circle cx="500" cy="470" r="200" fill="url(#candleGlow)"/>
+  <path d="M486 596 L514 596 L510 566 L490 566 Z" fill="#c99a4e"/>
+  <ellipse cx="500" cy="596" rx="26" ry="7" fill="#e0b060"/>
+  <rect x="486" y="486" width="28" height="82" rx="6" fill="#fbf0d8"/>
+  <ellipse cx="500" cy="486" rx="14" ry="5" fill="#e9dcc0"/>
+  <path d="M500 424 Q516 452 508 470 Q502 482 500 484 Q498 482 492 470 Q484 452 500 424 Z" fill="#ffc65c"/>
+  <path d="M500 442 Q509 460 504 472 Q500 479 500 480 Q500 479 496 472 Q491 460 500 442 Z" fill="#fff3cc"/>
+
+  <!-- לבבות -->
+  <g fill="#f6c453">
+    <use href="#heart" x="470" y="250" width="62" height="62" opacity="0.95"/>
+    <use href="#heart" x="392" y="196" width="40" height="40" opacity="0.75" transform="rotate(-14 412 216)"/>
+    <use href="#heart" x="566" y="214" width="34" height="34" opacity="0.70" transform="rotate(16 583 231)"/>
+    <use href="#heart" x="452" y="150" width="24" height="24" opacity="0.55"/>
+  </g>
+  <g fill="#e8879c">
+    <use href="#heart" x="536" y="146" width="46" height="46" opacity="0.85" transform="rotate(12 559 169)"/>
+    <use href="#heart" x="410" y="104" width="30" height="30" opacity="0.65" transform="rotate(-10 425 119)"/>
+    <use href="#heart" x="594" y="300" width="26" height="26" opacity="0.60" transform="rotate(20 607 313)"/>
+    <use href="#heart" x="368" y="286" width="22" height="22" opacity="0.55" transform="rotate(-18 379 297)"/>
+    <use href="#heart" x="510" y="58"  width="18" height="18" opacity="0.45"/>
+  </g>
+
+  <rect width="1000" height="750" fill="url(#vignette)"/>
+</svg>
