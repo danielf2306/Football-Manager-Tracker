@@ -328,31 +328,6 @@
     return s;
   }
 
-  /* ---------- גלריה ---------- */
-  function buildGallery() {
-    var s = section('gallery', C.gallery.title, C.gallery.lead);
-
-    if (!C.gallery.items.length) {
-      s.appendChild(el('div', 'empty', C.gallery.emptyHint));
-      return s;
-    }
-
-    var grid = el('div', 'gallery');
-    C.gallery.items.forEach(function (item) {
-      var fig = el('figure', 'photo');
-      var img = el('img');
-      img.src = item.src;
-      img.alt = item.caption || '';
-      img.loading = 'lazy';
-      fig.appendChild(img);
-      if (item.caption) fig.appendChild(el('figcaption', 'photo__caption', item.caption));
-      grid.appendChild(fig);
-    });
-
-    s.appendChild(grid);
-    return s;
-  }
-
   /* ---------- ברכה ---------- */
   function buildGreeting() {
     var s = section('greeting', C.greeting.title);
@@ -405,7 +380,6 @@
     app.appendChild(buildStory());
     if (q[1]) app.appendChild(quote(q[1]));
     app.appendChild(buildReasons());
-    app.appendChild(buildGallery());
     app.appendChild(buildGreeting());
     if (q[2]) app.appendChild(quote(q[2]));
     app.appendChild(buildOutro());

@@ -123,15 +123,6 @@ window.CONTENT = {
     placeholder: 'עוד לא כתבתי את זה…',
   },
 
-  /* ---------- גלריה ---------- */
-  gallery: {
-    title: 'אנחנו',
-    lead: 'קצת רגעים מהדרך.',
-    // כל פריט: { src: photos/01.jpg , caption: מתי ואיפה }
-    items: [],
-    emptyHint: 'כאן ייכנסו התמונות — birthday/photos/',
-  },
-
   /* ---------- ברכה ---------- */
   /* TODO: לכתוב. כל מחרוזת במערך היא פסקה. */
   greeting: {
