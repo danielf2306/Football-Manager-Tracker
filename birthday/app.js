@@ -122,6 +122,42 @@
     requestAnimationFrame(frame);
   }
 
+  /* ---------- כמה ימים נשארו (לפי שעון ישראל) ---------- */
+  var TZ = 'Asia/Jerusalem';
+
+  /* 'YYYY-MM-DD' של תאריך נתון בישראל, בלי תלות באזור הזמן של המכשיר */
+  function dayInIsrael(date) {
+    try {
+      return new Intl.DateTimeFormat('en-CA', {
+        timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit',
+      }).format(date);
+    } catch (e) {
+      /* דפדפן ישן בלי תמיכה באזורי זמן — נופלים לשעון המקומי */
+      return date.getFullYear() + '-' +
+        String(date.getMonth() + 1).padStart(2, '0') + '-' +
+        String(date.getDate()).padStart(2, '0');
+    }
+  }
+
+  /* הפרש בימי לוח — לא בשעות. 0 = היום, 1 = מחר, שלילי = כבר היה. */
+  function daysUntilEvent() {
+    var today = Date.parse(dayInIsrael(new Date()) + 'T00:00:00Z');
+    var event = Date.parse(dayInIsrael(new Date(C.event.startsAt)) + 'T00:00:00Z');
+    return Math.round((event - today) / 86400000);
+  }
+
+  function heroSubtitle() {
+    var t = C.hero.subtitle;
+    if (typeof t === 'string') return t;   // טקסט קבוע, בלי לוגיקה
+
+    var days = daysUntilEvent();
+    if (days < 0) return t.after;
+    if (days === 0) return t.today;
+    if (days === 1) return t.tomorrow;
+    if (days === 2) return t.dayAfter;
+    return t.soon.replace('{days}', days);
+  }
+
   /* ---------- HERO ---------- */
   function buildHero() {
     var h = el('header', 'hero');
@@ -134,7 +170,12 @@
     title.appendChild(el('span', 'hero__name', C.her.name));
     inner.appendChild(title);
 
-    inner.appendChild(el('p', 'hero__subtitle', C.hero.subtitle));
+    var subtitle = el('p', 'hero__subtitle', heroSubtitle());
+    inner.appendChild(subtitle);
+
+    /* הדף עשוי להישאר פתוח מעבר לחצות — בודקים שוב אחת לדקה */
+    setInterval(function () { subtitle.textContent = heroSubtitle(); }, 60000);
+
     h.appendChild(inner);
     h.appendChild(el('div', 'hero__hint', C.hero.scrollHint));
     return h;

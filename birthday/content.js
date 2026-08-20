@@ -24,7 +24,15 @@ window.CONTENT = {
   hero: {
     eyebrow: 'Second star to the right, and straight on till morning',
     title: 'יום הולדת 27 שמח',
-    subtitle: 'היום אנחנו טסים לארץ לעולם לא',
+    /* השורה נבחרת אוטומטית לפי כמה ימים נשארו עד event.startsAt (שעון ישראל).
+       {days} מוחלף במספר הימים. */
+    subtitle: {
+      soon:     'בעוד {days} ימים אנחנו ממריאים לארץ לעולם לא',
+      dayAfter: 'מחרתיים אנחנו ממריאים לארץ לעולם לא',
+      tomorrow: 'מחר אנחנו ממריאים לארץ לעולם לא',
+      today:    'היום אנחנו ממריאים לארץ לעולם לא',
+      after:    'המראנו לארץ לעולם לא',
+    },
     scrollHint: 'גללי למטה',
   },
 

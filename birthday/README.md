@@ -20,7 +20,7 @@ npx serve birthday
 |---|---|
 | `her.name` / `her.age` | השם והגיל (הגיל קובע כמה פתקים יש בסקשן "27 דברים") |
 | `event.startsAt` | תאריך ושעה בפורמט ISO — הטיימר סופר עד לשם |
-| `hero` | מסך הפתיחה |
+| `hero` | מסך הפתיחה. `hero.subtitle` הוא אובייקט — השורה נבחרת לפי כמה ימי לוח נשארו עד `event.startsAt` (`soon`/`dayAfter`/`tomorrow`/`today`/`after`). מחרוזת רגילה במקומו = טקסט קבוע |
 | `invite.rows` | השורות בכרטיס ההזמנה |
 | `timeline.items` | לוח הזמנים של היום |
 | `story.items` | ציר הזמן של הזוגיות — `{ date, title, text, photo? }` |
