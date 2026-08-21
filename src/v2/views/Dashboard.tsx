@@ -403,7 +403,7 @@ function LastMatchBroadcast({
   // Group our scorers (skip own goals) → "Name 12', 45'".
   const byScorer: Array<{ name: string; mins: string[] }> = [];
   for (const g of match.goal_events ?? []) {
-    if (g.is_own_goal) continue;
+    if (g.is_own_goal || !g.player_name) continue;
     let e = byScorer.find((x) => x.name === g.player_name);
     if (!e) {
       e = { name: g.player_name, mins: [] };

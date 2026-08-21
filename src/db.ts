@@ -1867,13 +1867,15 @@ export async function initPgDb(): Promise<Db> {
   try {
     const hofCount = await db.get('SELECT COUNT(*) as count FROM hall_of_fame') as any;
     if ((hofCount?.count ?? 0) == 0 && MACCABI_HAIFA_SEED.length > 0) {
-      for (let i = 0; i < MACCABI_HAIFA_SEED.length; i++) {
-        const s = MACCABI_HAIFA_SEED[i];
-        await db.run(
-          'INSERT INTO hall_of_fame (team_name, category, player_name, value, numeric_value, detail, shirt_number, is_from_fm, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?)',
-          s.team, s.category, s.player, s.value, s.num, s.detail, s.shirt, i
-        );
-      }
+      await db.transaction(async (tx) => {
+        for (let i = 0; i < MACCABI_HAIFA_SEED.length; i++) {
+          const s = MACCABI_HAIFA_SEED[i];
+          await tx.run(
+            'INSERT INTO hall_of_fame (team_name, category, player_name, value, numeric_value, detail, shirt_number, is_from_fm, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?)',
+            s.team, s.category, s.player, s.value, s.num, s.detail, s.shirt, i
+          );
+        }
+      });
       console.log(`[db] Seeded ${MACCABI_HAIFA_SEED.length} Hall of Fame records to PostgreSQL`);
     }
   } catch (e: any) {

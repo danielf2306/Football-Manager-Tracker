@@ -71,6 +71,10 @@ export function MatchesList({
     setSelected(new Set());
   }, []);
 
+  React.useEffect(() => {
+    if (selecting) setSelected(new Set());
+  }, [filter]);
+
   const toggleSelect = React.useCallback((id: number) => {
     setSelected((prev) => {
       const next = new Set(prev);

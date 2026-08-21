@@ -3633,7 +3633,6 @@ app.post('/api/player-rename', async (req, res) => {
 
     let player = await db.get('SELECT id FROM players WHERE name = ?', oldName) as any;
     if (!player) {
-      // Create the player if they don't exist (e.g. historical HoF players)
       if (position || shirtNumber != null || retired !== undefined) {
         await db.run('INSERT INTO players (name, position, retired) VALUES (?, ?, ?)', oldName, position || null, retired ? 1 : 0);
         player = await db.get('SELECT id FROM players WHERE name = ?', oldName) as any;
@@ -3646,52 +3645,48 @@ app.post('/api/player-rename', async (req, res) => {
 
     const finalName = newName || oldName;
 
-    // Check if new name conflicts
     if (newName && newName !== oldName) {
       const existing = await db.get('SELECT id FROM players WHERE name = ? AND id != ?', newName, player.id) as any;
       if (existing) return res.status(409).json({ error: 'A player with that name already exists' });
-      await db.run('UPDATE players SET name = ? WHERE id = ?', newName, player.id);
-      await db.run('UPDATE hall_of_fame SET player_name = ? WHERE player_name = ?', newName, oldName);
     }
 
-    // Only update position if explicitly provided (non-null/non-empty)
-    if (position) {
-      await db.run('UPDATE players SET position = ? WHERE id = ?', position, player.id);
-    }
+    await db.transaction(async (tx) => {
+      if (newName && newName !== oldName) {
+        await tx.run('UPDATE players SET name = ? WHERE id = ?', newName, player.id);
+        await tx.run('UPDATE hall_of_fame SET player_name = ? WHERE player_name = ?', newName, oldName);
+      }
 
-    // Update retired flag if explicitly provided
-    if (retired !== undefined) {
-      await db.run('UPDATE players SET retired = ? WHERE id = ?', retired ? 1 : 0, player.id);
-    }
+      if (position) {
+        await tx.run('UPDATE players SET position = ? WHERE id = ?', position, player.id);
+      }
 
-    // Update youth-academy flag if explicitly provided
-    if (isYouth !== undefined) {
-      try { await db.run('UPDATE players SET is_youth = ? WHERE id = ?', isYouth ? 1 : 0, player.id); } catch (e: any) { console.error('[player-rename] is_youth update error:', e.message); }
-    }
+      if (retired !== undefined) {
+        await tx.run('UPDATE players SET retired = ? WHERE id = ?', retired ? 1 : 0, player.id);
+      }
 
-    // Update transfer info if provided
-    if (signed_from !== undefined) await db.run('UPDATE players SET signed_from = ? WHERE id = ?', signed_from || null, player.id);
-    if (transfer_type !== undefined) await db.run('UPDATE players SET transfer_type = ? WHERE id = ?', transfer_type || null, player.id);
-    if (transfer_fee !== undefined) await db.run('UPDATE players SET transfer_fee = ? WHERE id = ?', transfer_fee ?? null, player.id);
-    if (signed_season_id !== undefined) await db.run('UPDATE players SET signed_season_id = ? WHERE id = ?', signed_season_id ?? null, player.id);
-    if (left_to !== undefined) await db.run('UPDATE players SET left_to = ? WHERE id = ?', left_to || null, player.id);
-    if (departure_type !== undefined) await db.run('UPDATE players SET departure_type = ? WHERE id = ?', departure_type || null, player.id);
-    if (departure_fee !== undefined) await db.run('UPDATE players SET departure_fee = ? WHERE id = ?', departure_fee || null, player.id);
+      if (isYouth !== undefined) {
+        try { await tx.run('UPDATE players SET is_youth = ? WHERE id = ?', isYouth ? 1 : 0, player.id); } catch (e: any) { console.error('[player-rename] is_youth update error:', e.message); }
+      }
 
-    // Update birth_date and secondary_positions if provided
-    if (birth_date !== undefined) {
-      console.log(`[player-rename] Saving birth_date=${birth_date} for player id=${player.id}`);
-      try { await db.run('UPDATE players SET birth_date = ? WHERE id = ?', birth_date || null, player.id); } catch (e: any) { console.error('[player-rename] birth_date update error:', e.message); }
-    }
-    if (secondary_positions !== undefined) {
-      console.log(`[player-rename] Saving secondary_positions=${secondary_positions} for player id=${player.id}`);
-      try { await db.run('UPDATE players SET secondary_positions = ? WHERE id = ?', secondary_positions || null, player.id); } catch (e: any) { console.error('[player-rename] secondary_positions update error:', e.message); }
-    }
+      if (signed_from !== undefined) await tx.run('UPDATE players SET signed_from = ? WHERE id = ?', signed_from || null, player.id);
+      if (transfer_type !== undefined) await tx.run('UPDATE players SET transfer_type = ? WHERE id = ?', transfer_type || null, player.id);
+      if (transfer_fee !== undefined) await tx.run('UPDATE players SET transfer_fee = ? WHERE id = ?', transfer_fee ?? null, player.id);
+      if (signed_season_id !== undefined) await tx.run('UPDATE players SET signed_season_id = ? WHERE id = ?', signed_season_id ?? null, player.id);
+      if (left_to !== undefined) await tx.run('UPDATE players SET left_to = ? WHERE id = ?', left_to || null, player.id);
+      if (departure_type !== undefined) await tx.run('UPDATE players SET departure_type = ? WHERE id = ?', departure_type || null, player.id);
+      if (departure_fee !== undefined) await tx.run('UPDATE players SET departure_fee = ? WHERE id = ?', departure_fee || null, player.id);
 
-    // Only update shirt_number if explicitly provided (non-null, including 0)
-    if (shirtNumber != null) {
-      await db.run('UPDATE hall_of_fame SET shirt_number = ? WHERE player_name = ?', shirtNumber, finalName);
-    }
+      if (birth_date !== undefined) {
+        try { await tx.run('UPDATE players SET birth_date = ? WHERE id = ?', birth_date || null, player.id); } catch (e: any) { console.error('[player-rename] birth_date update error:', e.message); }
+      }
+      if (secondary_positions !== undefined) {
+        try { await tx.run('UPDATE players SET secondary_positions = ? WHERE id = ?', secondary_positions || null, player.id); } catch (e: any) { console.error('[player-rename] secondary_positions update error:', e.message); }
+      }
+
+      if (shirtNumber != null) {
+        await tx.run('UPDATE hall_of_fame SET shirt_number = ? WHERE player_name = ?', shirtNumber, finalName);
+      }
+    });
 
     res.json({ success: true });
   } catch (error: any) {
@@ -5649,10 +5644,13 @@ app.post('/api/matches/bulk-delete', async (req, res) => {
         await tx.run('DELETE FROM matches WHERE id = ?', id);
       }
     });
-    const orphanPairs = new Set(deletedMatches.map((m: any) => `${m.season_id}|${m.competition}`));
-    for (const pair of orphanPairs) {
-      const [sid, comp] = pair.split('|');
-      await removeCompetitionIfOrphan(Number(sid), comp);
+    const seen = new Set<string>();
+    for (const m of deletedMatches) {
+      const key = JSON.stringify([m.season_id, m.competition]);
+      if (!seen.has(key)) {
+        seen.add(key);
+        await removeCompetitionIfOrphan(m.season_id, m.competition);
+      }
     }
     res.json({ success: true, deleted: matchIds.length });
   } catch (error: any) {
@@ -9680,12 +9678,21 @@ app.put('/api/players/:id', async (req, res) => {
           }
         }
 
-        // If renaming current player (mergeInto === 'current'), update name and delete existing
+        // Migrate hall_of_fame entries from source player to target player
+        const sourcePlayer = mergeInto === 'existing'
+          ? await tx.get('SELECT name FROM players WHERE id = ?', sourceId) as any
+          : existing;
+        const targetPlayer = mergeInto === 'existing'
+          ? existing
+          : await tx.get('SELECT name FROM players WHERE id = ?', Number(playerId)) as any;
+        if (sourcePlayer?.name && targetPlayer?.name && sourcePlayer.name !== targetPlayer.name) {
+          await tx.run('UPDATE hall_of_fame SET player_name = ? WHERE player_name = ?', targetPlayer.name, sourcePlayer.name);
+        }
+
         if (mergeInto === 'current') {
           await tx.run('UPDATE players SET name = ? WHERE id = ?', name, Number(playerId));
           await tx.run('DELETE FROM players WHERE id = ?', existing.id);
         } else {
-          // mergeInto === 'existing': delete source player
           await tx.run('DELETE FROM players WHERE id = ?', sourceId);
         }
       });

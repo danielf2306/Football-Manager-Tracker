@@ -131,7 +131,7 @@ export function MonthlySummarySheet({ open, matches, seasonName, onClose, onSele
                   <div className="grp">
                     <span className="lab">Result of the month</span>
                     {data.best && <ResultLine label="Best" m={data.best} tone="pos" />}
-                    {data.worst && data.worst !== data.best && <ResultLine label="Worst" m={data.worst} tone={data.worst.goals_for > data.worst.goals_against ? 'pos' : data.worst.goals_for === data.worst.goals_against ? 'draw' : 'neg'} />}
+                    {data.worst && data.worst.id !== data.best?.id && <ResultLine label="Worst" m={data.worst} tone={data.worst.goals_for > data.worst.goals_against ? 'pos' : data.worst.goals_for === data.worst.goals_against ? 'draw' : 'neg'} />}
                   </div>
                 )}
 
