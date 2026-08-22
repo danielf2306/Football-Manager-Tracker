@@ -3902,7 +3902,7 @@ function detectLeagueName(matches: MatchForRivals[]): string | null {
   let best: string | null = null;
   let max = 0;
   for (const [c, n] of counts) {
-    if (n > max) {
+    if (LEAGUE_FORMATS[c] && n > max) {
       max = n;
       best = c;
     }

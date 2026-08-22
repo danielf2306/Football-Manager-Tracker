@@ -5805,7 +5805,7 @@ app.post('/api/seasons/:seasonId/import-csv', async (req, res) => {
         const competition = normalizeCompetition(str(get('competition')) ?? '');
         const venueRaw = (get('venue') ?? '').trim().toLowerCase();
         const venue = venueRaw === 'away' ? 'away' : venueRaw === 'neutral' ? 'neutral' : 'home';
-        const csvHasAdvanced = (num(get('possession')) || num(get('xg')) || num(get('oppda')) || num(get('shot_conversion')) || num(get('total_shots')) || num(get('shots_on_target')) || num(get('corners')) || num(get('fouls')) || num(get('pass_accuracy'))) ? 1 : 0;
+        const csvHasAdvanced = [get('possession'), get('xg'), get('oppda'), get('shot_conversion'), get('total_shots'), get('shots_on_target'), get('corners'), get('fouls'), get('pass_accuracy')].some(v => v != null && v !== '') ? 1 : 0;
         await tx.run(
           `INSERT INTO matches (season_id, created_at, opponent, competition, venue, stadium,
             goals_for, goals_against, possession, xg, oppda, shot_conversion,
