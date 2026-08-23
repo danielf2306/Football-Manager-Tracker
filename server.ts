@@ -656,7 +656,7 @@ app.get('/api/drive/auth/callback', async (req, res) => {
 </body></html>`);
   } catch (err: any) {
     console.error('[drive/callback] error:', err.message);
-    res.status(500).send(`Drive connect failed: ${err.message}`);
+    res.set('Content-Type', 'text/plain').status(500).send(`Drive connect failed: ${err.message}`);
   }
 });
 
@@ -772,10 +772,17 @@ app.get('/api/saves/:saveId/export', async (req, res) => {
         leagueTableEntries = await db.all(`SELECT * FROM league_table_entries WHERE snapshot_id IN (${snapIds.map(() => '?').join(',')})`, ...snapIds) as any[];
       }
     }
-    let teamPlacements: any[] = [];
+    let teamPlacements: any[] = [], seasonLeagueQuals: any[] = [], teamSeasonQuals: any[] = [];
     if (seasonIds.length) {
       const ph = seasonIds.map(() => '?').join(',');
       teamPlacements = await db.all(`SELECT * FROM team_historical_placements WHERE season_id IN (${ph})`, ...seasonIds) as any[];
+      seasonLeagueQuals = await db.all(`SELECT * FROM season_league_qualifications WHERE season_id IN (${ph})`, ...seasonIds) as any[];
+      teamSeasonQuals = await db.all(`SELECT * FROM team_season_qualifications WHERE season_id IN (${ph})`, ...seasonIds) as any[];
+    }
+    const playerIds = [...new Set((matchPlayerStats as any[]).map((s: any) => s.player_id))];
+    let playerTransfers: any[] = [];
+    if (playerIds.length) {
+      playerTransfers = await db.all(`SELECT * FROM player_transfers WHERE player_id IN (${playerIds.map(() => '?').join(',')})`, ...playerIds) as any[];
     }
     const hofEntries = tenures.length > 0
       ? await db.all(
@@ -791,6 +798,9 @@ app.get('/api/saves/:saveId/export', async (req, res) => {
       season_trophies: seasonTrophies, hall_of_fame: hofEntries,
       league_table_snapshots: leagueTableSnapshots, league_table_entries: leagueTableEntries,
       team_historical_placements: teamPlacements,
+      season_league_qualifications: seasonLeagueQuals,
+      team_season_qualifications: teamSeasonQuals,
+      player_transfers: playerTransfers,
     };
     res.setHeader('Content-Disposition', `attachment; filename=fm_save_${save.name.replace(/\s+/g, '_')}_${new Date().toISOString().slice(0, 10)}.json`);
     res.json(data);
@@ -989,6 +999,29 @@ async function importSingleSave(data: any): Promise<{ saveId: number | bigint; s
       .map((p: any) => { const nId = seasonIdMap[p.season_id]; return nId ? [nId, p.team_name, p.division||null, p.position||null, p.notes||null] : null; })
       .filter(Boolean) as any[][];
     await batchInsert(thpRows, 'INSERT INTO team_historical_placements (season_id, team_name, division, position, notes)', 5);
+
+    const slqRows = (data.season_league_qualifications || [])
+      .map((q: any) => { const nId = seasonIdMap[q.season_id]; return nId ? [nId, q.position, q.competition] : null; })
+      .filter(Boolean) as any[][];
+    await batchInsert(slqRows,
+      db.isPg ? 'INSERT INTO season_league_qualifications (season_id, position, competition)' : 'INSERT OR IGNORE INTO season_league_qualifications (season_id, position, competition)',
+      3, db.isPg ? 'ON CONFLICT DO NOTHING' : undefined);
+
+    const tsqRows = (data.team_season_qualifications || [])
+      .map((q: any) => { const nId = seasonIdMap[q.season_id]; return nId ? [nId, q.team_name, q.competition] : null; })
+      .filter(Boolean) as any[][];
+    await batchInsert(tsqRows,
+      db.isPg ? 'INSERT INTO team_season_qualifications (season_id, team_name, competition)' : 'INSERT OR IGNORE INTO team_season_qualifications (season_id, team_name, competition)',
+      3, db.isPg ? 'ON CONFLICT DO NOTHING' : undefined);
+
+    for (const pt of (data.player_transfers || [])) {
+      const nPlayerId = playerIdMap[pt.player_id];
+      if (!nPlayerId) continue;
+      const nSeasonId = pt.season_id != null ? (seasonIdMap[pt.season_id] ?? null) : null;
+      const nSaveId = newSaveId;
+      await tx.run('INSERT INTO player_transfers (player_id, season_id, season_label, transfer_type, club, fee, save_id) VALUES (?,?,?,?,?,?,?)',
+        nPlayerId, nSeasonId, pt.season_label||null, pt.transfer_type||'unknown', pt.club||null, pt.fee||null, nSaveId);
+    }
   });
 
   return { saveId: newSaveId, seasons: Object.keys(seasonIdMap).length, matches: Object.keys(matchIdMap).length };
@@ -1010,6 +1043,9 @@ app.post('/api/saves/import', async (req, res) => {
       const allEntries = data.league_table_entries || [];
       const allPlacements = data.team_historical_placements || [];
       const allPlayers = data.players || [];
+      const allSlq = data.season_league_qualifications || [];
+      const allTsq = data.team_season_qualifications || [];
+      const allPt = data.player_transfers || [];
       let totalSeasons = 0, totalMatches = 0, lastSaveId: number | bigint = 0;
       for (const save of data.saves) {
         const tenures = allTenures.filter((t: any) => t.save_id === save.id);
@@ -1030,6 +1066,9 @@ app.post('/api/saves/import', async (req, res) => {
         const hof = allHof.filter((r: any) => teamNames.has(r.team_name));
         const playerIds = new Set(mps.map((r: any) => r.player_id));
         const players = allPlayers.filter((p: any) => playerIds.has(p.id));
+        const slq = allSlq.filter((r: any) => seasonIds.has(r.season_id));
+        const tsq = allTsq.filter((r: any) => seasonIds.has(r.season_id));
+        const pt = allPt.filter((r: any) => playerIds.has(r.player_id));
         const perSave = {
           type: 'save' as const, save: { name: save.name },
           tenures, seasons, players, matches,
@@ -1037,6 +1076,8 @@ app.post('/api/saves/import', async (req, res) => {
           season_competitions: sc, season_trophies: st,
           hall_of_fame: hof, league_table_snapshots: snapshots,
           league_table_entries: entries, team_historical_placements: placements,
+          season_league_qualifications: slq, team_season_qualifications: tsq,
+          player_transfers: pt,
         };
         const inner = await importSingleSave(perSave);
         totalSeasons += inner.seasons; totalMatches += inner.matches; lastSaveId = inner.saveId;
@@ -1325,7 +1366,7 @@ app.get('/api/saves/:saveId/players/search', async (req, res) => {
       GROUP BY p.id, p.name, p.position
       ORDER BY apps DESC, goals DESC
       LIMIT 20
-    `, saveId, `%${q}%`) as any[];
+    `, saveId, `%${q.replace(/[%_\\]/g, '\\$&')}%`) as any[];
     res.json({
       players: rows.map((r: any) => ({
         id: r.id,
@@ -6640,12 +6681,13 @@ app.post('/api/upload-stats', async (req, res) => {
       const goalsFor = data.goals_for || 0;
       const goalsAgainst = data.goals_against || 0;
       const opponent = canonOpp(data.opponent) || 'Unknown';
+      const competition = data.competition || '';
       const existing = await db.get(
         `SELECT id, opponent, competition FROM matches
-         WHERE season_id = ? AND match_date = ? AND goals_for = ? AND goals_against = ? AND opponent = ?`,
-        seasonId, matchDate, goalsFor, goalsAgainst, opponent) as any;
+         WHERE season_id = ? AND match_date = ? AND goals_for = ? AND goals_against = ? AND opponent = ? AND competition = ?`,
+        seasonId, matchDate, goalsFor, goalsAgainst, opponent, competition) as any;
       if (existing) {
-        const key = `${matchDate}|${goalsFor}|${goalsAgainst}|${opponent}`;
+        const key = `${matchDate}|${goalsFor}|${goalsAgainst}|${opponent}|${competition}`;
         duplicateKeys.add(key);
         duplicateMatches.push({
           opponent: data.opponent || existing.opponent,
@@ -6661,7 +6703,7 @@ app.post('/api/upload-stats', async (req, res) => {
     const allPlayerPositions = new Map<string, string>(); // name -> mapped position
     for (const data of matchesArray) {
       const matchDate = data.match_date || new Date().toISOString().split('T')[0];
-      const duplicateKey = `${matchDate}|${data.goals_for || 0}|${data.goals_against || 0}|${canonOpp(data.opponent) || 'Unknown'}`;
+      const duplicateKey = `${matchDate}|${data.goals_for || 0}|${data.goals_against || 0}|${canonOpp(data.opponent) || 'Unknown'}|${data.competition || ''}`;
       if (duplicateKeys.has(duplicateKey)) continue;
       if (data.players && Array.isArray(data.players)) {
         for (const player of data.players) {
@@ -7081,7 +7123,7 @@ app.post('/api/upload-stats', async (req, res) => {
       for (const data of matchesArray) {
         // Skip duplicate matches that already exist in the DB
         const matchDate = data.match_date || new Date().toISOString().split('T')[0];
-        const duplicateKey = `${matchDate}|${data.goals_for || 0}|${data.goals_against || 0}|${canonOpp(data.opponent) || 'Unknown'}`;
+        const duplicateKey = `${matchDate}|${data.goals_for || 0}|${data.goals_against || 0}|${canonOpp(data.opponent) || 'Unknown'}|${data.competition || ''}`;
         if (duplicateKeys.has(duplicateKey)) {
           continue;
         }

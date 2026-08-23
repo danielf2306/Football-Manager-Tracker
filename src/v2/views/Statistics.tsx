@@ -3182,7 +3182,6 @@ function RivalManagerSection({ matches }: { matches: MatchForRivals[] }) {
     const name = (m.opponent_manager ?? '').trim();
     if (!name) continue;
     const slot = map.get(name) ?? { manager: name, club: m.opponent, played: 0, wins: 0, draws: 0, losses: 0 };
-    slot.club = m.opponent;
     slot.played += 1;
     if (m.goals_for > m.goals_against) slot.wins += 1;
     else if (m.goals_for === m.goals_against) slot.draws += 1;
