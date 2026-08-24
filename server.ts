@@ -792,7 +792,8 @@ app.get('/api/saves/:saveId/export', async (req, res) => {
       league_table_snapshots: leagueTableSnapshots, league_table_entries: leagueTableEntries,
       team_historical_placements: teamPlacements,
     };
-    res.setHeader('Content-Disposition', `attachment; filename=fm_save_${save.name.replace(/\s+/g, '_')}_${new Date().toISOString().slice(0, 10)}.json`);
+    const safeName = save.name.replace(/[^a-zA-Z0-9_\-. ]/g, '').replace(/\s+/g, '_');
+    res.setHeader('Content-Disposition', `attachment; filename="${safeName}_${new Date().toISOString().slice(0, 10)}.json"`);
     res.json(data);
   } catch (err: any) {
     res.status(500).json({ error: err.message });
@@ -1325,7 +1326,7 @@ app.get('/api/saves/:saveId/players/search', async (req, res) => {
       GROUP BY p.id, p.name, p.position
       ORDER BY apps DESC, goals DESC
       LIMIT 20
-    `, saveId, `%${q}%`) as any[];
+    `, saveId, `%${q.replace(/[%_]/g, '\\$&')}%`) as any[];
     res.json({
       players: rows.map((r: any) => ({
         id: r.id,

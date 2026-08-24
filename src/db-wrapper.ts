@@ -122,23 +122,23 @@ export function createSqliteDb(sqliteDb: any): Db {
     async transaction<T>(fn: (client: DbClient) => Promise<T>): Promise<T> {
       const run = async (): Promise<T> => {
         inTx = true;
-        sqliteDb.exec('BEGIN');
-        // Direct client that bypasses serialize() — calls from WITHIN a
-        // transaction must not chain on txQueue (which IS this transaction),
-        // otherwise they deadlock.
-        const txClient: DbClient = {
-          async all(sql: string, ...params: any[]): Promise<any[]> {
-            return sqliteDb.prepare(sql).all(...params);
-          },
-          async get(sql: string, ...params: any[]): Promise<any | undefined> {
-            return sqliteDb.prepare(sql).get(...params);
-          },
-          async run(sql: string, ...params: any[]): Promise<DbRunResult> {
-            const result = sqliteDb.prepare(sql).run(...params);
-            return { lastInsertRowid: result.lastInsertRowid, changes: result.changes };
-          },
-        };
         try {
+          sqliteDb.exec('BEGIN');
+          // Direct client that bypasses serialize() — calls from WITHIN a
+          // transaction must not chain on txQueue (which IS this transaction),
+          // otherwise they deadlock.
+          const txClient: DbClient = {
+            async all(sql: string, ...params: any[]): Promise<any[]> {
+              return sqliteDb.prepare(sql).all(...params);
+            },
+            async get(sql: string, ...params: any[]): Promise<any | undefined> {
+              return sqliteDb.prepare(sql).get(...params);
+            },
+            async run(sql: string, ...params: any[]): Promise<DbRunResult> {
+              const result = sqliteDb.prepare(sql).run(...params);
+              return { lastInsertRowid: result.lastInsertRowid, changes: result.changes };
+            },
+          };
           const result = await fn(txClient);
           sqliteDb.exec('COMMIT');
           return result;
