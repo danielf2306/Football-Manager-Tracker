@@ -271,8 +271,10 @@ app.put('/api/preferences/section-order', async (req, res) => {
     if (!Array.isArray(order)) {
       return res.status(400).json({ error: 'order must be an array' });
     }
-    await db.run("DELETE FROM preferences WHERE key = 'section-order'");
-    await db.run("INSERT INTO preferences (key, value, updated_at) VALUES ('section-order', ?, CURRENT_TIMESTAMP)", JSON.stringify(order));
+    await db.transaction(async (tx) => {
+      await tx.run("DELETE FROM preferences WHERE key = 'section-order'");
+      await tx.run("INSERT INTO preferences (key, value, updated_at) VALUES ('section-order', ?, CURRENT_TIMESTAMP)", JSON.stringify(order));
+    });
     res.json({ success: true });
   } catch (err: any) {
     console.error('[preferences] Error saving section-order:', err.message);
@@ -605,13 +607,18 @@ async function getAuthedDrive(redirectUri: string): Promise<drive_v3.Drive | nul
 }
 
 app.get('/api/drive/status', async (req, res) => {
-  const configured = !!(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
-  const tokens = await readDriveTokens();
-  res.json({
-    configured,
-    connected: !!tokens,
-    redirectUri: configured ? deriveRedirectUri(req) : null,
-  });
+  try {
+    const configured = !!(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
+    const tokens = await readDriveTokens();
+    res.json({
+      configured,
+      connected: !!tokens,
+      redirectUri: configured ? deriveRedirectUri(req) : null,
+    });
+  } catch (err: any) {
+    console.error('[drive/status] error:', err.message);
+    res.status(500).json({ error: 'Failed to check Drive status' });
+  }
 });
 
 app.get('/api/drive/auth/url', (req, res) => {
@@ -661,8 +668,13 @@ app.get('/api/drive/auth/callback', async (req, res) => {
 });
 
 app.post('/api/drive/disconnect', async (_req, res) => {
-  await writeDriveTokens(null);
-  res.json({ success: true });
+  try {
+    await writeDriveTokens(null);
+    res.json({ success: true });
+  } catch (err: any) {
+    console.error('[drive/disconnect] error:', err.message);
+    res.status(500).json({ error: 'Failed to disconnect Drive' });
+  }
 });
 
 // List image files from the user's Drive. Optional `?folder=Name` filter
@@ -896,7 +908,7 @@ async function importSingleSave(data: any): Promise<{ saveId: number | bigint; s
       const newTenureId = s.tenure_id != null ? tenureIdMap[s.tenure_id] ?? null : null;
       const sRes = await tx.run(
         'INSERT INTO seasons (name, team_name, team_color, team_color_2, tenure_id, created_at, is_ended, league_position, league_name) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
-        s.name, s.team_name || null, s.team_color || null, s.team_color_2 || null, newTenureId ?? null, s.created_at || new Date().toISOString(), s.is_ended || 0, s.league_position || null, s.league_name || null);
+        s.name, s.team_name || null, s.team_color || null, s.team_color_2 || null, newTenureId ?? null, s.created_at || new Date().toISOString(), s.is_ended ?? 0, s.league_position ?? null, s.league_name || null);
       seasonIdMap[s.id] = sRes.lastInsertRowid;
     }
 
@@ -5612,8 +5624,8 @@ app.put('/api/matches/:matchId/players/:playerId', async (req, res) => {
         const toClaim = Math.min(nullAvailable, needed);
         if (toClaim > 0) {
           await tx.run(
-            'UPDATE match_goals SET player_id = ? WHERE id IN (SELECT id FROM match_goals WHERE match_id = ? AND player_id IS NULL AND is_own_goal = 0 ORDER BY id ASC LIMIT ?)',
-            playerId, matchId, toClaim);
+            `UPDATE match_goals SET player_id = ? WHERE id IN (SELECT id FROM match_goals WHERE match_id = ? AND player_id IS NULL AND is_own_goal = 0 ORDER BY id ASC LIMIT ${Number(toClaim)})`,
+            playerId, matchId);
         }
         for (let i = existing + toClaim; i < newGoalCount; i++) {
           await tx.run(
@@ -5621,9 +5633,10 @@ app.put('/api/matches/:matchId/players/:playerId', async (req, res) => {
             matchId, playerId);
         }
       } else if (newGoalCount < existing) {
+        const toRemove = Number(existing - newGoalCount);
         await tx.run(
-          'DELETE FROM match_goals WHERE id IN (SELECT id FROM match_goals WHERE match_id = ? AND player_id = ? AND is_own_goal = 0 ORDER BY id DESC LIMIT ?)',
-          matchId, playerId, existing - newGoalCount);
+          `DELETE FROM match_goals WHERE id IN (SELECT id FROM match_goals WHERE match_id = ? AND player_id = ? AND is_own_goal = 0 ORDER BY id DESC LIMIT ${toRemove})`,
+          matchId, playerId);
       }
     });
     res.json({ success: true });
@@ -5649,9 +5662,12 @@ app.post('/api/matches/bulk-delete', async (req, res) => {
         await tx.run('DELETE FROM matches WHERE id = ?', id);
       }
     });
-    const orphanPairs = new Set(deletedMatches.map((m: any) => `${m.season_id}|${m.competition}`));
-    for (const pair of orphanPairs) {
-      const [sid, comp] = pair.split('|');
+    const orphanPairs = new Map<string, { sid: number; comp: string }>();
+    for (const m of deletedMatches) {
+      const key = `${m.season_id}\0${m.competition}`;
+      if (!orphanPairs.has(key)) orphanPairs.set(key, { sid: m.season_id, comp: m.competition });
+    }
+    for (const { sid, comp } of orphanPairs.values()) {
       await removeCompetitionIfOrphan(Number(sid), comp);
     }
     res.json({ success: true, deleted: matchIds.length });
@@ -5905,7 +5921,7 @@ app.put('/api/seasons/:id/end', async (req, res) => {
   const { league_position } = req.body;
   try {
     await db.run('UPDATE seasons SET is_ended = 1, league_position = ? WHERE id = ?',
-      league_position || null, req.params.id);
+      league_position ?? null, req.params.id);
     const season = await db.get('SELECT * FROM seasons WHERE id = ?', req.params.id);
     res.json(season);
   } catch (error: any) {
