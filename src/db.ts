@@ -21,6 +21,7 @@ function dbStartupLog(msg: string) {
 const INDEXES = `
   CREATE INDEX IF NOT EXISTS idx_mps_player ON match_player_stats(player_id);
   CREATE INDEX IF NOT EXISTS idx_mps_match ON match_player_stats(match_id);
+  CREATE UNIQUE INDEX IF NOT EXISTS idx_mps_match_player ON match_player_stats(match_id, player_id);
   CREATE INDEX IF NOT EXISTS idx_matches_season ON matches(season_id);
   CREATE INDEX IF NOT EXISTS idx_match_goals_match ON match_goals(match_id);
   CREATE INDEX IF NOT EXISTS idx_match_goals_player ON match_goals(player_id);
@@ -133,7 +134,8 @@ const PG_SCHEMA = `
     red_cards INTEGER DEFAULT 0,
     position TEXT,
     FOREIGN KEY (match_id) REFERENCES matches (id),
-    FOREIGN KEY (player_id) REFERENCES players (id)
+    FOREIGN KEY (player_id) REFERENCES players (id),
+    UNIQUE(match_id, player_id)
   );
 
   CREATE TABLE IF NOT EXISTS match_goals (
@@ -1460,6 +1462,7 @@ async function initSqliteDb(): Promise<Db> {
   }
 
   const sqliteDb = new Database(dbPath);
+  sqliteDb.pragma('foreign_keys = ON');
   const db = createSqliteDb(sqliteDb);
 
   // Create base tables
@@ -1557,6 +1560,26 @@ async function initSqliteDb(): Promise<Db> {
     }
   }
 
+  // Deduplicate match_player_stats before adding unique index
+  try {
+    const dupes = sqliteDb.prepare(`
+      SELECT match_id, player_id, MIN(id) as keep_id, COUNT(*) as cnt
+      FROM match_player_stats
+      GROUP BY match_id, player_id
+      HAVING COUNT(*) > 1
+    `).all() as any[];
+    if (dupes.length > 0) {
+      console.log(`[db] Deduplicating ${dupes.length} match_player_stats rows...`);
+      for (const d of dupes) {
+        sqliteDb.prepare(
+          'DELETE FROM match_player_stats WHERE match_id = ? AND player_id = ? AND id != ?'
+        ).run(d.match_id, d.player_id, d.keep_id);
+      }
+    }
+  } catch (e: any) {
+    console.warn('[db] match_player_stats dedup warning:', e.message);
+  }
+
   // Apply hot-path indexes AFTER migrations so all referenced columns exist
   // (e.g. match_goals.assist_player_id is added by a migration).
   try {
@@ -1604,7 +1627,8 @@ async function initSqliteDb(): Promise<Db> {
             result TEXT NOT NULL,
             details TEXT,
             season_label TEXT,
-            FOREIGN KEY (season_id) REFERENCES seasons (id)
+            FOREIGN KEY (season_id) REFERENCES seasons (id),
+            UNIQUE(season_id, competition)
           );
           INSERT OR IGNORE INTO season_trophies_new (id, season_id, competition, result, details)
             SELECT id, season_id, competition, result, details FROM season_trophies;
@@ -1686,6 +1710,18 @@ export async function initPgDb(): Promise<Db> {
 
   // Create tables (all columns included from the start)
   await db.exec(PG_SCHEMA);
+
+  // Deduplicate match_player_stats before adding unique index
+  try {
+    await db.run(`
+      DELETE FROM match_player_stats
+      WHERE id NOT IN (
+        SELECT MIN(id) FROM match_player_stats GROUP BY match_id, player_id
+      )
+    `);
+  } catch (e: any) {
+    console.warn('[db] PG match_player_stats dedup warning:', e.message);
+  }
 
   // Apply hot-path indexes (safe on re-run thanks to IF NOT EXISTS).
   try {
