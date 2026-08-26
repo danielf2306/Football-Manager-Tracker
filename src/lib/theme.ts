@@ -77,6 +77,7 @@ export const CSS_VARS = {
   primary: '--team',
   soft: '--team-soft',
   border: '--team-border',
+  onPrimary: '--on-team',
 } as const;
 
 /**
@@ -88,6 +89,10 @@ export function applyTeamThemeToElement(el: HTMLElement, theme: TeamTheme): void
   el.style.setProperty(CSS_VARS.primary, theme.primary);
   el.style.setProperty(CSS_VARS.soft, theme.soft);
   el.style.setProperty(CSS_VARS.border, theme.border);
+  // Readable foreground on top of --team (black or white). Prevents "grey
+  // on grey" for teams whose primary is dark and low-saturation (Juventus,
+  // Newcastle, Udinese …).
+  el.style.setProperty(CSS_VARS.onPrimary, readableForeground(theme.primary));
 }
 
 /**

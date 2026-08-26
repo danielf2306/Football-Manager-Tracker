@@ -434,7 +434,23 @@ function LastMatchBroadcast({
         </div>
         <div className="bc-main">
           <div className="bc-team">
-            <span className="fmx-exp grid place-items-center" style={{ width: 46, height: 46, borderRadius: 14, background: 'var(--accent-soft)', color: 'var(--accent)', fontSize: 15, fontWeight: 800 }}>
+            <span
+              className="fmx-exp grid place-items-center"
+              style={{
+                width: 46,
+                height: 46,
+                borderRadius: 14,
+                // Solid team colour for the crest — the previous soft tint
+                // rendered near-invisible for teams with a dark accent
+                // (Juventus grey on grey). --on-team is the readable
+                // foreground ThemeProvider derives from the primary, so
+                // contrast holds on both dark and light brand colours.
+                background: 'var(--accent)',
+                color: 'var(--on-team, #fff)',
+                fontSize: 15,
+                fontWeight: 800,
+              }}
+            >
               {clubInitials(club)}
             </span>
             <div className="bc-tn" style={{ color: 'var(--ink)' }}>{firstWord(club)}</div>
