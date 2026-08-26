@@ -89,7 +89,11 @@ body::before {
 }
 
 /* Team color utility classes — used across the redesigned UI. */
-.team-text     { color: var(--team); }
+/* Text-safe variant of the team colour — dark brands (Juventus grey,
+   Newcastle black) get lifted toward --ink so they stay legible on the
+   dark surface; vivid brands barely shift. Raw --team stays as the
+   fallback declaration for browsers that don't grok color-mix. */
+.team-text     { color: var(--team); color: var(--accent-strong); }
 .team-bg       { background-color: var(--team); }
 .team-bg-soft  { background-color: var(--team-soft); }
 .team-border   { border-color: var(--team-border); }
