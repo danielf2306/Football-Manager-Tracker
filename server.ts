@@ -923,11 +923,11 @@ async function importSingleSave(data: any): Promise<{ saveId: number | bigint; s
         has_advanced_stats, stadium)
         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
         newSeasonId, m.created_at, m.opponent, m.competition,
-        m.goals_for||0, m.goals_against||0, m.possession||0, m.xg||0, m.oppda||0, m.shot_conversion||0, m.match_date||null,
-        m.shots_on_target||0, m.total_shots||0, m.penalties_won||0, m.penalties_scored||0, m.corners||0, m.fouls||0,
-        m.crosses_completed||0, m.crosses_total||0, m.clear_cut_chances||0, m.pass_accuracy||0, m.woodwork||0,
-        m.final_third_passes||0, m.offsides||0, m.own_goals||0, m.venue||'home', m.opponent_manager||null, m.opponent_formation||null,
-        m.has_advanced_stats ?? 1, m.stadium||null);
+        m.goals_for??0, m.goals_against??0, m.possession??0, m.xg??0, m.oppda??0, m.shot_conversion??0, m.match_date??null,
+        m.shots_on_target??0, m.total_shots??0, m.penalties_won??0, m.penalties_scored??0, m.corners??0, m.fouls??0,
+        m.crosses_completed??0, m.crosses_total??0, m.clear_cut_chances??0, m.pass_accuracy??0, m.woodwork??0,
+        m.final_third_passes??0, m.offsides??0, m.own_goals??0, m.venue??'home', m.opponent_manager??null, m.opponent_formation??null,
+        m.has_advanced_stats ?? 1, m.stadium??null);
       matchIdMap[m.id] = mRes.lastInsertRowid;
     }
 
@@ -3597,7 +3597,20 @@ app.post('/api/player-merge', async (req, res) => {
           await tx.run('UPDATE match_player_stats SET player_id = ? WHERE id = ?', target.id, ss.id);
         }
       }
-      // Move match_goals (scorer and assist)
+      // Move match_goals (scorer and assist) — for matches where the target
+      // already has goal events, delete the source's duplicates to avoid
+      // double-counting (match_player_stats was already summed above).
+      const sourceGoalMatchIds = await tx.all(
+        'SELECT DISTINCT match_id FROM match_goals WHERE player_id = ?', source.id
+      ) as any[];
+      for (const row of sourceGoalMatchIds) {
+        const targetHasGoals = await tx.get(
+          'SELECT 1 FROM match_goals WHERE match_id = ? AND player_id = ?', row.match_id, target.id
+        );
+        if (targetHasGoals) {
+          await tx.run('DELETE FROM match_goals WHERE match_id = ? AND player_id = ?', row.match_id, source.id);
+        }
+      }
       await tx.run('UPDATE match_goals SET player_id = ? WHERE player_id = ?', target.id, source.id);
       await tx.run('UPDATE match_goals SET assist_player_id = ? WHERE assist_player_id = ?', target.id, source.id);
       // Move player_transfers
@@ -3662,48 +3675,45 @@ app.post('/api/player-rename', async (req, res) => {
     if (newName && newName !== oldName) {
       const existing = await db.get('SELECT id FROM players WHERE name = ? AND id != ?', newName, player.id) as any;
       if (existing) return res.status(409).json({ error: 'A player with that name already exists' });
-      await db.run('UPDATE players SET name = ? WHERE id = ?', newName, player.id);
-      await db.run('UPDATE hall_of_fame SET player_name = ? WHERE player_name = ?', newName, oldName);
     }
 
-    // Only update position if explicitly provided (non-null/non-empty)
-    if (position) {
-      await db.run('UPDATE players SET position = ? WHERE id = ?', position, player.id);
-    }
+    await db.transaction(async (tx) => {
+      if (newName && newName !== oldName) {
+        await tx.run('UPDATE players SET name = ? WHERE id = ?', newName, player.id);
+        await tx.run('UPDATE hall_of_fame SET player_name = ? WHERE player_name = ?', newName, oldName);
+      }
 
-    // Update retired flag if explicitly provided
-    if (retired !== undefined) {
-      await db.run('UPDATE players SET retired = ? WHERE id = ?', retired ? 1 : 0, player.id);
-    }
+      if (position) {
+        await tx.run('UPDATE players SET position = ? WHERE id = ?', position, player.id);
+      }
 
-    // Update youth-academy flag if explicitly provided
-    if (isYouth !== undefined) {
-      try { await db.run('UPDATE players SET is_youth = ? WHERE id = ?', isYouth ? 1 : 0, player.id); } catch (e: any) { console.error('[player-rename] is_youth update error:', e.message); }
-    }
+      if (retired !== undefined) {
+        await tx.run('UPDATE players SET retired = ? WHERE id = ?', retired ? 1 : 0, player.id);
+      }
 
-    // Update transfer info if provided
-    if (signed_from !== undefined) await db.run('UPDATE players SET signed_from = ? WHERE id = ?', signed_from || null, player.id);
-    if (transfer_type !== undefined) await db.run('UPDATE players SET transfer_type = ? WHERE id = ?', transfer_type || null, player.id);
-    if (transfer_fee !== undefined) await db.run('UPDATE players SET transfer_fee = ? WHERE id = ?', transfer_fee ?? null, player.id);
-    if (signed_season_id !== undefined) await db.run('UPDATE players SET signed_season_id = ? WHERE id = ?', signed_season_id ?? null, player.id);
-    if (left_to !== undefined) await db.run('UPDATE players SET left_to = ? WHERE id = ?', left_to || null, player.id);
-    if (departure_type !== undefined) await db.run('UPDATE players SET departure_type = ? WHERE id = ?', departure_type || null, player.id);
-    if (departure_fee !== undefined) await db.run('UPDATE players SET departure_fee = ? WHERE id = ?', departure_fee || null, player.id);
+      if (isYouth !== undefined) {
+        try { await tx.run('UPDATE players SET is_youth = ? WHERE id = ?', isYouth ? 1 : 0, player.id); } catch (e: any) { console.error('[player-rename] is_youth update error:', e.message); }
+      }
 
-    // Update birth_date and secondary_positions if provided
-    if (birth_date !== undefined) {
-      console.log(`[player-rename] Saving birth_date=${birth_date} for player id=${player.id}`);
-      try { await db.run('UPDATE players SET birth_date = ? WHERE id = ?', birth_date || null, player.id); } catch (e: any) { console.error('[player-rename] birth_date update error:', e.message); }
-    }
-    if (secondary_positions !== undefined) {
-      console.log(`[player-rename] Saving secondary_positions=${secondary_positions} for player id=${player.id}`);
-      try { await db.run('UPDATE players SET secondary_positions = ? WHERE id = ?', secondary_positions || null, player.id); } catch (e: any) { console.error('[player-rename] secondary_positions update error:', e.message); }
-    }
+      if (signed_from !== undefined) await tx.run('UPDATE players SET signed_from = ? WHERE id = ?', signed_from || null, player.id);
+      if (transfer_type !== undefined) await tx.run('UPDATE players SET transfer_type = ? WHERE id = ?', transfer_type || null, player.id);
+      if (transfer_fee !== undefined) await tx.run('UPDATE players SET transfer_fee = ? WHERE id = ?', transfer_fee ?? null, player.id);
+      if (signed_season_id !== undefined) await tx.run('UPDATE players SET signed_season_id = ? WHERE id = ?', signed_season_id ?? null, player.id);
+      if (left_to !== undefined) await tx.run('UPDATE players SET left_to = ? WHERE id = ?', left_to || null, player.id);
+      if (departure_type !== undefined) await tx.run('UPDATE players SET departure_type = ? WHERE id = ?', departure_type || null, player.id);
+      if (departure_fee !== undefined) await tx.run('UPDATE players SET departure_fee = ? WHERE id = ?', departure_fee || null, player.id);
 
-    // Only update shirt_number if explicitly provided (non-null, including 0)
-    if (shirtNumber != null) {
-      await db.run('UPDATE hall_of_fame SET shirt_number = ? WHERE player_name = ?', shirtNumber, finalName);
-    }
+      if (birth_date !== undefined) {
+        try { await tx.run('UPDATE players SET birth_date = ? WHERE id = ?', birth_date || null, player.id); } catch (e: any) { console.error('[player-rename] birth_date update error:', e.message); }
+      }
+      if (secondary_positions !== undefined) {
+        try { await tx.run('UPDATE players SET secondary_positions = ? WHERE id = ?', secondary_positions || null, player.id); } catch (e: any) { console.error('[player-rename] secondary_positions update error:', e.message); }
+      }
+
+      if (shirtNumber != null) {
+        await tx.run('UPDATE hall_of_fame SET shirt_number = ? WHERE player_name = ?', shirtNumber, finalName);
+      }
+    });
 
     res.json({ success: true });
   } catch (error: any) {
@@ -3785,17 +3795,18 @@ app.delete('/api/hall-of-fame/:id', async (req, res) => {
 app.post('/api/seasons/:id/reset-assists', async (req, res) => {
   const seasonId = req.params.id;
   try {
-    const result = await db.run(
-      `UPDATE match_player_stats SET assists = 0
-       WHERE match_id IN (SELECT id FROM matches WHERE season_id = ?)`,
-      seasonId
-    );
-    // Also clear assist_player_id from match_goals for this season
-    await db.run(
-      `UPDATE match_goals SET assist_player_id = NULL
-       WHERE match_id IN (SELECT id FROM matches WHERE season_id = ?)`,
-      seasonId
-    );
+    await db.transaction(async (tx) => {
+      await tx.run(
+        `UPDATE match_player_stats SET assists = 0
+         WHERE match_id IN (SELECT id FROM matches WHERE season_id = ?)`,
+        seasonId
+      );
+      await tx.run(
+        `UPDATE match_goals SET assist_player_id = NULL
+         WHERE match_id IN (SELECT id FROM matches WHERE season_id = ?)`,
+        seasonId
+      );
+    });
     console.log(`[reset-assists] Reset all assists for season ${seasonId}`);
     res.json({ success: true, message: `All assists reset for season ${seasonId}` });
   } catch (error: any) {
@@ -10179,10 +10190,12 @@ app.delete('/api/players/cleanup', async (req, res) => {
         AND NOT EXISTS (SELECT 1 FROM match_goals mg WHERE mg.player_id = p.id)
         AND NOT EXISTS (SELECT 1 FROM match_goals mg2 WHERE mg2.assist_player_id = p.id)
     `) as any[];
-    for (const p of orphans) {
-      await db.run('DELETE FROM player_transfers WHERE player_id = ?', p.id);
-      await db.run('DELETE FROM players WHERE id = ?', p.id);
-    }
+    await db.transaction(async (tx) => {
+      for (const p of orphans) {
+        await tx.run('DELETE FROM player_transfers WHERE player_id = ?', p.id);
+        await tx.run('DELETE FROM players WHERE id = ?', p.id);
+      }
+    });
     res.json({ success: true, removed: orphans.length, names: orphans.map((p: any) => p.name) });
   } catch (error: any) {
     res.status(500).json({ error: error.message });

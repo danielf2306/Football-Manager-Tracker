@@ -63,6 +63,11 @@ export function MatchesList({
   // Selection / bulk-delete state.
   const [selecting, setSelecting] = React.useState(false);
   const [selected, setSelected] = React.useState<Set<number>>(() => new Set());
+
+  // Clear selection when competition filter changes to prevent hidden matches from being bulk-deleted
+  React.useEffect(() => {
+    setSelected(new Set());
+  }, [filter]);
   const [deleting, setDeleting] = React.useState(false);
   const [confirmOpen, setConfirmOpen] = React.useState(false);
 

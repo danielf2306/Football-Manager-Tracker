@@ -52,7 +52,14 @@ export function WhatIfSheet({ open, matches, onClose }: WhatIfSheetProps) {
     () => matches.filter((m) => LEAGUE_COMPETITIONS.has(m.competition)),
     [matches],
   );
-  const leagueName = leagueMatches.length > 0 ? leagueMatches[0].competition : 'League';
+  const leagueName = React.useMemo(() => {
+    if (leagueMatches.length === 0) return 'League';
+    const counts = new Map<string, number>();
+    for (const m of leagueMatches) counts.set(m.competition, (counts.get(m.competition) || 0) + 1);
+    let best = leagueMatches[0].competition, bestN = 0;
+    for (const [comp, n] of counts) { if (n > bestN) { best = comp; bestN = n; } }
+    return best;
+  }, [leagueMatches]);
 
   const { current, sim } = React.useMemo(() => {
     let cw = 0, cd = 0, cl = 0;

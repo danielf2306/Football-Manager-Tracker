@@ -2706,7 +2706,7 @@ function XgProjectionSection({ matches }: { matches: MatchForRivals[] }) {
 function zoneOf(pos: string | null | undefined): string {
   if (!pos) return 'Other';
   if (/^GK$/i.test(pos)) return 'Goalkeeper';
-  if (/^(C?B|LB|RB|LWB|RWB|D)/i.test(pos)) return 'Defence';
+  if (/^(C?B|LB|RB|LWB|RWB|DC|DL|DR|D$)/i.test(pos)) return 'Defence';
   if (/^(CDM|CM|CAM|LM|RM|DM|AM|M)/i.test(pos)) return 'Midfield';
   if (/^(ST|LW|RW|CF|SS|F|AML|AMR)/i.test(pos)) return 'Attack';
   return 'Other';
