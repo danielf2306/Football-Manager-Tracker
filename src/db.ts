@@ -166,7 +166,8 @@ const PG_SCHEMA = `
     result TEXT NOT NULL,
     details TEXT,
     season_label TEXT,
-    FOREIGN KEY (season_id) REFERENCES seasons (id)
+    FOREIGN KEY (season_id) REFERENCES seasons (id),
+    UNIQUE(season_id, competition)
   );
 
   CREATE TABLE IF NOT EXISTS preferences (
@@ -1723,13 +1724,6 @@ export async function initPgDb(): Promise<Db> {
     console.warn('[db] PG match_player_stats dedup warning:', e.message);
   }
 
-  // Apply hot-path indexes (safe on re-run thanks to IF NOT EXISTS).
-  try {
-    await db.exec(INDEXES);
-  } catch (e: any) {
-    console.warn('[db] index migration warning:', e.message);
-  }
-
   console.log('[db] PostgreSQL schema initialized');
 
   // Add assist_player_id to match_goals if missing (for existing PG databases)
@@ -1857,6 +1851,13 @@ export async function initPgDb(): Promise<Db> {
     }
   }
 
+  // Apply hot-path indexes AFTER migrations so all referenced columns exist
+  try {
+    await db.exec(INDEXES);
+  } catch (e: any) {
+    console.warn('[db] index migration warning:', e.message);
+  }
+
   // One-time migration: create a default Save + Tenure and assign all existing unlinked seasons
   try {
     const saveCount = await db.get('SELECT COUNT(*) as count FROM saves') as any;
@@ -1903,13 +1904,15 @@ export async function initPgDb(): Promise<Db> {
   try {
     const hofCount = await db.get('SELECT COUNT(*) as count FROM hall_of_fame') as any;
     if ((hofCount?.count ?? 0) == 0 && MACCABI_HAIFA_SEED.length > 0) {
-      for (let i = 0; i < MACCABI_HAIFA_SEED.length; i++) {
-        const s = MACCABI_HAIFA_SEED[i];
-        await db.run(
-          'INSERT INTO hall_of_fame (team_name, category, player_name, value, numeric_value, detail, shirt_number, is_from_fm, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?)',
-          s.team, s.category, s.player, s.value, s.num, s.detail, s.shirt, i
-        );
-      }
+      await db.transaction(async (tx) => {
+        for (let i = 0; i < MACCABI_HAIFA_SEED.length; i++) {
+          const s = MACCABI_HAIFA_SEED[i];
+          await tx.run(
+            'INSERT INTO hall_of_fame (team_name, category, player_name, value, numeric_value, detail, shirt_number, is_from_fm, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?)',
+            s.team, s.category, s.player, s.value, s.num, s.detail, s.shirt, i
+          );
+        }
+      });
       console.log(`[db] Seeded ${MACCABI_HAIFA_SEED.length} Hall of Fame records to PostgreSQL`);
     }
   } catch (e: any) {
