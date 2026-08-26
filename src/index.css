@@ -342,6 +342,12 @@ html[data-bg='custom'] body {
   --accent: var(--team, #3b6ff5);
   --accent-deep: color-mix(in srgb, var(--team, #3b6ff5) 78%, #000);
   --accent-soft: var(--team-soft, rgba(59, 111, 245, 0.16));
+  /* Text-safe accent — the raw --team blended toward the current --ink so
+     dark, low-saturation brands (Juventus grey, Newcastle black) stay
+     legible on the surface without stripping the tint off vivid teams
+     (Real Madrid gold, Liverpool red). Use wherever an accent is applied
+     to text; keep --accent for backgrounds / borders. */
+  --accent-strong: color-mix(in srgb, var(--team, #3b6ff5) 55%, var(--ink, #e6ecff) 45%);
   --on-accent: #ffffff;
   /* semantics */
   --pos: #34d399;
@@ -711,7 +717,7 @@ html[data-density='comfy'] {
 /* Broadcast scoreboard (Last Match) */
 .bc { padding: 0 !important; overflow: hidden; }
 .bc-top { display: flex; justify-content: space-between; align-items: center; padding: 11px 15px; border-bottom: 1px solid var(--line-soft); }
-.bc-top .comp { color: var(--accent); text-transform: uppercase; letter-spacing: .12em; font-size: 10px; font-weight: 800; }
+.bc-top .comp { color: var(--accent); color: var(--accent-strong); text-transform: uppercase; letter-spacing: .12em; font-size: 10px; font-weight: 800; }
 .bc-top .vn { font-size: 11px; font-weight: 600; color: var(--ink-3); }
 .bc-main { display: flex; align-items: center; justify-content: center; gap: 16px; padding: 20px 16px 16px; }
 .bc-team { display: flex; flex-direction: column; align-items: center; gap: 9px; flex: 1; min-width: 0; }
@@ -729,7 +735,7 @@ html[data-density='comfy'] {
 /* League Pulse (Season Summary) */
 .lp { padding: 16px !important; }
 .lp-top { display: flex; justify-content: space-between; align-items: flex-start; }
-.lp-lab { font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--accent); }
+.lp-lab { font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--accent); color: var(--accent-strong); }
 .lp-pos { font-family: var(--font-exp); font-weight: 800; font-size: 44px; line-height: .9; letter-spacing: -.03em; margin: 4px 0 9px; color: var(--ink); }
 .lp-pos span { font-size: 17px; color: var(--ink-3); }
 .lp-pos .lp-of { font-size: 13px; }
@@ -737,9 +743,10 @@ html[data-density='comfy'] {
 .lp-rung { display: flex; align-items: center; gap: 9px; font-size: 12.5px; color: var(--ink-2); font-weight: 600; }
 .lp-rung span:not(.rk) { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .lp-rung b { margin-left: auto; font-family: var(--font-exp); font-weight: 800; color: var(--ink-2); }
-.lp-rung.me { color: var(--accent); } .lp-rung.me b { color: var(--accent); }
+.lp-rung.me { color: var(--accent); color: var(--accent-strong); }
+.lp-rung.me b { color: var(--accent); color: var(--accent-strong); }
 .lp-rung .rk { width: 16px; flex: none; color: var(--ink-4); font-weight: 800; }
-.lp-rung.me .rk { color: var(--accent); }
+.lp-rung.me .rk { color: var(--accent); color: var(--accent-strong); }
 .lp-prog { height: 6px; border-radius: 999px; background: var(--surface-3); overflow: hidden; margin: 14px 0 9px; }
 .lp-prog-f { height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--accent), var(--pos)); }
 .lp-meta { display: flex; justify-content: space-between; font-size: 11px; color: var(--ink-3); font-weight: 600; }
@@ -749,7 +756,8 @@ html[data-density='comfy'] {
 .sb-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; }
 .sb-cell { padding: 11px 10px; }
 .sb-v { font-family: var(--font-exp); font-weight: 800; font-size: 24px; line-height: 1; color: var(--ink); }
-.sb-v.accent { color: var(--accent); } .sb-v.gold { color: var(--gold); } .sb-v.sky { color: var(--sky); } .sb-v.pos { color: var(--pos); }
+.sb-v.accent { color: var(--accent); color: var(--accent-strong); }
+.sb-v.gold { color: var(--gold); } .sb-v.sky { color: var(--sky); } .sb-v.pos { color: var(--pos); }
 .sb-l { font-size: 10px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); margin-top: 6px; }
 .sb-results { margin-top: 6px; border-top: 1px solid var(--line-soft); padding-top: 12px; }
 .sb-rbar { display: flex; height: 30px; border-radius: 9px; overflow: hidden; font-size: 11.5px; font-weight: 800; }
