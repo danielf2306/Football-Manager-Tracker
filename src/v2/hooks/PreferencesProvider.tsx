@@ -24,6 +24,7 @@ export type Pitch = 'off' | 'subtle' | 'bold';
  *  league; the rest force a specific league ball. */
 export type Ball =
   | 'auto'
+  | 'champions-league'
   | 'premier-league'
   | 'championship'
   | 'la-liga'
@@ -65,6 +66,7 @@ export const PREFERENCE_DEFAULTS: Preferences = {
 
 const BALL_VALUES: readonly Ball[] = [
   'auto',
+  'champions-league',
   'premier-league',
   'championship',
   'la-liga',
@@ -85,10 +87,22 @@ const LEAGUE_TO_BALL: Record<string, BallId> = {
   "Ligat Ha'Al": 'ligat-haal',
 };
 
+// Case-insensitive lookup key → BallId, so a save with league_name
+// stored as "serie a" / "SERIE A" / "Serie A TIM" still resolves.
+const LEAGUE_TO_BALL_LC: Array<[string, BallId]> = Object.entries(
+  LEAGUE_TO_BALL,
+).map(([k, v]) => [k.toLowerCase(), v]);
+
 /** Map a save's league to its ball, or null when we have no dedicated ball. */
 export function leagueToBall(leagueName: string | null | undefined): BallId | null {
   if (!leagueName) return null;
-  return LEAGUE_TO_BALL[leagueName] ?? null;
+  const exact = LEAGUE_TO_BALL[leagueName];
+  if (exact) return exact;
+  const lc = leagueName.toLowerCase();
+  for (const [key, ball] of LEAGUE_TO_BALL_LC) {
+    if (lc === key || lc.includes(key)) return ball;
+  }
+  return null;
 }
 
 function readDensity(): Density {
@@ -276,8 +290,11 @@ export function BallController({ leagueName }: { leagueName: string | null }) {
   const { ball } = usePreferences();
   React.useEffect(() => {
     if (typeof document === 'undefined') return;
+    // 'auto' resolves to the save's league ball; if none matches we fall
+    // back to the Champions League ball rather than the plain-white default,
+    // so a save on a league we don't ship art for still gets a real ball.
     const effective: BallId | 'default' =
-      ball === 'auto' ? (leagueToBall(leagueName) ?? 'default') : ball;
+      ball === 'auto' ? (leagueToBall(leagueName) ?? 'champions-league') : ball;
     document.documentElement.setAttribute('data-ball', effective);
   }, [ball, leagueName]);
   return null;

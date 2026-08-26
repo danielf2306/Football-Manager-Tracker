@@ -587,6 +587,7 @@ const BG_PRESETS: { color: string | null; label: string }[] = [
 
 const BALL_OPTIONS: [Ball, string][] = [
   ['auto', 'Auto (by league)'],
+  ['champions-league', 'Champions League'],
   ['premier-league', 'Premier League'],
   ['championship', 'Championship'],
   ['la-liga', 'La Liga'],
@@ -598,6 +599,7 @@ const BALL_OPTIONS: [Ball, string][] = [
 
 // Preview image for each ball (matches the files in public/balls/).
 const BALL_PREVIEW: Partial<Record<Ball, string>> = {
+  'champions-league': '/balls/champions-league.jpg',
   'premier-league': '/balls/premier-league.jpg',
   'championship': '/balls/championship.jpg',
   'la-liga': '/balls/la-liga.webp',

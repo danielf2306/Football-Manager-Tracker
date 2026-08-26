@@ -632,6 +632,7 @@ html[data-pitch='off'] { --pitch-op: 0; }
 /* League ball artwork — files live in public/balls/. data-ball is set on
    <html> by BallController (auto-derived from the save's league, or forced
    from Settings). Unknown leagues fall through to the gradient fallback. */
+html[data-ball='champions-league'] .fmx-app::after { --fmx-ball-img: url('/balls/champions-league.jpg'); }
 html[data-ball='premier-league'] .fmx-app::after { --fmx-ball-img: url('/balls/premier-league.jpg'); }
 html[data-ball='championship'] .fmx-app::after { --fmx-ball-img: url('/balls/championship.jpg'); }
 html[data-ball='la-liga'] .fmx-app::after { --fmx-ball-img: url('/balls/la-liga.webp'); }
