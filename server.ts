@@ -352,12 +352,26 @@ app.get('/api/saves', async (req, res) => {
           JOIN tenures tt ON se2.tenure_id = tt.id
           WHERE tt.save_id = s.id
         ) as last_match_at,
-        (
-          SELECT se3.league_name FROM seasons se3
-          JOIN tenures tt3 ON se3.tenure_id = tt3.id
-          WHERE tt3.save_id = s.id AND se3.league_name IS NOT NULL
-          ORDER BY se3.created_at DESC, se3.id DESC
-          LIMIT 1
+        COALESCE(
+          (
+            SELECT se3.league_name FROM seasons se3
+            JOIN tenures tt3 ON se3.tenure_id = tt3.id
+            WHERE tt3.save_id = s.id AND se3.league_name IS NOT NULL
+            ORDER BY se3.created_at DESC, se3.id DESC
+            LIMIT 1
+          ),
+          (
+            -- Fallback: infer the league from the most-played competition
+            -- across the save's matches. leagueToBall() filters unknowns,
+            -- so a cup slipping through here still lands on the CL default.
+            SELECT m4.competition FROM matches m4
+            JOIN seasons se4 ON se4.id = m4.season_id
+            JOIN tenures tt4 ON tt4.id = se4.tenure_id
+            WHERE tt4.save_id = s.id AND m4.competition IS NOT NULL
+            GROUP BY m4.competition
+            ORDER BY COUNT(*) DESC
+            LIMIT 1
+          )
         ) as league_name
       FROM saves s
       LEFT JOIN tenures t ON t.id = s.current_tenure_id
