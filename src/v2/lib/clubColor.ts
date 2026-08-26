@@ -84,7 +84,76 @@ function isWordSubsequence(needle: string, haystack: string): boolean {
   return false;
 }
 
-/** Resolve a brand hex for a club name, or null if not in the registry. */
+/** Resolve a brand hex for a club name, or null if not in the registry.
+ *  Exposed so callers (new-save form, switch-club) can auto-fill the
+ *  team-color pickers instead of forcing a manual pick. */
+export function clubBrandHex(name: string | null | undefined): string | null {
+  return name ? lookupClubHex(name) : null;
+}
+
+/** Explicit secondary hex per club — for teams whose recognisable identity
+ *  needs more than one colour (Juventus black-and-white, Bayern red-and-white,
+ *  Real Madrid white-and-gold …). Falls back to readable-foreground of the
+ *  primary when no explicit entry exists, so unmapped clubs still get a
+ *  legible medallion instead of a fake gold. */
+const CLUB_SECONDARIES: Record<string, string> = {
+  // Italy — black-and-white / bianconero clubs
+  'juventus': '#0a0a0a',
+  'udinese': '#0a0a0a',
+  // Spain — the giants
+  'real madrid': '#FFFFFF',
+  'barcelona': '#EDBB00',
+  'atletico madrid': '#FFFFFF',
+  'valencia': '#000000',
+  // England — clubs whose second colour is more recognisable than a hash
+  'liverpool': '#F6EB61',
+  'chelsea': '#DBA111',
+  'arsenal': '#EF0107',
+  'tottenham': '#132257',
+  'manchester united': '#FBE122',
+  'manchester city': '#F9D34E',
+  'newcastle united': '#FFFFFF',
+  // Germany
+  'bayern munich': '#FFFFFF',
+  'borussia dortmund': '#000000',
+  // France
+  'psg': '#EE1D25',
+  'paris saint germain': '#EE1D25',
+  // Israel
+  'maccabi haifa': '#FFFFFF',
+  'maccabi tel aviv': '#FFED00',
+};
+
+/**
+ * Resolve the primary + a sensible secondary hex for a club. Falls back to
+ * readable-foreground (black or white) of the primary when no explicit
+ * secondary is registered, so every recognised club gets two matching
+ * hexes instead of a hardcoded gold default.
+ */
+export function clubBrandColors(
+  name: string | null | undefined,
+): { primary: string; secondary: string } | null {
+  const primary = clubBrandHex(name);
+  if (!primary) return null;
+  const norm = name ? normalize(name) : '';
+  const explicit = CLUB_SECONDARIES[norm];
+  if (explicit) return { primary, secondary: explicit };
+  const fallback = readableSecondary(primary);
+  return { primary, secondary: fallback };
+}
+
+function readableSecondary(hex: string): string {
+  // Pick white on dark primaries, black on light — matches how readable
+  // foreground text is chosen, so the medallion always contrasts the crest.
+  let v = hex.replace('#', '');
+  if (v.length === 3) v = v.split('').map((c) => c + c).join('');
+  const r = parseInt(v.slice(0, 2), 16);
+  const g = parseInt(v.slice(2, 4), 16);
+  const b = parseInt(v.slice(4, 6), 16);
+  const luma = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+  return luma < 0.55 ? '#FFFFFF' : '#0a0a0a';
+}
+
 function lookupClubHex(name: string): string | null {
   const norm = normalize(name);
   if (!norm) return null;

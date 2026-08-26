@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { Sheet } from '@/src/components/ui/Sheet';
 import { readableForeground } from '@/src/lib/theme';
+import { clubBrandColors } from '../lib/clubColor';
 import '../styles/sheets.css';
 
 /* ──────────────────────────────────────────────────────────────────────────
@@ -72,6 +73,12 @@ export function ClubFormSheet(props: ClubFormSheetProps) {
   const [teamColor2, setTeamColor2] = React.useState(initialTeamColor2);
   const [saving, setSaving] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+  // Track whether the user has manually touched the primary / secondary
+  // colour after typing the team name — once they do, we stop auto-
+  // overwriting so a manual pick isn't clobbered by another keystroke.
+  // Two flags so overriding one doesn't lock the other in place.
+  const [colorTouched, setColorTouched] = React.useState(false);
+  const [color2Touched, setColor2Touched] = React.useState(false);
 
   // Reset the form whenever the sheet opens fresh so a previous attempt's
   // values don't leak into the next session.
@@ -83,11 +90,30 @@ export function ClubFormSheet(props: ClubFormSheetProps) {
       setTeamColor2(initialTeamColor2);
       setError(null);
       setSaving(false);
+      setColorTouched(false);
+      setColor2Touched(false);
     }
     // We deliberately don't depend on initialTeamName/Color — they only
     // matter on the initial open of a given props.mode invocation.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
+
+  // Auto-fill BOTH the primary and the medallion colour from the club-
+  // colour registry whenever the user types a recognised club name
+  // (Juventus → grey + black, Bayern → red + white, Liverpool → red +
+  // yellow …). Each half stops updating the moment the user manually
+  // picks that swatch — so overriding one doesn't lock the other.
+  React.useEffect(() => {
+    const colors = clubBrandColors(teamName);
+    if (!colors) return;
+    if (!colorTouched && !eqColor(colors.primary, teamColor)) {
+      setTeamColor(colors.primary);
+    }
+    if (!color2Touched && !eqColor(colors.secondary, teamColor2)) {
+      setTeamColor2(colors.secondary);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [teamName, colorTouched, color2Touched]);
 
   const canSubmit =
     teamName.trim().length > 0 &&
@@ -206,9 +232,17 @@ export function ClubFormSheet(props: ClubFormSheetProps) {
           <span className="ul">Club colour</span>
           <div className="rail">
             {PRESET_COLORS.map((c) => (
-              <Swatch key={c} color={c} active={eqColor(c, teamColor)} onClick={() => setTeamColor(c)} />
+              <Swatch
+                key={c}
+                color={c}
+                active={eqColor(c, teamColor)}
+                onClick={() => { setTeamColor(c); setColorTouched(true); }}
+              />
             ))}
-            <CustomSwatch value={teamColor} onChange={setTeamColor} />
+            <CustomSwatch
+              value={teamColor}
+              onChange={(c) => { setTeamColor(c); setColorTouched(true); }}
+            />
           </div>
         </div>
 
@@ -216,9 +250,17 @@ export function ClubFormSheet(props: ClubFormSheetProps) {
           <span className="ul">Top-scorer medallion</span>
           <div className="rail">
             {SECONDARY_PRESETS.map((c) => (
-              <Swatch key={c} color={c} active={eqColor(c, teamColor2)} onClick={() => setTeamColor2(c)} />
+              <Swatch
+                key={c}
+                color={c}
+                active={eqColor(c, teamColor2)}
+                onClick={() => { setTeamColor2(c); setColor2Touched(true); }}
+              />
             ))}
-            <CustomSwatch value={teamColor2} onChange={setTeamColor2} />
+            <CustomSwatch
+              value={teamColor2}
+              onChange={(c) => { setTeamColor2(c); setColor2Touched(true); }}
+            />
           </div>
         </div>
 
