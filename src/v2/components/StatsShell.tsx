@@ -474,12 +474,12 @@ export function Hl4({ items, label = 'Headline' }: { items: HeadlineItem[]; labe
           m.onClick ? (
             <button type="button" className="card hc fmx-press rounded-xl border border-[color:var(--line-soft)]" key={m.key} onClick={m.onClick}>
               <div className="l">{m.label}</div>
-              <div className="v" style={m.accent ? { color: 'var(--accent)' } : undefined}>{m.value}</div>
+              <div className="v" style={m.accent ? { color: 'var(--accent-strong, var(--accent))' } : undefined}>{m.value}</div>
             </button>
           ) : (
             <div className="card hc rounded-xl border border-[color:var(--line-soft)]" key={m.key}>
               <div className="l">{m.label}</div>
-              <div className="v" style={m.accent ? { color: 'var(--accent)' } : undefined}>{m.value}</div>
+              <div className="v" style={m.accent ? { color: 'var(--accent-strong, var(--accent))' } : undefined}>{m.value}</div>
             </div>
           ),
         )}
