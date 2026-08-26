@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { Sheet } from '@/src/components/ui/Sheet';
 import { readableForeground } from '@/src/lib/theme';
+import { clubBrandHex } from '../lib/clubColor';
 import '../styles/sheets.css';
 
 /* ──────────────────────────────────────────────────────────────────────────
@@ -72,6 +73,10 @@ export function ClubFormSheet(props: ClubFormSheetProps) {
   const [teamColor2, setTeamColor2] = React.useState(initialTeamColor2);
   const [saving, setSaving] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+  // Track whether the user has manually touched the primary colour after
+  // typing the team name — once they do, we stop auto-overwriting so a
+  // manual pick isn't clobbered by another keystroke.
+  const [colorTouched, setColorTouched] = React.useState(false);
 
   // Reset the form whenever the sheet opens fresh so a previous attempt's
   // values don't leak into the next session.
@@ -83,11 +88,23 @@ export function ClubFormSheet(props: ClubFormSheetProps) {
       setTeamColor2(initialTeamColor2);
       setError(null);
       setSaving(false);
+      setColorTouched(false);
     }
     // We deliberately don't depend on initialTeamName/Color — they only
     // matter on the initial open of a given props.mode invocation.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
+
+  // Auto-fill the primary colour from the club-colour registry whenever the
+  // user types a recognised club name (Juventus → Juventus grey, Liverpool
+  // → red, Bayern → deep red, …). Suppressed once the user manually picks
+  // a colour so we don't clobber their choice on the next keystroke.
+  React.useEffect(() => {
+    if (colorTouched) return;
+    const hex = clubBrandHex(teamName);
+    if (hex && !eqColor(hex, teamColor)) setTeamColor(hex);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [teamName, colorTouched]);
 
   const canSubmit =
     teamName.trim().length > 0 &&
@@ -206,9 +223,17 @@ export function ClubFormSheet(props: ClubFormSheetProps) {
           <span className="ul">Club colour</span>
           <div className="rail">
             {PRESET_COLORS.map((c) => (
-              <Swatch key={c} color={c} active={eqColor(c, teamColor)} onClick={() => setTeamColor(c)} />
+              <Swatch
+                key={c}
+                color={c}
+                active={eqColor(c, teamColor)}
+                onClick={() => { setTeamColor(c); setColorTouched(true); }}
+              />
             ))}
-            <CustomSwatch value={teamColor} onChange={setTeamColor} />
+            <CustomSwatch
+              value={teamColor}
+              onChange={(c) => { setTeamColor(c); setColorTouched(true); }}
+            />
           </div>
         </div>
 

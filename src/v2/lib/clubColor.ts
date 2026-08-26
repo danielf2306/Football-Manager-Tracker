@@ -84,7 +84,13 @@ function isWordSubsequence(needle: string, haystack: string): boolean {
   return false;
 }
 
-/** Resolve a brand hex for a club name, or null if not in the registry. */
+/** Resolve a brand hex for a club name, or null if not in the registry.
+ *  Exposed so callers (new-save form, switch-club) can auto-fill the
+ *  team-color pickers instead of forcing a manual pick. */
+export function clubBrandHex(name: string | null | undefined): string | null {
+  return name ? lookupClubHex(name) : null;
+}
+
 function lookupClubHex(name: string): string | null {
   const norm = normalize(name);
   if (!norm) return null;
