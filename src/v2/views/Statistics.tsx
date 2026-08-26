@@ -1044,9 +1044,9 @@ function PowerRankingsSection({ matches }: { matches: RichMatch[] }) {
 function CmpRow({ k, va, vb }: { k: string; va: number; vb: number }) {
   return (
     <div style={{ display: 'grid', gridTemplateColumns: '1fr auto 1fr', alignItems: 'center', gap: 8, padding: '7px 0' }}>
-      <b className="fmx-num" style={{ textAlign: 'right', fontSize: 15, color: va >= vb ? 'var(--accent)' : 'var(--ink-3)' }}>{va}</b>
+      <b className="fmx-num" style={{ textAlign: 'right', fontSize: 15, color: va >= vb ? 'var(--accent-strong, var(--accent))' : 'var(--ink-3)' }}>{va}</b>
       <span style={{ fontSize: 9, color: 'var(--ink-4)', textTransform: 'uppercase', letterSpacing: '.06em', textAlign: 'center', minWidth: 48 }}>{k}</span>
-      <b className="fmx-num" style={{ fontSize: 15, color: vb >= va ? 'var(--accent)' : 'var(--ink-3)' }}>{vb}</b>
+      <b className="fmx-num" style={{ fontSize: 15, color: vb >= va ? 'var(--accent-strong, var(--accent))' : 'var(--ink-3)' }}>{vb}</b>
     </div>
   );
 }
@@ -1109,11 +1109,11 @@ function TacticalDnaSection({ teamStats, matches }: { teamStats: StatisticsTeam;
   if (conv >= 15) tags.push('Clinical');
   const bars: Array<{ label: string; pct: number; value: React.ReactNode; color?: string; onClick?: () => void }> = [];
   if (poss > 0) bars.push({
-    label: 'Poss', pct: poss, value: `${poss}%`, color: 'var(--accent)',
+    label: 'Poss', pct: poss, value: `${poss}%`, color: 'var(--accent-strong, var(--accent))',
     onClick: hasPoss ? () => drill({ title: 'Possession', get: (m) => m.possession, display: (v) => `${v}%` }) : undefined,
   });
   if (press > 0) bars.push({
-    label: 'Press', pct: press, value: `${press}%`, color: 'var(--accent)',
+    label: 'Press', pct: press, value: `${press}%`, color: 'var(--accent-strong, var(--accent))',
     onClick: hasOppda ? () => drill({ title: 'Press intensity', get: (m) => pressFromOppda(m.oppda ?? 0), display: (v) => `${v}%` }) : undefined,
   });
   if (conv > 0) bars.push({
@@ -1245,11 +1245,11 @@ function AttackPanel({ teamStats, matches }: { teamStats: StatisticsTeam; matche
           <HBars
             rows={[
               {
-                label: 'xG/m', pct: Math.min(100, (xg / 3) * 100), value: xg.toFixed(2), color: 'var(--accent)',
+                label: 'xG/m', pct: Math.min(100, (xg / 3) * 100), value: xg.toFixed(2), color: 'var(--accent-strong, var(--accent))',
                 onClick: hasXg ? () => drill({ title: 'xG', get: (m) => m.xg, display: (v) => v.toFixed(2) }) : undefined,
               },
               {
-                label: 'Shots', pct: Math.min(100, (shotsPg / 20) * 100), value: shotsPg.toFixed(1), color: 'var(--accent)',
+                label: 'Shots', pct: Math.min(100, (shotsPg / 20) * 100), value: shotsPg.toFixed(1), color: 'var(--accent-strong, var(--accent))',
                 onClick: hasShots ? () => drill({ title: 'Shots', get: (m) => m.total_shots, display: (v) => `${v}` }) : undefined,
               },
               {
@@ -1961,7 +1961,7 @@ function PerformanceByMonthSection({ matches }: { matches: MatchForRivals[] }) {
           label: r.label,
           pct: (r.ppg / 3) * 100,
           value: r.ppg.toFixed(2),
-          color: r.ppg >= 2 ? 'var(--pos)' : r.ppg >= 1 ? 'var(--accent)' : 'var(--neg)',
+          color: r.ppg >= 2 ? 'var(--pos)' : r.ppg >= 1 ? 'var(--accent-strong, var(--accent))' : 'var(--neg)',
         }))}
       />
     </SectionCard>
@@ -2061,7 +2061,7 @@ function ResultRatesSection({ matches }: { matches: MatchForRivals[] }) {
         rows={[
           { label: 'CS', pct: all.cs, value: `${all.cs.toFixed(0)}%`, color: 'var(--pos)' },
           { label: 'FTS', pct: all.fts, value: `${all.fts.toFixed(0)}%`, color: 'var(--neg)' },
-          { label: 'BTTS', pct: all.btts, value: `${all.btts.toFixed(0)}%`, color: 'var(--accent)' },
+          { label: 'BTTS', pct: all.btts, value: `${all.btts.toFixed(0)}%`, color: 'var(--accent-strong, var(--accent))' },
         ]}
       />
     </SectionCard>
@@ -2082,7 +2082,7 @@ function GoalSourceSection({ matches }: { matches: PartnershipMatch[] }) {
   const total = pen + og + open;
   if (total === 0) return null;
   const rows = [
-    { label: 'Open', value: open, color: 'var(--accent)' },
+    { label: 'Open', value: open, color: 'var(--accent-strong, var(--accent))' },
     { label: 'Pen', value: pen, color: 'var(--gold)' },
     { label: 'OG', value: og, color: 'var(--sky)' },
   ].filter((s) => s.value > 0);
@@ -2720,7 +2720,7 @@ function SquadUsageSection({ players }: { players: PlayerForPosition[] }) {
     const e = agg.get(z);
     if (e) { e.apps += p.matches_played ?? 0; e.count += 1; }
   }
-  const zoneColor: Record<string, string> = { Defence: 'var(--sky)', Midfield: 'var(--accent)', Attack: 'var(--gold)', Goalkeeper: 'var(--ink-3)' };
+  const zoneColor: Record<string, string> = { Defence: 'var(--sky)', Midfield: 'var(--accent-strong, var(--accent))', Attack: 'var(--gold)', Goalkeeper: 'var(--ink-3)' };
   const order = ['Defence', 'Midfield', 'Attack', 'Goalkeeper'];
   const rows = order.map((z) => ({ z, ...agg.get(z)! })).filter((r) => r.count > 0);
   if (rows.length === 0) return null;
@@ -3092,7 +3092,7 @@ function DominanceIndexSection({ matches }: { matches: MatchForRivals[] }) {
         <div style={{ flex: 1 }}>
           <HBars
             lw={64}
-            rows={breakdown.map((b) => ({ label: b.label, pct: b.avgPct, value: `${b.avgPct.toFixed(0)}%`, color: 'var(--accent)' }))}
+            rows={breakdown.map((b) => ({ label: b.label, pct: b.avgPct, value: `${b.avgPct.toFixed(0)}%`, color: 'var(--accent-strong, var(--accent))' }))}
           />
         </div>
       </div>
