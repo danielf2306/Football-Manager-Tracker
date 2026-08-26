@@ -86,7 +86,7 @@ export function Ring({
   pct,
   size = 64,
   sw = 7,
-  tint = 'var(--accent)',
+  tint = 'var(--accent-strong, var(--accent))',
   track = 'var(--surface-3)',
   children,
 }: {
@@ -138,7 +138,7 @@ export function Ring({
 }
 
 /* ─── GlowField — result-tinted ambient blobs behind a screen header ─────── */
-export function GlowField({ tint = 'var(--accent)' }: { tint?: string }) {
+export function GlowField({ tint = 'var(--accent-strong, var(--accent))' }: { tint?: string }) {
   return (
     <div
       aria-hidden="true"
@@ -200,7 +200,7 @@ export function AmbientBackground() {
 
 /** Tint helper: pick the result-tinted glow colour for a W/D/L. */
 export function resultTint(result: 'W' | 'D' | 'L'): string {
-  return result === 'W' ? 'var(--pos)' : result === 'L' ? 'var(--neg)' : 'var(--accent)';
+  return result === 'W' ? 'var(--pos)' : result === 'L' ? 'var(--neg)' : 'var(--accent-strong, var(--accent))';
 }
 
 /**

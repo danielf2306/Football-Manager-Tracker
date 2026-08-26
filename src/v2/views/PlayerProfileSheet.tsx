@@ -817,7 +817,7 @@ function CareerTile({
       style={{ background: 'var(--surface)', borderColor: 'var(--line-soft)', padding: 10, fontFamily: 'var(--font-sans)' }}
     >
       <p className="text-[9px] font-bold uppercase tracking-[0.1em]" style={{ color: 'var(--ink-3)' }}>{label}</p>
-      <p className="fmx-exp fmx-num mt-1" style={{ fontSize: 20, fontWeight: 800, color: valueColor ?? (tone === 'team' ? 'var(--accent)' : 'var(--ink)') }}>
+      <p className="fmx-exp fmx-num mt-1" style={{ fontSize: 20, fontWeight: 800, color: valueColor ?? (tone === 'team' ? 'var(--accent-strong, var(--accent))' : 'var(--ink)') }}>
         {typeof value === 'number' ? <CountUp value={value} dur={800} /> : value}
       </p>
     </div>

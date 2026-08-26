@@ -720,7 +720,7 @@ function careerStandouts(d: CareerData): ShellStandout[] {
   }
   const trophies = d.career.trophies ?? d.hof?.totalTrophies ?? 0;
   if (trophies > 0) {
-    out.push({ cat: 'Honours', to: 'honoursCat', tint: 'var(--accent)', big: String(trophies), sub: 'trophies won' });
+    out.push({ cat: 'Honours', to: 'honoursCat', tint: 'var(--accent-strong, var(--accent))', big: String(trophies), sub: 'trophies won' });
   }
   const bestWin = d.records?.streaks?.best?.win ?? 0;
   if (bestWin > 0) {
@@ -976,7 +976,7 @@ function AdvancedGroup({
               <span className="text-xs text-[color:var(--ink-2)] uppercase tracking-wider font-semibold">
                 {row.label}
               </span>
-              <span className="exp fmx-num text-sm font-bold" style={row.team ? { color: 'var(--accent)' } : undefined}>
+              <span className="exp fmx-num text-sm font-bold" style={row.team ? { color: 'var(--accent-strong, var(--accent))' } : undefined}>
                 {formatAdvanced(row, advanced[row.key])}
                 <span className="text-[color:var(--ink-4)] ml-1.5 text-xs">→</span>
               </span>
@@ -995,7 +995,7 @@ function SeasonTrendChart({
   valueOf,
   label,
   format,
-  color = 'var(--accent)',
+  color = 'var(--accent-strong, var(--accent))',
   span,
 }: {
   seasons: SeasonCardRow[];
@@ -1527,7 +1527,7 @@ function StreaksSection({
                   {row.sub ?? (row.current > 0 ? 'Running' : 'No active streak')}
                 </div>
               </div>
-              <div className="exp fmx-num shrink-0" style={{ fontSize: 18, fontWeight: 800, color: row.current > 0 ? 'var(--accent)' : 'var(--ink)' }}>
+              <div className="exp fmx-num shrink-0" style={{ fontSize: 18, fontWeight: 800, color: row.current > 0 ? 'var(--accent-strong, var(--accent))' : 'var(--ink)' }}>
                 {row.current}
                 <span style={{ fontSize: 10.5, color: 'var(--ink-3)', fontWeight: 500, marginLeft: 4 }}>/ {row.best} best</span>
               </div>
@@ -1598,9 +1598,9 @@ function LeaderboardsSection({
               <div className="rank-mid">
                 <div className="rank-top">
                   <button type="button" className="rank-name text-left hover:underline" onClick={() => onSelectPlayer?.(p.name)}>{p.name}</button>
-                  <b className="fmx-num" style={{ color: 'var(--accent)' }}>{formatLeaderboardValue(p, valueKey)}</b>
+                  <b className="fmx-num" style={{ color: 'var(--accent-strong, var(--accent))' }}>{formatLeaderboardValue(p, valueKey)}</b>
                 </div>
-                <div className="rank-bar"><i style={{ width: `${(num(p) / mx) * 100}%`, background: i === 0 ? 'var(--gold)' : 'var(--accent)', ['--bi' as never]: i }} /></div>
+                <div className="rank-bar"><i style={{ width: `${(num(p) / mx) * 100}%`, background: i === 0 ? 'var(--gold)' : 'var(--accent-strong, var(--accent))', ['--bi' as never]: i }} /></div>
                 <div className="rank-sub">{p.apps} apps · {p.goals}G · {p.assists}A</div>
               </div>
             </div>
@@ -1869,7 +1869,7 @@ function RivalsSection({
                 <div className="truncate" style={{ fontWeight: 700, fontSize: 12.5 }}>{r.opponent}</div>
                 <div style={{ marginTop: 5 }}><WDLBar w={r.wins} d={r.draws} l={r.losses} height={5} /></div>
               </div>
-              <span className="exp fmx-num" style={{ fontWeight: 800, fontSize: 13.5, color: 'var(--accent)' }}>{r.win_rate.toFixed(0)}%</span>
+              <span className="exp fmx-num" style={{ fontWeight: 800, fontSize: 13.5, color: 'var(--accent-strong, var(--accent))' }}>{r.win_rate.toFixed(0)}%</span>
             </>
           );
           const style: React.CSSProperties = {
@@ -1948,7 +1948,7 @@ function PartnershipsSection({
           >
             <button type="button" onClick={() => onSelectPlayer?.(r.assister)} className="hover:underline" style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--sky)' }}>{r.assister}</button>
             <span style={{ color: 'var(--ink-4)', fontSize: 14 }}>→</span>
-            <button type="button" onClick={() => onSelectPlayer?.(r.scorer)} className="hover:underline" style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--accent)' }}>{r.scorer}</button>
+            <button type="button" onClick={() => onSelectPlayer?.(r.scorer)} className="hover:underline" style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--accent-strong, var(--accent))' }}>{r.scorer}</button>
             <span style={{ marginLeft: 'auto' }}><Pill tone="gold">{r.goals} goals</Pill></span>
           </div>
         ))}

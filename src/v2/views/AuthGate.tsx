@@ -187,7 +187,7 @@ function LoginScreen({ onSuccess }: { onSuccess: () => void }) {
             onChange={(e) => setRemember(e.target.checked)}
             disabled={submitting}
             className="w-4 h-4 rounded cursor-pointer"
-            style={{ accentColor: 'var(--accent)' }}
+            style={{ accentColor: 'var(--accent-strong, var(--accent))' }}
           />
           <span>Remember me for 30 days</span>
         </label>
@@ -197,7 +197,7 @@ function LoginScreen({ onSuccess }: { onSuccess: () => void }) {
           disabled={disabled}
           className="fmx-press w-full rounded-lg mt-5 py-2.5 text-sm font-semibold transition-opacity"
           style={{
-            background: disabled ? 'var(--surface-3)' : 'var(--accent)',
+            background: disabled ? 'var(--surface-3)' : 'var(--accent-strong, var(--accent))',
             color: disabled ? 'var(--ink-3)' : '#ffffff',
             cursor: disabled ? 'not-allowed' : 'pointer',
             opacity: disabled && !submitting ? 0.85 : 1,

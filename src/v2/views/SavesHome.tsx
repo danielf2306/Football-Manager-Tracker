@@ -202,7 +202,7 @@ export function SavesHome({ saves, onOpenSave, onBack, onOpenSettings, onSavesCh
               title="No saves yet"
               description="Create your first save, or drop a save file to import."
               cta={
-                <button type="button" onClick={() => setCreating(true)} className="px-4 py-2 rounded-md text-sm text-white font-semibold" style={{ background: 'var(--accent)' }}>
+                <button type="button" onClick={() => setCreating(true)} className="px-4 py-2 rounded-md text-sm text-white font-semibold" style={{ background: 'var(--accent-strong, var(--accent))' }}>
                   + New save
                 </button>
               }

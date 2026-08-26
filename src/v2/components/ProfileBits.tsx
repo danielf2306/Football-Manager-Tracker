@@ -180,7 +180,7 @@ export function ProfileMilestones({ items }: { items: MilestoneItem[] }) {
     <Card pad={0}>
       {items.map((mi, i) => (
         <div key={i} className="flex items-center" style={{ gap: 13, padding: '12px 15px', borderTop: i ? '1px solid var(--line-soft)' : 'none' }}>
-          <div className="grid place-items-center shrink-0" style={{ width: 32, height: 32, borderRadius: 10, background: 'var(--accent-soft)', color: 'var(--accent)' }}>{mi.icon}</div>
+          <div className="grid place-items-center shrink-0" style={{ width: 32, height: 32, borderRadius: 10, background: 'var(--accent-soft)', color: 'var(--accent-strong, var(--accent))' }}>{mi.icon}</div>
           <div className="flex-1 min-w-0">
             <div style={{ fontWeight: 700, fontSize: 13.5 }}>{mi.title}</div>
             {mi.sub && <div className="fmx-num" style={{ fontSize: 11, color: 'var(--ink-3)', fontWeight: 600 }}>{mi.sub}</div>}

@@ -13,7 +13,7 @@ export type Tone = 'pos' | 'neg' | 'accent' | 'gold' | 'sky' | 'ink' | 'w' | 'd'
 export const TONE: Record<string, string> = {
   pos: 'var(--pos)',
   neg: 'var(--neg)',
-  accent: 'var(--accent)',
+  accent: 'var(--accent-strong, var(--accent))',
   gold: 'var(--gold)',
   sky: 'var(--sky)',
   ink: 'var(--ink-2)',
@@ -36,7 +36,7 @@ export function SectionCard({
   return (
     <section className={'sc card fmx-glass rounded-2xl border' + (span ? ' span2' : '')} style={{ borderColor: 'var(--line-soft)' }}>
       <div className="sc-head">
-        <div className="sc-title" style={accent ? { color: 'var(--accent)' } : undefined}>{title}</div>
+        <div className="sc-title" style={accent ? { color: 'var(--accent-strong, var(--accent))' } : undefined}>{title}</div>
         {meta != null && <span className="sc-meta">{meta}</span>}
       </div>
       <div className="sc-body">{children}</div>
@@ -46,7 +46,7 @@ export function SectionCard({
 
 export function Ring({
   pct,
-  color = 'var(--accent)',
+  color = 'var(--accent-strong, var(--accent))',
   size = 72,
   big,
   sub,
@@ -85,7 +85,7 @@ export function HBars({ rows, lw = 46 }: { rows: HBarRow[]; lw?: number }) {
           >
             <span className="hbar-l">{r.label}</span>
             <span className="hbar-t">
-              <i style={{ width: Math.max(2, r.pct) + '%', background: r.color || 'var(--accent)', ['--bi' as any]: i }} />
+              <i style={{ width: Math.max(2, r.pct) + '%', background: r.color || 'var(--accent-strong, var(--accent))', ['--bi' as any]: i }} />
             </span>
             <span className="hbar-v">{r.value}</span>
           </Tag>
@@ -98,7 +98,7 @@ export function HBars({ rows, lw = 46 }: { rows: HBarRow[]; lw?: number }) {
 export type RankRow = { name: React.ReactNode; value: number; sub?: React.ReactNode };
 
 /** Ranked list with bar fills. A row becomes tappable when `onRowClick` is set. */
-export function RankBars({ rows, unit = '', color = 'var(--accent)', max, onRowClick }: { rows: RankRow[]; unit?: string; color?: string; max?: number; onRowClick?: (index: number) => void }) {
+export function RankBars({ rows, unit = '', color = 'var(--accent-strong, var(--accent))', max, onRowClick }: { rows: RankRow[]; unit?: string; color?: string; max?: number; onRowClick?: (index: number) => void }) {
   const mx = max || Math.max(...rows.map((r) => r.value), 1);
   return (
     <div className="rank">
@@ -183,7 +183,7 @@ export function Histogram({
             <i
               style={{
                 height: (v / mx) * 100 + '%',
-                background: i === highlight ? 'linear-gradient(var(--pos),#1f9d6f)' : 'linear-gradient(var(--accent),var(--accent-deep))',
+                background: i === highlight ? 'linear-gradient(var(--pos),#1f9d6f)' : 'linear-gradient(var(--accent-strong, var(--accent)),var(--accent-deep))',
                 ['--bi' as any]: i,
               }}
             />
@@ -213,7 +213,7 @@ export function Tiles({ tiles, cols = 3 }: { tiles: TileItem[]; cols?: number })
   );
 }
 
-export function Spark({ data, color = 'var(--accent)', height = 32 }: { data: number[]; color?: string; height?: number }) {
+export function Spark({ data, color = 'var(--accent-strong, var(--accent))', height = 32 }: { data: number[]; color?: string; height?: number }) {
   const mx = Math.max(...data, 1);
   return (
     <div className="spark" style={{ height }}>
@@ -277,7 +277,7 @@ export function BigStat({ value, caption, tone }: { value: React.ReactNode; capt
  *  the league-position chart uses so 1st sits highest. */
 export function MiniLine({
   points,
-  color = 'var(--accent)',
+  color = 'var(--accent-strong, var(--accent))',
   height = 56,
   invert = false,
   fill = true,

@@ -37,7 +37,7 @@ export function Toggle({
       style={{
         width: w,
         height: h,
-        background: checked ? 'var(--accent)' : '#3a3a46',
+        background: checked ? 'var(--accent-strong, var(--accent))' : '#3a3a46',
       }}
     >
       <span

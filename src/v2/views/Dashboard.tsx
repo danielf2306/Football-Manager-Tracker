@@ -460,7 +460,7 @@ function LastMatchBroadcast({
                 // (Juventus grey on grey). --on-team is the readable
                 // foreground ThemeProvider derives from the primary, so
                 // contrast holds on both dark and light brand colours.
-                background: 'var(--accent)',
+                background: 'var(--accent-strong, var(--accent))',
                 color: 'var(--on-team, #fff)',
                 fontSize: 15,
                 fontWeight: 800,

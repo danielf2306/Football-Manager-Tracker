@@ -128,7 +128,7 @@
 .fmstats .pill-w { background: var(--pos-soft); color: var(--pos); }
 .fmstats .pill-d { background: var(--surface-3); color: var(--ink-2); }
 .fmstats .pill-l { background: var(--neg-soft); color: var(--neg); }
-.fmstats .pill-accent { background: var(--accent-soft); color: var(--accent); }
+.fmstats .pill-accent { background: var(--accent-soft); color: var(--accent); color: var(--accent-strong); color: var(--accent-strong); }
 .fmstats .pill-gold { background: var(--gold-soft); color: var(--gold); }
 .fmstats .pill-sky { background: var(--sky-soft); color: var(--sky); }
 .fmstats .pill-pos { background: var(--pos-soft); color: var(--pos); }
@@ -152,7 +152,7 @@
 
 /* simple progress bar */
 .fmstats .bar { height: 8px; border-radius: 999px; background: var(--surface-3); overflow: hidden; }
-.fmstats .bar > i { display: block; height: 100%; border-radius: 999px; background: var(--accent); animation: fmstatBarGrow .9s cubic-bezier(.2,.8,.3,1) backwards; }
+.fmstats .bar > i { display: block; height: 100%; border-radius: 999px; background: var(--accent); background: var(--accent-strong); animation: fmstatBarGrow .9s cubic-bezier(.2,.8,.3,1) backwards; }
 
 /* verdict hero */
 .fmstats .verdict { display: flex; gap: 15px; align-items: center; }
@@ -184,7 +184,7 @@
 .fmstats .catcard-prev { min-height: 30px; display: flex; align-items: flex-end; }
 .fmstats .catcard-note { font-size: 10.5px; color: var(--ink-3); margin-top: 8px; font-weight: 600; }
 .fmstats .catcard-minibar { height: 6px; border-radius: 999px; background: var(--surface-3); overflow: hidden; width: 100%; }
-.fmstats .catcard-minibar > i { display: block; height: 100%; border-radius: 999px; background: var(--accent); }
+.fmstats .catcard-minibar > i { display: block; height: 100%; border-radius: 999px; background: var(--accent); background: var(--accent-strong); }
 
 /* sticky category index */
 .fmstats .st-index { position: sticky; top: 0; z-index: 18; background: color-mix(in srgb, var(--bg) 92%, transparent);
@@ -214,9 +214,9 @@
 .fmstats .st-sidenav button { display: flex; align-items: center; gap: 10px; padding: 9px 11px; border-radius: 10px; border: none; background: transparent;
   color: var(--ink-2); font-family: inherit; font-weight: 600; font-size: 13px; cursor: pointer; text-align: left; width: 100%; transition: background .14s, color .14s; }
 .fmstats .st-sidenav button:hover { background: var(--surface-2); color: var(--ink); }
-.fmstats .st-sidenav button.on { background: var(--accent-soft); color: var(--accent); font-weight: 700; }
+.fmstats .st-sidenav button.on { background: var(--accent-soft); color: var(--accent); color: var(--accent-strong); color: var(--accent-strong); font-weight: 700; }
 .fmstats .st-sidenav button .ct { margin-left: auto; font-size: 10px; color: var(--ink-4); }
-.fmstats .st-sidenav button.on .ct { color: var(--accent); opacity: .75; }
+.fmstats .st-sidenav button.on .ct { color: var(--accent); color: var(--accent-strong); color: var(--accent-strong); opacity: .75; }
 .fmstats .st-main-inner { max-width: 940px; }
 .fmstats .st-masonry { columns: 2; column-gap: 12px; }
 .fmstats .st-masonry > section { break-inside: avoid; margin-bottom: 12px; display: inline-block; width: 100%; }

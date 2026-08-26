@@ -239,7 +239,7 @@ function MatchDetailBody({
           className="fmx-exp"
           style={{ fontSize: 23, fontWeight: 800, lineHeight: 1.15, marginTop: 8, letterSpacing: '-0.01em', color: 'var(--ink)' }}
         >
-          <span style={{ color: 'var(--accent)' }}>{us}</span>{' '}
+          <span style={{ color: 'var(--accent-strong, var(--accent))' }}>{us}</span>{' '}
           <span className="fmx-num">
             {match.goals_for}–{match.goals_against}
           </span>{' '}
@@ -364,11 +364,11 @@ function GoalMoment({ event, first, last }: { event: GoalEvent; first: boolean; 
       <div className="relative flex-none" style={{ width: 16 }}>
         <div style={{ position: 'absolute', left: 7, top: first ? '50%' : 0, bottom: last ? '50%' : 0, width: 2, background: 'var(--line-soft)' }} />
         <div
-          style={{ position: 'absolute', left: 2, top: '50%', transform: 'translateY(-50%)', width: 12, height: 12, borderRadius: '50%', background: 'var(--accent)', boxShadow: '0 0 0 3px var(--surface)' }}
+          style={{ position: 'absolute', left: 2, top: '50%', transform: 'translateY(-50%)', width: 12, height: 12, borderRadius: '50%', background: 'var(--accent-strong, var(--accent))', boxShadow: '0 0 0 3px var(--surface)' }}
         />
       </div>
       <div className="flex-1 flex items-center gap-2" style={{ padding: '11px 0', borderBottom: last ? 'none' : '1px solid var(--line-soft)' }}>
-        <span className="fmx-num" style={{ fontWeight: 800, fontSize: 12.5, color: 'var(--accent)', width: 30 }}>
+        <span className="fmx-num" style={{ fontWeight: 800, fontSize: 12.5, color: 'var(--accent-strong, var(--accent))', width: 30 }}>
           {event.minute}&apos;
         </span>
         <span aria-hidden style={{ fontSize: 13 }}>⚽</span>
@@ -410,7 +410,7 @@ function StatTile({ label, value }: { label: string; value: string; key?: React.
   return (
     <div className="rounded-2xl border" style={{ background: 'var(--surface)', borderColor: 'var(--line-soft)', padding: '12px 12px' }}>
       <div style={{ fontSize: 9.5, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--ink-3)' }}>{label}</div>
-      <div className="fmx-exp fmx-num" style={{ fontSize: 19, fontWeight: 800, marginTop: 4, color: 'var(--accent)' }}>{value}</div>
+      <div className="fmx-exp fmx-num" style={{ fontSize: 19, fontWeight: 800, marginTop: 4, color: 'var(--accent-strong, var(--accent))' }}>{value}</div>
     </div>
   );
 }
@@ -447,7 +447,7 @@ function CardChip({ kind, count }: { kind: 'yellow' | 'red'; count: number }) {
 function PlayerRow({ player, isMotm, shirt }: { player: MatchPlayerStat; isMotm?: boolean; shirt?: number; key?: React.Key }) {
   const r = player.rating ?? 0;
   const rated = r > 0;
-  const col = r >= 8 ? 'var(--pos)' : r >= 7.3 ? 'var(--accent)' : 'var(--warn)';
+  const col = r >= 8 ? 'var(--pos)' : r >= 7.3 ? 'var(--accent-strong, var(--accent))' : 'var(--warn)';
   const contribs = [player.goals > 0 && `${player.goals}G`, player.assists > 0 && `${player.assists}A`]
     .filter(Boolean)
     .join(' · ');
@@ -1410,7 +1410,7 @@ function VenueSegmented({ venue, onChange }: { venue: Venue; onChange: (v: Venue
             onClick={() => onChange(v)}
             aria-pressed={active}
             className="fmx-press rounded-lg text-sm font-bold transition-colors"
-            style={active ? { background: 'var(--accent)', color: 'var(--on-accent)' } : { background: 'transparent', color: 'var(--ink-3)' }}
+            style={active ? { background: 'var(--accent-strong, var(--accent))', color: 'var(--on-accent)' } : { background: 'transparent', color: 'var(--ink-3)' }}
           >
             {VENUE_LABEL[v]}
           </button>
@@ -1443,7 +1443,7 @@ function ScoreStepper({ label, value, onChange }: { label: string; value: string
           aria-label={`Increase ${label}`}
           onClick={() => set(n + 1)}
           className="fmx-press grid place-items-center"
-          style={{ width: 36, height: 36, borderRadius: 9, border: 'none', background: 'var(--accent-soft)', color: 'var(--accent)', fontSize: 20, fontWeight: 700 }}
+          style={{ width: 36, height: 36, borderRadius: 9, border: 'none', background: 'var(--accent-soft)', color: 'var(--accent-strong, var(--accent))', fontSize: 20, fontWeight: 700 }}
         >
           +
         </button>

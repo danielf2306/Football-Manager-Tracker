@@ -105,7 +105,7 @@ function DrillModal({ spec, onClose }: { spec: DrillSpec; onClose: () => void })
                     <div className="stdrill-row-label">{r.label}</div>
                     {r.sub != null && <div className="stdrill-row-sub">{r.sub}</div>}
                     <div className="stdrill-row-bar">
-                      <i style={{ width: `${Math.max(2, Math.min(100, r.bar * 100))}%`, background: r.tone ?? 'var(--accent)' }} />
+                      <i style={{ width: `${Math.max(2, Math.min(100, r.bar * 100))}%`, background: r.tone ?? 'var(--accent-strong, var(--accent))' }} />
                     </div>
                   </div>
                   <div className="stdrill-row-val fmx-num" style={r.tone ? { color: r.tone } : undefined}>

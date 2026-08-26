@@ -442,7 +442,7 @@ export function VerdictHero({
   pills: React.ReactNode;
   color?: string;
 }) {
-  const ringColor = color ?? (winPct >= 55 ? 'var(--pos)' : winPct >= 35 ? 'var(--accent)' : 'var(--neg)');
+  const ringColor = color ?? (winPct >= 55 ? 'var(--pos)' : winPct >= 35 ? 'var(--accent-strong, var(--accent))' : 'var(--neg)');
   return (
     <section className="sc verdict card fmx-glass rounded-2xl border border-[color:var(--line-soft)]">
       <Ring pct={winPct} big={`${winPct}%`} sub="WIN RATE" color={ringColor} size={84} />

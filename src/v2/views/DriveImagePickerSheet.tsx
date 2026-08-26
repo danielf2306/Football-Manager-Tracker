@@ -207,7 +207,7 @@ export function DriveImagePickerSheet({
                   type="button"
                   className="thumb"
                   onClick={() => toggle(file.id)}
-                  style={isSel ? { borderColor: 'var(--accent)', boxShadow: 'inset 0 0 0 2px var(--accent)' } : undefined}
+                  style={isSel ? { borderColor: 'var(--accent-strong, var(--accent))', boxShadow: 'inset 0 0 0 2px var(--accent)' } : undefined}
                 >
                   {file.thumbnailLink ? (
                     <img src={file.thumbnailLink} alt={file.name} loading="lazy" referrerPolicy="no-referrer" />
@@ -215,7 +215,7 @@ export function DriveImagePickerSheet({
                     <div style={{ width: '100%', height: '100%', display: 'grid', placeItems: 'center', background: 'var(--field)', fontSize: 10, color: 'var(--ink-3)', padding: 4, textAlign: 'center' }}>{file.name}</div>
                   )}
                   {isSel && (
-                    <span style={{ position: 'absolute', top: 5, right: 5, width: 20, height: 20, borderRadius: '50%', background: 'var(--accent)', color: '#fff', display: 'grid', placeItems: 'center', fontSize: 10, fontWeight: 800 }}>✓</span>
+                    <span style={{ position: 'absolute', top: 5, right: 5, width: 20, height: 20, borderRadius: '50%', background: 'var(--accent-strong, var(--accent))', color: '#fff', display: 'grid', placeItems: 'center', fontSize: 10, fontWeight: 800 }}>✓</span>
                   )}
                 </button>
               );
