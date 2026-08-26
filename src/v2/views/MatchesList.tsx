@@ -281,7 +281,7 @@ function CompChip({
 }) {
   // Active chip carries the competition's own colour (V9 parity); "All" keeps
   // the club accent.
-  const activeBg = comp === 'All' ? 'var(--accent)' : competitionAccent(comp);
+  const activeBg = comp === 'All' ? 'var(--accent-strong, var(--accent))' : competitionAccent(comp);
   return (
     <button
       type="button"
@@ -386,7 +386,7 @@ function ResultRow({
       className="fmx-arow fmx-press relative w-full text-left rounded-2xl border flex items-center gap-3 overflow-hidden"
       style={{
         background: checked ? 'var(--accent-soft)' : 'var(--surface)',
-        borderColor: checked ? 'var(--accent)' : 'var(--line-soft)',
+        borderColor: checked ? 'var(--accent-strong, var(--accent))' : 'var(--line-soft)',
         padding: '12px 14px',
         // Cap the cascade so long seasons still settle promptly.
         ['--i' as never]: Math.min(index, 16),
@@ -407,7 +407,7 @@ function ResultRow({
             width: 20,
             height: 20,
             borderRadius: '50%',
-            background: 'var(--accent)',
+            background: 'var(--accent-strong, var(--accent))',
             color: 'var(--on-accent)',
             fontSize: 11,
             fontWeight: 800,

@@ -209,7 +209,7 @@ export const SquadList = React.memo(function SquadList({
           <div className="flex flex-col md:flex-row md:items-center gap-2.5">
             <div className="flex items-center gap-2 overflow-x-auto -mx-4 px-4 md:mx-0 md:px-0 md:flex-1" style={{ scrollbarWidth: 'none' }}>
               {LINE_FILTERS.map((r) => (
-                <RoleChip key={r} active={r === role} color={r === 'All' ? 'var(--accent)' : LINE[r].c} onClick={() => setRole(r)}>
+                <RoleChip key={r} active={r === role} color={r === 'All' ? 'var(--accent-strong, var(--accent))' : LINE[r].c} onClick={() => setRole(r)}>
                   {r}
                 </RoleChip>
               ))}

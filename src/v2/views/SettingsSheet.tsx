@@ -176,7 +176,7 @@ export function SettingsSheet({
             onChange={(e) => setPref('cardOp', 100 - Number(e.target.value))}
             aria-label="Card transparency"
             className="w-full"
-            style={{ accentColor: 'var(--accent)' }}
+            style={{ accentColor: 'var(--accent-strong, var(--accent))' }}
           />
           <p className="text-[10px] text-[color:var(--ink-3)] mt-1.5">
             How see-through every card is — glass blurs whatever's behind it.

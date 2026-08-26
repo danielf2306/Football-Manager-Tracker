@@ -15,7 +15,7 @@
 /* header accent bar — used inside the Sheet `header` slot */
 .bc-head { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; border-left: 3px solid var(--accent); padding-left: 11px; }
 .bc-title { font-family: var(--font-exp); font-size: 17px; font-weight: 800; letter-spacing: -.01em; color: var(--ink); }
-.bc-desc { font-size: 10px; color: var(--accent); text-transform: uppercase; letter-spacing: .12em; font-weight: 700; margin-top: 3px; }
+.bc-desc { font-size: 10px; color: var(--accent); color: var(--accent-strong); text-transform: uppercase; letter-spacing: .12em; font-weight: 700; margin-top: 3px; }
 .bc-x { width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; color: var(--ink-3); background: var(--surface-2); font-size: 13px; flex: none; border: none; cursor: pointer; }
 
 /* panel */
@@ -23,7 +23,7 @@
 .bcast .panel > .ph { display: flex; align-items: center; gap: 9px; padding: 10px 13px; border-bottom: 1px solid var(--line); border-top: 2px solid var(--accent); }
 .bcast .panel.gold > .ph { border-top-color: var(--gold); }
 .bcast .panel.danger > .ph { border-top-color: var(--neg); }
-.bcast .pn { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 5px; background: var(--accent-soft); color: var(--accent); font-family: var(--font-exp); font-size: 11px; font-weight: 800; flex: none; }
+.bcast .pn { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 5px; background: var(--accent-soft); color: var(--accent); color: var(--accent-strong); font-family: var(--font-exp); font-size: 11px; font-weight: 800; flex: none; }
 .bcast .panel.gold .pn { background: var(--gold-soft); color: var(--gold); }
 .bcast .panel.danger .pn { background: var(--neg-soft); color: var(--neg); }
 .bcast .pt { font-family: var(--font-exp); font-size: 11px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: var(--ink-2); }
@@ -117,7 +117,7 @@
 /* chips (positions) */
 .bcast .chips { display: flex; flex-wrap: wrap; gap: 5px; }
 .bcast .chip { padding: 6px 10px; border-radius: 5px; font-family: var(--font-exp); font-size: 10.5px; font-weight: 800; letter-spacing: .04em; background: var(--field); border: 1px solid var(--line); color: var(--ink-3); cursor: pointer; }
-.bcast .chip.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.bcast .chip.on { background: var(--accent); border-color: var(--accent); color: var(--accent-strong); color: #fff; }
 .bcast .chip.gold.on { background: var(--gold); border-color: var(--gold); color: #0a0e14; }
 
 /* toggle rows (the Toggle primitive sits on the right) */
@@ -145,14 +145,14 @@
 .bcast .split-it:first-child { border-top: none; }
 .bcast .split-it.on { background: var(--accent-soft); }
 .bcast .split-box { width: 17px; height: 17px; border-radius: 4px; border: 1px solid var(--line); display: grid; place-items: center; font-size: 10px; color: transparent; flex: none; }
-.bcast .split-it.on .split-box { background: var(--accent); border-color: var(--accent); color: #fff; }
+.bcast .split-it.on .split-box { background: var(--accent); border-color: var(--accent); color: var(--accent-strong); color: #fff; }
 .bcast .split-op { font-size: 11.5px; color: var(--ink); }
 .bcast .split-meta { font-size: 9.5px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
 
 /* player identity row */
 .bcast .pid { display: flex; align-items: center; gap: 12px; }
 .bcast .pid .pn2 { font-family: var(--font-exp); font-size: 18px; font-weight: 800; }
-.bcast .pid .pm { font-size: 10px; color: var(--accent); text-transform: uppercase; letter-spacing: .1em; font-weight: 700; margin-top: 3px; }
+.bcast .pid .pm { font-size: 10px; color: var(--accent); color: var(--accent-strong); text-transform: uppercase; letter-spacing: .1em; font-weight: 700; margin-top: 3px; }
 
 /* sticky footer actions inside the Sheet footer slot */
 .bc-foot { display: flex; gap: 10px; }

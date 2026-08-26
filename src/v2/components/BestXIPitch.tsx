@@ -147,7 +147,7 @@ function FormationChips({ form, setForm }: { form: string; setForm: (f: string) 
                 fontSize: 12,
                 letterSpacing: '0.02em',
                 border: '1px solid ' + (on ? 'transparent' : 'var(--line)'),
-                background: on ? 'var(--accent)' : 'var(--surface-2)',
+                background: on ? 'var(--accent-strong, var(--accent))' : 'var(--surface-2)',
                 color: on ? 'var(--on-accent)' : 'var(--ink-2)',
               }}
             >
@@ -184,7 +184,7 @@ function FormationChips({ form, setForm }: { form: string; setForm: (f: string) 
           type="button"
           onClick={apply}
           className="fmx-press shrink-0"
-          style={{ height: 34, padding: '0 16px', borderRadius: 10, border: 'none', background: 'var(--accent)', color: 'var(--on-accent)', fontFamily: 'inherit', fontWeight: 700, fontSize: 13, cursor: 'pointer' }}
+          style={{ height: 34, padding: '0 16px', borderRadius: 10, border: 'none', background: 'var(--accent-strong, var(--accent))', color: 'var(--on-accent)', fontFamily: 'inherit', fontWeight: 700, fontSize: 13, cursor: 'pointer' }}
         >
           Set
         </button>

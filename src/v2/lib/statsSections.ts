@@ -220,7 +220,7 @@ export function summaryStandouts(matches: SMatch[], players: SPlayer[]): Standou
   }
   const cs = cleanSheets(matches);
   if (matches.length > 0) {
-    out.push({ cat: 'Playing Style', to: 'playingStyleCat', tint: 'var(--accent)', big: String(cs), sub: `Clean sheets in ${matches.length}` });
+    out.push({ cat: 'Playing Style', to: 'playingStyleCat', tint: 'var(--accent-strong, var(--accent))', big: String(cs), sub: `Clean sheets in ${matches.length}` });
   }
   return out;
 }
