@@ -266,7 +266,16 @@ function SideNavItem({
         'fmx-press flex items-center gap-3 w-full text-left px-3 py-2.5 rounded-xl text-[14.5px] font-semibold transition-colors ' +
         (active ? '' : 'hover:bg-[color:var(--surface-2)]')
       }
-      style={active ? { background: 'var(--accent-soft)', color: 'var(--team)' } : { color: 'var(--ink-2)' }}
+      style={
+        active
+          ? {
+              background: 'var(--accent-soft)',
+              // --accent-strong lifts dark, low-saturation brands so the
+              // active nav item stays legible on the soft-tint background.
+              color: 'var(--accent-strong, var(--team))',
+            }
+          : { color: 'var(--ink-2)' }
+      }
     >
       <span className="w-5 text-center text-base leading-none">{icon}</span>
       <span className="truncate">{label}</span>
@@ -290,7 +299,7 @@ function BottomNavButton({
       type="button"
       onClick={onClick}
       className={'fmx-tab relative flex flex-col items-center gap-1 py-2.5 ' + (active ? 'is-active' : '')}
-      style={{ color: active ? 'var(--accent)' : 'var(--ink-4)' }}
+      style={{ color: active ? 'var(--accent-strong, var(--accent))' : 'var(--ink-4)' }}
     >
       <span className="fmx-tab-ico text-base leading-none">{tab.emoji}</span>
       <span className="text-[10px] font-semibold">{tab.label}</span>
