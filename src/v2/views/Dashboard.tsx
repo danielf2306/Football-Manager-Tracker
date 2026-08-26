@@ -379,8 +379,23 @@ function sortMatchesByDateDesc(matches: Match[]): Match[] {
 
 /* ─── Last match — broadcast scoreboard ───────────────────────────────── */
 
+/**
+ * Broadcast-style 3-char club abbreviation for the crest tile.
+ * - Single-word names → first 3 chars ("Juventus" → "JUV", "Napoli" → "NAP")
+ * - Multi-word names with 3+ initials → those initials, capped at 3
+ *   ("Paris Saint Germain" → "PSG", "New York City" → "NYC")
+ * - Multi-word names with only 1–2 initials → first 3 chars of the name
+ *   with spaces stripped ("Real Madrid" → "REA", "Manchester United" →
+ *   "MAN", "AC Milan" → "ACM", "Bayern Munich" → "BAY")
+ */
 function clubInitials(name: string): string {
-  return name.trim().split(/\s+/).filter(Boolean).map((w) => w[0]).slice(0, 3).join('').toUpperCase();
+  const trimmed = name.trim();
+  if (!trimmed) return '';
+  const words = trimmed.split(/\s+/).filter(Boolean);
+  if (words.length === 1) return words[0].slice(0, 3).toUpperCase();
+  const initials = words.map((w) => w[0]).join('').toUpperCase();
+  if (initials.length >= 3) return initials.slice(0, 3);
+  return trimmed.replace(/\s+/g, '').slice(0, 3).toUpperCase();
 }
 function firstWord(name: string): string {
   return name.trim().split(/\s+/)[0] ?? name;
