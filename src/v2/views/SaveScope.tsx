@@ -222,7 +222,7 @@ export function SaveScope({
   }, [activeSeasonId, activeSave.id, seasons]);
 
   const activeSeason = seasons?.find((s) => s.id === activeSeasonId) ?? null;
-  const statsUrl = activeSeasonId ? `/api/seasons/${activeSeasonId}/stats` : null;
+  const statsUrl = activeSeasonId != null ? `/api/seasons/${activeSeasonId}/stats` : null;
   // Persist /stats — this is the big payload that dominates Dashboard load
   // time. With stale-while-revalidate, refreshing the page paints the
   // previous session's data instantly while we revalidate in the
@@ -239,7 +239,7 @@ export function SaveScope({
   // League table snapshots — hoisted out of Dashboard so the fetch starts in
   // parallel with the stats and HoF calls instead of waiting for Dashboard
   // to mount.
-  const leagueUrl = activeSeasonId
+  const leagueUrl = activeSeasonId != null
     ? `/api/seasons/${activeSeasonId}/league-tables`
     : null;
   const { data: leagueTables, refetch: refetchLeagueTables } = useFetch<{
