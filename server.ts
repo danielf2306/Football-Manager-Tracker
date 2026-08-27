@@ -5648,9 +5648,14 @@ app.put('/api/matches/:matchId/players/:playerId', async (req, res) => {
           matchId)) as any)?.cnt) || 0;
         const toClaim = Math.min(nullAvailable, needed);
         if (toClaim > 0) {
-          await tx.run(
-            `UPDATE match_goals SET player_id = ? WHERE id IN (SELECT id FROM match_goals WHERE match_id = ? AND player_id IS NULL AND is_own_goal = 0 ORDER BY id ASC LIMIT ${Number(toClaim)})`,
-            playerId, matchId);
+          const rowsToClaim = await tx.all(
+            'SELECT id FROM match_goals WHERE match_id = ? AND player_id IS NULL AND is_own_goal = 0 ORDER BY id ASC',
+            matchId) as any[];
+          const claimIds = rowsToClaim.slice(0, toClaim).map((r: any) => r.id);
+          if (claimIds.length > 0) {
+            const ph = claimIds.map(() => '?').join(',');
+            await tx.run(`UPDATE match_goals SET player_id = ? WHERE id IN (${ph})`, playerId, ...claimIds);
+          }
         }
         for (let i = existing + toClaim; i < newGoalCount; i++) {
           await tx.run(
@@ -5659,9 +5664,14 @@ app.put('/api/matches/:matchId/players/:playerId', async (req, res) => {
         }
       } else if (newGoalCount < existing) {
         const toRemove = Number(existing - newGoalCount);
-        await tx.run(
-          `DELETE FROM match_goals WHERE id IN (SELECT id FROM match_goals WHERE match_id = ? AND player_id = ? AND is_own_goal = 0 ORDER BY id DESC LIMIT ${toRemove})`,
-          matchId, playerId);
+        const rowsToRemove = await tx.all(
+          'SELECT id FROM match_goals WHERE match_id = ? AND player_id = ? AND is_own_goal = 0 ORDER BY id DESC',
+          matchId, playerId) as any[];
+        const removeIds = rowsToRemove.slice(0, toRemove).map((r: any) => r.id);
+        if (removeIds.length > 0) {
+          const ph = removeIds.map(() => '?').join(',');
+          await tx.run(`DELETE FROM match_goals WHERE id IN (${ph})`, ...removeIds);
+        }
       }
     });
     res.json({ success: true });
@@ -8405,7 +8415,7 @@ app.get('/api/teams/:teamName/opponents/:opponent', async (req, res) => {
 
   try {
     const seasonIds = saveId
-      ? await db.all('SELECT s.id, s.name FROM seasons s JOIN tenures t ON s.tenure_id = t.id WHERE s.team_name = ? AND t.save_id = ?', teamName, saveId) as any[]
+      ? await db.all('SELECT s.id, s.name FROM seasons s JOIN tenures t ON s.tenure_id = t.id WHERE t.team_name = ? AND t.save_id = ?', teamName, saveId) as any[]
       : await db.all('SELECT id, name FROM seasons WHERE team_name = ?', teamName) as any[];
     if (seasonIds.length === 0) return res.json({ matches: [], record: { wins: 0, draws: 0, losses: 0, goalsFor: 0, goalsAgainst: 0 } });
 
@@ -8456,9 +8466,12 @@ app.get('/api/teams/:teamName/opponents/:opponent', async (req, res) => {
 app.get('/api/teams/:teamName/overview', async (req, res) => {
   const teamName = req.params.teamName;
   const competitionFilter = req.query.competition as string | undefined;
+  const saveId = req.query.saveId ? Number(req.query.saveId) : null;
 
   try {
-    const seasons = await db.all('SELECT * FROM seasons WHERE team_name = ? ORDER BY created_at ASC', teamName) as any[];
+    const seasons = saveId
+      ? await db.all('SELECT s.* FROM seasons s JOIN tenures t ON s.tenure_id = t.id WHERE t.team_name = ? AND t.save_id = ? ORDER BY s.created_at ASC', teamName, saveId) as any[]
+      : await db.all('SELECT * FROM seasons WHERE team_name = ? ORDER BY created_at ASC', teamName) as any[];
     if (seasons.length === 0) return res.status(404).json({ error: 'No seasons found for this team' });
 
     const seasonIds = seasons.map((s: any) => s.id);
@@ -8965,8 +8978,11 @@ app.get('/api/teams/:teamName/overview', async (req, res) => {
 // Rival Team Tracker - Cross-season rival analysis
 app.get('/api/teams/:teamName/rivals', async (req, res) => {
   const teamName = req.params.teamName;
+  const saveId = req.query.saveId ? Number(req.query.saveId) : null;
   try {
-    const seasons = await db.all('SELECT id FROM seasons WHERE team_name = ?', teamName) as any[];
+    const seasons = saveId
+      ? await db.all('SELECT s.id FROM seasons s JOIN tenures t ON s.tenure_id = t.id WHERE t.team_name = ? AND t.save_id = ?', teamName, saveId) as any[]
+      : await db.all('SELECT id FROM seasons WHERE team_name = ?', teamName) as any[];
     if (seasons.length === 0) return res.json({ rivals: [] });
 
     const seasonIds = seasons.map((s: any) => s.id);
