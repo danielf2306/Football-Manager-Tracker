@@ -3627,6 +3627,7 @@ app.post('/api/player-merge', async (req, res) => {
       }
       await tx.run('UPDATE match_goals SET player_id = ? WHERE player_id = ?', target.id, source.id);
       await tx.run('UPDATE match_goals SET assist_player_id = ? WHERE assist_player_id = ?', target.id, source.id);
+      await tx.run('UPDATE match_goals SET assist_player_id = NULL WHERE player_id = assist_player_id');
       // Move player_transfers
       await tx.run('UPDATE player_transfers SET player_id = ? WHERE player_id = ?', target.id, source.id);
       // Delete source player

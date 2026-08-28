@@ -245,8 +245,8 @@
 
 .fmsaves .dropzone { border: 1.5px dashed var(--line); border-radius: 16px; padding: 18px 16px; text-align: center;
   background: color-mix(in srgb, var(--surface) 40%, transparent); color: var(--ink-3); display: flex; align-items: center; justify-content: center; gap: 11px; cursor: pointer; transition: border-color .15s, background .15s; }
-.fmsaves .dropzone.drag { border-color: var(--accent); color: var(--accent-strong); background: var(--accent-soft); }
-.fmsaves .dropzone .ic { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); color: var(--accent-strong); flex: none; }
+.fmsaves .dropzone.drag { border-color: var(--accent); color: var(--accent-strong, var(--accent)); background: var(--accent-soft); }
+.fmsaves .dropzone .ic { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent-strong, var(--accent)); flex: none; }
 .fmsaves .dropzone .t { font-weight: 700; font-size: 13px; color: var(--ink-2); text-align: left; }
 .fmsaves .dropzone .s { font-size: 10.5px; }
 

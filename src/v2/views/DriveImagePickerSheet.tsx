@@ -207,7 +207,7 @@ export function DriveImagePickerSheet({
                   type="button"
                   className="thumb"
                   onClick={() => toggle(file.id)}
-                  style={isSel ? { borderColor: 'var(--accent-strong, var(--accent))', boxShadow: 'inset 0 0 0 2px var(--accent)' } : undefined}
+                  style={isSel ? { borderColor: 'var(--accent-strong, var(--accent))', boxShadow: 'inset 0 0 0 2px var(--accent-strong, var(--accent))' } : undefined}
                 >
                   {file.thumbnailLink ? (
                     <img src={file.thumbnailLink} alt={file.name} loading="lazy" referrerPolicy="no-referrer" />

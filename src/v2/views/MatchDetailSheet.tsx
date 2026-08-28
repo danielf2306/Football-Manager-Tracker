@@ -603,9 +603,9 @@ function EditMatchForm({
   React.useEffect(() => {
     let cancelled = false;
     fetch('/api/stadiums')
-      .then((r) => r.json())
-      .then((rows: Array<{ name: string }>) => {
-        if (!cancelled) setStadiumOptions(rows.map((r) => r.name).filter(Boolean));
+      .then((r) => r.ok ? r.json() : [])
+      .then((rows) => {
+        if (!cancelled && Array.isArray(rows)) setStadiumOptions(rows.map((r: any) => r.name).filter(Boolean));
       })
       .catch(() => {});
     return () => {
