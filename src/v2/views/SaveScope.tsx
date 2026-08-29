@@ -4,6 +4,7 @@ import { MissingDataBadge } from '../components/MissingDataBadge';
 import { MatchCountAnomalyBadge } from '../components/MatchCountAnomalyBadge';
 import { useFetch } from '../hooks/useFetch';
 import { clearCollapseState } from '../hooks/useCollapseGroup';
+import { PlayerNavProvider } from '../hooks/PlayerNav';
 import type { Save } from '../types/api';
 import { HomeView } from './HomeView';
 import type { LeagueSnapshot, LeagueEntry } from './LeagueTableSection';
@@ -441,7 +442,7 @@ export function SaveScope({
   };
 
   return (
-    <>
+    <PlayerNavProvider openPlayer={handleSelectPlayerByName}>
       <NavShell
         saveTitle={activeSave.team_name ?? activeSave.name}
         seasonName={activeSeason?.name ?? null}
@@ -789,7 +790,7 @@ export function SaveScope({
           }
         }}
       />
-    </>
+    </PlayerNavProvider>
   );
 }
 

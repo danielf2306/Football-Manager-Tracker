@@ -43,6 +43,12 @@
 .fmstats .rank-sub { font-size: 10.5px; color: var(--ink-3); margin-top: 3px; }
 .fmstats button.rank-row { border: 0; background: transparent; font: inherit; color: inherit; width: 100%; text-align: left; cursor: pointer; padding: 4px 6px; margin: -4px -6px; border-radius: 10px; }
 .fmstats button.rank-row:hover { background: var(--surface-2); }
+/* Delegated player-profile taps — a data-player-open attribute makes a
+   rank-row (or any block) behave like the button variant without needing
+   to restructure the JSX. Statistics's PlayerClickDelegator listens for
+   the click and routes it to the profile sheet. */
+.fmstats [data-player-open] { cursor: pointer; border-radius: 10px; padding: 4px 6px; margin: -4px -6px; transition: background .12s; }
+.fmstats [data-player-open]:hover { background: var(--surface-2); }
 
 /* ── W-D-L bar ── */
 .fmstats .wdlbar { display: flex; gap: 2px; border-radius: 6px; overflow: hidden; }
