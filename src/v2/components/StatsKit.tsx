@@ -95,21 +95,29 @@ export function HBars({ rows, lw = 46 }: { rows: HBarRow[]; lw?: number }) {
   );
 }
 
-export type RankRow = { name: React.ReactNode; value: number; sub?: React.ReactNode };
+export type RankRow = {
+  name: React.ReactNode;
+  value: number;
+  sub?: React.ReactNode;
+  /** Per-row tap handler — makes just this row a button. Wins over onRowClick. */
+  onClick?: () => void;
+};
 
-/** Ranked list with bar fills. A row becomes tappable when `onRowClick` is set. */
+/** Ranked list with bar fills. A row becomes tappable when either
+ *  `row.onClick` (per-row) or `onRowClick(index)` (list-wide) is set. */
 export function RankBars({ rows, unit = '', color = 'var(--accent-strong, var(--accent))', max, onRowClick }: { rows: RankRow[]; unit?: string; color?: string; max?: number; onRowClick?: (index: number) => void }) {
   const mx = max || Math.max(...rows.map((r) => r.value), 1);
   return (
     <div className="rank">
       {rows.map((r, i) => {
-        const Tag: any = onRowClick ? 'button' : 'div';
+        const tap = r.onClick ?? (onRowClick ? () => onRowClick(i) : undefined);
+        const Tag: any = tap ? 'button' : 'div';
         return (
           <Tag
-            className={'rank-row' + (onRowClick ? ' rank-tap fmx-press' : '')}
+            className={'rank-row' + (tap ? ' rank-tap fmx-press' : '')}
             key={i}
-            type={onRowClick ? 'button' : undefined}
-            onClick={onRowClick ? () => onRowClick(i) : undefined}
+            type={tap ? 'button' : undefined}
+            onClick={tap}
           >
             <span className="rank-rk">{i + 1}</span>
             <div className="rank-mid">

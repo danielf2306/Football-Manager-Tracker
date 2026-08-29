@@ -3,6 +3,7 @@ import { KpiTile } from '@/src/components/ui/KpiTile';
 import { LabelTiny } from '@/src/components/ui/LabelTiny';
 import { EmptyState } from '@/src/components/ui/EmptyState';
 import { usePreferences } from '../hooks/PreferencesProvider';
+import { useOpenPlayer } from '../hooks/PlayerNav';
 import { PlayingStyleCard } from '../components/PlayingStyleCard';
 import { clubAccent } from '../lib/clubColor';
 import {
@@ -654,20 +655,52 @@ export function Statistics({
   const totalCount = cats.reduce((s, c) => s + c.count, 0);
 
   return (
-    <StatDrillProvider>
-      <StatsShell
-        title="Statistics"
-        storageKey={STATS_VIEW_KEY}
-        cats={cats}
-        categoryNodes={categoryNodes}
-        reskinned={RESKINNED_CATEGORIES as Set<string>}
-        browseLabel={`Browse all ${totalCount} stats`}
-        previewFor={(id) => previewFor(id as StatCategoryId, matches ?? [], players ?? [], teamStats)}
-        renderSummary={(open) => (
-          <SeasonSummaryTop teamStats={teamStats} matches={matches ?? []} players={players ?? []} totalCount={totalCount} onOpen={open} leagueSnapshots={leagueSnapshots ?? null} teamName={teamName ?? null} />
-        )}
-      />
-    </StatDrillProvider>
+    <PlayerClickDelegator>
+      <StatDrillProvider>
+        <StatsShell
+          title="Statistics"
+          storageKey={STATS_VIEW_KEY}
+          cats={cats}
+          categoryNodes={categoryNodes}
+          reskinned={RESKINNED_CATEGORIES as Set<string>}
+          browseLabel={`Browse all ${totalCount} stats`}
+          previewFor={(id) => previewFor(id as StatCategoryId, matches ?? [], players ?? [], teamStats)}
+          renderSummary={(open) => (
+            <SeasonSummaryTop teamStats={teamStats} matches={matches ?? []} players={players ?? []} totalCount={totalCount} onOpen={open} leagueSnapshots={leagueSnapshots ?? null} teamName={teamName ?? null} />
+          )}
+        />
+      </StatDrillProvider>
+    </PlayerClickDelegator>
+  );
+}
+
+/* Delegated click handler — any descendant with a data-player-open="Name"
+   attribute opens the player profile via context, without every rank-row
+   needing its own useOpenPlayer/button restructuring. Skips clicks that
+   already targeted a button or link so nested taps still work. */
+function PlayerClickDelegator({ children }: { children: React.ReactNode }) {
+  const openPlayer = useOpenPlayer();
+  const handle = React.useCallback(
+    (e: React.MouseEvent) => {
+      if (!openPlayer) return;
+      const target = e.target as HTMLElement | null;
+      if (!target) return;
+      // Don't hijack clicks that landed on an interactive descendant.
+      if (target.closest('button, a, input, select, textarea, [role="button"]')) return;
+      const host = target.closest('[data-player-open]') as HTMLElement | null;
+      if (!host) return;
+      const name = host.getAttribute('data-player-open');
+      if (name) {
+        e.preventDefault();
+        openPlayer(name);
+      }
+    },
+    [openPlayer],
+  );
+  return (
+    <div onClick={handle} className="contents">
+      {children}
+    </div>
   );
 }
 
@@ -936,6 +969,7 @@ function RatingsHistogramSection({ matches }: { matches: RichMatch[] }) {
 }
 
 function HotPlayersSection({ matches }: { matches: RichMatch[] }) {
+  const openPlayer = useOpenPlayer();
   const last5 = [...matches]
     .sort((a, b) => new Date(b.match_date ?? '0000-01-01').getTime() - new Date(a.match_date ?? '0000-01-01').getTime())
     .slice(0, 5);
@@ -963,8 +997,11 @@ function HotPlayersSection({ matches }: { matches: RichMatch[] }) {
   return (
     <SectionCard title="Hot players" meta="last 5">
       <div className="rank">
-        {rows.map((p, i) => (
-          <div className="rank-row" key={p.name}>
+        {rows.map((p, i) => {
+          const tap = openPlayer ? () => openPlayer(p.name) : undefined;
+          const Tag: any = tap ? 'button' : 'div';
+          return (
+          <Tag className={'rank-row' + (tap ? ' rank-tap fmx-press' : '')} key={p.name} type={tap ? 'button' : undefined} onClick={tap}>
             <span className="rank-rk">{i + 1}</span>
             <div className="rank-mid">
               <div className="rank-top">
@@ -976,8 +1013,9 @@ function HotPlayersSection({ matches }: { matches: RichMatch[] }) {
               </div>
               <div className="rank-sub">{p.goals}G · {p.assists}A</div>
             </div>
-          </div>
-        ))}
+          </Tag>
+          );
+        })}
       </div>
     </SectionCard>
   );
@@ -1019,7 +1057,7 @@ function PowerRankingsSection({ matches }: { matches: RichMatch[] }) {
         {rows.map((p, i) => {
           const delta = p.recentAvg - p.seasonAvg;
           return (
-            <div className="rank-row" key={p.name} style={{ alignItems: 'center' }}>
+            <div className="rank-row" key={p.name} data-player-open={p.name} style={{ alignItems: 'center' }}>
               <span className="rank-rk">{i + 1}</span>
               <div className="rank-mid">
                 <div className="rank-top">
@@ -2119,7 +2157,7 @@ function MultiGoalGamesSection({ matches }: { matches: RichMatch[] }) {
     <SectionCard title="Multi-goal games" meta="braces & hats">
       <div className="rank">
         {rows.map((r, i) => (
-          <div className="rank-row" key={r.name} style={{ alignItems: 'center' }}>
+          <div className="rank-row" key={r.name} data-player-open={r.name} style={{ alignItems: 'center' }}>
             <span className="rank-rk">{i + 1}</span>
             <div className="rank-mid">
               <div className="rank-top">
@@ -2140,6 +2178,7 @@ function MultiGoalGamesSection({ matches }: { matches: RichMatch[] }) {
 /* ─── Decisiveness: goal involvements per appearance (new) ────────────── */
 
 function DecisivenessSection({ players }: { players: PlayerForPosition[] }) {
+  const openPlayer = useOpenPlayer();
   const rows = players
     .map((p) => {
       const apps = p.matches_played ?? 0;
@@ -2155,7 +2194,12 @@ function DecisivenessSection({ players }: { players: PlayerForPosition[] }) {
     <SectionCard title="Decisiveness" meta="G+A / app">
       <RankBars
         max={+max.toFixed(2)}
-        rows={rows.map((p) => ({ name: p.name, value: +p.per.toFixed(2), sub: `${p.ga} in ${p.apps}` }))}
+        rows={rows.map((p) => ({
+          name: p.name,
+          value: +p.per.toFixed(2),
+          sub: `${p.ga} in ${p.apps}`,
+          onClick: openPlayer ? () => openPlayer(p.name) : undefined,
+        }))}
       />
     </SectionCard>
   );
@@ -2188,7 +2232,7 @@ function RatingConsistencySection({ matches }: { matches: RichMatch[] }) {
     <SectionCard title="Rating consistency" meta="lowest volatility">
       <div className="rank">
         {rows.slice(0, 5).map((r, i) => (
-          <div className="rank-row" key={r.name} style={{ alignItems: 'center' }}>
+          <div className="rank-row" key={r.name} data-player-open={r.name} style={{ alignItems: 'center' }}>
             <span className="rank-rk">{i + 1}</span>
             <div className="rank-mid">
               <div className="rank-top">
@@ -2207,6 +2251,7 @@ function RatingConsistencySection({ matches }: { matches: RichMatch[] }) {
 /* ─── Penalty specialists (new) ───────────────────────────────────────── */
 
 function PenaltySpecialistsSection({ matches }: { matches: PartnershipMatch[] }) {
+  const openPlayer = useOpenPlayer();
   const map = new Map<string, number>();
   for (const m of matches) {
     for (const g of m.goal_events ?? []) {
@@ -2219,7 +2264,7 @@ function PenaltySpecialistsSection({ matches }: { matches: PartnershipMatch[] })
   if (rows.length === 0) return null;
   return (
     <SectionCard title="Penalty specialists" meta="spot-kicks">
-      <RankBars color="var(--gold)" rows={rows.map((r) => ({ name: r.name, value: r.pens }))} />
+      <RankBars color="var(--gold)" rows={rows.map((r) => ({ name: r.name, value: r.pens, onClick: openPlayer ? () => openPlayer(r.name) : undefined }))} />
     </SectionCard>
   );
 }
@@ -2247,7 +2292,7 @@ function DisciplineTableSection({ matches }: { matches: RichMatch[] }) {
     <SectionCard title="Discipline" meta="cards" span>
       <div className="rank">
         {rows.map((p) => (
-          <div className="rank-row" key={p.name} style={{ alignItems: 'center' }}>
+          <div className="rank-row" key={p.name} data-player-open={p.name} style={{ alignItems: 'center' }}>
             <Crest name={p.name} size={28} />
             <div className="rank-mid" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <span className="rank-name">{p.name}</span>
@@ -2296,7 +2341,7 @@ function YouthImpactSection({ players, refDate }: { players: PlayerForPosition[]
     <SectionCard title="Academy & youth" meta="graduates">
       <div className="rank">
         {academy.slice(0, 6).map((p) => (
-          <div className="rank-row" key={p.name} style={{ alignItems: 'center' }}>
+          <div className="rank-row" key={p.name} data-player-open={p.name} style={{ alignItems: 'center' }}>
             <Crest name={p.name} size={30} />
             <div className="rank-mid">
               <div className="rank-top">
@@ -2736,6 +2781,7 @@ function SquadUsageSection({ players }: { players: PlayerForPosition[] }) {
 }
 
 function LineupCoreSection({ players }: { players: PlayerForPosition[] }) {
+  const openPlayer = useOpenPlayer();
   const rows = [...players]
     .map((p) => ({ name: p.name, pos: p.position, apps: p.matches_played ?? 0, rating: p.avg_rating ?? null }))
     .filter((p) => p.apps > 0)
@@ -2750,6 +2796,7 @@ function LineupCoreSection({ players }: { players: PlayerForPosition[] }) {
           name: p.name,
           value: p.apps,
           sub: `${p.pos ?? ''}${p.rating != null ? `${p.pos ? ' · ' : ''}${p.rating.toFixed(2)} avg` : ''}`,
+          onClick: openPlayer ? () => openPlayer(p.name) : undefined,
         }))}
       />
     </SectionCard>
@@ -2757,6 +2804,7 @@ function LineupCoreSection({ players }: { players: PlayerForPosition[] }) {
 }
 
 function TopCreatorsSection({ players }: { players: PlayerForPosition[] }) {
+  const openPlayer = useOpenPlayer();
   const rows = [...players]
     .map((p) => ({ name: p.name, assists: p.assists ?? 0, apps: p.matches_played ?? 0 }))
     .filter((p) => p.assists > 0)
@@ -2767,7 +2815,12 @@ function TopCreatorsSection({ players }: { players: PlayerForPosition[] }) {
     <SectionCard title="Top creators" meta="assist leaders">
       <RankBars
         color="var(--accent)"
-        rows={rows.map((p) => ({ name: p.name, value: p.assists, sub: p.apps > 0 ? `${(p.assists / p.apps).toFixed(2)}/app` : undefined }))}
+        rows={rows.map((p) => ({
+          name: p.name,
+          value: p.assists,
+          sub: p.apps > 0 ? `${(p.assists / p.apps).toFixed(2)}/app` : undefined,
+          onClick: openPlayer ? () => openPlayer(p.name) : undefined,
+        }))}
       />
     </SectionCard>
   );
@@ -3109,6 +3162,7 @@ function ImpactScoreSection({
   players: PlayerForPosition[];
   matches: MatchForRivals[];
 }) {
+  const openPlayer = useOpenPlayer();
   // Win rate WITH the player on the pitch — needs the per-match player
   // appearance list. We accept this is approximate when player_stats is
   // missing on the projection; in that case we fall back to season win
@@ -3165,6 +3219,7 @@ function ImpactScoreSection({
           name: r.name,
           value: +r.impact.toFixed(1),
           sub: `${r.apps} apps · ${r.goals}G ${r.assists}A · ${r.winRateWith}% win`,
+          onClick: openPlayer ? () => openPlayer(r.name) : undefined,
         }))}
       />
     </SectionCard>
