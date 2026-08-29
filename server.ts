@@ -4180,6 +4180,95 @@ app.get('/api/admin/matches-missing-formation', async (req, res) => {
   }
 });
 
+// Same data as /api/admin/matches-missing-formation but rendered as a styled
+// HTML page grouped by save → season, so the user can glance at it in a
+// browser without a JSON viewer.
+app.get('/api/admin/matches-missing-formation.html', async (_req, res) => {
+  try {
+    const rows = await db.all(
+      `SELECT m.id, m.match_date, m.venue, m.competition, m.opponent,
+              m.goals_for, m.goals_against,
+              s.id AS season_id, s.name AS season_name,
+              sv.id AS save_id, sv.name AS save_name,
+              t.team_name AS save_team, t.team_color AS save_color
+         FROM matches m
+         JOIN seasons s ON s.id = m.season_id
+         JOIN tenures t ON t.id = s.tenure_id
+         JOIN saves sv ON sv.id = t.save_id
+        WHERE (m.opponent_formation IS NULL OR TRIM(m.opponent_formation) = '')
+        ORDER BY sv.name, s.created_at, COALESCE(m.match_date, '9999-12-31'), m.id`,
+    ) as any[];
+    const escape = (v: any) => String(v ?? '').replace(/[&<>"']/g, (c) => (
+      { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] as string
+    ));
+    const byBucket = new Map<string, any[]>();
+    for (const r of rows) {
+      const key = `${r.save_id}::${r.season_id}`;
+      if (!byBucket.has(key)) byBucket.set(key, []);
+      byBucket.get(key)!.push(r);
+    }
+    const sections: string[] = [];
+    for (const [key, matches] of byBucket) {
+      const first = matches[0];
+      const color = first.save_color || '#3b6ff5';
+      sections.push(`
+        <section class="save-block">
+          <header style="border-left:6px solid ${escape(color)};">
+            <h2>${escape(first.save_name)} <small>· ${escape(first.save_team ?? '')}</small></h2>
+            <h3>${escape(first.season_name)} <span class="pill">${matches.length} missing</span></h3>
+          </header>
+          <table>
+            <thead><tr><th>#</th><th>Date</th><th>Venue</th><th>Competition</th><th>Opponent</th><th>Score</th></tr></thead>
+            <tbody>
+              ${matches.map((m) => `
+                <tr>
+                  <td class="num">${m.id}</td>
+                  <td>${escape(m.match_date ?? '—')}</td>
+                  <td>${escape(m.venue ?? '—')}</td>
+                  <td>${escape(m.competition ?? '—')}</td>
+                  <td>${escape(m.opponent ?? '—')}</td>
+                  <td class="num">${m.goals_for}–${m.goals_against}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </section>
+      `);
+    }
+    const html = `<!doctype html><html lang="en"><head><meta charset="utf-8">
+<title>Matches missing opponent formation</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  body { font: 14px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: #0a0e14; color: #e6ecff; margin: 0; padding: 24px; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  .top { max-width: 900px; margin: 0 auto 20px; }
+  .top p { color: #9aa3b8; margin: 4px 0 0; }
+  .save-block { max-width: 900px; margin: 0 auto 24px; background: #12121c; border-radius: 12px; overflow: hidden; }
+  .save-block header { padding: 14px 18px; background: #1a1d2b; }
+  .save-block h2 { margin: 0; font-size: 15px; letter-spacing: .04em; text-transform: uppercase; color: #9aa3b8; }
+  .save-block h2 small { font-weight: 500; text-transform: none; letter-spacing: 0; color: #6b7385; }
+  .save-block h3 { margin: 6px 0 0; font-size: 18px; color: #f3f4f6; display: flex; gap: 12px; align-items: baseline; }
+  .pill { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .1em; background: rgba(239, 68, 68, .18); color: #fca5a5; padding: 3px 10px; border-radius: 999px; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { padding: 10px 14px; text-align: left; border-top: 1px solid rgba(148, 163, 184, .1); }
+  th { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: #6b7385; font-weight: 700; background: #14162152; }
+  td.num { font-variant-numeric: tabular-nums; color: #cbd5e1; }
+  .empty { max-width: 900px; margin: 40px auto; text-align: center; color: #34d399; font-size: 18px; }
+</style></head><body>
+  <div class="top">
+    <h1>Matches missing opponent formation</h1>
+    <p>Total: <b>${rows.length}</b> match${rows.length === 1 ? '' : 'es'} across ${byBucket.size} season${byBucket.size === 1 ? '' : 's'}.</p>
+  </div>
+  ${rows.length === 0 ? '<div class="empty">🎉 Every match has an opponent formation on file.</div>' : sections.join('')}
+</body></html>`;
+    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    res.send(html);
+  } catch (err: any) {
+    console.error('[missing-formation.html] error:', err.message);
+    res.status(500).send(`<pre>${err.message}</pre>`);
+  }
+});
+
 app.post('/api/admin/resync-season-competitions', async (_req, res) => {
   try {
     const seasons: any[] = await db.all('SELECT id, name FROM seasons');
