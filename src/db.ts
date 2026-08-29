@@ -1733,6 +1733,18 @@ export async function initPgDb(): Promise<Db> {
     if (!e.message?.includes('already exists')) console.warn('[db] PG migration warning:', e.message);
   }
 
+  // Add season_label to season_trophies and make season_id nullable (for existing PG databases)
+  try {
+    await db.run(`ALTER TABLE season_trophies ADD COLUMN IF NOT EXISTS season_label TEXT`);
+  } catch (e: any) {
+    if (!e.message?.includes('already exists')) console.warn('[db] PG migration warning:', e.message);
+  }
+  try {
+    await db.run(`ALTER TABLE season_trophies ALTER COLUMN season_id DROP NOT NULL`);
+  } catch (e: any) {
+    // Ignore if already nullable or column doesn't exist
+  }
+
   // Add season_label to player_transfers (free-text season for transfers that
   // predate / fall outside the saves' tracked seasons, e.g. a youth promotion year)
   try {

@@ -2987,7 +2987,7 @@ app.post('/api/seasons/:id/players/:playerId/reset', async (req, res) => {
 
 // Hall of Fame - get all data merged with FM achievements
 app.get('/api/hall-of-fame/:teamName', async (req, res) => {
-  const teamName = req.params.teamName;
+  const teamName = decodeURIComponent(req.params.teamName);
   const saveId = req.query.saveId ? Number(req.query.saveId) : null;
   try {
     // Get historical seed data
@@ -3737,7 +3737,7 @@ app.post('/api/player-rename', async (req, res) => {
 
 // Add custom Hall of Fame entry
 app.post('/api/hall-of-fame/:teamName', async (req, res) => {
-  const teamName = req.params.teamName;
+  const teamName = decodeURIComponent(req.params.teamName);
   const { category, playerName, value, numericValue, detail, shirtNumber, isFromFm } = req.body;
   try {
     // Check if player already exists in this category - if so, update instead of duplicating
@@ -8409,8 +8409,8 @@ app.get('/api/seasons/:id/summary', async (req, res) => {
 
 // Get head-to-head record against a specific opponent across all seasons for a team
 app.get('/api/teams/:teamName/opponents/:opponent', async (req, res) => {
-  const teamName = req.params.teamName;
-  const opponent = req.params.opponent;
+  const teamName = decodeURIComponent(req.params.teamName);
+  const opponent = decodeURIComponent(req.params.opponent);
   const saveId = req.query.saveId ? Number(req.query.saveId) : null;
 
   try {
@@ -8464,7 +8464,7 @@ app.get('/api/teams/:teamName/opponents/:opponent', async (req, res) => {
 
 // Get team overview data (aggregate stats across all seasons for a team)
 app.get('/api/teams/:teamName/overview', async (req, res) => {
-  const teamName = req.params.teamName;
+  const teamName = decodeURIComponent(req.params.teamName);
   const competitionFilter = req.query.competition as string | undefined;
   const saveId = req.query.saveId ? Number(req.query.saveId) : null;
 
@@ -8977,7 +8977,7 @@ app.get('/api/teams/:teamName/overview', async (req, res) => {
 
 // Rival Team Tracker - Cross-season rival analysis
 app.get('/api/teams/:teamName/rivals', async (req, res) => {
-  const teamName = req.params.teamName;
+  const teamName = decodeURIComponent(req.params.teamName);
   const saveId = req.query.saveId ? Number(req.query.saveId) : null;
   try {
     const seasons = saveId
@@ -9111,7 +9111,7 @@ app.get('/api/teams/:teamName/rivals', async (req, res) => {
 
 // Clutch Player stats - cross-season and per-season
 app.get('/api/teams/:teamName/clutch-players', async (req, res) => {
-  const teamName = req.params.teamName;
+  const teamName = decodeURIComponent(req.params.teamName);
   const seasonId = req.query.seasonId as string | undefined;
   const competition = req.query.competition as string | undefined;
 
@@ -9273,7 +9273,7 @@ app.get('/api/teams/:teamName/clutch-players', async (req, res) => {
 
 // Cross-season goal partnerships for a team
 app.get('/api/teams/:teamName/goal-partnerships', async (req, res) => {
-  const teamName = req.params.teamName;
+  const teamName = decodeURIComponent(req.params.teamName);
   try {
     const seasons = await db.all('SELECT id FROM seasons WHERE team_name = ?', teamName) as any[];
     if (seasons.length === 0) return res.json({ partnerships: [] });
