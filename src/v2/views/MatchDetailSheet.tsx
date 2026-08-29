@@ -81,6 +81,9 @@ export type MatchDetailSheetProps = {
   onMatchUpdated?: () => void;
   /** Same as onMatchUpdated but fires after a destructive delete. */
   onMatchDeleted?: () => void;
+  /** Fired when the user taps a player's name in the timeline or roster.
+   *  Wires to the parent's PlayerProfileSheet. */
+  onSelectPlayer?: (name: string) => void;
 };
 
 export function MatchDetailSheet({
@@ -90,6 +93,7 @@ export function MatchDetailSheet({
   onClose,
   onMatchUpdated,
   onMatchDeleted,
+  onSelectPlayer,
 }: MatchDetailSheetProps) {
   const open = match !== null;
   const [editing, setEditing] = React.useState(false);
@@ -258,7 +262,13 @@ function MatchDetailBody({
           <SecLabel>Key moments</SecLabel>
           <div className="relative">
             {goals.map((g, i) => (
-              <GoalMoment key={g.id} event={g} first={i === 0} last={i === goals.length - 1} />
+              <GoalMoment
+                key={g.id}
+                event={g}
+                first={i === 0}
+                last={i === goals.length - 1}
+                onSelectPlayer={onSelectPlayer}
+              />
             ))}
           </div>
         </section>
@@ -299,7 +309,12 @@ function MatchDetailBody({
             {squad.map((p, i) => (
               <React.Fragment key={p.player_id}>
                 {i > 0 && <div style={{ height: 1, background: 'var(--line-soft)', marginLeft: 52 }} />}
-                <PlayerRow player={p} isMotm={motmId === p.player_id} shirt={shirtByName?.[p.name]} />
+                <PlayerRow
+                  player={p}
+                  isMotm={motmId === p.player_id}
+                  shirt={shirtByName?.[p.name]}
+                  onSelect={onSelectPlayer ? () => onSelectPlayer(p.name) : undefined}
+                />
               </React.Fragment>
             ))}
           </div>
@@ -358,7 +373,30 @@ function SecLabel({ children }: { children: React.ReactNode }) {
   );
 }
 
-function GoalMoment({ event, first, last }: { event: GoalEvent; first: boolean; last: boolean; key?: React.Key }) {
+function GoalMoment({
+  event,
+  first,
+  last,
+  onSelectPlayer,
+}: {
+  event: GoalEvent;
+  first: boolean;
+  last: boolean;
+  onSelectPlayer?: (name: string) => void;
+  key?: React.Key;
+}) {
+  // Own-goal scorers aren't players on our side — the name is the opponent
+  // who scored past us — so don't route them into our player profile.
+  const scorerTap =
+    onSelectPlayer && event.player_name && !event.is_own_goal
+      ? () => onSelectPlayer(event.player_name)
+      : null;
+  const assistTap =
+    onSelectPlayer && event.assist_player_name
+      ? () => onSelectPlayer(event.assist_player_name as string)
+      : null;
+  const nameCls = 'truncate' + (scorerTap ? ' underline decoration-transparent hover:decoration-current cursor-pointer' : '');
+  const assistCls = 'truncate' + (assistTap ? ' underline decoration-transparent hover:decoration-current cursor-pointer' : '');
   return (
     <div className="flex gap-3">
       <div className="relative flex-none" style={{ width: 16 }}>
@@ -373,14 +411,27 @@ function GoalMoment({ event, first, last }: { event: GoalEvent; first: boolean; 
         </span>
         <span aria-hidden style={{ fontSize: 13 }}>⚽</span>
         <div className="flex-1 min-w-0">
-          <div className="truncate" style={{ fontWeight: 700, fontSize: 13.5, color: 'var(--ink)' }}>
-            {event.player_name}
+          <div className={nameCls} style={{ fontWeight: 700, fontSize: 13.5, color: 'var(--ink)' }}>
+            {scorerTap ? (
+              <button type="button" onClick={scorerTap} className="bg-transparent p-0 text-inherit font-inherit">
+                {event.player_name}
+              </button>
+            ) : (
+              event.player_name
+            )}
             {event.is_penalty && <span style={{ color: 'var(--warn)', marginLeft: 4, fontSize: 11, fontWeight: 600 }}>(pen)</span>}
             {event.is_own_goal && <span style={{ color: 'var(--neg)', marginLeft: 4, fontSize: 11, fontWeight: 600 }}>(OG)</span>}
           </div>
           {event.assist_player_name && (
-            <div className="truncate" style={{ fontSize: 11, color: 'var(--ink-3)' }}>
-              assist · {event.assist_player_name}
+            <div className={assistCls} style={{ fontSize: 11, color: 'var(--ink-3)' }}>
+              assist ·{' '}
+              {assistTap ? (
+                <button type="button" onClick={assistTap} className="bg-transparent p-0 text-inherit font-inherit">
+                  {event.assist_player_name}
+                </button>
+              ) : (
+                event.assist_player_name
+              )}
             </div>
           )}
         </div>
@@ -444,15 +495,30 @@ function CardChip({ kind, count }: { kind: 'yellow' | 'red'; count: number }) {
   );
 }
 
-function PlayerRow({ player, isMotm, shirt }: { player: MatchPlayerStat; isMotm?: boolean; shirt?: number; key?: React.Key }) {
+function PlayerRow({
+  player,
+  isMotm,
+  shirt,
+  onSelect,
+}: {
+  player: MatchPlayerStat;
+  isMotm?: boolean;
+  shirt?: number;
+  onSelect?: () => void;
+  key?: React.Key;
+}) {
   const r = player.rating ?? 0;
   const rated = r > 0;
   const col = r >= 8 ? 'var(--pos)' : r >= 7.3 ? 'var(--accent-strong, var(--accent))' : 'var(--warn)';
   const contribs = [player.goals > 0 && `${player.goals}G`, player.assists > 0 && `${player.assists}A`]
     .filter(Boolean)
     .join(' · ');
+  const Tag: any = onSelect ? 'button' : 'div';
+  const tapProps = onSelect
+    ? { type: 'button' as const, onClick: onSelect, className: 'w-full text-left flex items-center gap-[11px] hover:bg-white/[0.03] transition-colors' }
+    : { className: 'flex items-center gap-[11px]' };
   return (
-    <div className="flex items-center gap-[11px]" style={{ padding: '9px 14px' }}>
+    <Tag {...tapProps} style={{ padding: '9px 14px' }}>
       {/* Shirt number when known, else the player's initials. */}
       <span
         aria-hidden
@@ -492,7 +558,7 @@ function PlayerRow({ player, isMotm, shirt }: { player: MatchPlayerStat; isMotm?
       >
         {rated ? r.toFixed(1) : '–'}
       </span>
-    </div>
+    </Tag>
   );
 }
 

@@ -568,6 +568,7 @@ export function SaveScope({
         clubName={activeSave.team_name}
         shirtByName={shirtByName}
         onClose={() => setSelectedMatchId(null)}
+        onSelectPlayer={handleSelectPlayerByName}
         onMatchUpdated={() => {
           refetchStats();
           showToast({ tone: 'success', message: 'Match updated' });
