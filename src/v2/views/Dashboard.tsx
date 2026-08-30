@@ -5,6 +5,7 @@ import { EmptyState } from '@/src/components/ui/EmptyState';
 import { ShirtNumber } from '@/src/components/ui/ShirtNumber';
 import { CountUp, Ring } from '../components/motion';
 import { clubAccent } from '../lib/clubColor';
+import { useOpenPlayer } from '../hooks/PlayerNav';
 import type { Save } from '../types/api';
 import {
   LeagueTableSection,
@@ -410,6 +411,7 @@ function LastMatchBroadcast({
   clubName: string | null;
   onClick?: () => void;
 }) {
+  const openPlayer = useOpenPlayer();
   const res = match.goals_for > match.goals_against ? 'WIN' : match.goals_for < match.goals_against ? 'LOSS' : 'DRAW';
   const resCls = match.goals_for > match.goals_against ? 'bc-win' : match.goals_for < match.goals_against ? 'bc-loss' : 'bc-draw';
   const club = clubName ?? 'You';
@@ -485,9 +487,15 @@ function LastMatchBroadcast({
         <div className={'bc-result ' + resCls}>FULL TIME · {res}</div>
         {byScorer.length > 0 && (
           <div className="bc-scorers">
-            {byScorer.map((s, i) => (
-              <span key={i} className="bc-chip"><b>{s.name}</b> {s.mins.join(', ')}</span>
-            ))}
+            {byScorer.map((s, i) => {
+              const tap = openPlayer ? () => openPlayer(s.name) : undefined;
+              const Tag: any = tap ? 'button' : 'span';
+              return (
+                <Tag key={i} type={tap ? 'button' : undefined} onClick={tap} className={'bc-chip' + (tap ? ' fmx-press' : '')}>
+                  <b>{s.name}</b> {s.mins.join(', ')}
+                </Tag>
+              );
+            })}
           </div>
         )}
       </div>
@@ -771,6 +779,7 @@ function TopScorersSection({
   players: Player[];
   shirtByName: Record<string, number>;
 }) {
+  const openPlayer = useOpenPlayer();
   const top = React.useMemo(
     () =>
       [...players]
@@ -789,8 +798,14 @@ function TopScorersSection({
         <ul className="divide-y divide-[color:var(--line)]">
           {top.map((p, i) => {
             const shirt = shirtByName[p.name];
+            const tap = openPlayer ? () => openPlayer(p.name) : undefined;
+            const Tag: any = tap ? 'button' : 'li';
+            const commonProps: any = tap
+              ? { type: 'button', onClick: tap, className: 'w-full text-left flex items-center gap-3 px-3 py-2.5 hover:bg-white/[0.03] transition-colors' }
+              : { className: 'flex items-center gap-3 px-3 py-2.5' };
             return (
-              <li key={p.id} className="flex items-center gap-3 px-3 py-2.5">
+              <li key={p.id} className={tap ? 'contents' : undefined}>
+                <Tag {...commonProps}>
                 <span className="w-4 text-center text-xs font-bold text-[color:var(--ink-3)]">{i + 1}</span>
                 {shirt != null ? (
                   <ShirtNumber number={shirt} size="sm" tone={i === 0 ? 'team' : 'muted'} />
@@ -807,6 +822,7 @@ function TopScorersSection({
                   </p>
                 </div>
                 <p className="text-base font-bold team-text tabular-nums">{p.goals}</p>
+                </Tag>
               </li>
             );
           })}

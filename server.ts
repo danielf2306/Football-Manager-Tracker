@@ -7539,13 +7539,22 @@ app.post('/api/upload-stats', async (req, res) => {
 app.get('/api/managers/:name', async (req, res) => {
   try {
     const managerName = req.params.name;
+    const saveIdRaw = req.query.saveId;
+    const saveId = saveIdRaw ? Number(saveIdRaw) : null;
+    const params: any[] = [managerName];
+    let scope = '';
+    if (saveId) {
+      scope = ' AND t.save_id = ?';
+      params.push(saveId);
+    }
     const matches = await db.all(`
       SELECT m.*, s.name as season_name, s.team_name
       FROM matches m
       JOIN seasons s ON m.season_id = s.id
-      WHERE m.opponent_manager = ?
+      JOIN tenures t ON s.tenure_id = t.id
+      WHERE m.opponent_manager = ?${scope}
       ORDER BY m.match_date DESC, m.id DESC
-    `, managerName) as any[];
+    `, ...params) as any[];
 
     if (matches.length === 0) {
       return res.json({ manager: managerName, matches: [], stats: null });
