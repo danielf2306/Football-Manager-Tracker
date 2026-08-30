@@ -15,6 +15,8 @@ import { SquadList } from './SquadList';
 import { Statistics } from './Statistics';
 import { Records } from './Records';
 import { TeamProfileSheet } from './TeamProfileSheet';
+import { StadiumDetailSheet } from './StadiumDetailSheet';
+import { ManagerProfileSheet } from './ManagerProfileSheet';
 import { UploadStatsSheet } from './UploadStatsSheet';
 import { AddMatchSheet } from './AddMatchSheet';
 import { UploadLeagueTableSheet } from './UploadLeagueTableSheet';
@@ -402,6 +404,10 @@ export function SaveScope({
   }, [switchTab]);
 
   const [selectedTeam, setSelectedTeam] = React.useState<string | null>(null);
+  const [selectedStadium, setSelectedStadium] = React.useState<string | null>(null);
+  const [selectedManager, setSelectedManager] = React.useState<string | null>(null);
+  const handleSelectStadium = React.useCallback((name: string) => setSelectedStadium(name), []);
+  const handleSelectManager = React.useCallback((name: string) => setSelectedManager(name), []);
   const handleSelectTeam = React.useCallback(
     (name: string) => setSelectedTeam(name),
     [],
@@ -442,7 +448,12 @@ export function SaveScope({
   };
 
   return (
-    <PlayerNavProvider openPlayer={handleSelectPlayerByName}>
+    <PlayerNavProvider
+      openPlayer={handleSelectPlayerByName}
+      openTeam={handleSelectTeam}
+      openStadium={handleSelectStadium}
+      openManager={handleSelectManager}
+    >
       <NavShell
         saveTitle={activeSave.team_name ?? activeSave.name}
         seasonName={activeSeason?.name ?? null}
@@ -603,6 +614,31 @@ export function SaveScope({
         onSelectMatch={(id) => {
           setSelectedTeam(null);
           setSelectedMatchId(id);
+        }}
+      />
+
+      <StadiumDetailSheet
+        open={selectedStadium !== null}
+        stadiumName={selectedStadium}
+        teamName={activeSave.team_name}
+        onClose={() => setSelectedStadium(null)}
+        onSelectMatch={(id) => {
+          setSelectedStadium(null);
+          setSelectedMatchId(id);
+        }}
+      />
+
+      <ManagerProfileSheet
+        managerName={selectedManager}
+        saveId={activeSave.id}
+        onClose={() => setSelectedManager(null)}
+        onSelectMatch={(id) => {
+          setSelectedManager(null);
+          setSelectedMatchId(id);
+        }}
+        onSelectTeam={(name) => {
+          setSelectedManager(null);
+          setSelectedTeam(name);
         }}
       />
 

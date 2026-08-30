@@ -3,7 +3,7 @@ import { KpiTile } from '@/src/components/ui/KpiTile';
 import { LabelTiny } from '@/src/components/ui/LabelTiny';
 import { EmptyState } from '@/src/components/ui/EmptyState';
 import { usePreferences } from '../hooks/PreferencesProvider';
-import { useOpenPlayer } from '../hooks/PlayerNav';
+import { useOpenPlayer, useOpenTeam, useOpenStadium, useOpenManager } from '../hooks/PlayerNav';
 import { PlayingStyleCard } from '../components/PlayingStyleCard';
 import { clubAccent } from '../lib/clubColor';
 import {
@@ -674,28 +674,47 @@ export function Statistics({
   );
 }
 
-/* Delegated click handler — any descendant with a data-player-open="Name"
-   attribute opens the player profile via context, without every rank-row
-   needing its own useOpenPlayer/button restructuring. Skips clicks that
-   already targeted a button or link so nested taps still work. */
+/* Delegated click handler — any descendant with data-player-open,
+   data-team-open, data-stadium-open or data-manager-open opens the
+   matching profile sheet via context, without every rank-row needing its
+   own hook/button restructuring. Skips clicks that already targeted a
+   button or link so nested taps still work. */
+const OPEN_ATTRS: Array<[string, 'player' | 'team' | 'stadium' | 'manager']> = [
+  ['data-player-open', 'player'],
+  ['data-team-open', 'team'],
+  ['data-stadium-open', 'stadium'],
+  ['data-manager-open', 'manager'],
+];
+
 function PlayerClickDelegator({ children }: { children: React.ReactNode }) {
   const openPlayer = useOpenPlayer();
+  const openTeam = useOpenTeam();
+  const openStadium = useOpenStadium();
+  const openManager = useOpenManager();
   const handle = React.useCallback(
     (e: React.MouseEvent) => {
-      if (!openPlayer) return;
       const target = e.target as HTMLElement | null;
       if (!target) return;
       // Don't hijack clicks that landed on an interactive descendant.
       if (target.closest('button, a, input, select, textarea, [role="button"]')) return;
-      const host = target.closest('[data-player-open]') as HTMLElement | null;
-      if (!host) return;
-      const name = host.getAttribute('data-player-open');
-      if (name) {
-        e.preventDefault();
-        openPlayer(name);
+      for (const [attr, kind] of OPEN_ATTRS) {
+        const host = target.closest(`[${attr}]`) as HTMLElement | null;
+        if (!host) continue;
+        const name = host.getAttribute(attr);
+        if (!name) continue;
+        const fn =
+          kind === 'player' ? openPlayer :
+          kind === 'team' ? openTeam :
+          kind === 'stadium' ? openStadium :
+          openManager;
+        if (fn) {
+          e.preventDefault();
+          fn(name);
+        }
+        return;
       }
     },
-    [openPlayer],
+    [openPlayer, openTeam, openStadium, openManager],
   );
   return (
     <div onClick={handle} className="contents">
@@ -2880,7 +2899,7 @@ function BogeyTeamsSection({ matches }: { matches: MatchForRivals[] }) {
     <SectionCard title="Bogey teams" meta="toughest">
       <div className="rank">
         {rows.map((r) => (
-          <div className="rank-row" key={r.opponent} style={{ alignItems: 'center' }}>
+          <div className="rank-row" key={r.opponent} data-team-open={r.opponent} style={{ alignItems: 'center' }}>
             <Crest name={r.opponent} size={28} color={oppColor(r.opponent)} />
             <div className="rank-mid">
               <div className="rank-top">
@@ -3250,7 +3269,7 @@ function RivalManagerSection({ matches }: { matches: MatchForRivals[] }) {
     <SectionCard title="Rival managers">
       <div className="rank">
         {rows.map((r) => (
-          <div className="rank-row" key={r.manager} style={{ alignItems: 'center' }}>
+          <div className="rank-row" key={r.manager} data-manager-open={r.manager} style={{ alignItems: 'center' }}>
             <div className="rank-mid">
               <div className="rank-top">
                 <span className="rank-name">
