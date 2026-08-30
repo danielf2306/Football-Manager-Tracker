@@ -1347,11 +1347,11 @@ app.get('/api/saves/:saveId/players/search', async (req, res) => {
       JOIN matches m ON m.id = mps.match_id
       JOIN seasons se ON se.id = m.season_id
       JOIN tenures t ON t.id = se.tenure_id
-      WHERE t.save_id = ? AND LOWER(p.name) LIKE LOWER(?)
+      WHERE t.save_id = ? AND LOWER(p.name) LIKE LOWER(?) ESCAPE '\\'
       GROUP BY p.id, p.name, p.position
       ORDER BY apps DESC, goals DESC
       LIMIT 20
-    `, saveId, `%${q}%`) as any[];
+    `, saveId, `%${q.replace(/[%_]/g, '\\$&')}%`) as any[];
     res.json({
       players: rows.map((r: any) => ({
         id: r.id,
@@ -2102,7 +2102,7 @@ app.get('/api/saves/:saveId/career-records', async (req, res) => {
         // with >=5 matches), and whether it was a winning goal (last goal
         // of a winning match).
         const goalRows = await db.all(`
-          SELECT mg.match_id, mg.player_id, mg.minute, mg.is_penalty, mg.is_own_goal,
+          SELECT mg.id as goal_id, mg.match_id, mg.player_id, mg.minute, mg.is_penalty, mg.is_own_goal,
             p.name, m.goals_for, m.goals_against, m.opponent
           FROM match_goals mg
           JOIN matches m ON m.id = mg.match_id
@@ -2144,7 +2144,7 @@ app.get('/api/saves/:saveId/career-records', async (req, res) => {
               big_games: new Set<number>(),
             };
             if (Number(g.minute) >= 80) slot.late += 1;
-            if (lastWinGoal && lastWinGoal.player_id === g.player_id && g.minute === lastWinGoal.minute) {
+            if (lastWinGoal && g.goal_id === lastWinGoal.goal_id) {
               slot.winners += 1;
             }
             if (bigGameOpponents.has(g.opponent)) slot.big_games.add(g.match_id);
@@ -5075,8 +5075,8 @@ app.get('/api/seasons/:id/stats', async (req, res) => {
   };
   goalEvents.forEach((g: any) => {
     if (g.is_own_goal) return; // Don't count opposition own goals in our timing
-    const min = g.minute || 0;
-    const detail = { player_name: g.player_name || 'Unknown', minute: min, opponent: g.opponent, match_date: g.match_date, score: `${g.goals_for}-${g.goals_against}`, is_penalty: !!g.is_penalty };
+    const min = g.minute ?? 0;
+    const detail = { player_name: g.player_name ?? 'Unknown', minute: min, opponent: g.opponent, match_date: g.match_date, score: `${g.goals_for}-${g.goals_against}`, is_penalty: !!g.is_penalty };
     let period: string;
     if (min <= 15) period = '0-15';
     else if (min <= 30) period = '15-30';
@@ -9278,7 +9278,7 @@ app.get('/api/teams/:teamName/clutch-players', async (req, res) => {
       if (!goals || goals.length === 0) return;
       // The "winning goal" is the one that made goals_for = goals_against + 1
       // Sort by minute, simulate the score progression
-      const sorted = [...goals].sort((a, b) => (a.minute || 0) - (b.minute || 0));
+      const sorted = [...goals].sort((a, b) => (a.minute ?? 0) - (b.minute ?? 0));
       let runningScore = 0;
       let winningGoal: any = null;
       for (const g of sorted) {

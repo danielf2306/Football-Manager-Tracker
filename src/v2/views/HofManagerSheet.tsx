@@ -180,6 +180,7 @@ export function HofManagerSheet({
   const [deleting, setDeleting] = React.useState(false);
   const [profilePlayer, setProfilePlayer] = React.useState<EditablePlayer | null>(null);
   const [profileLoading, setProfileLoading] = React.useState(false);
+  const profileLoadingRef = React.useRef(false);
   const [profileViewName, setProfileViewName] = React.useState<string | null>(null);
   const { showToast } = useToast();
 
@@ -215,7 +216,8 @@ export function HofManagerSheet({
   // (mirrors how V9's HoF player card persists positions / birth date).
   const openProfile = React.useCallback(
     async (name: string) => {
-      if (!name || profileLoading) return;
+      if (!name || profileLoadingRef.current) return;
+      profileLoadingRef.current = true;
       setProfileLoading(true);
       try {
         let rec = await fetchPlayerRecord(name);
@@ -232,10 +234,11 @@ export function HofManagerSheet({
       } catch (e: any) {
         showToast({ tone: 'error', message: e.message || 'Could not open profile' });
       } finally {
+        profileLoadingRef.current = false;
         setProfileLoading(false);
       }
     },
-    [fetchPlayerRecord, profileLoading, showToast],
+    [fetchPlayerRecord, showToast],
   );
 
   const refetch = React.useCallback(async () => {

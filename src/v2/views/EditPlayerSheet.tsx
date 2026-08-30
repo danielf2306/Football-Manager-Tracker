@@ -386,35 +386,50 @@ export function EditPlayerSheet({
       // every season in this save so the user can pick a past one
       // (e.g. "I bought this player in 26/27") without typing.
       setNewSeason(activeSeasonName ?? '');
+      let cancelled = false;
       fetch(`/api/seasons?saveId=${saveId}`)
         .then((r) => r.json())
         .then((rows) => {
+          if (cancelled) return;
           if (!Array.isArray(rows)) return;
           const list = rows
             .map((s: any) => ({ id: Number(s.id), name: String(s.name ?? '') }))
             .filter((s) => s.name);
           setSaveSeasons(list);
         })
-        .catch(() => setSaveSeasons([]));
+        .catch(() => { if (!cancelled) setSaveSeasons([]); });
       // Split player
       setSplitOpen(false);
       setSplitName('');
       setSplitMatches([]);
       setSelectedMatches(new Set());
       setSplitting(false);
-      loadTransfers();
+      (async () => {
+        if (!player) return;
+        try {
+          const res = await fetch(
+            `/api/players/${player.id}/transfers?save_id=${saveId}`,
+          );
+          const json = await res.json().catch(() => ({}));
+          if (!cancelled) setTransfers(Array.isArray(json.transfers) ? json.transfers : []);
+        } catch {
+          if (!cancelled) setTransfers([]);
+        }
+      })();
       fetch('/api/known-clubs')
         .then((r) => r.json())
-        .then((rows) =>
+        .then((rows) => {
+          if (cancelled) return;
           setKnownClubs(
             Array.isArray(rows)
               ? rows.map((c: any) => c.name).filter(Boolean)
               : [],
-          ),
-        )
-        .catch(() => setKnownClubs([]));
+          );
+        })
+        .catch(() => { if (!cancelled) setKnownClubs([]); });
+      return () => { cancelled = true; };
     }
-  }, [open, player, activeSeasonName, loadTransfers, saveId]);
+  }, [open, player, activeSeasonName, saveId]);
 
   const toggleSecondary = (pos: string) => {
     setSecondaries((prev) =>

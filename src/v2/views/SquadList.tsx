@@ -145,7 +145,10 @@ export const SquadList = React.memo(function SquadList({
   // line filter decides which groups show.
   const sorted = React.useMemo(() => [...players].sort((a, b) => sortBy(a, b, sort)), [players, sort]);
   const visibleCount = React.useMemo(
-    () => (role === 'All' ? sorted.length : sorted.filter((p) => lineOf(p.position) === role).length),
+    () => {
+      if (role === 'All') return sorted.length;
+      return sorted.filter((p) => lineOf(p.position) === role).length;
+    },
     [sorted, role]
   );
 

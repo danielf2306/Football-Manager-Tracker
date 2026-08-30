@@ -61,12 +61,23 @@ export function DriveImagePickerSheet({
   const [selected, setSelected] = React.useState<Set<string>>(new Set());
   const [confirming, setConfirming] = React.useState(false);
   const { showToast } = useToast();
+  const pollRef = React.useRef<number | null>(null);
 
   React.useEffect(() => {
     if (!open) {
       setSelected(new Set());
       setConfirming(false);
+      if (pollRef.current != null) {
+        window.clearInterval(pollRef.current);
+        pollRef.current = null;
+      }
     }
+    return () => {
+      if (pollRef.current != null) {
+        window.clearInterval(pollRef.current);
+        pollRef.current = null;
+      }
+    };
   }, [open]);
 
   const toggle = (id: string) => {
@@ -97,10 +108,12 @@ export function DriveImagePickerSheet({
         showToast({ tone: 'error', message: 'Allow pop-ups to connect Drive' });
         return;
       }
+      if (pollRef.current != null) window.clearInterval(pollRef.current);
       const start = Date.now();
-      const iv = window.setInterval(() => {
+      pollRef.current = window.setInterval(() => {
         if (popup.closed || Date.now() - start > 120_000) {
-          window.clearInterval(iv);
+          window.clearInterval(pollRef.current!);
+          pollRef.current = null;
           void refetchStatus();
         }
       }, 1000);
