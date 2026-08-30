@@ -169,7 +169,7 @@ export function MatchDetailSheet({
         )
       }
     >
-      {match && !editing && <MatchDetailBody match={match} clubName={clubName} shirtByName={shirtByName} />}
+      {match && !editing && <MatchDetailBody match={match} clubName={clubName} shirtByName={shirtByName} onSelectPlayer={onSelectPlayer} />}
       {match && editing && (
         <EditMatchForm
           match={match}
@@ -201,10 +201,12 @@ function MatchDetailBody({
   match,
   clubName,
   shirtByName,
+  onSelectPlayer,
 }: {
   match: FullMatch;
   clubName: string | null;
   shirtByName?: Record<string, number>;
+  onSelectPlayer?: (name: string) => void;
 }) {
   const us = clubName ?? 'You';
   const oppAccent = clubAccent(match.opponent);
