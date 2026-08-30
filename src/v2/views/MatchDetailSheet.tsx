@@ -84,6 +84,12 @@ export type MatchDetailSheetProps = {
   /** Fired when the user taps a player's name in the timeline or roster.
    *  Wires to the parent's PlayerProfileSheet. */
   onSelectPlayer?: (name: string) => void;
+  /** Fired when the user taps the opponent name in the header (future) or
+   *  the manager's coached-clubs. Wires to the parent's TeamProfileSheet. */
+  onSelectTeam?: (name: string) => void;
+  /** Fired when the user taps the opponent manager. Wires to the parent's
+   *  ManagerProfileSheet. */
+  onSelectManager?: (name: string) => void;
 };
 
 export function MatchDetailSheet({
@@ -94,6 +100,8 @@ export function MatchDetailSheet({
   onMatchUpdated,
   onMatchDeleted,
   onSelectPlayer,
+  onSelectTeam,
+  onSelectManager,
 }: MatchDetailSheetProps) {
   const open = match !== null;
   const [editing, setEditing] = React.useState(false);
@@ -169,7 +177,16 @@ export function MatchDetailSheet({
         )
       }
     >
-      {match && !editing && <MatchDetailBody match={match} clubName={clubName} shirtByName={shirtByName} onSelectPlayer={onSelectPlayer} />}
+      {match && !editing && (
+        <MatchDetailBody
+          match={match}
+          clubName={clubName}
+          shirtByName={shirtByName}
+          onSelectPlayer={onSelectPlayer}
+          onSelectTeam={onSelectTeam}
+          onSelectManager={onSelectManager}
+        />
+      )}
       {match && editing && (
         <EditMatchForm
           match={match}
@@ -202,11 +219,15 @@ function MatchDetailBody({
   clubName,
   shirtByName,
   onSelectPlayer,
+  onSelectTeam,
+  onSelectManager,
 }: {
   match: FullMatch;
   clubName: string | null;
   shirtByName?: Record<string, number>;
   onSelectPlayer?: (name: string) => void;
+  onSelectTeam?: (name: string) => void;
+  onSelectManager?: (name: string) => void;
 }) {
   const us = clubName ?? 'You';
   const oppAccent = clubAccent(match.opponent);
@@ -257,6 +278,45 @@ function MatchDetailBody({
           {buildSubline(match, squad)}
         </div>
       </div>
+
+      {/* Opponent context — coach, formation and (when set) club link. */}
+      {(match.opponent_manager || match.opponent_formation) && (
+        <section>
+          <SecLabel>{match.opponent} · in charge</SecLabel>
+          <div
+            className="rounded-2xl border"
+            style={{ background: 'var(--surface)', borderColor: 'var(--line-soft)', padding: '11px 14px', display: 'flex', flexWrap: 'wrap', gap: 14 }}
+          >
+            {match.opponent_manager && (
+              <div style={{ flex: '1 1 140px', minWidth: 0 }}>
+                <div style={{ fontSize: 9.5, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.06em', color: 'var(--ink-3)', marginBottom: 3 }}>
+                  Manager
+                </div>
+                {onSelectManager ? (
+                  <button
+                    type="button"
+                    onClick={() => onSelectManager(match.opponent_manager as string)}
+                    className="fmx-press"
+                    style={{ background: 'transparent', border: 0, padding: 0, textAlign: 'left', color: 'var(--ink)', fontWeight: 700, fontSize: 14, cursor: 'pointer' }}
+                  >
+                    {match.opponent_manager}
+                  </button>
+                ) : (
+                  <div style={{ color: 'var(--ink)', fontWeight: 700, fontSize: 14 }}>{match.opponent_manager}</div>
+                )}
+              </div>
+            )}
+            {match.opponent_formation && (
+              <div style={{ flex: '1 1 100px', minWidth: 0 }}>
+                <div style={{ fontSize: 9.5, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.06em', color: 'var(--ink-3)', marginBottom: 3 }}>
+                  Formation
+                </div>
+                <div className="fmx-num" style={{ color: 'var(--ink)', fontWeight: 700, fontSize: 14 }}>{match.opponent_formation}</div>
+              </div>
+            )}
+          </div>
+        </section>
+      )}
 
       {/* Key moments — goal timeline. */}
       {goals.length > 0 && (
