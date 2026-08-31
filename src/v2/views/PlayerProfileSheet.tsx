@@ -9,6 +9,7 @@ import { KpiTile } from '@/src/components/ui/KpiTile';
 import { LabelTiny } from '@/src/components/ui/LabelTiny';
 import { ShirtNumber } from '@/src/components/ui/ShirtNumber';
 import { useFetch } from '../hooks/useFetch';
+import { useToast } from '../hooks/ToastProvider';
 import { CountUp } from '../components/motion';
 import { EditPlayerSheet, type EditablePlayer } from './EditPlayerSheet';
 import {
@@ -131,6 +132,7 @@ export function PlayerProfileSheet({
   onClose,
   onPlayerUpdated,
 }: PlayerProfileSheetProps) {
+  const { showToast } = useToast();
   const open = player !== null;
   const url = player
     ? `/api/players/${encodeURIComponent(player.name)}/seasons?saveId=${saveId}`
@@ -151,10 +153,11 @@ export function PlayerProfileSheet({
     if (!data || !data.team_name || legendBusy) return;
     setLegendBusy(true);
     try {
+      let res: Response;
       if (data.is_legend && data.legend_entry_id != null) {
-        await fetch(`/api/hall-of-fame/${data.legend_entry_id}`, { method: 'DELETE' });
+        res = await fetch(`/api/hall-of-fame/${data.legend_entry_id}`, { method: 'DELETE' });
       } else {
-        await fetch(`/api/hall-of-fame/${encodeURIComponent(data.team_name)}`, {
+        res = await fetch(`/api/hall-of-fame/${encodeURIComponent(data.team_name)}`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -168,8 +171,14 @@ export function PlayerProfileSheet({
           }),
         });
       }
-      await refetch();
+      if (!res.ok) {
+        showToast({ tone: 'error', message: 'Failed to update legend status' });
+        return;
+      }
+      refetch();
       onPlayerUpdated?.();
+    } catch {
+      showToast({ tone: 'error', message: 'Failed to update legend status' });
     } finally {
       setLegendBusy(false);
     }

@@ -136,7 +136,7 @@ export function clubBrandColors(
   const primary = clubBrandHex(name);
   if (!primary) return null;
   const norm = name ? normalize(name) : '';
-  const explicit = CLUB_SECONDARIES[norm];
+  const explicit = CLUB_SECONDARIES[norm] ?? (ALIASES[norm] ? CLUB_SECONDARIES[ALIASES[norm]] : undefined);
   if (explicit) return { primary, secondary: explicit };
   const fallback = readableSecondary(primary);
   return { primary, secondary: fallback };

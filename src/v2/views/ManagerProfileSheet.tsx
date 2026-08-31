@@ -57,7 +57,7 @@ export function ManagerProfileSheet({
   const open = managerName !== null;
   const url =
     open && managerName
-      ? `/api/managers/${encodeURIComponent(managerName)}${saveId ? `?saveId=${saveId}` : ''}`
+      ? `/api/managers/${encodeURIComponent(managerName)}${saveId != null ? `?saveId=${saveId}` : ''}`
       : null;
   const { data } = useFetch<MgrResponse>(url, { persistKey: url ?? undefined });
 

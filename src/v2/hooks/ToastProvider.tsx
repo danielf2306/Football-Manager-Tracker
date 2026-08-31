@@ -160,7 +160,7 @@ function ToastItem({
       role="status"
       className={
         'pointer-events-auto flex items-start gap-2.5 px-3 py-2.5 rounded-lg border shadow-lg shadow-black/40 ' +
-        'bg-[#0c0c14]/95 backdrop-blur ' +
+        'bg-[#0c0c14]/95 dark:bg-[#0c0c14]/95 backdrop-blur ' +
         tone.bar
       }
     >
@@ -173,7 +173,7 @@ function ToastItem({
       >
         {tone.icon}
       </span>
-      <p className="text-sm text-[color:var(--ink)] flex-1 min-w-0">{toast.message}</p>
+      <p className="text-sm text-white/90 flex-1 min-w-0">{toast.message}</p>
       {toast.action && (
         <button
           type="button"
@@ -190,7 +190,7 @@ function ToastItem({
         type="button"
         onClick={onDismiss}
         aria-label="Dismiss"
-        className="text-[color:var(--ink-3)] hover:text-[color:var(--ink)] text-xs shrink-0 -my-0.5 -mr-0.5 w-6 h-6 flex items-center justify-center"
+        className="text-white/50 hover:text-white/90 text-xs shrink-0 -my-0.5 -mr-0.5 w-6 h-6 flex items-center justify-center"
       >
         ✕
       </button>

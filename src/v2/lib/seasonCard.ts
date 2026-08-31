@@ -129,7 +129,7 @@ export function downloadSeasonCard(data: SeasonCardData): boolean {
 }
 
 function fmtStat(v: string | number | null | undefined, suffix = ''): string {
-  if (v == null || v === '') return '—';
+  if (v == null || v === '' || (typeof v === 'number' && isNaN(v))) return '—';
   return `${v}${suffix}`;
 }
 

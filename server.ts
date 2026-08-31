@@ -982,7 +982,9 @@ async function importSingleSave(data: any): Promise<{ saveId: number | bigint; s
     const stRows = (data.season_trophies || [])
       .map((t: any) => { const nId = seasonIdMap[t.season_id]; return nId ? [nId, t.competition, t.result, t.details||null, t.season_label||null] : null; })
       .filter(Boolean) as any[][];
-    await batchInsert(stRows, 'INSERT INTO season_trophies (season_id, competition, result, details, season_label)', 5);
+    await batchInsert(stRows,
+      db.isPg ? 'INSERT INTO season_trophies (season_id, competition, result, details, season_label)' : 'INSERT OR IGNORE INTO season_trophies (season_id, competition, result, details, season_label)',
+      5, db.isPg ? 'ON CONFLICT DO NOTHING' : undefined);
 
     for (const h of (data.hall_of_fame || [])) {
       const exists = await tx.get('SELECT id FROM hall_of_fame WHERE team_name = ? AND category = ? AND COALESCE(player_name,\'\') = COALESCE(?,\'\')',
@@ -1014,7 +1016,9 @@ async function importSingleSave(data: any): Promise<{ saveId: number | bigint; s
     const thpRows = (data.team_historical_placements || [])
       .map((p: any) => { const nId = seasonIdMap[p.season_id]; return nId ? [nId, p.team_name, p.division||null, p.position||null, p.notes||null] : null; })
       .filter(Boolean) as any[][];
-    await batchInsert(thpRows, 'INSERT INTO team_historical_placements (season_id, team_name, division, position, notes)', 5);
+    await batchInsert(thpRows,
+      db.isPg ? 'INSERT INTO team_historical_placements (season_id, team_name, division, position, notes)' : 'INSERT OR IGNORE INTO team_historical_placements (season_id, team_name, division, position, notes)',
+      5, db.isPg ? 'ON CONFLICT DO NOTHING' : undefined);
   });
 
   return { saveId: newSaveId, seasons: Object.keys(seasonIdMap).length, matches: Object.keys(matchIdMap).length };
@@ -1351,7 +1355,7 @@ app.get('/api/saves/:saveId/players/search', async (req, res) => {
       GROUP BY p.id, p.name, p.position
       ORDER BY apps DESC, goals DESC
       LIMIT 20
-    `, saveId, `%${q}%`) as any[];
+    `, saveId, `%${q.replace(/[%_]/g, '\\$&')}%`) as any[];
     res.json({
       players: rows.map((r: any) => ({
         id: r.id,
@@ -5080,11 +5084,11 @@ app.get('/api/seasons/:id/stats', async (req, res) => {
     let period: string;
     if (min <= 15) period = '0-15';
     else if (min <= 30) period = '15-30';
-    else if (min < 45) period = '30-45';
+    else if (min <= 45) period = '30-45';
     else if (min <= 48) period = '45+';
     else if (min <= 60) period = '45-60';
     else if (min <= 75) period = '60-75';
-    else if (min < 90) period = '75-90';
+    else if (min <= 90) period = '75-90';
     else period = '90+';
     goalTiming[period]++;
     goalTimingDetails[period].push(detail);
