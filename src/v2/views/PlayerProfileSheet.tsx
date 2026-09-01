@@ -151,10 +151,11 @@ export function PlayerProfileSheet({
     if (!data || !data.team_name || legendBusy) return;
     setLegendBusy(true);
     try {
+      let res: Response;
       if (data.is_legend && data.legend_entry_id != null) {
-        await fetch(`/api/hall-of-fame/${data.legend_entry_id}`, { method: 'DELETE' });
+        res = await fetch(`/api/hall-of-fame/${data.legend_entry_id}`, { method: 'DELETE' });
       } else {
-        await fetch(`/api/hall-of-fame/${encodeURIComponent(data.team_name)}`, {
+        res = await fetch(`/api/hall-of-fame/${encodeURIComponent(data.team_name)}`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -168,8 +169,14 @@ export function PlayerProfileSheet({
           }),
         });
       }
+      if (!res.ok) {
+        const body = await res.json().catch(() => null);
+        throw new Error(body?.error ?? 'Failed to update legend status');
+      }
       await refetch();
       onPlayerUpdated?.();
+    } catch {
+      // Silently swallow — the refetch did not run so the UI stays consistent
     } finally {
       setLegendBusy(false);
     }

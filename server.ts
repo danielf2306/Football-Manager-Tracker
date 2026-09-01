@@ -312,10 +312,8 @@ app.get('/api/debug-env', (_req, res) => {
   res.json({
     DATABASE_URL_SET: !!dbUrl,
     DATABASE_URL_LENGTH: dbUrl.length,
-    DATABASE_URL_PREFIX: dbUrl ? dbUrl.slice(0, 15) + '...' : '(empty)',
     ANTHROPIC_API_KEY_SET: !!apiKey,
     ANTHROPIC_API_KEY_LENGTH: apiKey.length,
-    ANTHROPIC_API_KEY_PREFIX: apiKey ? apiKey.slice(0, 7) + '...' : '(empty)',
     DB_PATH: process.env.DB_PATH,
     APP_ROOT: process.env.APP_ROOT,
     NODE_ENV: process.env.NODE_ENV,
@@ -818,7 +816,8 @@ app.get('/api/saves/:saveId/export', async (req, res) => {
       league_table_snapshots: leagueTableSnapshots, league_table_entries: leagueTableEntries,
       team_historical_placements: teamPlacements,
     };
-    res.setHeader('Content-Disposition', `attachment; filename=fm_save_${save.name.replace(/\s+/g, '_')}_${new Date().toISOString().slice(0, 10)}.json`);
+    const safeName = save.name.replace(/[^a-zA-Z0-9_\-. ]/g, '').replace(/\s+/g, '_');
+    res.setHeader('Content-Disposition', `attachment; filename="fm_save_${safeName}_${new Date().toISOString().slice(0, 10)}.json"`);
     res.json(data);
   } catch (err: any) {
     res.status(500).json({ error: err.message });
@@ -5894,7 +5893,8 @@ app.get('/api/seasons/:seasonId/export.csv', async (req, res) => {
     for (const m of matches) {
       lines.push(cols.map((c) => escape(m[c])).join(','));
     }
-    const filename = `fm_${(season.name || 'season').replace(/\s+/g, '_')}_${new Date().toISOString().slice(0, 10)}.csv`;
+    const safeSeasonName = (season.name || 'season').replace(/[^a-zA-Z0-9_\-. ]/g, '').replace(/\s+/g, '_');
+    const filename = `fm_${safeSeasonName}_${new Date().toISOString().slice(0, 10)}.csv`;
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
     res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
     res.send(lines.join('\n'));
@@ -8514,7 +8514,7 @@ app.get('/api/teams/:teamName/opponents/:opponent', async (req, res) => {
   try {
     const seasonIds = saveId
       ? await db.all('SELECT s.id, s.name FROM seasons s JOIN tenures t ON s.tenure_id = t.id WHERE t.team_name = ? AND t.save_id = ?', teamName, saveId) as any[]
-      : await db.all('SELECT id, name FROM seasons WHERE team_name = ?', teamName) as any[];
+      : await db.all('SELECT s.id, s.name FROM seasons s JOIN tenures t ON s.tenure_id = t.id WHERE t.team_name = ?', teamName) as any[];
     if (seasonIds.length === 0) return res.json({ matches: [], record: { wins: 0, draws: 0, losses: 0, goalsFor: 0, goalsAgainst: 0 } });
 
     const placeholders = seasonIds.map(() => '?').join(',');
