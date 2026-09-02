@@ -885,7 +885,11 @@ function PickerSelect({
         className="bg-transparent text-xs text-[color:var(--ink)] py-0.5 focus:outline-none cursor-pointer max-w-[120px] md:max-w-[160px] truncate"
       >
         {options.map((o) => (
-          <option key={o.value} value={o.value} className="bg-[#0a0a15]">
+          // Explicit color+background on each option — browser-native
+          // dropdowns don't reliably inherit the select's colour, so
+          // without this the list items render as low-contrast dark grey
+          // on the dark surface for team-tinted saves.
+          <option key={o.value} value={o.value} style={{ backgroundColor: '#0a0a15', color: '#f3f4f6' }}>
             {o.label}
           </option>
         ))}
