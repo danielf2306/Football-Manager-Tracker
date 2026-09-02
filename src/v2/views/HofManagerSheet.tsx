@@ -7,6 +7,7 @@ import {
 } from '@/src/components/ui/Sheet';
 import { ConfirmDialog } from '@/src/components/ui/ConfirmDialog';
 import { LabelTiny } from '@/src/components/ui/LabelTiny';
+import { Select } from '@/src/components/ui/Select';
 import { useToast } from '../hooks/ToastProvider';
 import { COUNTRIES } from '@/src/leagues';
 import { EditPlayerSheet, type EditablePlayer } from './EditPlayerSheet';
@@ -1047,22 +1048,16 @@ function EntryForm({
       ) : useTrophyDropdown ? (
         <section className="space-y-1.5">
           <LabelTiny>Trophy type</LabelTiny>
-          <select
+          <Select
             value={trophySlug}
-            onChange={(e) => {
-              const slug = e.target.value;
+            onChange={(slug) => {
               setTrophySlug(slug);
               const opt = trophyOptions.find((o) => o.slug === slug);
               if (opt) setValueText(opt.label);
             }}
             className="w-full bg-[color:var(--field)] border border-[color:var(--line-soft)] rounded-md px-3 py-2 text-sm text-[color:var(--ink)] focus:outline-none focus:border-[color:var(--line)]"
-          >
-            {trophyOptions.map((o) => (
-              <option key={o.slug} value={o.slug}>
-                {o.label}
-              </option>
-            ))}
-          </select>
+            options={trophyOptions.map((o) => ({ value: o.slug, label: o.label }))}
+          />
         </section>
       ) : (
         <section className="space-y-1.5">

@@ -1,5 +1,6 @@
 import * as React from 'react';
 import { Sheet } from '@/src/components/ui/Sheet';
+import { Select } from '@/src/components/ui/Select';
 import { useToast } from '../hooks/ToastProvider';
 import type { LeagueEntry } from './LeagueTableSection';
 import { QUAL, qualKeyFromMarker, type QualKey } from '@/src/leagueThemes';
@@ -167,16 +168,13 @@ export function EditLeagueRowSheet({ entry, onClose, onUpdated }: EditLeagueRowS
             <div className="pc">
               <label className="uin">
                 <span className="ul">Status</span>
-                <select
-                  className="field"
+                <Select
+                  className="field w-full"
                   value={qualValue}
-                  onChange={(e) => setQualValue(e.target.value)}
+                  onChange={setQualValue}
                   aria-label="Row qualification"
-                >
-                  {QUAL_OPTIONS.map((o) => (
-                    <option key={o.value || 'auto'} value={o.value}>{o.label}</option>
-                  ))}
-                </select>
+                  options={QUAL_OPTIONS.map((o) => ({ value: o.value, label: o.label }))}
+                />
               </label>
               <div className="hint">Overrides what colour band this team gets on the standings — handy for promotion, European qualification, or relegation that the league default for this position doesn't cover.</div>
             </div>

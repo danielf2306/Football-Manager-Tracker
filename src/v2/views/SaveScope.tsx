@@ -22,6 +22,7 @@ import { AddMatchSheet } from './AddMatchSheet';
 import { UploadLeagueTableSheet } from './UploadLeagueTableSheet';
 import { EditLeagueRowSheet } from './EditLeagueRowSheet';
 import { ConfirmDialog } from '@/src/components/ui/ConfirmDialog';
+import { Select } from '@/src/components/ui/Select';
 import { SeasonManagerSheet } from './SeasonManagerSheet';
 import { SeasonReviewSheet } from './SeasonReviewSheet';
 import { AchievementsSheet } from './AchievementsSheet';
@@ -874,75 +875,20 @@ function PickerSelect({
   onChange: (v: string) => void;
   options: Array<{ value: number | string; label: string }>;
 }) {
-  // Native <select> popups on many browsers/OSes ignore inline option
-  // styling and color-scheme, forcing the OS light-mode chrome for the
-  // list — unreadable against our dark trigger. So we render a custom
-  // popover we control top to bottom.
-  const [open, setOpen] = React.useState(false);
-  const rootRef = React.useRef<HTMLDivElement>(null);
-  const current = options.find((o) => String(o.value) === String(value));
-
-  React.useEffect(() => {
-    if (!open) return;
-    const onDoc = (e: MouseEvent) => {
-      if (rootRef.current && !rootRef.current.contains(e.target as Node)) setOpen(false);
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(false);
-    };
-    document.addEventListener('mousedown', onDoc);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('mousedown', onDoc);
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [open]);
-
   return (
-    <div ref={rootRef} className="shrink-0 relative">
-      <button
-        type="button"
-        onClick={() => setOpen((o) => !o)}
-        aria-haspopup="listbox"
-        aria-expanded={open}
-        className="flex items-center gap-1.5 bg-[#0a0a15] border border-[#1f2030] rounded-lg pl-2 pr-2 py-1 cursor-pointer hover:border-[#2a2a3a]"
-      >
+    <Select
+      value={String(value)}
+      onChange={onChange}
+      align="right"
+      aria-label={label}
+      options={options.map((o) => ({ value: String(o.value), label: o.label }))}
+      wrapperClassName="shrink-0 inline-block"
+      className="bg-[#0a0a15] border border-[#1f2030] rounded-lg pl-2 pr-2 py-1 hover:border-[#2a2a3a] text-xs text-[color:var(--ink)] max-w-[180px] md:max-w-[220px]"
+      prefix={
         <span className="text-[9px] uppercase tracking-widest text-[color:var(--ink-3)] font-semibold">
           {label}
         </span>
-        <span className="text-xs text-[color:var(--ink)] max-w-[120px] md:max-w-[160px] truncate">
-          {current?.label ?? '—'}
-        </span>
-        <span className="text-[color:var(--ink-3)] text-[10px] leading-none">▾</span>
-      </button>
-      {open && (
-        <div
-          role="listbox"
-          className="absolute z-50 mt-1 right-0 min-w-full bg-[#0a0a15] border border-[#1f2030] rounded-lg shadow-xl max-h-64 overflow-y-auto py-1"
-        >
-          {options.map((o) => {
-            const isActive = String(o.value) === String(value);
-            return (
-              <button
-                key={o.value}
-                type="button"
-                role="option"
-                aria-selected={isActive}
-                onClick={() => {
-                  onChange(String(o.value));
-                  setOpen(false);
-                }}
-                className={
-                  'w-full text-left px-3 py-1.5 text-xs whitespace-nowrap text-[color:var(--ink)] ' +
-                  (isActive ? 'bg-[#1f2030]' : 'hover:bg-[#151525]')
-                }
-              >
-                {o.label}
-              </button>
-            );
-          })}
-        </div>
-      )}
-    </div>
+      }
+    />
   );
 }

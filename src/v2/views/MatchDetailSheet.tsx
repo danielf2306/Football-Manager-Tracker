@@ -2,6 +2,7 @@ import * as React from 'react';
 import { Sheet, SheetTitle, SheetDescription, SheetCloseButton } from '@/src/components/ui/Sheet';
 import { LabelTiny } from '@/src/components/ui/LabelTiny';
 import { ConfirmDialog } from '@/src/components/ui/ConfirmDialog';
+import { Select } from '@/src/components/ui/Select';
 import { ALL_KNOWN_COMPETITIONS } from '@/src/leagues';
 import { useToast } from '../hooks/ToastProvider';
 import { Ring } from '../components/motion';
@@ -952,17 +953,12 @@ function EditMatchForm({
 
           <div className="grid grid-cols-2 gap-3">
             <Field label="Competition">
-              <select
+              <Select
                 value={competition}
-                onChange={(e) => setCompetition(e.target.value)}
+                onChange={setCompetition}
                 className="w-full bg-[color:var(--surface-2)] border border-[color:var(--line)] rounded-md px-3 py-2 text-sm text-[color:var(--ink)] focus:outline-none focus:border-[color:var(--accent)]"
-              >
-                {competitionOptions.map((c) => (
-                  <option key={c} value={c} className="bg-[color:var(--surface-2)]">
-                    {c}
-                  </option>
-                ))}
-              </select>
+                options={competitionOptions.map((c) => ({ value: c, label: c }))}
+              />
             </Field>
 
             <Field label="Date">
@@ -1385,13 +1381,18 @@ function AddPlayerPanel({
           placeholder="Player name"
           className={fieldCls}
         />
-        <select value={newPosition} onChange={(e) => onNewPositionChange(e.target.value)} className={fieldCls}>
-          <option value="">Position…</option>
-          <option value="Goalkeeper">Goalkeeper</option>
-          <option value="Defender">Defender</option>
-          <option value="Midfielder">Midfielder</option>
-          <option value="Attacker">Attacker</option>
-        </select>
+        <Select
+          value={newPosition}
+          onChange={onNewPositionChange}
+          className={fieldCls}
+          placeholder="Position…"
+          options={[
+            { value: 'Goalkeeper', label: 'Goalkeeper' },
+            { value: 'Defender', label: 'Defender' },
+            { value: 'Midfielder', label: 'Midfielder' },
+            { value: 'Attacker', label: 'Attacker' },
+          ]}
+        />
       </div>
       <button
         type="button"

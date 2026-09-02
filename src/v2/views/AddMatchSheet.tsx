@@ -3,6 +3,7 @@ import {
   Sheet,
   SheetCloseButton,
 } from '@/src/components/ui/Sheet';
+import { Select } from '@/src/components/ui/Select';
 import { useToast } from '../hooks/ToastProvider';
 import '../styles/sheets.css';
 
@@ -194,12 +195,14 @@ export function AddMatchSheet({
             <div className="li">
               <span className="k">Competition</span>
               <span className="v sel grow">
-                <select value={competition} onChange={(e) => setCompetition(e.target.value)} aria-label="Competition">
-                  <option value="">Select…</option>
-                  {compOptions.map((c) => (
-                    <option key={c} value={c}>{c}</option>
-                  ))}
-                </select>
+                <Select
+                  value={competition}
+                  onChange={setCompetition}
+                  aria-label="Competition"
+                  placeholder="Select…"
+                  className="w-full"
+                  options={compOptions.map((c) => ({ value: c, label: c }))}
+                />
               </span>
             </div>
             <div className="li">
