@@ -622,35 +622,35 @@ const MACCABI_HAIFA_LEGEND_PROFILES: { name: string; position: string; shirt: nu
 // Top 10 leagues clubs seed data
 export const KNOWN_CLUBS_SEED: { name: string; league: string; country: string }[] = [
   // Premier League (England)
-  ...['Arsenal', 'Aston Villa', 'Bournemouth', 'Brentford', 'Brighton', 'Chelsea', 'Crystal Palace', 'Everton', 'Fulham', 'Ipswich Town', 'Leicester City', 'Liverpool', 'Manchester City', 'Manchester United', 'Newcastle United', 'Nottingham Forest', 'Southampton', 'Tottenham', 'West Ham', 'Wolverhampton'].map(n => ({ name: n, league: 'Premier League', country: 'England' })),
+  ...['Arsenal', 'Aston Villa', 'Bournemouth', 'Brentford', 'Brighton', 'Burnley', 'Chelsea', 'Crystal Palace', 'Everton', 'Fulham', 'Leeds United', 'Liverpool', 'Manchester City', 'Manchester United', 'Newcastle United', 'Nottingham Forest', 'Sunderland', 'Tottenham', 'West Ham', 'Wolverhampton'].map(n => ({ name: n, league: 'Premier League', country: 'England' })),
   // Championship (England — 2025/26)
   ...['Birmingham City', 'Blackburn Rovers', 'Bristol City', 'Charlton Athletic', 'Coventry City', 'Derby County', 'Hull City', 'Ipswich Town', 'Leicester City', 'Middlesbrough', 'Millwall', 'Norwich City', 'Oxford United', 'Portsmouth', 'Preston North End', 'Queens Park Rangers', 'Sheffield United', 'Sheffield Wednesday', 'Southampton', 'Stoke City', 'Swansea City', 'Watford', 'West Bromwich Albion', 'Wrexham'].map(n => ({ name: n, league: 'EFL Championship', country: 'England' })),
   // League One (England — 2025/26)
   ...['AFC Wimbledon', 'Barnsley', 'Blackpool', 'Bolton Wanderers', 'Bradford City', 'Burton Albion', 'Cardiff City', 'Doncaster Rovers', 'Exeter City', 'Huddersfield Town', 'Leyton Orient', 'Lincoln City', 'Luton Town', 'Mansfield Town', 'Northampton Town', 'Peterborough United', 'Plymouth Argyle', 'Port Vale', 'Reading', 'Rotherham United', 'Stevenage', 'Stockport County', 'Wigan Athletic', 'Wycombe Wanderers'].map(n => ({ name: n, league: 'League One', country: 'England' })),
   // La Liga (Spain)
-  ...['Atletico Madrid', 'Athletic Bilbao', 'Barcelona', 'Real Betis', 'Celta Vigo', 'Espanyol', 'Getafe', 'Girona', 'Las Palmas', 'Leganes', 'Mallorca', 'Osasuna', 'Rayo Vallecano', 'Real Madrid', 'Real Sociedad', 'Sevilla', 'Valencia', 'Real Valladolid', 'Villarreal', 'Deportivo Alaves'].map(n => ({ name: n, league: 'La Liga', country: 'Spain' })),
+  ...['Real Madrid', 'Barcelona', 'Atletico Madrid', 'Sevilla', 'Real Sociedad', 'Real Betis', 'Valencia', 'Athletic Bilbao', 'Villarreal', 'Celta Vigo', 'Espanyol', 'Getafe', 'Girona', 'Mallorca', 'Osasuna', 'Rayo Vallecano', 'Deportivo Alaves', 'Levante', 'Elche', 'Real Oviedo'].map(n => ({ name: n, league: 'La Liga', country: 'Spain' })),
   // La Liga 2 (Spain — 2025/26)
   ...['Albacete', 'Almeria', 'Andorra', 'Burgos', 'Cadiz', 'Castellon', 'Ceuta', 'Cordoba', 'Cultural Leonesa', 'Deportivo La Coruna', 'Eibar', 'Granada', 'Huesca', 'Las Palmas', 'Leganes', 'Malaga', 'Mirandes', 'Racing Santander', 'Real Valladolid', 'Sporting Gijon', 'Zaragoza'].map(n => ({ name: n, league: 'La Liga 2', country: 'Spain' })),
   // Bundesliga (Germany)
-  ...['Augsburg', 'Bayer Leverkusen', 'Bayern Munich', 'Borussia Dortmund', 'Borussia Monchengladbach', 'Eintracht Frankfurt', 'Freiburg', 'Heidenheim', 'Hoffenheim', 'Holstein Kiel', 'Mainz', 'RB Leipzig', 'St. Pauli', 'VfB Stuttgart', 'Union Berlin', 'Werder Bremen', 'Wolfsburg', 'Bochum'].map(n => ({ name: n, league: 'Bundesliga', country: 'Germany' })),
+  ...['Bayern Munich', 'Borussia Dortmund', 'RB Leipzig', 'Bayer Leverkusen', 'Eintracht Frankfurt', 'VfB Stuttgart', 'Borussia Monchengladbach', 'Werder Bremen', 'Wolfsburg', 'Hoffenheim', 'Mainz', 'Freiburg', 'Augsburg', 'Union Berlin', 'St. Pauli', 'Heidenheim', '1. FC Koln', 'Hamburger SV'].map(n => ({ name: n, league: 'Bundesliga', country: 'Germany' })),
   // 2. Bundesliga (Germany — 2025/26)
   ...['1. FC Kaiserslautern', '1. FC Magdeburg', '1. FC Nurnberg', 'Arminia Bielefeld', 'Bochum', 'Darmstadt 98', 'Dynamo Dresden', 'Eintracht Braunschweig', 'Elversberg', 'Fortuna Dusseldorf', 'Greuther Furth', 'Hannover 96', 'Hertha BSC', 'Holstein Kiel', 'Karlsruher SC', 'Paderborn 07', 'Preussen Munster', 'Schalke 04'].map(n => ({ name: n, league: '2. Bundesliga', country: 'Germany' })),
   // 3. Liga (Germany — 2025/26)
   ...['Alemannia Aachen', 'Energie Cottbus', 'Erzgebirge Aue', 'FC Ingolstadt', 'FC Saarbrucken', 'Hansa Rostock', 'Jahn Regensburg', 'MSV Duisburg', 'Rot-Weiss Essen', 'SC Verl', 'SpVgg Unterhaching', 'SSV Ulm', 'TSV 1860 Munich', 'TSV Havelse', 'Viktoria Koln', 'VfB Stuttgart II', 'VfL Osnabruck', 'Waldhof Mannheim', 'Wehen Wiesbaden', 'Borussia Dortmund II'].map(n => ({ name: n, league: '3. Liga', country: 'Germany' })),
   // Serie A (Italy)
-  ...['AC Milan', 'Atalanta', 'Bologna', 'Cagliari', 'Como', 'Empoli', 'Fiorentina', 'Genoa', 'Hellas Verona', 'Inter Milan', 'Juventus', 'Lazio', 'Lecce', 'Monza', 'Napoli', 'Parma', 'Roma', 'Torino', 'Udinese', 'Venezia'].map(n => ({ name: n, league: 'Serie A', country: 'Italy' })),
+  ...['Juventus', 'AC Milan', 'Inter Milan', 'Napoli', 'Roma', 'Lazio', 'Atalanta', 'Fiorentina', 'Bologna', 'Cagliari', 'Como', 'Cremonese', 'Genoa', 'Hellas Verona', 'Lecce', 'Parma', 'Pisa', 'Sassuolo', 'Torino', 'Udinese'].map(n => ({ name: n, league: 'Serie A', country: 'Italy' })),
   // Serie B (Italy — 2025/26)
   ...['Avellino', 'Bari', 'Carrarese', 'Catanzaro', 'Cesena', 'Empoli', 'Entella', 'Frosinone', 'Juve Stabia', 'Mantova', 'Modena', 'Monza', 'Padova', 'Palermo', 'Pescara', 'Reggiana', 'Sampdoria', 'Sudtirol', 'Spezia', 'Venezia'].map(n => ({ name: n, league: 'Serie B', country: 'Italy' })),
   // Ligue 1 (France)
-  ...['Angers', 'Auxerre', 'Brest', 'Le Havre', 'Lens', 'Lille', 'Lyon', 'Marseille', 'Monaco', 'Montpellier', 'Nantes', 'Nice', 'Paris Saint-Germain', 'Reims', 'Rennes', 'Saint-Etienne', 'Strasbourg', 'Toulouse'].map(n => ({ name: n, league: 'Ligue 1', country: 'France' })),
+  ...['Paris Saint-Germain', 'Marseille', 'Lyon', 'Monaco', 'Lille', 'Lens', 'Nice', 'Strasbourg', 'Brest', 'Nantes', 'Rennes', 'Toulouse', 'Auxerre', 'Angers', 'Le Havre', 'Lorient', 'Paris FC', 'Metz'].map(n => ({ name: n, league: 'Ligue 1', country: 'France' })),
   // Ligue 2 (France — 2025/26)
   ...['Amiens', 'Annecy', 'Bastia', 'Boulogne', 'Clermont', 'Dunkerque', 'Grenoble', 'Guingamp', 'Laval', 'Le Mans', 'Montpellier', 'Nancy', 'Pau', 'Red Star', 'Reims', 'Rodez', 'Saint-Etienne', 'Troyes'].map(n => ({ name: n, league: 'Ligue 2', country: 'France' })),
   // Championnat National (France — 2025/26)
-  ...['Aubagne', 'Bourg-en-Bresse', 'Concarneau', 'Dijon', 'Marignane Gignac', 'Martigues', 'Nimes', 'Orleans', 'Paris 13 Atletico', 'Quevilly-Rouen', 'Rouen', 'Sochaux', 'Valenciennes', 'Versailles', 'Villefranche'].map(n => ({ name: n, league: 'Championnat National', country: 'France' })),
+  ...['Aubagne', 'Avranches', 'Bourg-en-Bresse', 'Concarneau', 'Dijon', 'Marignane Gignac', 'Martigues', 'Nimes', 'Orleans', 'Paris 13 Atletico', 'Quevilly-Rouen', 'Rouen', 'Sochaux', 'Valenciennes', 'Versailles', 'Villefranche'].map(n => ({ name: n, league: 'Championnat National', country: 'France' })),
   // Eredivisie (Netherlands)
   ...['Ajax', 'AZ Alkmaar', 'Feyenoord', 'PSV', 'FC Twente', 'FC Utrecht', 'Sparta Rotterdam', 'Go Ahead Eagles', 'Heerenveen', 'NEC Nijmegen', 'PEC Zwolle', 'Heracles Almelo', 'Fortuna Sittard', 'RKC Waalwijk', 'Willem II', 'NAC Breda', 'Almere City', 'Groningen'].map(n => ({ name: n, league: 'Eredivisie', country: 'Netherlands' })),
   // Primeira Liga (Portugal)
-  ...['Benfica', 'Porto', 'Sporting CP', 'Braga', 'Vitoria Guimaraes', 'Gil Vicente', 'Boavista', 'Famalicao', 'Casa Pia', 'Moreirense', 'Arouca', 'Estoril', 'Rio Ave', 'Estrela Amadora', 'Nacional', 'AVS'].map(n => ({ name: n, league: 'Liga Portugal', country: 'Portugal' })),
+  ...['Benfica', 'Porto', 'Sporting CP', 'Braga', 'Vitoria Guimaraes', 'Gil Vicente', 'Boavista', 'Famalicao', 'Casa Pia', 'Moreirense', 'Arouca', 'Estoril', 'Rio Ave', 'Estrela Amadora', 'Nacional', 'AVS', 'Santa Clara', 'Farense'].map(n => ({ name: n, league: 'Liga Portugal', country: 'Portugal' })),
   // Belgian Pro League
   ...['Club Brugge', 'Anderlecht', 'Genk', 'Royal Antwerp', 'Gent', 'Union Saint-Gilloise', 'Standard Liege', 'Cercle Brugge', 'Mechelen', 'Westerlo', 'Charleroi', 'OH Leuven', 'Sint-Truiden', 'Kortrijk', 'Eupen', 'RWDM'].map(n => ({ name: n, league: 'Belgian Pro League', country: 'Belgium' })),
   // Scottish Premiership
