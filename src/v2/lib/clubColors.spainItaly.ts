@@ -3,7 +3,7 @@
 // primary brand hex.
 export const SPAIN_ITALY: Record<string, string> = {
   // Spain — La Liga (first tier, 20 clubs)
-  'real madrid': '#FEBE10',
+  'real madrid': '#FFFFFF',
   'barcelona': '#A50044',
   'atletico madrid': '#CB3524',
   'athletic club': '#EE2523',
@@ -54,7 +54,7 @@ export const SPAIN_ITALY: Record<string, string> = {
   'internazionale': '#0068A8',
   'inter': '#0068A8',
   'ac milan': '#FB090B',
-  'juventus': '#4A4A4A',
+  'juventus': '#000000',
   'napoli': '#12A0D7',
   'as roma': '#8E1F2F',
   'roma': '#8E1F2F',
