@@ -1125,13 +1125,14 @@ function ComparePlayersSection({ players }: { players: PlayerForPosition[] }) {
     <SectionCard title="Compare players" meta="head to head" span>
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 8 }}>
         {[[a, setA] as const, [b, setB] as const].map(([val, set], i) => (
-          <Select
-            key={i}
-            value={val}
-            onChange={set}
-            className={`${selStyle} w-full`}
-            options={sorted.map((p) => ({ value: p.name, label: p.name }))}
-          />
+          <React.Fragment key={i}>
+            <Select
+              value={val}
+              onChange={set}
+              className={`${selStyle} w-full`}
+              options={sorted.map((p) => ({ value: p.name, label: p.name }))}
+            />
+          </React.Fragment>
         ))}
       </div>
       {pa && pb && (
