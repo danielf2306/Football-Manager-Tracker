@@ -83,6 +83,17 @@ export const GERMANY_FRANCE: Record<string, string> = {
   'ssv ulm 1846': '#0055A4',
   'ssv ulm': '#0055A4',
   'ulm': '#0055A4',
+  'arminia bielefeld': '#003E80',
+  'bielefeld': '#003E80',
+  'energie cottbus': '#A50021',
+  'cottbus': '#A50021',
+  'vfl osnabruck': '#4A1F84',
+  'osnabruck': '#4A1F84',
+
+  // ── Bundesliga clubs (older iterations) that a save may still face ──
+  '1 fc heidenheim': '#E2001A',
+  'fc heidenheim': '#E2001A',
+  'heidenheim': '#E2001A',
 
   // ── France — Ligue 1 (1st tier, 18) ──
   'paris saint germain': '#004170',
@@ -139,6 +150,10 @@ export const GERMANY_FRANCE: Record<string, string> = {
   'grenoble foot 38': '#003DA5',
   'grenoble': '#003DA5',
   'paris fc': '#1A3B6E',
+  // "paris" alone — after normalize strips the FC token from "Paris FC", the
+  // key would otherwise no longer match. PSG normalises to "paris saint
+  // germain" (its own key), so this bare alias never collides.
+  'paris': '#1A3B6E',
   'amiens sc': '#1A1A1A',
   'amiens': '#1A1A1A',
   'sc bastia': '#00B5E2',
