@@ -882,13 +882,14 @@ function PickerSelect({
       <select
         value={value}
         onChange={(e) => onChange(e.target.value)}
+        // color-scheme: dark forces the browser-native dropdown popup
+        // to render in dark mode. Without it the popup ignores per-<option>
+        // colors on most browsers and shows the OS light-mode default —
+        // near-unreadable against our hardcoded dark chrome.
+        style={{ colorScheme: 'dark' }}
         className="bg-transparent text-xs text-[color:var(--ink)] py-0.5 focus:outline-none cursor-pointer max-w-[120px] md:max-w-[160px] truncate"
       >
         {options.map((o) => (
-          // Explicit color+background on each option — browser-native
-          // dropdowns don't reliably inherit the select's colour, so
-          // without this the list items render as low-contrast dark grey
-          // on the dark surface for team-tinted saves.
           <option key={o.value} value={o.value} style={{ backgroundColor: '#0a0a15', color: '#f3f4f6' }}>
             {o.label}
           </option>
