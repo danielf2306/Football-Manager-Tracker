@@ -97,11 +97,12 @@ export function clubBrandHex(name: string | null | undefined): string | null {
  *  primary when no explicit entry exists, so unmapped clubs still get a
  *  legible medallion instead of a fake gold. */
 const CLUB_SECONDARIES: Record<string, string> = {
-  // Italy — black-and-white / bianconero clubs
-  'juventus': '#0a0a0a',
-  'udinese': '#0a0a0a',
-  // Spain — the giants
-  'real madrid': '#FFFFFF',
+  // Italy — bianconero clubs; primary is black so the "second" is white
+  'juventus': '#FFFFFF',
+  'udinese': '#FFFFFF',
+  // Spain — the giants (primary is white for Madrid, so its "second"
+  //   is the crest gold)
+  'real madrid': '#FEBE10',
   'barcelona': '#EDBB00',
   'atletico madrid': '#FFFFFF',
   'valencia': '#000000',
@@ -109,7 +110,9 @@ const CLUB_SECONDARIES: Record<string, string> = {
   'liverpool': '#F6EB61',
   'chelsea': '#DBA111',
   'arsenal': '#EF0107',
+  // Tottenham — primary is now white, so its "second" is the crest navy
   'tottenham': '#132257',
+  'tottenham hotspur': '#132257',
   'manchester united': '#FBE122',
   'manchester city': '#F9D34E',
   'newcastle united': '#FFFFFF',
