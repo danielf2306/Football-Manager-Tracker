@@ -165,4 +165,6 @@ export const GERMANY_FRANCE: Record<string, string> = {
   'metz': '#7C1E2E',
   'nimes olympique': '#E2001A',
   'nimes': '#E2001A',
+  'le mans': '#E2001A',
+  'le mans fc': '#E2001A',
 };

@@ -92,4 +92,9 @@ export const SPAIN_ITALY: Record<string, string> = {
   'cosenza': '#C8102E',
   'carrarese': '#FFD200',
   'juve stabia': '#FFD200',
+  'ascoli': '#000000',
+  'vicenza': '#E2001A',
+  'arezzo': '#8A0625',
+  'benevento': '#FFD200',
+  'union brescia': '#005BAC',
 };
