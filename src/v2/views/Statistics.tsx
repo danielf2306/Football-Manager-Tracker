@@ -2,6 +2,7 @@ import * as React from 'react';
 import { KpiTile } from '@/src/components/ui/KpiTile';
 import { LabelTiny } from '@/src/components/ui/LabelTiny';
 import { EmptyState } from '@/src/components/ui/EmptyState';
+import { Select } from '@/src/components/ui/Select';
 import { usePreferences } from '../hooks/PreferencesProvider';
 import { useOpenPlayer, useOpenTeam, useOpenStadium, useOpenManager } from '../hooks/PlayerNav';
 import { PlayingStyleCard } from '../components/PlayingStyleCard';
@@ -1124,9 +1125,13 @@ function ComparePlayersSection({ players }: { players: PlayerForPosition[] }) {
     <SectionCard title="Compare players" meta="head to head" span>
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 8 }}>
         {[[a, setA] as const, [b, setB] as const].map(([val, set], i) => (
-          <select key={i} value={val} onChange={(e) => set(e.target.value)} className={selStyle}>
-            {sorted.map((p) => <option key={p.name} value={p.name}>{p.name}</option>)}
-          </select>
+          <Select
+            key={i}
+            value={val}
+            onChange={set}
+            className={`${selStyle} w-full`}
+            options={sorted.map((p) => ({ value: p.name, label: p.name }))}
+          />
         ))}
       </div>
       {pa && pb && (

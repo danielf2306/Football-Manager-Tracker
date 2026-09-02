@@ -7,6 +7,7 @@ import {
 } from '@/src/components/ui/Sheet';
 import { LabelTiny } from '@/src/components/ui/LabelTiny';
 import { ConfirmDialog } from '@/src/components/ui/ConfirmDialog';
+import { Select } from '@/src/components/ui/Select';
 import { usePreferences, type Density, type Pitch, type Ball } from '../hooks/PreferencesProvider';
 import { useFetch } from '../hooks/useFetch';
 import { useToast } from '../hooks/ToastProvider';
@@ -511,25 +512,27 @@ function DataToolsSection() {
                 <>
                   <div>
                     <LabelTiny className="mb-1">Merge this (duplicate)</LabelTiny>
-                    <select className={selectCls} value={src} onChange={(e) => setSrc(e.target.value)}>
-                      <option value="">Select a stadium…</option>
-                      {stadiums.map((s) => (
-                        <option key={s.stadium} value={s.stadium}>
-                          {s.stadium} ({s.matches})
-                        </option>
-                      ))}
-                    </select>
+                    <Select
+                      className={`${selectCls} w-full`}
+                      value={src}
+                      onChange={setSrc}
+                      placeholder="Select a stadium…"
+                      options={stadiums.map((s) => ({ value: s.stadium, label: `${s.stadium} (${s.matches})` }))}
+                    />
                   </div>
                   <div>
                     <LabelTiny className="mb-1">Into this (keep)</LabelTiny>
-                    <select className={selectCls} value={tgt} onChange={(e) => setTgt(e.target.value)}>
-                      <option value="">Select a stadium…</option>
-                      {stadiums.map((s) => (
-                        <option key={s.stadium} value={s.stadium} disabled={s.stadium === src}>
-                          {s.stadium} ({s.matches})
-                        </option>
-                      ))}
-                    </select>
+                    <Select
+                      className={`${selectCls} w-full`}
+                      value={tgt}
+                      onChange={setTgt}
+                      placeholder="Select a stadium…"
+                      options={stadiums.map((s) => ({
+                        value: s.stadium,
+                        label: `${s.stadium} (${s.matches})`,
+                        disabled: s.stadium === src,
+                      }))}
+                    />
                   </div>
                   <button
                     type="button"

@@ -8,6 +8,7 @@ import {
 import { KpiTile } from '@/src/components/ui/KpiTile';
 import { LabelTiny } from '@/src/components/ui/LabelTiny';
 import { ConfirmDialog } from '@/src/components/ui/ConfirmDialog';
+import { Select } from '@/src/components/ui/Select';
 import { useToast } from '../hooks/ToastProvider';
 import { ALL_KNOWN_COMPETITIONS, LEAGUE_COMPETITIONS, LEAGUE_FORMATS } from '@/src/leagues';
 import { QUAL, type QualKey } from '@/src/leagueThemes';
@@ -1220,34 +1221,23 @@ function TrophiesForm({
           </p>
         ) : (
           <>
-            <select
+            <Select
               value={newCompetition}
-              onChange={(e) => {
-                const next = e.target.value;
+              onChange={(next) => {
                 setNewCompetition(next);
                 if (!resultsForCompetition(next).some((r) => r.value === newResult)) {
                   setNewResult('winner');
                 }
               }}
               className="w-full bg-[color:var(--surface-2)] border border-[color:var(--line-soft)] rounded-md px-3 py-2 text-sm text-[color:var(--ink)] focus:outline-none focus:border-[color:var(--line)]"
-            >
-              {competitions.map((c) => (
-                <option key={c} value={c} className="bg-[color:var(--surface-2)]">
-                  {c}
-                </option>
-              ))}
-            </select>
-            <select
+              options={competitions.map((c) => ({ value: c, label: c }))}
+            />
+            <Select
               value={newResult}
-              onChange={(e) => setNewResult(e.target.value)}
+              onChange={setNewResult}
               className="w-full bg-[color:var(--surface-2)] border border-[color:var(--line-soft)] rounded-md px-3 py-2 text-sm text-[color:var(--ink)] focus:outline-none focus:border-[color:var(--line)]"
-            >
-              {resultsForCompetition(newCompetition).map((r) => (
-                <option key={r.value} value={r.value} className="bg-[color:var(--surface-2)]">
-                  {r.label}
-                </option>
-              ))}
-            </select>
+              options={resultsForCompetition(newCompetition).map((r) => ({ value: r.value, label: r.label }))}
+            />
             <input
               type="text"
               value={newDetails}
@@ -1418,21 +1408,17 @@ function QualificationsForm({
                 <span className="text-xs text-[color:var(--ink-2)] tabular-nums font-semibold">
                   #{p}
                 </span>
-                <select
+                <Select
                   value={value}
-                  onChange={(e) =>
-                    setOverrides((prev) => ({ ...prev, [p]: e.target.value }))
+                  onChange={(next) =>
+                    setOverrides((prev) => ({ ...prev, [p]: next }))
                   }
-                  className="bg-[color:var(--field)] border border-[color:var(--line-soft)] rounded px-2 py-1.5 text-xs text-[color:var(--ink)] focus:outline-none focus:border-[color:var(--line)]"
-                >
-                  {QUAL_OPTIONS.map((opt) => (
-                    <option key={opt.value} value={opt.value} className="bg-[color:var(--surface-2)]">
-                      {opt.value === '' && def
-                        ? `— Default: ${def} —`
-                        : opt.label}
-                    </option>
-                  ))}
-                </select>
+                  className="w-full bg-[color:var(--field)] border border-[color:var(--line-soft)] rounded px-2 py-1.5 text-xs text-[color:var(--ink)] focus:outline-none focus:border-[color:var(--line)]"
+                  options={QUAL_OPTIONS.map((opt) => ({
+                    value: opt.value,
+                    label: opt.value === '' && def ? `— Default: ${def} —` : opt.label,
+                  }))}
+                />
               </div>
             );
           })}

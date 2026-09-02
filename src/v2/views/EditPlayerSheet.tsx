@@ -6,6 +6,7 @@ import {
   SheetCloseButton,
 } from '@/src/components/ui/Sheet';
 import { ConfirmDialog } from '@/src/components/ui/ConfirmDialog';
+import { Select } from '@/src/components/ui/Select';
 import { KpiTile } from '@/src/components/ui/KpiTile';
 import { ShirtNumber } from '@/src/components/ui/ShirtNumber';
 import { Toggle } from '../components/Toggle';
@@ -767,11 +768,13 @@ export function EditPlayerSheet({
                 )}
 
                 <div className="g2">
-                  <select className="field" value={newType} onChange={(e) => setNewType(e.target.value)} aria-label="Transfer type">
-                    {TRANSFER_TYPES.map((t) => (
-                      <option key={t} value={t}>{t}</option>
-                    ))}
-                  </select>
+                  <Select
+                    className="field w-full"
+                    value={newType}
+                    onChange={setNewType}
+                    aria-label="Transfer type"
+                    options={TRANSFER_TYPES.map((t) => ({ value: t, label: t }))}
+                  />
                   {customSeasonMode ? (
                     <div className="fee-grp" style={{ display: 'flex', gap: 4 }}>
                       <input
@@ -798,31 +801,29 @@ export function EditPlayerSheet({
                       </button>
                     </div>
                   ) : (
-                    <select
-                      className="field"
+                    <Select
+                      className="field w-full"
                       value={newSeason}
-                      onChange={(e) => {
-                        if (e.target.value === '__custom__') {
+                      onChange={(next) => {
+                        if (next === '__custom__') {
                           setCustomSeasonMode(true);
                           setCustomSeasonInput('');
                         } else {
-                          setNewSeason(e.target.value);
+                          setNewSeason(next);
                         }
                       }}
                       aria-label="Season"
-                    >
-                      {/* Make sure the current value is always renderable —
-                         covers the moment before /api/seasons returns and
-                         any odd label (e.g. activeSeasonName for a season
-                         that hasn't been persisted yet). */}
-                      {newSeason && !saveSeasons.some((s) => s.name === newSeason) && (
-                        <option value={newSeason}>{newSeason}</option>
-                      )}
-                      {saveSeasons.map((s) => (
-                        <option key={s.id} value={s.name}>{s.name}</option>
-                      ))}
-                      <option value="__custom__">+ Historical season…</option>
-                    </select>
+                      options={[
+                        // Keep the current value renderable even if /api/seasons
+                        // hasn't returned yet or the label is a not-yet-persisted
+                        // one (e.g. activeSeasonName).
+                        ...(newSeason && !saveSeasons.some((s) => s.name === newSeason)
+                          ? [{ value: newSeason, label: newSeason }]
+                          : []),
+                        ...saveSeasons.map((s) => ({ value: s.name, label: s.name })),
+                        { value: '__custom__', label: '+ Historical season…' },
+                      ]}
+                    />
                   )}
                 </div>
                 <div className="g2">
@@ -843,16 +844,17 @@ export function EditPlayerSheet({
                         onChange={(e) => setNewFeeAmt(e.target.value)}
                         placeholder="0"
                       />
-                      <select
+                      <Select
                         className="field"
                         style={{ flex: 'none', width: 60 }}
                         value={newFeeUnit}
-                        onChange={(e) => setNewFeeUnit(e.target.value as 'K' | 'M')}
+                        onChange={(next) => setNewFeeUnit(next as 'K' | 'M')}
                         aria-label="Fee unit"
-                      >
-                        <option value="K">K</option>
-                        <option value="M">M</option>
-                      </select>
+                        options={[
+                          { value: 'K', label: 'K' },
+                          { value: 'M', label: 'M' },
+                        ]}
+                      />
                     </div>
                   ) : (
                     <div />

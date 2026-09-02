@@ -6,6 +6,7 @@ import {
   SheetCloseButton,
 } from '@/src/components/ui/Sheet';
 import { DriveImagePickerSheet } from './DriveImagePickerSheet';
+import { Select } from '@/src/components/ui/Select';
 import '../styles/sheets.css';
 
 /* ──────────────────────────────────────────────────────────────────────────
@@ -499,15 +500,12 @@ function AmbiguousPanel({
             return (
               <label className="uin" key={ocrName}>
                 <span className="ul">OCR read · {ocrName}</span>
-                <select
-                  className="field"
+                <Select
+                  className="field w-full"
                   value={choices[ocrName] ?? ''}
-                  onChange={(e) => setChoices((prev) => ({ ...prev, [ocrName]: e.target.value }))}
-                >
-                  {options.map((o) => (
-                    <option key={o} value={o}>{o}</option>
-                  ))}
-                </select>
+                  onChange={(next) => setChoices((prev) => ({ ...prev, [ocrName]: next }))}
+                  options={options.map((o) => ({ value: o, label: o }))}
+                />
               </label>
             );
           })}
