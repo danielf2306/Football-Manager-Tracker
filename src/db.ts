@@ -621,48 +621,48 @@ const MACCABI_HAIFA_LEGEND_PROFILES: { name: string; position: string; shirt: nu
 
 // Top 10 leagues clubs seed data
 export const KNOWN_CLUBS_SEED: { name: string; league: string; country: string }[] = [
-  // Premier League (England)
-  ...['Arsenal', 'Aston Villa', 'Bournemouth', 'Brentford', 'Brighton', 'Burnley', 'Chelsea', 'Crystal Palace', 'Everton', 'Fulham', 'Leeds United', 'Liverpool', 'Manchester City', 'Manchester United', 'Newcastle United', 'Nottingham Forest', 'Sunderland', 'Tottenham', 'West Ham', 'Wolverhampton'].map(n => ({ name: n, league: 'Premier League', country: 'England' })),
-  // Championship (England — 2025/26)
-  ...['Birmingham City', 'Blackburn Rovers', 'Bristol City', 'Charlton Athletic', 'Coventry City', 'Derby County', 'Hull City', 'Ipswich Town', 'Leicester City', 'Middlesbrough', 'Millwall', 'Norwich City', 'Oxford United', 'Portsmouth', 'Preston North End', 'Queens Park Rangers', 'Sheffield United', 'Sheffield Wednesday', 'Southampton', 'Stoke City', 'Swansea City', 'Watford', 'West Bromwich Albion', 'Wrexham'].map(n => ({ name: n, league: 'EFL Championship', country: 'England' })),
-  // League One (England — 2025/26)
-  ...['AFC Wimbledon', 'Barnsley', 'Blackpool', 'Bolton Wanderers', 'Bradford City', 'Burton Albion', 'Cardiff City', 'Doncaster Rovers', 'Exeter City', 'Huddersfield Town', 'Leyton Orient', 'Lincoln City', 'Luton Town', 'Mansfield Town', 'Northampton Town', 'Peterborough United', 'Plymouth Argyle', 'Port Vale', 'Reading', 'Rotherham United', 'Stevenage', 'Stockport County', 'Wigan Athletic', 'Wycombe Wanderers'].map(n => ({ name: n, league: 'League One', country: 'England' })),
-  // La Liga (Spain)
-  ...['Real Madrid', 'Barcelona', 'Atletico Madrid', 'Sevilla', 'Real Sociedad', 'Real Betis', 'Valencia', 'Athletic Bilbao', 'Villarreal', 'Celta Vigo', 'Espanyol', 'Getafe', 'Girona', 'Mallorca', 'Osasuna', 'Rayo Vallecano', 'Deportivo Alaves', 'Levante', 'Elche', 'Real Oviedo'].map(n => ({ name: n, league: 'La Liga', country: 'Spain' })),
-  // La Liga 2 (Spain — 2025/26)
-  ...['Albacete', 'Almeria', 'Andorra', 'Burgos', 'Cadiz', 'Castellon', 'Ceuta', 'Cordoba', 'Cultural Leonesa', 'Deportivo La Coruna', 'Eibar', 'Granada', 'Huesca', 'Las Palmas', 'Leganes', 'Malaga', 'Mirandes', 'Racing Santander', 'Real Valladolid', 'Sporting Gijon', 'Zaragoza'].map(n => ({ name: n, league: 'La Liga 2', country: 'Spain' })),
-  // Bundesliga (Germany)
-  ...['Bayern Munich', 'Borussia Dortmund', 'RB Leipzig', 'Bayer Leverkusen', 'Eintracht Frankfurt', 'VfB Stuttgart', 'Borussia Monchengladbach', 'Werder Bremen', 'Wolfsburg', 'Hoffenheim', 'Mainz', 'Freiburg', 'Augsburg', 'Union Berlin', 'St. Pauli', 'Heidenheim', '1. FC Koln', 'Hamburger SV'].map(n => ({ name: n, league: 'Bundesliga', country: 'Germany' })),
-  // 2. Bundesliga (Germany — 2025/26)
-  ...['1. FC Kaiserslautern', '1. FC Magdeburg', '1. FC Nurnberg', 'Arminia Bielefeld', 'Bochum', 'Darmstadt 98', 'Dynamo Dresden', 'Eintracht Braunschweig', 'Elversberg', 'Fortuna Dusseldorf', 'Greuther Furth', 'Hannover 96', 'Hertha BSC', 'Holstein Kiel', 'Karlsruher SC', 'Paderborn 07', 'Preussen Munster', 'Schalke 04'].map(n => ({ name: n, league: '2. Bundesliga', country: 'Germany' })),
-  // 3. Liga (Germany — 2025/26)
-  ...['Alemannia Aachen', 'Energie Cottbus', 'Erzgebirge Aue', 'FC Ingolstadt', 'FC Saarbrucken', 'Hansa Rostock', 'Jahn Regensburg', 'MSV Duisburg', 'Rot-Weiss Essen', 'SC Verl', 'SpVgg Unterhaching', 'SSV Ulm', 'TSV 1860 Munich', 'TSV Havelse', 'Viktoria Koln', 'VfB Stuttgart II', 'VfL Osnabruck', 'Waldhof Mannheim', 'Wehen Wiesbaden', 'Borussia Dortmund II'].map(n => ({ name: n, league: '3. Liga', country: 'Germany' })),
-  // Serie A (Italy)
-  ...['Juventus', 'AC Milan', 'Inter Milan', 'Napoli', 'Roma', 'Lazio', 'Atalanta', 'Fiorentina', 'Bologna', 'Cagliari', 'Como', 'Cremonese', 'Genoa', 'Hellas Verona', 'Lecce', 'Parma', 'Pisa', 'Sassuolo', 'Torino', 'Udinese'].map(n => ({ name: n, league: 'Serie A', country: 'Italy' })),
-  // Serie B (Italy — 2025/26)
-  ...['Avellino', 'Bari', 'Carrarese', 'Catanzaro', 'Cesena', 'Empoli', 'Entella', 'Frosinone', 'Juve Stabia', 'Mantova', 'Modena', 'Monza', 'Padova', 'Palermo', 'Pescara', 'Reggiana', 'Sampdoria', 'Sudtirol', 'Spezia', 'Venezia'].map(n => ({ name: n, league: 'Serie B', country: 'Italy' })),
-  // Ligue 1 (France)
-  ...['Paris Saint-Germain', 'Marseille', 'Lyon', 'Monaco', 'Lille', 'Lens', 'Nice', 'Strasbourg', 'Brest', 'Nantes', 'Rennes', 'Toulouse', 'Auxerre', 'Angers', 'Le Havre', 'Lorient', 'Paris FC', 'Metz'].map(n => ({ name: n, league: 'Ligue 1', country: 'France' })),
-  // Ligue 2 (France — 2025/26)
-  ...['Amiens', 'Annecy', 'Bastia', 'Boulogne', 'Clermont', 'Dunkerque', 'Grenoble', 'Guingamp', 'Laval', 'Le Mans', 'Montpellier', 'Nancy', 'Pau', 'Red Star', 'Reims', 'Rodez', 'Saint-Etienne', 'Troyes'].map(n => ({ name: n, league: 'Ligue 2', country: 'France' })),
-  // Championnat National (France — 2025/26)
-  ...['Aubagne', 'Avranches', 'Bourg-en-Bresse', 'Concarneau', 'Dijon', 'Marignane Gignac', 'Martigues', 'Nimes', 'Orleans', 'Paris 13 Atletico', 'Quevilly-Rouen', 'Rouen', 'Sochaux', 'Valenciennes', 'Versailles', 'Villefranche'].map(n => ({ name: n, league: 'Championnat National', country: 'France' })),
-  // Eredivisie (Netherlands)
-  ...['Ajax', 'AZ Alkmaar', 'Feyenoord', 'PSV', 'FC Twente', 'FC Utrecht', 'Sparta Rotterdam', 'Go Ahead Eagles', 'Heerenveen', 'NEC Nijmegen', 'PEC Zwolle', 'Heracles Almelo', 'Fortuna Sittard', 'RKC Waalwijk', 'Willem II', 'NAC Breda', 'Almere City', 'Groningen'].map(n => ({ name: n, league: 'Eredivisie', country: 'Netherlands' })),
-  // Primeira Liga (Portugal)
-  ...['Benfica', 'Porto', 'Sporting CP', 'Braga', 'Vitoria Guimaraes', 'Gil Vicente', 'Boavista', 'Famalicao', 'Casa Pia', 'Moreirense', 'Arouca', 'Estoril', 'Rio Ave', 'Estrela Amadora', 'Nacional', 'AVS', 'Santa Clara', 'Farense'].map(n => ({ name: n, league: 'Liga Portugal', country: 'Portugal' })),
-  // Belgian Pro League
-  ...['Club Brugge', 'Anderlecht', 'Genk', 'Royal Antwerp', 'Gent', 'Union Saint-Gilloise', 'Standard Liege', 'Cercle Brugge', 'Mechelen', 'Westerlo', 'Charleroi', 'OH Leuven', 'Sint-Truiden', 'Kortrijk', 'Eupen', 'RWDM'].map(n => ({ name: n, league: 'Belgian Pro League', country: 'Belgium' })),
+  // Premier League (England — 2026/27)
+  ...['Arsenal', 'Aston Villa', 'Bournemouth', 'Brentford', 'Brighton', 'Chelsea', 'Coventry City', 'Crystal Palace', 'Everton', 'Fulham', 'Hull City', 'Ipswich Town', 'Leeds United', 'Liverpool', 'Manchester City', 'Manchester United', 'Newcastle United', 'Nottingham Forest', 'Sunderland', 'Tottenham'].map(n => ({ name: n, league: 'Premier League', country: 'England' })),
+  // Championship (England — 2026/27)
+  ...['Birmingham City', 'Blackburn Rovers', 'Bolton Wanderers', 'Bristol City', 'Burnley', 'Cardiff City', 'Charlton Athletic', 'Derby County', 'Lincoln City', 'Middlesbrough', 'Millwall', 'Norwich City', 'Portsmouth', 'Preston North End', 'Queens Park Rangers', 'Sheffield United', 'Southampton', 'Stoke City', 'Swansea City', 'Watford', 'West Bromwich Albion', 'West Ham', 'Wolverhampton', 'Wrexham'].map(n => ({ name: n, league: 'EFL Championship', country: 'England' })),
+  // League One (England — 2026/27)
+  ...['AFC Wimbledon', 'Barnsley', 'Blackpool', 'Bradford City', 'Burton Albion', 'Doncaster Rovers', 'Huddersfield Town', 'Leicester City', 'Leyton Orient', 'Luton Town', 'Mansfield Town', 'Oxford United', 'Peterborough United', 'Plymouth Argyle', 'Reading', 'Sheffield Wednesday', 'Stevenage', 'Stockport County', 'Wigan Athletic', 'Wycombe Wanderers'].map(n => ({ name: n, league: 'League One', country: 'England' })),
+  // La Liga (Spain — 2026/27)
+  ...['Real Madrid', 'Barcelona', 'Atletico Madrid', 'Sevilla', 'Real Sociedad', 'Real Betis', 'Valencia', 'Athletic Bilbao', 'Villarreal', 'Celta Vigo', 'Espanyol', 'Getafe', 'Osasuna', 'Rayo Vallecano', 'Deportivo Alaves', 'Levante', 'Elche', 'Racing Santander', 'Deportivo La Coruna', 'Malaga'].map(n => ({ name: n, league: 'La Liga', country: 'Spain' })),
+  // La Liga 2 (Spain — 2026/27)
+  ...['Albacete', 'Almeria', 'Andorra', 'Burgos', 'Cadiz', 'Castellon', 'Ceuta', 'Cordoba', 'Eibar', 'Granada', 'Las Palmas', 'Leganes', 'Real Valladolid', 'Sporting Gijon', 'Real Oviedo', 'Girona', 'Mallorca', 'Tenerife', 'Eldense'].map(n => ({ name: n, league: 'La Liga 2', country: 'Spain' })),
+  // Bundesliga (Germany — 2026/27)
+  ...['Bayern Munich', 'Borussia Dortmund', 'RB Leipzig', 'Bayer Leverkusen', 'Eintracht Frankfurt', 'VfB Stuttgart', 'Borussia Monchengladbach', 'Werder Bremen', 'Hoffenheim', 'Mainz', 'Freiburg', 'Augsburg', 'Union Berlin', '1. FC Koln', 'Hamburger SV', 'Schalke 04', 'Elversberg', 'Paderborn 07'].map(n => ({ name: n, league: 'Bundesliga', country: 'Germany' })),
+  // 2. Bundesliga (Germany — 2026/27)
+  ...['1. FC Kaiserslautern', '1. FC Magdeburg', '1. FC Nurnberg', 'Arminia Bielefeld', 'Bochum', 'Darmstadt 98', 'Dynamo Dresden', 'Eintracht Braunschweig', 'Greuther Furth', 'Hannover 96', 'Hertha BSC', 'Holstein Kiel', 'Karlsruher SC', 'Wolfsburg', 'Heidenheim', 'St. Pauli', 'VfL Osnabruck', 'Energie Cottbus'].map(n => ({ name: n, league: '2. Bundesliga', country: 'Germany' })),
+  // 3. Liga (Germany — 2026/27)
+  ...['Alemannia Aachen', 'FC Ingolstadt', 'FC Saarbrucken', 'Hansa Rostock', 'Jahn Regensburg', 'MSV Duisburg', 'Rot-Weiss Essen', 'SC Verl', 'SpVgg Unterhaching', 'TSV 1860 Munich', 'Viktoria Koln', 'VfB Stuttgart II', 'Waldhof Mannheim', 'Wehen Wiesbaden', 'Borussia Dortmund II', 'Fortuna Dusseldorf', 'Preussen Munster', 'Fortuna Koln', 'SV Meppen', 'Sonnenhof Grossaspach', 'Wurzburger Kickers'].map(n => ({ name: n, league: '3. Liga', country: 'Germany' })),
+  // Serie A (Italy — 2026/27)
+  ...['Juventus', 'AC Milan', 'Inter Milan', 'Napoli', 'Roma', 'Lazio', 'Atalanta', 'Fiorentina', 'Bologna', 'Cagliari', 'Como', 'Genoa', 'Lecce', 'Parma', 'Sassuolo', 'Torino', 'Udinese', 'Venezia', 'Frosinone', 'Monza'].map(n => ({ name: n, league: 'Serie A', country: 'Italy' })),
+  // Serie B (Italy — 2026/27)
+  ...['Avellino', 'Carrarese', 'Catanzaro', 'Cesena', 'Empoli', 'Entella', 'Juve Stabia', 'Mantova', 'Modena', 'Padova', 'Palermo', 'Sampdoria', 'Sudtirol', 'Cremonese', 'Hellas Verona', 'Pisa', 'Vicenza', 'Arezzo', 'Benevento', 'Ascoli'].map(n => ({ name: n, league: 'Serie B', country: 'Italy' })),
+  // Ligue 1 (France — 2026/27)
+  ...['Paris Saint-Germain', 'Marseille', 'Lyon', 'Monaco', 'Lille', 'Lens', 'Nice', 'Strasbourg', 'Brest', 'Rennes', 'Toulouse', 'Auxerre', 'Angers', 'Le Havre', 'Lorient', 'Paris FC', 'Troyes', 'Le Mans'].map(n => ({ name: n, league: 'Ligue 1', country: 'France' })),
+  // Ligue 2 (France — 2026/27)
+  ...['Annecy', 'Boulogne', 'Clermont', 'Dunkerque', 'Grenoble', 'Guingamp', 'Laval', 'Montpellier', 'Nancy', 'Pau', 'Red Star', 'Reims', 'Rodez', 'Saint-Etienne', 'Metz', 'Nantes', 'Dijon', 'Sochaux'].map(n => ({ name: n, league: 'Ligue 2', country: 'France' })),
+  // Championnat National (France — 2026/27)
+  ...['Aubagne', 'Avranches', 'Bourg-en-Bresse', 'Concarneau', 'Marignane Gignac', 'Martigues', 'Nimes', 'Orleans', 'Paris 13 Atletico', 'Quevilly-Rouen', 'Rouen', 'Valenciennes', 'Versailles', 'Villefranche', 'Bastia', 'Amiens'].map(n => ({ name: n, league: 'Championnat National', country: 'France' })),
+  // Eredivisie (Netherlands — 2026/27)
+  ...['Ajax', 'AZ Alkmaar', 'Feyenoord', 'PSV', 'FC Twente', 'FC Utrecht', 'Sparta Rotterdam', 'Go Ahead Eagles', 'Heerenveen', 'NEC Nijmegen', 'PEC Zwolle', 'Fortuna Sittard', 'RKC Waalwijk', 'Willem II', 'Almere City', 'Groningen', 'ADO Den Haag', 'Cambuur'].map(n => ({ name: n, league: 'Eredivisie', country: 'Netherlands' })),
+  // Primeira Liga (Portugal — 2026/27)
+  ...['Benfica', 'Porto', 'Sporting CP', 'Braga', 'Vitoria Guimaraes', 'Gil Vicente', 'Boavista', 'Famalicao', 'Casa Pia', 'Moreirense', 'Arouca', 'Estoril', 'Rio Ave', 'Estrela Amadora', 'Nacional', 'Santa Clara', 'Maritimo', 'Academico de Viseu'].map(n => ({ name: n, league: 'Liga Portugal', country: 'Portugal' })),
+  // Belgian Pro League (2026/27)
+  ...['Club Brugge', 'Anderlecht', 'Genk', 'Royal Antwerp', 'Gent', 'Union Saint-Gilloise', 'Standard Liege', 'Cercle Brugge', 'Mechelen', 'Westerlo', 'Charleroi', 'OH Leuven', 'Sint-Truiden', 'Eupen', 'RWDM', 'SK Beveren', 'Kortrijk', 'Lommel SK'].map(n => ({ name: n, league: 'Belgian Pro League', country: 'Belgium' })),
   // Scottish Premiership
   ...['Celtic', 'Rangers', 'Aberdeen', 'Hearts', 'Hibernian', 'Dundee United', 'Kilmarnock', 'Motherwell', 'St Mirren', 'Ross County', 'Dundee', 'St Johnstone'].map(n => ({ name: n, league: 'Scottish Premiership', country: 'Scotland' })),
-  // Turkish Super Lig
-  ...['Galatasaray', 'Fenerbahce', 'Besiktas', 'Trabzonspor', 'Istanbul Basaksehir', 'Antalyaspor', 'Adana Demirspor', 'Konyaspor', 'Alanyaspor', 'Sivasspor', 'Kasimpasa', 'Hatayspor', 'Kayserispor', 'Gaziantep', 'Rizespor', 'Samsunspor', 'Pendikspor', 'Fatih Karagumruk'].map(n => ({ name: n, league: 'Süper Lig', country: 'Turkey' })),
-  // Israeli Premier League
-  ...['Maccabi Haifa', 'Maccabi Tel Aviv', 'Hapoel Beer Sheva', 'Beitar Jerusalem', 'Hapoel Tel Aviv', 'Maccabi Netanya', 'Hapoel Haifa', 'Ironi Kiryat Shmona', 'Bnei Sakhnin', 'Maccabi Petah Tikva', 'Hapoel Jerusalem', 'FC Ashdod', 'Hapoel Hadera', 'Hapoel Petah Tikva', 'Bnei Yehuda', 'Ironi Tiberias'].map(n => ({ name: n, league: "Ligat Ha'Al", country: 'Israel' })),
-  // Liga Leumit (Israel — 2nd tier)
-  ...["Hapoel Ra'anana", 'Hapoel Ramat Gan', 'Hapoel Acre', 'Hapoel Kfar Saba', 'Hapoel Umm al-Fahm', 'Bnei Reineh', 'Hapoel Nof HaGalil', 'Ironi Tiberias', 'Hapoel Petah Tikva', 'Hapoel Afula', 'Maccabi Kabilio Jaffa', 'Maccabi Bnei Reineh', 'Hapoel Iksal', 'Hapoel Bnei Lod', 'Maccabi Yavne', 'Beitar Tel Aviv'].map(n => ({ name: n, league: 'Liga Leumit', country: 'Israel' })),
-  // Saudi Pro League (Saudi Arabia)
-  ...['Al-Ahli', 'Al-Ettifaq', 'Al-Fateh', 'Al-Fayha', 'Al-Hazem', 'Al-Hilal', 'Al-Ittihad', 'Al-Khaleej', 'Al-Kholood', 'Al-Najma', 'Al-Nassr', 'Al-Okhdood', 'Al-Qadsiah', 'Al-Riyadh', 'Al-Shabab', 'Al-Taawoun', 'Damac', 'Neom'].map(n => ({ name: n, league: 'Saudi Pro League', country: 'Saudi Arabia' })),
+  // Turkish Super Lig (2026/27)
+  ...['Galatasaray', 'Fenerbahce', 'Besiktas', 'Trabzonspor', 'Istanbul Basaksehir', 'Adana Demirspor', 'Konyaspor', 'Alanyaspor', 'Sivasspor', 'Kasimpasa', 'Hatayspor', 'Gaziantep', 'Rizespor', 'Samsunspor', 'Pendikspor', 'Erzurumspor', 'Amed SK', 'Corum FK'].map(n => ({ name: n, league: 'Süper Lig', country: 'Turkey' })),
+  // Israeli Premier League (2026/27)
+  ...['Maccabi Haifa', 'Maccabi Tel Aviv', 'Hapoel Tel Aviv', 'Beitar Jerusalem', 'Hapoel Beer Sheva', 'Maccabi Petah Tikva', 'Hapoel Haifa', 'Bnei Yehuda', 'Maccabi Netanya', 'Ironi Kiryat Shmona', 'Hapoel Jerusalem', 'Hapoel Hadera', 'Hapoel Ramat Gan', 'Sektzia Nes Tziona'].map(n => ({ name: n, league: "Ligat Ha'Al", country: 'Israel' })),
+  // Liga Leumit (Israel — 2nd tier — 2026/27)
+  ...["Hapoel Ra'anana", 'Hapoel Acre', 'Hapoel Kfar Saba', 'Hapoel Umm al-Fahm', 'Ironi Tiberias', 'Hapoel Petah Tikva', 'Hapoel Afula', 'Maccabi Kabilio Jaffa', 'Maccabi Bnei Reineh', 'Hapoel Iksal', 'Hapoel Bnei Lod', 'Maccabi Yavne', 'Beitar Tel Aviv', 'FC Ashdod', 'Maccabi Ironi Kiryat Gat', 'Maccabi Ahi Nazareth'].map(n => ({ name: n, league: 'Liga Leumit', country: 'Israel' })),
+  // Saudi Pro League (Saudi Arabia — 2026/27)
+  ...['Al-Ahli', 'Al-Ettifaq', 'Al-Fateh', 'Al-Fayha', 'Al-Hazem', 'Al-Hilal', 'Al-Ittihad', 'Al-Khaleej', 'Al-Kholood', 'Al-Nassr', 'Al-Qadsiah', 'Al-Riyadh', 'Al-Shabab', 'Al-Taawoun', 'Neom', 'Abha', 'Al-Faisaly', 'Al-Diriyah'].map(n => ({ name: n, league: 'Saudi Pro League', country: 'Saudi Arabia' })),
   // J1 League (Japan)
   ...['Avispa Fukuoka', 'Cerezo Osaka', 'Fagiano Okayama', 'FC Tokyo', 'Gamba Osaka', 'JEF United Chiba', 'Kashima Antlers', 'Kashiwa Reysol', 'Kawasaki Frontale', 'Kyoto Sanga', 'Machida Zelvia', 'Mito HollyHock', 'Nagoya Grampus', 'Sanfrecce Hiroshima', 'Shimizu S-Pulse', 'Tokyo Verdy', 'Urawa Red Diamonds', 'V-Varen Nagasaki', 'Vissel Kobe', 'Yokohama F. Marinos'].map(n => ({ name: n, league: 'J1 League', country: 'Japan' })),
   // J2 League (Japan)
@@ -681,14 +681,14 @@ export const KNOWN_CLUBS_SEED: { name: string; league: string; country: string }
   ...['Audax Italiano', 'Cobresal', 'Colo-Colo', 'Coquimbo Unido', 'Deportes Concepcion', 'Deportes La Serena', 'Deportes Limache', 'Everton de Viña del Mar', 'Huachipato', 'Nublense', "O'Higgins", 'Palestino', 'Union La Calera', 'Universidad Catolica (Chile)', 'Universidad de Chile', 'Universidad de Concepcion'].map(n => ({ name: n, league: 'Primera División (Chile)', country: 'Chile' })),
   // Primera Division (Uruguay)
   ...['Albion', 'Boston River', 'Central Espanol', 'Cerro', 'Cerro Largo', 'Danubio', 'Defensor Sporting', 'Deportivo Maldonado', 'Juventud', 'Liverpool (Uruguay)', 'Montevideo City Torque', 'Montevideo Wanderers', 'Nacional (Uruguay)', 'Penarol', 'Progreso', 'Racing (Uruguay)'].map(n => ({ name: n, league: 'Primera División (Uruguay)', country: 'Uruguay' })),
-  // LigaPro (Ecuador)
-  ...['Aucas', 'Barcelona SC', 'Delfin', 'Deportivo Cuenca', 'Emelec', 'Guayaquil City', 'Independiente del Valle', 'LDU Quito', 'Leones', 'Libertad (Ecuador)', 'Macara', 'Manta', 'Mushuc Runa', 'Orense', 'Tecnico Universitario', 'Universidad Catolica (Ecuador)'].map(n => ({ name: n, league: 'LigaPro', country: 'Ecuador' })),
+  // LigaPro (Ecuador — 2026)
+  ...['Aucas', 'Barcelona SC', 'Delfin', 'Deportivo Cuenca', 'Emelec', 'Guayaquil City', 'Independiente del Valle', 'LDU Quito', 'Leones', 'Leones del Norte', 'Libertad (Ecuador)', 'Macara', 'Manta', 'Mushuc Runa', 'Orense', 'Tecnico Universitario', 'Universidad Catolica (Ecuador)'].map(n => ({ name: n, league: 'LigaPro', country: 'Ecuador' })),
   // Primera Division (Paraguay)
   ...['2 de Mayo', 'Cerro Porteno', 'Guarani', 'Libertad (Paraguay)', 'Nacional (Paraguay)', 'Olimpia', 'Recoleta', 'Rubio Nu', 'Sportivo Ameliano', 'Sportivo Luqueno', 'Sportivo San Lorenzo', 'Sportivo Trinidense'].map(n => ({ name: n, league: 'División Profesional (Paraguay)', country: 'Paraguay' })),
   // Liga 1 (Peru)
   ...['ADT', 'Alianza Atletico', 'Alianza Lima', 'Atletico Grau', 'Cajamarca', 'Cienciano', 'Comerciantes Unidos', 'Cusco', 'Deportivo Garcilaso', 'Deportivo Moquegua', 'Juan Pablo II College', 'Los Chankas', 'Melgar', 'Sport Boys', 'Sport Huancayo', 'Sporting Cristal', 'Universitario', 'UTC'].map(n => ({ name: n, league: 'Liga 1', country: 'Peru' })),
-  // Liga Portugal 2 (Portugal)
-  ...['Academico de Viseu', 'Benfica B', 'Chaves', 'Farense', 'Feirense', 'Felgueiras', 'Leixoes', 'Lusitania Lourosa', 'Maritimo', 'Oliveirense', 'Pacos de Ferreira', 'Penafiel', 'Portimonense', 'Porto B', 'Sporting CP B', 'Torreense', 'Uniao de Leiria', 'Vizela'].map(n => ({ name: n, league: 'Liga Portugal 2', country: 'Portugal' })),
+  // Liga Portugal 2 (Portugal — 2026/27)
+  ...['Benfica B', 'Chaves', 'Farense', 'Feirense', 'Felgueiras', 'Leixoes', 'Lusitania Lourosa', 'Oliveirense', 'Pacos de Ferreira', 'Penafiel', 'Portimonense', 'Porto B', 'Sporting CP B', 'Torreense', 'Uniao de Leiria', 'Vizela', 'AVS', 'Tondela', 'Amarante', 'Academica'].map(n => ({ name: n, league: 'Liga Portugal 2', country: 'Portugal' })),
   // Premier League (England)
   ...['Arsenal', 'Aston Villa', 'Chelsea', 'Crystal Palace', 'Liverpool', 'Manchester City', 'Newcastle United', 'Nottingham Forest', 'Tottenham'].map(n => ({ name: n, league: 'Premier League', country: 'England' })),
   // La Liga (Spain)
@@ -707,88 +707,90 @@ export const KNOWN_CLUBS_SEED: { name: string; league: string; country: string }
   ...['Anderlecht', 'Charleroi', 'Club Brugge', 'Genk', 'Union Saint-Gilloise'].map(n => ({ name: n, league: 'Belgian Pro League', country: 'Belgium' })),
   // Scottish Premiership (Scotland)
   ...['Aberdeen', 'Celtic', 'Dundee United', 'Hibernian', 'Rangers'].map(n => ({ name: n, league: 'Scottish Premiership', country: 'Scotland' })),
-  // Austrian Bundesliga (Austria)
-  ...['Austria Wien', 'Rapid Wien', 'Red Bull Salzburg', 'Sturm Graz', 'Wolfsberger AC'].map(n => ({ name: n, league: 'Austrian Bundesliga', country: 'Austria' })),
-  // Swiss Super League (Switzerland)
-  ...['Basel', 'Lausanne-Sport', 'Lugano', 'Servette', 'Young Boys'].map(n => ({ name: n, league: 'Swiss Super League', country: 'Switzerland' })),
+  // Austrian Bundesliga (Austria — 2026/27)
+  ...['Austria Wien', 'Rapid Wien', 'Red Bull Salzburg', 'Sturm Graz', 'Wolfsberger AC', 'Austria Lustenau'].map(n => ({ name: n, league: 'Austrian Bundesliga', country: 'Austria' })),
+  // Swiss Super League (Switzerland — 2026/27)
+  ...['Basel', 'Lausanne-Sport', 'Lugano', 'Servette', 'Young Boys', 'Vaduz'].map(n => ({ name: n, league: 'Swiss Super League', country: 'Switzerland' })),
+  // Swiss Challenge League (Switzerland — 2026/27)
+  ...['Winterthur'].map(n => ({ name: n, league: 'Swiss Challenge League', country: 'Switzerland' })),
   // Super Lig (Turkey)
   ...['Besiktas', 'Fenerbahce', 'Galatasaray', 'Istanbul Basaksehir', 'Samsunspor'].map(n => ({ name: n, league: 'Süper Lig', country: 'Turkey' })),
-  // Czech First League (Czechia)
-  ...['Banik Ostrava', 'Sigma Olomouc', 'Slavia Prague', 'Sparta Prague', 'Viktoria Plzen'].map(n => ({ name: n, league: 'Czech First League', country: 'Czechia' })),
-  // Super League Greece (Greece)
-  ...['AEK Athens', 'Aris', 'Olympiacos', 'Panathinaikos', 'PAOK'].map(n => ({ name: n, league: 'Super League Greece', country: 'Greece' })),
-  // Ukrainian Premier League (Ukraine)
-  ...['Dynamo Kyiv', 'Oleksandriya', 'Polissya Zhytomyr', 'Shakhtar Donetsk'].map(n => ({ name: n, league: 'Ukrainian Premier League', country: 'Ukraine' })),
-  // Danish Superliga (Denmark)
-  ...['Brondby', 'Copenhagen', 'Midtjylland', 'Silkeborg'].map(n => ({ name: n, league: 'Danish Superliga', country: 'Denmark' })),
-  // Eliteserien (Norway)
-  ...['Bodo/Glimt', 'Brann', 'Fredrikstad', 'Rosenborg', 'Viking'].map(n => ({ name: n, league: 'Eliteserien', country: 'Norway' })),
-  // Allsvenskan (Sweden)
-  ...['AIK', 'BK Hacken', 'Hammarby IF', 'Malmo FF'].map(n => ({ name: n, league: 'Allsvenskan', country: 'Sweden' })),
-  // Ekstraklasa (Poland)
-  ...['Jagiellonia Bialystok', 'Lech Poznan', 'Legia Warsaw', 'Rakow Czestochowa'].map(n => ({ name: n, league: 'Ekstraklasa', country: 'Poland' })),
-  // HNL (Croatia)
-  ...['Dinamo Zagreb', 'Hajduk Split', 'Rijeka', 'Varazdin'].map(n => ({ name: n, league: 'HNL', country: 'Croatia' })),
-  // Serbian SuperLiga (Serbia)
-  ...['Novi Pazar', 'Partizan', 'Radnicki 1923', 'Red Star Belgrade'].map(n => ({ name: n, league: 'Serbian SuperLiga', country: 'Serbia' })),
-  // Liga I (Romania)
-  ...['CFR Cluj', 'FCSB', 'Universitatea Cluj', 'Universitatea Craiova'].map(n => ({ name: n, league: 'Liga I', country: 'Romania' })),
-  // Nemzeti Bajnoksag I (Hungary)
-  ...['Ferencvaros', 'Gyori ETO', 'Paks', 'Puskas Akademia'].map(n => ({ name: n, league: 'Nemzeti Bajnoksag I', country: 'Hungary' })),
-  // Cypriot First Division (Cyprus)
-  ...['AEK Larnaca', 'Aris Limassol', 'Omonia', 'Pafos'].map(n => ({ name: n, league: 'Cypriot First Division', country: 'Cyprus' })),
+  // Czech First League (Czechia — 2026/27)
+  ...['Banik Ostrava', 'Sigma Olomouc', 'Slavia Prague', 'Sparta Prague', 'Viktoria Plzen', 'Zbrojovka Brno'].map(n => ({ name: n, league: 'Czech First League', country: 'Czechia' })),
+  // Super League Greece (Greece — 2026/27)
+  ...['AEK Athens', 'Aris', 'Olympiacos', 'Panathinaikos', 'PAOK', 'Iraklis', 'Kalamata'].map(n => ({ name: n, league: 'Super League Greece', country: 'Greece' })),
+  // Ukrainian Premier League (Ukraine — 2026/27)
+  ...['Dynamo Kyiv', 'Polissya Zhytomyr', 'Shakhtar Donetsk', 'Bukovyna Chernivtsi', 'Chornomorets Odesa'].map(n => ({ name: n, league: 'Ukrainian Premier League', country: 'Ukraine' })),
+  // Danish Superliga (Denmark — 2026/27)
+  ...['Brondby', 'Copenhagen', 'Midtjylland', 'Silkeborg', 'Lyngby'].map(n => ({ name: n, league: 'Danish Superliga', country: 'Denmark' })),
+  // Eliteserien (Norway — 2026/27)
+  ...['Bodo/Glimt', 'Brann', 'Fredrikstad', 'Rosenborg', 'Viking', 'Lillestrøm', 'Start', 'Aalesund'].map(n => ({ name: n, league: 'Eliteserien', country: 'Norway' })),
+  // Allsvenskan (Sweden — 2026/27)
+  ...['AIK', 'BK Hacken', 'Hammarby IF', 'Malmo FF', 'Västerås SK', 'Kalmar FF', 'Örgryte IS'].map(n => ({ name: n, league: 'Allsvenskan', country: 'Sweden' })),
+  // Ekstraklasa (Poland — 2026/27)
+  ...['Jagiellonia Bialystok', 'Lech Poznan', 'Legia Warsaw', 'Rakow Czestochowa', 'Wisła Kraków', 'Śląsk Wrocław', 'Wieczysta Kraków'].map(n => ({ name: n, league: 'Ekstraklasa', country: 'Poland' })),
+  // HNL (Croatia — 2026/27)
+  ...['Dinamo Zagreb', 'Hajduk Split', 'Rijeka', 'Varazdin', 'Rudeš'].map(n => ({ name: n, league: 'HNL', country: 'Croatia' })),
+  // Serbian SuperLiga (Serbia — 2026/27)
+  ...['Novi Pazar', 'Partizan', 'Radnicki 1923', 'Red Star Belgrade', 'Zemun', 'Mačva'].map(n => ({ name: n, league: 'Serbian SuperLiga', country: 'Serbia' })),
+  // Liga I (Romania — 2026/27)
+  ...['CFR Cluj', 'FCSB', 'Universitatea Cluj', 'Universitatea Craiova', 'Corvinul Hunedoara', 'Sepsi OSK'].map(n => ({ name: n, league: 'Liga I', country: 'Romania' })),
+  // Nemzeti Bajnoksag I (Hungary — 2026/27)
+  ...['Ferencvaros', 'Gyori ETO', 'Paks', 'Puskas Akademia', 'Vasas', 'Kispest-Honvéd'].map(n => ({ name: n, league: 'Nemzeti Bajnoksag I', country: 'Hungary' })),
+  // Cypriot First Division (Cyprus — 2026/27)
+  ...['AEK Larnaca', 'Aris Limassol', 'Omonia', 'Pafos', 'Nea Salamina', 'Karmiotissa', 'Omonia 29M'].map(n => ({ name: n, league: 'Cypriot First Division', country: 'Cyprus' })),
   // Israeli Premier League (Israel)
   ...['Beitar Jerusalem', 'Hapoel Beer Sheva', 'Maccabi Haifa', 'Maccabi Tel Aviv'].map(n => ({ name: n, league: "Ligat Ha'Al", country: 'Israel' })),
-  // First Professional League (Bulgaria)
-  ...['Arda', 'Cherno More', 'Levski Sofia', 'Ludogorets Razgrad'].map(n => ({ name: n, league: 'First Professional League', country: 'Bulgaria' })),
-  // Slovak First League (Slovakia)
-  ...['Kosice', 'Slovan Bratislava', 'Spartak Trnava', 'Zilina'].map(n => ({ name: n, league: 'Slovak First League', country: 'Slovakia' })),
-  // PrvaLiga (Slovenia)
-  ...['Celje', 'Koper', 'Maribor', 'Olimpija Ljubljana'].map(n => ({ name: n, league: 'PrvaLiga', country: 'Slovenia' })),
+  // First Professional League (Bulgaria — 2026/27)
+  ...['Arda', 'Cherno More', 'Levski Sofia', 'Ludogorets Razgrad', 'Dunav Ruse'].map(n => ({ name: n, league: 'First Professional League', country: 'Bulgaria' })),
+  // Slovak First League (Slovakia — 2026/27)
+  ...['Kosice', 'Slovan Bratislava', 'Spartak Trnava', 'Zilina', 'Dukla Banská Bystrica'].map(n => ({ name: n, league: 'Slovak First League', country: 'Slovakia' })),
+  // PrvaLiga (Slovenia — 2026/27)
+  ...['Celje', 'Koper', 'Maribor', 'Olimpija Ljubljana', 'Brinje Grosuplje'].map(n => ({ name: n, league: 'PrvaLiga', country: 'Slovenia' })),
   // Azerbaijan Premier League (Azerbaijan)
   ...['Araz-Naxcivan', 'Qarabag', 'Sabah', 'Zira'].map(n => ({ name: n, league: 'Azerbaijan Premier League', country: 'Azerbaijan' })),
   // Kazakhstan Premier League (Kazakhstan)
   ...['Aktobe', 'Astana', 'Kairat', 'Ordabasy'].map(n => ({ name: n, league: 'Kazakhstan Premier League', country: 'Kazakhstan' })),
   // Moldovan Super Liga (Moldova)
   ...['Milsami Orhei', 'Petrocub Hincesti', 'Sheriff Tiraspol', 'Zimbru Chisinau'].map(n => ({ name: n, league: 'Moldovan Super Liga', country: 'Moldova' })),
-  // Latvian Higher League (Latvia)
-  ...['Auda', 'Daugavpils', 'RFS', 'Riga'].map(n => ({ name: n, league: 'Latvian Higher League', country: 'Latvia' })),
-  // A Lyga (Lithuania)
-  ...['Banga', 'Hegelmann', 'Kauno Zalgiris', 'Zalgiris'].map(n => ({ name: n, league: 'A Lyga', country: 'Lithuania' })),
-  // Meistriliiga (Estonia)
-  ...['FCI Levadia', 'Flora', 'Nomme Kalju', 'Paide Linnameeskond'].map(n => ({ name: n, league: 'Meistriliiga', country: 'Estonia' })),
-  // Veikkausliiga (Finland)
-  ...['HJK', 'Ilves', 'KuPS', 'SJK'].map(n => ({ name: n, league: 'Veikkausliiga', country: 'Finland' })),
+  // Latvian Higher League (Latvia — 2026)
+  ...['Auda', 'Daugavpils', 'RFS', 'Riga', 'Ogre United'].map(n => ({ name: n, league: 'Latvian Higher League', country: 'Latvia' })),
+  // A Lyga (Lithuania — 2026)
+  ...['Banga', 'Hegelmann', 'Kauno Zalgiris', 'Zalgiris', 'TransINVEST'].map(n => ({ name: n, league: 'A Lyga', country: 'Lithuania' })),
+  // Meistriliiga (Estonia — 2026)
+  ...['FCI Levadia', 'Flora', 'Nomme Kalju', 'Paide Linnameeskond', 'Nõmme United'].map(n => ({ name: n, league: 'Meistriliiga', country: 'Estonia' })),
+  // Veikkausliiga (Finland — 2026/27)
+  ...['HJK', 'Ilves', 'KuPS', 'SJK', 'FC Lahti', 'TPS'].map(n => ({ name: n, league: 'Veikkausliiga', country: 'Finland' })),
   // Armenian Premier League (Armenia)
   ...['Ararat-Armenia', 'Noah', 'Pyunik', 'Urartu'].map(n => ({ name: n, league: 'Armenian Premier League', country: 'Armenia' })),
-  // Erovnuli Liga (Georgia)
-  ...['Dila Gori', 'Iberia 1999', 'Spaeri', 'Torpedo Kutaisi'].map(n => ({ name: n, league: 'Erovnuli Liga', country: 'Georgia' })),
-  // Belarusian Premier League (Belarus)
-  ...['Dinamo Minsk', 'Dynamo Brest', 'Neman Grodno', 'Torpedo-BelAZ Zhodino'].map(n => ({ name: n, league: 'Belarusian Premier League', country: 'Belarus' })),
+  // Erovnuli Liga (Georgia — 2026)
+  ...['Dila Gori', 'Iberia 1999', 'Spaeri', 'Torpedo Kutaisi', 'Rustavi', 'Meshakhte'].map(n => ({ name: n, league: 'Erovnuli Liga', country: 'Georgia' })),
+  // Belarusian Premier League (Belarus — 2026)
+  ...['Dinamo Minsk', 'Dynamo Brest', 'Neman Grodno', 'Torpedo-BelAZ Zhodino', 'Baranovichi', 'Dnepr Mogilev', 'Belshina Bobruisk'].map(n => ({ name: n, league: 'Belarusian Premier League', country: 'Belarus' })),
   // Football Superleague of Kosovo (Kosovo)
   ...['Ballkani', 'Drita', 'Malisheva', 'Prishtina'].map(n => ({ name: n, league: 'Football Superleague of Kosovo', country: 'Kosovo' })),
-  // Besta deild karla (Iceland)
-  ...['Breidablik', 'KA', 'Valur', 'Vikingur Reykjavik'].map(n => ({ name: n, league: 'Besta deild karla', country: 'Iceland' })),
-  // NIFL Premiership (Northern Ireland)
-  ...['Cliftonville', 'Dungannon Swifts', 'Larne', 'Linfield'].map(n => ({ name: n, league: 'NIFL Premiership', country: 'Northern Ireland' })),
-  // Cymru Premier (Wales)
-  ...['Haverfordwest County', 'Penybont', 'The New Saints'].map(n => ({ name: n, league: 'Cymru Premier', country: 'Wales' })),
-  // League of Ireland Premier Division (Republic of Ireland)
-  ...['Shamrock Rovers', 'Shelbourne', "St Patrick's Athletic"].map(n => ({ name: n, league: 'League of Ireland Premier Division', country: 'Republic of Ireland' })),
+  // Besta deild karla (Iceland — 2026)
+  ...['Breidablik', 'KA', 'Valur', 'Vikingur Reykjavik', 'Þór Akureyri', 'Keflavík'].map(n => ({ name: n, league: 'Besta deild karla', country: 'Iceland' })),
+  // NIFL Premiership (Northern Ireland — 2026/27)
+  ...['Cliftonville', 'Dungannon Swifts', 'Larne', 'Linfield', 'Limavady United'].map(n => ({ name: n, league: 'NIFL Premiership', country: 'Northern Ireland' })),
+  // Cymru Premier (Wales — 2026/27)
+  ...['Haverfordwest County', 'Penybont', 'The New Saints', 'Airbus UK Broughton', 'Ammanford', 'Cambrian United', 'Holywell Town', 'Llandudno', 'Trefelin BGC'].map(n => ({ name: n, league: 'Cymru Premier', country: 'Wales' })),
+  // League of Ireland Premier Division (Republic of Ireland — 2026)
+  ...['Shamrock Rovers', 'Shelbourne', "St Patrick's Athletic", 'Dundalk'].map(n => ({ name: n, league: 'League of Ireland Premier Division', country: 'Republic of Ireland' })),
   // Luxembourg National Division (Luxembourg)
   ...['Differdange 03', 'F91 Dudelange', 'Racing Union', 'UNA Strassen'].map(n => ({ name: n, league: 'Luxembourg National Division', country: 'Luxembourg' })),
-  // Maltese Premier League (Malta)
-  ...['Birkirkara', 'Floriana', 'Hamrun Spartans', 'Hibernians'].map(n => ({ name: n, league: 'Maltese Premier League', country: 'Malta' })),
-  // Kategoria Superiore (Albania)
-  ...['Dinamo City', 'Egnatia', 'Partizani', 'Vllaznia'].map(n => ({ name: n, league: 'Kategoria Superiore', country: 'Albania' })),
-  // Macedonian First League (North Macedonia)
-  ...['Rabotnicki', 'Shkendija', 'Sileks', 'Vardar'].map(n => ({ name: n, league: 'Macedonian First League', country: 'North Macedonia' })),
+  // Maltese Premier League (Malta — 2026/27)
+  ...['Birkirkara', 'Floriana', 'Hamrun Spartans', 'Hibernians', 'Balzan', "Birżebbuġa St. Peter's"].map(n => ({ name: n, league: 'Maltese Premier League', country: 'Malta' })),
+  // Kategoria Superiore (Albania — 2026/27)
+  ...['Dinamo City', 'Egnatia', 'Partizani', 'Vllaznia', 'Laçi', 'Skënderbeu'].map(n => ({ name: n, league: 'Kategoria Superiore', country: 'Albania' })),
+  // Macedonian First League (North Macedonia — 2026/27)
+  ...['Shkendija', 'Sileks', 'Vardar', 'Bregalnica Štip', 'Skopje', 'Kumanovo', 'Bashkimi', 'Shkëndija Haraçinë'].map(n => ({ name: n, league: 'Macedonian First League', country: 'North Macedonia' })),
   // Montenegrin First League (Montenegro)
   ...['Buducnost Podgorica', 'Decic', 'Sutjeska'].map(n => ({ name: n, league: 'Montenegrin First League', country: 'Montenegro' })),
-  // Premier League of Bosnia and Herzegovina (Bosnia and Herzegovina)
-  ...['Borac Banja Luka', 'Sarajevo', 'Zeljeznicar', 'Zrinjski Mostar'].map(n => ({ name: n, league: 'Premier League of Bosnia and Herzegovina', country: 'Bosnia and Herzegovina' })),
-  // Betri deildin (Faroe Islands)
-  ...['HB', 'KI', 'NSI', 'Vikingur Gota'].map(n => ({ name: n, league: 'Betri deildin', country: 'Faroe Islands' })),
+  // Premier League of Bosnia and Herzegovina (2026/27)
+  ...['Borac Banja Luka', 'Sarajevo', 'Zeljeznicar', 'Zrinjski Mostar', 'Čelik Zenica', 'BSK Banja Luka'].map(n => ({ name: n, league: 'Premier League of Bosnia and Herzegovina', country: 'Bosnia and Herzegovina' })),
+  // Betri deildin (Faroe Islands — 2026)
+  ...['HB', 'KI', 'NSI', 'Vikingur Gota', 'Skála ÍF', 'AB Argir'].map(n => ({ name: n, league: 'Betri deildin', country: 'Faroe Islands' })),
   // Primera Divisio (Andorra)
   ...["Atletic Club d'Escaldes", 'FC Santa Coloma', "Inter Club d'Escaldes"].map(n => ({ name: n, league: 'Primera Divisio', country: 'Andorra' })),
   // Campionato Sammarinese (San Marino)

@@ -33,8 +33,8 @@ export const COUNTRIES: Record<string, CountryEntry> = {
   'Israel': makeCountry({
     flag: '🇮🇱',
     leagues: {
-      "Ligat Ha'Al": ['Maccabi Haifa', 'Maccabi Tel Aviv', 'Hapoel Tel Aviv', 'Beitar Jerusalem', 'Hapoel Beer Sheva', 'Maccabi Petah Tikva', 'Hapoel Haifa', 'Bnei Yehuda', 'Maccabi Netanya', 'Ironi Kiryat Shmona', 'Hapoel Jerusalem', 'Hapoel Hadera', 'FC Ashdod', 'Sektzia Nes Tziona'],
-      'Liga Leumit': ["Hapoel Ra'anana", 'Hapoel Ramat Gan', 'Hapoel Acre', 'Hapoel Kfar Saba', 'Hapoel Umm al-Fahm', 'Bnei Reineh', 'Hapoel Nof HaGalil', 'Ironi Tiberias', 'Hapoel Petah Tikva', 'Hapoel Afula', 'Maccabi Kabilio Jaffa', 'Maccabi Bnei Reineh', 'Hapoel Iksal', 'Hapoel Bnei Lod', 'Maccabi Yavne', 'Beitar Tel Aviv'],
+      "Ligat Ha'Al": ['Maccabi Haifa', 'Maccabi Tel Aviv', 'Hapoel Tel Aviv', 'Beitar Jerusalem', 'Hapoel Beer Sheva', 'Maccabi Petah Tikva', 'Hapoel Haifa', 'Bnei Yehuda', 'Maccabi Netanya', 'Ironi Kiryat Shmona', 'Hapoel Jerusalem', 'Hapoel Hadera', 'Hapoel Ramat Gan', 'Sektzia Nes Tziona'],
+      'Liga Leumit': ["Hapoel Ra'anana", 'Hapoel Acre', 'Hapoel Kfar Saba', 'Hapoel Umm al-Fahm', 'Ironi Tiberias', 'Hapoel Petah Tikva', 'Hapoel Afula', 'Maccabi Kabilio Jaffa', 'Maccabi Bnei Reineh', 'Hapoel Iksal', 'Hapoel Bnei Lod', 'Maccabi Yavne', 'Beitar Tel Aviv', 'FC Ashdod', 'Maccabi Ironi Kiryat Gat', 'Maccabi Ahi Nazareth'],
     },
     cups: ['State Cup', 'Toto Cup'],
     superCups: ['Super Cup'],
@@ -42,9 +42,9 @@ export const COUNTRIES: Record<string, CountryEntry> = {
   'England': makeCountry({
     flag: '🏴󠁧󠁢󠁥󠁮󠁧󠁿',
     leagues: {
-      'Premier League': ['Arsenal', 'Aston Villa', 'Bournemouth', 'Brentford', 'Brighton', 'Burnley', 'Chelsea', 'Crystal Palace', 'Everton', 'Fulham', 'Leeds United', 'Liverpool', 'Manchester City', 'Manchester United', 'Newcastle United', 'Nottingham Forest', 'Sunderland', 'Tottenham', 'West Ham', 'Wolverhampton'],
-      'EFL Championship': ['Birmingham City', 'Blackburn Rovers', 'Bristol City', 'Charlton Athletic', 'Coventry City', 'Derby County', 'Hull City', 'Ipswich Town', 'Leicester City', 'Middlesbrough', 'Millwall', 'Norwich City', 'Oxford United', 'Portsmouth', 'Preston North End', 'Queens Park Rangers', 'Sheffield United', 'Sheffield Wednesday', 'Southampton', 'Stoke City', 'Swansea City', 'Watford', 'West Bromwich Albion', 'Wrexham'],
-      'League One': ['AFC Wimbledon', 'Barnsley', 'Blackpool', 'Bolton Wanderers', 'Bradford City', 'Burton Albion', 'Cardiff City', 'Doncaster Rovers', 'Exeter City', 'Huddersfield Town', 'Leyton Orient', 'Lincoln City', 'Luton Town', 'Mansfield Town', 'Northampton Town', 'Peterborough United', 'Plymouth Argyle', 'Port Vale', 'Reading', 'Rotherham United', 'Stevenage', 'Stockport County', 'Wigan Athletic', 'Wycombe Wanderers'],
+      'Premier League': ['Arsenal', 'Aston Villa', 'Bournemouth', 'Brentford', 'Brighton', 'Chelsea', 'Coventry City', 'Crystal Palace', 'Everton', 'Fulham', 'Hull City', 'Ipswich Town', 'Leeds United', 'Liverpool', 'Manchester City', 'Manchester United', 'Newcastle United', 'Nottingham Forest', 'Sunderland', 'Tottenham'],
+      'EFL Championship': ['Birmingham City', 'Blackburn Rovers', 'Bolton Wanderers', 'Bristol City', 'Burnley', 'Cardiff City', 'Charlton Athletic', 'Derby County', 'Lincoln City', 'Middlesbrough', 'Millwall', 'Norwich City', 'Portsmouth', 'Preston North End', 'Queens Park Rangers', 'Sheffield United', 'Southampton', 'Stoke City', 'Swansea City', 'Watford', 'West Bromwich Albion', 'West Ham', 'Wolverhampton', 'Wrexham'],
+      'League One': ['AFC Wimbledon', 'Barnsley', 'Blackpool', 'Bradford City', 'Burton Albion', 'Doncaster Rovers', 'Huddersfield Town', 'Leicester City', 'Leyton Orient', 'Luton Town', 'Mansfield Town', 'Oxford United', 'Peterborough United', 'Plymouth Argyle', 'Reading', 'Sheffield Wednesday', 'Stevenage', 'Stockport County', 'Wigan Athletic', 'Wycombe Wanderers'],
     },
     cups: ['FA Cup', 'EFL Cup'],
     superCups: ['Community Shield'],
@@ -52,8 +52,8 @@ export const COUNTRIES: Record<string, CountryEntry> = {
   'Spain': makeCountry({
     flag: '🇪🇸',
     leagues: {
-      'La Liga': ['Real Madrid', 'Barcelona', 'Atletico Madrid', 'Sevilla', 'Real Sociedad', 'Real Betis', 'Valencia', 'Athletic Bilbao', 'Villarreal', 'Celta Vigo', 'Espanyol', 'Getafe', 'Girona', 'Mallorca', 'Osasuna', 'Rayo Vallecano', 'Deportivo Alaves', 'Levante', 'Elche', 'Real Oviedo'],
-      'La Liga 2': ['Albacete', 'Almeria', 'Andorra', 'Burgos', 'Cadiz', 'Castellon', 'Ceuta', 'Cordoba', 'Cultural Leonesa', 'Deportivo La Coruna', 'Eibar', 'Granada', 'Huesca', 'Las Palmas', 'Leganes', 'Malaga', 'Mirandes', 'Racing Santander', 'Real Valladolid', 'Sporting Gijon', 'Zaragoza'],
+      'La Liga': ['Real Madrid', 'Barcelona', 'Atletico Madrid', 'Sevilla', 'Real Sociedad', 'Real Betis', 'Valencia', 'Athletic Bilbao', 'Villarreal', 'Celta Vigo', 'Espanyol', 'Getafe', 'Osasuna', 'Rayo Vallecano', 'Deportivo Alaves', 'Levante', 'Elche', 'Racing Santander', 'Deportivo La Coruna', 'Malaga'],
+      'La Liga 2': ['Albacete', 'Almeria', 'Andorra', 'Burgos', 'Cadiz', 'Castellon', 'Ceuta', 'Cordoba', 'Eibar', 'Granada', 'Las Palmas', 'Leganes', 'Real Valladolid', 'Sporting Gijon', 'Real Oviedo', 'Girona', 'Mallorca', 'Tenerife', 'Eldense'],
     },
     cups: ['Copa del Rey'],
     superCups: ['Supercopa de España'],
@@ -61,9 +61,9 @@ export const COUNTRIES: Record<string, CountryEntry> = {
   'Germany': makeCountry({
     flag: '🇩🇪',
     leagues: {
-      'Bundesliga': ['Bayern Munich', 'Borussia Dortmund', 'RB Leipzig', 'Bayer Leverkusen', 'Eintracht Frankfurt', 'VfB Stuttgart', 'Borussia Monchengladbach', 'Werder Bremen', 'Wolfsburg', 'Hoffenheim', 'Mainz', 'Freiburg', 'Augsburg', 'Union Berlin', 'St. Pauli', 'Heidenheim', '1. FC Koln', 'Hamburger SV'],
-      '2. Bundesliga': ['1. FC Kaiserslautern', '1. FC Magdeburg', '1. FC Nurnberg', 'Arminia Bielefeld', 'Bochum', 'Darmstadt 98', 'Dynamo Dresden', 'Eintracht Braunschweig', 'Elversberg', 'Fortuna Dusseldorf', 'Greuther Furth', 'Hannover 96', 'Hertha BSC', 'Holstein Kiel', 'Karlsruher SC', 'Paderborn 07', 'Preussen Munster', 'Schalke 04'],
-      '3. Liga': ['Alemannia Aachen', 'Energie Cottbus', 'Erzgebirge Aue', 'FC Ingolstadt', 'FC Saarbrucken', 'Hansa Rostock', 'Jahn Regensburg', 'MSV Duisburg', 'Rot-Weiss Essen', 'SC Verl', 'SpVgg Unterhaching', 'SSV Ulm', 'TSV 1860 Munich', 'TSV Havelse', 'Viktoria Koln', 'VfB Stuttgart II', 'VfL Osnabruck', 'Waldhof Mannheim', 'Wehen Wiesbaden', 'Borussia Dortmund II'],
+      'Bundesliga': ['Bayern Munich', 'Borussia Dortmund', 'RB Leipzig', 'Bayer Leverkusen', 'Eintracht Frankfurt', 'VfB Stuttgart', 'Borussia Monchengladbach', 'Werder Bremen', 'Hoffenheim', 'Mainz', 'Freiburg', 'Augsburg', 'Union Berlin', '1. FC Koln', 'Hamburger SV', 'Schalke 04', 'Elversberg', 'Paderborn 07'],
+      '2. Bundesliga': ['1. FC Kaiserslautern', '1. FC Magdeburg', '1. FC Nurnberg', 'Arminia Bielefeld', 'Bochum', 'Darmstadt 98', 'Dynamo Dresden', 'Eintracht Braunschweig', 'Greuther Furth', 'Hannover 96', 'Hertha BSC', 'Holstein Kiel', 'Karlsruher SC', 'Wolfsburg', 'Heidenheim', 'St. Pauli', 'VfL Osnabruck', 'Energie Cottbus'],
+      '3. Liga': ['Alemannia Aachen', 'FC Ingolstadt', 'FC Saarbrucken', 'Hansa Rostock', 'Jahn Regensburg', 'MSV Duisburg', 'Rot-Weiss Essen', 'SC Verl', 'SpVgg Unterhaching', 'TSV 1860 Munich', 'Viktoria Koln', 'VfB Stuttgart II', 'Waldhof Mannheim', 'Wehen Wiesbaden', 'Borussia Dortmund II', 'Fortuna Dusseldorf', 'Preussen Munster', 'Fortuna Koln', 'SV Meppen', 'Sonnenhof Grossaspach', 'Wurzburger Kickers'],
     },
     cups: ['DFB-Pokal'],
     superCups: ['DFL-Supercup'],
@@ -71,8 +71,8 @@ export const COUNTRIES: Record<string, CountryEntry> = {
   'Italy': makeCountry({
     flag: '🇮🇹',
     leagues: {
-      'Serie A': ['Juventus', 'AC Milan', 'Inter Milan', 'Napoli', 'Roma', 'Lazio', 'Atalanta', 'Fiorentina', 'Bologna', 'Cagliari', 'Como', 'Cremonese', 'Genoa', 'Hellas Verona', 'Lecce', 'Parma', 'Pisa', 'Sassuolo', 'Torino', 'Udinese'],
-      'Serie B': ['Avellino', 'Bari', 'Carrarese', 'Catanzaro', 'Cesena', 'Empoli', 'Entella', 'Frosinone', 'Juve Stabia', 'Mantova', 'Modena', 'Monza', 'Padova', 'Palermo', 'Pescara', 'Reggiana', 'Sampdoria', 'Sudtirol', 'Spezia', 'Venezia'],
+      'Serie A': ['Juventus', 'AC Milan', 'Inter Milan', 'Napoli', 'Roma', 'Lazio', 'Atalanta', 'Fiorentina', 'Bologna', 'Cagliari', 'Como', 'Genoa', 'Lecce', 'Parma', 'Sassuolo', 'Torino', 'Udinese', 'Venezia', 'Frosinone', 'Monza'],
+      'Serie B': ['Avellino', 'Carrarese', 'Catanzaro', 'Cesena', 'Empoli', 'Entella', 'Juve Stabia', 'Mantova', 'Modena', 'Padova', 'Palermo', 'Sampdoria', 'Sudtirol', 'Cremonese', 'Hellas Verona', 'Pisa', 'Vicenza', 'Arezzo', 'Benevento', 'Ascoli'],
     },
     cups: ['Coppa Italia'],
     superCups: ['Supercoppa Italiana'],
@@ -80,9 +80,9 @@ export const COUNTRIES: Record<string, CountryEntry> = {
   'France': makeCountry({
     flag: '🇫🇷',
     leagues: {
-      'Ligue 1': ['Paris Saint-Germain', 'Marseille', 'Lyon', 'Monaco', 'Lille', 'Lens', 'Nice', 'Strasbourg', 'Brest', 'Nantes', 'Rennes', 'Toulouse', 'Auxerre', 'Angers', 'Le Havre', 'Lorient', 'Paris FC', 'Metz'],
-      'Ligue 2': ['Amiens', 'Annecy', 'Bastia', 'Boulogne', 'Clermont', 'Dunkerque', 'Grenoble', 'Guingamp', 'Laval', 'Le Mans', 'Montpellier', 'Nancy', 'Pau', 'Red Star', 'Reims', 'Rodez', 'Saint-Etienne', 'Troyes'],
-      'Championnat National': ['Aubagne', 'Avranches', 'Bourg-en-Bresse', 'Concarneau', 'Dijon', 'Marignane Gignac', 'Martigues', 'Nimes', 'Orleans', 'Paris 13 Atletico', 'Quevilly-Rouen', 'Rouen', 'Sochaux', 'Valenciennes', 'Versailles', 'Villefranche'],
+      'Ligue 1': ['Paris Saint-Germain', 'Marseille', 'Lyon', 'Monaco', 'Lille', 'Lens', 'Nice', 'Strasbourg', 'Brest', 'Rennes', 'Toulouse', 'Auxerre', 'Angers', 'Le Havre', 'Lorient', 'Paris FC', 'Troyes', 'Le Mans'],
+      'Ligue 2': ['Annecy', 'Boulogne', 'Clermont', 'Dunkerque', 'Grenoble', 'Guingamp', 'Laval', 'Montpellier', 'Nancy', 'Pau', 'Red Star', 'Reims', 'Rodez', 'Saint-Etienne', 'Metz', 'Nantes', 'Dijon', 'Sochaux'],
+      'Championnat National': ['Aubagne', 'Avranches', 'Bourg-en-Bresse', 'Concarneau', 'Marignane Gignac', 'Martigues', 'Nimes', 'Orleans', 'Paris 13 Atletico', 'Quevilly-Rouen', 'Rouen', 'Valenciennes', 'Versailles', 'Villefranche', 'Bastia', 'Amiens'],
     },
     cups: ['Coupe de France'],
     superCups: ['Trophée des Champions'],
@@ -90,26 +90,26 @@ export const COUNTRIES: Record<string, CountryEntry> = {
   'Portugal': makeCountry({
     flag: '🇵🇹',
     leagues: {
-      'Liga Portugal': ['Benfica', 'Porto', 'Sporting CP', 'Braga', 'Vitoria Guimaraes', 'Gil Vicente', 'Boavista', 'Famalicao', 'Casa Pia', 'Moreirense', 'Arouca', 'Estoril', 'Rio Ave', 'Estrela Amadora', 'Nacional', 'AVS', 'Santa Clara', 'Farense'],
-      'Liga Portugal 2': ['Academico de Viseu', 'Benfica B', 'Chaves', 'Farense', 'Feirense', 'Felgueiras', 'Leixoes', 'Lusitania Lourosa', 'Maritimo', 'Oliveirense', 'Pacos de Ferreira', 'Penafiel', 'Portimonense', 'Porto B', 'Sporting CP B', 'Torreense', 'Uniao de Leiria', 'Vizela'],
+      'Liga Portugal': ['Benfica', 'Porto', 'Sporting CP', 'Braga', 'Vitoria Guimaraes', 'Gil Vicente', 'Boavista', 'Famalicao', 'Casa Pia', 'Moreirense', 'Arouca', 'Estoril', 'Rio Ave', 'Estrela Amadora', 'Nacional', 'Santa Clara', 'Maritimo', 'Academico de Viseu'],
+      'Liga Portugal 2': ['Benfica B', 'Chaves', 'Farense', 'Feirense', 'Felgueiras', 'Leixoes', 'Lusitania Lourosa', 'Oliveirense', 'Pacos de Ferreira', 'Penafiel', 'Portimonense', 'Porto B', 'Sporting CP B', 'Torreense', 'Uniao de Leiria', 'Vizela', 'AVS', 'Tondela', 'Amarante', 'Academica'],
     },
     cups: ['Taça de Portugal'],
     superCups: ['Supertaça'],
   }),
   'Netherlands': makeCountry({
     flag: '🇳🇱',
-    leagues: { 'Eredivisie': ['Ajax', 'AZ Alkmaar', 'Feyenoord', 'PSV', 'FC Twente', 'FC Utrecht', 'Sparta Rotterdam', 'Go Ahead Eagles', 'Heerenveen', 'NEC Nijmegen', 'PEC Zwolle', 'Heracles Almelo', 'Fortuna Sittard', 'RKC Waalwijk', 'Willem II', 'NAC Breda', 'Almere City', 'Groningen'] },
+    leagues: { 'Eredivisie': ['Ajax', 'AZ Alkmaar', 'Feyenoord', 'PSV', 'FC Twente', 'FC Utrecht', 'Sparta Rotterdam', 'Go Ahead Eagles', 'Heerenveen', 'NEC Nijmegen', 'PEC Zwolle', 'Fortuna Sittard', 'RKC Waalwijk', 'Willem II', 'Almere City', 'Groningen', 'ADO Den Haag', 'Cambuur'] },
     cups: ['KNVB Cup'],
     superCups: ['Johan Cruyff Shield'],
   }),
   'Scotland': makeCountry({
     flag: '🏴󠁧󠁢󠁳󠁣󠁴󠁿',
-    leagues: { 'Scottish Premiership': ['Celtic', 'Rangers', 'Aberdeen', 'Hearts', 'Hibernian', 'Dundee United', 'Kilmarnock', 'Motherwell', 'St Mirren', 'Ross County', 'Dundee', 'St Johnstone'] },
+    leagues: { 'Scottish Premiership': ['Celtic', 'Rangers', 'Aberdeen', 'Hearts', 'Hibernian', 'Dundee United', 'Kilmarnock', 'Motherwell', 'St Mirren', 'Ross County', 'Dundee', 'St Johnstone'] }, // 26/27: ↓ Livingston, ↑ Dundee United (already present in seed)
     cups: ['Scottish Cup', 'Scottish League Cup'],
   }),
   'Turkey': makeCountry({
     flag: '🇹🇷',
-    leagues: { 'Süper Lig': ['Galatasaray', 'Fenerbahce', 'Besiktas', 'Trabzonspor', 'Istanbul Basaksehir', 'Antalyaspor', 'Adana Demirspor', 'Konyaspor', 'Alanyaspor', 'Sivasspor', 'Kasimpasa', 'Hatayspor', 'Kayserispor', 'Gaziantep', 'Rizespor', 'Samsunspor', 'Pendikspor', 'Fatih Karagumruk'] },
+    leagues: { 'Süper Lig': ['Galatasaray', 'Fenerbahce', 'Besiktas', 'Trabzonspor', 'Istanbul Basaksehir', 'Adana Demirspor', 'Konyaspor', 'Alanyaspor', 'Sivasspor', 'Kasimpasa', 'Hatayspor', 'Gaziantep', 'Rizespor', 'Samsunspor', 'Pendikspor', 'Erzurumspor', 'Amed SK', 'Corum FK'] },
     cups: ['Turkish Cup'],
     superCups: ['Turkish Super Cup'],
   }),
@@ -129,96 +129,96 @@ export const COUNTRIES: Record<string, CountryEntry> = {
   /* ── Additional countries (full infrastructure derived from db.ts seeds) ── */
   'Belgium': makeCountry({
     flag: '🇧🇪',
-    leagues: { 'Belgian Pro League': ['Club Brugge', 'Anderlecht', 'Genk', 'Royal Antwerp', 'Gent', 'Union Saint-Gilloise', 'Standard Liege', 'Cercle Brugge', 'Mechelen', 'Westerlo', 'Charleroi', 'OH Leuven', 'Sint-Truiden', 'Kortrijk', 'Eupen', 'RWDM'] },
+    leagues: { 'Belgian Pro League': ['Club Brugge', 'Anderlecht', 'Genk', 'Royal Antwerp', 'Gent', 'Union Saint-Gilloise', 'Standard Liege', 'Cercle Brugge', 'Mechelen', 'Westerlo', 'Charleroi', 'OH Leuven', 'Sint-Truiden', 'Eupen', 'RWDM', 'SK Beveren', 'Kortrijk', 'Lommel SK'] },
     cups: ['Belgian Cup'],
     superCups: ['Belgian Super Cup'],
   }),
   'Austria': makeCountry({
     flag: '🇦🇹',
-    leagues: { 'Austrian Bundesliga': ['Austria Wien', 'Rapid Wien', 'Red Bull Salzburg', 'Sturm Graz', 'Wolfsberger AC'] },
+    leagues: { 'Austrian Bundesliga': ['Austria Wien', 'Rapid Wien', 'Red Bull Salzburg', 'Sturm Graz', 'Wolfsberger AC', 'Austria Lustenau'] },
     cups: ['Austrian Cup'],
   }),
   'Switzerland': makeCountry({
     flag: '🇨🇭',
     leagues: {
-      'Swiss Super League': ['Basel', 'Lausanne-Sport', 'Lugano', 'Servette', 'Young Boys'],
-      'Swiss Challenge League': ['Vaduz'],
+      'Swiss Super League': ['Basel', 'Lausanne-Sport', 'Lugano', 'Servette', 'Young Boys', 'Vaduz'],
+      'Swiss Challenge League': ['Winterthur'],
     },
     cups: ['Swiss Cup'],
   }),
   'Czechia': makeCountry({
     flag: '🇨🇿',
-    leagues: { 'Czech First League': ['Banik Ostrava', 'Sigma Olomouc', 'Slavia Prague', 'Sparta Prague', 'Viktoria Plzen'] },
+    leagues: { 'Czech First League': ['Banik Ostrava', 'Sigma Olomouc', 'Slavia Prague', 'Sparta Prague', 'Viktoria Plzen', 'Zbrojovka Brno'] },
     cups: ['Czech Cup'],
   }),
   'Greece': makeCountry({
     flag: '🇬🇷',
-    leagues: { 'Super League Greece': ['AEK Athens', 'Aris', 'Olympiacos', 'Panathinaikos', 'PAOK'] },
+    leagues: { 'Super League Greece': ['AEK Athens', 'Aris', 'Olympiacos', 'Panathinaikos', 'PAOK', 'Iraklis', 'Kalamata'] },
     cups: ['Greek Cup'],
   }),
   'Ukraine': makeCountry({
     flag: '🇺🇦',
-    leagues: { 'Ukrainian Premier League': ['Dynamo Kyiv', 'Oleksandriya', 'Polissya Zhytomyr', 'Shakhtar Donetsk'] },
+    leagues: { 'Ukrainian Premier League': ['Dynamo Kyiv', 'Polissya Zhytomyr', 'Shakhtar Donetsk', 'Bukovyna Chernivtsi', 'Chornomorets Odesa'] },
     cups: ['Ukrainian Cup'],
   }),
   'Denmark': makeCountry({
     flag: '🇩🇰',
-    leagues: { 'Danish Superliga': ['Brondby', 'Copenhagen', 'Midtjylland', 'Silkeborg'] },
+    leagues: { 'Danish Superliga': ['Brondby', 'Copenhagen', 'Midtjylland', 'Silkeborg', 'Lyngby'] },
     cups: ['Danish Cup'],
   }),
   'Norway': makeCountry({
     flag: '🇳🇴',
-    leagues: { 'Eliteserien': ['Bodo/Glimt', 'Brann', 'Fredrikstad', 'Rosenborg', 'Viking'] },
+    leagues: { 'Eliteserien': ['Bodo/Glimt', 'Brann', 'Fredrikstad', 'Rosenborg', 'Viking', 'Lillestrøm', 'Start', 'Aalesund'] },
     cups: ['Norwegian Cup'],
   }),
   'Sweden': makeCountry({
     flag: '🇸🇪',
-    leagues: { 'Allsvenskan': ['AIK', 'BK Hacken', 'Hammarby IF', 'Malmo FF'] },
+    leagues: { 'Allsvenskan': ['AIK', 'BK Hacken', 'Hammarby IF', 'Malmo FF', 'Västerås SK', 'Kalmar FF', 'Örgryte IS'] },
     cups: ['Svenska Cupen'],
   }),
   'Poland': makeCountry({
     flag: '🇵🇱',
-    leagues: { 'Ekstraklasa': ['Jagiellonia Bialystok', 'Lech Poznan', 'Legia Warsaw', 'Rakow Czestochowa'] },
+    leagues: { 'Ekstraklasa': ['Jagiellonia Bialystok', 'Lech Poznan', 'Legia Warsaw', 'Rakow Czestochowa', 'Wisła Kraków', 'Śląsk Wrocław', 'Wieczysta Kraków'] },
     cups: ['Polish Cup'],
   }),
   'Croatia': makeCountry({
     flag: '🇭🇷',
-    leagues: { 'HNL': ['Dinamo Zagreb', 'Hajduk Split', 'Rijeka', 'Varazdin'] },
+    leagues: { 'HNL': ['Dinamo Zagreb', 'Hajduk Split', 'Rijeka', 'Varazdin', 'Rudeš'] },
     cups: ['Croatian Cup'],
   }),
   'Serbia': makeCountry({
     flag: '🇷🇸',
-    leagues: { 'Serbian SuperLiga': ['Novi Pazar', 'Partizan', 'Radnicki 1923', 'Red Star Belgrade'] },
+    leagues: { 'Serbian SuperLiga': ['Novi Pazar', 'Partizan', 'Radnicki 1923', 'Red Star Belgrade', 'Zemun', 'Mačva'] },
     cups: ['Serbian Cup'],
   }),
   'Romania': makeCountry({
     flag: '🇷🇴',
-    leagues: { 'Liga I': ['CFR Cluj', 'FCSB', 'Universitatea Cluj', 'Universitatea Craiova'] },
+    leagues: { 'Liga I': ['CFR Cluj', 'FCSB', 'Universitatea Cluj', 'Universitatea Craiova', 'Corvinul Hunedoara', 'Sepsi OSK'] },
     cups: ['Romanian Cup'],
   }),
   'Hungary': makeCountry({
     flag: '🇭🇺',
-    leagues: { 'Nemzeti Bajnoksag I': ['Ferencvaros', 'Gyori ETO', 'Paks', 'Puskas Akademia'] },
+    leagues: { 'Nemzeti Bajnoksag I': ['Ferencvaros', 'Gyori ETO', 'Paks', 'Puskas Akademia', 'Vasas', 'Kispest-Honvéd'] },
     cups: ['Magyar Kupa'],
   }),
   'Cyprus': makeCountry({
     flag: '🇨🇾',
-    leagues: { 'Cypriot First Division': ['AEK Larnaca', 'Aris Limassol', 'Omonia', 'Pafos'] },
+    leagues: { 'Cypriot First Division': ['AEK Larnaca', 'Aris Limassol', 'Omonia', 'Pafos', 'Nea Salamina', 'Karmiotissa', 'Omonia 29M'] },
     cups: ['Cypriot Cup'],
   }),
   'Bulgaria': makeCountry({
     flag: '🇧🇬',
-    leagues: { 'First Professional League': ['Arda', 'Cherno More', 'Levski Sofia', 'Ludogorets Razgrad'] },
+    leagues: { 'First Professional League': ['Arda', 'Cherno More', 'Levski Sofia', 'Ludogorets Razgrad', 'Dunav Ruse'] },
     cups: ['Bulgarian Cup'],
   }),
   'Slovakia': makeCountry({
     flag: '🇸🇰',
-    leagues: { 'Slovak First League': ['Kosice', 'Slovan Bratislava', 'Spartak Trnava', 'Zilina'] },
+    leagues: { 'Slovak First League': ['Kosice', 'Slovan Bratislava', 'Spartak Trnava', 'Zilina', 'Dukla Banská Bystrica'] },
     cups: ['Slovak Cup'],
   }),
   'Slovenia': makeCountry({
     flag: '🇸🇮',
-    leagues: { 'PrvaLiga': ['Celje', 'Koper', 'Maribor', 'Olimpija Ljubljana'] },
+    leagues: { 'PrvaLiga': ['Celje', 'Koper', 'Maribor', 'Olimpija Ljubljana', 'Brinje Grosuplje'] },
     cups: ['Slovenian Cup'],
   }),
   'Azerbaijan': makeCountry({
@@ -238,22 +238,22 @@ export const COUNTRIES: Record<string, CountryEntry> = {
   }),
   'Latvia': makeCountry({
     flag: '🇱🇻',
-    leagues: { 'Latvian Higher League': ['Auda', 'Daugavpils', 'RFS', 'Riga'] },
+    leagues: { 'Latvian Higher League': ['Auda', 'Daugavpils', 'RFS', 'Riga', 'Ogre United'] },
     cups: ['Latvian Cup'],
   }),
   'Lithuania': makeCountry({
     flag: '🇱🇹',
-    leagues: { 'A Lyga': ['Banga', 'Hegelmann', 'Kauno Zalgiris', 'Zalgiris'] },
+    leagues: { 'A Lyga': ['Banga', 'Hegelmann', 'Kauno Zalgiris', 'Zalgiris', 'TransINVEST'] },
     cups: ['Lithuanian Cup'],
   }),
   'Estonia': makeCountry({
     flag: '🇪🇪',
-    leagues: { 'Meistriliiga': ['FCI Levadia', 'Flora', 'Nomme Kalju', 'Paide Linnameeskond'] },
+    leagues: { 'Meistriliiga': ['FCI Levadia', 'Flora', 'Nomme Kalju', 'Paide Linnameeskond', 'Nõmme United'] },
     cups: ['Estonian Cup'],
   }),
   'Finland': makeCountry({
     flag: '🇫🇮',
-    leagues: { 'Veikkausliiga': ['HJK', 'Ilves', 'KuPS', 'SJK'] },
+    leagues: { 'Veikkausliiga': ['HJK', 'Ilves', 'KuPS', 'SJK', 'FC Lahti', 'TPS'] },
     cups: ['Finnish Cup'],
   }),
   'Armenia': makeCountry({
@@ -263,12 +263,12 @@ export const COUNTRIES: Record<string, CountryEntry> = {
   }),
   'Georgia': makeCountry({
     flag: '🇬🇪',
-    leagues: { 'Erovnuli Liga': ['Dila Gori', 'Iberia 1999', 'Spaeri', 'Torpedo Kutaisi'] },
+    leagues: { 'Erovnuli Liga': ['Dila Gori', 'Iberia 1999', 'Spaeri', 'Torpedo Kutaisi', 'Rustavi', 'Meshakhte'] },
     cups: ['Georgian Cup'],
   }),
   'Belarus': makeCountry({
     flag: '🇧🇾',
-    leagues: { 'Belarusian Premier League': ['Dinamo Minsk', 'Dynamo Brest', 'Neman Grodno', 'Torpedo-BelAZ Zhodino'] },
+    leagues: { 'Belarusian Premier League': ['Dinamo Minsk', 'Dynamo Brest', 'Neman Grodno', 'Torpedo-BelAZ Zhodino', 'Baranovichi', 'Dnepr Mogilev', 'Belshina Bobruisk'] },
     cups: ['Belarusian Cup'],
   }),
   'Kosovo': makeCountry({
@@ -278,22 +278,22 @@ export const COUNTRIES: Record<string, CountryEntry> = {
   }),
   'Iceland': makeCountry({
     flag: '🇮🇸',
-    leagues: { 'Besta deild karla': ['Breidablik', 'KA', 'Valur', 'Vikingur Reykjavik'] },
+    leagues: { 'Besta deild karla': ['Breidablik', 'KA', 'Valur', 'Vikingur Reykjavik', 'Þór Akureyri', 'Keflavík'] },
     cups: ['Icelandic Cup'],
   }),
   'Northern Ireland': makeCountry({
     flag: '🇬🇧',
-    leagues: { 'NIFL Premiership': ['Cliftonville', 'Dungannon Swifts', 'Larne', 'Linfield'] },
+    leagues: { 'NIFL Premiership': ['Cliftonville', 'Dungannon Swifts', 'Larne', 'Linfield', 'Limavady United'] },
     cups: ['Irish Cup'],
   }),
   'Wales': makeCountry({
     flag: '🏴󠁧󠁢󠁷󠁬󠁳󠁿',
-    leagues: { 'Cymru Premier': ['Haverfordwest County', 'Penybont', 'The New Saints'] },
+    leagues: { 'Cymru Premier': ['Haverfordwest County', 'Penybont', 'The New Saints', 'Airbus UK Broughton', 'Ammanford', 'Cambrian United', 'Holywell Town', 'Llandudno', 'Trefelin BGC'] },
     cups: ['Welsh Cup'],
   }),
   'Republic of Ireland': makeCountry({
     flag: '🇮🇪',
-    leagues: { 'League of Ireland Premier Division': ['Shamrock Rovers', 'Shelbourne', "St Patrick's Athletic"] },
+    leagues: { 'League of Ireland Premier Division': ['Shamrock Rovers', 'Shelbourne', "St Patrick's Athletic", 'Dundalk'] },
     cups: ['FAI Cup'],
   }),
   'Luxembourg': makeCountry({
@@ -303,17 +303,17 @@ export const COUNTRIES: Record<string, CountryEntry> = {
   }),
   'Malta': makeCountry({
     flag: '🇲🇹',
-    leagues: { 'Maltese Premier League': ['Birkirkara', 'Floriana', 'Hamrun Spartans', 'Hibernians'] },
+    leagues: { 'Maltese Premier League': ['Birkirkara', 'Floriana', 'Hamrun Spartans', 'Hibernians', 'Balzan', "Birżebbuġa St. Peter's"] },
     cups: ['Maltese Cup'],
   }),
   'Albania': makeCountry({
     flag: '🇦🇱',
-    leagues: { 'Kategoria Superiore': ['Dinamo City', 'Egnatia', 'Partizani', 'Vllaznia'] },
+    leagues: { 'Kategoria Superiore': ['Dinamo City', 'Egnatia', 'Partizani', 'Vllaznia', 'Laçi', 'Skënderbeu'] },
     cups: ['Albanian Cup'],
   }),
   'North Macedonia': makeCountry({
     flag: '🇲🇰',
-    leagues: { 'Macedonian First League': ['Rabotnicki', 'Shkendija', 'Sileks', 'Vardar'] },
+    leagues: { 'Macedonian First League': ['Shkendija', 'Sileks', 'Vardar', 'Bregalnica Štip', 'Skopje', 'Kumanovo', 'Bashkimi', 'Shkëndija Haraçinë'] },
     cups: ['Macedonian Cup'],
   }),
   'Montenegro': makeCountry({
@@ -323,12 +323,12 @@ export const COUNTRIES: Record<string, CountryEntry> = {
   }),
   'Bosnia and Herzegovina': makeCountry({
     flag: '🇧🇦',
-    leagues: { 'Premier League of Bosnia and Herzegovina': ['Borac Banja Luka', 'Sarajevo', 'Zeljeznicar', 'Zrinjski Mostar'] },
+    leagues: { 'Premier League of Bosnia and Herzegovina': ['Borac Banja Luka', 'Sarajevo', 'Zeljeznicar', 'Zrinjski Mostar', 'Čelik Zenica', 'BSK Banja Luka'] },
     cups: ['Bosnian Cup'],
   }),
   'Faroe Islands': makeCountry({
     flag: '🇫🇴',
-    leagues: { 'Betri deildin': ['HB', 'KI', 'NSI', 'Vikingur Gota'] },
+    leagues: { 'Betri deildin': ['HB', 'KI', 'NSI', 'Vikingur Gota', 'Skála ÍF', 'AB Argir'] },
     cups: ['Faroese Cup'],
   }),
   'Andorra': makeCountry({
@@ -355,7 +355,7 @@ export const COUNTRIES: Record<string, CountryEntry> = {
   /* ── Rest of world ── */
   'Saudi Arabia': makeCountry({
     flag: '🇸🇦',
-    leagues: { 'Saudi Pro League': ['Al-Ahli', 'Al-Ettifaq', 'Al-Fateh', 'Al-Fayha', 'Al-Hazem', 'Al-Hilal', 'Al-Ittihad', 'Al-Khaleej', 'Al-Kholood', 'Al-Najma', 'Al-Nassr', 'Al-Okhdood', 'Al-Qadsiah', 'Al-Riyadh', 'Al-Shabab', 'Al-Taawoun', 'Damac', 'Neom'] },
+    leagues: { 'Saudi Pro League': ['Al-Ahli', 'Al-Ettifaq', 'Al-Fateh', 'Al-Fayha', 'Al-Hazem', 'Al-Hilal', 'Al-Ittihad', 'Al-Khaleej', 'Al-Kholood', 'Al-Nassr', 'Al-Qadsiah', 'Al-Riyadh', 'Al-Shabab', 'Al-Taawoun', 'Neom', 'Abha', 'Al-Faisaly', 'Al-Diriyah'] },
     cups: ["King's Cup"],
     superCups: ['Saudi Super Cup'],
   }),
@@ -390,7 +390,7 @@ export const COUNTRIES: Record<string, CountryEntry> = {
   }),
   'Ecuador': makeCountry({
     flag: '🇪🇨',
-    leagues: { 'LigaPro': ['Aucas', 'Barcelona SC', 'Delfin', 'Deportivo Cuenca', 'Emelec', 'Guayaquil City', 'Independiente del Valle', 'LDU Quito', 'Leones', 'Libertad (Ecuador)', 'Macara', 'Manta', 'Mushuc Runa', 'Orense', 'Tecnico Universitario', 'Universidad Catolica (Ecuador)'] },
+    leagues: { 'LigaPro': ['Aucas', 'Barcelona SC', 'Delfin', 'Deportivo Cuenca', 'Emelec', 'Guayaquil City', 'Independiente del Valle', 'LDU Quito', 'Leones', 'Leones del Norte', 'Libertad (Ecuador)', 'Macara', 'Manta', 'Mushuc Runa', 'Orense', 'Tecnico Universitario', 'Universidad Catolica (Ecuador)'] },
     cups: ['Copa Ecuador'],
   }),
   'Paraguay': makeCountry({
