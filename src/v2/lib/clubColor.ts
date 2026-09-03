@@ -137,6 +137,25 @@ const CLUB_SECONDARIES: Record<string, string> = {
   'hapoel ramat gan': '#FFFFFF',        // red + white
   'hapoel jerusalem': '#000000',        // red + black
   'ironi tiberias': '#FFFFFF',          // dark blue + white
+  // Israel — Liga Leumit 2026/27 (all 16 mapped)
+  'bnei yehuda': '#000000',             // orange + black
+  'hapoel rishon lezion': '#FFFFFF',    // orange + white
+  'hapoel afula': '#FFFFFF',            // blue + white
+  'hapoel ra anana': '#FFFFFF',         // red + white
+  'hapoel kfar shalem': '#000000',      // orange + black
+  'fc ashdod': '#FFD200',               // red + yellow
+  'ashdod': '#FFD200',                  // red + yellow
+  'ironi modi in': '#FFFFFF',           // blue + white ("Modi'in" normalises to "modi in")
+  'maccabi kiryat gat': '#005BAC',      // yellow + blue
+  'maccabi ironi kiryat gat': '#005BAC',// yellow + blue
+  'ms kiryat yam': '#FFFFFF',           // blue + white
+  'ms kafr qasim': '#000000',           // red + black
+  'maccabi herzliya': '#005BAC',        // yellow + blue
+  'maccabi ahi nazareth': '#FFFFFF',    // green + white
+  'maccabi bnei reineh': '#FFD700',     // blue + gold
+  'hapoel kfar saba': '#FFFFFF',        // green + white
+  'maccabi jaffa': '#FFFFFF',           // blue + white
+  'hapoel acre': '#000000',             // blue + black
 };
 
 /**

@@ -660,7 +660,7 @@ export const KNOWN_CLUBS_SEED: { name: string; league: string; country: string }
   // Israeli Premier League (2026/27)
   ...['Maccabi Haifa', 'Maccabi Tel Aviv', 'Hapoel Tel Aviv', 'Hapoel Beer Sheva', 'Beitar Jerusalem', 'Maccabi Petah Tikva', 'Maccabi Netanya', 'Ironi Kiryat Shmona', 'Hapoel Petah Tikva', 'Hapoel Haifa', 'Bnei Sakhnin', 'Hapoel Ramat Gan', 'Hapoel Jerusalem', 'Ironi Tiberias'].map(n => ({ name: n, league: "Ligat Ha'Al", country: 'Israel' })),
   // Liga Leumit (Israel — 2nd tier — 2026/27)
-  ...["Hapoel Ra'anana", 'Hapoel Acre', 'Hapoel Kfar Saba', 'Hapoel Umm al-Fahm', 'Hapoel Afula', 'Maccabi Kabilio Jaffa', 'Maccabi Bnei Reineh', 'Hapoel Iksal', 'Hapoel Bnei Lod', 'Maccabi Yavne', 'Beitar Tel Aviv', 'FC Ashdod', 'Maccabi Ironi Kiryat Gat', 'Maccabi Ahi Nazareth', 'Bnei Yehuda', 'Hapoel Hadera', 'Sektzia Nes Tziona'].map(n => ({ name: n, league: 'Liga Leumit', country: 'Israel' })),
+  ...['Bnei Yehuda', 'Hapoel Rishon LeZion', 'Hapoel Afula', "Hapoel Ra'anana", 'Hapoel Kfar Shalem', 'FC Ashdod', "Ironi Modi'in", 'Maccabi Kiryat Gat', 'MS Kiryat Yam', 'MS Kafr Qasim', 'Maccabi Herzliya', 'Maccabi Ahi Nazareth', 'Maccabi Bnei Reineh', 'Hapoel Kfar Saba', 'Maccabi Jaffa', 'Hapoel Acre'].map(n => ({ name: n, league: 'Liga Leumit', country: 'Israel' })),
   // Saudi Pro League (Saudi Arabia — 2026/27)
   ...['Al-Ahli', 'Al-Ettifaq', 'Al-Fateh', 'Al-Fayha', 'Al-Hazem', 'Al-Hilal', 'Al-Ittihad', 'Al-Khaleej', 'Al-Kholood', 'Al-Nassr', 'Al-Qadsiah', 'Al-Riyadh', 'Al-Shabab', 'Al-Taawoun', 'Neom', 'Abha', 'Al-Faisaly', 'Al-Diriyah'].map(n => ({ name: n, league: 'Saudi Pro League', country: 'Saudi Arabia' })),
   // J1 League (Japan)
