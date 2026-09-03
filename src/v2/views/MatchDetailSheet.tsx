@@ -390,6 +390,14 @@ function MatchDetailBody({
         </section>
       )}
 
+      {/* Claude-generated post-match analysis — on-demand, cached per match. */}
+      {match.id != null && (
+        <section>
+          <SecLabel>Match analysis</SecLabel>
+          <MatchAnalysisPanel matchId={match.id} />
+        </section>
+      )}
+
       {/* Full matchday squad. */}
       {squad.length > 0 && (
         <section>
@@ -452,6 +460,109 @@ function buildSubline(match: FullMatch, squad: MatchPlayerStat[]): string {
   }
   parts.push(match.stadium?.trim() || (match.venue === 'home' ? 'Home' : match.venue === 'neutral' ? 'Neutral' : 'Away'));
   return parts.join(' · ');
+}
+
+function MatchAnalysisPanel({ matchId }: { matchId: number }) {
+  const { showToast } = useToast();
+  const [analysis, setAnalysis] = React.useState<string | null>(null);
+  const [loading, setLoading] = React.useState(true);
+  const [generating, setGenerating] = React.useState(false);
+
+  // Load the cached analysis for this match.
+  React.useEffect(() => {
+    let alive = true;
+    setLoading(true);
+    fetch(`/api/matches/${matchId}/analysis`)
+      .then((r) => r.json())
+      .then((d) => { if (alive) { setAnalysis(d.analysis ?? null); setLoading(false); } })
+      .catch(() => { if (alive) { setLoading(false); } });
+    return () => { alive = false; };
+  }, [matchId]);
+
+  const generate = async () => {
+    setGenerating(true);
+    try {
+      const res = await fetch(`/api/matches/${matchId}/analysis`, { method: 'POST' });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Analysis failed');
+      setAnalysis(data.analysis);
+      showToast({ tone: 'success', message: 'Analysis ready' });
+    } catch (e: any) {
+      showToast({ tone: 'error', message: e.message || 'Analysis failed' });
+    } finally {
+      setGenerating(false);
+    }
+  };
+
+  return (
+    <div className="rounded-2xl border p-4" style={{ background: 'var(--surface)', borderColor: 'var(--line-soft)' }}>
+      {loading ? (
+        <div className="text-[12px]" style={{ color: 'var(--ink-3)' }}>Loading…</div>
+      ) : analysis ? (
+        <>
+          <AnalysisBody text={analysis} />
+          <div className="mt-3 flex justify-end">
+            <button
+              type="button"
+              onClick={generate}
+              disabled={generating}
+              className="text-[12px] font-semibold px-3 py-1.5 rounded-md border disabled:opacity-50"
+              style={{ background: 'transparent', borderColor: 'var(--line)', color: 'var(--ink-2)' }}
+            >
+              {generating ? 'Regenerating…' : 'Regenerate'}
+            </button>
+          </div>
+        </>
+      ) : (
+        <div className="flex flex-col gap-2 items-start">
+          <div className="text-[12.5px]" style={{ color: 'var(--ink-2)' }}>
+            Get a Claude-written breakdown: tactical read, match summary, and how to improve.
+          </div>
+          <button
+            type="button"
+            onClick={generate}
+            disabled={generating}
+            className="text-[13px] font-semibold px-3.5 py-2 rounded-md disabled:opacity-60"
+            style={{
+              background: 'linear-gradient(135deg, var(--accent-strong, var(--accent)), var(--accent))',
+              color: 'var(--on-accent, white)',
+              border: 0,
+            }}
+          >
+            {generating ? 'Analyzing…' : 'Analyze this match'}
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Render the labelled paragraphs Claude returns (splits on the **Label** markers). */
+function AnalysisBody({ text }: { text: string }) {
+  // Split into paragraphs; each expected to start with **Label** — style
+  // the label as an inline eyebrow, run the body inline after it.
+  const paras = text.split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);
+  return (
+    <div className="flex flex-col gap-3">
+      {paras.map((p, i) => {
+        const m = p.match(/^\*\*([^*]+)\*\*\s*[—:-]?\s*(.*)$/s);
+        if (!m) {
+          return (
+            <p key={i} className="text-[13px] leading-[1.55]" style={{ color: 'var(--ink)' }}>{p}</p>
+          );
+        }
+        const [, label, body] = m;
+        return (
+          <div key={i}>
+            <div className="text-[10px] font-bold uppercase tracking-[0.14em] mb-1" style={{ color: 'var(--accent-strong, var(--accent))' }}>
+              {label}
+            </div>
+            <p className="text-[13px] leading-[1.55]" style={{ color: 'var(--ink)' }}>{body}</p>
+          </div>
+        );
+      })}
+    </div>
+  );
 }
 
 function SecLabel({ children }: { children: React.ReactNode }) {

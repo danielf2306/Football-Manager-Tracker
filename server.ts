@@ -6066,6 +6066,135 @@ app.put('/api/seasons/:id/reopen', async (req, res) => {
   }
 });
 
+// ── Match tactical analysis (Claude-generated) ─────────────────────────────
+// GET  /api/matches/:id/analysis   → stored analysis, or null
+// POST /api/matches/:id/analysis   → generate fresh via Claude, store, return
+app.get('/api/matches/:id/analysis', async (req, res) => {
+  const matchId = Number(req.params.id);
+  if (!Number.isInteger(matchId)) return res.status(400).json({ error: 'bad id' });
+  try {
+    const row = await db.get('SELECT tactical_analysis FROM matches WHERE id = ?', matchId) as any;
+    if (!row) return res.status(404).json({ error: 'match not found' });
+    res.json({ analysis: row.tactical_analysis || null });
+  } catch (e: any) {
+    console.error('analysis get:', e);
+    res.status(500).json({ error: e.message });
+  }
+});
+
+app.post('/api/matches/:id/analysis', async (req, res) => {
+  const matchId = Number(req.params.id);
+  if (!Number.isInteger(matchId)) return res.status(400).json({ error: 'bad id' });
+  if (!process.env.ANTHROPIC_API_KEY) {
+    return res.status(500).json({ error: 'Analysis unavailable: ANTHROPIC_API_KEY not set.' });
+  }
+  try {
+    const match = await db.get('SELECT * FROM matches WHERE id = ?', matchId) as any;
+    if (!match) return res.status(404).json({ error: 'match not found' });
+
+    // Pull the club (tenure) that owns this match and its player-stat lines.
+    const club = await db.get(
+      `SELECT t.team_name AS team_name
+       FROM matches m
+       JOIN seasons s ON s.id = m.season_id
+       JOIN tenures t ON t.id = s.tenure_id
+       WHERE m.id = ?`,
+      matchId,
+    ) as any;
+    const ourTeam = club?.team_name || 'our club';
+
+    const playerLines = await db.all(
+      `SELECT p.name, mps.goals, mps.assists, mps.rating, mps.yellow_cards, mps.red_cards
+       FROM match_player_stats mps
+       JOIN players p ON p.id = mps.player_id
+       WHERE mps.match_id = ?
+       ORDER BY mps.rating DESC NULLS LAST, mps.goals DESC`,
+      matchId,
+    ).catch(async () =>
+      // SQLite doesn't support NULLS LAST — retry without it.
+      db.all(
+        `SELECT p.name, mps.goals, mps.assists, mps.rating, mps.yellow_cards, mps.red_cards
+         FROM match_player_stats mps
+         JOIN players p ON p.id = mps.player_id
+         WHERE mps.match_id = ?
+         ORDER BY mps.rating DESC, mps.goals DESC`,
+        matchId,
+      ),
+    ) as any[];
+
+    const goals = await db.all(
+      `SELECT mg.minute, mg.is_own_goal, mg.is_penalty, p.name AS scorer
+       FROM match_goals mg
+       LEFT JOIN players p ON p.id = mg.player_id
+       WHERE mg.match_id = ?
+       ORDER BY mg.minute`,
+      matchId,
+    ) as any[];
+
+    // Build a compact context. Only fields the model actually needs.
+    const venue = match.venue === 'away' ? 'away' : match.venue === 'neutral' ? 'neutral' : 'home';
+    const result = match.goals_for > match.goals_against ? 'win' : match.goals_for < match.goals_against ? 'loss' : 'draw';
+    const parts: string[] = [];
+    parts.push(`Match: ${ourTeam} ${match.goals_for}-${match.goals_against} ${match.opponent} (${venue}, ${match.competition}${match.match_date ? `, ${match.match_date}` : ''}).`);
+    parts.push(`Result: ${result}.`);
+    if (match.opponent_manager || match.opponent_formation) {
+      parts.push(`Opponent context: manager ${match.opponent_manager || 'unknown'}, formation ${match.opponent_formation || 'unknown'}.`);
+    }
+    const kpis: string[] = [];
+    if (match.possession) kpis.push(`possession ${match.possession}%`);
+    if (match.xg) kpis.push(`xG ${match.xg}`);
+    if (match.oppda) kpis.push(`oppda ${match.oppda}`);
+    if (match.total_shots) kpis.push(`shots ${match.shots_on_target || 0}/${match.total_shots}`);
+    if (match.pass_accuracy) kpis.push(`pass accuracy ${match.pass_accuracy}%`);
+    if (match.corners) kpis.push(`corners ${match.corners}`);
+    if (match.fouls) kpis.push(`fouls ${match.fouls}`);
+    if (kpis.length) parts.push(`Team KPIs: ${kpis.join(', ')}.`);
+    if (goals.length) {
+      const timeline = goals
+        .map((g) => `${g.minute}' ${g.scorer || 'unknown'}${g.is_own_goal ? ' (OG)' : ''}${g.is_penalty ? ' (P)' : ''}`)
+        .join(', ');
+      parts.push(`Goals: ${timeline}.`);
+    }
+    if (playerLines.length) {
+      const top = playerLines
+        .slice(0, 6)
+        .map((p) => `${p.name} ${p.rating ? `(${Number(p.rating).toFixed(2)})` : ''}${p.goals ? ` ⚽${p.goals}` : ''}${p.assists ? ` 🅰${p.assists}` : ''}`.trim())
+        .join('; ');
+      parts.push(`Top ratings: ${top}.`);
+    }
+    const context = parts.join('\n');
+
+    const response = await anthropic.messages.create({
+      model: 'claude-sonnet-4-6',
+      max_tokens: 700,
+      messages: [{
+        role: 'user',
+        content: [{
+          type: 'text',
+          text:
+            `You are an experienced football tactics analyst reviewing a single Football Manager match.\n\n` +
+            `${context}\n\n` +
+            `Write a concise post-match analysis in English, in three short paragraphs, each labelled and separated by a blank line:\n\n` +
+            `**Tactical** — how ${ourTeam} played against ${match.opponent} (2-3 sentences on shape, pressing, ball use, threat).\n\n` +
+            `**Match summary** — how the ${match.goals_for}-${match.goals_against} scoreline reflected (or contradicted) the underlying numbers (2-3 sentences).\n\n` +
+            `**How to improve** — 2-3 concrete adjustments for the next meeting with a similar opponent.\n\n` +
+            `Keep it grounded in the numbers provided; do not invent facts about players you don't see listed. Do not add a preamble or sign-off — just the three labelled paragraphs.`,
+        }],
+      }],
+    });
+
+    const textBlock = response.content.find((b: any) => b.type === 'text') as any;
+    const analysis = (textBlock?.text || '').trim();
+    if (!analysis) return res.status(500).json({ error: 'Empty response from Claude' });
+
+    await db.run('UPDATE matches SET tactical_analysis = ? WHERE id = ?', analysis, matchId);
+    res.json({ analysis });
+  } catch (e: any) {
+    console.error('analysis post:', e);
+    res.status(500).json({ error: e.message || 'Analysis failed' });
+  }
+});
+
 // Delete a specific match
 app.delete('/api/matches/:id', async (req, res) => {
   const matchId = req.params.id;
