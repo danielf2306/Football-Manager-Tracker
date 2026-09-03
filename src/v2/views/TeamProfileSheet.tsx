@@ -78,7 +78,7 @@ export function TeamProfileSheet({
   return (
     <Sheet open={open} onClose={onClose} desktopWidth={460} ariaLabel="Team profile">
       {teamName && (
-        <Body teamName={teamName} matches={vs} isSelf={isSelf} h2h={h2h ?? null} onClose={onClose} onSelectMatch={onSelectMatch} />
+        <Body teamName={teamName} matches={vs} isSelf={isSelf} h2h={h2h ?? null} onClose={onClose} onSelectMatch={onSelectMatch} onColourSaved={onClose} />
       )}
     </Sheet>
   );
@@ -91,6 +91,7 @@ function Body({
   h2h,
   onClose,
   onSelectMatch,
+  onColourSaved,
 }: {
   teamName: string;
   matches: FullMatch[];
@@ -98,6 +99,7 @@ function Body({
   h2h: H2HResponse | null;
   onClose: () => void;
   onSelectMatch?: (matchId: number) => void;
+  onColourSaved?: () => void;
 }) {
   const summary = React.useMemo(() => summarize(matches), [matches]);
   const allTime = h2h?.record ?? null;
@@ -136,7 +138,7 @@ function Body({
           <div className="hint" style={{ textAlign: 'center', padding: 18 }}>
             {isSelf ? 'No matches against yourself — pick another club from the table.' : `No matches against ${teamName} recorded yet.`}
           </div>
-          {!isSelf && <ColorEditorPanel teamName={teamName} />}
+          {!isSelf && <ColorEditorPanel teamName={teamName} onSaved={onColourSaved} />}
         </>
       ) : (
         <>
@@ -184,7 +186,7 @@ function Body({
             </div>
           )}
 
-          <ColorEditorPanel teamName={teamName} />
+          <ColorEditorPanel teamName={teamName} onSaved={onColourSaved} />
 
           <div className="panel">
             <div className="ph"><span className="pt">Every meeting<span className="ct">{projectedMatches.length}</span></span></div>
@@ -283,7 +285,7 @@ function formatDate(iso: string): string {
    (rails, tiles, KPI accents) refreshes on the next paint. Reset deletes
    the override, returning the club to its shipped registry colour.
 */
-function ColorEditorPanel({ teamName }: { teamName: string }) {
+function ColorEditorPanel({ teamName, onSaved }: { teamName: string; onSaved?: () => void }) {
   // Re-render when any override changes so `clubBrandColors` returns fresh.
   useOverrideVersion();
   const { showToast } = useToast();
@@ -327,7 +329,11 @@ function ColorEditorPanel({ teamName }: { teamName: string }) {
       upsertOverride(teamName, primary, secondary);
       setPrimaryText('');
       setSecondaryText('');
-      showToast({ tone: 'success', message: `${teamName} colour saved` });
+      showToast({ tone: 'success', message: `${teamName} colour updated — showing the change` });
+      // Close the sheet so the user immediately sees the new colour
+      // reflected across the matches list, dashboard, and every KPI /
+      // medallion tinted from clubBrandHex.
+      onSaved?.();
     } catch (e: any) {
       showToast({ tone: 'error', message: e.message || 'Save failed' });
     } finally {
