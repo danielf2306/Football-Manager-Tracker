@@ -122,9 +122,21 @@ const CLUB_SECONDARIES: Record<string, string> = {
   // France
   'psg': '#EE1D25',
   'paris saint germain': '#EE1D25',
-  // Israel
-  'maccabi haifa': '#FFFFFF',
-  'maccabi tel aviv': '#FFED00',
+  // Israel — Ligat Ha'Al 2026/27 (all 14 mapped)
+  'maccabi haifa': '#FFFFFF',           // green + white
+  'maccabi tel aviv': '#005BAC',        // yellow + blue
+  'hapoel tel aviv': '#FFFFFF',         // red + white
+  'hapoel beer sheva': '#FFFFFF',       // red + white
+  'beitar jerusalem': '#000000',        // yellow + black
+  'maccabi petah tikva': '#FFFFFF',     // blue + white
+  'maccabi netanya': '#000000',         // yellow + black
+  'ironi kiryat shmona': '#FFFFFF',     // blue + white
+  'hapoel petah tikva': '#FFFFFF',      // blue + white
+  'hapoel haifa': '#000000',            // red + black
+  'bnei sakhnin': '#FFFFFF',            // red + white
+  'hapoel ramat gan': '#FFFFFF',        // red + white
+  'hapoel jerusalem': '#000000',        // red + black
+  'ironi tiberias': '#FFFFFF',          // dark blue + white
 };
 
 /**
