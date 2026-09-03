@@ -611,10 +611,16 @@ function AnalysisError({ message }: { message: string }) {
   );
 }
 
-/** Render the labelled paragraphs Claude returns (splits on the **Label** markers). */
+/** Localised eyebrow for the labels Claude returns in English. */
+const LABEL_HE: Record<string, string> = {
+  'tactical': 'טקטי',
+  'match summary': 'סיכום המשחק',
+  'how to improve': 'איך להשתפר',
+};
+
+/** Render the labelled paragraphs Claude returns (splits on the **Label** markers).
+ *  Uses `dir="auto"` so Hebrew content flows RTL and English falls back to LTR. */
 function AnalysisBody({ text }: { text: string }) {
-  // Split into paragraphs; each expected to start with **Label** — style
-  // the label as an inline eyebrow, run the body inline after it.
   const paras = text.split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);
   return (
     <div className="flex flex-col gap-3">
@@ -622,16 +628,21 @@ function AnalysisBody({ text }: { text: string }) {
         const m = p.match(/^\*\*([^*]+)\*\*\s*[—:-]?\s*(.*)$/s);
         if (!m) {
           return (
-            <p key={i} className="text-[13px] leading-[1.55]" style={{ color: 'var(--ink)' }}>{p}</p>
+            <p key={i} dir="auto" className="text-[13px] leading-[1.55]" style={{ color: 'var(--ink)' }}>{p}</p>
           );
         }
-        const [, label, body] = m;
+        const [, rawLabel, body] = m;
+        const label = LABEL_HE[rawLabel.trim().toLowerCase()] ?? rawLabel;
         return (
           <div key={i}>
-            <div className="text-[10px] font-bold uppercase tracking-[0.14em] mb-1" style={{ color: 'var(--accent-strong, var(--accent))' }}>
+            <div
+              dir="auto"
+              className="text-[10px] font-bold uppercase tracking-[0.14em] mb-1"
+              style={{ color: 'var(--accent-strong, var(--accent))' }}
+            >
               {label}
             </div>
-            <p className="text-[13px] leading-[1.55]" style={{ color: 'var(--ink)' }}>{body}</p>
+            <p dir="auto" className="text-[13px] leading-[1.55]" style={{ color: 'var(--ink)' }}>{body}</p>
           </div>
         );
       })}
