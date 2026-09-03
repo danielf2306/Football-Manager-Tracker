@@ -6179,12 +6179,12 @@ app.post('/api/matches/:id/analysis', async (req, res) => {
         `- set piece → כדור נייח\n` +
         `- clean sheet → רשת נקייה\n` +
         `- chances / big chances → הזדמנויות / הזדמנויות של ממש\n` +
-        `- clearance → הרחקה\n` +
-        `- transition → מעבר\n` +
+        `- clearance → הרחקות של הכדור\n` +
+        `- transition → התקפות מעבר\n` +
         `- expected goals (xG) → xG (משאירים לועזית, זה מקובל)\n` +
-        `- build-up → בנייה\n` +
+        `- build-up → בניית התקפה\n` +
         `- shots on target → בעיטות למסגרת\n` +
-        `- crossing → הרמות\n` +
+        `- crossing → קרוסים\n` +
         `- man of the match → שחקן המשחק`,
       messages: [{
         role: 'user',
