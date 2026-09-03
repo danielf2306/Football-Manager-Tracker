@@ -17,6 +17,7 @@ import { ENGLAND_ISRAEL } from './clubColors.englandIsrael';
 import { SPAIN_ITALY } from './clubColors.spainItaly';
 import { GERMANY_FRANCE } from './clubColors.germanyFrance';
 import { EUROPE } from './clubColors.europe';
+import { getOverrideFor } from './clubColorOverrides';
 
 /* Well-known clubs outside the requested top-two-division scope that a user may
    still face (English League One/Two regulars, historic names). Charlton — the
@@ -86,9 +87,15 @@ function isWordSubsequence(needle: string, haystack: string): boolean {
 
 /** Resolve a brand hex for a club name, or null if not in the registry.
  *  Exposed so callers (new-save form, switch-club) can auto-fill the
- *  team-color pickers instead of forcing a manual pick. */
+ *  team-color pickers instead of forcing a manual pick.
+ *
+ *  A user-set override wins over the static registry so re-tinting a club
+ *  from its profile propagates everywhere. */
 export function clubBrandHex(name: string | null | undefined): string | null {
-  return name ? lookupClubHex(name) : null;
+  if (!name) return null;
+  const ov = getOverrideFor(name);
+  if (ov) return ov.primary;
+  return lookupClubHex(name);
 }
 
 /** Explicit secondary hex per club — for teams whose recognisable identity
@@ -167,6 +174,13 @@ const CLUB_SECONDARIES: Record<string, string> = {
 export function clubBrandColors(
   name: string | null | undefined,
 ): { primary: string; secondary: string } | null {
+  // A user override supplies both halves at once — honour it first so a
+  // manual pick isn't silently reunited with the registry's secondary.
+  const ov = getOverrideFor(name);
+  if (ov) {
+    const secondary = ov.secondary ?? readableSecondary(ov.primary);
+    return { primary: ov.primary, secondary };
+  }
   const primary = clubBrandHex(name);
   if (!primary) return null;
   const norm = name ? normalize(name) : '';
@@ -260,7 +274,8 @@ export type ClubAccent = {
  * inventing a hue. The same name always maps to the same values.
  */
 export function clubAccent(name: string | null | undefined): ClubAccent {
-  const hex = name ? lookupClubHex(name) : null;
+  const ov = name ? getOverrideFor(name) : null;
+  const hex = ov?.primary ?? (name ? lookupClubHex(name) : null);
   if (hex) {
     const { h, s } = hexToHsl(hex);
     if (s < 0.12) {

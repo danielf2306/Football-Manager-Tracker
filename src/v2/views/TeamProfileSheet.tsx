@@ -2,6 +2,15 @@ import * as React from 'react';
 import { Sheet } from '@/src/components/ui/Sheet';
 import { useFetch } from '../hooks/useFetch';
 import type { FullMatch } from './MatchDetailSheet';
+import { clubBrandColors } from '../lib/clubColor';
+import {
+  getOverrideFor,
+  upsertOverride,
+  removeOverride,
+  useOverrideVersion,
+} from '../lib/clubColorOverrides';
+import { parseColorInput, readableForeground } from '../lib/colorNames';
+import { useToast } from '../hooks/ToastProvider';
 import '../styles/sheets.css';
 
 /* ──────────────────────────────────────────────────────────────────────────
@@ -172,6 +181,8 @@ function Body({
             </div>
           )}
 
+          <ColorEditorPanel teamName={teamName} />
+
           <div className="panel">
             <div className="ph"><span className="pt">Every meeting<span className="ct">{projectedMatches.length}</span></span></div>
             {[...projectedMatches]
@@ -260,4 +271,195 @@ function formatDate(iso: string): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
   return d.toLocaleDateString(undefined, { day: '2-digit', month: 'short', year: 'numeric' });
+}
+
+/* ── Colour editor ─────────────────────────────────────────────────────────
+   Type a colour in words (English or Hebrew) or paste a hex and the club's
+   --team + medallion re-tint everywhere. Save calls PUT /api/team-colors,
+   the response updates the in-memory cache so every rendering site
+   (rails, tiles, KPI accents) refreshes on the next paint. Reset deletes
+   the override, returning the club to its shipped registry colour.
+*/
+function ColorEditorPanel({ teamName }: { teamName: string }) {
+  // Re-render when any override changes so `clubBrandColors` returns fresh.
+  useOverrideVersion();
+  const { showToast } = useToast();
+
+  const [primaryText, setPrimaryText] = React.useState('');
+  const [secondaryText, setSecondaryText] = React.useState('');
+  const [busy, setBusy] = React.useState(false);
+
+  // Reset the text inputs whenever the sheet swaps to a different team.
+  React.useEffect(() => {
+    setPrimaryText('');
+    setSecondaryText('');
+  }, [teamName]);
+
+  // Live preview: parse the input if given, otherwise fall back to the
+  // currently-resolved club colour (which itself already respects any
+  // active override).
+  const resolved = clubBrandColors(teamName);
+  const currentOverride = getOverrideFor(teamName);
+  const previewPrimary = parseColorInput(primaryText) ?? resolved?.primary ?? '#4a4a4a';
+  const previewSecondary =
+    parseColorInput(secondaryText) ?? resolved?.secondary ?? readableForeground(previewPrimary);
+
+  const primaryBad = primaryText.trim().length > 0 && !parseColorInput(primaryText);
+  const secondaryBad = secondaryText.trim().length > 0 && !parseColorInput(secondaryText);
+
+  const encoded = encodeURIComponent(teamName);
+
+  const save = async () => {
+    const primary = parseColorInput(primaryText) ?? resolved?.primary;
+    if (!primary) return;
+    const secondary = parseColorInput(secondaryText); // null when blank/invalid
+    setBusy(true);
+    try {
+      const res = await fetch(`/api/team-colors/${encoded}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ primaryHex: primary, secondaryHex: secondary }),
+      });
+      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Save failed');
+      upsertOverride(teamName, primary, secondary);
+      setPrimaryText('');
+      setSecondaryText('');
+      showToast({ tone: 'success', message: `${teamName} colour saved` });
+    } catch (e: any) {
+      showToast({ tone: 'error', message: e.message || 'Save failed' });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const reset = async () => {
+    setBusy(true);
+    try {
+      const res = await fetch(`/api/team-colors/${encoded}`, { method: 'DELETE' });
+      if (!res.ok) throw new Error('Reset failed');
+      removeOverride(teamName);
+      setPrimaryText('');
+      setSecondaryText('');
+      showToast({ tone: 'success', message: 'Reset to default' });
+    } catch (e: any) {
+      showToast({ tone: 'error', message: e.message || 'Reset failed' });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const swatchBase: React.CSSProperties = {
+    width: 40,
+    height: 40,
+    borderRadius: 10,
+    border: '1px solid var(--line)',
+    boxShadow: 'inset 0 0 0 1px rgba(255,255,255,.05)',
+    flex: 'none',
+  };
+
+  const fieldStyle = (bad: boolean): React.CSSProperties => ({
+    flex: 1,
+    height: 38,
+    background: 'var(--field, var(--surface-2))',
+    border: `1px solid ${bad ? 'var(--neg, #ef4444)' : 'var(--line)'}`,
+    borderRadius: 10,
+    color: 'var(--ink)',
+    padding: '0 12px',
+    font: 'inherit',
+    outline: 'none',
+  });
+
+  const hexStyle = (bad: boolean): React.CSSProperties => ({
+    fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
+    fontSize: 11,
+    color: bad ? 'var(--neg)' : 'var(--ink-2)',
+    minWidth: 62,
+    textAlign: 'right',
+  });
+
+  const canSave =
+    !busy && (primaryText.trim().length > 0 || secondaryText.trim().length > 0) && !primaryBad && !secondaryBad;
+
+  return (
+    <div className="panel">
+      <div className="ph">
+        <span className="pt">Edit team colour<span className="ct">applies everywhere</span></span>
+      </div>
+      <div style={{ padding: '12px 14px 4px', display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <div style={{ ...swatchBase, background: previewPrimary }} />
+          <input
+            type="text"
+            value={primaryText}
+            onChange={(e) => setPrimaryText(e.target.value)}
+            placeholder="Primary — e.g. red / כחול / #E2001A"
+            spellCheck={false}
+            aria-label="Primary colour"
+            style={fieldStyle(primaryBad)}
+          />
+          <span style={hexStyle(primaryBad)}>{primaryBad ? '—' : previewPrimary.toUpperCase()}</span>
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <div style={{ ...swatchBase, background: previewSecondary }} />
+          <input
+            type="text"
+            value={secondaryText}
+            onChange={(e) => setSecondaryText(e.target.value)}
+            placeholder="Secondary — e.g. white / זהב"
+            spellCheck={false}
+            aria-label="Secondary colour"
+            style={fieldStyle(secondaryBad)}
+          />
+          <span style={hexStyle(secondaryBad)}>
+            {secondaryBad ? '—' : previewSecondary.toUpperCase()}
+          </span>
+        </div>
+      </div>
+      <div className="hint" style={{ padding: '4px 14px 10px', fontSize: 11, color: 'var(--ink-3)' }}>
+        Type in English (<code>navy</code>, <code>dark green</code>) or Hebrew (<code>כחול</code>, <code>ירוק בהיר</code>) — or paste a hex.
+        {currentOverride && ' A custom colour is active for this club.'}
+      </div>
+      <div style={{ display: 'flex', gap: 8, padding: '0 14px 14px' }}>
+        <button
+          type="button"
+          onClick={reset}
+          disabled={busy || !currentOverride}
+          style={{
+            height: 38,
+            padding: '0 14px',
+            borderRadius: 10,
+            border: '1px solid var(--line)',
+            background: 'transparent',
+            color: 'var(--ink-3)',
+            font: 'inherit',
+            fontWeight: 600,
+            cursor: busy || !currentOverride ? 'not-allowed' : 'pointer',
+            opacity: busy || !currentOverride ? 0.5 : 1,
+          }}
+        >
+          Reset to default
+        </button>
+        <button
+          type="button"
+          onClick={save}
+          disabled={!canSave}
+          style={{
+            flex: 1,
+            height: 38,
+            padding: '0 14px',
+            borderRadius: 10,
+            border: 'none',
+            background: `linear-gradient(135deg, ${previewPrimary}, ${previewSecondary})`,
+            color: readableForeground(previewPrimary),
+            font: 'inherit',
+            fontWeight: 700,
+            cursor: canSave ? 'pointer' : 'not-allowed',
+            opacity: canSave ? 1 : 0.5,
+          }}
+        >
+          {busy ? 'Saving…' : 'Save colour'}
+        </button>
+      </div>
+    </div>
+  );
 }

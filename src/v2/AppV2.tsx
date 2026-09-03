@@ -9,6 +9,7 @@ import { SettingsSheet, applyStoredTheme } from './views/SettingsSheet';
 import { ToastProvider } from './hooks/ToastProvider';
 import { PreferencesProvider, BallController, applyStoredPreferences } from './hooks/PreferencesProvider';
 import { AmbientBackground } from './components/motion';
+import { setAllOverrides } from './lib/clubColorOverrides';
 
 // Apply the saved theme as early as possible so the first paint matches the
 // user's preference instead of flashing dark → light.
@@ -49,6 +50,20 @@ function readStoredSaveId(): number | null {
 
 export default function AppV2() {
   const { data: saves, loading, error, refetch: refetchSaves } = useFetch<Save[]>('/api/saves');
+  // Load user-set team colour overrides once at boot. clubBrandHex() /
+  // clubBrandColors() check this cache first before falling back to the
+  // static registry, so overrides flow through every rendering site.
+  React.useEffect(() => {
+    let cancelled = false;
+    fetch('/api/team-colors')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => {
+        if (cancelled || !j?.overrides) return;
+        setAllOverrides(j.overrides);
+      })
+      .catch(() => { /* offline / first-boot before schema — no overrides yet */ });
+    return () => { cancelled = true; };
+  }, []);
   const [activeSaveId, setActiveSaveId] = React.useState<number | null>(readStoredSaveId);
   // "Entered" is intentionally NOT persisted — a hard refresh on any
   // in-save tab returns the user to the SaveLanding splash for the active
