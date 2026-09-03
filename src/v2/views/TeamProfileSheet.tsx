@@ -122,14 +122,54 @@ function Body({
 
   const empty = matches.length === 0 && allTimeMatches.length === 0;
 
+  // Paint the profile hero with the opponent's actual colour so the
+  // sheet itself reflects any override the user just saved (the shared
+  // .rhero.blue class is fixed navy and misses that change).
+  const clubColours = clubBrandColors(teamName);
+  const heroPrimary = clubColours?.primary ?? '#2C3E70';
+  const heroSecondary = clubColours?.secondary ?? readableForeground(heroPrimary);
+  const heroInk = readableForeground(heroPrimary);
+  const heroBg = `linear-gradient(135deg, ${heroPrimary} 0%, color-mix(in srgb, ${heroPrimary} 70%, ${heroSecondary} 30%) 100%)`;
+
   return (
     <div className="bcast">
-      <div className="rhero blue">
-        <button type="button" className="bc-x" style={{ position: 'absolute', top: 12, right: 12 }} onClick={onClose} aria-label="Close">✕</button>
-        <div className="emblem" aria-hidden>⚔️</div>
+      <div
+        className="rhero"
+        style={{
+          background: heroBg,
+          color: heroInk,
+          position: 'relative',
+          display: 'flex',
+          alignItems: 'center',
+          gap: 14,
+          padding: '18px 20px 20px',
+        }}
+      >
+        <button
+          type="button"
+          className="bc-x"
+          style={{ position: 'absolute', top: 12, right: 12, color: heroInk }}
+          onClick={onClose}
+          aria-label="Close"
+        >
+          ✕
+        </button>
+        <div
+          className="emblem"
+          aria-hidden
+          style={{
+            background: `linear-gradient(135deg, ${heroSecondary}, ${heroPrimary})`,
+            color: readableForeground(heroSecondary),
+            boxShadow: 'inset 0 0 0 1px rgba(255,255,255,.15), 0 6px 14px rgba(0,0,0,.35)',
+          }}
+        >
+          ⚔️
+        </div>
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div className="rt">vs {teamName}</div>
-          <div className="rs">{isSelf ? 'This is your club' : `${primary.total} ${primary.total === 1 ? 'meeting' : 'meetings'}`}</div>
+          <div className="rt" style={{ color: heroInk }}>vs {teamName}</div>
+          <div className="rs" style={{ color: heroInk, opacity: 0.85 }}>
+            {isSelf ? 'This is your club' : `${primary.total} ${primary.total === 1 ? 'meeting' : 'meetings'}`}
+          </div>
         </div>
       </div>
 
@@ -330,10 +370,11 @@ function ColorEditorPanel({ teamName, onSaved }: { teamName: string; onSaved?: (
       setPrimaryText('');
       setSecondaryText('');
       showToast({ tone: 'success', message: `${teamName} colour updated — showing the change` });
-      // Close the sheet so the user immediately sees the new colour
-      // reflected across the matches list, dashboard, and every KPI /
-      // medallion tinted from clubBrandHex.
-      onSaved?.();
+      // Give the user a beat to notice the hero flip to the new colour
+      // (the sheet's own header now paints in --team) before closing the
+      // sheet so the matches list / dashboard / KPIs behind it are
+      // visible with the new tint applied.
+      window.setTimeout(() => onSaved?.(), 900);
     } catch (e: any) {
       showToast({ tone: 'error', message: e.message || 'Save failed' });
     } finally {
