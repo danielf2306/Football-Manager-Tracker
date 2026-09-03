@@ -6034,6 +6034,7 @@ app.put('/api/seasons/:id', async (req, res) => {
       );
     }
     const season = await db.get('SELECT * FROM seasons WHERE id = ?', req.params.id);
+    if (!season) return res.status(404).json({ error: 'Season not found' });
     res.json(season);
   } catch (error: any) {
     console.error('Error updating season:', error);
@@ -6047,6 +6048,7 @@ app.put('/api/seasons/:id/end', async (req, res) => {
     await db.run('UPDATE seasons SET is_ended = 1, league_position = ? WHERE id = ?',
       league_position ?? null, req.params.id);
     const season = await db.get('SELECT * FROM seasons WHERE id = ?', req.params.id);
+    if (!season) return res.status(404).json({ error: 'Season not found' });
     res.json(season);
   } catch (error: any) {
     res.status(500).json({ error: error.message });
@@ -6057,6 +6059,7 @@ app.put('/api/seasons/:id/reopen', async (req, res) => {
   try {
     await db.run('UPDATE seasons SET is_ended = 0 WHERE id = ?', req.params.id);
     const season = await db.get('SELECT * FROM seasons WHERE id = ?', req.params.id);
+    if (!season) return res.status(404).json({ error: 'Season not found' });
     res.json(season);
   } catch (error: any) {
     res.status(500).json({ error: error.message });
@@ -8290,6 +8293,7 @@ app.post('/api/seasons/:id/trophies', async (req, res) => {
 app.delete('/api/seasons/:id/trophies/:trophyId', async (req, res) => {
   try {
     const trophy = await db.get('SELECT * FROM season_trophies WHERE id = ? AND season_id = ?', req.params.trophyId, req.params.id) as any;
+    if (!trophy) return res.status(404).json({ error: 'Trophy not found' });
     await db.run('DELETE FROM season_trophies WHERE id = ? AND season_id = ?', req.params.trophyId, req.params.id);
     res.json({ success: true, deletedTrophy: trophy });
   } catch (error: any) {
@@ -8305,7 +8309,8 @@ app.put('/api/seasons/:id/trophies/:trophyId', async (req, res) => {
   try {
     await db.run('UPDATE season_trophies SET result = ?, details = ? WHERE id = ? AND season_id = ?',
       result, details || null, req.params.trophyId, req.params.id);
-    const trophy = await db.get('SELECT * FROM season_trophies WHERE id = ?', req.params.trophyId);
+    const trophy = await db.get('SELECT * FROM season_trophies WHERE id = ? AND season_id = ?', req.params.trophyId, req.params.id);
+    if (!trophy) return res.status(404).json({ error: 'Trophy not found' });
     res.json(trophy);
   } catch (error: any) {
     res.status(500).json({ error: error.message });
@@ -10454,16 +10459,21 @@ app.post('/api/import', async (req, res) => {
       // Insert seasons
       if (data.seasons?.length) {
         for (const s of data.seasons) {
-          await tx.run('INSERT INTO seasons (id, name, created_at, team_name, team_color) VALUES (?, ?, ?, ?, ?)',
-            s.id, s.name, s.created_at, s.team_name || null, s.team_color || null);
+          await tx.run('INSERT INTO seasons (id, name, created_at, team_name, team_color, tenure_id, league_name, is_ended, league_position, team_color_2) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+            s.id, s.name, s.created_at, s.team_name || null, s.team_color || null,
+            s.tenure_id || null, s.league_name || null, s.is_ended || 0, s.league_position || null, s.team_color_2 || null);
         }
       }
 
       // Insert players
       if (data.players?.length) {
         for (const p of data.players) {
-          await tx.run('INSERT INTO players (id, name, position) VALUES (?, ?, ?)',
-            p.id, p.name, p.position || null);
+          await tx.run(`INSERT INTO players (id, name, position, retired, birth_date, secondary_positions, shirt_number, is_youth,
+            signed_from, transfer_type, transfer_fee, signed_season_id, left_to, departure_type, departure_fee, alerts_muted)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            p.id, p.name, p.position || null, p.retired || 0, p.birth_date || null, p.secondary_positions || null,
+            p.shirt_number || null, p.is_youth || 0, p.signed_from || null, p.transfer_type || null, p.transfer_fee || null,
+            p.signed_season_id || null, p.left_to || null, p.departure_type || null, p.departure_fee || null, p.alerts_muted || 0);
         }
       }
 
@@ -10473,21 +10483,22 @@ app.post('/api/import', async (req, res) => {
           await tx.run(`INSERT INTO matches (id, season_id, created_at, opponent, competition, goals_for, goals_against,
             possession, xg, oppda, shot_conversion, match_date, shots_on_target, total_shots, penalties_won, penalties_scored,
             corners, fouls, crosses_completed, crosses_total, clear_cut_chances, pass_accuracy, woodwork, final_third_passes,
-            offsides, own_goals, venue, opponent_manager, opponent_formation) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            offsides, own_goals, venue, opponent_manager, opponent_formation, has_advanced_stats, stadium) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
             m.id, m.season_id, m.created_at, m.opponent, normalizeCompetition(m.competition),
             m.goals_for || 0, m.goals_against || 0, m.possession || 0, m.xg || 0, m.oppda || 0, m.shot_conversion || 0,
             m.match_date || null, m.shots_on_target || 0, m.total_shots || 0, m.penalties_won || 0, m.penalties_scored || 0,
             m.corners || 0, m.fouls || 0, m.crosses_completed || 0, m.crosses_total || 0, m.clear_cut_chances || 0,
             m.pass_accuracy || 0, m.woodwork || 0, m.final_third_passes || 0, m.offsides || 0, m.own_goals || 0,
-            normalizeVenue(m.venue || 'home'), m.opponent_manager || null, m.opponent_formation || null);
+            normalizeVenue(m.venue || 'home'), m.opponent_manager || null, m.opponent_formation || null,
+            m.has_advanced_stats || 0, m.stadium || null);
         }
       }
 
       // Insert match_player_stats
       if (data.match_player_stats?.length) {
         for (const mps of data.match_player_stats) {
-          await tx.run('INSERT INTO match_player_stats (id, match_id, player_id, goals, assists, rating, yellow_cards, red_cards) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-            mps.id, mps.match_id, mps.player_id, mps.goals || 0, mps.assists || 0, mps.rating || 0, mps.yellow_cards || 0, mps.red_cards || 0);
+          await tx.run('INSERT INTO match_player_stats (id, match_id, player_id, goals, assists, rating, yellow_cards, red_cards, position) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+            mps.id, mps.match_id, mps.player_id, mps.goals || 0, mps.assists || 0, mps.rating || 0, mps.yellow_cards || 0, mps.red_cards || 0, mps.position || null);
         }
       }
 
@@ -10515,9 +10526,9 @@ app.post('/api/import', async (req, res) => {
         for (const t of data.season_trophies) {
           await tx.run(
             db.isPg
-              ? 'INSERT INTO season_trophies (id, season_id, competition, result, details) VALUES (?, ?, ?, ?, ?) ON CONFLICT DO NOTHING'
-              : 'INSERT OR IGNORE INTO season_trophies (id, season_id, competition, result, details) VALUES (?, ?, ?, ?, ?)',
-            t.id, t.season_id, normalizeCompetition(t.competition), t.result, t.details || null);
+              ? 'INSERT INTO season_trophies (id, season_id, competition, result, details, season_label) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING'
+              : 'INSERT OR IGNORE INTO season_trophies (id, season_id, competition, result, details, season_label) VALUES (?, ?, ?, ?, ?, ?)',
+            t.id, t.season_id, normalizeCompetition(t.competition), t.result, t.details || null, t.season_label || null);
         }
       }
     });

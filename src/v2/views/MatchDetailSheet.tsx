@@ -734,7 +734,7 @@ function EditMatchForm({
     fetch('/api/stadiums')
       .then((r) => r.json())
       .then((rows: Array<{ name: string }>) => {
-        if (!cancelled) setStadiumOptions(rows.map((r) => r.name).filter(Boolean));
+        if (!cancelled && Array.isArray(rows)) setStadiumOptions(rows.map((r) => r.name).filter(Boolean));
       })
       .catch(() => {});
     return () => {

@@ -1814,6 +1814,13 @@ export async function initPgDb(): Promise<Db> {
     if (!e.message?.includes('already exists')) console.warn('[db] PG migration warning:', e.message);
   }
 
+  // Add season_label to season_trophies (standalone trophies without a season_id)
+  try {
+    await db.run(`ALTER TABLE season_trophies ADD COLUMN IF NOT EXISTS season_label TEXT`);
+  } catch (e: any) {
+    if (!e.message?.includes('already exists')) console.warn('[db] PG migration warning:', e.message);
+  }
+
   // Add stadium to matches
   try { await db.run('ALTER TABLE matches ADD COLUMN IF NOT EXISTS stadium TEXT'); } catch (e: any) {
     if (!e.message?.includes('already exists')) console.warn('[db] PG migration warning:', e.message);
