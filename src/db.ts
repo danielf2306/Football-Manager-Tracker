@@ -291,6 +291,14 @@ const PG_SCHEMA = `
     rw_notes TEXT,
     UNIQUE(name, city)
   );
+
+  CREATE TABLE IF NOT EXISTS team_color_overrides (
+    id SERIAL PRIMARY KEY,
+    team_name TEXT NOT NULL UNIQUE,
+    primary_hex TEXT NOT NULL,
+    secondary_hex TEXT,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+  );
 `;
 
 // ─── SQLite Schema (base tables, migrations add columns) ────────────────────
@@ -570,6 +578,14 @@ const LEAGUE_TABLE_SCHEMA = `
     rw_goals_against INTEGER DEFAULT 0,
     rw_notes TEXT,
     UNIQUE(name, city)
+  );
+
+  CREATE TABLE IF NOT EXISTS team_color_overrides (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    team_name TEXT NOT NULL UNIQUE,
+    primary_hex TEXT NOT NULL,
+    secondary_hex TEXT,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
   );
 `;
 

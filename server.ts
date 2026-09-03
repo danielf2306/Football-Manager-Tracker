@@ -8510,6 +8510,78 @@ app.get('/api/seasons/:id/summary', async (req, res) => {
   }
 });
 
+// ── Team colour overrides (per-team, global across saves) ──────────────────
+// GET   /api/team-colors                    → list every override
+// PUT   /api/team-colors/:teamName          → upsert (body: {primaryHex, secondaryHex?})
+// DELETE /api/team-colors/:teamName         → remove an override
+// The frontend keeps a copy in memory so clubBrandHex()/clubBrandColors()
+// resolve overrides before falling back to the static registry.
+app.get('/api/team-colors', async (_req, res) => {
+  try {
+    const rows = await db.all(
+      'SELECT team_name, primary_hex, secondary_hex FROM team_color_overrides',
+      [],
+    );
+    res.json({ overrides: rows });
+  } catch (e: any) {
+    console.error('team-colors list:', e);
+    res.status(500).json({ error: e.message });
+  }
+});
+
+app.put('/api/team-colors/:teamName', async (req, res) => {
+  const teamName = String(req.params.teamName || '').trim();
+  if (!teamName) return res.status(400).json({ error: 'teamName required' });
+  const { primaryHex, secondaryHex } = req.body ?? {};
+  const HEX = /^#[0-9A-Fa-f]{6}$/;
+  if (typeof primaryHex !== 'string' || !HEX.test(primaryHex)) {
+    return res.status(400).json({ error: 'primaryHex must be #RRGGBB' });
+  }
+  const secondary = secondaryHex == null || secondaryHex === '' ? null : String(secondaryHex);
+  if (secondary != null && !HEX.test(secondary)) {
+    return res.status(400).json({ error: 'secondaryHex must be #RRGGBB or empty' });
+  }
+  try {
+    if (db.isPg) {
+      await db.run(
+        `INSERT INTO team_color_overrides (team_name, primary_hex, secondary_hex, updated_at)
+         VALUES (?, ?, ?, CURRENT_TIMESTAMP)
+         ON CONFLICT (team_name) DO UPDATE SET
+           primary_hex = EXCLUDED.primary_hex,
+           secondary_hex = EXCLUDED.secondary_hex,
+           updated_at = CURRENT_TIMESTAMP`,
+        [teamName, primaryHex, secondary],
+      );
+    } else {
+      await db.run(
+        `INSERT INTO team_color_overrides (team_name, primary_hex, secondary_hex, updated_at)
+         VALUES (?, ?, ?, CURRENT_TIMESTAMP)
+         ON CONFLICT(team_name) DO UPDATE SET
+           primary_hex = excluded.primary_hex,
+           secondary_hex = excluded.secondary_hex,
+           updated_at = CURRENT_TIMESTAMP`,
+        [teamName, primaryHex, secondary],
+      );
+    }
+    res.json({ team_name: teamName, primary_hex: primaryHex, secondary_hex: secondary });
+  } catch (e: any) {
+    console.error('team-colors upsert:', e);
+    res.status(500).json({ error: e.message });
+  }
+});
+
+app.delete('/api/team-colors/:teamName', async (req, res) => {
+  const teamName = String(req.params.teamName || '').trim();
+  if (!teamName) return res.status(400).json({ error: 'teamName required' });
+  try {
+    await db.run('DELETE FROM team_color_overrides WHERE team_name = ?', [teamName]);
+    res.json({ ok: true });
+  } catch (e: any) {
+    console.error('team-colors delete:', e);
+    res.status(500).json({ error: e.message });
+  }
+});
+
 // Get head-to-head record against a specific opponent across all seasons for a team
 app.get('/api/teams/:teamName/opponents/:opponent', async (req, res) => {
   const teamName = req.params.teamName;
