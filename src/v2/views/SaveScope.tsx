@@ -23,6 +23,7 @@ import { UploadLeagueTableSheet } from './UploadLeagueTableSheet';
 import { EditLeagueRowSheet } from './EditLeagueRowSheet';
 import { ConfirmDialog } from '@/src/components/ui/ConfirmDialog';
 import { Select } from '@/src/components/ui/Select';
+import { useOverrideVersion } from '../lib/clubColorOverrides';
 import { SeasonManagerSheet } from './SeasonManagerSheet';
 import { SeasonReviewSheet } from './SeasonReviewSheet';
 import { AchievementsSheet } from './AchievementsSheet';
@@ -168,6 +169,12 @@ export function SaveScope({
   onBackToHome,
   onOpenSettings,
 }: SaveScopeProps) {
+  // Subscribe to team-colour override changes at the root of the in-save
+  // shell so every descendant (matches list, dashboard, KPIs, medallions)
+  // re-renders when the user saves a new colour from Team Profile — those
+  // callers read clubBrandHex/clubAccent inside render but don't take the
+  // hook themselves, so the top must invalidate them.
+  useOverrideVersion();
   // Entering (or switching) a save always lands on Home with every category
   // folded — regardless of where the user left off last time.
   const [tab, setTab] = React.useState<NavTab>('home');
