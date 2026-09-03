@@ -6158,19 +6158,19 @@ app.post('/api/matches/:id/analysis', async (req, res) => {
 
     const response = await anthropic.messages.create({
       model: 'claude-sonnet-4-6',
-      max_tokens: 700,
+      max_tokens: 900,
       messages: [{
         role: 'user',
         content: [{
           type: 'text',
           text:
-            `You are an experienced football tactics analyst reviewing a single Football Manager match.\n\n` +
-            `${context}\n\n` +
-            `Write a concise post-match analysis in English, in three short paragraphs, each labelled and separated by a blank line:\n\n` +
-            `**Tactical** — how ${ourTeam} played against ${match.opponent} (2-3 sentences on shape, pressing, ball use, threat).\n\n` +
-            `**Match summary** — how the ${match.goals_for}-${match.goals_against} scoreline reflected (or contradicted) the underlying numbers (2-3 sentences).\n\n` +
-            `**How to improve** — 2-3 concrete adjustments for the next meeting with a similar opponent.\n\n` +
-            `Keep it grounded in the numbers provided; do not invent facts about players you don't see listed. Do not add a preamble or sign-off — just the three labelled paragraphs.`,
+            `אתה אנליסט כדורגל טקטי מנוסה ומסכם משחק בודד ב-Football Manager עבור מנג'ר המועדון.\n\n` +
+            `נתוני המשחק:\n${context}\n\n` +
+            `כתוב פענוח פוסט-משחק תמציתי בעברית, בשלוש פסקאות קצרות, כל פסקה עם תווית באנגלית ומופרדת בשורה ריקה:\n\n` +
+            `**Tactical** — איך ${ourTeam} שיחקה מול ${match.opponent} (2-3 משפטים על מערך, לחיצה, שליטה בכדור, איום).\n\n` +
+            `**Match summary** — איך תוצאת ה-${match.goals_for}-${match.goals_against} שיקפה (או סתרה) את המספרים שמאחורי המשחק (2-3 משפטים).\n\n` +
+            `**How to improve** — 2-3 התאמות קונקרטיות למשחק הבא נגד יריבה דומה.\n\n` +
+            `הישאר צמוד לנתונים שסופקו; אל תמציא פרטים על שחקנים שלא רשומים ברשימה. אל תוסיף פתיחה או סיכום — רק שלוש הפסקאות המסומנות בתוויות באנגלית. הטקסט עצמו של כל פסקה כולו בעברית.`,
         }],
       }],
     });
