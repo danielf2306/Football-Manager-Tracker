@@ -132,9 +132,12 @@ function Body({
       </div>
 
       {empty ? (
-        <div className="hint" style={{ textAlign: 'center', padding: 18 }}>
-          {isSelf ? 'No matches against yourself — pick another club from the table.' : `No matches against ${teamName} recorded yet.`}
-        </div>
+        <>
+          <div className="hint" style={{ textAlign: 'center', padding: 18 }}>
+            {isSelf ? 'No matches against yourself — pick another club from the table.' : `No matches against ${teamName} recorded yet.`}
+          </div>
+          {!isSelf && <ColorEditorPanel teamName={teamName} />}
+        </>
       ) : (
         <>
           <div className="kpis four">
