@@ -34,7 +34,7 @@ export const COUNTRIES: Record<string, CountryEntry> = {
     flag: '🇮🇱',
     leagues: {
       "Ligat Ha'Al": ['Maccabi Haifa', 'Maccabi Tel Aviv', 'Hapoel Tel Aviv', 'Hapoel Beer Sheva', 'Beitar Jerusalem', 'Maccabi Petah Tikva', 'Maccabi Netanya', 'Ironi Kiryat Shmona', 'Hapoel Petah Tikva', 'Hapoel Haifa', 'Bnei Sakhnin', 'Hapoel Ramat Gan', 'Hapoel Jerusalem', 'Ironi Tiberias'],
-      'Liga Leumit': ["Hapoel Ra'anana", 'Hapoel Acre', 'Hapoel Kfar Saba', 'Hapoel Umm al-Fahm', 'Hapoel Afula', 'Maccabi Kabilio Jaffa', 'Maccabi Bnei Reineh', 'Hapoel Iksal', 'Hapoel Bnei Lod', 'Maccabi Yavne', 'Beitar Tel Aviv', 'FC Ashdod', 'Maccabi Ironi Kiryat Gat', 'Maccabi Ahi Nazareth', 'Bnei Yehuda', 'Hapoel Hadera', 'Sektzia Nes Tziona'],
+      'Liga Leumit': ['Bnei Yehuda', 'Hapoel Rishon LeZion', 'Hapoel Afula', "Hapoel Ra'anana", 'Hapoel Kfar Shalem', 'FC Ashdod', "Ironi Modi'in", 'Maccabi Kiryat Gat', 'MS Kiryat Yam', 'MS Kafr Qasim', 'Maccabi Herzliya', 'Maccabi Ahi Nazareth', 'Maccabi Bnei Reineh', 'Hapoel Kfar Saba', 'Maccabi Jaffa', 'Hapoel Acre'],
     },
     cups: ['State Cup', 'Toto Cup'],
     superCups: ['Super Cup'],
