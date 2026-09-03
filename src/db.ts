@@ -120,6 +120,7 @@ const PG_SCHEMA = `
     opponent_formation TEXT,
     stadium TEXT,
     has_advanced_stats INTEGER DEFAULT 1,
+    tactical_analysis TEXT,
     FOREIGN KEY (season_id) REFERENCES seasons (id)
   );
 
@@ -457,6 +458,7 @@ const SQLITE_MIGRATIONS = [
   { sql: 'ALTER TABLE stadiums ADD COLUMN rw_notes TEXT', label: 'rw_notes' },
   { sql: 'ALTER TABLE tenures ADD COLUMN team_color_2 TEXT', label: 'tenure_team_color_2' },
   { sql: 'ALTER TABLE seasons ADD COLUMN team_color_2 TEXT', label: 'season_team_color_2' },
+  { sql: 'ALTER TABLE matches ADD COLUMN tactical_analysis TEXT', label: 'tactical_analysis' },
 ];
 
 // Hall of Fame table creation (separate because it's a full CREATE TABLE, not ALTER)
