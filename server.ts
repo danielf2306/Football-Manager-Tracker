@@ -8520,7 +8520,6 @@ app.get('/api/team-colors', async (_req, res) => {
   try {
     const rows = await db.all(
       'SELECT team_name, primary_hex, secondary_hex FROM team_color_overrides',
-      [],
     );
     res.json({ overrides: rows });
   } catch (e: any) {
@@ -8550,7 +8549,7 @@ app.put('/api/team-colors/:teamName', async (req, res) => {
            primary_hex = EXCLUDED.primary_hex,
            secondary_hex = EXCLUDED.secondary_hex,
            updated_at = CURRENT_TIMESTAMP`,
-        [teamName, primaryHex, secondary],
+        teamName, primaryHex, secondary,
       );
     } else {
       await db.run(
@@ -8560,7 +8559,7 @@ app.put('/api/team-colors/:teamName', async (req, res) => {
            primary_hex = excluded.primary_hex,
            secondary_hex = excluded.secondary_hex,
            updated_at = CURRENT_TIMESTAMP`,
-        [teamName, primaryHex, secondary],
+        teamName, primaryHex, secondary,
       );
     }
     res.json({ team_name: teamName, primary_hex: primaryHex, secondary_hex: secondary });
@@ -8574,7 +8573,7 @@ app.delete('/api/team-colors/:teamName', async (req, res) => {
   const teamName = String(req.params.teamName || '').trim();
   if (!teamName) return res.status(400).json({ error: 'teamName required' });
   try {
-    await db.run('DELETE FROM team_color_overrides WHERE team_name = ?', [teamName]);
+    await db.run('DELETE FROM team_color_overrides WHERE team_name = ?', teamName);
     res.json({ ok: true });
   } catch (e: any) {
     console.error('team-colors delete:', e);
