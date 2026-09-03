@@ -467,6 +467,7 @@ function MatchAnalysisPanel({ matchId }: { matchId: number }) {
   const [analysis, setAnalysis] = React.useState<string | null>(null);
   const [loading, setLoading] = React.useState(true);
   const [generating, setGenerating] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
 
   // Load the cached analysis for this match.
   React.useEffect(() => {
@@ -481,14 +482,23 @@ function MatchAnalysisPanel({ matchId }: { matchId: number }) {
 
   const generate = async () => {
     setGenerating(true);
+    setError(null);
     try {
       const res = await fetch(`/api/matches/${matchId}/analysis`, { method: 'POST' });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Analysis failed');
+      // Parse body defensively — a proxy timeout or HTML fallback would break JSON.
+      const raw = await res.text();
+      let data: any = {};
+      try { data = raw ? JSON.parse(raw) : {}; } catch {
+        throw new Error(`Server returned non-JSON (HTTP ${res.status}). Check the deploy is up.`);
+      }
+      if (!res.ok) throw new Error(data.error || `Analysis failed (HTTP ${res.status})`);
+      if (!data.analysis || !data.analysis.trim()) throw new Error('Empty analysis returned. Try again.');
       setAnalysis(data.analysis);
       showToast({ tone: 'success', message: 'Analysis ready' });
     } catch (e: any) {
-      showToast({ tone: 'error', message: e.message || 'Analysis failed' });
+      const msg = e.message || 'Analysis failed';
+      setError(msg);
+      showToast({ tone: 'error', message: msg });
     } finally {
       setGenerating(false);
     }
@@ -501,6 +511,8 @@ function MatchAnalysisPanel({ matchId }: { matchId: number }) {
       ) : analysis ? (
         <>
           <AnalysisBody text={analysis} />
+          {generating && <AnalysisProgress label="Regenerating with Claude…" />}
+          {error && !generating && <AnalysisError message={error} />}
           <div className="mt-3 flex justify-end">
             <button
               type="button"
@@ -513,11 +525,14 @@ function MatchAnalysisPanel({ matchId }: { matchId: number }) {
             </button>
           </div>
         </>
+      ) : generating ? (
+        <AnalysisProgress label="Reading with Claude — this can take up to a minute" />
       ) : (
         <div className="flex flex-col gap-2 items-start">
           <div className="text-[12.5px]" style={{ color: 'var(--ink-2)' }}>
             Get a Claude-written breakdown: tactical read, match summary, and how to improve.
           </div>
+          {error && <AnalysisError message={error} />}
           <button
             type="button"
             onClick={generate}
@@ -529,10 +544,69 @@ function MatchAnalysisPanel({ matchId }: { matchId: number }) {
               border: 0,
             }}
           >
-            {generating ? 'Analyzing…' : 'Analyze this match'}
+            Analyze this match
           </button>
         </div>
       )}
+    </div>
+  );
+}
+
+/** Indeterminate shimmer bar — Claude returns all at once, so there's no
+ *  real % to report, just "we're waiting for the model". */
+function AnalysisProgress({ label }: { label: string }) {
+  return (
+    <div className="mt-1 flex flex-col gap-2">
+      <div
+        style={{
+          height: 6,
+          borderRadius: 3,
+          background: 'var(--surface-2)',
+          overflow: 'hidden',
+          position: 'relative',
+        }}
+      >
+        <div
+          style={{
+            position: 'absolute',
+            inset: 0,
+            background:
+              'linear-gradient(90deg, transparent 0%, var(--accent-strong, var(--accent)) 45%, var(--accent-strong, var(--accent)) 55%, transparent 100%)',
+            backgroundSize: '200% 100%',
+            animation: 'fmAnalysisShim 1.4s linear infinite',
+          }}
+        />
+      </div>
+      <div className="flex items-center gap-2 text-[11.5px]" style={{ color: 'var(--ink-2)' }}>
+        <span
+          aria-hidden
+          style={{
+            width: 8, height: 8, borderRadius: 4,
+            background: 'var(--accent-strong, var(--accent))',
+            animation: 'fmAnalysisPulse 1.2s ease-in-out infinite',
+          }}
+        />
+        {label}
+      </div>
+      <style>{`
+        @keyframes fmAnalysisShim { from { background-position: 200% 0 } to { background-position: -200% 0 } }
+        @keyframes fmAnalysisPulse { 0%, 100% { opacity: 0.4 } 50% { opacity: 1 } }
+      `}</style>
+    </div>
+  );
+}
+
+function AnalysisError({ message }: { message: string }) {
+  return (
+    <div
+      className="text-[12px] rounded-md px-3 py-2 mb-1"
+      style={{
+        background: 'color-mix(in srgb, var(--neg) 12%, var(--surface))',
+        border: '1px solid color-mix(in srgb, var(--neg) 40%, var(--line))',
+        color: 'var(--neg)',
+      }}
+    >
+      {message}
     </div>
   );
 }

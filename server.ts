@@ -6103,24 +6103,16 @@ app.post('/api/matches/:id/analysis', async (req, res) => {
     ) as any;
     const ourTeam = club?.team_name || 'our club';
 
-    const playerLines = await db.all(
+    // Order by rating DESC — plain ORDER BY works on both SQLite and PG.
+    // NULLS placement varies between the two, so we just sort in JS after.
+    const playerLines = (await db.all(
       `SELECT p.name, mps.goals, mps.assists, mps.rating, mps.yellow_cards, mps.red_cards
        FROM match_player_stats mps
        JOIN players p ON p.id = mps.player_id
-       WHERE mps.match_id = ?
-       ORDER BY mps.rating DESC NULLS LAST, mps.goals DESC`,
+       WHERE mps.match_id = ?`,
       matchId,
-    ).catch(async () =>
-      // SQLite doesn't support NULLS LAST — retry without it.
-      db.all(
-        `SELECT p.name, mps.goals, mps.assists, mps.rating, mps.yellow_cards, mps.red_cards
-         FROM match_player_stats mps
-         JOIN players p ON p.id = mps.player_id
-         WHERE mps.match_id = ?
-         ORDER BY mps.rating DESC, mps.goals DESC`,
-        matchId,
-      ),
-    ) as any[];
+    )) as any[];
+    playerLines.sort((a, b) => (Number(b.rating) || 0) - (Number(a.rating) || 0) || (b.goals || 0) - (a.goals || 0));
 
     const goals = await db.all(
       `SELECT mg.minute, mg.is_own_goal, mg.is_penalty, p.name AS scorer
