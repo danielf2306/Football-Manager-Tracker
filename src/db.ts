@@ -1872,6 +1872,7 @@ export async function initPgDb(): Promise<Db> {
     'ALTER TABLE players ADD COLUMN IF NOT EXISTS alerts_muted INTEGER DEFAULT 0',
     'ALTER TABLE tenures ADD COLUMN IF NOT EXISTS team_color_2 TEXT',
     'ALTER TABLE seasons ADD COLUMN IF NOT EXISTS team_color_2 TEXT',
+    'ALTER TABLE matches ADD COLUMN IF NOT EXISTS tactical_analysis TEXT',
   ]) {
     try { await db.run(stmt); } catch (e: any) {
       if (!e.message?.includes('already exists')) console.warn('[db] PG migration warning:', e.message);
