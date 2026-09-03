@@ -6169,23 +6169,65 @@ app.post('/api/matches/:id/analysis', async (req, res) => {
         `שם המועדון או "הכתומים / האדומים / השחורים־לבנים" לפי הצבע. ` +
         `להימנע מ"הכדור עגול", "הכדור לא מכיר בהיסטוריה", "יום מיוחד" וכל שאר ` +
         `הקלישאות הישראליות השחוקות.\n\n` +
-        `אוצר מילים כדורגלני מדויק (חשוב מאוד):\n` +
+        `אוצר מילים כדורגלני מדויק (חשוב מאוד — השתמש בדיוק במונחים הבאים):\n` +
+        // ── Play out of possession ──
         `- pressing → לחץ (לא "לחיצה" ולא "פרסינג"). למשל: "לחץ גבוה", "לחץ ` +
         `  מלפנים", "פירקו את הלחץ עם מסירה קדימה"\n` +
         `- possession → החזקה בכדור (לא "אחזקה"). למשל: "משחק החזקה", "אחוזי ` +
         `  החזקה", "שולטים בהחזקה"\n` +
         `- counter-attack → התקפת מעבר / קונטרה\n` +
-        `- final third → השליש האחרון\n` +
-        `- set piece → כדור נייח\n` +
-        `- clean sheet → רשת נקייה\n` +
-        `- chances / big chances → הזדמנויות / הזדמנויות של ממש\n` +
-        `- clearance → הרחקות של הכדור\n` +
         `- transition → התקפות מעבר\n` +
-        `- expected goals (xG) → xG (משאירים לועזית, זה מקובל)\n` +
         `- build-up → בניית התקפה\n` +
-        `- shots on target → בעיטות למסגרת\n` +
+        `- final third → השליש האחרון\n` +
+        `- half-space → half-space (נשאר לועזית, לא מתרגמים)\n` +
+        // ── On the ball ──
+        `- through ball → מסירת עומק\n` +
+        `- long ball → מסירה ארוכה\n` +
+        `- cross-field pass → מסירה חוצה מגרש\n` +
+        `- switch of play → שינוי כיוון משחק\n` +
         `- crossing → קרוסים\n` +
-        `- man of the match → שחקן המשחק`,
+        `- shots on target → בעיטות למסגרת\n` +
+        `- chances / big chances → הזדמנויות / הזדמנויות של ממש\n` +
+        `- expected goals (xG) → xG (נשאר לועזית)\n` +
+        // ── Off the ball / defensive ──
+        `- tackle → תיקול\n` +
+        `- interception → יירוט\n` +
+        `- clearance → הרחקות של הכדור\n` +
+        `- man-marking → שמירה אישית\n` +
+        `- zonal marking → שמירה אזורית\n` +
+        `- defensive block / low block / high line → בלוק הגנתי / בלוק נמוך / קו הגנה גבוה\n` +
+        `- clean sheet → רשת נקייה\n` +
+        `- offside → נבדל\n` +
+        // ── Restarts ──
+        `- set piece → כדור נייח\n` +
+        `- corner → קרן\n` +
+        `- free kick → בעיטה חופשית\n` +
+        `- penalty → פנדל\n` +
+        `- throw-in → הוצאת חוץ\n` +
+        // ── Formation / roles ──
+        `- formation → מערך\n` +
+        `- goalkeeper → שוער\n` +
+        `- defender → בלם (מרכזי) או מגן (צדדי)\n` +
+        `- midfielder → קשר\n` +
+        `- attacker → חלוץ\n` +
+        `- wing / winger → אגף / כנף\n` +
+        `- playmaker → פליימייקר\n` +
+        `- target man → חלוץ מטרה\n` +
+        `- false nine → חלוץ מדומה\n` +
+        `- overlap / underlap → עקיפה / חדירה מתחת\n` +
+        `- overload → עומס באזור\n` +
+        `- numerical advantage / disadvantage → יתרון / חיסרון מספרי\n` +
+        // ── Match events ──
+        `- yellow card / red card → כרטיס צהוב / כרטיס אדום\n` +
+        `- substitute / substitution → חילוף / החלפה\n` +
+        `- injury time / stoppage time → תוספת זמן\n` +
+        `- half-time / full-time → מחצית / סיום המשחק\n` +
+        `- draw / stalemate → תיקו\n` +
+        `- hat-trick / brace → שלושער / צמד\n` +
+        `- man of the match → שחקן המשחק\n` +
+        // ── Season / structure ──
+        `- derby → דרבי\n` +
+        `- relegation / promotion → ירידת ליגה / עליית ליגה`,
       messages: [{
         role: 'user',
         content: [{
