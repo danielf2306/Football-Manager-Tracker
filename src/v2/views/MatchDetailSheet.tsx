@@ -271,9 +271,35 @@ function MatchDetailBody({
           <span className="fmx-num">
             {match.goals_for}–{match.goals_against}
           </span>{' '}
-          <span className="fmx-club-name" style={{ ['--club-h' as never]: oppAccent.h, ['--club-s' as never]: oppAccent.s }}>
-            {match.opponent}
-          </span>
+          {onSelectTeam ? (
+            <button
+              type="button"
+              onClick={() => onSelectTeam(match.opponent)}
+              className="fmx-club-name"
+              title={`Open ${match.opponent} profile — change colour, view H2H`}
+              style={{
+                ['--club-h' as never]: oppAccent.h,
+                ['--club-s' as never]: oppAccent.s,
+                background: 'transparent',
+                border: 0,
+                padding: 0,
+                font: 'inherit',
+                cursor: 'pointer',
+                textDecoration: 'underline',
+                textDecorationColor: 'transparent',
+                textUnderlineOffset: 4,
+                transition: 'text-decoration-color 120ms',
+              }}
+              onMouseEnter={(e) => (e.currentTarget.style.textDecorationColor = 'currentColor')}
+              onMouseLeave={(e) => (e.currentTarget.style.textDecorationColor = 'transparent')}
+            >
+              {match.opponent}
+            </button>
+          ) : (
+            <span className="fmx-club-name" style={{ ['--club-h' as never]: oppAccent.h, ['--club-s' as never]: oppAccent.s }}>
+              {match.opponent}
+            </span>
+          )}
         </div>
         <div className="text-[12.5px] font-semibold" style={{ color: 'var(--ink-3)', marginTop: 6 }}>
           {buildSubline(match, squad)}
