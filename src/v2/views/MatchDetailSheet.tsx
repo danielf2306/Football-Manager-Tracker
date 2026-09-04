@@ -473,6 +473,9 @@ function MatchAnalysisPanel({ matchId }: { matchId: number }) {
   React.useEffect(() => {
     let alive = true;
     setLoading(true);
+    setAnalysis(null);
+    setError(null);
+    setGenerating(false);
     fetch(`/api/matches/${matchId}/analysis`)
       .then((r) => r.json())
       .then((d) => { if (alive) { setAnalysis(d.analysis ?? null); setLoading(false); } })

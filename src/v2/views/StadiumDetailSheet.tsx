@@ -70,11 +70,11 @@ export function StadiumDetailSheet({
       : null;
   const { data, loading } = useFetch<Response>(url, { persistKey: url ?? undefined });
 
-  const location = data?.stadium.city
+  const location = data?.stadium?.city
     ? `${data.stadium.city}${data.stadium.country ? `, ${data.stadium.country}` : ''}`
     : null;
-  const cap = data?.stadium.capacity ? `${data.stadium.capacity.toLocaleString()} cap` : null;
-  const sub = [location, cap].filter(Boolean).join(' · ') || (data ? `${data.matches.length} matches` : '');
+  const cap = data?.stadium?.capacity ? `${data.stadium.capacity.toLocaleString()} cap` : null;
+  const sub = [location, cap].filter(Boolean).join(' · ') || (data ? `${data.matches?.length ?? 0} matches` : '');
 
   return (
     <Sheet open={open} onClose={onClose} desktopWidth={480} ariaLabel="Stadium details">
