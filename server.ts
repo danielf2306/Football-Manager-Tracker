@@ -4768,10 +4768,9 @@ app.post('/api/admin/backup-hall-of-fame-to-neon', async (_req, res) => {
 
 // Create a new season
 app.post('/api/seasons', async (req, res) => {
-  const { name, team_name, team_color, tenureId, league_name } = req.body;
-  if (!name) return res.status(400).json({ error: 'Name is required' });
-
   try {
+    const { name, team_name, team_color, tenureId, league_name } = req.body;
+    if (!name) return res.status(400).json({ error: 'Name is required' });
     const result = await db.run(
       'INSERT INTO seasons (name, team_name, team_color, tenure_id, league_name) VALUES (?, ?, ?, ?, ?)',
       name, team_name || null, team_color || null, tenureId || null, league_name || null
@@ -5478,10 +5477,9 @@ app.delete('/api/seasons/:id', async (req, res) => {
 // Update a specific match
 app.put('/api/matches/:id', async (req, res) => {
   const matchId = req.params.id;
-  const { opponent, competition, match_date, goals_for, goals_against, possession, xg, oppda, shot_conversion, shots_on_target, total_shots, penalties_won, penalties_scored, corners, fouls, crosses_completed, crosses_total, clear_cut_chances, pass_accuracy, woodwork, final_third_passes, offsides, own_goals, venue, opponent_manager, opponent_formation, player_stats, goal_events } = req.body;
-  const stadium = normalizeStadium(req.body.stadium);
-
   try {
+    const { opponent, competition, match_date, goals_for, goals_against, possession, xg, oppda, shot_conversion, shots_on_target, total_shots, penalties_won, penalties_scored, corners, fouls, crosses_completed, crosses_total, clear_cut_chances, pass_accuracy, woodwork, final_third_passes, offsides, own_goals, venue, opponent_manager, opponent_formation, player_stats, goal_events } = req.body;
+    const stadium = normalizeStadium(req.body.stadium);
     const priorMatch = await db.get('SELECT season_id, competition FROM matches WHERE id = ?', matchId) as any;
     if (!priorMatch) return res.status(404).json({ error: 'Match not found' });
     await db.transaction(async (tx) => {
@@ -5706,9 +5704,8 @@ app.put('/api/matches/:id', async (req, res) => {
 // Update a single player's stats in a match (for player card editing)
 app.put('/api/matches/:matchId/players/:playerId', async (req, res) => {
   const { matchId, playerId } = req.params;
-  const { goals, assists, rating, yellow_cards, red_cards } = req.body;
-
   try {
+    const { goals, assists, rating, yellow_cards, red_cards } = req.body;
     await db.transaction(async (tx) => {
       await tx.run(`
         UPDATE match_player_stats
@@ -6261,6 +6258,7 @@ app.delete('/api/matches/:id', async (req, res) => {
   try {
     // Save match data before deletion for undo
     const match = await db.get('SELECT * FROM matches WHERE id = ?', matchId) as any;
+    if (!match) return res.status(404).json({ error: 'Match not found' });
     const playerStats = await db.all('SELECT * FROM match_player_stats WHERE match_id = ?', matchId) as any[];
     const goalEvents = await db.all('SELECT * FROM match_goals WHERE match_id = ?', matchId) as any[];
 
@@ -10624,9 +10622,8 @@ app.delete('/api/players/:id', async (req, res) => {
 // Add a player to a match
 app.post('/api/matches/:id/players', async (req, res) => {
   const matchId = req.params.id;
-  const { player_id, name, position } = req.body;
-
   try {
+    const { player_id, name, position } = req.body;
     let finalPlayerId = player_id;
 
     if (!finalPlayerId && name) {
@@ -10795,7 +10792,7 @@ app.post('/api/import', async (req, res) => {
 
     const matchCount = await db.get('SELECT COUNT(*) as count FROM matches') as any;
     const seasonCount = await db.get('SELECT COUNT(*) as count FROM seasons') as any;
-    res.json({ success: true, seasons: seasonCount.count, matches: matchCount.count });
+    res.json({ success: true, seasons: seasonCount?.count ?? 0, matches: matchCount?.count ?? 0 });
   } catch (error) {
     console.error('Error importing data:', error);
     res.status(500).json({ error: 'Failed to import data: ' + (error as Error).message });

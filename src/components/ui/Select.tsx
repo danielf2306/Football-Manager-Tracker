@@ -102,10 +102,11 @@ export function Select({
         <div
           role="listbox"
           className={cn(
-            'absolute z-50 mt-1 min-w-full bg-[#0a0a15] border border-[#1f2030] rounded-lg shadow-xl max-h-64 overflow-y-auto py-1',
+            'absolute z-50 mt-1 min-w-full rounded-lg shadow-xl max-h-64 overflow-y-auto py-1',
             align === 'right' ? 'right-0' : 'left-0',
             popupClassName
           )}
+          style={{ background: 'var(--surface)', border: '1px solid var(--line)' }}
         >
           {options.map((o) => {
             const isActive = o.value === value;
@@ -120,10 +121,13 @@ export function Select({
                   onChange(o.value);
                   setOpen(false);
                 }}
-                className={cn(
-                  'w-full text-left px-3 py-1.5 text-xs whitespace-nowrap text-[color:var(--ink)] disabled:opacity-40 disabled:cursor-not-allowed',
-                  isActive ? 'bg-[#1f2030]' : 'hover:bg-[#151525]'
-                )}
+                className="w-full text-left px-3 py-1.5 text-xs whitespace-nowrap disabled:opacity-40 disabled:cursor-not-allowed"
+                style={{
+                  color: 'var(--ink)',
+                  background: isActive ? 'var(--surface-2)' : undefined,
+                }}
+                onMouseEnter={(e) => { if (!isActive) e.currentTarget.style.background = 'var(--surface-2)'; }}
+                onMouseLeave={(e) => { if (!isActive) e.currentTarget.style.background = ''; }}
               >
                 {o.label}
               </button>
