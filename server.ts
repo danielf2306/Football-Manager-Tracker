@@ -8778,7 +8778,7 @@ app.get('/api/teams/:teamName/opponents/:opponent', async (req, res) => {
     const seasonIds = saveId
       ? await db.all('SELECT s.id, s.name FROM seasons s JOIN tenures t ON s.tenure_id = t.id WHERE t.team_name = ? AND t.save_id = ?', teamName, saveId) as any[]
       : await db.all('SELECT s.id, s.name FROM seasons s JOIN tenures t ON s.tenure_id = t.id WHERE t.team_name = ?', teamName) as any[];
-    if (seasonIds.length === 0) return res.json({ matches: [], record: { wins: 0, draws: 0, losses: 0, goalsFor: 0, goalsAgainst: 0 } });
+    if (seasonIds.length === 0) return res.json({ matches: [], record: { wins: 0, draws: 0, losses: 0, goalsFor: 0, goalsAgainst: 0, totalMatches: 0 } });
 
     const placeholders = seasonIds.map(() => '?').join(',');
     const matches = await db.all(
