@@ -933,14 +933,14 @@ async function importSingleSave(data: any): Promise<{ saveId: number | bigint; s
         shots_on_target, total_shots, penalties_won, penalties_scored, corners, fouls,
         crosses_completed, crosses_total, clear_cut_chances, pass_accuracy, woodwork,
         final_third_passes, offsides, own_goals, venue, opponent_manager, opponent_formation,
-        has_advanced_stats, stadium)
-        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+        has_advanced_stats, stadium, tactical_analysis)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
         newSeasonId, m.created_at, m.opponent, m.competition,
         m.goals_for??0, m.goals_against??0, m.possession??0, m.xg??0, m.oppda??0, m.shot_conversion??0, m.match_date??null,
         m.shots_on_target??0, m.total_shots??0, m.penalties_won??0, m.penalties_scored??0, m.corners??0, m.fouls??0,
         m.crosses_completed??0, m.crosses_total??0, m.clear_cut_chances??0, m.pass_accuracy??0, m.woodwork??0,
         m.final_third_passes??0, m.offsides??0, m.own_goals??0, m.venue??'home', m.opponent_manager??null, m.opponent_formation??null,
-        m.has_advanced_stats ?? 1, m.stadium??null);
+        m.has_advanced_stats ?? 1, m.stadium??null, m.tactical_analysis??null);
       matchIdMap[m.id] = mRes.lastInsertRowid;
     }
 
@@ -10743,14 +10743,14 @@ app.post('/api/import', async (req, res) => {
           await tx.run(`INSERT INTO matches (id, season_id, created_at, opponent, competition, goals_for, goals_against,
             possession, xg, oppda, shot_conversion, match_date, shots_on_target, total_shots, penalties_won, penalties_scored,
             corners, fouls, crosses_completed, crosses_total, clear_cut_chances, pass_accuracy, woodwork, final_third_passes,
-            offsides, own_goals, venue, opponent_manager, opponent_formation, has_advanced_stats, stadium) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            offsides, own_goals, venue, opponent_manager, opponent_formation, has_advanced_stats, stadium, tactical_analysis) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
             m.id, m.season_id, m.created_at, m.opponent, normalizeCompetition(m.competition),
             m.goals_for || 0, m.goals_against || 0, m.possession || 0, m.xg || 0, m.oppda || 0, m.shot_conversion || 0,
             m.match_date || null, m.shots_on_target || 0, m.total_shots || 0, m.penalties_won || 0, m.penalties_scored || 0,
             m.corners || 0, m.fouls || 0, m.crosses_completed || 0, m.crosses_total || 0, m.clear_cut_chances || 0,
             m.pass_accuracy || 0, m.woodwork || 0, m.final_third_passes || 0, m.offsides || 0, m.own_goals || 0,
             normalizeVenue(m.venue || 'home'), m.opponent_manager || null, m.opponent_formation || null,
-            m.has_advanced_stats || 0, m.stadium || null);
+            m.has_advanced_stats || 0, m.stadium || null, m.tactical_analysis || null);
         }
       }
 

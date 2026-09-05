@@ -1838,6 +1838,14 @@ export async function initPgDb(): Promise<Db> {
   } catch (e: any) {
     if (!e.message?.includes('already exists')) console.warn('[db] PG migration warning:', e.message);
   }
+  // Make season_trophies.season_id nullable (matches SQLite rebuild migration)
+  try {
+    await db.run(`ALTER TABLE season_trophies ALTER COLUMN season_id DROP NOT NULL`);
+  } catch (e: any) {
+    // Ignore if already nullable or column doesn't exist
+    if (!e.message?.includes('not a not-null') && !e.message?.includes('does not exist'))
+      console.warn('[db] PG migration warning (season_trophies nullable):', e.message);
+  }
 
   // Add stadium to matches
   try { await db.run('ALTER TABLE matches ADD COLUMN IF NOT EXISTS stadium TEXT'); } catch (e: any) {
@@ -2014,7 +2022,7 @@ export async function initPgDb(): Promise<Db> {
     'season_trophies', 'league_table_snapshots', 'league_table_entries',
     'season_league_qualifications', 'team_season_qualifications',
     'team_historical_placements', 'hall_of_fame', 'player_transfers',
-    'known_clubs', 'stadiums',
+    'known_clubs', 'stadiums', 'team_color_overrides',
   ];
   for (const table of SERIAL_TABLES) {
     try {
