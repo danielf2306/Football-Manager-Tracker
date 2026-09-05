@@ -451,6 +451,14 @@ function AmbiguousPanel({
     }
     return out;
   });
+  // Per-row "Don't ask again" — default ON so the common path is remember.
+  // Server upserts these into player_name_resolutions and applies them
+  // automatically on future uploads.
+  const [remember, setRemember] = React.useState<Record<string, boolean>>(() => {
+    const out: Record<string, boolean> = {};
+    for (const n of names) out[n] = true;
+    return out;
+  });
   const [submitting, setSubmitting] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
 
@@ -468,6 +476,7 @@ function AmbiguousPanel({
           seasonId,
           cachedMatchesData: summary.matchesData,
           playerNameResolutions: choices,
+          rememberResolutions: remember,
         }),
       });
       const json = await res.json().catch(() => ({}));
@@ -498,7 +507,7 @@ function AmbiguousPanel({
           {names.map((ocrName) => {
             const options = summary.ambiguousNames[ocrName] ?? [];
             return (
-              <label className="uin" key={ocrName}>
+              <div className="uin" key={ocrName}>
                 <span className="ul">OCR read · {ocrName}</span>
                 <Select
                   className="field w-full"
@@ -506,7 +515,19 @@ function AmbiguousPanel({
                   onChange={(next) => setChoices((prev) => ({ ...prev, [ocrName]: next }))}
                   options={options.map((o) => ({ value: o, label: o }))}
                 />
-              </label>
+                <label
+                  className="flex items-center gap-2 mt-1.5 text-[11.5px] cursor-pointer select-none"
+                  style={{ color: 'var(--ink-3)' }}
+                >
+                  <input
+                    type="checkbox"
+                    checked={!!remember[ocrName]}
+                    onChange={(e) => setRemember((prev) => ({ ...prev, [ocrName]: e.target.checked }))}
+                    style={{ accentColor: 'var(--accent)' }}
+                  />
+                  Don't ask about "{ocrName}" again
+                </label>
+              </div>
             );
           })}
         </div>

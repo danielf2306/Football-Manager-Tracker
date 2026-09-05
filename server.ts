@@ -7235,6 +7235,49 @@ app.post('/api/upload-stats', async (req, res) => {
     `) as { id: number; name: string; retired: number }[];
     const retiredPlayerNames = new Set(((await db.all('SELECT name FROM players WHERE retired = 1')) as any[]).map(p => p.name));
     const playerNameResolutions = (req.body.playerNameResolutions || {}) as Record<string, string>;
+    const rememberResolutions = (req.body.rememberResolutions || {}) as Record<string, boolean>;
+
+    // Merge in the persisted "don't ask again" resolutions the user has saved
+    // in past uploads — those override any incoming ones for that name.
+    const persisted = (await db.all(
+      'SELECT ocr_name, resolved_name FROM player_name_resolutions',
+    )) as { ocr_name: string; resolved_name: string }[];
+    for (const row of persisted) {
+      if (!playerNameResolutions[row.ocr_name]) {
+        playerNameResolutions[row.ocr_name] = row.resolved_name;
+      }
+    }
+
+    // Persist any resolutions the user opted to remember (before we consume
+    // them below). Fire-and-forget on error — the upload flow shouldn't fail
+    // just because a preference row didn't save.
+    for (const [ocrName, remember] of Object.entries(rememberResolutions)) {
+      const chosen = (req.body.playerNameResolutions || {})[ocrName];
+      if (!remember || !chosen) continue;
+      try {
+        if (db.isPg) {
+          await db.run(
+            `INSERT INTO player_name_resolutions (ocr_name, resolved_name, updated_at)
+             VALUES (?, ?, CURRENT_TIMESTAMP)
+             ON CONFLICT (ocr_name) DO UPDATE SET
+               resolved_name = EXCLUDED.resolved_name,
+               updated_at = CURRENT_TIMESTAMP`,
+            ocrName, chosen,
+          );
+        } else {
+          await db.run(
+            `INSERT INTO player_name_resolutions (ocr_name, resolved_name, updated_at)
+             VALUES (?, ?, CURRENT_TIMESTAMP)
+             ON CONFLICT(ocr_name) DO UPDATE SET
+               resolved_name = excluded.resolved_name,
+               updated_at = CURRENT_TIMESTAMP`,
+            ocrName, chosen,
+          );
+        }
+      } catch (e: any) {
+        console.warn('[upload-stats] failed to persist name resolution:', e.message);
+      }
+    }
 
     // Apply autoFixAmbiguous resolutions from playerNameResolutions before adding to ambiguous
     for (const [name, resolvedName] of Object.entries(playerNameResolutions)) {
