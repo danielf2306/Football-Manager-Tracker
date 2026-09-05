@@ -4472,11 +4472,11 @@ app.get('/api/saves/:saveId/players-missing-data', async (req, res) => {
   try {
     const tenures: any[] = await db.all('SELECT team_name FROM tenures WHERE save_id = ?', saveId);
     const teamNames: string[] = tenures.map((t: any) => t.team_name).filter(Boolean);
-    // Hall-of-Fame is keyed by saves.team_name, which can differ from the
-    // tenure rows — include it so past players are matched the same way the
-    // Records / Hall-of-Fame display reads them.
+    // Hall-of-Fame is keyed by the save's current team_name (via tenures),
+    // which can differ from older tenure rows — include it so past players
+    // are matched the same way the Records / Hall-of-Fame display reads them.
     try {
-      const saveRow = (await db.get('SELECT team_name FROM saves WHERE id = ?', saveId)) as any;
+      const saveRow = (await db.get('SELECT t.team_name FROM saves s JOIN tenures t ON t.id = s.current_tenure_id WHERE s.id = ?', saveId)) as any;
       if (saveRow?.team_name && !teamNames.includes(saveRow.team_name)) teamNames.push(saveRow.team_name);
     } catch { /* best-effort */ }
 
@@ -5483,7 +5483,7 @@ app.put('/api/matches/:id', async (req, res) => {
     const priorMatch = await db.get('SELECT season_id, competition FROM matches WHERE id = ?', matchId) as any;
     if (!priorMatch) return res.status(404).json({ error: 'Match not found' });
     await db.transaction(async (tx) => {
-      const hasAdv = [possession, xg, oppda, shot_conversion, total_shots, shots_on_target, corners, fouls, pass_accuracy].some(v => v != null && v !== '') ? 1 : 0;
+      const hasAdv = [possession, xg, oppda, shot_conversion, total_shots, shots_on_target, corners, fouls, pass_accuracy].some(v => v != null && v !== '' && Number(v) !== 0) ? 1 : 0;
       await tx.run(`
         UPDATE matches
         SET opponent = ?, competition = ?, match_date = ?, goals_for = ?, goals_against = ?,
@@ -5823,7 +5823,7 @@ app.post('/api/seasons/:seasonId/matches', async (req, res) => {
   if (goals_for == null || goals_against == null) {
     return res.status(400).json({ error: 'goals_for and goals_against are required' });
   }
-  const hasAdvanced = [possession, xg, oppda, shot_conversion, total_shots, shots_on_target, corners, fouls, pass_accuracy].some(v => v != null && v !== '') ? 1 : 0;
+  const hasAdvanced = [possession, xg, oppda, shot_conversion, total_shots, shots_on_target, corners, fouls, pass_accuracy].some(v => v != null && v !== '' && Number(v) !== 0) ? 1 : 0;
   try {
     const result = await db.run(`
       INSERT INTO matches (
@@ -5947,14 +5947,16 @@ app.post('/api/seasons/:seasonId/import-csv', async (req, res) => {
           `INSERT INTO matches (season_id, created_at, opponent, competition, venue, stadium,
             goals_for, goals_against, possession, xg, oppda, shot_conversion,
             total_shots, shots_on_target, corners, fouls, offsides, pass_accuracy,
-            clear_cut_chances, woodwork, final_third_passes, penalties_won, penalties_scored,
+            clear_cut_chances, woodwork, final_third_passes, crosses_completed, crosses_total,
+            penalties_won, penalties_scored,
             own_goals, match_date, opponent_manager, opponent_formation, has_advanced_stats)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           seasonId, nowIso, opponent, competition || null, venue, str(get('stadium')),
           num(get('goals_for')), num(get('goals_against')), num(get('possession')), num(get('xg')),
           num(get('oppda')), num(get('shot_conversion')), num(get('total_shots')), num(get('shots_on_target')),
           num(get('corners')), num(get('fouls')), num(get('offsides')), num(get('pass_accuracy')),
           num(get('clear_cut_chances')), num(get('woodwork')), num(get('final_third_passes')),
+          num(get('crosses_completed')), num(get('crosses_total')),
           num(get('penalties_won')), num(get('penalties_scored')), num(get('own_goals')),
           str(get('match_date')), str(get('opponent_manager')), str(get('opponent_formation')),
           csvHasAdvanced,
@@ -9801,11 +9803,12 @@ app.get('/api/players/:name/seasons', async (req, res) => {
         const tn = (await db.all('SELECT DISTINCT team_name FROM tenures WHERE save_id = ?', saveId)) as any[];
         saveTeamNames = tn.map((r: any) => r.team_name).filter(Boolean);
       } catch { /* best-effort */ }
-      // Also include the save's own team_name — the Hall-of-Fame display keys
-      // off saves.team_name, which can differ from the tenure rows, so without
-      // this a legend's real-world totals wouldn't match here.
+      // Also include the save's current team_name (via tenures) — the
+      // Hall-of-Fame display keys off the current tenure's team_name, which
+      // can differ from older tenure rows, so without this a legend's
+      // real-world totals wouldn't match here.
       try {
-        const saveRow = (await db.get('SELECT team_name FROM saves WHERE id = ?', saveId)) as any;
+        const saveRow = (await db.get('SELECT t.team_name FROM saves s JOIN tenures t ON t.id = s.current_tenure_id WHERE s.id = ?', saveId)) as any;
         saveOwnTeam = saveRow?.team_name ?? null;
         if (saveOwnTeam && !saveTeamNames.includes(saveOwnTeam)) saveTeamNames.push(saveOwnTeam);
       } catch { /* best-effort */ }

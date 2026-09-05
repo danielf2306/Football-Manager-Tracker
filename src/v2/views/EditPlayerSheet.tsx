@@ -356,6 +356,7 @@ export function EditPlayerSheet({
 
   // Reset the form whenever a new player flows in (or the sheet re-opens).
   React.useEffect(() => {
+    let cancelled = false;
     if (open && player) {
       setName(player.name);
       setPosition(player.position ?? '');
@@ -390,13 +391,13 @@ export function EditPlayerSheet({
       fetch(`/api/seasons?saveId=${saveId}`)
         .then((r) => r.json())
         .then((rows) => {
-          if (!Array.isArray(rows)) return;
+          if (cancelled || !Array.isArray(rows)) return;
           const list = rows
             .map((s: any) => ({ id: Number(s.id), name: String(s.name ?? '') }))
             .filter((s) => s.name);
           setSaveSeasons(list);
         })
-        .catch(() => setSaveSeasons([]));
+        .catch(() => { if (!cancelled) setSaveSeasons([]); });
       // Split player
       setSplitOpen(false);
       setSplitName('');
@@ -406,15 +407,17 @@ export function EditPlayerSheet({
       loadTransfers();
       fetch('/api/known-clubs')
         .then((r) => r.json())
-        .then((rows) =>
+        .then((rows) => {
+          if (cancelled) return;
           setKnownClubs(
             Array.isArray(rows)
               ? rows.map((c: any) => c.name).filter(Boolean)
               : [],
-          ),
-        )
-        .catch(() => setKnownClubs([]));
+          );
+        })
+        .catch(() => { if (!cancelled) setKnownClubs([]); });
     }
+    return () => { cancelled = true; };
   }, [open, player, activeSeasonName, loadTransfers, saveId]);
 
   const toggleSecondary = (pos: string) => {
