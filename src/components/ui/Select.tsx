@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { createPortal } from 'react-dom';
 import { cn } from '@/src/lib/utils';
 
 /* ──────────────────────────────────────────────────────────────────────────
@@ -9,6 +10,11 @@ import { cn } from '@/src/lib/utils';
    unreadable against the app's dark surfaces (see PR #728). This
    primitive renders a button + <div role="listbox"> popover we control
    top to bottom so the popup matches the trigger in every browser.
+
+   The popup is portalled to document.body so it renders above sheets
+   and modals no matter what `overflow: hidden` clipping sits on any
+   ancestor. Position is measured from the trigger's bounding rect on
+   open and re-measured on scroll / resize.
 
    API mirrors a controlled native <select>: pass `value`, `onChange`,
    and an `options` array. `className` styles the trigger button so
@@ -43,6 +49,8 @@ export type SelectProps = {
   wrapperClassName?: string;
 };
 
+type Pos = { top: number; left: number; width: number; align: 'left' | 'right'; right: number };
+
 export function Select({
   value,
   onChange,
@@ -58,28 +66,61 @@ export function Select({
   ...aria
 }: SelectProps) {
   const [open, setOpen] = React.useState(false);
-  const rootRef = React.useRef<HTMLDivElement>(null);
+  const [pos, setPos] = React.useState<Pos | null>(null);
+  const triggerRef = React.useRef<HTMLButtonElement>(null);
+  const popupRef = React.useRef<HTMLDivElement>(null);
   const current = options.find((o) => o.value === value);
+
+  // Measure the trigger and place the popup at its bottom edge.
+  const measure = React.useCallback(() => {
+    const el = triggerRef.current;
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    setPos({
+      top: r.bottom + 4,
+      left: r.left,
+      right: window.innerWidth - r.right,
+      width: r.width,
+      align,
+    });
+  }, [align]);
+
+  React.useLayoutEffect(() => {
+    if (!open) return;
+    measure();
+  }, [open, measure]);
 
   React.useEffect(() => {
     if (!open) return;
     const onDoc = (e: MouseEvent) => {
-      if (rootRef.current && !rootRef.current.contains(e.target as Node)) setOpen(false);
+      const t = e.target as Node;
+      if (triggerRef.current?.contains(t)) return;
+      if (popupRef.current?.contains(t)) return;
+      setOpen(false);
     };
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setOpen(false);
     };
+    const onReposition = () => measure();
     document.addEventListener('mousedown', onDoc);
     document.addEventListener('keydown', onKey);
+    // Close on scroll of any ancestor (including sheet body) — otherwise the
+    // portalled popup would stay pinned to a moved trigger. Simpler than
+    // re-measuring on every scroll frame.
+    window.addEventListener('scroll', onReposition, true);
+    window.addEventListener('resize', onReposition);
     return () => {
       document.removeEventListener('mousedown', onDoc);
       document.removeEventListener('keydown', onKey);
+      window.removeEventListener('scroll', onReposition, true);
+      window.removeEventListener('resize', onReposition);
     };
-  }, [open]);
+  }, [open, measure]);
 
   return (
-    <div ref={rootRef} className={cn('relative', wrapperClassName)}>
+    <div className={cn('relative', wrapperClassName)}>
       <button
+        ref={triggerRef}
         type="button"
         onClick={() => !disabled && setOpen((o) => !o)}
         disabled={disabled}
@@ -98,15 +139,24 @@ export function Select({
         </span>
         <span className="text-[10px] leading-none opacity-70">▾</span>
       </button>
-      {open && (
+      {open && pos && typeof document !== 'undefined' && createPortal(
         <div
+          ref={popupRef}
           role="listbox"
           className={cn(
-            'absolute z-50 mt-1 min-w-full rounded-lg shadow-xl max-h-64 overflow-y-auto py-1',
-            align === 'right' ? 'right-0' : 'left-0',
+            'rounded-lg shadow-xl max-h-64 overflow-y-auto py-1',
             popupClassName
           )}
-          style={{ background: 'var(--surface)', border: '1px solid var(--line)' }}
+          style={{
+            position: 'fixed',
+            top: pos.top,
+            left: pos.align === 'right' ? undefined : pos.left,
+            right: pos.align === 'right' ? pos.right : undefined,
+            minWidth: pos.width,
+            zIndex: 9999,
+            background: 'var(--surface)',
+            border: '1px solid var(--line)',
+          }}
         >
           {options.map((o) => {
             const isActive = o.value === value;
@@ -133,7 +183,8 @@ export function Select({
               </button>
             );
           })}
-        </div>
+        </div>,
+        document.body,
       )}
     </div>
   );

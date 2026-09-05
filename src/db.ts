@@ -300,6 +300,12 @@ const PG_SCHEMA = `
     secondary_hex TEXT,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
   );
+
+  CREATE TABLE IF NOT EXISTS player_name_resolutions (
+    ocr_name TEXT PRIMARY KEY,
+    resolved_name TEXT NOT NULL,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+  );
 `;
 
 // ─── SQLite Schema (base tables, migrations add columns) ────────────────────
@@ -459,6 +465,14 @@ const SQLITE_MIGRATIONS = [
   { sql: 'ALTER TABLE tenures ADD COLUMN team_color_2 TEXT', label: 'tenure_team_color_2' },
   { sql: 'ALTER TABLE seasons ADD COLUMN team_color_2 TEXT', label: 'season_team_color_2' },
   { sql: 'ALTER TABLE matches ADD COLUMN tactical_analysis TEXT', label: 'tactical_analysis' },
+  {
+    sql: `CREATE TABLE IF NOT EXISTS player_name_resolutions (
+      ocr_name TEXT PRIMARY KEY,
+      resolved_name TEXT NOT NULL,
+      updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    )`,
+    label: 'player_name_resolutions',
+  },
 ];
 
 // Hall of Fame table creation (separate because it's a full CREATE TABLE, not ALTER)
