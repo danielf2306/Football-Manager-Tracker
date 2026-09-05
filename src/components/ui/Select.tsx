@@ -156,6 +156,11 @@ export function Select({
             zIndex: 9999,
             background: 'var(--surface)',
             border: '1px solid var(--line)',
+            // Radix Dialog sets pointer-events:none on <body> while modal is
+            // open so underlying content can't be clicked. Our popup is
+            // portalled directly under body, so it inherits that block. Force
+            // it back on here so option clicks land.
+            pointerEvents: 'auto',
           }}
         >
           {options.map((o) => {
