@@ -357,6 +357,7 @@ export function EditPlayerSheet({
   // Reset the form whenever a new player flows in (or the sheet re-opens).
   React.useEffect(() => {
     if (open && player) {
+      const ac = new AbortController();
       setName(player.name);
       setPosition(player.position ?? '');
       setSecondaries(
@@ -387,7 +388,7 @@ export function EditPlayerSheet({
       // every season in this save so the user can pick a past one
       // (e.g. "I bought this player in 26/27") without typing.
       setNewSeason(activeSeasonName ?? '');
-      fetch(`/api/seasons?saveId=${saveId}`)
+      fetch(`/api/seasons?saveId=${saveId}`, { signal: ac.signal })
         .then((r) => r.json())
         .then((rows) => {
           if (!Array.isArray(rows)) return;
@@ -396,7 +397,7 @@ export function EditPlayerSheet({
             .filter((s) => s.name);
           setSaveSeasons(list);
         })
-        .catch(() => setSaveSeasons([]));
+        .catch(() => { if (!ac.signal.aborted) setSaveSeasons([]); });
       // Split player
       setSplitOpen(false);
       setSplitName('');
@@ -404,7 +405,7 @@ export function EditPlayerSheet({
       setSelectedMatches(new Set());
       setSplitting(false);
       loadTransfers();
-      fetch('/api/known-clubs')
+      fetch('/api/known-clubs', { signal: ac.signal })
         .then((r) => r.json())
         .then((rows) =>
           setKnownClubs(
@@ -413,7 +414,8 @@ export function EditPlayerSheet({
               : [],
           ),
         )
-        .catch(() => setKnownClubs([]));
+        .catch(() => { if (!ac.signal.aborted) setKnownClubs([]); });
+      return () => ac.abort();
     }
   }, [open, player, activeSeasonName, loadTransfers, saveId]);
 
@@ -1195,6 +1197,10 @@ function ClubCombobox({
     setHighlight(0);
   }, [value, open]);
 
+  React.useEffect(() => {
+    return () => { if (closeTimer.current != null) window.clearTimeout(closeTimer.current); };
+  }, []);
+
   // Pick which side of the input has more room. With the soft keyboard
   // open, the input is usually pinned near the bottom of the viewport,
   // so we generally end up opening above. We re-measure whenever the
@@ -1249,6 +1255,7 @@ function ClubCombobox({
           if (value.trim()) setOpen(true);
         }}
         onBlur={() => {
+          if (closeTimer.current != null) window.clearTimeout(closeTimer.current);
           closeTimer.current = window.setTimeout(() => setOpen(false), 120);
         }}
         onKeyDown={(e) => {

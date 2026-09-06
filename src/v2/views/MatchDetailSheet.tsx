@@ -483,12 +483,15 @@ function MatchAnalysisPanel({ matchId }: { matchId: number }) {
     return () => { alive = false; };
   }, [matchId]);
 
+  const aliveRef = React.useRef(true);
+  React.useEffect(() => { aliveRef.current = true; return () => { aliveRef.current = false; }; }, [matchId]);
+
   const generate = async () => {
     setGenerating(true);
     setError(null);
     try {
       const res = await fetch(`/api/matches/${matchId}/analysis`, { method: 'POST' });
-      // Parse body defensively — a proxy timeout or HTML fallback would break JSON.
+      if (!aliveRef.current) return;
       const raw = await res.text();
       let data: any = {};
       try { data = raw ? JSON.parse(raw) : {}; } catch {
@@ -496,14 +499,16 @@ function MatchAnalysisPanel({ matchId }: { matchId: number }) {
       }
       if (!res.ok) throw new Error(data.error || `Analysis failed (HTTP ${res.status})`);
       if (!data.analysis || !data.analysis.trim()) throw new Error('Empty analysis returned. Try again.');
+      if (!aliveRef.current) return;
       setAnalysis(data.analysis);
       showToast({ tone: 'success', message: 'Analysis ready' });
     } catch (e: any) {
+      if (!aliveRef.current) return;
       const msg = e.message || 'Analysis failed';
       setError(msg);
       showToast({ tone: 'error', message: msg });
     } finally {
-      setGenerating(false);
+      if (aliveRef.current) setGenerating(false);
     }
   };
 

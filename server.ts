@@ -1350,7 +1350,7 @@ app.get('/api/saves/:saveId/players/search', async (req, res) => {
       GROUP BY p.id, p.name, p.position
       ORDER BY apps DESC, goals DESC
       LIMIT 20
-    `, saveId, `%${q}%`) as any[];
+    `, saveId, `%${q.replace(/%/g, '\\%').replace(/_/g, '\\_')}%`) as any[];
     res.json({
       players: rows.map((r: any) => ({
         id: r.id,
