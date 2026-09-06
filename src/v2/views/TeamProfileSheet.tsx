@@ -333,6 +333,8 @@ function ColorEditorPanel({ teamName, onSaved }: { teamName: string; onSaved?: (
   const [primaryText, setPrimaryText] = React.useState('');
   const [secondaryText, setSecondaryText] = React.useState('');
   const [busy, setBusy] = React.useState(false);
+  const savedTimer = React.useRef<number | null>(null);
+  React.useEffect(() => () => { if (savedTimer.current != null) window.clearTimeout(savedTimer.current); }, []);
 
   // Reset the text inputs whenever the sheet swaps to a different team.
   React.useEffect(() => {
@@ -374,7 +376,7 @@ function ColorEditorPanel({ teamName, onSaved }: { teamName: string; onSaved?: (
       // (the sheet's own header now paints in --team) before closing the
       // sheet so the matches list / dashboard / KPIs behind it are
       // visible with the new tint applied.
-      window.setTimeout(() => onSaved?.(), 900);
+      savedTimer.current = window.setTimeout(() => onSaved?.(), 900);
     } catch (e: any) {
       showToast({ tone: 'error', message: e.message || 'Save failed' });
     } finally {
