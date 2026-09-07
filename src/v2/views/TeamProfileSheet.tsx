@@ -340,6 +340,7 @@ function ColorEditorPanel({ teamName, onSaved }: { teamName: string; onSaved?: (
   React.useEffect(() => {
     setPrimaryText('');
     setSecondaryText('');
+    if (savedTimer.current != null) { window.clearTimeout(savedTimer.current); savedTimer.current = null; }
   }, [teamName]);
 
   // Live preview: parse the input if given, otherwise fall back to the

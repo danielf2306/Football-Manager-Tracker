@@ -380,7 +380,7 @@ export const COUNTRIES: Record<string, CountryEntry> = {
   }),
   'Chile': makeCountry({
     flag: '🇨🇱',
-    leagues: { 'Primera División (Chile)': ['Audax Italiano', 'Cobresal', 'Colo-Colo', 'Coquimbo Unido', 'Deportes Concepcion', 'Deportes La Serena', 'Deportes Limache', 'Everton', 'Huachipato', 'Nublense', "O'Higgins", 'Palestino', 'Union La Calera', 'Universidad Catolica (Chile)', 'Universidad de Chile', 'Universidad de Concepcion'] },
+    leagues: { 'Primera División (Chile)': ['Audax Italiano', 'Cobresal', 'Colo-Colo', 'Coquimbo Unido', 'Deportes Concepcion', 'Deportes La Serena', 'Deportes Limache', 'Everton de Viña del Mar', 'Huachipato', 'Nublense', "O'Higgins", 'Palestino', 'Union La Calera', 'Universidad Catolica (Chile)', 'Universidad de Chile', 'Universidad de Concepcion'] },
     cups: ['Copa Chile'],
   }),
   'Uruguay': makeCountry({
