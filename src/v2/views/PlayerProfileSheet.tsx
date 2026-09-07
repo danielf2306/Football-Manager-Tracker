@@ -182,25 +182,26 @@ export function PlayerProfileSheet({
     }
   };
 
-  // Build the EditablePlayer payload from the fetch — falls back to null
-  // until we know the player id, position, etc.
-  const editable: EditablePlayer | null =
-    data && player
-      ? {
-          id: data.playerId,
-          name: data.playerName,
-          position: data.position,
-          secondary_positions: data.secondary_positions,
-          retired: data.retired,
-          is_youth: data.is_youth ?? 0,
-          birth_date: data.birth_date,
-          shirt_number: data.shirt_number,
-          realWorld: data.realWorld ?? { goals: 0, assists: 0, apps: 0 },
-          is_legend: data.is_legend ?? 0,
-          legend_entry_id: data.legend_entry_id ?? null,
-          alerts_muted: data.alerts_muted ?? 0,
-        }
-      : null;
+  const editable: EditablePlayer | null = React.useMemo(
+    () =>
+      data && player
+        ? {
+            id: data.playerId,
+            name: data.playerName,
+            position: data.position,
+            secondary_positions: data.secondary_positions,
+            retired: data.retired,
+            is_youth: data.is_youth ?? 0,
+            birth_date: data.birth_date,
+            shirt_number: data.shirt_number,
+            realWorld: data.realWorld ?? { goals: 0, assists: 0, apps: 0 },
+            is_legend: data.is_legend ?? 0,
+            legend_entry_id: data.legend_entry_id ?? null,
+            alerts_muted: data.alerts_muted ?? 0,
+          }
+        : null,
+    [data, player],
+  );
 
   return (
     <>
