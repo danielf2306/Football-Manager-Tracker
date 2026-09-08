@@ -483,15 +483,16 @@ function MatchAnalysisPanel({ matchId }: { matchId: number }) {
     return () => { alive = false; };
   }, [matchId]);
 
-  const aliveRef = React.useRef(true);
-  React.useEffect(() => { aliveRef.current = true; return () => { aliveRef.current = false; }; }, [matchId]);
+  const genCounterRef = React.useRef(0);
+  React.useEffect(() => { genCounterRef.current++; }, [matchId]);
 
   const generate = async () => {
+    const snap = ++genCounterRef.current;
     setGenerating(true);
     setError(null);
     try {
       const res = await fetch(`/api/matches/${matchId}/analysis`, { method: 'POST' });
-      if (!aliveRef.current) return;
+      if (genCounterRef.current !== snap) return;
       const raw = await res.text();
       let data: any = {};
       try { data = raw ? JSON.parse(raw) : {}; } catch {
@@ -499,16 +500,16 @@ function MatchAnalysisPanel({ matchId }: { matchId: number }) {
       }
       if (!res.ok) throw new Error(data.error || `Analysis failed (HTTP ${res.status})`);
       if (!data.analysis || !data.analysis.trim()) throw new Error('Empty analysis returned. Try again.');
-      if (!aliveRef.current) return;
+      if (genCounterRef.current !== snap) return;
       setAnalysis(data.analysis);
       showToast({ tone: 'success', message: 'Analysis ready' });
     } catch (e: any) {
-      if (!aliveRef.current) return;
+      if (genCounterRef.current !== snap) return;
       const msg = e.message || 'Analysis failed';
       setError(msg);
       showToast({ tone: 'error', message: msg });
     } finally {
-      if (aliveRef.current) setGenerating(false);
+      if (genCounterRef.current === snap) setGenerating(false);
     }
   };
 

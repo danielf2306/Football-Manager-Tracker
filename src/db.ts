@@ -32,6 +32,7 @@ const INDEXES = `
   CREATE INDEX IF NOT EXISTS idx_player_transfers_save ON player_transfers(save_id);
   CREATE INDEX IF NOT EXISTS idx_season_comps_season ON season_competitions(season_id);
   CREATE INDEX IF NOT EXISTS idx_league_snapshots_season ON league_table_snapshots(season_id);
+  CREATE INDEX IF NOT EXISTS idx_league_entries_snapshot ON league_table_entries(snapshot_id);
 `;
 
 // ─── PostgreSQL Schema (all columns included from the start) ────────────────
