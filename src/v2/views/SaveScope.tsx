@@ -210,7 +210,8 @@ export function SaveScope({
   );
 
   React.useEffect(() => {
-    if (!seasons || seasons.length === 0) {
+    if (!seasons) return;
+    if (seasons.length === 0) {
       setActiveSeasonId(null);
       return;
     }

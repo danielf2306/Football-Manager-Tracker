@@ -143,6 +143,8 @@ export function PlayerProfileSheet({
     : null;
   const { data: matchesData } = useFetch<{ matches: PlayerMatch[] }>(matchesUrl);
   const [editOpen, setEditOpen] = React.useState(false);
+  const playerName = player?.name ?? null;
+  React.useEffect(() => { setEditOpen(false); }, [playerName]);
   const [legendBusy, setLegendBusy] = React.useState(false);
 
   // Mark / unmark this player as a club legend — a hall_of_fame 'legend'

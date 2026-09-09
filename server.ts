@@ -3634,6 +3634,8 @@ app.post('/api/player-merge', async (req, res) => {
       await tx.run('UPDATE match_goals SET assist_player_id = ? WHERE assist_player_id = ?', target.id, source.id);
       // Move player_transfers
       await tx.run('UPDATE player_transfers SET player_id = ? WHERE player_id = ?', target.id, source.id);
+      // Move hall_of_fame entries
+      await tx.run('UPDATE hall_of_fame SET player_name = ? WHERE player_name = ?', targetPlayerName, sourcePlayerName);
       // Delete source player
       await tx.run('DELETE FROM players WHERE id = ?', source.id);
     });
@@ -4483,7 +4485,7 @@ app.get('/api/saves/:saveId/players-missing-data', async (req, res) => {
     // tenure rows — include it so past players are matched the same way the
     // Records / Hall-of-Fame display reads them.
     try {
-      const saveRow = (await db.get('SELECT team_name FROM saves WHERE id = ?', saveId)) as any;
+      const saveRow = (await db.get('SELECT t.team_name FROM saves s LEFT JOIN tenures t ON t.id = s.current_tenure_id WHERE s.id = ?', saveId)) as any;
       if (saveRow?.team_name && !teamNames.includes(saveRow.team_name)) teamNames.push(saveRow.team_name);
     } catch { /* best-effort */ }
 
@@ -9627,7 +9629,7 @@ app.get('/api/teams/:teamName/clutch-players', async (req, res) => {
 
     // 3. Big game players: goals in cup/CL matches
     const bigGameComps = new Set(['Champions League', 'CL Qualifiers', 'State Cup', 'Toto Cup', 'Super Cup',
-      'Europa League', 'Conference League', 'FA Cup', 'League Cup', 'Copa del Rey', 'DFB-Pokal', 'Coppa Italia', 'Coupe de France']);
+      'Europa League', 'Conference League', 'FA Cup', 'EFL Cup', 'Copa del Rey', 'DFB-Pokal', 'Coppa Italia', 'Coupe de France']);
     const bigGameGoalMap: Record<string, { name: string; goals: number; assists: number; matches: Set<number>; details: any[] }> = {};
 
     goalEvents.filter((g: any) => bigGameComps.has(g.competition)).forEach((g: any) => {
@@ -9857,7 +9859,7 @@ app.get('/api/players/:name/seasons', async (req, res) => {
       // off saves.team_name, which can differ from the tenure rows, so without
       // this a legend's real-world totals wouldn't match here.
       try {
-        const saveRow = (await db.get('SELECT team_name FROM saves WHERE id = ?', saveId)) as any;
+        const saveRow = (await db.get('SELECT t.team_name FROM saves s LEFT JOIN tenures t ON t.id = s.current_tenure_id WHERE s.id = ?', saveId)) as any;
         saveOwnTeam = saveRow?.team_name ?? null;
         if (saveOwnTeam && !saveTeamNames.includes(saveOwnTeam)) saveTeamNames.push(saveOwnTeam);
       } catch { /* best-effort */ }
@@ -10142,6 +10144,10 @@ app.put('/api/players/:id', async (req, res) => {
         await tx.run('UPDATE match_goals SET assist_player_id = ? WHERE assist_player_id = ?', targetId, sourceId);
         // Move player_transfers
         await tx.run('UPDATE player_transfers SET player_id = ? WHERE player_id = ?', targetId, sourceId);
+        // Move hall_of_fame entries
+        const sourceName = mergeInto === 'existing' ? previousName : existing.name;
+        const targetName = mergeInto === 'existing' ? existing.name : name;
+        if (sourceName) await tx.run('UPDATE hall_of_fame SET player_name = ? WHERE player_name = ?', targetName, sourceName);
 
         // Update target player's position if missing
         if (mergeInto === 'existing') {
