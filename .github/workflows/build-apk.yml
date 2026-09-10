@@ -111,18 +111,25 @@ jobs:
           BUBBLEWRAP_KEYSTORE_PASSWORD: fmstats
           BUBBLEWRAP_KEY_PASSWORD: fmstats
         working-directory: twa
+        # `set +o pipefail` for this step only — `printf … | bubblewrap`
+        # would otherwise fail with SIGPIPE (exit 141) even on a
+        # successful bubblewrap run. `printf` sends a finite pile of
+        # blank lines so any residual prompts default through.
+        shell: bash --noprofile --norc -e {0}
         run: |
-          # Feed empty answers to any residual prompts. --skipPwaValidation
-          # avoids the "reach the domain from the runner" round-trip.
-          yes '' | bubblewrap init --manifest="./twa-manifest.json" --directory="." --skipPwaValidation || true
+          printf '\n%.0s' {1..40} | bubblewrap init \
+            --manifest="./twa-manifest.json" \
+            --directory="." \
+            --skipPwaValidation || true
 
       - name: Build APK
         env:
           BUBBLEWRAP_KEYSTORE_PASSWORD: fmstats
           BUBBLEWRAP_KEY_PASSWORD: fmstats
         working-directory: twa
+        shell: bash --noprofile --norc -e {0}
         run: |
-          yes '' | bubblewrap build --skipPwaValidation
+          printf '\n%.0s' {1..40} | bubblewrap build --skipPwaValidation
 
       - name: Collect the APK
         id: collect
