@@ -1,0 +1,142 @@
+import * as React from 'react';
+
+/* ──────────────────────────────────────────────────────────────────────────
+   PushCenter — the app-side home for push notifications.
+
+   Fetches recent events from /api/push/history, keeps them fresh, and
+   listens to the `fm-push-received` window event that pushClient fires
+   whenever a real FCM message lands on the device. Newly-received pushes
+   are dropped onto the head of the feed and shown as an in-app pop-up
+   banner that Motion-in from the top for a beat.
+
+   Consumers use two hooks:
+     - `usePushCenter()` reads the list, the unread count, and gets a
+       `markAllSeen()` that clears the pill.
+     - `usePushPops()` gives the animated banner component the current
+       queue of in-app pop-ups + a `dismiss` for each one.
+   ────────────────────────────────────────────────────────────────────── */
+
+export type PushSeverity = 'critical' | 'regular';
+
+export interface PushHistoryItem {
+  id: number;
+  eventKey: string;
+  category: string;
+  title: string;
+  body: string;
+  data: unknown;
+  teamColor: string | null;
+  severity: PushSeverity;
+  seenAt: string | null;
+  sentAt: string;
+}
+
+interface PushHistoryResponse {
+  items: PushHistoryItem[];
+  unread: number;
+}
+
+interface PushPop {
+  /** Local id — timestamp is fine; the banner queue is small. */
+  id: number;
+  title: string;
+  body: string;
+  teamColor: string | null;
+}
+
+interface PushCenterCtx {
+  items: PushHistoryItem[];
+  unread: number;
+  loading: boolean;
+  refresh: () => Promise<void>;
+  markAllSeen: () => Promise<void>;
+  pops: PushPop[];
+  dismissPop: (id: number) => void;
+}
+
+const Ctx = React.createContext<PushCenterCtx | null>(null);
+
+const REFRESH_INTERVAL_MS = 60_000;
+const POP_TTL_MS = 6_500;
+const MAX_POPS = 3;
+
+export function PushCenterProvider({ children }: { children: React.ReactNode }) {
+  const [items, setItems] = React.useState<PushHistoryItem[]>([]);
+  const [unread, setUnread] = React.useState(0);
+  const [loading, setLoading] = React.useState(true);
+  const [pops, setPops] = React.useState<PushPop[]>([]);
+
+  const refresh = React.useCallback(async () => {
+    try {
+      const res = await fetch('/api/push/history?limit=100');
+      if (!res.ok) return;
+      const j = (await res.json()) as PushHistoryResponse;
+      setItems(j.items ?? []);
+      setUnread(j.unread ?? 0);
+    } catch { /* offline — keep prior feed */ }
+    finally {
+      setLoading(false);
+    }
+  }, []);
+
+  const markAllSeen = React.useCallback(async () => {
+    setUnread(0);
+    setItems((prev) => prev.map((it) => (it.seenAt ? it : { ...it, seenAt: new Date().toISOString() })));
+    try {
+      await fetch('/api/push/history/mark-seen', { method: 'POST' });
+    } catch { /* the next refresh will retry the marker */ }
+  }, []);
+
+  const dismissPop = React.useCallback((id: number) => {
+    setPops((prev) => prev.filter((p) => p.id !== id));
+  }, []);
+
+  // Initial + interval fetch.
+  React.useEffect(() => {
+    void refresh();
+    const t = window.setInterval(() => { void refresh(); }, REFRESH_INTERVAL_MS);
+    return () => window.clearInterval(t);
+  }, [refresh]);
+
+  // Auto-expire each pop after a beat.
+  React.useEffect(() => {
+    if (pops.length === 0) return;
+    const oldest = pops[0];
+    const t = window.setTimeout(() => dismissPop(oldest.id), POP_TTL_MS);
+    return () => window.clearTimeout(t);
+  }, [pops, dismissPop]);
+
+  // Listen to the FCM foreground event and drive pop + refresh.
+  React.useEffect(() => {
+    const handler = (evt: Event) => {
+      const detail = (evt as CustomEvent).detail as {
+        title?: string; body?: string; teamColor?: string | null; at?: number;
+      } | undefined;
+      if (!detail) return;
+      const pop: PushPop = {
+        id: detail.at ?? Date.now(),
+        title: detail.title ?? 'FM Stats Tracker',
+        body: detail.body ?? '',
+        teamColor: detail.teamColor ?? null,
+      };
+      setPops((prev) => [...prev, pop].slice(-MAX_POPS));
+      // Pull the fresh row into history too.
+      void refresh();
+    };
+    window.addEventListener('fm-push-received', handler);
+    return () => window.removeEventListener('fm-push-received', handler);
+  }, [refresh]);
+
+  const value: PushCenterCtx = React.useMemo(
+    () => ({ items, unread, loading, refresh, markAllSeen, pops, dismissPop }),
+    [items, unread, loading, refresh, markAllSeen, pops, dismissPop],
+  );
+
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+}
+
+export function usePushCenter(): PushCenterCtx {
+  const ctx = React.useContext(Ctx);
+  if (!ctx) throw new Error('usePushCenter must be used inside <PushCenterProvider>');
+  return ctx;
+}

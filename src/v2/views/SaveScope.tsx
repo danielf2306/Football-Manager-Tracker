@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { NavShell, type NavTab } from '../components/NavShell';
 import { MissingDataBadge } from '../components/MissingDataBadge';
+import { PushBell } from '../components/PushBell';
 import { MatchCountAnomalyBadge } from '../components/MatchCountAnomalyBadge';
 import { useFetch } from '../hooks/useFetch';
 import { clearCollapseState } from '../hooks/useCollapseGroup';
@@ -514,6 +515,7 @@ export function SaveScope({
                 })
               }
             />
+            <PushBell />
           </>
         }
       >
