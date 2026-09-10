@@ -1,0 +1,174 @@
+name: Build Android APK
+
+# Bubblewrap-based build — wraps the deployed PWA at
+# https://football-manager-tracker.onrender.com/ into a Trusted Web
+# Activity APK for sideloading (self-signed, not for Play Store).
+#
+# Triggered manually from the Actions tab. On success the APK is
+# attached both as a workflow artifact and as a GitHub Release asset.
+on:
+  workflow_dispatch:
+    inputs:
+      version_name:
+        description: 'Version name (e.g. 1.0.0) — shown to the user'
+        required: true
+        default: '1.0.0'
+      version_code:
+        description: 'Version code (positive integer, must increment on each release)'
+        required: true
+        default: '1'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Setup Node 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-33 build-tools;33.0.2'
+
+      - name: Install Bubblewrap CLI
+        run: npm install -g @bubblewrap/cli@1.24.1
+
+      - name: Generate self-signed keystore
+        run: |
+          # Self-signed keystore — good enough for sideloading. Never use this
+          # for a Play Store upload; that needs a proper signing setup.
+          keytool -genkeypair -noprompt \
+            -keystore "$GITHUB_WORKSPACE/android.keystore" \
+            -alias android \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -storepass fmstats -keypass fmstats \
+            -dname "CN=FM Stats Tracker, OU=Dev, O=Personal, L=IL, ST=IL, C=IL"
+
+      - name: Create TWA project directory
+        run: mkdir -p twa
+
+      - name: Write TWA manifest
+        run: |
+          cat > twa/twa-manifest.json <<EOF
+          {
+            "packageId": "com.footballmanagertracker.app",
+            "host": "football-manager-tracker.onrender.com",
+            "name": "FM Stats Tracker",
+            "launcherName": "FM Stats",
+            "display": "standalone",
+            "themeColor": "#10b981",
+            "themeColorDark": "#10b981",
+            "navigationColor": "#0a0a15",
+            "navigationColorDark": "#0a0a15",
+            "navigationDividerColor": "#0a0a15",
+            "navigationDividerColorDark": "#0a0a15",
+            "backgroundColor": "#0a0a15",
+            "enableNotifications": false,
+            "startUrl": "/",
+            "iconUrl": "https://football-manager-tracker.onrender.com/icon-512.png",
+            "maskableIconUrl": "https://football-manager-tracker.onrender.com/icon-512.png",
+            "monochromeIconUrl": "",
+            "appVersionName": "${{ github.event.inputs.version_name }}",
+            "appVersion": ${{ github.event.inputs.version_code }},
+            "signingKey": {
+              "path": "$GITHUB_WORKSPACE/android.keystore",
+              "alias": "android"
+            },
+            "splashScreenFadeOutDuration": 300,
+            "enableSiteSettingsShortcut": true,
+            "isChromeOSOnly": false,
+            "isMetaQuest": false,
+            "orientation": "default",
+            "fingerprints": [],
+            "additionalTrustedOrigins": [],
+            "retainedBundles": [],
+            "features": {},
+            "generatorApp": "fm-stats-tracker-ci",
+            "fallbackType": "customtabs",
+            "webManifestUrl": "https://football-manager-tracker.onrender.com/manifest.json",
+            "shortcuts": [],
+            "alphaDependencies": {
+              "enabled": false
+            }
+          }
+          EOF
+
+      - name: Initialize TWA project (non-interactive)
+        env:
+          BUBBLEWRAP_KEYSTORE_PASSWORD: fmstats
+          BUBBLEWRAP_KEY_PASSWORD: fmstats
+        working-directory: twa
+        run: |
+          # Feed empty answers to any residual prompts. --skipPwaValidation
+          # avoids the "reach the domain from the runner" round-trip.
+          yes '' | bubblewrap init --manifest="./twa-manifest.json" --directory="." --skipPwaValidation || true
+
+      - name: Build APK
+        env:
+          BUBBLEWRAP_KEYSTORE_PASSWORD: fmstats
+          BUBBLEWRAP_KEY_PASSWORD: fmstats
+        working-directory: twa
+        run: |
+          yes '' | bubblewrap build --skipPwaValidation
+
+      - name: Collect the APK
+        id: collect
+        run: |
+          # Bubblewrap emits app-release-signed.apk under the twa directory.
+          APK=$(find twa -maxdepth 3 -name 'app-release-signed.apk' | head -1)
+          if [ -z "$APK" ]; then
+            APK=$(find twa -name '*.apk' | head -1)
+          fi
+          if [ -z "$APK" ]; then
+            echo "No APK was produced." >&2
+            exit 1
+          fi
+          OUT="fm-stats-tracker-${{ github.event.inputs.version_name }}.apk"
+          cp "$APK" "$OUT"
+          echo "path=$OUT" >> $GITHUB_OUTPUT
+          echo "Built $OUT ($(du -h "$OUT" | cut -f1))"
+
+      - name: Compute keystore fingerprint (SHA-256)
+        run: |
+          echo "SHA-256 fingerprint (needed later if you want to publish assetlinks.json to hide the URL bar):"
+          keytool -list -v -keystore "$GITHUB_WORKSPACE/android.keystore" -alias android -storepass fmstats \
+            | grep 'SHA256:'
+
+      - name: Upload APK as workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: fm-stats-tracker-apk
+          path: fm-stats-tracker-*.apk
+          retention-days: 90
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: android-v${{ github.event.inputs.version_name }}
+          name: FM Stats Tracker Android v${{ github.event.inputs.version_name }}
+          body: |
+            📱 **Android APK** — self-signed, sideload-only (not for the Play Store).
+
+            **Install:**
+            1. Download `fm-stats-tracker-${{ github.event.inputs.version_name }}.apk` below.
+            2. On your Android device → Settings → Security → allow "Install from unknown sources" for your file manager or browser.
+            3. Open the APK from your Downloads and tap **Install**.
+            4. The app opens `https://football-manager-tracker.onrender.com/` in full-screen mode.
+
+            The APK is a thin PWA wrapper — every code change we deploy to Render shows up in the app on next launch, without a re-install.
+          files: fm-stats-tracker-*.apk
+          draft: false
+          prerelease: false
