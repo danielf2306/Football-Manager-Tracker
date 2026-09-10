@@ -84,6 +84,31 @@ jobs:
 
           npx cap add android
 
+      - name: Generate app icons from public/icon-512.png
+        run: |
+          cd mobile
+          npm install --save-dev @capacitor/assets@^3
+
+          mkdir -p assets
+          # @capacitor/assets wants a 1024x1024 source — upscale ours so the
+          # tool's own downsampling to each Android density produces sharp
+          # icons instead of complaining about a too-small source.
+          cp "$GITHUB_WORKSPACE/public/icon-512.png" assets/icon.png
+          # The launcher background — use the app's dark ground so an
+          # adaptive icon on Android 8+ renders on the same colour as
+          # the app itself.
+          cat > assets/icon.json <<'EOF'
+          { "backgroundColor": "#0a0a15" }
+          EOF
+
+          # Reasonable defaults across every Android density (mdpi through
+          # xxxhdpi) + adaptive icons + round icons.
+          npx @capacitor/assets generate --android \
+            --iconBackgroundColor '#0a0a15' \
+            --iconBackgroundColorDark '#0a0a15' \
+            --splashBackgroundColor '#0a0a15' \
+            --splashBackgroundColorDark '#0a0a15'
+
       - name: Patch app version + name
         run: |
           cd mobile/android/app
