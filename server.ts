@@ -8866,12 +8866,14 @@ app.post('/api/push/test', async (_req, res) => {
   try {
     const { sendPush } = await import('./src/push.js');
     const rand = Math.random().toString(36).slice(2, 10);
+    // No `data` here on purpose — a notification-only FCM payload lets the
+    // OS build the system-tray notification directly, same path Firebase
+    // Console's "Send test message" uses.
     const out = await sendPush(db, {
       eventKey: `test:${Date.now()}:${rand}`,
       category: 'match_analysis_ready',
       title: 'FM Stats Tracker — test',
       body: 'This is a test push. If you see it, FCM is wired up correctly.',
-      data: { kind: 'test' },
     });
     res.json(out);
   } catch (e: any) {
