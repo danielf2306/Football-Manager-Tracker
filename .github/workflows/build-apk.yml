@@ -53,7 +53,8 @@ jobs:
             @capacitor/core@^6 \
             @capacitor/cli@^6 \
             @capacitor/android@^6 \
-            @capacitor/push-notifications@^6
+            @capacitor/push-notifications@^6 \
+            @capacitor/local-notifications@^6
 
           # Empty webDir — Capacitor's build needs the directory to exist,
           # but at runtime the app uses `server.url` and loads Render.
