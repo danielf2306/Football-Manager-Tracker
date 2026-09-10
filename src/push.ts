@@ -224,17 +224,57 @@ async function fcmSend(tokens: string[], message: PushMessage): Promise<FcmResul
   }
 
   try {
+    // Data-only string map — FCM requires every value under `data` to be a
+    // string, so serialise anything else. The client receives this in the
+    // `pushNotificationReceived` event and can use it for deep-linking.
+    const dataStrings: Record<string, string> = {};
+    for (const [k, v] of Object.entries(message.data ?? {})) {
+      dataStrings[k] = typeof v === 'string' ? v : String(v);
+    }
+    // Also stash title/body/category in `data` so the client's foreground
+    // handler can render a local notification without needing another
+    // round-trip. This is redundant with the top-level `notification`
+    // field (which the OS renders when the app is background/killed) but
+    // gives the foreground path a copy to work with.
+    dataStrings.pushTitle = message.title;
+    dataStrings.pushBody = message.body;
+    dataStrings.pushCategory = message.category;
+
     const payload = {
       tokens,
       notification: { title: message.title, body: message.body },
-      data: message.data ?? {},
+      data: dataStrings,
       android: {
         priority: 'high' as const,
-        notification: { channelId: 'default' },
+        // Deliberately no channelId — the Capacitor push plugin registers
+        // a default channel via com.google.firebase.messaging.default_notification_channel_id;
+        // pinning our own here silently drops the notification on any
+        // device that doesn't have a channel by that name.
+        notification: {
+          defaultSound: true,
+          defaultVibrateTimings: true,
+        },
       },
     };
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const res: any = await (messaging as any).sendEachForMulticast(payload);
+
+    // Log per-response outcomes so a "successCount: 1" that never lights up
+    // the tray is diagnosable from the Render logs.
+    const successCount = res?.successCount ?? 0;
+    const failureCount = res?.failureCount ?? 0;
+    console.log(
+      `[push] FCM sendEachForMulticast: success=${successCount} failure=${failureCount} tokens=${tokens.length}`,
+    );
+    if (Array.isArray(res?.responses)) {
+      res.responses.forEach((r: { success: boolean; messageId?: string; error?: { code?: string; message?: string } }, i: number) => {
+        if (r.success) {
+          console.log(`[push]   [${i}] ok messageId=${r.messageId ?? '(none)'}`);
+        } else {
+          console.warn(`[push]   [${i}] FAIL code=${r.error?.code ?? '?'} msg=${r.error?.message ?? '?'}`);
+        }
+      });
+    }
 
     const invalidTokens: string[] = [];
     if (Array.isArray(res?.responses)) {
@@ -251,7 +291,7 @@ async function fcmSend(tokens: string[], message: PushMessage): Promise<FcmResul
         }
       });
     }
-    return { ok: (res?.successCount ?? 0) > 0, invalidTokens };
+    return { ok: successCount > 0, invalidTokens };
   } catch (err) {
     console.error('[push] FCM send failed:', err);
     return { ok: false, reason: 'FCM send failed', invalidTokens: [] };
