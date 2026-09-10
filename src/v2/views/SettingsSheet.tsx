@@ -273,6 +273,11 @@ export function SettingsSheet({
         </section>
 
         <section>
+          <LabelTiny className="mb-2">Push notifications</LabelTiny>
+          <PushSettingsPanel />
+        </section>
+
+        <section>
           <LabelTiny className="mb-2">Data</LabelTiny>
           <div className="rounded-lg fmx-glass border border-[color:var(--line-soft)] p-3 flex items-center justify-between gap-3">
             <div className="min-w-0">
@@ -729,4 +734,78 @@ function readTheme(): Theme {
     /* ignore */
   }
   return 'dark';
+}
+
+/* ─── Push notifications panel ────────────────────────────────────────────
+   Lists every category the server declares, with an on/off toggle each.
+   Shows a "needs Firebase" hint until the server sees a service-account key
+   — the toggles still work (server persists preferences either way), we
+   just can't deliver anything yet. */
+type PushCategoryDto = {
+  key: string;
+  label: string;
+  description: string;
+  enabled: boolean;
+};
+type PushPrefsDto = { categories: PushCategoryDto[]; fcmConfigured: boolean };
+
+function PushSettingsPanel() {
+  const { data, loading, refetch } = useFetch<PushPrefsDto>('/api/push/preferences');
+  const [pending, setPending] = React.useState<string | null>(null);
+
+  const toggle = async (key: string, next: boolean) => {
+    setPending(key);
+    try {
+      await fetch(`/api/push/preferences/${encodeURIComponent(key)}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ enabled: next }),
+      });
+      await refetch();
+    } finally {
+      setPending(null);
+    }
+  };
+
+  return (
+    <div className="rounded-lg fmx-glass border border-[color:var(--line-soft)] p-3 space-y-3">
+      {data && !data.fcmConfigured && (
+        <div
+          className="rounded-md px-3 py-2 text-[11px] leading-snug"
+          style={{
+            background: 'color-mix(in srgb, var(--gold, #f5b100) 15%, var(--surface))',
+            border: '1px solid color-mix(in srgb, var(--gold, #f5b100) 40%, var(--line))',
+            color: 'var(--ink-2)',
+          }}
+        >
+          Firebase isn't linked yet — pick your categories now and they'll fire the
+          moment the server gets its FCM credentials.
+        </div>
+      )}
+
+      {loading && !data ? (
+        <div className="text-[12px] text-[color:var(--ink-3)]">Loading…</div>
+      ) : (
+        <div className="divide-y" style={{ borderColor: 'var(--line-soft)' }}>
+          {data?.categories.map((c) => (
+            <div key={c.key} className="flex items-start gap-3 py-2.5 first:pt-0 last:pb-0">
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-semibold text-[color:var(--ink)]">{c.label}</p>
+                <p className="text-[11px] text-[color:var(--ink-3)] mt-0.5">{c.description}</p>
+              </div>
+              <label className="shrink-0 mt-0.5 inline-flex items-center cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={c.enabled}
+                  disabled={pending === c.key}
+                  onChange={(e) => toggle(c.key, e.target.checked)}
+                  style={{ accentColor: 'var(--accent)', width: 18, height: 18 }}
+                />
+              </label>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
 }
