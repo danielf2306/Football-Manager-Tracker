@@ -246,11 +246,11 @@ async function fcmSend(tokens: string[], message: PushMessage): Promise<FcmResul
       data: dataStrings,
       android: {
         priority: 'high' as const,
-        // Deliberately no channelId — the Capacitor push plugin registers
-        // a default channel via com.google.firebase.messaging.default_notification_channel_id;
-        // pinning our own here silently drops the notification on any
-        // device that doesn't have a channel by that name.
         notification: {
+          // Must match src/v2/lib/pushClient.ts → PUSH_CHANNEL_ID. Android
+          // silently drops any notification whose channelId isn't known to
+          // the system, so the JS side creates this channel on app boot.
+          channelId: 'fm-stats-default',
           defaultSound: true,
           defaultVibrateTimings: true,
         },

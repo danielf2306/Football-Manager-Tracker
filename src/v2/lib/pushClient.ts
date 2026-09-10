@@ -18,10 +18,23 @@
 // bundle — the plugin only exists in the APK build.
 type PermissionState = 'granted' | 'denied' | 'prompt' | 'prompt-with-rationale';
 interface PushRegistrationToken { value: string }
+interface NotificationChannel {
+  id: string;
+  name: string;
+  description?: string;
+  /** IMPORTANCE_HIGH = 4 (heads-up banner + sound). */
+  importance: 1 | 2 | 3 | 4 | 5;
+  visibility?: -1 | 0 | 1;
+  sound?: string;
+  vibration?: boolean;
+  lights?: boolean;
+  lightColor?: string;
+}
 interface PushNotificationsPlugin {
   checkPermissions(): Promise<{ receive: PermissionState }>;
   requestPermissions(): Promise<{ receive: PermissionState }>;
   register(): Promise<void>;
+  createChannel?(channel: NotificationChannel): Promise<void>;
   addListener(
     eventName: 'registration',
     listener: (token: PushRegistrationToken) => void,
@@ -86,6 +99,31 @@ export async function registerForPush(): Promise<void> {
   }
 
   try {
+    // Register a real notification channel BEFORE anything else. Android
+    // 8+ silently drops any notification whose channelId isn't already
+    // known to the system — including the ones FCM shows automatically
+    // when the app is in the background. The channel we create here has
+    // to match the `android.notification.channelId` the server puts on
+    // the FCM payload (see src/push.ts → PUSH_CHANNEL_ID). createChannel
+    // is idempotent and persists on the device forever, so once the app
+    // has been opened once with this code, every future push lands.
+    if (typeof plugin.createChannel === 'function') {
+      try {
+        await plugin.createChannel({
+          id: PUSH_CHANNEL_ID,
+          name: 'FM Stats Tracker',
+          description: 'Match reports, milestones, streaks and reminders.',
+          importance: 4,
+          visibility: 1,
+          sound: undefined,
+          vibration: true,
+          lights: true,
+        });
+      } catch (err) {
+        console.warn('[pushClient] createChannel failed (ignored):', err);
+      }
+    }
+
     // Wire the listeners BEFORE calling register(), otherwise the callback
     // for an already-cached token can fire before we're listening.
     await plugin.addListener('registration', (t) => {
@@ -108,3 +146,8 @@ export async function registerForPush(): Promise<void> {
     console.warn('[pushClient] registerForPush failed:', err);
   }
 }
+
+/** ID of the Android notification channel this app owns. Kept in sync
+ *  with `src/push.ts` so the server sends its push messages to the same
+ *  channel this client registers. */
+export const PUSH_CHANNEL_ID = 'fm-stats-default';
