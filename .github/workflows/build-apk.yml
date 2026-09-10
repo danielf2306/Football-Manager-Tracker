@@ -46,6 +46,25 @@ jobs:
       - name: Install Bubblewrap CLI
         run: npm install -g @bubblewrap/cli@1.24.1
 
+      - name: Pre-configure Bubblewrap to use pre-installed JDK / Android SDK
+        run: |
+          # Without this, `bubblewrap init` prompts to download its own JDK
+          # + Android SDK (5-8 min each) and gets stuck on the SDK license
+          # prompt whose default is No. Point it at the runner's already-
+          # installed toolchain instead.
+          mkdir -p "$HOME/.bubblewrap"
+          cat > "$HOME/.bubblewrap/config.json" <<EOF
+          {
+            "jdkPath": "$JAVA_HOME",
+            "androidSdkPath": "$ANDROID_HOME"
+          }
+          EOF
+          echo "Config:"
+          cat "$HOME/.bubblewrap/config.json"
+
+      - name: Accept Android SDK licenses
+        run: yes | sdkmanager --licenses > /dev/null 2>&1 || true
+
       - name: Generate self-signed keystore
         run: |
           # Self-signed keystore — good enough for sideloading. Never use this
@@ -117,7 +136,7 @@ jobs:
         # blank lines so any residual prompts default through.
         shell: bash --noprofile --norc -e {0}
         run: |
-          printf '\n%.0s' {1..40} | bubblewrap init \
+          yes 'y' | bubblewrap init \
             --manifest="./twa-manifest.json" \
             --directory="." \
             --skipPwaValidation || true
@@ -129,7 +148,7 @@ jobs:
         working-directory: twa
         shell: bash --noprofile --norc -e {0}
         run: |
-          printf '\n%.0s' {1..40} | bubblewrap build --skipPwaValidation
+          yes 'y' | bubblewrap build --skipPwaValidation
 
       - name: Collect the APK
         id: collect
