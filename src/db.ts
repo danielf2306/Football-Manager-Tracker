@@ -307,6 +307,40 @@ const PG_SCHEMA = `
     resolved_name TEXT NOT NULL,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
   );
+
+  -- Registered push targets. One row per install of the Android APK. The
+  -- token is the FCM device token; platform is the OS; last_seen tracks
+  -- freshness so we can prune stale installs.
+  CREATE TABLE IF NOT EXISTS push_devices (
+    id SERIAL PRIMARY KEY,
+    device_token TEXT NOT NULL UNIQUE,
+    platform TEXT NOT NULL DEFAULT 'android',
+    save_id INTEGER,
+    enabled INTEGER DEFAULT 1,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    last_seen_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+  );
+
+  -- Per-category on/off. Categories are declared in code (see PUSH_CATEGORIES)
+  -- and default to enabled; rows here only exist for overrides the user set.
+  CREATE TABLE IF NOT EXISTS push_preferences (
+    category TEXT PRIMARY KEY,
+    enabled INTEGER DEFAULT 1,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+  );
+
+  -- De-duplication log — every push we've delivered has a stable event_key
+  -- (e.g. "hattrick:match:123:player:5") so the same trigger never fires
+  -- twice from a re-run of the rule engine.
+  CREATE TABLE IF NOT EXISTS push_events (
+    id SERIAL PRIMARY KEY,
+    event_key TEXT NOT NULL UNIQUE,
+    category TEXT NOT NULL,
+    title TEXT NOT NULL,
+    body TEXT NOT NULL,
+    data_json TEXT,
+    sent_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+  );
 `;
 
 // ─── SQLite Schema (base tables, migrations add columns) ────────────────────
@@ -473,6 +507,38 @@ const SQLITE_MIGRATIONS = [
       updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
     )`,
     label: 'player_name_resolutions',
+  },
+  {
+    sql: `CREATE TABLE IF NOT EXISTS push_devices (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      device_token TEXT NOT NULL UNIQUE,
+      platform TEXT NOT NULL DEFAULT 'android',
+      save_id INTEGER,
+      enabled INTEGER DEFAULT 1,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      last_seen_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    )`,
+    label: 'push_devices',
+  },
+  {
+    sql: `CREATE TABLE IF NOT EXISTS push_preferences (
+      category TEXT PRIMARY KEY,
+      enabled INTEGER DEFAULT 1,
+      updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    )`,
+    label: 'push_preferences',
+  },
+  {
+    sql: `CREATE TABLE IF NOT EXISTS push_events (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      event_key TEXT NOT NULL UNIQUE,
+      category TEXT NOT NULL,
+      title TEXT NOT NULL,
+      body TEXT NOT NULL,
+      data_json TEXT,
+      sent_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    )`,
+    label: 'push_events',
   },
 ];
 

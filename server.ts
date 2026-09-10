@@ -8748,6 +8748,114 @@ app.get('/api/seasons/:id/summary', async (req, res) => {
   }
 });
 
+// ── Push notifications ────────────────────────────────────────────────────
+// The Android APK registers its FCM device token here on launch; the
+// Settings sheet reads / writes per-category on-off preferences. The push
+// service module handles dedupe + fan-out.
+app.post('/api/push/register', async (req, res) => {
+  const token = String(req.body?.token || '').trim();
+  const platform = String(req.body?.platform || 'android').trim().toLowerCase();
+  const saveId = req.body?.saveId != null ? Number(req.body.saveId) : null;
+  if (!token) return res.status(400).json({ error: 'token required' });
+  try {
+    if (db.isPg) {
+      await db.run(
+        `INSERT INTO push_devices (device_token, platform, save_id, last_seen_at)
+         VALUES (?, ?, ?, CURRENT_TIMESTAMP)
+         ON CONFLICT (device_token) DO UPDATE SET
+           platform = EXCLUDED.platform,
+           save_id = EXCLUDED.save_id,
+           enabled = 1,
+           last_seen_at = CURRENT_TIMESTAMP`,
+        token, platform, saveId,
+      );
+    } else {
+      await db.run(
+        `INSERT INTO push_devices (device_token, platform, save_id, last_seen_at)
+         VALUES (?, ?, ?, CURRENT_TIMESTAMP)
+         ON CONFLICT(device_token) DO UPDATE SET
+           platform = excluded.platform,
+           save_id = excluded.save_id,
+           enabled = 1,
+           last_seen_at = CURRENT_TIMESTAMP`,
+        token, platform, saveId,
+      );
+    }
+    res.json({ ok: true });
+  } catch (e: any) {
+    console.error('push register:', e);
+    res.status(500).json({ error: e.message });
+  }
+});
+
+app.post('/api/push/unregister', async (req, res) => {
+  const token = String(req.body?.token || '').trim();
+  if (!token) return res.status(400).json({ error: 'token required' });
+  try {
+    await db.run('DELETE FROM push_devices WHERE device_token = ?', token);
+    res.json({ ok: true });
+  } catch (e: any) {
+    console.error('push unregister:', e);
+    res.status(500).json({ error: e.message });
+  }
+});
+
+app.get('/api/push/preferences', async (_req, res) => {
+  try {
+    const { PUSH_CATEGORIES } = await import('./src/push.js');
+    const overrides = (await db.all(
+      'SELECT category, enabled FROM push_preferences',
+    )) as { category: string; enabled: number }[];
+    const overrideMap = new Map(overrides.map((o) => [o.category, !!o.enabled]));
+    const items = PUSH_CATEGORIES.map((c) => ({
+      key: c.key,
+      label: c.label,
+      description: c.description,
+      enabled: overrideMap.has(c.key) ? overrideMap.get(c.key)! : c.defaultEnabled,
+    }));
+    // Also report whether the server has an FCM key configured — the UI
+    // uses this to show a "connect Firebase" hint until it's set.
+    res.json({
+      categories: items,
+      fcmConfigured: !!process.env.FIREBASE_SERVICE_ACCOUNT_JSON,
+    });
+  } catch (e: any) {
+    console.error('push preferences get:', e);
+    res.status(500).json({ error: e.message });
+  }
+});
+
+app.put('/api/push/preferences/:category', async (req, res) => {
+  const category = String(req.params.category || '').trim();
+  const enabled = !!req.body?.enabled;
+  if (!category) return res.status(400).json({ error: 'category required' });
+  try {
+    if (db.isPg) {
+      await db.run(
+        `INSERT INTO push_preferences (category, enabled, updated_at)
+         VALUES (?, ?, CURRENT_TIMESTAMP)
+         ON CONFLICT (category) DO UPDATE SET
+           enabled = EXCLUDED.enabled,
+           updated_at = CURRENT_TIMESTAMP`,
+        category, enabled ? 1 : 0,
+      );
+    } else {
+      await db.run(
+        `INSERT INTO push_preferences (category, enabled, updated_at)
+         VALUES (?, ?, CURRENT_TIMESTAMP)
+         ON CONFLICT(category) DO UPDATE SET
+           enabled = excluded.enabled,
+           updated_at = CURRENT_TIMESTAMP`,
+        category, enabled ? 1 : 0,
+      );
+    }
+    res.json({ category, enabled });
+  } catch (e: any) {
+    console.error('push preferences put:', e);
+    res.status(500).json({ error: e.message });
+  }
+});
+
 // ── Team colour overrides (per-team, global across saves) ──────────────────
 // GET   /api/team-colors                    → list every override
 // PUT   /api/team-colors/:teamName          → upsert (body: {primaryHex, secondaryHex?})
