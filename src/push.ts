@@ -224,26 +224,31 @@ async function fcmSend(tokens: string[], message: PushMessage): Promise<FcmResul
   }
 
   try {
-    // Data-only string map — FCM requires every value under `data` to be a
-    // string, so serialise anything else. The client receives this in the
-    // `pushNotificationReceived` event and can use it for deep-linking.
+    // FCM requires every value under `data` to be a string, so serialise
+    // whatever the caller sends. The client's foreground handler uses this
+    // for deep-linking. When the caller passes NO data, we send a
+    // notification-only message — Capacitor's MessagingService treats
+    // "notification + non-empty data" as a data message and delegates to
+    // the JS layer instead of building the system-tray notification, which
+    // is what silently swallowed our production sends even though FCM
+    // reported success. Notification-only messages, on the other hand, are
+    // displayed by the OS directly (same path Firebase Console uses).
+    const hasData = message.data && Object.keys(message.data).length > 0;
     const dataStrings: Record<string, string> = {};
-    for (const [k, v] of Object.entries(message.data ?? {})) {
-      dataStrings[k] = typeof v === 'string' ? v : String(v);
+    if (hasData) {
+      for (const [k, v] of Object.entries(message.data!)) {
+        dataStrings[k] = typeof v === 'string' ? v : String(v);
+      }
+      // Duplicate the notification content into data so the foreground
+      // handler still has it — only when we already have a data payload.
+      dataStrings.pushTitle = message.title;
+      dataStrings.pushBody = message.body;
+      dataStrings.pushCategory = message.category;
     }
-    // Also stash title/body/category in `data` so the client's foreground
-    // handler can render a local notification without needing another
-    // round-trip. This is redundant with the top-level `notification`
-    // field (which the OS renders when the app is background/killed) but
-    // gives the foreground path a copy to work with.
-    dataStrings.pushTitle = message.title;
-    dataStrings.pushBody = message.body;
-    dataStrings.pushCategory = message.category;
 
-    const payload = {
+    const payload: Record<string, unknown> = {
       tokens,
       notification: { title: message.title, body: message.body },
-      data: dataStrings,
       android: {
         priority: 'high' as const,
         notification: {
@@ -256,6 +261,7 @@ async function fcmSend(tokens: string[], message: PushMessage): Promise<FcmResul
         },
       },
     };
+    if (hasData) payload.data = dataStrings;
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const res: any = await (messaging as any).sendEachForMulticast(payload);
 
