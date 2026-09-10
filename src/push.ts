@@ -296,13 +296,28 @@ async function fcmSend(tokens: string[], message: PushMessage): Promise<FcmResul
     let failureCount = 0;
     const invalidTokens: string[] = [];
 
-    // Normalise the team colour to the `#RRGGBB` form FCM expects (7 chars,
-    // uppercase-tolerant). Samsung's Edge Lighting picks up whatever hex
-    // ends up in `android.notification.color`; a bad value silently
-    // disables the effect, so drop anything malformed.
-    const teamColor = /^#[0-9a-fA-F]{6}$/.test(message.teamColor ?? '')
-      ? message.teamColor!
-      : null;
+    // Normalise the team colour. Tenures store the hex in `#RRGGBB` most of
+    // the time but shorthand `#RGB` and the bare hex without `#` also exist
+    // in real data — accept all three and expand to the canonical form here.
+    // Samsung's Edge Lighting picks up whatever ends up on
+    // `android.notification.color`; a bad value silently disables it.
+    const teamColor = normaliseFcmColor(message.teamColor);
+    if (message.teamColor && !teamColor) {
+      console.warn(`[push] teamColor ${JSON.stringify(message.teamColor)} did not normalise to #RRGGBB`);
+    }
+    if (teamColor) console.log(`[push] using teamColor=${teamColor}`);
+
+    // Stamp the colour + notification content into `data` so the client's
+    // foreground handler doesn't have to fall back to reading `--team` off
+    // the DOM (which is racy when the user is on the Saves grid, or when
+    // the incoming push is for a different save than the one on screen).
+    if (teamColor) {
+      dataStrings.teamColor = teamColor;
+      dataStrings.pushTitle = message.title;
+      dataStrings.pushBody = message.body;
+      dataStrings.pushCategory = message.category;
+    }
+    const hasAnyData = Object.keys(dataStrings).length > 0;
 
     for (let i = 0; i < tokens.length; i++) {
       const token = tokens[i];
@@ -313,12 +328,21 @@ async function fcmSend(tokens: string[], message: PushMessage): Promise<FcmResul
       if (teamColor) {
         singleMessage.android = {
           priority: 'high' as const,
-          notification: { color: teamColor },
+          notification: {
+            color: teamColor,
+            // Give Samsung's Edge Lighting an explicit signal, not just
+            // the default LED behaviour. The two duration values are the
+            // minimums FCM accepts.
+            lightSettings: {
+              color: teamColor,
+              lightOnDurationMillis: '1000',
+              lightOffDurationMillis: '1000',
+            },
+          },
         };
       }
-      if (hasData) {
+      if (hasAnyData) {
         singleMessage.data = dataStrings;
-        // Merge with the android block above if we already added one.
         const existing = (singleMessage.android as Record<string, unknown> | undefined) ?? {};
         singleMessage.android = { ...existing, priority: 'high' as const };
       }
@@ -351,4 +375,18 @@ async function fcmSend(tokens: string[], message: PushMessage): Promise<FcmResul
     console.error('[push] FCM send failed:', err);
     return { ok: false, reason: 'FCM send failed', invalidTokens: [] };
   }
+}
+
+/** Accept `#RRGGBB`, `#RGB`, or the bare hex without a `#`, and return the
+ *  canonical `#RRGGBB` FCM (and Samsung Edge Lighting) expect. Rejects
+ *  everything else, including `rgb(…)`, HSL, and CSS variable references. */
+function normaliseFcmColor(input: string | null | undefined): string | null {
+  if (!input || typeof input !== 'string') return null;
+  const raw = input.trim().replace(/^#/, '');
+  if (/^[0-9a-fA-F]{6}$/.test(raw)) return `#${raw.toUpperCase()}`;
+  if (/^[0-9a-fA-F]{3}$/.test(raw)) {
+    const [r, g, b] = raw;
+    return `#${(r + r + g + g + b + b).toUpperCase()}`;
+  }
+  return null;
 }
