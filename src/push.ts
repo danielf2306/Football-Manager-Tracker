@@ -246,55 +246,49 @@ async function fcmSend(tokens: string[], message: PushMessage): Promise<FcmResul
       dataStrings.pushCategory = message.category;
     }
 
-    // Minimal payload — matches what Firebase Console's "Send test message"
-    // fires, which we've confirmed reaches the device. Once this proves the
-    // pipeline works end-to-end, we can layer android-specific options back
-    // on incrementally.
-    const payload: Record<string, unknown> = {
-      tokens,
-      notification: { title: message.title, body: message.body },
-    };
-    if (hasData) {
-      payload.data = dataStrings;
-      // Android priority only matters when we've got a data component;
-      // notification-only messages already get high priority by default.
-      payload.android = { priority: 'high' as const };
-    }
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const res: any = await (messaging as any).sendEachForMulticast(payload);
-
-    // Log per-response outcomes so a "successCount: 1" that never lights up
-    // the tray is diagnosable from the Render logs.
-    const successCount = res?.successCount ?? 0;
-    const failureCount = res?.failureCount ?? 0;
-    console.log(
-      `[push] FCM sendEachForMulticast: success=${successCount} failure=${failureCount} tokens=${tokens.length}`,
-    );
-    if (Array.isArray(res?.responses)) {
-      res.responses.forEach((r: { success: boolean; messageId?: string; error?: { code?: string; message?: string } }, i: number) => {
-        if (r.success) {
-          console.log(`[push]   [${i}] ok messageId=${r.messageId ?? '(none)'}`);
-        } else {
-          console.warn(`[push]   [${i}] FAIL code=${r.error?.code ?? '?'} msg=${r.error?.message ?? '?'}`);
-        }
-      });
-    }
-
+    // Loop with single-token `send()` calls instead of the multicast API.
+    // Firebase Console's "Send test message" also drops down to send() and
+    // we know that reaches the tray on this device — so mirroring that
+    // exact call rules the send() vs sendEachForMulticast distinction out
+    // of the diagnostic.
+    let successCount = 0;
+    let failureCount = 0;
     const invalidTokens: string[] = [];
-    if (Array.isArray(res?.responses)) {
-      res.responses.forEach((r: { success: boolean; error?: { code?: string } }, i: number) => {
-        if (r.success) return;
-        const code = r.error?.code ?? '';
-        // These codes mean the token will never work again — safe to drop.
+
+    for (let i = 0; i < tokens.length; i++) {
+      const token = tokens[i];
+      const singleMessage: Record<string, unknown> = {
+        token,
+        notification: { title: message.title, body: message.body },
+      };
+      if (hasData) {
+        singleMessage.data = dataStrings;
+        singleMessage.android = { priority: 'high' as const };
+      }
+      try {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const messageId: string = await (messaging as any).send(singleMessage);
+        successCount++;
+        console.log(`[push] FCM send [${i}] ok messageId=${messageId}`);
+      } catch (err) {
+        failureCount++;
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const code = (err as any)?.code ?? '';
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const msg = (err as any)?.message ?? String(err);
+        console.warn(`[push] FCM send [${i}] FAIL code=${code} msg=${msg}`);
         if (
           code === 'messaging/registration-token-not-registered' ||
           code === 'messaging/invalid-registration-token' ||
           code === 'messaging/invalid-argument'
         ) {
-          invalidTokens.push(tokens[i]);
+          invalidTokens.push(token);
         }
-      });
+      }
     }
+    console.log(
+      `[push] FCM send loop: success=${successCount} failure=${failureCount} tokens=${tokens.length}`,
+    );
     return { ok: successCount > 0, invalidTokens };
   } catch (err) {
     console.error('[push] FCM send failed:', err);
