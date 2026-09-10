@@ -8876,6 +8876,17 @@ app.post('/api/push/test', async (req, res) => {
     try {
       const { sendPush } = await import('./src/push.js');
       const rand = Math.random().toString(36).slice(2, 10);
+      // Pull the currently-active tenure's colour so the test notification
+      // lights the Samsung edge in the club colour, same path a real
+      // trigger would use.
+      const tenureRow = (await db.get(
+        `SELECT tenures.team_color FROM saves
+         JOIN tenures ON tenures.id = saves.current_tenure_id
+         WHERE saves.is_archived = 0
+         ORDER BY saves.id DESC
+         LIMIT 1`,
+      )) as { team_color?: string } | undefined;
+      const teamColor = tenureRow?.team_color ?? undefined;
       const out = await sendPush(db, {
         eventKey: `test:${Date.now()}:${rand}`,
         category: 'match_analysis_ready',
@@ -8883,6 +8894,7 @@ app.post('/api/push/test', async (req, res) => {
         body: delaySec > 0
           ? `Delayed test push (${delaySec}s). If you see it, FCM is wired up.`
           : 'This is a test push. If you see it, FCM is wired up correctly.',
+        teamColor,
       });
       console.log('[push] test result:', out);
       return out;
@@ -8904,6 +8916,61 @@ app.post('/api/push/test', async (req, res) => {
     res.status(500).json({ error: e.message });
   }
 });
+
+// Notification history — the in-app bell reads this to populate its two
+// severity feeds. Rows land here from every sendPush() call, even when
+// FCM is unconfigured or the user has no device registered, so the feed
+// stays consistent whether the user is on mobile or the web.
+app.get('/api/push/history', async (req, res) => {
+  const limit = Math.max(1, Math.min(200, Number(req.query.limit ?? 100)));
+  try {
+    const rows = await db.all(
+      `SELECT id, event_key, category, title, body, data_json, team_color, severity, seen_at, sent_at
+       FROM push_events
+       ORDER BY id DESC
+       LIMIT ?`,
+      limit,
+    ) as Array<{
+      id: number; event_key: string; category: string;
+      title: string; body: string; data_json: string | null;
+      team_color: string | null; severity: string | null;
+      seen_at: string | null; sent_at: string;
+    }>;
+    const items = rows.map((r) => ({
+      id: r.id,
+      eventKey: r.event_key,
+      category: r.category,
+      title: r.title,
+      body: r.body,
+      data: r.data_json ? safeJson(r.data_json) : null,
+      teamColor: r.team_color,
+      severity: (r.severity as 'critical' | 'regular' | null) ?? 'regular',
+      seenAt: r.seen_at,
+      sentAt: r.sent_at,
+    }));
+    const unread = items.filter((i) => !i.seenAt).length;
+    res.json({ items, unread });
+  } catch (e: any) {
+    console.error('push history:', e);
+    res.status(500).json({ error: e.message });
+  }
+});
+
+// Mark every unread event as seen. The bell's unread pill clears the
+// moment the user opens the history sheet.
+app.post('/api/push/history/mark-seen', async (_req, res) => {
+  try {
+    await db.run('UPDATE push_events SET seen_at = CURRENT_TIMESTAMP WHERE seen_at IS NULL');
+    res.json({ ok: true });
+  } catch (e: any) {
+    console.error('push history mark-seen:', e);
+    res.status(500).json({ error: e.message });
+  }
+});
+
+function safeJson(s: string): unknown {
+  try { return JSON.parse(s); } catch { return null; }
+}
 
 // ── Team colour overrides (per-team, global across saves) ──────────────────
 // GET   /api/team-colors                    → list every override

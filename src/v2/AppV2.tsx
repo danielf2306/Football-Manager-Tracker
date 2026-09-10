@@ -11,6 +11,8 @@ import { PreferencesProvider, BallController, applyStoredPreferences } from './h
 import { AmbientBackground } from './components/motion';
 import { setAllOverrides } from './lib/clubColorOverrides';
 import { registerForPush } from './lib/pushClient';
+import { PushCenterProvider } from './hooks/PushCenter';
+import { PushPopStack } from './components/PushPopStack';
 
 // Apply the saved theme as early as possible so the first paint matches the
 // user's preference instead of flashing dark → light.
@@ -179,9 +181,11 @@ export default function AppV2() {
     <ThemeProvider primaryColor={landingSave?.team_color ?? null}>
       <PreferencesProvider>
       <ToastProvider>
+      <PushCenterProvider>
         <BallController leagueName={landingSave?.league_name ?? null} />
         <div className="fmx-app min-h-screen bg-[#07070d] text-gray-100">
         <AmbientBackground />
+        <PushPopStack />
         {level === 'savesHome' && (
           <SavesHome
             saves={allSaves}
@@ -239,6 +243,7 @@ export default function AppV2() {
             activeSaveName={landingSave?.team_name ?? landingSave?.name ?? null}
           />
         </div>
+      </PushCenterProvider>
       </ToastProvider>
       </PreferencesProvider>
     </ThemeProvider>

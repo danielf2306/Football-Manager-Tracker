@@ -17,83 +17,107 @@
 import type { Db } from './db-wrapper.js';
 
 /** The categories the UI + rule engine agree on. Kept in code (not the DB)
- *  so a mistyped category can't silently disable pushes. */
+ *  so a mistyped category can't silently disable pushes.
+ *
+ *  `severity` splits the notification bell into two feeds:
+ *    - `critical` — anything about players (injury / milestone / retirement /
+ *      history caught), where you want to react quickly.
+ *    - `regular`  — club-side achievements and reminders. Nice to see,
+ *      doesn't require immediate action. */
 export const PUSH_CATEGORIES = [
   {
     key: 'match_analysis_ready',
     label: 'Match analysis ready',
     description: "When the tactical breakdown you asked Claude to write finishes running.",
     defaultEnabled: true,
+    severity: 'regular',
   },
   {
     key: 'hattrick',
     label: 'Hat-tricks & braces',
     description: 'A player on your club scores three (or two) in a match.',
     defaultEnabled: true,
+    severity: 'critical',
   },
   {
     key: 'win_streak',
     label: 'Winning streaks',
     description: '5+ wins in a row — the season peaks and you should notice.',
     defaultEnabled: true,
+    severity: 'regular',
   },
   {
     key: 'losing_streak',
     label: 'Losing streaks',
     description: '3+ losses in a row — crisis alert.',
     defaultEnabled: true,
+    severity: 'regular',
   },
   {
     key: 'trophy_won',
     label: 'Trophies',
     description: 'A trophy row is added to a season — congratulations, saved.',
     defaultEnabled: true,
+    severity: 'regular',
   },
   {
     key: 'player_milestone',
     label: 'Player milestones',
     description: 'A player crosses 10 / 25 / 50 / 100 goals or 50 / 100 / 200 apps.',
     defaultEnabled: true,
+    severity: 'critical',
   },
   {
     key: 'club_record',
     label: 'Club records',
     description: "New biggest win, longest clean-sheet run, or points-per-game high.",
     defaultEnabled: true,
+    severity: 'regular',
   },
   {
     key: 'european_qualification',
     label: 'European qualification',
     description: 'Position in the league table locks in a UCL / UEL / UECL spot.',
     defaultEnabled: true,
+    severity: 'regular',
   },
   {
     key: 'relegation_threat',
     label: 'Relegation danger',
     description: 'Late in the season and you enter (or leave) the drop zone.',
     defaultEnabled: true,
+    severity: 'regular',
   },
   {
     key: 'stale_data_reminder',
     label: 'Upload reminders',
     description: '~14 days without a new match — nudge to keep the log up to date.',
     defaultEnabled: false,
+    severity: 'regular',
   },
   {
     key: 'historical_comparison',
     label: 'History caught',
     description: 'An active player overtakes a legend in goals / apps / clean sheets.',
     defaultEnabled: true,
+    severity: 'critical',
   },
   {
     key: 'rival_milestone',
     label: 'Rival milestones',
     description: 'A rival club or manager you configured hits their own milestone.',
     defaultEnabled: false,
+    severity: 'regular',
   },
 ] as const;
 
 export type PushCategoryKey = (typeof PUSH_CATEGORIES)[number]['key'];
+export type PushSeverity = 'critical' | 'regular';
+
+export function severityFor(category: PushCategoryKey): PushSeverity {
+  const meta = PUSH_CATEGORIES.find((c) => c.key === category);
+  return (meta?.severity ?? 'regular') as PushSeverity;
+}
 
 export type PushMessage = {
   /** Unique dedupe token (e.g. `hattrick:match:123:player:5`). */
@@ -103,6 +127,10 @@ export type PushMessage = {
   body: string;
   /** Optional structured payload — deep-link into a match, a player, etc. */
   data?: Record<string, string>;
+  /** Optional hex colour (e.g. `#ff9800`) that Samsung's Edge Lighting will
+   *  pick up, and that the in-app pop-up + history row use for accents.
+   *  Callers usually pass the active tenure's team_color. */
+  teamColor?: string;
 };
 
 /** Read the effective enabled state of a category (falls back to the coded
@@ -169,6 +197,19 @@ export async function sendPush(
 }
 
 async function recordSent(db: Db, m: PushMessage): Promise<void> {
+  const severity = severityFor(m.category);
+  // Try the extended schema first (team_color + severity). If those columns
+  // don't exist yet — Postgres will throw, SQLite will silently return the
+  // "column not found" error — fall back to the old shape so an old prod
+  // deploy without the migration keeps working.
+  try {
+    await db.run(
+      'INSERT INTO push_events (event_key, category, title, body, data_json, team_color, severity) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      m.eventKey, m.category, m.title, m.body, m.data ? JSON.stringify(m.data) : null,
+      m.teamColor ?? null, severity,
+    );
+    return;
+  } catch { /* fall through to the legacy insert */ }
   await db.run(
     'INSERT INTO push_events (event_key, category, title, body, data_json) VALUES (?, ?, ?, ?, ?)',
     m.eventKey, m.category, m.title, m.body, m.data ? JSON.stringify(m.data) : null,
@@ -255,15 +296,31 @@ async function fcmSend(tokens: string[], message: PushMessage): Promise<FcmResul
     let failureCount = 0;
     const invalidTokens: string[] = [];
 
+    // Normalise the team colour to the `#RRGGBB` form FCM expects (7 chars,
+    // uppercase-tolerant). Samsung's Edge Lighting picks up whatever hex
+    // ends up in `android.notification.color`; a bad value silently
+    // disables the effect, so drop anything malformed.
+    const teamColor = /^#[0-9a-fA-F]{6}$/.test(message.teamColor ?? '')
+      ? message.teamColor!
+      : null;
+
     for (let i = 0; i < tokens.length; i++) {
       const token = tokens[i];
       const singleMessage: Record<string, unknown> = {
         token,
         notification: { title: message.title, body: message.body },
       };
+      if (teamColor) {
+        singleMessage.android = {
+          priority: 'high' as const,
+          notification: { color: teamColor },
+        };
+      }
       if (hasData) {
         singleMessage.data = dataStrings;
-        singleMessage.android = { priority: 'high' as const };
+        // Merge with the android block above if we already added one.
+        const existing = (singleMessage.android as Record<string, unknown> | undefined) ?? {};
+        singleMessage.android = { ...existing, priority: 'high' as const };
       }
       try {
         // eslint-disable-next-line @typescript-eslint/no-explicit-any

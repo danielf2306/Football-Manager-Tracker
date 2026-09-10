@@ -64,6 +64,8 @@ interface LocalNotificationInput {
   smallIcon?: string;
   extra?: Record<string, unknown>;
   schedule?: { at?: Date };
+  /** Accent tint Samsung's Edge Lighting picks up; expects `#RRGGBB`. */
+  iconColor?: string;
 }
 interface LocalNotificationsPlugin {
   requestPermissions(): Promise<{ display: PermissionState }>;
@@ -192,6 +194,8 @@ export async function registerForPush(): Promise<void> {
         if (!body && !notif?.title) return;
         // Small positive int id under the 32-bit limit; wraps every ~27h.
         const id = Math.floor(Date.now() / 1000) % 2_000_000_000;
+        const teamColor = normaliseHex(notif?.data?.teamColor)
+          ?? readTeamColorFromDom();
         void local.schedule({
           notifications: [
             {
@@ -200,10 +204,26 @@ export async function registerForPush(): Promise<void> {
               body,
               channelId: PUSH_CHANNEL_ID,
               extra: notif?.data ?? {},
+              iconColor: teamColor ?? undefined,
               schedule: { at: new Date(Date.now() + 50) },
             },
           ],
         }).catch((err) => console.warn('[pushClient] LocalNotifications.schedule failed:', err));
+
+        // Broadcast the incoming push to the app so the PushCenter can
+        // render an in-app pop-up + refresh the history feed. We use a
+        // plain window CustomEvent to avoid coupling this file to React.
+        try {
+          window.dispatchEvent(new CustomEvent('fm-push-received', {
+            detail: {
+              title,
+              body,
+              teamColor,
+              data: notif?.data ?? {},
+              at: Date.now(),
+            },
+          }));
+        } catch { /* server-side / SSR — nothing to do */ }
       });
     }
 
@@ -225,3 +245,32 @@ export async function registerForPush(): Promise<void> {
  *  with `src/push.ts` so the server sends its push messages to the same
  *  channel this client registers. */
 export const PUSH_CHANNEL_ID = 'fm-stats-default';
+
+function normaliseHex(input: string | undefined | null): string | null {
+  if (!input) return null;
+  const trimmed = input.trim();
+  return /^#[0-9a-fA-F]{6}$/.test(trimmed) ? trimmed.toUpperCase() : null;
+}
+
+/** Read the active `--team` colour off the document root. Both the theme
+ *  provider and the ambient renderer keep it in sync with the current
+ *  save, so a push that arrives while a specific save is open lights the
+ *  edge in that save's colour by default when the payload doesn't
+ *  override it. */
+function readTeamColorFromDom(): string | null {
+  if (typeof document === 'undefined') return null;
+  try {
+    const cs = getComputedStyle(document.documentElement).getPropertyValue('--team').trim();
+    if (!cs) return null;
+    if (/^#[0-9a-fA-F]{6}$/.test(cs)) return cs.toUpperCase();
+    // Some browsers report the resolved rgb(...) instead. Convert.
+    const m = cs.match(/^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/);
+    if (m) {
+      const toHex = (n: string) => Number(n).toString(16).padStart(2, '0');
+      return `#${toHex(m[1])}${toHex(m[2])}${toHex(m[3])}`.toUpperCase();
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}

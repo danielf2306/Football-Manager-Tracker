@@ -339,8 +339,14 @@ const PG_SCHEMA = `
     title TEXT NOT NULL,
     body TEXT NOT NULL,
     data_json TEXT,
+    team_color TEXT,
+    severity TEXT DEFAULT 'regular',
+    seen_at TIMESTAMP,
     sent_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
   );
+  ALTER TABLE push_events ADD COLUMN IF NOT EXISTS team_color TEXT;
+  ALTER TABLE push_events ADD COLUMN IF NOT EXISTS severity TEXT DEFAULT 'regular';
+  ALTER TABLE push_events ADD COLUMN IF NOT EXISTS seen_at TIMESTAMP;
 `;
 
 // ─── SQLite Schema (base tables, migrations add columns) ────────────────────
@@ -540,6 +546,9 @@ const SQLITE_MIGRATIONS = [
     )`,
     label: 'push_events',
   },
+  { sql: 'ALTER TABLE push_events ADD COLUMN team_color TEXT', label: 'push_events_team_color' },
+  { sql: "ALTER TABLE push_events ADD COLUMN severity TEXT DEFAULT 'regular'", label: 'push_events_severity' },
+  { sql: 'ALTER TABLE push_events ADD COLUMN seen_at DATETIME', label: 'push_events_seen_at' },
 ];
 
 // Hall of Fame table creation (separate because it's a full CREATE TABLE, not ALTER)
