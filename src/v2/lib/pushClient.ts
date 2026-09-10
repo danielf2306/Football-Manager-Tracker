@@ -43,12 +43,42 @@ interface PushNotificationsPlugin {
     eventName: 'registrationError',
     listener: (err: unknown) => void,
   ): Promise<{ remove: () => Promise<void> }> | { remove: () => Promise<void> };
+  addListener(
+    eventName: 'pushNotificationReceived',
+    listener: (notif: PushNotificationReceivedPayload) => void,
+  ): Promise<{ remove: () => Promise<void> }> | { remove: () => Promise<void> };
+}
+
+interface PushNotificationReceivedPayload {
+  title?: string;
+  body?: string;
+  data?: Record<string, string>;
+  id?: string;
+}
+
+interface LocalNotificationInput {
+  id: number;
+  title: string;
+  body: string;
+  channelId?: string;
+  smallIcon?: string;
+  extra?: Record<string, unknown>;
+  schedule?: { at?: Date };
+}
+interface LocalNotificationsPlugin {
+  requestPermissions(): Promise<{ display: PermissionState }>;
+  checkPermissions(): Promise<{ display: PermissionState }>;
+  createChannel?(channel: NotificationChannel): Promise<void>;
+  schedule(options: { notifications: LocalNotificationInput[] }): Promise<unknown>;
 }
 
 interface CapacitorGlobal {
   isNativePlatform?: () => boolean;
   getPlatform?: () => string;
-  Plugins?: { PushNotifications?: PushNotificationsPlugin };
+  Plugins?: {
+    PushNotifications?: PushNotificationsPlugin;
+    LocalNotifications?: LocalNotificationsPlugin;
+  };
 }
 
 function getCapacitor(): CapacitorGlobal | null {
@@ -132,6 +162,50 @@ export async function registerForPush(): Promise<void> {
     await plugin.addListener('registrationError', (err) => {
       console.warn('[pushClient] registrationError:', err);
     });
+    // Foreground handler: when the app is running (or in Recents), FCM
+    // hands the incoming notification to the JS layer instead of building
+    // a system-tray notification. Show one ourselves via LocalNotifications
+    // so the user sees it either way.
+    const local = getCapacitor()?.Plugins?.LocalNotifications;
+    if (local) {
+      // Make sure the local-notification plugin also has permission and
+      // knows about our channel. Both calls are idempotent.
+      try {
+        await local.requestPermissions();
+      } catch { /* already granted or unsupported — ignore */ }
+      if (typeof local.createChannel === 'function') {
+        try {
+          await local.createChannel({
+            id: PUSH_CHANNEL_ID,
+            name: 'FM Stats Tracker',
+            description: 'Match reports, milestones, streaks and reminders.',
+            importance: 4,
+            visibility: 1,
+            vibration: true,
+            lights: true,
+          });
+        } catch { /* channel already exists — ignore */ }
+      }
+      await plugin.addListener('pushNotificationReceived', (notif) => {
+        const title = notif?.title ?? notif?.data?.pushTitle ?? 'FM Stats Tracker';
+        const body = notif?.body ?? notif?.data?.pushBody ?? '';
+        if (!body && !notif?.title) return;
+        // Small positive int id under the 32-bit limit; wraps every ~27h.
+        const id = Math.floor(Date.now() / 1000) % 2_000_000_000;
+        void local.schedule({
+          notifications: [
+            {
+              id,
+              title,
+              body,
+              channelId: PUSH_CHANNEL_ID,
+              extra: notif?.data ?? {},
+              schedule: { at: new Date(Date.now() + 50) },
+            },
+          ],
+        }).catch((err) => console.warn('[pushClient] LocalNotifications.schedule failed:', err));
+      });
+    }
 
     const current = await plugin.checkPermissions();
     let state = current.receive;
