@@ -8858,6 +8858,28 @@ app.put('/api/push/preferences/:category', async (req, res) => {
   }
 });
 
+// Fires a test push at every registered device — used from the Settings
+// sheet or a manual curl to verify the FCM pipeline end-to-end before
+// wiring real triggers. A random suffix on the event_key keeps the dedupe
+// log from swallowing repeated tests.
+app.post('/api/push/test', async (_req, res) => {
+  try {
+    const { sendPush } = await import('./src/push.js');
+    const rand = Math.random().toString(36).slice(2, 10);
+    const out = await sendPush(db, {
+      eventKey: `test:${Date.now()}:${rand}`,
+      category: 'match_analysis_ready',
+      title: 'FM Stats Tracker — test',
+      body: 'This is a test push. If you see it, FCM is wired up correctly.',
+      data: { kind: 'test' },
+    });
+    res.json(out);
+  } catch (e: any) {
+    console.error('push test:', e);
+    res.status(500).json({ error: e.message });
+  }
+});
+
 // ── Team colour overrides (per-team, global across saves) ──────────────────
 // GET   /api/team-colors                    → list every override
 // PUT   /api/team-colors/:teamName          → upsert (body: {primaryHex, secondaryHex?})
