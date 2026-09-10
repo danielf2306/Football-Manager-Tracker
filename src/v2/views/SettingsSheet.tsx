@@ -752,6 +752,9 @@ type PushPrefsDto = { categories: PushCategoryDto[]; fcmConfigured: boolean };
 function PushSettingsPanel() {
   const { data, loading, refetch } = useFetch<PushPrefsDto>('/api/push/preferences');
   const [pending, setPending] = React.useState<string | null>(null);
+  const [testing, setTesting] = React.useState(false);
+  const [testMessage, setTestMessage] = React.useState<string | null>(null);
+  const { showToast } = useToast();
 
   const toggle = async (key: string, next: boolean) => {
     setPending(key);
@@ -764,6 +767,30 @@ function PushSettingsPanel() {
       await refetch();
     } finally {
       setPending(null);
+    }
+  };
+
+  const sendTest = async () => {
+    setTesting(true);
+    setTestMessage(null);
+    try {
+      const res = await fetch('/api/push/test', { method: 'POST' });
+      const j = (await res.json()) as {
+        delivered?: boolean;
+        reason?: string;
+        deviceCount?: number;
+      };
+      if (j.delivered) {
+        setTestMessage(`Sent to ${j.deviceCount ?? 0} device(s). Check your notification tray.`);
+        showToast({ tone: 'success', message: 'Test push sent' });
+      } else {
+        setTestMessage(j.reason ? `Not sent: ${j.reason}` : 'Not sent.');
+      }
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Unknown error';
+      setTestMessage(`Error: ${msg}`);
+    } finally {
+      setTesting(false);
     }
   };
 
@@ -804,6 +831,27 @@ function PushSettingsPanel() {
               </label>
             </div>
           ))}
+        </div>
+      )}
+
+      {data && (
+        <div className="pt-2 border-t" style={{ borderColor: 'var(--line-soft)' }}>
+          <button
+            type="button"
+            onClick={sendTest}
+            disabled={testing}
+            className="text-[12px] px-3 py-1.5 rounded-md border transition-opacity disabled:opacity-50"
+            style={{
+              borderColor: 'var(--line)',
+              background: 'var(--surface-2, var(--surface))',
+              color: 'var(--ink)',
+            }}
+          >
+            {testing ? 'Sending…' : 'Send test notification'}
+          </button>
+          {testMessage && (
+            <p className="text-[11px] text-[color:var(--ink-3)] mt-2">{testMessage}</p>
+          )}
         </div>
       )}
     </div>
