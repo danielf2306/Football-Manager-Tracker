@@ -770,17 +770,28 @@ function PushSettingsPanel() {
     }
   };
 
-  const sendTest = async () => {
+  const sendTest = async (delaySec = 0) => {
     setTesting(true);
     setTestMessage(null);
     try {
-      const res = await fetch('/api/push/test', { method: 'POST' });
+      const url = delaySec > 0 ? `/api/push/test?delay=${delaySec}` : '/api/push/test';
+      const res = await fetch(url, { method: 'POST' });
       const j = (await res.json()) as {
         delivered?: boolean;
+        scheduled?: boolean;
+        delaySec?: number;
         reason?: string;
         deviceCount?: number;
       };
-      if (j.delivered) {
+      if (j.scheduled) {
+        setTestMessage(
+          `Scheduled — the push fires in ${j.delaySec}s. Swipe the app out of Recents NOW.`,
+        );
+        showToast({
+          tone: 'success',
+          message: `Push in ${j.delaySec}s — close the app!`,
+        });
+      } else if (j.delivered) {
         setTestMessage(`Sent to ${j.deviceCount ?? 0} device(s). Check your notification tray.`);
         showToast({ tone: 'success', message: 'Test push sent' });
       } else {
@@ -836,19 +847,34 @@ function PushSettingsPanel() {
 
       {data && (
         <div className="pt-2 border-t" style={{ borderColor: 'var(--line-soft)' }}>
-          <button
-            type="button"
-            onClick={sendTest}
-            disabled={testing}
-            className="text-[12px] px-3 py-1.5 rounded-md border transition-opacity disabled:opacity-50"
-            style={{
-              borderColor: 'var(--line)',
-              background: 'var(--surface-2, var(--surface))',
-              color: 'var(--ink)',
-            }}
-          >
-            {testing ? 'Sending…' : 'Send test notification'}
-          </button>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => sendTest(0)}
+              disabled={testing}
+              className="text-[12px] px-3 py-1.5 rounded-md border transition-opacity disabled:opacity-50"
+              style={{
+                borderColor: 'var(--line)',
+                background: 'var(--surface-2, var(--surface))',
+                color: 'var(--ink)',
+              }}
+            >
+              {testing ? 'Sending…' : 'Send test now'}
+            </button>
+            <button
+              type="button"
+              onClick={() => sendTest(15)}
+              disabled={testing}
+              className="text-[12px] px-3 py-1.5 rounded-md border transition-opacity disabled:opacity-50"
+              style={{
+                borderColor: 'var(--line)',
+                background: 'var(--surface-2, var(--surface))',
+                color: 'var(--ink)',
+              }}
+            >
+              Send test in 15s (swipe app closed)
+            </button>
+          </div>
           {testMessage && (
             <p className="text-[11px] text-[color:var(--ink-3)] mt-2">{testMessage}</p>
           )}

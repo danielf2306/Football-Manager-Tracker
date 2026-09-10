@@ -8862,22 +8862,45 @@ app.put('/api/push/preferences/:category', async (req, res) => {
 // sheet or a manual curl to verify the FCM pipeline end-to-end before
 // wiring real triggers. A random suffix on the event_key keeps the dedupe
 // log from swallowing repeated tests.
-app.post('/api/push/test', async (_req, res) => {
+//
+// `?delay=<seconds>` schedules the send after the given delay (max 60s),
+// so the caller has time to fully swipe the app out of the recents list
+// before the message arrives. This diagnoses "notification arrives while
+// app is running but Capacitor's MessagingService silently eats it"
+// vs "notification never arrives".
+app.post('/api/push/test', async (req, res) => {
+  const rawDelay = Number(req.query.delay ?? req.body?.delay ?? 0);
+  const delaySec = Math.max(0, Math.min(60, Number.isFinite(rawDelay) ? rawDelay : 0));
+
+  const fire = async () => {
+    try {
+      const { sendPush } = await import('./src/push.js');
+      const rand = Math.random().toString(36).slice(2, 10);
+      const out = await sendPush(db, {
+        eventKey: `test:${Date.now()}:${rand}`,
+        category: 'match_analysis_ready',
+        title: 'FM Stats Tracker — test',
+        body: delaySec > 0
+          ? `Delayed test push (${delaySec}s). If you see it, FCM is wired up.`
+          : 'This is a test push. If you see it, FCM is wired up correctly.',
+      });
+      console.log('[push] test result:', out);
+      return out;
+    } catch (e: any) {
+      console.error('push test:', e);
+      return { delivered: false, reason: e.message };
+    }
+  };
+
   try {
-    const { sendPush } = await import('./src/push.js');
-    const rand = Math.random().toString(36).slice(2, 10);
-    // No `data` here on purpose — a notification-only FCM payload lets the
-    // OS build the system-tray notification directly, same path Firebase
-    // Console's "Send test message" uses.
-    const out = await sendPush(db, {
-      eventKey: `test:${Date.now()}:${rand}`,
-      category: 'match_analysis_ready',
-      title: 'FM Stats Tracker — test',
-      body: 'This is a test push. If you see it, FCM is wired up correctly.',
-    });
-    res.json(out);
+    if (delaySec > 0) {
+      // Respond immediately so the caller can close the app.
+      setTimeout(() => { void fire(); }, delaySec * 1000);
+      res.json({ scheduled: true, delaySec });
+      return;
+    }
+    res.json(await fire());
   } catch (e: any) {
-    console.error('push test:', e);
     res.status(500).json({ error: e.message });
   }
 });
