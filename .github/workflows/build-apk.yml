@@ -1,8 +1,9 @@
 name: Build Android APK
 
-# Bubblewrap-based build — wraps the deployed PWA at
-# https://football-manager-tracker.onrender.com/ into a Trusted Web
-# Activity APK for sideloading (self-signed, not for Play Store).
+# Capacitor-based build — wraps the deployed PWA at
+# https://football-manager-tracker.onrender.com/ inside a native
+# Android WebView shell and produces a debug-signed APK for
+# sideloading (not for Play Store).
 #
 # Triggered manually from the Actions tab. On success the APK is
 # attached both as a workflow artifact and as a GitHub Release asset.
@@ -28,7 +29,7 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Setup Java 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: 'temurin'
           java-version: '17'
@@ -41,137 +42,74 @@ jobs:
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
         with:
-          packages: 'platform-tools platforms;android-33 build-tools;33.0.2'
+          packages: 'platform-tools platforms;android-34 build-tools;34.0.0'
 
-      - name: Install Bubblewrap CLI
-        run: npm install -g @bubblewrap/cli@1.24.1
-
-      - name: Pre-configure Bubblewrap to use pre-installed JDK / Android SDK
+      - name: Scaffold Capacitor project
         run: |
-          # Without this, `bubblewrap init` prompts to download its own JDK
-          # + Android SDK (5-8 min each) and gets stuck on the SDK license
-          # prompt whose default is No. Point it at the runner's already-
-          # installed toolchain instead.
-          mkdir -p "$HOME/.bubblewrap"
-          cat > "$HOME/.bubblewrap/config.json" <<EOF
-          {
-            "jdkPath": "$JAVA_HOME",
-            "androidSdkPath": "$ANDROID_HOME"
-          }
+          mkdir mobile
+          cd mobile
+          npm init -y > /dev/null
+          npm install --save \
+            @capacitor/core@^6 \
+            @capacitor/cli@^6 \
+            @capacitor/android@^6
+
+          # Empty webDir — Capacitor's build needs the directory to exist,
+          # but at runtime the app uses `server.url` and loads Render.
+          mkdir www
+          cat > www/index.html <<'EOF'
+          <!doctype html>
+          <html><head><meta charset="utf-8"><title>FM Stats</title>
+          <script>location.replace('https://football-manager-tracker.onrender.com/');</script>
+          </head><body></body></html>
           EOF
-          echo "Config:"
-          cat "$HOME/.bubblewrap/config.json"
 
-      - name: Accept Android SDK licenses
-        run: yes | sdkmanager --licenses > /dev/null 2>&1 || true
-
-      - name: Generate self-signed keystore
-        run: |
-          # Self-signed keystore — good enough for sideloading. Never use this
-          # for a Play Store upload; that needs a proper signing setup.
-          keytool -genkeypair -noprompt \
-            -keystore "$GITHUB_WORKSPACE/android.keystore" \
-            -alias android \
-            -keyalg RSA -keysize 2048 -validity 10000 \
-            -storepass fmstats -keypass fmstats \
-            -dname "CN=FM Stats Tracker, OU=Dev, O=Personal, L=IL, ST=IL, C=IL"
-
-      - name: Create TWA project directory
-        run: mkdir -p twa
-
-      - name: Write TWA manifest
-        run: |
-          cat > twa/twa-manifest.json <<EOF
+          cat > capacitor.config.json <<EOF
           {
-            "packageId": "com.footballmanagertracker.app",
-            "host": "football-manager-tracker.onrender.com",
-            "name": "FM Stats Tracker",
-            "launcherName": "FM Stats",
-            "display": "standalone",
-            "themeColor": "#10b981",
-            "themeColorDark": "#10b981",
-            "navigationColor": "#0a0a15",
-            "navigationColorDark": "#0a0a15",
-            "navigationDividerColor": "#0a0a15",
-            "navigationDividerColorDark": "#0a0a15",
-            "backgroundColor": "#0a0a15",
-            "enableNotifications": false,
-            "startUrl": "/",
-            "iconUrl": "https://football-manager-tracker.onrender.com/icon-512.png",
-            "maskableIconUrl": "https://football-manager-tracker.onrender.com/icon-512.png",
-            "monochromeIconUrl": "",
-            "appVersionName": "${{ github.event.inputs.version_name }}",
-            "appVersion": ${{ github.event.inputs.version_code }},
-            "signingKey": {
-              "path": "$GITHUB_WORKSPACE/android.keystore",
-              "alias": "android"
+            "appId": "com.footballmanagertracker.app",
+            "appName": "FM Stats Tracker",
+            "webDir": "www",
+            "server": {
+              "url": "https://football-manager-tracker.onrender.com",
+              "cleartext": false,
+              "androidScheme": "https"
             },
-            "splashScreenFadeOutDuration": 300,
-            "enableSiteSettingsShortcut": true,
-            "isChromeOSOnly": false,
-            "isMetaQuest": false,
-            "orientation": "default",
-            "fingerprints": [],
-            "additionalTrustedOrigins": [],
-            "retainedBundles": [],
-            "features": {},
-            "generatorApp": "fm-stats-tracker-ci",
-            "fallbackType": "customtabs",
-            "webManifestUrl": "https://football-manager-tracker.onrender.com/manifest.json",
-            "shortcuts": [],
-            "alphaDependencies": {
-              "enabled": false
+            "android": {
+              "backgroundColor": "#0a0a15",
+              "allowMixedContent": false,
+              "captureInput": true
             }
           }
           EOF
 
-      - name: Initialize TWA project (non-interactive)
-        env:
-          BUBBLEWRAP_KEYSTORE_PASSWORD: fmstats
-          BUBBLEWRAP_KEY_PASSWORD: fmstats
-        working-directory: twa
-        # `set +o pipefail` for this step only — `printf … | bubblewrap`
-        # would otherwise fail with SIGPIPE (exit 141) even on a
-        # successful bubblewrap run. `printf` sends a finite pile of
-        # blank lines so any residual prompts default through.
-        shell: bash --noprofile --norc -e {0}
-        run: |
-          yes 'y' | bubblewrap init \
-            --manifest="./twa-manifest.json" \
-            --directory="." \
-            --skipPwaValidation || true
+          npx cap add android
 
-      - name: Build APK
-        env:
-          BUBBLEWRAP_KEYSTORE_PASSWORD: fmstats
-          BUBBLEWRAP_KEY_PASSWORD: fmstats
-        working-directory: twa
-        shell: bash --noprofile --norc -e {0}
+      - name: Patch app version + name
         run: |
-          yes 'y' | bubblewrap build --skipPwaValidation
+          cd mobile/android/app
+          sed -i "s/versionCode [0-9]\\+/versionCode ${{ github.event.inputs.version_code }}/" build.gradle
+          sed -i "s/versionName \"[^\"]*\"/versionName \"${{ github.event.inputs.version_name }}\"/" build.gradle
+          grep -E 'versionCode|versionName' build.gradle
+
+      - name: Build debug APK
+        working-directory: mobile/android
+        run: |
+          chmod +x ./gradlew
+          ./gradlew assembleDebug --no-daemon --stacktrace
 
       - name: Collect the APK
         id: collect
         run: |
-          # Bubblewrap emits app-release-signed.apk under the twa directory.
-          APK=$(find twa -maxdepth 3 -name 'app-release-signed.apk' | head -1)
-          if [ -z "$APK" ]; then
-            APK=$(find twa -name '*.apk' | head -1)
-          fi
+          APK=$(find mobile/android/app/build/outputs/apk -name '*.apk' | head -1)
           if [ -z "$APK" ]; then
             echo "No APK was produced." >&2
+            find mobile/android/app/build -type d
             exit 1
           fi
           OUT="fm-stats-tracker-${{ github.event.inputs.version_name }}.apk"
           cp "$APK" "$OUT"
           echo "path=$OUT" >> $GITHUB_OUTPUT
           echo "Built $OUT ($(du -h "$OUT" | cut -f1))"
-
-      - name: Compute keystore fingerprint (SHA-256)
-        run: |
-          echo "SHA-256 fingerprint (needed later if you want to publish assetlinks.json to hide the URL bar):"
-          keytool -list -v -keystore "$GITHUB_WORKSPACE/android.keystore" -alias android -storepass fmstats \
-            | grep 'SHA256:'
 
       - name: Upload APK as workflow artifact
         uses: actions/upload-artifact@v4
@@ -186,15 +124,15 @@ jobs:
           tag_name: android-v${{ github.event.inputs.version_name }}
           name: FM Stats Tracker Android v${{ github.event.inputs.version_name }}
           body: |
-            📱 **Android APK** — self-signed, sideload-only (not for the Play Store).
+            📱 **Android APK** — debug-signed, sideload-only (not for the Play Store).
 
             **Install:**
             1. Download `fm-stats-tracker-${{ github.event.inputs.version_name }}.apk` below.
             2. On your Android device → Settings → Security → allow "Install from unknown sources" for your file manager or browser.
             3. Open the APK from your Downloads and tap **Install**.
-            4. The app opens `https://football-manager-tracker.onrender.com/` in full-screen mode.
+            4. The app opens `https://football-manager-tracker.onrender.com/` inside a native WebView.
 
-            The APK is a thin PWA wrapper — every code change we deploy to Render shows up in the app on next launch, without a re-install.
+            The APK is a thin Capacitor wrapper — every code change we deploy to Render shows up in the app on next launch, without a re-install.
           files: fm-stats-tracker-*.apk
           draft: false
           prerelease: false
