@@ -150,11 +150,20 @@ export async function sendPush(
     return { delivered: false, reason: 'no devices registered' };
   }
 
-  const fcmOk = await fcmSend(devices.map((d) => d.device_token), message);
+  const tokens = devices.map((d) => d.device_token);
+  const result = await fcmSend(tokens, message);
+
+  // Prune tokens FCM tells us are dead so we stop trying them.
+  if (result.invalidTokens.length > 0) {
+    for (const t of result.invalidTokens) {
+      await db.run('DELETE FROM push_devices WHERE device_token = ?', t).catch(() => {});
+    }
+  }
+
   await recordSent(db, message);
   return {
-    delivered: fcmOk,
-    reason: fcmOk ? undefined : 'FCM not configured or send failed',
+    delivered: result.ok,
+    reason: result.ok ? undefined : result.reason ?? 'FCM not configured or send failed',
     deviceCount: devices.length,
   };
 }
@@ -166,13 +175,85 @@ async function recordSent(db: Db, m: PushMessage): Promise<void> {
   ).catch(() => { /* unique constraint — someone else won the race, fine */ });
 }
 
-/** Placeholder — real FCM send lives here once firebase-admin is wired. */
-async function fcmSend(_tokens: string[], _message: PushMessage): Promise<boolean> {
-  // Once FIREBASE_SERVICE_ACCOUNT_JSON is set, this will:
-  //   1. Init firebase-admin (lazy, once).
-  //   2. Call messaging.sendEachForMulticast({ tokens, notification, data }).
-  //   3. Prune tokens the response marks as UNREGISTERED / INVALID_ARGUMENT.
-  // Until then, no-op so the endpoint surface can ship.
-  if (!process.env.FIREBASE_SERVICE_ACCOUNT_JSON) return false;
-  return false;
+type FcmResult = { ok: boolean; reason?: string; invalidTokens: string[] };
+
+// Lazy singleton — firebase-admin only loads (and only initialises an App)
+// once, on the first send. `null` means "we tried and there's no credential
+// or it's malformed"; a real messaging instance means we're ready to send.
+let fcmMessaging: unknown | null | undefined = undefined;
+
+async function getFcmMessaging(): Promise<unknown | null> {
+  if (fcmMessaging !== undefined) return fcmMessaging as unknown | null;
+
+  const raw = process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
+  if (!raw || !raw.trim()) {
+    fcmMessaging = null;
+    return null;
+  }
+
+  let creds: Record<string, unknown>;
+  try {
+    creds = JSON.parse(raw);
+  } catch (err) {
+    console.error('[push] FIREBASE_SERVICE_ACCOUNT_JSON is not valid JSON:', err);
+    fcmMessaging = null;
+    return null;
+  }
+
+  try {
+    const admin = await import('firebase-admin');
+    const app = admin.apps.length
+      ? admin.apps[0]!
+      : admin.initializeApp({ credential: admin.credential.cert(creds as never) });
+    fcmMessaging = admin.messaging(app as never);
+    return fcmMessaging;
+  } catch (err) {
+    console.error('[push] firebase-admin init failed:', err);
+    fcmMessaging = null;
+    return null;
+  }
+}
+
+async function fcmSend(tokens: string[], message: PushMessage): Promise<FcmResult> {
+  const messaging = await getFcmMessaging();
+  if (!messaging) {
+    return { ok: false, reason: 'FCM not configured', invalidTokens: [] };
+  }
+  if (tokens.length === 0) {
+    return { ok: true, invalidTokens: [] };
+  }
+
+  try {
+    const payload = {
+      tokens,
+      notification: { title: message.title, body: message.body },
+      data: message.data ?? {},
+      android: {
+        priority: 'high' as const,
+        notification: { channelId: 'default' },
+      },
+    };
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const res: any = await (messaging as any).sendEachForMulticast(payload);
+
+    const invalidTokens: string[] = [];
+    if (Array.isArray(res?.responses)) {
+      res.responses.forEach((r: { success: boolean; error?: { code?: string } }, i: number) => {
+        if (r.success) return;
+        const code = r.error?.code ?? '';
+        // These codes mean the token will never work again — safe to drop.
+        if (
+          code === 'messaging/registration-token-not-registered' ||
+          code === 'messaging/invalid-registration-token' ||
+          code === 'messaging/invalid-argument'
+        ) {
+          invalidTokens.push(tokens[i]);
+        }
+      });
+    }
+    return { ok: (res?.successCount ?? 0) > 0, invalidTokens };
+  } catch (err) {
+    console.error('[push] FCM send failed:', err);
+    return { ok: false, reason: 'FCM send failed', invalidTokens: [] };
+  }
 }

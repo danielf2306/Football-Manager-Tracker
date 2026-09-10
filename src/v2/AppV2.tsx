@@ -10,6 +10,7 @@ import { ToastProvider } from './hooks/ToastProvider';
 import { PreferencesProvider, BallController, applyStoredPreferences } from './hooks/PreferencesProvider';
 import { AmbientBackground } from './components/motion';
 import { setAllOverrides } from './lib/clubColorOverrides';
+import { registerForPush } from './lib/pushClient';
 
 // Apply the saved theme as early as possible so the first paint matches the
 // user's preference instead of flashing dark → light.
@@ -63,6 +64,11 @@ export default function AppV2() {
       })
       .catch(() => { /* offline / first-boot before schema — no overrides yet */ });
     return () => { cancelled = true; };
+  }, []);
+
+  // Mobile-only: register with FCM for push notifications. No-ops on web.
+  React.useEffect(() => {
+    void registerForPush();
   }, []);
   const [activeSaveId, setActiveSaveId] = React.useState<number | null>(readStoredSaveId);
   // "Entered" is intentionally NOT persisted — a hard refresh on any
