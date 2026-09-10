@@ -246,22 +246,20 @@ async function fcmSend(tokens: string[], message: PushMessage): Promise<FcmResul
       dataStrings.pushCategory = message.category;
     }
 
+    // Minimal payload — matches what Firebase Console's "Send test message"
+    // fires, which we've confirmed reaches the device. Once this proves the
+    // pipeline works end-to-end, we can layer android-specific options back
+    // on incrementally.
     const payload: Record<string, unknown> = {
       tokens,
       notification: { title: message.title, body: message.body },
-      android: {
-        priority: 'high' as const,
-        notification: {
-          // Must match src/v2/lib/pushClient.ts → PUSH_CHANNEL_ID. Android
-          // silently drops any notification whose channelId isn't known to
-          // the system, so the JS side creates this channel on app boot.
-          channelId: 'fm-stats-default',
-          defaultSound: true,
-          defaultVibrateTimings: true,
-        },
-      },
     };
-    if (hasData) payload.data = dataStrings;
+    if (hasData) {
+      payload.data = dataStrings;
+      // Android priority only matters when we've got a data component;
+      // notification-only messages already get high priority by default.
+      payload.android = { priority: 'high' as const };
+    }
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const res: any = await (messaging as any).sendEachForMulticast(payload);
 
