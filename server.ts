@@ -8753,7 +8753,9 @@ app.get('/api/seasons/:id/summary', async (req, res) => {
 // Settings sheet reads / writes per-category on-off preferences. The push
 // service module handles dedupe + fan-out.
 app.post('/api/push/register', async (req, res) => {
-  const token = String(req.body?.token || '').trim();
+  // Accept either `device_token` (what the mobile client sends, matching
+  // the DB column) or the shorter `token` alias.
+  const token = String(req.body?.device_token || req.body?.token || '').trim();
   const platform = String(req.body?.platform || 'android').trim().toLowerCase();
   const saveId = req.body?.saveId != null ? Number(req.body.saveId) : null;
   if (!token) return res.status(400).json({ error: 'token required' });
@@ -8789,7 +8791,7 @@ app.post('/api/push/register', async (req, res) => {
 });
 
 app.post('/api/push/unregister', async (req, res) => {
-  const token = String(req.body?.token || '').trim();
+  const token = String(req.body?.device_token || req.body?.token || '').trim();
   if (!token) return res.status(400).json({ error: 'token required' });
   try {
     await db.run('DELETE FROM push_devices WHERE device_token = ?', token);
