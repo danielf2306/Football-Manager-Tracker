@@ -49,6 +49,7 @@
   "dependencies": {
     "@anthropic-ai/sdk": "^0.36.3",
     "@radix-ui/react-dialog": "^1.1.16",
+    "@resvg/resvg-js": "^2.6.2",
     "@tailwindcss/vite": "^4.1.14",
     "@types/compression": "^1.8.1",
     "@vitejs/plugin-react": "^5.0.4",
