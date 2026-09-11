@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  All-green Maccabi-coloured launcher icon (experimental).
+
+  Rasterised into public/icon-512.png + public/icon-192.png by the
+  workflow, replacing the original photorealistic icon while we probe
+  whether Samsung One UI 8.5 picks a dominant colour off the launcher
+  to tint notifications with. The originals are kept in
+  public/icon-{192,512}-original.png for a quick swap-back.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Solid Maccabi Haifa green ground — every pixel visible so any
+       Samsung colour-extraction heuristic settles on this hex. -->
+  <rect width="512" height="512" fill="#16A34A"/>
+
+  <!-- Subtle darker green pitch stripes so the tile still reads as a
+       football app, without breaking the dominant colour extraction. -->
+  <g opacity="0.14" fill="#000000">
+    <rect x="0"   y="72"  width="512" height="52"/>
+    <rect x="0"   y="176" width="512" height="52"/>
+    <rect x="0"   y="280" width="512" height="52"/>
+    <rect x="0"   y="384" width="512" height="52"/>
+  </g>
+
+  <defs>
+    <mask id="shieldMask">
+      <rect width="512" height="512" fill="white"/>
+      <!-- The "FM" glyphs get carved out of the white shield as
+           transparent holes so the green field shines through. -->
+      <text x="256" y="316"
+            font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif"
+            font-weight="900"
+            font-size="180"
+            text-anchor="middle"
+            fill="black">FM</text>
+    </mask>
+  </defs>
+
+  <!-- White heraldic shield with the FM cutout — same silhouette as
+       push-icon.svg so the notification icon and the launcher read as
+       the same brand mark. Left just above vertical centre so the icon
+       has visual weight in Android's launcher grid. -->
+  <path fill="white" mask="url(#shieldMask)" d="
+    M 256 92
+    L 420 156
+    L 420 300
+    Q 420 388 256 460
+    Q 92 388 92 300
+    L 92 156
+    Z
+  "/>
+</svg>
