@@ -192,31 +192,23 @@ export async function registerForPush(): Promise<void> {
         const title = notif?.title ?? notif?.data?.pushTitle ?? 'FM Stats Tracker';
         const body = notif?.body ?? notif?.data?.pushBody ?? '';
         if (!body && !notif?.title) return;
-        const id = nextLocalNotifId();
         const teamColor = normaliseHex(notif?.data?.teamColor)
           ?? readTeamColorFromDom();
-        void local.schedule({
-          notifications: [
-            {
-              id,
-              title,
-              body,
-              channelId: PUSH_CHANNEL_ID,
-              extra: notif?.data ?? {},
-              iconColor: teamColor ?? undefined,
-              // The monochrome white silhouette the APK ships as
-              // drawable/ic_push_notification. Without this, Android
-              // falls back to the coloured launcher icon and the
-              // `iconColor` tint has nothing to paint.
-              smallIcon: 'ic_push_notification',
-              schedule: { at: new Date(Date.now() + 50) },
-            },
-          ],
-        }).catch((err) => console.warn('[pushClient] LocalNotifications.schedule failed:', err));
+
+        // We deliberately do NOT call LocalNotifications.schedule() here.
+        // The native FMMessagingService (mobile-android/java/…) already
+        // built a MessagingStyle system-tray notification for this same
+        // FCM message before super.onMessageReceived fired this JS event,
+        // so scheduling a local one would double it up.
+        //
+        // If you're testing on the web preview or the old APK, no native
+        // service is registered — the plugin still fires the JS event but
+        // the tray stays empty. That's acceptable: the in-app pop-up
+        // below still lets the user see the push.
 
         // Broadcast the incoming push to the app so the PushCenter can
-        // render an in-app pop-up + refresh the history feed. We use a
-        // plain window CustomEvent to avoid coupling this file to React.
+        // render an in-app pop-up + refresh the history feed. Plain window
+        // CustomEvent so this file doesn't need to know about React.
         try {
           window.dispatchEvent(new CustomEvent('fm-push-received', {
             detail: {
