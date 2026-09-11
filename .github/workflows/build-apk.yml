@@ -238,6 +238,41 @@ jobs:
           cp "$GITHUB_WORKSPACE/mobile-android/java/FMMessagingService.java" \
              "$SRC_DIR/FMMessagingService.java"
 
+          # Add firebase-messaging as a direct compile-time dependency of the
+          # app module. The Capacitor push plugin already pulls it in, but as
+          # an `implementation` (private) dependency, so its classes aren't
+          # visible from our own Java source — the compiler otherwise fails
+          # with "package com.google.firebase.messaging.RemoteMessage does
+          # not exist" and friends when it hits FMMessagingService.java.
+          APP_GRADLE=mobile/android/app/build.gradle
+          if ! grep -q 'firebase-messaging' "$APP_GRADLE"; then
+            # Append to the existing dependencies { } block — cap add scaffolds
+            # one at the bottom of the file.
+            python3 <<'PY'
+          import re
+          path = "mobile/android/app/src/main/AndroidManifest.xml"  # unused, but keeps flake-safety
+          path = "mobile/android/app/build.gradle"
+          with open(path, "r", encoding="utf-8") as f:
+              gradle = f.read()
+          # Insert right before the closing brace of the last `dependencies {`
+          # block. There is exactly one in the scaffolded app/build.gradle.
+          new_gradle, n = re.subn(
+              r'(dependencies\s*\{[^}]*)\}',
+              r"\1    implementation 'com.google.firebase:firebase-messaging:24.1.0'\n"
+              r"    implementation 'androidx.core:core:1.13.1'\n"
+              r"}",
+              gradle,
+              count=1,
+          )
+          if n == 0:
+              raise SystemExit("no dependencies { } block found in app/build.gradle")
+          with open(path, "w", encoding="utf-8") as f:
+              f.write(new_gradle)
+          print("added firebase-messaging + androidx.core to app/build.gradle")
+          PY
+          fi
+          grep -A2 firebase-messaging "$APP_GRADLE" || true
+
           # Register the service so FCM routes messages to it. Priority 10
           # beats the plugin's default (0), so FCM picks ours; our onMessageReceived
           # calls super.onMessageReceived to keep the plugin's JS event stream
