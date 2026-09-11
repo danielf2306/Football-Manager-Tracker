@@ -4,23 +4,39 @@
 
   Android status-bar icons are rendered from ONLY the alpha channel of
   the drawable — every non-transparent pixel gets painted with the
-  notification's `color`. So this artwork is white on transparent
-  everywhere; the "gaps" between panels of the football are literal
-  transparent holes that Android will paint through.
+  notification's `color`. Everywhere the SVG is transparent, the tint
+  shines "through" to the status-bar background. So the shield is
+  opaque white and the "FM" glyphs are literal transparent holes (via
+  an SVG mask), letting Android tint the shield in the team colour
+  while the letters read through as the darker system-bar behind.
 
-  Sized at 96x96 so the highest-density rasterisation (xxxhdpi = 96px)
-  needs no upscaling. Kept a 6px margin from the edge so the ball
-  doesn't hug the status-bar clip.
+  Sized at 96x96 so the highest-density rasterisation (xxxhdpi) is 1:1.
 -->
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" fill="none" stroke="white" stroke-linecap="round" stroke-linejoin="round">
-  <!-- Outer ring of the ball -->
-  <circle cx="48" cy="48" r="38" stroke-width="7"/>
-  <!-- Central pentagon -->
-  <polygon points="48,30 66,42 59,62 37,62 30,42" stroke-width="6"/>
-  <!-- Radial seams from each pentagon vertex out to the ring -->
-  <path d="M48 30 L48 10" stroke-width="6"/>
-  <path d="M66 42 L82 33" stroke-width="6"/>
-  <path d="M59 62 L70 78" stroke-width="6"/>
-  <path d="M37 62 L26 78" stroke-width="6"/>
-  <path d="M30 42 L14 33" stroke-width="6"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96">
+  <defs>
+    <mask id="fmCutout">
+      <!-- White = keep, black = cut. Start with everything visible,
+           then paint the FM glyphs in black. -->
+      <rect width="96" height="96" fill="white"/>
+      <text x="48" y="62"
+            font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif"
+            font-weight="900"
+            font-size="38"
+            text-anchor="middle"
+            fill="black">FM</text>
+    </mask>
+  </defs>
+
+  <!-- The shield silhouette — a heraldic pentagon that mirrors the
+       app-icon's badge. Padded a few px in from the 96x96 canvas so
+       the top point isn't clipped by the status-bar frame. -->
+  <path fill="white" mask="url(#fmCutout)" d="
+    M 48 8
+    L 84 20
+    L 84 52
+    Q 84 74 48 90
+    Q 12 74 12 52
+    L 12 20
+    Z
+  "/>
 </svg>
