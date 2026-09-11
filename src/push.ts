@@ -325,6 +325,14 @@ async function fcmSend(tokens: string[], message: PushMessage): Promise<FcmResul
       const token = tokens[i];
       const androidNotification: Record<string, unknown> = {
         channelId: PUSH_CHANNEL_ID,
+        // Point at the monochrome silhouette the APK build ships as
+        // `drawable/ic_push_notification`. Android tints the small icon
+        // with `color` ONLY when the drawable is a white-on-transparent
+        // silhouette — a full-colour bitmap keeps its own palette and
+        // shows up grey. AndroidManifest also declares this as the
+        // default_notification_icon so the plugin picks it up when a
+        // message arrives without an explicit icon.
+        icon: 'ic_push_notification',
       };
       if (teamColor) {
         androidNotification.color = teamColor;

@@ -204,6 +204,11 @@ export async function registerForPush(): Promise<void> {
               channelId: PUSH_CHANNEL_ID,
               extra: notif?.data ?? {},
               iconColor: teamColor ?? undefined,
+              // The monochrome white silhouette the APK ships as
+              // drawable/ic_push_notification. Without this, Android
+              // falls back to the coloured launcher icon and the
+              // `iconColor` tint has nothing to paint.
+              smallIcon: 'ic_push_notification',
               schedule: { at: new Date(Date.now() + 50) },
             },
           ],
