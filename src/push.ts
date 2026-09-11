@@ -333,6 +333,15 @@ async function fcmSend(tokens: string[], message: PushMessage): Promise<FcmResul
         // default_notification_icon so the plugin picks it up when a
         // message arrives without an explicit icon.
         icon: 'ic_push_notification',
+        // Escalate to a heads-up notification so Samsung's Edge Lighting
+        // treats it as important enough to glow the screen edges.
+        // notification_priority is the per-message override; without it
+        // Samsung sometimes falls back to a "silent" render even when the
+        // channel importance is HIGH.
+        notificationPriority: 'PRIORITY_MAX',
+        visibility: 'PUBLIC',
+        defaultSound: true,
+        defaultVibrateTimings: true,
       };
       if (teamColor) {
         androidNotification.color = teamColor;
