@@ -311,14 +311,16 @@ async function fcmSend(tokens: string[], message: PushMessage): Promise<FcmResul
     }
     if (teamColor) console.log(`[push] using teamColor=${teamColor}`);
 
-    // Only stamp the colour into `data` when a data payload already exists
-    // — adding data to a notification-only message makes Capacitor treat it
-    // as a data message and swallow the system-tray notification when the
-    // app is backgrounded. The foreground handler falls back to
-    // readTeamColorFromDom() when teamColor isn't in the data payload.
-    if (teamColor && hasData) {
-      dataStrings.teamColor = teamColor;
-    }
+    // Always stamp teamColor + title/body/category into `data` — our native
+    // FMMessagingService (on the APK build) reads them from there to build
+    // a MessagingStyle notification that Samsung's One UI actually paints
+    // in colour. It's safe to send `data` alongside `notification` because
+    // the custom service overrides the plugin's default swallow-when-data
+    // behaviour by extending it and building its own tray notification.
+    if (teamColor) dataStrings.teamColor = teamColor;
+    dataStrings.pushTitle = message.title;
+    dataStrings.pushBody = message.body;
+    dataStrings.pushCategory = message.category;
     const hasAnyData = Object.keys(dataStrings).length > 0;
 
     for (let i = 0; i < tokens.length; i++) {
