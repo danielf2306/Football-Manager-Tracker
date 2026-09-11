@@ -226,6 +226,53 @@ jobs:
           EOF
           grep -c 'default_notification' "$MANIFEST" || true
 
+      - name: Install the MessagingStyle-colorised FCM service
+        run: |
+          # Copy the Java source into the Capacitor scaffold. The applicationId
+          # is fixed by capacitor.config.json above (com.footballmanagertracker.app),
+          # so the source package matches; if we ever change the app id we
+          # need to update this path AND the package declaration in the
+          # .java file together.
+          SRC_DIR=mobile/android/app/src/main/java/com/footballmanagertracker/app
+          mkdir -p "$SRC_DIR"
+          cp "$GITHUB_WORKSPACE/mobile-android/java/FMMessagingService.java" \
+             "$SRC_DIR/FMMessagingService.java"
+
+          # Register the service so FCM routes messages to it. Priority 10
+          # beats the plugin's default (0), so FCM picks ours; our onMessageReceived
+          # calls super.onMessageReceived to keep the plugin's JS event stream
+          # working for the in-app pop-up.
+          MANIFEST=mobile/android/app/src/main/AndroidManifest.xml
+          python3 <<'PY'
+          import re, sys
+          path = "mobile/android/app/src/main/AndroidManifest.xml"
+          with open(path, "r", encoding="utf-8") as f:
+              xml = f.read()
+          if "FMMessagingService" in xml:
+              print("FMMessagingService already registered; skipping")
+          else:
+              svc = (
+                  '        <service android:name=".FMMessagingService" android:exported="false">\n'
+                  '            <intent-filter android:priority="10">\n'
+                  '                <action android:name="com.google.firebase.MESSAGING_EVENT" />\n'
+                  '            </intent-filter>\n'
+                  '        </service>\n'
+              )
+              new_xml, n = re.subn(
+                  r'(<application\b[^>]*>)',
+                  r'\1\n' + svc,
+                  xml,
+                  count=1,
+              )
+              if n == 0:
+                  print("ERROR: <application> tag not found", file=sys.stderr)
+                  sys.exit(1)
+              with open(path, "w", encoding="utf-8") as f:
+                  f.write(new_xml)
+              print("registered FMMessagingService")
+          PY
+          grep -n 'FMMessagingService' "$MANIFEST" || true
+
       - name: Patch app version + name
         run: |
           cd mobile/android/app
