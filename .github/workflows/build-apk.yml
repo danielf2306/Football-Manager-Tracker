@@ -141,21 +141,22 @@ jobs:
             --splashBackgroundColor '#0a0a15' \
             --splashBackgroundColorDark '#0a0a15'
 
-      - name: Build the monochrome notification small icon
+      - name: Rasterise the football notification icon
         run: |
-          sudo apt-get install -qq -y imagemagick
-          SRC="$GITHUB_WORKSPACE/public/icon-512.png"
+          # librsvg2-bin gives us rsvg-convert, which handles SVG far more
+          # reliably than ImageMagick's optional SVG delegate.
+          sudo apt-get install -qq -y librsvg2-bin
+          SRC="$GITHUB_WORKSPACE/assets/push-icon.svg"
           RES=mobile/android/app/src/main/res
 
-          # Android's small-icon contract: pure white silhouette on a
-          # transparent background. Anything else — even a "tinted" bitmap
-          # — will just show up grey in the status bar, because Android
-          # bakes the alpha channel and paints it with the notification's
-          # `color`. So: extract the alpha of icon-512.png, threshold it
-          # to a hard mask, and paint the mask white.
+          # Android's small-icon contract: only the alpha channel matters —
+          # every non-transparent pixel is painted with the notification's
+          # `color`. Our SVG is a clean football (white strokes on
+          # transparent), so the rasterised PNGs are already in the right
+          # shape and the OS will tint them with the team hex.
           #
           # Sizes come straight from Google's icon-anatomy guidance:
-          #   mdpi (1x)  24
+          #   mdpi (1x)   24
           #   hdpi (1.5x) 36
           #   xhdpi (2x)  48
           #   xxhdpi (3x) 72
@@ -164,14 +165,8 @@ jobs:
             local DPI=$1
             local SIZE=$2
             mkdir -p "$RES/drawable-$DPI"
-            convert "$SRC" \
-              -alpha extract \
-              -threshold 30% \
-              -resize "${SIZE}x${SIZE}" \
-              -background none \
-              -channel A -evaluate multiply 1 +channel \
-              -fill white +opaque none \
-              "PNG32:$RES/drawable-$DPI/ic_push_notification.png"
+            rsvg-convert -w "$SIZE" -h "$SIZE" -f png "$SRC" \
+              -o "$RES/drawable-$DPI/ic_push_notification.png"
           }
           gen_icon mdpi 24
           gen_icon hdpi 36
@@ -180,10 +175,8 @@ jobs:
           gen_icon xxxhdpi 96
           # Base density fallback — some manufacturers look here before the
           # per-density folders.
-          cp "$RES/drawable-xxhdpi/ic_push_notification.png" "$RES/drawable/ic_push_notification.png" 2>/dev/null || {
-            mkdir -p "$RES/drawable"
-            cp "$RES/drawable-xxhdpi/ic_push_notification.png" "$RES/drawable/ic_push_notification.png"
-          }
+          mkdir -p "$RES/drawable"
+          cp "$RES/drawable-xxhdpi/ic_push_notification.png" "$RES/drawable/ic_push_notification.png"
           ls -l "$RES"/drawable*/ic_push_notification.png
 
       - name: Register the push icon in AndroidManifest
