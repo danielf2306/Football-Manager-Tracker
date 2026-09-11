@@ -141,6 +141,79 @@ jobs:
             --splashBackgroundColor '#0a0a15' \
             --splashBackgroundColorDark '#0a0a15'
 
+      - name: Build the monochrome notification small icon
+        run: |
+          sudo apt-get install -qq -y imagemagick
+          SRC="$GITHUB_WORKSPACE/public/icon-512.png"
+          RES=mobile/android/app/src/main/res
+
+          # Android's small-icon contract: pure white silhouette on a
+          # transparent background. Anything else — even a "tinted" bitmap
+          # — will just show up grey in the status bar, because Android
+          # bakes the alpha channel and paints it with the notification's
+          # `color`. So: extract the alpha of icon-512.png, threshold it
+          # to a hard mask, and paint the mask white.
+          #
+          # Sizes come straight from Google's icon-anatomy guidance:
+          #   mdpi (1x)  24
+          #   hdpi (1.5x) 36
+          #   xhdpi (2x)  48
+          #   xxhdpi (3x) 72
+          #   xxxhdpi (4x) 96
+          gen_icon() {
+            local DPI=$1
+            local SIZE=$2
+            mkdir -p "$RES/drawable-$DPI"
+            convert "$SRC" \
+              -alpha extract \
+              -threshold 30% \
+              -resize "${SIZE}x${SIZE}" \
+              -background none \
+              -channel A -evaluate multiply 1 +channel \
+              -fill white +opaque none \
+              "PNG32:$RES/drawable-$DPI/ic_push_notification.png"
+          }
+          gen_icon mdpi 24
+          gen_icon hdpi 36
+          gen_icon xhdpi 48
+          gen_icon xxhdpi 72
+          gen_icon xxxhdpi 96
+          # Base density fallback — some manufacturers look here before the
+          # per-density folders.
+          cp "$RES/drawable-xxhdpi/ic_push_notification.png" "$RES/drawable/ic_push_notification.png" 2>/dev/null || {
+            mkdir -p "$RES/drawable"
+            cp "$RES/drawable-xxhdpi/ic_push_notification.png" "$RES/drawable/ic_push_notification.png"
+          }
+          ls -l "$RES"/drawable*/ic_push_notification.png
+
+      - name: Register the push icon in AndroidManifest
+        run: |
+          MANIFEST=mobile/android/app/src/main/AndroidManifest.xml
+          # Insert two <meta-data> tags inside <application> if they're not
+          # already there:
+          #   1. default_notification_icon — FCM's system-tray fallback.
+          #   2. default_notification_color — Samsung's Edge Lighting will
+          #      grab this if no notification-specific color is set.
+          if ! grep -q 'default_notification_icon' "$MANIFEST"; then
+            sed -i '/<application/,/>/{ /<application/! { />$/i\
+        <meta-data android:name="com.google.firebase.messaging.default_notification_icon" android:resource="@drawable/ic_push_notification" />\
+        <meta-data android:name="com.google.firebase.messaging.default_notification_color" android:resource="@color/accent" />\
+        <meta-data android:name="com.google.firebase.messaging.default_notification_channel_id" android:value="fm-stats-default" />
+            } }' "$MANIFEST"
+          fi
+          # Provide the referenced colour resource. Actual per-notification
+          # tints come from the FCM payload; this is only the fallback that
+          # Samsung's Edge Lighting reads when a message has no colour.
+          RES=mobile/android/app/src/main/res
+          mkdir -p "$RES/values"
+          cat > "$RES/values/push_colors.xml" <<'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <resources>
+              <color name="accent">#2563EB</color>
+          </resources>
+          EOF
+          grep -c 'default_notification' "$MANIFEST" || true
+
       - name: Patch app version + name
         run: |
           cd mobile/android/app
