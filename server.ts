@@ -8880,13 +8880,14 @@ app.post('/api/push/test', async (req, res) => {
       // lights the Samsung edge in the club colour, same path a real
       // trigger would use.
       const tenureRow = (await db.get(
-        `SELECT tenures.team_color FROM saves
+        `SELECT tenures.team_color, tenures.team_name FROM saves
          JOIN tenures ON tenures.id = saves.current_tenure_id
          WHERE saves.is_archived = 0
          ORDER BY saves.id DESC
          LIMIT 1`,
-      )) as { team_color?: string } | undefined;
+      )) as { team_color?: string; team_name?: string } | undefined;
       const teamColor = tenureRow?.team_color ?? undefined;
+      console.log(`[push] test: tenure team=${tenureRow?.team_name ?? '(none)'} team_color=${JSON.stringify(teamColor)}`);
       const out = await sendPush(db, {
         eventKey: `test:${Date.now()}:${rand}`,
         category: 'match_analysis_ready',
@@ -8897,7 +8898,7 @@ app.post('/api/push/test', async (req, res) => {
         teamColor,
       });
       console.log('[push] test result:', out);
-      return out;
+      return { ...out, teamColor: teamColor ?? null, teamName: tenureRow?.team_name ?? null };
     } catch (e: any) {
       console.error('push test:', e);
       return { delivered: false, reason: e.message };
