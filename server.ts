@@ -5675,6 +5675,15 @@ app.put('/api/matches/:id', async (req, res) => {
       }
     });
 
+    // Fire hat-trick push if this edit added a 3rd goal to any player.
+    // Dedupe by event_key means a re-save can't spam.
+    try {
+      const { checkHattrickAndPush } = await import('./src/pushTriggers.js');
+      await checkHattrickAndPush(db, matchId as number);
+    } catch (err) {
+      console.warn('[push] hattrick trigger failed for edited match', matchId, err);
+    }
+
     // Auto-propagate opponent_manager and opponent_formation
     const propagatedMatches: { id: number; opponent: string; match_date: string | null; goals_for: number; goals_against: number; updated_fields: string[] }[] = [];
     if (opponent_manager || opponent_formation) {
@@ -7701,6 +7710,19 @@ app.post('/api/upload-stats', async (req, res) => {
           await db.run('INSERT INTO season_competitions (season_id, competition) VALUES (?, ?)', seasonId, comp);
         }
       } catch (e: any) { /* ignore duplicate */ }
+    }
+
+    // Fire hat-trick push notifications for every match that landed with
+    // 3+ non-own-goal goals to the same player. Best-effort — the eventKey
+    // dedupes so a repeat upload can't double-fire, and the trigger never
+    // throws back at us.
+    for (const im of insertedMatchData) {
+      try {
+        const { checkHattrickAndPush } = await import('./src/pushTriggers.js');
+        await checkHattrickAndPush(db, im.matchId as number);
+      } catch (err) {
+        console.warn('[push] hattrick trigger failed for match', im.matchId, err);
+      }
     }
 
     // Detect milestones for players in this upload
