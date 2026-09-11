@@ -98,12 +98,15 @@ export function PushCenterProvider({ children }: { children: React.ReactNode }) 
     return () => window.clearInterval(t);
   }, [refresh]);
 
-  // Auto-expire each pop after a beat.
+  // Auto-expire each pop individually based on when it was created.
   React.useEffect(() => {
     if (pops.length === 0) return;
-    const oldest = pops[0];
-    const t = window.setTimeout(() => dismissPop(oldest.id), POP_TTL_MS);
-    return () => window.clearTimeout(t);
+    const timers = pops.map((pop) => {
+      const elapsed = Date.now() - pop.id;
+      const remaining = Math.max(0, POP_TTL_MS - elapsed);
+      return window.setTimeout(() => dismissPop(pop.id), remaining);
+    });
+    return () => timers.forEach((t) => window.clearTimeout(t));
   }, [pops, dismissPop]);
 
   // Listen to the FCM foreground event and drive pop + refresh.

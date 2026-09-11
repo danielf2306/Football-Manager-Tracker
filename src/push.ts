@@ -218,17 +218,24 @@ async function recordSent(db: Db, m: PushMessage): Promise<void> {
 
 type FcmResult = { ok: boolean; reason?: string; invalidTokens: string[] };
 
+const PUSH_CHANNEL_ID = 'fm-stats-default';
+
 // Lazy singleton — firebase-admin only loads (and only initialises an App)
 // once, on the first send. `null` means "we tried and there's no credential
 // or it's malformed"; a real messaging instance means we're ready to send.
-let fcmMessaging: unknown | null | undefined = undefined;
+// A shared Promise prevents concurrent callers from double-initialising.
+let fcmInitPromise: Promise<unknown | null> | undefined = undefined;
 
 async function getFcmMessaging(): Promise<unknown | null> {
-  if (fcmMessaging !== undefined) return fcmMessaging as unknown | null;
+  if (!fcmInitPromise) {
+    fcmInitPromise = initFcm();
+  }
+  return fcmInitPromise;
+}
 
+async function initFcm(): Promise<unknown | null> {
   const raw = process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
   if (!raw || !raw.trim()) {
-    fcmMessaging = null;
     return null;
   }
 
@@ -237,7 +244,6 @@ async function getFcmMessaging(): Promise<unknown | null> {
     creds = JSON.parse(raw);
   } catch (err) {
     console.error('[push] FIREBASE_SERVICE_ACCOUNT_JSON is not valid JSON:', err);
-    fcmMessaging = null;
     return null;
   }
 
@@ -246,11 +252,9 @@ async function getFcmMessaging(): Promise<unknown | null> {
     const app = admin.apps.length
       ? admin.apps[0]!
       : admin.initializeApp({ credential: admin.credential.cert(creds as never) });
-    fcmMessaging = admin.messaging(app as never);
-    return fcmMessaging;
+    return admin.messaging(app as never);
   } catch (err) {
     console.error('[push] firebase-admin init failed:', err);
-    fcmMessaging = null;
     return null;
   }
 }
@@ -307,44 +311,39 @@ async function fcmSend(tokens: string[], message: PushMessage): Promise<FcmResul
     }
     if (teamColor) console.log(`[push] using teamColor=${teamColor}`);
 
-    // Stamp the colour + notification content into `data` so the client's
-    // foreground handler doesn't have to fall back to reading `--team` off
-    // the DOM (which is racy when the user is on the Saves grid, or when
-    // the incoming push is for a different save than the one on screen).
-    if (teamColor) {
+    // Only stamp the colour into `data` when a data payload already exists
+    // — adding data to a notification-only message makes Capacitor treat it
+    // as a data message and swallow the system-tray notification when the
+    // app is backgrounded. The foreground handler falls back to
+    // readTeamColorFromDom() when teamColor isn't in the data payload.
+    if (teamColor && hasData) {
       dataStrings.teamColor = teamColor;
-      dataStrings.pushTitle = message.title;
-      dataStrings.pushBody = message.body;
-      dataStrings.pushCategory = message.category;
     }
     const hasAnyData = Object.keys(dataStrings).length > 0;
 
     for (let i = 0; i < tokens.length; i++) {
       const token = tokens[i];
+      const androidNotification: Record<string, unknown> = {
+        channelId: PUSH_CHANNEL_ID,
+      };
+      if (teamColor) {
+        androidNotification.color = teamColor;
+        androidNotification.lightSettings = {
+          color: teamColor,
+          lightOnDurationMillis: 1000,
+          lightOffDurationMillis: 1000,
+        };
+      }
       const singleMessage: Record<string, unknown> = {
         token,
         notification: { title: message.title, body: message.body },
-      };
-      if (teamColor) {
-        singleMessage.android = {
+        android: {
           priority: 'high' as const,
-          notification: {
-            color: teamColor,
-            // Give Samsung's Edge Lighting an explicit signal, not just
-            // the default LED behaviour. The two duration values are the
-            // minimums FCM accepts.
-            lightSettings: {
-              color: teamColor,
-              lightOnDurationMillis: '1000',
-              lightOffDurationMillis: '1000',
-            },
-          },
-        };
-      }
+          notification: androidNotification,
+        },
+      };
       if (hasAnyData) {
         singleMessage.data = dataStrings;
-        const existing = (singleMessage.android as Record<string, unknown> | undefined) ?? {};
-        singleMessage.android = { ...existing, priority: 'high' as const };
       }
       try {
         // eslint-disable-next-line @typescript-eslint/no-explicit-any

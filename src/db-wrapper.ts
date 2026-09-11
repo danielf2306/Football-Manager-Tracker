@@ -86,15 +86,16 @@ function convertSqlForPg(sql: string): string {
 
 export function createSqliteDb(sqliteDb: any): Db {
   let txQueue: Promise<any> = Promise.resolve();
-  let inTx = false;
+  let txDepth = 0;
 
   // Serialize a unit of work: when a transaction is in flight, plain
   // read/write calls wait for it to finish so they can't interleave with
   // its BEGIN…COMMIT and accidentally join (or read dirty state from) it.
+  // txDepth is incremented synchronously in transaction() so that calls
+  // made in the same tick are guaranteed to see the guard.
   function serialize<T>(fn: () => T | Promise<T>): Promise<T> {
-    if (!inTx) return Promise.resolve().then(fn);
-    const p = txQueue.then(fn, fn);
-    return p;
+    if (txDepth === 0) return Promise.resolve().then(fn);
+    return txQueue.then(fn, fn);
   }
 
   const db: Db = {
@@ -120,8 +121,11 @@ export function createSqliteDb(sqliteDb: any): Db {
     },
 
     async transaction<T>(fn: (client: DbClient) => Promise<T>): Promise<T> {
+      // Increment synchronously so that any serialize() call in the same
+      // tick sees txDepth > 0 and chains onto txQueue instead of running
+      // immediately on the shared connection.
+      txDepth++;
       const run = async (): Promise<T> => {
-        inTx = true;
         sqliteDb.exec('BEGIN');
         // Direct client that bypasses serialize() — calls from WITHIN a
         // transaction must not chain on txQueue (which IS this transaction),
@@ -146,7 +150,7 @@ export function createSqliteDb(sqliteDb: any): Db {
           try { sqliteDb.exec('ROLLBACK'); } catch (_) { /* already rolled back */ }
           throw e;
         } finally {
-          inTx = false;
+          txDepth--;
         }
       };
       const p = txQueue.then(run, run);

@@ -192,8 +192,7 @@ export async function registerForPush(): Promise<void> {
         const title = notif?.title ?? notif?.data?.pushTitle ?? 'FM Stats Tracker';
         const body = notif?.body ?? notif?.data?.pushBody ?? '';
         if (!body && !notif?.title) return;
-        // Small positive int id under the 32-bit limit; wraps every ~27h.
-        const id = Math.floor(Date.now() / 1000) % 2_000_000_000;
+        const id = nextLocalNotifId();
         const teamColor = normaliseHex(notif?.data?.teamColor)
           ?? readTeamColorFromDom();
         void local.schedule({
@@ -245,6 +244,13 @@ export async function registerForPush(): Promise<void> {
  *  with `src/push.ts` so the server sends its push messages to the same
  *  channel this client registers. */
 export const PUSH_CHANNEL_ID = 'fm-stats-default';
+
+let _lastNotifId = 0;
+function nextLocalNotifId(): number {
+  const candidate = Math.floor(Date.now() / 1000) % 2_000_000_000;
+  _lastNotifId = candidate <= _lastNotifId ? _lastNotifId + 1 : candidate;
+  return _lastNotifId;
+}
 
 function normaliseHex(input: string | undefined | null): string | null {
   if (!input) return null;
