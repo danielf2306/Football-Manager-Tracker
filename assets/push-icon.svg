@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Small notification icon for FM Stats Tracker.
+
+  Android status-bar icons are rendered from ONLY the alpha channel of
+  the drawable — every non-transparent pixel gets painted with the
+  notification's `color`. So this artwork is white on transparent
+  everywhere; the "gaps" between panels of the football are literal
+  transparent holes that Android will paint through.
+
+  Sized at 96x96 so the highest-density rasterisation (xxxhdpi = 96px)
+  needs no upscaling. Kept a 6px margin from the edge so the ball
+  doesn't hug the status-bar clip.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" fill="none" stroke="white" stroke-linecap="round" stroke-linejoin="round">
+  <!-- Outer ring of the ball -->
+  <circle cx="48" cy="48" r="38" stroke-width="7"/>
+  <!-- Central pentagon -->
+  <polygon points="48,30 66,42 59,62 37,62 30,42" stroke-width="6"/>
+  <!-- Radial seams from each pentagon vertex out to the ring -->
+  <path d="M48 30 L48 10" stroke-width="6"/>
+  <path d="M66 42 L82 33" stroke-width="6"/>
+  <path d="M59 62 L70 78" stroke-width="6"/>
+  <path d="M37 62 L26 78" stroke-width="6"/>
+  <path d="M30 42 L14 33" stroke-width="6"/>
+</svg>
