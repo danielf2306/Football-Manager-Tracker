@@ -782,6 +782,8 @@ function PushSettingsPanel() {
         delaySec?: number;
         reason?: string;
         deviceCount?: number;
+        teamColor?: string | null;
+        teamName?: string | null;
       };
       if (j.scheduled) {
         setTestMessage(
@@ -792,7 +794,12 @@ function PushSettingsPanel() {
           message: `Push in ${j.delaySec}s — close the app!`,
         });
       } else if (j.delivered) {
-        setTestMessage(`Sent to ${j.deviceCount ?? 0} device(s). Check your notification tray.`);
+        // Include the colour we tried to send so it's obvious whether the
+        // grey tint is our fault (no colour) or Samsung ignoring it.
+        const colourNote = j.teamColor
+          ? `Colour: ${j.teamColor} (${j.teamName ?? 'active tenure'}).`
+          : 'No team colour on the active tenure — Android will use its default grey.';
+        setTestMessage(`Sent to ${j.deviceCount ?? 0} device(s). ${colourNote}`);
         showToast({ tone: 'success', message: 'Test push sent' });
       } else {
         setTestMessage(j.reason ? `Not sent: ${j.reason}` : 'Not sent.');
