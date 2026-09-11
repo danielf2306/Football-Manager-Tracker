@@ -273,19 +273,51 @@ jobs:
           fi
           grep -A2 firebase-messaging "$APP_GRADLE" || true
 
-          # Register the service so FCM routes messages to it. Priority 10
-          # beats the plugin's default (0), so FCM picks ours; our onMessageReceived
-          # calls super.onMessageReceived to keep the plugin's JS event stream
-          # working for the in-app pop-up.
+          # Register OUR service and REMOVE the Capacitor plugin's default
+          # from the merged manifest so FCM has exactly one MessagingService
+          # to route to — ours. The plugin's onMessageReceived still runs
+          # as super() inside ours (same class), so the JS pushNotificationReceived
+          # event stream keeps working for the in-app pop-up.
           MANIFEST=mobile/android/app/src/main/AndroidManifest.xml
           python3 <<'PY'
           import re, sys
           path = "mobile/android/app/src/main/AndroidManifest.xml"
           with open(path, "r", encoding="utf-8") as f:
               xml = f.read()
-          if "FMMessagingService" in xml:
-              print("FMMessagingService already registered; skipping")
-          else:
+
+          # 1. Make sure the tools namespace is declared on the root manifest
+          #    so tools:node="remove" is legal downstream.
+          if 'xmlns:tools=' not in xml:
+              xml = re.sub(
+                  r'(<manifest\b)',
+                  r'\1 xmlns:tools="http://schemas.android.com/tools"',
+                  xml,
+                  count=1,
+              )
+
+          # 2. Remove the plugin's MessagingService from the merged manifest.
+          #    This is idempotent — running the workflow again just re-adds
+          #    the same tools:node="remove" stub.
+          if "capacitorjs.plugins.pushnotifications.MessagingService" not in xml:
+              stub = (
+                  '        <service\n'
+                  '            android:name="com.capacitorjs.plugins.pushnotifications.MessagingService"\n'
+                  '            tools:node="remove" />\n'
+              )
+              xml, n = re.subn(
+                  r'(<application\b[^>]*>)',
+                  r'\1\n' + stub,
+                  xml,
+                  count=1,
+              )
+              if n == 0:
+                  print("ERROR: <application> tag not found", file=sys.stderr)
+                  sys.exit(1)
+              print("removed Capacitor plugin MessagingService via tools:node")
+
+          # 3. Register our own service. Priority 10 for good measure — the
+          #    plugin's stub above should make this the only one anyway.
+          if "FMMessagingService" not in xml:
               svc = (
                   '        <service android:name=".FMMessagingService" android:exported="false">\n'
                   '            <intent-filter android:priority="10">\n'
@@ -293,7 +325,7 @@ jobs:
                   '            </intent-filter>\n'
                   '        </service>\n'
               )
-              new_xml, n = re.subn(
+              xml, n = re.subn(
                   r'(<application\b[^>]*>)',
                   r'\1\n' + svc,
                   xml,
@@ -302,11 +334,12 @@ jobs:
               if n == 0:
                   print("ERROR: <application> tag not found", file=sys.stderr)
                   sys.exit(1)
-              with open(path, "w", encoding="utf-8") as f:
-                  f.write(new_xml)
               print("registered FMMessagingService")
+
+          with open(path, "w", encoding="utf-8") as f:
+              f.write(xml)
           PY
-          grep -n 'FMMessagingService' "$MANIFEST" || true
+          grep -n 'FMMessagingService\|tools:node' "$MANIFEST" || true
 
       - name: Patch app version + name
         run: |
