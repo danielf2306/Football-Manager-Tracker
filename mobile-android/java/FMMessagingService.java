@@ -74,8 +74,14 @@ public class FMMessagingService extends MessagingService {
                 .setImportant(true)
                 .build();
 
+        // Prefix the title with a green dot so we can visually confirm from
+        // the phone that OUR service ran (not the Capacitor plugin's
+        // default handler). If the tray still stays colourless but this
+        // prefix appears, setColorized is the problem, not routing.
+        String taggedTitle = "🟢 " + title;
+
         NotificationCompat.MessagingStyle style = new NotificationCompat.MessagingStyle(sender)
-                .setConversationTitle(title)
+                .setConversationTitle(taggedTitle)
                 .addMessage(body, System.currentTimeMillis(), sender);
 
         int iconRes = getResources().getIdentifier(
@@ -103,7 +109,7 @@ public class FMMessagingService extends MessagingService {
                 .setStyle(style)
                 .setCategory(NotificationCompat.CATEGORY_MESSAGE)
                 .setPriority(NotificationCompat.PRIORITY_MAX)
-                .setContentTitle(title)
+                .setContentTitle(taggedTitle)
                 .setContentText(body)
                 .setDefaults(NotificationCompat.DEFAULT_ALL)
                 .setAutoCancel(true);
