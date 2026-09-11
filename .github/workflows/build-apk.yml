@@ -141,11 +141,13 @@ jobs:
             --splashBackgroundColor '#0a0a15' \
             --splashBackgroundColorDark '#0a0a15'
 
-      - name: Rasterise the football notification icon
+      - name: Rasterise the shield notification icon
         run: |
-          # librsvg2-bin gives us rsvg-convert, which handles SVG far more
-          # reliably than ImageMagick's optional SVG delegate.
-          sudo apt-get install -qq -y librsvg2-bin
+          # librsvg2-bin gives us rsvg-convert (SVG rasteriser). fonts-dejavu
+          # provides the bold sans-serif we ask for in push-icon.svg — the
+          # runner has it already but pinning it here avoids a silent
+          # font-fallback that would shift the FM cutout.
+          sudo apt-get install -qq -y librsvg2-bin fonts-dejavu-core
           SRC="$GITHUB_WORKSPACE/assets/push-icon.svg"
           RES=mobile/android/app/src/main/res
 
