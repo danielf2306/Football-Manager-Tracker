@@ -189,21 +189,38 @@ jobs:
       - name: Register the push icon in AndroidManifest
         run: |
           MANIFEST=mobile/android/app/src/main/AndroidManifest.xml
-          # Insert two <meta-data> tags inside <application> if they're not
-          # already there:
-          #   1. default_notification_icon — FCM's system-tray fallback.
-          #   2. default_notification_color — Samsung's Edge Lighting will
-          #      grab this if no notification-specific color is set.
-          if ! grep -q 'default_notification_icon' "$MANIFEST"; then
-            sed -i '/<application/,/>/{ /<application/! { />$/i\
-        <meta-data android:name="com.google.firebase.messaging.default_notification_icon" android:resource="@drawable/ic_push_notification" />\
-        <meta-data android:name="com.google.firebase.messaging.default_notification_color" android:resource="@color/accent" />\
-        <meta-data android:name="com.google.firebase.messaging.default_notification_channel_id" android:value="fm-stats-default" />
-            } }' "$MANIFEST"
-          fi
-          # Provide the referenced colour resource. Actual per-notification
+          # Python patch — safer than sed for XML, avoids all the shell
+          # quoting hazards, and leaves the file readable after.
+          python3 <<'PY'
+          import re, sys
+          path = "mobile/android/app/src/main/AndroidManifest.xml"
+          with open(path, "r", encoding="utf-8") as f:
+              xml = f.read()
+          if "default_notification_icon" in xml:
+              print("meta-data already present; skipping")
+          else:
+              tags = (
+                  '        <meta-data android:name="com.google.firebase.messaging.default_notification_icon" android:resource="@drawable/ic_push_notification" />\n'
+                  '        <meta-data android:name="com.google.firebase.messaging.default_notification_color" android:resource="@color/accent" />\n'
+                  '        <meta-data android:name="com.google.firebase.messaging.default_notification_channel_id" android:value="fm-stats-default" />\n'
+              )
+              # Insert right after the <application ...> opening tag.
+              new_xml, n = re.subn(
+                  r'(<application\b[^>]*>)',
+                  r'\1\n' + tags,
+                  xml,
+                  count=1,
+              )
+              if n == 0:
+                  print("ERROR: <application> tag not found", file=sys.stderr)
+                  sys.exit(1)
+              with open(path, "w", encoding="utf-8") as f:
+                  f.write(new_xml)
+              print("inserted 3 meta-data tags")
+          PY
+          # Colour resource the manifest metadata references. Per-message
           # tints come from the FCM payload; this is only the fallback that
-          # Samsung's Edge Lighting reads when a message has no colour.
+          # Samsung's Edge Lighting reads when a payload has no colour set.
           RES=mobile/android/app/src/main/res
           mkdir -p "$RES/values"
           cat > "$RES/values/push_colors.xml" <<'EOF'
