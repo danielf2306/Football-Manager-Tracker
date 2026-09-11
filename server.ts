@@ -9878,17 +9878,19 @@ app.get('/api/teams/:teamName/clutch-players', async (req, res) => {
       .sort((a, b) => (b.goals + b.assists) - (a.goals + a.assists))
       .slice(0, 10);
 
-    // 4. Overall clutch score per player
+    // 4. Overall clutch score per player — built from the FULL maps so a
+    //    player who doesn't crack the top-10 in any single category can
+    //    still rank high on the combined clutch score.
     const clutchMap: Record<string, { name: string; lateGoals: number; winningGoals: number; bigGameGoals: number }> = {};
-    for (const p of lateGoals) {
+    for (const p of Object.values(lateGoalMap)) {
       if (!clutchMap[p.name]) clutchMap[p.name] = { name: p.name, lateGoals: 0, winningGoals: 0, bigGameGoals: 0 };
       clutchMap[p.name].lateGoals = p.goals;
     }
-    for (const p of winningGoals) {
+    for (const p of Object.values(winningGoalMap)) {
       if (!clutchMap[p.name]) clutchMap[p.name] = { name: p.name, lateGoals: 0, winningGoals: 0, bigGameGoals: 0 };
       clutchMap[p.name].winningGoals = p.goals;
     }
-    for (const p of bigGamePlayers) {
+    for (const p of Object.values(bigGameGoalMap)) {
       if (!clutchMap[p.name]) clutchMap[p.name] = { name: p.name, lateGoals: 0, winningGoals: 0, bigGameGoals: 0 };
       clutchMap[p.name].bigGameGoals = p.goals;
     }

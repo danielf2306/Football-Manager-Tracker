@@ -24,15 +24,20 @@ export function PushHistorySheet({ open, onClose }: Props) {
   );
 
   // If the tab the user last picked is empty but the other one has rows,
-  // start on the tab that has something to show. Only nudges on the very
-  // first open; the user's later tab picks stick.
+  // start on the tab that has something to show. Re-checks when data
+  // arrives so a sheet opened before the fetch resolves still switches.
+  const hasAutoSwitched = React.useRef(false);
   React.useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      hasAutoSwitched.current = false;
+      return;
+    }
+    if (hasAutoSwitched.current) return;
     if (tab === 'critical' && critical.length === 0 && regular.length > 0) {
       setTab('regular');
+      hasAutoSwitched.current = true;
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open]);
+  }, [open, tab, critical.length, regular.length]);
 
   const list = tab === 'critical' ? critical : regular;
 
