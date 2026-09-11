@@ -249,6 +249,103 @@ app.use('/api/upload-stats', uploadLimit);
 // before the gate so login/logout/status remain reachable when locked out.
 app.use('/api/auth', createAuthRouter());
 app.use('/api', authRequired);
+
+// ── Push notification image (public — FCM fetches it) ────────────────────
+// Google's FCM servers pull the URL in `notification.image` and cache it,
+// so this endpoint has to be reachable without APP_PASSWORD. It takes only
+// display parameters (colour + title + body) and holds no user data, so
+// exposing it is fine. The output is a small PNG with a solid team-colour
+// background, the club name across the top, and a short body underneath —
+// exactly what Samsung One UI shows large-and-centred inside a
+// notification, and the workaround for Samsung stripping the tint colour
+// off the small icon on One UI 7+.
+app.get('/push-image.png', async (req, res) => {
+  try {
+    const rawColor = String(req.query.color ?? '').trim();
+    const title = String(req.query.title ?? '').slice(0, 60);
+    const body = String(req.query.body ?? '').slice(0, 120);
+    const bg = /^#[0-9a-fA-F]{6}$/.test(rawColor) ? rawColor : '#2563EB';
+
+    // FCM's `image` field expects at least ~256px on the shorter side and
+    // renders in a 2:1 landscape box; 1024x512 covers every density
+    // without upscaling. Escape the text so a stray < or & from the API
+    // doesn't break the SVG.
+    const esc = (s: string) => s
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&apos;');
+
+    // Very rough font-metric-free wrapping — good enough for a
+    // notification banner and avoids pulling in a text-layout dep. The
+    // constant is chars-per-line at the given font size for the DejaVu
+    // Sans / Arial fallbacks. Long lines overflow gracefully — the SVG
+    // just clips at the viewBox edge.
+    const wrap = (text: string, maxCharsPerLine: number): string[] => {
+      const words = text.split(/\s+/).filter(Boolean);
+      const lines: string[] = [];
+      let current = '';
+      for (const w of words) {
+        if (!current) { current = w; continue; }
+        if ((current + ' ' + w).length > maxCharsPerLine) {
+          lines.push(current);
+          current = w;
+        } else {
+          current += ' ' + w;
+        }
+      }
+      if (current) lines.push(current);
+      return lines.slice(0, 3); // hard cap so the layout never blows past the bottom
+    };
+
+    const titleLines = wrap(title, 22).slice(0, 2);
+    const bodyLines = wrap(body, 38).slice(0, 2);
+    const titleTspans = titleLines
+      .map((line, i) => `<tspan x="60" ${i === 0 ? '' : 'dy="1.05em"'}>${esc(line)}</tspan>`)
+      .join('');
+    const bodyTspans = bodyLines
+      .map((line, i) => `<tspan x="60" ${i === 0 ? '' : 'dy="1.15em"'}>${esc(line)}</tspan>`)
+      .join('');
+    // Push everything down when the title wraps to two lines so the body
+    // still clears the bottom footer.
+    const bodyStartY = titleLines.length > 1 ? 380 : 340;
+
+    const svg = `<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 512">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="${bg}" stop-opacity="1"/>
+      <stop offset="100%" stop-color="${bg}" stop-opacity="0.72"/>
+    </linearGradient>
+  </defs>
+  <rect width="1024" height="512" fill="url(#g)"/>
+  <g fill="white" opacity="0.14">
+    <circle cx="920" cy="80" r="48"/>
+    <circle cx="60" cy="440" r="84"/>
+    <circle cx="880" cy="440" r="32"/>
+  </g>
+  <text y="200" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif"
+        font-weight="900" font-size="64" fill="white" letter-spacing="-1">${titleTspans}</text>
+  <text y="${bodyStartY}" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif"
+        font-weight="500" font-size="34" fill="white" fill-opacity="0.92">${bodyTspans}</text>
+  <text x="60" y="470" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif"
+        font-weight="700" font-size="24" fill="white" fill-opacity="0.72"
+        letter-spacing="4">FM STATS TRACKER</text>
+</svg>`;
+
+    const { Resvg } = await import('@resvg/resvg-js');
+    const png = new Resvg(svg, {
+      background: bg,
+      fitTo: { mode: 'width', value: 1024 },
+      font: { loadSystemFonts: true },
+    }).render().asPng();
+
+    res.setHeader('Content-Type', 'image/png');
+    res.setHeader('Cache-Control', 'public, max-age=60');
+    res.send(png);
+  } catch (e: any) {
+    console.error('push-image render:', e);
+    res.status(500).send('image render failed');
+  }
+});
 startupLog(`[auth] gate ${isAuthEnabled() ? 'ENABLED (APP_PASSWORD set)' : 'disabled (no APP_PASSWORD)'}`);
 
 const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY || '' });

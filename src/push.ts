@@ -351,9 +351,39 @@ async function fcmSend(tokens: string[], message: PushMessage): Promise<FcmResul
           lightOffDurationMillis: 1000,
         };
       }
+      // Build a public URL that renders a team-colour PNG for the banner
+      // image. Samsung's One UI 7+ strips the accent tint from the small
+      // icon, but shows `notification.image` in FULL colour dead-centre of
+      // the notification card — the workaround we need for the message to
+      // read as "your club" at a glance. Skip the image when we don't
+      // have a colour (falls back to icon-only rendering).
+      let imageUrl: string | undefined;
+      if (teamColor) {
+        // Cascade of fallbacks so this works on Render, Cloud Run and
+        // AI Studio without extra config: explicit APP_URL wins, then
+        // RENDER_EXTERNAL_URL (Render injects it), then the known
+        // Render domain for this project.
+        const publicBase = (
+          process.env.APP_URL
+          || process.env.RENDER_EXTERNAL_URL
+          || 'https://football-manager-tracker.onrender.com'
+        ).replace(/\/+$/, '');
+        const qs = new URLSearchParams({
+          color: teamColor,
+          title: message.title,
+          body: message.body,
+        }).toString();
+        imageUrl = `${publicBase}/push-image.png?${qs}`;
+      }
+      if (imageUrl) {
+        androidNotification.imageUrl = imageUrl;
+      }
+
       const singleMessage: Record<string, unknown> = {
         token,
-        notification: { title: message.title, body: message.body },
+        notification: imageUrl
+          ? { title: message.title, body: message.body, imageUrl }
+          : { title: message.title, body: message.body },
         android: {
           priority: 'high' as const,
           notification: androidNotification,
