@@ -95,6 +95,19 @@ public class FMMessagingService extends MessagingService {
             for (java.util.Map.Entry<String, String> entry : remoteMessage.getData().entrySet()) {
                 launchIntent.putExtra(entry.getKey(), entry.getValue());
             }
+            // The Capacitor push-notifications plugin only recognises a
+            // launch intent as a "push tap" when it carries the standard
+            // FCM message-id extra (or `from`). Without them the plugin
+            // treats it as a plain app launch and never fires
+            // pushNotificationActionPerformed. Copy both so the tap
+            // handler in pushClient.ts fires reliably.
+            if (remoteMessage.getMessageId() != null) {
+                launchIntent.putExtra("google.message_id", remoteMessage.getMessageId());
+            }
+            if (remoteMessage.getFrom() != null) {
+                launchIntent.putExtra("from", remoteMessage.getFrom());
+            }
+            launchIntent.putExtra("google.sent_time", remoteMessage.getSentTime());
             // A per-notification request code keeps the intent unique so
             // FLAG_UPDATE_CURRENT actually refreshes extras when two
             // pushes fire in quick succession.
