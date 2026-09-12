@@ -1459,3 +1459,174 @@ export async function checkRivalDerbyAndPush(db: Db, matchIds: number[]): Promis
     console.error('[pushTriggers] checkRivalDerbyAndPush failed:', err);
   }
 }
+
+interface LeagueTableEntry {
+  position: number;
+  team_name: string;
+  info_marker: string | null;
+}
+
+interface SeasonContext {
+  team_name: string | null;
+  team_color: string | null;
+  save_id: number | null;
+}
+
+/** Fires rival_milestone pushes when the newly-uploaded league table
+ *  shows a rival's position crossing ours, or when the rival wins the
+ *  league / gets relegated. Compares the fresh snapshot against the
+ *  most recent PRIOR snapshot in the same season, so the "we've just
+ *  overtaken them" moment is detected the moment it lands.
+ *
+ *  Event keys are per-(snapshot, rival, kind) so re-uploading the same
+ *  snapshot can't spam, but a genuinely new snapshot with the same
+ *  crossing (rare — the position would have to yo-yo) is treated as a
+ *  fresh event. */
+export async function checkRivalTableCrossingAndPush(
+  db: Db,
+  seasonId: number,
+  snapshotId: number,
+): Promise<void> {
+  try {
+    const season = (await db.get(
+      `SELECT s.team_name, t.team_color, t.save_id
+       FROM seasons s
+       LEFT JOIN tenures t ON t.id = s.tenure_id
+       WHERE s.id = ?`,
+      seasonId,
+    )) as SeasonContext | undefined;
+    if (!season || season.save_id == null || !season.team_name) return;
+
+    const rivals = (await db.all(
+      `SELECT id, save_id, club_name, manager_name FROM save_rivals
+       WHERE save_id = ? AND club_name IS NOT NULL`,
+      season.save_id,
+    )) as RivalRow[];
+    if (rivals.length === 0) return;
+
+    const currentEntries = (await db.all(
+      `SELECT position, team_name, info_marker
+       FROM league_table_entries
+       WHERE snapshot_id = ?`,
+      snapshotId,
+    )) as LeagueTableEntry[];
+    if (currentEntries.length === 0) return;
+
+    const priorSnapshot = (await db.get(
+      `SELECT id FROM league_table_snapshots
+       WHERE season_id = ? AND id != ?
+         AND uploaded_at <= (SELECT uploaded_at FROM league_table_snapshots WHERE id = ?)
+       ORDER BY uploaded_at DESC, id DESC
+       LIMIT 1`,
+      seasonId, snapshotId, snapshotId,
+    )) as { id: number } | undefined;
+    const priorEntries = priorSnapshot
+      ? (await db.all(
+        `SELECT position, team_name, info_marker
+         FROM league_table_entries
+         WHERE snapshot_id = ?`,
+        priorSnapshot.id,
+      )) as LeagueTableEntry[]
+      : [];
+
+    const norm = (s: string | null | undefined) => (s ?? '').trim().toLowerCase();
+    const findEntry = (entries: LeagueTableEntry[], name: string) =>
+      entries.find((e) => norm(e.team_name) === norm(name));
+
+    const usNow = findEntry(currentEntries, season.team_name);
+    const usPrior = findEntry(priorEntries, season.team_name);
+    const totalTeams = currentEntries.length;
+    const teamColor = season.team_color ?? undefined;
+
+    for (const rival of rivals) {
+      if (!rival.club_name) continue;
+      const rivalNow = findEntry(currentEntries, rival.club_name);
+      if (!rivalNow) continue;
+      const rivalPrior = findEntry(priorEntries, rival.club_name);
+
+      // Champion / relegation events — one-shot per snapshot per rival.
+      const nowMarker = String(rivalNow.info_marker ?? '').toUpperCase();
+      const priorMarker = String(rivalPrior?.info_marker ?? '').toUpperCase();
+      if (nowMarker === 'C' && priorMarker !== 'C') {
+        await sendPush(db, {
+          eventKey: `rival_league_won:snapshot:${snapshotId}:rival:${rival.id}`,
+          category: 'rival_milestone',
+          title: `🏆 ${rival.club_name} — champions`,
+          body: `Your rival lifted the league. Sting.`,
+          data: {
+            saveId: String(season.save_id),
+            seasonId: String(seasonId),
+            snapshotId: String(snapshotId),
+            rivalId: String(rival.id),
+            rivalClub: rival.club_name,
+          },
+          teamColor,
+        });
+      }
+      if (nowMarker === 'R' && priorMarker !== 'R') {
+        await sendPush(db, {
+          eventKey: `rival_relegated:snapshot:${snapshotId}:rival:${rival.id}`,
+          category: 'rival_milestone',
+          title: `📉 ${rival.club_name} — going down`,
+          body: `Your rival's dropping out of the league. Enjoy this one.`,
+          data: {
+            saveId: String(season.save_id),
+            seasonId: String(seasonId),
+            snapshotId: String(snapshotId),
+            rivalId: String(rival.id),
+            rivalClub: rival.club_name,
+          },
+          teamColor,
+        });
+      }
+
+      // Position crossings — needs both us and the rival in both
+      // snapshots. Position numbers are 1-based, lower = better.
+      if (!usNow || !usPrior || !rivalPrior) continue;
+      const usNowP = Number(usNow.position);
+      const usPriorP = Number(usPrior.position);
+      const rivalNowP = Number(rivalNow.position);
+      const rivalPriorP = Number(rivalPrior.position);
+      if (![usNowP, usPriorP, rivalNowP, rivalPriorP].every((n) => Number.isFinite(n) && n > 0)) continue;
+
+      const weWereBelow = usPriorP > rivalPriorP;
+      const weAreAbove = usNowP < rivalNowP;
+      const weWereAbove = usPriorP < rivalPriorP;
+      const weAreBelow = usNowP > rivalNowP;
+
+      if (weWereBelow && weAreAbove) {
+        await sendPush(db, {
+          eventKey: `rival_overtaken:snapshot:${snapshotId}:rival:${rival.id}`,
+          category: 'rival_milestone',
+          title: `📈 Overtook ${rival.club_name}`,
+          body: `You've climbed above your rival — now ${ordinal(usNowP)}, they're ${ordinal(rivalNowP)}${totalTeams ? ` of ${totalTeams}` : ''}.`,
+          data: {
+            saveId: String(season.save_id),
+            seasonId: String(seasonId),
+            snapshotId: String(snapshotId),
+            rivalId: String(rival.id),
+            rivalClub: rival.club_name,
+          },
+          teamColor,
+        });
+      } else if (weWereAbove && weAreBelow) {
+        await sendPush(db, {
+          eventKey: `rival_overtook_us:snapshot:${snapshotId}:rival:${rival.id}`,
+          category: 'rival_milestone',
+          title: `📉 ${rival.club_name} above you`,
+          body: `${rival.club_name} climbed past you — now ${ordinal(rivalNowP)}, you're ${ordinal(usNowP)}${totalTeams ? ` of ${totalTeams}` : ''}.`,
+          data: {
+            saveId: String(season.save_id),
+            seasonId: String(seasonId),
+            snapshotId: String(snapshotId),
+            rivalId: String(rival.id),
+            rivalClub: rival.club_name,
+          },
+          teamColor,
+        });
+      }
+    }
+  } catch (err) {
+    console.error('[pushTriggers] checkRivalTableCrossingAndPush failed:', err);
+  }
+}
