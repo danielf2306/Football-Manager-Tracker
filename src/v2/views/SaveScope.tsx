@@ -431,8 +431,10 @@ export function SaveScope({
   //   1. playerName → open the player profile sheet.
   //   2. matchId → Matches tab, activate the season (if known), open
   //      the match detail sheet.
-  //   3. seasonId only → Matches tab focused on that season.
-  //   4. tab hint → switch tabs.
+  //   3. seasonId (+ tab hint) → activate that season, land on the
+  //      hinted tab (Records for streaks / trophies / club records,
+  //      Stats for club-goal milestones, Matches otherwise).
+  //   4. tab hint only → switch tabs.
   React.useEffect(() => {
     if (!initialPushNav) return;
     const { matchId, seasonId, playerName, tab: tabHint } = initialPushNav;
@@ -445,7 +447,7 @@ export function SaveScope({
       setSelectedMatchId(matchId);
     } else if (seasonId && seasonId > 0) {
       if (seasonId !== activeSeasonId) setActiveSeasonId(seasonId);
-      setTab('matches');
+      setTab(tabHint ?? 'matches');
     } else if (tabHint) {
       setTab(tabHint);
     }

@@ -195,6 +195,25 @@ export default function AppV2() {
       // user is already on and do nothing visible).
       if (!hasMatch && !hasPlayer && !hasSeason && !hasExplicitSave) return;
 
+      // Category-aware tab hint for season-scoped pushes that don't
+      // point at a single match or player. Streaks + trophies + club
+      // records belong on Records; club-goal milestones on Stats;
+      // everything else on Matches. The native tray tap stamps the
+      // category as `pushCategory` in FCM data (see src/push.ts
+      // fcmSend), and the in-app row tap in PushHistorySheet mirrors
+      // that key.
+      const category = typeof data.pushCategory === 'string' ? data.pushCategory : '';
+      const RECORDS_CATEGORIES = new Set([
+        'win_streak', 'losing_streak', 'team_clean_sheet_streak', 'unbeaten_run',
+        'club_record', 'trophy_won', 'trophy_double_treble',
+      ]);
+      const STATS_CATEGORIES = new Set(['club_goals_milestone']);
+      const seasonTab: 'records' | 'stats' | 'matches' = RECORDS_CATEGORIES.has(category)
+        ? 'records'
+        : STATS_CATEGORIES.has(category)
+          ? 'stats'
+          : 'matches';
+
       // Activate the save + drop into the scope so SaveScope mounts.
       setActiveSaveId(saveId);
       setEntered(true);
@@ -207,10 +226,11 @@ export default function AppV2() {
         seasonId: hasSeason ? seasonId : undefined,
         playerName: hasPlayer ? playerName : undefined,
         // Fall back to a sensible tab when there's no match/player
-        // target: seasonId lands on Matches (streaks, unbeaten runs, and
-        // clean-sheet runs live there), save-only lands on Home.
+        // target: season-scoped pushes go to their category's home
+        // (Records for streaks & trophies, Stats for club-goal
+        // milestones, Matches otherwise). Save-only pushes land on Home.
         tab: !hasMatch && !hasPlayer
-          ? (hasSeason ? 'matches' : 'home')
+          ? (hasSeason ? seasonTab : 'home')
           : undefined,
       });
     };
