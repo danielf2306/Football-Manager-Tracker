@@ -28,7 +28,11 @@ export interface PushHistoryItem {
   teamColor: string | null;
   severity: PushSeverity;
   seenAt: string | null;
+  resolvedAt: string | null;
   sentAt: string;
+  /** Sticky rows (missing_opponent_formation) stay in the bell until the
+   *  underlying data is fixed — they ignore the "mark all seen" sweep. */
+  sticky: boolean;
 }
 
 interface PushHistoryResponse {
@@ -80,8 +84,14 @@ export function PushCenterProvider({ children }: { children: React.ReactNode }) 
   }, []);
 
   const markAllSeen = React.useCallback(async () => {
-    setUnread(0);
-    setItems((prev) => prev.map((it) => (it.seenAt ? it : { ...it, seenAt: new Date().toISOString() })));
+    // Optimistically flip every non-sticky row to seen; sticky rows keep
+    // their state (they'll only clear when the underlying data is fixed).
+    setItems((prev) => {
+      const next = prev.map((it) => (it.seenAt || it.sticky ? it : { ...it, seenAt: new Date().toISOString() }));
+      const remaining = next.filter((i) => (i.sticky ? !i.resolvedAt : !i.seenAt)).length;
+      setUnread(remaining);
+      return next;
+    });
     try {
       await fetch('/api/push/history/mark-seen', { method: 'POST' });
     } catch { /* the next refresh will retry the marker */ }

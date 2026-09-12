@@ -265,11 +265,16 @@ app.post('/push-tick-stale-reminders', async (req, res) => {
       ?? (typeof req.query.token === 'string' ? req.query.token : ''),
     );
     if (provided !== expected) return res.status(401).json({ error: 'unauthorised' });
-    const { checkStaleDataAndPush, checkSaveAnniversariesAndPush } = await import('./src/pushTriggers.js');
+    const {
+      checkStaleDataAndPush,
+      checkSaveAnniversariesAndPush,
+      sweepResolvedFormationPushes,
+    } = await import('./src/pushTriggers.js');
     const stale = await checkStaleDataAndPush(db);
     const anniv = await checkSaveAnniversariesAndPush(db);
-    console.log('[push] daily-tick result: stale=', stale, ' anniversaries=', anniv);
-    res.json({ ok: true, stale, anniversaries: anniv });
+    const resolvedFormation = await sweepResolvedFormationPushes(db);
+    console.log('[push] daily-tick result: stale=', stale, ' anniversaries=', anniv, ' resolvedFormation=', resolvedFormation);
+    res.json({ ok: true, stale, anniversaries: anniv, resolvedFormation });
   } catch (e: any) {
     console.error('[push] stale-tick failed:', e);
     res.status(500).json({ error: e.message });
@@ -5720,6 +5725,20 @@ app.put('/api/matches/:id', async (req, res) => {
     } catch (err) {
       console.warn('[push] hattrick trigger failed for edited match', matchId, err);
     }
+    // Auto-resolve the missing-opponent-formation sticky push if the edit
+    // finally filled the formation in. Otherwise (formation still missing
+    // or newly cleared) fire the sticky trigger — sendPush dedupes on
+    // event_key so we won't double-notify.
+    try {
+      const p = await import('./src/pushTriggers.js');
+      if (opponent_formation && String(opponent_formation).trim().length > 0) {
+        await p.resolveOpponentFormationPush(db, matchId as number);
+      } else {
+        await p.checkMissingOpponentFormationAndPush(db, [matchId as number]);
+      }
+    } catch (err) {
+      console.warn('[push] opponent-formation resolve/fire failed for match', matchId, err);
+    }
 
     // Auto-propagate opponent_manager and opponent_formation
     const propagatedMatches: { id: number; opponent: string; match_date: string | null; goals_for: number; goals_against: number; updated_fields: string[] }[] = [];
@@ -7894,8 +7913,9 @@ app.post('/api/upload-stats', async (req, res) => {
     }
 
     // Extra streak / match triggers — clean sheets, unbeaten, goal fests,
-    // scoring streaks, club goal milestones, and youth debuts. All best-
-    // effort, all dedupe per their own event keys.
+    // scoring streaks, club goal milestones, youth debuts, and the sticky
+    // "missing opponent formation" nudge. All best-effort, all dedupe per
+    // their own event keys.
     try {
       const p = await import('./src/pushTriggers.js');
       const freshMatchIds = insertedMatchData.map((m: any) => m.matchId as number);
@@ -7904,6 +7924,7 @@ app.post('/api/upload-stats', async (req, res) => {
       await p.checkClubGoalsMilestoneAndPush(db, seasonId);
       await p.checkPlayerScoringStreakAndPush(db, seasonId, freshMatchIds);
       await p.checkYouthPromotionAndPush(db, seasonId, freshMatchIds);
+      await p.checkMissingOpponentFormationAndPush(db, freshMatchIds);
       for (const mid of freshMatchIds) {
         await p.checkGoalFestMatchAndPush(db, mid);
       }
@@ -9179,7 +9200,7 @@ app.get('/api/push/history', async (req, res) => {
   const limit = Math.max(1, Math.min(200, Number(req.query.limit ?? 100)));
   try {
     const rows = await db.all(
-      `SELECT id, event_key, category, title, body, data_json, team_color, severity, seen_at, sent_at
+      `SELECT id, event_key, category, title, body, data_json, team_color, severity, seen_at, resolved_at, sent_at
        FROM push_events
        ORDER BY id DESC
        LIMIT ?`,
@@ -9188,8 +9209,9 @@ app.get('/api/push/history', async (req, res) => {
       id: number; event_key: string; category: string;
       title: string; body: string; data_json: string | null;
       team_color: string | null; severity: string | null;
-      seen_at: string | null; sent_at: string;
+      seen_at: string | null; resolved_at: string | null; sent_at: string;
     }>;
+    const { isStickyCategory } = await import('./src/push.js');
     const items = rows.map((r) => ({
       id: r.id,
       eventKey: r.event_key,
@@ -9200,9 +9222,14 @@ app.get('/api/push/history', async (req, res) => {
       teamColor: r.team_color,
       severity: (r.severity as 'critical' | 'regular' | null) ?? 'regular',
       seenAt: r.seen_at,
+      resolvedAt: r.resolved_at,
       sentAt: r.sent_at,
+      sticky: isStickyCategory(r.category as never),
     }));
-    const unread = items.filter((i) => !i.seenAt).length;
+    // Unread pill: a normal row clears once `seen_at` is set; a sticky
+    // row (missing_opponent_formation) stays counted until the underlying
+    // data is fixed, regardless of whether the user has opened the bell.
+    const unread = items.filter((i) => i.sticky ? !i.resolvedAt : !i.seenAt).length;
     res.json({ items, unread });
   } catch (e: any) {
     console.error('push history:', e);
@@ -9211,10 +9238,17 @@ app.get('/api/push/history', async (req, res) => {
 });
 
 // Mark every unread event as seen. The bell's unread pill clears the
-// moment the user opens the history sheet.
+// moment the user opens the history sheet — EXCEPT for sticky categories
+// (missing_opponent_formation), which stay unread until resolved by
+// fixing the underlying data.
 app.post('/api/push/history/mark-seen', async (_req, res) => {
   try {
-    await db.run('UPDATE push_events SET seen_at = CURRENT_TIMESTAMP WHERE seen_at IS NULL');
+    await db.run(
+      `UPDATE push_events
+       SET seen_at = CURRENT_TIMESTAMP
+       WHERE seen_at IS NULL
+         AND category != 'missing_opponent_formation'`,
+    );
     res.json({ ok: true });
   } catch (e: any) {
     console.error('push history mark-seen:', e);

@@ -179,6 +179,13 @@ export const PUSH_CATEGORIES = [
     defaultEnabled: true,
     severity: 'critical',
   },
+  {
+    key: 'missing_opponent_formation',
+    label: 'Missing opponent formation',
+    description: 'A match landed without the opponent formation set. Stays in the bell until you fill it in.',
+    defaultEnabled: true,
+    severity: 'critical',
+  },
 ] as const;
 
 export type PushCategoryKey = (typeof PUSH_CATEGORIES)[number]['key'];
@@ -187,6 +194,15 @@ export type PushSeverity = 'critical' | 'regular';
 export function severityFor(category: PushCategoryKey): PushSeverity {
   const meta = PUSH_CATEGORIES.find((c) => c.key === category);
   return (meta?.severity ?? 'regular') as PushSeverity;
+}
+
+/** "Sticky" categories keep showing in the bell as unread until the
+ *  underlying data is fixed — the mark-all-seen endpoint deliberately
+ *  won't clear them, and a caller-driven resolveXxxPush stamps
+ *  push_events.resolved_at when the data problem goes away. Only actionable
+ *  categories should live here — a hat-trick can't be "fixed", so it isn't. */
+export function isStickyCategory(category: PushCategoryKey): boolean {
+  return category === 'missing_opponent_formation';
 }
 
 export type PushMessage = {

@@ -71,24 +71,33 @@ export async function checkHattrickAndPush(db: Db, matchId: number): Promise<voi
     const teamColor = match.team_color ?? undefined;
 
     for (const row of rows) {
-      const isFour = row.goals === 4;
-      const isFivePlus = row.goals >= 5;
+      // Postgres returns COUNT(*) as a bigint the pg driver serialises to
+      // a string — `row.goals === 4` was silently failing and every
+      // four-goal haul was falling back to the "hat-trick" label.
+      const goals = Number(row.goals);
+      const isFour = goals === 4;
+      const isFivePlus = goals >= 5;
       const label = isFivePlus
-        ? `${row.goals} goals`
+        ? `${goals} goals`
         : isFour
           ? 'four goals'
           : 'a hat-trick';
       const emoji = isFivePlus ? '🌟' : isFour ? '🎯' : '🎩';
 
       await sendPush(db, {
-        eventKey: `hattrick:match:${matchId}:player:${row.player_id}`,
+        // Encode the goal count too — a match that first uploads with 3
+        // goals and later edits up to 4 gets a fresh "four goals!" push
+        // instead of leaving the tray stuck on the outdated "hat-trick"
+        // label. Slight spam risk on edit-thrash, dedupe still stops
+        // re-uploads at the same count from double-firing.
+        eventKey: `hattrick:match:${matchId}:player:${row.player_id}:goals:${goals}`,
         category: 'hattrick',
         title: `${emoji} ${row.player_name} — ${label}!`,
-        body: `${row.goals} goals against ${opponent}${match.competition ? ` (${match.competition})` : ''}.`,
+        body: `${goals} goals against ${opponent}${match.competition ? ` (${match.competition})` : ''}.`,
         data: {
           matchId: String(matchId),
           playerId: String(row.player_id),
-          goals: String(row.goals),
+          goals: String(goals),
         },
         teamColor,
       });
@@ -1193,4 +1202,121 @@ export async function checkSaveAnniversariesAndPush(db: Db): Promise<{ checked: 
     console.error('[pushTriggers] checkSaveAnniversariesAndPush failed:', err);
   }
   return { checked, fired };
+}
+
+/* ────────────────────────────────────────────────────────────────────────── */
+/* missing_opponent_formation — sticky until fixed                            */
+/* ────────────────────────────────────────────────────────────────────────── */
+
+interface MissingFormationRow {
+  id: number;
+  opponent: string | null;
+  competition: string | null;
+  match_date: string | null;
+  goals_for: number | null;
+  goals_against: number | null;
+  team_name: string | null;
+  team_color: string | null;
+}
+
+/** For every match in a list, fire ONE critical push per match whose
+ *  opponent_formation is empty or NULL. Dedupe by match id so a re-upload
+ *  won't re-fire, and the eventKey is what checkMatchFormationResolved
+ *  clears when the user finally fills the formation in. */
+export async function checkMissingOpponentFormationAndPush(
+  db: Db,
+  matchIds: number[],
+): Promise<void> {
+  try {
+    if (matchIds.length === 0) return;
+    const ph = matchIds.map(() => '?').join(',');
+    const rows = (await db.all(
+      `SELECT m.id, m.opponent, m.competition, m.match_date,
+              m.goals_for, m.goals_against,
+              s.team_name, t.team_color
+       FROM matches m
+       JOIN seasons s ON s.id = m.season_id
+       LEFT JOIN tenures t ON t.id = s.tenure_id
+       WHERE m.id IN (${ph})
+         AND (m.opponent_formation IS NULL OR TRIM(m.opponent_formation) = '')`,
+      ...matchIds,
+    )) as MissingFormationRow[];
+
+    for (const m of rows) {
+      const scoreline = `${m.goals_for ?? 0}-${m.goals_against ?? 0}`;
+      const dateBit = m.match_date ? ` (${m.match_date})` : '';
+      await sendPush(db, {
+        eventKey: `missing_opponent_formation:match:${m.id}`,
+        category: 'missing_opponent_formation',
+        title: `⚠️ Missing opponent formation`,
+        body: `${scoreline} v ${m.opponent ?? 'the opposition'}${m.competition ? ` (${m.competition})` : ''}${dateBit} — add the formation to clear this.`,
+        data: {
+          matchId: String(m.id),
+          opponent: m.opponent ?? '',
+          competition: m.competition ?? '',
+        },
+        teamColor: m.team_color ?? undefined,
+      });
+    }
+  } catch (err) {
+    console.error('[pushTriggers] checkMissingOpponentFormationAndPush failed:', err);
+  }
+}
+
+/** Called from the match-edit / auto-propagate path once a match ends up
+ *  with a non-empty opponent_formation. Marks the corresponding sticky
+ *  push_events row resolved so the bell's unread pill drops it. Safe to
+ *  call on every match write — a no-op when there's no matching row. */
+export async function resolveOpponentFormationPush(db: Db, matchId: number): Promise<void> {
+  try {
+    await db.run(
+      `UPDATE push_events
+       SET resolved_at = CURRENT_TIMESTAMP
+       WHERE event_key = ? AND resolved_at IS NULL`,
+      `missing_opponent_formation:match:${matchId}`,
+    );
+  } catch (err) {
+    console.error('[pushTriggers] resolveOpponentFormationPush failed:', err);
+  }
+}
+
+/** Cheap sweep for the daily cron — resolves every sticky
+ *  missing_opponent_formation push whose underlying match now HAS a
+ *  formation (probably filled by the auto-propagate path). Cheap because
+ *  we only touch rows where resolved_at IS NULL. */
+export async function sweepResolvedFormationPushes(db: Db): Promise<{ resolved: number }> {
+  try {
+    if (db.isPg) {
+      const res = await db.run(
+        `UPDATE push_events
+         SET resolved_at = CURRENT_TIMESTAMP
+         WHERE category = 'missing_opponent_formation'
+           AND resolved_at IS NULL
+           AND EXISTS (
+             SELECT 1 FROM matches m
+             WHERE m.opponent_formation IS NOT NULL
+               AND TRIM(m.opponent_formation) != ''
+               AND ('missing_opponent_formation:match:' || m.id) = push_events.event_key
+           )`,
+      );
+      // pg run() doesn't hand us affected rows in a typed way; report 0.
+      return { resolved: Number((res as { changes?: number }).changes ?? 0) };
+    }
+    const res = await db.run(
+      `UPDATE push_events
+       SET resolved_at = CURRENT_TIMESTAMP
+       WHERE category = 'missing_opponent_formation'
+         AND resolved_at IS NULL
+         AND EXISTS (
+           SELECT 1 FROM matches m
+           WHERE m.opponent_formation IS NOT NULL
+             AND TRIM(m.opponent_formation) != ''
+             AND ('missing_opponent_formation:match:' || m.id) = push_events.event_key
+         )`,
+    );
+    return { resolved: Number((res as { changes?: number }).changes ?? 0) };
+  } catch (err) {
+    console.error('[pushTriggers] sweepResolvedFormationPushes failed:', err);
+    return { resolved: 0 };
+  }
 }
