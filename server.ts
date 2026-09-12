@@ -8327,6 +8327,13 @@ app.post('/api/seasons/:id/league-tables', async (req, res) => {
               "INSERT INTO season_trophies (season_id, competition, result) VALUES (?, ?, 'winner')",
               seasonId, leagueComp
             );
+            // Auto-championship trophy — deserves a push too.
+            try {
+              const { checkTrophyWonAndPush } = await import('./src/pushTriggers.js');
+              await checkTrophyWonAndPush(db, seasonId, leagueComp, 'winner');
+            } catch (err) {
+              console.warn('[push] auto-championship trophy trigger failed', err);
+            }
           }
         }
       }
@@ -8635,6 +8642,14 @@ app.post('/api/seasons/:id/trophies', async (req, res) => {
     } else {
       await db.run('INSERT INTO season_trophies (season_id, competition, result, details) VALUES (?, ?, ?, ?)', req.params.id, competition, result, details || null);
     }
+    // Best-effort push — the eventKey encodes season/competition/result so
+    // an update or a re-add won't double-fire.
+    try {
+      const { checkTrophyWonAndPush } = await import('./src/pushTriggers.js');
+      await checkTrophyWonAndPush(db, Number(req.params.id), competition, result);
+    } catch (err) {
+      console.warn('[push] trophy trigger failed for season', req.params.id, err);
+    }
     // Auto-add competition to season_competitions if not already present
     try {
       const existingComp = await db.get('SELECT id FROM season_competitions WHERE season_id = ? AND competition = ?', req.params.id, competition) as any;
@@ -8707,6 +8722,12 @@ app.post('/api/trophies', async (req, res) => {
       await db.run(
         'INSERT INTO season_trophies (season_id, competition, result, details, season_label) VALUES (NULL, ?, ?, ?, ?)',
         competition, result, details || null, seasonLabel);
+    }
+    try {
+      const { checkTrophyWonAndPush } = await import('./src/pushTriggers.js');
+      await checkTrophyWonAndPush(db, seasonId ?? null, competition, result);
+    } catch (err) {
+      console.warn('[push] trophy trigger failed for standalone trophy', err);
     }
     res.json({ success: true });
   } catch (error: any) {
