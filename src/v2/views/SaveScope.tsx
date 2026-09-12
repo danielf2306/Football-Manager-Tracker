@@ -349,18 +349,17 @@ export function SaveScope({
 
   // Consume a push-notification-tap deep-link: switch to the season the
   // match belongs to (if we know it), switch to the Matches tab, and open
-  // the match's detail sheet. Runs once per (matchId) change so the same
-  // notification can't re-open the sheet after the user closes it.
-  const consumedTapRef = React.useRef<number | null>(null);
+  // the match's detail sheet. The parent clears `initialMatchNav` via
+  // onMatchNavConsumed as soon as we've handled it, so re-tapping the same
+  // notification (after the sheet was closed) will drop a fresh non-null
+  // value in and re-open the sheet.
   React.useEffect(() => {
     if (!initialMatchNav) return;
-    if (consumedTapRef.current === initialMatchNav.matchId) return;
     if (initialMatchNav.seasonId && initialMatchNav.seasonId !== activeSeasonId) {
       setActiveSeasonId(initialMatchNav.seasonId);
     }
     setTab('matches');
     setSelectedMatchId(initialMatchNav.matchId);
-    consumedTapRef.current = initialMatchNav.matchId;
     onMatchNavConsumed?.();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialMatchNav?.matchId, initialMatchNav?.seasonId]);
