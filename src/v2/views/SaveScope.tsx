@@ -422,23 +422,27 @@ export function SaveScope({
   // so re-tapping the same notification (after the sheet was closed)
   // drops a fresh non-null value in and re-runs this effect.
   //
-  // Routing order:
-  //   1. matchId → Matches tab, activate the season (if known), open the
-  //      match detail sheet.
-  //   2. playerName → open the player profile sheet with just the name;
-  //      PlayerProfileSheet fills the rest from /api/players/:name/seasons.
+  // Routing priority — playerName BEFORE matchId is deliberate: a
+  // hat-trick or a milestone push carries both fields, and the row is
+  // fundamentally about the player, not the match. Match-focused pushes
+  // (club_record, goal_fest_match, missing_opponent_formation,
+  // match_analysis_ready) never include a playerName, so they still
+  // land on the match detail sheet.
+  //   1. playerName → open the player profile sheet.
+  //   2. matchId → Matches tab, activate the season (if known), open
+  //      the match detail sheet.
   //   3. seasonId only → Matches tab focused on that season.
   //   4. tab hint → switch tabs.
   React.useEffect(() => {
     if (!initialPushNav) return;
     const { matchId, seasonId, playerName, tab: tabHint } = initialPushNav;
 
-    if (matchId && matchId > 0) {
+    if (playerName) {
+      handleSelectPlayerByName(playerName);
+    } else if (matchId && matchId > 0) {
       if (seasonId && seasonId !== activeSeasonId) setActiveSeasonId(seasonId);
       setTab('matches');
       setSelectedMatchId(matchId);
-    } else if (playerName) {
-      handleSelectPlayerByName(playerName);
     } else if (seasonId && seasonId > 0) {
       if (seasonId !== activeSeasonId) setActiveSeasonId(seasonId);
       setTab('matches');
