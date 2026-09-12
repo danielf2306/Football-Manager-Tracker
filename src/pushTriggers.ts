@@ -707,3 +707,490 @@ export async function checkStaleDataAndPush(db: Db): Promise<{ checked: number; 
   }
   return { checked, fired };
 }
+
+/* ────────────────────────────────────────────────────────────────────────── */
+/* team_clean_sheet_streak / unbeaten_run / goal_fest_match                   */
+/* club_goals_milestone / player_scoring_streak                               */
+/* ────────────────────────────────────────────────────────────────────────── */
+
+interface TenureContext {
+  tenure_id: number;
+  team_name: string | null;
+  team_color: string | null;
+}
+
+async function tenureFor(db: Db, seasonId: number): Promise<TenureContext | undefined> {
+  return (await db.get(
+    `SELECT t.id AS tenure_id, t.team_name, t.team_color
+     FROM tenures t
+     JOIN seasons s ON s.tenure_id = t.id
+     WHERE s.id = ?`,
+    seasonId,
+  )) as TenureContext | undefined;
+}
+
+const CLEAN_SHEET_STREAK_MILESTONES = [3, 5, 7, 10];
+
+/** Fires when the club puts together 3+ clean sheets in a row across the
+ *  tenure. Dedupe on the last match id + streak length so a re-uploaded
+ *  fixture can't re-fire but a genuinely longer streak still does. */
+export async function checkCleanSheetStreakAndPush(db: Db, seasonId: number): Promise<void> {
+  try {
+    const ctx = await tenureFor(db, seasonId);
+    if (!ctx) return;
+    const rows = (await db.all(
+      `SELECT m.id, m.goals_against
+       FROM matches m
+       JOIN seasons s ON s.id = m.season_id
+       WHERE s.tenure_id = ?
+       ORDER BY COALESCE(m.match_date, '') DESC, m.id DESC
+       LIMIT 50`,
+      ctx.tenure_id,
+    )) as Array<{ id: number; goals_against: number | null }>;
+    if (rows.length === 0) return;
+    if (Number(rows[0].goals_against ?? 0) !== 0) return;
+
+    let len = 0;
+    for (const r of rows) {
+      if (Number(r.goals_against ?? 0) !== 0) break;
+      len++;
+    }
+    if (!CLEAN_SHEET_STREAK_MILESTONES.includes(len)) return;
+
+    const lastMatchId = rows[0].id;
+    await sendPush(db, {
+      eventKey: `clean_sheet_streak:match:${lastMatchId}:len:${len}`,
+      category: 'team_clean_sheet_streak',
+      title: `🧤 ${len} clean sheets in a row`,
+      body: `${ctx.team_name ?? 'The defence'} is locked in — no one is getting past.`,
+      data: { seasonId: String(seasonId), lastMatchId: String(lastMatchId), length: String(len) },
+      teamColor: ctx.team_color ?? undefined,
+    });
+  } catch (err) {
+    console.error('[pushTriggers] checkCleanSheetStreakAndPush failed:', err);
+  }
+}
+
+const UNBEATEN_MILESTONES = [5, 10, 15, 20, 25, 30];
+
+/** Fires when the club goes 5+ matches unbeaten (W or D) across the
+ *  tenure. Dedupe on last match id + length. */
+export async function checkUnbeatenRunAndPush(db: Db, seasonId: number): Promise<void> {
+  try {
+    const ctx = await tenureFor(db, seasonId);
+    if (!ctx) return;
+    const rows = (await db.all(
+      `SELECT m.id, m.goals_for, m.goals_against
+       FROM matches m
+       JOIN seasons s ON s.id = m.season_id
+       WHERE s.tenure_id = ?
+       ORDER BY COALESCE(m.match_date, '') DESC, m.id DESC
+       LIMIT 60`,
+      ctx.tenure_id,
+    )) as Array<{ id: number; goals_for: number | null; goals_against: number | null }>;
+    if (rows.length === 0) return;
+    // Freshest match must be W or D (not a loss).
+    const c0 = classify({ id: rows[0].id, goals_for: rows[0].goals_for, goals_against: rows[0].goals_against, match_date: null });
+    if (c0 === 'L') return;
+
+    let len = 0;
+    for (const r of rows) {
+      const c = classify({ id: r.id, goals_for: r.goals_for, goals_against: r.goals_against, match_date: null });
+      if (c === 'L') break;
+      len++;
+    }
+    if (!UNBEATEN_MILESTONES.includes(len)) return;
+
+    const lastMatchId = rows[0].id;
+    await sendPush(db, {
+      eventKey: `unbeaten_run:match:${lastMatchId}:len:${len}`,
+      category: 'unbeaten_run',
+      title: `🛡️ ${len} matches unbeaten`,
+      body: `${ctx.team_name ?? 'The club'} hasn't lost in ${len} — every point counts.`,
+      data: { seasonId: String(seasonId), lastMatchId: String(lastMatchId), length: String(len) },
+      teamColor: ctx.team_color ?? undefined,
+    });
+  } catch (err) {
+    console.error('[pushTriggers] checkUnbeatenRunAndPush failed:', err);
+  }
+}
+
+const GOAL_FEST_THRESHOLD = 5;
+
+/** Fires when a single match sees 5+ goals for the club. Dedupe per match. */
+export async function checkGoalFestMatchAndPush(db: Db, matchId: number): Promise<void> {
+  try {
+    const m = (await db.get(
+      `SELECT m.id, m.opponent, m.competition, m.goals_for, m.goals_against,
+              s.team_name, t.team_color
+       FROM matches m
+       JOIN seasons s ON s.id = m.season_id
+       LEFT JOIN tenures t ON t.id = s.tenure_id
+       WHERE m.id = ?`,
+      matchId,
+    )) as MatchContext | undefined;
+    if (!m) return;
+    const gf = Number(m.goals_for ?? 0);
+    if (gf < GOAL_FEST_THRESHOLD) return;
+    await sendPush(db, {
+      eventKey: `goal_fest:match:${matchId}:gf:${gf}`,
+      category: 'goal_fest_match',
+      title: `📈 Goal fest — ${gf} for the club`,
+      body: `${gf} goals against ${m.opponent ?? 'them'}${m.competition ? ` (${m.competition})` : ''}. A statement.`,
+      data: { matchId: String(matchId), goalsFor: String(gf) },
+      teamColor: m.team_color ?? undefined,
+    });
+  } catch (err) {
+    console.error('[pushTriggers] checkGoalFestMatchAndPush failed:', err);
+  }
+}
+
+const CLUB_GOALS_MILESTONES = [50, 100, 150, 200, 300, 500];
+
+/** Fires when the current season's total club goals crosses a threshold.
+ *  Dedupe encodes season + threshold so re-uploads can't re-fire. */
+export async function checkClubGoalsMilestoneAndPush(db: Db, seasonId: number): Promise<void> {
+  try {
+    const row = (await db.get(
+      `SELECT COALESCE(SUM(m.goals_for), 0) AS goals, s.name, s.team_name, t.team_color
+       FROM matches m
+       JOIN seasons s ON s.id = m.season_id
+       LEFT JOIN tenures t ON t.id = s.tenure_id
+       WHERE s.id = ?
+       GROUP BY s.name, s.team_name, t.team_color`,
+      seasonId,
+    )) as { goals: number; name: string | null; team_name: string | null; team_color: string | null } | undefined;
+    if (!row) return;
+    const goals = Number(row.goals);
+    // Fire only for the highest threshold we've just crossed — the eventKey
+    // dedupes per threshold, so lower ones won't re-fire even if we ran
+    // twice, and higher ones only fire once they're really reached.
+    const crossed = CLUB_GOALS_MILESTONES.filter((m) => goals >= m).sort((a, b) => b - a)[0];
+    if (!crossed) return;
+    await sendPush(db, {
+      eventKey: `club_goals:season:${seasonId}:threshold:${crossed}`,
+      category: 'club_goals_milestone',
+      title: `⚽ ${crossed} goals this season`,
+      body: `${row.team_name ?? 'The club'} rack up ${goals} goals${row.name ? ` in ${row.name}` : ''}.`,
+      data: { seasonId: String(seasonId), goals: String(goals), threshold: String(crossed) },
+      teamColor: row.team_color ?? undefined,
+    });
+  } catch (err) {
+    console.error('[pushTriggers] checkClubGoalsMilestoneAndPush failed:', err);
+  }
+}
+
+const PLAYER_SCORING_STREAK_MILESTONES = [5, 7, 10];
+
+/** For every player who appeared in one of the freshly-inserted matches,
+ *  check if they've scored in N+ consecutive matches. Dedupe encodes
+ *  (player, last-match) + length. */
+export async function checkPlayerScoringStreakAndPush(
+  db: Db,
+  seasonId: number,
+  freshMatchIds: number[],
+): Promise<void> {
+  try {
+    if (freshMatchIds.length === 0) return;
+    const ctx = await tenureFor(db, seasonId);
+    if (!ctx) return;
+
+    const mph = freshMatchIds.map(() => '?').join(',');
+    // Players who appeared in the fresh matches — only they can affect a
+    // streak's length by crossing a milestone.
+    const players = (await db.all(
+      `SELECT DISTINCT mps.player_id, p.name AS player_name
+       FROM match_player_stats mps
+       JOIN players p ON p.id = mps.player_id
+       WHERE mps.match_id IN (${mph})`,
+      ...freshMatchIds,
+    )) as Array<{ player_id: number; player_name: string }>;
+
+    for (const p of players) {
+      const rows = (await db.all(
+        `SELECT mps.match_id AS id, mps.goals
+         FROM match_player_stats mps
+         JOIN matches m ON m.id = mps.match_id
+         JOIN seasons s ON s.id = m.season_id
+         WHERE mps.player_id = ?
+           AND s.tenure_id = ?
+         ORDER BY COALESCE(m.match_date, '') DESC, m.id DESC
+         LIMIT 30`,
+        p.player_id, ctx.tenure_id,
+      )) as Array<{ id: number; goals: number | null }>;
+      if (rows.length === 0 || Number(rows[0].goals ?? 0) <= 0) continue;
+
+      let len = 0;
+      for (const r of rows) {
+        if (Number(r.goals ?? 0) <= 0) break;
+        len++;
+      }
+      const target = PLAYER_SCORING_STREAK_MILESTONES.find((m) => m === len);
+      if (!target) continue;
+
+      const lastMatchId = rows[0].id;
+      await sendPush(db, {
+        eventKey: `scoring_streak:player:${p.player_id}:match:${lastMatchId}:len:${len}`,
+        category: 'player_scoring_streak',
+        title: `🎯 ${p.player_name} — scored in ${len} in a row`,
+        body: `Red hot right now — a goal in every match for the last ${len}.`,
+        data: {
+          playerId: String(p.player_id),
+          lastMatchId: String(lastMatchId),
+          length: String(len),
+        },
+        teamColor: ctx.team_color ?? undefined,
+      });
+    }
+  } catch (err) {
+    console.error('[pushTriggers] checkPlayerScoringStreakAndPush failed:', err);
+  }
+}
+
+/* ────────────────────────────────────────────────────────────────────────── */
+/* trophy_double_treble                                                       */
+/* ────────────────────────────────────────────────────────────────────────── */
+
+/** Fires when a single season's winning-trophy count reaches 2 (double)
+ *  or 3 (treble). Called from the trophy write endpoints AFTER
+ *  checkTrophyWonAndPush so the individual trophy push lands first. */
+export async function checkTrophyDoubleTrebleAndPush(db: Db, seasonId: number): Promise<void> {
+  try {
+    const won = (await db.get(
+      `SELECT COUNT(*) AS cnt
+       FROM season_trophies
+       WHERE season_id = ?
+         AND (LOWER(result) IN ('winner','winners','position-1','1st'))`,
+      seasonId,
+    )) as { cnt: number } | undefined;
+    const count = Number(won?.cnt ?? 0);
+    if (count !== 2 && count !== 3) return;
+
+    const ctx = (await db.get(
+      `SELECT s.name, s.team_name, t.team_color
+       FROM seasons s
+       LEFT JOIN tenures t ON t.id = s.tenure_id
+       WHERE s.id = ?`,
+      seasonId,
+    )) as { name: string | null; team_name: string | null; team_color: string | null } | undefined;
+
+    const label = count === 2 ? 'double' : 'treble';
+    const emoji = count === 2 ? '🥈🥇' : '🏆🏆🏆';
+
+    await sendPush(db, {
+      eventKey: `trophy_${label}:season:${seasonId}`,
+      category: 'trophy_double_treble',
+      title: `${emoji} ${ctx?.team_name ?? 'The club'} — a ${label}!`,
+      body: `${count} trophies in a single season${ctx?.name ? ` (${ctx.name})` : ''}. Historic stuff.`,
+      data: { seasonId: String(seasonId), count: String(count) },
+      teamColor: ctx?.team_color ?? undefined,
+    });
+  } catch (err) {
+    console.error('[pushTriggers] checkTrophyDoubleTrebleAndPush failed:', err);
+  }
+}
+
+/* ────────────────────────────────────────────────────────────────────────── */
+/* transfer                                                                   */
+/* ────────────────────────────────────────────────────────────────────────── */
+
+interface TransferRow {
+  id: number;
+  player_id: number;
+  transfer_type: string | null;
+  club: string | null;
+  fee: number | null;
+  season_label: string | null;
+}
+
+const TRANSFER_OUT_TYPES = ['Sold', 'Sale', 'Loan Out', 'Loaned Out', 'Released', 'Free Transfer Out'];
+const TRANSFER_IN_TYPES = ['Buy', 'Bought', 'Signed', 'Loan', 'Loan In', 'Loaned In', 'Free Transfer', 'Free', 'Youth'];
+
+/** Fires when a new transfer row is inserted. Dedupe on the transfer id
+ *  itself so the same event can't re-fire. */
+export async function checkTransferAndPush(db: Db, transferId: number): Promise<void> {
+  try {
+    const t = (await db.get(
+      `SELECT pt.id, pt.player_id, pt.transfer_type, pt.club, pt.fee, pt.season_label,
+              p.name AS player_name,
+              te.team_name, te.team_color
+       FROM player_transfers pt
+       JOIN players p ON p.id = pt.player_id
+       LEFT JOIN saves s ON s.id = pt.save_id
+       LEFT JOIN tenures te ON te.id = s.current_tenure_id
+       WHERE pt.id = ?`,
+      transferId,
+    )) as (TransferRow & { player_name: string; team_name: string | null; team_color: string | null }) | undefined;
+    if (!t) return;
+
+    const type = (t.transfer_type ?? '').trim();
+    const isOut = TRANSFER_OUT_TYPES.some((x) => x.toLowerCase() === type.toLowerCase());
+    const isIn = TRANSFER_IN_TYPES.some((x) => x.toLowerCase() === type.toLowerCase());
+    if (!isOut && !isIn) return;
+
+    const arrow = isOut ? '➡️' : '⬅️';
+    const verb = isOut ? 'leaves' : 'joins';
+    const preposition = isOut ? 'for' : 'from';
+    const clubBit = t.club ? `${preposition} ${t.club}` : '';
+    const feeBit = t.fee && Number(t.fee) > 0 ? ` — €${Number(t.fee).toLocaleString()}` : '';
+
+    await sendPush(db, {
+      eventKey: `transfer:id:${transferId}`,
+      category: 'transfer',
+      title: `${arrow} ${t.player_name} ${verb}${clubBit ? ` ${clubBit}` : ''}`,
+      body: `${type}${feeBit}${t.season_label ? ` (${t.season_label})` : ''}.`,
+      data: {
+        transferId: String(transferId),
+        playerId: String(t.player_id),
+        type,
+        direction: isOut ? 'out' : 'in',
+      },
+      teamColor: t.team_color ?? undefined,
+    });
+  } catch (err) {
+    console.error('[pushTriggers] checkTransferAndPush failed:', err);
+  }
+}
+
+/* ────────────────────────────────────────────────────────────────────────── */
+/* youth_promotion / player_retirement                                        */
+/* ────────────────────────────────────────────────────────────────────────── */
+
+/** For every player who appeared in a freshly-inserted match, check if
+ *  it's their SENIOR debut given they're marked is_youth. Dedupe encodes
+ *  player id — a player can only make their senior debut once. */
+export async function checkYouthPromotionAndPush(
+  db: Db,
+  seasonId: number,
+  freshMatchIds: number[],
+): Promise<void> {
+  try {
+    if (freshMatchIds.length === 0) return;
+    const ctx = await tenureFor(db, seasonId);
+    if (!ctx) return;
+
+    const mph = freshMatchIds.map(() => '?').join(',');
+    const rows = (await db.all(
+      `SELECT DISTINCT mps.player_id, p.name AS player_name
+       FROM match_player_stats mps
+       JOIN players p ON p.id = mps.player_id
+       WHERE mps.match_id IN (${mph})
+         AND (p.is_youth = 1 OR EXISTS (
+           SELECT 1 FROM player_transfers pt
+           WHERE pt.player_id = p.id AND pt.transfer_type = 'Youth'
+         ))`,
+      ...freshMatchIds,
+    )) as Array<{ player_id: number; player_name: string }>;
+
+    for (const p of rows) {
+      // Was this their very first appearance across the tenure? Count all
+      // matches they appeared in that aren't the ones we just inserted.
+      const priorApps = (await db.get(
+        `SELECT COUNT(DISTINCT mps.match_id) AS cnt
+         FROM match_player_stats mps
+         JOIN matches m ON m.id = mps.match_id
+         JOIN seasons s ON s.id = m.season_id
+         WHERE mps.player_id = ?
+           AND s.tenure_id = ?
+           AND mps.match_id NOT IN (${mph})`,
+        p.player_id, ctx.tenure_id, ...freshMatchIds,
+      )) as { cnt: number } | undefined;
+      if (Number(priorApps?.cnt ?? 0) > 0) continue;
+
+      await sendPush(db, {
+        eventKey: `youth_promotion:player:${p.player_id}:tenure:${ctx.tenure_id}`,
+        category: 'youth_promotion',
+        title: `🎓 ${p.player_name} — senior debut`,
+        body: 'A youth-team graduate takes the pitch for the first time.',
+        data: { playerId: String(p.player_id) },
+        teamColor: ctx.team_color ?? undefined,
+      });
+    }
+  } catch (err) {
+    console.error('[pushTriggers] checkYouthPromotionAndPush failed:', err);
+  }
+}
+
+/** Fires when a player's retired flag flips to 1. The player-rename
+ *  endpoint drives this — it takes an optional `retired` boolean and
+ *  writes it in a transaction. Dedupe encodes player id so a re-toggle
+ *  can't re-fire. */
+export async function checkPlayerRetirementAndPush(db: Db, playerId: number): Promise<void> {
+  try {
+    const p = (await db.get(
+      `SELECT p.id, p.name, p.retired,
+              te.team_name, te.team_color
+       FROM players p
+       LEFT JOIN match_player_stats mps ON mps.player_id = p.id
+       LEFT JOIN matches m ON m.id = mps.match_id
+       LEFT JOIN seasons s ON s.id = m.season_id
+       LEFT JOIN tenures te ON te.id = s.tenure_id
+       WHERE p.id = ?
+       ORDER BY m.id DESC
+       LIMIT 1`,
+      playerId,
+    )) as { id: number; name: string; retired: number; team_name: string | null; team_color: string | null } | undefined;
+    if (!p) return;
+    if (!Number(p.retired)) return;
+
+    await sendPush(db, {
+      eventKey: `retirement:player:${p.id}`,
+      category: 'player_retirement',
+      title: `🏁 ${p.name} — hangs up the boots`,
+      body: 'End of an era for a servant of the club.',
+      data: { playerId: String(p.id) },
+      teamColor: p.team_color ?? undefined,
+    });
+  } catch (err) {
+    console.error('[pushTriggers] checkPlayerRetirementAndPush failed:', err);
+  }
+}
+
+/* ────────────────────────────────────────────────────────────────────────── */
+/* save_anniversary                                                           */
+/* ────────────────────────────────────────────────────────────────────────── */
+
+const ANNIVERSARY_DAYS = [365, 730, 1095, 1825, 3650]; // 1y, 2y, 3y, 5y, 10y
+
+/** Runs alongside the daily stale-tick cron. For every save, if its
+ *  created_at lands on an anniversary day-count (± 0), fire a push.
+ *  Dedupe encodes save id + year count so a re-run inside the same day
+ *  can't re-fire. */
+export async function checkSaveAnniversariesAndPush(db: Db): Promise<{ checked: number; fired: number }> {
+  let checked = 0;
+  let fired = 0;
+  try {
+    const rows = (await db.all(
+      `SELECT s.id AS save_id, s.name, s.created_at,
+              t.team_name, t.team_color
+       FROM saves s
+       LEFT JOIN tenures t ON t.id = s.current_tenure_id
+       WHERE s.is_archived = 0`,
+    )) as Array<{ save_id: number; name: string | null; created_at: string | null; team_name: string | null; team_color: string | null }>;
+
+    const now = Date.now();
+    for (const row of rows) {
+      checked++;
+      if (!row.created_at) continue;
+      const ts = Date.parse(String(row.created_at).replace(' ', 'T'));
+      if (!Number.isFinite(ts)) continue;
+      const days = Math.floor((now - ts) / 86_400_000);
+      if (!ANNIVERSARY_DAYS.includes(days)) continue;
+      const years = Math.round(days / 365);
+      const emoji = years >= 5 ? '🎊' : '🎂';
+      const label = years === 1 ? '1 year' : `${years} years`;
+      const out = await sendPush(db, {
+        eventKey: `save_anniversary:save:${row.save_id}:years:${years}`,
+        category: 'save_anniversary',
+        title: `${emoji} ${label} of ${row.team_name ?? row.name ?? 'your save'}`,
+        body: `Started managing this club ${label} ago today. Some journey.`,
+        data: { saveId: String(row.save_id), years: String(years) },
+        teamColor: row.team_color ?? undefined,
+      });
+      if (out.delivered || out.reason === 'no devices registered') fired++;
+    }
+  } catch (err) {
+    console.error('[pushTriggers] checkSaveAnniversariesAndPush failed:', err);
+  }
+  return { checked, fired };
+}
