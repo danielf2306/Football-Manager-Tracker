@@ -97,6 +97,9 @@ export function isNativeApp(): boolean {
 // again if the plugin fires `registration` a second time with the same value.
 let lastSentToken: string | null = null;
 
+// Guard against duplicate listener registration from repeated calls.
+let pushListenersRegistered = false;
+
 async function postToken(token: string): Promise<void> {
   if (lastSentToken === token) return;
   try {
@@ -156,39 +159,42 @@ export async function registerForPush(): Promise<void> {
       }
     }
 
-    // Wire the listeners BEFORE calling register(), otherwise the callback
-    // for an already-cached token can fire before we're listening.
-    await plugin.addListener('registration', (t) => {
-      if (t?.value) void postToken(t.value);
-    });
-    await plugin.addListener('registrationError', (err) => {
-      console.warn('[pushClient] registrationError:', err);
-    });
-    // Foreground handler: when the app is running (or in Recents), FCM
-    // hands the incoming notification to the JS layer instead of building
-    // a system-tray notification. Show one ourselves via LocalNotifications
-    // so the user sees it either way.
-    const local = getCapacitor()?.Plugins?.LocalNotifications;
-    if (local) {
-      // Make sure the local-notification plugin also has permission and
-      // knows about our channel. Both calls are idempotent.
-      try {
-        await local.requestPermissions();
-      } catch { /* already granted or unsupported — ignore */ }
-      if (typeof local.createChannel === 'function') {
+    if (!pushListenersRegistered) {
+      pushListenersRegistered = true;
+
+      // Wire the listeners BEFORE calling register(), otherwise the callback
+      // for an already-cached token can fire before we're listening.
+      await plugin.addListener('registration', (t) => {
+        if (t?.value) void postToken(t.value);
+      });
+      await plugin.addListener('registrationError', (err) => {
+        console.warn('[pushClient] registrationError:', err);
+      });
+      // Foreground handler: when the app is running (or in Recents), FCM
+      // hands the incoming notification to the JS layer instead of building
+      // a system-tray notification. Show one ourselves via LocalNotifications
+      // so the user sees it either way.
+      const local = getCapacitor()?.Plugins?.LocalNotifications;
+      if (local) {
+        // Make sure the local-notification plugin also has permission and
+        // knows about our channel. Both calls are idempotent.
         try {
-          await local.createChannel({
-            id: PUSH_CHANNEL_ID,
-            name: 'FM Stats Tracker',
-            description: 'Match reports, milestones, streaks and reminders.',
-            importance: 4,
-            visibility: 1,
-            vibration: true,
-            lights: true,
-          });
-        } catch { /* channel already exists — ignore */ }
-      }
-      await plugin.addListener('pushNotificationReceived', (notif) => {
+          await local.requestPermissions();
+        } catch { /* already granted or unsupported — ignore */ }
+        if (typeof local.createChannel === 'function') {
+          try {
+            await local.createChannel({
+              id: PUSH_CHANNEL_ID,
+              name: 'FM Stats Tracker',
+              description: 'Match reports, milestones, streaks and reminders.',
+              importance: 4,
+              visibility: 1,
+              vibration: true,
+              lights: true,
+            });
+          } catch { /* channel already exists — ignore */ }
+        }
+        await plugin.addListener('pushNotificationReceived', (notif) => {
         const title = notif?.title ?? notif?.data?.pushTitle ?? 'FM Stats Tracker';
         const body = notif?.body ?? notif?.data?.pushBody ?? '';
         if (!body && !notif?.title) return;
@@ -221,7 +227,8 @@ export async function registerForPush(): Promise<void> {
           }));
         } catch { /* server-side / SSR — nothing to do */ }
       });
-    }
+      }
+    } // end if (!pushListenersRegistered)
 
     const current = await plugin.checkPermissions();
     let state = current.receive;
@@ -241,13 +248,6 @@ export async function registerForPush(): Promise<void> {
  *  with `src/push.ts` so the server sends its push messages to the same
  *  channel this client registers. */
 export const PUSH_CHANNEL_ID = 'fm-stats-default';
-
-let _lastNotifId = 0;
-function nextLocalNotifId(): number {
-  const candidate = Math.floor(Date.now() / 1000) % 2_000_000_000;
-  _lastNotifId = candidate <= _lastNotifId ? _lastNotifId + 1 : candidate;
-  return _lastNotifId;
-}
 
 function normaliseHex(input: string | undefined | null): string | null {
   if (!input) return null;

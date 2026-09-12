@@ -344,9 +344,6 @@ const PG_SCHEMA = `
     seen_at TIMESTAMP,
     sent_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
   );
-  ALTER TABLE push_events ADD COLUMN IF NOT EXISTS team_color TEXT;
-  ALTER TABLE push_events ADD COLUMN IF NOT EXISTS severity TEXT DEFAULT 'regular';
-  ALTER TABLE push_events ADD COLUMN IF NOT EXISTS seen_at TIMESTAMP;
 `;
 
 // ─── SQLite Schema (base tables, migrations add columns) ────────────────────
@@ -2115,6 +2112,7 @@ export async function initPgDb(): Promise<Db> {
     'season_league_qualifications', 'team_season_qualifications',
     'team_historical_placements', 'hall_of_fame', 'player_transfers',
     'known_clubs', 'stadiums', 'team_color_overrides',
+    'push_devices', 'push_events',
   ];
   for (const table of SERIAL_TABLES) {
     try {

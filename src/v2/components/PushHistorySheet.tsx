@@ -196,7 +196,8 @@ function formatCategory(key: string): string {
 }
 
 function formatWhen(iso: string): string {
-  const d = new Date(iso.includes('T') ? iso : iso.replace(' ', 'T') + 'Z');
+  const normalized = iso.includes('T') ? iso : iso.replace(' ', 'T') + 'Z';
+  const d = new Date(/[Z+-]/.test(normalized.slice(-6)) ? normalized : normalized + 'Z');
   const now = new Date();
   const diffMs = now.getTime() - d.getTime();
   const min = Math.floor(diffMs / 60_000);

@@ -777,6 +777,7 @@ app.get('/api/drive/auth/callback', async (req, res) => {
 </body></html>`);
   } catch (err: any) {
     console.error('[drive/callback] error:', err.message);
+    res.setHeader('Content-Type', 'text/plain');
     res.status(500).send(`Drive connect failed: ${err.message}`);
   }
 });
@@ -4368,7 +4369,8 @@ app.get('/api/admin/matches-missing-formation.html', async (_req, res) => {
     res.send(html);
   } catch (err: any) {
     console.error('[missing-formation.html] error:', err.message);
-    res.status(500).send(`<pre>${err.message}</pre>`);
+    const esc = (s: string) => s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] as string));
+    res.status(500).send(`<pre>${esc(err.message)}</pre>`);
   }
 });
 
@@ -9068,7 +9070,10 @@ app.get('/api/push/history', async (req, res) => {
       seenAt: r.seen_at,
       sentAt: r.sent_at,
     }));
-    const unread = items.filter((i) => !i.seenAt).length;
+    const unreadRow = await db.get(
+      'SELECT COUNT(*) AS cnt FROM push_events WHERE seen_at IS NULL',
+    ) as { cnt: number } | undefined;
+    const unread = Number(unreadRow?.cnt) || 0;
     res.json({ items, unread });
   } catch (e: any) {
     console.error('push history:', e);

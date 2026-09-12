@@ -198,6 +198,7 @@ export async function sendPush(
 
 async function recordSent(db: Db, m: PushMessage): Promise<void> {
   const severity = severityFor(m.category);
+  const normalizedColor = normaliseFcmColor(m.teamColor) ?? null;
   // Try the extended schema first (team_color + severity). If those columns
   // don't exist yet — Postgres will throw, SQLite will silently return the
   // "column not found" error — fall back to the old shape so an old prod
@@ -206,7 +207,7 @@ async function recordSent(db: Db, m: PushMessage): Promise<void> {
     await db.run(
       'INSERT INTO push_events (event_key, category, title, body, data_json, team_color, severity) VALUES (?, ?, ?, ?, ?, ?, ?)',
       m.eventKey, m.category, m.title, m.body, m.data ? JSON.stringify(m.data) : null,
-      m.teamColor ?? null, severity,
+      normalizedColor, severity,
     );
     return;
   } catch { /* fall through to the legacy insert */ }
