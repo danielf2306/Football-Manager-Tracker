@@ -1361,3 +1361,101 @@ export async function sweepResolvedFormationPushes(db: Db): Promise<{ resolved: 
     return { resolved: 0 };
   }
 }
+
+/* ────────────────────────────────────────────────────────────────────────── */
+/* rival_milestone — derbies vs rivals the user configured for this save     */
+/* ────────────────────────────────────────────────────────────────────────── */
+
+interface RivalRow {
+  id: number;
+  save_id: number;
+  club_name: string | null;
+  manager_name: string | null;
+}
+
+interface RivalMatchContext {
+  match_id: number;
+  opponent: string | null;
+  opponent_manager: string | null;
+  competition: string | null;
+  goals_for: number | null;
+  goals_against: number | null;
+  season_id: number | null;
+  team_name: string | null;
+  team_color: string | null;
+  save_id: number | null;
+}
+
+/** For each freshly-inserted match, fire a push if the opponent (or the
+ *  opponent's manager) is on the save's rivals list. Dedupe key is the
+ *  match id so a re-save can't spam the feed. Runs after a match upload
+ *  and after a match edit — the match id gate keeps both callers safe. */
+export async function checkRivalDerbyAndPush(db: Db, matchIds: number[]): Promise<void> {
+  try {
+    if (matchIds.length === 0) return;
+    const ph = matchIds.map(() => '?').join(',');
+    const matches = (await db.all(
+      `SELECT m.id AS match_id, m.opponent, m.opponent_manager, m.competition,
+              m.goals_for, m.goals_against, m.season_id,
+              s.team_name, t.team_color, t.save_id
+       FROM matches m
+       JOIN seasons s ON s.id = m.season_id
+       LEFT JOIN tenures t ON t.id = s.tenure_id
+       WHERE m.id IN (${ph})`,
+      ...matchIds,
+    )) as RivalMatchContext[];
+    if (matches.length === 0) return;
+
+    const saveIds = Array.from(new Set(matches.map((m) => m.save_id).filter((v): v is number => v != null)));
+    if (saveIds.length === 0) return;
+    const saveIdsPh = saveIds.map(() => '?').join(',');
+    const rivals = (await db.all(
+      `SELECT id, save_id, club_name, manager_name
+       FROM save_rivals
+       WHERE save_id IN (${saveIdsPh})`,
+      ...saveIds,
+    )) as RivalRow[];
+    if (rivals.length === 0) return;
+
+    const norm = (s: string | null | undefined) => (s ?? '').trim().toLowerCase();
+
+    for (const m of matches) {
+      if (m.save_id == null) continue;
+      const matched = rivals.find((r) => r.save_id === m.save_id
+        && (
+          (!!r.club_name && norm(r.club_name) === norm(m.opponent))
+          || (!!r.manager_name && !!m.opponent_manager && norm(r.manager_name) === norm(m.opponent_manager))
+        ));
+      if (!matched) continue;
+
+      const gf = Number(m.goals_for ?? 0);
+      const ga = Number(m.goals_against ?? 0);
+      const rivalLabel = matched.club_name && norm(matched.club_name) === norm(m.opponent)
+        ? m.opponent ?? matched.club_name
+        : matched.manager_name ?? m.opponent_manager ?? 'your rival';
+      const outcome = gf > ga
+        ? { emoji: '🔥', verb: `Beat ${rivalLabel} ${gf}–${ga}` }
+        : gf < ga
+          ? { emoji: '💢', verb: `Lost to ${rivalLabel} ${gf}–${ga}` }
+          : { emoji: '⚖️', verb: `Drew ${gf}–${ga} vs ${rivalLabel}` };
+
+      await sendPush(db, {
+        eventKey: `rival_derby:match:${m.match_id}`,
+        category: 'rival_milestone',
+        title: `${outcome.emoji} Derby result`,
+        body: `${outcome.verb}${m.competition ? ` (${m.competition})` : ''}.`,
+        data: {
+          matchId: String(m.match_id),
+          saveId: String(m.save_id),
+          seasonId: m.season_id != null ? String(m.season_id) : '',
+          rivalId: String(matched.id),
+          rivalClub: matched.club_name ?? '',
+          rivalManager: matched.manager_name ?? '',
+        },
+        teamColor: m.team_color ?? undefined,
+      });
+    }
+  } catch (err) {
+    console.error('[pushTriggers] checkRivalDerbyAndPush failed:', err);
+  }
+}

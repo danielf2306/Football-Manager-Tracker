@@ -277,6 +277,13 @@ export function SettingsSheet({
           <PushSettingsPanel />
         </section>
 
+        {activeSaveId != null && (
+          <section>
+            <LabelTiny className="mb-2">Rivals · {activeSaveName ?? 'this save'}</LabelTiny>
+            <RivalsPanel saveId={activeSaveId} />
+          </section>
+        )}
+
         <section>
           <LabelTiny className="mb-2">Data</LabelTiny>
           <div className="rounded-lg fmx-glass border border-[color:var(--line-soft)] p-3 flex items-center justify-between gap-3">
@@ -887,6 +894,165 @@ function PushSettingsPanel() {
           )}
         </div>
       )}
+    </div>
+  );
+}
+
+/* ─── Rivals panel ────────────────────────────────────────────────────────
+   Save-scoped list of clubs and managers the user has tagged as a rival.
+   The rival_milestone push category reads these on every match upload
+   (and every match edit) to fire a derby heads-up when the opponent /
+   opponent-manager matches. The list also drives the league-table
+   position-crossing check in the daily sweep (added separately). */
+type RivalDto = {
+  id: number;
+  save_id: number;
+  club_name: string | null;
+  manager_name: string | null;
+  created_at: string | null;
+};
+type RivalsResponse = { rivals: RivalDto[] };
+
+function RivalsPanel({ saveId }: { saveId: number }) {
+  const { data, loading, refetch } = useFetch<RivalsResponse>(`/api/saves/${saveId}/rivals`);
+  const [club, setClub] = React.useState('');
+  const [manager, setManager] = React.useState('');
+  const [busy, setBusy] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
+  const { showToast } = useToast();
+
+  const add = async () => {
+    const clubTrim = club.trim();
+    const managerTrim = manager.trim();
+    if (!clubTrim && !managerTrim) {
+      setError('Enter a club name, a manager name, or both.');
+      return;
+    }
+    setError(null);
+    setBusy(true);
+    try {
+      const res = await fetch(`/api/saves/${saveId}/rivals`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ club_name: clubTrim || null, manager_name: managerTrim || null }),
+      });
+      if (!res.ok) {
+        const j = await res.json().catch(() => ({}));
+        throw new Error(j.error || `HTTP ${res.status}`);
+      }
+      setClub('');
+      setManager('');
+      await refetch();
+      showToast({ tone: 'success', message: 'Rival added' });
+    } catch (e: unknown) {
+      const msg = e instanceof Error ? e.message : 'Failed to add rival';
+      setError(msg);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const remove = async (rivalId: number) => {
+    setBusy(true);
+    try {
+      await fetch(`/api/rivals/${rivalId}`, { method: 'DELETE' });
+      await refetch();
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const rivals = data?.rivals ?? [];
+
+  return (
+    <div className="rounded-lg fmx-glass border border-[color:var(--line-soft)] p-3 space-y-3">
+      <p className="text-[11px] text-[color:var(--ink-3)] leading-snug">
+        Get a derby heads-up whenever you play one of these clubs or a match
+        against a manager below. Enter a club, a manager, or both.
+      </p>
+
+      {loading && !data ? (
+        <p className="text-[12px] text-[color:var(--ink-3)]">Loading…</p>
+      ) : rivals.length === 0 ? (
+        <p className="text-[11px] text-[color:var(--ink-3)] italic">No rivals yet.</p>
+      ) : (
+        <ul className="space-y-2">
+          {rivals.map((r) => (
+            <li
+              key={r.id}
+              className="flex items-center gap-2 rounded-md px-2.5 py-2"
+              style={{
+                background: 'var(--surface-2, var(--surface))',
+                border: '1px solid var(--line-soft)',
+              }}
+            >
+              <div className="min-w-0 flex-1 leading-tight">
+                {r.club_name && (
+                  <p className="text-sm font-semibold text-[color:var(--ink)]">{r.club_name}</p>
+                )}
+                {r.manager_name && (
+                  <p className="text-[11px] text-[color:var(--ink-2)]">
+                    {r.club_name ? 'Manager: ' : ''}{r.manager_name}
+                  </p>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => remove(r.id)}
+                disabled={busy}
+                className="shrink-0 text-[11px] font-semibold px-2 py-1 rounded-md transition-opacity disabled:opacity-50"
+                style={{
+                  background: 'color-mix(in srgb, var(--neg, #ef4444) 12%, transparent)',
+                  color: 'var(--neg, #ef4444)',
+                  border: '1px solid color-mix(in srgb, var(--neg, #ef4444) 30%, transparent)',
+                }}
+              >
+                Remove
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <div className="pt-2 border-t border-[color:var(--line-soft)] space-y-2">
+        <div className="grid grid-cols-2 gap-2">
+          <input
+            type="text"
+            placeholder="Club name"
+            value={club}
+            onChange={(e) => setClub(e.target.value)}
+            disabled={busy}
+            className="text-[13px] px-2.5 py-2 rounded-md border w-full"
+            style={{
+              background: 'var(--surface-2, var(--surface))',
+              borderColor: 'var(--line)',
+              color: 'var(--ink)',
+            }}
+          />
+          <input
+            type="text"
+            placeholder="Manager name"
+            value={manager}
+            onChange={(e) => setManager(e.target.value)}
+            disabled={busy}
+            className="text-[13px] px-2.5 py-2 rounded-md border w-full"
+            style={{
+              background: 'var(--surface-2, var(--surface))',
+              borderColor: 'var(--line)',
+              color: 'var(--ink)',
+            }}
+          />
+        </div>
+        <button
+          type="button"
+          onClick={add}
+          disabled={busy || (!club.trim() && !manager.trim())}
+          className="w-full text-[12px] px-3 py-2 rounded-md font-semibold team-bg text-white transition-opacity disabled:opacity-50"
+        >
+          {busy ? 'Saving…' : 'Add rival'}
+        </button>
+        {error && <p className="text-[11px] text-[color:var(--neg,#ef4444)]">{error}</p>}
+      </div>
     </div>
   );
 }

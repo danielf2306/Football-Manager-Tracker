@@ -329,6 +329,22 @@ const PG_SCHEMA = `
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
   );
 
+  -- Save-scoped rivals: clubs and/or managers the user has marked as
+  -- their "rival" for a given save. Drives the rival_milestone push
+  -- category — a derby fires when a match is uploaded against a matching
+  -- club/manager, and later on a league table snapshot when a rival's
+  -- position crosses ours. Either kind is optional so the user can mark
+  -- "any club managed by X" as a rival, or a specific club by name.
+  CREATE TABLE IF NOT EXISTS save_rivals (
+    id SERIAL PRIMARY KEY,
+    save_id INTEGER NOT NULL REFERENCES saves(id) ON DELETE CASCADE,
+    club_name TEXT,
+    manager_name TEXT,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    CHECK (club_name IS NOT NULL OR manager_name IS NOT NULL)
+  );
+  CREATE INDEX IF NOT EXISTS idx_save_rivals_save ON save_rivals(save_id);
+
   -- De-duplication log — every push we've delivered has a stable event_key
   -- (e.g. "hattrick:match:123:player:5") so the same trigger never fires
   -- twice from a re-run of the rule engine.
@@ -552,6 +568,18 @@ const SQLITE_MIGRATIONS = [
   { sql: "ALTER TABLE push_events ADD COLUMN severity TEXT DEFAULT 'regular'", label: 'push_events_severity' },
   { sql: 'ALTER TABLE push_events ADD COLUMN seen_at DATETIME', label: 'push_events_seen_at' },
   { sql: 'ALTER TABLE push_events ADD COLUMN resolved_at DATETIME', label: 'push_events_resolved_at' },
+  {
+    sql: `CREATE TABLE IF NOT EXISTS save_rivals (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      save_id INTEGER NOT NULL,
+      club_name TEXT,
+      manager_name TEXT,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      CHECK (club_name IS NOT NULL OR manager_name IS NOT NULL)
+    )`,
+    label: 'save_rivals',
+  },
+  { sql: 'CREATE INDEX IF NOT EXISTS idx_save_rivals_save ON save_rivals(save_id)', label: 'save_rivals_idx' },
 ];
 
 // Hall of Fame table creation (separate because it's a full CREATE TABLE, not ALTER)
